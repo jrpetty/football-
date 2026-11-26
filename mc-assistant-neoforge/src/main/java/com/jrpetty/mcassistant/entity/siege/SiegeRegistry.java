@@ -125,8 +125,8 @@ public final class SiegeRegistry {
         public void appendHoverText(ItemStack stack, Item.TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
             String[] range = switch (kind) {
                 case TREBUCHET -> new String[]{ "100-160 blocks", "stones and fire pots" };
-                case MANGONEL -> new String[]{ "25-75 blocks", "stones and fire pots" };
-                case BALLISTA -> new String[]{ "60-100 blocks, flat", "bolts" };
+                case MANGONEL -> new String[]{ "20-80 blocks", "stones and fire pots" };
+                case BALLISTA -> new String[]{ "up to 100 blocks, flat", "bolts" };
                 case CANNON -> new String[]{ "80-140 blocks", "cannonballs and gunpowder" };
                 case RAM -> new String[]{ "at a gate", "a crew to push it" };
             };

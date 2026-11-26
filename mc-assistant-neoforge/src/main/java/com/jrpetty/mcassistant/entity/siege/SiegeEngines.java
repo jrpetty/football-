@@ -233,6 +233,7 @@ public final class SiegeEngines {
         });
         if (now % 20 == e.getId() % 20) SiegeCrews.muster(level, e);
         int folk = SiegeCrews.atPosts(level, e);
+        if (e.stagedHands > 0 && now < e.stagedUntil) folk += e.stagedHands;    // operator staging: stand-in hands
         int hands = folk + e.players.size();
         if (e.hands() != hands) e.setHands(hands);
         switch (e.state()) {

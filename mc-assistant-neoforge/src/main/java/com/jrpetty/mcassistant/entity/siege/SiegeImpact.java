@@ -94,6 +94,7 @@ public final class SiegeImpact {
                 else if (SiegeDamage.taken(level, p) > 0) cracked++;
             }
             broken = shatter(level, gone, at, velocity);
+            broken += collapse(level, gone);
         }
         if (ammo.fire) ignite(level, centre, at, refused == null);
         int struck = bodies(level, shot, at, radius, power);
@@ -125,6 +126,37 @@ public final class SiegeImpact {
                 continue;
             }
             level.destroyBlock(p, rnd.nextDouble() < drops);
+        }
+        return n;
+    }
+
+    /** The most blocks that come down over a hole at once (the course above it, toppling into the breach). */
+    static final int COLLAPSE_MOST = 14;
+
+    /**
+     * What stood on the blocks that gave and now stands on nothing comes down: up a column from each hole, the blocks left
+     * hanging fall (real falling blocks, that land as rubble at the foot of the breach), as a wall's upper courses do when
+     * the stone under them is knocked out. Never what cannot be broken (obsidian, bedrock).
+     */
+    static int collapse(ServerLevel level, List<BlockPos> gone) {
+        int n = 0;
+        for (BlockPos hole : gone) {
+            for (int up = 1; up <= 6 && n < COLLAPSE_MOST; up++) {
+                BlockPos q = hole.above(up);
+                BlockState st = level.getBlockState(q);
+                if (st.isAir() || !level.getBlockState(q.below()).isAir()) break;
+                if (Double.isInfinite(SiegeDamage.health(level, q, st)) || st.hasBlockEntity() || !st.isSolidRender(level, q)) break;
+                // Held up from the side by its neighbours on both hands? A wall's course is tied in: it stands.
+                int held = 0;
+                for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                    if (level.getBlockState(q.relative(d)).isSolidRender(level, q.relative(d))) held++;
+                }
+                if (held >= 3 && level.random.nextInt(3) != 0) break;
+                FallingBlockEntity f = FallingBlockEntity.fall(level, q, st);
+                f.dropItem = false;
+                SiegeDamage.forget(level, q);
+                n++;
+            }
         }
         return n;
     }
@@ -198,20 +230,23 @@ public final class SiegeImpact {
         double x = at.x, y = at.y, z = at.z;
         BlockState shown = face.isAir() ? Blocks.DIRT.defaultBlockState() : face;
         float weight = ammo == Ammo.CANNONBALL ? 1.2F : ammo == Ammo.STONE ? (shot.engine == Engine.MANGONEL ? 0.7F : 1.0F) : ammo == Ammo.BOLT ? 0.25F : 0.5F;
-        // The very blocks it struck, flying.
-        burst(level, new BlockParticleOption(ParticleTypes.BLOCK, shown), x, y + 0.3, z, (int) (60 * weight) + gone * 8, 0.8, 0.6, 0.8, 0.35);
+        // The very blocks it struck, flying out in a burst.
+        burst(level, new BlockParticleOption(ParticleTypes.BLOCK, shown), x, y + 0.3, z, (int) (160 * weight) + gone * 12, 1.0, 0.8, 1.0, 0.6);
         if (ammo != Ammo.BOLT) {
-            // The dust plume, rising and hanging.
-            burst(level, new BlockParticleOption(ParticleTypes.DUST_PILLAR, shown), x, y + 0.2, z, (int) (40 * weight), 1.0, 0.3, 1.0, 0.2);
-            burst(level, ParticleTypes.CAMPFIRE_COSY_SMOKE, x, y + 0.5, z, (int) (14 * weight), 1.2, 0.6, 1.2, 0.03);
-            burst(level, ParticleTypes.POOF, x, y + 0.5, z, (int) (30 * weight), 1.0, 0.6, 1.0, 0.12);
-            burst(level, new BlockParticleOption(ParticleTypes.FALLING_DUST, shown), x, y + 2.0, z, (int) (30 * weight), 1.6, 1.2, 1.6, 0.0);
+            // The dust plume: a puff out of the impact, then a cloud that rises and hangs, and grit sifting down after.
+            burst(level, ParticleTypes.EXPLOSION, x, y + 0.6, z, (int) (5 * weight) + 1, 0.9 * weight, 0.7 * weight, 0.9 * weight, 0);
+            burst(level, new BlockParticleOption(ParticleTypes.DUST_PILLAR, shown), x, y + 0.2, z, (int) (90 * weight), 1.4, 0.4, 1.4, 0.35);
+            burst(level, ParticleTypes.CAMPFIRE_COSY_SMOKE, x, y + 0.8, z, (int) (60 * weight), 1.6, 1.0, 1.6, 0.03);
+            burst(level, ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, x, y + 0.5, z, (int) (8 * weight) + 1, 1.0, 0.5, 1.0, 0.01);
+            burst(level, ParticleTypes.WHITE_ASH, x, y + 1.5, z, (int) (80 * weight), 2.5, 1.5, 2.5, 0.02);
+            burst(level, ParticleTypes.POOF, x, y + 0.5, z, (int) (70 * weight), 1.1, 0.8, 1.1, 0.22);
+            burst(level, new BlockParticleOption(ParticleTypes.FALLING_DUST, shown), x, y + 2.5, z, (int) (60 * weight), 2.0, 1.6, 2.0, 0.0);
+            chips(level, at(x, y, z), shown, velocity, ammo == Ammo.FIRE_POT ? 1 : (int) Math.round(2 + 2 * weight));
         }
         if (ammo == Ammo.CANNONBALL) {
             burst(level, ParticleTypes.EXPLOSION_EMITTER, x, y, z, 1, 0, 0, 0, 0);
-            burst(level, ParticleTypes.LARGE_SMOKE, x, y + 0.5, z, 30, 1.0, 0.8, 1.0, 0.05);
-        } else if (ammo == Ammo.STONE) {
-            burst(level, ParticleTypes.EXPLOSION, x, y + 0.4, z, 2, 0.4, 0.2, 0.4, 0);
+            burst(level, ParticleTypes.LARGE_SMOKE, x, y + 0.5, z, 50, 1.2, 1.0, 1.2, 0.06);
+            burst(level, ParticleTypes.LAVA, x, y + 0.3, z, 8, 0.5, 0.3, 0.5, 0.0);
         }
         // The crash (or the boom), loud a long way off; then the rubble settling.
         SoundEvent crash = switch (ammo) {
@@ -238,6 +273,31 @@ public final class SiegeImpact {
         t.putInt("ammo", ammo.ordinal());
         t.putInt("shot", shot.getId());
         for (ServerPlayer p : level.players()) if (p.distanceToSqr(x, y, z) < TELL * TELL) SiegeNetwork.tell(p, t);
+    }
+
+    static Vec3 at(double x, double y, double z) {
+        return new Vec3(x, y, z);
+    }
+
+    /**
+     * Chunks of what it struck knocked off and thrown back (short-lived falling blocks of the struck block's own kind, out
+     * of the air in front of the face: nothing is taken from the wall for them, and they leave nothing where they land).
+     */
+    static void chips(ServerLevel level, Vec3 at, BlockState st, Vec3 velocity, int n) {
+        if (n <= 0 || SiegeConfig.debris() <= 0 || !st.isSolidRender(level, BlockPos.containing(at)) && !st.canOcclude()) return;
+        var rnd = level.random;
+        Vec3 back = velocity.lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : velocity.normalize().scale(-1);
+        for (int i = 0; i < Math.min(n, SiegeConfig.debris()); i++) {
+            Vec3 p = at.add(back.scale(1.2 + rnd.nextDouble() * 0.6)).add(rnd.nextGaussian() * 0.6, 0.3 + rnd.nextDouble(), rnd.nextGaussian() * 0.6);
+            BlockPos bp = BlockPos.containing(p);
+            if (!level.getBlockState(bp).isAir()) continue;
+            FallingBlockEntity chunk = FallingBlockEntity.fall(level, bp, st);
+            chunk.disableDrop();
+            chunk.dropItem = false;
+            chunk.setDeltaMovement(back.x * (0.25 + rnd.nextDouble() * 0.35) + rnd.nextGaussian() * 0.12, 0.35 + rnd.nextDouble() * 0.4,
+                back.z * (0.25 + rnd.nextDouble() * 0.35) + rnd.nextGaussian() * 0.12);
+            chunk.hurtMarked = true;
+        }
     }
 
     /** Particles everybody within half a thousand blocks sees (forced past the game's usual short reach). */

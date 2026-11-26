@@ -73,7 +73,7 @@ public final class SiegeSpec {
         MANGONEL("Mangonel", 3, 140, 0.9, 0.6, 2.3, 0.8, 90,
             new Control("Elevation", "°", 25, 60, 1, 45),
             new Control("Torsion", "turns", 1, Ballistics.TORSION_MAX, 1, 8)),
-        BALLISTA("Ballista", 2, 80, 0.25, 1.0, 1.3, 1.3, 60,
+        BALLISTA("Ballista", 2, 80, 0.25, 1.0, 1.75, 1.75, 60,
             new Control("Elevation", "°", -2, 7, 0.25, 4),
             new Control("Draw", "clicks", 1, Ballistics.DRAW_MAX, 1, 3)),
         CANNON("Cannon", 3, 180, 0.35, 1.0, 0.95, 1.1, 120,

@@ -135,7 +135,12 @@ public final class SiegeCrews {
         boolean lost = false;
         for (Iterator<UUID> it = e.crew.iterator(); it.hasNext(); ) {
             UUID u = it.next();
-            if (level.getEntity(u) instanceof VillageFolkEntity f && f.isAlive() && f.distanceToSqr(e) < 48 * 48 && POSTS.containsKey(u)) continue;
+            if (level.getEntity(u) instanceof VillageFolkEntity f && f.isAlive() && f.distanceToSqr(e) < 48 * 48) {
+                // Back at its post after a restart (the posts are kept with the engine's crew list, not apart).
+                Post was = POSTS.get(u);
+                if (was == null) POSTS.put(u, new Post(e.getUUID(), 0));
+                if (was == null || was.engine.equals(e.getUUID())) continue;
+            }
             it.remove();
             POSTS.remove(u);
             lost = true;
@@ -175,9 +180,9 @@ public final class SiegeCrews {
     /** Where post {@code slot} stands round an engine of this kind (offsets right, forward of its middle, as it faces). */
     static double[] post(Engine k, int slot) {
         double[][] at = switch (k) {
-            case TREBUCHET -> new double[][]{ { -2.3, -1.6 }, { 2.3, -1.6 }, { 0.8, -4.2 }, { -2.6, 2.0 }, { 2.6, 2.0 }, { -1.0, -4.4 }, { 3.2, -3.0 }, { -3.2, -3.0 } };
+            case TREBUCHET -> new double[][]{ { -1.95, -2.45 }, { 1.95, -2.45 }, { 1.0, -5.2 }, { -2.9, 2.8 }, { 2.9, 2.8 }, { -1.0, -5.4 }, { 3.2, -3.4 }, { -3.2, -3.4 } };
             case MANGONEL -> new double[][]{ { -1.6, -1.3 }, { 1.6, -1.3 }, { 0.0, -2.4 }, { -1.8, 0.6 }, { 1.8, 0.6 }, { 0.8, -2.6 } };
-            case BALLISTA -> new double[][]{ { -1.0, -1.4 }, { 1.0, -1.4 }, { -1.4, 0.2 }, { 1.4, 0.2 } };
+            case BALLISTA -> new double[][]{ { -0.8, -2.0 }, { 0.8, -2.0 }, { -1.6, 0.3 }, { 1.6, 0.3 } };
             case CANNON -> new double[][]{ { 1.3, 0.9 }, { -1.3, -0.4 }, { 0.8, -1.9 }, { -1.3, 1.0 }, { 1.4, -1.2 }, { 0, -2.4 } };
             case RAM -> new double[][]{ { -1.25, 0.9 }, { 1.25, 0.9 }, { -1.25, -0.6 }, { 1.25, -0.6 }, { -1.25, -2.0 }, { 1.25, -2.0 }, { 0, -2.6 }, { 0, -3.4 } };
         };

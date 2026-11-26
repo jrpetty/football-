@@ -14,7 +14,7 @@ final class SiegeAnim {
     // ------------------------------------------------------------------ the trebuchet
 
     /** The arm's angle (degrees, the long arm from straight up, forward positive) wound down this far. */
-    static final float TREB_COCKED = -140.0F, TREB_RELEASE_AT = 11.0F;
+    static final float TREB_COCKED = -140.0F, TREB_RELEASE_AT = 15.0F;
 
     static float trebArmWound(float wind) {
         float w = Math.max(0, Math.min(1, wind));
@@ -29,7 +29,7 @@ final class SiegeAnim {
             float s = t / TREB_RELEASE_AT;
             return TREB_COCKED + (TREB_COCKED * -1 + 26.0F) * s * s;          // to +26° at the release
         }
-        float b = 3.0F;
+        float b = 4.0F;
         if (t < TREB_RELEASE_AT + b) {
             float s = (t - TREB_RELEASE_AT) / b;
             return 26.0F + 42.0F * (1 - (1 - s) * (1 - s));                   // on over the top, slowing
@@ -67,8 +67,8 @@ final class SiegeAnim {
 
     /** The frame's rock when the weight drops (degrees of pitch), and its hop. */
     static float trebFrameRock(float t) {
-        if (t < 8 || t > 40) return 0;
-        float c = t - 8;
+        if (t < 12 || t > 44) return 0;
+        float c = t - 12;
         return (float) (-2.2 * Math.sin(c * 0.55) * Math.exp(-c / 8.0));
     }
 

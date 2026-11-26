@@ -177,7 +177,7 @@ public class SiegeEngineRenderer extends EntityRenderer<SiegeEngineEntity> {
     private void trebuchet(SiegeEngineEntity e, float pt, PoseStack ps, VertexConsumer vc, int L, float build) {
         boolean firing = firing(e);
         float t = e.sinceFired(pt);
-        if (!firing && t < 72 && e.wind() < 0.01F) firing = true;               // its swing plays out after the server is done
+        if (!firing && t < 82 && e.wind() < 0.01F) firing = true;               // its swing plays out after the server is done
         float wind = wind(e, pt);
         float arm = firing ? SiegeAnim.trebArmFired(t) : SiegeAnim.trebArmWound(wind);
         float armBefore = firing ? SiegeAnim.trebArmFired(t - 2.5F) : SiegeAnim.trebArmWound(Math.max(0, wind - 0.01F));
@@ -276,24 +276,25 @@ public class SiegeEngineRenderer extends EntityRenderer<SiegeEngineEntity> {
             ps.translate(sx, sy, sz);
             ps.mulPose(Axis.XP.rotationDegrees(sway));
             for (int s = -1; s <= 1; s += 2) {
-                beam(ps, vc, chain, s * 0.42, 0, 0, s * 0.85, -1.05, -0.45, 0.1, L);
-                beam(ps, vc, chain, s * 0.42, 0, 0, s * 0.85, -1.05, 0.45, 0.1, L);
+                beam(ps, vc, chain, s * 0.42, 0, 0, s * 1.05, -1.05, -0.6, 0.11, L);
+                beam(ps, vc, chain, s * 0.42, 0, 0, s * 1.05, -1.05, 0.6, 0.11, L);
             }
-            double y0 = -2.75, y1 = -1.05;
-            b(ps, vc, spruceP, -1.05, y0, -0.8, 1.05, y0 + 0.12, 0.8, 0, L);
-            b(ps, vc, spruceP, -1.05, y0, -0.8, 1.05, y1, -0.68, 0, L);
-            b(ps, vc, spruceP, -1.05, y0, 0.68, 1.05, y1, 0.8, 0, L);
-            b(ps, vc, spruceP, -1.05, y0, -0.68, -0.93, y1, 0.68, 2, L);
-            b(ps, vc, spruceP, 0.93, y0, -0.68, 1.05, y1, 0.68, 2, L);
-            b(ps, vc, cobble, -0.93, y0 + 0.12, -0.68, 0.93, y1 - 0.12, 0.68, 1, L);
-            for (double[] lump : new double[][]{ { -0.5, -0.2 }, { 0.35, 0.3 }, { 0.1, -0.35 }, { -0.25, 0.4 } }) {
-                b(ps, vc, stone, lump[0] - 0.22, y1 - 0.15, lump[1] - 0.18, lump[0] + 0.22, y1 + 0.08, lump[1] + 0.18, 1, L);
+            double y0 = -3.15, y1 = -1.05, hx = 1.22, hz = 0.98;
+            b(ps, vc, spruceP, -hx, y0, -hz, hx, y0 + 0.14, hz, 0, L);
+            b(ps, vc, spruceP, -hx, y0, -hz, hx, y1, -hz + 0.14, 0, L);
+            b(ps, vc, spruceP, -hx, y0, hz - 0.14, hx, y1, hz, 0, L);
+            b(ps, vc, spruceP, -hx, y0, -hz + 0.14, -hx + 0.14, y1, hz - 0.14, 2, L);
+            b(ps, vc, spruceP, hx - 0.14, y0, -hz + 0.14, hx, y1, hz - 0.14, 2, L);
+            b(ps, vc, cobble, -hx + 0.14, y0 + 0.14, -hz + 0.14, hx - 0.14, y1 - 0.14, hz - 0.14, 1, L);
+            for (double[] lump : new double[][]{ { -0.6, -0.3 }, { 0.45, 0.35 }, { 0.15, -0.45 }, { -0.3, 0.45 }, { 0.75, -0.2 } }) {
+                b(ps, vc, stone, lump[0] - 0.24, y1 - 0.18, lump[1] - 0.2, lump[0] + 0.24, y1 + 0.1, lump[1] + 0.2, 1, L);
             }
-            for (double cx : new double[]{ -1.06, 1.0 }) {
-                for (double cz : new double[]{ -0.81, 0.75 }) b(ps, vc, iron, cx, y0 - 0.01, cz, cx + 0.06, y1 + 0.01, cz + 0.06, 1, L);
+            for (double cx : new double[]{ -hx - 0.01, hx - 0.05 }) {
+                for (double cz : new double[]{ -hz - 0.01, hz - 0.05 }) b(ps, vc, iron, cx, y0 - 0.01, cz, cx + 0.06, y1 + 0.01, cz + 0.06, 1, L);
             }
-            b(ps, vc, iron, -1.07, y1 - 0.25, -0.82, 1.07, y1 - 0.15, 0.82, 0, L);
-            b(ps, vc, iron, -1.07, y0 + 0.2, -0.82, 1.07, y0 + 0.3, 0.82, 0, L);
+            b(ps, vc, iron, -hx - 0.02, y1 - 0.28, -hz - 0.02, hx + 0.02, y1 - 0.17, hz + 0.02, 0, L);
+            b(ps, vc, iron, -hx - 0.02, y0 + 0.22, -hz - 0.02, hx + 0.02, y0 + 0.33, hz + 0.02, 0, L);
+            for (double cx : new double[]{ -0.6, 0.6 }) b(ps, vc, iron, cx - 0.04, y0 + 0.2, -hz - 0.03, cx + 0.04, y1, -hz - 0.01, 1, L);
             ps.popPose();
         }
         // The sling and its pouch, with the stone in it till it is let go.
@@ -433,6 +434,8 @@ public class SiegeEngineRenderer extends EntityRenderer<SiegeEngineEntity> {
         if (!firing && t < 14 && e.wind() < 0.01F) firing = true;
         float draw = SiegeAnim.ballDraw(wind(e, pt), firing, t);
         float thrum = SiegeAnim.ballThrum(firing, t);
+        ps.pushPose();
+        ps.scale(1.35F, 1.35F, 1.35F);                     // a great crossbow: half again a man's height
         // The tripod and its post.
         for (int i = 0; i < 3; i++) {
             double a = Math.toRadians(i * 120 + 180);
@@ -443,7 +446,10 @@ public class SiegeEngineRenderer extends EntityRenderer<SiegeEngineEntity> {
         b(ps, vc, iron, -0.17, 0.95, -0.17, 0.17, 1.12, 0.17, 1, L);
         b(ps, vc, oakP, -0.2, 1.08, -0.16, -0.12, 1.42, 0.16, 1, L);
         b(ps, vc, oakP, 0.12, 1.08, -0.16, 0.2, 1.42, 0.16, 1, L);
-        if (build < 0.4F) return;
+        if (build < 0.4F) {
+            ps.popPose();
+            return;
+        }
         ps.pushPose();
         ps.translate(0, 1.3, 0);
         ps.mulPose(Axis.XP.rotationDegrees((float) -e.controlA()));
@@ -499,7 +505,8 @@ public class SiegeEngineRenderer extends EntityRenderer<SiegeEngineEntity> {
             b(ps, vc, wool, -0.005, 0.1, z0 + 0.05, 0.005, 0.27, z0 + 0.3, 2, L);
         }
         ps.popPose();
-        pile(e, ps, vc, L, 1.1, -0.9);
+        ps.popPose();
+        pile(e, ps, vc, L, 1.5, -1.2);
     }
 
     // ------------------------------------------------------------------ the cannon
@@ -517,8 +524,8 @@ public class SiegeEngineRenderer extends EntityRenderer<SiegeEngineEntity> {
         float ram = SiegeAnim.rammer(wind);
         boolean ramming = ram > 0.001F && e.state() == SiegeEngineEntity.State.WINDING;
         if (!ramming) {
-            beam(ps, vc, strip, 0.98, 0, -0.35, 1.18, 1.55, -0.62, 0.05, L);
-            b(ps, vc, black, 1.1, 1.5, -0.68, 1.28, 1.72, -0.5, 1, L);
+            beam(ps, vc, strip, 0.98, 0, -0.35, 1.18, 1.55, -0.62, 0.045, L);
+            b(ps, vc, black, 1.12, 1.52, -0.66, 1.25, 1.75, -0.53, 1, L);
         }
         pile(e, ps, vc, L, -1.25, -1.0);
         ps.pushPose();

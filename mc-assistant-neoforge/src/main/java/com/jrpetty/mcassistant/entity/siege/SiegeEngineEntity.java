@@ -83,7 +83,7 @@ public class SiegeEngineEntity extends Entity {
     /** Ticks from the word to fire till the shot leaves it, by kind: the arm's swing, the string, the fuse. */
     public static int releaseDelay(Engine k) {
         return switch (k) {
-            case TREBUCHET -> 11;
+            case TREBUCHET -> 15;
             case MANGONEL -> 4;
             case BALLISTA -> 2;
             case CANNON -> 34;
@@ -94,7 +94,7 @@ public class SiegeEngineEntity extends Entity {
     /** Ticks its firing takes to play out (the arm settling, the smoke clearing) before the crew may wind again. */
     public static int settleTicks(Engine k) {
         return switch (k) {
-            case TREBUCHET -> 70;
+            case TREBUCHET -> 80;
             case MANGONEL -> 26;
             case BALLISTA -> 14;
             case CANNON -> 90;
@@ -140,6 +140,9 @@ public class SiegeEngineEntity extends Entity {
     String status = "";
     /** The players to send this shot's camera to (as they asked: "watch the shot"). */
     final List<UUID> watchers = new ArrayList<>();
+    /** Operator staging (SiegeStage): stand-in hands at it till this game time, for filming. */
+    int stagedHands;
+    long stagedUntil;
     /** Tests: no spread at all (the ballistics checked to the block). */
     boolean steadyForTests;
 
@@ -280,7 +283,7 @@ public class SiegeEngineEntity extends Entity {
         return switch (kind()) {
             case TREBUCHET -> EntityDimensions.scalable(4.2F, 7.5F);
             case MANGONEL -> EntityDimensions.scalable(2.6F, 2.6F);
-            case BALLISTA -> EntityDimensions.scalable(1.8F, 1.9F);
+            case BALLISTA -> EntityDimensions.scalable(2.4F, 2.5F);
             case CANNON -> EntityDimensions.scalable(1.8F, 1.4F);
             case RAM -> EntityDimensions.scalable(2.2F, 2.6F);
         };
