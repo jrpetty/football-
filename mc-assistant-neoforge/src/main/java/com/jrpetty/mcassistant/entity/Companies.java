@@ -58,7 +58,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * keep up, so the shape holds the whole way); fall back (the same, facing the enemy, stepping back); charge (at a run
  * at the nearest enemy company, or a place, each man at the nearest of theirs once close; the cavalry throw up dust);
  * volley (the archers draw together and loose a high arc at a place, over a wall if need be; Barrages); deploy (the
- * engineers to the siege works: SiegeWorks); fire at (the engineers' engines at a place: SiegeApi). A company with an
+ * engineers to the siege works: SiegeWorks); fire at (the engineers' engines at a place: SiegeEngineBridge). A company with an
  * order of its own is <b>commanded</b>: the battle's conductor (Battles) leaves its men to it, till it is told to rejoin
  * the line. Orders come from a player who leads the town (or one fighting in that company, or an operator) with the War
  * Banner (WarCommand), and from the army's own Captain by its character (WarCommand.captain): a reckless one charges,

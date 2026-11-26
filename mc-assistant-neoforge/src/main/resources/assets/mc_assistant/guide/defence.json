@@ -245,7 +245,7 @@
         "orders",
         "cavalry"
       ],
-      "answer": "An army in the field is told off into companies (shields, pikes, militia, archers, cavalry, engineers, medics), each under its own banner. The Captain orders them by its character; a town's leader gives orders with the War Banner.",
+      "answer": "An army fights in companies, each under its own banner: shields, pikes, militia, archers, cavalry, engineers and medics. Its Captain orders them; a town's leader can, with the War Banner.",
       "more": [
         "Each kind has its shape: the shields lock into a shield wall, the pikes form a square, the archers an open line, the cavalry a wedge. On the march they go in column, with scouts ahead and the supply wagon behind.",
         "A company keeps its shape on the move: its mark waits for stragglers. Archers draw together and loose together, high over a wall if need be; a company with shields up stops arrows.",
@@ -301,7 +301,7 @@
         "engines",
         "ram"
       ],
-      "answer": "An army before a town's wall builds siege works: a siege tower rolled up to the wall, scaling ladders, a mine under it, and engines where the world has them. The town is shut in and eats out of its stores; starving, it surrenders.",
+      "answer": "Before a wall an army builds a siege tower, scaling ladders and a mine, and shuts the town in. The town eats its stores, and surrenders when it starves.",
       "more": [
         "The tower is built out of bowshot and rolled up on its wheels; at the wall its drawbridge drops onto the battlements and the assault climbs its ladder and crosses.",
         "Ladders are swung up against the wall and climbed rung by rung. Sappers dig a gallery under the wall and fire it: a stretch of wall comes down in a breach.",
@@ -347,7 +347,7 @@
         "memorial",
         "war room"
       ],
-      "answer": "Near a battle or a siege a bar at the top of the screen shows both sides: their commanders, men standing, killed, wounded and taken, worth, morale and siege works, the objective and a ticker. Every war the town fights is written up on its Past wars page.",
+      "answer": "Near a battle or a siege, a bar at the top of the screen shows both armies, their losses and their morale. Every war a town fights is written up on its Past wars page.",
       "more": [
         "The War HUD key (N) switches the bar between full and slim; the client config (warHud) turns it off.",
         "Past wars (War Banner, or the town's books → Civic → War room): the town's totals, then each war's enemy, days, cause, outcome, terms, lives, money, land and battles; click one for its after-action report with a timeline, the battle map and casualties by company."

@@ -1,7 +1,6 @@
 package com.jrpetty.mcassistant.entity;
 
 import com.jrpetty.mcassistant.McAssistantMod;
-import com.jrpetty.mcassistant.entity.siege.SiegeApi;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -52,7 +51,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * rubble and a cloud of dust, the stones each side cracked: a breach. Every block of it written down (WarDamage) and put
  * back after the peace.
  *
- * <p><b>Engines and the ram.</b> Through the siege facade (SiegeApi): an engine deployed by the camp and crewed by the
+ * <p><b>Engines and the ram.</b> Through the siege work's facade (SiegeEngineBridge): an engine deployed by the camp and crewed by the
  * engineers, loosed at the wall or the gate on order; the ram at the gate. With no engines in the world, the old ram of
  * three logs (Battlefields.ram) stands in.
  *
@@ -223,7 +222,7 @@ public final class SiegeWorks {
     static void clear(ServerLevel level, Siege s) {
         if (s.tower != null) s.tower.dismantle(level);
         for (Ladder l : s.ladders) l.dismantle(level);
-        for (UUID e : s.engines) SiegeApi.get().strike(level, e);
+        for (UUID e : s.engines) SiegeEngineBridge.pickUp(level, e);
     }
 
     /**
@@ -274,15 +273,19 @@ public final class SiegeWorks {
         return out;
     }
 
-    /** The engines by the camp, if the world has them (SiegeApi), crewed by the engineers. */
+    /** The engines by the camp, if the world has them (the siege work's facade: SiegeEngineBridge): a trebuchet laid on the wall, the ram at the gate. */
     static void deployEngines(ServerLevel level, Siege s, Armies.Army a, BlockPos camp, BlockPos gate) {
-        SiegeApi api = SiegeApi.get();
+        if (!SiegeEngineBridge.available()) return;
         float yaw = Armies.yawTo(gate.getX() - camp.getX(), gate.getZ() - camp.getZ());
-        for (SiegeApi.Kind k : new SiegeApi.Kind[]{ SiegeApi.Kind.TREBUCHET, SiegeApi.Kind.RAM }) {
-            if (api.cannot(level, a.town, k) != null) continue;
-            BlockPos at = k.batters() ? gate.relative(s.gateOut, 2) : camp.relative(s.gateOut.getClockWise(), 6);
-            UUID id = api.deploy(level, a.town, k, at, yaw);
-            if (id != null) s.engines.add(id);
+        String key = com.jrpetty.mcassistant.village.Ledger.pair(s.attacker, s.defender);
+        for (SiegeEngineBridge.Kind k : new SiegeEngineBridge.Kind[]{ SiegeEngineBridge.Kind.TREBUCHET, SiegeEngineBridge.Kind.RAM }) {
+            if (!SiegeEngineBridge.canBuild(a.town, k)) continue;
+            BlockPos at = k == SiegeEngineBridge.Kind.RAM ? gate.relative(s.gateOut, 6) : camp.relative(s.gateOut.getClockWise(), 6);
+            UUID id = SiegeEngineBridge.deploy(level, a.town, k, at, yaw, key);
+            if (id == null) continue;
+            s.engines.add(id);
+            if (k == SiegeEngineBridge.Kind.RAM) SiegeEngineBridge.ram(level, id, gate);
+            else SiegeEngineBridge.fireAt(level, id, gate.above(2));
         }
     }
 
@@ -301,8 +304,11 @@ public final class SiegeWorks {
             if (f != null && !f.down()) hands.add(m);
         }
         if (c.order == Companies.Order.FIRE_AT) {
-            if (c.target != null && now % 100 < Companies.BEAT) for (UUID e : s.engines) SiegeApi.get().fire(level, e, c.target);
-            if (!s.engines.isEmpty() && now % 200 < Companies.BEAT) SiegeApi.get().crew(level, s.engines.get(0), hands);
+            if (c.target != null && c.lastVolley != c.orderedAt) {                 // laid on the new mark once, and crewed
+                c.lastVolley = c.orderedAt;
+                for (UUID e : s.engines) SiegeEngineBridge.fireAt(level, e, c.target);
+                if (!s.engines.isEmpty()) SiegeEngineBridge.crew(level, s.engines.get(0), hands);
+            }
             return;
         }
         int k = 0;
