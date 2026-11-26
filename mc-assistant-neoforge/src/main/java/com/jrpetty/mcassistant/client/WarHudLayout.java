@@ -14,7 +14,7 @@ public final class WarHudLayout {
     private WarHudLayout() {}
 
     public static final int MOST = 460, LEAST = 300, TOP = 2;
-    public static final int HEADER = 12, ROW = 11, ROWS = 5, TICKER = 11, PAD = 4, SLIM_H = 14, FACE = 20;
+    public static final int HEADER = 12, ROW = 11, ROWS = 6, TICKER = 11, PAD = 4, SLIM_H = 14, FACE = 20;
 
     /** The panel: {x, y, w, h}. */
     public static int[] panel(int screenW, int screenH, boolean slim) {

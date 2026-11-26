@@ -214,6 +214,156 @@
       "controls": ["Town's books → Civic → War"],
       "related": ["defence_war", "defence_outlaws"],
       "covers": []
+    },
+    {
+      "id": "defence_battles",
+      "title": "Battles: companies, formations and orders",
+      "icon": "mc_assistant:war_banner",
+      "kind": "what",
+      "q": [
+        "how do battles work",
+        "what are companies",
+        "shield wall",
+        "pike square",
+        "how do i give my army orders",
+        "why did my army run away",
+        "cavalry charge",
+        "archer volley",
+        "morale and routs",
+        "war banner orders"
+      ],
+      "kw": [
+        "company",
+        "companies",
+        "formation",
+        "shield wall",
+        "pike",
+        "volley",
+        "charge",
+        "rout",
+        "morale",
+        "orders",
+        "cavalry"
+      ],
+      "answer": "An army in the field is told off into companies (shields, pikes, militia, archers, cavalry, engineers, medics), each under its own banner. The Captain orders them by its character; a town's leader gives orders with the War Banner.",
+      "more": [
+        "Each kind has its shape: the shields lock into a shield wall, the pikes form a square, the archers an open line, the cavalry a wedge. On the march they go in column, with scouts ahead and the supply wagon behind.",
+        "A company keeps its shape on the move: its mark waits for stragglers. Archers draw together and loose together, high over a wall if need be; a company with shields up stops arrows.",
+        "Each company has its own morale. Losses, an enemy on its flank, arrows and a neighbour running shake it; past its breaking point it routs and runs for home. A reckless Captain's men stand longer; a timid one's go sooner.",
+        "A reckless Captain charges early, a cautious one holds and falls back, a cunning one sends the cavalry round the flank."
+      ],
+      "controls": [
+        "War Banner: use → the war screen",
+        "War Banner pointed: sneak + use → move there; use → volley (archers) or charge"
+      ],
+      "tips": [
+        "Join a company from the war screen to fight in its ranks and give it orders yourself.",
+        "The battle scale is capped in the config (battleScale)."
+      ],
+      "related": [
+        "defence_war",
+        "defence_sieges",
+        "defence_war_hud",
+        "items_war_banner"
+      ],
+      "covers": [
+        "screen:WarBannerScreen"
+      ]
+    },
+    {
+      "id": "defence_sieges",
+      "title": "Sieges: towers, ladders, mines and blockades",
+      "icon": "minecraft:ladder",
+      "kind": "what",
+      "q": [
+        "how do sieges work",
+        "siege tower",
+        "scaling ladders",
+        "sappers",
+        "mine under the wall",
+        "boiling oil",
+        "blockade",
+        "why is my town starving in the war",
+        "fire arrows burned my house",
+        "does the siege break my blocks"
+      ],
+      "kw": [
+        "siege",
+        "tower",
+        "ladder",
+        "sapper",
+        "mine",
+        "breach",
+        "oil",
+        "blockade",
+        "starve",
+        "fire arrows",
+        "engines",
+        "ram"
+      ],
+      "answer": "An army before a town's wall builds siege works: a siege tower rolled up to the wall, scaling ladders, a mine under it, and engines where the world has them. The town is shut in and eats out of its stores; starving, it surrenders.",
+      "more": [
+        "The tower is built out of bowshot and rolled up on its wheels; at the wall its drawbridge drops onto the battlements and the assault climbs its ladder and crosses.",
+        "Ladders are swung up against the wall and climbed rung by rung. Sappers dig a gallery under the wall and fire it: a stretch of wall comes down in a breach.",
+        "The defenders pour boiling oil from the murder holes over the gate, shoot from the crenels, and a strong garrison sallies out at the engineers.",
+        "Fire arrows set roofs alight; the town's fire brigade turns out. Every block a siege breaks is written down and put back after the peace."
+      ],
+      "controls": [
+        "Town's books → Civic → War room"
+      ],
+      "tips": [
+        "The config can turn siege damage off (siegeDamage), keep players' blocks and towns safe (siegeHitsPlayerLand, off by default), mark protected zones, and turn fire arrows off.",
+        "A blockaded town's food in days shows on the war HUD."
+      ],
+      "related": [
+        "defence_battles",
+        "defence_war",
+        "defence_war_hud"
+      ],
+      "covers": []
+    },
+    {
+      "id": "defence_war_hud",
+      "title": "The war HUD and the town's past wars",
+      "icon": "minecraft:red_banner",
+      "kind": "what",
+      "q": [
+        "what is the bar at the top of the screen in a battle",
+        "war hud",
+        "how do i hide the war hud",
+        "past wars",
+        "after-action report",
+        "how many died in the war",
+        "war record",
+        "war memorial"
+      ],
+      "kw": [
+        "hud",
+        "war hud",
+        "past wars",
+        "after-action",
+        "record",
+        "casualties",
+        "memorial",
+        "war room"
+      ],
+      "answer": "Near a battle or a siege a bar at the top of the screen shows both sides: their commanders, men standing, killed, wounded and taken, worth, morale and siege works, the objective and a ticker. Every war the town fights is written up on its Past wars page.",
+      "more": [
+        "The War HUD key (N) switches the bar between full and slim; the client config (warHud) turns it off.",
+        "Past wars (War Banner, or the town's books → Civic → War room): the town's totals, then each war's enemy, days, cause, outcome, terms, lives, money, land and battles; click one for its after-action report with a timeline, the battle map and casualties by company."
+      ],
+      "controls": [
+        "[N] War HUD: full or slim",
+        "Town's books → Civic → War room"
+      ],
+      "related": [
+        "defence_battles",
+        "defence_sieges",
+        "defence_war"
+      ],
+      "covers": [
+        "key:war_hud"
+      ]
     }
   ]
 }

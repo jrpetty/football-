@@ -255,8 +255,9 @@ public final class WarHud {
         g.pose().popPose();
         // Killed, wounded, taken; morale.
         int ky = y + 5 * row + 2;
-        String kwt = Math.round(SHOWN[i][1]) + " killed · " + Math.round(SHOWN[i][2]) + " wounded · " + Math.round(SHOWN[i][3]) + " taken";
         int mw = Math.min(70, w / 3);
+        String kwt = Math.round(SHOWN[i][1]) + " killed · " + Math.round(SHOWN[i][2]) + " wounded · " + Math.round(SHOWN[i][3]) + " taken";
+        if (font.width(kwt) > w - mw - 4) kwt = Math.round(SHOWN[i][1]) + " dead · " + Math.round(SHOWN[i][2]) + " hurt · " + Math.round(SHOWN[i][3]) + " held";
         String sp = s.getString("spirit");
         int kx = right ? x + mw + 4 : x;
         UiStyle.text(g, font, UiStyle.clip(font, kwt, w - mw - 4), kx, ky, w - mw - 4, FAINT);

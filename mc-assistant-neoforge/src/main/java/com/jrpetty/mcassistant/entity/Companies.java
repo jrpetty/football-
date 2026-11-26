@@ -338,6 +338,11 @@ public final class Companies {
         if (chief != null) PastWars.commander(a.town, a.enemy, chief.what(), style.words.split(":")[0]);
         for (Company c : out) standard(level, a, c);
         place(level, a, out);
+        Villages.Village home = Villages.get(a.town);
+        if (home != null && !out.isEmpty()) {
+            FeatHints.hint(level, a.town, home.centre(), "battle_companies", "The army is told off into companies, each under its banner. "
+                + "A War Banner (a gold ingot, a banner, a stick) gives them orders; the board's War room shows the field.");
+        }
         return out;
     }
 

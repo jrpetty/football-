@@ -378,6 +378,60 @@ public final class WarCommand {
         return t;
     }
 
+    /** The board's War room page for a town: its army's companies and its enemies' on the map, the news, its past wars. */
+    public static CompoundTag boardPage(ServerLevel level, Villages.Village v) {
+        CompoundTag t = new CompoundTag();
+        UUID town = v.id();
+        List<Companies.Company> cos = new ArrayList<>(Companies.of(town));
+        for (UUID e : Wars.enemies(town)) cos.addAll(Companies.of(e));
+        double cx = v.centre().getX(), cz = v.centre().getZ();
+        if (!cos.isEmpty()) {
+            double sx = 0, sz = 0;
+            for (Companies.Company c : cos) { sx += c.x; sz += c.z; }
+            cx = sx / cos.size();
+            cz = sz / cos.size();
+        }
+        int half = 48;
+        t.putInt("cx", (int) Math.floor(cx));
+        t.putInt("cz", (int) Math.floor(cz));
+        t.putInt("half", half);
+        t.put("ground", ground(level, (int) Math.floor(cx), (int) Math.floor(cz), half, 3));
+        t.putString("mine", town.toString());
+        t.putString("mineName", Villages.name(town));
+        ListTag list = new ListTag();
+        for (Companies.Company c : cos) {
+            CompoundTag k = new CompoundTag();
+            k.putString("id", c.id);
+            k.putString("name", c.name());
+            k.putString("kind", c.kind.name());
+            k.putString("mark", c.kind.mark);
+            k.putBoolean("ours", c.town.equals(town));
+            k.putDouble("x", c.x);
+            k.putDouble("z", c.z);
+            k.putDouble("fx", c.fx);
+            k.putDouble("fz", c.fz);
+            k.putDouble("gx", c.gx);
+            k.putDouble("gz", c.gz);
+            k.putInt("men", c.standing());
+            k.putInt("start", c.start);
+            k.putInt("morale", c.morale);
+            k.putString("spirit", c.spirit.name());
+            k.putString("order", c.order.words);
+            k.putString("shape", c.shape.words);
+            k.putString("by", c.orderedBy.startsWith("player:") ? c.orderedBy.substring(7) : c.commanded ? c.orderedBy : "the battle's line");
+            k.putInt("colour", colourOf(c.town));
+            list.add(k);
+        }
+        t.put("companies", list);
+        ListTag news = new ListTag();
+        for (News n : news(town)) news.add(StringTag.valueOf(n.text));
+        t.put("news", news);
+        t.putString("status", cos.isEmpty() ? "No army in the field. When the town musters, its companies show here, with the enemy's; the War Banner gives them orders."
+            : Villages.name(town) + "'s army in the field: " + Companies.of(town).size() + " companies. A War Banner gives them orders.");
+        t.put("past", PastWars.page(town));
+        return t;
+    }
+
     /** The town's colour (its army's field), as rgb. */
     static int colourOf(UUID town) {
         Heraldry.Design d = Heraldry.design(town);

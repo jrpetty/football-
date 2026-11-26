@@ -124,4 +124,31 @@ class ScreenFitTest {
             }
         }
     }
+
+    /** [battle] The war HUD at every GUI size: on the screen, clear of the hotbar, its two sides wide enough for their words, slim or full. */
+    @Test
+    void theWarHudFitsAtEveryScale() {
+        for (int[] size : ScreenFit.GUI_SIZES) {
+            for (boolean slim : new boolean[]{ false, true }) {
+                int[] p = WarHudLayout.panel(size[0], size[1], slim);
+                String where = (slim ? "slim" : "full") + " at " + size[0] + "x" + size[1];
+                assertTrue(p[0] >= 0 && p[0] + p[2] <= size[0], where + ": off the side");
+                assertTrue(p[1] >= 0 && p[1] + p[3] <= size[1] / 2, where + ": more than the top half");
+                assertTrue(p[1] + p[3] <= size[1] - ScreenFit.HOTBAR, where + ": on the hotbar");
+                if (slim) continue;
+                for (int side = 0; side < 2; side++) {
+                    int[] c = WarHudLayout.column(p, side);
+                    assertTrue(c[0] >= p[0] && c[0] + c[2] <= p[0] + p[2], where + ": side " + side + " outside the panel");
+                    // "12 killed · 30 wounded · 4 taken" beside a morale meter, and "Ashby's garrison" beside the crest.
+                    // (the short form, "12 dead · 30 hurt · 4 held", where the long one will not go)
+                    assertTrue(WarHudLayout.chars(c[2] - Math.min(70, c[2] / 3) - 4) >= 21, where + ": side " + side + " too narrow for its counts: " + c[2]);
+                    assertTrue(WarHudLayout.chars(c[2] - 19) >= 16, where + ": side " + side + " too narrow for its name");
+                }
+                int[] c0 = WarHudLayout.column(p, 0), c1 = WarHudLayout.column(p, 1);
+                assertFalse(c0[0] + c0[2] > c1[0], where + ": the sides overlap");
+                int[] t = WarHudLayout.ticker(p);
+                assertTrue(t[1] + t[3] <= p[1] + p[3], where + ": the ticker below the panel");
+            }
+        }
+    }
 }
