@@ -234,6 +234,7 @@ public final class Battles {
             }
             if (phase.ordinal() <= BattleModel.Phase.ADVANCE.ordinal()) life(level, now);
             if (phase.ordinal() < BattleModel.Phase.PURSUIT.ordinal()) for (int i = 0; i < 2; i++) crossbows(level, i, now);   // [war-bows]
+            Companies.battleBeat(level, this);                         // [battle] the companies' own orders, morale and banners
             switch (phase) {
                 case FORM -> form(level, in);
                 case PARLEY -> parley(level, in);
@@ -704,6 +705,7 @@ public final class Battles {
             for (Armies.Fighter f : them.fighters) if (!f.down() && f.role != BattleModel.Role.MEDIC) foes.add(f);
             for (Armies.Fighter f : side[i].fighters) {
                 if (f.down() || f.role == BattleModel.Role.MEDIC || f.role == BattleModel.Role.ARCHER || f.rank == Armies.Rank.BEARER) continue;
+                if (Companies.commanded(f.id)) continue;                     // [battle] its company has its own orders
                 if (f.role == BattleModel.Role.RESERVE && !reserveSent[i]) continue;
                 if (f.role == BattleModel.Role.RIDER && side[i].tactic == BattleModel.Tactic.CAVALRY && !reserveSent[i]) continue;
                 if (f.rank == Armies.Rank.CAPTAIN && side[i].count(BattleModel.Role.LINE) > 2) continue;
@@ -1023,7 +1025,7 @@ public final class Battles {
         /** [war-bows] Side i's bowmen draw for the coming volley (their bows bent, the pose that says a volley is coming). */
         void drawBows(ServerLevel level, int i) {
             for (Armies.Fighter f : side[i].fighters) {
-                if (f.role == BattleModel.Role.ARCHER && !f.crossbow && !f.down() && level.getEntity(f.id) instanceof VillageFolkEntity e) Armies.draw(e);
+                if (f.role == BattleModel.Role.ARCHER && !f.crossbow && !f.down() && !Companies.commanded(f.id) && level.getEntity(f.id) instanceof VillageFolkEntity e) Armies.draw(e);
             }
         }
 
@@ -1122,7 +1124,7 @@ public final class Battles {
             if (marks.isEmpty()) return;
             int shot = 0;
             for (Armies.Fighter f : side[i].fighters) {
-                if (f.role != BattleModel.Role.ARCHER || f.crossbow || f.down() || !(level.getEntity(f.id) instanceof VillageFolkEntity archer)) continue;
+                if (f.role != BattleModel.Role.ARCHER || f.crossbow || f.down() || Companies.commanded(f.id) || !(level.getEntity(f.id) instanceof VillageFolkEntity archer)) continue;
                 Armies.arm(archer, f);                                 // [war-bows] its bow in its hand to loose
                 Entity m = marks.get(level.getRandom().nextInt(marks.size()));
                 if (Armies.loose(level, archer, m.getX(), m.getY(), m.getZ(), 5.0F)) {
@@ -1405,6 +1407,7 @@ public final class Battles {
         Armies.Fighter captain = null, bearer = null, medic = null;
         for (Armies.Fighter f : a.fighters) {
             if (f.down() || f.order == Armies.Order.ENGAGE || f.order == Armies.Order.ROUT) continue;
+            if (Companies.commanded(f.id)) continue;                         // [battle] its company has its own orders
             if (f.rank == Armies.Rank.CAPTAIN) { captain = f; continue; }
             if (f.rank == Armies.Rank.BEARER) { bearer = f; continue; }
             switch (f.role) {
@@ -1786,6 +1789,7 @@ public final class Battles {
         // Each side has seen the other's army for itself: its reckoning of them is what it saw, not rumour.
         for (int i = 0; i < 2; i++) Intel.truth(level, b.side[i].town, b.side[1 - i].town, day, "seen on the field at " + c.name);
         veterans(level, c, b, day);
+        PastWars.battle(level, c, b);                                      // [battle] the war's record: its battles and their cost
         if (!b.assault && w >= 0 && c.ground.known()) {
             Villages.Village wv = Villages.get(b.side[w].town);
             if (wv != null) Battlefields.cairn(level, wv, c.ground, new String[]{ "The Battle of", c.ground.name(), "day " + day, names[0] + " v " + names[1] });
@@ -1827,6 +1831,7 @@ public final class Battles {
             ItemStack left = e.insertGiven(medal);
             if (!left.isEmpty()) TownWork.give(level, v, left);
         }
+        PastWars.hero(f.town, f.town.equals(c.a) ? c.b : c.a, f.name + " " + nick + " (" + c.name + ")");   // [battle]
         Villages.tell(f.town, day, f.name + " was honoured for " + c.name + " (" + f.downed + " of the enemy beaten down), and is called " + f.name + " " + nick);
         e.persona().remember(day, "the town calls me " + f.name + " " + nick + ", after " + c.name, 9);
     }

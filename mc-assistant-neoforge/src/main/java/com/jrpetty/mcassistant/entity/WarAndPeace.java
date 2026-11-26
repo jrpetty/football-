@@ -1827,6 +1827,7 @@ public final class WarAndPeace {
         if (!land.isEmpty()) text += "; " + land;
         if (!pows.isEmpty()) text += "; " + pows;                                                    // [war-after]
         text += "; peace until day " + (day + TREATY_DAYS);
+        PastWars.closed(level, a, d, day, terms, text, repaid, how);         // [battle] the war written up in both towns' war records
         Wars.end(a, d);
         Arms.peace(level, terms.share() >= 1 ? a : repaid > 0 ? d : null, terms.share() >= 1 ? d : a);   // [arms] a charge for the war won
         Identity.peace(terms.share() >= 1 ? a : repaid > 0 ? d : null, a, d, day);                     // [identity] a war won, a peace made

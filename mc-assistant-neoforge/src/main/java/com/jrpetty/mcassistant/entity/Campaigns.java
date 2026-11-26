@@ -467,6 +467,7 @@ public final class Campaigns {
                 + ", " + army.missileWords());
         }
         WarDress.dress(level, c);                                          // [war-polish] each side in a colour of its own, once
+        for (int i = 0; i < 2; i++) if (c.armies[i] != null) Companies.form(level, c.armies[i], i == 0 && (c.siegeAim || c.holdWalls));   // [battle] told off into companies
         if (c.armies[0] == null) {
             Villages.tell(c.a, day, "the muster came to nothing: nobody to march");
             stage(c, Stage.DONE, now, now);
@@ -800,11 +801,13 @@ public final class Campaigns {
         if (a == null || way.isEmpty()) return;
         List<Armies.Fighter> order = Battles.columnOrder(a);
         order.removeIf(f -> f.order == Armies.Order.CAPTIVE);                // the taken walk with those who took them
+        order = Companies.columnOrder(a, order);                             // [battle] company after company, each under its standard
         Armies.Army other = c.armies[1 - i];
         if (other != null) for (Armies.Fighter f : other.fighters) if (f.order == Armies.Order.CAPTIVE && !f.dead) order.add(f);
         int abreast = order.size() > 18 ? 3 : 2;
         for (int k = 0; k < order.size(); k++) {
             Armies.Fighter f = order.get(k);
+            if (f == null) continue;                                          // [battle] the gap between two companies
             int row = k / abreast, col = k % abreast;
             double back = c.along[i] - row * 2.0;
             BlockPos p = pointAlong(way, back);
@@ -814,6 +817,7 @@ public final class Campaigns {
             if (f.order == Armies.Order.YIELDED) { f.order = Armies.Order.PLACE; f.tended = false; }   // the wounded walk with the column
             f.place(level, p.getX() + 0.5 - h[1] * across, p.getZ() + 0.5 + h[0] * across, Armies.yawTo(h[0], h[1]));
         }
+        MarchTrain.lead(level, c, i, (order.size() + abreast - 1) / abreast * 2.0);   // [battle] the scouts out ahead, the supply carts behind
     }
 
     /** The banner its bearer carries (a copy of it), or null. */
@@ -853,6 +857,10 @@ public final class Campaigns {
     static void camping(ServerLevel level, Campaign c) {
         long now = level.getGameTime();
         for (int i = 0; i < 2; i++) if (c.armies[i] != null && (now / 20) % 15 == 0) Battles.sentries(level, c.armies[i], now);
+        if (c.stage == Stage.SIEGE_CAMP) {                                   // [battle] the siege works, and the town shut in
+            SiegeWorks.camp(level, c);
+            Blockades.start(level, c.a, c.b);
+        }
         if (now < c.nextAt) return;
         for (int i = 0; i < 2; i++) strike(level, c, i);
         if (c.stage == Stage.SIEGE_CAMP) {
@@ -877,7 +885,9 @@ public final class Campaigns {
     static void assault(ServerLevel level, Campaign c) {
         long now = level.getGameTime();
         Armies.Army at = c.armies[0], def = c.armies[1];
-        if (c.ram == null && c.gate != null) {
+        SiegeWorks.Siege works = SiegeWorks.of(c.a);                        // [battle] a breach, the tower or a ladder up: no need of a ram
+        boolean upTheWall = works != null && !SiegeWorks.climbs(works).isEmpty();
+        if (c.ram == null && c.gate != null && !upTheWall) {
             Random rng = new Random(seed(c.a, c.day + 99));
             boolean falls = BattleModel.gateFalls(at.power(), def == null ? 0 : def.power(), true, false, (int) WarStores.siegeDays(c.b), 3, rng);
             if (falls) {
@@ -907,6 +917,7 @@ public final class Campaigns {
         arm(level, a);
         BlockPos inside = c.gate == null ? v.centre() : c.gate.relative(c.gateOut.getOpposite(), 4);
         Battles.array(level, a, new double[]{ inside.getX() + 0.5, inside.getZ() + 0.5, c.gateOut.getStepX(), c.gateOut.getStepZ() }, 0.0);
+        Companies.form(level, a, false);                                       // [battle] the defenders told off into companies
         return a;
     }
 
@@ -1029,6 +1040,8 @@ public final class Campaigns {
 
     /** Everybody home: the camps struck, the ram taken apart, the bell stopped, the columns on the road home. */
     static void goHome(ServerLevel level, Campaign c, String why) {
+        SiegeWorks.end(level, c.a);                                           // [battle] the works struck, the props down
+        Blockades.lift(c.b);
         long now = level.getGameTime();
         for (int i = 0; i < 2; i++) {
             strike(level, c, i);

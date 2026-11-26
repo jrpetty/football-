@@ -252,6 +252,19 @@ public final class WarDress {
         return banner;
     }
 
+    /** [battle] Something lent for the battle (a company's banner on its pole) over whatever was in that slot: put back at undress. */
+    static ItemStack lendOver(HolderLookup.Provider reg, ItemStack lent, ItemStack under) {
+        CompoundTag memo = lentMemo();
+        if (!under.isEmpty()) memo.put(UNDER, under.save(reg));
+        mark(lent, memo);
+        return lent;
+    }
+
+    /** [battle] The army's colour as dressed (its surcoat's field): a company's banner is made in it. */
+    static DyeColor fieldOf(Armies.Army a) {
+        return a.surcoat.getOrDefault(DataComponents.BASE_COLOR, DyeColor.WHITE);
+    }
+
     /** The town's charges, to paint on a field of the army's colour (none for a town with no arms). */
     static BannerPatternLayers arms(ServerLevel level, UUID town, Tint tint, @Nullable Heraldry.Design d) {
         if (d == null) return BannerPatternLayers.EMPTY;

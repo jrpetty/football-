@@ -147,6 +147,11 @@ public final class Armies {
         int reload, loosed;
         /** [war-bows] Which of the crossbow company's two ranks it stands in: 0 the rank to shoot next, 1 the one reloading behind it. */
         int file;
+        /**
+         * [battle] Going up a siege ladder or a tower's ladder (SiegeWorks): its last few blocks to its place are steered by
+         * eye into the rungs (the game's own climbing, a mob pressed against a ladder goes up it), not by a path.
+         */
+        boolean climb;
 
         Fighter(UUID id, String name, UUID town, BattleModel.Role role) {
             this.id = id;
@@ -345,6 +350,8 @@ public final class Armies {
 
     /** Take this army's fighters out of the field: their own lives again, their clothes back as they were. */
     static void discharge(ServerLevel level, Army a) {
+        Companies.disband(level, a.town, false);                       // [battle] its companies stood down (their standards go with the dress)
+        MarchTrain.home(level, a.town);                                // [battle] the supply carts home, the scouts in
         WarDress.undress(level, a);                                    // [war-polish] its battle dress off, whatever ended it
         InventionArms.returnKit(level, a);                             // [tech-tree] the lent polearms back to the armoury
         for (Fighter f : a.fighters) {
@@ -373,6 +380,11 @@ public final class Armies {
         if (FIGHTERS.isEmpty() || !(e instanceof VillageFolkEntity)) return false;
         Fighter x = FIGHTERS.get(e.getUUID());
         return x != null && x.role == BattleModel.Role.ARCHER && !x.down();
+    }
+
+    /** [battle] Every fighter in the field (a live view: read, never changed). */
+    static java.util.Collection<Fighter> inField() {
+        return FIGHTERS.values();
     }
 
     /** Is any army in the field? */
@@ -1051,6 +1063,11 @@ public final class Armies {
     static void walk(VillageFolkEntity f, Fighter x, ServerLevel level) {
         if (!x.placed) return;
         double dx = x.tx - f.getX(), dz = x.tz - f.getZ(), d2 = dx * dx + dz * dz;
+        if (x.climb && d2 <= 20.0 && x.ty > f.getY() + 0.5) {                // [battle] up the ladder: pressed into the rungs, it climbs
+            if (!f.getNavigation().isDone()) f.getNavigation().stop();
+            f.getMoveControl().setWantedPosition(x.tx, x.ty, x.tz, 0.6);
+            return;
+        }
         if (d2 <= 0.3) {
             if (!f.getNavigation().isDone()) f.getNavigation().stop();
             face(f, x.yaw);
