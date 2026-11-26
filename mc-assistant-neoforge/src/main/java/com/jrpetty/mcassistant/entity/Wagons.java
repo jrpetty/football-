@@ -176,7 +176,7 @@ public final class Wagons {
 
     /** The wagons (and, for a town with none, its carriers on foot) take the economy's shipments (Shipments.Carrier). */
     public static void registerCarrier() {
-        Shipments.register(Wagons::carry);
+        Shipments.register((level, s) -> Voyages.carry(level, s) || Wagons.carry(level, s));   // [harbour] by sea between ports first
     }
 
     // ================================================================== the server's tick: the quiet ones, the upkeep

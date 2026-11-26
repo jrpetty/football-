@@ -242,6 +242,17 @@ public final class Makers {
                 "larder", "clothes_rack")) {
             declare(t, "the shop's workshop (the joiner at the bench)", PLAYERS, "Workshop.order");
         }
+        // [harbour] The ship's wheel, the furled sail, the anchor and the masthead: the shipwright makes them as a ship goes up on the
+        // slip (out of the stores' planks, wool and iron); the crane and the lighthouse lens the harbour's works set as the port grows.
+        // The workshop makes any of them to a player's order.
+        for (String t : List.of("ship_wheel", "furled_sail", "anchor", "masthead", "cargo_crane", "harbour_lamp")) {
+            declare(t, "the shop's workshop (the joiner at the bench)", PLAYERS, "Workshop.order");
+        }
+        for (String t : List.of("ship_wheel", "furled_sail", "anchor", "masthead")) {
+            declare(t, "the shipwright", "as a ship is built on the town's slip, piece by piece", "Shipyard.work");
+        }
+        declare("cargo_crane", "the harbour's works", "when the town builds its stone quay", "Port.works");
+        declare("harbour_lamp", "the harbour's works", "when the port becomes a deep-water port, in the lighthouse", "Port.open");
         declare("till", "the town's hands", "on each shop's and café's service counter, when the building is fitted out", "Tills.fitTill");
         for (String t : List.of("display_shelf", "display_case", "produce_crate", "price_board", "larder")) {
             declare(t, "the joiners, for a folk-run business", "when a business of the town's folk has coin to spare for its floor", "Fittings.furnish");

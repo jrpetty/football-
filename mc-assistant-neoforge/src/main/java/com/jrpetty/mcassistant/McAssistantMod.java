@@ -427,7 +427,8 @@ public final class McAssistantMod {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, AnimConfig.SPEC);   // [anim] how much of the folk's life is drawn
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, UiConfig.SPEC, "mc_assistant-ui-client.toml");
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, com.jrpetty.mcassistant.pa.PaConfig.SPEC, "mc_assistant-assistant-server.toml");   // [pa33]
-        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, JusticeConfig.SPEC, "mc_assistant-justice-server.toml");   // [wpe] the courts, the jail
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, JusticeConfig.SPEC, "mc_assistant-justice-server.toml");
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, com.jrpetty.mcassistant.entity.HarbourConfig.SPEC, "mc_assistant-harbour-server.toml");   // [harbour] ships moving, how many, the sea's risks   // [wpe] the courts, the jail
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, com.jrpetty.mcassistant.pa.PaClientConfig.SPEC, "mc_assistant-assistant-client.toml");   // [pa33] voice, HUD   // [ui] favourites' toasts and tracker
         ENTITY_TYPES.register(modBus);
         MENU_TYPES.register(modBus);
@@ -460,6 +461,7 @@ public final class McAssistantMod {
         com.jrpetty.mcassistant.item.AfterWarItems.register(modBus);   // [war-after] the Wanted Poster
         com.jrpetty.mcassistant.item.CoreItems.register(modBus);       // [wpb] the Business Core
         com.jrpetty.mcassistant.item.TillItems.register(modBus);       // [till] the till, the kiosk, the shop fittings
+        com.jrpetty.mcassistant.item.HarbourItems.register(modBus);    // [harbour] the ships' and the port's blocks, the ship under sail, the gulls
         modBus.addListener(this::onEntityAttributes);
         modBus.addListener(this::onBuildCreativeTabs);
         modBus.addListener(ChunkLoad::onRegisterControllers);

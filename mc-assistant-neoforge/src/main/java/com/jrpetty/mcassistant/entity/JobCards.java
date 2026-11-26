@@ -231,6 +231,28 @@ public final class JobCards {
                 "Put it on; take it off when it says READY.", "The makings come from the stores." },
             "Nothing: the kitchen's.", true, "The kitchen.", "Hot, on your feet. A quiet night is no fault of yours.", "The head cook",
             "Cooking.", "Head cook", "Kitchen manager");
+        // [harbour] The harbour's and the ships' work: the docks, a ship's company, the yard.
+        card("DOCKER", "Docker", ShiftRole.HAUL, "You work the cargo between the ships' holds and the warehouse on the quay.",
+            new String[]{ "Report to the crane on the wharf.", "Collect the lot the crane has set down.", "Roll it up to the warehouse's marked chest.",
+                "Back for the next lot." },
+            "Nothing: the crane and the casks are the harbour's.", true, "The wharf and the warehouse.", "Outdoors, by the water, in all weather.",
+            "The harbourmaster", "Hauling.", "Foreman docker", "Harbourmaster");
+        card("SAILOR", "Able seaman", ShiftRole.HAUL, "You stow and break out a ship's cargo, and keep her ropes and her decks.",
+            new String[]{ "Report aboard at her gangplank.", "Collect the lot from the warehouse.", "Stow it in her hold's marked chest.",
+                "Back for the next; she sails when the hold is stowed." },
+            "Nothing.", true, "Aboard a ship of the town's at her berth.", "On deck and below, in all weather; never aloft in a storm.",
+            "The ship's mate", "Hauling, and the sea.", "Bosun", "Ship's mate");
+        card("SHIPS_MATE", "Ship's mate", ShiftRole.HAUL, "You see a ship's cargo in and out and her hands at their work, the captain's right hand.",
+            new String[]{ "Report to the captain on the quarterdeck.", "Check each lot aboard against the manifest.", "Stow it where the card marks.",
+                "See the hatch covered before she sails." },
+            "Nothing.", true, "Aboard a ship of the town's.", "On deck, in all weather.", "The captain", "Hauling, and command.", "First mate", "Captain");
+        card("SHIPS_COOK", "Ship's cook", ShiftRole.COOK, "You feed a ship's company out of her galley.",
+            new String[]{ "Report to the galley under the forecastle.", "Cook what the card names out of her stores.", "Nothing burnt; nothing wasted." },
+            "The galley's.", true, "A ship's galley.", "Below decks, hot and cramped.", "The captain", "Cooking.", "Senior cook", "Purser");
+        card("SHIPWRIGHT", "Shipwright's hand", ShiftRole.BUILD, "You build the ships on the town's slip, frame by frame and plank by plank.",
+            new String[]{ "Report to the shipwright's shed at the head of the slip.", "Lay the marked piece of her (a frame, a plank, a deck beam).",
+                "Each piece true to her lines; the yard pays by the piece." },
+            "The yard's.", true, "The slip.", "Outdoors, at height.", "The master shipwright", "Building.", "Master shipwright", "Yard master");
         card("WAITER", "Waiter", ShiftRole.WAITER, "You carry each plate from the pass to its table.",
             new String[]{ "Arrive at the dining room at opening.", "Pick up the plate on the pass.", "Set it down at its table.",
                 "The wrong table is a mistake." },

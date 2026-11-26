@@ -304,6 +304,13 @@ public final class TownJobs {
 
     // ------------------------------------------------------------------ who
 
+    /** [harbour] The hand at these works now, if there is one (the docker with his cask on his shoulder). */
+    @Nullable
+    static VillageFolkEntity crewOf(ServerLevel level, Villages.Village v, String works) {
+        Crew c = CREW.get(v.id() + "/" + works);
+        return c == null ? null : live(level, c.folk);
+    }
+
     @Nullable
     private static VillageFolkEntity live(ServerLevel level, UUID u) {
         return level.getEntity(u) instanceof VillageFolkEntity f && f.isAlive() ? f : null;

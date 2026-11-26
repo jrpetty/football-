@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "L": {
+      "tag": "minecraft:logs"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "S": {
+      "item": "minecraft:smooth_stone"
+    }
+  },
+  "pattern": [
+    "LLI",
+    " LS",
+    "SSS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "mc_assistant:cargo_crane"
+  }
+}
