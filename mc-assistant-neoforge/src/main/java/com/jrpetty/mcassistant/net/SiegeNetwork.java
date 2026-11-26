@@ -69,6 +69,7 @@ public final class SiegeNetwork {
 
     /** To one player. */
     public static void tell(ServerPlayer p, CompoundTag data) {
+        if (p.connection == null || !p.connection.hasChannel(ToClient.TYPE)) return;   // off line, a stand-in, or a client without the mod
         PacketDistributor.sendToPlayer(p, new ToClient(data));
     }
 

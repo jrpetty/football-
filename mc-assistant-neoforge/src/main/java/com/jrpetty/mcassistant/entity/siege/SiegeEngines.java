@@ -404,6 +404,14 @@ public final class SiegeEngines {
     /** A player lends a hand at winding (or a folk crew is set to it): winding begins. Why not, or null. */
     @Nullable
     static String wind(ServerLevel level, SiegeEngineEntity e, @Nullable ServerPlayer p) {
+        if (e.kind() == Engine.RAM) {
+            // A ram is not wound: a hand at it pushes and swings it (on a gate it is set on).
+            if (e.state() == SiegeEngineEntity.State.BUILDING) return "it is still being put together";
+            if (p != null) e.players.put(p.getUUID(), level.getGameTime());
+            if (e.state() == SiegeEngineEntity.State.IDLE) e.setState(SiegeEngineEntity.State.READY);
+            if (e.gate == null) e.status = "A hand on the ram: set it on a gate to push it there.";
+            return null;
+        }
         String no = whyNotWind(e);
         if (no != null) return no;
         if (p != null) e.players.put(p.getUUID(), level.getGameTime());
@@ -998,6 +1006,47 @@ public final class SiegeEngines {
             default -> k.title + ": put shot on its pile (use the shot on it), then use it to aim. Wind, load, fire. The arc shows where it lands.";
         };
         p.displayClientMessage(Component.literal(text).withStyle(ChatFormatting.YELLOW), false);
+    }
+
+    // ------------------------------------------------------------------ tests
+
+    /** Tests: wound and loaded with this shot, now. */
+    public static void readyForTests(SiegeEngineEntity e, Ammo a) {
+        e.setBuild(1.0F);
+        e.setWind(1.0F);
+        e.setLoaded(a);
+        e.setState(SiegeEngineEntity.State.READY);
+    }
+
+    /** Tests: no spread and no wind on its shots, and its body turned to its bearing at once. */
+    public static void steadyForTests(SiegeEngineEntity e) {
+        e.steadyForTests = true;
+        e.setYRot(e.aimYaw());
+        e.yRotO = e.aimYaw();
+    }
+
+    /** Tests: let it go now (as the screen's Fire). Why not, or null. */
+    @Nullable
+    public static String fireForTests(SiegeEngineEntity e) {
+        return fire((ServerLevel) e.level(), e, null);
+    }
+
+    /** Tests: a shot thrown from here at this velocity, as though by this engine kind of this side. */
+    public static SiegeShot shootForTests(ServerLevel level, Engine kind, Ammo a, Vec3 from, Vec3 velocity, @Nullable UUID town, @Nullable UUID player) {
+        SiegeShot shot = new SiegeShot(SiegeRegistry.SHOT.get(), level);
+        shot.setAmmo(a);
+        shot.engine = kind;
+        shot.town = town;
+        shot.player = player;
+        shot.setPos(from.x, from.y, from.z);
+        shot.launch(velocity);
+        level.addFreshEntity(shot);
+        return shot;
+    }
+
+    /** The last impacts (newest last). */
+    public static List<SiegeImpact.Impact> lastImpacts() {
+        return List.copyOf(LAST);
     }
 
     // ------------------------------------------------------------------ looking them up
