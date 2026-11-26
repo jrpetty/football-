@@ -1430,7 +1430,8 @@ public final class Crime extends SavedData {
             .then(Commands.literal("try").requires(src -> src.hasPermission(2))
                 .executes(ctx -> say(ctx, v -> String.join("\n", CrimeStage.court(ctx.getSource().getLevel(), v)))))
             .then(Commands.literal("stocks").requires(src -> src.hasPermission(2))
-                .executes(ctx -> say(ctx, v -> String.join("\n", CrimeStage.stocks(ctx.getSource().getLevel(), v)))));
+                .executes(ctx -> say(ctx, v -> String.join("\n", CrimeStage.stocks(ctx.getSource().getLevel(), v)))))
+            .then(Detective.stageCommand());                                // [detective] operators only: a crime staged for the camera
     }
 
     /** The casebook in lines: the month, what keeps crime down, and each case. */

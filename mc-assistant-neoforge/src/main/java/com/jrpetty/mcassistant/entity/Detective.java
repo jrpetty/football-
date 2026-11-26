@@ -345,6 +345,67 @@ public final class Detective extends SavedData {
         pages.put("body", new Bodies.Page());
     }
 
+    // ------------------------------------------------------------------ the operators' stage
+
+    /**
+     * Operators only, for the camera (never a player's way in): {@code /village crime mystery <kind> [now] [profile]}. The
+     * least honest grown folk near the operator plans the crime and goes to do it (or, with "now", does it where it
+     * stands), on a fitting victim; the evidence profile may be named (single, medium, obvious, subtle).
+     */
+    public static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> stageCommand() {
+        com.mojang.brigadier.suggestion.SuggestionProvider<net.minecraft.commands.CommandSourceStack> kinds = (ctx, b) -> {
+            for (Mystery.Kind k : Mystery.Kind.values()) b.suggest(k.name().toLowerCase(java.util.Locale.ROOT));
+            return b.buildFuture();
+        };
+        var kind = net.minecraft.commands.Commands.argument("kind", com.mojang.brigadier.arguments.StringArgumentType.word()).suggests(kinds)
+            .executes(ctx -> stage(ctx, false, ""))
+            .then(net.minecraft.commands.Commands.literal("now").executes(ctx -> stage(ctx, true, ""))
+                .then(net.minecraft.commands.Commands.argument("profile", com.mojang.brigadier.arguments.StringArgumentType.word())
+                    .executes(ctx -> stage(ctx, true, com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "profile")))));
+        return net.minecraft.commands.Commands.literal("mystery").requires(src -> src.hasPermission(2)).then(kind);
+    }
+
+    private static int stage(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx, boolean now, String profile) {
+        var src = ctx.getSource();
+        ServerLevel level = src.getLevel();
+        net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(src.getPosition());
+        Villages.Village v = Villages.nearest(level, at, 128);
+        Mystery.Kind kind;
+        try { kind = Mystery.Kind.valueOf(com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "kind").toUpperCase(java.util.Locale.ROOT)); }
+        catch (IllegalArgumentException e) { src.sendFailure(Component.literal("No such crime.")); return 0; }
+        if (v == null) { src.sendFailure(Component.literal("No town near here.")); return 0; }
+        VillageFolkEntity culprit = null, victim = null;
+        long day = level.getDayTime() / 24000L;
+        for (AssistantEntity a : Villages.folkOf(v.id())) {
+            if (!(a instanceof VillageFolkEntity f) || f.distanceToSqr(src.getPosition()) > 64 * 64 || !Mischief.eligible(f, day)) continue;
+            if (culprit == null || Mischief.honesty(f) < Mischief.honesty(culprit)) culprit = f;
+        }
+        if (culprit == null) { src.sendFailure(Component.literal("Nobody near enough could be tempted.")); return 0; }
+        for (AssistantEntity a : Villages.folkOf(v.id())) {
+            if (!(a instanceof VillageFolkEntity f) || f == culprit || f.isBaby() || !f.isAlive()) continue;
+            if (victim == null || f.distanceToSqr(culprit) < victim.distanceToSqr(culprit)) victim = f;
+        }
+        if (!profile.isEmpty()) {
+            try { Breadcrumbs.PROFILE_FOR_TESTS = com.jrpetty.mcassistant.detective.EvidencePlan.Profile.valueOf(profile.toUpperCase(java.util.Locale.ROOT)); }
+            catch (IllegalArgumentException ignored) { }
+        }
+        String said;
+        try {
+            if (now) {
+                Mystery m = Misdeeds.commitNow(level, culprit, kind, kind == Mystery.Kind.SHOPLIFTING || kind == Mystery.Kind.VANDALISM ? null : victim, null);
+                said = m == null ? "It couldn't be done here." : "DETECTIVE case " + m.id + ": " + m.title() + " (" + m.profile + ", " + m.clues.size()
+                    + " clues) by " + m.culpritName() + ".";
+            } else {
+                boolean ok = Misdeeds.plan(level, v, culprit, kind, kind == Mystery.Kind.SHOPLIFTING || kind == Mystery.Kind.VANDALISM ? null : victim, true);
+                said = ok ? "DETECTIVE " + culprit.displayNameCap() + " means to do " + kind.word + ", and is on the way." : "Nothing of that kind to be had here.";
+            }
+        } finally {
+            if (now) Breadcrumbs.PROFILE_FOR_TESTS = null;
+        }
+        src.sendSuccess(() -> Component.literal(said), false);
+        return 1;
+    }
+
     // ------------------------------------------------------------------ the round
 
     @SubscribeEvent

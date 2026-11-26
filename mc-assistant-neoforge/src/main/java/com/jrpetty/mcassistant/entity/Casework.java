@@ -251,6 +251,14 @@ final class Casework {
         if (game < m.watchNext) return;
         long step = Math.max(400, DetectiveConfig.watchDays() * 24000L / Math.max(4, m.clues.size() + 3));
         m.watchNext = game + pause(step);
+        // A suspect a player named that the evidence doesn't hold: the watch lets it drop and works on.
+        if (m.status == Mystery.Status.SUSPECT && m.accused != null && !m.guilty(m.accused) && WatchHouse.custodyOf(m.accused) == null) {
+            Detective.note(m, g, "Nothing to hold " + m.accusedName + " on. Working on.", true);
+            m.accused = null;
+            m.accusedName = "";
+            m.status = Mystery.Status.OPEN;
+            return;
+        }
         // The next clue not yet found: off to it.
         for (Mystery.Clue c : m.clues) {
             if (c.found) continue;
