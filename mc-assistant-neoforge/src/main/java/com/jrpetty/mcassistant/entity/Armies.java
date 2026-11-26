@@ -1063,7 +1063,7 @@ public final class Armies {
     static void walk(VillageFolkEntity f, Fighter x, ServerLevel level) {
         if (!x.placed) return;
         double dx = x.tx - f.getX(), dz = x.tz - f.getZ(), d2 = dx * dx + dz * dz;
-        if (x.climb && d2 <= 20.0 && x.ty > f.getY() + 0.5) {                // [battle] up the ladder: pressed into the rungs, it climbs
+        if (x.climb && d2 <= 81.0 && x.ty > f.getY() + 0.5) {                // [battle] up the ladder: pressed into the rungs, it climbs
             if (!f.getNavigation().isDone()) f.getNavigation().stop();
             f.getMoveControl().setWantedPosition(x.tx, x.ty, x.tz, 0.6);
             return;
@@ -1090,7 +1090,8 @@ public final class Armies {
                 if (!f.getNavigation().isDone()) f.getNavigation().stop();
                 return;
             }
-            if (level.getNearestPlayer(f, 48.0) == null && level.getNearestPlayer(x.tx, x.ty, x.tz, 48.0, false) == null) {
+            if (level.getNearestPlayer(f, 48.0) == null && level.getNearestPlayer(x.tx, x.ty, x.tz, 48.0, false) == null
+                && Blink.mayJumpTo(f, x.tx, x.tz, "a fighter caught up with its army")) {   // [battle] never in a watcher's sight
                 f.getNavigation().stop();
                 Riding.carry(f, x.tx, x.ty, x.tz);                     // its horse and all, if it rides
                 return;
@@ -1118,7 +1119,7 @@ public final class Armies {
         x.stuckBest = Double.MAX_VALUE;
         BlockPos to = BlockPos.containing(x.tx, x.ty, x.tz);
         if (!level.isPositionEntityTicking(to) || level.getNearestPlayer(f, 32.0) != null
-            || level.getNearestPlayer(x.tx, x.ty, x.tz, 32.0, false) != null) return;
+            || level.getNearestPlayer(x.tx, x.ty, x.tz, 32.0, false) != null || !Blink.mayJumpTo(f, x.tx, x.tz, "a fighter unstuck")) return;   // [battle]
         f.getNavigation().stop();
         Riding.carry(f, x.tx, x.ty, x.tz);                     // its horse and all, if it rides
     }

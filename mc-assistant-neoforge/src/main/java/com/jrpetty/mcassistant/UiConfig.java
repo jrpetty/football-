@@ -19,6 +19,8 @@ public final class UiConfig {
     public static final ModConfigSpec.BooleanValue FINANCE_WEEKLY;
     public static final ModConfigSpec.BooleanValue FINANCE_BILLS;
     public static final ModConfigSpec.BooleanValue FINANCE_INVENTORY_BUTTON;
+    // [battle] The war HUD over a battle or a siege near you.
+    public static final ModConfigSpec.BooleanValue WAR_HUD, WAR_HUD_SLIM;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -37,6 +39,12 @@ public final class UiConfig {
             .define("billAlerts", true);
         FINANCE_INVENTORY_BUTTON = b.comment("A small coin button beside the inventory screen that opens Your finances.")
             .define("inventoryButton", true);
+        b.pop();
+        b.push("war");                                                                        // [battle]
+        WAR_HUD = b.comment("The war HUD: both armies, their losses, morale and worth, at the top of the screen near a battle or a siege.")
+            .define("warHud", true);
+        WAR_HUD_SLIM = b.comment("Show the war HUD as one slim bar (the War HUD key switches it).")
+            .define("warHudSlim", false);
         b.pop();
         SPEC = b.build();
     }
@@ -60,6 +68,19 @@ public final class UiConfig {
 
     public static void setPinned(String id) {
         try { PINNED.set(id == null ? "" : id); SPEC.save(); } catch (RuntimeException ignored) { }
+    }
+
+    /** [battle] */
+    public static boolean warHud() {
+        try { return WAR_HUD.get(); } catch (RuntimeException e) { return true; }
+    }
+
+    public static boolean warHudSlim() {
+        try { return WAR_HUD_SLIM.get(); } catch (RuntimeException e) { return false; }
+    }
+
+    public static void setWarHudSlim(boolean on) {
+        try { WAR_HUD_SLIM.set(on); SPEC.save(); } catch (RuntimeException ignored) { }
     }
 
     /** [purse20] */

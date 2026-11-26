@@ -197,6 +197,8 @@ public final class Companies {
         public int volleys() { return volleys; }
         public int lost() { return lost; }
         public int start() { return start; }
+        /** Its next volleys lit, or not (the War Banner's fire box). */
+        public void fireArrows(boolean on) { fireArrows = on; }
 
         /** "Ashby's archers (2)". */
         public String name() {
@@ -232,6 +234,7 @@ public final class Companies {
     public static void resetForTests() {
         FORMED.clear();
         OF.clear();
+        watchForTests = null;
     }
 
     /** The town's companies in the field (empty with none). */
@@ -331,8 +334,8 @@ public final class Companies {
             if (weakest != null) weakest.reserve = true;
         }
         FORMED.put(a.town, out);
-        Armies.Fighter cap = a.officer(Armies.Rank.CAPTAIN);
-        if (cap != null) PastWars.commander(a.town, a.enemy, cap.what(), style.words.split(":")[0]);
+        Armies.Fighter chief = a.officer(Armies.Rank.CAPTAIN);
+        if (chief != null) PastWars.commander(a.town, a.enemy, chief.what(), style.words.split(":")[0]);
         for (Company c : out) standard(level, a, c);
         place(level, a, out);
         return out;
@@ -651,8 +654,16 @@ public final class Companies {
         }
     }
 
+    @Nullable static Boolean watchForTests;
+
+    /** Tests: every company watched (true: beaten twice a second), or as the players are (null). */
+    public static void watchForTests(@Nullable Boolean on) {
+        watchForTests = on;
+    }
+
     /** Is anybody near enough to see this company? */
     static boolean watched(ServerLevel level, Company c) {
+        if (watchForTests != null) return watchForTests;
         return level.getNearestPlayer(c.x, level.getSeaLevel(), c.z, com.jrpetty.mcassistant.AssistantConfig.battleView(), false) != null
             || level.getNearestPlayer(c.x, 100, c.z, com.jrpetty.mcassistant.AssistantConfig.battleView(), false) != null;
     }
@@ -670,6 +681,7 @@ public final class Companies {
             follow(level, c);                                                    // the conductor (or the march) has its men
             return;
         }
+        if (SiegeWorks.climbing(c)) return;                                      // going up the works: the climb has its men
         double scale = dt / (double) BEAT;
         switch (c.order) {
             case MOVE -> {
@@ -925,9 +937,12 @@ public final class Companies {
 
     /** The routed run for home, flat out, away from the enemy. */
     static void run(ServerLevel level, Company c) {
+        // Away from the enemy (its nearest company), else for home, else back the way it faced.
         Villages.Village home = Villages.get(c.town);
+        Company foe = nearestEnemy(c);
         double hx, hz;
-        if (home != null) { hx = home.centre().getX() + 0.5; hz = home.centre().getZ() + 0.5; }
+        if (foe != null) { hx = c.x + (c.x - foe.x); hz = c.z + (c.z - foe.z); }
+        else if (home != null && home.centre().distToCenterSqr(c.x, home.centre().getY(), c.z) > 30 * 30) { hx = home.centre().getX() + 0.5; hz = home.centre().getZ() + 0.5; }
         else { hx = c.x - c.fx * 60; hz = c.z - c.fz * 60; }
         double dx = hx - c.x, dz = hz - c.z, d = Math.max(1, Math.sqrt(dx * dx + dz * dz));
         double ux = dx / d, uz = dz / d;
@@ -936,7 +951,7 @@ public final class Companies {
             Armies.Fighter f = Armies.fighter(m);
             if (f == null || f.down() || !(level.getEntity(m) instanceof VillageFolkEntity e)) continue;
             f.order = Armies.Order.ROUT;
-            double lead = Math.min(40, d);
+            double lead = 30;
             f.place(level, e.getX() + ux * lead + ((k % 3) - 1) * 1.5, e.getZ() + uz * lead + ((k / 3) % 3 - 1) * 1.5, Armies.yawTo(ux, uz));
             f.speed = 1.3;
             k++;
@@ -1103,6 +1118,19 @@ public final class Companies {
     /** Tests: form the companies of a town's army in the field. */
     public static List<Company> formForTests(ServerLevel level, Armies.Army a, boolean siege) {
         return form(level, a, siege);
+    }
+
+    /** Tests: so many of the company beaten down (they yield). */
+    public static int woundForTests(ServerLevel level, Company c, int n) {
+        int done = 0;
+        for (UUID m : c.men) {
+            if (done >= n) break;
+            Armies.Fighter f = Armies.fighter(m);
+            if (f == null || f.down() || m.equals(c.leader) || !(level.getEntity(m) instanceof VillageFolkEntity e)) continue;
+            Armies.yieldNow(e, f, null);
+            done++;
+        }
+        return done;
     }
 
     /** Tests: put a company's mark here, facing that way. */

@@ -1734,6 +1734,11 @@ public final class Campaigns {
     }
 
     /** Tests and pictures: the campaign's next stage now (a march at its end first). */
+    /** [battle] Tests: the campaign held where it is (its stage waits, as a staged one does), or let go. */
+    public static void holdForTests(Campaign c, boolean hold) {
+        c.staged = hold ? 0 : -1;
+    }
+
     public static void nextForTests(ServerLevel level, Campaign c) {
         c.nextAt = 0;
         second(level, c);

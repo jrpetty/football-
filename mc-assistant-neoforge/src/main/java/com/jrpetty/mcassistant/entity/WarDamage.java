@@ -107,9 +107,11 @@ public final class WarDamage {
             if (!level.isLoaded(p)) continue;
             BlockState was = m.get(k), now = level.getBlockState(p);
             if (now.equals(was)) { m.remove(k); continue; }
-            if (!was.isAir()) {
+            // Stone and earth are the breach's own rubble gathered back up; anything else is paid for out of the stores.
+            boolean rubble = was.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE) || was.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_SHOVEL);
+            if (!was.isAir() && !rubble) {
                 String short_ = Rebuilding.pay(level, v, was);
-                if (short_ != null && !(was.is(net.minecraft.tags.BlockTags.DIRT) || was.is(net.minecraft.world.level.block.Blocks.STONE))) {
+                if (short_ != null) {
                     Ledger.note(v.id(), "war.damage.waits", short_);
                     continue;
                 }

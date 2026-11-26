@@ -108,7 +108,7 @@ public final class MarchTrain {
         }
         if (pool.size() < 2) {
             for (Companies.Company co : Companies.of(a.town)) {
-                if (co.kind != Companies.Kind.MILITIA) continue;
+                if (co.kind != Companies.Kind.MILITIA && co.kind != Companies.Kind.SHIELDS && co.kind != Companies.Kind.PIKES) continue;
                 for (UUID m : co.men) if (!m.equals(co.bearer) && !m.equals(co.leader) && Armies.fighter(m) != null) pool.add(Armies.fighter(m));
             }
         }

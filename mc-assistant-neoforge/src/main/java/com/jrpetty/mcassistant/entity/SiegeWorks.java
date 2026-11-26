@@ -188,6 +188,7 @@ public final class SiegeWorks {
     public static void resetForTests(ServerLevel level) {
         for (Siege s : SIEGES.values()) clear(level, s);
         SIEGES.clear();
+        CLIMBERS.clear();
     }
 
     /** The siege this town is laying (as the attacker), or null. */
@@ -288,7 +289,7 @@ public final class SiegeWorks {
     /** An engineer company's beat on DEPLOY (or FIRE_AT): the works in hand, the nearest first. */
     static void companyBeat(ServerLevel level, Companies.Company c, long now) {
         Siege s = SIEGES.get(c.town);
-        if (s == null) {
+        if (s == null || c.kind != Companies.Kind.ENGINEERS) {
             c.order = Companies.Order.HOLD;
             return;
         }
@@ -369,10 +370,11 @@ public final class SiegeWorks {
     static void climbers(ServerLevel level) {
         for (Map.Entry<UUID, Climb> e : CLIMBERS.entrySet()) {
             Armies.Fighter f = Armies.fighter(e.getKey());
-            if (f == null || f.down() || !(level.getEntity(e.getKey()) instanceof VillageFolkEntity g)) {
+            if (f == null || f.down()) {
                 CLIMBERS.remove(e.getKey());
                 continue;
             }
+            if (!(level.getEntity(e.getKey()) instanceof VillageFolkEntity g)) continue;   // in another level, or its ground asleep
             Climb c = e.getValue();
             BlockPos foot = c.foot, top = c.top;
             double fx = foot.getX() + 0.5 - g.getX(), fz = foot.getZ() + 0.5 - g.getZ();
@@ -407,6 +409,13 @@ public final class SiegeWorks {
             f.placed = true;
             if (g.onClimbable() && level.getGameTime() % 8 == 0) level.playSound(null, g.blockPosition(), SoundEvents.LADDER_STEP, SoundSource.NEUTRAL, 0.6F, 1.0F);
         }
+    }
+
+    /** Is any of this company on its way up the works (the climb, not its company, places it)? */
+    static boolean climbing(Companies.Company c) {
+        if (CLIMBERS.isEmpty()) return false;
+        for (UUID m : c.men) if (CLIMBERS.containsKey(m)) return true;
+        return false;
     }
 
     /** How many of this company are up on the wall now. */
@@ -786,6 +795,7 @@ public final class SiegeWorks {
 
         public boolean fired() { return fired; }
         public int dug() { return dug; }
+        public Face face() { return face; }
 
         /** The gallery's next block (its floor and its roof), from the pit in under the wall. */
         BlockPos at(int k) {
@@ -1003,6 +1013,20 @@ public final class SiegeWorks {
         if (ladder != null) { Ladder l = new Ladder(ladder); l.forTests = true; s.ladders.add(l); }
         if (mine != null) { s.mine = new Mine(mine); s.mine.forTests = true; }
         return s;
+    }
+
+    /** Tests: each climber where it is and what it is about. */
+    public static String climbersForTests(ServerLevel level) {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<UUID, Climb> e : CLIMBERS.entrySet()) {
+            Armies.Fighter f = Armies.fighter(e.getKey());
+            Entity g = level.getEntity(e.getKey());
+            if (f == null || g == null) { sb.append("[gone] "); continue; }
+            sb.append(String.format(java.util.Locale.ROOT, "[%.1f,%.1f,%.1f climb=%s q=%d to %.1f,%.1f,%.1f foot %s top %s nav=%s] ", g.getX() % 1000, g.getY(), g.getZ() % 1000,
+                f.climb, e.getValue().queue(), f.tx % 1000, f.ty, f.tz % 1000, e.getValue().foot().toShortString(), e.getValue().top().toShortString(),
+                g instanceof VillageFolkEntity v && v.getNavigation().isInProgress()));
+        }
+        return sb.toString();
     }
 
     /** Tests: the ladders begun at once (laid, to swing up). */

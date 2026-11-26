@@ -379,6 +379,15 @@ public final class Barrages {
         return n;
     }
 
+    /** Tests: the last arrow to come down, x y z (none: empty). */
+    public static String lastLandedForTests() {
+        synchronized (LANDED) {
+            if (LANDED.isEmpty()) return "none";
+            double[] p = LANDED.get(LANDED.size() - 1);
+            return String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f", p[0], p[1], p[2]);
+        }
+    }
+
     /** How many arrows have come down, anywhere. */
     public static int landed() {
         synchronized (LANDED) {
