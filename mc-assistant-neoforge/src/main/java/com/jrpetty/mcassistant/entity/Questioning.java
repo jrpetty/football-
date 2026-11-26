@@ -164,13 +164,34 @@ final class Questioning {
         if (friend == null || friend.equals("a neighbour")) {
             for (Facts o : m.suspects) if (!o.id().equals(f.getUUID()) && o.trade().equals(s == null ? "" : s.trade()) && !m.guilty(o.id())) { friend = o.name(); break; }
         }
-        if (friend == null || friend.equals("a neighbour")) return Lines.fill(Lines.pick(r, Lines.ALIBI_ALONE), "alibi", cap(where));
-        return Lines.fill(Lines.pick(r, Lines.ALIBI), "alibi", cap(where), "friend", friend);
+        if (friend == null || friend.equals("a neighbour")) return sentence(Lines.fill(Lines.pick(r, Lines.ALIBI_ALONE), "alibi", where));
+        return sentence(Lines.fill(Lines.pick(r, Lines.ALIBI), "alibi", where, "friend", friend));
     }
 
+    /** Where its work had it, in its own words. */
     static String doing(VillageFolkEntity f, Mystery m) {
-        String t = f.stationTask() == null ? "" : f.stationTask().label;
-        return t.isEmpty() ? "about the town" : "at my work, " + t;
+        AssistantEntity.StationTask t = f.stationTask();
+        if (t == null) return "about the town";
+        return switch (t) {
+            case FARM -> "out in the fields";
+            case SMITH, SMELT -> "at the forge";
+            case MINE, CAVE -> "down the mine";
+            case COOK, BREW -> "in the kitchen";
+            case FISH, DIVER, FERRY -> "out on the water";
+            case WOOD -> "in the woods";
+            case SHOP -> "behind my counter";
+            case STORE, HAUL -> "at the stores";
+            case GUARD -> "on my rounds";
+            case RANCH -> "with the animals";
+            case TAILOR -> "at my sewing";
+            case HEAL -> "with my patients";
+            default -> "at my work";
+        };
+    }
+
+    /** First letter up, the rest as it stands. */
+    static String sentence(String s) {
+        return s == null || s.isEmpty() ? "" : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
     /** Pressed: the guilty crack, then confess (and name an accomplice); the innocent bristle. */
@@ -184,6 +205,10 @@ final class Questioning {
                 "I don't know what more you want from me.", "Ask me again and I'll walk off.", "I'm not your culprit. Sorry to disappoint.");
         }
         sweat(p.serverLevel(), f);
+        if (m.confessed && f.getUUID().equals(m.accused)) {
+            return FolkTalk.pick(f.getRandom(), "I've told you. It was me. What more do you want?", "I said it already. Write it down.",
+                "Yes. Still me. That hasn't changed.", "Do you want it in writing? Fine. It was me.", "I confessed. Leave it.", "It was me. Again.");
+        }
         boolean asked = m.asked.getOrDefault(f.getUUID(), 0) > 0;
         if (n < 2 && !(asked && n >= 1 && m.weight() >= 2)) {
             Detective.note(m, p, "Pressed " + f.displayNameCap() + ". Starting to crack.", false);

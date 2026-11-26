@@ -563,7 +563,7 @@ final class Misdeeds {
             case ASSAULT -> 4.0;
             default -> 2.5;
         };
-        String fled = "off to the " + Lead.compass(heading);
+        String fled = "to the " + Lead.compass(heading);
         boolean small = Villages.headcount(v.id()) <= 25;
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (!(a instanceof VillageFolkEntity w) || w == f || w.isSleeping() || !w.isAlive() || w.isShowcase()) continue;

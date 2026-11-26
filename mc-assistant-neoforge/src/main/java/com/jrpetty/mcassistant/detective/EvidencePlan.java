@@ -155,7 +155,37 @@ public final class EvidencePlan {
                 return new Plan(want, pick, left);
             }
         }
+        // Subtle, in a small town where any one clue says a lot: the faintest pair or three that still cross at a few, none
+        // of them naming anybody, each leaving more than the two together do.
+        if (want == Profile.SUBTLE) {
+            Plan best = null;
+            for (int extra = Math.max(0, 2 - forcedKinds); extra <= 3 - Math.min(forcedKinds, 1); extra++) {
+                for (List<Option> combo : combos(weak, extra)) {
+                    List<Option> pick = new ArrayList<>(forced);
+                    pick.addAll(combo);
+                    if (kinds(pick).size() < 2 || kinds(pick).size() != pick.stream().map(Option::kind).distinct().count()) continue;
+                    List<Facts> left = Lead.narrow(universe, leads(pick));
+                    if (left.size() > cap) continue;
+                    boolean faint = true;
+                    int least = Integer.MAX_VALUE;
+                    for (Option o : pick) {
+                        int alone = Lead.narrow(universe, o.leads()).size();
+                        least = Math.min(least, alone);
+                        if (o.strong() || alone <= left.size()) faint = false;
+                    }
+                    if (!faint) continue;
+                    if (best == null || least > minAlone(best, universe)) best = new Plan(want, pick, left);
+                }
+            }
+            if (best != null) return best;
+        }
         return fallback(want, forced, free, universe, culprit);
+    }
+
+    private static int minAlone(Plan p, List<Facts> universe) {
+        int least = Integer.MAX_VALUE;
+        for (Option o : p.chosen()) least = Math.min(least, Lead.narrow(universe, o.leads()).size());
+        return least;
     }
 
     /** More clues till the list is short: the most telling first, a strong one last of all. */
