@@ -20,12 +20,12 @@ public record BattleAskPayload(String action, String company, String arg, int x,
         (buf, p) -> {
             buf.writeUtf(p.action(), 32);
             buf.writeUtf(p.company(), 16);
-            buf.writeUtf(p.arg(), 32);
+            buf.writeUtf(p.arg(), 64);
             buf.writeInt(p.x());
             buf.writeInt(p.z());
             buf.writeBoolean(p.fire());
         },
-        buf -> new BattleAskPayload(buf.readUtf(32), buf.readUtf(16), buf.readUtf(32), buf.readInt(), buf.readInt(), buf.readBoolean()));
+        buf -> new BattleAskPayload(buf.readUtf(32), buf.readUtf(16), buf.readUtf(64), buf.readInt(), buf.readInt(), buf.readBoolean()));
 
     @Override
     public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {

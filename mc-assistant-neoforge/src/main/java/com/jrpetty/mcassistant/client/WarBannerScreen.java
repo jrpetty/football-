@@ -107,8 +107,10 @@ public final class WarBannerScreen extends Screen {
         String mine = data.getString("mineName");
         UiStyle.title(g, font, mine.isEmpty() ? "War Banner" : "War Banner — " + mine + "'s army", x + UiStyle.S2, y + 6);
         int tx = x + w - UiStyle.S2;
-        String[] tabs = { "Field", "Past wars" };
-        for (int i = tabs.length - 1; i >= 0; i--) {
+        String[] tabs = { "Field", "Past wars", "Rivals" };
+        int[] order = { 0, 2, 1 };
+        for (int oi = order.length - 1; oi >= 0; oi--) {
+            int i = order[oi];
             int tw = font.width(tabs[i]) + 14;
             tx -= tw;
             boolean over = in(mx, my, tx, y + 2, tw, 18);
@@ -120,6 +122,7 @@ public final class WarBannerScreen extends Screen {
         }
         int bodyY = y + 24, bodyH = h - 24 - 16;
         if (tab == 0) field(g, x + UiStyle.S1, bodyY, w - 2 * UiStyle.S1, bodyH, mx, my);
+        else if (tab == 2) rivals(g, x + UiStyle.S1, bodyY, w - 2 * UiStyle.S1, bodyH, mx, my);
         else if (report >= 0) report(g, x + UiStyle.S1, bodyY, w - 2 * UiStyle.S1, bodyH, mx, my);
         else past(g, x + UiStyle.S1, bodyY, w - 2 * UiStyle.S1, bodyH, mx, my);
         // The status line.
@@ -356,6 +359,33 @@ public final class WarBannerScreen extends Screen {
     static String unfit(CompoundTag c, int i) {
         ListTag l = c.getList("unfit", Tag.TAG_STRING);
         return i < l.size() ? l.getString(i) : c.getString("may");
+    }
+
+    // ------------------------------------------------------------------ rivals
+
+    /** The towns near, how they stand with yours, and (for a town's leader) a council of war to call on one. */
+    void rivals(GuiGraphics g, int x, int y, int w, int h, int mx, int my) {
+        ListTag l = data.getList("rivals", Tag.TAG_COMPOUND);
+        UiStyle.text(g, font, "Your neighbours. A town's leader may put a war to its council; the town's own way (its vote, its herald) decides it.", x, y + 2, w, UiStyle.TEXT_MUTED);
+        int ry = y + 16;
+        for (int i = 0; i < l.size() && ry + 26 <= y + h; i++) {
+            CompoundTag r = l.getCompound(i);
+            int rel = r.getInt("relation");
+            UiStyle.card(g, x, ry, w, 24, rel <= -50 ? 0xFFC2452F : rel < 0 ? 0xFFD39B2A : 0xFF4E9A3A);
+            UiStyle.text(g, font, r.getString("name") + (r.getBoolean("war") ? " — at war" : ""), x + 8, ry + 3, w / 2, UiStyle.TEXT);
+            UiStyle.text(g, font, r.getString("gov") + " · relations " + rel, x + 8, ry + 13, w / 2, UiStyle.TEXT_FAINT);
+            String why = r.getString("why");
+            boolean ok = why.isEmpty() && !r.getBoolean("war");
+            int bw = 150, bx = x + w - bw - 6;
+            boolean over = in(mx, my, bx, ry + 3, bw, 18);
+            UiStyle.button(g, font, "Call a council of war", bx, ry + 3, bw, 18, UiStyle.State.of(ok, false, over));
+            if (over) hoverTip = ok ? "Put a war with " + r.getString("name") + " to the town's council: it votes, then the herald and the ultimatum."
+                : r.getBoolean("war") ? "Already at war." : "Not now: " + why + ".";
+            final String id = r.getString("id");
+            if (ok) zone(bx, ry + 3, bw, 18, () -> ask("council", "", id, 0, 0, false));
+            ry += 26;
+        }
+        if (l.isEmpty()) UiStyle.empty(g, font, "No neighbours", "Towns near yours show here, with how you stand.", x, ry, w, h - (ry - y));
     }
 
     // ------------------------------------------------------------------ past wars

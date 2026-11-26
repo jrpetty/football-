@@ -633,7 +633,7 @@ public final class WarAndPeace {
 
     // ------------------------------------------------------------------ goals
 
-    record Pick(Goal goal, int amount, String text) {}
+    record Pick(Goal goal, int amount, String text) {}   // [battle] read by a player leader's council (WarCommand.council)
 
     /** What this war would be for, by what lies between them and what sort of elder asks. */
     static Pick goalFor(ServerLevel level, Villages.Village us, Villages.Village them, long day) {

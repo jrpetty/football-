@@ -223,6 +223,7 @@ public final class BattleStage {
                 HORSES.clear();
                 SiegeWorks.end(level, att.town);
                 face = null;
+                WarCommand.captainsForTests(null);                                  // the Captains their own again
                 out.add("the works struck, the horses back");
             }
             default -> out.add("A scene: wall, shieldwall, volley, fire, tower, ladders, assault, mine, oil, cavalry, screen, treaty, end.");

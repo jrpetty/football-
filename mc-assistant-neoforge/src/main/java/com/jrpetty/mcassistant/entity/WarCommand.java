@@ -171,6 +171,71 @@ public final class WarCommand {
         return "You fall in with " + c.name() + ". You may give it orders, and you fight beside it.";
     }
 
+    // ------------------------------------------------------------------ a player leader's council of war
+
+    /** Why this player may not put a war with that town to its council (null: it may), and the decision it would put. */
+    @Nullable
+    static String whyNoCouncil(ServerLevel level, ServerPlayer p, UUID rival) {
+        UUID town = PlayerLeader.townLedBy(p.getUUID());
+        if (town == null) return "only a town's leader calls a council of war";
+        Villages.Village us = Villages.get(town), them = Villages.get(rival);
+        if (us == null || them == null) return "no such town";
+        WarAndPeace.Decision d = WarAndPeace.weigh(level, us, them, level.getDayTime() / 24000L);
+        if (d.go()) return null;
+        // The leader's own word stands in for the elder's temper and its reading of the odds; nothing else is waived.
+        String why = d.why();
+        if (why.contains("a dove does not go to war") || why.contains("the odds are against us") || why.contains("much the stronger")) return null;
+        return why;
+    }
+
+    /**
+     * The leader puts a war with that town to the council: the council of war called to the hall (WarAndPeace), where the
+     * town's own way decides it (the vote, the ultimatum, the herald). The leader's word stands in for the elder's temper;
+     * a real grievance, a feud and no treaty in force are still wanted. Its words.
+     */
+    public static String council(ServerPlayer p, String rivalId) {
+        ServerLevel level = p.serverLevel();
+        UUID rival;
+        try {
+            rival = UUID.fromString(rivalId);
+        } catch (IllegalArgumentException e) {
+            return "No such town.";
+        }
+        String why = whyNoCouncil(level, p, rival);
+        if (why != null) return "No council: " + why + ".";
+        UUID town = PlayerLeader.townLedBy(p.getUUID());
+        Villages.Village us = Villages.get(town), them = Villages.get(rival);
+        long day = level.getDayTime() / 24000L;
+        WarAndPeace.Decision d = WarAndPeace.weigh(level, us, them, day);
+        WarAndPeace.Pick g = WarAndPeace.goalFor(level, us, them, day);
+        WarAndPeace.Decision put = new WarAndPeace.Decision(true, p.getGameProfile().getName() + ", the leader, put it to the council: " + d.why(), d.hawk(),
+            d.ours(), d.theirs(), d.allies(), g.goal(), g.amount(), g.text());
+        WarAndPeace.callCouncil(level, us, them, day, put, Boolean.TRUE);
+        note(town, "council", p.getGameProfile().getName() + " called a council of war on " + Villages.name(rival));
+        return "The council of war is called to the hall on " + Villages.name(rival) + ": the town's own way decides it.";
+    }
+
+    /** The leader's rivals for the War Banner's page: each town near, how they stand, whether a council may be called. */
+    static ListTag rivals(ServerPlayer p) {
+        ListTag out = new ListTag();
+        UUID town = PlayerLeader.townLedBy(p.getUUID());
+        if (town == null) town = commandsFor(p);
+        if (town == null) return out;
+        for (Villages.Village o : Diplomacy.neighboursOf(town)) {
+            CompoundTag k = new CompoundTag();
+            k.putString("id", o.id().toString());
+            k.putString("name", Villages.name(o.id()));
+            k.putInt("relation", com.jrpetty.mcassistant.village.Ledger.relation(town, o.id()));
+            k.putString("gov", Government.of(o.id()).words);
+            k.putBoolean("war", Wars.atWar(town, o.id()));
+            String why = whyNoCouncil(p.serverLevel(), p, o.id());
+            k.putString("why", why == null ? "" : why);
+            out.add(k);
+            if (out.size() >= 8) break;
+        }
+        return out;
+    }
+
     // ------------------------------------------------------------------ the Captain
 
     private static final Map<UUID, Long> LAST_LOOK = new ConcurrentHashMap<>();
@@ -375,6 +440,7 @@ public final class WarCommand {
         if (mine != null) for (News n : news(mine)) news.add(StringTag.valueOf(n.text));
         t.put("news", news);
         t.put("past", PastWars.page(mine == null ? PlayerLeader.townLedBy(p.getUUID()) : mine));
+        t.put("rivals", rivals(p));
         return t;
     }
 

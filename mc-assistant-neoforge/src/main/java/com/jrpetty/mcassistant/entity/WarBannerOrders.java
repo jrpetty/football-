@@ -39,6 +39,7 @@ public final class WarBannerOrders {
                 }
             }
             case "join" -> said = WarCommand.join(p, a.company());
+            case "council" -> said = WarCommand.council(p, a.arg());                // a leader's council of war on a rival
             case "choose" -> {                                                 // the company the banner points for, and its fire box
                 for (net.minecraft.world.InteractionHand h : net.minecraft.world.InteractionHand.values()) {
                     net.minecraft.world.item.ItemStack s = p.getItemInHand(h);
