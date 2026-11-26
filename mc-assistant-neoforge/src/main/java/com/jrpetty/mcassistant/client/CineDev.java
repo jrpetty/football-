@@ -105,6 +105,14 @@ public final class CineDev {
                         }
                     } else if (w[1].equals("me") && mc.player != null) {             // [wpe] the player itself (in irons, in the dock)
                         id = mc.player.getId();
+                    } else if (w[1].equals("ship") && mc.level != null && mc.player != null) {   // [harbour] the nearest ship under sail
+                        double best = Double.MAX_VALUE;
+                        for (Entity e : mc.level.entitiesForRendering()) {
+                            if (e instanceof com.jrpetty.mcassistant.entity.ShipEntity sh && sh.distanceToSqr(mc.player) < best) {
+                                best = sh.distanceToSqr(mc.player);
+                                id = sh.getId();
+                            }
+                        }
                     } else if (w[1].equals("nearest") && mc.level != null && mc.player != null) {
                         double best = Double.MAX_VALUE;
                         for (Entity e : mc.level.entitiesForRendering()) {

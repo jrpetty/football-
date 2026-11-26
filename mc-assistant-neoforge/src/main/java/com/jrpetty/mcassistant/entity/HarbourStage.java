@@ -99,6 +99,18 @@ public final class HarbourStage {
                 }
                 return "nothing on the slip";
             }
+            case "yardrun" -> {
+                // The yard's time-lapse: the ship on the slip goes up a few dozen pieces a second, and is launched.
+                HarbourConfig.movementForTests(true);
+                TownJobs.instantForTests(true);
+                Shipyard.fastForStage = 24;
+                return "the yard at full stretch";
+            }
+            case "yardstop" -> {
+                TownJobs.instantForTests(false);
+                Shipyard.fastForStage = 0;
+                return "the yard at its own pace";
+            }
             case "yard" -> {
                 Ledger.addCoins(id, 2000);
                 String[] why = new String[1];
@@ -165,7 +177,7 @@ public final class HarbourStage {
             if (f != null) f.setAgeForTests(24 + i);
         }
         Villages.ageForTests(id, Villages.Age.IRON);
-        String[] houses = { "house", "house2", "tavern", "house", "store", "house2" };
+        String[] houses = { "house", "house2", "tavern", "house2" };
         for (int i = 0; i < houses.length; i++) {
             BlockPos site = heart.offset(-14 - (i % 2) * 14, 0, -36 + (i / 2) * 26);
             com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, houses[i], site, Direction.EAST, 13,

@@ -176,6 +176,8 @@ public final class Voyages {
             if (premium > 0 && s.home != null) Ledger.takeCoins(s.home, premium);
         }
         s.voyages++;
+        // The sea's wear on her: a few in the hundred a passage, more in a storm.
+        s.condition = Math.max(10, s.condition - 2 - level.getRandom().nextInt(4) - (level.isRaining() ? 3 : 0));
         if (calm) Ships.log(s, level.getDayTime() / 24000L, "becalmed a while on her way");
         Ships.dirty();
     }
@@ -368,6 +370,12 @@ public final class Voyages {
             Ships.log(s, day, "came home from a turn round the bay");
             Ships.dirty();
             return;
+        }
+        // Her company's wages for the passage (her owner's, or the town's), and her keep when she is home.
+        if (s.home != null && s.kind != ShipClass.SMACK) {
+            int wages = s.kind.crew * 2 + (port.equals(s.home) ? s.kind.upkeep() : 0);
+            if (s.owner != null) ShipShares.owe(s.owner, -Math.min(wages, ShipShares.owed(level, s.owner)));
+            else Ledger.takeCoins(s.home, Math.min(wages, Ledger.coins(s.home)));
         }
         int dues = port.equals(s.home) ? 0 : dues(s.kind);
         int worth = 0;

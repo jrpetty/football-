@@ -115,8 +115,11 @@ public final class Shipyard {
     static void tick(ServerLevel level, Ships.Ship s) {
         Villages.Village v = Villages.get(s.home);
         if (v == null || !level.isLoaded(s.origin)) return;
-        work(level, v, s, STEPS);
+        work(level, v, s, fastForStage > 0 ? fastForStage : STEPS);
     }
+
+    /** The stage's time-lapse: so many pieces a round instead of a shipwright's few (0: off). */
+    public static volatile int fastForStage;
 
     public static int work(ServerLevel level, Villages.Village v, Ships.Ship s, int budget) {
         List<Step> all = steps(s);

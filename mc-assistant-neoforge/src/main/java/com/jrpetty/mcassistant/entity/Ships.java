@@ -436,6 +436,7 @@ public final class Ships {
             }
         }
         ShipCrew.keep(level, v, s);
+        repair(level, v, s);
         Docks.work(level, v, s);
         if (s.dest == null) Voyages.plan(level, s);
         if (s.dest != null && now >= s.departAt && Docks.done(level, s) && Voyages.fair(level, s)) {
@@ -443,6 +444,22 @@ public final class Ships {
             s.state = State.CASTING_OFF;
             dirty();
         }
+    }
+
+    /**
+     * Her repairs at home (a port with a slip is her dry dock: the shipwright's hands caulk and plank her where she lies):
+     * once a day below four in five, ten in the hundred of her soundness for four planks out of the stores.
+     */
+    static void repair(ServerLevel level, Villages.Village v, Ship s) {
+        if (s.condition >= 80 || s.home == null || !s.home.equals(s.port) || Port.slip(level, s.home, ShipClass.CUTTER) == null) return;
+        String key = "hb.repaired." + s.id;
+        long day = day(level);
+        if (Harbours.parse(Ledger.note(s.home, key)) == day) return;
+        if (!TownWork.take(level, v, st -> st.is(net.minecraft.tags.ItemTags.PLANKS), 4)) return;
+        Ledger.note(s.home, key, Long.toString(day));
+        s.condition = Math.min(100, s.condition + 10);
+        log(s, day, "caulked and planked in the yard: " + s.condition + "% sound");
+        dirty();
     }
 
     /** How long her anchor's cable runs from the cathead to the bottom. */
@@ -716,6 +733,7 @@ public final class Ships {
             s.ownerName = owner.getName().getString();
         }
         s.state = State.YARD;
+        s.insured = kind == ShipClass.BRIG || kind == ShipClass.MERCHANTMAN;      // the big ships' cargoes are insured as a matter of course
         add(level, s);
         return s;
     }

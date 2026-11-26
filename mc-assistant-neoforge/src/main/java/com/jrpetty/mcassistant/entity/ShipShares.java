@@ -21,8 +21,9 @@ public final class ShipShares {
 
     static void owe(UUID player, int coin) {
         Ships.Book b = Ships.book(null);
-        if (b == null || coin <= 0) return;
+        if (b == null || coin == 0) return;
         b.owed.merge(player, coin, Integer::sum);
+        if (b.owed.get(player) <= 0) b.owed.remove(player);
         b.setDirty();
     }
 
