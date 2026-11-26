@@ -676,6 +676,7 @@ public final class Crime extends SavedData {
      * folk's own by its id, so one test's never touches another's.
      */
     public static void resetForTests() {
+        Detective.resetForTests();                                          // [detective]
         HELD.clear();
         HONESTY_FOR_TESTS.clear();
         hurry = false;
@@ -1172,6 +1173,10 @@ public final class Crime extends SavedData {
             : "A guard takes each case. In the Iron Age the town names a constable.");
         ListTag list = new ListTag();
         int n = 0;
+        for (CompoundTag x : Detective.casebook(id)) {                     // [detective] the folk's own crimes, as case files
+            if (n++ >= 8) break;
+            list.add(x);
+        }
         for (Case c : cases(id)) {
             if (c.stage == Stage.UNNOTICED) continue;
             if (n++ >= 16) break;

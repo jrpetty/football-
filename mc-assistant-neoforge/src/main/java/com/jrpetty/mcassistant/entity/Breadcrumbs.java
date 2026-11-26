@@ -425,7 +425,7 @@ public final class Breadcrumbs {
             c.foundBy = g.displayNameCap();
             c.foundById = g.getUUID();
         } else c.foundBy = "the watch";
-        Detective.note(m, by, "Found: " + c.text, !(by instanceof ServerPlayer));
+        Detective.note(m, by, (c.holder != null ? "" : "Found: ") + c.text, !(by instanceof ServerPlayer));
         Detective.changed();
     }
 

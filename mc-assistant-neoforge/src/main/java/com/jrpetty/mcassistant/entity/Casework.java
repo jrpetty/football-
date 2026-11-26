@@ -77,7 +77,7 @@ final class Casework {
             if (level.isRaining() && level.getRandom().nextInt(40) == 0) washPrints(level, m);
             if (m.investigator == null) assign(level, v, m);
             scene(level, v, m);
-            if (m.status == Mystery.Status.ARREST || m.status == Mystery.Status.COURT) { court(level, v, m); continue; }
+            if (m.status == Mystery.Status.ARREST || m.status == Mystery.Status.COURT) { court(level, v, m, false); continue; }
             if (DetectiveConfig.watchSolves() && !m.investigatorPlayer) watch(level, v, m);
             if (m.status == Mystery.Status.SUSPECT) arrestNamed(level, v, m);
         }
@@ -105,7 +105,7 @@ final class Casework {
     }
 
     static long pause(long ticks) {
-        return hurry ? Math.max(20, ticks / 20) : ticks;
+        return hurry ? Math.max(20, ticks / 100) : ticks;
     }
 
     /** The town's constable if it has one, else the guard nearest the scene, else nobody yet (the watch's book keeps it). */
@@ -265,7 +265,7 @@ final class Casework {
         // All found, or as many as there are: whom they leave, asked in turn.
         if (m.status == Mystery.Status.OPEN) {
             List<Facts> left = m.left();
-            if (left.size() <= 4 && !left.isEmpty()) {
+            if (left.size() <= 6 && !left.isEmpty()) {
                 for (Facts s : left) {
                     if (m.guilty(s.id())) {
                         Detective.note(m, g, "Questioned " + s.name() + ": " + slipWords(m) + " Named as suspect.", true);
@@ -355,10 +355,10 @@ final class Casework {
 
     // ------------------------------------------------------------------ the court
 
-    static void court(ServerLevel level, Villages.Village v, Mystery m) {
+    static void court(ServerLevel level, Villages.Village v, Mystery m, boolean presented) {
         long t = Math.floorMod(level.getDayTime(), 24000L);
-        if (level.getGameTime() < m.watchNext) return;
-        if (!hurry && (t < 1500 || t > 8000)) return;
+        if (!presented && level.getGameTime() < m.watchNext) return;
+        if (!presented && !hurry && (t < 1500 || t > 8000)) return;
         m.status = Mystery.Status.COURT;
         boolean guilty = m.accused != null && (m.confessed || m.weight() >= 3.0) && m.guilty(m.accused);
         VillageFolkEntity f = m.accused == null ? null : Civics.find(level, m.accused);

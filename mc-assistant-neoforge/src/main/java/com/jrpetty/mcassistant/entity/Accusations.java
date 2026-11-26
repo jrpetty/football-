@@ -121,6 +121,13 @@ final class Accusations {
         Detective.note(m, p, p.getName().getString() + " accused " + f.displayNameCap() + " of " + m.kind.word + ". " + f.displayNameCap()
             + " denies it, and nothing ties them to it.", false);
         strike(level, p, m.village, pl.getInt(key));
+        if (police(m.village, p)) {                                         // a constable's accusation names its suspect, right or wrong
+            m.accused = f.getUUID();
+            m.accusedName = f.displayNameCap();
+            m.accusedBy = p.getUUID();
+            if (m.status == Mystery.Status.OPEN) m.status = Mystery.Status.SUSPECT;
+            CrimeBoard.refresh(m.village);
+        }
         return line;
     }
 

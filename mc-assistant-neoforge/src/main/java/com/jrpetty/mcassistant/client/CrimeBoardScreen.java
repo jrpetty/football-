@@ -257,6 +257,7 @@ public final class CrimeBoardScreen extends Screen {
         if (c.getBoolean("current")) {
             bx += paperButton(g, c.getBoolean("mine") ? "Hand back to the watch" : "Take the case", bx, fy, 0, mx, my, true, () -> act("take", id)) + 4;
             if (data.getInt("working") != id) bx += paperButton(g, "Ask about this case", bx, fy, 0, mx, my, true, () -> act("work", id)) + 4;
+            if (c.getString("status").equals("ARREST")) bx += paperButton(g, "Present at court", bx, fy, 0, mx, my, true, () -> act("court", id)) + 4;
             bx += paperButton(g, "Bounty +5", bx, fy, 0, mx, my, true, () -> {
                 CompoundTag a = new CompoundTag();
                 a.putInt("case", id);

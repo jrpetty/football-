@@ -90,7 +90,11 @@ final class Misdeeds {
 
     // ------------------------------------------------------------------ the morning's temptations
 
+    /** The other features' game tests stand natural crime down (Kit.reset); the detective's own stand it up. */
+    static volatile boolean stoodDown;
+
     static void round(ServerLevel level) {
+        if (stoodDown) return;
         for (Villages.Village v : Villages.every()) {
             if (!v.dim().equals(level.dimension())) continue;
             daily(level, v);
@@ -231,6 +235,20 @@ final class Misdeeds {
         return best;
     }
 
+    /** A chest or barrel in or by a house (for a household with none on the town's books). */
+    @Nullable
+    static BlockPos boxNear(ServerLevel level, BlockPos home) {
+        BlockPos best = null;
+        double bd = Double.MAX_VALUE;
+        for (BlockPos p : BlockPos.betweenClosed(home.offset(-6, -2, -6), home.offset(6, 3, 6))) {
+            BlockEntity be = level.getBlockEntity(p);
+            if (!(be instanceof Container) || be instanceof net.minecraft.world.level.block.entity.HopperBlockEntity) continue;
+            double d = p.distSqr(home);
+            if (d < bd) { bd = d; best = p.immutable(); }
+        }
+        return best;
+    }
+
     private static boolean worth(ItemStack s) {
         return !s.isEmpty() && !Market.isCoin(s) && Prices.of(s.copyWithCount(1)) > 0.05 && !s.has(DataComponents.CUSTOM_DATA);
     }
@@ -347,8 +365,10 @@ final class Misdeeds {
             m.culprits.add(accomplice.getUUID());
             m.culpritNames.add(accomplice.displayNameCap());
         }
-        BlockPos homeChest = Mischief.chestOf(level, f);
+        Detective.add(m);                                                   // on the books at once (a body laid now finds its case)
         BlockPos home = f.getHome();
+        BlockPos homeChest = Mischief.chestOf(level, f);
+        if (homeChest == null && home != null) homeChest = boxNear(level, home);
         m.lootAt = homeChest;
         m.loot = homeChest != null ? "the chest at home" : "";
         ItemStack carried = deed(level, v, m, f, victim, where, r);
@@ -371,7 +391,6 @@ final class Misdeeds {
         BlockPos to = home != null ? home : away(f, where);
         double heading = Lead.headingOf(where.getX(), where.getZ(), to.getX(), to.getZ());
         sightings(level, v, m, f, victim, heading);
-        Detective.add(m);
         Panic.react(level, m, f, victim);
         Breadcrumbs.lay(level, v, m, f, victim, to, heading, r);
         // The case: seen or violent, reported at once; else when the victim misses its things.

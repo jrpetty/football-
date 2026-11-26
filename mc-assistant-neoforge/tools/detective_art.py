@@ -134,12 +134,13 @@ save(img, 'item/evidence_marker')
 # ---------------------------------------------------------------------------------------------- the traces
 MUD, MUDd, MUDl = hexc('#5a3e24', 220), hexc('#3f2a16', 230), hexc('#76553a', 200)
 img = blank()
-boot = ["..xx.", ".xxxx", ".xxxx", ".xxx.", "..x..", ".xxx.", ".xxx."]
-draw(img, boot, {'x': MUD}, 2, 1)
-draw(img, boot, {'x': MUD}, 9, 7)
-for (x, y) in [(4, 2), (11, 8), (3, 7), (10, 13)]:
-    put(img, x, y, MUDd)
-put(img, 4, 3, MUDl); put(img, 11, 9, MUDl)
+# Two boot prints, a stride apart, toes to the north (the block turns them the way the trail runs): the sole's tread a
+# shade darker than the mud pressed round it, the heel apart from the sole.
+sole = [".xxx.", "xxxxx", "xyxyx", "xxxxx", "xyxyx", ".xxx.", ".....", ".xxx.", ".xyx.", ".xxx."]
+draw(img, sole, {'x': MUD, 'y': MUDd}, 2, 0)
+draw(img, sole, {'x': MUD, 'y': MUDd}, 9, 6)
+for (x, y) in [(2, 1), (13, 7), (6, 4), (9, 11)]:
+    put(img, x, y, MUDl)
 save(img, 'block/clue_footprint')
 BL, BLd, BLl = hexc('#7a0f0c', 235), hexc('#560806', 240), hexc('#9e1e18', 220)
 img = blank()

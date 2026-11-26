@@ -296,6 +296,14 @@ public final class CrimeBoard {
                     Detective.note(m, p, p.getName().getString() + " added " + n + " coins to the bounty (" + m.bounty + " now).", false);
                     said = "Bounty posted.";
                 }
+                case "court" -> {
+                    if (m.status != Mystery.Status.ARREST || v == null) { said = "There's nobody in custody to try."; break; }
+                    m.followers.add(p.getUUID());
+                    Detective.note(m, p, p.getName().getString() + " presented the case at court: " + m.found().size() + " clues, "
+                        + m.evidence.size() + " pieces of evidence" + (m.confessed ? ", and a confession." : "."), false);
+                    Casework.court(p.serverLevel(), v, m, true);
+                    said = m.verdict.isEmpty() ? "The court heard it." : "The court: " + m.verdict;
+                }
                 case "reopen" -> {
                     if (m.status != Mystery.Status.COLD) break;
                     m.status = Mystery.Status.OPEN;

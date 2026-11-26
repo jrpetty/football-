@@ -288,6 +288,50 @@ public final class Detective extends SavedData {
         return Casework.crier(village, day);
     }
 
+    /** A line for Your life in town: what the watch is working. */
+    public static String lifeLine(UUID village) {
+        int open = 0;
+        for (Mystery m : current(village)) if (m.reported) open++;
+        return open == 0 ? "Nothing open. A quiet town, for now." : open + (open == 1 ? " open case" : " open cases") + " on the crime board";
+    }
+
+    /** The town's books' Cases page (Crime.report): the detective cases as case files, the latest first. */
+    public static List<CompoundTag> casebook(UUID village) {
+        List<CompoundTag> out = new ArrayList<>();
+        for (Mystery m : cases(village)) {
+            if (!m.reported) continue;
+            CompoundTag t = new CompoundTag();
+            t.putInt("id", m.id);
+            t.putString("title", m.title());
+            t.putLong("day", m.time / 24000L);
+            t.putString("hour", when(m.time));
+            t.putString("stage", switch (m.status) {
+                case OPEN -> "QUESTIONING";
+                case SUSPECT -> "ACCUSED";
+                case ARREST, COURT -> "TRIAL";
+                case SOLVED -> "CONVICTED";
+                case COLD -> "UNSOLVED";
+            });
+            t.putString("status", m.status.words.toLowerCase(java.util.Locale.ROOT) + " (" + m.strength().toLowerCase(java.util.Locale.ROOT) + ")");
+            t.putString("what", Casework.cap(m.what()));
+            t.putString("victim", m.victimName);
+            t.putString("investigator", m.investigatorName);
+            t.putString("accused", m.accusedName);
+            t.putString("verdict", m.verdict);
+            t.putString("sentence", "");
+            ListTag clues = new ListTag();
+            for (Mystery.Clue c : m.clues) if (c.found) clues.add(net.minecraft.nbt.StringTag.valueOf(c.text));
+            t.put("clues", clues);
+            t.put("witnesses", new ListTag());
+            t.put("suspects", new ListTag());
+            ListTag notes = new ListTag();
+            for (Mystery.Note n : m.notes) notes.add(net.minecraft.nbt.StringTag.valueOf(when(n.time) + ": " + n.name + ": " + n.text));
+            t.put("notes", notes);
+            out.add(t);
+        }
+        return out;
+    }
+
     /** From PlayerLaw's badge arrest: {caseId, why} if this folk stands accused on a detective case, else null. */
     @Nullable
     public static Object[] badgeCharge(ServerLevel level, ServerPlayer p, VillageFolkEntity f) {
@@ -342,9 +386,14 @@ public final class Detective extends SavedData {
         Questioning.resetForTests();
         CrimeBoard.resetForTests();
         DetectiveConfig.resetForTests();
+        Breadcrumbs.PROFILE_FOR_TESTS = null;
+        Accusations.SEARCHES.clear();
     }
 
     // ------------------------------------------------------------------ for the tests
+
+    /** The other features' game tests: no folk turns to crime of its own accord under them. */
+    public static void standDownForTests(boolean down) { Misdeeds.stoodDown = down; }
 
     public static Mystery commitForTests(ServerLevel level, VillageFolkEntity f, Mystery.Kind kind, @Nullable VillageFolkEntity victim,
                                          @Nullable net.minecraft.core.BlockPos target) {
@@ -399,6 +448,25 @@ public final class Detective extends SavedData {
     public static Facts factsForTests(VillageFolkEntity f) { return factsOf(f, false, ""); }
 
     public static void noteForTests(Mystery m, @Nullable Entity author, String text) { note(m, author, text, author == null); }
+
+    public static void noteForTests(Mystery m, @Nullable Entity author, String text, boolean auto) { note(m, author, text, auto); }
+
+    /** A Constable's Badge sworn to a town, as the watch hands them out. */
+    public static net.minecraft.world.item.ItemStack badgeForTests(UUID village, String holder) {
+        net.minecraft.world.item.ItemStack b = new net.minecraft.world.item.ItemStack(com.jrpetty.mcassistant.item.PoliceItems.CONSTABLE_BADGE.get());
+        PlayerLaw.bind(b, village, holder);
+        return b;
+    }
+
+    public static void markForTests(net.minecraft.world.item.ItemStack s, int caseId) { Misdeeds.mark(s, caseId, ""); }
+
+    /** A search run to its end at once (the player's ticks drive it in a game). */
+    public static void searchAllForTests(ServerPlayer p) {
+        for (int i = 0; i < 2000 && Accusations.SEARCHES.containsKey(p.getUUID()); i++) {
+            Accusations.Search s = Accusations.SEARCHES.get(p.getUUID());
+            Accusations.step(p, s);
+        }
+    }
 
     public static CompoundTag playerForTests(UUID id) { return player(id); }
 }

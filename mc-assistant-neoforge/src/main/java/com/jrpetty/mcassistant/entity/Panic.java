@@ -180,6 +180,12 @@ final class Panic {
             }
             case REPORT -> {
                 BlockPos to = reportTo(level, f);
+                if (to == null && s.step < 200) {                           // no watch to run to: away first, and tell later
+                    if (s.target == null) s.target = away(level, f, from != null ? from.position() : Vec3.atCenterOf(s.scene), 16);
+                    f.setSprinting(true);
+                    walk(f, s.target, 1.25);
+                    if (f.blockPosition().distSqr(s.target) > 4) return "running to tell somebody";
+                }
                 if (to == null || f.blockPosition().distSqr(to) <= 9) {
                     Mystery m = Detective.get(s.caseId);
                     if (m != null) {
@@ -282,10 +288,7 @@ final class Panic {
             if (best == null || g.distanceToSqr(f) < best.distanceToSqr(f)) best = g;
         }
         if (best != null && best.distanceTo(f) < 48) return best.blockPosition();
-        BlockPos wh = Villages.builtAt(village, WatchHouse.STRUCTURE);
-        if (wh != null) return wh;
-        Villages.Village v = Villages.get(village);
-        return v == null ? null : v.centre();
+        return Villages.builtAt(village, WatchHouse.STRUCTURE);
     }
 
     private static void walk(VillageFolkEntity f, BlockPos to, double speed) {
