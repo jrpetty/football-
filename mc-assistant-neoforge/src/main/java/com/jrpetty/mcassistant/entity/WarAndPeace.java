@@ -460,8 +460,11 @@ public final class WarAndPeace {
         h += ways;
         boolean proud = great(us);                                     // a great town, grown proud and pressed for land
         if (proud) h += 2;
+        int gov = WarSafety.governmentLean(us, wronged(us, them, day) >= 8 || brokenFaith(us, them, day));   // [battle] how its government sits with a war
+        h += gov;
         String who = "the elder is " + t.words + (cares == null ? "" : ", a " + cares.type + " at heart")
-            + (ways > 0 ? ", of a martial town" : ways < 0 ? ", of a peaceable town" : "") + (proud ? ", of a great and proud town" : "");
+            + (ways > 0 ? ", of a martial town" : ways < 0 ? ", of a peaceable town" : "") + (proud ? ", of a great and proud town" : "")
+            + WarSafety.governmentWords(us, gov);
         return new Stance(h, who + (h >= HAWK ? " (a hawk, " + h + ")" : " (a dove, " + h + ")"));
     }
 

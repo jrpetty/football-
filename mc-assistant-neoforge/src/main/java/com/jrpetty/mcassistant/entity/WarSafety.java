@@ -90,6 +90,31 @@ public final class WarSafety {
         return fire() && mayBreak(level, town, p);
     }
 
+    // ------------------------------------------------------------------ the government and war
+
+    /**
+     * How a town's government sits with going to war (added to its elder's stance, WarAndPeace.stance): a democracy's
+     * council debates and its folk vote, and it is slow to war (-2; -1 when it is provoked: a grievance that weighs eight
+     * and more, or broken faith); a commune or a guild republic a little slow (-1, a guild minding its trade); a hereditary lord a little quick (+1); military rule quick (+2); the rest as their elders are.
+     */
+    public static int governmentLean(UUID town, boolean provoked) {
+        Government.Form f = Government.of(town);
+        if (f == null) return 0;
+        return switch (f) {
+            case DEMOCRACY -> provoked ? -1 : -2;
+            case COMMUNE, GUILD -> -1;
+            case LORD -> 1;
+            case JUNTA -> 2;
+            default -> 0;
+        };
+    }
+
+    static String governmentWords(UUID town, int lean) {
+        Government.Form f = Government.of(town);
+        if (f == null || lean == 0) return "";
+        return lean < 0 ? ", under " + f.words + " slow to war" : ", under " + f.words + " quick to war";
+    }
+
     // ------------------------------------------------------------------ protected zones
 
     private static List<int[]> zones;

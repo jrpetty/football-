@@ -1873,6 +1873,8 @@ public final class Battles {
             net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p);
             if (st.isAir() || !(st.getBlock() instanceof net.minecraft.world.level.block.DoorBlock || st.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock
                 || st.is(net.minecraft.tags.BlockTags.PLANKS))) continue;
+            if (!WarSafety.mayBreak(level, v.id(), p)) continue;                // [battle] a player's land, a protected zone, damage off: the gate stands
+            WarDamage.note(level, v.id(), p);                                      // [battle] the gate rehung after the peace
             level.destroyBlock(p, false);
         }
         level.playSound(null, c.gate, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.BLOCKS, 4.0F, 0.7F);

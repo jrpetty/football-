@@ -434,6 +434,10 @@ public final class WarCommand {
 
     /** The town's colour (its army's field), as rgb. */
     static int colourOf(UUID town) {
+        for (Companies.Company c : Companies.of(town)) {
+            Armies.Army a = Companies.army(c);
+            if (a != null) return WarDress.fieldOf(a).getTextureDiffuseColor() & 0xFFFFFF;   // as the army is dressed
+        }
         Heraldry.Design d = Heraldry.design(town);
         net.minecraft.world.item.DyeColor c = d == null ? net.minecraft.world.item.DyeColor.BLUE : d.field();
         return c.getTextureDiffuseColor() & 0xFFFFFF;

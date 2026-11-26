@@ -243,7 +243,9 @@ public final class SiegeWorks {
             Direction along = c.gateOut.getClockWise();
             BlockPos gate = c.gate == null ? v.centre() : c.gate;
             Face tf = findFace(level, campAt.relative(along, 10), gate.relative(along, 10));
-            if (tf != null) s.tower = Tower.build(level, a.town, tf, Campaigns.bannerOf(level, a));
+            ItemStack flag = Campaigns.bannerOf(level, a);
+            if (flag == null) flag = Companies.banner(level, WarDress.fieldOf(a), Companies.Kind.ENGINEERS);
+            if (tf != null) s.tower = Tower.build(level, a.town, tf, flag);
             Face lf = findFace(level, campAt.relative(along, -9), gate.relative(along, -9));
             if (lf != null) s.ladders.add(new Ladder(lf));
             if (WarSafety.whyNot(c.b) == null) {
@@ -460,7 +462,7 @@ public final class SiegeWorks {
         final List<UUID> wheelIds = new ArrayList<>();
         UUID bridge;
         BlockState bridgeState = Blocks.SPRUCE_PLANKS.defaultBlockState();
-        double s = TOWER_START, roll;
+        double s = TOWER_START, roll, rollY = Double.NaN;
         int height;
         boolean bridgeDown, pushed;
         long dockedAt = -1;
@@ -488,6 +490,18 @@ public final class SiegeWorks {
             return Armies.yawTo(face.in.getStepX(), face.in.getStepZ());
         }
 
+        /** The ground under its wheels: the highest of the four corners' (it stands on, not in, a slope). */
+        double groundUnder(ServerLevel level, double[] o) {
+            Direction across = face.in.getClockWise();
+            int best = Integer.MIN_VALUE;
+            for (int a : new int[]{ -1, 1 }) for (int d : new int[]{ -1, 1 }) {
+                int x = (int) Math.floor(o[0] + across.getStepX() * a * 1.3 + face.in.getStepX() * d * 1.3);
+                int z = (int) Math.floor(o[1] + across.getStepZ() * a * 1.3 + face.in.getStepZ() * d * 1.3);
+                best = Math.max(best, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z));
+            }
+            return best == Integer.MIN_VALUE ? face.ground : best;
+        }
+
         BlockPos ladderFoot() {
             return face.out(5);
         }
@@ -496,7 +510,7 @@ public final class SiegeWorks {
         static Tower build(ServerLevel level, UUID town, Face face, @Nullable ItemStack banner) {
             Tower t = new Tower(face, town);
             double[] o = t.origin();
-            double y = face.ground;
+            double y = t.groundUnder(level, o);
             float yaw = t.yaw();
             int h = t.height;
             BlockState post = Blocks.SPRUCE_LOG.defaultBlockState(), plank = Blocks.SPRUCE_PLANKS.defaultBlockState();
@@ -573,7 +587,7 @@ public final class SiegeWorks {
                 double px = o[0] + out.getStepX() * 2.6 + across.getStepX() * side, pz = o[1] + out.getStepZ() * 2.6 + across.getStepZ() * side;
                 f.place(level, px, pz, yaw());
                 f.speed = 0.6;
-                if (level.getEntity(f.id) instanceof VillageFolkEntity e && e.distanceToSqr(px, e.getY(), pz) < 4.0) near++;
+                if (level.getEntity(f.id) instanceof VillageFolkEntity e && e.distanceToSqr(px, e.getY(), pz) < 3.5 * 3.5) near++;
             }
             pushed = near > 0;
         }
@@ -586,14 +600,18 @@ public final class SiegeWorks {
             }
             if (!pushed && !forTests) return;
             if (tick % 2 != 0) return;
-            double step = TOWER_PACE * 2 * (Campaigns.hurried() ? 3 : 1);
+            double step = TOWER_PACE * 2 * (Campaigns.hurried() ? 1.5 : 1);
             s = Math.max(0, s - step);
             roll += step / 0.55 * (180.0 / Math.PI);
             double[] o = origin();
-            double y = face.ground;
+            double want = groundUnder(level, o);
+            rollY = Double.isNaN(rollY) ? want : rollY + Math.max(-0.12, Math.min(0.12, want - rollY));   // up and down a slope, not in a jump
+            double y = rollY;
+            boolean relight = tick % 20 == 0;
             for (UUID id : props) {
                 Entity e = level.getEntity(id);
                 if (e != null) e.setPos(o[0], y, o[1]);
+                if (relight && e instanceof SiegeProps.Block b) SiegeProps.lightAt(level, b, BlockPos.containing(o[0], y, o[1]));
             }
             for (int k = 0; k < wheelIds.size(); k++) {
                 if (level.getEntity(wheelIds.get(k)) instanceof SiegeProps.Block b) {
@@ -699,7 +717,7 @@ public final class SiegeWorks {
                 Direction across = face.in.getClockWise();
                 BlockPos p = foot.relative(across, i == 0 ? -1 : 1);
                 f.place(level, p.getX() + 0.5, p.getZ() + 0.5, Armies.yawTo(face.in.getStepX(), face.in.getStepZ()));
-                if (level.getEntity(f.id) instanceof VillageFolkEntity e && e.distanceToSqr(p.getX() + 0.5, e.getY(), p.getZ() + 0.5) < 3.0) there++;
+                if (level.getEntity(f.id) instanceof VillageFolkEntity e && e.distanceToSqr(p.getX() + 0.5, e.getY(), p.getZ() + 0.5) < 9.0) there++;
             }
             if (step < 0 && (there > 0 || forTests)) begin(level, now);
         }

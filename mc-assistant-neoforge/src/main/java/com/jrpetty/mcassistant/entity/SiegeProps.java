@@ -1,6 +1,7 @@
 package com.jrpetty.mcassistant.entity;
 
 import com.jrpetty.mcassistant.McAssistantMod;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
@@ -62,6 +63,17 @@ public final class SiegeProps {
             readAdditionalSaveData(t);
         }
 
+        /** Lit as the open air over its place is (a prop inside a slope or in the shade of a wall would draw black). */
+        void light(int sky, int block) {
+            CompoundTag t = new CompoundTag();
+            t.put("block_state", NbtUtils.writeBlockState(state));
+            CompoundTag b = new CompoundTag();
+            b.putInt("sky", Math.max(0, Math.min(15, sky)));
+            b.putInt("block", Math.max(0, Math.min(15, block)));
+            t.put("brightness", b);
+            readAdditionalSaveData(t);
+        }
+
         /** Set once: how far off it is drawn, and how smoothly it glides between places. */
         void setup(int glide) {
             CompoundTag t = new CompoundTag();
@@ -113,10 +125,19 @@ public final class SiegeProps {
         b.moveTo(x, y, z, yaw, 0.0F);
         b.pose(st, tr, q, scale, 0);
         b.setup(3);
+        lightAt(level, b, BlockPos.containing(x, y, z));
         b.addTag(TAG);
         LIVE.add(b.getUUID());
         level.addFreshEntity(b);
         return b;
+    }
+
+    /** Light a prop as the open air a couple of blocks over this place. */
+    static void lightAt(ServerLevel level, Block b, BlockPos at) {
+        BlockPos p = at.above(2);
+        int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, p.getX(), p.getZ());
+        if (p.getY() < top) p = p.atY(top);
+        b.light(level.getBrightness(net.minecraft.world.level.LightLayer.SKY, p), level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, p));
     }
 
     /** An item prop (a banner) at this origin and heading. */

@@ -116,7 +116,7 @@ public final class WarDamage {
                     continue;
                 }
             }
-            level.setBlock(p, was, 3);
+            level.setBlock(p, was, 2 | 16);                                      // as it stood: no neighbour knocks a half-mended door down
             if (!was.isAir()) {
                 level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, was), p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, 6, 0.3, 0.3, 0.3, 0.05);
                 level.playSound(null, p, was.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8F, 0.9F);

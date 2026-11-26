@@ -231,7 +231,8 @@ public final class BattleHud {
         s.putString("name", Villages.name(town) + (c != null && c.stage.ordinal() >= Campaigns.Stage.SIEGE_MARCH.ordinal() && i == 1 ? "'s garrison" : "'s army"));
         Heraldry.Design d = Heraldry.design(town);
         DyeColor field = d == null ? DyeColor.BLUE : d.field();
-        s.putInt("colour", field.getTextureDiffuseColor() & 0xFFFFFF);
+        DyeColor worn = a == null ? field : WarDress.fieldOf(a);              // the army's colours as dressed (each side its own)
+        s.putInt("colour", worn.getTextureDiffuseColor() & 0xFFFFFF);
         ItemStack crest = d == null ? new ItemStack(Heraldry.bannerItem(field)) : Heraldry.item(level, town, d);
         s.put("crest", crest.save(level.registryAccess()));
         int alive = 0, killed = 0, wounded = 0, taken = 0;
