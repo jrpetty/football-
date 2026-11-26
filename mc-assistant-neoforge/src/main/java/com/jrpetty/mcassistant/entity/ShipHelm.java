@@ -29,6 +29,7 @@ final class ShipHelm {
         boolean hers = p.getUUID().equals(s.owner) || s.owner == null && p.hasPermissions(2) && p.isCreative();
         if (hers && s.state == Ships.State.MOORED && Docks.done(sl, s) && s.cargo.isEmpty()) {
             s.dest = s.port;
+            s.cruise = true;
             s.departAt = sl.getGameTime();
             s.castStep = 1;
             s.state = Ships.State.CASTING_OFF;

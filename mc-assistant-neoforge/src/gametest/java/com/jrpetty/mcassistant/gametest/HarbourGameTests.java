@@ -1,0 +1,687 @@
+package com.jrpetty.mcassistant.gametest;
+
+import com.jrpetty.mcassistant.block.CargoCraneBlockEntity;
+import com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock;
+import com.jrpetty.mcassistant.entity.Blink;
+import com.jrpetty.mcassistant.entity.Docks;
+import com.jrpetty.mcassistant.entity.HarbourConfig;
+import com.jrpetty.mcassistant.entity.Harbours;
+import com.jrpetty.mcassistant.entity.Market;
+import com.jrpetty.mcassistant.entity.Port;
+import com.jrpetty.mcassistant.entity.ShipClass;
+import com.jrpetty.mcassistant.entity.ShipDesign;
+import com.jrpetty.mcassistant.entity.ShipEntity;
+import com.jrpetty.mcassistant.entity.ShipPlace;
+import com.jrpetty.mcassistant.entity.Shipments;
+import com.jrpetty.mcassistant.entity.Ships;
+import com.jrpetty.mcassistant.entity.Shipyard;
+import com.jrpetty.mcassistant.entity.TownJobs;
+import com.jrpetty.mcassistant.entity.TradeWorld;
+import com.jrpetty.mcassistant.entity.VillageFolkEntity;
+import com.jrpetty.mcassistant.entity.Villages;
+import com.jrpetty.mcassistant.entity.Visitors;
+import com.jrpetty.mcassistant.entity.ZoneChests;
+import com.jrpetty.mcassistant.item.HarbourItems;
+import com.jrpetty.mcassistant.village.Chronicle;
+import com.jrpetty.mcassistant.village.Ledger;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * [harbour] The harbour's tiers, the ships and their voyages (Port, Ships, ShipDesign, ShipPlace, ShipEntity, Voyages, Docks,
+ * ShipCrew, Shipyard).
+ *
+ * <ul>
+ * <li><b>hb01</b>: a coastal town of twenty with a pier finds room for a port, the council funds the stone quay, and the
+ *     works lay it piece by piece out of the stores and the fund: the quay, the wharf on pilings, the warehouse with the town's
+ *     chests, the crane, the slip, the berth dredged; the deep-water port then wants a town of thirty-six, and built it has two
+ *     berths, the second wharf, the customs house and the chandlery. No water runs loose anywhere about it.</li>
+ * <li><b>hb02</b>: a merchantman set down at the deep berth stands whole: an upper deck, a lower deck, a hold of twenty-two
+ *     chests and barrels, the wheel on the quarterdeck, the captain's bed in his cabin; her hold dry below the waterline.</li>
+ * <li><b>hb03</b>: a player stands on her upper deck and walks along it, goes down to the lower deck and walks it, and down
+ *     into the hold, each time standing on her planks.</li>
+ * <li><b>hb04</b>: cargo loaded by the crane goes into her hold's chests (the crane's lift under way), and landed comes out of
+ *     them into the warehouse and the town's stores.</li>
+ * <li><b>hb05</b>: a deal's shipment from one port to another goes by sea: carried by a brig of the sender's, loaded, she casts
+ *     off (her anchor weighed, her gangplank up, her blocks given back to the sea), is at sea, comes into the other port, makes
+ *     fast at its berth and lands the load into its stores, the deal settled; dues and customs paid.</li>
+ * <li><b>hb06</b>: a fishing smack goes out at first light and comes home with cod and salmon, landed into the town's fish.</li>
+ * <li><b>hb07</b>: under sail where a player can see: a brig casts off as a moving ship with a player on her deck aboard, is
+ *     warped out stern first and sets her canvas; the player rides with her.</li>
+ * <li><b>hb08</b>: a ship comes in under sail in sight of a player with her company aboard, and makes fast; nobody blinks
+ *     from one place to another, her company standing on her deck where they rode in.</li>
+ * <li><b>hb09</b>: the water is kept: a ship taken up leaves still water where her hull was, set down again her hold stays dry,
+ *     and no water flows anywhere about the berth.</li>
+ * <li><b>hb10</b>: the yard: a cutter ordered goes up on the slip keel first, then her frames, then her planking; finished, she
+ *     is launched and brought round to a berth.</li>
+ * </ul>
+ * Band x 15,600,000 to 15,699,999, z 90,000; a batch each.
+ */
+@GameTestHolder("mc_assistant")
+@PrefixGameTestTemplate(false)
+public class HarbourGameTests {
+
+    private static final String EMPTY = "empty";
+    private static final int Z = 90000;
+    private static final long DAY = 24000L * 4;
+
+    // ------------------------------------------------------------------ the ground
+
+    private static void flat(ServerLevel level, int x0, int x1, int z0, int z1, int y) {
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                for (int dy = -14; dy < 0; dy++) {
+                    level.setBlock(new BlockPos(x, y + dy, z), dy == -1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.DIRT.defaultBlockState(), 2 | 16);
+                }
+                for (int dy = 0; dy < 26; dy++) {
+                    BlockPos p = new BlockPos(x, y + dy, z);
+                    if (!level.getBlockState(p).isAir()) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+                }
+            }
+        }
+    }
+
+    /** The sea: four deep over sand, its surface a block under the grass. */
+    private static void sea(ServerLevel level, int x0, int x1, int z0, int z1, int y) {
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                for (int dy = -14; dy < 34; dy++) {
+                    BlockPos p = new BlockPos(x, y + dy, z);
+                    BlockState want = dy < -8 ? Blocks.DIRT.defaultBlockState() : dy < -4 ? Blocks.SAND.defaultBlockState() : dy < 0 ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState();
+                    if (!level.getBlockState(p).equals(want)) level.setBlock(p, want, 2 | 16);
+                }
+            }
+        }
+    }
+
+    private static List<VillageFolkEntity> town(GameTestHelper helper, int x, int z, int y, int folk) {
+        ServerLevel level = helper.getLevel();
+        List<VillageFolkEntity> out = new ArrayList<>();
+        VillageFolkEntity first = VillageFolkSpawnerBlock.raise(level, new BlockPos(x, y, z), 0.0F);
+        helper.assertTrue(first != null && first.ownerId() != null, "a village at " + x);
+        out.add(first);
+        for (int i = 1; i < folk; i++) {
+            VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, new BlockPos(x - 4 - (i % 6), y, z - 6 + i / 6), 0.0F);
+            helper.assertTrue(f != null && first.ownerId().equals(f.ownerId()), "folk " + i);
+            f.setAgeForTests(26 + i);
+            f.insertItem(new ItemStack(Items.COOKED_BEEF, 16));
+            out.add(f);
+        }
+        return out;
+    }
+
+    private static void fresh(GameTestHelper helper, long time) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        Kit.noLeftoverPlayers(level);
+        TradeWorld.resetForTests();
+        Visitors.resetForTests();
+        Harbours.resetForTests();
+        Ships.resetForTests(level);
+        Docks.resetForTests();
+        HarbourConfig.movementForTests(false);
+        HarbourConfig.wreckForTests(0);
+        TownJobs.instantForTests(true);
+        level.setDayTime(time);
+        level.setWeatherParameters(24000, 0, false, false);
+    }
+
+    private static void done() {
+        HarbourConfig.movementForTests(null);
+        HarbourConfig.wreckForTests(null);
+        TownJobs.instantForTests(false);
+        Docks.quickForTests(false);
+    }
+
+    private static Container chestAt(ServerLevel level, BlockPos at, ItemStack... goods) {
+        level.setBlock(at, Blocks.CHEST.defaultBlockState(), 3);
+        ZoneChests.mark(level, at);
+        Container box = (Container) level.getBlockEntity(at);
+        for (int i = 0; i < goods.length; i++) box.setItem(i, goods[i]);
+        box.setChanged();
+        Villages.forgetStock();
+        return box;
+    }
+
+    private static int stock(ServerLevel level, UUID village, java.util.function.Predicate<ItemStack> what) {
+        Villages.forgetStock();
+        return Market.stock(level, village, what);
+    }
+
+    private static boolean told(UUID village, String words) {
+        for (Chronicle.Entry e : Chronicle.of(village)) if (e.text().contains(words)) return true;
+        return false;
+    }
+
+    private static String history(UUID village) {
+        StringBuilder sb = new StringBuilder();
+        for (Chronicle.Entry e : Chronicle.of(village)) sb.append(" | ").append(e.text());
+        return sb.toString();
+    }
+
+    /**
+     * A harbour town at x: flat land with the sea to its east from x + 30, its shore found, the office stamped and its pier
+     * laid; then its port built to this tier (none: only the pier).
+     */
+    private static UUID harbourTown(GameTestHelper helper, int x, int folk, Port.Tier tier) {
+        ServerLevel level = helper.getLevel();
+        Kit.hold(level, x + 50, Z, 120);
+        Kit.prepare(level, x + 50, Z, 120);
+        int y = Kit.surface(level, x, Z).getY() + 12;                      // well over the test world's floor: a keel goes down five
+        flat(level, x - 30, x + 29, Z - 80, Z + 80, y);
+        sea(level, x + 30, x + 160, Z - 80, Z + 80, y);
+        List<VillageFolkEntity> f = town(helper, x - 8, Z, y, folk);
+        UUID id = f.get(0).ownerId();
+        Villages.ageForTests(id, Villages.Age.IRON);
+        Villages.Village v = Villages.get(id);
+        helper.assertTrue(Harbours.surveyForTests(level, v) != null, "a shore found: " + Ledger.note(id, "tw.shore"));
+        Harbours.officeForTests(level, v);
+        chestAt(level, new BlockPos(x - 14, y, Z + 8), new ItemStack(Items.STONE_BRICKS, 64), new ItemStack(Items.STONE_BRICKS, 64),
+            new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.TORCH, 8));
+        for (int i = 0; i < 20 && !Harbours.pierDone(id); i++) Harbours.layPierForTests(level, v, 40);
+        helper.assertTrue(Harbours.pierDone(id), "the pier laid");
+        if (tier.ordinal() >= Port.Tier.QUAY.ordinal()) {
+            helper.assertTrue(Port.surveyForTests(level, id) != null, "room for a port: " + Ledger.note(id, "hb.why"));
+            Port.buildNowForTests(level, v, Port.Tier.QUAY);
+        }
+        if (tier == Port.Tier.PORT) Port.buildNowForTests(level, v, Port.Tier.PORT);
+        return id;
+    }
+
+    /** Flowing (not still) water about this box: how many blocks of it. */
+    private static int flowing(ServerLevel level, BlockPos a, BlockPos b) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(a, b)) {
+            var fs = level.getFluidState(p);
+            if (!fs.isEmpty() && !fs.isSource()) n++;
+        }
+        return n;
+    }
+
+    // ============================================================ hb01: the port's tiers
+
+    @GameTest(template = EMPTY, timeoutTicks = 900, batch = "hb01_port")
+    public static void hb01_port(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15600000;
+        fresh(helper, DAY + 2000);
+        UUID id = harbourTown(helper, x, 20, Port.Tier.PIER);
+        Villages.Village v = Villages.get(id);
+        helper.runAtTickTime(5, () -> {
+            helper.assertTrue(Port.tier(id) == Port.Tier.PIER, "a pier and a harbourmaster: tier 2: " + Port.tier(id));
+            Port.Layout l = Port.surveyForTests(level, id);
+            helper.assertTrue(l != null, "room for a port beside the pier: " + Ledger.note(id, "hb.why"));
+            Kit.log("hb01 layout " + l);
+            String why = Port.cannot(level, id, Port.Tier.QUAY);
+            helper.assertTrue(why.isEmpty(), "a town of twenty may build its quay: " + why);
+            Ledger.addCoins(id, Port.cost(Port.Tier.QUAY) * 3);
+            int coins0 = Ledger.coins(id);
+            helper.assertTrue(Port.fund(level, id, Port.Tier.QUAY, null, true).isEmpty(), "the council funds the quay");
+            helper.assertTrue(coins0 - Ledger.coins(id) == Port.cost(Port.Tier.QUAY), "out of the treasury");
+            helper.assertTrue(told(id, "works on a stone quay"), "the chronicle: " + history(id));
+            int y = Kit.surface(level, x - 20, Z).getY();
+            chestAt(level, new BlockPos(x - 14, y, Z + 10), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64),
+                new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.STONE_BRICKS, 64), new ItemStack(Items.STONE_BRICKS, 64),
+                new ItemStack(Items.OAK_FENCE, 32), new ItemStack(Items.LANTERN, 16), new ItemStack(Items.CHEST, 8), new ItemStack(Items.IRON_INGOT, 8),
+                new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.STONE_BRICKS, 64),
+                new ItemStack(Items.STONE_BRICKS, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.GLASS_PANE, 16));
+            int planks0 = stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.PLANKS));
+            int laid = 0;
+            for (int i = 0; i < 400 && Port.tier(id) != Port.Tier.QUAY; i++) laid += Port.works(level, v, Port.Tier.QUAY, 60);
+            int planks1 = stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.PLANKS));
+            Kit.log("hb01 quay: " + laid + " pieces; planks " + planks0 + " -> " + planks1 + "; fund left " + Ledger.note(id, "hb.fund"));
+            helper.assertTrue(Port.tier(id) == Port.Tier.QUAY, "the stone quay is built: " + Port.tier(id) + " (" + Port.leftForTests(level, id, Port.Tier.QUAY) + " left)");
+            helper.assertTrue(planks0 > planks1, "its timber out of the stores");
+            BlockPos crane = Port.crane(level, id);
+            helper.assertTrue(level.getBlockState(crane).is(HarbourItems.CARGO_CRANE.get()), "the crane on the wharf: " + level.getBlockState(crane));
+            List<BlockPos> chests = Port.warehouseChests(level, id);
+            helper.assertTrue(chests.size() == 7 && level.getBlockState(chests.get(0)).is(Blocks.CHEST), "the warehouse's chests along its back wall");
+            helper.assertTrue(Port.slip(level, id, ShipClass.BRIG) != null, "a slip");
+            helper.assertTrue(Port.berths(level, id).size() == 1, "one berth at the quay: " + Port.berths(level, id));
+            helper.assertTrue(told(id, "became a stone quay"), "the chronicle has it: " + history(id));
+            // The deep-water port wants a town of thirty-six; built, it has two berths and a merchantman's.
+            String no = Port.cannot(level, id, Port.Tier.PORT);
+            helper.assertTrue(no.contains("36"), "the deep-water port wants a bigger town: " + no);
+            Port.buildNowForTests(level, v, Port.Tier.PORT);
+            helper.assertTrue(Port.tier(id) == Port.Tier.PORT, "a deep-water port");
+            List<Port.Berth> berths = Port.berths(level, id);
+            helper.assertTrue(berths.size() == 2 && berths.get(0).biggest() == ShipClass.MERCHANTMAN, "two berths, the first a merchantman's: " + berths);
+            Harbours.Shore s = Harbours.shore(id);
+            BlockPos a = Harbours.atForTests(s, -12, -60, -6), b = Harbours.atForTests(s, 80, 60, 6);
+            int loose = flowing(level, a, b);
+            Kit.log("hb01 flowing water about the port: " + loose);
+            helper.assertTrue(loose == 0, "no water runs loose about the port: " + loose);
+            List<String> page = Harbours.lines(level, v);
+            Kit.log("hb01 page: " + String.join(" / ", page));
+            helper.assertTrue(String.join(" ", page).contains("Tier 4 of 4"), "the Harbour page has the port's tier");
+            done();
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ hb02: the merchantman, her decks and her hold
+
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "hb02_merchantman")
+    public static void hb02_merchantman(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15610000;
+        fresh(helper, DAY + 2000);
+        UUID id = harbourTown(helper, x, 12, Port.Tier.PORT);
+        helper.runAtTickTime(5, () -> {
+            Ships.Ship s = Ships.mooredForTests(level, id, ShipClass.MERCHANTMAN, 0);
+            helper.assertTrue(s != null, "a merchantman at the deep berth");
+            ShipDesign.Plan p = s.plan();
+            int stands = ShipPlace.standing(level, p, s.origin, s.bow);
+            Kit.log("hb02 " + s.name + " at " + s.origin.toShortString() + " bow " + s.bow + ": " + stands + " of " + p.solid() + " blocks; length "
+                + p.length() + ", holds " + p.holds.size());
+            StringBuilder off = new StringBuilder();
+            int shown = 0;
+            for (ShipDesign.Cell c : p.cells) {
+                if (c.role() == ShipDesign.Role.AIR) continue;
+                BlockState now = level.getBlockState(Ships.place(s, c.a(), c.b(), c.y()));
+                if (now.getBlock() != c.state().getBlock() && shown++ < 30) off.append(" ").append(c.a()).append(",").append(c.b()).append(",").append(c.y())
+                    .append(" want ").append(c.state().getBlock()).append(" got ").append(now.getBlock()).append(";");
+            }
+            Kit.log("hb02 not standing:" + off);
+            helper.assertTrue(stands == p.solid(), "she stands whole: " + stands + "/" + p.solid() + off);
+            helper.assertTrue(p.length() >= 30 && p.length() <= 36, "a big ship: " + p.length() + " long");
+            int[] d = p.stands.get("deck"), lo = p.stands.get("lower"), h = p.stands.get("hold");
+            helper.assertTrue(level.getBlockState(Ships.place(s, d[0], d[1], p.mainDeck)).is(Blocks.OAK_PLANKS), "an upper deck of planks");
+            helper.assertTrue(level.getBlockState(Ships.place(s, lo[0], lo[1], p.lowerDeck)).is(Blocks.SPRUCE_PLANKS), "a lower deck");
+            helper.assertTrue(level.getBlockState(Ships.place(s, h[0], h[1], h[2])).isAir(), "room to stand in the hold");
+            int holds = 0;
+            for (BlockPos hp : Ships.holdPlaces(s)) if (level.getBlockEntity(hp) instanceof Container) holds++;
+            helper.assertTrue(holds == ShipClass.MERCHANTMAN.holds, "a hold of chests and barrels: " + holds);
+            helper.assertTrue(level.getBlockState(Ships.place(s, p.wheel[0], p.wheel[1], p.wheel[2])).is(HarbourItems.SHIP_WHEEL.get()), "the wheel");
+            helper.assertTrue(level.getBlockState(Ships.place(s, 1, -3, p.mainDeck + 1)).is(Blocks.RED_BED), "the captain's bed in his cabin");
+            int masts = 0;
+            for (ShipDesign.Cell c : p.cells) if (c.state().is(HarbourItems.MASTHEAD.get())) masts++;
+            helper.assertTrue(masts == 3, "three masts: " + masts);
+            BlockPos leak = ShipPlace.leak(level, p, s.origin, s.bow, s.surface);
+            helper.assertTrue(leak == null, "her hold is dry: " + leak);
+        });
+        helper.runAtTickTime(80, () -> {
+            Ships.Ship s = Ships.of(level, id).get(0);
+            BlockPos leak = ShipPlace.leak(level, s.plan(), s.origin, s.bow, s.surface);
+            helper.assertTrue(leak == null, "still dry after a while: " + leak);
+            done();
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ hb03: walking her decks
+
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "hb03_decks")
+    public static void hb03_decks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15620000;
+        fresh(helper, DAY + 2000);
+        UUID id = harbourTown(helper, x, 12, Port.Tier.PORT);
+        helper.runAtTickTime(5, () -> {
+            Ships.Ship s = Ships.mooredForTests(level, id, ShipClass.MERCHANTMAN, 0);
+            helper.assertTrue(s != null, "a merchantman");
+            ShipDesign.Plan p = s.plan();
+            ServerPlayer you = helper.makeMockServerPlayerInLevel();
+            for (String deck : new String[]{ "deck", "lower", "hold", "cabin" }) {
+                int[] at = p.stands.get(deck);
+                helper.assertTrue(at != null, "a place to stand: " + deck);
+                BlockPos foot = Ships.place(s, at[0], at[1], at[2]);
+                you.teleportTo(level, foot.getX() + 0.5, foot.getY() + 0.6, foot.getZ() + 0.5, 0, 0);
+                for (int i = 0; i < 10; i++) you.move(MoverType.SELF, new Vec3(0, -0.2, 0));
+                double y0 = you.getY();
+                helper.assertTrue(Math.abs(y0 - foot.getY()) < 0.2 && you.onGround(), deck + ": standing on her planks at " + foot.getY() + ": " + y0);
+                // Walk a few steps along her (forward or aft, whichever way is open).
+                Vec3 along = Vec3.atLowerCornerOf(Ships.place(s, at[0] + 1, at[1], at[2]).subtract(foot)).scale(0.25);
+                Vec3 start = you.position();
+                for (int i = 0; i < 8; i++) {
+                    you.move(MoverType.SELF, along);
+                    you.move(MoverType.SELF, new Vec3(0, -0.2, 0));
+                }
+                double walked = you.position().distanceTo(start);
+                if (walked < 0.5) {
+                    for (int i = 0; i < 8; i++) {
+                        you.move(MoverType.SELF, along.reverse());
+                        you.move(MoverType.SELF, new Vec3(0, -0.2, 0));
+                    }
+                    walked = you.position().distanceTo(start);
+                }
+                Kit.log("hb03 " + deck + ": stood at " + y0 + " over " + foot.toShortString() + "; walked " + walked + " to y " + you.getY());
+                helper.assertTrue(walked >= 0.9, deck + ": walked along her: " + walked);
+                helper.assertTrue(Math.abs(you.getY() - y0) < 1.01, deck + ": still on her planks: " + you.getY());
+            }
+            done();
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ hb04: the hold and the warehouse
+
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "hb04_cargo")
+    public static void hb04_cargo(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15630000;
+        fresh(helper, DAY + 2000);
+        UUID id = harbourTown(helper, x, 12, Port.Tier.QUAY);
+        helper.runAtTickTime(5, () -> {
+            Ships.Ship s = Ships.mooredForTests(level, id, ShipClass.BRIG, 0);
+            helper.assertTrue(s != null, "a brig at the berth");
+            UUID elsewhere = UUID.randomUUID();
+            Docks.lotForTests(s, new ItemStack(Items.IRON_INGOT, 48), elsewhere, 60);
+            Docks.lotForTests(s, new ItemStack(Items.WHEAT, 64), elsewhere, 20);
+            int moved = Docks.workNowForTests(level, s, 10);
+            int inHold = Ships.holdCount(level, s);
+            CargoCraneBlockEntity crane = (CargoCraneBlockEntity) level.getBlockEntity(Port.crane(level, id));
+            Kit.log("hb04 loaded " + moved + " lots; " + inHold + " in her hold; the crane's lift from " + java.util.Arrays.toString(crane.from())
+                + " to " + java.util.Arrays.toString(crane.to()));
+            helper.assertTrue(inHold == 112, "the cargo in her hold's chests: " + inHold);
+            helper.assertTrue(crane.busy(level.getGameTime()) && !crane.load().isEmpty(), "the crane swung it aboard");
+            // Arrived here with it (as if from over the sea): landed into the warehouse and the stores.
+            for (Ships.Lot l : s.cargo) l.to = id;
+            int iron0 = stock(level, id, st -> st.is(Items.IRON_INGOT));
+            Ledger.addCoins(id, 200);
+            moved = Docks.workNowForTests(level, s, 10);
+            int iron1 = stock(level, id, st -> st.is(Items.IRON_INGOT));
+            Kit.log("hb04 landed " + moved + " lots; iron " + iron0 + " -> " + iron1 + "; her hold now " + Ships.holdCount(level, s));
+            helper.assertTrue(Ships.holdCount(level, s) == 0, "her hold emptied");
+            helper.assertTrue(iron1 - iron0 == 48, "into the town's stores: " + (iron1 - iron0));
+            int inWarehouse = 0;
+            for (BlockPos c : Port.warehouseChests(level, id)) {
+                if (level.getBlockEntity(c) instanceof Container box) for (int i = 0; i < box.getContainerSize(); i++) inWarehouse += box.getItem(i).getCount();
+            }
+            Kit.log("hb04 in the warehouse: " + inWarehouse);
+            helper.assertTrue(inWarehouse >= 48, "the warehouse holds what came ashore: " + inWarehouse);
+            done();
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ hb05: a merchant voyage
+
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "hb05_voyage")
+    public static void hb05_voyage(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15640000, x2 = 15640400;
+        fresh(helper, DAY + 2000);
+        UUID a = harbourTown(helper, x, 12, Port.Tier.QUAY);
+        UUID b = harbourTown(helper, x2, 12, Port.Tier.QUAY);
+        helper.runAtTickTime(10, () -> {
+            Ships.Ship s = Ships.mooredForTests(level, a, ShipClass.BRIG, 0);
+            helper.assertTrue(s != null, "a brig of the sender's at its berth");
+            int y = Kit.surface(level, x - 20, Z).getY();
+            chestAt(level, new BlockPos(x - 16, y, Z - 12), new ItemStack(Items.IRON_INGOT, 32));
+            Ledger.addCoins(b, 300);
+            Shipments.Shipment sh = Shipments.dispatch(level, a, b, "deal/test", List.of(new ItemStack(Items.IRON_INGOT, 32)), 40);
+            helper.assertTrue(sh != null, "a deal's load dispatched");
+            helper.assertTrue(!s.cargo.isEmpty() && b.equals(s.dest), "the brig carries it, bound for the other port: " + Ships.manifest(s) + " dest " + s.dest);
+            int moved = Docks.workNowForTests(level, s, 6);
+            helper.assertTrue(Ships.holdCount(level, s) == 32, "loaded into her hold: " + Ships.holdCount(level, s) + " (" + moved + " lots)");
+            BlockPos at = s.origin;
+            s.departAt = level.getGameTime();
+            for (int i = 0; i < 40 && s.state == Ships.State.MOORED; i++) Ships.tickForTests(level);
+            for (int i = 0; i < 40 && s.state == Ships.State.CASTING_OFF; i++) Ships.tickForTests(level);
+            Kit.log("hb05 " + s.name + " now " + s.state + "; stowed " + s.stowed.size() + " keeping blocks; at " + at.toShortString());
+            helper.assertTrue(s.state == Ships.State.AT_SEA, "she sailed: " + s.state);
+            helper.assertTrue(level.getBlockState(at).is(Blocks.WATER) && level.getBlockState(at.above(2)).isAir(), "her berth is sea again");
+            helper.assertTrue(Ships.holdCount(level, s) == 32, "her cargo goes with her: " + Ships.holdCount(level, s));
+            s.arriveAt = level.getGameTime();
+            Ships.tickForTests(level);
+            Kit.log("hb05 arrived: " + s.state + " at " + (s.port == null ? "-" : Villages.name(s.port)) + " berth " + s.berth + "; log " + s.log);
+            helper.assertTrue(s.state == Ships.State.MOORED && b.equals(s.port), "made fast at the other port: " + s.state);
+            helper.assertTrue(ShipPlace.standing(level, s.plan(), s.origin, s.bow) == s.plan().solid(), "set down whole at its berth");
+            helper.assertTrue(told(b, "came into harbour"), "its chronicle has her in: " + history(b));
+            int iron0 = stock(level, b, st -> st.is(Items.IRON_INGOT));
+            int coinsA = Ledger.coins(a);
+            Docks.workNowForTests(level, s, 6);
+            int iron1 = stock(level, b, st -> st.is(Items.IRON_INGOT));
+            Kit.log("hb05 landed: iron at the other port " + iron0 + " -> " + iron1 + "; the sender's treasury " + coinsA + " -> " + Ledger.coins(a));
+            helper.assertTrue(iron1 - iron0 == 32, "the load into its stores: " + (iron1 - iron0));
+            helper.assertTrue(Ledger.coins(a) > coinsA, "the deal paid on delivery");
+            helper.assertTrue(Shipments.get(sh.id()) == null, "the shipment settled");
+            done();
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ hb06: the fishing smack
+
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "hb06_smack")
+    public static void hb06_smack(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15650000;
+        fresh(helper, DAY + 22000);
+        UUID id = harbourTown(helper, x, 12, Port.Tier.QUAY);
+        helper.runAtTickTime(5, () -> {
+            Ships.Ship s = Ships.mooredForTests(level, id, ShipClass.SMACK, 0);
+            helper.assertTrue(s != null, "a smack at the berth");
+            for (int i = 0; i < 20 && s.dest == null; i++) Ships.tickForTests(level);
+            long wait = s.departAt - level.getGameTime();
+            Kit.log("hb06 out at " + (level.getDayTime() % 24000 + wait) % 24000 + " (in " + wait + " ticks)");
+            helper.assertTrue(s.dest != null && (level.getDayTime() + wait) % 24000 >= 22900, "she goes out at first light: " + wait);
+            s.departAt = level.getGameTime();
+            for (int i = 0; i < 40 && s.state != Ships.State.AT_SEA; i++) Ships.tickForTests(level);
+            helper.assertTrue(s.state == Ships.State.AT_SEA, "out on the banks: " + s.state);
+            int cod0 = stock(level, id, st -> st.is(Items.COD) || st.is(Items.SALMON));
+            s.arriveAt = level.getGameTime();
+            Ships.tickForTests(level);
+            helper.assertTrue(s.state == Ships.State.MOORED, "home: " + s.state);
+            helper.assertTrue(Ships.holdCount(level, s) > 0, "with a catch in her hold: " + Ships.holdCount(level, s));
+            Docks.workNowForTests(level, s, 6);
+            int cod1 = stock(level, id, st -> st.is(Items.COD) || st.is(Items.SALMON));
+            Kit.log("hb06 the catch: fish in the stores " + cod0 + " -> " + cod1);
+            helper.assertTrue(cod1 - cod0 >= 10, "the catch landed: " + (cod1 - cod0));
+            done();
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ hb07: under sail, a player aboard
+
+    @GameTest(template = EMPTY, timeoutTicks = 1600, batch = "hb07_under_sail")
+    public static void hb07_under_sail(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15660000, x2 = 15660400;
+        fresh(helper, DAY + 2000);
+        UUID a = harbourTown(helper, x, 12, Port.Tier.QUAY);
+        UUID b = harbourTown(helper, x2, 12, Port.Tier.QUAY);
+        Ships.Ship[] ship = new Ships.Ship[1];
+        ServerPlayer[] you = new ServerPlayer[1];
+        double[] from = new double[3];
+        helper.runAtTickTime(10, () -> {
+            HarbourConfig.movementForTests(true);
+            Ships.Ship s = Ships.mooredForTests(level, a, ShipClass.BRIG, 0);
+            helper.assertTrue(s != null, "a brig");
+            ship[0] = s;
+            int[] d = s.plan().stands.get("deck");
+            BlockPos foot = Ships.place(s, d[0], d[1], d[2]);
+            you[0] = BlinkGameTests.watcher(helper, level, foot.getX() + 0.5, foot.getY(), foot.getZ() + 0.5);
+            s.dest = b;
+            s.departAt = level.getGameTime();
+            for (int i = 0; i < 40 && s.state == Ships.State.MOORED; i++) Ships.tickForTests(level);
+            for (int i = 0; i < 40 && s.state == Ships.State.CASTING_OFF; i++) Ships.tickForTests(level);
+            helper.assertTrue(s.state == Ships.State.OUTBOUND, "she sails as a moving ship in sight: " + s.state);
+            ShipEntity e = (ShipEntity) level.getEntity(s.entity);
+            helper.assertTrue(e != null && you[0].getVehicle() == e, "the player on her deck is aboard: " + you[0].getVehicle());
+            from[0] = e.getX();
+            from[1] = e.getZ();
+        });
+        helper.runAtTickTime(500, () -> {
+            ShipEntity e = (ShipEntity) level.getEntity(ship[0].entity);
+            helper.assertTrue(e != null, "still under way");
+            double moved = Math.hypot(e.getX() - from[0], e.getZ() - from[1]);
+            Kit.log("hb07 after 490 ticks: moved " + moved + ", heading " + e.heading() + ", canvas " + e.sail() + ", legs left " + e.legsLeft()
+                + "; the player at " + you[0].position() + " riding " + you[0].getVehicle());
+            helper.assertTrue(moved > 20, "warped out from her berth: " + moved);
+            helper.assertTrue(you[0].getVehicle() == e, "the player rides with her");
+            helper.assertTrue(Math.abs(you[0].getY() - (e.getY() + ship[0].plan().mainDeck + 1)) < 0.6, "standing on her deck: " + you[0].getY());
+        });
+        helper.runAtTickTime(900, () -> {
+            ShipEntity e = (ShipEntity) level.getEntity(ship[0].entity);
+            helper.assertTrue(e != null && e.sail() > 0.5F, "her canvas set: " + (e == null ? "gone" : e.sail()));
+            Kit.log("hb07 at 900: canvas " + e.sail() + ", speed " + e.speedNow() + ", heading " + e.heading());
+            Blink.unwatchForTests(you[0]);
+            e.discard();
+            done();
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ hb08: in under sail, nobody blinking
+
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "hb08_no_blink")
+    public static void hb08_no_blink(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15670000;
+        fresh(helper, DAY + 2000);
+        UUID id = harbourTown(helper, x, 12, Port.Tier.QUAY);
+        Ships.Ship[] ship = new Ships.Ship[1];
+        ServerPlayer[] you = new ServerPlayer[1];
+        helper.runAtTickTime(10, () -> {
+            HarbourConfig.movementForTests(true);
+            Blink.reset();
+            Blink.setOn(true);
+            Harbours.Shore s = Harbours.shore(id);
+            BlockPos look = Harbours.atForTests(s, -2, 0, 3);
+            you[0] = BlinkGameTests.watcher(helper, level, look.getX() + 0.5, look.getY(), look.getZ() + 0.5);
+            Ships.Ship sh = Ships.mooredForTests(level, id, ShipClass.BRIG, 0);
+            helper.assertTrue(sh != null, "a brig");
+            ship[0] = sh;
+            // Take her up and send her to sea, then bring her in under sail in the player's sight.
+            sh.dest = id;
+            sh.state = Ships.State.CASTING_OFF;
+            sh.castStep = 3;
+            HarbourConfig.movementForTests(false);
+            Ships.tickForTests(level);
+            HarbourConfig.movementForTests(true);
+            helper.assertTrue(sh.state == Ships.State.AT_SEA, "at sea: " + sh.state);
+            sh.castStep = 0;
+            sh.dest = id;
+            sh.arriveAt = level.getGameTime();
+            Ships.tickForTests(level);
+            helper.assertTrue(sh.state == Ships.State.INBOUND && sh.entity != null, "sighted and coming in under sail: " + sh.state);
+            ShipEntity e = (ShipEntity) level.getEntity(sh.entity);
+            helper.assertTrue(e != null && e.getPassengers().size() >= 4, "her company aboard: " + (e == null ? 0 : e.getPassengers().size()));
+        });
+        helper.onEachTick(() -> {
+            if (ship[0] != null && helper.getTick() > 20 && helper.getTick() % 20 == 0) Ships.tickForTests(level);
+        });
+        helper.runAtTickTime(2300, () -> {
+            Ships.Ship sh = ship[0];
+            Kit.log("hb08 at 2300: " + sh.state + "; seen jumps " + Blink.seenJumps() + "; " + String.join(" / ", Blink.seenLines()));
+            helper.assertTrue(sh.state == Ships.State.MOORED, "made fast at her berth: " + sh.state);
+            int aboard = 0;
+            for (UUID u : sh.crew) if (level.getEntity(u) instanceof VillageFolkEntity f && Ships.place(sh, 0, 0, 0).distSqr(f.blockPosition()) < 40 * 40) aboard++;
+            helper.assertTrue(aboard >= 4, "her company standing aboard: " + aboard);
+            helper.assertTrue(Blink.seenJumps() == 0, "nobody blinked in sight: " + Blink.seenLines());
+            Blink.setOn(false);
+            Blink.unwatchForTests(you[0]);
+            done();
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ hb09: the water kept
+
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "hb09_water")
+    public static void hb09_water(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15680000;
+        fresh(helper, DAY + 2000);
+        UUID id = harbourTown(helper, x, 12, Port.Tier.PORT);
+        Ships.Ship[] ship = new Ships.Ship[1];
+        helper.runAtTickTime(5, () -> {
+            Ships.Ship s = Ships.mooredForTests(level, id, ShipClass.MERCHANTMAN, 0);
+            helper.assertTrue(s != null, "a merchantman");
+            ship[0] = s;
+            ShipDesign.Plan p = s.plan();
+            BlockPos lo = ShipPlace.at(s.origin, s.bow, p.minA - 2, p.minB - 3, p.minY - 1), hi = ShipPlace.at(s.origin, s.bow, p.maxA + 2, p.maxB + 3, 2);
+            // Taken up: still water where her hull was, under the waterline; air over it.
+            s.dest = id;
+            s.state = Ships.State.CASTING_OFF;
+            s.castStep = 3;
+            Ships.tickForTests(level);
+            int notSea = 0;
+            for (ShipDesign.Cell c : p.cells) {
+                BlockPos q = ShipPlace.at(s.origin, s.bow, c.a(), c.b(), c.y());
+                BlockState st = level.getBlockState(q);
+                if (q.getY() <= s.surface ? !(st.is(Blocks.WATER) && st.getFluidState().isSource()) : !st.isAir()) notSea++;
+            }
+            Kit.log("hb09 taken up: " + notSea + " of her places not sea or air; flowing " + flowing(level, lo, hi));
+            helper.assertTrue(notSea == 0, "the sea put back where she lay: " + notSea);
+            // Set down again.
+            s.castStep = 0;
+            s.arriveAt = level.getGameTime();
+            Ships.tickForTests(level);
+            helper.assertTrue(s.state == Ships.State.MOORED, "set down again: " + s.state);
+        });
+        helper.runAtTickTime(120, () -> {
+            Ships.Ship s = ship[0];
+            ShipDesign.Plan p = s.plan();
+            BlockPos lo = ShipPlace.at(s.origin, s.bow, p.minA - 2, p.minB - 3, p.minY - 1), hi = ShipPlace.at(s.origin, s.bow, p.maxA + 2, p.maxB + 3, 2);
+            BlockPos leak = ShipPlace.leak(level, p, s.origin, s.bow, s.surface);
+            int loose = flowing(level, lo.below(2), hi);
+            Kit.log("hb09 after 115 ticks: leak " + leak + ", flowing " + loose);
+            helper.assertTrue(leak == null, "her hold dry: " + leak);
+            helper.assertTrue(loose == 0, "no water flowing about her: " + loose);
+            done();
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ hb10: the yard
+
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "hb10_yard")
+    public static void hb10_yard(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15690000;
+        fresh(helper, DAY + 2000);
+        UUID id = harbourTown(helper, x, 12, Port.Tier.QUAY);
+        helper.runAtTickTime(5, () -> {
+            Ledger.addCoins(id, 500);
+            String[] why = new String[1];
+            Ships.Ship s = Shipyard.order(level, id, ShipClass.CUTTER, null, why);
+            helper.assertTrue(s != null, "a cutter ordered: " + why[0]);
+            helper.assertTrue(told(id, "keel of " + s.name), "the chronicle has her keel laid: " + history(id));
+            Ledger.note(id, "hb.yardfund." + s.id, "100000");
+            ShipDesign.Plan p = s.plan();
+            int keel = 0;
+            for (ShipDesign.Cell c : p.cells) if (c.role() == ShipDesign.Role.KEEL) keel++;
+            Shipyard.workForTests(level, s, keel);
+            BlockPos k = Ships.place(s, 5, 0, p.bottom - 1);
+            helper.assertTrue(level.getBlockState(k).is(Blocks.DARK_OAK_LOG), "her keel laid first: " + level.getBlockState(k));
+            Shipyard.workForTests(level, s, 30);
+            int frames = 0;
+            for (ShipDesign.Cell c : p.cells) {
+                if (c.role() == ShipDesign.Role.HULL && Math.floorMod(c.a(), 3) == 1
+                    && level.getBlockState(Ships.place(s, c.a(), c.b(), c.y())).is(Blocks.STRIPPED_SPRUCE_LOG)) frames++;
+            }
+            Kit.log("hb10 keel " + keel + "; frames up " + frames + "; " + Shipyard.stepsForTests(s) + " steps in all");
+            helper.assertTrue(frames > 10, "her frames raised: " + frames);
+            Shipyard.buildNowForTests(level, s);
+            Kit.log("hb10 launched: " + s.state + "; " + history(id));
+            helper.assertTrue(s.state == Ships.State.AT_SEA || s.state == Ships.State.INBOUND, "launched: " + s.state);
+            helper.assertTrue(told(id, "was launched"), "the chronicle has the launch");
+            s.arriveAt = level.getGameTime();
+            Ships.tickForTests(level);
+            helper.assertTrue(s.state == Ships.State.MOORED && s.berth == 0, "brought round to her berth: " + s.state + " " + s.berth);
+            helper.assertTrue(ShipPlace.standing(level, p, s.origin, s.bow) == p.solid(), "whole at her berth");
+            done();
+            helper.succeed();
+        });
+    }
+}

@@ -136,6 +136,8 @@ public final class Ships {
         public final List<String> log = new ArrayList<>();
         public int yard, voyages, earned;
         public boolean insured;
+        /** A turn round the bay (her owner at the helm), home to the same berth. */
+        public boolean cruise;
         /** The anchor's cable let down (blocks), and the step of casting off (0 nothing yet). */
         public int cable, castStep;
         public long launchedDay = -1;
@@ -193,6 +195,7 @@ public final class Ships {
             t.putInt("voyages", voyages);
             t.putInt("earned", earned);
             t.putBoolean("insured", insured);
+            t.putBoolean("cruise", cruise);
             t.putInt("cable", cable);
             t.putLong("launched", launchedDay);
             return t;
@@ -237,6 +240,7 @@ public final class Ships {
             s.voyages = t.getInt("voyages");
             s.earned = t.getInt("earned");
             s.insured = t.getBoolean("insured");
+            s.cruise = t.getBoolean("cruise");
             s.cable = t.getInt("cable");
             s.launchedDay = t.contains("launched") ? t.getLong("launched") : -1;
             return s;
@@ -811,7 +815,7 @@ public final class Ships {
     }
 
     /** Her cargo in a few words. */
-    static String manifest(Ship s) {
+    public static String manifest(Ship s) {
         Map<String, Integer> n = new LinkedHashMap<>();
         for (Lot l : s.cargo) {
             if (l.stack.isEmpty()) continue;

@@ -118,7 +118,11 @@ public final class Docks {
         UUID port = s.port;
         if (got < want) Ships.log(s, Ships.day(level), "landed " + got + " of " + want + " " + words(lot.stack) + " (the rest gone from her hold)");
         if (lot.shipment.equals("own")) {
-            if (got > 0) Market.intoStores(level, port, ashore);
+            if (got > 0) {
+                ItemStack left = intoWarehouse(level, port, ashore.copy());
+                if (!left.isEmpty()) Market.intoStores(level, port, left);
+                Villages.forgetStock();
+            }
             int pay = lot.value * got / Math.max(1, want);
             int paid = pay <= 0 ? 0 : com.jrpetty.mcassistant.village.Ledger.takeCoins(port, pay);
             if (paid > 0) earn(level, s, paid);
@@ -184,6 +188,16 @@ public final class Docks {
         } else {
             Market.intoStores(level, s.port, fish.copy());
         }
+    }
+
+    /** Into the warehouse's chests (the town's stores on the quay) as far as they take it; what would not go in. */
+    static ItemStack intoWarehouse(ServerLevel level, UUID port, ItemStack stack) {
+        List<Container> boxes = new ArrayList<>();
+        for (BlockPos p : Port.warehouseChests(level, port)) if (level.getBlockEntity(p) instanceof Container c) boxes.add(c);
+        if (boxes.isEmpty()) return stack;
+        ItemStack left = Stacking.insert(boxes, stack);
+        for (Container c : boxes) c.setChanged();
+        return left;
     }
 
     static String words(ItemStack st) {

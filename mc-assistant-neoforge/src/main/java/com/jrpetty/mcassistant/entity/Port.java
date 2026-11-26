@@ -55,7 +55,7 @@ import java.util.function.Predicate;
  * ever dredged down from water, and the hold of every berth is open sea. A town with no room for it is told why.
  *
  * <p><b>The works</b>: a hand at the harbour's works lays the pieces a few at a time, each paid for out of the stores (stone,
- * planks, logs, fences, a lamp, chests, iron), or, where the stores have none, out of the upgrade's fund (a coin a piece),
+ * planks, logs, fences, a lamp, chests, iron), or, where the stores have none, out of the upgrade's fund (a coin for four pieces),
  * which the treasury pays when the council votes the tier (it does once the town is big enough and can afford it) or a
  * player pays from the Harbour page. Each tier opens when its last piece is laid; the chronicle tells it.
  */
@@ -91,7 +91,7 @@ public final class Port {
     /** Folk a town wants, and its age, for each tier's works. */
     static final int QUAY_FOLK = 20, PORT_FOLK = 36;
     /** The coin each tier asks of the treasury (or a player) up front: its fund for what the stores cannot give. */
-    static final int QUAY_COST = 240, PORT_COST = 600;
+    static final int QUAY_COST = 400, PORT_COST = 900;
     /** Pieces laid a visit, and the wharf deck's height over the water. */
     static final int STEPS = 10, DECK = 2;
     /** The wharves' reach out from the bank: the first berth (brig) and the second (merchantman). */
@@ -484,7 +484,12 @@ public final class Port {
             house(s, l, q, l.lat(9), -12, true, out);
             house(s, l, q, l.lat(-8), -12, false, out);
         }
-        return out;
+        // One piece a place: where two parts meet (the quay's edge under the wharf's root, a rack on the quay), the later wins.
+        java.util.Set<BlockPos> seen = new java.util.HashSet<>();
+        List<Piece> once = new ArrayList<>();
+        for (int i = out.size() - 1; i >= 0; i--) if (seen.add(out.get(i).pos())) once.add(out.get(i));
+        java.util.Collections.reverse(once);
+        return once;
     }
 
     private static BlockState st(Block b) {
@@ -782,7 +787,7 @@ public final class Port {
         if (what == null) return true;
         if (TownWork.take(level, v, what, n)) return true;
         int f = fund(v.id());
-        int price = p.cost() == Cost.CRANE ? 20 : p.cost() == Cost.LAMP ? 12 : n;
+        int price = p.cost() == Cost.CRANE ? 20 : p.cost() == Cost.LAMP ? 12 : Math.max(1, (n + 3) / 4);
         if (f >= price) {
             Ledger.note(v.id(), FUND, Integer.toString(f - price));
             return true;

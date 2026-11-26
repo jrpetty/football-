@@ -208,7 +208,7 @@ public final class Voyages {
 
     /** Is she on a turn round the bay (her owner at the helm), home again to the same berth? */
     static boolean cruising(Ships.Ship s) {
-        return s.dest != null && s.dest.equals(s.port) && s.kind != ShipClass.SMACK;
+        return s.cruise && s.kind != ShipClass.SMACK;
     }
 
     /** Which side of her is the sea's at her berth (+1 starboard). */
@@ -363,6 +363,7 @@ public final class Voyages {
             Ships.dirty();
             return;
         }
+        s.cruise = false;
         if (cruise) {
             Ships.log(s, day, "came home from a turn round the bay");
             Ships.dirty();
