@@ -269,6 +269,18 @@ public final class Makers {
         declare("map_table", "the town's hands, at the bench",
             "once the town wants a war room (a Stone Age town of twelve, a scout's atlas, an enemy or a land dispute): one, under the hall's roof",
             "WarRoom.keepTable");
+        // [siege] The engines and their shot: the town's carpenters at the bench out of the stores, at war (SiegeWorks.keep).
+        for (String t : List.of("trebuchet", "mangonel", "ballista", "battering_ram")) {
+            declare(t, "the carpenter (the town's hands at the bench)", "at war, once the town knows Siege Engines (a ram at any age), "
+                + "up to the engines its army wants", "SiegeWorks.keep");
+        }
+        declare("cannon", "the smith (the town's hands at the bench)", "at war, once the town knows Black Powder: two for its army",
+            "SiegeWorks.keep");
+        declare("siege_stone", "the mason (the town's hands)", "at war, while the stores keep fewer than sixteen for its engines", "SiegeWorks.keep");
+        declare("ballista_bolt", "the fletcher (the smith with no fletcher)", "at war, while the stores keep fewer than sixteen for its ballistas",
+            "SiegeWorks.keep");
+        declare("cannonball", "the smith", "at war, while the stores keep fewer than twelve for its cannons", "SiegeWorks.keep");
+        declare("fire_pot", "the potter (the town's hands)", "at war, while the stores keep fewer than eight for its engines", "SiegeWorks.keep");
         unmade("memory_core", "it forms only when a companion falls, holding all it was; a made one would hold nobody");
     }
 }

@@ -214,6 +214,36 @@
       "controls": ["Town's books → Civic → War"],
       "related": ["defence_war", "defence_outlaws"],
       "covers": []
+    },
+    {
+      "id": "defence_siege_engines",
+      "title": "Siege engines: trebuchet, mangonel, ballista, cannon and ram",
+      "icon": "mc_assistant:trebuchet",
+      "kind": "what",
+      "q": ["how do i make a trebuchet", "siege engines", "catapult", "how do i break a castle wall", "what does a cannon do", "battering ram", "how far does a trebuchet throw", "ballista", "mangonel", "how do i knock down walls"],
+      "kw": ["trebuchet", "catapult", "mangonel", "ballista", "cannon", "ram", "siege", "engine", "cannonball", "bolt", "fire pot"],
+      "answer": "Five siege engines you craft and put down: a trebuchet (100-160 blocks), a mangonel (up to 80), a ballista (60-100, flat), a cannon (80-140) and a battering ram for gates.",
+      "more": ["Each is built of wood, iron, rope and stone and works as the real thing did: a trebuchet's arm is winched down, its counterweight raised, and the stone whips away in a sling; a mangonel's torsion ropes snap its spoon arm into a crossbar; a ballista draws its string back to a claw; a cannon is charged with powder and its fuse lit.", "Shots fly a true arc. Where they land they break blocks by how hard they are: wood gives at once, dressed stone cracks and gives after a few hits, a gate holds for a good many, obsidian and bedrock not at all. Bodies near are struck and thrown back; a fire pot sets alight whatever will burn.", "Engines want hands: you, your friends and folk crews together. The more hands and the more practised, the quicker it winds and the truer it throws. Towns at war build their own once they know Siege Engines (cannons need Black Powder) and bring them to sieges.", "A town's ground is never struck except by a side at war with it; nothing near the world's spawn breaks; and a server can switch block damage off. Cracked walls are mended by the town after the war."],
+      "items": ["mc_assistant:trebuchet", "mc_assistant:mangonel", "mc_assistant:ballista", "mc_assistant:cannon", "mc_assistant:battering_ram", "mc_assistant:siege_stone", "mc_assistant:ballista_bolt", "mc_assistant:cannonball", "mc_assistant:fire_pot"],
+      "tips": ["Recipes: trebuchet (4 logs, 2 iron, 2 string, a cobblestone), mangonel (2 logs, 2 string, 2 planks, an iron ingot), ballista (2 iron, 3 string, a log, 2 planks), cannon (5 iron, a gunpowder, 2 logs, a plank), battering ram (4 planks, a leather, 2 logs, an iron ingot).", "Shot: 4 cobblestone make 2 siege stones; an iron nugget, a stick and a feather 2 bolts; 4 iron and a coal 4 cannonballs; 2 bricks, a coal and a string a fire pot.", "Use shot on an engine to put it on its pile (sneak to put the whole stack); use gunpowder on a cannon to fill its keg.", "Sneak and hit your own engine to take it down again: it comes back as an item with its pile."],
+      "warnings": ["A shot landing near you hurts. Stand clear of where the ring shows it will come down."],
+      "related": ["defence_siege_aim", "defence_war", "defence_arms"],
+      "covers": ["item:trebuchet", "item:mangonel", "item:ballista", "item:cannon", "item:battering_ram", "item:siege_stone", "item:ballista_bolt", "item:cannonball", "item:fire_pot", "entity:siege_engine", "entity:siege_shot"]
+    },
+    {
+      "id": "defence_siege_aim",
+      "title": "Aiming and firing a siege engine",
+      "icon": "mc_assistant:siege_stone",
+      "kind": "howto",
+      "q": ["how do i aim the trebuchet", "how do i fire a catapult", "aim screen for siege engine", "how do i load a cannon", "where will my shot land", "how do i use a battering ram", "fire the trebuchet"],
+      "kw": ["aim", "fire", "load", "wind", "counterweight", "sling", "elevation", "charge", "arc", "trajectory", "watch the shot"],
+      "answer": "Use the engine to open its aim screen: set its controls and bearing while the arc shows where the shot will land, then wind it, load it and fire.",
+      "steps": ["Put shot on the engine (use the shot on it), or carry some in your pack.", "Use the engine. Drag the sliders: a trebuchet's counterweight and sling, the others' elevation and power, and the bearing.", "Watch the arc and the ring in the world; the panel says how far, how long in the air, and whether it may break anything there.", "Press Wind (stay close: friends and folk crew speed it up), then Load, then Fire!"],
+      "more": ["The trebuchet's sling sets its release angle (a longer sling throws flatter and further); its counterweight sets the power. A cannon's charge is gunpowder out of its keg, one measure per step.", "Turn on Watch the shot and the camera follows each shot you fire across the sky, then comes back.", "With a folk crew on it, Fire at will has them wind, load and fire on the landing point by themselves until you say Hold fire.", "A battering ram: use it, press Set on the gate ahead, then stay by it (Lend a hand) and it is pushed to the gate and swung until the gate breaks."],
+      "controls": ["Use (right-click) an engine: its aim screen", "Use shot or gunpowder on an engine: onto its pile", "Sneak and hit your own engine: take it down"],
+      "tips": ["A red ring means nothing will break there: a town's ground you are not at war with, near spawn, or the server has siege damage off. The reason is under the arc's numbers.", "Buttons you can't use yet are grey: point at one to see why."],
+      "related": ["defence_siege_engines", "defence_war"],
+      "covers": ["screen:SiegeAimScreen"]
     }
   ]
 }

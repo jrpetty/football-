@@ -211,6 +211,7 @@ public final class WarWorks {
             if (r == 1 || r == -1) break;              // at it, or a hand on its way: the rest wait (done, or short of stone: the next)
         }
         if (WarFooting.ready(id)) fill(level, v);
+        com.jrpetty.mcassistant.entity.siege.SiegeWorks.keep(level, id);  // [siege] at war, the carpenters build the siege train
         hangArms(level, v);                                                // [build-world] a blade and a bow on the walls
     }
 

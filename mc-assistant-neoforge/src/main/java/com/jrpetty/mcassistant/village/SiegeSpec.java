@@ -53,24 +53,30 @@ public final class SiegeSpec {
 
     /** One of an engine's two controls on the aim screen: what it is called, its unit, its limits and step. */
     public record Control(String name, String unit, double min, double max, double step, double start) {
+        /** Kept within its limits (any value between: an engine is aimed finer than its screen's steps). */
         public double clamp(double x) {
-            double c = Math.max(min, Math.min(max, x));
+            return Math.max(min, Math.min(max, x));
+        }
+
+        /** To the nearest of its steps (the screen's buttons). */
+        public double snap(double x) {
+            double c = clamp(x);
             return Math.round((c - min) / step) * step + min;
         }
     }
 
     /** The engines. */
     public enum Engine {
-        TREBUCHET("Trebuchet", 4, 260, 0.45, 1.0, 9.2, 2.2, 160,
+        TREBUCHET("Trebuchet", 4, 260, 0.45, 1.0, 15.8, 4.3, 160,
             new Control("Counterweight", "kg", Ballistics.CW_MIN, Ballistics.CW_MAX, 50, 4700),
             new Control("Sling", "m", Ballistics.SLING_MIN, Ballistics.SLING_MAX, 0.25, 3.5)),
-        MANGONEL("Mangonel", 3, 140, 0.9, 0.6, 2.6, 1.2, 90,
+        MANGONEL("Mangonel", 3, 140, 0.9, 0.6, 2.3, 0.8, 90,
             new Control("Elevation", "°", 25, 60, 1, 45),
             new Control("Torsion", "turns", 1, Ballistics.TORSION_MAX, 1, 8)),
-        BALLISTA("Ballista", 2, 80, 0.25, 1.0, 1.55, 1.3, 60,
+        BALLISTA("Ballista", 2, 80, 0.25, 1.0, 1.3, 1.3, 60,
             new Control("Elevation", "°", -2, 7, 0.25, 4),
             new Control("Draw", "clicks", 1, Ballistics.DRAW_MAX, 1, 3)),
-        CANNON("Cannon", 3, 180, 0.35, 1.0, 1.15, 2.0, 120,
+        CANNON("Cannon", 3, 180, 0.35, 1.0, 0.95, 1.1, 120,
             new Control("Elevation", "°", 0, 45, 0.5, 20),
             new Control("Charge", "measures", 1, Ballistics.CHARGE_MAX, 1, 2)),
         RAM("Battering Ram", 4, 40, 0, 0, 0, 0, 140,
@@ -170,8 +176,10 @@ public final class SiegeSpec {
         /** The nearest and the furthest it can put a shot down on level ground, over every setting of its controls. */
         public double[] reach(Ammo ammo) {
             double lo = Double.MAX_VALUE, hi = 0;
-            for (double x = this.a.min; x <= this.a.max + 1e-9; x += (this.a.max - this.a.min) / 12.0 + 1e-9) {
-                for (double y = this.b.min; y <= this.b.max + 1e-9; y += (this.b.max - this.b.min) / 6.0 + 1e-9) {
+            for (int i = 0; i <= 12; i++) {
+                double x = this.a.min + (this.a.max - this.a.min) * i / 12.0;
+                for (int j = 0; j <= 6; j++) {
+                    double y = this.b.min + (this.b.max - this.b.min) * j / 6.0;
                     double r = range(x, y, ammo);
                     if (Double.isNaN(r)) continue;
                     lo = Math.min(lo, r);

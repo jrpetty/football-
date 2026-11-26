@@ -102,6 +102,11 @@ public class SiegeEngineEntity extends Entity {
         };
     }
 
+    /** A ram's blow every so many ticks with this many hands (a full crew of four, forty; fewer, slower). */
+    public static int blowEvery(int hands) {
+        return (int) Math.round(40 * Math.max(1.0, Engine.RAM.crew / (double) Math.max(1, hands)));
+    }
+
     /** The most shot its pile holds, and powder. */
     public static final int PILE_MOST = 24, POWDER_MOST = 32;
 
@@ -137,6 +142,31 @@ public class SiegeEngineEntity extends Entity {
     final List<UUID> watchers = new ArrayList<>();
     /** Tests: no spread at all (the ballistics checked to the block). */
     boolean steadyForTests;
+
+    /** A client's own: the wind eased between the server's words, and how far its wheels have rolled. */
+    private float windO, windC;
+    private double wheel, wheelO, lastX = Double.NaN, lastZ;
+    private int lerpSteps;
+    private double lerpX, lerpY, lerpZ;
+
+    /** A client eases to where the server says it is (a ram rolls; it does not jump), and turns itself to its bearing. */
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        lerpX = x;
+        lerpY = y;
+        lerpZ = z;
+        lerpSteps = 3;
+    }
+
+    /** How far it is wound, eased for drawing. */
+    public float windShown(float pt) {
+        return Mth.lerp(pt, windO, windC);
+    }
+
+    /** How far its wheels have turned (radians), for drawing. */
+    public double wheelTurn(float pt) {
+        return Mth.lerp(pt, wheelO, wheel);
+    }
 
     public SiegeEngineEntity(EntityType<? extends SiegeEngineEntity> type, Level level) {
         super(type, level);
@@ -311,6 +341,22 @@ public class SiegeEngineEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
+        if (level().isClientSide) {
+            if (lerpSteps > 0) {
+                setPos(getX() + (lerpX - getX()) / lerpSteps, getY() + (lerpY - getY()) / lerpSteps, getZ() + (lerpZ - getZ()) / lerpSteps);
+                lerpSteps--;
+            }
+            windO = windC;
+            float want = wind();
+            windC += (want - windC) * 0.5F;
+            if (Math.abs(want - windC) > 0.3F || want == 0.0F) windC = want;
+            if (windO > windC + 0.3F) windO = windC;
+            wheelO = wheel;
+            double r = Math.toRadians(getYRot());
+            if (!Double.isNaN(lastX)) wheel += ((getX() - lastX) * -Math.sin(r) + (getZ() - lastZ) * Math.cos(r)) / 0.45;
+            lastX = getX();
+            lastZ = getZ();
+        }
         if (!level().isClientSide && (!onGround() || getDeltaMovement().lengthSqr() > 1e-6)) {
             Vec3 v = getDeltaMovement();
             setDeltaMovement(v.x * 0.6, onGround() ? 0 : v.y - 0.06, v.z * 0.6);

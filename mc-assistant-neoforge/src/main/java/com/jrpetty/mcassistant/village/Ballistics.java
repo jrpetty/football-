@@ -30,7 +30,7 @@ public final class Ballistics {
     // ------------------------------------------------------------------ the engines' throws
 
     /** The trebuchet's counterweight (kilograms) and sling (metres, in blocks): the screen's limits. */
-    public static final double CW_MIN = 4050, CW_MAX = 5400, SLING_MIN = 2.0, SLING_MAX = 5.0;
+    public static final double CW_MIN = 4050, CW_MAX = 5150, SLING_MIN = 2.0, SLING_MAX = 5.0;
     /** The trebuchet's stone, kilograms; the share of the counterweight's fall that goes into the stone; the fall (blocks). */
     public static final double TREB_STONE = 60, TREB_EFFICIENCY = 0.33, TREB_FALL = 6.0;
 
@@ -54,7 +54,7 @@ public final class Ballistics {
     public static final int TORSION_MAX = 10;
 
     public static double mangonelSpeed(double turns) {
-        return 1.0 + 0.11 * clamp(turns, 1, TORSION_MAX);
+        return 1.0 + 0.115 * clamp(turns, 1, TORSION_MAX);
     }
 
     /** A ballista's draw, in clicks of its ratchet (1 to {@link #DRAW_MAX}): the bolt's speed. */
@@ -108,6 +108,7 @@ public final class Ballistics {
     public static double range(double speed, double pitch, double drop, Air air) {
         double[] p = { 0, 0, 0 }, v = velocity(speed, pitch, 0);
         double floor = -drop;
+        if (floor >= 0 && v[1] <= 0) return 0;                  // thrown down at ground it stands on: it lands at once
         boolean rose = v[1] > 0 || floor < 0;
         for (int t = 0; t < MAX_TICKS; t++) {
             double z0 = p[2], y0 = p[1];

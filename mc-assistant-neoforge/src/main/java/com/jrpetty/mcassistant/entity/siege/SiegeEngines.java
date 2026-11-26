@@ -690,7 +690,7 @@ public final class SiegeEngines {
             return;
         }
         int since = e.now() - e.blowAt();
-        int every = (int) Math.round(BLOW_EVERY * Math.max(1.0, Engine.RAM.crew / (double) Math.max(1, hands)) * 0.85);
+        int every = SiegeEngineEntity.blowEvery(hands);
         if (since < every) return;
         e.setBlowAt(e.now());
         e.blows++;
@@ -742,6 +742,29 @@ public final class SiegeEngines {
         } else {
             e.status = "Blow " + e.blows + " on the gate.";
         }
+    }
+
+    /** The nearest door or gate ahead of a ram (within sixteen blocks, in front of it), or null. */
+    @Nullable
+    static BlockPos gateAhead(ServerLevel level, SiegeEngineEntity e) {
+        double r = Math.toRadians(e.getYRot());
+        double fx = -Math.sin(r), fz = Math.cos(r);
+        BlockPos best = null;
+        double bd = Double.MAX_VALUE;
+        BlockPos c = e.blockPosition();
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-16, -2, -16), c.offset(16, 3, 16))) {
+            BlockState st = level.getBlockState(p);
+            if (!(st.getBlock() instanceof DoorBlock || st.getBlock() instanceof FenceGateBlock)) continue;
+            double dx = p.getX() + 0.5 - e.getX(), dz = p.getZ() + 0.5 - e.getZ();
+            double along = dx * fx + dz * fz, across = Math.abs(dx * fz - dz * fx);
+            if (along < 0.5 || across > Math.max(2.5, along * 0.5)) continue;
+            double d = dx * dx + dz * dz;
+            if (d < bd) {
+                bd = d;
+                best = p.immutable();
+            }
+        }
+        return best;
     }
 
     /** The gate's leaves: the doors, gates and planks of a gateway at and about this block (its two halves, its pair). */
@@ -946,6 +969,14 @@ public final class SiegeEngines {
             case "order" -> {
                 e.order = SiegeEngineEntity.Order.values()[Mth.clamp(t.getInt("order"), 0, 2)];
                 if (e.order == SiegeEngineEntity.Order.AT_WILL && t.contains("tx")) e.target = new Vec3(t.getDouble("tx"), t.getDouble("ty"), t.getDouble("tz"));
+            }
+            case "ram" -> {
+                BlockPos g = gateAhead(level, e);
+                if (g == null) no = "there is no door or gate ahead of it within sixteen blocks";
+                else {
+                    ram(e, g);
+                    e.players.put(p.getUUID(), level.getGameTime());
+                }
             }
             case "close" -> VIEWING.remove(p.getUUID());
             case "open" -> VIEWING.put(p.getUUID(), e.getUUID());
