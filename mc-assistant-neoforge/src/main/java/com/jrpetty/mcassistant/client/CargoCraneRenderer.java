@@ -29,7 +29,7 @@ import net.minecraft.world.phys.AABB;
  */
 public class CargoCraneRenderer implements BlockEntityRenderer<CargoCraneBlockEntity> {
 
-    static final float POST = 3.6F, JIB = 7.5F;
+    static final float POST = 4.6F, JIB = 9.5F;
 
     public CargoCraneRenderer(BlockEntityRendererProvider.Context ctx) {}
 
@@ -113,7 +113,7 @@ public class CargoCraneRenderer implements BlockEntityRenderer<CargoCraneBlockEn
         pose.pushPose();
         pose.translate(0.5, 1.0, 0.5);
         // The post.
-        box(br, pose, buffers, post, -0.22F, 0F, -0.22F, 0.44F, POST - 0.5F, 0.44F, lit);
+        box(br, pose, buffers, post, -0.3F, 0F, -0.3F, 0.6F, POST - 0.5F, 0.6F, lit);
         // The slewing head: a turntable, the counterweight box and the jib's heel.
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(-yaw));
@@ -124,7 +124,7 @@ public class CargoCraneRenderer implements BlockEntityRenderer<CargoCraneBlockEn
         pose.pushPose();
         pose.translate(0.3F, top - 1F, 0F);
         pose.mulPose(Axis.ZP.rotationDegrees((float) Math.toDegrees(elev)));
-        box(br, pose, buffers, beam, 0F, -0.13F, -0.13F, JIB, 0.26F, 0.26F, lit);
+        box(br, pose, buffers, beam, 0F, -0.2F, -0.2F, JIB, 0.4F, 0.4F, lit);
         box(br, pose, buffers, beam, JIB - 0.25F, -0.2F, -0.2F, 0.35F, 0.4F, 0.4F, lit);
         pose.popPose();
         // The tackle: the luffing line from the head's mast to the jib's end, and the fall down to the hook.

@@ -198,8 +198,7 @@ public final class ShipDesign {
                 s.bowsprit = 6;
                 s.wheel = new int[]{ 7, 0, 7 };
                 s.ports = true;
-                s.copper = true;
-                s.below = Blocks.WAXED_CUT_COPPER.defaultBlockState();
+                s.below = Blocks.SPRUCE_PLANKS.defaultBlockState();
                 s.gangA = 11;
                 s.companion = new int[]{ 19, -2, 3 };
                 s.holdStair = new int[]{ 11, 2 };
@@ -220,8 +219,7 @@ public final class ShipDesign {
                 s.bowsprit = 4;
                 s.wheel = new int[]{ 4, 0, 6 };
                 s.ports = true;
-                s.copper = true;
-                s.below = Blocks.WAXED_CUT_COPPER.defaultBlockState();
+                s.below = Blocks.SPRUCE_PLANKS.defaultBlockState();
                 s.gangA = 10;
                 s.companion = new int[]{ 14, 1, 4 };
                 s.hatch = new int[]{ 7, 1 };
@@ -558,8 +556,25 @@ public final class ShipDesign {
             n++;
         }
         // Lanterns hung under the deck along the lower deck (or in the hold of a ship with none).
+        for (int hy : new int[]{ s.lower != Integer.MIN_VALUE ? s.lower - 1 : s.main - 1 }) {
+            if (c == ShipClass.SMACK) break;
+            for (int a = 3; a < s.len - 3; a += 4) {
+                if (isMast(s, a)) continue;
+                if (m.get(pack(a, 0, hy)) instanceof Cell cc && cc.role == Role.AIR
+                    && m.get(pack(a, 0, hy + 1)) instanceof Cell over && over.role == Role.DECK) put(m, a, 0, hy, lantern(true), Role.FITTING);
+            }
+        }
         int lampY = s.lower != Integer.MIN_VALUE ? s.main - 1 : -99;
         if (lampY > -99) {
+            int ty = s.lower + 1, ta = s.len / 2 + 3;
+            for (int a = ta; a <= ta + 2; a++) {
+                if (isMast(s, a) || stairNear(s, a, 0) || stairNear(s, a, 1)) continue;
+                if (!free(m, a, 0, ty) || !free(m, a, 1, ty) || !free(m, a, -1, ty)) continue;
+                put(m, a, 0, ty, Blocks.SPRUCE_FENCE.defaultBlockState(), Role.FITTING);
+                put(m, a, 0, ty + 1, Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM), Role.FITTING);
+                put(m, a, 1, ty, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH), Role.FITTING);
+                put(m, a, -1, ty, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH), Role.FITTING);
+            }
             for (int a = 3; a < s.len - 3; a += 6) {
                 if (m.get(pack(a, 0, lampY)) instanceof Cell cc && cc.role == Role.AIR && !isMast(s, a)
                     && m.get(pack(a, 0, lampY + 1)) instanceof Cell over && over.role == Role.DECK) put(m, a, 0, lampY, lantern(true), Role.FITTING);
