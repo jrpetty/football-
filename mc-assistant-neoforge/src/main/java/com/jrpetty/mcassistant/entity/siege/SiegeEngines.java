@@ -1,0 +1,991 @@
+package com.jrpetty.mcassistant.entity.siege;
+
+import com.jrpetty.mcassistant.entity.SiegeTown;
+import com.jrpetty.mcassistant.entity.VillageFolkEntity;
+import com.jrpetty.mcassistant.entity.Wars;
+import com.jrpetty.mcassistant.net.SiegeNetwork;
+import com.jrpetty.mcassistant.village.Ballistics;
+import com.jrpetty.mcassistant.village.InventionTree.Invention;
+import com.jrpetty.mcassistant.village.SiegeSpec;
+import com.jrpetty.mcassistant.village.SiegeSpec.Ammo;
+import com.jrpetty.mcassistant.village.SiegeSpec.Engine;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+
+/**
+ * [siege] The siege engines at work: put up, wound, loaded, aimed and let go; a ram pushed to a gate and swung till it
+ * breaks; their crews of folk and players; who may strike where; and the aim screen's side of it on the server. The calls
+ * war-battle makes go through {@link SiegeApi}, which hands them here.
+ *
+ * <h2>Hands</h2>
+ * An engine's hands are its folk crew at their posts (SiegeCrews walks them there; never a jump) and the players working
+ * it (each player who winds, loads or fires counts for a while, as long as it stays near): any mix. The more hands up to
+ * what it wants, and the more practised they are (each shot a crew member has fired at it is drill), the quicker it is
+ * wound and the truer it throws (Ballistics.reload, Ballistics.spread). A hand short is slower; none, and it waits.
+ *
+ * <h2>Where a shot may break things</h2>
+ * Never with the server's switch off; never near the world's spawn; a town's ground only by a side at war with it (an
+ * engine of a town at war with it, or a player of such a town); the wild by a side at war, or by any player if the server
+ * allows players engines outside a war. A shot refused still flies and lands, and strikes bodies; it only breaks nothing,
+ * and the aim screen says so before it is let go (its target ring red, the reason under it).
+ */
+public final class SiegeEngines {
+
+    private SiegeEngines() {}
+
+    /** The engines alive, by id (each says it is here every tick). */
+    static final Map<UUID, SiegeEngineEntity> LIVE = new ConcurrentHashMap<>();
+    /** Who has the aim screen open on which engine. */
+    static final Map<UUID, UUID> VIEWING = new ConcurrentHashMap<>();
+    /** Whoever listens for impacts and gates broken (war-battle's books, the tests). */
+    static final List<Consumer<SiegeImpact.Impact>> IMPACT_HEARD = new CopyOnWriteArrayList<>();
+    static final List<Consumer<SiegeEngineEntity>> GATE_HEARD = new CopyOnWriteArrayList<>();
+    /** The last impacts (for the tests and the screen). */
+    static final List<SiegeImpact.Impact> LAST = new CopyOnWriteArrayList<>();
+    /** A player's hand counts this long after it last wound, loaded or fired, while it stays this near. */
+    static final int PLAYER_HAND = 160;
+    static final double PLAYER_NEAR = 8.0;
+    /** Ticks a crew takes to put an engine up, with one hand (more hands quicker). */
+    static final int ASSEMBLE = 160;
+    /** A ram's blow every so often, at a gate. */
+    static final int BLOW_EVERY = 40;
+    /** The last refusal of deploy, and why. */
+    static String why = "";
+
+    public static void resetForTests() {
+        LIVE.clear();
+        VIEWING.clear();
+        IMPACT_HEARD.clear();
+        GATE_HEARD.clear();
+        LAST.clear();
+        SiegeCrews.resetForTests();
+        why = "";
+    }
+
+    // ------------------------------------------------------------------ put up, taken down
+
+    /** Put an engine up here (no cost: the caller has paid). Built at once; {@link SiegeEngineEntity.State#BUILDING} to assemble. */
+    public static SiegeEngineEntity place(ServerLevel level, Engine kind, Vec3 at, float yaw, @Nullable UUID town, @Nullable UUID player) {
+        SiegeEngineEntity e = new SiegeEngineEntity(SiegeRegistry.ENGINE.get(), level);
+        e.setKind(kind);
+        e.moveTo(at.x, at.y, at.z, yaw, 0);
+        e.setAimYaw(yaw);
+        e.setYRot(yaw);
+        e.town = town;
+        e.player = player;
+        e.status = kind.title + " put up.";
+        level.addFreshEntity(e);
+        LIVE.put(e.getUUID(), e);
+        return e;
+    }
+
+    /** Why an engine can't go up here (null: it can). */
+    @Nullable
+    static String mayPutUp(ServerLevel level, Engine kind, BlockPos at, ServerPlayer p) {
+        AABB box = kind == Engine.TREBUCHET ? new AABB(at).inflate(1.5, 0, 1.5).expandTowards(0, 6, 0) : new AABB(at).inflate(0.6, 0, 0.6).expandTowards(0, 1, 0);
+        if (!level.noCollision(box)) return "it wants clear ground" + (kind == Engine.TREBUCHET ? " four across and eight high" : "");
+        return null;
+    }
+
+    /**
+     * [war-battle] A town brings an engine to the field: the engine out of its armoury (or stores), assembled where it is
+     * set down by its crew over a few seconds, and shot carried up from the stores to its pile. Null (and {@link #why}) if
+     * the town does not know how to build it, has none, or has all the engines the battle allows.
+     */
+    @Nullable
+    public static SiegeEngineEntity deploy(ServerLevel level, UUID town, Engine kind, BlockPos at, float yaw, @Nullable String battle) {
+        Invention needs = kind == Engine.CANNON ? Invention.BLACK_POWDER : Invention.SIEGE_ENGINES;
+        if (!SiegeTown.knows(town, needs) && !(kind == Engine.RAM)) {
+            why = SiegeTown.name(town) + " does not know " + (needs == Invention.BLACK_POWDER ? "Black Powder" : "Siege Engines") + " yet";
+            return null;
+        }
+        int have = 0;
+        for (SiegeEngineEntity e : LIVE.values()) {
+            if (!e.isRemoved() && town.equals(e.town) && (battle == null || battle.equals(e.battle))) have++;
+        }
+        if (have >= SiegeConfig.maxEngines()) {
+            why = "the battle already has " + have + " of " + SiegeTown.name(town) + "'s engines (the most allowed)";
+            return null;
+        }
+        if (!SiegeTown.take(level, town, s -> s.is(SiegeRegistry.engineItem(kind)), 1)) {
+            why = SiegeTown.name(town) + " has no " + kind.title.toLowerCase(Locale.ROOT) + " in its armoury or stores";
+            return null;
+        }
+        SiegeEngineEntity e = place(level, kind, Vec3.atBottomCenterOf(at), yaw, town, null);
+        e.battle = battle;
+        e.setBuild(0.0F);
+        e.setState(SiegeEngineEntity.State.BUILDING);
+        if (kind.throwsShot()) supply(level, e, 12);
+        e.status = "Brought up by " + SiegeTown.name(town) + "; the crew is putting it together.";
+        why = "";
+        return e;
+    }
+
+    /** Shot (and a cannon's powder) carried up from the engine's town's stores to its pile: up to {@code most}. How many came. */
+    public static int supply(ServerLevel level, SiegeEngineEntity e, int most) {
+        if (e.town == null) return 0;
+        int got = 0;
+        for (Ammo a : Ammo.values()) {
+            if (!e.kind().takes(a)) continue;
+            while (got < most && pileTotal(e) < SiegeEngineEntity.PILE_MOST && SiegeTown.take(level, e.town, s -> s.is(SiegeRegistry.ammoItem(a)), 1)) {
+                e.pile[a.ordinal()]++;
+                got++;
+            }
+        }
+        if (e.kind() == Engine.CANNON) {
+            while (e.powder < Math.min(SiegeEngineEntity.POWDER_MOST, got * 3 + e.powder) && SiegeTown.take(level, e.town, s -> s.is(Items.GUNPOWDER), 1)) e.powder++;
+        }
+        e.syncPile();
+        return got;
+    }
+
+    static int pileTotal(SiegeEngineEntity e) {
+        int n = 0;
+        for (int v : e.pile) n += v;
+        return n;
+    }
+
+    /** May this player take the engine down (sneak and strike it)? Its maker, a citizen of its town, or an operator. */
+    static boolean mayTakeDown(ServerPlayer p, SiegeEngineEntity e) {
+        if (p.hasPermissions(2)) return true;
+        if (e.player != null && e.player.equals(p.getUUID())) return true;
+        return e.town != null && e.town.equals(SiegeTown.townOf(p.getUUID()));
+    }
+
+    /** Taken down by a player: the engine back as an item, its pile with it. */
+    static void takeDown(ServerLevel level, SiegeEngineEntity e, ServerPlayer p) {
+        List<ItemStack> back = new ArrayList<>();
+        back.add(e.asItem());
+        for (Ammo a : Ammo.values()) if (e.pile[a.ordinal()] > 0) back.add(new ItemStack(SiegeRegistry.ammoItem(a), e.pile[a.ordinal()]));
+        if (e.loaded() != null) back.add(new ItemStack(SiegeRegistry.ammoItem(e.loaded())));
+        if (e.powder > 0) back.add(new ItemStack(Items.GUNPOWDER, e.powder));
+        for (ItemStack s : back) if (!p.getInventory().add(s)) p.drop(s, false);
+        level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.WOOD_BREAK, SoundSource.BLOCKS, 1.0F, 0.8F);
+        gone(e);
+        e.discard();
+    }
+
+    /** Broken apart (its hit points gone): planks and iron scattered, its crew stood down. */
+    static void wrecked(ServerLevel level, SiegeEngineEntity e, DamageSource source) {
+        e.setState(SiegeEngineEntity.State.BROKEN);
+        SiegeImpact.burst(level, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DARK_OAK_PLANKS.defaultBlockState()),
+            e.getX(), e.getY() + e.getBbHeight() * 0.5, e.getZ(), 120, e.getBbWidth() * 0.4, e.getBbHeight() * 0.4, e.getBbWidth() * 0.4, 0.3);
+        SiegeImpact.burst(level, ParticleTypes.LARGE_SMOKE, e.getX(), e.getY() + 1, e.getZ(), 30, 1, 1, 1, 0.05);
+        level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.BLOCKS, 3.0F, 0.5F);
+        level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.WOOD_BREAK, SoundSource.BLOCKS, 3.0F, 0.6F);
+        int planks = 3 + level.random.nextInt(4);
+        e.spawnAtLocation(new ItemStack(Items.DARK_OAK_PLANKS, planks));
+        e.spawnAtLocation(new ItemStack(Items.IRON_NUGGET, 2 + level.random.nextInt(4)));
+        if (e.town != null) SiegeTown.tell(level, e.town, "our " + e.kind().title.toLowerCase(Locale.ROOT) + " was broken in the field");
+        String who = source.getEntity() == null ? "" : " by " + source.getEntity().getName().getString();
+        e.status = "Broken" + who + ".";
+        gone(e);
+        e.discard();
+    }
+
+    static void gone(SiegeEngineEntity e) {
+        SiegeCrews.releaseAll(e);
+        LIVE.remove(e.getUUID());
+    }
+
+    // ------------------------------------------------------------------ a tick of it
+
+    static void tick(ServerLevel level, SiegeEngineEntity e) {
+        LIVE.putIfAbsent(e.getUUID(), e);
+        long now = level.getGameTime();
+        Engine k = e.kind();
+        // Players' hands: each counts a while after it last lent one, while it stays near.
+        e.players.entrySet().removeIf(en -> {
+            ServerPlayer p = level.getServer().getPlayerList().getPlayer(en.getKey());
+            return p == null || p.level() != level || p.distanceToSqr(e) > PLAYER_NEAR * PLAYER_NEAR || now - en.getValue() > PLAYER_HAND;
+        });
+        if (now % 20 == e.getId() % 20) SiegeCrews.muster(level, e);
+        int folk = SiegeCrews.atPosts(level, e);
+        int hands = folk + e.players.size();
+        if (e.hands() != hands) e.setHands(hands);
+        switch (e.state()) {
+            case BUILDING -> assemble(level, e, hands);
+            case IDLE -> {
+                if (folk > 0 && e.order != SiegeEngineEntity.Order.CEASE) {
+                    if (k == Engine.RAM) e.setState(SiegeEngineEntity.State.READY);
+                    else startWinding(e);
+                }
+            }
+            case WINDING -> winding(level, e, hands, folk);
+            case READY -> {
+                if (k == Engine.RAM) ram(level, e, hands);
+                else ready(level, e, folk);
+            }
+            case FIRING -> firing(level, e, now);
+            default -> { }
+        }
+        // A crew short of shot sends to the stores for more.
+        if (e.town != null && k.throwsShot() && now % 600 == 0 && pileTotal(e) < 3 && folk > 0) {
+            int got = supply(level, e, 6);
+            if (got > 0) e.status = got + " more shot carried up from the stores.";
+        }
+        if (now % 5 == 0) refreshViewers(level, e);
+    }
+
+    static void assemble(ServerLevel level, SiegeEngineEntity e, int hands) {
+        float rate = (1.0F + hands) / ASSEMBLE;
+        if (e.player != null && hands == 0) rate = 1.0F / 60;                 // a player's own goes up by itself, quickly
+        e.setBuild(e.build() + rate);
+        if (level.getGameTime() % 7 == 0) {
+            level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.8F, 0.8F + level.random.nextFloat() * 0.3F);
+            SiegeImpact.near(level, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SPRUCE_PLANKS.defaultBlockState()),
+                e.getX(), e.getY() + e.getBbHeight() * e.build(), e.getZ(), 4, e.getBbWidth() * 0.3, 0.2, e.getBbWidth() * 0.3, 0.05);
+        }
+        if (level.getGameTime() % 13 == 0) level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.25F, 1.6F);
+        if (e.build() >= 1.0F) {
+            e.setState(SiegeEngineEntity.State.IDLE);
+            e.status = e.kind().title + " assembled and ready to " + (e.kind() == Engine.RAM ? "push." : "wind.");
+            level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.6F, 0.9F);
+        }
+    }
+
+    static void startWinding(SiegeEngineEntity e) {
+        if (e.state() == SiegeEngineEntity.State.IDLE) {
+            e.setState(SiegeEngineEntity.State.WINDING);
+            e.status = switch (e.kind()) {
+                case TREBUCHET -> "Winching the arm down...";
+                case MANGONEL -> "Twisting the torsion ropes...";
+                case BALLISTA -> "Drawing the string back...";
+                case CANNON -> "Sponging, charging and ramming...";
+                case RAM -> "";
+            };
+        }
+    }
+
+    /** The crew's skill (0 to 1): its folk's drill at this engine, a player's steady 0.7. */
+    static double skill(ServerLevel level, SiegeEngineEntity e) {
+        double sum = 0;
+        int n = 0;
+        for (UUID u : e.crew) {
+            if (!SiegeCrews.atPost(u)) continue;
+            sum += Math.min(1.0, 0.35 + 0.08 * e.drill.getOrDefault(u, 0));
+            n++;
+        }
+        for (UUID u : e.players.keySet()) {
+            sum += 0.7;
+            n++;
+        }
+        return n == 0 ? 0.3 : sum / n;
+    }
+
+    static void winding(ServerLevel level, SiegeEngineEntity e, int hands, int folk) {
+        Engine k = e.kind();
+        if (hands <= 0) return;
+        int ticks = Ballistics.reload(k.reload, hands, k.crew, skill(level, e));
+        float was = e.wind();
+        float w = was + 1.0F / ticks;
+        e.setWind(w);
+        long now = level.getGameTime();
+        // The sounds of it: the winch's creak and ratchet, the torsion's groan, the ballista's clicks, the cannon's ramrod.
+        switch (k) {
+            case TREBUCHET -> {
+                if (now % 9 == 0) level.playSound(null, e.getX(), e.getY() + 1, e.getZ(), SoundEvents.WOODEN_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.7F, 0.5F + w * 0.2F);
+                if (now % 23 == 0) level.playSound(null, e.getX(), e.getY() + 4, e.getZ(), SoundEvents.CROSSBOW_LOADING_MIDDLE.value(), SoundSource.BLOCKS, 0.9F, 0.5F);
+                if (now % 31 == 0) level.playSound(null, e.getX(), e.getY() + 6, e.getZ(), SoundEvents.CHERRY_WOOD_DOOR_CLOSE, SoundSource.BLOCKS, 0.5F, 0.5F);
+            }
+            case MANGONEL -> {
+                if (now % 12 == 0) level.playSound(null, e.getX(), e.getY() + 1, e.getZ(), SoundEvents.CROSSBOW_LOADING_MIDDLE.value(), SoundSource.BLOCKS, 0.8F, 0.6F + w * 0.3F);
+            }
+            case BALLISTA -> {
+                int clicks = (int) Math.round(e.controlB());
+                if ((int) (was * clicks * 2) != (int) (w * clicks * 2)) level.playSound(null, e.getX(), e.getY() + 1, e.getZ(), SoundEvents.CROSSBOW_LOADING_END.value(), SoundSource.BLOCKS, 0.9F, 1.4F);
+            }
+            case CANNON -> {
+                if ((int) (was * 6) != (int) (w * 6)) level.playSound(null, e.getX(), e.getY() + 1, e.getZ(), SoundEvents.SAND_STEP, SoundSource.BLOCKS, 0.9F, 0.6F);
+            }
+            default -> { }
+        }
+        // Players at it swing their arms (seen by the rest); a folk loader puts the shot in once the arm is down.
+        if (now % 15 == 0) {
+            for (UUID u : e.players.keySet()) {
+                ServerPlayer p = level.getServer().getPlayerList().getPlayer(u);
+                if (p != null) p.swing(InteractionHand.MAIN_HAND, true);
+            }
+        }
+        if (folk > 0 && e.loaded() == null && w >= 0.85F) loadFromPile(level, e, null);
+        if (w >= 1.0F) {
+            if (k == Engine.CANNON) {
+                int charge = (int) Math.round(e.controlB());
+                if (e.powder < charge) {
+                    e.setWind(0.95F);
+                    e.status = "Not enough powder for a charge of " + charge + " (" + e.powder + " in the keg).";
+                    return;
+                }
+                e.powder -= charge;
+                e.syncPile();
+            }
+            e.setState(SiegeEngineEntity.State.READY);
+            e.status = (e.loaded() == null ? "Wound. Load a shot." : "Wound and loaded. Ready to fire.");
+            if (k == Engine.TREBUCHET) level.playSound(null, e.getX(), e.getY() + 2, e.getZ(), SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 1.0F, 0.6F);
+        }
+    }
+
+    /** Wound: a folk crew loads and, firing at will on a target, aims and lets go. */
+    static void ready(ServerLevel level, SiegeEngineEntity e, int folk) {
+        if (folk > 0 && e.loaded() == null) loadFromPile(level, e, null);
+        if (e.order != SiegeEngineEntity.Order.AT_WILL || e.loaded() == null || folk == 0) return;
+        Vec3 t = currentTarget(level, e);
+        if (t == null) return;
+        if (!aimAt(level, e, t)) {
+            e.status = "The target is out of reach.";
+            return;
+        }
+        if (Math.abs(Mth.wrapDegrees(e.getYRot() - e.aimYaw())) < 0.75F) fire(level, e, null);
+    }
+
+    @Nullable
+    static Vec3 currentTarget(ServerLevel level, SiegeEngineEntity e) {
+        if (e.targetEntity != null) {
+            Entity t = level.getEntity(e.targetEntity);
+            if (t != null && t.isAlive()) return t.position();
+            e.targetEntity = null;
+        }
+        return e.target;
+    }
+
+    static void firing(ServerLevel level, SiegeEngineEntity e, long now) {
+        Engine k = e.kind();
+        int since = e.now() - e.firedAt();
+        int release = SiegeEngineEntity.releaseDelay(k);
+        if (k == Engine.CANNON && since > 0 && since < release) {
+            // The fuse, sparking down to the touch-hole.
+            Vec3 touch = e.position().add(e.muzzle().subtract(e.position()).multiply(-0.3, 0, -0.3)).add(0, 1.15, 0);
+            level.sendParticles(ParticleTypes.SMALL_FLAME, touch.x, touch.y, touch.z, 1, 0.02, 0.02, 0.02, 0.01);
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, touch.x, touch.y, touch.z, 2, 0.05, 0.05, 0.05, 0.08);
+            if (since % 4 == 0) level.playSound(null, touch.x, touch.y, touch.z, SoundEvents.TNT_PRIMED, SoundSource.BLOCKS, 0.4F, 1.6F);
+        }
+        if (since == release && e.firing != null) release(level, e);
+        if (since >= SiegeEngineEntity.settleTicks(k)) {
+            e.setState(SiegeEngineEntity.State.IDLE);
+            e.setWind(0.0F);
+            e.firing = null;
+        }
+    }
+
+    // ------------------------------------------------------------------ the actions
+
+    /** A player lends a hand at winding (or a folk crew is set to it): winding begins. Why not, or null. */
+    @Nullable
+    static String wind(ServerLevel level, SiegeEngineEntity e, @Nullable ServerPlayer p) {
+        String no = whyNotWind(e);
+        if (no != null) return no;
+        if (p != null) e.players.put(p.getUUID(), level.getGameTime());
+        startWinding(e);
+        return null;
+    }
+
+    @Nullable
+    static String whyNotWind(SiegeEngineEntity e) {
+        return switch (e.state()) {
+            case BUILDING -> "it is still being put together";
+            case FIRING -> "it is firing";
+            case READY -> e.kind() == Engine.RAM ? "a ram is not wound: push it to a gate" : "it is already wound";
+            case BROKEN -> "it is broken";
+            default -> e.kind() == Engine.RAM ? "a ram is not wound: push it to a gate" : null;
+        };
+    }
+
+    /** Load a shot: from the player's own pack (or the engine's pile). Why not, or null. */
+    @Nullable
+    static String load(ServerLevel level, SiegeEngineEntity e, @Nullable ServerPlayer p, @Nullable Ammo want) {
+        String no = whyNotLoad(e, p, want);
+        if (no != null) return no;
+        Ammo a = want != null ? want : e.next;
+        if (e.pile[a.ordinal()] > 0) {
+            loadFromPile(level, e, a);
+        } else if (p != null) {
+            int slot = findSlot(p, SiegeRegistry.ammoItem(a));
+            if (slot < 0 && !p.getAbilities().instabuild) return "you have no " + a.word + " and the pile has none";
+            if (slot >= 0) p.getInventory().getItem(slot).shrink(1);
+            e.setLoaded(a);
+            loadedSound(level, e);
+        }
+        if (p != null) e.players.put(p.getUUID(), level.getGameTime());
+        e.status = "Loaded a " + a.word + "." + (e.state() == SiegeEngineEntity.State.READY ? " Ready to fire." : "");
+        return null;
+    }
+
+    @Nullable
+    static String whyNotLoad(SiegeEngineEntity e, @Nullable ServerPlayer p, @Nullable Ammo want) {
+        if (!e.kind().throwsShot()) return "a ram takes no shot";
+        if (e.state() == SiegeEngineEntity.State.BUILDING) return "it is still being put together";
+        if (e.state() == SiegeEngineEntity.State.FIRING) return "it is firing";
+        if (e.loaded() != null) return "it is already loaded (" + e.loaded().word + ")";
+        Ammo a = want != null ? want : e.next;
+        if (!e.kind().takes(a)) return "a " + e.kind().title.toLowerCase(Locale.ROOT) + " doesn't take " + a.word + "s";
+        if (e.pile[a.ordinal()] > 0) return null;
+        if (p != null && (p.getAbilities().instabuild || findSlot(p, SiegeRegistry.ammoItem(a)) >= 0)) return null;
+        return "no " + a.word + " in your pack or its pile";
+    }
+
+    static void loadFromPile(ServerLevel level, SiegeEngineEntity e, @Nullable Ammo want) {
+        Ammo a = want;
+        if (a == null) {
+            a = e.pile[e.next.ordinal()] > 0 ? e.next : null;
+            for (Ammo x : Ammo.values()) if (a == null && e.kind().takes(x) && e.pile[x.ordinal()] > 0) a = x;
+        }
+        if (a == null || e.pile[a.ordinal()] <= 0) return;
+        e.pile[a.ordinal()]--;
+        e.setLoaded(a);
+        e.syncPile();
+        loadedSound(level, e);
+    }
+
+    static void loadedSound(ServerLevel level, SiegeEngineEntity e) {
+        Vec3 m = e.position();
+        level.playSound(null, m.x, m.y + 1, m.z, e.loaded() == Ammo.BOLT ? SoundEvents.CROSSBOW_LOADING_END.value() : SoundEvents.STONE_PLACE,
+            SoundSource.BLOCKS, 1.0F, 0.7F);
+    }
+
+    static int findSlot(ServerPlayer p, net.minecraft.world.item.Item item) {
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) if (p.getInventory().getItem(i).is(item)) return i;
+        return -1;
+    }
+
+    /** Let it go. Why not, or null. {@code by}: the player who pulled the pin (counts as a hand), or null. */
+    @Nullable
+    static String fire(ServerLevel level, SiegeEngineEntity e, @Nullable ServerPlayer by) {
+        String no = whyNotFire(e);
+        if (no != null) return no;
+        if (by != null) e.players.put(by.getUUID(), level.getGameTime());
+        e.firing = e.loaded();
+        e.setFiredAt(e.now());
+        e.setState(SiegeEngineEntity.State.FIRING);
+        Engine k = e.kind();
+        // The pin pulled: the trebuchet's trigger, the mangonel's latch, the ballista's claw, the cannon's linstock.
+        switch (k) {
+            case TREBUCHET -> {
+                level.playSound(null, e.getX(), e.getY() + 1, e.getZ(), SoundEvents.TRIPWIRE_CLICK_OFF, SoundSource.BLOCKS, 1.5F, 0.6F);
+                level.playSound(null, e.getX(), e.getY() + 4, e.getZ(), SoundEvents.WOODEN_DOOR_OPEN, SoundSource.BLOCKS, 2.0F, 0.5F);
+            }
+            case MANGONEL -> level.playSound(null, e.getX(), e.getY() + 1, e.getZ(), SoundEvents.TRIPWIRE_CLICK_OFF, SoundSource.BLOCKS, 1.2F, 0.8F);
+            case CANNON -> level.playSound(null, e.getX(), e.getY() + 1, e.getZ(), SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1.0F, 1.0F);
+            default -> { }
+        }
+        e.status = switch (k) {
+            case CANNON -> "Fuse lit!";
+            default -> "Loose!";
+        };
+        return null;
+    }
+
+    @Nullable
+    static String whyNotFire(SiegeEngineEntity e) {
+        if (!e.kind().throwsShot()) return "a ram is swung, not fired: push it to a gate";
+        return switch (e.state()) {
+            case BUILDING -> "it is still being put together";
+            case FIRING -> "it is firing";
+            case IDLE -> "wind it first";
+            case WINDING -> "it is still being wound (" + (int) (e.wind() * 100) + "%)";
+            case BROKEN -> "it is broken";
+            case READY -> e.loaded() == null ? "load a shot first" : null;
+        };
+    }
+
+    /** The shot leaves it: the muzzle at its bearing, the crew's spread on its aim, the wind on its flight. */
+    static void release(ServerLevel level, SiegeEngineEntity e) {
+        Engine k = e.kind();
+        Ammo a = e.firing;
+        e.firing = null;
+        e.setLoaded(null);
+        double skill = skill(level, e);
+        double windX = 0, windZ = 0;
+        if (SiegeConfig.wind() && !e.steadyForTests) {
+            double[] w = wind(level);
+            windX = w[0];
+            windZ = w[1];
+        }
+        double spread = e.steadyForTests ? 0 : Ballistics.spread(k.spread, skill, Math.max(1, e.hands()), k.crew, Math.hypot(windX, windZ) * 0.3);
+        float yaw = e.getYRot();
+        double pitch = k.pitch(e.controlA(), e.controlB()) + level.random.nextGaussian() * spread;
+        double speed = k.speed(e.controlA(), e.controlB()) * (1.0 + (e.steadyForTests ? 0 : level.random.nextGaussian() * spread * 0.004));
+        double[] v = Ballistics.velocity(speed, pitch, yaw + level.random.nextGaussian() * spread);
+        Vec3 from = e.muzzle(yaw);
+        SiegeShot shot = new SiegeShot(SiegeRegistry.SHOT.get(), level);
+        shot.setAmmo(a);
+        shot.engine = k;
+        shot.town = e.town;
+        shot.player = e.player;
+        shot.engineId = e.getUUID();
+        shot.setPos(from.x, from.y, from.z);
+        shot.launch(new Vec3(v[0], v[1], v[2]));
+        shot.setWind(windX, windZ);
+        if (e.player != null) {
+            ServerPlayer owner = level.getServer().getPlayerList().getPlayer(e.player);
+            if (owner != null) shot.setOwner(owner);
+        }
+        level.addFreshEntity(shot);
+        e.shots++;
+        if (e.oneShot) {
+            e.oneShot = false;
+            e.order = SiegeEngineEntity.Order.HOLD;
+        }
+        for (UUID u : e.crew) if (SiegeCrews.atPost(u)) e.drill.merge(u, 1, Integer::sum);
+        releaseEffects(level, e, from);
+        e.status = "Away! " + capital(a.word) + " in the air.";
+        for (UUID u : e.watchers) {
+            ServerPlayer p = level.getServer().getPlayerList().getPlayer(u);
+            if (p == null) continue;
+            CompoundTag t = new CompoundTag();
+            t.putString("op", "watch");
+            t.putInt("shot", shot.getId());
+            SiegeNetwork.tell(p, t);
+        }
+    }
+
+    static void releaseEffects(ServerLevel level, SiegeEngineEntity e, Vec3 from) {
+        Engine k = e.kind();
+        double x = e.getX(), y = e.getY(), z = e.getZ();
+        switch (k) {
+            case TREBUCHET -> {
+                level.playSound(null, from.x, from.y, from.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.BLOCKS, 4.0F, 0.4F);
+                level.playSound(null, from.x, from.y, from.z, SoundEvents.ENDER_DRAGON_FLAP, SoundSource.BLOCKS, 3.0F, 0.7F);
+                level.playSound(null, x, y + 2, z, SoundEvents.WOOD_BREAK, SoundSource.BLOCKS, 2.0F, 0.5F);
+                level.playSound(null, x, y, z, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 1.0F, 0.4F);
+                SiegeImpact.burst(level, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DIRT.defaultBlockState()), x, y + 0.2, z, 40, 1.5, 0.1, 1.5, 0.15);
+                SiegeImpact.burst(level, ParticleTypes.POOF, x, y + 0.3, z, 20, 1.6, 0.1, 1.6, 0.05);
+            }
+            case MANGONEL -> {
+                level.playSound(null, from.x, from.y, from.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.BLOCKS, 3.0F, 0.6F);
+                level.playSound(null, x, y + 2, z, SoundEvents.ZOMBIE_ATTACK_WOODEN_DOOR, SoundSource.BLOCKS, 2.5F, 0.6F);
+                SiegeImpact.burst(level, ParticleTypes.POOF, from.x, from.y - 0.5, from.z, 8, 0.3, 0.2, 0.3, 0.05);
+            }
+            case BALLISTA -> {
+                level.playSound(null, from.x, from.y, from.z, SoundEvents.CROSSBOW_SHOOT, SoundSource.BLOCKS, 3.0F, 0.6F);
+                level.playSound(null, from.x, from.y, from.z, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, 2.0F, 0.5F);
+                level.playSound(null, from.x, from.y, from.z, SoundEvents.TRIDENT_THROW.value(), SoundSource.BLOCKS, 2.0F, 0.6F);
+            }
+            case CANNON -> {
+                level.playSound(null, from.x, from.y, from.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 10.0F, 0.6F);
+                level.playSound(null, from.x, from.y, from.z, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST_FAR, SoundSource.BLOCKS, 8.0F, 0.5F);
+                level.playSound(null, from.x, from.y, from.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER, 3.0F, 1.6F);
+                double[] dir = Ballistics.velocity(1, e.controlA(), e.getYRot());
+                SiegeImpact.burst(level, ParticleTypes.FLASH, from.x, from.y, from.z, 1, 0, 0, 0, 0);
+                SiegeImpact.burst(level, ParticleTypes.FLAME, from.x + dir[0] * 0.5, from.y + dir[1] * 0.5, from.z + dir[2] * 0.5, 30, 0.25, 0.25, 0.25, 0.12);
+                SiegeImpact.burst(level, ParticleTypes.EXPLOSION, from.x + dir[0] * 1.2, from.y + dir[1] * 1.2, from.z + dir[2] * 1.2, 3, 0.4, 0.3, 0.4, 0);
+                SiegeImpact.burst(level, ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, from.x + dir[0] * 1.5, from.y, from.z + dir[2] * 1.5, 40, 1.4, 0.6, 1.4, 0.02);
+                SiegeImpact.burst(level, ParticleTypes.LARGE_SMOKE, from.x + dir[0] * 2, from.y, from.z + dir[2] * 2, 50, 1.0, 0.5, 1.0, 0.08);
+                e.setRecoilAt(e.now());
+                CompoundTag t = new CompoundTag();
+                t.putString("op", "impact");
+                t.putDouble("x", from.x);
+                t.putDouble("y", from.y);
+                t.putDouble("z", from.z);
+                t.putFloat("w", 0.9F);
+                t.putInt("ammo", -1);
+                for (ServerPlayer p : level.players()) if (p.distanceToSqr(from) < 256 * 256) SiegeNetwork.tell(p, t);
+            }
+            default -> { }
+        }
+    }
+
+    /** The wind over this level now: a slow, wandering lean on a shot (blocks a tick a tick), a little stronger in a storm. */
+    static double[] wind(ServerLevel level) {
+        double t = level.getGameTime() / 2400.0;
+        double angle = Math.sin(t * 0.7 + level.getSeed() % 1000) * Math.PI + t * 0.3;
+        double strength = 0.0006 + 0.0005 * Math.sin(t * 1.9) + (level.isThundering() ? 0.0012 : level.isRaining() ? 0.0005 : 0);
+        return new double[]{ Math.cos(angle) * Math.max(0, strength), Math.sin(angle) * Math.max(0, strength) };
+    }
+
+    // ------------------------------------------------------------------ the aim
+
+    /** Set its controls and bearing (clamped to what it can do). */
+    static void aim(SiegeEngineEntity e, float yaw, double a, double b) {
+        e.setControls(a, b);
+        e.setAimYaw(yaw);
+    }
+
+    /**
+     * Aim it at this spot: its bearing to it, and the controls that put a shot down there (SiegeSpec.Engine.solve, then
+     * walked in to the landing the world gives, ground and walls and all). False when it is out of reach.
+     */
+    static boolean aimAt(ServerLevel level, SiegeEngineEntity e, Vec3 t) {
+        Engine k = e.kind();
+        if (!k.throwsShot()) return false;
+        float yaw = (float) (Mth.atan2(-(t.x - e.getX()), t.z - e.getZ()) * Mth.RAD_TO_DEG);
+        Ammo ammo = e.loaded() != null ? e.loaded() : e.next;
+        Vec3 m = e.muzzleAt(yaw, e.controlA());
+        double dist = Math.hypot(t.x - m.x, t.z - m.z);
+        double[] s = k.solve(dist, m.y - t.y, ammo, e.controlA(), e.controlB());
+        if (s == null) return false;
+        // The muzzle moves with the elevation: once more from where it will be.
+        m = e.muzzleAt(yaw, s[0]);
+        dist = Math.hypot(t.x - m.x, t.z - m.z);
+        double[] s2 = k.solve(dist, m.y - t.y, ammo, s[0], s[1]);
+        if (s2 != null) s = s2;
+        aim(e, yaw, s[0], s[1]);
+        return true;
+    }
+
+    // ------------------------------------------------------------------ the ram
+
+    /** Set a ram on a gate: its crew pushes it there and swings it till the gate breaks. */
+    static String ram(SiegeEngineEntity e, BlockPos gate) {
+        if (e.kind() != Engine.RAM) return "only a battering ram batters a gate";
+        e.gate = gate.immutable();
+        e.gateDown = false;
+        e.order = SiegeEngineEntity.Order.AT_WILL;
+        if (e.state() == SiegeEngineEntity.State.IDLE) e.setState(SiegeEngineEntity.State.READY);
+        e.status = "Set on the gate at " + gate.toShortString() + ".";
+        return "";
+    }
+
+    static void ram(ServerLevel level, SiegeEngineEntity e, int hands) {
+        if (e.gate == null || e.gateDown || e.order == SiegeEngineEntity.Order.CEASE) return;
+        if (hands <= 0) {
+            e.status = "The ram wants a crew to push it.";
+            return;
+        }
+        Vec3 g = Vec3.atBottomCenterOf(e.gate);
+        double dx = g.x - e.getX(), dz = g.z - e.getZ();
+        double d = Math.hypot(dx, dz);
+        float yaw = (float) (Mth.atan2(-dx, dz) * Mth.RAD_TO_DEG);
+        e.setAimYaw(yaw);
+        double reach = 2.2;                                     // the head of the log, out in front of its frame
+        if (d > reach) {
+            // Pushed along by its crew, at a walk for a full crew.
+            double speed = 0.05 * Math.min(1.0, hands / (double) Engine.RAM.crew) + 0.02;
+            Vec3 step = new Vec3(dx / d * speed, 0, dz / d * speed);
+            e.setDeltaMovement(step.x, e.getDeltaMovement().y, step.z);
+            e.move(net.minecraft.world.entity.MoverType.SELF, e.getDeltaMovement());
+            if (level.getGameTime() % 10 == 0) level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.WOOD_STEP, SoundSource.BLOCKS, 1.0F, 0.5F);
+            e.status = "Pushing the ram up to the gate (" + (int) Math.ceil(d - reach) + " blocks).";
+            return;
+        }
+        int since = e.now() - e.blowAt();
+        int every = (int) Math.round(BLOW_EVERY * Math.max(1.0, Engine.RAM.crew / (double) Math.max(1, hands)) * 0.85);
+        if (since < every) return;
+        e.setBlowAt(e.now());
+        e.blows++;
+        blow(level, e);
+    }
+
+    /** One blow of the ram on the gate: every gate block before its head takes it; the gate gives at last. */
+    static void blow(ServerLevel level, SiegeEngineEntity e) {
+        BlockPos g = e.gate;
+        int blows = e.town != null ? com.jrpetty.mcassistant.entity.InventionArms.gateBlows(e.town, 10) : 6;
+        List<BlockPos> leaves = gateBlocks(level, g);
+        boolean allowed = forbid(level, g, e.town, e.player) == null;
+        int broke = 0;
+        for (BlockPos p : leaves) {
+            BlockState st = level.getBlockState(p);
+            double hp = SiegeDamage.health(level, p, st);
+            if (Double.isInfinite(hp) || hp <= 0) continue;
+            if (!allowed) continue;
+            if (SiegeDamage.strike(level, p, hp / blows + 0.01)) {
+                level.levelEvent(2001, p, net.minecraft.world.level.block.Block.getId(st));
+                level.destroyBlock(p, false);
+                broke++;
+            }
+        }
+        Vec3 h = Vec3.atCenterOf(g);
+        level.playSound(null, h.x, h.y, h.z, SoundEvents.ZOMBIE_ATTACK_WOODEN_DOOR, SoundSource.BLOCKS, 4.0F, 0.5F);
+        level.playSound(null, h.x, h.y, h.z, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 1.5F, 0.4F);
+        SiegeImpact.burst(level, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OAK_PLANKS.defaultBlockState()), h.x, h.y, h.z, 30, 0.5, 0.7, 0.5, 0.2);
+        SiegeImpact.burst(level, ParticleTypes.POOF, h.x, h.y - 0.3, h.z, 6, 0.4, 0.2, 0.4, 0.02);
+        CompoundTag t = new CompoundTag();
+        t.putString("op", "impact");
+        t.putDouble("x", h.x);
+        t.putDouble("y", h.y);
+        t.putDouble("z", h.z);
+        t.putFloat("w", 0.35F);
+        t.putInt("ammo", -2);
+        for (ServerPlayer p : level.players()) if (p.distanceToSqr(h) < 64 * 64) SiegeNetwork.tell(p, t);
+        if (!allowed) {
+            e.status = "The ram strikes, but the gate can't be broken: " + forbid(level, g, e.town, e.player) + ".";
+            return;
+        }
+        boolean standing = false;
+        for (BlockPos p : leaves) if (!level.getBlockState(p).isAir()) standing = true;
+        if (!standing || broke > 0 && gateBlocks(level, g).isEmpty()) {
+            e.gateDown = true;
+            e.status = "The gate is down after " + e.blows + " blows!";
+            level.playSound(null, h.x, h.y, h.z, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.BLOCKS, 5.0F, 0.6F);
+            for (Consumer<SiegeEngineEntity> c : GATE_HEARD) com.jrpetty.mcassistant.Guard.run("siege gate heard", () -> c.accept(e));
+        } else {
+            e.status = "Blow " + e.blows + " on the gate.";
+        }
+    }
+
+    /** The gate's leaves: the doors, gates and planks of a gateway at and about this block (its two halves, its pair). */
+    static List<BlockPos> gateBlocks(ServerLevel level, BlockPos g) {
+        List<BlockPos> out = new ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(g.offset(-1, -1, -1), g.offset(1, 2, 1))) {
+            BlockState st = level.getBlockState(p);
+            if (st.getBlock() instanceof DoorBlock || st.getBlock() instanceof FenceGateBlock
+                || st.getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock || p.equals(g) && !st.isAir()) out.add(p.immutable());
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ who may strike where
+
+    /**
+     * Why a shot (or a ram) from this side may not break blocks here, or null if it may. {@code town}: the engine's town;
+     * {@code player}: the player whose engine it is (or who works it).
+     */
+    @Nullable
+    public static String forbid(ServerLevel level, BlockPos at, @Nullable UUID town, @Nullable UUID player) {
+        if (!SiegeConfig.damage()) return "siege damage is switched off on this server";
+        BlockPos spawn = level.getSharedSpawnPos();
+        int r = SiegeConfig.spawnRadius();
+        if (r > 0 && level.dimension() == net.minecraft.world.level.Level.OVERWORLD
+            && Math.abs(at.getX() - spawn.getX()) <= r && Math.abs(at.getZ() - spawn.getZ()) <= r) return "too near the world's spawn";
+        UUID side = town != null ? town : player != null ? SiegeTown.townOf(player) : null;
+        UUID owner = SiegeConfig.claims() ? SiegeTown.ownerAt(level, at) : null;
+        if (owner != null) {
+            if (owner.equals(side)) return "that's our own ground";
+            if (side == null || !Wars.atWar(side, owner)) {
+                return SiegeTown.name(owner) + "'s ground, and " + (side == null ? "you are" : SiegeTown.name(side) + " is") + " not at war with it";
+            }
+            return null;
+        }
+        if (side != null && !Wars.enemies(side).isEmpty()) return null;
+        if (player != null) return SiegeConfig.playerUse() ? null : "this server allows engines to break blocks only in a war";
+        return town == null ? null : SiegeTown.name(town) + " is not at war";
+    }
+
+    // ------------------------------------------------------------------ what happened
+
+    static void impacted(ServerLevel level, SiegeImpact.Impact i) {
+        LAST.add(i);
+        while (LAST.size() > 32) LAST.remove(0);
+        if (i.engineId() != null) {
+            SiegeEngineEntity e = LIVE.get(i.engineId());
+            if (e != null) {
+                double d = e.position().distanceTo(Vec3.atCenterOf(i.at()));
+                e.status = String.format(Locale.ROOT, "Landed %.0f blocks off: %s", d,
+                    i.refused() != null ? "nothing broken (" + i.refused() + ")"
+                        : i.broken() > 0 ? i.broken() + " blocks broken" + (i.cracked() > 0 ? ", " + i.cracked() + " cracked" : "")
+                        : i.cracked() > 0 ? i.cracked() + " blocks cracked" : "it held");
+                if (i.struck() > 0) e.status += ", " + i.struck() + " struck";
+                e.status += ".";
+            }
+        }
+        SiegeCrews.duck(level, Vec3.atCenterOf(i.at()));
+        for (Consumer<SiegeImpact.Impact> c : IMPACT_HEARD) com.jrpetty.mcassistant.Guard.run("siege impact heard", () -> c.accept(i));
+    }
+
+    // ------------------------------------------------------------------ a player at it
+
+    /** A player uses the engine: shot in hand goes onto its pile (powder into a cannon's keg); otherwise the aim screen. */
+    static boolean used(ServerPlayer p, SiegeEngineEntity e, InteractionHand hand) {
+        ItemStack held = p.getItemInHand(hand);
+        Ammo a = SiegeEngineEntity.ammoOf(held);
+        ServerLevel level = p.serverLevel();
+        if (a != null && e.kind().takes(a)) {
+            int room = SiegeEngineEntity.PILE_MOST - pileTotal(e);
+            int n = Math.min(room, p.isShiftKeyDown() ? held.getCount() : 1);
+            if (n <= 0) {
+                p.displayClientMessage(Component.literal("Its pile is full (" + SiegeEngineEntity.PILE_MOST + ").").withStyle(ChatFormatting.YELLOW), true);
+                return true;
+            }
+            e.pile[a.ordinal()] += n;
+            e.next = a;
+            if (!p.getAbilities().instabuild) held.shrink(n);
+            e.syncPile();
+            p.displayClientMessage(Component.literal(n + " " + a.word + (n == 1 ? "" : "s") + " put on its pile (" + e.pile[a.ordinal()] + ").").withStyle(ChatFormatting.GREEN), true);
+            level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.STONE_PLACE, SoundSource.BLOCKS, 0.8F, 0.8F);
+            return true;
+        }
+        if (a != null) {
+            p.displayClientMessage(Component.literal("A " + e.kind().title.toLowerCase(Locale.ROOT) + " doesn't take " + a.word + "s.").withStyle(ChatFormatting.RED), true);
+            return true;
+        }
+        if (SiegeEngineEntity.powder(held) && e.kind() == Engine.CANNON) {
+            int n = Math.min(SiegeEngineEntity.POWDER_MOST - e.powder, p.isShiftKeyDown() ? held.getCount() : 1);
+            e.powder += Math.max(0, n);
+            if (!p.getAbilities().instabuild) held.shrink(Math.max(0, n));
+            e.syncPile();
+            p.displayClientMessage(Component.literal("Powder in the keg: " + e.powder + ".").withStyle(ChatFormatting.GREEN), true);
+            return true;
+        }
+        if (hand != InteractionHand.MAIN_HAND) return false;
+        open(p, e);
+        return true;
+    }
+
+    static void open(ServerPlayer p, SiegeEngineEntity e) {
+        VIEWING.put(p.getUUID(), e.getUUID());
+        CompoundTag t = state(p.serverLevel(), e, p);
+        t.putString("op", "open");
+        SiegeNetwork.tell(p, t);
+    }
+
+    static void refreshViewers(ServerLevel level, SiegeEngineEntity e) {
+        for (Map.Entry<UUID, UUID> v : VIEWING.entrySet()) {
+            if (!v.getValue().equals(e.getUUID())) continue;
+            ServerPlayer p = level.getServer().getPlayerList().getPlayer(v.getKey());
+            if (p == null || p.level() != level || p.distanceToSqr(e) > 24 * 24) {
+                VIEWING.remove(v.getKey());
+                continue;
+            }
+            CompoundTag t = state(level, e, p);
+            t.putString("op", "state");
+            SiegeNetwork.tell(p, t);
+        }
+    }
+
+    /** Everything the aim screen shows: the engine, its round, its pile, its aim, where that lands and whether it may strike. */
+    static CompoundTag state(ServerLevel level, SiegeEngineEntity e, @Nullable ServerPlayer p) {
+        CompoundTag t = new CompoundTag();
+        t.putInt("id", e.getId());
+        t.putInt("kind", e.kind().ordinal());
+        t.putInt("state", e.state().ordinal());
+        t.putFloat("wind", e.wind());
+        t.putInt("loaded", e.loaded() == null ? -1 : e.loaded().ordinal());
+        t.putIntArray("pile", e.pile.clone());
+        t.putInt("powder", e.powder);
+        t.putInt("next", e.next.ordinal());
+        t.putDouble("a", e.controlA());
+        t.putDouble("b", e.controlB());
+        t.putFloat("yaw", e.aimYaw());
+        t.putInt("hands", e.hands());
+        t.putInt("crew", e.crew.size());
+        t.putFloat("health", e.health());
+        t.putFloat("build", e.build());
+        t.putString("status", e.status);
+        t.putInt("order", e.order.ordinal());
+        t.putInt("shots", e.shots);
+        t.putDouble("skill", skill(level, e));
+        if (p != null) {
+            t.putInt("mine", findCount(p, e));
+            t.putBoolean("watching", e.watchers.contains(p.getUUID()));
+            t.putBoolean("helping", e.players.containsKey(p.getUUID()));
+            String w = whyNotWind(e), l = whyNotLoad(e, p, null), f = whyNotFire(e);
+            if (w != null) t.putString("noWind", w);
+            if (l != null) t.putString("noLoad", l);
+            if (f != null) t.putString("noFire", f);
+        }
+        if (e.kind().throwsShot()) {
+            SiegeAim.Arc arc = SiegeAim.predict(level, e, null);
+            if (arc.landing() != null) {
+                t.putDouble("lx", arc.landing().x);
+                t.putDouble("ly", arc.landing().y);
+                t.putDouble("lz", arc.landing().z);
+                t.putDouble("range", arc.range());
+                t.putInt("ticks", arc.ticks());
+                String no = forbid(level, BlockPos.containing(arc.landing()), e.town, e.player != null ? e.player : p == null ? null : p.getUUID());
+                if (no != null) t.putString("protected", no);
+            }
+            double[] reach = e.kind().reach(e.loaded() != null ? e.loaded() : e.next);
+            t.putDouble("reachLo", reach[0]);
+            t.putDouble("reachHi", reach[1]);
+        }
+        if (e.gate != null) t.putLong("gate", e.gate.asLong());
+        t.putBoolean("gateDown", e.gateDown);
+        return t;
+    }
+
+    static int findCount(ServerPlayer p, SiegeEngineEntity e) {
+        int n = 0;
+        for (Ammo a : Ammo.values()) if (e.kind().takes(a)) n += p.getInventory().countItem(SiegeRegistry.ammoItem(a));
+        return n;
+    }
+
+    /** The aim screen's asks. */
+    public static void asked(ServerPlayer p, CompoundTag t) {
+        ServerLevel level = p.serverLevel();
+        Entity en = level.getEntity(t.getInt("id"));
+        if (!(en instanceof SiegeEngineEntity e) || p.distanceToSqr(e) > 24 * 24) return;
+        String op = t.getString("op");
+        String no = null;
+        switch (op) {
+            case "aim" -> {
+                aim(e, t.getFloat("yaw"), t.getDouble("a"), t.getDouble("b"));
+                e.players.put(p.getUUID(), level.getGameTime());
+            }
+            case "wind" -> no = wind(level, e, p);
+            case "load" -> no = load(level, e, p, t.contains("ammo") ? Ammo.of(t.getInt("ammo")) : null);
+            case "fire" -> no = fire(level, e, p);
+            case "next" -> {
+                Ammo a = Ammo.of(t.getInt("ammo"));
+                if (e.kind().takes(a)) e.next = a;
+            }
+            case "watch" -> {
+                e.watchers.remove(p.getUUID());
+                if (t.getBoolean("on")) e.watchers.add(p.getUUID());
+            }
+            case "order" -> {
+                e.order = SiegeEngineEntity.Order.values()[Mth.clamp(t.getInt("order"), 0, 2)];
+                if (e.order == SiegeEngineEntity.Order.AT_WILL && t.contains("tx")) e.target = new Vec3(t.getDouble("tx"), t.getDouble("ty"), t.getDouble("tz"));
+            }
+            case "close" -> VIEWING.remove(p.getUUID());
+            case "open" -> VIEWING.put(p.getUUID(), e.getUUID());
+            default -> { }
+        }
+        if (no != null) e.status = "Can't " + op + ": " + no + ".";
+        if (!"close".equals(op)) refreshViewers(level, e);
+    }
+
+    /** First time a player puts an engine up: what to do with it, over the hotbar. */
+    static void firstHint(ServerPlayer p, Engine k) {
+        CompoundTag d = p.getPersistentData();
+        String key = "mca_siege_hint_" + k.id();
+        if (d.getBoolean(key)) return;
+        d.putBoolean(key, true);
+        String text = switch (k) {
+            case RAM -> "Battering ram: use it to set it on a gate (look at the gate), then stand by it to push. Folk crews push it for an army.";
+            case CANNON -> "Cannon: put cannonballs and gunpowder on it (use them on it), then use it to aim, wind (charge) and fire.";
+            default -> k.title + ": put shot on its pile (use the shot on it), then use it to aim. Wind, load, fire. The arc shows where it lands.";
+        };
+        p.displayClientMessage(Component.literal(text).withStyle(ChatFormatting.YELLOW), false);
+    }
+
+    // ------------------------------------------------------------------ looking them up
+
+    public static List<SiegeEngineEntity> all(ServerLevel level) {
+        List<SiegeEngineEntity> out = new ArrayList<>();
+        for (SiegeEngineEntity e : LIVE.values()) if (!e.isRemoved() && e.level() == level) out.add(e);
+        return out;
+    }
+
+    static String capital(String s) {
+        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    static ListTag none() {
+        return new ListTag();
+    }
+
+    static Collection<UUID> crewOf(SiegeEngineEntity e) {
+        return e.crew;
+    }
+}
