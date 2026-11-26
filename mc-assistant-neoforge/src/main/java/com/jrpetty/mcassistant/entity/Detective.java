@@ -1,0 +1,404 @@
+package com.jrpetty.mcassistant.entity;
+
+import com.jrpetty.mcassistant.DetectiveConfig;
+import com.jrpetty.mcassistant.McAssistantMod;
+import com.jrpetty.mcassistant.detective.Facts;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * [detective] The detective game's books, kept with the world: every crime the folk commit of their own accord
+ * (Misdeeds) with its truth, its clues and its case (Mystery); each player's standing with the game (false accusations
+ * made, a badge at risk); and where the rest of the mod meets it.
+ *
+ * <p>The parts:
+ * <ul>
+ * <li><b>Misdeeds</b>: who turns to crime, what and why, the deed itself, and the evidence profile it leaves;</li>
+ * <li><b>Breadcrumbs</b>: the clues laid in the world (prints, cloth, a note, blood, a lock, the weapon or the goods
+ *     where the culprit hid them) and their collection as tagged evidence;</li>
+ * <li><b>Panic</b>: the witnesses' reaction in the moment (a scream and a run, a shout, a parent's grab, the shopkeeper's
+ *     "Thief!") and the shaken days after;</li>
+ * <li><b>Questioning</b> and <b>Accusations</b>: the talk menu's light questions and the guilty's tells, the firm
+ *     follow-up and the confession; the accusation and its price when it's wrong; the police search;</li>
+ * <li><b>Casework</b>: the watch's own investigation of a case nobody is working, the scene (tape, markers, onlookers,
+ *     the coroner), the arrest and the court;</li>
+ * <li><b>CrimeBoard</b>: the board's pages, notes, bounties and followers, sent to the client's pinboard;</li>
+ * <li><b>Bodies</b>: every death's body, and the API other systems call.</li>
+ * </ul>
+ */
+@EventBusSubscriber(modid = McAssistantMod.MODID)
+public final class Detective extends SavedData {
+
+    private static final String ID = "mc_assistant_detective";
+    /** Case numbers start here, clear of Crime's and Justice's. */
+    static final int FIRST_ID = 700000;
+    /** How long a closed case stays on the archive (days), and the most kept per town. */
+    static final int KEEP_DAYS = 80, KEEP_MOST = 60;
+
+    private final Map<Integer, Mystery> cases = new LinkedHashMap<>();
+    private CompoundTag players = new CompoundTag();
+    private int next = FIRST_ID;
+    @Nullable private static Detective loose;
+
+    public Detective() {}
+
+    static Detective of() {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (server == null) {
+            if (loose == null) loose = new Detective();
+            return loose;
+        }
+        return server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(Detective::new, Detective::load, null), ID);
+    }
+
+    public static Detective load(CompoundTag tag, HolderLookup.Provider registries) {
+        Detective d = new Detective();
+        for (Tag x : tag.getList("cases", Tag.TAG_COMPOUND)) {
+            try {
+                Mystery m = Mystery.load((CompoundTag) x);
+                d.cases.put(m.id, m);
+            } catch (RuntimeException e) {
+                com.mojang.logging.LogUtils.getLogger().warn("[MCA-DETECTIVE] a case could not be read", e);
+            }
+        }
+        d.players = tag.getCompound("players");
+        d.next = Math.max(FIRST_ID, tag.getInt("next"));
+        return d;
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        ListTag l = new ListTag();
+        for (Mystery m : cases.values()) l.add(m.save());
+        tag.put("cases", l);
+        tag.put("players", players.copy());
+        tag.putInt("next", next);
+        return tag;
+    }
+
+    static void changed() {
+        of().setDirty();
+    }
+
+    static int nextId() {
+        Detective d = of();
+        d.next++;
+        d.setDirty();
+        return d.next;
+    }
+
+    static void add(Mystery m) {
+        Detective d = of();
+        d.cases.put(m.id, m);
+        d.setDirty();
+    }
+
+    @Nullable
+    public static Mystery get(int id) {
+        return of().cases.get(id);
+    }
+
+    /** A town's cases, the latest first. */
+    public static List<Mystery> cases(UUID village) {
+        List<Mystery> out = new ArrayList<>();
+        for (Mystery m : of().cases.values()) if (m.village.equals(village)) out.add(m);
+        out.sort((a, b) -> Integer.compare(b.id, a.id));
+        return out;
+    }
+
+    /** A town's current cases (open to before the court), the latest first. */
+    public static List<Mystery> current(UUID village) {
+        List<Mystery> out = new ArrayList<>();
+        for (Mystery m : cases(village)) if (m.status.current()) out.add(m);
+        return out;
+    }
+
+    public static List<Mystery> all() {
+        return new ArrayList<>(of().cases.values());
+    }
+
+    /** A player's standing with the game: false accusations, apologies owed, the case it is working. */
+    static CompoundTag player(UUID id) {
+        Detective d = of();
+        String k = id.toString();
+        if (!d.players.contains(k)) d.players.put(k, new CompoundTag());
+        return d.players.getCompound(k);
+    }
+
+    // ------------------------------------------------------------------ notes, and the followers told
+
+    /** A note on the case by a person (its face and name go with it), or by the watch's book (author null). */
+    static Mystery.Note note(Mystery m, @Nullable Entity author, String text, boolean auto) {
+        long now = now();
+        Mystery.Note n;
+        if (author instanceof VillageFolkEntity f) {
+            n = new Mystery.Note(f.getUUID(), f.displayNameCap(), false, f.clientLook(), f.clientMarks(), text, now, auto);
+        } else if (author instanceof Player p) {
+            n = new Mystery.Note(p.getUUID(), p.getName().getString(), true, 0L, 0, text, now, auto);
+        } else {
+            n = new Mystery.Note(null, "The watch's book", false, 0L, 0, text, now, true);
+        }
+        m.notes.add(n);
+        while (m.notes.size() > 80) m.notes.remove(0);
+        changed();
+        tell(m, (author == null ? "" : n.name + ": ") + text, author instanceof Player p ? p.getUUID() : null);
+        CrimeBoard.refresh(m.village);
+        return n;
+    }
+
+    /** Followers of the case who are online hear of an update (all but the one who made it). */
+    static void tell(Mystery m, String what, @Nullable UUID not) {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
+        for (UUID u : m.followers) {
+            if (u.equals(not)) continue;
+            ServerPlayer p = server.getPlayerList().getPlayer(u);
+            if (p == null) continue;
+            p.sendSystemMessage(Component.literal("[Case " + m.id + ": " + m.title() + "] ").withStyle(ChatFormatting.GOLD)
+                .append(Component.literal(what).withStyle(ChatFormatting.GRAY)));
+        }
+    }
+
+    static long now() {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        return server == null ? 0L : server.overworld().getDayTime();
+    }
+
+    /** "Day 12, late evening". */
+    static String when(long t) {
+        long day = t / 24000L, h = Math.floorMod(t, 24000L);
+        String part = h < 1000 ? "dawn" : h < 5000 ? "morning" : h < 7000 ? "midday" : h < 11000 ? "afternoon" : h < 13000 ? "evening"
+            : h < 18000 ? "night" : h < 22000 ? "small hours" : "before dawn";
+        return "Day " + day + ", " + part;
+    }
+
+    // ------------------------------------------------------------------ the folk as they are
+
+    /** A grown folk as it is now (the culprit at the deed; each suspect at the hour). */
+    static Facts factsOf(VillageFolkEntity f, boolean accounted, String carrying) {
+        long look = f.clientLook();
+        boolean known = Looks.known(look);
+        Looks.Genes g = f.individual().genes;
+        boolean male = known ? Looks.male(look) : g.male;
+        float h = known ? Looks.heightOfStep(Looks.heightStepOf(look)) : 1.0F;
+        int height = h < 0.935F ? 0 : h < 0.975F ? 1 : h < 1.02F ? 2 : h < 1.05F ? 3 : 4;
+        int b = known ? Looks.build(look) : 1;
+        int build = b == 0 ? 0 : b == 2 ? 2 : 1;
+        int tone = known ? Math.min(9, Looks.tone(look)) : -1;
+        int hair = !known ? -1 : Looks.grey(look) >= 4 ? 10 : Math.min(9, Looks.hair(look));
+        int facial = known ? Math.min(6, Looks.facial(look)) : 0;
+        AssistantEntity.StationTask t = f.stationTask();
+        String trade = t == null || t == AssistantEntity.StationTask.NONE ? "" : t.name();
+        String outfit = t == null ? "plain clothes" : Mischief.outfit(t);
+        int colour = f.style().rolled() ? f.style().main() : -1;
+        boolean limp = f.getHealth() < f.getMaxHealth() * 0.7F;
+        net.minecraft.core.BlockPos home = f.getHome();
+        return new Facts(f.getUUID(), f.displayNameCap(), male, f.ageYears(), height, build, tone, hair, facial, trade, outfit, colour, false,
+            carrying, limp, Facts.bootOf(male, height, build), home == null ? 0 : home.getX(), home == null ? 0 : home.getZ(), home != null,
+            accounted, look, f.clientMarks());
+    }
+
+    static CompoundTag saveFacts(Facts f) {
+        CompoundTag t = new CompoundTag();
+        t.putUUID("id", f.id());
+        t.putString("name", f.name());
+        t.putBoolean("male", f.male());
+        t.putInt("age", f.age());
+        t.putByte("h", (byte) f.height());
+        t.putByte("b", (byte) f.build());
+        t.putByte("tone", (byte) f.tone());
+        t.putByte("hair", (byte) f.hair());
+        t.putByte("fac", (byte) f.facial());
+        t.putString("trade", f.trade());
+        t.putString("outfit", f.outfit());
+        t.putByte("col", (byte) f.colour());
+        t.putBoolean("hood", f.hooded());
+        t.putString("carry", f.carrying());
+        t.putBoolean("limp", f.limp());
+        t.putByte("boot", (byte) f.boot());
+        t.putInt("hx", f.homeX());
+        t.putInt("hz", f.homeZ());
+        t.putBoolean("home", f.hasHome());
+        t.putBoolean("acc", f.accounted());
+        t.putLong("look", f.look());
+        t.putInt("marks", f.marks());
+        return t;
+    }
+
+    static Facts loadFacts(CompoundTag t) {
+        return new Facts(t.getUUID("id"), t.getString("name"), t.getBoolean("male"), t.getInt("age"), t.getByte("h"), t.getByte("b"),
+            t.getByte("tone"), t.getByte("hair"), t.getByte("fac"), t.getString("trade"), t.getString("outfit"), t.getByte("col"),
+            t.getBoolean("hood"), t.getString("carry"), t.getBoolean("limp"), t.getByte("boot"), t.getInt("hx"), t.getInt("hz"),
+            t.getBoolean("home"), t.getBoolean("acc"), t.getLong("look"), t.getInt("marks"));
+    }
+
+    // ------------------------------------------------------------------ the folk's part
+
+    /**
+     * From the folk's tick (VillageFolkEntity.aiStep): a folk in a panic or shaken, about a crime of its own or hurrying
+     * home after it, on an errand for a case (a clue, the tape, a body), or giving itself away. True while one of them has
+     * it; its own day waits.
+     */
+    public static boolean hold(VillageFolkEntity f, ServerLevel level) {
+        if (f.isShowcase() || f.ownerId() == null || !f.isAlive()) return false;
+        String doing = Panic.hold(f, level);
+        if (doing == null) doing = Misdeeds.hold(f, level);
+        if (doing == null) doing = Casework.hold(f, level);
+        if (doing == null) doing = Questioning.hold(f, level);
+        if (doing == null) return false;
+        f.hobbyNow = doing;
+        f.lastLeisureTick = f.tickCount;
+        return true;
+    }
+
+    /** The talk screen's flags (FolkTalk.contextFlags). */
+    public static String contextFlags(VillageFolkEntity f, ServerPlayer p) {
+        return Questioning.contextFlags(f, p);
+    }
+
+    /** The talk menu's Case phrases (FolkTalk.answer). Null for anything else. */
+    @Nullable
+    public static String heard(VillageFolkEntity f, ServerPlayer p, String text) {
+        return Questioning.heard(f, p, text);
+    }
+
+    /** The crier's lines (Crime.crierLines). */
+    public static List<String> crierLines(UUID village, long day) {
+        return Casework.crier(village, day);
+    }
+
+    /** From PlayerLaw's badge arrest: {caseId, why} if this folk stands accused on a detective case, else null. */
+    @Nullable
+    public static Object[] badgeCharge(ServerLevel level, ServerPlayer p, VillageFolkEntity f) {
+        return Accusations.badgeCharge(level, p, f);
+    }
+
+    /** The player's pages this game adds (PlayerLife). */
+    public static void pages(Map<String, PlayerLife.Page> pages) {
+        pages.put("crimes", new CrimeBoard.LifeCrimes());
+        pages.put("accuse", new Accusations.Page());
+        pages.put("body", new Bodies.Page());
+    }
+
+    // ------------------------------------------------------------------ the round
+
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
+        int tick = server.getTickCount();
+        if (tick % 20 != 7) return;
+        ServerLevel level = server.overworld();
+        com.jrpetty.mcassistant.Guard.run("the detective's round", () -> {
+            if (DetectiveConfig.enabled()) Misdeeds.round(level);
+            Casework.round(level);
+            prune(level);
+        });
+    }
+
+    /** Closed cases past keeping. */
+    static void prune(ServerLevel level) {
+        if (level.getGameTime() % 1200 != 0) return;
+        long day = level.getDayTime() / 24000L;
+        Detective d = of();
+        Map<UUID, Integer> kept = new java.util.HashMap<>();
+        List<Mystery> sorted = new ArrayList<>(d.cases.values());
+        sorted.sort((a, b) -> Integer.compare(b.id, a.id));
+        for (Mystery m : sorted) {
+            if (m.status.current()) continue;
+            int n = kept.merge(m.village, 1, Integer::sum);
+            if (n > KEEP_MOST || m.closedAt > 0 && day - m.closedAt / 24000L > KEEP_DAYS) {
+                d.cases.remove(m.id);
+                d.setDirty();
+            }
+        }
+    }
+
+    /** Forget only what lives in memory (between tests, and as a world opens). The books stay with the world. */
+    public static void resetForTests() {
+        Misdeeds.resetForTests();
+        Panic.resetForTests();
+        Casework.resetForTests();
+        Questioning.resetForTests();
+        CrimeBoard.resetForTests();
+        DetectiveConfig.resetForTests();
+    }
+
+    // ------------------------------------------------------------------ for the tests
+
+    public static Mystery commitForTests(ServerLevel level, VillageFolkEntity f, Mystery.Kind kind, @Nullable VillageFolkEntity victim,
+                                         @Nullable net.minecraft.core.BlockPos target) {
+        return Misdeeds.commitNow(level, f, kind, victim, target);
+    }
+
+    public static boolean planForTests(ServerLevel level, VillageFolkEntity f, Mystery.Kind kind, @Nullable VillageFolkEntity victim) {
+        Villages.Village v = f.ownerId() == null ? null : Villages.get(f.ownerId());
+        return v != null && Misdeeds.plan(level, v, f, kind, victim, true);
+    }
+
+    public static void profileForTests(@Nullable com.jrpetty.mcassistant.detective.EvidencePlan.Profile p) { Breadcrumbs.profileForTests(p); }
+
+    public static void hurryForTests(boolean on) { Casework.hurry = on; }
+
+    public static void roundForTests(ServerLevel level) { Casework.round(level); }
+
+    public static void reportForTests(ServerLevel level, Mystery m) {
+        Villages.Village v = Villages.get(m.village);
+        if (v != null) Casework.report(level, v, m, "a test");
+    }
+
+    public static void homeForTests(ServerLevel level, VillageFolkEntity f) {
+        Misdeeds.Flight fl = Misdeeds.FLEEING.get(f.getUUID());
+        if (fl != null) Misdeeds.home(level, f, fl);
+    }
+
+    @Nullable
+    public static String askForTests(VillageFolkEntity f, ServerPlayer p, String text) { return Questioning.heard(f, p, text); }
+
+    public static String accuseForTests(ServerLevel level, VillageFolkEntity f, ServerPlayer p, Mystery m) { return Accusations.accuse(level, f, p, m); }
+
+    public static void findForTests(ServerLevel level, Mystery m, Mystery.Clue c, @Nullable Entity by) { Breadcrumbs.found(level, m, c, by); }
+
+    public static String panicForTests(VillageFolkEntity f) {
+        Panic.State s = Panic.STATES.get(f.getUUID());
+        return s == null ? "" : s.mode.name();
+    }
+
+    public static boolean searchingForTests(UUID player) { return Accusations.searchingForTests(player); }
+
+    public static String searchForTests(VillageFolkEntity f, ServerPlayer p) { return Accusations.search(f, p); }
+
+    public static int caseOfForTests(net.minecraft.world.item.ItemStack s) { return Misdeeds.caseOf(s); }
+
+    public static boolean policeForTests(UUID village, ServerPlayer p) { return Accusations.police(village, p); }
+
+    public static List<Mystery> casesForTests(UUID village) { return cases(village); }
+
+    public static Mystery caseForTests(int id) { return get(id); }
+
+    public static Facts factsForTests(VillageFolkEntity f) { return factsOf(f, false, ""); }
+
+    public static void noteForTests(Mystery m, @Nullable Entity author, String text) { note(m, author, text, author == null); }
+
+    public static CompoundTag playerForTests(UUID id) { return player(id); }
+}

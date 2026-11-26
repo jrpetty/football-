@@ -1119,7 +1119,7 @@ public final class Crime extends SavedData {
 
     /** The crier's appeal (Crier.script): anybody who saw the open case's deed, come forward. */
     public static List<String> crierLines(ServerLevel level, Villages.Village v, long day) {
-        List<String> out = new ArrayList<>();
+        List<String> out = new ArrayList<>(Detective.crierLines(v.id(), day));   // [detective] the folk's crimes and verdicts
         for (Case c : open(v.id())) {
             if (!c.stage.investigating() && c.stage != Stage.REPORTED) continue;
             out.add("The watch asks: did anybody see who " + c.kind.did + (c.kind == Kind.VANDALISM ? " " + c.brokeWhat : "") + " at " + c.place

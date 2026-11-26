@@ -656,6 +656,8 @@ public class VillageFolkEntity extends AssistantEntity {
         // watch or from it, in a fight or walked home; a guard on an incident, a prisoner in hand, or posted at a gathering (Police).
         // [war-after] A bounty hunter after an outlaw, or riding home from the hunt (Outlaws).
         if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel huntLevel && Outlaws.hunting(this, huntLevel)) return;
+        // [detective] A panic at a crime seen, a crime of its own or the run home after, an errand for a case, a tell.
+        if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel dtLevel && Detective.hold(this, dtLevel)) return;
         // [wpe] Justice: a guard serving a warrant or walking a prisoner; the judge, the officer and the witnesses called to court.
         if (level() instanceof net.minecraft.server.level.ServerLevel justiceLevel && Justice.hold(this, justiceLevel)) return;
         if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel policeLevel

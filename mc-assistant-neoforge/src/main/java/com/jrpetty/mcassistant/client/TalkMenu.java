@@ -436,6 +436,17 @@ public final class TalkMenu {
                 say("ref_nay", Items.RED_DYE, "I vote nay", flag("referendum")),
                 say("jury_duty", Items.WRITTEN_BOOK, "I'm here for jury duty", flag("juror"))),
             group("law", Items.IRON_BARS,
+                // [detective] A case: light questions (the guilty give themselves away), pressing, accusing, a police search.
+                say("case_board", Items.PAPER, "Show me the crime board"),
+                say("case_where", Items.CLOCK, "Where were you when it happened?", flag("case")),
+                say("case_know", Items.BOOK, "Know anything about the trouble?", flag("case")),
+                say("case_saw", Items.ENDER_EYE, "Did you see what happened?", flag("case")),
+                say("case_whose", Items.BUNDLE, "Whose is this?", flag("evidence")),
+                say("case_press", Items.REDSTONE, "Come on. The truth, now.", flag("case")),
+                say("case_accuse", Items.IRON_BARS, "I'm accusing you.", flag("case")),
+                say("case_sorry", Items.WHITE_TULIP, "I'm sorry I accused you.", flag("accusedby")),
+                say("case_comp", Items.GOLD_NUGGET, "About that compensation...", flag("accusedby")),
+                say("case_search", Items.CHEST, "I need to search your house.", flag("police")),
                 // [wpe] Justice: an apology for a hurt (and the healer paid), your record, giving yourself up, a lawyer.
                 say("apologise", Items.WHITE_TULIP, "I'm sorry I hurt you", flag("hurtme")),
                 say("pay_healer", Items.GLISTERING_MELON_SLICE, "Let me pay for the healer", flag("hurtme")),
