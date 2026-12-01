@@ -567,6 +567,7 @@ public class WarBattleGameTests {
             helper.assertTrue(paid == 5 && Ledger.coins(b.id()) == before - 5, "a week's tribute paid: " + paid);
             CompoundTag ra = PastWars.recordForTests(a.id(), PastWars.countForTests(a.id()) - 1);
             helper.assertTrue(ra != null && ra.getInt("received") >= 45, "the war's record has the coin received: " + (ra == null ? "none" : ra.getInt("received")));
+            helper.assertTrue(ra.getString("terms").startsWith("the treaty: ") && ra.getString("terms").contains("reparations"), "the record has the treaty as signed: " + ra.getString("terms"));
             helper.assertTrue(ra.getString("outcome").equals("VICTORY"), "a victory: " + ra.getString("outcome"));
             helper.succeed();
         });

@@ -151,6 +151,8 @@ public final class Treaties {
             Villages.tell(l, day, "the treaty with " + wn + ": " + text);
             WarCommand.note(w, "treaty", "the treaty signed: " + text);
             WarCommand.note(l, "treaty", "the treaty signed: " + text);
+            PastWars.set(w, l, "terms", "the treaty: " + text);              // the war's record has the treaty as signed, not the elders' first terms
+            PastWars.set(l, w, "terms", "the treaty: " + text);
         }
         if (!t.drawn && (t.has(Clause.TRIBUTE) || t.has(Clause.VASSAL))) Dissent.stir(l, day, 6, "the treaty's tribute");
         return text;
