@@ -888,4 +888,56 @@ public class DetectiveGameTests {
             if (helper.getTick() > 1150) helper.fail("still " + (culprit.isSleeping() ? "asleep" : "awake, not done") + " at " + culprit.blockPosition());
         });
     }
+
+    // ============================================================ dt18: from the crime to the court's verdict
+
+    @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "dt18_court")
+    public static void dt18_court(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14340000;
+        start(level, x, 40);
+        BlockPos heart = flat(level, x, Z, 30);
+        at(level, 3000L);
+        List<VillageFolkEntity> folk = town(helper, level, heart, 7);
+        for (VillageFolkEntity f : folk) still(f, Direction.NORTH);
+        VillageFolkEntity victim = folk.get(0), culprit = folk.get(1), guard = folk.get(6);
+        guard.setJob(StationTask.GUARD);
+        guard.setNoAi(false);
+        culprit.setNoAi(false);
+        victim.earn(15);
+        Detective.hurryForTests(true);
+        ServerPlayer cop = helper.makeMockServerPlayerInLevel();
+        int[] id = { -1 };
+        helper.runAtTickTime(20, () -> {
+            Mystery m = Detective.commitForTests(level, culprit, Mystery.Kind.PICKPOCKET, victim, null);
+            Detective.reportForTests(level, m);
+            id[0] = m.id;
+            UUID village = culprit.ownerId();
+            cop.getInventory().add(Detective.badgeForTests(village, cop.getName().getString()));
+            // The constable works it: every clue found, then the culprit asked and accused.
+            for (Mystery.Clue c : m.clues()) Detective.findForTests(level, m, c, cop);
+            cop.moveTo(culprit.getX() + 1, culprit.getY(), culprit.getZ());
+            Kit.log("dt18 asked: " + Detective.askForTests(culprit, cop, "Where were you when it happened?"));
+            String said = Detective.accuseForTests(level, culprit, cop, m);
+            Kit.log("dt18 accused: " + said + " -> " + m.status() + ", accused " + m.accused());
+            helper.assertTrue(culprit.getUUID().equals(m.accused()), "the accusation names the culprit");
+        });
+        helper.onEachTick(() -> {
+            if (id[0] < 0) return;
+            Mystery m = Detective.caseForTests(id[0]);
+            long t = helper.getTick();
+            if (t % 20 == 0) Detective.roundForTests(level);
+            if (t % 200 == 0) Kit.log("dt18 tick " + t + ": " + m.status() + ", verdict '" + m.verdict() + "'");
+            if (m.status() == Mystery.Status.SOLVED) {
+                log("dt18", m);
+                helper.assertTrue(m.verdict().startsWith("Guilty"), "the court found it guilty: " + m.verdict());
+                helper.assertTrue(m.notes().stream().anyMatch(n -> n.text.contains("arrested")), "the watch took it in first");
+                helper.assertTrue(m.notes().stream().anyMatch(n -> n.text.startsWith("The court found")), "and the verdict is on the board");
+                Detective.hurryForTests(false);
+                helper.succeed();
+                return;
+            }
+            if (t > 2900) { log("dt18", m); Detective.hurryForTests(false); helper.fail("still " + m.status() + " after " + t / 20 + " s"); }
+        });
+    }
 }

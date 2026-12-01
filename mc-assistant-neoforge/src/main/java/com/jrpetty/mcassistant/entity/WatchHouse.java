@@ -259,6 +259,9 @@ final class WatchHouse {
     /** The prisoner on a lead: the guard's own, or one out of the stores. False if there is none (then it is held by the arm). */
     static boolean lead(ServerLevel level, Villages.Village v, VillageFolkEntity guard, VillageFolkEntity f, CompoundTag t) {
         if (f.isLeashed() && f.getLeashHolder() == guard) return true;
+        // [detective] Never tied across the town: a lead tied past its reach snaps at once and drops a lead, and tied again
+        // each tick that made leads without end. The guard comes up to it first (held by the arm till then).
+        if (f.distanceTo(guard) > 6.0) return t.getBoolean("lead");
         if (t.getBoolean("lead") && f.isLeashed()) {
             f.dropLeash(true, false);
             f.setLeashedTo(guard, true);
