@@ -291,11 +291,11 @@ public class SiegeAimScreen extends Screen {
         UiStyle.text(g, font, label, x, y, w / 2, UiStyle.TEXT);
         g.drawString(font, value, x + w - font.width(value), y, UiStyle.ACCENT, false);
         y += UiStyle.LINE + 1;
-        int tx = x + 14, tw = w - 28;
-        UiStyle.button(g, font, "-", x, y, 12, 12, UiStyle.State.of(true, false, in(mx, my, x, y, 12, 12)));
-        UiStyle.button(g, font, "+", x + w - 12, y, 12, 12, UiStyle.State.of(true, false, in(mx, my, x + w - 12, y, 12, 12)));
-        hits.add(new Hit(x, y, 12, 12, "dec:" + idx, null, "A step less (shift: five)"));
-        hits.add(new Hit(x + w - 12, y, 12, 12, "inc:" + idx, null, "A step more (shift: five)"));
+        int bw = 16, tx = x + bw + 2, tw = w - 2 * bw - 4;
+        UiStyle.button(g, font, "-", x, y, bw, 12, UiStyle.State.of(true, false, in(mx, my, x, y, bw, 12)));
+        UiStyle.button(g, font, "+", x + w - bw, y, bw, 12, UiStyle.State.of(true, false, in(mx, my, x + w - bw, y, bw, 12)));
+        hits.add(new Hit(x, y, bw, 12, "dec:" + idx, null, "A step less (shift: five)"));
+        hits.add(new Hit(x + w - bw, y, bw, 12, "inc:" + idx, null, "A step more (shift: five)"));
         UiStyle.well(g, tx, y + 4, tw, 4);
         int kx = tx + (int) Math.round(Mth.clamp(frac, 0, 1) * (tw - 6));
         UiStyle.tile(g, kx, y, 6, 12, UiStyle.State.of(true, dragging == idx, in(mx, my, kx, y, 6, 12)));
