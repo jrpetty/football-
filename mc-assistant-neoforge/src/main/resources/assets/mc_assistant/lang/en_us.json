@@ -414,6 +414,8 @@
   "talk.mc_assistant.census.tip": "Who lives here",
   "talk.mc_assistant.repute": "My standing",
   "talk.mc_assistant.repute.tip": "What people think of you here",
+  "talk.mc_assistant.people_group": "The townsfolk",
+  "talk.mc_assistant.people_group.tip": "Who lives here, and what they think of you",
   "talk.mc_assistant.council_group": "Council",
   "talk.mc_assistant.council_group.tip": "The council, a building suggested, citizenship, interviews, elections and the leader's page",
   "talk.mc_assistant.council": "The council",
