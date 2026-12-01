@@ -213,6 +213,10 @@ public final class BattleStage {
                 });
                 out.add(co.name() + ": " + n + " mounted, charging " + (foe == null ? "ahead" : foe.name()));
             }
+            case "where" -> {                                                      // every company's mark, for the cameras
+                for (Companies.Company co : Companies.all()) out.add(String.format(java.util.Locale.ROOT, "CO %s %s %.0f %.0f %s %d", co.id, co.kind, co.x, co.z,
+                    co.town.equals(att.town) ? "att" : "def", co.standing()));
+            }
             case "go" -> {                                                         // the staged campaign let go on from where it stands (the march goes on)
                 Campaigns.holdForTests(cp, false);
                 out.add("let go at " + cp.stage());

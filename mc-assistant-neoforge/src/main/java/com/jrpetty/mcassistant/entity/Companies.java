@@ -704,7 +704,8 @@ public final class Companies {
             case DEPLOY, FIRE_AT -> SiegeWorks.companyBeat(level, c, now);
             default -> c.shape = c.kind.shape;
         }
-        if (c.order != Order.CHARGE || dist(c) > CLOSE) placeMen(level, c);
+        boolean works = c.kind == Kind.ENGINEERS && (c.order == Order.DEPLOY || c.order == Order.FIRE_AT);   // the works place their own hands
+        if (!works && (c.order != Order.CHARGE || dist(c) > CLOSE)) placeMen(level, c);
         shields(level, c);
     }
 
