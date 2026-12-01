@@ -49,6 +49,8 @@ public final class SiegeCrews {
     }
 
     static final Map<UUID, Post> POSTS = new ConcurrentHashMap<>();
+    /** A hand further off than this is struck off (it has fled, or is lost); nearer, it is on its way. */
+    static final double FAR = 256;
 
     static void resetForTests() {
         POSTS.clear();
@@ -135,7 +137,7 @@ public final class SiegeCrews {
         boolean lost = false;
         for (Iterator<UUID> it = e.crew.iterator(); it.hasNext(); ) {
             UUID u = it.next();
-            if (level.getEntity(u) instanceof VillageFolkEntity f && f.isAlive() && f.distanceToSqr(e) < 48 * 48) {
+            if (level.getEntity(u) instanceof VillageFolkEntity f && f.isAlive() && f.distanceToSqr(e) < FAR * FAR) {
                 // Back at its post after a restart (the posts are kept with the engine's crew list, not apart).
                 Post was = POSTS.get(u);
                 if (was == null) POSTS.put(u, new Post(e.getUUID(), 0));
@@ -232,6 +234,12 @@ public final class SiegeCrews {
             if (d2 < 6.0) {
                 f.getNavigation().stop();
                 f.getMoveControl().setWantedPosition(at.x, e.getY(), at.z, e.kind() == Engine.RAM ? 0.7 : 0.6);
+            } else if (d2 > 32 * 32) {
+                // A long way off: the road a leg at a time (a path finder looks only so far ahead).
+                if ((f.tickCount + p.slot) % 20 == 0 || f.getNavigation().isDone()) {
+                    double d = Math.sqrt(d2);
+                    f.getNavigation().moveTo(f.getX() + dx / d * 24, f.getY(), f.getZ() + dz / d * 24, 1.1);
+                }
             } else if ((f.tickCount + p.slot) % 10 == 0 || f.getNavigation().isDone()) {
                 f.getNavigation().moveTo(at.x, e.getY(), at.z, d2 > 100 ? 1.1 : 0.8);
             }

@@ -41,6 +41,9 @@ import java.util.function.Consumer;
  *   SiegeApi.onImpact(i -> battle.note(i));                  // every shot's landing: blocks broken, bodies struck
  *
  *   SiegeApi.ammo(tre);  SiegeApi.supply(tre, 8);            // shot in its pile; carry more up from the stores
+ *
+ *   // Or all of it at once: every engine the town has, drawn up before the gate, crewed, firing at will, the ram set on it.
+ *   List<SiegeEngineEntity> train = SiegeApi.siegeTrain(level, attackers, gatePos, gateOutward, freeFolk, battleKey);
  *   SiegeApi.release(tre);  SiegeApi.pickUp(tre);            // crew stood down; the engine taken back into the stores
  * </pre>
  *
@@ -120,6 +123,45 @@ public final class SiegeApi {
         }
         SiegeEngines.gone(e);
         e.discard();
+    }
+
+    /**
+     * [war-battle] The whole siege train in one call: every engine {@code town} has in its armoury and stores (up to the cap),
+     * drawn up in a line {@code standoff} blocks before {@code gate} (each engine at the range it throws best at, the ram on
+     * the road), crewed out of {@code folk} (four to a trebuchet, three to a mangonel or cannon, two to a ballista, four to the
+     * ram), the throwers firing at will on the wall either side of the gate, the ram set on the gate. What was brought.
+     */
+    public static List<SiegeEngineEntity> siegeTrain(ServerLevel level, UUID town, BlockPos gate, net.minecraft.core.Direction out,
+                                                     List<VillageFolkEntity> folk, @Nullable String battle) {
+        List<SiegeEngineEntity> brought = new ArrayList<>();
+        List<VillageFolkEntity> hands = new ArrayList<>(folk);
+        float yaw = out.getOpposite().toYRot();
+        int side = 0;
+        for (Engine k : new Engine[]{ Engine.TREBUCHET, Engine.CANNON, Engine.MANGONEL, Engine.BALLISTA, Engine.BALLISTA, Engine.CANNON, Engine.RAM }) {
+            if (!canBuild(town, k)) continue;
+            double[] reach = k == Engine.RAM ? new double[]{ 10, 10 } : k.spec().reach(k.spec().usual());
+            double stand = k == Engine.RAM ? 10 : Math.max(reach[0] + 2, Math.min(reach[1] - 6, reach[0] + (reach[1] - reach[0]) * 0.4));
+            int lateral = k == Engine.RAM ? 0 : (side % 2 == 0 ? 1 : -1) * (4 + 6 * (side / 2));
+            net.minecraft.core.Direction across = out.getClockWise();
+            BlockPos at = gate.relative(out, (int) Math.round(stand)).relative(across, lateral);
+            at = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at);
+            SiegeEngineEntity e = deploy(level, town, k, at, yaw, battle);
+            if (e == null) continue;
+            if (k != Engine.RAM) side++;
+            List<VillageFolkEntity> mine = new ArrayList<>();
+            for (int i = 0; i < k.spec().crew && !hands.isEmpty(); i++) mine.add(hands.remove(0));
+            crew(e, mine);
+            if (k == Engine.RAM) {
+                ram(e, gate);
+            } else {
+                // The wall a few blocks either side of the gate, at its middle height.
+                BlockPos aimAt = gate.relative(across, lateral >= 0 ? 4 : -4).above(2);
+                target(e, Vec3.atCenterOf(aimAt));
+                fireAtWill(e);
+            }
+            brought.add(e);
+        }
+        return brought;
     }
 
     // ------------------------------------------------------------------ the crew

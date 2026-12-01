@@ -51,6 +51,7 @@ import java.util.UUID;
  *     sound arriving late, as sound does (SiegeClient).</li>
  * </ul>
  */
+@net.neoforged.fml.common.EventBusSubscriber(modid = com.jrpetty.mcassistant.McAssistantMod.MODID)
 public final class SiegeImpact {
 
     private SiegeImpact() {}
@@ -241,7 +242,9 @@ public final class SiegeImpact {
             burst(level, ParticleTypes.WHITE_ASH, x, y + 1.5, z, (int) (80 * weight), 2.5, 1.5, 2.5, 0.02);
             burst(level, ParticleTypes.POOF, x, y + 0.5, z, (int) (70 * weight), 1.1, 0.8, 1.1, 0.22);
             burst(level, new BlockParticleOption(ParticleTypes.FALLING_DUST, shown), x, y + 2.5, z, (int) (60 * weight), 2.0, 1.6, 2.0, 0.0);
+            burst(level, ParticleTypes.CLOUD, x, y + 0.8, z, (int) (40 * weight), 1.2, 0.8, 1.2, 0.12);
             chips(level, at(x, y, z), shown, velocity, ammo == Ammo.FIRE_POT ? 1 : (int) Math.round(2 + 2 * weight));
+            linger(level, x, y, z, shown, weight);
         }
         if (ammo == Ammo.CANNONBALL) {
             burst(level, ParticleTypes.EXPLOSION_EMITTER, x, y, z, 1, 0, 0, 0, 0);
@@ -273,6 +276,32 @@ public final class SiegeImpact {
         t.putInt("ammo", ammo.ordinal());
         t.putInt("shot", shot.getId());
         for (ServerPlayer p : level.players()) if (p.distanceToSqr(x, y, z) < TELL * TELL) SiegeNetwork.tell(p, t);
+    }
+
+    /** Dust still rising off an impact: where, of what, how heavy, and the ticks left. */
+    record Dust(ServerLevel level, double x, double y, double z, BlockState st, float weight, int[] left) {}
+
+    static final List<Dust> DUST = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** The dust of an impact hangs and drifts for a couple of seconds (puffs going up off the rubble, grit sifting down). */
+    static void linger(ServerLevel level, double x, double y, double z, BlockState st, float weight) {
+        if (DUST.size() < 24) DUST.add(new Dust(level, x, y, z, st, weight, new int[]{ 50 }));
+    }
+
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void onLevelTick(net.neoforged.neoforge.event.tick.LevelTickEvent.Post e) {
+        if (DUST.isEmpty() || !(e.getLevel() instanceof ServerLevel level) || level.getGameTime() % 3 != 0) return;
+        for (Dust d : DUST) {
+            if (d.level() != level) continue;
+            if ((d.left()[0] -= 3) <= 0) {
+                DUST.remove(d);
+                continue;
+            }
+            float f = d.left()[0] / 50.0F;
+            burst(level, ParticleTypes.CLOUD, d.x(), d.y() + 0.6 + (1 - f) * 1.5, d.z(), (int) (6 * d.weight() * f) + 1, 1.4, 0.6, 1.4, 0.02);
+            burst(level, ParticleTypes.CAMPFIRE_COSY_SMOKE, d.x(), d.y() + 0.4, d.z(), (int) (3 * d.weight()) + 1, 1.2, 0.3, 1.2, 0.015);
+            burst(level, new BlockParticleOption(ParticleTypes.FALLING_DUST, d.st()), d.x(), d.y() + 2.5, d.z(), (int) (8 * d.weight()) + 1, 1.8, 1.0, 1.8, 0);
+        }
     }
 
     static Vec3 at(double x, double y, double z) {

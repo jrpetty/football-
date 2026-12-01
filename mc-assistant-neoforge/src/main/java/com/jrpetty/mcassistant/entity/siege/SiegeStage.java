@@ -91,7 +91,7 @@ public final class SiegeStage {
                 int n = IntegerArgumentType.getInteger(c, "n");
                 ServerLevel level = c.getSource().getLevel();
                 java.util.List<com.jrpetty.mcassistant.entity.VillageFolkEntity> idle = level.getEntitiesOfClass(
-                    com.jrpetty.mcassistant.entity.VillageFolkEntity.class, en.getBoundingBox().inflate(96),
+                    com.jrpetty.mcassistant.entity.VillageFolkEntity.class, en.getBoundingBox().inflate(220),
                     f -> f.isAlive() && !f.isBaby() && !SiegeCrews.isCrew(f.getUUID()));
                 if (idle.size() < n) {
                     // A camp of folk raised behind the engine, to crew it (they walk to their posts).
@@ -106,6 +106,15 @@ public final class SiegeStage {
                 int took = SiegeCrews.assign(en, idle.subList(0, Math.min(n, idle.size())));
                 return say(c, took + " folk set on its crew");
             })))
+            .then(Commands.literal("camp").then(Commands.argument("at", BlockPosArgument.blockPos())
+                .then(Commands.argument("n", IntegerArgumentType.integer(1, 12)).executes(c -> {
+                    ServerLevel level = c.getSource().getLevel();
+                    BlockPos at = BlockPosArgument.getBlockPos(c, "at");
+                    int n = com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock.raiseParty(level,
+                        level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at), 0,
+                        IntegerArgumentType.getInteger(c, "n"));
+                    return say(c, "a camp of " + n + " raised at " + at.toShortString());
+                }))))
             .then(Commands.literal("order").then(Commands.argument("what", StringArgumentType.word()).executes(c -> {
                 SiegeEngineEntity en = nearest(c);
                 if (en == null) return 0;
