@@ -822,7 +822,14 @@ public class DetectiveGameTests {
         ServerLevel level = helper.getLevel();
         final int x = 14300000;
         start(level, x, 20);
-        BlockPos heart = flat(level, x, Z, 12);
+        BlockPos centre = flat(level, x, Z, 16);
+        // Off the town's heart (its paths), on plain ground of the test's own: grass under, air above.
+        BlockPos heart = centre.offset(8, 0, 6);
+        for (int dx = -5; dx <= 5; dx++)
+            for (int dz = -8; dz <= 5; dz++) {
+                level.setBlock(heart.offset(dx, -1, dz), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
+                level.setBlock(heart.offset(dx, 0, dz), Blocks.AIR.defaultBlockState(), 2 | 16);
+            }
         // A step a block high from z + 1 on: one folk falls just short of it (its box over the edge), one on flat ground.
         for (int dx = -4; dx <= 4; dx++)
             for (int dz = 1; dz <= 4; dz++) level.setBlock(heart.offset(dx, 0, dz), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
