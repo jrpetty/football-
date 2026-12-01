@@ -277,8 +277,7 @@ public final class PastWars {
             WarBooks.Book book = WarBooks.book(us, them);
             t.putLong("ended", day);
             t.putLong("days", Math.max(0, day - t.getLong("began")));
-            t.putString("cause", book == null ? "" : (book.aggressor ? "ours, for " : "theirs, for ") + book.goal.words
-                + (book.goalText.isEmpty() ? "" : " (" + WarBooks.clean(book.goalText) + ")"));
+            t.putString("cause", cause(book));
             t.putBoolean("aggressor", book != null && book.aggressor);
             t.putInt("spending", book == null ? 0 : book.cost);
             String outcome;
@@ -313,6 +312,15 @@ public final class PastWars {
             Villages.tell(us, day, "the war with " + Villages.name(them) + " is written up in the town's war record ("
                 + outcome.toLowerCase(java.util.Locale.ROOT) + "): the board's War room, and the War Banner's Past wars");
         }
+    }
+
+    /** Whose war, and what for, in a line: "ours, for tribute (twenty coins)", "theirs, to stand firm against Mossbury's demands". */
+    static String cause(@Nullable WarBooks.Book book) {
+        if (book == null) return "";
+        String words = book.goal.words, text = book.goalText.isEmpty() ? "" : WarBooks.clean(book.goalText);
+        String why = text.startsWith("to ") ? text                                  // the defender's own words say it all
+            : (words.startsWith("to ") ? words : "for " + words) + (text.isEmpty() || text.equals(words) ? "" : " (" + text + ")");
+        return (book.aggressor ? "ours, " : "theirs, ") + why;
     }
 
     static void save(UUID town, int index, CompoundTag t) {
