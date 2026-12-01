@@ -32,6 +32,7 @@ import java.util.Locale;
  *   siegestage place KIND X Y Z YAW     siegestage aim X Y Z      siegestage wind [HANDS] [SECONDS]
  *   siegestage ready [AMMO]             siegestage fire           siegestage steady
  *   siegestage ram X Y Z [HANDS]        siegestage watch on|off   siegestage open        siegestage stock AMMO N
+ *   siegestage wear X Y Z               (how worn the stretch of wall there is)
  * </pre>
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
@@ -126,7 +127,13 @@ public final class SiegeStage {
                 if (en == null || !(c.getSource().getEntity() instanceof ServerPlayer p)) return 0;
                 SiegeEngines.open(p, en);
                 return say(c, "opened");
-            })));
+            }))
+            .then(Commands.literal("wear").then(Commands.argument("at", BlockPosArgument.blockPos()).executes(c -> {
+                // How worn the stretch of wall there is, as seen from where the operator stands.
+                BlockPos at = BlockPosArgument.getBlockPos(c, "at");
+                int w = WallSections.wearAt(c.getSource().getLevel(), at, c.getSource().getPosition().subtract(Vec3.atCenterOf(at)));
+                return say(c, w < 0 ? "no wall there" : w >= 100 ? "breached" : "the stretch is " + w + "% worn");
+            }))));
     }
 
     private static int place(CommandContext<CommandSourceStack> c) {

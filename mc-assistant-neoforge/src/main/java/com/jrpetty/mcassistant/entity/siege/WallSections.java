@@ -210,9 +210,10 @@ public final class WallSections extends SavedData {
         Direction out = acrossAxis == Direction.Axis.X ? (fa >= 0 ? Direction.EAST : Direction.WEST) : (fa >= 0 ? Direction.SOUTH : Direction.NORTH);
         int ro = run(level, hit, out, THICKEST), ri = run(level, hit, out.getOpposite(), THICKEST);
         BlockPos outerP = hit.relative(out, ro), innerP = hit.relative(out.getOpposite(), ri);
-        // The ground before it: the lowest a few blocks out (a hole knocked in its face leaves the face's foot standing).
+        // The ground before it: the lowest a few blocks out (a hole knocked in its face leaves the face's foot standing, and
+        // the chips knocked off it lie at its foot).
         Integer gOut = null, gIn = null;
-        for (int k = 1; k <= 3; k++) {
+        for (int k = 1; k <= 6; k++) {
             Integer g = ground(level, outerP.relative(out, k).atY(hit.getY()));
             if (g != null && (gOut == null || g < gOut)) gOut = g;
             Integer h = ground(level, innerP.relative(out.getOpposite(), k).atY(hit.getY()));

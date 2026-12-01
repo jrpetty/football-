@@ -846,6 +846,10 @@ public class SiegeGameTests {
             helper.assertTrue(peaceAt[0] > 0, "no breach yet after " + shots[0] + " shots");
             helper.assertTrue(WallMasons.set(a.id()) >= 12, "the mason has set " + WallMasons.set(a.id()) + " of " + WarDamage.waiting(a.id()));
             Kit.log(String.format("sg15 mason walked %.1f blocks, biggest step %.2f; floor back after %d set, high course after %d", walked[0], jump[0], floorBack[0], highBack[0]));
+            List<String> news = new ArrayList<>();
+            for (var n : com.jrpetty.mcassistant.entity.WarCommand.news(a.id())) news.add(n.text());
+            helper.assertTrue(news.stream().anyMatch(t -> t.contains("wall is breaking (")), "the war heard the wall breaking: " + news);
+            helper.assertTrue(news.stream().anyMatch(t -> t.contains("a breach in the")), "the war heard of the breach: " + news);
             helper.assertTrue(mason[0] != null, "a hand came to the wall");
             helper.assertTrue(jump[0] < 1.5, "the mason walked (biggest step in a tick " + jump[0] + ")");
             helper.assertTrue(walked[0] > 2.0, "the mason walked to the wall: " + walked[0]);
