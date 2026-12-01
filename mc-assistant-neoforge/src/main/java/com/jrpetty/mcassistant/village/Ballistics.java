@@ -109,7 +109,9 @@ public final class Ballistics {
         double[] p = { 0, 0, 0 }, v = velocity(speed, pitch, 0);
         double floor = -drop;
         if (floor >= 0 && v[1] <= 0) return 0;                  // thrown down at ground it stands on: it lands at once
-        boolean rose = v[1] > 0 || floor < 0;
+        // It comes down on the ground once it has been over it: at once for ground below the start; for ground above, only
+        // after it has risen past it (else it never reaches it at all: NaN).
+        boolean rose = floor < 0 || floor == 0 && v[1] > 0;
         for (int t = 0; t < MAX_TICKS; t++) {
             double z0 = p[2], y0 = p[1];
             step(p, v, air);
@@ -118,6 +120,7 @@ public final class Ballistics {
                 double f = (y0 - floor) / (y0 - p[1]);
                 return z0 + (p[2] - z0) * f;
             }
+            if (!rose && v[1] < 0) return Double.NaN;           // past its top, and never as high as the ground it was thrown at
         }
         return Double.NaN;
     }
@@ -126,7 +129,7 @@ public final class Ballistics {
     public static double flightTicks(double speed, double pitch, double drop, Air air) {
         double[] p = { 0, 0, 0 }, v = velocity(speed, pitch, 0);
         double floor = -drop;
-        boolean rose = v[1] > 0 || floor < 0;
+        boolean rose = floor < 0 || floor == 0 && v[1] > 0;
         for (int t = 0; t < MAX_TICKS; t++) {
             double y0 = p[1];
             step(p, v, air);
