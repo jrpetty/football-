@@ -806,13 +806,17 @@ public final class SiegeEngines {
         if (r > 0 && level.dimension() == net.minecraft.world.level.Level.OVERWORLD
             && Math.abs(at.getX() - spawn.getX()) <= r && Math.abs(at.getZ() - spawn.getZ()) <= r) return "too near the world's spawn";
         UUID side = town != null ? town : player != null ? SiegeTown.townOf(player) : null;
-        UUID owner = SiegeConfig.claims() ? SiegeTown.ownerAt(level, at) : null;
-        if (owner != null) {
-            if (owner.equals(side)) return "that's our own ground";
-            if (side == null || !Wars.atWar(side, owner)) {
-                return SiegeTown.name(owner) + "'s ground, and " + (side == null ? "you are" : SiegeTown.name(side) + " is") + " not at war with it";
+        // Every town whose ground it is: struck if the side is at war with any of them (or lays siege to one); a neutral town's
+        // claim over a castle under siege does not shelter it.
+        java.util.List<UUID> owners = SiegeConfig.claims() ? SiegeTown.ownersAt(level, at) : java.util.List.of();
+        if (!owners.isEmpty()) {
+            if (side != null) {
+                for (UUID o : owners) if (Wars.atWar(side, o) || side.equals(SiegeTown.besiegedBy(o))) return null;
+                if (owners.contains(side)) return "that's our own ground";
             }
-            return null;
+            UUID owner = SiegeTown.ownerAt(level, at);
+            if (owner == null || !owners.contains(owner)) owner = owners.get(0);
+            return SiegeTown.name(owner) + "'s ground, and " + (side == null ? "you are" : SiegeTown.name(side) + " is") + " not at war with it";
         }
         if (side != null && !Wars.enemies(side).isEmpty()) return null;
         if (player != null) return SiegeConfig.playerUse() ? null : "this server allows engines to break blocks only in a war";
@@ -942,7 +946,8 @@ public final class SiegeEngines {
                 String no = forbid(level, BlockPos.containing(arc.landing()), e.town, e.player != null ? e.player : p == null ? null : p.getUUID());
                 if (no != null) t.putString("protected", no);
                 // [walls] How worn the stretch of wall it lands on is (or -1: no wall there).
-                int wear = WallSections.wearAt(level, BlockPos.containing(arc.landing()), e.position().subtract(arc.landing()));
+                UUID side = e.town != null ? e.town : e.player != null ? SiegeTown.townOf(e.player) : p != null ? SiegeTown.townOf(p.getUUID()) : null;
+                int wear = WallSections.wearAt(level, BlockPos.containing(arc.landing()), e.position().subtract(arc.landing()), side);
                 if (wear != -1) t.putInt("wall", wear);
             }
             double[] reach = e.kind().reach(e.loaded() != null ? e.loaded() : e.next);

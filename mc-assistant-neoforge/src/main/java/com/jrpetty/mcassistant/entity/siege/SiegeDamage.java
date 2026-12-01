@@ -143,7 +143,7 @@ public final class SiegeDamage extends SavedData {
             Block c = cracked(st);
             if (c != null) {
                 // The town's own stone written down as it stood, for its mason to set a whole one back (WallMasons).
-                UUID town = SiegeTown.ownerAt(level, p);
+                UUID town = WallSections.whose(level, p, null).town();       // the town at war whose wall it is, else its owner
                 if (town != null) com.jrpetty.mcassistant.entity.WarDamage.note(level, town, p);
                 BlockState to = c.defaultBlockState();
                 level.setBlock(p, to, 3);

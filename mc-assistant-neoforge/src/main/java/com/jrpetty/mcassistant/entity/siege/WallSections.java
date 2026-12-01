@@ -229,6 +229,31 @@ public final class WallSections extends SavedData {
         return new Shape(out, along, gOut, gIn == null ? gOut : gIn, top, outer, inner, Math.floorDiv(alongC, ALONG), Math.floorDiv(outer + inner, 2));
     }
 
+    // ------------------------------------------------------------------ whose wall
+
+    /** Whether a wall here wears under the shots of {@code attacker}'s side, and whose wall it then is (null: nobody's). */
+    record Whose(boolean wears, @Nullable UUID town) {}
+
+    /**
+     * Whose wall this is, for a shot from {@code attacker}'s side (a town; null for a side of no town): it wears if it is
+     * nobody's, if any town whose ground it is stands at war with that side (that town's wall, then), or if it is the wall
+     * of a town under siege by that side. Only when every town whose ground it is is at peace with the shooter does it hold
+     * (a neutral camp founding a town over a castle under siege does not stop the siege). With no side, a town at war with
+     * anybody (or under siege) has a wall that wears.
+     */
+    static Whose whose(ServerLevel level, BlockPos p, @Nullable UUID attacker) {
+        List<UUID> owners = SiegeTown.ownersAt(level, p);
+        if (owners.isEmpty()) return new Whose(true, null);
+        for (UUID o : owners) {
+            if (attacker != null ? Wars.atWar(attacker, o) : !Wars.enemies(o).isEmpty()) return new Whose(true, o);
+        }
+        for (UUID o : owners) {
+            UUID by = SiegeTown.besiegedBy(o);
+            if (by != null && (attacker == null || attacker.equals(by))) return new Whose(true, o);
+        }
+        return new Whose(false, owners.get(0));
+    }
+
     // ------------------------------------------------------------------ a hit
 
     /** The stone a shot into dressed stone bricks is reckoned against (a stronger wall takes less of it, a weaker more). */
@@ -261,8 +286,9 @@ public final class WallSections extends SavedData {
      */
     static void hit(ServerLevel level, BlockPos centre, Vec3 at, Vec3 velocity, Ammo ammo, Engine eng, @Nullable UUID attacker, List<BlockPos> gone) {
         if (!SiegeConfig.damage() || !SiegeConfig.walls()) return;
-        UUID town = SiegeTown.ownerAt(level, centre);
-        if (town != null && Wars.enemies(town).isEmpty()) return;    // a town at peace: its wall never wears
+        Whose whose = whose(level, centre, attacker);
+        if (!whose.wears()) return;                                   // every town whose wall it is at peace with the shooter
+        UUID town = whose.town();
         Vec3 from = velocity.lengthSqr() < 1e-6 ? new Vec3(-1, 0, 0) : velocity.scale(-1);
         Shape sh = shape(level, centre, from);
         if (sh == null) {
@@ -329,15 +355,22 @@ public final class WallSections extends SavedData {
         s.told = 0;
     }
 
-    /** The nearest block of a wall within two blocks of where a shot came down (null: none). */
+    /**
+     * The block of a wall within two blocks of where a shot came down (null: none): of a stretch already worn first (the
+     * one whose hole it came through), else the nearest.
+     */
     @Nullable
     static BlockPos nearestWall(ServerLevel level, BlockPos at, Vec3 from) {
+        WallSections w = of(level);
         BlockPos best = null;
         double bd = Double.MAX_VALUE;
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-2, -2, -2), at.offset(2, 2, 2))) {
             double d = p.distSqr(at);
             if (d >= bd || !solid(level, p) && !gateBlock(level.getBlockState(p))) continue;
-            if (shape(level, p, from) == null) continue;
+            Shape sh = shape(level, p, from);
+            if (sh == null) continue;
+            if (!w.sects.containsKey(w.find(sh))) d += 100;
+            if (d >= bd) continue;
             bd = d;
             best = p.immutable();
         }
@@ -347,8 +380,9 @@ public final class WallSections extends SavedData {
     /** [SiegeEngines.blow] A ram's blow on a gate: the gate's stretch takes it too. */
     static void rammed(ServerLevel level, BlockPos gate, float yaw, int blows, @Nullable UUID attacker) {
         if (!SiegeConfig.damage() || !SiegeConfig.walls()) return;
-        UUID town = SiegeTown.ownerAt(level, gate);
-        if (town != null && Wars.enemies(town).isEmpty()) return;
+        Whose whose = whose(level, gate, attacker);
+        if (!whose.wears()) return;
+        UUID town = whose.town();
         double r = Math.toRadians(yaw);
         Shape sh = shape(level, gate, new Vec3(Math.sin(r), 0, -Math.cos(r)));
         if (sh == null) return;
@@ -667,14 +701,18 @@ public final class WallSections extends SavedData {
      * for a wall that will not wear (a town at peace's, obsidian, or walls wearing switched off).
      */
     public static int wearAt(ServerLevel level, BlockPos p, Vec3 from) {
+        return wearAt(level, p, from, null);
+    }
+
+    /** As above, for the shots of {@code attacker}'s side (whose wall it is, and whether it wears for them). */
+    public static int wearAt(ServerLevel level, BlockPos p, Vec3 from, @Nullable UUID attacker) {
         BlockPos q = solid(level, p) || gateBlock(level.getBlockState(p)) ? p : p.below();
         Shape sh = shape(level, q, from);
         if (sh == null) return -1;
         WallSections w = of(level);
         Sect s = w.sects.get(w.find(sh));
         if (s != null && s.breached) return 100;
-        UUID town = SiegeTown.ownerAt(level, q);
-        if (!SiegeConfig.walls() || town != null && Wars.enemies(town).isEmpty() || Double.isInfinite(SiegeDamage.health(level, q, level.getBlockState(q)))) return -2;
+        if (!SiegeConfig.walls() || !whose(level, q, attacker).wears() || Double.isInfinite(SiegeDamage.health(level, q, level.getBlockState(q)))) return -2;
         if (s == null) return 0;
         return (int) Math.min(99, Math.floor(s.dmg * 100 / SiegeConfig.sectionStrength()));
     }

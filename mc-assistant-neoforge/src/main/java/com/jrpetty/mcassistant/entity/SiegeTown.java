@@ -136,4 +136,27 @@ public final class SiegeTown {
         Villages.Village v = Villages.get(town);
         return v == null ? null : v.dim();
     }
+
+    /** [siege] Every town whose ground this is: each whose plan reaches it, the mine's ground, the border's owner. */
+    public static List<UUID> ownersAt(ServerLevel level, BlockPos p) {
+        List<UUID> out = new java.util.ArrayList<>();
+        for (Villages.Village v : Villages.every()) {
+            if (!v.dim().equals(level.dimension())) continue;
+            int reach = CityGrowth.reach(v.id()) + 8;
+            if (Math.abs(p.getX() - v.centre().getX()) <= reach && Math.abs(p.getZ() - v.centre().getZ()) <= reach) out.add(v.id());
+        }
+        Villages.Village mine = MineGround.villageAt(level, p);
+        if (mine != null && !out.contains(mine.id())) out.add(mine.id());
+        UUID border = Borders.on() ? Borders.owner(level, p) : null;
+        if (border != null && !out.contains(border)) out.add(border);
+        return out;
+    }
+
+    /** [siege] The town laying siege to this one, or null. */
+    @Nullable
+    public static UUID besiegedBy(@Nullable UUID town) {
+        if (town == null) return null;
+        SiegeWorks.Siege s = SiegeWorks.against(town);
+        return s == null ? null : s.attacker;
+    }
 }
