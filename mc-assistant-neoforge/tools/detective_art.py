@@ -177,6 +177,20 @@ for i in range(9):
     put(img, 3 + i, 12 - i, hexc('#7a5a32'))
 rect(img, 10, 2, 13, 4, hexc('#8a8e94')); put(img, 13, 2, hexc('#c4c8cc')); put(img, 11, 5, hexc('#7a0f0c'))
 save(img, 'block/clue_tool')
+# A bundle of clothes, rolled up and stuffed out of sight: a coat's folds and a sleeve hanging out of it.
+img = blank()
+draw(img, [
+    "...kkkkkk...",
+    "..kccccddk..",
+    ".kccdccccdk.",
+    ".kcccccdcck.",
+    "kccdccccccdk",
+    "kcccccdccccs",
+    ".kcdccccdk.s",
+    "..kkccckk..s",
+    "....kkk.....",
+], {'k': hexc('#3a2e22', 230), 'c': hexc('#8a7a5e'), 'd': hexc('#6e5f46'), 's': hexc('#8a7a5e')}, 2, 3)
+save(img, 'block/clue_bundle')
 
 # ---------------------------------------------------------------------------------------------- the evidence bag
 BAG, BAGd, BAGl, BAGk = hexc('#d9c49a'), hexc('#a8925e'), hexc('#efe0bc'), hexc('#5a4626')

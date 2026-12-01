@@ -453,6 +453,7 @@ public final class Detective extends SavedData {
         DetectiveConfig.resetForTests();
         Breadcrumbs.PROFILE_FOR_TESTS = null;
         Breadcrumbs.SEED_FOR_TESTS = null;
+        Breadcrumbs.ONLY_FOR_TESTS = null;
         Accusations.SEARCHES.clear();
     }
 
@@ -477,6 +478,16 @@ public final class Detective extends SavedData {
     }
 
     public static void hurryForTests(boolean on) { Casework.hurry = on; }
+
+    /** Only these kinds of clue may be laid (null: any). */
+    public static void onlyCluesForTests(@Nullable java.util.Set<String> kinds) { Breadcrumbs.ONLY_FOR_TESTS = kinds; }
+
+    public static java.util.Map<UUID, UUID> alibisForTests(Mystery m) { return java.util.Map.copyOf(m.alibis); }
+
+    public static void hangBoardForTests(ServerLevel level, UUID village) {
+        Villages.Village v = Villages.get(village);
+        if (v != null) Casework.hangBoard(level, v);
+    }
 
     /** The evidence planner's luck, fixed (null: the level's own). */
     public static void seedForTests(@Nullable Long seed) { Breadcrumbs.SEED_FOR_TESTS = seed; }

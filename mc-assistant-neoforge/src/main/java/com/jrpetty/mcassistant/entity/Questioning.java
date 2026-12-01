@@ -66,6 +66,7 @@ final class Questioning {
         if (EvidenceBagItem.sealed(p.getMainHandItem())) sb.append(" evidence");
         if (accused) sb.append(" accusedby");
         if (Accusations.police(village, p)) sb.append(" police");
+        for (Mystery m : Detective.current(village)) if (m.alibis.containsValue(f.getUUID())) { sb.append(" alibi"); break; }
         return sb.toString();
     }
 
@@ -83,6 +84,7 @@ final class Questioning {
         if (t.contains("i'm accusing you") || t.startsWith("i accuse")) return Accusations.ask(f, p);
         if (t.contains("search your house") || t.contains("search your home")) return Accusations.search(f, p);
         if (t.contains("compensation")) return Accusations.compensate(f, p);
+        if (t.contains("vouch for")) return vouch(f, p);
         Tells.Ask ask = t.contains("where were you") ? Tells.Ask.WHERE : t.contains("know anything about") ? Tells.Ask.KNOW
             : t.contains("whose is this") ? Tells.Ask.WHOSE : t.contains("see what happened") ? Tells.Ask.SAW : null;
         boolean press = t.contains("the truth, now") || t.contains("tell me the truth") || t.contains("i know it was you");
@@ -127,7 +129,16 @@ final class Questioning {
         Detective.changed();
         String caseWords = spoken(m);
         if (m.guilty(f.getUUID())) {
-            List<Tells.Tell> tells = Tells.light(r, ask, m.secret, m.lootAt != null ? m.loot : "");
+            List<Tells.Tell> tells = new java.util.ArrayList<>(Tells.light(r, ask, m.secret, m.lootAt != null ? m.loot : ""));
+            // Now and then the guilty name a friend for an alibi; the friend, asked, won't bear it out.
+            if (ask == Tells.Ask.WHERE && r.nextBoolean()) {
+                UUID friendId = m.alibis.containsKey(f.getUUID()) ? m.alibis.get(f.getUUID()) : friendOf(f, m, false);
+                if (friendId != null) {
+                    m.alibis.put(f.getUUID(), friendId);
+                    m.falseAlibis.add(f.getUUID());
+                    tells.set(0, new Tells.Tell(Tells.Kind.QUICK, Lines.fill(Lines.pick(r, Lines.FALSE_FRIEND), "friend", nameOf(m, p.serverLevel(), friendId))));
+                }
+            }
             show(f, p, m, tells);
             Detective.note(m, p, "Asked " + f.displayNameCap() + " " + askWords(ask) + ". " + noteOf(tells), false);
             return Tells.say(tells);
@@ -160,12 +171,54 @@ final class Questioning {
         Facts s = m.suspect(f.getUUID());
         String where = s != null && s.accounted() ? (Math.floorMod(m.time, 24000L) >= 13000 ? "asleep in my own bed" : "out at the far end of the lands")
             : doing(f, m);
-        String friend = f.life().partner() != null ? Mischief.nameOf(p.serverLevel(), m.village, f.life().partner()) : null;
-        if (friend == null || friend.equals("a neighbour")) {
-            for (Facts o : m.suspects) if (!o.id().equals(f.getUUID()) && o.trade().equals(s == null ? "" : s.trade()) && !m.guilty(o.id())) { friend = o.name(); break; }
-        }
-        if (friend == null || friend.equals("a neighbour")) return sentence(Lines.fill(Lines.pick(r, Lines.ALIBI_ALONE), "alibi", where));
+        UUID friendId = friendOf(f, m, true);
+        String friend = friendId == null ? null : nameOf(m, p.serverLevel(), friendId);
+        if (friend == null) return sentence(Lines.fill(Lines.pick(r, Lines.ALIBI_ALONE), "alibi", where));
+        m.alibis.put(f.getUUID(), friendId);
+        Detective.changed();
         return sentence(Lines.fill(Lines.pick(r, Lines.ALIBI), "alibi", where, "friend", friend));
+    }
+
+    /** Somebody it would name as having been with it: its partner, else one of its trade (never one of the culprits when honest). */
+    @Nullable
+    static UUID friendOf(VillageFolkEntity f, Mystery m, boolean honest) {
+        UUID partner = f.life().partner();
+        if (partner != null && m.suspect(partner) != null && !(honest && m.guilty(partner))) return partner;
+        Facts s = m.suspect(f.getUUID());
+        for (Facts o : m.suspects) {
+            if (o.id().equals(f.getUUID()) || honest && m.guilty(o.id()) || m.culprits.contains(o.id())) continue;
+            if (s != null && o.trade().equals(s.trade())) return o.id();
+        }
+        if (honest) return null;
+        for (Facts o : m.suspects) if (!m.culprits.contains(o.id())) return o.id();
+        return null;
+    }
+
+    static String nameOf(Mystery m, ServerLevel level, UUID who) {
+        Facts s = m.suspect(who);
+        return s != null ? s.name() : Mischief.nameOf(level, m.village, who);
+    }
+
+    /** "Can you vouch for anybody?": the friend an alibi named, asked. A true one it confirms; a lie it can't. */
+    static String vouch(VillageFolkEntity f, ServerPlayer p) {
+        UUID village = f.ownerId();
+        StringBuilder said = new StringBuilder();
+        Random r = new Random(f.getRandom().nextLong());
+        if (village != null) for (Mystery m : Detective.current(village)) {
+            for (java.util.Map.Entry<UUID, UUID> e : m.alibis.entrySet()) {
+                if (!e.getValue().equals(f.getUUID())) continue;
+                String who = nameOf(m, p.serverLevel(), e.getKey());
+                boolean lie = m.falseAlibis.contains(e.getKey());
+                String line = Lines.fill(Lines.pick(r, lie ? Lines.ALIBI_FALSE : Lines.ALIBI_TRUE), "name", who);
+                Detective.note(m, p, lie ? who + "'s alibi doesn't hold: " + f.displayNameCap() + " says they weren't together."
+                    : f.displayNameCap() + " confirms " + who + "'s alibi.", false);
+                if (said.length() > 0) said.append(' ');
+                said.append(line);
+            }
+        }
+        if (said.length() == 0) return FolkTalk.pick(f.getRandom(), "Vouch for who? Nobody's said they were with me.", "Nobody's named me, as far as I know.",
+            "I've not been anybody's alibi. Yet.", "Who says they were with me?", "Nobody's mentioned me. Should they have?", "Not that I know of.");
+        return said.toString();
     }
 
     /** Where its work had it, in its own words. */

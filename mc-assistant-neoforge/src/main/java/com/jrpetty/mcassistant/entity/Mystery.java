@@ -328,6 +328,9 @@ public final class Mystery {
     /** The player who cracked it (the bounty is theirs once the court convicts). */
     @Nullable UUID solver;
     String solverName = "";
+    /** Who said they were with whom at the hour (suspect -> the friend it named), and which of those are lies. */
+    final Map<UUID, UUID> alibis = new HashMap<>();
+    final java.util.Set<UUID> falseAlibis = new java.util.HashSet<>();
     /** The traces laid in the world (a block's position, packed) and the clue each belongs to. */
     final Map<Long, Integer> traces = new HashMap<>();
     /** What a vandal broke, to be mended when the case closes (the block as it stood, written out), and where. */
@@ -538,6 +541,12 @@ public final class Mystery {
         for (Map.Entry<Long, Integer> e : traces.entrySet()) { tr[i++] = e.getKey(); tr[i++] = e.getValue(); }
         t.putLongArray("traces", tr);
         t.putString("broke", broke);
+        CompoundTag al = new CompoundTag();
+        for (Map.Entry<UUID, UUID> e : alibis.entrySet()) al.putUUID(e.getKey().toString(), e.getValue());
+        t.put("alibis", al);
+        ListTag fa = new ListTag();
+        for (UUID u : falseAlibis) fa.add(NbtUtils.createUUID(u));
+        t.put("falseAlibis", fa);
         if (solver != null) t.putUUID("solver", solver);
         t.putString("solverName", solverName);
         if (brokeAt != null) t.put("brokeAt", NbtUtils.writeBlockPos(brokeAt));
@@ -604,6 +613,9 @@ public final class Mystery {
         long[] tr = t.getLongArray("traces");
         for (int i = 0; i + 1 < tr.length; i += 2) m.traces.put(tr[i], (int) tr[i + 1]);
         m.broke = t.getString("broke");
+        CompoundTag al = t.getCompound("alibis");
+        for (String k : al.getAllKeys()) try { m.alibis.put(UUID.fromString(k), al.getUUID(k)); } catch (IllegalArgumentException ignored) { }
+        for (Tag x : t.getList("falseAlibis", Tag.TAG_INT_ARRAY)) m.falseAlibis.add(NbtUtils.loadUUID(x));
         m.solver = t.hasUUID("solver") ? t.getUUID("solver") : null;
         m.solverName = t.getString("solverName");
         m.brokeAt = NbtUtils.readBlockPos(t, "brokeAt").orElse(null);

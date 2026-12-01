@@ -443,6 +443,7 @@ public final class TalkMenu {
                 say("case_know", Items.BOOK, "Know anything about the trouble?", flag("case")),
                 say("case_saw", Items.ENDER_EYE, "Did you see what happened?", flag("case")),
                 say("case_whose", Items.BUNDLE, "Whose is this?", flag("evidence")),
+                say("case_alibi", Items.PLAYER_HEAD, "Can you vouch for anyone, at the time?", flag("alibi")),
                 say("case_press", Items.REDSTONE, "Come on. The truth, now.", flag("case")),
                 say("case_accuse", Items.IRON_BARS, "I'm accusing you.", flag("case")),
                 say("case_sorry", Items.WHITE_TULIP, "I'm sorry I accused you.", flag("accusedby")),

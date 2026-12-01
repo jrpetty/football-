@@ -476,6 +476,8 @@
   "talk.mc_assistant.case_sorry.tip": "Mend some of the harm a wrong accusation did",
   "talk.mc_assistant.case_comp": "About that compensation",
   "talk.mc_assistant.case_comp.tip": "Pay what a wrongful arrest owes them",
+  "talk.mc_assistant.case_alibi": "Can you vouch for anyone?",
+  "talk.mc_assistant.case_alibi.tip": "Somebody named this folk as their alibi. A true alibi is borne out; a false one isn't",
   "talk.mc_assistant.case_search": "Search your house",
   "talk.mc_assistant.case_search.tip": "Police only: go through their chests for evidence, which is bagged and tagged to the case",
   "talk.mc_assistant.fine": "Pay a fine",
