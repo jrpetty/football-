@@ -227,6 +227,10 @@ public final class ShipPlace {
         for (ShipDesign.Cell c : order) {
             BlockPos p = at(origin, bow, c.a(), c.b(), c.y());
             if (level.getBlockEntity(p) instanceof Clearable cl) cl.clearContent();
+            if (level.getBlockEntity(p) instanceof MastheadBlockEntity mh) {
+                mh.setRopes(new int[0]);                                   // her rigging cast off with her
+                level.removeBlockEntity(p);
+            }
             BlockState now = level.getBlockState(p);
             BlockState back = p.getY() <= surface ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState();
             if (now.equals(back)) continue;

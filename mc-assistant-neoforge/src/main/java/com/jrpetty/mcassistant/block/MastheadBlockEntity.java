@@ -36,6 +36,22 @@ public class MastheadBlockEntity extends BlockEntity {
         if (level != null && !level.isClientSide) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
     }
 
+    /** Is rope {@code i} made fast at both ends: a block of the ship (not air or water) at or right beside each end? */
+    public boolean made(int i) {
+        int o = i * STRIDE;
+        return o + 6 < ropes.length && fast(ropes[o], ropes[o + 1], ropes[o + 2]) && fast(ropes[o + 3], ropes[o + 4], ropes[o + 5]);
+    }
+
+    private boolean fast(int x, int y, int z) {
+        if (level == null) return false;
+        BlockPos p = BlockPos.containing(worldPosition.getX() + x / 100.0, worldPosition.getY() + y / 100.0, worldPosition.getZ() + z / 100.0);
+        for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) {
+            BlockState st = level.getBlockState(q);
+            if (!st.isAir() && st.getFluidState().isEmpty()) return true;
+        }
+        return false;
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider reg) {
         super.saveAdditional(tag, reg);

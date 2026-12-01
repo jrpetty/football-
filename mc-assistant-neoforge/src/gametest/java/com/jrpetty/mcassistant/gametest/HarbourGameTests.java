@@ -204,6 +204,12 @@ public class HarbourGameTests {
         return id;
     }
 
+    /** Is this place one of her blocks where she lies? */
+    private static boolean inPlan(Ships.Ship s, BlockPos q) {
+        for (ShipDesign.Cell c : s.plan().cells) if (ShipPlace.at(s.origin, s.bow, c.a(), c.b(), c.y()).equals(q)) return true;
+        return false;
+    }
+
     /** Flowing (not still) water about this box: how many blocks of it. */
     private static int flowing(ServerLevel level, BlockPos a, BlockPos b) {
         int n = 0;
@@ -607,6 +613,8 @@ public class HarbourGameTests {
         helper.runAtTickTime(5, () -> {
             Ships.Ship s = Ships.mooredForTests(level, id, ShipClass.MERCHANTMAN, 0);
             helper.assertTrue(s != null, "a merchantman");
+            Ships.Ship brig = Ships.mooredForTests(level, id, ShipClass.BRIG, 1);
+            helper.assertTrue(brig != null, "a brig at the next berth");
             ship[0] = s;
             ShipDesign.Plan p = s.plan();
             BlockPos lo = ShipPlace.at(s.origin, s.bow, p.minA - 2, p.minB - 3, p.minY - 1), hi = ShipPlace.at(s.origin, s.bow, p.maxA + 2, p.maxB + 3, 2);
@@ -623,6 +631,26 @@ public class HarbourGameTests {
             }
             Kit.log("hb09 taken up: " + notSea + " of her places not sea or air; flowing " + flowing(level, lo, hi));
             helper.assertTrue(notSea == 0, "the sea put back where she lay: " + notSea);
+            // No rigging left hanging where she lay; the brig beside her keeps all of hers.
+            int left = 0;
+            BlockPos top = ShipPlace.at(s.origin, s.bow, p.maxA + 2, p.maxB + 7, p.maxY + 2), bottom = ShipPlace.at(s.origin, s.bow, p.minA - 2, p.minB - 7, p.minY);
+            for (BlockPos q : BlockPos.betweenClosed(bottom, top)) {
+                if (level.getBlockState(q).is(HarbourItems.MASTHEAD.get()) || level.getBlockEntity(q) instanceof com.jrpetty.mcassistant.block.MastheadBlockEntity) {
+                    if (ShipPlace.at(brig.origin, brig.bow, 0, 0, 0).distSqr(q) > 40 * 40 || !inPlan(brig, q)) left++;
+                }
+            }
+            int brigRigged = 0, ropes = 0, loose = 0;
+            for (ShipDesign.Cell c : brig.plan().cells) {
+                if (c.state().is(HarbourItems.MASTHEAD.get()) && level.getBlockEntity(ShipPlace.at(brig.origin, brig.bow, c.a(), c.b(), c.y()))
+                    instanceof com.jrpetty.mcassistant.block.MastheadBlockEntity mh && mh.ropes().length > 0) {
+                    brigRigged++;
+                    for (int i = 0; i < mh.ropes().length / com.jrpetty.mcassistant.block.MastheadBlockEntity.STRIDE; i++, ropes++) if (!mh.made(i)) loose++;
+                }
+            }
+            Kit.log("hb09 mastheads left where she lay: " + left + "; the brig's rigged mastheads " + brigRigged + ", ropes " + ropes + ", not made fast " + loose);
+            helper.assertTrue(loose == 0, "every rope of the brig made fast at both ends (so all of it is drawn): " + loose + " of " + ropes);
+            helper.assertTrue(left == 0, "no rigging left hanging where she lay: " + left);
+            helper.assertTrue(brigRigged == 2, "the brig beside her keeps her rigging: " + brigRigged);
             // Set down again.
             s.castStep = 0;
             s.arriveAt = level.getGameTime();

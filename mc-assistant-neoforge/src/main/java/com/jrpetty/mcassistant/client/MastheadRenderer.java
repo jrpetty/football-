@@ -20,7 +20,11 @@ public class MastheadRenderer implements BlockEntityRenderer<MastheadBlockEntity
     @Override
     public void render(MastheadBlockEntity be, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         int[] r = be.ropes();
-        if (r.length == 0) return;
+        if (r.length == 0 || be.isRemoved() || be.getLevel() == null) return;
+        // Only a masthead that is really there, on a mast that is really there: a ship that has sailed leaves nothing hanging.
+        BlockPos at = be.getBlockPos();
+        if (!be.getLevel().getBlockState(at).is(com.jrpetty.mcassistant.item.HarbourItems.MASTHEAD.get())
+            || be.getLevel().getBlockState(at.below()).isAir()) return;
         TextureAtlasSprite sp = RopeDraw.sprite(RopeDraw.ROPE);
         VertexConsumer vc = buffers.getBuffer(Sheets.cutoutBlockSheet());
         PoseStack.Pose p = pose.last();
@@ -29,6 +33,7 @@ public class MastheadRenderer implements BlockEntityRenderer<MastheadBlockEntity
         for (int i = 0; i < n; i++) {
             int o = i * MastheadBlockEntity.STRIDE;
             float x0 = r[o] / 100F, y0 = r[o + 1] / 100F, z0 = r[o + 2] / 100F, x1 = r[o + 3] / 100F, y1 = r[o + 4] / 100F, z1 = r[o + 5] / 100F;
+            if (!be.made(i)) continue;                                     // an end made fast to nothing: not drawn
             RopeDraw.rope(p, vc, sp, x0, y0, z0, x1, y1, z1, 0.06F, 0.008F, lit);
             if (r[o + 6] == 1 && i + 1 < n) {
                 int q = (i + 1) * MastheadBlockEntity.STRIDE;
