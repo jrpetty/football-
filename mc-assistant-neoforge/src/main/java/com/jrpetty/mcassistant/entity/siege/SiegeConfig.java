@@ -14,9 +14,9 @@ public final class SiegeConfig {
     private SiegeConfig() {}
 
     public static final ModConfigSpec SPEC;
-    static final ModConfigSpec.BooleanValue DAMAGE, PLAYER_USE, WIND, CLAIMS;
-    static final ModConfigSpec.IntValue SPAWN_RADIUS, MAX_ENGINES, DEBRIS;
-    static final ModConfigSpec.DoubleValue MAX_RADIUS, DROPS;
+    static final ModConfigSpec.BooleanValue DAMAGE, PLAYER_USE, WIND, CLAIMS, WALLS;
+    static final ModConfigSpec.IntValue SPAWN_RADIUS, MAX_ENGINES, DEBRIS, BREACH_WIDTH;
+    static final ModConfigSpec.DoubleValue MAX_RADIUS, DROPS, SECTION_STRENGTH;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -40,12 +40,22 @@ public final class SiegeConfig {
             .defineInRange("debrisPerImpact", 6, 0, 24);
         DROPS = b.comment("The share of the blocks a shot breaks that drop as items (the rest is rubble and dust).")
             .defineInRange("blockDrops", 0.25, 0.0, 1.0);
+        WALLS = b.comment("Whether a wall wears down under repeated hits and a worn-out stretch of it gives way as a whole (a breach).",
+                "Off, only the blocks a shot breaks outright come down.")
+            .define("wallsWearDown", true);
+        SECTION_STRENGTH = b.comment("What a stretch of wall (three blocks along, its full height) takes before it gives way. A cannonball",
+                "into dressed stone does about 26, a trebuchet's stone 20, a mangonel's 12, a ballista bolt 5; softer walls take more,",
+                "harder ones less. Obsidian and bedrock never wear.")
+            .defineInRange("wallSectionStrength", 100.0, 10.0, 5000.0);
+        BREACH_WIDTH = b.comment("How wide a breach is when a stretch of wall gives way, in blocks.")
+            .defineInRange("breachWidth", 5, 3, 9);
         b.pop();
         SPEC = b.build();
     }
 
     public static volatile Boolean damageForTests, playerUseForTests, windForTests, claimsForTests;
     public static volatile Integer spawnRadiusForTests;
+    public static volatile Double sectionStrengthForTests;
 
     public static void resetForTests() {
         damageForTests = null;
@@ -53,6 +63,7 @@ public final class SiegeConfig {
         windForTests = null;
         claimsForTests = null;
         spawnRadiusForTests = null;
+        sectionStrengthForTests = null;
     }
 
     public static boolean damage() { Boolean t = damageForTests; return t != null ? t : read(DAMAGE, true); }
@@ -64,6 +75,9 @@ public final class SiegeConfig {
     public static int maxEngines() { return read(MAX_ENGINES, 6); }
     public static int debris() { return read(DEBRIS, 6); }
     public static double drops() { return read(DROPS, 0.25); }
+    public static boolean walls() { return read(WALLS, true); }
+    public static double sectionStrength() { Double t = sectionStrengthForTests; return t != null ? t : read(SECTION_STRENGTH, 100.0); }
+    public static int breachWidth() { return read(BREACH_WIDTH, 5); }
 
     private static <T> T read(ModConfigSpec.ConfigValue<T> value, T fallback) {
         try {

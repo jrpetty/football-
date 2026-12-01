@@ -90,6 +90,10 @@ public final class SiegeEngines {
         IMPACT_HEARD.clear();
         GATE_HEARD.clear();
         LAST.clear();
+        WallSections.HEARD.clear();
+        WallSections.LAST.clear();
+        WallSections.LAST_HIT.clear();
+        WallMasons.resetForTests();
         SiegeCrews.resetForTests();
         why = "";
     }
@@ -712,6 +716,7 @@ public final class SiegeEngines {
         int blows = e.town != null ? com.jrpetty.mcassistant.entity.InventionArms.gateBlows(e.town, 10) : 6;
         List<BlockPos> leaves = gateBlocks(level, g);
         boolean allowed = forbid(level, g, e.town, e.player) == null;
+        if (allowed) WallSections.rammed(level, g, e.getYRot(), blows, e.town);
         int broke = 0;
         for (BlockPos p : leaves) {
             BlockState st = level.getBlockState(p);
@@ -936,6 +941,9 @@ public final class SiegeEngines {
                 t.putInt("ticks", arc.ticks());
                 String no = forbid(level, BlockPos.containing(arc.landing()), e.town, e.player != null ? e.player : p == null ? null : p.getUUID());
                 if (no != null) t.putString("protected", no);
+                // [walls] How worn the stretch of wall it lands on is (or -1: no wall there).
+                int wear = WallSections.wearAt(level, BlockPos.containing(arc.landing()), e.position().subtract(arc.landing()));
+                if (wear >= 0) t.putInt("wall", wear);
             }
             double[] reach = e.kind().reach(e.loaded() != null ? e.loaded() : e.next);
             t.putDouble("reachLo", reach[0]);

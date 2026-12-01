@@ -34,9 +34,9 @@ import java.util.UUID;
  * deepslate and nether bricks and tiles likewise; smooth stone to cobble), and anything else wears the game's own cracks,
  * deeper the more it has taken, shown to everyone near (and shown again before they fade). At all of it the block gives.
  *
- * <p>After the war a town mends its own: a mason takes a cracked stone out of the wall a while after the last shot fell and
- * sets a whole one in its place, out of the stores (a stone a minute or so, while the town is at peace). What was knocked
- * clean out of the wall the town's survey of its wall puts back (CastleWall).
+ * <p>After the war a town mends its own, where everybody can see it: a cracked stone of a town's is written down as it
+ * stood (WarDamage) when it cracks, and the town's mason walks to the wall and sets a whole one back out of the stores
+ * (WallMasons), with the breaches and whatever else the war knocked down. Nothing is mended out of sight.
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
 public final class SiegeDamage extends SavedData {
@@ -46,8 +46,8 @@ public final class SiegeDamage extends SavedData {
     static final int MOST = 20_000;
     /** How often the cracks are shown again (they fade on a client after twenty seconds), and how near a player must be. */
     static final int REFRESH = 300, NEAR = 96;
-    /** A town mends a stone this long after the last shot fell, one in so many ticks. */
-    static final long MEND_AFTER = 1200, MEND_EVERY = 400;
+    /** The game's cracks on a town's stone (not cracked through) are pointed up this long after the last shot, once its mason is done. */
+    static final long FORGET_AFTER = 6000;
 
     private final Long2FloatOpenHashMap worn = new Long2FloatOpenHashMap();
     private final Long2IntOpenHashMap block = new Long2IntOpenHashMap();
@@ -112,17 +112,39 @@ public final class SiegeDamage extends SavedData {
         BlockState st = level.getBlockState(p);
         double hp = health(level, p, st);
         if (hurt <= 0 || hp <= 0 || Double.isInfinite(hp)) return false;
-        SiegeDamage d = of(level);
-        long k = p.asLong();
         float was = taken(level, p);
         float now = (float) (was + hurt);
         if (now >= hp) {
             forget(level, p);
             return true;
         }
+        wearTo(level, p, st, hp, was, now);
+        return false;
+    }
+
+    /**
+     * [walls] Worn down to at least this share of what it can take, never past it, never broken: the cracks a wall's
+     * stretch shows as the whole of it wears (WallSections). A dressed stone past half swaps to its cracked look.
+     */
+    static void settle(ServerLevel level, BlockPos p, double share) {
+        BlockState st = level.getBlockState(p);
+        double hp = health(level, p, st);
+        if (share <= 0 || hp <= 0 || Double.isInfinite(hp)) return;
+        float was = taken(level, p);
+        float now = (float) Math.min(hp * 0.95, Math.max(was, hp * share));
+        if (now <= was) return;
+        wearTo(level, p, st, hp, was, now);
+    }
+
+    private static void wearTo(ServerLevel level, BlockPos p, BlockState st, double hp, float was, float now) {
+        SiegeDamage d = of(level);
+        long k = p.asLong();
         if (was < hp * 0.5 && now >= hp * 0.5) {
             Block c = cracked(st);
             if (c != null) {
+                // The town's own stone written down as it stood, for its mason to set a whole one back (WallMasons).
+                UUID town = SiegeTown.ownerAt(level, p);
+                if (town != null) com.jrpetty.mcassistant.entity.WarDamage.note(level, town, p);
                 BlockState to = c.defaultBlockState();
                 level.setBlock(p, to, 3);
                 st = to;
@@ -137,7 +159,6 @@ public final class SiegeDamage extends SavedData {
         }
         d.setDirty();
         show(level, p, now / hp);
-        return false;
     }
 
     /** The block is gone (or mended): its wear and its cracks forgotten. */
@@ -193,33 +214,32 @@ public final class SiegeDamage extends SavedData {
 
     private void keep(ServerLevel level, long now) {
         boolean refresh = now % REFRESH < 20;
-        boolean mend = now % MEND_EVERY < 20;
-        java.util.Set<UUID> mended = new java.util.HashSet<>();
         for (long k : worn.keySet().toLongArray()) {
             BlockPos p = BlockPos.of(k);
             if (!level.isLoaded(p)) continue;
             BlockState st = level.getBlockState(p);
             if (block.get(k) != Block.getId(st)) {
+                // Changed since (broken, or a mason set a whole stone in its place): its wear goes with it.
+                drop(k);
+                setDirty();
+                level.destroyBlockProgress(crackId(p), p, -1);
+                continue;
+            }
+            // A stone the town's mason has been over (WallMasons) and the town at peace a good while: its cracks pointed up.
+            if (now - when.get(k) > FORGET_AFTER && !atWar(level, p)) {
                 drop(k);
                 setDirty();
                 level.destroyBlockProgress(crackId(p), p, -1);
                 continue;
             }
             if (refresh && near(level, p)) show(level, p, worn.get(k) / Math.max(0.01, health(level, p, st)));
-            if (!mend || now - when.get(k) < MEND_AFTER) continue;
-            UUID town = SiegeTown.ownerAt(level, p);
-            if (town == null || mended.contains(town) || !Wars.enemies(town).isEmpty()) continue;
-            Block whole = whole(st);
-            if (whole != null) {
-                if (!SiegeTown.takeMakings(level, town, s -> s.is(whole.asItem()), 1)) continue;
-                level.setBlock(p, whole.defaultBlockState(), 3);
-            }
-            mended.add(town);
-            drop(k);
-            setDirty();
-            level.destroyBlockProgress(crackId(p), p, -1);
-            level.levelEvent(2001, p, Block.getId(level.getBlockState(p)));
         }
+    }
+
+    /** Is the town this block belongs to at war (or is it nobody's)? */
+    static boolean atWar(ServerLevel level, BlockPos p) {
+        UUID town = SiegeTown.ownerAt(level, p);
+        return town == null || !Wars.enemies(town).isEmpty() || com.jrpetty.mcassistant.entity.WarDamage.waiting(town) > 0;
     }
 
     static boolean near(ServerLevel level, BlockPos p) {

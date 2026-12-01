@@ -205,6 +205,16 @@ public class SiegeAimScreen extends Screen {
         }
         String prot = protectedWhy();
         if (prot != null) UiStyle.text(g, font, "No block damage there: " + prot, x + 4, wy + 20, w - 8, UiStyle.DANGER);
+        else if (s.contains("wall")) {
+            // [walls] The stretch of wall it lands on: how much it has taken, as a bar.
+            int wear = s.getInt("wall");
+            String line = wear >= 100 ? "Wall there: breached" : "Wall there: " + wear + "% worn";
+            UiStyle.text(g, font, line, x + 4, wy + 20, w - 70, wear >= 70 ? UiStyle.DANGER : wear >= 40 ? UiStyle.WARNING : UiStyle.SUCCESS);
+            int bx = x + w - 64, by = wy + 21, bw = 58;
+            g.fill(bx, by, bx + bw, by + 6, UiStyle.WELL_SHADOW);
+            int left = (int) Math.round(bw * (1.0 - Math.min(100, wear) / 100.0));
+            g.fill(bx, by, bx + left, by + 6, wear >= 70 ? UiStyle.DANGER_FILL : wear >= 40 ? UiStyle.WARNING_FILL : UiStyle.SUCCESS_FILL);
+        }
         else UiStyle.text(g, font, String.format(Locale.ROOT, "May strike there · reach %.0f-%.0f blocks", s.getDouble("reachLo"), s.getDouble("reachHi")),
             x + 4, wy + 20, w - 8, UiStyle.SUCCESS);
         y += 44;

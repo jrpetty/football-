@@ -219,6 +219,8 @@ public class SiegeShot extends Projectile {
     @Override
     protected boolean canHitEntity(Entity e) {
         if (e instanceof SiegeShot) return false;
+        // The debris of earlier shots (falling chunks, rubble on its way down) and dropped things: flown through.
+        if (e instanceof net.minecraft.world.entity.item.FallingBlockEntity || e instanceof net.minecraft.world.entity.item.ItemEntity) return false;
         if (engineId != null && e.getUUID().equals(engineId) && tickCount < 10) return false;
         if (e instanceof SiegeEngineEntity) return e.isAlive() && !(engineId != null && e.getUUID().equals(engineId));
         return super.canHitEntity(e) || e instanceof net.minecraft.world.entity.LivingEntity && e.isAlive() && !e.isSpectator();

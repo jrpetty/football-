@@ -175,6 +175,9 @@ public final class SiegeWorks {
         long lastOil = -1000, lastSlit = -1000, sallyAt = -1;
         final List<UUID> engines = new ArrayList<>();
         int breachPercent, engineBroken;
+        /** [siege] A breach the engines wore through the wall (WallSections): the way in, from outside to inside, and its side. */
+        @Nullable BlockPos wallFoot, wallTop;
+        String wallSide = "";
         String status = "";
 
         Siege(UUID attacker, UUID defender) {
@@ -190,6 +193,7 @@ public final class SiegeWorks {
         public UUID defender() { return defender; }
         public List<UUID> engines() { return engines; }
         public int engineBroken() { return engineBroken; }
+        @Nullable public BlockPos wallBreach() { return wallTop; }
     }
 
     private static final Map<UUID, Siege> SIEGES = new ConcurrentHashMap<>();
@@ -393,6 +397,19 @@ public final class SiegeWorks {
                 if (e.level() instanceof ServerLevel level) Villages.tell(s.attacker, level.getDayTime() / 24000L, "our ram broke in " + Villages.name(s.defender) + "'s gate");
             }
         });
+        SiegeApi.onBreach(b -> {                                                   // [siege] the engines wore through the wall, or shot the gate down
+            if (gen != heard || b.town() == null) return;
+            for (Siege s : SIEGES.values()) {
+                if (!s.defender.equals(b.town()) || b.attacker() != null && !b.attacker().equals(s.attacker)) continue;
+                if (b.gate()) {
+                    GATE_GIVEN.add(s.attacker);
+                } else if (s.wallTop == null) {
+                    s.wallFoot = b.foot();
+                    s.wallTop = b.top();
+                    s.wallSide = b.side();
+                }
+            }
+        });
         SiegeApi.onImpact(i -> {
             if (gen != heard) return;
             Siege s = i.town() == null ? null : SIEGES.get(i.town());
@@ -478,6 +495,7 @@ public final class SiegeWorks {
         if (s.tower != null) out.add(s.tower.docked() ? "the tower at the wall" : "the tower " + (int) Math.ceil(s.tower.s) + " blocks out");
         for (Ladder l : s.ladders) out.add(l.up() ? "a ladder up" : "a ladder carried up");
         if (s.mine != null) out.add(s.mine.fired ? "a breach (" + s.breachPercent + "%)" : "the mine " + s.mine.dug + " blocks in");
+        if (s.wallTop != null) out.add("a breach in the " + s.wallSide + " wall");                          // [siege]
         return String.join(", ", out);
     }
 
@@ -487,6 +505,7 @@ public final class SiegeWorks {
         if (s.tower != null && s.tower.bridgeDown) out.add(new BlockPos[]{ s.tower.ladderFoot(), s.tower.face.onWalk() });
         for (Ladder l : s.ladders) if (l.up()) out.add(new BlockPos[]{ l.face.out(2), l.face.onWalk() });
         if (s.mine != null && s.mine.fired && s.mine.breachTop != null) out.add(new BlockPos[]{ s.mine.face.out(2), s.mine.breachTop });
+        if (s.wallFoot != null && s.wallTop != null) out.add(new BlockPos[]{ s.wallFoot, s.wallTop });      // [siege] the engines' breach
         return out;
     }
 
