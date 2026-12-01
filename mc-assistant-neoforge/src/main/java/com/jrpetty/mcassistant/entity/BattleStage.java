@@ -201,6 +201,11 @@ public final class BattleStage {
                 }
                 SiegeWorks.listen();
                 List<VillageFolkEntity> hands = SiegeWorks.trainHands(level, att);
+                for (Armies.Fighter f : att.fighters) {                             // a small staged army: anyone of the line not an officer
+                    if (hands.size() >= 9) break;
+                    if (f.down() || f.rank != Armies.Rank.NONE || !(level.getEntity(f.id) instanceof VillageFolkEntity e) || hands.contains(e) || SiegeApi.isCrew(e)) continue;
+                    hands.add(e);
+                }
                 float yaw = out2.getOpposite().toYRot();
                 Object[][] kinds = { { SiegeSpec.Engine.MANGONEL, 34, 9 }, { SiegeSpec.Engine.BALLISTA, 30, -10 }, { SiegeSpec.Engine.RAM, 9, 0 } };
                 for (Object[] k : kinds) {
