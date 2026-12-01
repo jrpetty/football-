@@ -814,4 +814,78 @@ public class DetectiveGameTests {
             helper.succeed();
         });
     }
+
+    // ============================================================ dt16: a body rests on the ground, never perched on an edge
+
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "dt16_body_rests")
+    public static void dt16_body_rests(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14300000;
+        start(level, x, 20);
+        BlockPos heart = flat(level, x, Z, 12);
+        // A step a block high from z + 1 on: one folk falls just short of it (its box over the edge), one on flat ground.
+        for (int dx = -4; dx <= 4; dx++)
+            for (int dz = 1; dz <= 4; dz++) level.setBlock(heart.offset(dx, 0, dz), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
+        VillageFolkEntity edge = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        VillageFolkEntity open = VillageFolkSpawnerBlock.raise(level, heart.offset(0, 0, -6), 0.0F);
+        helper.assertTrue(edge != null && open != null, "two folk");
+        still(edge, Direction.EAST);
+        still(open, Direction.EAST);
+        edge.moveTo(heart.getX() + 0.5, heart.getY() + 1, heart.getZ() + 0.88, Direction.EAST.toYRot(), 0F);
+        open.moveTo(heart.getX() + 0.5, heart.getY(), heart.getZ() - 5.5, Direction.EAST.toYRot(), 0F);
+        helper.runAtTickTime(5, () -> {
+            edge.hurt(level.damageSources().generic(), 1000.0F);
+            open.hurt(level.damageSources().generic(), 1000.0F);
+        });
+        helper.runAtTickTime(80, () -> {
+            List<BodyEntity> near = Bodies.near(level, heart, 2.5);
+            List<BodyEntity> far = Bodies.near(level, heart.offset(0, 0, -6), 2.5);
+            helper.assertTrue(!near.isEmpty() && !far.isEmpty(), "both left bodies");
+            BodyEntity b = near.get(0), f = far.get(0);
+            CompoundTag bi = b.info(), fi = f.info();
+            Kit.log("dt16 edge body at " + b.position() + " tilt " + bi.getFloat("tilt") + " roll " + bi.getFloat("roll") + " lift " + bi.getFloat("lift")
+                + "; flat body at " + f.position() + " tilt " + fi.getFloat("tilt") + " roll " + fi.getFloat("roll") + " lift " + fi.getFloat("lift"));
+            helper.assertTrue(Math.abs(b.getY() - heart.getY()) < 0.05, "slid off the edge onto the ground under it: " + b.getY() + " vs " + heart.getY());
+            helper.assertTrue(b.getZ() < heart.getZ() + 1 - 0.29, "its box clear of the step: " + b.getZ());
+            helper.assertTrue(bi.getFloat("lift") < 0.3, "lying low, not hovering: lift " + bi.getFloat("lift"));
+            helper.assertTrue(Math.abs(f.getY() - heart.getY()) < 0.05 && Math.abs(fi.getFloat("tilt")) < 0.5 && Math.abs(fi.getFloat("roll")) < 0.5
+                && Math.abs(fi.getFloat("lift")) < 0.05, "flat on flat ground");
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ dt17: a culprit in bed gets up for its plan
+
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "dt17_rises")
+    public static void dt17_rises(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14320000;
+        start(level, x, 40);
+        BlockPos heart = flat(level, x, Z, 30);
+        at(level, 15000L);                                          // night: abed, as folk are
+        List<VillageFolkEntity> folk = town(helper, level, heart, 4);
+        for (VillageFolkEntity f : folk) still(f, Direction.NORTH);
+        VillageFolkEntity culprit = folk.get(1), victim = folk.get(0);
+        culprit.setNoAi(false);
+        place(victim, heart);
+        BlockPos bed = heart.offset(6, 0, 0);
+        level.setBlock(bed, Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.PART,
+            net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3);
+        int[] before = { -1 };
+        helper.runAtTickTime(10, () -> {
+            culprit.startSleeping(bed);
+            helper.assertTrue(culprit.isSleeping(), "it went to bed");
+            before[0] = Detective.casesForTests(culprit.ownerId()).size();
+            helper.assertTrue(Detective.planForTests(level, culprit, Mystery.Kind.ASSAULT, victim), "with a plan for the night");
+        });
+        helper.onEachTick(() -> {
+            if (before[0] < 0) return;
+            if (Detective.casesForTests(culprit.ownerId()).size() > before[0]) {
+                helper.assertTrue(!culprit.isSleeping(), "it got up and did it");
+                helper.succeed();
+                return;
+            }
+            if (helper.getTick() > 1150) helper.fail("still " + (culprit.isSleeping() ? "asleep" : "awake, not done") + " at " + culprit.blockPosition());
+        });
+    }
 }

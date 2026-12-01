@@ -45,6 +45,7 @@ public class BodyEntity extends Entity {
     /** The game time it fell (for the timeout), and whether the ground under it has been read. */
     long born = -1;
     boolean settled;
+    private int nudges;
     int caseId;
 
     public BodyEntity(EntityType<? extends BodyEntity> type, Level level) {
@@ -103,20 +104,77 @@ public class BodyEntity extends Entity {
         }
     }
 
-    /** Lie with the ground: the slope under the head and the feet, and from side to side, read once it has landed. */
+    /** Along the body, feet (-) to head (+), and across it: where the ground is read. */
+    private static final double[] ALONG = {-0.9, -0.675, -0.45, -0.225, 0, 0.225, 0.45, 0.675, 0.9};
+    private static final double[] ACROSS = {-0.3, 0, 0.3};
+
+    /**
+     * Lie with the ground, once it has landed: first off a wall or a step's riser it fell against (a small shift, as a
+     * body slumps away from it), then along the lowest line that clears the ground under it (detective/Rest), tilted
+     * head to feet and rolled side to side, lifted to that line ("lift", for the renderer). Its box is narrow (it lands
+     * on the ground under its middle, never perched on a block's edge with the rest of it in the air).
+     */
     void settle(ServerLevel level) {
+        double y = getY();
+        // Perched on a block's edge with the ground under its middle lower: it slides off (a little each tick) and falls.
+        if (nudges < 10 && ground(level, getX(), getZ()) < y - 0.25) {
+            nudges++;
+            // Away from the high ground it is caught on: the sum of the ways that are higher than under its middle.
+            double c = ground(level, getX(), getZ()), bx = 0, bz = 0;
+            for (int i = 0; i < 8; i++) {
+                double a = Math.PI * i / 4, ox = Math.cos(a), oz = Math.sin(a);
+                double up = ground(level, getX() + ox * 0.35, getZ() + oz * 0.35) - c;
+                if (up > 0.05) { bx -= ox * up; bz -= oz * up; }
+            }
+            double len = Math.sqrt(bx * bx + bz * bz);
+            if (len < 1.0E-6) { bx = 0; bz = 0; } else { bx = bx / len * 0.175; bz = bz / len * 0.175; }
+            setPos(getX() + bx, y, getZ() + bz);
+            setOnGround(false);                             // and the next tick lets it fall, if it is clear
+            setDeltaMovement(0, -0.1, 0);
+            return;
+        }
         settled = true;
-        float yaw = getYRot();
-        double rad = Math.toRadians(yaw);
-        double hx = -Math.sin(rad) * 0.8, hz = Math.cos(rad) * 0.8;   // the head lies 0.8 along its facing
-        double head = ground(level, getX() + hx, getZ() + hz), feet = ground(level, getX() - hx, getZ() - hz);
-        double left = ground(level, getX() + hz * 0.5, getZ() - hx * 0.5), right = ground(level, getX() - hz * 0.5, getZ() + hx * 0.5);
-        float tilt = (float) Math.toDegrees(Math.atan2(head - feet, 1.6));
-        float roll = (float) Math.toDegrees(Math.atan2(left - right, 0.8));
+        double rad = Math.toRadians(getYRot());
+        double fx = -Math.sin(rad), fz = Math.cos(rad);     // toward the head
+        double sx = fz, sz = -fx;                           // toward its left
+        // Off a wall or riser: at the head or the feet, or at a side.
+        for (int i = 0; i < 6; i++) {
+            double head = ground(level, getX() + fx * 0.9, getZ() + fz * 0.9), feet = ground(level, getX() - fx * 0.9, getZ() - fz * 0.9);
+            double left = ground(level, getX() + sx * 0.3, getZ() + sz * 0.3), right = ground(level, getX() - sx * 0.3, getZ() - sz * 0.3);
+            double dx = 0, dz = 0;
+            if (head > y + 1.2 && feet <= y + 1.2) { dx -= fx * 0.15; dz -= fz * 0.15; }
+            else if (feet > y + 1.2 && head <= y + 1.2) { dx += fx * 0.15; dz += fz * 0.15; }
+            if (left > y + 0.5 && right <= y + 0.5) { dx -= sx * 0.15; dz -= sz * 0.15; }
+            else if (right > y + 0.5 && left <= y + 0.5) { dx += sx * 0.15; dz += sz * 0.15; }
+            if (dx == 0 && dz == 0) break;
+            double nx = getX() + dx, nz = getZ() + dz;
+            if (Math.abs(ground(level, nx, nz) - y) > 0.01) break;          // never off its own ground
+            setPos(nx, y, nz);
+        }
+        double[] g = new double[ALONG.length];
+        for (int i = 0; i < ALONG.length; i++) g[i] = ground(level, getX() + fx * ALONG[i], getZ() + fz * ALONG[i]);
+        double[] along = com.jrpetty.mcassistant.detective.Rest.line(ALONG, g, Math.tan(Math.toRadians(35)));
+        double[] h = new double[ACROSS.length];
+        for (int i = 0; i < ACROSS.length; i++) h[i] = ground(level, getX() + sx * ACROSS[i], getZ() + sz * ACROSS[i]);
+        double[] across = com.jrpetty.mcassistant.detective.Rest.line(ACROSS, h, Math.tan(Math.toRadians(25)));
+        float tilt = (float) Math.toDegrees(Math.atan(along[1]));
+        float roll = (float) Math.toDegrees(Math.atan(across[1]));
+        double lift = Math.max(along[0], across[0]) - y;
         CompoundTag t = info().copy();
-        t.putFloat("tilt", Math.max(-35F, Math.min(35F, tilt)));
-        t.putFloat("roll", Math.max(-30F, Math.min(30F, roll)));
+        t.putFloat("tilt", tilt);
+        t.putFloat("roll", roll);
+        t.putFloat("lift", (float) Math.max(-0.2, Math.min(1.2, lift)));
         setInfo(t);
+    }
+
+    @Override
+    public float getPickRadius() {
+        return 0.45F;                                       // its box is narrow; the whole of it can be clicked
+    }
+
+    @Override
+    public net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
+        return getBoundingBox().inflate(1.0, 0.5, 1.0);
     }
 
     /** The top of the ground at (x, z) near its own height. */

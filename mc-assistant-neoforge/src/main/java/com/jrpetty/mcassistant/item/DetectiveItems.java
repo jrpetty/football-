@@ -71,7 +71,7 @@ public final class DetectiveItems {
         new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
 
     public static final DeferredHolder<EntityType<?>, EntityType<BodyEntity>> BODY = ENTITIES.register("body",
-        () -> EntityType.Builder.<BodyEntity>of(BodyEntity::new, MobCategory.MISC).sized(1.4F, 0.35F).clientTrackingRange(8)
+        () -> EntityType.Builder.<BodyEntity>of(BodyEntity::new, MobCategory.MISC).sized(0.6F, 0.35F).clientTrackingRange(8)
             .updateInterval(10).fireImmune().build("body"));
 
     public static void register(IEventBus modBus) {

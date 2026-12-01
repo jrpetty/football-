@@ -113,6 +113,11 @@ public final class CineDev {
                                 id = sh.getId();
                             }
                         }
+                    } else if (w[1].equals("named") && w.length > 2 && mc.level != null) {   // [detective] the folk whose name holds this
+                        for (Entity e : mc.level.entitiesForRendering()) {
+                            if (e instanceof VillageFolkEntity f && f.getDisplayName().getString().contains(w[2])) { id = f.getId(); break; }
+                        }
+                        w = java.util.Arrays.copyOfRange(w, 1, w.length);
                     } else if (w[1].equals("nearest") && mc.level != null && mc.player != null) {
                         double best = Double.MAX_VALUE;
                         for (Entity e : mc.level.entitiesForRendering()) {

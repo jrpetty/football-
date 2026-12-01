@@ -266,6 +266,9 @@ public final class Mystery {
     public final String place;
     @Nullable public final UUID victim;
     public String victimName;
+    /** The victim's looks at the hour (for its face on the board once it is dead and gone). */
+    long victimLook;
+    int victimMarks;
     /** The culprit first; an accomplice after, if there was one. */
     final List<UUID> culprits = new ArrayList<>();
     final List<String> culpritNames = new ArrayList<>();
@@ -466,6 +469,8 @@ public final class Mystery {
         t.putString("place", place);
         if (victim != null) t.putUUID("victim", victim);
         t.putString("victimName", victimName);
+        if (victimLook != 0) t.putLong("victimLook", victimLook);
+        t.putInt("victimMarks", victimMarks);
         ListTag l = new ListTag();
         for (int i = 0; i < culprits.size(); i++) {
             CompoundTag c = new CompoundTag();
@@ -557,6 +562,8 @@ public final class Mystery {
         Mystery m = new Mystery(t.getInt("id"), t.getUUID("village"), Kind.named(t.getString("kind")), t.getLong("time"),
             NbtUtils.readBlockPos(t, "where").orElse(BlockPos.ZERO), t.getString("place"), t.hasUUID("victim") ? t.getUUID("victim") : null,
             t.getString("victimName"));
+        m.victimLook = t.getLong("victimLook");
+        m.victimMarks = t.getInt("victimMarks");
         for (Tag x : t.getList("culprits", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) x;
             if (!c.hasUUID("id")) continue;
