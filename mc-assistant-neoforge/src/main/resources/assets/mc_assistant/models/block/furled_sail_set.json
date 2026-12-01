@@ -1,0 +1,106 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/stripped_spruce_log",
+    "spar": "minecraft:block/stripped_spruce_log",
+    "rope": "mc_assistant:block/rigging_rope"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        13,
+        7
+      ],
+      "to": [
+        16,
+        15,
+        9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#spar"
+        },
+        "south": {
+          "texture": "#spar"
+        },
+        "east": {
+          "texture": "#spar"
+        },
+        "west": {
+          "texture": "#spar"
+        },
+        "up": {
+          "texture": "#spar"
+        },
+        "down": {
+          "texture": "#spar"
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        12.5,
+        6.6
+      ],
+      "to": [
+        4,
+        15.4,
+        9.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rope"
+        },
+        "south": {
+          "texture": "#rope"
+        },
+        "east": {
+          "texture": "#rope"
+        },
+        "west": {
+          "texture": "#rope"
+        },
+        "up": {
+          "texture": "#rope"
+        },
+        "down": {
+          "texture": "#rope"
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        12.5,
+        6.6
+      ],
+      "to": [
+        13,
+        15.4,
+        9.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rope"
+        },
+        "south": {
+          "texture": "#rope"
+        },
+        "east": {
+          "texture": "#rope"
+        },
+        "west": {
+          "texture": "#rope"
+        },
+        "up": {
+          "texture": "#rope"
+        },
+        "down": {
+          "texture": "#rope"
+        }
+      }
+    }
+  ]
+}

@@ -140,6 +140,7 @@ public final class Seafarers {
 
     /** Its day ashore: the pier by day (the captain calling its wares), the gangplank after dark. True when it goes aboard. */
     static boolean stay(ServerLevel level, Villages.Village town, VillageFolkEntity f, Visitors.Visit vis, long day, long t) {
+        if (ShipCrew.is(vis)) return ShipCrew.stay(level, town, f, vis, day, t);         // [harbour] a town ship's company
         ShipCalls.Ship ship = ShipCalls.ship(town.id());
         Harbours.Shore s = Harbours.shore(town.id());
         if (ship == null || s == null || !ship.docked() || ship.called >= 0 || !ship.crew.contains(f.getUUID())) return true;
@@ -166,6 +167,7 @@ public final class Seafarers {
 
     /** What it is doing, for the top of its card. */
     static String doing(VillageFolkEntity f, Visitors.Visit vis) {
+        if (ShipCrew.is(vis) && f.level() instanceof ServerLevel sl) return ShipCrew.doing(sl, vis);   // [harbour]
         ShipCalls.Ship ship = ShipCalls.ship(vis.town);
         String name = ship == null ? "its ship" : ship.name;
         return CAPTAIN.equals(vis.wares) ? "Trading off " + name + " on the quay" : "Seeing to " + name + "'s ropes on the pier";
@@ -173,6 +175,7 @@ public final class Seafarers {
 
     /** Its card's lines: its ship and land, when it sails, what the hold has left. */
     static String card(VillageFolkEntity f, Visitors.Visit vis) {
+        if (ShipCrew.is(vis) && f.level() instanceof ServerLevel sl) return ShipCrew.card(sl, vis);     // [harbour]
         ShipCalls.Ship ship = ShipCalls.ship(vis.town);
         ForeignShips.Land land = ship == null ? null : ship.land();
         StringBuilder sb = new StringBuilder();
@@ -206,6 +209,7 @@ public final class Seafarers {
     /** What it says (Visitors.talk): its greeting, its land, the ship's trade at the trading table. Null to let the rest stand. */
     @Nullable
     static String talk(VillageFolkEntity f, Player p, TalkTopic topic, Visitors.Visit vis) {
+        if (ShipCrew.is(vis) && f.level() instanceof ServerLevel sl) return ShipCrew.talk(sl, f, p, vis);   // [harbour]
         ShipCalls.Ship ship = ShipCalls.ship(vis.town);
         ForeignShips.Land land = ship == null ? null : ship.land();
         String from = land == null ? "over the sea" : land.name();
@@ -234,7 +238,7 @@ public final class Seafarers {
     public static void onDeath(LivingDeathEvent e) {
         if (!(e.getEntity() instanceof VillageFolkEntity f) || !(f.level() instanceof ServerLevel level) || !Visitors.is(f)) return;
         Visitors.Visit vis = Visitors.visit(f);
-        if (vis == null || vis.kind != Visitors.Kind.SEAFARER) return;
+        if (vis == null || vis.kind != Visitors.Kind.SEAFARER || ShipCrew.is(vis)) return;   // [harbour] a town ship's hand is no foreign land's
         net.minecraft.world.entity.Entity by = e.getSource().getEntity();
         boolean byHand = by instanceof Player || by instanceof AssistantEntity;
         ShipCalls.crewLost(level, vis.town, f, byHand);

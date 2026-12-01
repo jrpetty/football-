@@ -1,4 +1,11 @@
 {
+  "block.mc_assistant.ship_wheel": "Ship's Wheel",
+  "block.mc_assistant.furled_sail": "Furled Sail",
+  "block.mc_assistant.anchor": "Anchor",
+  "block.mc_assistant.masthead": "Masthead",
+  "block.mc_assistant.cargo_crane": "Cargo Crane",
+  "block.mc_assistant.harbour_lamp": "Lighthouse Lens",
+  "entity.mc_assistant.sailing_ship": "Ship Under Sail",
   "item.mc_assistant.deed": "Deed",
   "block.mc_assistant.assistant_spawner": "Assistant Spawner",
   "item.mc_assistant.assistant_whistle": "Assistant Whistle",

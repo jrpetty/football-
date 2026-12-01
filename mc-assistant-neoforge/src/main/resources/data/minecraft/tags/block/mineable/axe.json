@@ -14,6 +14,9 @@
     "mc_assistant:service_counter",
     "mc_assistant:map_table",
     "mc_assistant:ballot_box",
-    "mc_assistant:business_core"
+    "mc_assistant:business_core",
+    "mc_assistant:ship_wheel",
+    "mc_assistant:masthead",
+    "mc_assistant:cargo_crane"
   ]
 }

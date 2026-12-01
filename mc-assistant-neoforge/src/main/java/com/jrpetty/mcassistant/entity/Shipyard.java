@@ -1,0 +1,284 @@
+package com.jrpetty.mcassistant.entity;
+
+import com.jrpetty.mcassistant.village.Ledger;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.state.BlockState;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+/**
+ * [harbour] The yard: ships built on the slip (Port), frame by frame and plank by plank, by the town's shipwright (a hand at
+ * the yard's works), out of the stores.
+ *
+ * <ul>
+ * <li><b>Ordered</b> by the town (the council orders a brig once the quay is built and it has a port to trade with, a
+ *     merchantman at a deep-water port, a smack for the fleet) or commissioned by a player from the Harbour page: the price
+ *     (her kind's coin, for the wages and what the stores lack) paid up front. A player's ship is his own: her earnings his,
+ *     her home this port.</li>
+ * <li><b>Built</b> in the order a yard builds: the keel laid on the keel blocks, the stem and sternpost, the frames (ribs of
+ *     stripped spruce) raised at every third station, the planking from the garboard up (each plank over a frame takes its
+ *     place), the decks, the bulwarks and rails, the masts stepped, the yards crossed with their canvas furled, the rigging
+ *     rove off, her fittings (the wheel, the hold's chests, the captain's cabin) and her colours last. Each piece out of the
+ *     stores (planks, logs, wool, iron) or, short, out of her price (a coin a piece).</li>
+ * <li><b>Launched</b> with a ceremony: the bell, the town's colours, rockets, the chronicle, a name; the shores knocked out and
+ *     she slides stern first down the ways into the water, rights herself, and is brought round to her berth.</li>
+ * </ul>
+ */
+public final class Shipyard {
+
+    private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
+
+    private Shipyard() {}
+
+    static final String WORKS = "harbour/yard";
+    /** Pieces a shipwright lays a visit (a second's round). */
+    static final int STEPS = 6;
+    static final String FUND = "hb.yardfund.";
+
+    /** One step of the yard's work: where in her frame, and what goes there. */
+    record Step(int a, int b, int y, BlockState state, ShipDesign.Role role) {}
+
+    /** The yard's steps for her: the keel, the frames, then her plan in its order. */
+    static List<Step> steps(Ships.Ship s) {
+        ShipDesign.Plan p = s.plan();
+        List<Step> out = new ArrayList<>();
+        for (ShipDesign.Cell c : p.cells) if (c.role() == ShipDesign.Role.KEEL) out.add(new Step(c.a(), c.b(), c.y(), c.state(), c.role()));
+        BlockState rib = Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.Y);
+        for (ShipDesign.Cell c : p.cells) {
+            if (c.role() == ShipDesign.Role.HULL && Math.floorMod(c.a(), 3) == 1) out.add(new Step(c.a(), c.b(), c.y(), rib, ShipDesign.Role.FRAME));
+        }
+        for (ShipDesign.Cell c : p.cells) if (c.role() != ShipDesign.Role.KEEL) out.add(new Step(c.a(), c.b(), c.y(), c.state(), c.role()));
+        return out;
+    }
+
+    /** How far along she is (percent). */
+    static int progress(Ships.Ship s) {
+        int all = steps(s).size();
+        return all == 0 ? 100 : Math.min(100, s.yard * 100 / all);
+    }
+
+    /** May the town order (or a player commission) a ship of this kind now? "" if so, or why not. */
+    public static String cannot(ServerLevel level, UUID town, ShipClass kind) {
+        if (!kind.built()) return "a skiff is the ferryman's boat";
+        Port.Tier t = Port.tier(town);
+        if (t.ordinal() < kind.tier) return "it wants " + Port.Tier.values()[kind.tier].label;
+        if (Port.slip(level, town, kind) == null) return "the harbour has no slip";
+        for (Ships.Ship s : Ships.of(level, town)) if (s.state == Ships.State.YARD) return s.name + " is on the slip";
+        if (Ships.all(level).size() >= HarbourConfig.maxShips()) return "the seas are full of ships (the server's limit)";
+        return "";
+    }
+
+    /** Order her: the town's (out of its treasury) or a player's (out of his purse). The ship, or null (and why, in why[0]). */
+    @Nullable
+    public static Ships.Ship order(ServerLevel level, UUID town, ShipClass kind, @Nullable Player buyer, String[] why) {
+        String no = cannot(level, town, kind);
+        if (!no.isEmpty()) { why[0] = no; return null; }
+        if (buyer == null) {
+            if (Ledger.coins(town) < kind.coins) { why[0] = "the treasury has " + Ledger.coins(town) + " of " + kind.coins + " coin"; return null; }
+            Ledger.takeCoins(town, kind.coins);
+        } else if (!Civics.takeCoins(buyer, kind.coins)) {
+            why[0] = "her price is " + kind.coins + " coin";
+            return null;
+        } else {
+            Ledger.addCoins(town, kind.coins / 2);                          // the yard's wages go to the town
+        }
+        Ships.Ship s = Ships.create(level, town, kind, buyer);
+        Port.Berth slip = Port.slip(level, town, kind);
+        s.origin = slip.origin();
+        s.bow = slip.bow();
+        s.surface = slip.surface();
+        s.berth = 9;
+        Ledger.note(town, FUND + s.id, Integer.toString(kind.coins / 2));
+        long day = level.getDayTime() / 24000L;
+        Villages.tell(town, day, "the keel of " + s.title() + " was laid on the slip" + (buyer == null ? "" : ", for " + buyer.getName().getString()));
+        Ships.log(s, day, "her keel laid");
+        LOG.info("[MCA-HARBOUR] {}: {} ordered ({}) at {}", Villages.name(town), s.name, kind, s.origin.toShortString());
+        return s;
+    }
+
+    /** [Ships.tick] The yard's round: a few pieces, a shipwright there first; launched when the last is in. */
+    static void tick(ServerLevel level, Ships.Ship s) {
+        Villages.Village v = Villages.get(s.home);
+        if (v == null || !level.isLoaded(s.origin)) return;
+        work(level, v, s, fastForStage > 0 ? fastForStage : STEPS);
+    }
+
+    /** The stage's time-lapse: so many pieces a round instead of a shipwright's few (0: off). */
+    public static volatile int fastForStage;
+
+    public static int work(ServerLevel level, Villages.Village v, Ships.Ship s, int budget) {
+        List<Step> all = steps(s);
+        int laid = 0;
+        while (laid < budget && s.yard < all.size()) {
+            Step st = all.get(s.yard);
+            BlockPos p = ShipPlace.at(s.origin, s.bow, st.a, st.b, st.y);
+            BlockState want = st.state.rotate(ShipPlace.rotation(s.bow));
+            BlockState now = level.getBlockState(p);
+            if (now.equals(want) || st.role == ShipDesign.Role.AIR && now.isAir()) {
+                s.yard++;
+                continue;
+            }
+            if (!(now.isAir() || now.canBeReplaced() || now.is(Blocks.STRIPPED_SPRUCE_LOG) || Port.natural(now) || now.is(Blocks.WATER))) {
+                s.yard++;                                                       // something of somebody's there: built round
+                continue;
+            }
+            if (!TownJobs.atWork(level, v, WORKS, p, "building " + s.name + " on the slip", AssistantEntity.StationTask.WOOD)) break;
+            if (st.role != ShipDesign.Role.AIR && !pay(level, v, s, want)) {
+                Ledger.note(v.id(), "hb.yardwait", s.name);
+                break;
+            }
+            if (want.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)) {
+                want = want.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, false);
+            }
+            level.setBlock(p, want, ShipPlace.FLAGS);
+            if (laid % 2 == 0) level.playSound(null, p, st.role == ShipDesign.Role.YARD ? SoundEvents.WOOL_PLACE : SoundEvents.WOOD_PLACE,
+                SoundSource.BLOCKS, 0.7F, 0.8F + level.getRandom().nextFloat() * 0.3F);
+            s.yard++;
+            laid++;
+        }
+        if (s.yard >= all.size()) {
+            ShipPlace.rig(level, s.plan(), s.origin, s.bow);
+            launch(level, v, s);
+        }
+        Ships.dirty();
+        return laid;
+    }
+
+    /** Pay for a piece: out of the stores, else out of her price. */
+    static boolean pay(ServerLevel level, Villages.Village v, Ships.Ship s, BlockState b) {
+        Predicate<ItemStack> what;
+        Block k = b.getBlock();
+        String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(k).getPath();
+        if (id.endsWith("_log") || id.endsWith("_wood")) what = st -> st.is(ItemTags.LOGS);
+        else if (id.contains("wool") || id.contains("carpet") || id.contains("bed") || id.contains("banner") || id.equals("furled_sail")) what = st -> st.is(ItemTags.WOOL);
+        else if (id.contains("copper")) what = st -> st.is(Items.COPPER_INGOT) || st.is(Items.RAW_COPPER);
+        else if (id.equals("anchor") || id.equals("chain") || id.contains("lantern") || id.equals("bell")) what = st -> st.is(Items.IRON_INGOT) || st.is(Items.IRON_NUGGET);
+        else if (id.contains("glass")) what = st -> st.is(Items.GLASS) || st.is(Items.GLASS_PANE);
+        else if (b.isAir()) return true;
+        else what = st -> st.is(ItemTags.PLANKS);
+        if (TownWork.take(level, v, what, 1)) return true;
+        String key = FUND + s.id;
+        int f = (int) Math.max(0, Harbours.parse(Ledger.note(v.id(), key)));
+        if (f > 0) {
+            Ledger.note(v.id(), key, Integer.toString(f - 1));
+            return true;
+        }
+        return false;
+    }
+
+    /** Her launch: the ceremony, then down the ways stern first and round to a berth. */
+    static void launch(ServerLevel level, Villages.Village v, Ships.Ship s) {
+        long day = level.getDayTime() / 24000L;
+        s.launchedDay = day;
+        Villages.tell(v.id(), day, s.title() + ", was launched from the slip" + (s.owner == null ? "" : " for " + s.ownerName)
+            + ", to cheers and the bell; " + FolkTalk.pick(level.getRandom(), "she floated", "she took the water well", "she sat true on her waterline"));
+        Ships.log(s, day, "launched");
+        LOG.info("[MCA-HARBOUR] {}: {} launched", Villages.name(v.id()), s.name);
+        level.playSound(null, s.origin, SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 2.0F, 1.0F);
+        level.playSound(null, s.origin, SoundEvents.PLAYER_LEVELUP, SoundSource.NEUTRAL, 1.5F, 0.7F);
+        rockets(level, v, s);
+        ceremony(level, v, s);
+        int berth = Voyages.freeBerth(level, v.id(), s);
+        boolean seen = Blink.seenAt(level, s.origin.getX(), s.origin.getZ(), 64);
+        if (!HarbourConfig.movement() || !seen || berth < 0) {
+            s.stowed.clear();
+            s.stowed.putAll(ShipPlace.remove(level, s.plan(), s.origin, s.bow, Integer.MIN_VALUE));
+            s.castStep = -1;
+            s.state = Ships.State.AT_SEA;
+            s.dest = v.id();
+            s.arriveAt = level.getGameTime() + (berth < 0 ? 1200 : 20);
+            s.port = v.id();
+            Ships.dirty();
+            return;
+        }
+        // Into the water: taken up off the slip, down the ways stern first, settling to her waterline.
+        ShipEntity e = Ships.takeUp(level, s, true);
+        if (e == null) return;
+        Harbours.Shore sh = Harbours.shore(v.id());
+        e.floatTo(sh == null ? s.surface : sh.surface);
+        e.order(ShipEntity.Leg.astern(Voyages.OFFING, 0.11));
+        // Round to her berth's line, along it, and in.
+        Port.Layout l = Port.layout(level, v.id());
+        Port.Berth b = null;
+        for (Port.Berth x : Port.berths(level, v.id())) if (x.index() == berth) b = x;
+        if (sh == null || l == null || b == null) return;
+        BlockPos o = Port.originFor(sh, l, b, s.kind);
+        BlockPos here = s.origin.relative(s.bow.getOpposite(), Voyages.OFFING);
+        int across = (o.getX() - here.getX()) * sh.side().getStepX() + (o.getZ() - here.getZ()) * sh.side().getStepZ();
+        float h0 = e.heading();
+        float toward = ShipEntity.degrees(across > 0 ? sh.side() : sh.side().getOpposite());
+        e.order(ShipEntity.Leg.turn(toward, 1.5, 0.5F));
+        e.order(ShipEntity.Leg.ahead(Math.abs(across), s.kind.speed * 0.6, 0.6F));
+        e.order(ShipEntity.Leg.turn(h0, 1.5, 0.4F));
+        int inward = (here.getX() - o.getX()) * sh.out.getStepX() + (here.getZ() - o.getZ()) * sh.out.getStepZ();
+        e.order(ShipEntity.Leg.ahead(Math.max(0, inward - 12), s.kind.speed * 0.6, 0.6F));
+        e.order(ShipEntity.Leg.ahead(Math.min(12, Math.max(0, inward)), 0.06, 0F));
+        e.order(ShipEntity.Leg.hold(20, 0F));
+        s.port = v.id();
+        s.berth = berth;
+        s.origin = o;
+        s.bow = b.bow();
+        s.surface = sh.surface;
+        s.state = Ships.State.INBOUND;
+        s.castStep = -1;
+        Ships.dirty();
+    }
+
+    /** The town's colours in the sky over her. */
+    static void rockets(ServerLevel level, Villages.Village v, Ships.Ship s) {
+        java.util.List<net.minecraft.world.item.DyeColor> cs = FireworksMaker.townColours(v.id());
+        for (int i = 0; i < 4; i++) {
+            ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
+            List<net.minecraft.world.item.component.FireworkExplosion> ex = new ArrayList<>();
+            net.minecraft.world.item.DyeColor c = cs.isEmpty() ? s.colour : cs.get(i % cs.size());
+            ex.add(new net.minecraft.world.item.component.FireworkExplosion(net.minecraft.world.item.component.FireworkExplosion.Shape.LARGE_BALL,
+                it.unimi.dsi.fastutil.ints.IntList.of(c.getFireworkColor()), it.unimi.dsi.fastutil.ints.IntList.of(0xFFFFFF), true, true));
+            rocket.set(net.minecraft.core.component.DataComponents.FIREWORKS, new net.minecraft.world.item.component.Fireworks(1 + i % 2, ex));
+            BlockPos at = ShipPlace.at(s.origin, s.bow, s.plan().maxA - 3 - i * 4, (i % 2 == 0 ? 1 : -1) * 3, s.plan().mainDeck + 2);
+            level.addFreshEntity(new net.minecraft.world.entity.projectile.FireworkRocketEntity(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, rocket));
+        }
+    }
+
+    /** The town's folk nearby cheer her off (a line each, as she goes). */
+    static void ceremony(ServerLevel level, Villages.Village v, Ships.Ship s) {
+        int n = 0;
+        for (AssistantEntity a : Villages.folkOf(v.id())) {
+            if (!(a instanceof VillageFolkEntity f) || f.distanceToSqr(Ships.centre(s.origin)) > 48 * 48 || n >= 4) continue;
+            FolkTalk.speak(f, FolkTalk.pick(level.getRandom(), "There she goes!", "God bless her and all who sail in her.",
+                "Mind the splash.", "Took long enough.", "Float, you beauty.", "That's a week of planks, that is."));
+            n++;
+        }
+    }
+
+    /** Tests: her whole build now (every piece, the stores or her price paying), up to the launch. */
+    public static void buildNowForTests(ServerLevel level, Ships.Ship s) {
+        Villages.Village v = Villages.get(s.home);
+        Ledger.note(s.home, FUND + s.id, "100000");
+        for (int i = 0; i < 400 && s.state == Ships.State.YARD; i++) work(level, v, s, 100);
+    }
+
+    /** Tests: so many pieces now. */
+    public static int workForTests(ServerLevel level, Ships.Ship s, int n) {
+        return work(level, Villages.get(s.home), s, n);
+    }
+
+    /** Tests: the steps she has in all. */
+    public static int stepsForTests(Ships.Ship s) {
+        return steps(s).size();
+    }
+}

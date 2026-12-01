@@ -190,5 +190,9 @@ public final class BaseWorth {
         "mc_assistant:trebuchet 6.0 C", "mc_assistant:mangonel 3.5 C", "mc_assistant:ballista 5.0 C", "mc_assistant:cannon 10.0 C",
         "mc_assistant:battering_ram 3.5 C", "mc_assistant:siege_stone 0.1 C", "mc_assistant:ballista_bolt 0.2 C",
         "mc_assistant:cannonball 1.6 C", "mc_assistant:fire_pot 0.8 C",
+        // [harbour] The ship's wheel: planks, sticks and a gold nugget for its hub; a furled sail its wool and spar; the anchor five
+        // bars of iron; the masthead its log and planks; the crane its timber, iron and stone; the lens its gold and glass.
+        "mc_assistant:ship_wheel 1.4 C", "mc_assistant:furled_sail 1.0 C", "mc_assistant:anchor 8.0 C", "mc_assistant:masthead 1.0 C",
+        "mc_assistant:cargo_crane 6.0 C", "mc_assistant:harbour_lamp 14.0 C",
     };
 }

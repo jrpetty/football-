@@ -96,6 +96,7 @@ public final class PlayerLife {
         PAGES.put("offer", new OfferPage());                                // [wpb] an offer for a business, answered by its owners
         PAGES.put("core", new CorePage());                                  // [wpb] a Business Core's public face
         Detective.pages(PAGES);                                             // [detective] the crimes, an accusation, a body
+        PAGES.put("harbour", new HarbourPage());                            // [harbour] the port, the ships, passages, shares, the yard
     }
 
     /** [wpa] Is there a page called this (another package's, not yet merged)? */

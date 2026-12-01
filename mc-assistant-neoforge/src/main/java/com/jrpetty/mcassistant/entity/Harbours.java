@@ -758,6 +758,7 @@ public final class Harbours {
         }
         keepLight(level, v);
         ShipCalls.townTick(level, v, s);
+        Port.tick(level, v, s);                                                  // [harbour] the quay, the wharves, the yard
     }
 
     static long parse(@Nullable String s) {
@@ -818,6 +819,8 @@ public final class Harbours {
         if (m != null) out.add("L|Harbourmaster: " + m.displayNameCap() + " (" + m.stationTask().label + ").");
         out.addAll(PierFleet.lines(level, v));                                   // [realm-polish] the fishing fleet at the pier
         out.addAll(ShipCalls.lines(level, v, s));
+        out.addAll(Port.lines(level, v));                                        // [harbour] the port's tier, its works
+        out.addAll(Ships.lines(level, v));                                       // [harbour] the ships in port, at sea, the routes
         return out;
     }
 
