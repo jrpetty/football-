@@ -52,7 +52,7 @@ public final class ChunkLoad {
         ResourceLocation.fromNamespaceAndPath(McAssistantMod.MODID, "stations"), ChunkLoad::reloaded);
 
     /** [scale] The tickets the world came back with (saved forced, from before a restart), till the first tick puts
-     *  them in FORCED: the world opens before the session's reset, which would otherwise forget them. Kept so a town
+     *  them in FORCED (they come back while the levels load, before the session's books are open to them). Kept so a town
      *  that sleeps after a restart lets go of the chunks it forced in the last session too (TownLod). */
     private static final List<Key> RELOADED = new ArrayList<>();
 

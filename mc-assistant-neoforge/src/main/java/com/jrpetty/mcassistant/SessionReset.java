@@ -5,7 +5,7 @@ import com.jrpetty.mcassistant.entity.Requests;
 import com.jrpetty.mcassistant.entity.Town;
 import com.jrpetty.mcassistant.entity.Villages;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
 /**
@@ -17,7 +17,13 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
  * spawner placed near the same coordinates joined the OLD village, never made a
  * founding chest, and waited on a clock that belonged to a different world.
  *
- * <p>So the register is wiped when a world closes and again when one starts.
+ * <p>So the register is wiped when a world closes and again when one starts — <em>before</em> it loads. The server
+ * fires ServerAboutToStart, then loads its levels (the spawn chunks brought up and waited on, the chunks held by a
+ * ticket put back), and only then ServerStarting. A chunk's entities are read on the entity-deserializer worker as
+ * soon as its file is in, so the folk of a town in the spawn chunks (or in chunks it held) had already put their town
+ * back on the register before ServerStarting; a wipe there took the town off again, and with its chunks never
+ * unloading, nobody put it back: "No village within reach" in a town full of its own folk. Wiped at
+ * ServerAboutToStart, nothing of the new world has been read yet.
  */
 public final class SessionReset {
 
@@ -37,8 +43,8 @@ public final class SessionReset {
     }
 
     @SubscribeEvent
-    public static void onServerStarting(ServerStartingEvent event) {
-        session();
+    public static void onServerAboutToStart(ServerAboutToStartEvent event) {
+        session();                                          // before a single chunk or folk of the world is read
         com.jrpetty.mcassistant.entity.Prices.reset();      // this world's recipes, priced afresh
     }
 
