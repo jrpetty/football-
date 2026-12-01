@@ -492,8 +492,9 @@ public final class WarBannerScreen extends Screen {
             if (ry > y + h - 40) break;
             g.drawString(font, f[0], rx, ry, UiStyle.TEXT, false);
             List<net.minecraft.util.FormattedCharSequence> wrap = font.split(Component.literal(f[1].isEmpty() ? "—" : f[1]), colW - 70);
-            for (int k = 0; k < Math.min(2, wrap.size()); k++) g.drawString(font, wrap.get(k), rx + 66, ry + k * 10, UiStyle.TEXT_MUTED, false);
-            ry += Math.min(2, Math.max(1, wrap.size())) * 10 + 2;
+            int most = f[0].equals("Terms") ? 4 : 2;                           // a treaty's clauses run long
+            for (int k = 0; k < Math.min(most, wrap.size()); k++) g.drawString(font, wrap.get(k), rx + 66, ry + k * 10, UiStyle.TEXT_MUTED, false);
+            ry += Math.min(most, Math.max(1, wrap.size())) * 10 + 2;
         }
         UiStyle.heading(g, font, "Battles", rx, ry, colW);
         ry += 12;
