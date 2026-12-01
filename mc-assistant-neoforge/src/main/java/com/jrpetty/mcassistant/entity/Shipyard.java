@@ -105,6 +105,15 @@ public final class Shipyard {
         s.berth = 9;
         Ledger.note(town, FUND + s.id, Integer.toString(kind.coins / 2));
         long day = level.getDayTime() / 24000L;
+        if (buyer != null) {
+            // Her owner's business: her books opened with her price as the capital he put in (ShipBooks).
+            Business b = ShipBooks.book(level, s);
+            if (b != null) {
+                b.today(Businesses.today(level)).capital += kind.coins * 100L;
+                b.allTime.capital += kind.coins * 100L;
+                PlayerFinance.book(buyer, town, -kind.coins, PlayerFinance.Cat.INVESTED, "a " + kind.label + " commissioned at the yard");
+            }
+        }
         Villages.tell(town, day, "the keel of " + s.title() + " was laid on the slip" + (buyer == null ? "" : ", for " + buyer.getName().getString()));
         Ships.log(s, day, "her keel laid");
         LOG.info("[MCA-HARBOUR] {}: {} ordered ({}) at {}", Villages.name(town), s.name, kind, s.origin.toShortString());

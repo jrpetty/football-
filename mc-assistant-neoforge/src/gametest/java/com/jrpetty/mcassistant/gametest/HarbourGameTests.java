@@ -70,6 +70,15 @@ import java.util.UUID;
  *     and no water flows anywhere about the berth.</li>
  * <li><b>hb10</b>: the yard: a cutter ordered goes up on the slip keel first, then her frames, then her planking; finished, she
  *     is launched and brought round to a berth.</li>
+ * <li><b>hb11</b>: walking her decks under way (DeckWalk), at any heading: standing still she holds him, he walks her deck,
+ *     her bulwark keeps him aboard, he goes down the companion to her lower deck and up again, never through a deck; the
+ *     server refuses a place inside her planks.</li>
+ * <li><b>hb12</b>: a passage sailed with a player aboard: a brig out of one port for another round an island, in the world
+ *     (her course laid off round the land), her hold kept dry while he is aboard and the sea given back, nobody blinking,
+ *     made fast at the other port with him on her deck.</li>
+ * <li><b>hb13</b>: a player's own ship is his business: her books open, her freight her takings, her wages and keep her
+ *     costs, on the town's books.</li>
+ * <li><b>hb14</b>: signed on as a deckhand: the shift on the jobs board, jobs about her deck done by hand, counted and paid.</li>
  * </ul>
  * Band x 15,600,000 to 15,699,999, z 90,000; a batch each.
  */
@@ -180,19 +189,23 @@ public class HarbourGameTests {
      * laid; then its port built to this tier (none: only the pier).
      */
     private static UUID harbourTown(GameTestHelper helper, int x, int folk, Port.Tier tier) {
+        return harbourTownAt(helper, x, Z, folk, tier);
+    }
+
+    private static UUID harbourTownAt(GameTestHelper helper, int x, int z, int folk, Port.Tier tier) {
         ServerLevel level = helper.getLevel();
-        Kit.hold(level, x + 50, Z, 120);
-        Kit.prepare(level, x + 50, Z, 120);
-        int y = Kit.surface(level, x, Z).getY() + 12;                      // well over the test world's floor: a keel goes down five
-        flat(level, x - 30, x + 29, Z - 80, Z + 80, y);
-        sea(level, x + 30, x + 160, Z - 80, Z + 80, y);
-        List<VillageFolkEntity> f = town(helper, x - 8, Z, y, folk);
+        Kit.hold(level, x + 50, z, 120);
+        Kit.prepare(level, x + 50, z, 120);
+        int y = Kit.surface(level, x, z).getY() + 12;                      // well over the test world's floor: a keel goes down five
+        flat(level, x - 30, x + 29, z - 80, z + 80, y);
+        sea(level, x + 30, x + 160, z - 80, z + 80, y);
+        List<VillageFolkEntity> f = town(helper, x - 8, z, y, folk);
         UUID id = f.get(0).ownerId();
         Villages.ageForTests(id, Villages.Age.IRON);
         Villages.Village v = Villages.get(id);
         helper.assertTrue(Harbours.surveyForTests(level, v) != null, "a shore found: " + Ledger.note(id, "tw.shore"));
         Harbours.officeForTests(level, v);
-        chestAt(level, new BlockPos(x - 14, y, Z + 8), new ItemStack(Items.STONE_BRICKS, 64), new ItemStack(Items.STONE_BRICKS, 64),
+        chestAt(level, new BlockPos(x - 14, y, z + 8), new ItemStack(Items.STONE_BRICKS, 64), new ItemStack(Items.STONE_BRICKS, 64),
             new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.TORCH, 8));
         for (int i = 0; i < 20 && !Harbours.pierDone(id); i++) Harbours.layPierForTests(level, v, 40);
         helper.assertTrue(Harbours.pierDone(id), "the pier laid");
@@ -354,6 +367,7 @@ public class HarbourGameTests {
                 helper.assertTrue(Math.abs(y0 - foot.getY()) < 0.2 && you.onGround(), deck + ": standing on her planks at " + foot.getY() + ": " + y0);
                 // Walk a few steps along her (forward or aft, whichever way is open).
                 Vec3 along = Vec3.atLowerCornerOf(Ships.place(s, at[0] + 1, at[1], at[2]).subtract(foot)).scale(0.25);
+                if (deck.equals("hold")) along = along.reverse();                // aft, away from the foot of her hold stair (up which he would walk)
                 Vec3 start = you.position();
                 for (int i = 0; i < 8; i++) {
                     you.move(MoverType.SELF, along);
@@ -708,6 +722,211 @@ public class HarbourGameTests {
             Ships.tickForTests(level);
             helper.assertTrue(s.state == Ships.State.MOORED && s.berth == 0, "brought round to her berth: " + s.state + " " + s.berth);
             helper.assertTrue(ShipPlace.standing(level, p, s.origin, s.bow) == p.solid(), "whole at her berth");
+            done();
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ hb11: walking her decks under way
+
+    /** Steer a walker toward (u, w) in her frame for so many ticks (her heading as given): where he ends. */
+    private static com.jrpetty.mcassistant.entity.DeckWalk.Walk walkTo(com.jrpetty.mcassistant.entity.DeckWalk.Hull h,
+                                                                         com.jrpetty.mcassistant.entity.DeckWalk.Walk w, double u, double ww,
+                                                                         float heading, int ticks, double[] lowest) {
+        for (int i = 0; i < ticks; i++) {
+            double du = u - w.u(), dw = ww - w.w();
+            if (du * du + dw * dw < 0.04) break;
+            // Her frame to the world's, then the yaw that faces it (yaw 0 faces south, -90 east).
+            double hr = Math.toRadians(heading);
+            double wx = du * Math.cos(hr) - dw * Math.sin(hr), wz = du * Math.sin(hr) + dw * Math.cos(hr);
+            float yaw = (float) Math.toDegrees(Math.atan2(-wx, wz));
+            w = com.jrpetty.mcassistant.entity.DeckWalk.step(h, w, 0F, 1F, false, false, false, yaw, heading, 0.1);
+            lowest[0] = Math.min(lowest[0], w.v());
+        }
+        return w;
+    }
+
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "hb11_deckwalk")
+    public static void hb11_deckwalk(GameTestHelper helper) {
+        com.jrpetty.mcassistant.entity.DeckWalk.Hull h = com.jrpetty.mcassistant.entity.DeckWalk.hull(ShipClass.MERCHANTMAN);
+        ShipDesign.Plan p = ShipDesign.of(ShipClass.MERCHANTMAN, net.minecraft.world.item.DyeColor.WHITE);
+        float heading = 37F;                                                    // any heading: her frame is her own
+        com.jrpetty.mcassistant.entity.DeckWalk.Walk w = com.jrpetty.mcassistant.entity.DeckWalk.Walk.standing(h.deck());
+        double deckY = p.mainDeck + 1;
+        // Standing still: stays on her deck.
+        for (int i = 0; i < 40; i++) w = com.jrpetty.mcassistant.entity.DeckWalk.step(h, w, 0F, 0F, false, false, false, 0F, heading, 0.1);
+        helper.assertTrue(w.onGround() && Math.abs(w.v() - deckY) < 0.01, "stands on her main deck: " + w);
+        // Forward along her deck (to starboard of her masts and hatch).
+        double[] low = { 99 };
+        w = walkTo(h, w, w.u(), 2, heading, 40, low);
+        double u0 = w.u();
+        w = walkTo(h, w, u0 + 6, 2, heading, 80, low);
+        helper.assertTrue(w.u() > u0 + 5 && Math.abs(w.v() - deckY) < 0.01 && low[0] > deckY - 0.01, "walked forward along her deck: " + w + " lowest " + low[0]);
+        // Over the side: her bulwark stops him.
+        com.jrpetty.mcassistant.entity.DeckWalk.Walk side = walkTo(h, w, w.u(), 30, heading, 120, low);
+        Kit.log("hb11 at the rail: " + side);
+        helper.assertTrue(side.w() < p.maxB + 0.5 && Math.abs(side.v() - deckY) < 0.6, "kept aboard by her bulwark: " + side);
+        // Below by the companion stairs: down to the lower deck.
+        int[] lower = p.stands.get("lower");
+        helper.assertTrue(lower != null, "she has a lower deck");
+        low[0] = 99;
+        w = walkTo(h, w, 21, -2, heading, 120, low);
+        w = walkTo(h, w, 15, -2, heading, 160, low);
+        Kit.log("hb11 below: " + w + " (lower deck stands at " + (p.lowerDeck + 1) + ")");
+        helper.assertTrue(Math.abs(w.v() - (p.lowerDeck + 1)) < 0.01 && w.onGround(), "down the companion to her lower deck: " + w);
+        helper.assertTrue(low[0] > p.lowerDeck + 0.99, "never through a deck: lowest " + low[0]);
+        // And up again.
+        w = walkTo(h, w, 21, -2, heading, 200, low);
+        helper.assertTrue(Math.abs(w.v() - deckY) < 0.01, "up the companion to her main deck again: " + w);
+        // The server's check: a place in her planking is refused, her deck is not.
+        helper.assertTrue(!com.jrpetty.mcassistant.entity.DeckWalk.clear(h, new Vec3(h.deck().x, p.mainDeck + 0.2, 0)), "inside her deck's planks is no place to stand");
+        helper.assertTrue(com.jrpetty.mcassistant.entity.DeckWalk.clear(h, h.deck()), "her deck is");
+        helper.succeed();
+    }
+
+    // ============================================================ hb12: a passage sailed with a player aboard
+
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "hb12_passage")
+    public static void hb12_passage(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15692000, z2 = Z + 240;
+        fresh(helper, DAY + 2000);
+        UUID a = harbourTownAt(helper, x, Z, 12, Port.Tier.QUAY);
+        UUID b = harbourTownAt(helper, x, z2, 12, Port.Tier.QUAY);
+        sea(level, x + 30, x + 160, Z + 81, z2 - 81, Harbours.shore(a).surface() + 1);   // the two ports' water joined
+        // An island in the way: the course goes round it.
+        flat(level, x + 60, x + 150, Z + 100, Z + 140, Harbours.shore(a).surface() + 1);
+        // The chart: the joined water (and the open sea she stands out into, past the test's own), the island not.
+        com.jrpetty.mcassistant.entity.SeaRoute.SOUNDER_FOR_TESTS = (xx, zz) -> xx >= x + 34 && xx <= x + 300 && zz >= Z - 76 && zz <= z2 + 76
+            && !(xx >= x + 56 && xx <= x + 154 && zz >= Z + 96 && zz <= Z + 144);
+        Kit.hold(level, x + 200, Z + 120, 220);
+        Kit.prepare(level, x + 200, Z + 120, 220);
+        HarbourConfig.passageScaleForTests(6.0);
+        Ships.Ship[] ship = new Ships.Ship[1];
+        ServerPlayer[] you = new ServerPlayer[1];
+        double[] last = new double[3];
+        double[] worst = { 0 };
+        int[] seen = new int[3];
+        helper.runAtTickTime(10, () -> {
+            HarbourConfig.movementForTests(true);
+            Ships.Ship s = Ships.mooredForTests(level, a, ShipClass.BRIG, 0);
+            helper.assertTrue(s != null, "a brig");
+            ship[0] = s;
+            int[] d = s.plan().stands.get("deck");
+            BlockPos foot = Ships.place(s, d[0], d[1], d[2]);
+            you[0] = BlinkGameTests.watcher(helper, level, foot.getX() + 0.5, foot.getY(), foot.getZ() + 0.5);
+            s.dest = b;
+            s.departAt = level.getGameTime();
+            for (int i = 0; i < 40 && s.state == Ships.State.MOORED; i++) Ships.tickForTests(level);
+            for (int i = 0; i < 40 && s.state == Ships.State.CASTING_OFF; i++) Ships.tickForTests(level);
+            helper.assertTrue(s.state == Ships.State.OUTBOUND && you[0].getVehicle() instanceof ShipEntity, "under way with the player aboard: " + s.state);
+            last[0] = you[0].getX();
+            last[1] = you[0].getY();
+            last[2] = you[0].getZ();
+        });
+        helper.onEachTick(() -> {
+            if (you[0] == null || ship[0] == null) return;
+            Ships.Ship s = ship[0];
+            double step = Math.sqrt(you[0].distanceToSqr(last[0], last[1], last[2]));
+            if (step > worst[0]) {
+                worst[0] = step;
+                Kit.log("hb12 the player's biggest step yet: " + step + " at tick " + level.getGameTime() + ", " + s.state + ", riding " + you[0].getVehicle());
+            }
+            last[0] = you[0].getX();
+            last[1] = you[0].getY();
+            last[2] = you[0].getZ();
+            if (!s.bilge.isEmpty()) seen[0]++;
+            if (s.state == Ships.State.OUTBOUND && level.getEntity(s.entity) instanceof ShipEntity e && Math.abs(e.getZ() - (Z + 120)) < 40) seen[1]++;
+            if (s.state == Ships.State.MOORED && b.equals(s.port) && seen[2] == 0) {
+                seen[2] = (int) level.getGameTime();
+                Kit.log("hb12 made fast at the other port at tick " + seen[2] + "; worst step " + worst[0] + "; bilge kept " + seen[0] + " ticks; passing the island "
+                    + seen[1] + " ticks; the player at " + you[0].position() + " riding " + you[0].getVehicle());
+                helper.assertTrue(worst[0] < 2.5, "nobody blinked: the most the player moved in a tick was " + worst[0]);
+                helper.assertTrue(seen[0] > 100, "her hold kept dry under way with a player aboard: " + seen[0]);
+                helper.assertTrue(seen[1] > 20, "she sailed past the island in the world: " + seen[1]);
+                helper.assertTrue(s.bilge.isEmpty(), "the sea given back: " + s.bilge.size());
+                helper.assertTrue(you[0].getVehicle() == null && you[0].getY() > s.origin.getY(), "the player standing on her deck at her new berth: " + you[0].position());
+                BlockPos leak = ShipPlace.leak(level, s.plan(), s.origin, s.bow, s.surface);
+                helper.assertTrue(leak == null, "her hold dry at her berth: " + leak);
+                Blink.unwatchForTests(you[0]);
+                com.jrpetty.mcassistant.entity.SeaRoute.SOUNDER_FOR_TESTS = null;
+                HarbourConfig.passageScaleForTests(null);
+                done();
+                helper.succeed();
+            }
+        });
+    }
+
+    // ============================================================ hb13: a player's own ship is his business
+
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "hb13_books")
+    public static void hb13_books(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15695000;
+        fresh(helper, DAY + 2000);
+        UUID id = harbourTown(helper, x, 12, Port.Tier.QUAY);
+        helper.runAtTickTime(10, () -> {
+            ServerPlayer you = helper.makeMockServerPlayerInLevel();
+            Ships.Ship s = Ships.mooredForTests(level, id, ShipClass.BRIG, 0);
+            helper.assertTrue(s != null, "a brig");
+            s.owner = you.getUUID();
+            s.ownerName = you.getName().getString();
+            com.jrpetty.mcassistant.entity.Business book = com.jrpetty.mcassistant.entity.ShipBooks.book(level, s);
+            helper.assertTrue(book != null && book.type == com.jrpetty.mcassistant.entity.Business.Type.SHIP && book.ownedBy(you.getUUID()), "her books open as his business");
+            long till0 = book.till;
+            com.jrpetty.mcassistant.entity.ShipBooks.earnForTests(level, s, 30);
+            helper.assertTrue(book.till - till0 == 3000 && book.allTime.revenue >= 3000, "her freight is her takings: till " + (book.till - till0) + ", revenue " + book.allTime.revenue);
+            helper.assertTrue(com.jrpetty.mcassistant.entity.ShipShares.owed(level, you.getUUID()) == 0, "not paid aside at the Harbour page: it is the business's");
+            s.port = s.home;
+            com.jrpetty.mcassistant.entity.ShipBooks.arrivedForTests(level, s);
+            Kit.log("hb13 books: " + com.jrpetty.mcassistant.entity.ShipBooks.words(level, s) + "; wages " + book.allTime.wages + ", other " + book.allTime.other);
+            helper.assertTrue(book.allTime.wages >= ShipClass.BRIG.crew * 2 * 100L, "her company's wages out of her books: " + book.allTime.wages);
+            helper.assertTrue(book.allTime.other >= ShipClass.BRIG.upkeep() * 100L, "her keep out of her books: " + book.allTime.other);
+            helper.assertTrue(com.jrpetty.mcassistant.entity.Businesses.of(id, book.id) == book, "on the town's books' Businesses page");
+            done();
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ hb14: signed on as a deckhand
+
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "hb14_deckhand")
+    public static void hb14_deckhand(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15698000;
+        fresh(helper, DAY + 2000);
+        UUID id = harbourTown(helper, x, 12, Port.Tier.QUAY);
+        helper.runAtTickTime(10, () -> {
+            com.jrpetty.mcassistant.village.Ledger.addCoins(id, 500);
+            Ships.Ship s = Ships.mooredForTests(level, id, ShipClass.BRIG, 0);
+            helper.assertTrue(s != null, "a brig at her berth");
+            int[] d = s.plan().stands.get("deck");
+            BlockPos foot = Ships.place(s, d[0], d[1], d[2]);
+            ServerPlayer you = helper.makeMockServerPlayerInLevel();
+            you.teleportTo(level, foot.getX() + 0.5, foot.getY(), foot.getZ() + 0.5, 0, 0);
+            Villages.Village v = Villages.get(id);
+            boolean offered = false;
+            for (com.jrpetty.mcassistant.entity.Shifts.Offer o : com.jrpetty.mcassistant.entity.Shifts.offers(level, v, you)) {
+                if (o.role() == com.jrpetty.mcassistant.entity.ShiftRole.DECK) offered = true;
+            }
+            helper.assertTrue(offered, "a deckhand's shift on the jobs board");
+            String took = com.jrpetty.mcassistant.entity.Shifts.take(you, id, "deck", false);
+            Kit.log("hb14 take: " + took);
+            helper.assertTrue(com.jrpetty.mcassistant.entity.Shifts.onShift(you), "signed on as a hand: " + took);
+            int jobs = 0;
+            for (int i = 0; i < 3; i++) {
+                com.jrpetty.mcassistant.entity.Shifts.secondForTests(level, you);
+                BlockPos at = com.jrpetty.mcassistant.entity.Shifts.targetForTests(you);
+                String what = com.jrpetty.mcassistant.entity.Shifts.taskForTests(you);
+                helper.assertTrue(at != null && what != null, "a job about her deck: " + what);
+                you.teleportTo(level, at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 0, 0);
+                helper.assertTrue(com.jrpetty.mcassistant.entity.Shifts.useForTests(level, you, at), "done by hand: " + what);
+                jobs++;
+            }
+            int[] st = com.jrpetty.mcassistant.entity.Shifts.stateForTests(you);
+            Kit.log("hb14 shift: " + java.util.Arrays.toString(st) + "; last " + com.jrpetty.mcassistant.entity.Shifts.lastForTests(you));
+            helper.assertTrue(st != null && st[0] >= jobs && st[1] > 0, "the jobs counted and paid: " + java.util.Arrays.toString(st));
+            com.jrpetty.mcassistant.entity.Shifts.endForTests(level, you);
             done();
             helper.succeed();
         });

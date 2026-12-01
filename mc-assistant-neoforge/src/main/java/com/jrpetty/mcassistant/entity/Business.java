@@ -64,6 +64,8 @@ public final class Business {
         RANCH("Ranch", Size.YARD, Keeping.OWN),
         HUNTING("Hunting", Size.YARD, Keeping.OWN),
         FOUNDRY("Foundry", Size.YARD, Keeping.OWN),
+        // [harbour] A player's own ship (ShipBooks): her freight and fares her takings, her company's wages and her keep her costs.
+        SHIP("Ship", Size.YARD, Keeping.OWN),
         // [econ-1b] A business a folk opened of its own (Enterprise): its kind (BusinessTypes) in the firm's record.
         ENTERPRISE("Firm", Size.SMALL, Keeping.OWN);
 

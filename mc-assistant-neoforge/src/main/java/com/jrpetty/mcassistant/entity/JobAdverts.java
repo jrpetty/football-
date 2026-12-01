@@ -434,6 +434,7 @@ public class JobAdverts implements PlayerLife.Page {
             case HEALER -> Items.GOLDEN_APPLE;
             case WAGON -> Items.OAK_PLANKS;
             case WATCH -> Items.IRON_SWORD;
+            case DECK -> Items.LEAD;                                  // [harbour] a coil of line
         };
         return new ItemStack(i);
     }

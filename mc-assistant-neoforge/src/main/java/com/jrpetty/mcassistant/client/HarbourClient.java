@@ -24,6 +24,11 @@ public final class HarbourClient {
     }
 
     @SubscribeEvent
+    public static void onClientSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
+        DeckWalkClient.install();
+    }
+
+    @SubscribeEvent
     public static void onParticles(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(HarbourItems.GULL.get(), GullParticle.Provider::new);
     }

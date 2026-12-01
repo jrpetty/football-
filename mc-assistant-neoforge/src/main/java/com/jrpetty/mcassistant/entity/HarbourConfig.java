@@ -13,6 +13,7 @@ public final class HarbourConfig {
     public static final ModConfigSpec SPEC;
     static final ModConfigSpec.BooleanValue MOVEMENT;
     static final ModConfigSpec.IntValue MAX_SHIPS, MAX_UNDER_SAIL, WRECK, INSURANCE;
+    static final ModConfigSpec.DoubleValue PASSAGE_SCALE;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -29,6 +30,9 @@ public final class HarbourConfig {
             .defineInRange("wreckChancePercent", 2, 0, 100);
         INSURANCE = b.comment("What insuring a ship's cargo costs a voyage, in the hundred of its worth.")
             .defineInRange("insurancePercent", 5, 0, 100);
+        PASSAGE_SCALE = b.comment("With a player aboard, a ship really sails her course to her port of call, the chunks along it loaded ahead of",
+                "her: this many times her ordinary speed (1 = her own pace; the passage can still be skipped from the Harbour page).")
+            .defineInRange("passageTimeScale", 3.0, 1.0, 8.0);
         b.pop();
         SPEC = b.build();
     }
@@ -53,6 +57,16 @@ public final class HarbourConfig {
     }
 
     public static int insurancePercent() { return read(INSURANCE, 5); }
+
+    private static volatile Double passageScaleForTests;
+
+    public static void passageScaleForTests(Double x) { passageScaleForTests = x; }
+
+    /** How many times her own speed a ship sails a passage with a player aboard. */
+    public static double passageScale() {
+        Double t = passageScaleForTests;
+        return t != null ? t : read(PASSAGE_SCALE, 3.0);
+    }
 
     private static <T> T read(ModConfigSpec.ConfigValue<T> v, T fallback) {
         try {

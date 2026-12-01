@@ -121,7 +121,15 @@ public enum ShiftRole {
         List.of("Collect the makings at the storehouse (right-click it): a small deposit is held for them.",
             "Make the batch at any crafting table, by the usual recipe.",
             "Bring what you made to the marked chest. The deposit comes back.",
-            "Pay is by the piece. Makings kept back are a mistake."));
+            "Pay is by the piece. Makings kept back are a mistake.")),
+    // [harbour] The deckhand: signed on as a hand aboard a ship of the town's at her berth, the jobs about her deck done
+    // by hand; sailing with her, the station the mate calls (DeckShifts).
+    DECK("deck", "Deckhand", "Bosun", "a ship's deck", 0.7, 500,
+        "a ship of the town's at her berth", Set.of(),
+        List.of("Report aboard the ship at her berth (the arrow takes you to her deck).",
+            "Do the marked job about her: coil down at a mast's foot, the hatch's battens, the wheel's lashing, an anchor at the cathead. Right-click it.",
+            "Sailing with her, go to the station the mate calls (the bow, the braces, the helm, the hatch) and stand by it.",
+            "Each job is paid when it is done; a quick hand earns stars."));
 
     public final String id, title, senior, place;
     /** The wage a task, in coin, before the town's pay level, the stars and the skill. */

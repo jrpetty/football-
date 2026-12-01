@@ -11,6 +11,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -226,6 +227,16 @@ public final class Voyages {
         return LETTING.contains(e.getUUID());
     }
 
+    /** Let this one off her (the ship's own doing: not refused as a rider's dismount). */
+    static void letOff(ShipEntity e, Entity rider) {
+        LETTING.add(e.getUUID());
+        try {
+            rider.stopRiding();
+        } finally {
+            LETTING.remove(e.getUUID());
+        }
+    }
+
     /** The books' round for a ship at sea: lost, held off, or come in. */
     static void atSea(ServerLevel level, Ships.Ship s) {
         long now = level.getGameTime();
@@ -326,10 +337,19 @@ public final class Voyages {
         if (ShipPlace.blocked(level, plan, s.origin, s.bow, s.surface) != null || ShipPlace.inTheWay(level, plan, s.origin, s.bow, e) != null) {
             return;                                                              // something in her way: she waits
         }
+        if (e.distanceToSqr(s.origin.getX() + 0.5, s.origin.getY(), s.origin.getZ() + 0.5) > 2.0 * 2.0) {
+            // Not quite alongside (a course that left her off her berth's line): brought up to it, never jumped there.
+            e.clearOrders();
+            e.order(ShipEntity.Leg.berth(s.origin.getX() + 0.5, s.origin.getZ() + 0.5, ShipEntity.degrees(s.bow), 0.07, 0F));
+            e.order(ShipEntity.Leg.swing(ShipEntity.degrees(s.bow), 1.0, 0F));
+            return;
+        }
         e.setPos(s.origin.getX() + 0.5, s.origin.getY(), s.origin.getZ() + 0.5);
+        e.setHeading(ShipEntity.degrees(s.bow));
+        Bilge.floodBack(e);                                                       // the sea back first: her own blocks keep it out of her hold now
         List<Entity> riders = new ArrayList<>(e.getPassengers());
         List<net.minecraft.world.phys.Vec3> at = new ArrayList<>();
-        for (Entity r : riders) at.add(r.position());
+        for (Entity r : riders) at.add(e.riderWorld(r));
         LETTING.add(e.getUUID());
         try {
             e.ejectPassengers();
@@ -373,9 +393,13 @@ public final class Voyages {
         }
         // Her company's wages for the passage (her owner's, or the town's), and her keep when she is home.
         if (s.home != null && s.kind != ShipClass.SMACK) {
-            int wages = s.kind.crew * 2 + (port.equals(s.home) ? s.kind.upkeep() : 0);
-            if (s.owner != null) ShipShares.owe(s.owner, -Math.min(wages, ShipShares.owed(level, s.owner)));
-            else Ledger.takeCoins(s.home, Math.min(wages, Ledger.coins(s.home)));
+            int wages = s.kind.crew * 2, keep = port.equals(s.home) ? s.kind.upkeep() : 0;
+            if (s.owner != null) {
+                ShipBooks.cost(level, s, "wages", wages);                       // her own books: her owner's business
+                ShipBooks.cost(level, s, "keep", keep);
+            } else {
+                Ledger.takeCoins(s.home, Math.min(wages + keep, Ledger.coins(s.home)));
+            }
         }
         int dues = port.equals(s.home) ? 0 : dues(s.kind);
         int worth = 0;
@@ -383,7 +407,8 @@ public final class Voyages {
         int customs = port.equals(s.home) ? 0 : worth * TaxBook.tollPercent(port) / 100;
         int paid = 0;
         if (dues + customs > 0 && s.home != null) {
-            paid = s.owner != null ? dues + customs : Ledger.takeCoins(s.home, dues + customs);
+            paid = s.owner != null ? ShipBooks.cost(level, s, "dues", dues) + ShipBooks.cost(level, s, "customs", customs)
+                : Ledger.takeCoins(s.home, dues + customs);
             Ledger.addCoins(port, paid);
         }
         if (s.kind != ShipClass.SMACK) {
@@ -452,6 +477,218 @@ public final class Voyages {
         s.cargo.add(b);
         // The catch is in her hold as she comes in.
         CompoundTagHelper.stow(level, s, List.of(a.stack.copy(), b.stack.copy()));
+    }
+
+    // ------------------------------------------------------------------ a passage sailed, with players aboard
+
+    /** A passage under way: where she is bound, her berth there, the berth's line, her course being worked out, her course. */
+    static final class Passage {
+        UUID dest;
+        int berth = -1;
+        BlockPos origin;
+        Direction bow;
+        int surface;
+        Vec3 off, far;
+        java.util.concurrent.CompletableFuture<List<Vec3>> plotting;
+        boolean sailing;
+        double length;
+        long started, lastTicket;
+        int waits;
+    }
+
+    private static final Map<UUID, Passage> PASSAGES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Chunks loaded ahead of a ship on passage (each ticket lapses by itself a while after she has passed). */
+    static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> AHEAD =
+        net.minecraft.server.level.TicketType.create("mc_assistant_ship", java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong), 400);
+
+    /** Her passage, if she is on one (tests, the Harbour page). */
+    @Nullable
+    static Passage passageOf(ShipEntity e) {
+        return PASSAGES.get(e.getUUID());
+    }
+
+    static void endPassage(ShipEntity e) {
+        PASSAGES.remove(e.getUUID());
+    }
+
+    /** Her speed on passage: her own, times the passage's time scale (HarbourConfig), a block a tick at most. */
+    static double passageSpeed(ShipClass k) {
+        return Math.min(1.0, k.speed * HarbourConfig.passageScale());
+    }
+
+    /**
+     * [Ships.underWay] Outbound with players aboard: once she has stood out, her course to her port of call is worked out
+     * (SeaRoute) and she sails it in the world at the passage's pace, the chunks ahead of her loaded; off the port she lines
+     * up on her berth and comes in as any ship does. No way by sea, and the passage passes in a blink as it used to.
+     */
+    static void passageTick(ServerLevel level, Ships.Ship s, ShipEntity e) {
+        Passage ps = PASSAGES.get(e.getUUID());
+        long now = level.getGameTime();
+        if (ps == null) {
+            if (!e.idle()) return;                                                // still standing out from her berth
+            UUID dest = s.dest == null ? s.home : s.dest;
+            ps = new Passage();
+            ps.dest = dest;
+            ps.started = now;
+            PASSAGES.put(e.getUUID(), ps);
+        }
+        if (!ps.sailing && ps.plotting == null) {
+            if (!lineUp(level, s, ps)) {
+                if (e.idle()) e.order(ShipEntity.Leg.hold(200, 1F));              // no berth free there yet: she stands off and on
+                if (++ps.waits > 30) {
+                    endPassage(e);
+                    passage(level, s, e);
+                }
+                return;
+            }
+            ps.started = now;
+            ShipDesign.Plan plan = s.plan();
+            ps.plotting = SeaRoute.plot(level, e.getX(), e.getZ(), ps.far.x, ps.far.z, ps.surface + plan.minY - 1, (int) e.getY());
+            e.clearOrders();
+            e.order(ShipEntity.Leg.ahead(80, s.kind.speed * 0.6, 1F));            // standing on while her course is laid off
+            return;
+        }
+        if (!ps.sailing) {
+            if (!ps.plotting.isDone()) {
+                if (e.idle()) e.order(ShipEntity.Leg.hold(100, 1F));
+                if (now - ps.started > 20 * 60) {                                 // a minute and no course: as it used to be
+                    endPassage(e);
+                    passage(level, s, e);
+                }
+                return;
+            }
+            List<Vec3> course;
+            try {
+                course = ps.plotting.getNow(List.of());
+            } catch (RuntimeException ex) {
+                course = List.of();
+            }
+            if (course.isEmpty()) {
+                LOG.info("[MCA-HARBOUR] {}: no way by sea to {}; the passage passes in a blink", s.name, Villages.name(ps.dest));
+                endPassage(e);
+                passage(level, s, e);
+                return;
+            }
+            double speed = passageSpeed(s.kind);
+            e.clearOrders();
+            e.setSail(1F);
+            double len = 0;
+            Vec3 at = e.position();
+            for (int i = 0; i < course.size(); i++) {
+                Vec3 w = course.get(i);
+                // The last leg in to the port's offing at a gentler pace: she comes up to her berth's line under command.
+                e.order(ShipEntity.Leg.to(w.x, w.z, i == course.size() - 1 ? Math.min(speed, s.kind.speed * 2) : speed, 2.5, 1F));
+                len += Math.sqrt(at.distanceToSqr(w.x, at.y, w.z));
+                at = new Vec3(w.x, at.y, w.z);
+            }
+            e.order(ShipEntity.Leg.to(ps.off.x, ps.off.z, s.kind.speed, 2.0, 1F));
+            len += Math.sqrt(at.distanceToSqr(ps.off.x, at.y, ps.off.z));
+            ps.length = len;
+            ps.sailing = true;
+            long secs = Math.round(len / speed / 20.0);
+            for (ServerPlayer p : Ships.playersAboard(e)) {
+                p.displayClientMessage(net.minecraft.network.chat.Component.literal(s.name + " is bound for " + Villages.name(ps.dest) + ", about "
+                    + (secs < 90 ? secs + " seconds" : (secs + 30) / 60 + " minutes") + " at sea. Walk her decks as she goes; or skip the passage on the Harbour page."), false);
+            }
+            LOG.info("[MCA-HARBOUR] {}: a passage with {} aboard to {}, {} legs, {} blocks", s.name, Ships.playersAboard(e).size(), Villages.name(ps.dest),
+                course.size() + 1, (int) len);
+            return;
+        }
+        // Under way: the ground ahead of her loaded, and off the port, in.
+        if (now - ps.lastTicket >= 20) {
+            ps.lastTicket = now;
+            double r = Math.toRadians(e.heading());
+            for (int d = 32; d <= 128; d += 32) {
+                net.minecraft.world.level.ChunkPos cp = new net.minecraft.world.level.ChunkPos(
+                    net.minecraft.core.BlockPos.containing(e.getX() + Math.cos(r) * d, e.getY(), e.getZ() + Math.sin(r) * d));
+                level.getChunkSource().addRegionTicket(AHEAD, cp, 3, cp);
+            }
+        }
+        if (!e.idle()) return;
+        arriveOff(level, s, e, ps);
+    }
+
+    /** Her berth at her port of call, and its line: where she lines up to come in, and the point out to sea she makes for first. */
+    static boolean lineUp(ServerLevel level, Ships.Ship s, Passage ps) {
+        int berth = freeBerth(level, ps.dest, s);
+        Harbours.Shore sh = Harbours.shore(ps.dest);
+        Port.Layout l = Port.layout(level, ps.dest);
+        if (berth < 0 || sh == null || l == null) return false;
+        Port.Berth b = null;
+        for (Port.Berth x : Port.berths(level, ps.dest)) if (x.index() == berth) b = x;
+        if (b == null) return false;
+        ps.berth = berth;
+        ps.origin = Port.originFor(sh, l, b, s.kind);
+        ps.bow = b.bow();
+        ps.surface = sh.surface;
+        Direction out = b.bow().getOpposite();
+        BlockPos off = ps.origin.relative(out, OFFING + 20), far = ps.origin.relative(out, OFFING + 60);
+        ps.off = new Vec3(off.getX() + 0.5, off.getY(), off.getZ() + 0.5);
+        ps.far = new Vec3(far.getX() + 0.5, far.getY(), far.getZ() + 0.5);
+        return true;
+    }
+
+    /** Off her port of call at the end of a passage: her berth taken (or she stands off and on for it), lined up, in. */
+    static void arriveOff(ServerLevel level, Ships.Ship s, ShipEntity e, Passage ps) {
+        if (freeBerth(level, ps.dest, s) != ps.berth && !lineUp(level, s, ps)) {
+            e.order(ShipEntity.Leg.hold(100, 0.4F));
+            return;
+        }
+        endPassage(e);
+        Harbours.Shore sh = Harbours.shore(ps.dest);
+        if (sh == null) {
+            passage(level, s, e);
+            return;
+        }
+        s.port = ps.dest;
+        s.berth = ps.berth;
+        s.origin = ps.origin;
+        s.bow = ps.bow;
+        s.surface = ps.surface;
+        s.state = Ships.State.INBOUND;
+        // Up her berth's line, steering for it (whatever her course left her a little off it), her canvas taken in for the
+        // last of it: she comes alongside exactly, and nobody aboard is jolted when she is made fast.
+        float bowH = ShipEntity.degrees(ps.bow);
+        Direction out = ps.bow.getOpposite();
+        BlockPos in16 = ps.origin.relative(out, 16);
+        e.clearOrders();
+        e.setSail(1F);
+        e.order(ShipEntity.Leg.berth(in16.getX() + 0.5, in16.getZ() + 0.5, bowH, s.kind.speed, 1F));
+        e.order(ShipEntity.Leg.berth(ps.origin.getX() + 0.5, ps.origin.getZ() + 0.5, bowH, 0.07, 0F));
+        e.order(ShipEntity.Leg.swing(bowH, 1.0, 0F));
+        e.order(ShipEntity.Leg.hold(20, 0F));
+        for (ServerPlayer p : Ships.playersAboard(e)) {
+            UUID booked = s.passengers.remove(p.getUUID());
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal((booked == null ? "" : "Your passage is over: ")
+                + Villages.name(ps.dest) + " off the bow; " + s.name + " is coming in to her berth."), false);
+        }
+        Ships.dirty();
+        LOG.info("[MCA-HARBOUR] {} off {} after her passage, coming in to berth {}", s.name, Villages.name(ps.dest), ps.berth);
+    }
+
+    /** [HarbourPage] Skip the rest of a passage: she is off her port of call in a blink. "" or why not. */
+    public static String skip(ServerLevel level, ServerPlayer p) {
+        if (!(p.getVehicle() instanceof ShipEntity e)) return "you are not aboard a ship under way";
+        Ships.Ship s = Ships.get(level, e.shipId());
+        if (s == null || s.state != Ships.State.OUTBOUND) return "she is not on a passage";
+        endPassage(e);
+        passage(level, s, e);
+        return "";
+    }
+
+    /** [HarbourPage] Her passage in a line for one aboard: bound where, how far still to go. Null if not on one. */
+    @Nullable
+    public static String passageWords(ServerLevel level, ServerPlayer p) {
+        if (!(p.getVehicle() instanceof ShipEntity e)) return null;
+        Ships.Ship s = Ships.get(level, e.shipId());
+        if (s == null || s.state != Ships.State.OUTBOUND) return null;
+        Passage ps = PASSAGES.get(e.getUUID());
+        UUID dest = s.dest == null ? s.home : s.dest;
+        if (ps == null || !ps.sailing) return s.name + " is standing out for " + Villages.name(dest) + ".";
+        double left = Math.sqrt(e.position().distanceToSqr(ps.off.x, e.getY(), ps.off.z));
+        long secs = Math.round(left / passageSpeed(s.kind) / 20.0);
+        return s.name + " is bound for " + Villages.name(dest) + ": about " + (int) left + " blocks to go, " + (secs < 90 ? secs + " seconds" : (secs + 30) / 60 + " minutes") + ".";
     }
 
     /**
@@ -549,7 +786,7 @@ public final class Voyages {
             if (s.state != Ships.State.MOORED || s.dest == null || !s.dest.equals(dest)) continue;
             int fare = fare(level, port, dest);
             if (!Civics.takeCoins(p, fare)) return "the fare is " + fare + " coin";
-            Ledger.addCoins(port, fare);
+            if (!ShipBooks.takings(level, s, "fares", fare)) Ledger.addCoins(port, fare);    // her owner's ship: the fare is her takings
             s.passengers.put(p.getUUID(), dest);
             Ships.dirty();
             return "";

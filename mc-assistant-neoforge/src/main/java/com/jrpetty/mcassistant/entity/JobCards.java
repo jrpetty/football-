@@ -52,6 +52,7 @@ public final class JobCards {
         MEASURES.put(ShiftRole.HEALER, new Measure("patient", "patients seen to", 1, 500, false, false, null, 0));
         MEASURES.put(ShiftRole.WAGON, new Measure("repair", "repairs to the wagon", 1, 600, false, true, null, 0));
         MEASURES.put(ShiftRole.WATCH, new Measure("post", "posts walked (and monsters seen off)", 1, 400, false, true, null, 0));
+        MEASURES.put(ShiftRole.DECK, new Measure("job", "jobs about the deck and stations stood", 1, 500, false, true, null, 0));   // [harbour]
     }
 
     /** A job's card. */
@@ -237,11 +238,11 @@ public final class JobCards {
                 "Back for the next lot." },
             "Nothing: the crane and the casks are the harbour's.", true, "The wharf and the warehouse.", "Outdoors, by the water, in all weather.",
             "The harbourmaster", "Hauling.", "Foreman docker", "Harbourmaster");
-        card("SAILOR", "Able seaman", ShiftRole.HAUL, "You stow and break out a ship's cargo, and keep her ropes and her decks.",
-            new String[]{ "Report aboard at her gangplank.", "Collect the lot from the warehouse.", "Stow it in her hold's marked chest.",
-                "Back for the next; she sails when the hold is stowed." },
-            "Nothing.", true, "Aboard a ship of the town's at her berth.", "On deck and below, in all weather; never aloft in a storm.",
-            "The ship's mate", "Hauling, and the sea.", "Bosun", "Ship's mate");
+        card("SAILOR", "Able seaman", ShiftRole.DECK, "You keep a ship's ropes, her hatch and her decks, at her berth and at sea.",
+            new String[]{ "Report aboard at her gangplank.", "Do the marked job about her deck: a mast's lines, the hatch, the wheel, an anchor.",
+                "At sea, go to the station the mate calls and stand by it.", "Paid by the job, out of the harbour's purse." },
+            "Nothing.", true, "Aboard a ship of the town's.", "On deck and below, in all weather; never aloft in a storm.",
+            "The ship's mate", "Seamanship.", "Bosun", "Ship's mate");
         card("SHIPS_MATE", "Ship's mate", ShiftRole.HAUL, "You see a ship's cargo in and out and her hands at their work, the captain's right hand.",
             new String[]{ "Report to the captain on the quarterdeck.", "Check each lot aboard against the manifest.", "Stow it where the card marks.",
                 "See the hatch covered before she sails." },

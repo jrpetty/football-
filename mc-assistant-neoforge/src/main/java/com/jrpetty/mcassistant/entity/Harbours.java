@@ -653,7 +653,7 @@ public final class Harbours {
     /** The beacon lit, a coal (or charcoal, or two logs) out of the stores; or, with nothing to burn, left dark. */
     static boolean light(ServerLevel level, Villages.Village v, BlockPos at, BlockState st, long day) {
         UUID id = v.id();
-        boolean fuel = TownWork.take(level, v, s -> s.is(Items.COAL) || s.is(Items.CHARCOAL), 1)
+        boolean fuel = TownWork.take(level, v, s -> s.is(Items.COAL) || s.is(Items.CHARCOAL), 1, false)   // not kept back for the smelters: a coal a night
             || TownWork.take(level, v, s -> s.is(ItemTags.LOGS_THAT_BURN), 2);
         if (!fuel) {
             if (day - parse(Ledger.note(id, DARK)) >= 3) {

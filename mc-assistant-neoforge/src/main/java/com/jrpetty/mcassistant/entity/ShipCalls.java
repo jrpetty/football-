@@ -923,6 +923,14 @@ public final class ShipCalls {
         return s == null || sh == null ? 0 : ShipHull.standing(level, sh, s.flag(), s.pos, s.bowIn);
     }
 
+    /** Tests: where the ship's gangplank is laid (the step from the pier's edge up to the gap in her bulwark), or null. */
+    @Nullable
+    public static BlockPos plankForTests(UUID village) {
+        Ship s = ship(village);
+        Harbours.Shore sh = Harbours.shore(village);
+        return s == null || sh == null ? null : ShipHull.plank(sh, s.pos, s.bowIn);
+    }
+
     /** Tests: the ship's purse, and the lots left in its hold. */
     public static int[] purseAndLotsForTests(UUID village) {
         Ship s = ship(village);

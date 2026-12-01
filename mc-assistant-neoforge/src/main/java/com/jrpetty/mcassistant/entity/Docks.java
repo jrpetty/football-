@@ -174,7 +174,8 @@ public final class Docks {
             toShares += part;
         }
         int rest = coin - toShares;
-        if (rest > 0 && s.owner != null) ShipShares.owe(s.owner, rest);
+        // Her owner's part is her takings, into her books (ShipBooks): drawn as a business's profit, taxed as one.
+        if (rest > 0 && s.owner != null && !ShipBooks.takings(level, s, "freight", rest)) ShipShares.owe(s.owner, rest);
     }
 
     /** A smack's catch landed into the fish market by one of her hands (FishMarket), else into the stores. */

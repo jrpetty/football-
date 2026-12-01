@@ -141,6 +141,8 @@ public final class Ships {
         /** The anchor's cable let down (blocks), and the step of casting off (0 nothing yet). */
         public int cable, castStep;
         public long launchedDay = -1;
+        /** The places the sea is kept out of her under way (Bilge), given back when she is done with them. */
+        public final java.util.Set<Long> bilge = new java.util.LinkedHashSet<>();
 
         public ShipDesign.Plan plan() {
             return ShipDesign.of(kind, colour);
@@ -198,6 +200,7 @@ public final class Ships {
             t.putBoolean("cruise", cruise);
             t.putInt("cable", cable);
             t.putLong("launched", launchedDay);
+            if (!bilge.isEmpty()) t.putLongArray("bilge", bilge.stream().mapToLong(Long::longValue).toArray());
             return t;
         }
 
@@ -243,6 +246,7 @@ public final class Ships {
             s.cruise = t.getBoolean("cruise");
             s.cable = t.getInt("cable");
             s.launchedDay = t.contains("launched") ? t.getLong("launched") : -1;
+            for (long b : t.getLongArray("bilge")) s.bilge.add(b);
             return s;
         }
     }
@@ -388,6 +392,7 @@ public final class Ships {
     }
 
     static void tick(ServerLevel level, Ship s) {
+        if (!s.bilge.isEmpty() && entity(level, s) == null) Bilge.floodBack(level, s);
         switch (s.state) {
             case YARD -> Shipyard.tick(level, s);
             case MOORED -> moored(level, s);
@@ -457,6 +462,7 @@ public final class Ships {
         if (Harbours.parse(Ledger.note(s.home, key)) == day) return;
         if (!TownWork.take(level, v, st -> st.is(net.minecraft.tags.ItemTags.PLANKS), 4)) return;
         Ledger.note(s.home, key, Long.toString(day));
+        if (s.owner != null) ShipBooks.cost(level, s, "repairs", 4);          // her owner's: the yard's planks and its hands, out of her books
         s.condition = Math.min(100, s.condition + 10);
         log(s, day, "caulked and planked in the yard: " + s.condition + "% sound");
         dirty();
@@ -684,13 +690,14 @@ public final class Ships {
         if (s.state == State.OUTBOUND) {
             boolean players = false;
             for (Entity r : e.getPassengers()) if (r instanceof ServerPlayer) players = true;
-            boolean away = e.idle() || !Blink.seenAt(level, e.getX(), e.getZ(), 32) && !players;
-            if (!away) return;
-            if (players && e.idle()) {
-                Voyages.passage(level, s, e);
+            if (players) {
+                Voyages.passageTick(level, s, e);                                // she really sails it, with them aboard
                 return;
             }
-            if (!players) {
+            Voyages.endPassage(e);
+            boolean away = e.idle() || !Blink.seenAt(level, e.getX(), e.getZ(), 32);
+            if (!away) return;
+            {
                 ShipCrew.discard(level, s);
                 e.ejectPassengers();
                 e.discard();
@@ -707,14 +714,39 @@ public final class Ships {
         Voyages.atSea(level, s);
     }
 
+    /**
+     * A player leaving the game while aboard a ship under way: put ashore at her port of call (by the pier's head), so he
+     * is not left at sea when he comes back; his passage counts as made.
+     */
+    @SubscribeEvent
+    public static void onLogout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent ev) {
+        if (!(ev.getEntity() instanceof ServerPlayer p) || !(p.getVehicle() instanceof ShipEntity e)) return;
+        ServerLevel level = p.serverLevel();
+        Ship s = get(level, e.shipId());
+        if (s == null) return;
+        UUID to = s.state == State.OUTBOUND ? (s.dest == null ? s.home : s.dest) : s.port;
+        Harbours.Shore sh = to == null ? null : Harbours.shore(to);
+        Voyages.letOff(e, p);
+        if (sh != null) {
+            BlockPos at = sh.onDeck(1, 0);
+            p.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, p.getYRot(), p.getXRot());
+        }
+        s.passengers.remove(p.getUUID());
+        dirty();
+        LOG.info("[MCA-HARBOUR] {} left the game aboard {}: put ashore at {}", p.getName().getString(), s.name, to == null ? "-" : Villages.name(to));
+    }
+
+    private static final Map<UUID, Integer> TOLD = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** No dismounting from a ship under way (a sneak tells you why); at her berth she is blocks, and you walk off. */
     @SubscribeEvent
     public static void onMount(EntityMountEvent e) {
         if (!e.isDismounting() || !(e.getEntityBeingMounted() instanceof ShipEntity ship) || e.getLevel().isClientSide) return;
         if (ship.isRemoved() || Voyages.letting(ship)) return;
         e.setCanceled(true);
-        if (e.getEntityMounting() instanceof ServerPlayer p) {
-            p.displayClientMessage(net.minecraft.network.chat.Component.literal(ship.shipName() + " is under way. You step ashore when she is made fast."), true);
+        if (e.getEntityMounting() instanceof ServerPlayer p && p.tickCount - TOLD.getOrDefault(p.getUUID(), -1000) > 100) {
+            TOLD.put(p.getUUID(), p.tickCount);
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal(ship.shipName() + " is under way: walk her decks, and step ashore when she is made fast."), true);
         }
     }
 

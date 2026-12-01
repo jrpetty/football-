@@ -292,8 +292,16 @@ public final class TownWork {
     /** Take so many of a thing out of the village's stores; all or nothing. [shops-homes] A maker at its work takes
      *  out of its own workshop chest first (WorkStock), and only the rest out of the stores. */
     static boolean take(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, int n) {
+        return take(level, v, what, n, true);
+    }
+
+    /**
+     * The same; {@code reserve} false for the one draw the smelters' coal is not kept back from: the lighthouse's coal of a
+     * night (a ship's safety before the smithy's work, and a single coal).
+     */
+    static boolean take(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, int n, boolean reserve) {
         if (TownLod.away(v.id())) return TownLod.take(v.id(), what, n);      // [scale] out of a sleeping town's kept stores
-        if (Fuel.drawsCoal(what) && Fuel.keptForSmelting(level, v.id())) return false;   // [growth24] the smelters' coal kept back
+        if (reserve && Fuel.drawsCoal(what) && Fuel.keptForSmelting(level, v.id())) return false;   // [growth24] the smelters' coal kept back
         List<ItemStack> own = WorkStock.takeOwn(what, n);
         int got = 0;
         for (ItemStack s : own) got += s.getCount();

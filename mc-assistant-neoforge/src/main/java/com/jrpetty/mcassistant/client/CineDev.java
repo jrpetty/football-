@@ -189,6 +189,9 @@ public final class CineDev {
                 }
                 case "size" -> mc.getWindow().setWindowed(Integer.parseInt(w[1]), Integer.parseInt(w[2]));
                 case "close" -> mc.setScreen(null);
+                case "deckwalk" -> {                                                // [harbour] walk a ship's deck under way, to her (u, w)
+                    if (w[1].equals("clear")) DeckWalkClient.clearRoute(); else DeckWalkClient.route(d(w[1]), d(w[2]));
+                }
                 case "persp" -> mc.options.setCameraType(net.minecraft.client.CameraType.valueOf(w[1].toUpperCase(Locale.ROOT)));   // [wpe] FIRST_PERSON, THIRD_PERSON_BACK, THIRD_PERSON_FRONT
                 case "page" -> LifeClient.open(w[1]);                               // a player page, as its button asks
                 case "lifeact" -> {                                                 // [wpa] a page's button: page action k=v...

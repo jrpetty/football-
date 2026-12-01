@@ -294,6 +294,41 @@ public final class ShipDesign {
         return CACHE.computeIfAbsent(c, k -> new HashMap<>()).computeIfAbsent(colour.getId(), k -> build(c, colour));
     }
 
+    private static final Map<Integer, Plan> VISITORS = new HashMap<>();
+
+    /**
+     * [trade-world] A merchant ship from over the sea, as she lies alongside a town's pier (ShipHull): a cutter in her
+     * land's colours, laid off as ours are, her gangway on her starboard side (the pier's side as she comes in bow first).
+     */
+    public static synchronized Plan visitor(DyeColor colour) {
+        return VISITORS.computeIfAbsent(colour.getId(), k -> mirrored(of(ShipClass.CUTTER, colour)));
+    }
+
+    /** Her plan mirrored side for side (starboard for port): every block, rope, place and fitting. */
+    static Plan mirrored(Plan p) {
+        Plan m = new Plan(p.kind);
+        for (Cell c : p.cells) m.cells.add(new Cell(c.a(), -c.b(), c.y(), c.state().mirror(net.minecraft.world.level.block.Mirror.LEFT_RIGHT), c.role()));
+        for (Map.Entry<Long, List<Rope>> e : p.ropes.entrySet()) {
+            int[] k = unpack(e.getKey());
+            List<Rope> rs = new ArrayList<>();
+            // A rope's ends are given from a block's corner (its least b): mirrored about the middle line, b -> 1 - b.
+            for (Rope r : e.getValue()) rs.add(new Rope(r.a0(), r.y0(), 1F - r.b0(), r.a1(), r.y1(), 1F - r.b1(), r.ratlines()));
+            m.ropes.put(pack(k[0], -k[1], k[2]), rs);
+        }
+        m.sails.addAll(p.sails);
+        for (int[] h : p.holds) m.holds.add(new int[]{ h[0], -h[1], h[2] });
+        m.captainsChest = p.captainsChest == null ? null : new int[]{ p.captainsChest[0], -p.captainsChest[1], p.captainsChest[2] };
+        m.wheel = new int[]{ p.wheel[0], -p.wheel[1], p.wheel[2] };
+        m.gangway = new int[]{ p.gangway[0], -p.gangway[1], p.gangway[2] };
+        m.hatch = new int[]{ p.hatch[0], -p.hatch[1], p.hatch[2] };
+        m.portAnchor = p.starboardAnchor == null ? null : new int[]{ p.starboardAnchor[0], -p.starboardAnchor[1], p.starboardAnchor[2] };
+        m.starboardAnchor = p.portAnchor == null ? null : new int[]{ p.portAnchor[0], -p.portAnchor[1], p.portAnchor[2] };
+        p.stands.forEach((k, v) -> m.stands.put(k, new int[]{ v[0], -v[1], v[2] }));
+        m.minA = p.minA; m.maxA = p.maxA; m.minB = -p.maxB; m.maxB = -p.minB; m.minY = p.minY; m.maxY = p.maxY;
+        m.mainDeck = p.mainDeck; m.bottom = p.bottom; m.lowerDeck = p.lowerDeck; m.half = p.half; m.canvas = p.canvas;
+        return m;
+    }
+
     static Plan build(ShipClass c, DyeColor colour) {
         Spec s = spec(c);
         Plan p = new Plan(c);
@@ -368,6 +403,8 @@ public final class ShipDesign {
                 put(m, a0 - i, b, s.main - i, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST), Role.FITTING);
                 if (i > 0) put(m, a0 - i, b, s.main, Blocks.AIR.defaultBlockState(), Role.AIR);
             }
+            // Headroom over the foot of the stair: one more opened in the deck above it, so a man walks down standing up.
+            if (s.main - n >= s.bottom) put(m, a0 - n, b, s.main, Blocks.AIR.defaultBlockState(), Role.AIR);
             for (int i = 1; i < n; i++) {
                 for (int y = s.main - i + 1; y < s.main; y++) put(m, a0 - i, b, y, Blocks.AIR.defaultBlockState(), Role.AIR);
             }
@@ -378,6 +415,7 @@ public final class ShipDesign {
                 put(m, a0 - i, b, s.lower - i, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST), Role.FITTING);
                 if (i > 0) put(m, a0 - i, b, s.lower, Blocks.AIR.defaultBlockState(), Role.AIR);
             }
+            put(m, a0 - n, b, s.lower, Blocks.AIR.defaultBlockState(), Role.AIR);            // headroom at the stair's foot
             p.stands.put("hold", new int[]{ a0 - n, b, s.bottom + 1 });
         }
         // The cargo hatch: a grating of trapdoors over a well down to the hold (and through the lower deck).

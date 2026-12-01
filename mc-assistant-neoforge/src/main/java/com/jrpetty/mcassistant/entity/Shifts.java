@@ -543,7 +543,8 @@ public final class Shifts {
         double reach = roams ? Villages.townReach(s.village) + ROAM : NEAR_POST;
         if (s.role == ShiftRole.MINE) reach = Math.max(reach, WorkShifts.mineReach(level, s));      // [wpb] the mine lies out past the town
         BlockPos from = roams ? v.centre() : s.post;
-        boolean away = p.level() != level || Math.sqrt(p.blockPosition().distSqr(from)) > reach && !(s.role == ShiftRole.SMELT && s.task != null);
+        boolean away = p.level() != level || Math.sqrt(p.blockPosition().distSqr(from)) > reach && !(s.role == ShiftRole.SMELT && s.task != null)
+            && !(s.role == ShiftRole.DECK && DeckShifts.aboard(level, p, s));   // [harbour] a hand sails with his ship
         if (away) {
             if (s.awaySince < 0) {
                 s.awaySince = now;
@@ -786,6 +787,13 @@ public final class Shifts {
     /** Tests: set the player's experience at a job. */
     public static void xpForTests(Player p, ShiftRole r, int xp) {
         skills(p).putInt(r.id, xp);
+    }
+
+    /** Tests: the current task's marked place, or null. */
+    @Nullable
+    public static BlockPos targetForTests(Player p) {
+        Shift s = ON.get(p.getUUID());
+        return s == null || s.task == null ? null : s.task.target;
     }
 
     /** Tests: the current task's text, or null. */

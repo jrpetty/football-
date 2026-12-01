@@ -52,7 +52,16 @@ public final class HarbourPage implements PlayerLife.Page {
     public LifePage build(ServerPlayer p, PlayerLife.Ctx c) {
         ServerLevel level = p.serverLevel();
         Villages.Village v = town(p, c);
-        LifePage page = new LifePage("harbour", "The Harbour", v == null ? "No town near" : Villages.name(v.id()), p.registryAccess());
+        String atSea = Voyages.passageWords(level, p);
+        LifePage page = new LifePage("harbour", "The Harbour", atSea != null ? "At sea" : v == null ? "No town near" : Villages.name(v.id()), p.registryAccess());
+        if (atSea != null) {
+            // Aboard a ship on passage: how far, and the way to be there now.
+            page.heading("At sea");
+            page.row(new ItemStack(Items.OAK_BOAT), "Your passage", atSea, "")
+                .button("Skip the passage", "skip", null, true, "").primary();
+            page.text("She sails her course in the world: walk her decks and go below as she goes. Skipped, she is off her port of call at once.", 2);
+            if (v == null) return page;
+        }
         if (v == null) {
             page.text("There is no town near enough here to have a harbour.", 3);
             return page;
@@ -159,7 +168,7 @@ public final class HarbourPage implements PlayerLife.Page {
                 .button("Book passage", "book", LifePage.args("ship", s.id.toString()), why.isEmpty(), why);
         }
         if (!any) page.text("No ship in port to sail in.", 2);
-        page.text("Be on her deck when she casts off: you sail with her, standing where you stand.", 2);
+        page.text("Be on her deck when she casts off: you sail with her to her port of call, and walk her decks as she goes.", 2);
         page.heading("Shares in the town's ships");
         boolean shares = false;
         for (Ships.Ship s : Ships.of(level, id)) {
@@ -171,6 +180,15 @@ public final class HarbourPage implements PlayerLife.Page {
                 ShipShares.sharePrice(s) + " coin").button("Buy a tenth", "share", LifePage.args("ship", s.id.toString()), why.isEmpty(), why);
         }
         if (!shares) page.text("The town has no ships of its own yet.", 2);
+        boolean own = false;
+        for (Ships.Ship s : Ships.all(level)) {
+            if (!p.getUUID().equals(s.owner) || s.state == Ships.State.WRECKED) continue;
+            if (!own) page.heading("Your own ships (your business)");
+            own = true;
+            String bk = ShipBooks.words(level, s);
+            page.row(new ItemStack(Items.OAK_BOAT), s.name + " · " + s.kind.title(), bk.isEmpty() ? "her books open at her first takings" : "her books: " + bk, "");
+        }
+        if (own) page.text("Her takings, wages and keep are in her books as a business of " + "the town's: draw her profit there (the Business Core, the town's books' Businesses page); the profits tax is the town's.", 2);
         int owed = ShipShares.owed(level, p.getUUID());
         page.row(new ItemStack(com.jrpetty.mcassistant.McAssistantMod.VILLAGE_COIN.get()), "Your earnings from the sea", owed + " coin waiting", "")
             .button("Draw them", "draw", null, owed > 0, "Nothing is owed you yet.");
@@ -200,6 +218,10 @@ public final class HarbourPage implements PlayerLife.Page {
     @Override
     public String act(ServerPlayer p, PlayerLife.Ctx c, String action, CompoundTag args) {
         ServerLevel level = p.serverLevel();
+        if (action.equals("skip")) {
+            String no = Voyages.skip(level, p);
+            return no.isEmpty() ? "The passage passes: her port of call is off the bow." : "!" + no + ".";
+        }
         Villages.Village v = town(p, c);
         if (v == null) return "!No town near.";
         UUID id = v.id();

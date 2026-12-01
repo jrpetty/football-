@@ -270,6 +270,8 @@ public class TradeWorldGameTests {
             clearOf(level, id, st -> st.is(Items.COAL) || st.is(Items.CHARCOAL) || st.is(net.minecraft.tags.ItemTags.LOGS));
             chestAt(level, new BlockPos(x - 3, y, Z - 7), new ItemStack(Items.COAL, 2));
             level.setDayTime(DAY + 11500);
+            // A hand there to light it at once (TownJobs' walk out to the works is its own test's business).
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
             Harbours.keepLightForTests(level, v);
             helper.assertTrue(level.getBlockState(beacon).getValue(CampfireBlock.LIT), "lit at dusk");
             helper.assertTrue(stock(level, id, st -> st.is(Items.COAL)) == 1, "with a coal from the stores");
@@ -280,6 +282,7 @@ public class TradeWorldGameTests {
             clearOf(level, id, st -> st.is(Items.COAL));
             level.setDayTime(DAY + 24000 + 11500);
             Harbours.keepLightForTests(level, v);
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
             helper.assertTrue(!level.getBlockState(beacon).getValue(CampfireBlock.LIT) && told(id, "stood dark"),
                 "nothing to burn: dark, and the chronicle says so: " + history(id));
             List<String> page = Harbours.lines(level, v);
@@ -315,8 +318,14 @@ public class TradeWorldGameTests {
             Kit.log("tw02 " + name + " in after " + steps + " steps: " + ShipCalls.stateForTests(id) + "; hull " + ShipCalls.hullForTests(level, v));
             helper.assertTrue(ShipCalls.stateForTests(id).startsWith("docked 3 drawn"), "alongside the pier: " + ShipCalls.stateForTests(id));
             helper.assertTrue(steps >= 40, "it came in a block at a time: " + steps);
-            BlockPos plank = Harbours.atForTests(s, 3 + 6, 2, 0);
-            helper.assertTrue(level.getBlockState(plank).is(Blocks.SPRUCE_PLANKS), "its gangplank down to the pier");
+            BlockPos plank = ShipCalls.plankForTests(id);
+            helper.assertTrue(plank != null && level.getBlockState(plank).is(Blocks.SPRUCE_STAIRS), "its gangplank down to the pier: " + (plank == null ? "none" : level.getBlockState(plank)));
+            // [harbour] Laid off as the towns' own ships are: her mast's head rigged.
+            int rigged = 0;
+            for (BlockPos q : BlockPos.betweenClosed(plank.offset(-24, 0, -24), plank.offset(24, 24, 24))) {
+                if (level.getBlockEntity(q) instanceof com.jrpetty.mcassistant.block.MastheadBlockEntity mh && mh.ropes().length > 0) rigged++;
+            }
+            helper.assertTrue(rigged > 0, "her masthead rigged");
             int[] pl = ShipCalls.purseAndLotsForTests(id);
             int dues = Integer.parseInt(Ledger.note(id, "tw.dues"));
             VillageFolkEntity m = Harbours.master(level, v);

@@ -175,6 +175,9 @@ public final class ShiftTasks {
             case MINE, FISH, CRAFT -> {
                 return WorkShifts.post(level, v, r, near);                               // [wpb]
             }
+            case DECK -> {
+                return DeckShifts.post(level, v);                                       // [harbour] a ship at her berth
+            }
             case HEALER -> {
                 // [roles-a] The infirmary, with somebody laid up who has not been seen to lately.
                 com.jrpetty.mcassistant.village.Ledger.Building ward = Infirmary.of(id);
@@ -225,6 +228,7 @@ public final class ShiftTasks {
             case BAKE -> HospitalityShifts.task(level, p, v, now);         // [roles-c]
             case WAGON -> Wheelwrights.shiftTask(level, p, s, v, now);    // [roles-e]
             case MINE, FISH, CRAFT -> WorkShifts.task(level, p, s, v, now);  // [wpb]
+            case DECK -> DeckShifts.task(level, p, s, v, now);              // [harbour]
         };
         if (t == null) s.noWork += 20;                                   // [wpb] nothing to do this second: not the worker's fault
         if (t != null) {
@@ -251,6 +255,7 @@ public final class ShiftTasks {
             case SHEAR -> "The flock's all shorn just now. Wait by the pen.";          // [roles-d]
             case BAKE -> "Nothing's short at the bakery just now. Wait by the ovens.";  // [roles-c]
             case MINE, FISH, CRAFT -> WorkShifts.idleWords(s);                          // [wpb]
+            case DECK -> "Nothing wanted about the deck just now. Stand by aboard.";    // [harbour]
         };
     }
 
@@ -687,6 +692,7 @@ public final class ShiftTasks {
             case BAKE -> HospitalityShifts.watch(level, p, s, t);                          // [roles-c] in the oven
             case WAGON -> Wheelwrights.shiftWatch(level, p, s, t);                         // [roles-e]
             case MINE, FISH, CRAFT -> WorkShifts.watch(level, p, s, t);                    // [wpb]
+            case DECK -> DeckShifts.watch(level, p, s, t);                                 // [harbour]
             case BUILD -> {
                 if (t.leg == 1) {
                     for (int i = t.marks.size() - 1; i >= 0; i--) {
@@ -731,6 +737,7 @@ public final class ShiftTasks {
             case COOK -> cookClick(level, p, s, t, at);
             case BAKE -> HospitalityShifts.use(level, p, s, t, at);                        // [roles-c] in, and out
             case MINE, FISH, CRAFT -> WorkShifts.use(level, p, s, t, at);                  // [wpb]
+            case DECK -> DeckShifts.use(level, p, s, t, at);                               // [harbour]
             case HAUL, SMELT, BUILD -> t.leg == 0 ? load(level, p, s, t, at) : t.to != null && near(at, t.to, 1) && s.role != ShiftRole.BUILD && unload(level, p, s, t);
             default -> false;
         };

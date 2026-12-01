@@ -18,9 +18,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * [trade-world] A merchant ship's hull, as blocks on the water: eleven long and five across, a keel below the waterline,
- * a deck at it, a rail of fence round the deck, a mast amidships with a square sail across the hull and its land's
- * colour at the masthead, barrels of cargo on deck and a lantern at the stern. It sails by being drawn a block further
+ * [trade-world] A merchant ship's hull, as blocks on the water. [harbour] She is laid off as the towns' own ships are
+ * (ShipDesign.visitor): a cutter in her land's colours, her planking, her deck and bulwarks, her mast, gaff and furled
+ * canvas, her standing rigging, her hold, her colours at the masthead, her gangway on the pier's side. It sails by being drawn a block further
  * along its lane at a time (only the blocks that change are set), and what it leaves behind is put back as it was:
  * water at and below the waterline, air above it. It is only ever drawn over open water and air (Harbours charted the
  * lane), and it waits rather than sail into anything else: ice, a boat, a swimmer, something a player built.
@@ -39,49 +39,6 @@ final class ShipHull {
     /** The gangplank's place across the lane: the gap of water between the pier's side and the hull's. */
     static final int PLANK_LAT = 2;
 
-    /** One block of the hull: along it from the bow (0..10), across it (-2..2, -2 the pier side), up from the waterline. */
-    record Cell(int a, int b, int y, BlockState state) {}
-
-    /** The hull's blocks, flying this flag. */
-    static List<Cell> template(Block flag) {
-        List<Cell> out = new ArrayList<>();
-        BlockState hull = Blocks.DARK_OAK_PLANKS.defaultBlockState(), deck = Blocks.SPRUCE_PLANKS.defaultBlockState();
-        BlockState rail = Blocks.DARK_OAK_FENCE.defaultBlockState();
-        // The keel, below the waterline.
-        for (int a = 1; a <= 9; a++) for (int b = -1; b <= 1; b++) out.add(new Cell(a, b, -1, hull));
-        // The hull's sides and the deck, at the waterline; the bow and the stern drawn in.
-        for (int a = 1; a <= 9; a++) for (int b = -2; b <= 2; b++) out.add(new Cell(a, b, 0, Math.abs(b) == 2 ? hull : deck));
-        for (int b = -1; b <= 1; b++) {
-            out.add(new Cell(0, b, 0, hull));
-            out.add(new Cell(10, b, 0, hull));
-        }
-        // The rail, with a gap on the pier side to step aboard by.
-        for (int a = 1; a <= 9; a++) {
-            out.add(new Cell(a, 2, 1, rail));
-            if (a != 6) out.add(new Cell(a, -2, 1, rail));
-        }
-        for (int b = -1; b <= 1; b++) {
-            out.add(new Cell(0, b, 1, rail));
-            out.add(new Cell(10, b, 1, rail));
-        }
-        // The stern lantern.
-        out.add(new Cell(10, 0, 2, Blocks.LANTERN.defaultBlockState()));
-        // The cargo on deck.
-        BlockState barrel = Blocks.BARREL.defaultBlockState();
-        out.add(new Cell(2, -1, 1, barrel));
-        out.add(new Cell(2, 1, 1, barrel));
-        out.add(new Cell(3, 1, 1, barrel));
-        out.add(new Cell(8, 1, 1, barrel));
-        // The mast, its yard, the sail across the hull and the land's colour at the top.
-        for (int y = 1; y <= 9; y++) out.add(new Cell(5, 0, y, rail));
-        for (int b : new int[]{ -2, -1, 1, 2 }) {
-            out.add(new Cell(5, b, 8, rail));
-            for (int y = 4; y <= 7; y++) out.add(new Cell(5, b, y, Blocks.WHITE_WOOL.defaultBlockState()));
-        }
-        out.add(new Cell(5, 0, 10, flag.defaultBlockState()));
-        return out;
-    }
-
     /** Where in the world a place on the lane is: k out, lat across, dy over the waterline. */
     static BlockPos at(Harbours.Shore s, int k, int lat, int dy) {
         Direction side = s.side();
@@ -89,26 +46,50 @@ final class ShipHull {
             s.water.getZ() + s.out.getStepZ() * k + side.getStepZ() * lat);
     }
 
+    /** [harbour] Her plan: the cutter of her land's colours (the flag's dye). */
+    static ShipDesign.Plan plan(Block flag) {
+        net.minecraft.resources.ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(flag);
+        net.minecraft.world.item.DyeColor colour = net.minecraft.world.item.DyeColor.WHITE;
+        for (net.minecraft.world.item.DyeColor d : net.minecraft.world.item.DyeColor.values()) if (id.getPath().equals(d.getName() + "_wool")) colour = d;
+        return ShipDesign.visitor(colour);
+    }
+
+    /** Her heading: bow to the shore coming in, to the sea going out. */
+    static Direction bow(Harbours.Shore s, boolean bowIn) {
+        return bowIn ? s.out.getOpposite() : s.out;
+    }
+
+    /** Her origin (her frame's 0, 0 at the waterline) with her shoreward end at {@code pos} down the lane's middle. */
+    static BlockPos origin(Harbours.Shore s, ShipDesign.Plan p, int pos, boolean bowIn) {
+        return at(s, bowIn ? pos + p.maxA : pos - p.minA, MIDDLE, 0);
+    }
+
+    /** How far down the lane her gangway is, her shoreward end at {@code pos}. */
+    private static int gangK(ShipDesign.Plan p, int pos, boolean bowIn) {
+        return bowIn ? pos + p.maxA - p.gangway[0] : pos + p.gangway[0] - p.minA;
+    }
+
     /** The hull's blocks where it lies: its shoreward end at {@code pos}, its bow to the shore (coming in) or the sea. */
     static Map<BlockPos, BlockState> cells(Harbours.Shore s, Block flag, int pos, boolean bowIn) {
         Map<BlockPos, BlockState> out = new LinkedHashMap<>();
-        for (Cell c : template(flag)) {
-            int k = bowIn ? pos + c.a() : pos + (LENGTH - 1) - c.a();
-            out.put(at(s, k, MIDDLE + c.b(), c.y()), c.state());
-        }
+        ShipDesign.Plan p = plan(flag);
+        Direction bow = bow(s, bowIn);
+        BlockPos o = origin(s, p, pos, bowIn);
+        net.minecraft.world.level.block.Rotation r = ShipPlace.rotation(bow);
+        for (ShipDesign.Cell c : p.cells) out.put(ShipPlace.at(o, bow, c.a(), c.b(), c.y()), c.state().rotate(r));
         return out;
     }
 
-    /** The gangplank, lying across the gap of water from the pier to the gap in the rail. */
+    /** The gangplank: a step from the pier's edge up to the gap in her bulwark. */
     static BlockPos plank(Harbours.Shore s, int pos, boolean bowIn) {
-        int k = bowIn ? pos + 6 : pos + (LENGTH - 1) - 6;
-        return at(s, k, PLANK_LAT, 0);
+        BlockPos p = at(s, gangK(plan(Blocks.WHITE_WOOL), pos, bowIn), PLANK_LAT, 0);
+        return new BlockPos(p.getX(), s.deck + 1, p.getZ());
     }
 
     /** Where somebody steps aboard from the pier: on the pier's edge by the gangplank. */
     static BlockPos gangway(Harbours.Shore s, int pos, boolean bowIn) {
-        int k = bowIn ? pos + 6 : pos + (LENGTH - 1) - 6;
-        return new BlockPos(at(s, k, 1, 0).getX(), s.deck + 1, at(s, k, 1, 0).getZ());
+        BlockPos p = at(s, gangK(plan(Blocks.WHITE_WOOL), pos, bowIn), 1, 0);
+        return new BlockPos(p.getX(), s.deck + 1, p.getZ());
     }
 
     /** What a place the hull has left goes back to: the sea at and under the waterline, the air above it. */
@@ -172,6 +153,9 @@ final class ShipHull {
             BlockState joined = Block.updateFromNeighbourShapes(now, level, e.getKey());
             if (joined != now) level.setBlock(e.getKey(), joined, Block.UPDATE_CLIENTS);
         }
+        // [harbour] Her standing rigging rove at her mastheads where she lies now.
+        ShipDesign.Plan plan = plan(flag);
+        ShipPlace.rig(level, plan, origin(s, plan, toPos, toBowIn), bow(s, toBowIn));
         return Move.DONE;
     }
 
@@ -211,8 +195,9 @@ final class ShipHull {
         BlockPos p = plank(s, pos, bowIn);
         if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return;
         BlockState now = level.getBlockState(p);
-        if (down && open(level, s, p)) level.setBlock(p, Blocks.SPRUCE_PLANKS.defaultBlockState(), FLAGS);
-        else if (!down && now.is(Blocks.SPRUCE_PLANKS)) level.setBlock(p, behind(s, p), FLAGS);
+        BlockState step = Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, s.side());
+        if (down && open(level, s, p)) level.setBlock(p, step, FLAGS);
+        else if (!down && (now.is(Blocks.SPRUCE_STAIRS) || now.is(Blocks.SPRUCE_PLANKS))) level.setBlock(p, behind(s, p), FLAGS);
     }
 
     /** How many of the hull's blocks stand where it lies (the tests: is it really there?). */

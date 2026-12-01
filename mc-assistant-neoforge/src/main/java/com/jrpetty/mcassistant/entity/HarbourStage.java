@@ -53,6 +53,7 @@ public final class HarbourStage {
     static String stage(ServerPlayer p, String scene) {
         ServerLevel level = p.serverLevel();
         if (scene.equals("build") || scene.equals("quay")) return build(level, p, scene.equals("build"));
+        if (scene.equals("sister")) return sister(level, p);
         if (STAGED == null) {
             Villages.Village v = Villages.nearest(level, p.blockPosition(), 400);
             if (v == null) return "no town near";
@@ -72,6 +73,22 @@ public final class HarbourStage {
                 big.state = Ships.State.CASTING_OFF;
                 Ships.dirty();
                 return "casting off " + big.name;
+            }
+            case "passage" -> {
+                // Bound for the sister port with whoever is on her deck: a passage sailed in the world.
+                Ships.Ship sh = big != null && big.state == Ships.State.MOORED ? big : brig;
+                if (sh == null || sh.state != Ships.State.MOORED) return "no ship moored";
+                UUID to = null;
+                for (UUID q : Voyages.partners(level, id)) { to = q; break; }
+                if (to == null) return "no other port within reach (stage a sister port first)";
+                HarbourConfig.movementForTests(true);
+                sh.dest = to;
+                sh.cruise = false;
+                sh.departAt = level.getGameTime();
+                sh.castStep = 1;
+                sh.state = Ships.State.CASTING_OFF;
+                Ships.dirty();
+                return "casting off " + sh.name + " for " + Villages.name(to);
             }
             case "in" -> {
                 if (brig == null) return "no brig";
@@ -134,7 +151,7 @@ public final class HarbourStage {
                 return "aboard: " + scene;
             }
             default -> {
-                return "scenes: build quay sail in launch yard crane deck lower hold cabin quarterdeck galley";
+                return "scenes: build quay sister sail passage in launch yard crane deck lower hold cabin quarterdeck galley";
             }
         }
     }
@@ -143,6 +160,39 @@ public final class HarbourStage {
     static Ships.Ship first(ServerLevel level, UUID town, ShipClass k) {
         for (Ships.Ship s : Ships.of(level, town)) if (s.kind == k && s.state != Ships.State.WRECKED) return s;
         return null;
+    }
+
+    /**
+     * A sister port down the coast: the staged town's coast carried on 260 blocks south of it, its water joined to the
+     * staged harbour's, a second town founded there with its stone quay and a brig. (Run "build" or "quay" first, standing
+     * where you stood then.)
+     */
+    static String sister(ServerLevel level, ServerPlayer p) {
+        if (STAGED == null) return "stage a port first";
+        UUID home = STAGED;
+        BlockPos at = p.blockPosition();
+        int y = level.getSeaLevel();
+        // The water between the two coasts.
+        for (int cx = (at.getX() + 30) >> 4; cx <= (at.getX() + 190) >> 4; cx++) for (int cz = (at.getZ() + 100) >> 4; cz <= (at.getZ() + 160) >> 4; cz++) level.getChunk(cx, cz);
+        for (int x = at.getX() - 70; x <= at.getX() + 190; x++) {
+            for (int z = at.getZ() + 100; z <= at.getZ() + 160; z++) {
+                boolean land = x <= at.getX() + 29;
+                for (int dy = -8; dy < 40; dy++) {
+                    BlockState want = land ? (dy < -4 ? null : dy < -1 ? Blocks.DIRT.defaultBlockState() : dy == -1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState())
+                        : (dy < -7 ? null : dy < -6 ? Blocks.GRAVEL.defaultBlockState() : dy < -5 ? Blocks.SAND.defaultBlockState() : dy < 0 ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState());
+                    if (want == null) continue;
+                    BlockPos q = new BlockPos(x, y + dy, z);
+                    if (!level.getBlockState(q).equals(want)) level.setBlock(q, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                }
+            }
+        }
+        BlockPos was = p.blockPosition();
+        p.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 260.5, p.getYRot(), p.getXRot());
+        String said = build(level, p, false);
+        UUID sis = STAGED;
+        STAGED = home;
+        p.teleportTo(level, was.getX() + 0.5, was.getY(), was.getZ() + 0.5, p.getYRot(), p.getXRot());
+        return "sister port: " + said + (sis != null && !sis.equals(home) ? " (" + Villages.name(sis) + ")" : "");
     }
 
     /** The coast laid out at the player, the town founded, the harbour built, the ships put in. */
