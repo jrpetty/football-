@@ -944,6 +944,10 @@ public class WarBattleGameTests {
             Ledger.relate(a.id(), b.id(), -70 - Ledger.relation(a.id(), b.id()));
             helper.assertTrue(WarAndPeace.declare(level, a.id(), b.id(), day, WarAndPeace.Goal.TRIBUTE, 20, "twenty coins in tribute"), "war declared");
             WarAndPeace.backdateForTests(a.id(), b.id(), 1);              // the next day of the war: too soon for anybody to sue
+            // Each side's scouts have been out (the ordinary course of a war): the small town knows what is coming, and stays
+            // behind its wall rather than march out to a field it would lose (an elder going on rumour alone may not).
+            com.jrpetty.mcassistant.entity.Intel.file(b.id(), com.jrpetty.mcassistant.entity.Intel.exact(level, a.id(), day));
+            com.jrpetty.mcassistant.entity.Intel.file(a.id(), com.jrpetty.mcassistant.entity.Intel.exact(level, b.id(), day));
             WarAndPeace.dailyForTests(level, a, b, day);                    // the war's day: does a side take the field?
             Campaigns.Campaign c = Campaigns.of(a.id(), b.id());
             helper.assertTrue(c != null, "the council took the field: " + WarAndPeace.courseForTests(a.id(), b.id()));
