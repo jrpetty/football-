@@ -23,6 +23,6 @@
     {"id": "trouble", "title": "Troubleshooting", "icon": "minecraft:redstone_torch", "blurb": "Idle folk, empty shops, towns that won't grow, and other snags"}
   ],
   "files": ["start.json", "founding.json", "folk.json", "talk.json", "jobs.json", "building.json", "business.json", "money.json",
-    "property.json", "civic.json", "defence.json", "progress.json", "life.json", "festivals.json", "camera.json", "items.json",
+    "property.json", "civic.json", "defence.json", "detective.json", "progress.json", "life.json", "festivals.json", "camera.json", "items.json",
     "keys.json", "assistant.json", "companions.json", "admin.json", "trouble.json"]
 }

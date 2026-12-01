@@ -884,6 +884,10 @@ public final class PlayerLaw {
                 }
             }
         }
+        if (why == null) {                                                  // [detective] accused on a detective case
+            Object[] d = Detective.badgeCharge(level, p, f);
+            if (d != null) { caseId = (Integer) d[0]; why = (String) d[1]; }
+        }
         if (why == null) {
             CompoundTag c = constable(town, p.getUUID());
             c.putInt("refused", c.getInt("refused") + 1);

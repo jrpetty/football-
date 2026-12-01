@@ -188,6 +188,13 @@ public final class Makers {
         declare("constable_badge", "the smith (the shop's workshop with no smith)",
             "for the town's constable when it has none, and for each player the watch swears in as a special constable",
             "Police.smith / Police.badges");
+        // [detective] The crime board, tape, markers, bags, the glass and the notebook: anybody at a bench, and the watch keeps its own.
+        declare("crime_board", "the shop's workshop (anybody at a bench)", "for a watch house or a Town Hall that has none", "Detective");
+        declare("crime_tape", "the watch, at the town's bench", "for a crime scene: the watch strings it round the spot (Casework.tape)", "Casework");
+        declare("evidence_marker", "the watch, at the town's bench", "for a crime scene: one by each trace (Casework.tape)", "Casework");
+        declare("evidence_bag", "anybody at a bench", "for evidence bagged at a scene, from a body or in a search (Breadcrumbs)", "Breadcrumbs");
+        declare("magnifying_glass", "the smith (the shop's workshop with no smith)", "for a detective: it picks out the traces of a crime", "Breadcrumbs.magnify");
+        declare("case_notebook", "anybody at a bench", "for a detective: the crime board in a pocket", "CrimeBoard");
         // [war-after] The Wanted Poster: a guard writes one up, of the stores' paper, ink and red dye, for a player who asks (Outlaws.poster).
         declare("wanted_poster", "the watch (a guard writes it up at the town's bench)",
             "when a player asks a guard for a poster of the town's outlaws", "Outlaws.poster");

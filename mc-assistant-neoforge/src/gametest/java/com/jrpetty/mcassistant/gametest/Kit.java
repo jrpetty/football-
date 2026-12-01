@@ -78,6 +78,7 @@ final class Kit {
         com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
         // [police] The watch stood down to its old round for the other features' tests; PoliceGameTests stand it up.
         com.jrpetty.mcassistant.entity.Police.standDownForTests(true);
+        com.jrpetty.mcassistant.entity.Detective.standDownForTests(true);   // [detective] no folk crime of its own under other tests
         com.jrpetty.mcassistant.entity.CastleWall.standDownForTests(true); com.jrpetty.mcassistant.entity.CastleWall.resetForTests();   // [defence] the town wall, for the defence tests only
         com.jrpetty.mcassistant.entity.Quarry.standDownForTests(true); com.jrpetty.mcassistant.entity.Quarry.resetForTests();   // [featbuild] the quarry and the yard,
         com.jrpetty.mcassistant.entity.Monuments.standDownForTests(true); com.jrpetty.mcassistant.entity.Monuments.resetForTests();   // the statue gardens: their own tests only

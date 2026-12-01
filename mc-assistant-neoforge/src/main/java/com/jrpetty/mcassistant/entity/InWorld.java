@@ -151,6 +151,7 @@ public final class InWorld implements PlayerLife.Page {
         r("courting", "home", "Courting a folk: talk to it, About, Home, \"Walk out with me?\"", "talk:Will you walk out with me?"),
         r("apprentices", "home", "Masters, journeymen and apprentices: the Apprentices page", "page:Apprentices"),
         r("respect", "civic", "Your respect in the town, from those who saw you: the Respect page", "page:Respect"),
+        r("crimes", "civic", "The crime board: every open case, its clues, suspects and notes (or a Crime Board block)", "life:crimes"),   // [detective]
         r("care", "home", "The town's care: the Society page", "page:Society"),
         r("lifespans", "home", "Lifespans: the People page", "page:People"),
         // ---------------------------------------------------------------- the town's books

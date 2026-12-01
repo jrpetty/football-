@@ -676,6 +676,7 @@ public final class Crime extends SavedData {
      * folk's own by its id, so one test's never touches another's.
      */
     public static void resetForTests() {
+        Detective.resetForTests();                                          // [detective]
         HELD.clear();
         HONESTY_FOR_TESTS.clear();
         hurry = false;
@@ -1119,7 +1120,7 @@ public final class Crime extends SavedData {
 
     /** The crier's appeal (Crier.script): anybody who saw the open case's deed, come forward. */
     public static List<String> crierLines(ServerLevel level, Villages.Village v, long day) {
-        List<String> out = new ArrayList<>();
+        List<String> out = new ArrayList<>(Detective.crierLines(v.id(), day));   // [detective] the folk's crimes and verdicts
         for (Case c : open(v.id())) {
             if (!c.stage.investigating() && c.stage != Stage.REPORTED) continue;
             out.add("The watch asks: did anybody see who " + c.kind.did + (c.kind == Kind.VANDALISM ? " " + c.brokeWhat : "") + " at " + c.place
@@ -1172,6 +1173,10 @@ public final class Crime extends SavedData {
             : "A guard takes each case. In the Iron Age the town names a constable.");
         ListTag list = new ListTag();
         int n = 0;
+        for (CompoundTag x : Detective.casebook(id)) {                     // [detective] the folk's own crimes, as case files
+            if (n++ >= 8) break;
+            list.add(x);
+        }
         for (Case c : cases(id)) {
             if (c.stage == Stage.UNNOTICED) continue;
             if (n++ >= 16) break;
@@ -1425,7 +1430,8 @@ public final class Crime extends SavedData {
             .then(Commands.literal("try").requires(src -> src.hasPermission(2))
                 .executes(ctx -> say(ctx, v -> String.join("\n", CrimeStage.court(ctx.getSource().getLevel(), v)))))
             .then(Commands.literal("stocks").requires(src -> src.hasPermission(2))
-                .executes(ctx -> say(ctx, v -> String.join("\n", CrimeStage.stocks(ctx.getSource().getLevel(), v)))));
+                .executes(ctx -> say(ctx, v -> String.join("\n", CrimeStage.stocks(ctx.getSource().getLevel(), v)))))
+            .then(Detective.stageCommand());                                // [detective] operators only: a crime staged for the camera
     }
 
     /** The casebook in lines: the month, what keeps crime down, and each case. */

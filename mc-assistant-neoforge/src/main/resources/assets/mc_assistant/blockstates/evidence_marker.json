@@ -1,0 +1,139 @@
+{
+  "variants": {
+    "facing=north,number=1": {
+      "model": "mc_assistant:block/evidence_marker"
+    },
+    "facing=north,number=2": {
+      "model": "mc_assistant:block/evidence_marker"
+    },
+    "facing=north,number=3": {
+      "model": "mc_assistant:block/evidence_marker"
+    },
+    "facing=north,number=4": {
+      "model": "mc_assistant:block/evidence_marker"
+    },
+    "facing=north,number=5": {
+      "model": "mc_assistant:block/evidence_marker"
+    },
+    "facing=north,number=6": {
+      "model": "mc_assistant:block/evidence_marker"
+    },
+    "facing=north,number=7": {
+      "model": "mc_assistant:block/evidence_marker"
+    },
+    "facing=north,number=8": {
+      "model": "mc_assistant:block/evidence_marker"
+    },
+    "facing=north,number=9": {
+      "model": "mc_assistant:block/evidence_marker"
+    },
+    "facing=east,number=1": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 90
+    },
+    "facing=east,number=2": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 90
+    },
+    "facing=east,number=3": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 90
+    },
+    "facing=east,number=4": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 90
+    },
+    "facing=east,number=5": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 90
+    },
+    "facing=east,number=6": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 90
+    },
+    "facing=east,number=7": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 90
+    },
+    "facing=east,number=8": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 90
+    },
+    "facing=east,number=9": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 90
+    },
+    "facing=south,number=1": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 180
+    },
+    "facing=south,number=2": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 180
+    },
+    "facing=south,number=3": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 180
+    },
+    "facing=south,number=4": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 180
+    },
+    "facing=south,number=5": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 180
+    },
+    "facing=south,number=6": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 180
+    },
+    "facing=south,number=7": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 180
+    },
+    "facing=south,number=8": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 180
+    },
+    "facing=south,number=9": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 180
+    },
+    "facing=west,number=1": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 270
+    },
+    "facing=west,number=2": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 270
+    },
+    "facing=west,number=3": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 270
+    },
+    "facing=west,number=4": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 270
+    },
+    "facing=west,number=5": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 270
+    },
+    "facing=west,number=6": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 270
+    },
+    "facing=west,number=7": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 270
+    },
+    "facing=west,number=8": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 270
+    },
+    "facing=west,number=9": {
+      "model": "mc_assistant:block/evidence_marker",
+      "y": 270
+    }
+  }
+}

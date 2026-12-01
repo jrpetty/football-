@@ -95,6 +95,7 @@ public final class PlayerLife {
         PAGES.put("contracts", new ContractsPage());                        // [wpb] contracts between players, with escrow
         PAGES.put("offer", new OfferPage());                                // [wpb] an offer for a business, answered by its owners
         PAGES.put("core", new CorePage());                                  // [wpb] a Business Core's public face
+        Detective.pages(PAGES);                                             // [detective] the crimes, an accusation, a body
     }
 
     /** [wpa] Is there a page called this (another package's, not yet merged)? */
