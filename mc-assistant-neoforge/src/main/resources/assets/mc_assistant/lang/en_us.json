@@ -683,6 +683,8 @@
   "talk.mc_assistant.found_own.tip": "The founding screen: where (here, or the best spots near), how big, its name",
   "talk.mc_assistant.town_hall": "The Town Hall",
   "talk.mc_assistant.town_hall.tip": "Join the village, your papers, citizenship, taxes, notices and the treasury: the Town Hall's page",
+  "talk.mc_assistant.governed": "How is it governed?",
+  "talk.mc_assistant.governed.tip": "The town's form of government, its election and its ballot: the government screen",
   "talk.mc_assistant.my_papers": "My papers",
   "talk.mc_assistant.my_papers.tip": "Your ID card: your town name, your towns, your job and your respect",
   "talk.mc_assistant.ref_aye": "Vote aye",
