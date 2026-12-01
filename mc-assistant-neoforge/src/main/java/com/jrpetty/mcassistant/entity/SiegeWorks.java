@@ -404,8 +404,9 @@ public final class SiegeWorks {
             if (last != null && now - last < 15000) return;                     // the news once in a while, not a line a stone
             LAST_IMPACT_NOTE.put(s.attacker, now);
             String what = i.engine().title.toLowerCase(java.util.Locale.ROOT);
-            WarCommand.note(s.defender, "siege", "the enemy's " + what + " struck the wall: " + s.engineBroken + " blocks down so far");
-            WarCommand.note(s.attacker, "siege", "our " + what + " struck the wall: " + s.engineBroken + " blocks down so far");
+            String down = s.engineBroken == 1 ? "a block down so far" : s.engineBroken + " blocks down so far";
+            WarCommand.note(s.defender, "siege", "the enemy's " + what + " struck the wall: " + down);
+            WarCommand.note(s.attacker, "siege", "our " + what + " struck the wall: " + down);
         });
     }
 
