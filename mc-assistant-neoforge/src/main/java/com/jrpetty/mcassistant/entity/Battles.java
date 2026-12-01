@@ -1751,6 +1751,13 @@ public final class Battles {
             WarAndPeace.fallen(x.army.town, x.army.enemy, x.what(), day);
             Villages.tell(x.army.town, day, x.what() + " fell" + (b != null ? " at " + b.c.name : " in the war with " + Villages.name(x.army.enemy)));
         }
+        // [battle] A soldier's body where he fell (Bodies, after this: Bodies.spawn(level, f, cause, true), on the battlefield's
+        // own cap), its cause in the war's words.
+        if (com.jrpetty.mcassistant.DetectiveConfig.bodies() && com.jrpetty.mcassistant.DetectiveConfig.bodiesSoldiers()) {
+            String how = Bodies.causeOf(f, e.getSource());
+            Bodies.expect(f.getUUID(), (how.equals("unknown causes") ? "killed" : how) + (b != null ? " at " + b.c.name
+                : x.army != null ? " in the war with " + Villages.name(x.army.enemy) : ""), 0);
+        }
     }
 
     /** A fighter the paper says fell, killed now its ground is awake (once). */

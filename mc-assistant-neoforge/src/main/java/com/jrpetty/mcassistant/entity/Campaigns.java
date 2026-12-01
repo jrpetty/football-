@@ -568,14 +568,9 @@ public final class Campaigns {
     static void yieldedAtParley(ServerLevel level, Campaign c, UUID strong, UUID weak, String field) {
         long day = level.getDayTime() / 24000L;
         WarAndPeace.Terms t = WarAndPeace.terms(level, c.a, c.b);
-        boolean defenderYields = weak.equals(t.defender());
-        WarBooks.Book ab = WarBooks.book(t.aggressor(), t.defender());
-        int coins = defenderYields && ab != null && (t.goal() == WarAndPeace.Goal.TRIBUTE || t.goal() == WarAndPeace.Goal.REVENGE) ? ab.amount : 0;
-        int reparations = defenderYields ? 0 : Math.max(t.reparations(), Math.min(Ledger.coins(weak) / 5, 10));
-        WarAndPeace.Terms terms = new WarAndPeace.Terms(t.aggressor(), t.defender(), t.goal(), t.balance(), defenderYields ? 2 : 0, coins, reparations, t.words());
         Villages.tell(strong, day, "at the parley on " + field + ", " + Villages.name(weak) + " yielded and we took its surrender: not a blow struck");
         Villages.tell(weak, day, "at the parley on " + field + ", our Captain yielded to " + Villages.name(strong) + ", and it was taken: we were spared");
-        WarAndPeace.makePeace(level, c.a, c.b, day, terms, "at the parley on " + field, null);
+        Treaties.sign(level, Treaties.draft(strong, weak, Math.max(1.2, t.balance()), t.goal(), false), day, "at the parley on " + field);   // [battle] a treaty's terms
         for (Villages.Village o : Villages.every()) if (!o.id().equals(strong) && !o.id().equals(weak)) Ledger.relate(o.id(), strong, 2);
         Bonds.remember(weak, strong, day, 3, "they took our surrender on " + field + " and spared us");
     }
@@ -1016,7 +1011,7 @@ public final class Campaigns {
         Villages.tell(c.a, day, "our army took " + Villages.name(c.b) + ", " + how);
         TownWonders.sacked(level, c.b, c.a, day);                // [culture-wonders] its wonder pulled about, its fund gone on the peace
         Inventions.spoils(level, c.a, c.b, day);                 // [tech-tree] the scholars' papers carried off
-        WarAndPeace.makePeace(level, c.a, c.b, day, whole, "with " + Villages.name(c.b) + " taken, " + how, null);
+        Treaties.sign(level, Treaties.draft(c.a, c.b, whole.balance(), t.goal(), false), day, "with " + Villages.name(c.b) + " taken, " + how);   // [battle] a treaty's terms
         // A great town, prickly or shrewd, takes a town whose gate it broke for its vassal, whatever it went to war for.
         Envoys.Temper t2 = Envoys.temper(c.a);
         if (t.goal() != WarAndPeace.Goal.SUBJUGATE && t.goal() != WarAndPeace.Goal.INDEPENDENCE && WarAndPeace.great(c.a) && !Vassals.isVassal(c.b)

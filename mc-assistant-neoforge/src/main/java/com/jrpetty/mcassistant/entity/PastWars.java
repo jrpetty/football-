@@ -207,6 +207,22 @@ public final class PastWars {
         bump(from, to, "paid", coins);
     }
 
+    /**
+     * One of the town's fallen in this war (WarAndPeace.fallen): on the war's own record as it happens, so the record names
+     * exactly the dead of this war (not anybody lost to the same enemy since the day it began: two wars in a day, a skirmish
+     * the day before the peace).
+     */
+    static void fell(UUID us, UUID them, String name) {
+        if (!Wars.atWar(us, them)) return;
+        CompoundTag t = open(us, them);
+        ListTag l = t.getList("fallen", Tag.TAG_STRING);
+        for (int i = 0; i < l.size(); i++) if (l.getString(i).equals(name)) return;
+        if (l.size() < FALLEN) l.add(StringTag.valueOf(name));
+        t.put("fallen", l);
+        add(t, "fell", 1);
+        keep(us, them, t);
+    }
+
     /** Land won by {@code w} from {@code l}, in words. */
     static void land(UUID w, UUID l, String words) {
         set(w, l, "land", "won: " + words);
@@ -261,8 +277,7 @@ public final class PastWars {
             WarBooks.Book book = WarBooks.book(us, them);
             t.putLong("ended", day);
             t.putLong("days", Math.max(0, day - t.getLong("began")));
-            t.putString("cause", book == null ? "" : (book.aggressor ? "ours, for " : "theirs, for ") + book.goal.words
-                + (book.goalText.isEmpty() ? "" : " (" + WarBooks.clean(book.goalText) + ")"));
+            t.putString("cause", cause(book));
             t.putBoolean("aggressor", book != null && book.aggressor);
             t.putInt("spending", book == null ? 0 : book.cost);
             String outcome;
@@ -284,11 +299,8 @@ public final class PastWars {
             if (!t.contains("land") && text.contains("land")) {
                 for (String part : text.split("; ")) if (part.contains("land") || part.contains("border")) t.putString("land", part);
             }
-            ListTag fallen = new ListTag();
-            for (String[] f : WarBooks.fallen(us)) {
-                if (f.length > 2 && f[2].equals(Villages.name(them)) && WarBooks.num(f[0], -1) >= t.getLong("began") && fallen.size() < FALLEN) fallen.add(StringTag.valueOf(f[1]));
-            }
-            t.put("fallen", fallen);
+            if (!t.contains("fallen")) t.put("fallen", new ListTag());        // the war's own dead, written as they fell (fell)
+            t.putInt("killed", Math.max(t.getInt("killed"), t.getInt("fell")));  // the lives line counts every one of them, in battle or out
             t.putInt("broken", WarDamage.waiting(us));
             t.putString("memorial", "a plaque for the war with " + Villages.name(them) + " in the square, and Remembrance Day each year");
             int n = (int) WarBooks.num(Ledger.note(us, "pw.count"), 0);
@@ -300,6 +312,15 @@ public final class PastWars {
             Villages.tell(us, day, "the war with " + Villages.name(them) + " is written up in the town's war record ("
                 + outcome.toLowerCase(java.util.Locale.ROOT) + "): the board's War room, and the War Banner's Past wars");
         }
+    }
+
+    /** Whose war, and what for, in a line: "ours, for tribute (twenty coins)", "theirs, to stand firm against Mossbury's demands". */
+    static String cause(@Nullable WarBooks.Book book) {
+        if (book == null) return "";
+        String words = book.goal.words, text = book.goalText.isEmpty() ? "" : WarBooks.clean(book.goalText);
+        String why = text.startsWith("to ") ? text                                  // the defender's own words say it all
+            : (words.startsWith("to ") ? words : "for " + words) + (text.isEmpty() || text.equals(words) ? "" : " (" + text + ")");
+        return (book.aggressor ? "ours, " : "theirs, ") + why;
     }
 
     static void save(UUID town, int index, CompoundTag t) {

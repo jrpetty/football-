@@ -196,6 +196,57 @@ public final class WarBannerScreen extends Screen {
         g.drawString(font, "16", x + 8 + bar, y + s - 12, 0xFFFFFFFF, true);
         String tip = null;
         long blink = System.currentTimeMillis() / 300;
+        // The siege works and the engines, under the companies: an engine a small round-cornered block in its side's colour with
+        // its letter (t, m, b, c, r), a broken one greyed; the tower, the ladders, the mine; a breach a red gap in the wall.
+        ListTag works = d.getList("works", Tag.TAG_COMPOUND);
+        for (int i = 0; i < works.size(); i++) {
+            CompoundTag w = works.getCompound(i);
+            int px = x + (int) Math.round((w.getDouble("x") - cx + half) / (2.0 * half) * s);
+            int pz = y + (int) Math.round((w.getDouble("z") - cz + half) / (2.0 * half) * s);
+            if (px < x + 4 || pz < y + 4 || px > x + s - 4 || pz > y + s - 4) continue;
+            String type = w.getString("type");
+            int colour = 0xFF000000 | w.getInt("colour");
+            int r = 4;
+            switch (type) {
+                case "breach" -> {
+                    boolean on = blink % 4 != 0;
+                    for (int k = -4; k <= 4; k++) {                                // a jagged red tear
+                        int dy = (k & 1) == 0 ? -2 : 2;
+                        g.fill(px + k, pz + dy - 1, px + k + 1, pz + dy + 2, on ? 0xFFE02020 : 0xFF801010);
+                    }
+                    g.fill(px - 1, pz - 1, px + 2, pz + 2, 0xFF200000);
+                    r = 5;
+                }
+                case "ladder" -> {
+                    g.fill(px - 3, pz - 4, px - 2, pz + 5, 0xFF6B4A2A);
+                    g.fill(px + 2, pz - 4, px + 3, pz + 5, 0xFF6B4A2A);
+                    for (int k = -3; k <= 3; k += 2) g.fill(px - 2, pz + k, px + 2, pz + k + 1, 0xFF8B6A3A);
+                }
+                case "mine" -> {
+                    g.fill(px - 3, pz - 3, px + 4, pz + 4, 0xFF2A1A0A);
+                    g.fill(px - 2, pz - 2, px + 3, pz + 3, 0xFF5A3A1A);
+                }
+                case "tower" -> {
+                    g.fill(px - 4, pz - 5, px + 5, pz + 6, w.getBoolean("ours") ? 0xFF101010 : 0xFF600000);
+                    g.fill(px - 3, pz - 4, px + 4, pz + 5, 0xFF7A5230);
+                    g.fill(px - 3, pz - 4, px + 4, pz - 2, colour);
+                    g.drawString(font, "T", px - 2, pz - 1, 0xFFFFFFFF, false);
+                    r = 5;
+                }
+                default -> {                                                   // an engine
+                    boolean broken = w.getString("state").equals("BROKEN");
+                    int body = broken ? 0xFF606060 : 0xFF8A5A2A;
+                    g.fill(px - 4, pz - 3, px + 5, pz + 4, w.getBoolean("ours") ? 0xFF101010 : 0xFF600000);
+                    g.fill(px - 3, pz - 4, px + 4, pz + 5, w.getBoolean("ours") ? 0xFF101010 : 0xFF600000);
+                    g.fill(px - 3, pz - 2, px + 4, pz + 3, broken ? 0xFF808080 : colour);
+                    g.fill(px - 2, pz - 3, px + 3, pz + 4, broken ? 0xFF808080 : colour);
+                    g.fill(px - 3, pz + 3, px + 4, pz + 4, body);
+                    String m = w.getString("mark");
+                    g.drawString(font, m, px - font.width(m) / 2 + 1, pz - 4, light(colour) && !broken ? 0xFF101010 : 0xFFFFFFFF, false);
+                }
+            }
+            if (Math.abs(mx - px) <= r && Math.abs(my - pz) <= r) tip = w.getString("name");
+        }
         ListTag cos = d.getList("companies", Tag.TAG_COMPOUND);
         for (int i = 0; i < cos.size(); i++) {
             CompoundTag c = cos.getCompound(i);

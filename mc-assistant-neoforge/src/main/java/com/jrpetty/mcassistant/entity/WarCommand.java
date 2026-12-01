@@ -446,6 +446,7 @@ public final class WarCommand {
             list.add(k);
         }
         t.put("companies", list);
+        t.put("works", works(level, cx, cz, half, mine));
         ListTag news = new ListTag();
         if (mine != null) for (News n : news(mine)) news.add(StringTag.valueOf(n.text));
         t.put("news", news);
@@ -499,6 +500,7 @@ public final class WarCommand {
             list.add(k);
         }
         t.put("companies", list);
+        t.put("works", works(level, cx, cz, half, town));
         ListTag news = new ListTag();
         for (News n : news(town)) news.add(StringTag.valueOf(n.text));
         t.put("news", news);
@@ -506,6 +508,75 @@ public final class WarCommand {
             : Villages.name(town) + "'s army in the field: " + Companies.of(town).size() + " companies. A War Banner gives them orders.");
         t.put("past", PastWars.page(town));
         return t;
+    }
+
+    /**
+     * The siege engines and the siege works on the map: every engine in the field near (whose, which, how it stands, its
+     * shot and its crew), each siege's tower, ladders up, its mine, and the breaches in the wall.
+     */
+    static ListTag works(ServerLevel level, double cx, double cz, int half, @Nullable UUID mine) {
+        ListTag out = new ListTag();
+        double reach = half * 1.5;
+        for (com.jrpetty.mcassistant.entity.siege.SiegeEngineEntity e : com.jrpetty.mcassistant.entity.siege.SiegeApi.near(level, new net.minecraft.world.phys.Vec3(cx, 64, cz), reach * 4)) {
+            if (Math.abs(e.getX() - cx) > reach || Math.abs(e.getZ() - cz) > reach) continue;
+            CompoundTag k = new CompoundTag();
+            var kind = e.kind();
+            k.putString("type", "engine");
+            k.putString("mark", switch (kind) { case TREBUCHET -> "t"; case MANGONEL -> "m"; case BALLISTA -> "b"; case CANNON -> "c"; default -> "r"; });
+            UUID town = e.town();
+            k.putBoolean("ours", town != null && town.equals(mine));
+            k.putInt("colour", town == null ? 0x8A6A3A : colourOf(town));
+            k.putDouble("x", e.getX());
+            k.putDouble("z", e.getZ());
+            var st = com.jrpetty.mcassistant.entity.siege.SiegeApi.state(e);
+            k.putString("state", st.name());
+            k.putString("name", (town == null ? "" : Villages.name(town) + "'s ") + kind.title.toLowerCase(java.util.Locale.ROOT) + ": "
+                + st.name().toLowerCase(java.util.Locale.ROOT) + ", " + com.jrpetty.mcassistant.entity.siege.SiegeApi.crewOf(e).size() + " crew"
+                + (kind.throwsShot() ? ", " + com.jrpetty.mcassistant.entity.siege.SiegeApi.ammo(e) + " shot" : "")
+                + (com.jrpetty.mcassistant.entity.siege.SiegeApi.status(e).isEmpty() ? "" : ". " + com.jrpetty.mcassistant.entity.siege.SiegeApi.status(e)));
+            out.add(k);
+        }
+        for (SiegeWorks.Siege s : SiegeWorks.all()) {
+            boolean ours = s.attacker.equals(mine);
+            int colour = colourOf(s.attacker);
+            String whose = Villages.name(s.attacker) + "'s ";
+            if (s.tower != null) {
+                double[] o = s.tower.origin();
+                out.add(work("tower", "T", o[0], o[1], ours, colour, whose + "siege tower: " + (s.tower.bridgeDown ? "at the wall, its bridge down"
+                    : s.tower.docked() ? "at the wall" : String.format(java.util.Locale.ROOT, "%.0f blocks out", s.tower.distance()))));
+            }
+            for (SiegeWorks.Ladder l : s.ladders) {
+                BlockPos f = l.face.out(1);
+                out.add(work("ladder", "H", f.getX() + 0.5, f.getZ() + 0.5, ours, colour, whose + "scaling ladder: " + (l.up() ? "up against the wall" : "being carried up")));
+            }
+            if (s.mine != null) {
+                BlockPos f = s.mine.face.out(1);
+                out.add(work(s.mine.fired ? "breach" : "mine", s.mine.fired ? "" : "o", f.getX() + 0.5, f.getZ() + 0.5, ours, colour,
+                    s.mine.fired ? "a breach where the mine was fired: " + s.breachPercent + "% of the wall down" : whose + "mine: the sappers digging under the wall"));
+            }
+            for (BlockPos[] b : s.breaches) {
+                double bx = (b[0].getX() + b[1].getX()) / 2.0 + 0.5, bz = (b[0].getZ() + b[1].getZ()) / 2.0 + 0.5;
+                out.add(work("breach", "", bx, bz, ours, colour, "a breach in the wall, knocked in by the engines: a way in"));
+            }
+        }
+        return out;
+    }
+
+    /** Tests: the works on the map round a spot. */
+    public static ListTag worksForTests(ServerLevel level, double cx, double cz, int half, @Nullable UUID mine) {
+        return works(level, cx, cz, half, mine);
+    }
+
+    static CompoundTag work(String type, String mark, double x, double z, boolean ours, int colour, String name) {
+        CompoundTag k = new CompoundTag();
+        k.putString("type", type);
+        k.putString("mark", mark);
+        k.putDouble("x", x);
+        k.putDouble("z", z);
+        k.putBoolean("ours", ours);
+        k.putInt("colour", colour);
+        k.putString("name", name);
+        return k;
     }
 
     /** The town's colour (its army's field), as rgb. */

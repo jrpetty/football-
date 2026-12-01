@@ -151,7 +151,7 @@ public final class Blockades {
             WarAndPeace.Terms t = WarAndPeace.terms(level, b.by, v.id());
             WarAndPeace.Terms whole = new WarAndPeace.Terms(t.aggressor(), t.defender(), t.goal(), Math.max(1.5, t.balance()), t.aggressor().equals(b.by) ? 2 : 0,
                 t.coins(), 0, t.words());
-            WarAndPeace.makePeace(level, b.by, v.id(), day, whole, "starved into surrender, under a white flag", null);
+            Treaties.sign(level, Treaties.draft(b.by, v.id(), whole.balance(), t.goal(), false), day, "starved into surrender, under a white flag");
         }
         SHUT.remove(v.id());
     }
