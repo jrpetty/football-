@@ -674,5 +674,16 @@
   "block.mc_assistant.price_board": "Price Board",
   "block.mc_assistant.basket_stand": "Basket Stand",
   "block.mc_assistant.larder": "Larder",
-  "block.mc_assistant.clothes_rack": "Clothes Rack"
+  "block.mc_assistant.clothes_rack": "Clothes Rack",
+  "item.mc_assistant.trebuchet": "Trebuchet",
+  "item.mc_assistant.mangonel": "Mangonel",
+  "item.mc_assistant.ballista": "Ballista",
+  "item.mc_assistant.cannon": "Cannon",
+  "item.mc_assistant.battering_ram": "Battering Ram",
+  "item.mc_assistant.siege_stone": "Siege Stone",
+  "item.mc_assistant.ballista_bolt": "Ballista Bolt",
+  "item.mc_assistant.cannonball": "Cannonball",
+  "item.mc_assistant.fire_pot": "Fire Pot",
+  "entity.mc_assistant.siege_engine": "Siege Engine",
+  "entity.mc_assistant.siege_shot": "Siege Shot"
 }

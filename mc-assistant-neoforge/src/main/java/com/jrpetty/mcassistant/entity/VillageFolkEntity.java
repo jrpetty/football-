@@ -494,6 +494,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // [nether] Out on a Nether run, on either side of the gateway (or one of the town's in the Nether by itself): the
         // run is its day, and nothing of the town's that would send it home to bed or the square reaches it (NetherRuns).
         if (level() instanceof net.minecraft.server.level.ServerLevel runs && NetherRuns.hold(this, runs)) return;
+        if (level() instanceof net.minecraft.server.level.ServerLevel crewing && com.jrpetty.mcassistant.entity.siege.SiegeCrews.hold(this, crewing)) return;   // [siege] on an engine's crew
         if (level() instanceof net.minecraft.server.level.ServerLevel field && Armies.hold(this, field)) return;   // [war] in an army: its place in the ranks
         if (tickCount % 20 == 17) Aboard.step(this);           // [mine-safety] out of a boat it never meant to board
         if (tickCount % 20 == 11) MineWay.keepOff(this);       // [tp43] not over the water to a mine cut off by it

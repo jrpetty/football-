@@ -183,5 +183,12 @@ public final class BaseWorth {
         "mc_assistant:till 6.0 C", "mc_assistant:self_service_kiosk 8.0 C", "mc_assistant:display_shelf 1.2 C",
         "mc_assistant:display_case 2.5 C", "mc_assistant:produce_crate 1.5 C", "mc_assistant:price_board 0.8 C",
         "mc_assistant:basket_stand 0.6 C", "mc_assistant:larder 2.6 C", "mc_assistant:clothes_rack 1.0 C",
+        // [siege] The engines: their logs, iron, rope and stone by the recipe, and a carpenter's days (a trebuchet's four logs,
+        // two bars, two string and a stone; a cannon's five bars and its powder); the shot each by its makings (a stone two
+        // cobbles, a bolt half a nugget, a stick and a feather, a ball an iron bar and a quarter coal, a pot two bricks, a coal
+        // and a string).
+        "mc_assistant:trebuchet 6.0 C", "mc_assistant:mangonel 3.5 C", "mc_assistant:ballista 5.0 C", "mc_assistant:cannon 10.0 C",
+        "mc_assistant:battering_ram 3.5 C", "mc_assistant:siege_stone 0.1 C", "mc_assistant:ballista_bolt 0.2 C",
+        "mc_assistant:cannonball 1.6 C", "mc_assistant:fire_pot 0.8 C",
     };
 }
