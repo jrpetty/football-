@@ -29,6 +29,7 @@ public final class LifeHud {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null || mc.level == null || mc.screen != null) return;
         if (mc.getDebugOverlay().showDebugScreen()) return;
+        if (WarHud.showing()) return;                                     // [battle] the war HUD has the top of the screen
         long day = mc.level.getDayTime() / 24000L;
         GuiGraphics g = event.getGuiGraphics();
         Font font = mc.font;

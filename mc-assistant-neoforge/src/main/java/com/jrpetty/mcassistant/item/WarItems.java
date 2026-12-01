@@ -26,6 +26,10 @@ public final class WarItems {
     public static final DeferredItem<WarHornItem> WAR_HORN = ITEMS.register("war_horn",
         () -> new WarHornItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
 
+    /** [battle] The War Banner (WarBannerItem): the commander's standard, the war screen and the orders. */
+    public static final DeferredItem<WarBannerItem> WAR_BANNER = ITEMS.register("war_banner",
+        () -> new WarBannerItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
+
     /** Joined to the mod's bus (McAssistantMod): the item and its place in the creative tab. */
     public static void register(IEventBus modBus) {
         ITEMS.register(modBus);
@@ -33,6 +37,6 @@ public final class WarItems {
     }
 
     private static void onTabs(BuildCreativeModeTabContentsEvent event) {
-        if (McAssistantMod.TAB.getKey().equals(event.getTabKey())) event.accept(WAR_HORN);
+        if (McAssistantMod.TAB.getKey().equals(event.getTabKey())) { event.accept(WAR_HORN); event.accept(WAR_BANNER); }
     }
 }

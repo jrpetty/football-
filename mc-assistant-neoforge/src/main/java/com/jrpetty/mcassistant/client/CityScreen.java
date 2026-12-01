@@ -40,7 +40,7 @@ public class CityScreen extends Screen {
         NO_BOOKS_HINT = "Come back tomorrow. Overview, Folk, Society, Leader and News have today's figures already.";
     /** The pages that read today's figures, not the books (so they show from the first day). */
     private static final java.util.Set<String> TODAY_PAGES = java.util.Set.of("Defences", "Parks", "Stone", "Families", "Apprentices", "Respect", "Overview", "Folk", "Society", "Leader", "Buildings", "Why", "News", "Board",
-        "Shops", "Homes", "Stock", "Research", "School", "Museum", "Culture", "Prices", "Trade", "War map", "War", "Caves",
+        "Shops", "Homes", "Stock", "Research", "School", "Museum", "Culture", "Prices", "Trade", "War map", "War", "War room", "Caves",
         "Fashion",                                                                                    // [fashion]
         "Cases",                                                                                      // [crime]
         "Auction",                                                                                    // [fleet]
@@ -399,6 +399,11 @@ public class CityScreen extends Screen {
                     if (tip != null) { hover = tip; hoverX = mouseX; hoverY = mouseY; }
                 }
                 case "War" -> WarPage.draw(g, font, data.getCompound("war"), x, y, cw, ch, scroll);   // [war-peace]
+                case "War room" -> {                                                   // [battle] the field, the news, the past wars (WarRoomPage)
+                    List<Component> tip = WarRoomPage.draw(g, font, data.getCompound("battleroom"), x, y, cw, ch, scroll, mouseX, mouseY,
+                        (a, b, c, d, act) -> zones.add(new Zone(a, b, c, d, act)));
+                    if (tip != null) { hover = tip; hoverX = mouseX; hoverY = mouseY; }
+                }
                 case "Nether" -> {                                                     // [nether] the runners' report (NetherPage)
                     List<Component> tip = NetherPage.draw(g, font, data.getCompound("nether"), x, y, cw, ch, scroll, mouseX, mouseY);
                     if (tip != null) { hover = tip; hoverX = mouseX; hoverY = mouseY; }

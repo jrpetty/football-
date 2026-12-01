@@ -56,6 +56,9 @@ public final class AssistantConfig {
     public static final ModConfigSpec.IntValue BATTLE_DETAIL;      // [war]
     public static final ModConfigSpec.IntValue BATTLE_DEATHS;      // [war]
     public static final ModConfigSpec.IntValue BATTLE_VIEW;        // [war]
+    public static final ModConfigSpec.IntValue BATTLE_SCALE;       // [battle] the most fighters a side under command
+    public static final ModConfigSpec.BooleanValue SIEGE_DAMAGE, SIEGE_PLAYER_LAND, FIRE_ARROWS;   // [battle]
+    public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> PROTECTED_ZONES;   // [battle]
     public static final ModConfigSpec.IntValue VILLAGE_LOADED_CHUNKS;
     public static final ModConfigSpec.BooleanValue REPLACE_VILLAGERS;
     public static final ModConfigSpec.BooleanValue PROTECT_TRADED_VILLAGERS;
@@ -266,6 +269,28 @@ public final class AssistantConfig {
                 "[war] How near (in blocks) a player must be to a battlefield, a march or a siege for it to be fought",
                 "in full; with nobody that near it is reckoned on paper, with the same outcomes.")
             .defineInRange("battleView", 112, 32, 256);
+        BATTLE_SCALE = b.comment(                                                   // [battle]
+                "[battle] The most fighters a side puts under command in companies on a field or before a wall, all",
+                "companies together. The rest of a bigger army fight on paper. Lower it on a busy server.")
+            .defineInRange("battleScale", 48, 8, 160);
+        SIEGE_DAMAGE = b.comment(                                                   // [battle]
+                "[battle] Sieges may break blocks: a sapper's mine brings a stretch of wall down, fire arrows set roofs",
+                "alight, a ram breaks a gate. Every block is written down and the town puts it back after the war. Off,",
+                "a siege is fought, starved and talked out without a block changed.")
+            .define("siegeDamage", true);
+        SIEGE_PLAYER_LAND = b.comment(                                              // [battle]
+                "[battle] May a siege or a raid touch what players built (any block a player set down) or a town a",
+                "player leads? Off (the default), a player's town and a player's blocks are never broken or burned by",
+                "the wars: the siege there is a blockade and a fight in the field.")
+            .define("siegeHitsPlayerLand", false);
+        FIRE_ARROWS = b.comment(                                                    // [battle]
+                "[battle] Archers may loose fire arrows over a wall (roofs catch and the town's fire brigade turns out).",
+                "Needs siegeDamage. Off, the arrows still fly, unlit.")
+            .define("fireArrows", true);
+        PROTECTED_ZONES = b.comment(                                                // [battle]
+                "[battle] Ground the wars never touch: each entry \"x1,z1,x2,z2\" (block corners, any order). No siege",
+                "work, fire or breach inside, and no battle is drawn up on it.")
+            .defineListAllowEmpty("protectedZones", java.util.List.of(), () -> "0,0,0,0", o -> o instanceof String);
         VILLAGE_LOADED_CHUNKS = b.comment(
                 "How many chunks around its heart a settlement keeps ticking while",
                 "nobody is there, as a radius. Six is a 13x13 square (169 chunks): the",
@@ -470,6 +495,12 @@ public final class AssistantConfig {
     public static int battleDetail() { return read(BATTLE_DETAIL, 24); }
     public static int battleDeaths() { return read(BATTLE_DEATHS, 5); }
     public static double battleView() { return read(BATTLE_VIEW, 112); }
+    public static int battleScale() { return read(BATTLE_SCALE, 48); }                       // [battle]
+    public static boolean siegeDamage() { return read(SIEGE_DAMAGE, true); }
+    public static boolean siegeHitsPlayerLand() { return read(SIEGE_PLAYER_LAND, false); }
+    public static boolean fireArrows() { return read(FIRE_ARROWS, true); }
+    @SuppressWarnings("unchecked")
+    public static java.util.List<String> protectedZones() { return (java.util.List<String>) read(PROTECTED_ZONES, java.util.List.of()); }
     public static int villageLoadedChunks() { return read(VILLAGE_LOADED_CHUNKS, 6); }
     public static boolean replaceVillagers() {                                            // [emerald] off: two peoples
         Boolean t = replaceForTests;

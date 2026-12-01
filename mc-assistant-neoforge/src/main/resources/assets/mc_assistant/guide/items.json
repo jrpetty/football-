@@ -282,6 +282,47 @@
       "items": ["mc_assistant:stocks"],
       "related": ["defence_crime", "civic_laws"],
       "covers": ["item:stocks"]
+    },
+    {
+      "id": "items_war_banner",
+      "title": "War Banner",
+      "icon": "mc_assistant:war_banner",
+      "kind": "howto",
+      "q": [
+        "war banner",
+        "how do i command my army",
+        "war banner recipe",
+        "give orders to my army",
+        "war screen"
+      ],
+      "kw": [
+        "war banner",
+        "banner",
+        "command",
+        "orders",
+        "army"
+      ],
+      "answer": "The War Banner commands an army in the field: use it for the war screen (the field map, the companies, the orders, the past wars), or point it at a place to send your chosen company there.",
+      "more": [
+        "Made of a gold ingot over any banner over a stick.",
+        "A town's leader commands its whole army; a player who joined a company commands that company.",
+        "Sneak-use while pointing: move there. Use: the archers volley at it (fire arrows if ticked), the rest charge it."
+      ],
+      "controls": [
+        "use: the war screen",
+        "[Sneak] + use, pointing: move here",
+        "use, pointing: volley or charge"
+      ],
+      "items": [
+        "mc_assistant:war_banner"
+      ],
+      "related": [
+        "defence_battles",
+        "items_war_horn"
+      ],
+      "covers": [
+        "item:war_banner"
+      ]
     }
   ]
 }

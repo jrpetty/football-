@@ -460,8 +460,11 @@ public final class WarAndPeace {
         h += ways;
         boolean proud = great(us);                                     // a great town, grown proud and pressed for land
         if (proud) h += 2;
+        int gov = WarSafety.governmentLean(us, wronged(us, them, day) >= 8 || brokenFaith(us, them, day));   // [battle] how its government sits with a war
+        h += gov;
         String who = "the elder is " + t.words + (cares == null ? "" : ", a " + cares.type + " at heart")
-            + (ways > 0 ? ", of a martial town" : ways < 0 ? ", of a peaceable town" : "") + (proud ? ", of a great and proud town" : "");
+            + (ways > 0 ? ", of a martial town" : ways < 0 ? ", of a peaceable town" : "") + (proud ? ", of a great and proud town" : "")
+            + WarSafety.governmentWords(us, gov);
         return new Stance(h, who + (h >= HAWK ? " (a hawk, " + h + ")" : " (a dove, " + h + ")"));
     }
 
@@ -630,7 +633,7 @@ public final class WarAndPeace {
 
     // ------------------------------------------------------------------ goals
 
-    record Pick(Goal goal, int amount, String text) {}
+    record Pick(Goal goal, int amount, String text) {}   // [battle] read by a player leader's council (WarCommand.council)
 
     /** What this war would be for, by what lies between them and what sort of elder asks. */
     static Pick goalFor(ServerLevel level, Villages.Village us, Villages.Village them, long day) {
@@ -1827,6 +1830,7 @@ public final class WarAndPeace {
         if (!land.isEmpty()) text += "; " + land;
         if (!pows.isEmpty()) text += "; " + pows;                                                    // [war-after]
         text += "; peace until day " + (day + TREATY_DAYS);
+        PastWars.closed(level, a, d, day, terms, text, repaid, how);         // [battle] the war written up in both towns' war records
         Wars.end(a, d);
         Arms.peace(level, terms.share() >= 1 ? a : repaid > 0 ? d : null, terms.share() >= 1 ? d : a);   // [arms] a charge for the war won
         Identity.peace(terms.share() >= 1 ? a : repaid > 0 ? d : null, a, d, day);                     // [identity] a war won, a peace made

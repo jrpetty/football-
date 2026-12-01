@@ -89,6 +89,8 @@ public final class Battles {
      * the lines are this close the company falls back behind the shields.
      */
     static final long BOLT_EVERY = 60L;
+    /** [battle] How long the assault waits on the siege train's ram at the gate before the line takes it with its own blows (ticks). */
+    static final long ENGINE_RAM_WAIT = 2400L;
     static final double BOLT_FRONT = 4.2, BOLT_BACK = 2.6, BOLT_RETIRE = 10.0;
     /** [war-bows] The crossbow volleys remembered, by side (who loosed each), for the books' tests: the last few. */
     static final int BOLT_LOG = 8;
@@ -234,6 +236,7 @@ public final class Battles {
             }
             if (phase.ordinal() <= BattleModel.Phase.ADVANCE.ordinal()) life(level, now);
             if (phase.ordinal() < BattleModel.Phase.PURSUIT.ordinal()) for (int i = 0; i < 2; i++) crossbows(level, i, now);   // [war-bows]
+            Companies.battleBeat(level, this);                         // [battle] the companies' own orders, morale and banners
             switch (phase) {
                 case FORM -> form(level, in);
                 case PARLEY -> parley(level, in);
@@ -467,6 +470,19 @@ public final class Battles {
         /** The ram at the gate: a blow every two seconds, the gate down at the tenth. */
         void batter(ServerLevel level, long in) {
             if (c.gate == null) { gateDown = true; return; }
+            // [battle] The siege train's ram at the gate: its crew swings it (entity/siege), and the gate goes when it gives.
+            boolean rammed = SiegeWorks.ramGaveGate(c.a);
+            if (!rammed && in < ENGINE_RAM_WAIT && SiegeWorks.ramAtWork(level, c.a)) {
+                if (gateHits == 0 && in % 40 == 0) {
+                    gateHits = 1;
+                    order(level, 0, "The ram to the gate! Swing it!");
+                }
+                return;
+            }
+            if (rammed) {
+                gateGiven(level, "The siege train's ram broke in " + name(1) + "'s gate.");
+                return;
+            }
             if (in % 40 != 0) return;
             if (gateHits == 0) order(level, 0, "Bring up the ram! At the gate!");
             gateHits++;
@@ -479,12 +495,17 @@ public final class Battles {
                     && e.distanceToSqr(g.getX(), g.getY(), g.getZ()) < 64) e.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             }
             if (gateHits >= InventionArms.gateBlows(side[0].town, 10) || c.ram == null && gateHits >= 4) {   // [tech-tree] the iron-shod ram, the powder
-                breakGate(level, c);
-                gateDown = true;
-                story.add("The ram broke in " + name(1) + "'s gate.");
-                order(level, 1, "They're through the gate! Form up before it!");
-                Raids.tellNear(level, centre, 200, Component.literal("[War] The gate of " + name(1) + " is down!").withStyle(ChatFormatting.RED), false);
+                gateGiven(level, "The ram broke in " + name(1) + "'s gate.");
             }
+        }
+
+        /** The gate down: what is left of it cleared, the defenders told to form before it. */
+        void gateGiven(ServerLevel level, String line) {
+            breakGate(level, c);
+            gateDown = true;
+            story.add(line);
+            order(level, 1, "They're through the gate! Form up before it!");
+            Raids.tellNear(level, centre, 200, Component.literal("[War] The gate of " + name(1) + " is down!").withStyle(ChatFormatting.RED), false);
         }
 
         boolean formed(ServerLevel level, int i) {
@@ -704,6 +725,7 @@ public final class Battles {
             for (Armies.Fighter f : them.fighters) if (!f.down() && f.role != BattleModel.Role.MEDIC) foes.add(f);
             for (Armies.Fighter f : side[i].fighters) {
                 if (f.down() || f.role == BattleModel.Role.MEDIC || f.role == BattleModel.Role.ARCHER || f.rank == Armies.Rank.BEARER) continue;
+                if (Companies.commanded(f.id)) continue;                     // [battle] its company has its own orders
                 if (f.role == BattleModel.Role.RESERVE && !reserveSent[i]) continue;
                 if (f.role == BattleModel.Role.RIDER && side[i].tactic == BattleModel.Tactic.CAVALRY && !reserveSent[i]) continue;
                 if (f.rank == Armies.Rank.CAPTAIN && side[i].count(BattleModel.Role.LINE) > 2) continue;
@@ -1023,7 +1045,7 @@ public final class Battles {
         /** [war-bows] Side i's bowmen draw for the coming volley (their bows bent, the pose that says a volley is coming). */
         void drawBows(ServerLevel level, int i) {
             for (Armies.Fighter f : side[i].fighters) {
-                if (f.role == BattleModel.Role.ARCHER && !f.crossbow && !f.down() && level.getEntity(f.id) instanceof VillageFolkEntity e) Armies.draw(e);
+                if (f.role == BattleModel.Role.ARCHER && !f.crossbow && !f.down() && !Companies.commanded(f.id) && level.getEntity(f.id) instanceof VillageFolkEntity e) Armies.draw(e);
             }
         }
 
@@ -1122,7 +1144,7 @@ public final class Battles {
             if (marks.isEmpty()) return;
             int shot = 0;
             for (Armies.Fighter f : side[i].fighters) {
-                if (f.role != BattleModel.Role.ARCHER || f.crossbow || f.down() || !(level.getEntity(f.id) instanceof VillageFolkEntity archer)) continue;
+                if (f.role != BattleModel.Role.ARCHER || f.crossbow || f.down() || Companies.commanded(f.id) || !(level.getEntity(f.id) instanceof VillageFolkEntity archer)) continue;
                 Armies.arm(archer, f);                                 // [war-bows] its bow in its hand to loose
                 Entity m = marks.get(level.getRandom().nextInt(marks.size()));
                 if (Armies.loose(level, archer, m.getX(), m.getY(), m.getZ(), 5.0F)) {
@@ -1405,6 +1427,7 @@ public final class Battles {
         Armies.Fighter captain = null, bearer = null, medic = null;
         for (Armies.Fighter f : a.fighters) {
             if (f.down() || f.order == Armies.Order.ENGAGE || f.order == Armies.Order.ROUT) continue;
+            if (Companies.commanded(f.id)) continue;                         // [battle] its company has its own orders
             if (f.rank == Armies.Rank.CAPTAIN) { captain = f; continue; }
             if (f.rank == Armies.Rank.BEARER) { bearer = f; continue; }
             switch (f.role) {
@@ -1714,7 +1737,9 @@ public final class Battles {
     public static void onDeath(LivingDeathEvent e) {
         if (!Armies.any() || !(e.getEntity() instanceof VillageFolkEntity f) || !(f.level() instanceof ServerLevel level)) return;
         Armies.Fighter x = Armies.fighter(f.getUUID());
-        if (x == null || x.dead) return;
+        if (x == null) return;
+        f.addTag("mca_soldier");                                  // [battle] fell under arms: a soldier's body, not a case (Bodies reads it after)
+        if (x.dead) return;
         x.dead = true;
         Battle b = battleOf(x);
         if (b != null && !x.down()) {
@@ -1786,6 +1811,7 @@ public final class Battles {
         // Each side has seen the other's army for itself: its reckoning of them is what it saw, not rumour.
         for (int i = 0; i < 2; i++) Intel.truth(level, b.side[i].town, b.side[1 - i].town, day, "seen on the field at " + c.name);
         veterans(level, c, b, day);
+        PastWars.battle(level, c, b);                                      // [battle] the war's record: its battles and their cost
         if (!b.assault && w >= 0 && c.ground.known()) {
             Villages.Village wv = Villages.get(b.side[w].town);
             if (wv != null) Battlefields.cairn(level, wv, c.ground, new String[]{ "The Battle of", c.ground.name(), "day " + day, names[0] + " v " + names[1] });
@@ -1827,6 +1853,7 @@ public final class Battles {
             ItemStack left = e.insertGiven(medal);
             if (!left.isEmpty()) TownWork.give(level, v, left);
         }
+        PastWars.hero(f.town, f.town.equals(c.a) ? c.b : c.a, f.name + " " + nick + " (" + c.name + ")");   // [battle]
         Villages.tell(f.town, day, f.name + " was honoured for " + c.name + " (" + f.downed + " of the enemy beaten down), and is called " + f.name + " " + nick);
         e.persona().remember(day, "the town calls me " + f.name + " " + nick + ", after " + c.name, 9);
     }
@@ -1868,6 +1895,8 @@ public final class Battles {
             net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p);
             if (st.isAir() || !(st.getBlock() instanceof net.minecraft.world.level.block.DoorBlock || st.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock
                 || st.is(net.minecraft.tags.BlockTags.PLANKS))) continue;
+            if (!WarSafety.mayBreak(level, v.id(), p)) continue;                // [battle] a player's land, a protected zone, damage off: the gate stands
+            WarDamage.note(level, v.id(), p);                                      // [battle] the gate rehung after the peace
             level.destroyBlock(p, false);
         }
         level.playSound(null, c.gate, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.BLOCKS, 4.0F, 0.7F);
