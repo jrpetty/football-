@@ -197,6 +197,10 @@ public final class Detective extends SavedData {
 
     /** A grown folk as it is now (the culprit at the deed; each suspect at the hour). */
     static Facts factsOf(VillageFolkEntity f, boolean accounted, String carrying) {
+        if (!Looks.known(f.clientLook())) {                                 // a newcomer whose face isn't out yet: settled now
+            if (!f.individual().genes.rolled) Looks.founder(f.individual().genes, f.getUUID(), null);
+            Individual.refreshLook(f);
+        }
         long look = f.clientLook();
         boolean known = Looks.known(look);
         Looks.Genes g = f.individual().genes;
@@ -448,6 +452,7 @@ public final class Detective extends SavedData {
         CrimeBoard.resetForTests();
         DetectiveConfig.resetForTests();
         Breadcrumbs.PROFILE_FOR_TESTS = null;
+        Breadcrumbs.SEED_FOR_TESTS = null;
         Accusations.SEARCHES.clear();
     }
 
@@ -472,6 +477,9 @@ public final class Detective extends SavedData {
     }
 
     public static void hurryForTests(boolean on) { Casework.hurry = on; }
+
+    /** The evidence planner's luck, fixed (null: the level's own). */
+    public static void seedForTests(@Nullable Long seed) { Breadcrumbs.SEED_FOR_TESTS = seed; }
 
     public static void roundForTests(ServerLevel level) { Casework.round(level); }
 

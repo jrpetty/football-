@@ -60,7 +60,8 @@ public final class Breadcrumbs {
 
     static void lay(ServerLevel level, Villages.Village v, Mystery m, VillageFolkEntity f, @Nullable VillageFolkEntity victim, BlockPos to,
                     double heading, RandomSource r) {
-        Random jr = new Random(r.nextLong());
+        Long seed = SEED_FOR_TESTS;
+        Random jr = seed != null ? new Random(seed * 31 + m.culprit().hashCode()) : new Random(r.nextLong());
         List<Draft> drafts = drafts(level, v, m, f, victim, to, heading, jr);
         List<EvidencePlan.Option> opts = new ArrayList<>();
         for (Draft d : drafts) opts.add(d.opt());
@@ -501,6 +502,7 @@ public final class Breadcrumbs {
 
     @Nullable static volatile EvidencePlan.Profile PROFILE_FOR_TESTS;
     static volatile boolean LOG_FOR_TESTS;
+    @Nullable static volatile Long SEED_FOR_TESTS;
 
     public static void profileForTests(@Nullable EvidencePlan.Profile p) { PROFILE_FOR_TESTS = p; }
 }
