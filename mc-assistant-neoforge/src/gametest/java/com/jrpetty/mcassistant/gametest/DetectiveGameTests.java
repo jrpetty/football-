@@ -134,12 +134,17 @@ public class DetectiveGameTests {
         for (Mystery.Note n : m.notes()) Kit.log(prefix + "   note " + n.name + (n.auto ? " (auto)" : "") + ": " + n.text);
     }
 
+    /** Does what was said contain one of these lines (its words between the placeholders, all of them)? */
     private static boolean containsAny(String said, String[] lines) {
         for (String l : lines) {
-            String k = l;
-            int brace = k.indexOf('{');
-            if (brace >= 0) k = k.substring(0, brace);
-            if (k.length() >= 6 && said.contains(k.trim())) return true;
+            boolean all = true, any = false;
+            for (String part : l.split("\\{[a-z]+\\}")) {
+                String k = part.trim();
+                if (k.length() < 4) continue;
+                any = true;
+                if (!said.contains(k)) { all = false; break; }
+            }
+            if (any && all) return true;
         }
         return false;
     }
@@ -256,7 +261,8 @@ public class DetectiveGameTests {
             Detective.reportForTests(level, m);
             String guilty = Detective.askForTests(culprit, p, "Where were you when it happened?");
             Kit.log("dt03 the culprit: " + guilty);
-            helper.assertTrue(guilty != null && containsAny(guilty, Lines.QUICK), "the alibi too quick and too neat: " + guilty);
+            helper.assertTrue(guilty != null && (containsAny(guilty, Lines.QUICK) || containsAny(guilty, Lines.FALSE_FRIEND)),
+                "the alibi too quick and too neat, or a friend's name that won't bear it out: " + guilty);
             helper.assertTrue(containsAny(guilty, Lines.EYES) || containsAny(guilty, Lines.SWEAT) || containsAny(guilty, Lines.GLANCE),
                 "and something to see: " + guilty);
             String knows = Detective.askForTests(culprit, p, "Know anything about the trouble?");
@@ -544,7 +550,7 @@ public class DetectiveGameTests {
                 if (f == null) continue;
                 p.moveTo(f.getX() + 1.5, f.getY(), f.getZ());
                 String said = Detective.askForTests(f, p, "Where were you when it happened?");
-                boolean tell = containsAny(said, Lines.QUICK);
+                boolean tell = containsAny(said, Lines.QUICK) || containsAny(said, Lines.FALSE_FRIEND);
                 Kit.log("dt10 asked " + s.name() + (m.guilty(s.id()) ? " (guilty)" : "") + ": " + said);
                 if (tell) tells++;
                 helper.assertTrue(tell == m.guilty(s.id()), "a tell from the culprit and only the culprit: " + s.name());
@@ -649,6 +655,297 @@ public class DetectiveGameTests {
             helper.assertTrue(m.notes().stream().anyMatch(n -> n.text.contains("searched") && n.text.contains("found")), "and the search is on the board");
             log("dt12", m);
             helper.succeed();
+        });
+    }
+
+    // ============================================================ dt13: the ditched outfit
+
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dt13_ditched")
+    public static void dt13_ditched(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14240000;
+        start(level, x, 40);
+        BlockPos heart = flat(level, x, Z, 30);
+        at(level, 3000L);
+        List<VillageFolkEntity> folk = town(helper, level, heart, 6);
+        for (VillageFolkEntity f : folk) still(f, Direction.NORTH);
+        VillageFolkEntity victim = folk.get(0), culprit = folk.get(1), seer = folk.get(2);
+        victim.earn(20);
+        culprit.setHome(heart.offset(18, 0, 0));
+        place(culprit, heart.offset(1, 0, 0));
+        place(seer, heart.offset(6, 0, 0));
+        face(seer, culprit);
+        // A hedge on the way home, to stuff the clothes into.
+        for (int dz = -1; dz <= 1; dz++) level.setBlock(heart.offset(9, 0, dz + 2), Blocks.OAK_LEAVES.defaultBlockState(), 3);
+        ServerPlayer p = helper.makeMockServerPlayerInLevel();
+        helper.runAtTickTime(20, () -> {
+            Detective.onlyCluesForTests(java.util.Set.of("ditched", "witness"));
+            Detective.profileForTests(EvidencePlan.Profile.MEDIUM);
+            Mystery m;
+            try {
+                m = Detective.commitForTests(level, culprit, Mystery.Kind.PICKPOCKET, victim, null);
+            } finally {
+                Detective.onlyCluesForTests(null);
+                Detective.profileForTests(null);
+            }
+            log("dt13", m);
+            Mystery.Clue ditched = null;
+            for (Mystery.Clue c : m.clues()) if (c.kind.equals("ditched")) ditched = c;
+            helper.assertTrue(ditched != null, "the outfit was ditched");
+            helper.assertTrue(Lead.allAdmit(ditched.leads, m.truth()) && ditched.text.contains(m.truth().trade().isEmpty() ? "plain clothes" : m.truth().outfit()),
+                "the clothes the culprit wore: " + ditched.text);
+            for (Mystery.Sighting s : m.sightings()) {
+                if (s.recall.outfitSeen) helper.assertTrue(s.recall.trade.equals(m.truth().trade()), "and the witness saw those same clothes: " + s.recall.outfit);
+            }
+            BlockPos bundle = null;
+            for (BlockPos q : BlockPos.betweenClosed(heart.offset(-2, -2, -6), heart.offset(20, 3, 6))) {
+                var st = level.getBlockState(q);
+                if (st.getBlock() instanceof com.jrpetty.mcassistant.block.ClueBlock
+                    && st.getValue(com.jrpetty.mcassistant.block.ClueBlock.TRACE) == com.jrpetty.mcassistant.block.ClueBlock.Trace.BUNDLE) bundle = q.immutable();
+            }
+            helper.assertTrue(bundle != null, "the bundle lies in the world to be found");
+            Kit.log("dt13 the bundle at " + bundle + ", " + Math.sqrt(bundle.distSqr(heart.offset(9, 0, 2))) + " from the hedge");
+            p.moveTo(bundle.getX() + 1.5, bundle.getY(), bundle.getZ());
+            com.jrpetty.mcassistant.entity.Breadcrumbs.examine(level, p, bundle, level.getBlockState(bundle));
+            boolean bagged = false;
+            for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+                ItemStack s = p.getInventory().getItem(i);
+                if (EvidenceBagItem.sealed(s) && EvidenceBagItem.tag(s).getString("kind").equals("cloth")) bagged = true;
+            }
+            helper.assertTrue(bagged && ditched.found(), "found, and bagged as evidence");
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ dt14: alibis, borne out or not
+
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dt14_alibi")
+    public static void dt14_alibi(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14260000;
+        start(level, x, 40);
+        BlockPos heart = flat(level, x, Z, 30);
+        at(level, 3000L);
+        List<VillageFolkEntity> folk = town(helper, level, heart, 9);
+        for (VillageFolkEntity f : folk) still(f, Direction.NORTH);
+        VillageFolkEntity victim = folk.get(4), culprit = folk.get(1), innocent = folk.get(7);   // 7 and 0 are both farmers
+        victim.earn(20);
+        ServerPlayer p = helper.makeMockServerPlayerInLevel();
+        helper.runAtTickTime(20, () -> {
+            Mystery m = Detective.commitForTests(level, culprit, Mystery.Kind.PICKPOCKET, victim, null);
+            Detective.reportForTests(level, m);
+            String clean = Detective.askForTests(innocent, p, "Where were you when it happened?");
+            UUID friendId = Detective.alibisForTests(m).get(innocent.getUUID());
+            Kit.log("dt14 the innocent: " + clean + " (friend " + friendId + ")");
+            helper.assertTrue(friendId != null, "the innocent named who it was with");
+            VillageFolkEntity friend = null;
+            for (VillageFolkEntity o : folk) if (o.getUUID().equals(friendId)) friend = o;
+            helper.assertTrue(friend != null && clean.contains(friend.displayNameCap()), "by name: " + clean);
+            String yes = Detective.askForTests(friend, p, "Can you vouch for anyone, at the time?");
+            Kit.log("dt14 the innocent's friend: " + yes);
+            helper.assertTrue(containsAny(yes, Lines.ALIBI_TRUE) && yes.contains(innocent.displayNameCap()), "the friend bears it out: " + yes);
+            // The culprit, asked till it names a friend (now and then it does); the friend won't bear it out.
+            String lie = "";
+            for (int i = 0; i < 20 && !Detective.alibisForTests(m).containsKey(culprit.getUUID()); i++) lie = Detective.askForTests(culprit, p, "Where were you when it happened?");
+            UUID theirs = Detective.alibisForTests(m).get(culprit.getUUID());
+            Kit.log("dt14 the culprit: " + lie + " (friend " + theirs + ")");
+            helper.assertTrue(theirs != null, "the culprit named a friend for an alibi");
+            VillageFolkEntity named = null;
+            for (VillageFolkEntity o : folk) if (o.getUUID().equals(theirs)) named = o;
+            helper.assertTrue(named != null, "a folk of the town");
+            String no = Detective.askForTests(named, p, "Can you vouch for anyone, at the time?");
+            Kit.log("dt14 the culprit's friend: " + no);
+            helper.assertTrue(no.contains(culprit.displayNameCap()) && containsAny(no, Lines.ALIBI_FALSE), "the friend can't bear it out: " + no);
+            helper.assertTrue(m.notes().stream().anyMatch(n -> n.text.contains("alibi doesn't hold")), "and the board has it");
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ dt15: the watch hangs a crime board
+
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dt15_board_hung")
+    public static void dt15_board_hung(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14280000;
+        start(level, x, 40);
+        BlockPos heart = flat(level, x, Z, 30);
+        at(level, 3000L);
+        List<VillageFolkEntity> folk = town(helper, level, heart, 4);
+        for (VillageFolkEntity f : folk) still(f, Direction.NORTH);
+        UUID village = folk.get(0).ownerId();
+        // A watch house: a room of stone, five by five inside, a roof, a door gap on the south.
+        BlockPos wh = heart.offset(-18, 0, -18);
+        for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) for (int dy = 0; dy <= 4; dy++) {
+            boolean wall = Math.abs(dx) == 3 || Math.abs(dz) == 3;
+            BlockPos q = wh.offset(dx, dy, dz);
+            if (dy == 4) level.setBlock(q, Blocks.STONE_BRICKS.defaultBlockState(), 3);
+            else if (wall && !(dz == 3 && dx == 0 && dy < 2)) level.setBlock(q, Blocks.STONE_BRICKS.defaultBlockState(), 3);
+        }
+        Villages.builtAtForTests(village, "watchhouse", wh);
+        BlockPos chest = heart.offset(3, 0, 3);
+        level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3);
+        com.jrpetty.mcassistant.entity.ZoneChests.mark(level, chest);
+        if (level.getBlockEntity(chest) instanceof Container c) {
+            c.setItem(0, new ItemStack(Items.OAK_PLANKS, 8));
+            c.setItem(1, new ItemStack(Items.PAPER, 4));
+        }
+        helper.runAtTickTime(20, () -> {
+            Detective.hangBoardForTests(level, village);
+            BlockPos board = null;
+            for (BlockPos q : BlockPos.betweenClosed(wh.offset(-3, 0, -3), wh.offset(3, 4, 3))) {
+                if (level.getBlockState(q).getBlock() instanceof com.jrpetty.mcassistant.block.CrimeBoardBlock) board = q.immutable();
+            }
+            helper.assertTrue(board != null, "a crime board hangs in the watch house");
+            Direction d = level.getBlockState(board).getValue(com.jrpetty.mcassistant.block.CrimeBoardBlock.FACING);
+            Kit.log("dt15 the board at " + board + " facing " + d);
+            helper.assertTrue(level.getBlockState(board.relative(d.getOpposite())).isCollisionShapeFullBlock(level, board.relative(d.getOpposite())),
+                "on a wall");
+            helper.assertTrue(level.getBlockState(board.relative(d)).isAir() && level.getBlockState(board.below()).isAir(), "at head height, blocking nothing");
+            int planks = 0, paper = 0;
+            if (level.getBlockEntity(chest) instanceof Container c) for (int i = 0; i < c.getContainerSize(); i++) {
+                if (c.getItem(i).is(Items.OAK_PLANKS)) planks += c.getItem(i).getCount();
+                if (c.getItem(i).is(Items.PAPER)) paper += c.getItem(i).getCount();
+            }
+            helper.assertTrue(paper == 3, "billed to the stores: " + planks + " planks, " + paper + " paper left");
+            Detective.hangBoardForTests(level, village);
+            int boards = 0;
+            for (BlockPos q : BlockPos.betweenClosed(wh.offset(-3, 0, -3), wh.offset(3, 4, 3))) if (level.getBlockState(q).getBlock() instanceof com.jrpetty.mcassistant.block.CrimeBoardBlock) boards++;
+            helper.assertTrue(boards == 1, "and only the one");
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ dt16: a body rests on the ground, never perched on an edge
+
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "dt16_body_rests")
+    public static void dt16_body_rests(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14300000;
+        start(level, x, 20);
+        BlockPos centre = flat(level, x, Z, 16);
+        // Off the town's heart (its paths), on plain ground of the test's own: grass under, air above.
+        BlockPos heart = centre.offset(8, 0, 6);
+        for (int dx = -5; dx <= 5; dx++)
+            for (int dz = -8; dz <= 5; dz++) {
+                level.setBlock(heart.offset(dx, -1, dz), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
+                level.setBlock(heart.offset(dx, 0, dz), Blocks.AIR.defaultBlockState(), 2 | 16);
+            }
+        // A step a block high from z + 1 on: one folk falls just short of it (its box over the edge), one on flat ground.
+        for (int dx = -4; dx <= 4; dx++)
+            for (int dz = 1; dz <= 4; dz++) level.setBlock(heart.offset(dx, 0, dz), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
+        // Raised off to the side (the raising leaves its own block where it stands), then put in place.
+        VillageFolkEntity edge = VillageFolkSpawnerBlock.raise(level, centre.offset(-8, 0, -8), 0.0F);
+        VillageFolkEntity open = VillageFolkSpawnerBlock.raise(level, centre.offset(-10, 0, -8), 0.0F);
+        helper.assertTrue(edge != null && open != null, "two folk");
+        still(edge, Direction.EAST);
+        still(open, Direction.EAST);
+        edge.moveTo(heart.getX() + 0.5, heart.getY() + 1, heart.getZ() + 0.88, Direction.EAST.toYRot(), 0F);
+        open.moveTo(heart.getX() + 0.5, heart.getY(), heart.getZ() - 5.5, Direction.EAST.toYRot(), 0F);
+        helper.runAtTickTime(5, () -> {
+            edge.hurt(level.damageSources().generic(), 1000.0F);
+            open.hurt(level.damageSources().generic(), 1000.0F);
+        });
+        helper.runAtTickTime(80, () -> {
+            List<BodyEntity> near = Bodies.near(level, heart, 2.5);
+            List<BodyEntity> far = Bodies.near(level, heart.offset(0, 0, -6), 2.5);
+            helper.assertTrue(!near.isEmpty() && !far.isEmpty(), "both left bodies");
+            BodyEntity b = near.get(0), f = far.get(0);
+            CompoundTag bi = b.info(), fi = f.info();
+            Kit.log("dt16 edge body at " + b.position() + " tilt " + bi.getFloat("tilt") + " roll " + bi.getFloat("roll") + " lift " + bi.getFloat("lift")
+                + "; flat body at " + f.position() + " tilt " + fi.getFloat("tilt") + " roll " + fi.getFloat("roll") + " lift " + fi.getFloat("lift"));
+            helper.assertTrue(Math.abs(b.getY() - heart.getY()) < 0.05, "slid off the edge onto the ground under it: " + b.getY() + " vs " + heart.getY());
+            helper.assertTrue(b.getZ() < heart.getZ() + 1 - 0.29, "its box clear of the step: " + b.getZ());
+            helper.assertTrue(bi.getFloat("lift") < 0.3, "lying low, not hovering: lift " + bi.getFloat("lift"));
+            helper.assertTrue(Math.abs(f.getY() - heart.getY()) < 0.05 && Math.abs(fi.getFloat("tilt")) < 0.5 && Math.abs(fi.getFloat("roll")) < 0.5
+                && Math.abs(fi.getFloat("lift")) < 0.05, "flat on flat ground");
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ dt17: a culprit in bed gets up for its plan
+
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "dt17_rises")
+    public static void dt17_rises(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14320000;
+        start(level, x, 40);
+        BlockPos heart = flat(level, x, Z, 30);
+        at(level, 15000L);                                          // night: abed, as folk are
+        List<VillageFolkEntity> folk = town(helper, level, heart, 4);
+        for (VillageFolkEntity f : folk) still(f, Direction.NORTH);
+        VillageFolkEntity culprit = folk.get(1), victim = folk.get(0);
+        culprit.setNoAi(false);
+        place(victim, heart);
+        BlockPos bed = heart.offset(6, 0, 0);
+        level.setBlock(bed, Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.PART,
+            net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3);
+        int[] before = { -1 };
+        helper.runAtTickTime(10, () -> {
+            culprit.startSleeping(bed);
+            helper.assertTrue(culprit.isSleeping(), "it went to bed");
+            before[0] = Detective.casesForTests(culprit.ownerId()).size();
+            helper.assertTrue(Detective.planForTests(level, culprit, Mystery.Kind.ASSAULT, victim), "with a plan for the night");
+        });
+        helper.onEachTick(() -> {
+            if (before[0] < 0) return;
+            if (Detective.casesForTests(culprit.ownerId()).size() > before[0]) {
+                helper.assertTrue(!culprit.isSleeping(), "it got up and did it");
+                helper.succeed();
+                return;
+            }
+            if (helper.getTick() > 1150) helper.fail("still " + (culprit.isSleeping() ? "asleep" : "awake, not done") + " at " + culprit.blockPosition());
+        });
+    }
+
+    // ============================================================ dt18: from the crime to the court's verdict
+
+    @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "dt18_court")
+    public static void dt18_court(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14340000;
+        start(level, x, 40);
+        BlockPos heart = flat(level, x, Z, 30);
+        at(level, 3000L);
+        List<VillageFolkEntity> folk = town(helper, level, heart, 7);
+        for (VillageFolkEntity f : folk) still(f, Direction.NORTH);
+        VillageFolkEntity victim = folk.get(0), culprit = folk.get(1), guard = folk.get(6);
+        guard.setJob(StationTask.GUARD);
+        guard.setNoAi(false);
+        culprit.setNoAi(false);
+        victim.earn(15);
+        Detective.hurryForTests(true);
+        ServerPlayer cop = helper.makeMockServerPlayerInLevel();
+        int[] id = { -1 };
+        helper.runAtTickTime(20, () -> {
+            Mystery m = Detective.commitForTests(level, culprit, Mystery.Kind.PICKPOCKET, victim, null);
+            Detective.reportForTests(level, m);
+            id[0] = m.id;
+            UUID village = culprit.ownerId();
+            cop.getInventory().add(Detective.badgeForTests(village, cop.getName().getString()));
+            // The constable works it: every clue found, then the culprit asked and accused.
+            for (Mystery.Clue c : m.clues()) Detective.findForTests(level, m, c, cop);
+            cop.moveTo(culprit.getX() + 1, culprit.getY(), culprit.getZ());
+            Kit.log("dt18 asked: " + Detective.askForTests(culprit, cop, "Where were you when it happened?"));
+            String said = Detective.accuseForTests(level, culprit, cop, m);
+            Kit.log("dt18 accused: " + said + " -> " + m.status() + ", accused " + m.accused());
+            helper.assertTrue(culprit.getUUID().equals(m.accused()), "the accusation names the culprit");
+        });
+        helper.onEachTick(() -> {
+            if (id[0] < 0) return;
+            Mystery m = Detective.caseForTests(id[0]);
+            long t = helper.getTick();
+            if (t % 20 == 0) Detective.roundForTests(level);
+            if (t % 200 == 0) Kit.log("dt18 tick " + t + ": " + m.status() + ", verdict '" + m.verdict() + "'");
+            if (m.status() == Mystery.Status.SOLVED) {
+                log("dt18", m);
+                helper.assertTrue(m.verdict().startsWith("Guilty"), "the court found it guilty: " + m.verdict());
+                helper.assertTrue(m.notes().stream().anyMatch(n -> n.text.contains("arrested")), "the watch took it in first");
+                helper.assertTrue(m.notes().stream().anyMatch(n -> n.text.startsWith("The court found")), "and the verdict is on the board");
+                Detective.hurryForTests(false);
+                helper.succeed();
+                return;
+            }
+            if (t > 2900) { log("dt18", m); Detective.hurryForTests(false); helper.fail("still " + m.status() + " after " + t / 20 + " s"); }
         });
     }
 }

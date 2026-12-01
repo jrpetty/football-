@@ -277,6 +277,9 @@ final class Accusations {
         final int caseId;
         final boolean grounds;
         int index, ticks;
+        /** Begun (the constable at the house), and how long it has waited for that. */
+        boolean started;
+        int waited;
         final List<String> found = new ArrayList<>();
 
         Search(UUID owner, String ownerName, BlockPos home, List<BlockPos> boxes, int caseId, boolean grounds) {
@@ -315,8 +318,15 @@ final class Accusations {
             f.persona().feelFor(p.getUUID(), p.getName().getString(), -4);
             Witness.dealt(f, p, Witness.Kind.SEARCHED, "");
         }
-        p.displayClientMessage(Component.literal("Searching " + f.displayNameCap() + "'s house: " + boxes.size() + (boxes.size() == 1 ? " chest" : " chests")
-            + " and cupboards. Stay close."), true);
+        if (p.blockPosition().distSqr(home) <= 14 * 14) {
+            p.displayClientMessage(Component.literal("Searching " + f.displayNameCap() + "'s house: " + boxes.size() + (boxes.size() == 1 ? " chest" : " chests")
+                + " and cupboards. Stay close."), true);
+        } else {
+            // Asked away from home (at work, in the street): the search waits for the constable to get there.
+            p.sendSystemMessage(Component.literal(f.displayNameCap() + "'s house is " + (int) Math.sqrt(p.blockPosition().distSqr(home)) + " blocks off to the "
+                + com.jrpetty.mcassistant.detective.Lead.compass(com.jrpetty.mcassistant.detective.Lead.headingOf(p.getBlockX(), p.getBlockZ(), home.getX(), home.getZ()))
+                + ". The search starts when you get there (today).").withStyle(ChatFormatting.GOLD));
+        }
         return Lines.pick(r, grounds ? Lines.SEARCH_OK : Lines.SEARCH_ANNOYED);
     }
 
@@ -330,7 +340,22 @@ final class Accusations {
 
     static void step(ServerPlayer p, Search s) {
         ServerLevel level = p.serverLevel();
-        if (p.blockPosition().distSqr(s.home) > 14 * 14) {
+        boolean near = p.blockPosition().distSqr(s.home) <= 14 * 14;
+        if (!s.started) {
+            if (!near) {
+                if (++s.waited > 24000) {                                   // a day's leave to search, unused
+                    SEARCHES.remove(p.getUUID());
+                    p.displayClientMessage(Component.literal("You never went round to search " + s.ownerName + "'s house."), true);
+                } else if (s.waited % 100 == 1) {
+                    p.displayClientMessage(Component.literal(s.ownerName + "'s house: " + (int) Math.sqrt(p.blockPosition().distSqr(s.home)) + " blocks to the "
+                        + com.jrpetty.mcassistant.detective.Lead.compass(com.jrpetty.mcassistant.detective.Lead.headingOf(p.getBlockX(), p.getBlockZ(),
+                        s.home.getX(), s.home.getZ())) + ", to search.").withStyle(ChatFormatting.GOLD), true);
+                }
+                return;
+            }
+            s.started = true;
+        }
+        if (!near) {
             SEARCHES.remove(p.getUUID());
             p.displayClientMessage(Component.literal("Search abandoned: you walked off."), true);
             return;

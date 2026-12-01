@@ -266,6 +266,9 @@ public final class Mystery {
     public final String place;
     @Nullable public final UUID victim;
     public String victimName;
+    /** The victim's looks at the hour (for its face on the board once it is dead and gone). */
+    long victimLook;
+    int victimMarks;
     /** The culprit first; an accomplice after, if there was one. */
     final List<UUID> culprits = new ArrayList<>();
     final List<String> culpritNames = new ArrayList<>();
@@ -328,6 +331,9 @@ public final class Mystery {
     /** The player who cracked it (the bounty is theirs once the court convicts). */
     @Nullable UUID solver;
     String solverName = "";
+    /** Who said they were with whom at the hour (suspect -> the friend it named), and which of those are lies. */
+    final Map<UUID, UUID> alibis = new HashMap<>();
+    final java.util.Set<UUID> falseAlibis = new java.util.HashSet<>();
     /** The traces laid in the world (a block's position, packed) and the clue each belongs to. */
     final Map<Long, Integer> traces = new HashMap<>();
     /** What a vandal broke, to be mended when the case closes (the block as it stood, written out), and where. */
@@ -463,6 +469,8 @@ public final class Mystery {
         t.putString("place", place);
         if (victim != null) t.putUUID("victim", victim);
         t.putString("victimName", victimName);
+        if (victimLook != 0) t.putLong("victimLook", victimLook);
+        t.putInt("victimMarks", victimMarks);
         ListTag l = new ListTag();
         for (int i = 0; i < culprits.size(); i++) {
             CompoundTag c = new CompoundTag();
@@ -538,6 +546,12 @@ public final class Mystery {
         for (Map.Entry<Long, Integer> e : traces.entrySet()) { tr[i++] = e.getKey(); tr[i++] = e.getValue(); }
         t.putLongArray("traces", tr);
         t.putString("broke", broke);
+        CompoundTag al = new CompoundTag();
+        for (Map.Entry<UUID, UUID> e : alibis.entrySet()) al.putUUID(e.getKey().toString(), e.getValue());
+        t.put("alibis", al);
+        ListTag fa = new ListTag();
+        for (UUID u : falseAlibis) fa.add(NbtUtils.createUUID(u));
+        t.put("falseAlibis", fa);
         if (solver != null) t.putUUID("solver", solver);
         t.putString("solverName", solverName);
         if (brokeAt != null) t.put("brokeAt", NbtUtils.writeBlockPos(brokeAt));
@@ -548,6 +562,8 @@ public final class Mystery {
         Mystery m = new Mystery(t.getInt("id"), t.getUUID("village"), Kind.named(t.getString("kind")), t.getLong("time"),
             NbtUtils.readBlockPos(t, "where").orElse(BlockPos.ZERO), t.getString("place"), t.hasUUID("victim") ? t.getUUID("victim") : null,
             t.getString("victimName"));
+        m.victimLook = t.getLong("victimLook");
+        m.victimMarks = t.getInt("victimMarks");
         for (Tag x : t.getList("culprits", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) x;
             if (!c.hasUUID("id")) continue;
@@ -604,6 +620,9 @@ public final class Mystery {
         long[] tr = t.getLongArray("traces");
         for (int i = 0; i + 1 < tr.length; i += 2) m.traces.put(tr[i], (int) tr[i + 1]);
         m.broke = t.getString("broke");
+        CompoundTag al = t.getCompound("alibis");
+        for (String k : al.getAllKeys()) try { m.alibis.put(UUID.fromString(k), al.getUUID(k)); } catch (IllegalArgumentException ignored) { }
+        for (Tag x : t.getList("falseAlibis", Tag.TAG_INT_ARRAY)) m.falseAlibis.add(NbtUtils.loadUUID(x));
         m.solver = t.hasUUID("solver") ? t.getUUID("solver") : null;
         m.solverName = t.getString("solverName");
         m.brokeAt = NbtUtils.readBlockPos(t, "brokeAt").orElse(null);

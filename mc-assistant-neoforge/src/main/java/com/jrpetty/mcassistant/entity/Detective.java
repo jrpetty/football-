@@ -366,7 +366,27 @@ public final class Detective extends SavedData {
             .then(net.minecraft.commands.Commands.literal("now").executes(ctx -> stage(ctx, true, ""))
                 .then(net.minecraft.commands.Commands.argument("profile", com.mojang.brigadier.arguments.StringArgumentType.word())
                     .executes(ctx -> stage(ctx, true, com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "profile")))));
-        return net.minecraft.commands.Commands.literal("mystery").requires(src -> src.hasPermission(2)).then(kind);
+        var who = net.minecraft.commands.arguments.EntityArgument.player();
+        return net.minecraft.commands.Commands.literal("mystery").requires(src -> src.hasPermission(2))
+            // a player sworn in as a special constable of the nearest town, badge and all (for the camera)
+            .then(net.minecraft.commands.Commands.literal("swear").then(net.minecraft.commands.Commands.argument("player", who).executes(ctx -> {
+                ServerPlayer p = net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player");
+                Villages.Village v = Villages.nearest(p.level(), p.blockPosition(), 160);
+                if (v == null) { ctx.getSource().sendFailure(Component.literal("No town near " + p.getName().getString())); return 0; }
+                PlayerLaw.constable(v.id(), p.getUUID()).putLong("sworn", Math.max(1, p.level().getDayTime() / 24000L));
+                Police.changed();
+                net.minecraft.world.item.ItemStack badge = badgeForTests(v.id(), p.getName().getString());
+                if (!p.getInventory().add(badge)) p.drop(badge, false);
+                ctx.getSource().sendSuccess(() -> Component.literal("DETECTIVE " + p.getName().getString() + " sworn to " + Villages.name(v.id())), false);
+                return 1;
+            })))
+            // the crime board opened for a player, at its first case
+            .then(net.minecraft.commands.Commands.literal("board").then(net.minecraft.commands.Commands.argument("player", who).executes(ctx -> {
+                ServerPlayer p = net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player");
+                CrimeBoard.open(p, p.blockPosition(), -1);
+                return 1;
+            })))
+            .then(kind);
     }
 
     private static int stage(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx, boolean now, String profile) {
@@ -453,6 +473,7 @@ public final class Detective extends SavedData {
         DetectiveConfig.resetForTests();
         Breadcrumbs.PROFILE_FOR_TESTS = null;
         Breadcrumbs.SEED_FOR_TESTS = null;
+        Breadcrumbs.ONLY_FOR_TESTS = null;
         Accusations.SEARCHES.clear();
     }
 
@@ -477,6 +498,16 @@ public final class Detective extends SavedData {
     }
 
     public static void hurryForTests(boolean on) { Casework.hurry = on; }
+
+    /** Only these kinds of clue may be laid (null: any). */
+    public static void onlyCluesForTests(@Nullable java.util.Set<String> kinds) { Breadcrumbs.ONLY_FOR_TESTS = kinds; }
+
+    public static java.util.Map<UUID, UUID> alibisForTests(Mystery m) { return java.util.Map.copyOf(m.alibis); }
+
+    public static void hangBoardForTests(ServerLevel level, UUID village) {
+        Villages.Village v = Villages.get(village);
+        if (v != null) Casework.hangBoard(level, v);
+    }
 
     /** The evidence planner's luck, fixed (null: the level's own). */
     public static void seedForTests(@Nullable Long seed) { Breadcrumbs.SEED_FOR_TESTS = seed; }

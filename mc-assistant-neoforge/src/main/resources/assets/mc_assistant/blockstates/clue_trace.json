@@ -104,6 +104,21 @@
     "facing=west,trace=tool": {
       "model": "mc_assistant:block/clue_tool",
       "y": 270
+    },
+    "facing=north,trace=bundle": {
+      "model": "mc_assistant:block/clue_bundle"
+    },
+    "facing=east,trace=bundle": {
+      "model": "mc_assistant:block/clue_bundle",
+      "y": 90
+    },
+    "facing=south,trace=bundle": {
+      "model": "mc_assistant:block/clue_bundle",
+      "y": 180
+    },
+    "facing=west,trace=bundle": {
+      "model": "mc_assistant:block/clue_bundle",
+      "y": 270
     }
   }
 }

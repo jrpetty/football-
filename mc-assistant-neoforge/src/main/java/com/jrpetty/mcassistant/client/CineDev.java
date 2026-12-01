@@ -113,6 +113,11 @@ public final class CineDev {
                                 id = sh.getId();
                             }
                         }
+                    } else if (w[1].equals("named") && w.length > 2 && mc.level != null) {   // [detective] the folk whose name holds this
+                        for (Entity e : mc.level.entitiesForRendering()) {
+                            if (e instanceof VillageFolkEntity f && f.getDisplayName().getString().contains(w[2])) { id = f.getId(); break; }
+                        }
+                        w = java.util.Arrays.copyOfRange(w, 1, w.length);
                     } else if (w[1].equals("nearest") && mc.level != null && mc.player != null) {
                         double best = Double.MAX_VALUE;
                         for (Entity e : mc.level.entitiesForRendering()) {
@@ -206,6 +211,7 @@ public final class CineDev {
                     com.jrpetty.mcassistant.net.LifeNetwork.act(w[1], w[2], args);
                 }
                 case "cmd" -> com.jrpetty.mcassistant.net.LifeNetwork.command(line.trim().substring(4));
+                case "ask" -> { if (mc.screen instanceof TalkScreen t) t.devSay(line.trim().substring(4)); }   // [detective] said to the folk in talk
                 case "open" -> open(mc, w[1]);
                 case "waiting" -> { mc.setScreen(null); Waiting.start(line.trim().substring(8)); }   // the "opening..." line, as on a slow server
                 case "city" -> { if (mc.screen instanceof CityScreen c) c.devPage(line.trim().substring(5).replace('_', ' ')); }
