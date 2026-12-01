@@ -407,10 +407,11 @@ public final class TalkMenu {
                 say("my_friends", Items.POPPY, "Who are my friends here?"),
                 DINNER_YES,
                 DINNER_NO),
-            ask("census", Items.ARMOR_STAND, TalkTopic.CENSUS),
-            ask("repute", Items.PLAYER_HEAD, TalkTopic.REPUTE),
+            group("people_group", Items.PLAYER_HEAD,                          // who lives here, and what they make of you
+                ask("census", Items.ARMOR_STAND, TalkTopic.CENSUS),
+                ask("repute", Items.PLAYER_HEAD, TalkTopic.REPUTE)),
             group("council_group", Items.LECTERN,
-                say("town_hall", Items.BELL, "How is this town governed?"),          // [featcivic] the Town Hall screen
+                say("governed", Items.BELL, "How is this town governed?"),          // [featcivic] the Town Hall screen
                 say("ballot", Items.WRITABLE_BOOK, "I'd like to vote in the election"),  // [featcivic] the ballot screen
                 ask("council", Items.BOOKSHELF, TalkTopic.COUNCIL),
                 prompt("build", Items.BRICK, TalkTopic.BUILD, "You should build a "),
@@ -442,6 +443,7 @@ public final class TalkMenu {
                 say("case_know", Items.BOOK, "Know anything about the trouble?", flag("case")),
                 say("case_saw", Items.ENDER_EYE, "Did you see what happened?", flag("case")),
                 say("case_whose", Items.BUNDLE, "Whose is this?", flag("evidence")),
+                say("case_alibi", Items.PLAYER_HEAD, "Can you vouch for anyone, at the time?", flag("alibi")),
                 say("case_press", Items.REDSTONE, "Come on. The truth, now.", flag("case")),
                 say("case_accuse", Items.IRON_BARS, "I'm accusing you.", flag("case")),
                 say("case_sorry", Items.WHITE_TULIP, "I'm sorry I accused you.", flag("accusedby")),

@@ -64,6 +64,18 @@ public final class Lines {
     public static final String[] ALIBI_ALONE = {"I was {alibi}. On my own, mind. Nobody to vouch for that, I suppose.", "{alibi}. Alone. That's not a crime, is it?",
         "I was {alibi}. Wish I had a witness now.", "{alibi}, by myself. Boring, but true.", "{alibi}. Nobody saw me, which is usually how I like it.",
         "I was {alibi}. On my own. I didn't know I'd need a witness."};
+    /** The friend an innocent named, asked: it bears the alibi out. */
+    public static final String[] ALIBI_TRUE = {"{name}? Yes, they were with me. All of it.", "That's right, {name} was with me. Ask anyone else who saw us.",
+        "{name}? We were together the whole time. I'd swear to it.", "Yes. {name} never left my sight. More's the pity, some days.",
+        "{name} was with me, yes. Why, what are they saying?", "Yes, {name}. Same as every day."};
+    /** The friend a culprit named, asked: it can't. */
+    public static final String[] ALIBI_FALSE = {"{name}? With me? No. I didn't see {name} all day.", "Is that what {name} told you? Well, it isn't true.",
+        "No. I was on my own. Whatever {name} says.", "{name} said that? I haven't seen them since the day before.",
+        "With me? Not a chance. Why would {name} say that?", "I'd like to help {name}. But no. They weren't with me."};
+    /** The alibi a culprit gives, naming a friend who won't bear it out. */
+    public static final String[] FALSE_FRIEND = {"I was with {friend}. The whole time. Ask them, go on.", "{friend} and me, all evening. Why?",
+        "With {friend}, obviously. They'll tell you. Probably.", "I was with {friend}! Nowhere near it. Ask {friend}.",
+        "{friend} can vouch for me. Every minute. Ask them.", "Me? I was with {friend}. Ask {friend}. I'll wait."};
     public static final String[] KNOW_NOTHING = {"{case}? Only what everyone's saying. Shocking.", "I heard about {case}. Terrible. I don't know any more than that.",
         "{case}? I was nowhere near. Sorry I can't help.", "Only the gossip. I wouldn't trust half of it.", "{case}... no. I wish I did know something.",
         "Ask me about the weather. I know about the weather. Not about {case}."};

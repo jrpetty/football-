@@ -154,9 +154,10 @@ public final class Provenance {
     /** A ripe crop broken outside a shift: the farmer's own (marked), a farm worked for (marked), or taken (a crime). */
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onBreak(BlockEvent.BreakEvent e) {
-        if (!(e.getLevel() instanceof ServerLevel level) || !(e.getPlayer() instanceof ServerPlayer p) || p.isCreative()) return;
+        // The game mode the player is breaking in (the game test's stand-in player calls itself creative whatever its mode).
+        if (!(e.getLevel() instanceof ServerLevel level) || !(e.getPlayer() instanceof ServerPlayer p) || p.gameMode.getGameModeForPlayer().isCreative()) return;
         BlockState st = e.getState();
-        TRACE.add("break " + st + " " + p.isCreative());
+        TRACE.add("break " + st + " " + p.gameMode.getGameModeForPlayer());
         if (!(st.getBlock() instanceof CropBlock cb) || !cb.isMaxAge(st)) return;
         Shifts.Shift s = Shifts.of(p);
         if (s != null && s.role == ShiftRole.FARM && s.task != null && e.getPos().equals(s.task.target)) return;   // the shift's own plot

@@ -276,6 +276,7 @@ final class Misdeeds {
         Villages.Village v = Villages.get(p.village);
         VillageFolkEntity victim = p.victim == null ? null : Civics.find(level, p.victim);
         if (v == null || p.victim != null && (victim == null || !victim.isAlive())) { PLANS.remove(f.getUUID()); return null; }
+        if (f.isSleeping()) f.stopSleeping();                       // it went to bed as usual, and gets up when the house is quiet
         BlockPos to = p.target != null ? p.target : victim.blockPosition();
         double d = Math.sqrt(f.blockPosition().distSqr(to));
         if (d > 2.5) {
@@ -359,6 +360,7 @@ final class Misdeeds {
         Mystery m = new Mystery(Detective.nextId(), v.id(), kind, now, where, Justice.placeOf(level, v, where),
             victim == null ? null : victim.getUUID(), victim == null ? "" : victim.displayNameCap());
         m.motive = motive != null ? motive : motiveOf(Mischief.motive(level, f), kind, r);
+        if (victim != null) { m.victimLook = victim.clientLook(); m.victimMarks = victim.clientMarks(); }
         m.culprits.add(f.getUUID());
         m.culpritNames.add(f.displayNameCap());
         if (accomplice != null) {

@@ -56,6 +56,7 @@ final class Casework {
     static void resetForTests() {
         ERRANDS.clear();
         PATHED.clear();
+        BOARD_LOOKED.clear();
         hurry = false;
     }
 
@@ -70,6 +71,7 @@ final class Casework {
             }
             Villages.Village v = Villages.get(m.village);
             if (v == null || !v.dim().equals(level.dimension())) continue;
+            if (m.reported) hangBoard(level, v);
             if (!m.reported) {
                 if (m.watchNext > 0 && game >= m.watchNext) report(level, v, m, m.kind == Mystery.Kind.MURDER ? "a passer-by" : m.victimName.isEmpty() ? "the stallholder" : m.victimName);
                 continue;
@@ -97,6 +99,52 @@ final class Casework {
         Detective.note(m, null, cap(m.what()) + " at " + m.place + ". Reported by " + by + ".", true);
         Villages.tell(v.id(), level.getDayTime() / 24000L, m.title() + ": " + m.what());
         Detective.changed();
+    }
+
+    /** By town: the day the watch last looked for a board to hang. */
+    private static final Map<UUID, Long> BOARD_LOOKED = new ConcurrentHashMap<>();
+
+    /**
+     * The watch hangs a Crime Board in its watch house if there's none: on an inside wall at head height, nothing in front
+     * of it, out of the stores' planks and paper. Once a day a town at most.
+     */
+    static void hangBoard(ServerLevel level, Villages.Village v) {
+        long day = level.getDayTime() / 24000L;
+        Long last = BOARD_LOOKED.get(v.id());
+        if (last != null && last == day) return;
+        BOARD_LOOKED.put(v.id(), day);
+        BlockPos wh = Villages.builtAt(v.id(), WatchHouse.STRUCTURE);
+        if (wh == null || !level.isLoaded(wh)) return;
+        for (BlockPos p : BlockPos.betweenClosed(wh.offset(-10, -2, -10), wh.offset(10, 5, 10))) {
+            if (level.getBlockState(p).getBlock() instanceof com.jrpetty.mcassistant.block.CrimeBoardBlock) return;
+        }
+        BlockPos spot = null;
+        Direction facing = null;
+        for (BlockPos p : BlockPos.betweenClosed(wh.offset(-7, 0, -7), wh.offset(7, 3, 7))) {
+            if (!level.getBlockState(p).isAir() || level.canSeeSky(p)) continue;
+            BlockState under = level.getBlockState(p.below()), under2 = level.getBlockState(p.below(2));
+            boolean headHeight = under.isAir() && under2.isFaceSturdy(level, p.below(2), Direction.UP);   // a floor, a free cell, then the board
+            if (!headHeight) continue;
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos wall = p.relative(d.getOpposite()), front = p.relative(d), frontLow = front.below();
+                if (!level.getBlockState(wall).isCollisionShapeFullBlock(level, wall)) continue;
+                if (!level.getBlockState(front).isAir() || !level.getBlockState(frontLow).isAir()) continue;   // nothing in front: no door, no walkway blocked
+                spot = p.immutable();
+                facing = d;
+                break;
+            }
+            if (spot != null) break;
+        }
+        if (spot == null) return;
+        net.minecraft.world.item.ItemStack planks = Crafts.takeOne(level, v, s -> s.is(net.minecraft.tags.ItemTags.PLANKS));
+        if (planks.isEmpty()) return;
+        net.minecraft.world.item.ItemStack paper = Crafts.takeOne(level, v, s -> s.is(net.minecraft.world.item.Items.PAPER));
+        if (paper.isEmpty()) {
+            Crafts.store(level, v, planks);
+            return;
+        }
+        level.setBlock(spot, DetectiveItems.CRIME_BOARD.get().defaultBlockState().setValue(com.jrpetty.mcassistant.block.CrimeBoardBlock.FACING, facing), 3);
+        Police.log(v.id(), level.getDayTime(), "board", "The watch hung a Crime Board in the watch house", null, 0);
     }
 
     /** A witness told the watch what it saw (Panic's run to the watch; the watch asking about). */
