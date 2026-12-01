@@ -718,13 +718,14 @@ public class WarBattleGameTests {
         start(level, false);
         WarSafety.damageForTests(true);
         int x = 10824000;
-        Villages.Village a = town(level, x, 14), b = town(level, x + APART, 10);
+        Villages.Village a = town(level, x, 26), b = town(level, x + APART, 10);
         AtomicReference<List<SiegeEngineEntity>> train = new AtomicReference<>();
         AtomicReference<SiegeWorks.Siege> siege = new AtomicReference<>();
         AtomicInteger landed = new AtomicInteger();
         int gx = x + 150;
         BlockPos[] gate = { null };
         helper.runAtTickTime(20, () -> {
+            guards(a.id(), 22);                                            // a big enough army to man a trebuchet and a ram
             Campaigns.Campaign c = mustered(level, a, b, x);
             int g = wall(level, gx, Z, 10);
             for (int dx = 0; dx < 3; dx++) for (int y = g; y < g + 3; y++) level.setBlock(new BlockPos(gx + dx, y, Z), Blocks.AIR.defaultBlockState(), 2);
@@ -744,7 +745,7 @@ public class WarBattleGameTests {
             train.set(SiegeWorks.trainForTests(level, s, c.army(0), Kit.surface(level, x + 40, Z), gate[0], Direction.WEST));
             List<String> kinds = new ArrayList<>();
             for (SiegeEngineEntity e : train.get()) kinds.add(e.kind().name() + " crew " + SiegeApi.crewOf(e).size() + " at " + e.blockPosition().toShortString());
-            Kit.log("wbt12 the train: " + kinds);
+            Kit.log("wbt12 the train: " + kinds + "; last refusal: " + SiegeApi.why() + "; hands left " + SiegeWorks.trainHandsForTests(level, c.army(0)) + "; live " + SiegeWorks.engines(level, s).size());
             helper.assertTrue(train.get().size() == 2, "the trebuchet and the ram brought up: " + kinds);
             for (SiegeEngineEntity e : train.get()) {
                 helper.assertTrue(!SiegeApi.crewOf(e).isEmpty(), "crewed: " + kinds);

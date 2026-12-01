@@ -207,8 +207,7 @@ public final class SiegeWorks {
     public static List<SiegeEngineEntity> trainForTests(ServerLevel level, Siege s, Armies.Army a, BlockPos camp, BlockPos gate, Direction out) {
         s.gate = gate;
         s.gateOut = out;
-        deployEngines(level, s, a, camp, gate);
-        return engines(level, s);
+        return deployEngines(level, s, a, camp, gate);
     }
 
     /** The siege this town is laying (as the attacker), or null. */
@@ -306,7 +305,7 @@ public final class SiegeWorks {
      * armoury and stores (up to the server's cap a battle), drawn up before the gate, crewed out of the army's line, the
      * throwers firing at will on the wall either side of the gate, the ram set on the gate. None built: none brought.
      */
-    static void deployEngines(ServerLevel level, Siege s, Armies.Army a, BlockPos camp, BlockPos gate) {
+    static List<SiegeEngineEntity> deployEngines(ServerLevel level, Siege s, Armies.Army a, BlockPos camp, BlockPos gate) {
         listen();
         List<SiegeEngineEntity> train = SiegeApi.siegeTrain(level, a.town, gate, s.gateOut, trainHands(level, a), key(s));
         for (SiegeEngineEntity e : train) s.engines.add(e.getUUID());
@@ -317,6 +316,7 @@ public final class SiegeWorks {
             WarCommand.note(s.attacker, "siege", "the siege train drawn up before the gate: " + String.join(", ", names));
             WarCommand.note(s.defender, "siege", "the enemy's engines drawn up before the gate: " + String.join(", ", names));
         }
+        return train;
     }
 
     /** The hands for the engines: the army's line, the militia first; never its captains, its engineers (at the works), its archers, horse or medics. */
@@ -337,6 +337,11 @@ public final class SiegeWorks {
         }
         first.addAll(then);
         return first.size() > TRAIN_HANDS ? new ArrayList<>(first.subList(0, TRAIN_HANDS)) : first;
+    }
+
+    /** Tests: how many of the army's line could be set on the engines now. */
+    public static int trainHandsForTests(ServerLevel level, Armies.Army a) {
+        return trainHands(level, a).size();
     }
 
     /** The most of an army's line set on the engines (the rest keep the ranks). */
