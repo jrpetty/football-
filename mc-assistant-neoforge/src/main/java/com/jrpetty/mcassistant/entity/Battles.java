@@ -89,6 +89,8 @@ public final class Battles {
      * the lines are this close the company falls back behind the shields.
      */
     static final long BOLT_EVERY = 60L;
+    /** [battle] How long the assault waits on the siege train's ram at the gate before the line takes it with its own blows (ticks). */
+    static final long ENGINE_RAM_WAIT = 2400L;
     static final double BOLT_FRONT = 4.2, BOLT_BACK = 2.6, BOLT_RETIRE = 10.0;
     /** [war-bows] The crossbow volleys remembered, by side (who loosed each), for the books' tests: the last few. */
     static final int BOLT_LOG = 8;
@@ -468,6 +470,19 @@ public final class Battles {
         /** The ram at the gate: a blow every two seconds, the gate down at the tenth. */
         void batter(ServerLevel level, long in) {
             if (c.gate == null) { gateDown = true; return; }
+            // [battle] The siege train's ram at the gate: its crew swings it (entity/siege), and the gate goes when it gives.
+            boolean rammed = SiegeWorks.ramGaveGate(c.a);
+            if (!rammed && in < ENGINE_RAM_WAIT && SiegeWorks.ramAtWork(level, c.a)) {
+                if (gateHits == 0 && in % 40 == 0) {
+                    gateHits = 1;
+                    order(level, 0, "The ram to the gate! Swing it!");
+                }
+                return;
+            }
+            if (rammed) {
+                gateGiven(level, "The siege train's ram broke in " + name(1) + "'s gate.");
+                return;
+            }
             if (in % 40 != 0) return;
             if (gateHits == 0) order(level, 0, "Bring up the ram! At the gate!");
             gateHits++;
@@ -480,12 +495,17 @@ public final class Battles {
                     && e.distanceToSqr(g.getX(), g.getY(), g.getZ()) < 64) e.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             }
             if (gateHits >= InventionArms.gateBlows(side[0].town, 10) || c.ram == null && gateHits >= 4) {   // [tech-tree] the iron-shod ram, the powder
-                breakGate(level, c);
-                gateDown = true;
-                story.add("The ram broke in " + name(1) + "'s gate.");
-                order(level, 1, "They're through the gate! Form up before it!");
-                Raids.tellNear(level, centre, 200, Component.literal("[War] The gate of " + name(1) + " is down!").withStyle(ChatFormatting.RED), false);
+                gateGiven(level, "The ram broke in " + name(1) + "'s gate.");
             }
+        }
+
+        /** The gate down: what is left of it cleared, the defenders told to form before it. */
+        void gateGiven(ServerLevel level, String line) {
+            breakGate(level, c);
+            gateDown = true;
+            story.add(line);
+            order(level, 1, "They're through the gate! Form up before it!");
+            Raids.tellNear(level, centre, 200, Component.literal("[War] The gate of " + name(1) + " is down!").withStyle(ChatFormatting.RED), false);
         }
 
         boolean formed(ServerLevel level, int i) {
@@ -1717,7 +1737,9 @@ public final class Battles {
     public static void onDeath(LivingDeathEvent e) {
         if (!Armies.any() || !(e.getEntity() instanceof VillageFolkEntity f) || !(f.level() instanceof ServerLevel level)) return;
         Armies.Fighter x = Armies.fighter(f.getUUID());
-        if (x == null || x.dead) return;
+        if (x == null) return;
+        f.addTag("mca_soldier");                                  // [battle] fell under arms: a soldier's body, not a case (Bodies reads it after)
+        if (x.dead) return;
         x.dead = true;
         Battle b = battleOf(x);
         if (b != null && !x.down()) {

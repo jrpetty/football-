@@ -58,6 +58,9 @@ public final class Witness {
         PAID_TAXES(3, "pay your taxes in full", "paid your taxes in full"),
         SERVED_WATCH(5, "take the watch's oath before {v}", "took the watch's oath before {v}"),
         PRAISED(2, "tell {v} they were doing a fine job", "told {v} they were doing a fine job"),
+        FALSE_ACCUSATION(-8, "accuse {v} of {d}, and get it wrong", "accused {v} of {d}, and got it wrong"),   // [detective]
+        WRONGFUL_ARREST(-15, "have {v} put in irons for {d} they never did", "had {v} put in irons for {d} they never did"),
+        SEARCHED(-2, "search {v}'s house for nothing", "searched {v}'s house for nothing"),
         /** A word passed: contact, and nothing worth repeating. */
         TALKED(0, "stop for a word with {v}", "stopped for a word with {v}");
 

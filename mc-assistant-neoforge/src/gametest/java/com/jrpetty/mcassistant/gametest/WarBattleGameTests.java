@@ -24,8 +24,15 @@ import com.jrpetty.mcassistant.entity.WarCommand;
 import com.jrpetty.mcassistant.entity.WarDamage;
 import com.jrpetty.mcassistant.entity.WarSafety;
 import com.jrpetty.mcassistant.entity.Wars;
+import com.jrpetty.mcassistant.entity.Inventions;
+import com.jrpetty.mcassistant.entity.siege.SiegeApi;
+import com.jrpetty.mcassistant.entity.siege.SiegeEngineEntity;
+import com.jrpetty.mcassistant.entity.siege.SiegeRegistry;
+import com.jrpetty.mcassistant.village.InventionTree.Invention;
+import com.jrpetty.mcassistant.village.SiegeSpec;
 import com.jrpetty.mcassistant.village.Ledger;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -39,6 +46,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -694,6 +702,73 @@ public class WarBattleGameTests {
             helper.assertTrue(after.getInt("mustered") >= after.getInt("alive") + after.getInt("wounded"), "mustered holds them all");
             helper.assertTrue(after.getInt("worth") > 0 && !near.getString("objective").isEmpty(), "a worth and an objective");
             helper.succeed();
+        });
+    }
+
+    // ------------------------------------------------------------------ wb12
+
+    /**
+     * The siege train: a town at war that knows Siege Engines, a trebuchet and a ram in its stores and stones for them, lays
+     * siege; its camp brings both up before the enemy's gate (SiegeApi.siegeTrain), crewed out of its own army's line (never
+     * its captain or its archers). The trebuchet's stones land, and the war's news has them; the ram is set on the gate.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "wbt12_siege_train")
+    public static void wbt12_siege_train(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level, false);
+        WarSafety.damageForTests(true);
+        int x = 10824000;
+        Villages.Village a = town(level, x, 14), b = town(level, x + APART, 10);
+        AtomicReference<List<SiegeEngineEntity>> train = new AtomicReference<>();
+        AtomicReference<SiegeWorks.Siege> siege = new AtomicReference<>();
+        AtomicInteger landed = new AtomicInteger();
+        int gx = x + 150;
+        BlockPos[] gate = { null };
+        helper.runAtTickTime(20, () -> {
+            Campaigns.Campaign c = mustered(level, a, b, x);
+            int g = wall(level, gx, Z, 10);
+            for (int dx = 0; dx < 3; dx++) for (int y = g; y < g + 3; y++) level.setBlock(new BlockPos(gx + dx, y, Z), Blocks.AIR.defaultBlockState(), 2);
+            for (int y = g; y < g + 2; y++) level.setBlock(new BlockPos(gx, y, Z), Blocks.OAK_FENCE_GATE.defaultBlockState().setValue(FenceGateBlock.FACING, Direction.WEST), 2);
+            gate[0] = new BlockPos(gx, g, Z);
+            Inventions.grant(level, a.id(), Invention.SIEGE_ENGINES);
+            List<BlockPos> chests = Villages.storeChests(level, a.id());
+            helper.assertTrue(!chests.isEmpty(), "the stores");
+            Container box = (Container) level.getBlockEntity(chests.get(0));
+            box.setItem(0, new ItemStack(SiegeRegistry.engineItem(SiegeSpec.Engine.TREBUCHET)));
+            box.setItem(1, new ItemStack(SiegeRegistry.engineItem(SiegeSpec.Engine.RAM)));
+            box.setItem(2, new ItemStack(SiegeRegistry.ammoItem(SiegeSpec.Ammo.STONE), 24));
+            box.setChanged();
+            SiegeApi.onImpact(i -> { if (a.id().equals(i.town())) landed.incrementAndGet(); });
+            SiegeWorks.Siege s = SiegeWorks.begin(a.id(), b.id());
+            siege.set(s);
+            train.set(SiegeWorks.trainForTests(level, s, c.army(0), Kit.surface(level, x + 40, Z), gate[0], Direction.WEST));
+            List<String> kinds = new ArrayList<>();
+            for (SiegeEngineEntity e : train.get()) kinds.add(e.kind().name() + " crew " + SiegeApi.crewOf(e).size() + " at " + e.blockPosition().toShortString());
+            Kit.log("wbt12 the train: " + kinds);
+            helper.assertTrue(train.get().size() == 2, "the trebuchet and the ram brought up: " + kinds);
+            for (SiegeEngineEntity e : train.get()) {
+                helper.assertTrue(!SiegeApi.crewOf(e).isEmpty(), "crewed: " + kinds);
+                for (UUID m : SiegeApi.crewOf(e)) {
+                    Armies.Fighter f = Armies.fighter(m);
+                    helper.assertTrue(f != null && f.rank() == Armies.Rank.NONE, "crewed out of the line, not its officers");
+                    for (Companies.Company co : Companies.of(a.id())) {
+                        helper.assertTrue(!(co.kind() == Companies.Kind.ARCHERS && co.men().contains(m)), "no archer taken off the line");
+                    }
+                }
+            }
+            for (SiegeEngineEntity e : train.get()) helper.assertTrue(SiegeApi.ammo(e) >= 1 || e.kind() == SiegeSpec.Engine.RAM, "shot carried up: " + SiegeApi.ammo(e));
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(train.get() != null && helper.getTick() > 40, "waiting");
+            if (helper.getTick() % 200 == 0) {
+                StringBuilder sb = new StringBuilder();
+                for (SiegeEngineEntity e : train.get()) sb.append(e.kind().name()).append(": ").append(SiegeApi.status(e)).append("; ");
+                Kit.log("wbt12 @" + helper.getTick() + " landed " + landed.get() + " | " + sb);
+            }
+            helper.assertTrue(landed.get() >= 1, "a stone from the trebuchet landed: " + landed.get());
+            helper.assertTrue(WarCommand.news(a.id()).stream().anyMatch(n -> n.text().contains("siege train")), "the war's news has the train");
+            Kit.log("wbt12 landed " + landed.get() + "; ram gave the gate " + SiegeWorks.ramGaveGate(a.id()) + "; ram at work " + SiegeWorks.ramAtWork(level, a.id()));
+            helper.assertTrue(SiegeWorks.ramGaveGate(a.id()) || SiegeWorks.ramAtWork(level, a.id()), "the ram on the gate");
         });
     }
 }

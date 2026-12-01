@@ -494,6 +494,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // [nether] Out on a Nether run, on either side of the gateway (or one of the town's in the Nether by itself): the
         // run is its day, and nothing of the town's that would send it home to bed or the square reaches it (NetherRuns).
         if (level() instanceof net.minecraft.server.level.ServerLevel runs && NetherRuns.hold(this, runs)) return;
+        if (level() instanceof net.minecraft.server.level.ServerLevel crewing && com.jrpetty.mcassistant.entity.siege.SiegeCrews.hold(this, crewing)) return;   // [siege] on an engine's crew
         if (level() instanceof net.minecraft.server.level.ServerLevel field && Armies.hold(this, field)) return;   // [war] in an army: its place in the ranks
         if (tickCount % 20 == 17) Aboard.step(this);           // [mine-safety] out of a boat it never meant to board
         if (tickCount % 20 == 11) MineWay.keepOff(this);       // [tp43] not over the water to a mine cut off by it
@@ -656,6 +657,8 @@ public class VillageFolkEntity extends AssistantEntity {
         // watch or from it, in a fight or walked home; a guard on an incident, a prisoner in hand, or posted at a gathering (Police).
         // [war-after] A bounty hunter after an outlaw, or riding home from the hunt (Outlaws).
         if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel huntLevel && Outlaws.hunting(this, huntLevel)) return;
+        // [detective] A panic at a crime seen, a crime of its own or the run home after, an errand for a case, a tell.
+        if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel dtLevel && Detective.hold(this, dtLevel)) return;
         // [wpe] Justice: a guard serving a warrant or walking a prisoner; the judge, the officer and the witnesses called to court.
         if (level() instanceof net.minecraft.server.level.ServerLevel justiceLevel && Justice.hold(this, justiceLevel)) return;
         if (!withAPlayer && level() instanceof net.minecraft.server.level.ServerLevel policeLevel

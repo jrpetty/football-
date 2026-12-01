@@ -428,6 +428,9 @@ public final class McAssistantMod {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, UiConfig.SPEC, "mc_assistant-ui-client.toml");
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, com.jrpetty.mcassistant.pa.PaConfig.SPEC, "mc_assistant-assistant-server.toml");   // [pa33]
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, JusticeConfig.SPEC, "mc_assistant-justice-server.toml");   // [wpe] the courts, the jail
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, com.jrpetty.mcassistant.entity.siege.SiegeConfig.SPEC, "mc_assistant-siege-server.toml");   // [siege]
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, com.jrpetty.mcassistant.client.SiegeClientConfig.SPEC, "mc_assistant-siege-client.toml");   // [siege] shake, echo
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, DetectiveConfig.SPEC, "mc_assistant-detective-server.toml");   // [detective] folk crime, clues, bodies
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, com.jrpetty.mcassistant.pa.PaClientConfig.SPEC, "mc_assistant-assistant-client.toml");   // [pa33] voice, HUD   // [ui] favourites' toasts and tracker
         ENTITY_TYPES.register(modBus);
         MENU_TYPES.register(modBus);
@@ -458,8 +461,10 @@ public final class McAssistantMod {
         com.jrpetty.mcassistant.item.BorderItems.register(modBus);     // [borders-map] the war room's map table
         com.jrpetty.mcassistant.item.InventionItems.register(modBus);  // [tech-tree] steel, the polearms, the longbow, the arbalest, the models
         com.jrpetty.mcassistant.item.AfterWarItems.register(modBus);   // [war-after] the Wanted Poster
+        com.jrpetty.mcassistant.entity.siege.SiegeRegistry.register(modBus);   // [siege] the siege engines and their shot
         com.jrpetty.mcassistant.item.CoreItems.register(modBus);       // [wpb] the Business Core
         com.jrpetty.mcassistant.item.TillItems.register(modBus);       // [till] the till, the kiosk, the shop fittings
+        com.jrpetty.mcassistant.item.DetectiveItems.register(modBus);  // [detective] the crime board, tape, markers, evidence, bodies
         modBus.addListener(this::onEntityAttributes);
         modBus.addListener(this::onBuildCreativeTabs);
         modBus.addListener(ChunkLoad::onRegisterControllers);

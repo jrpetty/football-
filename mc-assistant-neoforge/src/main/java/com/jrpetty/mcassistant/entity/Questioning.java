@@ -1,0 +1,323 @@
+package com.jrpetty.mcassistant.entity;
+
+import com.jrpetty.mcassistant.detective.Facts;
+import com.jrpetty.mcassistant.detective.Lines;
+import com.jrpetty.mcassistant.detective.Tells;
+import com.jrpetty.mcassistant.item.EvidenceBagItem;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+
+import javax.annotation.Nullable;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * [detective] Questioning a folk about a case, from the talk menu's Case group: light questions ("Where were you last
+ * night?", "Know anything about the trouble?", "Did you see what happened?", "Whose is this?" with evidence in hand),
+ * a firmer follow-up ("Come on. The truth, now."), and the accusation (Accusations).
+ *
+ * <p><b>The rule that makes it fair.</b> The guilty never lie their way clear: every light question gets at least one
+ * tell you can read, one spoken and one seen (Tells): the slip of the tongue (the weapon nobody mentioned), the glance
+ * towards where the loot is hidden (it really looks there), the alibi too quick and too complete, the eyes on the
+ * ground, the sweat. Pressed after that, it cracks; pressed again, it confesses, and names an accomplice if it had one
+ * ("it was his idea"). The innocent are honestly confused, give an alibi that holds (who they were with, by name), and
+ * tell what they saw if they saw something: a witness's description is always its own, true as far as it goes.
+ */
+final class Questioning {
+
+    private Questioning() {}
+
+    /** A guilty folk's eyes: where to look, till when (a glance towards the loot, away from the player). */
+    record Look(Vec3 at, int until) {}
+
+    static final Map<UUID, Look> LOOKS = new ConcurrentHashMap<>();
+    /** Folk who have stormed off from a player: whom, and till when they won't talk to them. */
+    static final Map<UUID, Object[]> STORMED = new ConcurrentHashMap<>();
+
+    static void resetForTests() {
+        LOOKS.clear();
+        STORMED.clear();
+    }
+
+    // ------------------------------------------------------------------ the talk menu
+
+    /** The talk screen's flags: "case" (a case open in its town), "evidence" (a bag in hand), "accusedby", "police". */
+    static String contextFlags(VillageFolkEntity f, ServerPlayer p) {
+        UUID village = f.ownerId();
+        if (village == null) return "";
+        StringBuilder sb = new StringBuilder();
+        boolean open = false, accused = false;
+        for (Mystery m : Detective.current(village)) {
+            if (m.reported) open = true;
+            if (f.getUUID().equals(m.accused) && p.getUUID().equals(m.accusedBy)) accused = true;
+        }
+        CompoundTag pl = Detective.player(p.getUUID());
+        if (pl.getCompound("wronged").contains(f.getStringUUID())) accused = true;
+        if (open) sb.append(" case");
+        if (EvidenceBagItem.sealed(p.getMainHandItem())) sb.append(" evidence");
+        if (accused) sb.append(" accusedby");
+        if (Accusations.police(village, p)) sb.append(" police");
+        return sb.toString();
+    }
+
+    /** The Case group's phrases. Null for anything else. */
+    @Nullable
+    static String heard(VillageFolkEntity f, ServerPlayer p, String text) {
+        String t = text == null ? "" : text.toLowerCase(Locale.ROOT).trim();
+        if (t.isEmpty() || f.isBaby()) return null;
+        if (t.contains("crime board")) {
+            CrimeBoard.open(p, f.blockPosition(), -1);
+            return FolkTalk.pick(f.getRandom(), "There's a board at the watch house. Here's what's on it.", "Everything that's going on. Have a look.",
+                "The watch pins it all up. Have a read.", "Here. Don't let it keep you up at night.", "It's not a cheerful read.", "Here you go.");
+        }
+        if (t.contains("sorry i accused") || t.contains("sorry for accusing")) return Accusations.apologise(f, p);
+        if (t.contains("i'm accusing you") || t.startsWith("i accuse")) return Accusations.ask(f, p);
+        if (t.contains("search your house") || t.contains("search your home")) return Accusations.search(f, p);
+        if (t.contains("compensation")) return Accusations.compensate(f, p);
+        Tells.Ask ask = t.contains("where were you") ? Tells.Ask.WHERE : t.contains("know anything about") ? Tells.Ask.KNOW
+            : t.contains("whose is this") ? Tells.Ask.WHOSE : t.contains("see what happened") ? Tells.Ask.SAW : null;
+        boolean press = t.contains("the truth, now") || t.contains("tell me the truth") || t.contains("i know it was you");
+        if (ask == null && !press) return null;
+        if (stormed(f, p)) return FolkTalk.pick(f.getRandom(), "I'm not talking to you.", "Go away.", "We're done.", "...", "Not now. Not with you.", "Leave me be.");
+        Mystery m = caseFor(f, p);
+        if (m == null) return Lines.fill(Lines.pick(new Random(), Lines.CONFUSED), "case", "what");
+        return press ? press(f, p, m) : ask(f, p, m, ask);
+    }
+
+    /** Which case: the one the evidence in hand is from, else the one the player is working, else the town's latest. */
+    @Nullable
+    static Mystery caseFor(VillageFolkEntity f, ServerPlayer p) {
+        ItemStack held = p.getMainHandItem();
+        if (EvidenceBagItem.sealed(held)) {
+            Mystery m = Detective.get(EvidenceBagItem.tag(held).getInt("case"));
+            if (m != null) return m;
+        }
+        int working = Detective.player(p.getUUID()).getInt("working");
+        Mystery w = working > 0 ? Detective.get(working) : null;
+        if (w != null && w.status.current() && w.village.equals(f.ownerId())) return w;
+        UUID village = f.ownerId();
+        if (village == null) return null;
+        for (Mystery m : Detective.current(village)) if (m.reported) return m;
+        return null;
+    }
+
+    /** "The bakery till", "Mara's murder": how the case is spoken of. */
+    static String spoken(Mystery m) {
+        return switch (m.kind) {
+            case MURDER -> "what happened to " + m.victimName;
+            case ASSAULT -> "the attack on " + m.victimName;
+            case PICKPOCKET -> m.victimName + "'s purse";
+            default -> "the " + m.kind.word + " at " + m.place;
+        };
+    }
+
+    static String ask(VillageFolkEntity f, ServerPlayer p, Mystery m, Tells.Ask ask) {
+        Random r = new Random(f.getRandom().nextLong());
+        m.asked.merge(f.getUUID(), 1, Integer::sum);
+        m.followers.add(p.getUUID());
+        Detective.changed();
+        String caseWords = spoken(m);
+        if (m.guilty(f.getUUID())) {
+            List<Tells.Tell> tells = Tells.light(r, ask, m.secret, m.lootAt != null ? m.loot : "");
+            show(f, p, m, tells);
+            Detective.note(m, p, "Asked " + f.displayNameCap() + " " + askWords(ask) + ". " + noteOf(tells), false);
+            return Tells.say(tells);
+        }
+        // What it holds for the case (it saw it; it heard a boast; it bought the goods): told now it is asked.
+        if (ask != Tells.Ask.WHERE) {
+            for (Mystery.Clue c : m.clues) {
+                if (!f.getUUID().equals(c.holder)) continue;
+                boolean fresh = !c.found;
+                Breadcrumbs.found(p.serverLevel(), m, c, p);
+                Mystery.Sighting s = m.sighting(f.getUUID());
+                if (s != null) s.told = true;
+                String said = c.kind.equals("witness") && s != null ? s.recall.describe(new Random(f.getUUID().hashCode() ^ m.id)) : quoteOf(c.text);
+                if (s != null && Panic.shakenNow(f, p.serverLevel())) said = Lines.pick(r, Lines.SHAKEN) + " " + said;
+                return fresh ? said : said + " " + FolkTalk.pick(f.getRandom(), "I've said all this already.", "Same as I told you before.", "That's all I know.");
+            }
+        }
+        return switch (ask) {
+            case WHERE -> alibi(f, p, m, r);
+            case KNOW -> Lines.fill(Lines.pick(r, Lines.KNOW_NOTHING), "case", cap(caseWords));
+            case WHOSE -> Lines.pick(r, Lines.NEVER_SEEN);
+            case SAW -> FolkTalk.pick(f.getRandom(), "I didn't see a thing. Wish I had.", "Nothing. I was " + doing(f, m) + ".",
+                "Sorry. I only heard about it after.", "No. And I'd tell you if I had.", "Not a thing. Ask around the " + m.place + ".",
+                "I wasn't there. Honestly.");
+        };
+    }
+
+    /** The innocent's alibi: where it was (true: asleep, away, at work), and who can say so. */
+    static String alibi(VillageFolkEntity f, ServerPlayer p, Mystery m, Random r) {
+        Facts s = m.suspect(f.getUUID());
+        String where = s != null && s.accounted() ? (Math.floorMod(m.time, 24000L) >= 13000 ? "asleep in my own bed" : "out at the far end of the lands")
+            : doing(f, m);
+        String friend = f.life().partner() != null ? Mischief.nameOf(p.serverLevel(), m.village, f.life().partner()) : null;
+        if (friend == null || friend.equals("a neighbour")) {
+            for (Facts o : m.suspects) if (!o.id().equals(f.getUUID()) && o.trade().equals(s == null ? "" : s.trade()) && !m.guilty(o.id())) { friend = o.name(); break; }
+        }
+        if (friend == null || friend.equals("a neighbour")) return sentence(Lines.fill(Lines.pick(r, Lines.ALIBI_ALONE), "alibi", where));
+        return sentence(Lines.fill(Lines.pick(r, Lines.ALIBI), "alibi", where, "friend", friend));
+    }
+
+    /** Where its work had it, in its own words. */
+    static String doing(VillageFolkEntity f, Mystery m) {
+        AssistantEntity.StationTask t = f.stationTask();
+        if (t == null) return "about the town";
+        return switch (t) {
+            case FARM -> "out in the fields";
+            case SMITH, SMELT -> "at the forge";
+            case MINE, CAVE -> "down the mine";
+            case COOK, BREW -> "in the kitchen";
+            case FISH, DIVER, FERRY -> "out on the water";
+            case WOOD -> "in the woods";
+            case SHOP -> "behind my counter";
+            case STORE, HAUL -> "at the stores";
+            case GUARD -> "on my rounds";
+            case RANCH -> "with the animals";
+            case TAILOR -> "at my sewing";
+            case HEAL -> "with my patients";
+            default -> "at my work";
+        };
+    }
+
+    /** First letter up, the rest as it stands. */
+    static String sentence(String s) {
+        return s == null || s.isEmpty() ? "" : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    /** Pressed: the guilty crack, then confess (and name an accomplice); the innocent bristle. */
+    static String press(VillageFolkEntity f, ServerPlayer p, Mystery m) {
+        Random r = new Random(f.getRandom().nextLong());
+        int n = m.pressed.merge(f.getUUID(), 1, Integer::sum);
+        Detective.changed();
+        if (!m.guilty(f.getUUID())) {
+            f.persona().feelFor(p.getUUID(), p.getName().getString(), -2);
+            return FolkTalk.pick(f.getRandom(), "I've told you everything. Twice.", "The truth? That is the truth.", "Are you calling me a liar?",
+                "I don't know what more you want from me.", "Ask me again and I'll walk off.", "I'm not your culprit. Sorry to disappoint.");
+        }
+        sweat(p.serverLevel(), f);
+        if (m.confessed && f.getUUID().equals(m.accused)) {
+            return FolkTalk.pick(f.getRandom(), "I've told you. It was me. What more do you want?", "I said it already. Write it down.",
+                "Yes. Still me. That hasn't changed.", "Do you want it in writing? Fine. It was me.", "I confessed. Leave it.", "It was me. Again.");
+        }
+        boolean asked = m.asked.getOrDefault(f.getUUID(), 0) > 0;
+        if (n < 2 && !(asked && n >= 1 && m.weight() >= 2)) {
+            Detective.note(m, p, "Pressed " + f.displayNameCap() + ". Starting to crack.", false);
+            return Lines.pick(r, Lines.CRACKING) + " " + Lines.pick(r, Lines.SWEAT);
+        }
+        return confess(p.serverLevel(), f, p, m, r);
+    }
+
+    /** It owns up: why, and who else; the case has its suspect. */
+    static String confess(ServerLevel level, VillageFolkEntity f, @Nullable ServerPlayer p, Mystery m, Random r) {
+        m.confessed = true;
+        String said = Lines.fill(Lines.pick(r, Lines.CONFESS), "why", m.motive.owned);
+        int me = m.culprits.indexOf(f.getUUID());
+        if (m.culprits.size() > 1) {
+            String other = m.culpritNames.get(me == 0 ? 1 : 0);
+            said += " " + Lines.fill(Lines.pick(r, Lines.BLAME), "other", other);
+        }
+        UUID main = me == 0 ? f.getUUID() : m.culprits.get(0);
+        Casework.name(level, m, f.getUUID(), f.displayNameCap(), p == null ? null : p.getUUID());
+        Detective.note(m, p, f.displayNameCap() + " confessed" + (m.culprits.size() > 1 ? ", and named " + m.culpritNames.get(me == 0 ? 1 : 0) : "") + ".", p == null);
+        if (p != null) {
+            m.followers.add(p.getUUID());
+            CrimeBoard.solvedBy(m, p);
+        }
+        Detective.changed();
+        return said;
+    }
+
+    /** The tells, seen: a bead of sweat, eyes away from the player, a look towards the loot. */
+    static void show(VillageFolkEntity f, ServerPlayer p, Mystery m, List<Tells.Tell> tells) {
+        for (Tells.Tell t : tells) {
+            switch (t.kind()) {
+                case SWEAT -> sweat(p.serverLevel(), f);
+                case GLANCE -> {
+                    if (m.lootAt != null) LOOKS.put(f.getUUID(), new Look(Vec3.atCenterOf(m.lootAt), f.tickCount + 50));
+                }
+                case EYES -> {
+                    Vec3 away = f.position().add(f.position().subtract(p.position()).normalize().scale(4)).add(0, -0.5, 0);
+                    LOOKS.put(f.getUUID(), new Look(away, f.tickCount + 50));
+                }
+                default -> FolkAction.mark(f, FolkAction.Mark.SWEAT);
+            }
+        }
+    }
+
+    static void sweat(ServerLevel level, VillageFolkEntity f) {
+        FolkAction.mark(f, FolkAction.Mark.SWEAT);
+        level.sendParticles(ParticleTypes.SPLASH, f.getX(), f.getEyeY() + 0.25, f.getZ(), 8, 0.2, 0.1, 0.2, 0.05);
+    }
+
+    static String askWords(Tells.Ask a) {
+        return switch (a) {
+            case WHERE -> "where they were";
+            case KNOW -> "what they knew";
+            case WHOSE -> "about the evidence";
+            case SAW -> "what they saw";
+        };
+    }
+
+    static String noteOf(List<Tells.Tell> tells) {
+        StringBuilder sb = new StringBuilder();
+        for (Tells.Tell t : tells) {
+            String w = switch (t.kind()) {
+                case SLIP -> "Mentioned something nobody had told them.";
+                case QUICK -> "Alibi came out too fast and too neat.";
+                case DODGE -> "Changed the subject.";
+                case GLANCE -> "Kept glancing off somewhere.";
+                case EYES -> "Wouldn't meet my eye.";
+                case SWEAT -> "Sweating.";
+            };
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(w);
+        }
+        return sb.toString();
+    }
+
+    static String quoteOf(String clueText) {
+        int i = clueText.indexOf('"');
+        return i >= 0 ? clueText.substring(i).replace("\"", "") : clueText;
+    }
+
+    static boolean stormed(VillageFolkEntity f, ServerPlayer p) {
+        Object[] s = STORMED.get(f.getUUID());
+        return s != null && p.getUUID().equals(s[0]) && f.tickCount < (Integer) s[1];
+    }
+
+    // ------------------------------------------------------------------ the folk's part (Detective's hold)
+
+    @Nullable
+    static String hold(VillageFolkEntity f, ServerLevel level) {
+        Look l = LOOKS.get(f.getUUID());
+        if (l != null) {
+            if (f.tickCount > l.until()) LOOKS.remove(f.getUUID());
+            else {
+                f.getLookControl().setLookAt(l.at().x, l.at().y, l.at().z, 40F, 40F);
+                return "fidgeting";
+            }
+        }
+        Object[] s = STORMED.get(f.getUUID());
+        if (s != null && f.tickCount < (Integer) s[1] - 400 && s.length > 2 && s[2] instanceof BlockPos to) {
+            if (f.blockPosition().distSqr(to) > 4) {
+                if (f.getNavigation().isDone()) f.walkTo(to, 1.0);
+                return "storming off";
+            }
+        }
+        return null;
+    }
+
+    static String cap(String s) {
+        return s == null || s.isEmpty() ? "" : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+}

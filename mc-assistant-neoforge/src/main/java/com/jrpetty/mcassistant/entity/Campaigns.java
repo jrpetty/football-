@@ -887,7 +887,8 @@ public final class Campaigns {
         long now = level.getGameTime();
         Armies.Army at = c.armies[0], def = c.armies[1];
         SiegeWorks.Siege works = SiegeWorks.of(c.a);                        // [battle] a breach, the tower or a ladder up: no need of a ram
-        boolean upTheWall = works != null && !SiegeWorks.climbs(works).isEmpty();
+        boolean upTheWall = works != null && !SiegeWorks.climbs(works).isEmpty()
+            || SiegeWorks.ramAtWork(level, c.a) || SiegeWorks.ramGaveGate(c.a);                    // [battle] or the siege train's ram at the gate
         if (c.ram == null && c.gate != null && !upTheWall) {
             Random rng = new Random(seed(c.a, c.day + 99));
             boolean falls = BattleModel.gateFalls(at.power(), def == null ? 0 : def.power(), true, false, (int) WarStores.siegeDays(c.b), 3, rng);

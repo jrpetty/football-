@@ -145,7 +145,7 @@ public final class WarCommand {
         if (o == Companies.Order.VOLLEY && c.kind != Companies.Kind.ARCHERS) return "Only archers loose volleys; " + c.name() + " are " + c.kind.words + ".";
         if ((o == Companies.Order.DEPLOY || o == Companies.Order.FIRE_AT) && c.kind != Companies.Kind.ENGINEERS) return "Only the engineers deploy siege works and engines.";
         if (o == Companies.Order.FIRE_AT && SiegeWorks.of(c.town) == null) return "No siege in hand: the engines are deployed before a wall.";
-        if (o == Companies.Order.FIRE_AT && SiegeWorks.of(c.town).engines.isEmpty()) return "No engines in the field: none could be built for this siege.";
+        if (o == Companies.Order.FIRE_AT && SiegeWorks.of(c.town).engines.isEmpty()) return "No engines in the field: the town had none built for this war (its carpenters build them at war, once it knows Siege Engines).";
         if (o == Companies.Order.DEPLOY && SiegeWorks.of(c.town) == null) return "Nothing to deploy to: the engineers' works are for a siege.";
         if (o == Companies.Order.VOLLEY && at != null) {
             double dx = at.getX() + 0.5 - c.x, dz = at.getZ() + 0.5 - c.z;

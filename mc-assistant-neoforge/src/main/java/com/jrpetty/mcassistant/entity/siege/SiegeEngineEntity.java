@@ -1,0 +1,518 @@
+package com.jrpetty.mcassistant.entity.siege;
+
+import com.jrpetty.mcassistant.village.SiegeSpec;
+import com.jrpetty.mcassistant.village.SiegeSpec.Ammo;
+import com.jrpetty.mcassistant.village.SiegeSpec.Engine;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * [siege] A siege engine standing in the world: a trebuchet, a mangonel, a ballista, a cannon or a battering ram (its kind,
+ * {@link Engine}). One entity, drawn whole by its renderer (client/SiegeEngineRenderer) out of the game's own wood, iron,
+ * rope and stone, and animated off a few numbers the server keeps in step: how far it is wound, what is loaded, when it was
+ * last let go, how far it is aimed round.
+ *
+ * <h2>Its round</h2>
+ * Put up (assembled on the spot by its crew: the frame rises over a few seconds), it is <b>wound</b> (the trebuchet's arm
+ * winched down and its counterweight up, the mangonel's torsion turned, the ballista's string drawn back a click at a time,
+ * the cannon sponged, charged and rammed): the more hands at it, and the better they know their work, the quicker
+ * (Ballistics.reload). It is <b>loaded</b> with a shot out of its own pile (what its crew carried up from the stores, or a
+ * player put in), <b>aimed</b> (its two controls and its bearing: it turns as its crew heave it round) and <b>let go</b>: the
+ * arm whips over, the string snaps, the fuse burns down. A shot can be ordered from the aim screen by a player, or by its
+ * commander through SiegeApi; folk crews at will fire as soon as it is wound and loaded on a target.
+ *
+ * <h2>Hurt</h2>
+ * It has a frame's worth of hit points ({@link Engine#health}): arrows, blows, fire and shot wear it down, fire most of all,
+ * and at nothing it falls apart in a shower of planks. A ram's crew under its hide roof is covered.
+ */
+public class SiegeEngineEntity extends Entity {
+
+    /** Where it is in its round. */
+    public enum State { BUILDING, IDLE, WINDING, READY, FIRING, BROKEN }
+
+    /** What its crew does on its own: hold till told, fire at will on its target, or stand down. */
+    public enum Order { HOLD, AT_WILL, CEASE }
+
+    static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.INT);
+    static final EntityDataAccessor<Integer> STATE = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.INT);
+    static final EntityDataAccessor<Float> WIND = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.FLOAT);
+    static final EntityDataAccessor<Integer> LOADED = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.INT);
+    static final EntityDataAccessor<Float> CTRL_A = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.FLOAT);
+    static final EntityDataAccessor<Float> CTRL_B = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.FLOAT);
+    static final EntityDataAccessor<Float> AIM_YAW = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.FLOAT);
+    static final EntityDataAccessor<Integer> FIRED_AT = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.INT);
+    static final EntityDataAccessor<Float> HEALTH = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.FLOAT);
+    static final EntityDataAccessor<Float> BUILD = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.FLOAT);
+    static final EntityDataAccessor<Integer> PILE = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.INT);
+    static final EntityDataAccessor<Integer> HANDS = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.INT);
+    static final EntityDataAccessor<Integer> BLOW_AT = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.INT);
+    static final EntityDataAccessor<Integer> RECOIL_AT = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.INT);
+
+    /** Ticks from the word to fire till the shot leaves it, by kind: the arm's swing, the string, the fuse. */
+    public static int releaseDelay(Engine k) {
+        return switch (k) {
+            case TREBUCHET -> 15;
+            case MANGONEL -> 4;
+            case BALLISTA -> 2;
+            case CANNON -> 34;
+            case RAM -> 0;
+        };
+    }
+
+    /** Ticks its firing takes to play out (the arm settling, the smoke clearing) before the crew may wind again. */
+    public static int settleTicks(Engine k) {
+        return switch (k) {
+            case TREBUCHET -> 80;
+            case MANGONEL -> 26;
+            case BALLISTA -> 14;
+            case CANNON -> 90;
+            case RAM -> 20;
+        };
+    }
+
+    /** A ram's blow every so many ticks with this many hands (a full crew of four, forty; fewer, slower). */
+    public static int blowEvery(int hands) {
+        return (int) Math.round(40 * Math.max(1.0, Engine.RAM.crew / (double) Math.max(1, hands)));
+    }
+
+    /** The most shot its pile holds, and powder. */
+    public static final int PILE_MOST = 24, POWDER_MOST = 32;
+
+    // ---- the server's own
+
+    @Nullable UUID town, player;
+    /** The battle it was brought to (war-battle's key, as it named it), or null. */
+    @Nullable String battle;
+    /** Its pile of shot by kind, and the powder (a cannon's). */
+    final int[] pile = new int[Ammo.values().length];
+    int powder;
+    /** Its folk crew (SiegeCrews walks them to their posts) and the players working it: when each last lent a hand. */
+    final List<UUID> crew = new ArrayList<>();
+    final Map<UUID, Long> players = new LinkedHashMap<>();
+    /** Each crew member's shots fired at it (its skill grows with them). */
+    final Map<UUID, Integer> drill = new LinkedHashMap<>();
+    Order order = Order.HOLD;
+    /** Firing at will for one shot only (SiegeApi.fire before it was ready): back to holding once it is away. */
+    boolean oneShot;
+    /** What it is to hit: a spot, or a body (followed). */
+    @Nullable Vec3 target;
+    @Nullable UUID targetEntity;
+    /** The ammo next to load. */
+    Ammo next;
+    /** The shot to come out of a firing under way, and the gate a ram is set on. */
+    @Nullable Ammo firing;
+    @Nullable net.minecraft.core.BlockPos gate;
+    boolean gateDown;
+    /** Shots it has thrown, blows it has struck; the last thing that happened and why (the aim screen's status line). */
+    int shots, blows;
+    String status = "";
+    /** The players to send this shot's camera to (as they asked: "watch the shot"). */
+    final List<UUID> watchers = new ArrayList<>();
+    /** Operator staging (SiegeStage): stand-in hands at it till this game time, for filming. */
+    int stagedHands;
+    long stagedUntil;
+    /** Tests: no spread at all (the ballistics checked to the block). */
+    boolean steadyForTests;
+
+    /** A client's own: the wind eased between the server's words, and how far its wheels have rolled. */
+    private float windO, windC;
+    private double wheel, wheelO, lastX = Double.NaN, lastZ;
+    private int lerpSteps;
+    private double lerpX, lerpY, lerpZ;
+
+    /** A client eases to where the server says it is (a ram rolls; it does not jump), and turns itself to its bearing. */
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        lerpX = x;
+        lerpY = y;
+        lerpZ = z;
+        lerpSteps = 3;
+    }
+
+    /** How far it is wound, eased for drawing. */
+    public float windShown(float pt) {
+        return Mth.lerp(pt, windO, windC);
+    }
+
+    /** How far its wheels have turned (radians), for drawing. */
+    public double wheelTurn(float pt) {
+        return Mth.lerp(pt, wheelO, wheel);
+    }
+
+    public SiegeEngineEntity(EntityType<? extends SiegeEngineEntity> type, Level level) {
+        super(type, level);
+        this.next = Ammo.STONE;
+        this.noCulling = true;
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder b) {
+        b.define(KIND, 0);
+        b.define(STATE, State.IDLE.ordinal());
+        b.define(WIND, 0.0F);
+        b.define(LOADED, -1);
+        b.define(CTRL_A, (float) Engine.TREBUCHET.a.start());
+        b.define(CTRL_B, (float) Engine.TREBUCHET.b.start());
+        b.define(AIM_YAW, 0.0F);
+        b.define(FIRED_AT, -100000);
+        b.define(HEALTH, 100.0F);
+        b.define(BUILD, 1.0F);
+        b.define(PILE, 0);
+        b.define(HANDS, 0);
+        b.define(BLOW_AT, -100000);
+        b.define(RECOIL_AT, -100000);
+    }
+
+    // ------------------------------------------------------------------ what it is
+
+    public Engine kind() { return Engine.of(entityData.get(KIND)); }
+    public State state() { State[] s = State.values(); int i = entityData.get(STATE); return i >= 0 && i < s.length ? s[i] : State.IDLE; }
+    /** How far it is wound (0 slack, 1 ready). */
+    public float wind() { return entityData.get(WIND); }
+    @Nullable public Ammo loaded() { int i = entityData.get(LOADED); return i < 0 ? null : Ammo.of(i); }
+    public double controlA() { return entityData.get(CTRL_A); }
+    public double controlB() { return entityData.get(CTRL_B); }
+    /** The bearing it is ordered round to (it turns to it as its crew heave it round); its body's own is {@link #getYRot()}. */
+    public float aimYaw() { return entityData.get(AIM_YAW); }
+    /** When it was last let go (game time, as an int), for the animation. */
+    public int firedAt() { return entityData.get(FIRED_AT); }
+    public int blowAt() { return entityData.get(BLOW_AT); }
+    public int recoilAt() { return entityData.get(RECOIL_AT); }
+    public float health() { return entityData.get(HEALTH); }
+    public float build() { return entityData.get(BUILD); }
+    /** The shot in its pile (as drawn beside it). */
+    public int pileShown() { return entityData.get(PILE); }
+    /** The hands at it now (folk at their posts and players). */
+    public int hands() { return entityData.get(HANDS); }
+    @Nullable public UUID town() { return town; }
+    @Nullable public UUID owner() { return player; }
+    @Nullable public String battle() { return battle; }
+    public Order order() { return order; }
+    @Nullable public Vec3 target() { return target; }
+    public String status() { return status; }
+    public int shots() { return shots; }
+    public int blows() { return blows; }
+    public boolean gateDown() { return gateDown; }
+    @Nullable public net.minecraft.core.BlockPos gate() { return gate; }
+    public int pile(Ammo a) { return pile[a.ordinal()]; }
+    public int powder() { return powder; }
+    public List<UUID> crew() { return List.copyOf(crew); }
+    public Ammo next() { return next; }
+
+    void setKind(Engine k) {
+        entityData.set(KIND, k.ordinal());
+        entityData.set(CTRL_A, (float) k.a.start());
+        entityData.set(CTRL_B, (float) k.b.start());
+        entityData.set(HEALTH, k.health);
+        next = k.usual();
+        refreshDimensions();
+    }
+
+    void setState(State s) { entityData.set(STATE, s.ordinal()); }
+    void setWind(float w) { entityData.set(WIND, Mth.clamp(w, 0.0F, 1.0F)); }
+    void setLoaded(@Nullable Ammo a) { entityData.set(LOADED, a == null ? -1 : a.ordinal()); }
+    void setControls(double a, double b) {
+        Engine k = kind();
+        entityData.set(CTRL_A, (float) k.a.clamp(a));
+        entityData.set(CTRL_B, (float) k.b.clamp(b));
+    }
+    void setAimYaw(float yaw) { entityData.set(AIM_YAW, Mth.wrapDegrees(yaw)); }
+    void setFiredAt(int t) { entityData.set(FIRED_AT, t); }
+    void setBlowAt(int t) { entityData.set(BLOW_AT, t); }
+    void setRecoilAt(int t) { entityData.set(RECOIL_AT, t); }
+    void setHealth(float h) { entityData.set(HEALTH, Math.max(0, h)); }
+    void setBuild(float b) { entityData.set(BUILD, Mth.clamp(b, 0.0F, 1.0F)); }
+    void setHands(int n) { entityData.set(HANDS, n); }
+    void syncPile() {
+        int n = powder > 0 && kind() == Engine.CANNON ? Math.min(4, (powder + 3) / 4) << 8 : 0;
+        int s = 0;
+        for (int v : pile) s += v;
+        entityData.set(PILE, Math.min(255, s) | n);
+    }
+
+    /** The current game time as the animation keeps it. */
+    public int now() {
+        return (int) (level().getGameTime() & 0x7FFFFFFF);
+    }
+
+    /** Ticks since it was last let go (large if never). */
+    public float sinceFired(float pt) {
+        return now() - firedAt() + pt;
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (KIND.equals(key)) refreshDimensions();
+    }
+
+    @Override
+    public EntityDimensions getDimensions(Pose pose) {
+        return switch (kind()) {
+            case TREBUCHET -> EntityDimensions.scalable(4.2F, 7.5F);
+            case MANGONEL -> EntityDimensions.scalable(2.6F, 2.6F);
+            case BALLISTA -> EntityDimensions.scalable(2.4F, 2.5F);
+            case CANNON -> EntityDimensions.scalable(1.8F, 1.4F);
+            case RAM -> EntityDimensions.scalable(2.2F, 2.6F);
+        };
+    }
+
+    /** Where its shot leaves it, now (its muzzle, the sling's end at the release), for its current bearing. */
+    public Vec3 muzzle() {
+        return muzzle(aimYaw());
+    }
+
+    public Vec3 muzzle(float yaw) {
+        return muzzleAt(yaw, controlA());
+    }
+
+    /** Where its shot would leave it at this bearing and this first control (the elevation, for those that tilt). */
+    public Vec3 muzzleAt(float yaw, double ca) {
+        Engine k = kind();
+        double r = Math.toRadians(yaw);
+        double fx = -Math.sin(r), fz = Math.cos(r);
+        double up = k.muzzleUp, fwd = k.muzzleForward;
+        if (k == Engine.BALLISTA || k == Engine.CANNON) {
+            // The barrel or the stock tilts with the elevation: the muzzle rises and draws in a little.
+            double p = Math.toRadians(k.a.clamp(ca));
+            up += Math.sin(p) * fwd;
+            fwd = Math.cos(p) * fwd;
+        }
+        return new Vec3(getX() + fx * fwd, getY() + up, getZ() + fz * fwd);
+    }
+
+    // ------------------------------------------------------------------ the world's
+
+    @Override
+    public boolean isPickable() {
+        return !isRemoved();
+    }
+
+    @Override
+    public boolean canBeCollidedWith() {
+        return false;
+    }
+
+    @Override
+    public boolean isPushable() {
+        return false;
+    }
+
+    @Override
+    public boolean shouldRenderAtSqrDistance(double d2) {
+        double far = 192.0 * getViewScale();
+        return d2 < far * far;
+    }
+
+    @Override
+    public AABB getBoundingBoxForCulling() {
+        return getBoundingBox().inflate(kind() == Engine.TREBUCHET ? 9.0 : 3.0);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide) {
+            if (lerpSteps > 0) {
+                setPos(getX() + (lerpX - getX()) / lerpSteps, getY() + (lerpY - getY()) / lerpSteps, getZ() + (lerpZ - getZ()) / lerpSteps);
+                lerpSteps--;
+            }
+            windO = windC;
+            float want = wind();
+            windC += (want - windC) * 0.5F;
+            if (Math.abs(want - windC) > 0.3F || want == 0.0F) windC = want;
+            if (windO > windC + 0.3F) windO = windC;
+            wheelO = wheel;
+            double r = Math.toRadians(getYRot());
+            if (!Double.isNaN(lastX)) wheel += ((getX() - lastX) * -Math.sin(r) + (getZ() - lastZ) * Math.cos(r)) / 0.45;
+            lastX = getX();
+            lastZ = getZ();
+        }
+        if (!level().isClientSide && (!onGround() || getDeltaMovement().lengthSqr() > 1e-6)) {
+            Vec3 v = getDeltaMovement();
+            setDeltaMovement(v.x * 0.6, onGround() ? 0 : v.y - 0.06, v.z * 0.6);
+            move(MoverType.SELF, getDeltaMovement());
+        }
+        // The body turns, as its crew heave it round, to the bearing it is ordered to.
+        float want = aimYaw(), now = getYRot();
+        float diff = Mth.wrapDegrees(want - now);
+        float rate = turnRate();
+        if (Math.abs(diff) > 0.01F) {
+            float step = Mth.clamp(diff, -rate, rate);
+            setYRot(now + step);
+            if (!level().isClientSide && tickCount % 12 == 0) {
+                level().playSound(null, getX(), getY(), getZ(), SoundEvents.WOOD_STEP, SoundSource.BLOCKS, 0.8F, 0.6F);
+            }
+        }
+        yRotO = now;
+        if (level() instanceof ServerLevel sl) {
+            try {
+                SiegeEngines.tick(sl, this);
+            } catch (RuntimeException e) {
+                com.jrpetty.mcassistant.Guard.struck("a siege engine's tick", kind().title, e);
+            }
+        }
+    }
+
+    /** Degrees a tick it turns round: a big engine slowly, and quicker with more hands. */
+    float turnRate() {
+        float base = switch (kind()) {
+            case TREBUCHET -> 0.6F;
+            case MANGONEL -> 1.5F;
+            case BALLISTA -> 4.0F;
+            case CANNON -> 2.0F;
+            case RAM -> 3.0F;
+        };
+        return base * (0.5F + 0.5F * Math.min(1.0F, Math.max(1, hands()) / (float) kind().crew));
+    }
+
+    @Override
+    public InteractionResult interact(Player p, InteractionHand hand) {
+        if (level().isClientSide) return InteractionResult.SUCCESS;
+        if (p instanceof ServerPlayer sp) return SiegeEngines.used(sp, this, hand) ? InteractionResult.CONSUME : InteractionResult.PASS;
+        return InteractionResult.PASS;
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (level().isClientSide || isRemoved() || isInvulnerableTo(source)) return false;
+        if (source.getEntity() instanceof ServerPlayer p && p.isShiftKeyDown() && SiegeEngines.mayTakeDown(p, this)) {
+            SiegeEngines.takeDown((ServerLevel) level(), this, p);
+            return true;
+        }
+        float hurt = amount;
+        if (source.is(DamageTypeTags.IS_FIRE)) hurt *= 2.5F;
+        else if (source.is(DamageTypeTags.IS_PROJECTILE)) hurt *= 0.4F;
+        else if (source.is(DamageTypeTags.IS_EXPLOSION)) hurt *= 1.5F;
+        if (kind() == Engine.RAM && source.is(DamageTypeTags.IS_PROJECTILE)) hurt *= 0.5F;     // the hide roof
+        setHealth(health() - hurt);
+        ((ServerLevel) level()).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SPRUCE_PLANKS.defaultBlockState()),
+            getX(), getY() + getBbHeight() * 0.5, getZ(), 8, 0.6, 0.6, 0.6, 0.1);
+        level().playSound(null, getX(), getY(), getZ(), SoundEvents.WOOD_HIT, SoundSource.BLOCKS, 1.0F, 0.7F);
+        if (health() <= 0) SiegeEngines.wrecked((ServerLevel) level(), this, source);
+        return true;
+    }
+
+    @Override
+    public boolean fireImmune() {
+        return false;
+    }
+
+    // ------------------------------------------------------------------ kept with the world
+
+    @Override
+    protected void readAdditionalSaveData(CompoundTag t) {
+        setKind(Engine.of(t.getInt("Kind")));
+        setState(State.values()[Mth.clamp(t.getInt("State"), 0, State.values().length - 1)]);
+        if (state() == State.FIRING) setState(State.IDLE);
+        setWind(t.getFloat("Wind"));
+        setLoaded(t.contains("Loaded") ? Ammo.of(t.getInt("Loaded")) : null);
+        setControls(t.getDouble("A"), t.getDouble("B"));
+        setAimYaw(t.getFloat("AimYaw"));
+        setHealth(t.contains("Health") ? t.getFloat("Health") : kind().health);
+        setBuild(t.contains("Build") ? t.getFloat("Build") : 1.0F);
+        town = t.hasUUID("Town") ? t.getUUID("Town") : null;
+        player = t.hasUUID("Player") ? t.getUUID("Player") : null;
+        battle = t.contains("Battle") ? t.getString("Battle") : null;
+        int[] p = t.getIntArray("Pile");
+        for (int i = 0; i < pile.length && i < p.length; i++) pile[i] = p[i];
+        powder = t.getInt("Powder");
+        crew.clear();
+        for (net.minecraft.nbt.Tag c : t.getList("Crew", 11)) crew.add(net.minecraft.nbt.NbtUtils.loadUUID(c));
+        order = Order.values()[Mth.clamp(t.getInt("Order"), 0, Order.values().length - 1)];
+        target = t.contains("TX") ? new Vec3(t.getDouble("TX"), t.getDouble("TY"), t.getDouble("TZ")) : null;
+        next = Ammo.of(t.getInt("Next"));
+        if (!kind().takes(next)) next = kind().usual();
+        gate = t.contains("Gate") ? net.minecraft.core.BlockPos.of(t.getLong("Gate")) : null;
+        gateDown = t.getBoolean("GateDown");
+        shots = t.getInt("Shots");
+        blows = t.getInt("Blows");
+        syncPile();
+    }
+
+    @Override
+    protected void addAdditionalSaveData(CompoundTag t) {
+        t.putInt("Kind", kind().ordinal());
+        t.putInt("State", state().ordinal());
+        t.putFloat("Wind", wind());
+        if (loaded() != null) t.putInt("Loaded", loaded().ordinal());
+        t.putDouble("A", controlA());
+        t.putDouble("B", controlB());
+        t.putFloat("AimYaw", aimYaw());
+        t.putFloat("Health", health());
+        t.putFloat("Build", build());
+        if (town != null) t.putUUID("Town", town);
+        if (player != null) t.putUUID("Player", player);
+        if (battle != null) t.putString("Battle", battle);
+        t.putIntArray("Pile", pile.clone());
+        t.putInt("Powder", powder);
+        net.minecraft.nbt.ListTag l = new net.minecraft.nbt.ListTag();
+        for (UUID u : crew) l.add(net.minecraft.nbt.NbtUtils.createUUID(u));
+        t.put("Crew", l);
+        t.putInt("Order", order.ordinal());
+        if (target != null) {
+            t.putDouble("TX", target.x);
+            t.putDouble("TY", target.y);
+            t.putDouble("TZ", target.z);
+        }
+        t.putInt("Next", next.ordinal());
+        if (gate != null) t.putLong("Gate", gate.asLong());
+        t.putBoolean("GateDown", gateDown);
+        t.putInt("Shots", shots);
+        t.putInt("Blows", blows);
+    }
+
+    /** The item it is put up from (and goes back to when taken down). */
+    public ItemStack asItem() {
+        return new ItemStack(SiegeRegistry.engineItem(kind()));
+    }
+
+    /** Is this stack shot it takes? Which kind, or null. */
+    @Nullable
+    public static Ammo ammoOf(ItemStack s) {
+        if (s.isEmpty()) return null;
+        for (Ammo a : Ammo.values()) if (s.is(SiegeRegistry.ammoItem(a))) return a;
+        return null;
+    }
+
+    static boolean powder(ItemStack s) {
+        return s.is(Items.GUNPOWDER);
+    }
+
+    /** Spec, for the renderer and the screen. */
+    public SiegeSpec.Control control(boolean first) {
+        return first ? kind().a : kind().b;
+    }
+}

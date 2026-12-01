@@ -29,6 +29,11 @@ public final class FolkPortrait {
         return drawing;
     }
 
+    /** [detective] A body's likeness (BodyRenderer) is drawn as a portrait is: no marks, plate or bubble over it. */
+    public static void drawing(boolean on) {
+        drawing = on;
+    }
+
     /** The folk with this entity id (and this UUID, when given) in the client's world, alive; or null. */
     @Nullable
     public static LivingEntity find(int entityId, @Nullable UUID uuid) {

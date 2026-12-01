@@ -1,0 +1,109 @@
+{
+  "variants": {
+    "facing=north,trace=footprint": {
+      "model": "mc_assistant:block/clue_footprint"
+    },
+    "facing=east,trace=footprint": {
+      "model": "mc_assistant:block/clue_footprint",
+      "y": 90
+    },
+    "facing=south,trace=footprint": {
+      "model": "mc_assistant:block/clue_footprint",
+      "y": 180
+    },
+    "facing=west,trace=footprint": {
+      "model": "mc_assistant:block/clue_footprint",
+      "y": 270
+    },
+    "facing=north,trace=blood": {
+      "model": "mc_assistant:block/clue_blood"
+    },
+    "facing=east,trace=blood": {
+      "model": "mc_assistant:block/clue_blood",
+      "y": 90
+    },
+    "facing=south,trace=blood": {
+      "model": "mc_assistant:block/clue_blood",
+      "y": 180
+    },
+    "facing=west,trace=blood": {
+      "model": "mc_assistant:block/clue_blood",
+      "y": 270
+    },
+    "facing=north,trace=cloth": {
+      "model": "mc_assistant:block/clue_cloth"
+    },
+    "facing=east,trace=cloth": {
+      "model": "mc_assistant:block/clue_cloth",
+      "y": 90
+    },
+    "facing=south,trace=cloth": {
+      "model": "mc_assistant:block/clue_cloth",
+      "y": 180
+    },
+    "facing=west,trace=cloth": {
+      "model": "mc_assistant:block/clue_cloth",
+      "y": 270
+    },
+    "facing=north,trace=note": {
+      "model": "mc_assistant:block/clue_note"
+    },
+    "facing=east,trace=note": {
+      "model": "mc_assistant:block/clue_note",
+      "y": 90
+    },
+    "facing=south,trace=note": {
+      "model": "mc_assistant:block/clue_note",
+      "y": 180
+    },
+    "facing=west,trace=note": {
+      "model": "mc_assistant:block/clue_note",
+      "y": 270
+    },
+    "facing=north,trace=hair": {
+      "model": "mc_assistant:block/clue_hair"
+    },
+    "facing=east,trace=hair": {
+      "model": "mc_assistant:block/clue_hair",
+      "y": 90
+    },
+    "facing=south,trace=hair": {
+      "model": "mc_assistant:block/clue_hair",
+      "y": 180
+    },
+    "facing=west,trace=hair": {
+      "model": "mc_assistant:block/clue_hair",
+      "y": 270
+    },
+    "facing=north,trace=splinters": {
+      "model": "mc_assistant:block/clue_splinters"
+    },
+    "facing=east,trace=splinters": {
+      "model": "mc_assistant:block/clue_splinters",
+      "y": 90
+    },
+    "facing=south,trace=splinters": {
+      "model": "mc_assistant:block/clue_splinters",
+      "y": 180
+    },
+    "facing=west,trace=splinters": {
+      "model": "mc_assistant:block/clue_splinters",
+      "y": 270
+    },
+    "facing=north,trace=tool": {
+      "model": "mc_assistant:block/clue_tool"
+    },
+    "facing=east,trace=tool": {
+      "model": "mc_assistant:block/clue_tool",
+      "y": 90
+    },
+    "facing=south,trace=tool": {
+      "model": "mc_assistant:block/clue_tool",
+      "y": 180
+    },
+    "facing=west,trace=tool": {
+      "model": "mc_assistant:block/clue_tool",
+      "y": 270
+    }
+  }
+}

@@ -188,6 +188,13 @@ public final class Makers {
         declare("constable_badge", "the smith (the shop's workshop with no smith)",
             "for the town's constable when it has none, and for each player the watch swears in as a special constable",
             "Police.smith / Police.badges");
+        // [detective] The crime board, tape, markers, bags, the glass and the notebook: anybody at a bench, and the watch keeps its own.
+        declare("crime_board", "the shop's workshop (anybody at a bench)", "for a watch house or a Town Hall that has none", "Detective");
+        declare("crime_tape", "the watch, at the town's bench", "for a crime scene: the watch strings it round the spot (Casework.tape)", "Casework");
+        declare("evidence_marker", "the watch, at the town's bench", "for a crime scene: one by each trace (Casework.tape)", "Casework");
+        declare("evidence_bag", "anybody at a bench", "for evidence bagged at a scene, from a body or in a search (Breadcrumbs)", "Breadcrumbs");
+        declare("magnifying_glass", "the smith (the shop's workshop with no smith)", "for a detective: it picks out the traces of a crime", "Breadcrumbs.magnify");
+        declare("case_notebook", "anybody at a bench", "for a detective: the crime board in a pocket", "CrimeBoard");
         // [war-after] The Wanted Poster: a guard writes one up, of the stores' paper, ink and red dye, for a player who asks (Outlaws.poster).
         declare("wanted_poster", "the watch (a guard writes it up at the town's bench)",
             "when a player asks a guard for a poster of the town's outlaws", "Outlaws.poster");
@@ -269,6 +276,18 @@ public final class Makers {
         declare("map_table", "the town's hands, at the bench",
             "once the town wants a war room (a Stone Age town of twelve, a scout's atlas, an enemy or a land dispute): one, under the hall's roof",
             "WarRoom.keepTable");
+        // [siege] The engines and their shot: the town's carpenters at the bench out of the stores, at war (SiegeWorks.keep).
+        for (String t : List.of("trebuchet", "mangonel", "ballista", "battering_ram")) {
+            declare(t, "the carpenter (the town's hands at the bench)", "at war, once the town knows Siege Engines (a ram at any age), "
+                + "up to the engines its army wants", "SiegeWorks.keep");
+        }
+        declare("cannon", "the smith (the town's hands at the bench)", "at war, once the town knows Black Powder: two for its army",
+            "SiegeWorks.keep");
+        declare("siege_stone", "the mason (the town's hands)", "at war, while the stores keep fewer than sixteen for its engines", "SiegeWorks.keep");
+        declare("ballista_bolt", "the fletcher (the smith with no fletcher)", "at war, while the stores keep fewer than sixteen for its ballistas",
+            "SiegeWorks.keep");
+        declare("cannonball", "the smith", "at war, while the stores keep fewer than twelve for its cannons", "SiegeWorks.keep");
+        declare("fire_pot", "the potter (the town's hands)", "at war, while the stores keep fewer than eight for its engines", "SiegeWorks.keep");
         unmade("memory_core", "it forms only when a companion falls, holding all it was; a made one would hold nobody");
     }
 }

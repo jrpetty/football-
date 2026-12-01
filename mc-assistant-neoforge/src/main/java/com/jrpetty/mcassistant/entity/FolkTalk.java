@@ -72,6 +72,8 @@ public final class FolkTalk {
         if (topic == TalkTopic.SAY && p instanceof net.minecraft.server.level.ServerPlayer sp) {
             String life = PlayerLife.heard(f, sp, text);
             if (life != null) return life;
+            String detective = Detective.heard(f, sp, text);            // [detective] questions about a case, an accusation, a search
+            if (detective != null) return manner(f, detective);
         }
         // [caves] Said to one of the cave team: an ask of it, going along, its map, a share (CaveGuests.meant).
         if (topic == TalkTopic.SAY && f.stationTask() == AssistantEntity.StationTask.CAVE && CaveGuests.meant(text)) topic = TalkTopic.CAVES;
@@ -393,6 +395,7 @@ public final class FolkTalk {
         if (Friends.asked(f.getUUID(), p.getUUID())) sb.append(" invite");   // [featlife] it has asked you to dinner: yes or no
         if (!f.isBaby() && !Clubs.clubsOf(f).isEmpty()) sb.append(" club");   // [featlife] it is in a club you could join
         sb.append(Justice.contextFlags(f, p));                                // [wpe] hurtme, wantedme, accusedme, jailedme
+        sb.append(Detective.contextFlags(f, p));                              // [detective] case, evidence, accusedby, police
         return sb.toString();
     }
 

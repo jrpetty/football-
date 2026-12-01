@@ -1,6 +1,8 @@
 package com.jrpetty.mcassistant.entity;
 
 import com.jrpetty.mcassistant.McAssistantMod;
+import com.jrpetty.mcassistant.entity.siege.SiegeApi;
+import com.jrpetty.mcassistant.entity.siege.SiegeEngineEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -17,14 +19,17 @@ import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -51,9 +56,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * rubble and a cloud of dust, the stones each side cracked: a breach. Every block of it written down (WarDamage) and put
  * back after the peace.
  *
- * <p><b>Engines and the ram.</b> Through the siege work's facade (SiegeEngineBridge): an engine deployed by the camp and crewed by the
- * engineers, loosed at the wall or the gate on order; the ram at the gate. With no engines in the world, the old ram of
- * three logs (Battlefields.ram) stands in.
+ * <p><b>Engines and the ram.</b> The town's siege train (entity/siege/SiegeApi.siegeTrain): every engine its carpenters
+ * have built for the war, brought out of its stores when the camp is pitched, drawn up before the gate, crewed out of the
+ * army's line (the militia first), the throwers firing at will on the wall either side of the gate, the ram pushed to the
+ * gate and swung till it gives (then the assault goes in through it: Battles.Battle.batter hears it). On a fire-at order
+ * the engines are laid on the Captain's mark. A town with no engines built has the old ram of three logs
+ * (Battlefields.ram) and the works.
  *
  * <p><b>The defenders.</b> Oil boiled over the gate is poured through the murder holes on anybody at the gate (a cauldron
  * tipped, a cloud of steam, scalded and set alight); the archers on the wall shoot out of the crenels and the arrow slits,
@@ -166,7 +174,7 @@ public final class SiegeWorks {
         Direction gateOut = Direction.NORTH;
         long lastOil = -1000, lastSlit = -1000, sallyAt = -1;
         final List<UUID> engines = new ArrayList<>();
-        int breachPercent;
+        int breachPercent, engineBroken;
         String status = "";
 
         Siege(UUID attacker, UUID defender) {
@@ -180,6 +188,8 @@ public final class SiegeWorks {
         public int breach() { return breachPercent; }
         public String status() { return status; }
         public UUID defender() { return defender; }
+        public List<UUID> engines() { return engines; }
+        public int engineBroken() { return engineBroken; }
     }
 
     private static final Map<UUID, Siege> SIEGES = new ConcurrentHashMap<>();
@@ -188,6 +198,17 @@ public final class SiegeWorks {
         for (Siege s : SIEGES.values()) clear(level, s);
         SIEGES.clear();
         CLIMBERS.clear();
+        GATE_GIVEN.clear();
+        heard++;
+        listening = false;
+    }
+
+    /** Tests: the siege train brought up before this gate, as a siege camp does. What was brought. */
+    public static List<SiegeEngineEntity> trainForTests(ServerLevel level, Siege s, Armies.Army a, BlockPos camp, BlockPos gate, Direction out) {
+        s.gate = gate;
+        s.gateOut = out;
+        deployEngines(level, s, a, camp, gate);
+        return engines(level, s);
     }
 
     /** The siege this town is laying (as the attacker), or null. */
@@ -222,7 +243,14 @@ public final class SiegeWorks {
     static void clear(ServerLevel level, Siege s) {
         if (s.tower != null) s.tower.dismantle(level);
         for (Ladder l : s.ladders) l.dismantle(level);
-        for (UUID e : s.engines) SiegeEngineBridge.pickUp(level, e);
+        for (UUID e : s.engines) if (level.getEntity(e) instanceof SiegeEngineEntity en && !en.isRemoved()) SiegeApi.pickUp(en);
+        for (SiegeEngineEntity en : SiegeApi.engines(level, s.attacker, key(s))) if (!en.isRemoved()) SiegeApi.pickUp(en);   // after a restart too
+        s.engines.clear();
+        GATE_GIVEN.remove(s.attacker);
+    }
+
+    static String key(Siege s) {
+        return com.jrpetty.mcassistant.village.Ledger.pair(s.attacker, s.defender);
     }
 
     /**
@@ -273,26 +301,141 @@ public final class SiegeWorks {
         return out;
     }
 
-    /** The engines by the camp, if the world has them (the siege work's facade: SiegeEngineBridge): a trebuchet laid on the wall, the ram at the gate. */
+    /**
+     * The town's siege train, brought up when the camp is pitched (SiegeApi.siegeTrain): every engine it has in its
+     * armoury and stores (up to the server's cap a battle), drawn up before the gate, crewed out of the army's line, the
+     * throwers firing at will on the wall either side of the gate, the ram set on the gate. None built: none brought.
+     */
     static void deployEngines(ServerLevel level, Siege s, Armies.Army a, BlockPos camp, BlockPos gate) {
-        if (!SiegeEngineBridge.available()) return;
-        float yaw = Armies.yawTo(gate.getX() - camp.getX(), gate.getZ() - camp.getZ());
-        String key = com.jrpetty.mcassistant.village.Ledger.pair(s.attacker, s.defender);
-        for (SiegeEngineBridge.Kind k : new SiegeEngineBridge.Kind[]{ SiegeEngineBridge.Kind.TREBUCHET, SiegeEngineBridge.Kind.RAM }) {
-            if (!SiegeEngineBridge.canBuild(a.town, k)) continue;
-            BlockPos at = k == SiegeEngineBridge.Kind.RAM ? gate.relative(s.gateOut, 6) : camp.relative(s.gateOut.getClockWise(), 6);
-            UUID id = SiegeEngineBridge.deploy(level, a.town, k, at, yaw, key);
-            if (id == null) continue;
-            s.engines.add(id);
-            if (k == SiegeEngineBridge.Kind.RAM) SiegeEngineBridge.ram(level, id, gate);
-            else SiegeEngineBridge.fireAt(level, id, gate.above(2));
+        listen();
+        List<SiegeEngineEntity> train = SiegeApi.siegeTrain(level, a.town, gate, s.gateOut, trainHands(level, a), key(s));
+        for (SiegeEngineEntity e : train) s.engines.add(e.getUUID());
+        if (!train.isEmpty()) {
+            List<String> names = new ArrayList<>();
+            for (SiegeEngineEntity e : train) names.add(e.kind().title.toLowerCase(java.util.Locale.ROOT));
+            Villages.tell(s.attacker, level.getDayTime() / 24000L, "our siege train came up before " + Villages.name(s.defender) + "'s gate: " + String.join(", ", names));
+            WarCommand.note(s.attacker, "siege", "the siege train drawn up before the gate: " + String.join(", ", names));
+            WarCommand.note(s.defender, "siege", "the enemy's engines drawn up before the gate: " + String.join(", ", names));
         }
+    }
+
+    /** The hands for the engines: the army's line, the militia first; never its captains, its engineers (at the works), its archers, horse or medics. */
+    static List<VillageFolkEntity> trainHands(ServerLevel level, Armies.Army a) {
+        Set<UUID> kept = new HashSet<>(), militia = new HashSet<>();
+        for (Companies.Company co : Companies.of(a.town)) {
+            switch (co.kind) {
+                case ENGINEERS, ARCHERS, CAVALRY, MEDICS -> kept.addAll(co.men);
+                case MILITIA -> militia.addAll(co.men);
+                default -> { }
+            }
+        }
+        List<VillageFolkEntity> first = new ArrayList<>(), then = new ArrayList<>();
+        for (Armies.Fighter f : a.fighters) {
+            if (f.down() || f.rank != Armies.Rank.NONE || kept.contains(f.id)) continue;
+            if (!(level.getEntity(f.id) instanceof VillageFolkEntity e) || !e.isAlive() || SiegeApi.isCrew(e)) continue;
+            (militia.contains(f.id) ? first : then).add(e);
+        }
+        first.addAll(then);
+        return first.size() > TRAIN_HANDS ? new ArrayList<>(first.subList(0, TRAIN_HANDS)) : first;
+    }
+
+    /** The most of an army's line set on the engines (the rest keep the ranks). */
+    static final int TRAIN_HANDS = 14;
+
+    /** The engines of this siege still in the field (live, not broken). */
+    public static List<SiegeEngineEntity> engines(ServerLevel level, Siege s) {
+        List<SiegeEngineEntity> out = new ArrayList<>();
+        for (UUID id : s.engines) {
+            if (level.getEntity(id) instanceof SiegeEngineEntity e && !e.isRemoved() && SiegeApi.state(e) != SiegeEngineEntity.State.BROKEN) out.add(e);
+        }
+        return out;
+    }
+
+    /** The siege's ram at work on the gate (live, not broken, the gate not yet given)? */
+    public static boolean ramAtWork(ServerLevel level, UUID attacker) {
+        Siege s = SIEGES.get(attacker);
+        if (s == null || GATE_GIVEN.contains(attacker)) return false;
+        for (SiegeEngineEntity e : engines(level, s)) if (e.kind() == com.jrpetty.mcassistant.village.SiegeSpec.Engine.RAM && !SiegeApi.gateDown(e)) return true;
+        return false;
+    }
+
+    /** Has the siege's ram broken the gate? */
+    public static boolean ramGaveGate(UUID attacker) {
+        return GATE_GIVEN.contains(attacker);
+    }
+
+    private static final Set<UUID> GATE_GIVEN = ConcurrentHashMap.newKeySet();
+    private static volatile boolean listening;
+    /** Bumped by the tests' reset (the siege side's reset drops its listeners): a listener of an older one says nothing. */
+    private static volatile int heard;
+    private static final Map<UUID, Long> LAST_IMPACT_NOTE = new ConcurrentHashMap<>();
+
+    /** Heard once: the siege engines' landings (the companies near shaken, the war's news) and a ram's gate giving. */
+    static void listen() {
+        if (listening) return;
+        synchronized (SiegeWorks.class) {
+            if (listening) return;
+            listening = true;
+        }
+        int gen = heard;
+        SiegeApi.onGateBroken(e -> {
+            if (gen != heard) return;
+            for (Siege s : SIEGES.values()) {
+                if (!s.engines.contains(e.getUUID()) && !(e.town() != null && e.town().equals(s.attacker))) continue;
+                if (!GATE_GIVEN.add(s.attacker)) continue;
+                WarCommand.note(s.attacker, "siege", "our ram broke in the gate");
+                WarCommand.note(s.defender, "siege", "the enemy's ram broke in the gate");
+                if (e.level() instanceof ServerLevel level) Villages.tell(s.attacker, level.getDayTime() / 24000L, "our ram broke in " + Villages.name(s.defender) + "'s gate");
+            }
+        });
+        SiegeApi.onImpact(i -> {
+            if (gen != heard) return;
+            Siege s = i.town() == null ? null : SIEGES.get(i.town());
+            Companies.shakeNear(i.at().getX() + 0.5, i.at().getZ() + 0.5, 6, i.struck() > 0 ? 12 : 6);
+            if (s == null || i.broken() <= 0) return;
+            s.engineBroken += i.broken();
+            long now = System.currentTimeMillis();
+            Long last = LAST_IMPACT_NOTE.get(s.attacker);
+            if (last != null && now - last < 15000) return;                     // the news once in a while, not a line a stone
+            LAST_IMPACT_NOTE.put(s.attacker, now);
+            String what = i.engine().title.toLowerCase(java.util.Locale.ROOT);
+            WarCommand.note(s.defender, "siege", "the enemy's " + what + " struck the wall: " + s.engineBroken + " blocks down so far");
+            WarCommand.note(s.attacker, "siege", "our " + what + " struck the wall: " + s.engineBroken + " blocks down so far");
+        });
     }
 
     // ------------------------------------------------------------------ the engineers' beat
 
     /** An engineer company's beat on DEPLOY (or FIRE_AT): the works in hand, the nearest first. */
     static void companyBeat(ServerLevel level, Companies.Company c, long now) {
+        companyBeatNow(level, c, now);
+    }
+
+    /** The engines laid on the company's mark, once an order, firing at will; an engine with nobody at it crewed by the engineers. */
+    static void fireAt(ServerLevel level, Companies.Company c, List<SiegeEngineEntity> engines, List<UUID> hands) {
+        if (c.target == null || c.lastVolley == c.orderedAt) return;
+        c.lastVolley = c.orderedAt;
+        Vec3 mark = Vec3.atCenterOf(c.target);
+        List<UUID> spare = new ArrayList<>(hands);
+        int laid = 0;
+        for (SiegeEngineEntity e : engines) {
+            if (e.kind() == com.jrpetty.mcassistant.village.SiegeSpec.Engine.RAM) continue;
+            if (SiegeApi.crewOf(e).isEmpty() && !spare.isEmpty()) {
+                List<VillageFolkEntity> two = new ArrayList<>();
+                while (two.size() < 2 && !spare.isEmpty()) if (level.getEntity(spare.remove(0)) instanceof VillageFolkEntity f) two.add(f);
+                SiegeApi.crew(e, two);
+            }
+            if (!SiegeApi.aim(e, mark)) continue;                              // out of its reach: it stays on what it had
+            SiegeApi.target(e, mark);
+            SiegeApi.fireAtWill(e);
+            laid++;
+        }
+        String why = SiegeApi.whyNotStrike(level, c.target, c.town, null);
+        WarCommand.note(c.town, "orders", laid == 0 ? "the engineers: no engine in reach of the mark" : "the engineers: " + laid + (laid == 1 ? " engine" : " engines")
+            + " laid on the mark" + (why == null ? "" : " (the shot will break nothing there: " + why + ")"));
+    }
+
+    static void companyBeatNow(ServerLevel level, Companies.Company c, long now) {
         Siege s = SIEGES.get(c.town);
         if (s == null || c.kind != Companies.Kind.ENGINEERS) {
             c.order = Companies.Order.HOLD;
@@ -304,11 +447,7 @@ public final class SiegeWorks {
             if (f != null && !f.down()) hands.add(m);
         }
         if (c.order == Companies.Order.FIRE_AT) {
-            if (c.target != null && c.lastVolley != c.orderedAt) {                 // laid on the new mark once, and crewed
-                c.lastVolley = c.orderedAt;
-                for (UUID e : s.engines) SiegeEngineBridge.fireAt(level, e, c.target);
-                if (!s.engines.isEmpty()) SiegeEngineBridge.crew(level, s.engines.get(0), hands);
-            }
+            fireAt(level, c, engines(level, s), hands);
             return;
         }
         int k = 0;

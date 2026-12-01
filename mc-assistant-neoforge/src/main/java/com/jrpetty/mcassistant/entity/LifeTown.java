@@ -49,6 +49,7 @@ public final class LifeTown implements PlayerLife.Page {
         TownOpinion.View seen = TownOpinion.of(id, p.getUUID());
         for (int i = 0; i < Math.min(3, seen.reasons().size()); i++) page.text("• " + TownOpinion.line(seen.reasons().get(i)), 4);
         PlayerFamily.lifeRows(p, page, id);
+        page.row(new ItemStack(Items.SPYGLASS), "Crime in town", Detective.lifeLine(id), "").button("The crime board", "wpc", LifePage.args("p", "crimes"));   // [detective]
         int[] earned = Earnings.earned(p, id, day, 7);
         page.row(new ItemStack(com.jrpetty.mcassistant.McAssistantMod.VILLAGE_COIN.get()), "You carry " + PlayerLife.coins(Market.coinsHeld(p)),
                 "Earned here today " + PlayerLife.coins(earned.length > 0 ? earned[0] : 0) + ", this week " + PlayerLife.coins(Earnings.sum(earned))
