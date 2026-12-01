@@ -167,7 +167,12 @@ final class Panic {
             }
             case HIDE -> {
                 BlockPos home = f.getHome();
-                if (home == null) { s.mode = Mode.FLEE; return "running from trouble"; }
+                Vec3 danger = from != null ? from.position() : Vec3.atCenterOf(s.scene);
+                // Indoors only if indoors is away from the trouble; else just away.
+                if (home == null || s.step == 1 && Vec3.atCenterOf(home).distanceTo(danger) < f.position().distanceTo(danger) + 4) {
+                    s.mode = Mode.FLEE;
+                    return "running from trouble";
+                }
                 if (f.blockPosition().distSqr(home) > 4) {
                     f.setSprinting(true);
                     walk(f, home, 1.2);

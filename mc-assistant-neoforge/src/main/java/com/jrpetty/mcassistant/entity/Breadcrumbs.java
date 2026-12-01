@@ -68,6 +68,12 @@ public final class Breadcrumbs {
         EvidencePlan.Profile want = EvidencePlan.roll(jr, new EvidencePlan.Weights(w[0], w[1], w[2], w[3]), mods(level, f, m));
         if (PROFILE_FOR_TESTS != null) want = PROFILE_FOR_TESTS;
         EvidencePlan.Plan plan = EvidencePlan.plan(want, opts, m.suspects, m.truth, jr);
+        if (LOG_FOR_TESTS) {
+            StringBuilder sb = new StringBuilder("[MCA-DETECTIVE] case " + m.id + " wanted " + want + ", got " + plan.profile() + "; could leave:");
+            for (EvidencePlan.Option o : opts) sb.append(' ').append(o.kind()).append(o.strong() ? "*" : "").append(o.forced() ? "!" : "")
+                .append('=').append(com.jrpetty.mcassistant.detective.Lead.narrow(m.suspects, o.leads()).size());
+            com.mojang.logging.LogUtils.getLogger().info(sb.toString());
+        }
         m.profile = plan.profile();
         List<Draft> chosen = new ArrayList<>();
         for (EvidencePlan.Option o : plan.chosen()) for (Draft d : drafts) if (d.opt() == o) chosen.add(d);
@@ -494,6 +500,7 @@ public final class Breadcrumbs {
     // ------------------------------------------------------------------ for the tests
 
     @Nullable static volatile EvidencePlan.Profile PROFILE_FOR_TESTS;
+    static volatile boolean LOG_FOR_TESTS;
 
     public static void profileForTests(@Nullable EvidencePlan.Profile p) { PROFILE_FOR_TESTS = p; }
 }

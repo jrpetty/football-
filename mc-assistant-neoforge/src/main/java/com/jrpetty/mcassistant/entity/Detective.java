@@ -466,7 +466,10 @@ public final class Detective extends SavedData {
         return v != null && Misdeeds.plan(level, v, f, kind, victim, true);
     }
 
-    public static void profileForTests(@Nullable com.jrpetty.mcassistant.detective.EvidencePlan.Profile p) { Breadcrumbs.profileForTests(p); }
+    public static void profileForTests(@Nullable com.jrpetty.mcassistant.detective.EvidencePlan.Profile p) {
+        Breadcrumbs.profileForTests(p);
+        Breadcrumbs.LOG_FOR_TESTS = p != null;
+    }
 
     public static void hurryForTests(boolean on) { Casework.hurry = on; }
 

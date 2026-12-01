@@ -49,7 +49,7 @@ public class BodyRenderer extends EntityRenderer<BodyEntity> {
     private static final ResourceLocation SHEET = ResourceLocation.fromNamespaceAndPath(McAssistantMod.MODID, "textures/entity/body_sheet.png");
     private final PlayerModel<Player> wide, slim;
     /** A stand-in of each body's person, dressed once. */
-    private static final Map<BodyEntity, LivingEntity> STAND_INS = new WeakHashMap<>();
+    private static final Map<BodyEntity, java.util.Optional<LivingEntity>> STAND_INS = new WeakHashMap<>();
 
     public BodyRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
@@ -152,7 +152,7 @@ public class BodyRenderer extends EntityRenderer<BodyEntity> {
     /** A folk (or a creature): a stand-in dressed in its own looks, drawn by its own renderer, eyes closed. */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void standIn(BodyEntity b, CompoundTag info, PoseStack ps, MultiBufferSource buf, int light, float pt) {
-        LivingEntity e = STAND_INS.computeIfAbsent(b, x -> dress(x, info));
+        LivingEntity e = STAND_INS.computeIfAbsent(b, x -> java.util.Optional.ofNullable(dress(x, info))).orElse(null);
         if (e == null) {
             sheet(ps, buf, light, 0.9F);
             return;
@@ -170,7 +170,7 @@ public class BodyRenderer extends EntityRenderer<BodyEntity> {
         try {
             ((EntityRenderer) r).render(e, 0F, pt, ps, buf, light);
         } catch (RuntimeException ex) {
-            STAND_INS.put(b, null);
+            STAND_INS.put(b, java.util.Optional.empty());
         } finally {
             FolkPortrait.drawing(was);
         }
