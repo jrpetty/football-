@@ -889,6 +889,9 @@ public class WarBattleGameTests {
             int sent = SiegeWorks.assault(level, s, co.get());
             Kit.log("wbt15 sent " + sent + " of " + co.get().name() + " at the breach");
             helper.assertTrue(sent >= 1, "men sent at the breach");
+            BlockPos far = new BlockPos(wx - 2, g, Z - 10), in = new BlockPos(wx + 3, g, Z - 10);
+            helper.assertTrue(SiegeWorks.breachedWay(level, a.id(), far, in), "the siege side's breach (SiegeApi.onBreach) taken as a way in");
+            helper.assertTrue(!SiegeWorks.breachedWay(level, a.id(), far, in) && s.breaches().size() == 2, "and not twice: " + s.breaches().size());
         });
         helper.succeedWhen(() -> {
             helper.assertTrue(co.get() != null, "waiting");

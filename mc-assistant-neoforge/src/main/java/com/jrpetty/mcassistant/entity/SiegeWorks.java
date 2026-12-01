@@ -205,6 +205,7 @@ public final class SiegeWorks {
         SIEGES.clear();
         CLIMBERS.clear();
         GATE_GIVEN.clear();
+        sidesBreaches = false;
         heard++;
         listening = false;
     }
@@ -436,7 +437,7 @@ public final class SiegeWorks {
      * Also the siege side's breach, if it tells of one (breached).
      */
     static void breachAt(ServerLevel level, Siege s, BlockPos at) {
-        if (s.gate == null || s.breaches.size() >= BREACHES || at.distSqr(s.gate) > 60 * 60) return;
+        if (sidesBreaches || s.gate == null || s.breaches.size() >= BREACHES || at.distSqr(s.gate) > 60 * 60) return;
         Direction out = s.gateOut, along = out.getClockWise();
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
             BlockPos col = at.offset(dx, 0, dz);
@@ -487,6 +488,29 @@ public final class SiegeWorks {
         }
         return false;
     }
+
+    /**
+     * The siege side's own breach (its wall sections giving way: SiegeApi.onBreach, once it is in): the way in exactly as it
+     * measured it, foot outside and top inside, on the siege laid by {@code attacker}. Once that event is heard, the
+     * landing-by-landing guess above stands down (breachAt), so one breach is never written twice. Whether it was new.
+     */
+    public static boolean breachedWay(ServerLevel level, @Nullable UUID attacker, BlockPos foot, BlockPos top) {
+        sidesBreaches = true;
+        for (Siege s : SIEGES.values()) {
+            if (attacker != null ? !s.attacker.equals(attacker) : s.gate == null || s.gate.distSqr(foot) > 80 * 80) continue;
+            for (BlockPos[] b : s.breaches) if (b[0].distSqr(foot) < 9 || b[1].distSqr(top) < 9) return false;
+            if (s.breaches.size() >= BREACHES) return false;
+            s.breaches.add(new BlockPos[]{ foot.immutable(), top.immutable() });
+            WarCommand.note(s.attacker, "siege", "a breach in the wall at " + foot.getX() + ", " + foot.getZ() + ": a way in");
+            WarCommand.note(s.defender, "siege", "the wall is breached at " + foot.getX() + ", " + foot.getZ());
+            Villages.tell(s.defender, level.getDayTime() / 24000L, "the enemy's engines broke a breach in the wall");
+            return true;
+        }
+        return false;
+    }
+
+    /** Has the siege side told of breaches itself (then it, not the landings, says where the wall gave)? */
+    private static volatile boolean sidesBreaches;
 
     /** Tests: a breach written down here (as the engines' landing would). */
     public static void breachForTests(ServerLevel level, Siege s, BlockPos at, BlockPos gate, Direction out) {
