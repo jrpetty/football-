@@ -283,6 +283,8 @@ public final class Makers {
         // [war] The Captain's horn: a goat horn and a leather, or two bones, a copper ingot and a leather.
         declare("war_horn", "the town, for its Captain", "when its army takes the field and the Captain has no horn",
             "WarHorn.arm");
+        // [battle] The War Banner: a player leader's command standard (a banner, a gold ingot and a stick), made on order.
+        declare("war_banner", "the shop's workshop", PLAYERS, "Workshop.order");
         // [borders-map] The war room's map table, at the town's bench.
         declare("map_table", "the town's hands, at the bench",
             "once the town wants a war room (a Stone Age town of twelve, a scout's atlas, an enemy or a land dispute): one, under the hall's roof",
