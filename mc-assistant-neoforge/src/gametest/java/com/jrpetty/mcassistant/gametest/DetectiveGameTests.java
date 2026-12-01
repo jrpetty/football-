@@ -833,8 +833,9 @@ public class DetectiveGameTests {
         // A step a block high from z + 1 on: one folk falls just short of it (its box over the edge), one on flat ground.
         for (int dx = -4; dx <= 4; dx++)
             for (int dz = 1; dz <= 4; dz++) level.setBlock(heart.offset(dx, 0, dz), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
-        VillageFolkEntity edge = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
-        VillageFolkEntity open = VillageFolkSpawnerBlock.raise(level, heart.offset(0, 0, -6), 0.0F);
+        // Raised off to the side (the raising leaves its own block where it stands), then put in place.
+        VillageFolkEntity edge = VillageFolkSpawnerBlock.raise(level, centre.offset(-8, 0, -8), 0.0F);
+        VillageFolkEntity open = VillageFolkSpawnerBlock.raise(level, centre.offset(-10, 0, -8), 0.0F);
         helper.assertTrue(edge != null && open != null, "two folk");
         still(edge, Direction.EAST);
         still(open, Direction.EAST);
