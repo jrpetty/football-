@@ -568,14 +568,9 @@ public final class Campaigns {
     static void yieldedAtParley(ServerLevel level, Campaign c, UUID strong, UUID weak, String field) {
         long day = level.getDayTime() / 24000L;
         WarAndPeace.Terms t = WarAndPeace.terms(level, c.a, c.b);
-        boolean defenderYields = weak.equals(t.defender());
-        WarBooks.Book ab = WarBooks.book(t.aggressor(), t.defender());
-        int coins = defenderYields && ab != null && (t.goal() == WarAndPeace.Goal.TRIBUTE || t.goal() == WarAndPeace.Goal.REVENGE) ? ab.amount : 0;
-        int reparations = defenderYields ? 0 : Math.max(t.reparations(), Math.min(Ledger.coins(weak) / 5, 10));
-        WarAndPeace.Terms terms = new WarAndPeace.Terms(t.aggressor(), t.defender(), t.goal(), t.balance(), defenderYields ? 2 : 0, coins, reparations, t.words());
         Villages.tell(strong, day, "at the parley on " + field + ", " + Villages.name(weak) + " yielded and we took its surrender: not a blow struck");
         Villages.tell(weak, day, "at the parley on " + field + ", our Captain yielded to " + Villages.name(strong) + ", and it was taken: we were spared");
-        WarAndPeace.makePeace(level, c.a, c.b, day, terms, "at the parley on " + field, null);
+        Treaties.sign(level, Treaties.draft(strong, weak, Math.max(1.2, t.balance()), t.goal(), false), day, "at the parley on " + field);   // [battle] a treaty's terms
         for (Villages.Village o : Villages.every()) if (!o.id().equals(strong) && !o.id().equals(weak)) Ledger.relate(o.id(), strong, 2);
         Bonds.remember(weak, strong, day, 3, "they took our surrender on " + field + " and spared us");
     }

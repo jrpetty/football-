@@ -126,8 +126,10 @@ public final class Treaties {
                 }
                 case LAND -> {
                     String land = Borders.afterWar(level, w, l, WarAndPeace.Goal.BORDER, 2, day);
-                    done.add(land.isEmpty() ? "the border stands where it was (no ground between them in dispute)" : land);
-                    if (!land.isEmpty()) PastWars.land(w, l, land);
+                    if (!land.isEmpty()) {                                       // no ground between them in dispute: the clause says nothing
+                        done.add(land);
+                        PastWars.land(w, l, land);
+                    }
                 }
                 case TRIBUTE -> {
                     Ledger.note(l, "treaty.tribute/" + w, term.amount + "|" + (day + term.weeks * 7L) + "|" + day);

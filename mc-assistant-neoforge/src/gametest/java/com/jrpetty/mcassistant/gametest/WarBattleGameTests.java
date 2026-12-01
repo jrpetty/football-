@@ -923,7 +923,9 @@ public class WarBattleGameTests {
             between(level, x);
             Kit.hold(level, x + APART, Z, 80);
             CastleWall.readyForTests(true);
-            CastleWall.buildNow(level, b, true);
+            int laid = CastleWall.buildNow(level, b, true);
+            Kit.log("wbt16 the wall: " + laid + " blocks, standing " + CastleWall.stands(b.id()));
+            helper.assertTrue(CastleWall.stands(b.id()), "the small town walled");
             guards(a.id(), 22);
             guards(b.id(), 3);
             Inventions.grant(level, a.id(), Invention.SIEGE_ENGINES);

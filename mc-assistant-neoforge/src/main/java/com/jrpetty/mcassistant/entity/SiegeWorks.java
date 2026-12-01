@@ -254,8 +254,9 @@ public final class SiegeWorks {
     static void clear(ServerLevel level, Siege s) {
         if (s.tower != null) s.tower.dismantle(level);
         for (Ladder l : s.ladders) l.dismantle(level);
-        for (UUID e : s.engines) if (level.getEntity(e) instanceof SiegeEngineEntity en && !en.isRemoved()) SiegeApi.pickUp(en);
-        for (SiegeEngineEntity en : SiegeApi.engines(level, s.attacker, key(s))) if (!en.isRemoved()) SiegeApi.pickUp(en);   // after a restart too
+        for (SiegeEngineEntity en : SiegeApi.engines(level, s.attacker, null)) {
+            if (!en.isRemoved() && (s.engines.contains(en.getUUID()) || key(s).equals(en.battle()))) SiegeApi.pickUp(en);   // after a restart too
+        }
         s.engines.clear();
         GATE_GIVEN.remove(s.attacker);
     }
@@ -364,8 +365,8 @@ public final class SiegeWorks {
     /** The engines of this siege still in the field (live, not broken). */
     public static List<SiegeEngineEntity> engines(ServerLevel level, Siege s) {
         List<SiegeEngineEntity> out = new ArrayList<>();
-        for (UUID id : s.engines) {
-            if (level.getEntity(id) instanceof SiegeEngineEntity e && !e.isRemoved() && SiegeApi.state(e) != SiegeEngineEntity.State.BROKEN) out.add(e);
+        for (SiegeEngineEntity e : SiegeApi.engines(level, s.attacker, null)) {        // the siege side's own roll (a far engine is on it too)
+            if (s.engines.contains(e.getUUID()) && !e.isRemoved() && SiegeApi.state(e) != SiegeEngineEntity.State.BROKEN) out.add(e);
         }
         return out;
     }
