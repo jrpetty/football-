@@ -414,6 +414,7 @@ public final class SiegeWorks {
         });
         SiegeApi.onBreach(b -> {                                                   // [siege] the engines wore through the wall, or shot the gate down
             if (gen != heard || b.town() == null) return;
+            if (!b.gate()) breachedWay(b.level(), b.attacker(), b.foot(), b.top());   // [siege] the way in, once (climbs, the map, the news)
             for (Siege s : SIEGES.values()) {
                 if (!s.defender.equals(b.town()) || b.attacker() != null && !b.attacker().equals(s.attacker)) continue;
                 if (b.gate()) {
@@ -614,7 +615,6 @@ public final class SiegeWorks {
         if (s.tower != null && s.tower.bridgeDown) out.add(new BlockPos[]{ s.tower.ladderFoot(), s.tower.face.onWalk() });
         for (Ladder l : s.ladders) if (l.up()) out.add(new BlockPos[]{ l.face.out(2), l.face.onWalk() });
         if (s.mine != null && s.mine.fired && s.mine.breachTop != null) out.add(new BlockPos[]{ s.mine.face.out(2), s.mine.breachTop });
-        if (s.wallFoot != null && s.wallTop != null) out.add(new BlockPos[]{ s.wallFoot, s.wallTop });      // [siege] the engines' breach
         return out;
     }
 

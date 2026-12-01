@@ -263,14 +263,22 @@ public final class WallSections extends SavedData {
         if (!SiegeConfig.damage() || !SiegeConfig.walls()) return;
         UUID town = SiegeTown.ownerAt(level, centre);
         if (town != null && Wars.enemies(town).isEmpty()) return;    // a town at peace: its wall never wears
-        double pts = points(level, centre, ammo, eng);
-        if (pts <= 0) return;
         Vec3 from = velocity.lengthSqr() < 1e-6 ? new Vec3(-1, 0, 0) : velocity.scale(-1);
         Shape sh = shape(level, centre, from);
-        if (sh == null) return;
+        if (sh == null) {
+            // Through a hole already knocked in it (or just over its top): the wall beside where it came down takes it.
+            BlockPos near = nearestWall(level, centre, from);
+            if (near == null) return;
+            centre = near;
+            sh = shape(level, centre, from);
+            if (sh == null) return;
+        }
+        double pts = points(level, centre, ammo, eng);
+        if (pts <= 0) return;
         if (town != null) LAST_HIT.put(town, level.getGameTime());
         WallSections w = of(level);
         Sect s = w.sects.computeIfAbsent(w.find(sh), k -> new Sect());
+        rebuilt(level, s);
         s.town = town;
         s.when = level.getGameTime();
         s.centre = sh.centre().asLong();
@@ -310,6 +318,32 @@ public final class WallSections extends SavedData {
         }
     }
 
+    /** A breached stretch built up again (by a player, or a town's own works): whole again, worn from nothing. */
+    static void rebuilt(ServerLevel level, Sect s) {
+        if (!s.breached || s.centre == 0) return;
+        BlockPos c = BlockPos.of(s.centre);
+        if (!solid(level, c) && !(s.gate && gateBlock(level.getBlockState(c)))) return;
+        if (s.gate && gateNear(level, c, null) == null) return;
+        s.breached = false;
+        s.dmg = 0;
+        s.told = 0;
+    }
+
+    /** The nearest block of a wall within two blocks of where a shot came down (null: none). */
+    @Nullable
+    static BlockPos nearestWall(ServerLevel level, BlockPos at, Vec3 from) {
+        BlockPos best = null;
+        double bd = Double.MAX_VALUE;
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-2, -2, -2), at.offset(2, 2, 2))) {
+            double d = p.distSqr(at);
+            if (d >= bd || !solid(level, p) && !gateBlock(level.getBlockState(p))) continue;
+            if (shape(level, p, from) == null) continue;
+            bd = d;
+            best = p.immutable();
+        }
+        return best;
+    }
+
     /** [SiegeEngines.blow] A ram's blow on a gate: the gate's stretch takes it too. */
     static void rammed(ServerLevel level, BlockPos gate, float yaw, int blows, @Nullable UUID attacker) {
         if (!SiegeConfig.damage() || !SiegeConfig.walls()) return;
@@ -320,6 +354,7 @@ public final class WallSections extends SavedData {
         if (sh == null) return;
         WallSections w = of(level);
         Sect s = w.sects.computeIfAbsent(w.find(sh), k -> new Sect());
+        rebuilt(level, s);
         if (s.breached) return;
         s.town = town;
         s.gate = true;
@@ -474,7 +509,8 @@ public final class WallSections extends SavedData {
             for (int d = -2; d < t; d++) {
                 int ac = sh.across(d);
                 int colTop = sh.gOut();
-                for (int y = sh.top() + 3; y > sh.gOut(); y--) {
+                // Its own top, looked for well over the stretch's (a shot into a holed face reckons the top short).
+                for (int y = Math.max(sh.top(), sh.gOut() + 20) + 3; y > sh.gOut(); y--) {
                     if (solid(level, sh.at(mid + a, ac, y))) { colTop = y; break; }
                 }
                 // The edges ragged: their top courses only, a few each.
