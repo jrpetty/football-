@@ -943,7 +943,7 @@ public final class SiegeEngines {
                 if (no != null) t.putString("protected", no);
                 // [walls] How worn the stretch of wall it lands on is (or -1: no wall there).
                 int wear = WallSections.wearAt(level, BlockPos.containing(arc.landing()), e.position().subtract(arc.landing()));
-                if (wear >= 0) t.putInt("wall", wear);
+                if (wear != -1) t.putInt("wall", wear);
             }
             double[] reach = e.kind().reach(e.loaded() != null ? e.loaded() : e.next);
             t.putDouble("reachLo", reach[0]);

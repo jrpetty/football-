@@ -662,15 +662,20 @@ public final class WallSections extends SavedData {
 
     // ------------------------------------------------------------------ asked
 
-    /** How worn the stretch of wall at this block is, struck from {@code from}: 0-99, 100 for a breach, -1 for no wall. */
+    /**
+     * How worn the stretch of wall at this block is, struck from {@code from}: 0-99, 100 for a breach, -1 for no wall, -2
+     * for a wall that will not wear (a town at peace's, obsidian, or walls wearing switched off).
+     */
     public static int wearAt(ServerLevel level, BlockPos p, Vec3 from) {
         BlockPos q = solid(level, p) || gateBlock(level.getBlockState(p)) ? p : p.below();
         Shape sh = shape(level, q, from);
         if (sh == null) return -1;
         WallSections w = of(level);
         Sect s = w.sects.get(w.find(sh));
+        if (s != null && s.breached) return 100;
+        UUID town = SiegeTown.ownerAt(level, q);
+        if (!SiegeConfig.walls() || town != null && Wars.enemies(town).isEmpty() || Double.isInfinite(SiegeDamage.health(level, q, level.getBlockState(q)))) return -2;
         if (s == null) return 0;
-        if (s.breached) return 100;
         return (int) Math.min(99, Math.floor(s.dmg * 100 / SiegeConfig.sectionStrength()));
     }
 

@@ -205,6 +205,9 @@ public class SiegeAimScreen extends Screen {
         }
         String prot = protectedWhy();
         if (prot != null) UiStyle.text(g, font, "No block damage there: " + prot, x + 4, wy + 20, w - 8, UiStyle.DANGER);
+        else if (s.contains("wall") && s.getInt("wall") == -2) {
+            UiStyle.text(g, font, "Wall there: it will not wear (a town at peace, or too hard)", x + 4, wy + 20, w - 8, UiStyle.TEXT_FAINT);
+        }
         else if (s.contains("wall")) {
             // [walls] The stretch of wall it lands on: how much it has taken, as a bar.
             int wear = s.getInt("wall");

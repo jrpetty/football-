@@ -132,7 +132,7 @@ public final class SiegeStage {
                 // How worn the stretch of wall there is, as seen from where the operator stands.
                 BlockPos at = BlockPosArgument.getBlockPos(c, "at");
                 int w = WallSections.wearAt(c.getSource().getLevel(), at, c.getSource().getPosition().subtract(Vec3.atCenterOf(at)));
-                return say(c, w < 0 ? "no wall there" : w >= 100 ? "breached" : "the stretch is " + w + "% worn");
+                return say(c, w == -1 ? "no wall there" : w == -2 ? "a wall that will not wear (a town at peace's, or too hard)" : w >= 100 ? "breached" : "the stretch is " + w + "% worn");
             }))));
     }
 

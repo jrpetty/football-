@@ -378,7 +378,7 @@ public final class SiegeApi {
         return WallSections.wear(level, town);
     }
 
-    /** How worn the wall at this block is, as struck from {@code from}: 0-99%, 100 for a breach, -1 for no wall. */
+    /** How worn the wall at this block is, as struck from {@code from}: 0-99%, 100 for a breach, -1 for no wall, -2 for one that will not wear. */
     public static int wallWearAt(ServerLevel level, BlockPos at, Vec3 from) {
         return WallSections.wearAt(level, at, from);
     }
