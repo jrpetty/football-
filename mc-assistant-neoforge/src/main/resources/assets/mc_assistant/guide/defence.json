@@ -305,6 +305,7 @@
       "more": [
         "The tower is built out of bowshot and rolled up on its wheels; at the wall its drawbridge drops onto the battlements and the assault climbs its ladder and crosses.",
         "Ladders are swung up against the wall and climbed rung by rung. Sappers dig a gallery under the wall and fire it: a stretch of wall comes down in a breach.",
+        "The town's siege train comes too: every engine its carpenters built for the war, drawn up before the gate and crewed from the line. The throwers batter the wall; the ram is pushed to the gate and swung till it gives.",
         "The defenders pour boiling oil from the murder holes over the gate, shoot from the crenels, and a strong garrison sallies out at the engineers.",
         "Fire arrows set roofs alight; the town's fire brigade turns out. Every block a siege breaks is written down and put back after the peace."
       ],
@@ -318,7 +319,8 @@
       "related": [
         "defence_battles",
         "defence_war",
-        "defence_war_hud"
+        "defence_war_hud",
+        "defence_siege_engines"
       ],
       "covers": []
     },
