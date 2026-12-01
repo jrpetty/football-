@@ -166,6 +166,10 @@ public final class SiegeWorks {
 
     /** One siege's works. */
     public static final class Siege {
+        /** Breaches the engines have knocked in the wall: each its foot outside and its way through, inside. */
+        final List<BlockPos[]> breaches = new ArrayList<>();
+        /** The level its works are in (for what the engines' landings, heard without one, do). */
+        @Nullable ServerLevel level;
         final UUID attacker, defender;
         @Nullable Tower tower;
         final List<Ladder> ladders = new ArrayList<>();
@@ -174,19 +178,15 @@ public final class SiegeWorks {
         Direction gateOut = Direction.NORTH;
         long lastOil = -1000, lastSlit = -1000, sallyAt = -1;
         final List<UUID> engines = new ArrayList<>();
-        /** Breaches the engines have knocked in the wall: each its foot outside and its way through, inside. */
-        final List<BlockPos[]> breaches = new ArrayList<>();
         int breachPercent, engineBroken;
         String status = "";
-
-        /** The level its works are in (for what the engines' landings, heard without one, do). */
-        @Nullable ServerLevel level;
 
         Siege(UUID attacker, UUID defender) {
             this.attacker = attacker;
             this.defender = defender;
         }
 
+        public List<BlockPos[]> breaches() { return breaches; }
         @Nullable public Tower tower() { return tower; }
         public List<Ladder> ladders() { return ladders; }
         @Nullable public Mine mine() { return mine; }
@@ -194,7 +194,6 @@ public final class SiegeWorks {
         public String status() { return status; }
         public UUID defender() { return defender; }
         public List<UUID> engines() { return engines; }
-        public List<BlockPos[]> breaches() { return breaches; }
         public int engineBroken() { return engineBroken; }
     }
 
@@ -593,11 +592,10 @@ public final class SiegeWorks {
 
     /** Climb points ready for an assault: the tower's ladder foot and top, each raised ladder's. {foot, top} pairs. */
     public static List<BlockPos[]> climbs(Siege s) {
-        List<BlockPos[]> out = new ArrayList<>();
+        List<BlockPos[]> out = new ArrayList<>(s.breaches);                // [battle] a breach the engines knocked in: walked through
         if (s.tower != null && s.tower.bridgeDown) out.add(new BlockPos[]{ s.tower.ladderFoot(), s.tower.face.onWalk() });
         for (Ladder l : s.ladders) if (l.up()) out.add(new BlockPos[]{ l.face.out(2), l.face.onWalk() });
         if (s.mine != null && s.mine.fired && s.mine.breachTop != null) out.add(new BlockPos[]{ s.mine.face.out(2), s.mine.breachTop });
-        out.addAll(s.breaches);                                             // [battle] a breach the engines knocked in: walked through
         return out;
     }
 
