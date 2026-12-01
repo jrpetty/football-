@@ -82,6 +82,7 @@ public class BodyRenderer extends EntityRenderer<BodyEntity> {
         int detail = com.jrpetty.mcassistant.DetectiveConfig.bodyDetail();
         ps.pushPose();
         ps.mulPose(Axis.YP.rotationDegrees(-b.getYRot()));
+        ps.translate(0.0, info.getFloat("lift"), 0.0);                  // up to the line it rests along (BodyEntity.settle)
         ps.mulPose(Axis.XP.rotationDegrees(-tilt));
         ps.mulPose(Axis.ZP.rotationDegrees(roll));
         if (far > (double) detail * detail || info.getBoolean("covered")) {
@@ -197,6 +198,8 @@ public class BodyRenderer extends EntityRenderer<BodyEntity> {
             }
         }
         e.setHealth(e.getMaxHealth());
+        e.setCustomName(null);                                               // no name tag over a body
+        e.setCustomNameVisible(false);
         e.setInvisible(false);
         e.setPose(net.minecraft.world.entity.Pose.STANDING);
         e.setSleepingPos(b.blockPosition());                                 // its eyes closed

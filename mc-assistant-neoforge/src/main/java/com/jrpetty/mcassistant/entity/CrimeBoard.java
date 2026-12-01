@@ -127,7 +127,8 @@ public final class CrimeBoard {
         c.putString("victim", m.victimName);
         if (m.victim != null) {
             VillageFolkEntity vf = Civics.find(level, m.victim);
-            CompoundTag face = face(m.victim, m.victimName, false, vf == null ? -1 : vf.getId(), vf == null ? 0 : vf.clientLook(), vf == null ? 0 : vf.clientMarks());
+            CompoundTag face = face(m.victim, m.victimName, false, vf == null ? -1 : vf.getId(), vf == null ? m.victimLook : vf.clientLook(),
+                vf == null ? m.victimMarks : vf.clientMarks());
             c.put("victimFace", face);
         }
         c.putString("investigator", m.investigatorName.isEmpty() ? "The watch's book" : m.investigatorName);

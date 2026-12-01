@@ -63,6 +63,7 @@ public final class Breadcrumbs {
         Long seed = SEED_FOR_TESTS;
         Random jr = seed != null ? new Random(seed * 31 + m.culprit().hashCode()) : new Random(r.nextLong());
         List<Draft> drafts = drafts(level, v, m, f, victim, to, heading, jr);
+        if (ONLY_FOR_TESTS != null) drafts.removeIf(d -> !ONLY_FOR_TESTS.contains(d.opt().kind()));
         List<EvidencePlan.Option> opts = new ArrayList<>();
         for (Draft d : drafts) opts.add(d.opt());
         int[] w = DetectiveConfig.weights();
@@ -157,6 +158,15 @@ public final class Breadcrumbs {
             out.add(new Draft(new EvidencePlan.Option("cloth", List.of(Lead.trade(t.trade(), t.outfit())), false, false),
                 "A scrap torn from " + t.outfit() + ", caught where somebody pushed past in a hurry.", "", null, null, "", "cloth",
                 ClueBlock.Trace.CLOTH, "along", 25));
+        }
+        // The outfit, changed out of on the way and stuffed out of sight (in a hedge, by the water): the clothes the witnesses saw.
+        if (!t.trade().isEmpty() || t.colour() >= 0) {
+            List<Lead> leads = new ArrayList<>();
+            if (!t.trade().isEmpty()) leads.add(Lead.trade(t.trade(), t.outfit()));
+            if (t.colour() >= 0) leads.add(Lead.colour(t.colour()));
+            out.add(new Draft(new EvidencePlan.Option("ditched", leads, false, false), "A bundle of clothes stuffed out of sight: "
+                + (t.trade().isEmpty() ? "plain clothes" : t.outfit()) + (t.colour() >= 0 ? ", with " + t.colourWord() + " about it" : "")
+                + ". Somebody changed in a hurry.", "", null, null, "", "cloth", ClueBlock.Trace.BUNDLE, "ditch", 30));
         }
         if (t.hair() >= 0 && !t.hooded()) {
             out.add(new Draft(new EvidencePlan.Option("hair", List.of(Lead.hair(t.hair())), false, false),
@@ -291,6 +301,7 @@ public final class Breadcrumbs {
         return switch (next.place()) {
             case "trail", "door" -> "Look at the ground round about.";
             case "along", "drops" -> "Whoever it was went that way in a hurry.";
+            case "ditch" -> "Somebody may have changed out of their clothes on the way. Look in the hedges and by the water.";
             case "chest" -> "What was used or taken is somewhere. Homes get searched.";
             default -> "There's more to find at the scene.";
         };
@@ -319,6 +330,18 @@ public final class Breadcrumbs {
                         m.where.getZ() + (to.getZ() - m.where.getZ()) * k), ClueBlock.Trace.BLOOD, face, c.n);
                 }
             }
+            case "ditch" -> {
+                double dist = Math.sqrt(m.where.distSqr(to));
+                BlockPos spot = null;
+                for (double k = 0.4; k <= 0.85 && spot == null; k += 0.15) {
+                    BlockPos mid = BlockPos.containing(m.where.getX() + (to.getX() - m.where.getX()) * k, m.where.getY() + 2,
+                        m.where.getZ() + (to.getZ() - m.where.getZ()) * k);
+                    spot = hidingPlace(level, mid);
+                }
+                if (spot == null) spot = BlockPos.containing(m.where.getX() + (to.getX() - m.where.getX()) * Math.min(0.6, 8.0 / Math.max(1, dist)),
+                    m.where.getY() + 2, m.where.getZ() + (to.getZ() - m.where.getZ()) * Math.min(0.6, 8.0 / Math.max(1, dist)));
+                trace(level, m, spot, ClueBlock.Trace.BUNDLE, face, c.n);
+            }
             case "along" -> {
                 double dist = Math.sqrt(m.where.distSqr(to));
                 double k = Math.min(0.5, 6.0 / Math.max(1, dist));
@@ -338,6 +361,22 @@ public final class Breadcrumbs {
             }
             default -> { }
         }
+    }
+
+    /** Open ground beside a hedge, a bush or the water near here: where clothes get stuffed out of sight. */
+    @Nullable
+    static BlockPos hidingPlace(ServerLevel level, BlockPos near) {
+        for (BlockPos p : BlockPos.betweenClosed(near.offset(-4, -3, -4), near.offset(4, 2, 4))) {
+            BlockState s = level.getBlockState(p);
+            boolean cover = s.is(net.minecraft.tags.BlockTags.LEAVES) || s.is(net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH)
+                || s.is(net.minecraft.world.level.block.Blocks.TALL_GRASS) || s.getFluidState().is(net.minecraft.tags.FluidTags.WATER);
+            if (!cover) continue;
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos q = p.relative(d);
+                if (level.getBlockState(q).isAir() && level.getBlockState(q.below()).isFaceSturdy(level, q.below(), Direction.UP)) return q.immutable();
+            }
+        }
+        return null;
     }
 
     /** The ground beside a fence near here, if there is one. */
@@ -503,6 +542,7 @@ public final class Breadcrumbs {
     @Nullable static volatile EvidencePlan.Profile PROFILE_FOR_TESTS;
     static volatile boolean LOG_FOR_TESTS;
     @Nullable static volatile Long SEED_FOR_TESTS;
+    @Nullable static volatile java.util.Set<String> ONLY_FOR_TESTS;
 
     public static void profileForTests(@Nullable EvidencePlan.Profile p) { PROFILE_FOR_TESTS = p; }
 }

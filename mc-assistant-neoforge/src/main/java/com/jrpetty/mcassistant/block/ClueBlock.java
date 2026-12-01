@@ -31,7 +31,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public class ClueBlock extends Block {
 
     public enum Trace implements StringRepresentable {
-        FOOTPRINT("footprint"), BLOOD("blood"), CLOTH("cloth"), NOTE("note"), HAIR("hair"), SPLINTERS("splinters"), TOOL("tool");
+        FOOTPRINT("footprint"), BLOOD("blood"), CLOTH("cloth"), NOTE("note"), HAIR("hair"), SPLINTERS("splinters"), TOOL("tool"), BUNDLE("bundle");
 
         private final String name;
 

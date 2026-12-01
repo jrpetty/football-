@@ -2335,6 +2335,7 @@ public final class WarAndPeace {
     public static void fallen(UUID us, UUID them, String name, long day) {
         for (String[] f : WarBooks.fallen(us)) if (f[1].equals(name) && WarBooks.num(f[0], -1) == day) return;
         WarBooks.fallen(us, day, name, name(them));
+        PastWars.fell(us, them, name);                                     // [battle] on this war's own record
         weariness(us, weariness(us) + 8);
         if (WarBooks.book(us, them) != null) WarBooks.course(us, them, day, name + " was lost to the war");
     }

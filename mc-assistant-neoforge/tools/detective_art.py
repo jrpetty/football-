@@ -109,15 +109,31 @@ YM, YMd, YMl = hexc('#f2c81e'), hexc('#b8920e'), hexc('#ffe46a')
 rect(img, 0, 0, 15, 15, YM)
 for i in range(16):
     put(img, i, 0, YMl); put(img, 0, i, YMl); put(img, i, 15, YMd); put(img, 15, i, YMd)
-draw(img, [
-    "..kk..",
-    ".kkk..",
-    "..kk..",
-    "..kk..",
-    "..kk..",
-    ".kkkk.",
-], {'k': K}, 5, 5)
-save(img, 'block/evidence_marker')
+DIGITS = {
+    1: ["..kk..", ".kkk..", "..kk..", "..kk..", "..kk..", ".kkkk."],
+    2: [".kkkk.", "kk..kk", "...kk.", "..kk..", ".kk...", "kkkkkk"],
+    3: ["kkkkk.", "....kk", "..kkk.", "....kk", "kk..kk", ".kkkk."],
+    4: ["...kk.", "..kkk.", ".k.kk.", "kkkkkk", "...kk.", "...kk."],
+    5: ["kkkkkk", "kk....", "kkkkk.", "....kk", "kk..kk", ".kkkk."],
+    6: [".kkkk.", "kk....", "kkkkk.", "kk..kk", "kk..kk", ".kkkk."],
+    7: ["kkkkkk", "....kk", "...kk.", "..kk..", "..kk..", "..kk.."],
+    8: [".kkkk.", "kk..kk", ".kkkk.", "kk..kk", "kk..kk", ".kkkk."],
+    9: [".kkkk.", "kk..kk", "kk..kk", ".kkkkk", "....kk", ".kkkk."],
+}
+
+
+def marker(n):
+    img = blank()
+    rect(img, 0, 0, 15, 15, YM)
+    for i in range(16):
+        put(img, i, 0, YMl); put(img, 0, i, YMl); put(img, i, 15, YMd); put(img, 15, i, YMd)
+    draw(img, DIGITS[n], {'k': K}, 5, 5)
+    return img
+
+
+save(marker(1), 'block/evidence_marker')
+for n in range(1, 10):
+    save(marker(n), 'block/evidence_marker_%d' % n)          # each number its own card (the blockstate picks it)
 img = blank()
 draw(img, [
     "......kk......",
@@ -177,6 +193,20 @@ for i in range(9):
     put(img, 3 + i, 12 - i, hexc('#7a5a32'))
 rect(img, 10, 2, 13, 4, hexc('#8a8e94')); put(img, 13, 2, hexc('#c4c8cc')); put(img, 11, 5, hexc('#7a0f0c'))
 save(img, 'block/clue_tool')
+# A bundle of clothes, rolled up and stuffed out of sight: a coat's folds and a sleeve hanging out of it.
+img = blank()
+draw(img, [
+    "...kkkkkk...",
+    "..kccccddk..",
+    ".kccdccccdk.",
+    ".kcccccdcck.",
+    "kccdccccccdk",
+    "kcccccdccccs",
+    ".kcdccccdk.s",
+    "..kkccckk..s",
+    "....kkk.....",
+], {'k': hexc('#3a2e22', 230), 'c': hexc('#8a7a5e'), 'd': hexc('#6e5f46'), 's': hexc('#8a7a5e')}, 2, 3)
+save(img, 'block/clue_bundle')
 
 # ---------------------------------------------------------------------------------------------- the evidence bag
 BAG, BAGd, BAGl, BAGk = hexc('#d9c49a'), hexc('#a8925e'), hexc('#efe0bc'), hexc('#5a4626')

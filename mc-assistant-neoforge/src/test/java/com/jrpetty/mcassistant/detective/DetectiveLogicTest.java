@@ -155,4 +155,48 @@ class DetectiveLogicTest {
         assertTrue(Lead.within(0, 0, Lead.headingOf(0, 0, 10, 0), 20, 3));
         assertFalse(Lead.within(0, 0, Lead.headingOf(0, 0, 10, 0), -20, 3));
     }
+
+    static final double[] T = {-0.9, -0.675, -0.45, -0.225, 0, 0.225, 0.45, 0.675, 0.9};
+
+    static double[] ground(java.util.function.DoubleUnaryOperator f) {
+        double[] g = new double[T.length];
+        for (int i = 0; i < T.length; i++) g[i] = f.applyAsDouble(T[i]);
+        return g;
+    }
+
+    static void clears(double[] g, double[] line) {
+        for (int i = 0; i < T.length; i++) assertTrue(line[0] + line[1] * T[i] >= g[i] - 1.0E-9, "nothing pokes through at " + T[i]);
+    }
+
+    @Test
+    @DisplayName("a body rests flat on flat ground, leans on a hillside, and never sinks or hovers needlessly")
+    void bodiesRestOnTheGround() {
+        double max = Math.tan(Math.toRadians(35));
+        double[] flat = Rest.line(T, ground(t -> 5.0), max);
+        assertEquals(5.0, flat[0], 1.0E-9);
+        assertEquals(0.0, flat[1], 1.0E-9);
+        // A staircase hillside, a block up for each block along: it leans, at the most a body lies at, on the corners.
+        double[] stair = ground(t -> Math.floor(t + 0.5));
+        double[] lean = Rest.line(T, stair, max);
+        clears(stair, lean);
+        assertEquals(max, lean[1], 1.0E-9);
+        assertTrue(lean[0] - stair[4] < 0.6, "it lies close on the slope, not high above it");
+        // A step under its head end: tilted up onto the step, the feet near their own ground.
+        double[] step = ground(t -> t > 0.3 ? 1.0 : 0.0);
+        double[] on = Rest.line(T, step, max);
+        clears(step, on);
+        assertTrue(on[1] > 0.3, "tilted toward the step");
+        assertTrue(on[0] + on[1] * -0.9 < 0.3, "the feet are not hanging in the air");
+        // A step under its feet end, its middle on the high ground: lies flat on the high ground, its feet over the edge.
+        double[] edge = ground(t -> t < -0.3 ? 0.0 : 1.0);
+        double[] over = Rest.line(T, edge, max);
+        clears(edge, over);
+        assertEquals(1.0, over[0], 1.0E-9);
+        assertEquals(0.0, over[1], 1.0E-9);
+        // A gentle slope: it follows it exactly.
+        double[] gentle = ground(t -> 2.0 + 0.25 * t);
+        double[] follow = Rest.line(T, gentle, max);
+        assertEquals(2.0, follow[0], 1.0E-9);
+        assertEquals(0.25, follow[1], 1.0E-9);
+    }
 }
