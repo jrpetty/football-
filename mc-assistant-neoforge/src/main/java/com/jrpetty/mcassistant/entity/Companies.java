@@ -455,14 +455,6 @@ public final class Companies {
             if (pick == null) pick = m;
         }
         if (pick == null || !(level.getEntity(pick) instanceof VillageFolkEntity e)) return;
-        if (e.getOffhandItem().getItem() instanceof ShieldItem) {
-            // Every man of it has a shield: the standard in its bearer's sword hand, its shield kept in the wall.
-            c.bearer = pick;
-            if (e.getMainHandItem().getItem() instanceof BannerItem && WarDress.dressed(e.getMainHandItem())) return;
-            ItemStack flag = banner(level, WarDress.fieldOf(a), c.kind);
-            e.setItemSlot(EquipmentSlot.MAINHAND, WarDress.lendOver(level.registryAccess(), flag, e.getMainHandItem().copy()));
-            return;
-        }
         c.bearer = pick;
         if (e.getOffhandItem().getItem() instanceof BannerItem && WarDress.dressed(e.getOffhandItem())) return;
         ItemStack flag = banner(level, WarDress.fieldOf(a), c.kind);
