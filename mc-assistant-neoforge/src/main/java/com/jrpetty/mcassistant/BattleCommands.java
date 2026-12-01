@@ -40,7 +40,7 @@ import java.util.List;
  *   /village battle stage end   (ops) the staged battle let go: the armies home
  *   /village battle stage clear (ops) [field] every staged battle in this world let go (before staging a new one)
  *   /village battle works &lt;scene&gt; (ops) [battle] on a staged battle, for the pictures: wall, shieldwall, volley, fire, tower,
- *                               ladders, assault, mine, oil, cavalry, screen, treaty, end (BattleStage)
+ *                               ladders, assault, mine, oil, train, cavalry, screen, treaty, end (BattleStage)
  *   /village war battle view    (ops) where to look from now: "VIEW name x y z ax ay az" for each scene (the muster,
  *                               the column, the camp, the lines from the side and the hill, the Captain, the clash,
  *                               the gate)
@@ -65,7 +65,7 @@ public final class BattleCommands {
                 .then(Commands.literal("works").requires(src -> src.hasPermission(2))          // [battle] the companies and the siege works, for the pictures
                     .then(Commands.argument("scene", com.mojang.brigadier.arguments.StringArgumentType.word())
                         .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(java.util.List.of("wall", "shieldwall", "volley", "fire",
-                            "tower", "ladders", "assault", "mine", "oil", "cavalry", "go", "where", "screen", "treaty", "end"), b))
+                            "tower", "ladders", "assault", "mine", "oil", "train", "cavalry", "go", "where", "screen", "treaty", "end"), b))
                         .executes(ctx -> {
                             List<String> out = com.jrpetty.mcassistant.entity.BattleStage.scene(ctx.getSource().getPlayerOrException(),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "scene"));

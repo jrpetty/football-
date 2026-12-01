@@ -12,6 +12,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import com.jrpetty.mcassistant.entity.siege.SiegeApi;
+import com.jrpetty.mcassistant.entity.siege.SiegeEngineEntity;
+import com.jrpetty.mcassistant.village.SiegeSpec;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -35,6 +39,8 @@ import java.util.UUID;
  * <li><b>ladders</b>: two scaling ladders carried up and swung against the wall; <b>assault</b>: a company sent up them.</li>
  * <li><b>mine</b>: the sappers' gallery dug and fired under the wall.</li>
  * <li><b>oil</b>: boiling oil poured from the murder hole.</li>
+ * <li><b>train</b>: siege engines put up before the wall (a mangonel and a ballista, laid on the wall by the gate, and a
+ *     ram set on the gate, its leaves hung in the arch), crewed out of the attackers' line, firing at will.</li>
  * <li><b>cavalry</b>: the attackers' line mounted on lent horses (taken back after) and sent in at a charge.</li>
  * <li><b>screen</b>: the War Banner's screen opened for the operator.</li>
  * <li><b>treaty</b>: the staged war ended on a drafted treaty (its record on both towns' Past wars).</li>
@@ -182,6 +188,42 @@ public final class BattleStage {
                     }
                 }
             }
+            case "train" -> {
+                if (face == null) out.add(wall(level, centre, ax, az));
+                SiegeWorks.Siege s = SiegeWorks.begin(att.town, def.town);
+                com.jrpetty.mcassistant.entity.siege.SiegeConfig.spawnRadiusForTests = 0;   // the staging ground is by the world's spawn
+                WarSafety.damageForTests(true);
+                Direction in = face.in(), out2 = in.getOpposite(), along = in.getClockWise();
+                BlockPos gate = gateFront.relative(in);                            // the arch's outer face: two leaves of fence gate, two high
+                for (int a = 0; a <= 1; a++) for (int y = 0; y < 2; y++) {
+                    level.setBlock(gate.relative(along, a).above(y), Blocks.OAK_FENCE_GATE.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, out2), 2);
+                }
+                SiegeWorks.listen();
+                List<VillageFolkEntity> hands = SiegeWorks.trainHands(level, att);
+                float yaw = out2.getOpposite().toYRot();
+                Object[][] kinds = { { SiegeSpec.Engine.MANGONEL, 34, 9 }, { SiegeSpec.Engine.BALLISTA, 30, -10 }, { SiegeSpec.Engine.RAM, 9, 0 } };
+                for (Object[] k : kinds) {
+                    SiegeSpec.Engine kind = (SiegeSpec.Engine) k[0];
+                    BlockPos at = gate.relative(out2, (int) k[1]).relative(along, (int) k[2]);
+                    at = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at);
+                    SiegeEngineEntity e = SiegeApi.place(level, SiegeApi.Engine.valueOf(kind.name()), Vec3.atBottomCenterOf(at), yaw, att.town, null);
+                    if (e == null) { out.add("NO " + kind.title); continue; }
+                    s.engines.add(e.getUUID());
+                    List<VillageFolkEntity> crew = new ArrayList<>();
+                    while (crew.size() < kind.crew && !hands.isEmpty()) crew.add(hands.remove(0));
+                    SiegeApi.crew(e, crew);
+                    if (kind == SiegeSpec.Engine.RAM) {
+                        out.add("the ram (" + crew.size() + " hands) on the gate: " + SiegeApi.ram(e, gate));
+                    } else {
+                        SiegeApi.stock(e, kind == SiegeSpec.Engine.BALLISTA ? SiegeApi.Ammo.BOLT : SiegeApi.Ammo.STONE, 16);
+                        Vec3 mark = Vec3.atCenterOf(gate.relative(along, (int) k[2] > 0 ? 5 : -5).above(3));
+                        SiegeApi.target(e, mark);
+                        SiegeApi.fireAtWill(e);
+                        out.add(kind.title + " (" + crew.size() + " hands) at " + at.toShortString() + " laid on " + BlockPos.containing(mark).toShortString());
+                    }
+                }
+            }
             case "oil" -> {
                 if (face == null) out.add(wall(level, centre, ax, az));
                 SiegeWorks.pour(level, murder, gateFront, face.in().getOpposite());
@@ -229,12 +271,18 @@ public final class BattleStage {
             case "end" -> {
                 for (UUID h : HORSES) { var e = level.getEntity(h); if (e != null) e.discard(); }
                 HORSES.clear();
+                SiegeWorks.Siege staged = SiegeWorks.of(att.town);
+                if (staged != null) {                                              // the staged engines were put up free: struck, not stored
+                    for (UUID id : staged.engines) if (level.getEntity(id) instanceof SiegeEngineEntity en) { SiegeApi.release(en); en.discard(); }
+                    staged.engines.clear();
+                }
+                com.jrpetty.mcassistant.entity.siege.SiegeConfig.spawnRadiusForTests = null;
                 SiegeWorks.end(level, att.town);
                 face = null;
                 WarCommand.captainsForTests(null);                                  // the Captains their own again
                 out.add("the works struck, the horses back");
             }
-            default -> out.add("A scene: wall, shieldwall, volley, fire, tower, ladders, assault, mine, oil, cavalry, go, screen, treaty, end.");
+            default -> out.add("A scene: wall, shieldwall, volley, fire, tower, ladders, assault, mine, oil, train, cavalry, go, screen, treaty, end.");
         }
         return out;
     }
