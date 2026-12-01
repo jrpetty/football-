@@ -177,7 +177,7 @@ public final class HarbourStage {
         for (int x = at.getX() - 70; x <= at.getX() + 190; x++) {
             for (int z = at.getZ() + 100; z <= at.getZ() + 160; z++) {
                 boolean land = x <= at.getX() + 29;
-                for (int dy = -8; dy < 40; dy++) {
+                for (int dy = -8; dy < 96; dy++) {
                     BlockState want = land ? (dy < -4 ? null : dy < -1 ? Blocks.DIRT.defaultBlockState() : dy == -1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState())
                         : (dy < -7 ? null : dy < -6 ? Blocks.GRAVEL.defaultBlockState() : dy < -5 ? Blocks.SAND.defaultBlockState() : dy < 0 ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState());
                     if (want == null) continue;
@@ -204,7 +204,7 @@ public final class HarbourStage {
         for (int x = x0; x <= sx1; x++) {
             for (int z = z0; z <= z1; z++) {
                 boolean land = x <= x1;
-                for (int dy = -8; dy < 40; dy++) {
+                for (int dy = -8; dy < 96; dy++) {
                     BlockPos q = new BlockPos(x, y + dy, z);
                     BlockState want;
                     if (land) want = dy < -4 ? null : dy < -1 ? Blocks.DIRT.defaultBlockState() : dy == -1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState();
