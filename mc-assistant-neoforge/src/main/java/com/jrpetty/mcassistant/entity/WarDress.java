@@ -330,7 +330,8 @@ public final class WarDress {
     static ItemStack restored(HolderLookup.Provider reg, ItemStack s) {
         CompoundTag memo = memo(s);
         if (memo.getBoolean(LENT)) {
-            return memo.contains(UNDER) ? ItemStack.parse(reg, memo.get(UNDER)).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
+            ItemStack under = memo.contains(UNDER) ? ItemStack.parse(reg, memo.get(UNDER)).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
+            return dressed(under) ? restored(reg, under) : under;          // [battle] a painted shield under a lent banner: its own colours too
         }
         ItemStack back = s.copy();
         restore(reg, back, memo, DataComponents.TRIM, "trim");

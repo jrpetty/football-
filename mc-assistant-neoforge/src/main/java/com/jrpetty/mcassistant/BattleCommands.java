@@ -65,7 +65,7 @@ public final class BattleCommands {
                 .then(Commands.literal("works").requires(src -> src.hasPermission(2))          // [battle] the companies and the siege works, for the pictures
                     .then(Commands.argument("scene", com.mojang.brigadier.arguments.StringArgumentType.word())
                         .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(java.util.List.of("wall", "shieldwall", "volley", "fire",
-                            "tower", "ladders", "assault", "mine", "oil", "cavalry", "screen", "treaty", "end"), b))
+                            "tower", "ladders", "assault", "mine", "oil", "cavalry", "go", "screen", "treaty", "end"), b))
                         .executes(ctx -> {
                             List<String> out = com.jrpetty.mcassistant.entity.BattleStage.scene(ctx.getSource().getPlayerOrException(),
                                 com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "scene"));

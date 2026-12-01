@@ -234,7 +234,8 @@ public class WarBattleGameTests {
             for (Companies.Company co : cos) {
                 if (co.men().size() < 2) continue;
                 sized++;
-                if (co.bearer() != null && level.getEntity(co.bearer()) instanceof VillageFolkEntity e && e.getOffhandItem().getItem() instanceof BannerItem) bannered++;
+                if (co.bearer() != null && level.getEntity(co.bearer()) instanceof VillageFolkEntity e
+                    && (e.getOffhandItem().getItem() instanceof BannerItem || e.getMainHandItem().getItem() instanceof BannerItem)) bannered++;
             }
             double sx = 0;
             int n = 0;

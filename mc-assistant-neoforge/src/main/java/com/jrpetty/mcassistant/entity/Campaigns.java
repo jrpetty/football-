@@ -801,6 +801,7 @@ public final class Campaigns {
         if (a == null || way.isEmpty()) return;
         List<Armies.Fighter> order = Battles.columnOrder(a);
         order.removeIf(f -> f.order == Armies.Order.CAPTIVE);                // the taken walk with those who took them
+        if (!Companies.formed(a.town)) Companies.form(level, a, i == 0 && (c.siegeAim || c.holdWalls));   // [battle] told off again after a restart
         order = Companies.columnOrder(a, order);                             // [battle] company after company, each under its standard
         Armies.Army other = c.armies[1 - i];
         if (other != null) for (Armies.Fighter f : other.fighters) if (f.order == Armies.Order.CAPTIVE && !f.dead) order.add(f);

@@ -202,12 +202,13 @@ public final class BattleHud {
             return sb.toString();
         }
         if (c != null) {
+            String field = c.ground == null ? "the field" : c.ground.name();
             return switch (c.stage) {
-                case BATTLE -> "Field battle at " + c.ground.name();
+                case BATTLE -> "Field battle at " + field;
                 case MARCH -> an + " marches on " + bn;
-                case CAMP -> "Camped on " + c.ground.name() + ": battle at dawn";
+                case CAMP -> "Camped on " + field + ": battle at dawn";
                 case MUSTER -> an + " musters for war";
-                case AFTER -> "After the battle of " + c.ground.name();
+                case AFTER -> "After the battle of " + field;
                 case HOME -> "The armies march home";
                 default -> an + " against " + bn;
             };

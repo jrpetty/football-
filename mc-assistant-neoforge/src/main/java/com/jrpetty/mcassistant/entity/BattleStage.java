@@ -213,6 +213,10 @@ public final class BattleStage {
                 });
                 out.add(co.name() + ": " + n + " mounted, charging " + (foe == null ? "ahead" : foe.name()));
             }
+            case "go" -> {                                                         // the staged campaign let go on from where it stands (the march goes on)
+                Campaigns.holdForTests(cp, false);
+                out.add("let go at " + cp.stage());
+            }
             case "screen" -> PacketDistributor.sendToPlayer(p, new com.jrpetty.mcassistant.net.BattleScreenPayload(WarCommand.screen(p)));
             case "treaty" -> {
                 Treaties.Treaty t = Treaties.draft(att.town, def.town, 1.9, WarAndPeace.Goal.TRIBUTE, false);
@@ -226,7 +230,7 @@ public final class BattleStage {
                 WarCommand.captainsForTests(null);                                  // the Captains their own again
                 out.add("the works struck, the horses back");
             }
-            default -> out.add("A scene: wall, shieldwall, volley, fire, tower, ladders, assault, mine, oil, cavalry, screen, treaty, end.");
+            default -> out.add("A scene: wall, shieldwall, volley, fire, tower, ladders, assault, mine, oil, cavalry, go, screen, treaty, end.");
         }
         return out;
     }
