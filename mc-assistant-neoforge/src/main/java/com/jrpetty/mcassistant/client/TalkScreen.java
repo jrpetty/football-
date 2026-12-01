@@ -630,6 +630,11 @@ public class TalkScreen extends Screen {
         }
     }
 
+    /** [detective] The dev harness (CineDev "ask"): said as if typed. */
+    public void devSay(String text) {
+        send(TalkTopic.SAY, text);
+    }
+
     private void send(TalkTopic topic, String text) {
         waitingSince = Util.getMillis();
         PacketDistributor.sendToServer(new FolkTalkPayload(last.entityId(), topic.ordinal(), text));

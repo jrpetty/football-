@@ -206,6 +206,7 @@ public final class CineDev {
                     com.jrpetty.mcassistant.net.LifeNetwork.act(w[1], w[2], args);
                 }
                 case "cmd" -> com.jrpetty.mcassistant.net.LifeNetwork.command(line.trim().substring(4));
+                case "ask" -> { if (mc.screen instanceof TalkScreen t) t.devSay(line.trim().substring(4)); }   // [detective] said to the folk in talk
                 case "open" -> open(mc, w[1]);
                 case "waiting" -> { mc.setScreen(null); Waiting.start(line.trim().substring(8)); }   // the "opening..." line, as on a slow server
                 case "city" -> { if (mc.screen instanceof CityScreen c) c.devPage(line.trim().substring(5).replace('_', ' ')); }
