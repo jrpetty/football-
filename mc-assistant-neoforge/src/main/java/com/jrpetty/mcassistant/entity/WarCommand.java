@@ -107,6 +107,16 @@ public final class WarCommand {
         return "only " + Villages.name(c.town) + "'s leader, or a player fighting in " + c.name() + ", gives it orders";
     }
 
+    /** Whose war record the War Banner's Past wars page shows: the side it fights for, the town it leads, else the town it stands in. */
+    @Nullable
+    static UUID pastTown(ServerPlayer p, @Nullable UUID mine) {
+        if (mine != null) return mine;
+        UUID led = PlayerLeader.townLedBy(p.getUUID());
+        if (led != null) return led;
+        Villages.Village v = Villages.nearest(p.serverLevel(), p.blockPosition(), Villages.VILLAGE_RANGE);
+        return v == null ? null : v.id();
+    }
+
     /** The town whose army this player commands (it leads it, or fights for it), or null. */
     @Nullable
     public static UUID commandsFor(ServerPlayer p) {
@@ -439,7 +449,7 @@ public final class WarCommand {
         ListTag news = new ListTag();
         if (mine != null) for (News n : news(mine)) news.add(StringTag.valueOf(n.text));
         t.put("news", news);
-        t.put("past", PastWars.page(mine == null ? PlayerLeader.townLedBy(p.getUUID()) : mine));
+        t.put("past", PastWars.page(pastTown(p, mine)));
         t.put("rivals", rivals(p));
         return t;
     }
