@@ -174,8 +174,13 @@ public final class SiegeWorks {
         Direction gateOut = Direction.NORTH;
         long lastOil = -1000, lastSlit = -1000, sallyAt = -1;
         final List<UUID> engines = new ArrayList<>();
+        /** Breaches the engines have knocked in the wall: each its foot outside and its way through, inside. */
+        final List<BlockPos[]> breaches = new ArrayList<>();
         int breachPercent, engineBroken;
         String status = "";
+
+        /** The level its works are in (for what the engines' landings, heard without one, do). */
+        @Nullable ServerLevel level;
 
         Siege(UUID attacker, UUID defender) {
             this.attacker = attacker;
@@ -189,6 +194,7 @@ public final class SiegeWorks {
         public String status() { return status; }
         public UUID defender() { return defender; }
         public List<UUID> engines() { return engines; }
+        public List<BlockPos[]> breaches() { return breaches; }
         public int engineBroken() { return engineBroken; }
     }
 
@@ -205,9 +211,15 @@ public final class SiegeWorks {
 
     /** Tests: the siege train brought up before this gate, as a siege camp does. What was brought. */
     public static List<SiegeEngineEntity> trainForTests(ServerLevel level, Siege s, Armies.Army a, BlockPos camp, BlockPos gate, Direction out) {
+        s.level = level;
         s.gate = gate;
         s.gateOut = out;
         return deployEngines(level, s, a, camp, gate);
+    }
+
+    /** Every siege laid now. */
+    public static List<Siege> all() {
+        return new ArrayList<>(SIEGES.values());
     }
 
     /** The siege this town is laying (as the attacker), or null. */
@@ -261,8 +273,10 @@ public final class SiegeWorks {
         Armies.Army a = c.armies[0];
         if (v == null || a == null) return;
         Siege s = SIEGES.get(c.a);
+        if (s != null) s.level = level;
         if (s == null) {
             s = begin(c.a, c.b);
+            s.level = level;
             s.gate = c.gate;
             s.gateOut = c.gateOut;
             BlockPos campAt = c.head(0);
@@ -399,6 +413,7 @@ public final class SiegeWorks {
             Companies.shakeNear(i.at().getX() + 0.5, i.at().getZ() + 0.5, 6, i.struck() > 0 ? 12 : 6);
             if (s == null || i.broken() <= 0) return;
             s.engineBroken += i.broken();
+            if (s.level != null) breachAt(s.level, s, i.at());
             long now = System.currentTimeMillis();
             Long last = LAST_IMPACT_NOTE.get(s.attacker);
             if (last != null && now - last < 15000) return;                     // the news once in a while, not a line a stone
@@ -408,6 +423,76 @@ public final class SiegeWorks {
             WarCommand.note(s.defender, "siege", "the enemy's " + what + " struck the wall: " + down);
             WarCommand.note(s.attacker, "siege", "our " + what + " struck the wall: " + down);
         });
+    }
+
+    /** The most breaches a siege keeps (one more is no more way in). */
+    static final int BREACHES = 4;
+
+    /**
+     * A landing on the wall: is there a breach now? The wall's column there knocked down to within a block of the ground
+     * outside, with the wall standing either side of it along the wall (a gap in a wall, not a house's roof or the open
+     * field), within sixty blocks of the gate. If so it is a way in (climbs): its foot two out, its way through three in.
+     * Also the siege side's breach, if it tells of one (breached).
+     */
+    static void breachAt(ServerLevel level, Siege s, BlockPos at) {
+        if (s.gate == null || s.breaches.size() >= BREACHES || at.distSqr(s.gate) > 60 * 60) return;
+        Direction out = s.gateOut, along = out.getClockWise();
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            BlockPos col = at.offset(dx, 0, dz);
+            int outside = ground(level, col.relative(out, 4));
+            int here = ground(level, col);
+            if (here > outside + 1) continue;                                    // still standing here
+            boolean walled = false;
+            for (int k = 1; k <= 4 && !walled; k++) {
+                for (int sgn : new int[]{ 1, -1 }) {
+                    BlockPos side = col.relative(along, k * sgn);
+                    if (ground(level, side) - outside >= WALL_LEAST - 1) { walled = true; break; }
+                }
+            }
+            if (!walled) continue;
+            boolean known = false;
+            for (BlockPos[] b : s.breaches) if (b[1].distSqr(col) < 9) known = true;
+            for (BlockPos[] b : s.breaches) if (b[0].distSqr(col.relative(out, 2)) < 9) known = true;
+            if (known) return;
+            breached(level, s, col.atY(here), out);
+            return;
+        }
+    }
+
+    /**
+     * A breach in the wall at {@code col} (its ground level), the wall's outside toward {@code out}: written down as a way in,
+     * told on both sides' news. The siege side's own breach event comes in here as well (SiegeApi: wherever it tells of one).
+     */
+    public static void breached(ServerLevel level, Siege s, BlockPos col, Direction out) {
+        BlockPos foot = col.relative(out, 2), through = col.relative(out.getOpposite(), 3);
+        foot = foot.atY(ground(level, foot));
+        through = through.atY(ground(level, through));
+        s.breaches.add(new BlockPos[]{ foot, through });
+        WarCommand.note(s.attacker, "siege", "a breach in the wall at " + col.getX() + ", " + col.getZ() + ": a way in");
+        WarCommand.note(s.defender, "siege", "the wall is breached at " + col.getX() + ", " + col.getZ());
+        Villages.tell(s.defender, level.getDayTime() / 24000L, "the enemy's engines broke a breach in the wall");
+        level.playSound(null, col, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 2.0F, 0.6F);
+    }
+
+    /** The same, for a breach anywhere: the siege laid against whoever's wall that is, if any (the siege side's event). */
+    public static boolean breached(ServerLevel level, BlockPos col, @Nullable UUID attacker) {
+        for (Siege s : SIEGES.values()) {
+            if (attacker != null && !s.attacker.equals(attacker)) continue;
+            if (s.gate == null || s.gate.distSqr(col) > 80 * 80) continue;
+            for (BlockPos[] b : s.breaches) if (b[0].distSqr(col.relative(s.gateOut, 2)) < 9) return false;
+            if (s.breaches.size() >= BREACHES) return false;
+            breached(level, s, col.atY(ground(level, col)), s.gateOut);
+            return true;
+        }
+        return false;
+    }
+
+    /** Tests: a breach written down here (as the engines' landing would). */
+    public static void breachForTests(ServerLevel level, Siege s, BlockPos at, BlockPos gate, Direction out) {
+        s.level = level;
+        s.gate = gate;
+        s.gateOut = out;
+        breachAt(level, s, at);
     }
 
     // ------------------------------------------------------------------ the engineers' beat
@@ -487,6 +572,7 @@ public final class SiegeWorks {
         if (s.tower != null && s.tower.bridgeDown) out.add(new BlockPos[]{ s.tower.ladderFoot(), s.tower.face.onWalk() });
         for (Ladder l : s.ladders) if (l.up()) out.add(new BlockPos[]{ l.face.out(2), l.face.onWalk() });
         if (s.mine != null && s.mine.fired && s.mine.breachTop != null) out.add(new BlockPos[]{ s.mine.face.out(2), s.mine.breachTop });
+        out.addAll(s.breaches);                                             // [battle] a breach the engines knocked in: walked through
         return out;
     }
 

@@ -7,8 +7,11 @@ import com.jrpetty.mcassistant.entity.Barrages;
 import com.jrpetty.mcassistant.entity.BattleHud;
 import com.jrpetty.mcassistant.entity.Battles;
 import com.jrpetty.mcassistant.entity.Blink;
+import com.jrpetty.mcassistant.entity.BodyEntity;
+import com.jrpetty.mcassistant.entity.Bodies;
 import com.jrpetty.mcassistant.entity.Blockades;
 import com.jrpetty.mcassistant.entity.Campaigns;
+import com.jrpetty.mcassistant.entity.CastleWall;
 import com.jrpetty.mcassistant.entity.Companies;
 import com.jrpetty.mcassistant.entity.Envoys;
 import com.jrpetty.mcassistant.entity.FireBrigade;
@@ -718,7 +721,7 @@ public class WarBattleGameTests {
         ServerLevel level = helper.getLevel();
         start(level, false);
         WarSafety.damageForTests(true);
-        int x = 10824000;
+        int x = 10848000;
         Villages.Village a = town(level, x, 26), b = town(level, x + APART, 10);
         AtomicReference<List<SiegeEngineEntity>> train = new AtomicReference<>();
         AtomicReference<SiegeWorks.Siege> siege = new AtomicReference<>();
@@ -759,6 +762,10 @@ public class WarBattleGameTests {
                 }
             }
             for (SiegeEngineEntity e : train.get()) helper.assertTrue(SiegeApi.ammo(e) >= 1 || e.kind() == SiegeSpec.Engine.RAM, "shot carried up: " + SiegeApi.ammo(e));
+            net.minecraft.nbt.ListTag works = WarCommand.worksForTests(level, x + 80, Z, 48, a.id());
+            int onMap = 0;
+            for (int i = 0; i < works.size(); i++) if (works.getCompound(i).getString("type").equals("engine") && works.getCompound(i).getBoolean("ours")) onMap++;
+            helper.assertTrue(onMap == train.get().size(), "the engines on the War Banner's map: " + works);
         });
         helper.succeedWhen(() -> {
             helper.assertTrue(train.get() != null && helper.getTick() > 40, "waiting");
@@ -771,6 +778,203 @@ public class WarBattleGameTests {
             helper.assertTrue(WarCommand.news(a.id()).stream().anyMatch(n -> n.text().contains("siege train")), "the war's news has the train");
             Kit.log("wbt12 landed " + landed.get() + "; ram gave the gate " + SiegeWorks.ramGaveGate(a.id()) + "; ram at work " + SiegeWorks.ramAtWork(level, a.id()));
             helper.assertTrue(SiegeWorks.ramGaveGate(a.id()) || SiegeWorks.ramAtWork(level, a.id()), "the ram on the gate");
+        });
+    }
+
+    // ------------------------------------------------------------------ wb13
+
+    /**
+     * The fallen by war: two wars between the same towns on the same day, a man lost in the first only. The first war's
+     * record names him (and counts him in its lives); the second's names nobody and counts nobody, though it began the
+     * same day against the same enemy.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "wbt13_fallen_by_war")
+    public static void wbt13_fallen_by_war(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level, false);
+        int x = 10852000;
+        Villages.Village a = town(level, x, 6), b = town(level, x + APART, 6);
+        helper.runAtTickTime(20, () -> {
+            long day = level.getDayTime() / 24000L;
+            war(level, a, b);
+            WarAndPeace.fallenForTests(a.id(), b.id(), "Ansel Thorne", day);
+            WarAndPeace.makePeace(level, a.id(), b.id(), day, WarAndPeace.terms(level, a.id(), b.id()), "by the test", null);
+            helper.assertTrue(!Wars.atWar(a.id(), b.id()), "the first peace");
+            Wars.begin(a.id(), b.id(), day);
+            WarAndPeace.makePeace(level, a.id(), b.id(), day, WarAndPeace.terms(level, a.id(), b.id()), "by the test", null);
+            int n = PastWars.countForTests(a.id());
+            helper.assertTrue(n >= 2, "two wars on the record: " + n);
+            CompoundTag first = PastWars.recordForTests(a.id(), n - 2), second = PastWars.recordForTests(a.id(), n - 1);
+            String f1 = first.getList("fallen", 8).toString(), f2 = second.getList("fallen", 8).toString();
+            Kit.log("wbt13 first: fallen " + f1 + " killed " + first.getInt("killed") + "; second: fallen " + f2 + " killed " + second.getInt("killed"));
+            helper.assertTrue(f1.contains("Ansel Thorne") && first.getInt("killed") >= 1, "the first war names its dead and counts him: " + f1);
+            helper.assertTrue(second.getList("fallen", 8).isEmpty() && second.getInt("killed") == 0, "the second names and counts nobody: " + f2);
+            helper.succeed();
+        });
+    }
+
+    // ------------------------------------------------------------------ wb14
+
+    /** A soldier killed in the war leaves a soldier's body where he fell (counted on the battlefield's cap), its cause the war's. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "wbt14_soldier_body")
+    public static void wbt14_soldier_body(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level, false);
+        int x = 10856000;
+        Villages.Village a = town(level, x, 12), b = town(level, x + APART, 8);
+        AtomicReference<BlockPos> where = new AtomicReference<>();
+        AtomicReference<String> who = new AtomicReference<>();
+        helper.runAtTickTime(20, () -> {
+            Campaigns.Campaign c = mustered(level, a, b, x);
+            for (Armies.Fighter f : c.army(0).fighters()) {
+                if (f.rank() != Armies.Rank.NONE || !(level.getEntity(f.id()) instanceof VillageFolkEntity e)) continue;
+                where.set(e.blockPosition());
+                who.set(e.getUUID().toString());
+                e.hurt(level.damageSources().generic(), Float.MAX_VALUE);
+                break;
+            }
+            helper.assertTrue(where.get() != null, "a soldier to fall");
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(where.get() != null, "waiting");
+            List<BodyEntity> near = Bodies.near(level, where.get(), 4);
+            StringBuilder sb = new StringBuilder();
+            for (BodyEntity body : near) sb.append(body.kind()).append(": ").append(body.cause()).append("; ");
+            helper.assertTrue(!near.isEmpty(), "a body where he fell");
+            helper.assertTrue(near.size() == 1, "one body, not two: " + sb);
+            BodyEntity body = near.get(0);
+            Kit.log("wbt14 " + sb);
+            helper.assertTrue(body.kind().equals("soldier"), "a soldier's body (the battlefield's cap): " + sb);
+            helper.assertTrue(body.cause().contains("in the war with " + Villages.name(b.id())), "the war in its cause: " + sb);
+        });
+    }
+
+    // ------------------------------------------------------------------ wb15
+
+    /**
+     * A breach: a column of the wall knocked down to the ground (as the engines' stones do) is written down as a breach, shows
+     * on the War Banner's map, is a way in for the assault, and a company sent at it goes through it into the town.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1600, batch = "wbt15_breach")
+    public static void wbt15_breach(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level, true);
+        int x = 10844000;
+        Villages.Village a = town(level, x, 14), b = town(level, x + APART, 10);
+        AtomicReference<SiegeWorks.Siege> siege = new AtomicReference<>();
+        AtomicReference<Companies.Company> co = new AtomicReference<>();
+        int wx = x + 30;
+        helper.runAtTickTime(20, () -> {
+            mustered(level, a, b, x);
+            int g = wall(level, wx, Z, 14);
+            for (int dx = 0; dx < 3; dx++) for (int y = g; y < g + 6; y++) for (int dz = 0; dz < 2; dz++) {
+                level.setBlock(new BlockPos(wx + dx, y, Z + 4 + dz), Blocks.AIR.defaultBlockState(), 2);    // the stones' work: a gap two wide
+            }
+            SiegeWorks.Siege s = SiegeWorks.begin(a.id(), b.id());
+            siege.set(s);
+            SiegeWorks.breachForTests(level, s, new BlockPos(wx, g, Z + 4), new BlockPos(wx, g, Z), Direction.WEST);
+            Kit.log("wbt15 breaches " + s.breaches().size() + "; climbs " + SiegeWorks.climbs(s).size());
+            helper.assertTrue(s.breaches().size() == 1, "the breach written down: " + s.breaches().size());
+            helper.assertTrue(SiegeWorks.climbs(s).size() == 1, "a way in");
+            SiegeWorks.breachForTests(level, s, new BlockPos(wx, g, Z + 5), new BlockPos(wx, g, Z), Direction.WEST);
+            helper.assertTrue(s.breaches().size() == 1, "the same breach not written twice");
+            SiegeWorks.breachForTests(level, s, new BlockPos(wx, g, Z - 8), new BlockPos(wx, g, Z), Direction.WEST);
+            helper.assertTrue(s.breaches().size() == 1, "standing wall is no breach");
+            net.minecraft.nbt.ListTag works = WarCommand.worksForTests(level, wx, Z, 48, a.id());
+            boolean shown = false;
+            for (int i = 0; i < works.size(); i++) shown |= works.getCompound(i).getString("type").equals("breach");
+            helper.assertTrue(shown, "the breach on the War Banner's map: " + works);
+            helper.assertTrue(WarCommand.news(b.id()).stream().anyMatch(n -> n.text().contains("breached")), "the defenders hear of it");
+            co.set(anyLine(a.id()));
+            int sent = SiegeWorks.assault(level, s, co.get());
+            Kit.log("wbt15 sent " + sent + " of " + co.get().name() + " at the breach");
+            helper.assertTrue(sent >= 1, "men sent at the breach");
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(co.get() != null, "waiting");
+            int in = 0;
+            for (UUID m : co.get().men()) if (level.getEntity(m) instanceof VillageFolkEntity e && e.getX() > wx + 3) in++;
+            if (helper.getTick() % 100 == 0) Kit.log("wbt15 @" + helper.getTick() + " through " + in + " " + SiegeWorks.climbersForTests(level));
+            helper.assertTrue(in >= 1, "men through the breach: " + in);
+        });
+    }
+
+    // ------------------------------------------------------------------ wb16
+
+    /**
+     * The whole war, by the ordinary way of things (no staging, no stage pushed on by hand): a strong town declares war on a
+     * walled small one; at the next day of the war its council takes the field (WarAndPeace's day, Campaigns.warDay); the
+     * army musters and marches, camps before the gate, brings its siege train up out of its stores, and the HUD shows the
+     * fight to anybody near; the town is taken, the peace is a treaty, and both towns' Past wars have the war, the treaty's
+     * terms on it.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 16000, batch = "wbt16_full_war")
+    public static void wbt16_full_war(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level, true);
+        WarSafety.damageForTests(true);
+        Battles.deathsForTests(0);
+        Campaigns.watchForTests(true);
+        int x = 10860000;
+        Villages.Village a = town(level, x, 26), b = town(level, x + APART, 8);
+        java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+        AtomicInteger engines = new AtomicInteger();
+        helper.runAtTickTime(20, () -> {
+            between(level, x);
+            Kit.hold(level, x + APART, Z, 80);
+            CastleWall.readyForTests(true);
+            CastleWall.buildNow(level, b, true);
+            guards(a.id(), 22);
+            guards(b.id(), 3);
+            Inventions.grant(level, a.id(), Invention.SIEGE_ENGINES);
+            List<BlockPos> chests = Villages.storeChests(level, a.id());
+            helper.assertTrue(!chests.isEmpty(), "the stores");
+            Container box = (Container) level.getBlockEntity(chests.get(0));
+            box.setItem(0, new ItemStack(SiegeRegistry.engineItem(SiegeSpec.Engine.TREBUCHET)));
+            box.setItem(1, new ItemStack(SiegeRegistry.engineItem(SiegeSpec.Engine.RAM)));
+            box.setItem(2, new ItemStack(SiegeRegistry.ammoItem(SiegeSpec.Ammo.STONE), 24));
+            box.setChanged();
+            Ledger.addCoins(b.id(), 200);
+            long day = level.getDayTime() / 24000L;
+            Ledger.relate(a.id(), b.id(), -70 - Ledger.relation(a.id(), b.id()));
+            helper.assertTrue(WarAndPeace.declare(level, a.id(), b.id(), day, WarAndPeace.Goal.TRIBUTE, 20, "twenty coins in tribute"), "war declared");
+            WarAndPeace.backdateForTests(a.id(), b.id(), 1);              // the next day of the war: too soon for anybody to sue
+            WarAndPeace.dailyForTests(level, a, b, day);                    // the war's day: does a side take the field?
+            Campaigns.Campaign c = Campaigns.of(a.id(), b.id());
+            helper.assertTrue(c != null, "the council took the field: " + WarAndPeace.courseForTests(a.id(), b.id()));
+            Kit.log("wbt16 campaign: " + c.stage() + "; " + WarAndPeace.courseForTests(a.id(), b.id()));
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(helper.getTick() > 40, "waiting");
+            Campaigns.Campaign c = Campaigns.of(a.id(), b.id());
+            if (c != null) {
+                seen.add(c.stage().name());
+                SiegeWorks.Siege s = SiegeWorks.of(a.id());
+                if (s != null) engines.set(Math.max(engines.get(), s.engines().size()));
+                for (int i = 0; i < 2; i++) {
+                    if (c.army(i) == null) continue;
+                    for (Armies.Fighter f : c.army(i).fighters()) {
+                        if (!(level.getEntity(f.id()) instanceof VillageFolkEntity e)) continue;
+                        if (!BattleHud.atForTests(level, e.blockPosition()).isEmpty()) seen.add("HUD");
+                        break;
+                    }
+                }
+            }
+            if (helper.getTick() % 400 == 0) Kit.log("wbt16 @" + helper.getTick() + " " + (c == null ? "no campaign" : c.stage()) + "; seen " + seen
+                + "; engines " + engines.get() + "; at war " + Wars.atWar(a.id(), b.id()));
+            helper.assertTrue(!Wars.atWar(a.id(), b.id()), "the war over: " + (c == null ? "-" : c.stage()) + ", seen " + seen);
+            Kit.log("wbt16 over; seen " + seen + "; engines " + engines.get());
+            helper.assertTrue(seen.contains("MUSTER") && (seen.contains("MARCH") || seen.contains("SIEGE_MARCH")), "the army mustered and marched: " + seen);
+            helper.assertTrue(seen.contains("SIEGE_CAMP"), "a siege camp before the gate: " + seen);
+            helper.assertTrue(engines.get() >= 1, "the siege train came: " + engines.get());
+            helper.assertTrue(seen.contains("HUD"), "the war HUD for anybody near: " + seen);
+            for (UUID t : new UUID[]{ a.id(), b.id() }) {
+                int n = PastWars.countForTests(t);
+                helper.assertTrue(n >= 1, "the war on " + Villages.name(t) + "'s Past wars");
+                CompoundTag r = PastWars.recordForTests(t, n - 1);
+                Kit.log("wbt16 " + Villages.name(t) + ": " + r.getString("outcome") + "; " + r.getString("terms"));
+                helper.assertTrue(r.getString("terms").startsWith("the treaty: "), "the peace a treaty: " + r.getString("terms"));
+            }
         });
     }
 }
