@@ -1462,9 +1462,11 @@ public final class PlayerLaw {
         f.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, club);
         Misdeeds.stashLeftover(level, f);
         if (Misdeeds.caseOf(f.getMainHandItem()) > 0) return null;
-        for (BlockPos q : BlockPos.betweenClosed(chest.offset(-7, -3, -7), chest.offset(7, 4, 7))) {
-            if (!(level.getBlockEntity(q) instanceof net.minecraft.world.Container c)) continue;
-            for (int i = 0; i < c.getContainerSize(); i++) if (Misdeeds.caseOf(c.getItem(i)) == m.id) return q.immutable();
+        for (BlockPos around : f.getHome() == null ? List.of(chest) : List.of(chest, f.getHome())) {
+            for (BlockPos q : BlockPos.betweenClosed(around.offset(-7, -3, -7), around.offset(7, 4, 7))) {
+                if (!(level.getBlockEntity(q) instanceof net.minecraft.world.Container c)) continue;
+                for (int i = 0; i < c.getContainerSize(); i++) if (Misdeeds.caseOf(c.getItem(i)) == m.id) return q.immutable();
+            }
         }
         return null;
     }
