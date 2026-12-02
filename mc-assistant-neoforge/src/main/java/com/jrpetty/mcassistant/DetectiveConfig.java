@@ -19,6 +19,9 @@ public final class DetectiveConfig {
     static final ModConfigSpec.DoubleValue RATE, BODY_MINUTES;
     static final ModConfigSpec.IntValue W_SINGLE, W_MEDIUM, W_OBVIOUS, W_SUBTLE, WATCH_DAYS, MAX_BODIES, MAX_BATTLE, BODY_DETAIL, STRIKES;
 
+    /** [crimescene] A body's while: fifteen real minutes. A player's body holding its things waits longer, never past an hour. */
+    public static final double DEFAULT_BODY_MINUTES = 15.0, MOST_PLAYER_BODY_MINUTES = 60.0;
+
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
         b.comment("Crime and the detective game: natural folk crime, clues, witnesses, the crime board and bodies (entity/Detective).").push("crime");
@@ -46,9 +49,14 @@ public final class DetectiveConfig {
         BODIES_PLAYERS = b.comment("Players who die leave a body.").define("players", true);
         BODIES_SOLDIERS = b.comment("Soldiers who fall in a battle leave a body (capped: battlefieldMax).").define("soldiers", true);
         BODIES_MOBS = b.comment("Other creatures (zombies, villagers...) leave a body.").define("mobs", false);
-        PLAYER_BODY_ITEMS = b.comment("A player's body holds the things it died with (unless keepInventory is on), for its owner to take back.")
+        PLAYER_BODY_ITEMS = b.comment("A player's body holds the things it died with (unless keepInventory is on), for its owner to take back.",
+                "Such a body waits four times bodyMinutes for its owner, but never more than 60 minutes.")
             .define("playerBodyHoldsItems", false);
-        BODY_MINUTES = b.comment("How long an unattended body stays before it is quietly taken away, in real minutes.").defineInRange("minutes", 30.0, 0.5, 600.0);
+        // [crimescene] "bodyMinutes", not the old "minutes" (30): a new key so a server's existing file picks up the new default.
+        BODY_MINUTES = b.comment("How long any body stays before the healer or the undertaker takes it away, in real minutes.",
+                "A murder victim's body the coroner has not yet seen goes too: the coroner's word is written into the case file first.",
+                "(This replaces the old 'minutes' key.)")
+            .defineInRange("bodyMinutes", DEFAULT_BODY_MINUTES, 0.5, 600.0);
         MAX_BODIES = b.comment("The most bodies in the world at once (the oldest is taken away first).").defineInRange("max", 40, 1, 500);
         MAX_BATTLE = b.comment("The most soldiers' bodies at once.").defineInRange("battlefieldMax", 24, 0, 500);
         BODY_DETAIL = b.comment("Within this many blocks a body is drawn in full; beyond it, as a covered shape.").defineInRange("detailDistance", 32, 8, 128);
@@ -84,7 +92,7 @@ public final class DetectiveConfig {
     public static boolean bodiesSoldiers() { return read(BODIES_SOLDIERS, true); }
     public static boolean bodiesMobs() { return read(BODIES_MOBS, false); }
     public static boolean playerBodyItems() { Boolean t = playerBodyItemsForTests; return t != null ? t : read(PLAYER_BODY_ITEMS, false); }
-    public static double bodyMinutes() { Double t = bodyMinutesForTests; return t != null ? t : read(BODY_MINUTES, 30.0); }
+    public static double bodyMinutes() { Double t = bodyMinutesForTests; return t != null ? t : read(BODY_MINUTES, DEFAULT_BODY_MINUTES); }
     public static int maxBodies() { return read(MAX_BODIES, 40); }
     public static int maxBattlefield() { return read(MAX_BATTLE, 24); }
     public static int bodyDetail() { return read(BODY_DETAIL, 32); }

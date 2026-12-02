@@ -65,18 +65,26 @@ final class Casework {
     static void round(ServerLevel level) {
         long game = level.getGameTime();
         for (Mystery m : Detective.all()) {
+            Villages.Village v = Villages.get(m.village);
+            if (v != null ? !v.dim().equals(level.dimension()) : level.dimension() != net.minecraft.world.level.Level.OVERWORLD) continue;   // another world's case: its own round
             if (!m.status.current()) {
-                if (m.cleanAt > 0 && level.getDayTime() >= m.cleanAt) clean(level, m);
+                // [crimescene] cleaned up when its while is up, or at once if the clock has been set back before it closed
+                if (m.cleanAt > 0 && (level.getDayTime() >= m.cleanAt || level.getDayTime() < m.closedAt
+                    || m.cleanGame > 0 && level.getGameTime() >= m.cleanGame)) clean(level, m);
                 continue;
             }
-            Villages.Village v = Villages.get(m.village);
-            if (v == null || !v.dim().equals(level.dimension())) continue;
+            if (v == null) continue;
+            Scene.tick(level, m);                                                 // [crimescene] the lid, the trampling, the weather
+            if (!m.was.isEmpty() && level.getDayTime() / 24000L - m.time / 24000L >= Scene.RELEASE_DAYS && m.status != Mystery.Status.COURT
+                && m.status != Mystery.Status.ARREST) {
+                Detective.note(m, null, "The scene at " + m.place + " has been released. The case stays open on the board.", true);
+                clean(level, m);
+            }
             if (m.reported) hangBoard(level, v);
             if (!m.reported) {
                 if (m.watchNext > 0 && game >= m.watchNext) report(level, v, m, m.kind == Mystery.Kind.MURDER ? "a passer-by" : m.victimName.isEmpty() ? "the stallholder" : m.victimName);
                 continue;
             }
-            if (level.isRaining() && level.getRandom().nextInt(40) == 0) washPrints(level, m);
             if (m.investigator == null) assign(level, v, m);
             scene(level, v, m);
             if (m.status == Mystery.Status.ARREST || m.status == Mystery.Status.COURT) { court(level, v, m, false); continue; }
@@ -90,6 +98,7 @@ final class Casework {
         if (m.reported) return;
         m.reported = true;
         m.reportedAt = level.getDayTime();
+        m.reportedGame = level.getGameTime();
         m.watchNext = level.getGameTime() + pause(1200);
         for (Mystery.Clue c : m.clues) {
             if (c.holder == null || c.found) continue;
@@ -97,6 +106,11 @@ final class Casework {
             if (s != null && (s.player || s.told)) Breadcrumbs.found(level, m, c, s.player ? level.getServer().getPlayerList().getPlayer(s.who) : Civics.find(level, s.who));
         }
         Detective.note(m, null, cap(m.what()) + " at " + m.place + ". Reported by " + by + ".", true);
+        // [crimescene] The report says when (the victim knows when it last had its things): the hour is on the books. A body's
+        // hour is the coroner's to give.
+        if (m.kind != Mystery.Kind.MURDER) {
+            for (Mystery.Clue c : m.clues) if (c.kind.equals("hour") && !c.found) Breadcrumbs.found(level, m, c, null);
+        }
         Villages.tell(v.id(), level.getDayTime() / 24000L, m.title() + ": " + m.what());
         Detective.changed();
     }
@@ -169,8 +183,12 @@ final class Casework {
     // ------------------------------------------------------------------ the scene
 
     static void scene(ServerLevel level, Villages.Village v, Mystery m) {
-        boolean wants = m.kind.violent() || m.kind == Mystery.Kind.BURGLARY;
-        if (wants && !m.taped && level.getDayTime() - m.reportedAt > (hurry ? 20 : 400)) tape(level, m);
+        boolean wants = m.kind.violent() || m.kind == Mystery.Kind.BURGLARY || m.kind == Mystery.Kind.VANDALISM;
+        // [crimescene] Since the report, by the clock; a clock set back before it (an operator's /time) counts as time gone by.
+        // (In game ticks where it is known: a server with the day clock stopped still sees time go by.)
+        long since = m.reportedGame >= 0 ? level.getGameTime() - m.reportedGame : level.getDayTime() - m.reportedAt;
+        if (since < 0) since = Long.MAX_VALUE / 2;
+        if (wants && !m.taped && since > (hurry ? 20 : 400)) tape(level, m);
         if (m.kind == Mystery.Kind.MURDER && !m.coronerDone) {
             BodyEntity body = body(level, m);
             if (body != null) {
@@ -178,51 +196,17 @@ final class Casework {
                 if (healer != null && !ERRANDS.containsKey(healer.getUUID())) {
                     ERRANDS.put(healer.getUUID(), new Errand(m.id, "coroner", body.blockPosition(), healer.tickCount + 1800));
                 }
-            } else if (level.getDayTime() - m.reportedAt > 6000) {
+            } else if (since > 6000) {
                 m.coronerDone = true;
             }
         }
         // The curious gather at the tape for the first hours.
-        if (m.taped && level.getDayTime() - m.reportedAt < 5000 && level.getRandom().nextInt(6) == 0) onlookers(level, v, m);
+        if (m.taped && since < 5000 && level.getRandom().nextInt(6) == 0) onlookers(level, v, m);
     }
 
-    /** Tape round the spot, markers by the traces near it. */
+    /** Tape round the spot (or across the way in), lanterns on its corners, markers by the traces (Scene.cordon). */
     static void tape(ServerLevel level, Mystery m) {
-        m.taped = true;
-        int r = 3;
-        BlockPos c = m.where;
-        for (int dx = -r; dx <= r; dx++) {
-            for (int dz = -r; dz <= r; dz++) {
-                if (Math.abs(dx) != r && Math.abs(dz) != r) continue;
-                BlockPos p = ground(level, c.offset(dx, 0, dz));
-                if (p == null) continue;
-                level.setBlock(p, DetectiveItems.CRIME_TAPE.get().defaultBlockState(), 3);
-                m.tape.add(p);
-            }
-        }
-        // The tape joins up (a pane's sides, from its neighbours).
-        for (BlockPos p : m.tape) {
-            BlockState s = level.getBlockState(p);
-            if (s.getBlock() instanceof CrimeTapeBlock) level.setBlock(p, s.updateShape(Direction.NORTH, level.getBlockState(p.north()), level, p, p.north())
-                .updateShape(Direction.SOUTH, level.getBlockState(p.south()), level, p, p.south())
-                .updateShape(Direction.EAST, level.getBlockState(p.east()), level, p, p.east())
-                .updateShape(Direction.WEST, level.getBlockState(p.west()), level, p, p.west()), 2);
-        }
-        int n = 1;
-        for (Long l : m.traces.keySet()) {
-            if (n > 9) break;
-            BlockPos t = BlockPos.of(l);
-            if (t.distSqr(c) > 5 * 5) continue;
-            for (Direction d : Direction.Plane.HORIZONTAL) {
-                BlockPos q = t.relative(d);
-                if (level.getBlockState(q).isAir() && level.getBlockState(q.below()).isFaceSturdy(level, q.below(), Direction.UP)) {
-                    level.setBlock(q, DetectiveItems.EVIDENCE_MARKER.get().defaultBlockState().setValue(EvidenceMarkerBlock.NUMBER, n++)
-                        .setValue(EvidenceMarkerBlock.FACING, d), 3);
-                    m.markers.add(q);
-                    break;
-                }
-            }
-        }
+        Scene.cordon(level, m);
         VillageFolkEntity g = m.investigator == null ? null : Civics.find(level, m.investigator);
         Detective.note(m, g, "Scene taped off at " + m.place + (m.markers.isEmpty() ? "." : "; " + m.markers.size() + " markers down."), true);
         Detective.changed();
@@ -233,8 +217,9 @@ final class Casework {
     static BlockPos ground(ServerLevel level, BlockPos at) {
         BlockPos.MutableBlockPos p = at.mutable().move(0, 2, 0);
         for (int i = 0; i < 6; i++) {
-            BlockState here = level.getBlockState(p), under = level.getBlockState(p.below());
-            if (here.isAir() && under.isFaceSturdy(level, p.below(), Direction.UP)) return p.immutable();
+            BlockState under = level.getBlockState(p.below());
+            if (Scene.open(level, p) && ClueBlock.firm(level, p.below())) return p.immutable();
+            if (!level.getBlockState(p).getFluidState().isEmpty()) return null;   // never over water
             p.move(0, -1, 0);
         }
         return null;
@@ -501,6 +486,7 @@ final class Casework {
     static void close(ServerLevel level, Mystery m) {
         m.closedAt = level.getDayTime();
         m.cleanAt = level.getDayTime() + (hurry ? 20 : 2000);
+        m.cleanGame = level.getGameTime() + (hurry ? 20 : 2000);
         for (UUID u : new ArrayList<>(ERRANDS.keySet())) if (ERRANDS.get(u).caseId() == m.id) ERRANDS.remove(u);
         Detective.tell(m, "Closed: " + m.status.words + ".", null);
         CrimeBoard.refresh(m.village);
@@ -509,16 +495,20 @@ final class Casework {
 
     /** The scene cleaned up: the tape and the markers down, the traces gone. */
     static void clean(ServerLevel level, Mystery m) {
+        boolean mendedByBook = m.brokeAt != null && m.was.containsKey(m.brokeAt.asLong());
+        Scene.clean(level, m);                                          // [crimescene] every cell put back as it was
         for (BlockPos p : m.tape) if (level.getBlockState(p).getBlock() instanceof CrimeTapeBlock) level.removeBlock(p, false);
         for (BlockPos p : m.markers) if (level.getBlockState(p).getBlock() instanceof EvidenceMarkerBlock) level.removeBlock(p, false);
         m.tape.clear();
         m.markers.clear();
         Breadcrumbs.clear(level, m, false);
+        if (mendedByBook) m.broke = "";
+        else mend(level, m);                                            // a case from before the book: the window put back all the same
         m.cleanAt = -1;
         Detective.changed();
     }
 
-    /** The rain takes the boot prints. */
+    /** The rain takes the boot prints (all of them: the tests' old way; the round thins them with Scene.weather). */
     static void washPrints(ServerLevel level, Mystery m) {
         boolean any = false;
         for (Long l : m.traces.keySet()) if (level.getBlockState(BlockPos.of(l)).getBlock() instanceof ClueBlock
@@ -541,7 +531,9 @@ final class Casework {
             ERRANDS.remove(f.getUUID());
             return null;
         }
-        boolean there = f.blockPosition().distSqr(e.to()) <= (e.kind().equals("look") ? 2 : 6);
+        boolean there = f.blockPosition().distSqr(e.to()) <= (e.kind().equals("look") ? 2 : 6)
+            // [crimescene] a taped scene is worked from close by when the way in is barred (the tape, a wall): near enough, and stuck
+            || !e.kind().equals("look") && m.taped && f.blockPosition().distSqr(e.to()) <= 30 && f.getNavigation().isDone();
         if (!there) {
             walk(f, e.to(), e.kind().equals("look") ? 0.6 : 0.8);
             return e.kind().equals("look") ? "going to see what's happened" : e.kind().equals("coroner") ? "going to examine a body" : "on a case";
@@ -550,7 +542,7 @@ final class Casework {
         f.getLookControl().setLookAt(m.where.getX() + 0.5, m.where.getY() + 0.5, m.where.getZ() + 0.5);
         switch (e.kind()) {
             case "look" -> {
-                if (f.getRandom().nextInt(400) == 0) FolkTalk.speak(f, Lines.pick(new Random(), Lines.ONLOOKER));
+                if (f.getRandom().nextInt(400) == 0) FolkTalk.speak(f, Scene.onlooker(m, f, new Random()));
                 return "watching from the tape";
             }
             case "coroner" -> {

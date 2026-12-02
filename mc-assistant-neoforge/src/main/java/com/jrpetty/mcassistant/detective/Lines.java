@@ -141,4 +141,38 @@ public final class Lines {
         "Assigned to {by}.", "{by}: starting at the scene."};
     public static final String[] WATCH_NOTHING = {"Asked about. Nobody saw anything worth writing down.", "Spent the afternoon on it. Not much to go on.",
         "The trail's thin. Keeping it open.", "Nothing new today.", "Still looking.", "Walked the scene again. Nothing."};
+
+    // ------------------------------------------------------------------ [crimescene] the scene, looked at
+
+    /** A clue found: the reveal over the hotbar. Dry. */
+    public static final String[] REVEAL = {"Well, well.", "That wasn't there yesterday.", "Somebody's been careless.",
+        "The ground keeps a better diary than most folk.", "Not much. But it's honest.", "Interesting. Mildly. Professionally.",
+        "File under: definitely not nothing.", "There you are.", "Somebody will wish they'd been tidier."};
+    /** Looked at again. */
+    public static final String[] SEEN = {"Seen it. It hasn't changed its story.", "Still there. Still saying the same thing.",
+        "Already in the book.", "Yes, that one again.", "Nothing new since last time.", "It's not going to say any more."};
+    /** The scene's own marks, no clue in them. */
+    public static final String[] SCUFF = {"The ground's been churned up. Somebody wasn't standing still.", "Scuff marks. A struggle, or a very bad dance.",
+        "Heels dug in here. Not willingly.", "Trampled. Whatever happened, it took a minute.", "The grass has been through something.",
+        "Scuffed earth. It doesn't say who, only that it wasn't calm."};
+    public static final String[] SPILL = {"Knocked over and left. Nobody stopped to tidy.", "Spilt. Somebody was in more of a hurry than a thief should be.",
+        "Things on the ground that belong in a basket.", "Dropped in a hurry. The apples didn't get a say.",
+        "Left where it fell. Whoever did this wasn't thinking about the mess.", "A spill. It tells you something happened. It won't tell you who."};
+    public static final String[] SHARDS = {"Broken glass. Mind your feet.", "Glass, from the outside in. Thrown, then.",
+        "Somebody had an opinion about this window.", "Shards. It was a perfectly good window this morning.",
+        "Glass on the ground. The rest is in the frame, sulking.", "It didn't fall. It had help."};
+    public static final String[] BLOOD = {"Blood. Whatever happened here was not small.", "A dark stain. Somebody was hurt here.",
+        "Not much of it. Enough.", "It's dried. Hours old, then.", "Best leave that for the coroner.", "A stain on the ground. It will rain eventually."};
+    public static final String[] NOTHING_MUCH = {"Something was here. Not much to go on.", "A mark. It's keeping its secrets.",
+        "Could be something. Could be the ground being the ground.", "Nothing that points anywhere.", "Noted. Unhelpfully.", "Hm. No."};
+    /** One of the curious who saw something, at the tape: what it saw, and only that. */
+    public static final String[] ONLOOKER_SAW = {"I was there, you know.", "I saw it, near enough.", "I'll tell the watch what I told my neighbour:",
+        "I didn't see much, but I saw this:", "I keep going over it.", "It's all I can think about."};
+    /** A body the coroner never reached, taken all the same: the coroner's notes go in the file. */
+    public static final String[] UNDERTAKER = {"The undertaker came for {name}. The coroner's notes went in the file.",
+        "{name} has been taken away. The coroner wrote it all down first, as coroners do.",
+        "The healer took {name} at last. The cause and the hour are in the file; nobody else need look.",
+        "{name} could not wait for the watch any longer. The coroner's word is on the board.",
+        "The undertaker would not be put off. {name} is gone; the coroner's notes are not.",
+        "{name} was carried off quietly. The file has everything the body could have told you."};
 }

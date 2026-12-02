@@ -49,6 +49,14 @@ public class EvidenceBagItem extends Item {
         return s;
     }
 
+    /** [crimescene] What the evidence suggests, in words, written on its tag. */
+    public static void suggests(ItemStack s, String words) {
+        if (words == null || words.isEmpty() || !sealed(s)) return;
+        CompoundTag root = s.get(DataComponents.CUSTOM_DATA).copyTag();
+        root.getCompound(TAG).putString("suggests", words);
+        s.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+    }
+
     /** The custody tag, or empty for an empty bag. */
     public static CompoundTag tag(ItemStack s) {
         CustomData d = s.get(DataComponents.CUSTOM_DATA);
@@ -74,6 +82,8 @@ public class EvidenceBagItem extends Item {
             return;
         }
         tooltip.add(Component.literal("Case " + t.getInt("case")).withStyle(ChatFormatting.GOLD));
+        tooltip.add(Component.literal("What it is: " + t.getString("what")).withStyle(ChatFormatting.WHITE));
+        if (!t.getString("suggests").isEmpty()) tooltip.add(Component.literal("Suggests: " + t.getString("suggests")).withStyle(ChatFormatting.YELLOW));
         tooltip.add(Component.literal("Found: " + t.getString("where")).withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.literal("By: " + t.getString("by")).withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.literal("When: " + t.getString("when")).withStyle(ChatFormatting.GRAY));

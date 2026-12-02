@@ -339,6 +339,20 @@ public final class Mystery {
     /** What a vandal broke, to be mended when the case closes (the block as it stood, written out), and where. */
     String broke = "";
     @Nullable BlockPos brokeAt;
+    /**
+     * [crimescene] Every cell the crime and its scene changed (a trace on the grass, the tape, a marker, a lantern, a door
+     * forced open, a barrel left open, a window broken), packed, with what stood there before and what was put there:
+     * "before|put", each a block state written out. The scene is put back from it when it is cleaned up (Scene.clean).
+     */
+    final Map<Long, String> was = new java.util.LinkedHashMap<>();
+    /** [crimescene] Where each grown folk stood at the hour (packed), so an alibi holds only where folk really were. */
+    final Map<UUID, Long> stood = new HashMap<>();
+    /** [crimescene] The door forced for a break-in, and the container left open (its lid kept up while the scene stands). */
+    @Nullable BlockPos forced, opened;
+    /** [crimescene] Folk have tramped through it before the tape went up (said once); the rain or the days have thinned the prints. */
+    boolean trampled, weathered;
+    /** [crimescene] The game time it was reported and when its scene is due to be cleaned (the day clock may be frozen). */
+    long reportedGame = -1, cleanGame = -1;
 
     Mystery(int id, UUID village, Kind kind, long time, BlockPos where, String place, @Nullable UUID victim, String victimName) {
         this.id = id;
@@ -378,9 +392,21 @@ public final class Mystery {
     public List<BlockPos> tape() { return List.copyOf(tape); }
     public String cause() { return cause; }
     public String coroner() { return coroner; }
+    public boolean coronerDone() { return coronerDone; }
+
+    /** [crimescene] For the tests: closed (cold) by the watch's own book, as the round closes a case; its scene due for clean-up. */
+    public void closeForTests(net.minecraft.server.level.ServerLevel level) { Casework.cold(level, this, "Closed for a test."); }
     @Nullable public UUID body() { return body; }
 
     public boolean guilty(UUID who) { return culprits.contains(who); }
+    public List<BlockPos> markers() { return List.copyOf(markers); }
+    @Nullable public BlockPos forced() { return forced; }
+    @Nullable public BlockPos opened() { return opened; }
+    /** The cells the scene changed (packed positions), for the tests and the clean-up. */
+    public java.util.Set<Long> changedCells() { return java.util.Set.copyOf(was.keySet()); }
+    /** The traces laid (packed position, and the clue each belongs to: 0 for the scene's own marks). */
+    public Map<Long, Integer> traces() { return Map.copyOf(traces); }
+    @Nullable public BlockPos stoodAt(UUID who) { Long l = stood.get(who); return l == null ? null : BlockPos.of(l); }
 
     /** "Murder at the bakery". */
     public String title() {
@@ -555,6 +581,23 @@ public final class Mystery {
         if (solver != null) t.putUUID("solver", solver);
         t.putString("solverName", solverName);
         if (brokeAt != null) t.put("brokeAt", NbtUtils.writeBlockPos(brokeAt));
+        ListTag w = new ListTag();
+        for (Map.Entry<Long, String> e : was.entrySet()) {
+            CompoundTag c = new CompoundTag();
+            c.putLong("p", e.getKey());
+            c.putString("s", e.getValue());
+            w.add(c);
+        }
+        t.put("was", w);
+        CompoundTag st = new CompoundTag();
+        for (Map.Entry<UUID, Long> e : stood.entrySet()) st.putLong(e.getKey().toString(), e.getValue());
+        t.put("stood", st);
+        if (forced != null) t.put("forced", NbtUtils.writeBlockPos(forced));
+        if (opened != null) t.put("opened", NbtUtils.writeBlockPos(opened));
+        t.putBoolean("trampled", trampled);
+        t.putBoolean("weathered", weathered);
+        t.putLong("reportedGame", reportedGame);
+        t.putLong("cleanGame", cleanGame);
         return t;
     }
 
@@ -626,6 +669,18 @@ public final class Mystery {
         m.solver = t.hasUUID("solver") ? t.getUUID("solver") : null;
         m.solverName = t.getString("solverName");
         m.brokeAt = NbtUtils.readBlockPos(t, "brokeAt").orElse(null);
+        for (Tag x : t.getList("was", Tag.TAG_COMPOUND)) {
+            CompoundTag c = (CompoundTag) x;
+            m.was.put(c.getLong("p"), c.getString("s"));
+        }
+        CompoundTag st = t.getCompound("stood");
+        for (String k : st.getAllKeys()) try { m.stood.put(UUID.fromString(k), st.getLong(k)); } catch (IllegalArgumentException ignored) { }
+        m.forced = NbtUtils.readBlockPos(t, "forced").orElse(null);
+        m.opened = NbtUtils.readBlockPos(t, "opened").orElse(null);
+        m.trampled = t.getBoolean("trampled");
+        m.weathered = t.getBoolean("weathered");
+        m.reportedGame = t.contains("reportedGame") ? t.getLong("reportedGame") : -1;
+        m.cleanGame = t.contains("cleanGame") ? t.getLong("cleanGame") : -1;
         return m;
     }
 

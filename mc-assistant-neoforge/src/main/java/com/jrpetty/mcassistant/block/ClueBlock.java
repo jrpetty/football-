@@ -25,13 +25,16 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /**
  * [detective] A trace a crime left on the ground: muddy boot prints, a spot of blood, a scrap of torn cloth, a dropped
  * note, a few hairs, the splinters of a forced lock, a tool cast aside. Laid by Breadcrumbs, never made or carried: it is
- * a mark on the world, not a thing (no item; it drops nothing). Right-click it to look closer and bag it as evidence;
+ * a mark on the world, not a thing (no item; it drops nothing). The scene's own marks (scuffed ground, spilt things,
+ * broken glass) dress it and say something dry when looked at, but point at nobody. Right-click it to look closer and bag it as evidence;
  * boot prints give a cast of the print and stay till the rain or the case's end takes them.
  */
 public class ClueBlock extends Block {
 
     public enum Trace implements StringRepresentable {
-        FOOTPRINT("footprint"), BLOOD("blood"), CLOTH("cloth"), NOTE("note"), HAIR("hair"), SPLINTERS("splinters"), TOOL("tool"), BUNDLE("bundle");
+        FOOTPRINT("footprint"), BLOOD("blood"), CLOTH("cloth"), NOTE("note"), HAIR("hair"), SPLINTERS("splinters"), TOOL("tool"), BUNDLE("bundle"),
+        /** [crimescene] The scene's own marks, no clue in them: the ground scuffed in a struggle, things knocked over and spilt, broken glass. */
+        SCUFF("scuff"), SPILL("spill"), SHARDS("shards");
 
         private final String name;
 
@@ -67,7 +70,20 @@ public class ClueBlock extends Block {
 
     @Override
     protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
-        return level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP);
+        return firm(level, pos.below());
+    }
+
+    /**
+     * [crimescene] Ground a trace, a marker or the tape can lie on: a sturdy top, or near enough one (a dirt path, farmland:
+     * the town's lanes are where most of it happens).
+     */
+    public static boolean firm(LevelReader level, BlockPos pos) {
+        BlockState s = level.getBlockState(pos);
+        if (s.isFaceSturdy(level, pos, Direction.UP)) return true;
+        VoxelShape shape = s.getCollisionShape(level, pos);
+        if (shape.isEmpty()) return false;
+        net.minecraft.world.phys.AABB b = shape.bounds();
+        return b.maxY >= 0.875 && b.minX <= 0.01 && b.maxX >= 0.99 && b.minZ <= 0.01 && b.maxZ >= 0.99 && s.getFluidState().isEmpty();
     }
 
     @Override

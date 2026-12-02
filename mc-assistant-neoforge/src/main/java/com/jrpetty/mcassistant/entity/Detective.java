@@ -352,9 +352,12 @@ public final class Detective extends SavedData {
     // ------------------------------------------------------------------ the operators' stage
 
     /**
-     * Operators only, for the camera (never a player's way in): {@code /village crime mystery <kind> [now] [profile]}. The
-     * least honest grown folk near the operator plans the crime and goes to do it (or, with "now", does it where it
-     * stands), on a fitting victim; the evidence profile may be named (single, medium, obvious, subtle).
+     * Operators only, for the camera (never a player's way in): {@code /village crime mystery <kind> [now] [profile] [seed]}.
+     * The least honest grown folk near the operator plans the crime and goes to do it (or, with "now", does it at once
+     * on the folk nearest the operator, and to the chest, barrel, window, lamp or fence nearest the operator), on a
+     * fitting victim; the evidence profile may be named (single, medium, obvious, subtle) and the planner's luck fixed by
+     * a seed, for the same scene take after take. {@code /village crime mystery clear} closes the scenes near the operator
+     * and puts everything back.
      */
     public static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> stageCommand() {
         com.mojang.brigadier.suggestion.SuggestionProvider<net.minecraft.commands.CommandSourceStack> kinds = (ctx, b) -> {
@@ -362,10 +365,14 @@ public final class Detective extends SavedData {
             return b.buildFuture();
         };
         var kind = net.minecraft.commands.Commands.argument("kind", com.mojang.brigadier.arguments.StringArgumentType.word()).suggests(kinds)
-            .executes(ctx -> stage(ctx, false, ""))
-            .then(net.minecraft.commands.Commands.literal("now").executes(ctx -> stage(ctx, true, ""))
+            .executes(ctx -> stage(ctx, false, "", null))
+            .then(net.minecraft.commands.Commands.literal("now").executes(ctx -> stage(ctx, true, "", null))
                 .then(net.minecraft.commands.Commands.argument("profile", com.mojang.brigadier.arguments.StringArgumentType.word())
-                    .executes(ctx -> stage(ctx, true, com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "profile")))));
+                    .executes(ctx -> stage(ctx, true, com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "profile"), null))
+                    // [crimescene] the evidence planner's luck fixed, for the same scene take after take
+                    .then(net.minecraft.commands.Commands.argument("seed", com.mojang.brigadier.arguments.LongArgumentType.longArg())
+                        .executes(ctx -> stage(ctx, true, com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "profile"),
+                            com.mojang.brigadier.arguments.LongArgumentType.getLong(ctx, "seed"))))));
         var who = net.minecraft.commands.arguments.EntityArgument.player();
         return net.minecraft.commands.Commands.literal("mystery").requires(src -> src.hasPermission(2))
             // a player sworn in as a special constable of the nearest town, badge and all (for the camera)
@@ -386,10 +393,30 @@ public final class Detective extends SavedData {
                 CrimeBoard.open(p, p.blockPosition(), -1);
                 return 1;
             })))
+            // [crimescene] the scenes within 48 blocks closed and cleaned up at once, everything put back (for another take)
+            .then(net.minecraft.commands.Commands.literal("clear").executes(ctx -> {
+                ServerLevel level = ctx.getSource().getLevel();
+                net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(ctx.getSource().getPosition());
+                int n = 0;
+                for (Mystery m : all()) {
+                    if (m.where.distSqr(at) > 48 * 48 || m.was.isEmpty() && m.tape.isEmpty() && m.traces.isEmpty()) continue;
+                    Villages.Village v = Villages.get(m.village);
+                    if (v != null && !v.dim().equals(level.dimension())) continue;
+                    if (m.status.current()) { m.status = Mystery.Status.COLD; m.closedAt = level.getDayTime(); note(m, null, "Closed for the camera.", true); }
+                    Casework.clean(level, m);
+                    BodyEntity b = Casework.body(level, m);
+                    if (b != null) Bodies.bury(b, "taken away");
+                    n++;
+                }
+                int done = n;
+                ctx.getSource().sendSuccess(() -> Component.literal("DETECTIVE " + done + (done == 1 ? " scene" : " scenes") + " cleared."), false);
+                return done;
+            }))
             .then(kind);
     }
 
-    private static int stage(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx, boolean now, String profile) {
+    private static int stage(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx, boolean now, String profile,
+                             @Nullable Long seed) {
         var src = ctx.getSource();
         ServerLevel level = src.getLevel();
         net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(src.getPosition());
@@ -405,26 +432,42 @@ public final class Detective extends SavedData {
             if (culprit == null || Mischief.honesty(f) < Mischief.honesty(culprit)) culprit = f;
         }
         if (culprit == null) { src.sendFailure(Component.literal("Nobody near enough could be tempted.")); return 0; }
+        // [crimescene] With "now", for the camera: the victim is whoever stands nearest the operator, and the thing broken
+        // into or smashed is the one nearest the operator, so the scene is where the camera is.
+        net.minecraft.world.phys.Vec3 here = now ? src.getPosition() : culprit.position();
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (!(a instanceof VillageFolkEntity f) || f == culprit || f.isBaby() || !f.isAlive()) continue;
-            if (victim == null || f.distanceToSqr(culprit) < victim.distanceToSqr(culprit)) victim = f;
+            if (victim == null || f.distanceToSqr(here) < victim.distanceToSqr(here)) victim = f;
+        }
+        net.minecraft.core.BlockPos target = null;
+        if (now && (kind == Mystery.Kind.BURGLARY || kind == Mystery.Kind.SHOPLIFTING || kind == Mystery.Kind.VANDALISM)) {
+            double bd = Double.MAX_VALUE;
+            for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(at.offset(-6, -3, -6), at.offset(6, 4, 6))) {
+                boolean fits = kind == Mystery.Kind.VANDALISM ? Mischief.breakable(level.getBlockState(q))
+                    : level.getBlockEntity(q) instanceof net.minecraft.world.Container && !(level.getBlockEntity(q) instanceof net.minecraft.world.level.block.entity.HopperBlockEntity);
+                if (!fits) continue;
+                double d = q.distSqr(at);
+                if (d < bd) { bd = d; target = q.immutable(); }
+            }
         }
         if (!profile.isEmpty()) {
             try { Breadcrumbs.PROFILE_FOR_TESTS = com.jrpetty.mcassistant.detective.EvidencePlan.Profile.valueOf(profile.toUpperCase(java.util.Locale.ROOT)); }
             catch (IllegalArgumentException ignored) { }
         }
         String said;
+        if (seed != null) Breadcrumbs.SEED_FOR_TESTS = seed;
         try {
             if (now) {
-                Mystery m = Misdeeds.commitNow(level, culprit, kind, kind == Mystery.Kind.SHOPLIFTING || kind == Mystery.Kind.VANDALISM ? null : victim, null);
+                Mystery m = Misdeeds.commitNow(level, culprit, kind, kind == Mystery.Kind.SHOPLIFTING || kind == Mystery.Kind.VANDALISM ? null : victim, target);
                 said = m == null ? "It couldn't be done here." : "DETECTIVE case " + m.id + ": " + m.title() + " (" + m.profile + ", " + m.clues.size()
-                    + " clues) by " + m.culpritName() + ".";
+                    + " clues) by " + m.culpritName() + " at " + m.where.toShortString() + ".";
             } else {
                 boolean ok = Misdeeds.plan(level, v, culprit, kind, kind == Mystery.Kind.SHOPLIFTING || kind == Mystery.Kind.VANDALISM ? null : victim, true);
                 said = ok ? "DETECTIVE " + culprit.displayNameCap() + " means to do " + kind.word + ", and is on the way." : "Nothing of that kind to be had here.";
             }
         } finally {
             if (now) Breadcrumbs.PROFILE_FOR_TESTS = null;
+            Breadcrumbs.SEED_FOR_TESTS = null;
         }
         src.sendSuccess(() -> Component.literal(said), false);
         return 1;
@@ -439,8 +482,12 @@ public final class Detective extends SavedData {
         if (tick % 20 != 7) return;
         ServerLevel level = server.overworld();
         com.jrpetty.mcassistant.Guard.run("the detective's round", () -> {
-            if (DetectiveConfig.enabled()) Misdeeds.round(level);
-            Casework.round(level);
+            // [crimescene] every world a town stands in (a Nether town's crimes are worked in the Nether)
+            for (ServerLevel l : server.getAllLevels()) {
+                if (l != level && Villages.every().stream().noneMatch(v -> v.dim().equals(l.dimension()))) continue;
+                if (DetectiveConfig.enabled()) Misdeeds.round(l);
+                Casework.round(l);
+            }
             prune(level);
         });
     }
@@ -572,4 +619,40 @@ public final class Detective extends SavedData {
     }
 
     public static CompoundTag playerForTests(UUID id) { return player(id); }
+
+    // ------------------------------------------------------------------ [crimescene] for the tests
+
+    /** The scene taped now (the watch's cordon), as the round would. */
+    public static void tapeForTests(ServerLevel level, Mystery m) { Casework.tape(level, m); }
+
+    /** The case closed (cold) and its scene cleaned up at once. */
+    public static void closeAndCleanForTests(ServerLevel level, Mystery m) {
+        if (m.status.current()) { m.status = Mystery.Status.COLD; m.closedAt = level.getDayTime(); }
+        Casework.clean(level, m);
+    }
+
+    /** One look at the living scene (the lid, the trampling, the weather), as the round does. */
+    public static void sceneTickForTests(ServerLevel level, Mystery m) { Scene.tick(level, m); }
+
+    /** The rain, or the days, on the scene now. */
+    public static void weatherForTests(ServerLevel level, Mystery m) { m.weathered = false; Scene.weather(level, m, "rain"); }
+
+    /** The case written out and read back, as a save and a restart do; the books keep the one read back. */
+    public static Mystery reloadForTests(Mystery m) {
+        Mystery back = Mystery.load(m.save());
+        Detective d = of();
+        d.cases.put(back.id, back);
+        d.setDirty();
+        return back;
+    }
+
+    /** Is this trace one that is always left (the last of its trail)? */
+    public static boolean keptForTests(Mystery m, net.minecraft.core.BlockPos p) { return Scene.kept(m, p); }
+
+    /** The alibi an innocent would give: whom it names (or null, alone). */
+    @Nullable
+    public static UUID friendForTests(VillageFolkEntity f, Mystery m) { return Questioning.friendOf(f, m, true); }
+
+    /** What a clue suggests, in words. */
+    public static String suggestsForTests(Mystery.Clue c) { return Breadcrumbs.suggests(c); }
 }

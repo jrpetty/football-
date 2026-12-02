@@ -43,9 +43,14 @@ public class BodyEntity extends Entity {
     /** A player's things, when its body holds them. */
     final SimpleContainer items = new SimpleContainer(54);
     /** The game time it fell (for the timeout), and whether the ground under it has been read. */
-    long born = -1;
+    /** The game time it fell, or UNSET till its first tick (a game time can be any number, so no -1). */
+    long born = UNSET;
+    static final long UNSET = Long.MIN_VALUE;
     boolean settled;
     private int nudges;
+    /** [crimescene] In the water: the bank it drifts to (looked for now and then), never kept. */
+    @Nullable private BlockPos shore;
+    private int shoreLooked = -100;
     int caseId;
 
     public BodyEntity(EntityType<? extends BodyEntity> type, Level level) {
@@ -92,14 +97,42 @@ public class BodyEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
-        if (!level().isClientSide && born < 0) born = level().getGameTime();
+        if (!level().isClientSide && born == UNSET) born = level().getGameTime();
         // It falls and settles as a body does: down onto whatever is under it, and there it stays.
         Vec3 v = getDeltaMovement();
-        if (!onGround()) setDeltaMovement(v.x * 0.5, Math.max(-0.6, v.y - 0.06), v.z * 0.5);
-        else setDeltaMovement(0, 0, 0);
-        if (getDeltaMovement().lengthSqr() > 1.0E-6) move(MoverType.SELF, getDeltaMovement());
+        if (isInWater()) {
+            // [crimescene] Water: it comes up to the surface and drifts slowly to the nearest bank, and lies there; never on
+            // the riverbed out of sight, never bobbing for ever where the bank is near.
+            settled = false;
+            double depth = getFluidHeight(net.minecraft.tags.FluidTags.WATER);
+            double up = depth > 0.3 ? 0.05 : depth < 0.15 ? -0.02 : 0.0;
+            double dx = 0, dz = 0;
+            if (level() instanceof ServerLevel sl) {
+                if (shore == null && tickCount - shoreLooked >= 20) { shoreLooked = tickCount; shore = shore(sl); }
+                if (shore != null) {
+                    double tx = shore.getX() + 0.5 - getX(), tz = shore.getZ() + 0.5 - getZ(), len = Math.sqrt(tx * tx + tz * tz);
+                    if (len > 0.05) { dx = tx / len * 0.045; dz = tz / len * 0.045; }
+                }
+            }
+            setDeltaMovement(dx, up, dz);
+            move(MoverType.SELF, getDeltaMovement());
+            // Against the bank: up onto it at the water's edge (a body washes up; it does not climb).
+            if (horizontalCollision && shore != null && (dx != 0 || dz != 0)) {
+                double lift = shore.getY() + 0.01 - getY();
+                double hx = shore.getX() + 0.5 - getX(), hz = shore.getZ() + 0.5 - getZ();
+                Vec3 to = new Vec3(shore.getX() + 0.5, shore.getY() + 0.01, shore.getZ() + 0.5);
+                if (lift > 0 && lift < 1.6 && hx * hx + hz * hz < 1.8 * 1.8 && level().noCollision(this, getBoundingBox().move(to.subtract(position())))) {
+                    setPos(to.x, to.y, to.z);
+                    setDeltaMovement(0, 0, 0);
+                }
+            }
+        } else {
+            if (!onGround()) setDeltaMovement(v.x * 0.5, Math.max(-0.6, v.y - 0.06), v.z * 0.5);
+            else setDeltaMovement(0, 0, 0);
+            if (getDeltaMovement().lengthSqr() > 1.0E-6) move(MoverType.SELF, getDeltaMovement());
+        }
         if (level() instanceof ServerLevel sl) {
-            if (onGround() && !settled) settle(sl);
+            if (onGround() && !settled && !isInWater()) settle(sl);
             if (tickCount % 40 == 0) Bodies.tick(sl, this);
         }
     }
@@ -177,16 +210,50 @@ public class BodyEntity extends Entity {
         return getBoundingBox().inflate(1.0, 0.5, 1.0);
     }
 
-    /** The top of the ground at (x, z) near its own height. */
+    /** It steps up onto a low bank as it drifts in. */
+    @Override
+    public float maxUpStep() {
+        return isInWater() ? 1.05F : 0.0F;
+    }
+
+    /** The nearest bank: open ground over firm footing, out of the water, at about the water's height. */
+    @Nullable
+    private BlockPos shore(ServerLevel level) {
+        BlockPos at = blockPosition();
+        BlockPos best = null;
+        double bd = Double.MAX_VALUE;
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-8, -1, -8), at.offset(8, 2, 8))) {
+            var here = level.getBlockState(p);
+            if (!here.getCollisionShape(level, p).isEmpty() || !here.getFluidState().isEmpty()) continue;
+            BlockPos below = p.below();
+            var under = level.getBlockState(below);
+            if (!under.getFluidState().isEmpty() || !under.isFaceSturdy(level, below, net.minecraft.core.Direction.UP)) continue;
+            if (!level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty()) continue;
+            double d = p.distSqr(at);
+            if (d < bd) { bd = d; best = p.immutable(); }
+        }
+        return best;
+    }
+
+    /**
+     * The top of the ground at (x, z) near its own height: at that very point (the low half of a stair or a slab's edge
+     * reads as low as it is, so the body never hovers over a step).
+     */
     private double ground(ServerLevel level, double x, double z) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos(Math.floor(x), Math.floor(getY()) + 1, Math.floor(z));
-        for (int i = 0; i < 4; i++) {
-            if (!level.getBlockState(m).getCollisionShape(level, m).isEmpty()) break;
+        for (int i = 0; i < 5; i++) {
+            var shape = level.getBlockState(m).getCollisionShape(level, m);
+            if (!shape.isEmpty()) {
+                double fx = x - m.getX(), fz = z - m.getZ(), top = -1;
+                for (net.minecraft.world.phys.AABB b : shape.toAabbs()) {
+                    if (fx >= b.minX - 1.0E-3 && fx <= b.maxX + 1.0E-3 && fz >= b.minZ - 1.0E-3 && fz <= b.maxZ + 1.0E-3) top = Math.max(top, b.maxY);
+                }
+                if (top >= 0) return m.getY() + top;
+                if (i == 0) return m.getY() + shape.max(net.minecraft.core.Direction.Axis.Y);   // a post or a pane right beside it: in its way
+            }
             m.move(0, -1, 0);
         }
-        var shape = level.getBlockState(m).getCollisionShape(level, m);
-        if (shape.isEmpty()) return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, m.getX(), m.getZ());
-        return m.getY() + shape.max(net.minecraft.core.Direction.Axis.Y);
+        return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(x), (int) Math.floor(z));
     }
 
     @Override
@@ -226,7 +293,7 @@ public class BodyEntity extends Entity {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         setInfo(tag.getCompound("info"));
-        born = tag.contains("born") ? tag.getLong("born") : -1;
+        born = tag.contains("born") && tag.getLong("born") != -1 ? tag.getLong("born") : UNSET;
         settled = tag.getBoolean("settled");
         caseId = tag.getInt("case");
         ListTag l = tag.getList("items", Tag.TAG_COMPOUND);

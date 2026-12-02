@@ -40,6 +40,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   record DIR                                   every frame drawn written to DIR as a numbered PNG, with frames.txt (the
  *                                                world's time of each, in ticks, to make a steady clip of it); record off
  *   screen camera | none                         the camera screen opened (for its pictures), or closed
+ *   rclick                                       a right-click where the crosshair is, as the player's own hand
  * </pre>
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID, value = Dist.CLIENT)
@@ -219,6 +220,13 @@ public final class CineDev {
                 case "cmd" -> com.jrpetty.mcassistant.net.LifeNetwork.command(line.trim().substring(4));
                 case "ask" -> { if (mc.screen instanceof TalkScreen t) t.devSay(line.trim().substring(4)); }   // [detective] said to the folk in talk
                 case "open" -> open(mc, w[1]);
+                case "rclick" -> {                                                  // [crimescene] a right-click where the crosshair is (a clue looked at)
+                    if (mc.player != null && mc.gameMode != null && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
+                        && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+                        mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+                        mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                    }
+                }
                 case "waiting" -> { mc.setScreen(null); Waiting.start(line.trim().substring(8)); }   // the "opening..." line, as on a slow server
                 case "city" -> { if (mc.screen instanceof CityScreen c) c.devPage(line.trim().substring(5).replace('_', ' ')); }
                 // [ui53] the board test: a click on the Folk page's heading N, where it is drawn; the wheel N notches down
