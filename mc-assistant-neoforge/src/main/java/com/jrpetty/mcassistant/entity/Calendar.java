@@ -135,10 +135,17 @@ public final class Calendar {
         return day(day) == Day.FRIDAY ? "the last working day of the week" : "a working day";
     }
 
-    /** The HUD's line: "Saturday · Market day · Week 2". */
+    /** The world's own week, counted from its first: 1, 2, 3... (it never wraps, unlike the week of the month). */
+    public static long weekNumber(long day) {
+        return Math.floorDiv(Math.max(0L, day), (long) WEEK) + 1L;
+    }
+
+    /** The HUD's line: "Saturday · Market day · Day 9 · Week 2". The day and the week are the world's running count,
+     *  so the chip counts up as the days go by (the week of the month, 1 to 4, stays on the Week page). */
     public static String hudLine(long day) {
         String w = what(day);
-        return name(day) + "  ·  " + Character.toUpperCase(w.charAt(0)) + w.substring(1) + "  ·  Week " + weekOfMonth(day);
+        return name(day) + "  ·  " + Character.toUpperCase(w.charAt(0)) + w.substring(1) + "  ·  Day " + (Math.max(0L, day) + 1L)
+            + "  ·  Week " + weekNumber(day);
     }
 
     /** "today", "tomorrow", "on Saturday", "in 9 days". */

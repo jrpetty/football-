@@ -155,6 +155,11 @@ public class LifeWeekGameTests {
             Kit.log("[VT] lf01 board " + board + " / hud " + Calendar.hudLine(sat));
             helper.assertTrue(String.join(" ", board).contains("Saturday: market day"), "the board names the day");
             helper.assertTrue(Calendar.hudLine(sat).startsWith("Saturday") && Calendar.hudLine(sat).contains("Market day"), "the HUD's line");
+            // The chip counts up: the world's running day and week, never back to Week 1 a month on.
+            helper.assertTrue(Calendar.weekNumber(0) == 1 && Calendar.weekNumber(7) == 2 && Calendar.weekNumber(28) == 5 && Calendar.weekNumber(364) == 53,
+                "the week counts up and never wraps");
+            helper.assertTrue(Calendar.hudLine(8).contains("Day 9") && Calendar.hudLine(8).endsWith("Week 2") && Calendar.hudLine(29).endsWith("Week 5"),
+                "the HUD shows the running day and week: " + Calendar.hudLine(8) + " / " + Calendar.hudLine(29));
             helper.succeed();
         });
     }
