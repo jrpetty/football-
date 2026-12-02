@@ -168,7 +168,8 @@ public final class Shipyard {
         return laid;
     }
 
-    /** Pay for a piece: out of the stores, else out of her price. */
+    /** Pay for a piece: out of the stores, else out of her price. [organic] Her price buys the piece of a town that has it in
+     *  its stores (TownImports.buyOne, a coin into its treasury), never out of nothing: nobody has it, she waits. */
     static boolean pay(ServerLevel level, Villages.Village v, Ships.Ship s, BlockState b) {
         Predicate<ItemStack> what;
         Block k = b.getBlock();
@@ -183,8 +184,9 @@ public final class Shipyard {
         if (TownWork.take(level, v, what, 1)) return true;
         String key = FUND + s.id;
         int f = (int) Math.max(0, Harbours.parse(Ledger.note(v.id(), key)));
-        if (f > 0) {
+        if (f > 0 && TownImports.buyOne(level, v, what, 1)) {
             Ledger.note(v.id(), key, Integer.toString(f - 1));
+            Mint.make(Mint.Reason.BOUGHT, new ItemStack(Items.OAK_PLANKS));
             return true;
         }
         return false;
@@ -252,6 +254,7 @@ public final class Shipyard {
     static void rockets(ServerLevel level, Villages.Village v, Ships.Ship s) {
         java.util.List<net.minecraft.world.item.DyeColor> cs = FireworksMaker.townColours(v.id());
         for (int i = 0; i < 4; i++) {
+            if (!TownWork.take(level, v, st -> st.is(Items.FIREWORK_ROCKET), 1)) break;   // [organic] the fireworks maker's, or none
             ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
             List<net.minecraft.world.item.component.FireworkExplosion> ex = new ArrayList<>();
             net.minecraft.world.item.DyeColor c = cs.isEmpty() ? s.colour : cs.get(i % cs.size());

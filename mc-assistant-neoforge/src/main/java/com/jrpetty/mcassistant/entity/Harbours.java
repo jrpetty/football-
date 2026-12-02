@@ -663,6 +663,7 @@ public final class Harbours {
             return false;
         }
         level.setBlock(at, st.setValue(CampfireBlock.LIT, true), Block.UPDATE_ALL);
+        if (Port.tier(id) == Port.Tier.PORT) Port.lens(level, v);              // [organic] its lens, once the stores can make one
         level.playSound(null, at, SoundEvents.FLINTANDSTEEL_USE, SoundSource.BLOCKS, 1.0F, 1.0F);
         Ledger.note(id, LIT, Long.toString(day));
         int n = (int) parse(Ledger.note(id, LIGHTS));

@@ -83,6 +83,29 @@ public final class TownImports {
         return new Bought(lots, items, coins, String.join(" and ", from));
     }
 
+    /**
+     * [organic] One of whatever answers {@code what}, bought out of the nearest other town's stores that has more than sixteen of
+     * it over, for {@code coins} paid into that town's treasury (the caller has the coin from its own account: a ship's fund).
+     * The thing goes nowhere (the caller lays it). True if bought.
+     */
+    public static boolean buyOne(ServerLevel level, Villages.Village buyer, Predicate<ItemStack> what, int coins) {
+        List<Villages.Village> towns = new ArrayList<>();
+        for (Villages.Village s : Villages.every()) if (!s.id().equals(buyer.id())) towns.add(s);
+        towns.sort(Comparator.comparingDouble(s -> s.dim().equals(buyer.dim()) ? s.centre().distSqr(buyer.centre()) : Double.MAX_VALUE));
+        for (Villages.Village s : towns) {
+            ServerLevel sl = level.getServer().getLevel(s.dim());
+            if (sl == null || Market.stock(sl, s.id(), what) <= 16) continue;
+            if (!TownWork.take(sl, s, what, 1)) continue;
+            if (coins > 0) {
+                Ledger.addCoins(s.id(), coins);
+                Economy.sold(s.id(), coins);
+                CoinCensus.flow(s.id(), CoinCensus.Flow.EXPORT, coins);
+            }
+            return true;
+        }
+        return false;
+    }
+
     /** How many of this thing the other towns could sell {@code buyer} now (over their reserves), for its board and tests. */
     public static int forSale(ServerLevel level, Villages.Village buyer, Item item, int lot) {
         Predicate<ItemStack> what = s -> s.is(item) && s.isComponentsPatchEmpty();

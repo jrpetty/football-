@@ -406,15 +406,17 @@ public final class Clubs {
         f.hobbyNow = "at the fishing club, rod out";
         BlockPos s = spot(at, f, 2);
         if (!RestDay.arrive(f, s)) return;
-        if (!f.getMainHandItem().is(Items.FISHING_ROD)) f.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.FISHING_ROD));
+        // [organic] Its own rod (a real one in its pack, shown in hand as a prop); with none, it sits and watches, and catches nothing.
+        boolean rod = f.countCarried(st -> st.is(Items.FISHING_ROD) && !Leisure.isProp(st)) > 0;
+        if (rod && !f.getMainHandItem().is(Items.FISHING_ROD) && f.getMainHandItem().isEmpty()) f.setItemInHand(InteractionHand.MAIN_HAND, Leisure.prop(Items.FISHING_ROD));
         Vec3 look = Vec3.atCenterOf(at);
         for (Direction d : Direction.Plane.HORIZONTAL) if (level.getFluidState(at.relative(d).below()).is(net.minecraft.tags.FluidTags.WATER)) look = Vec3.atCenterOf(at.relative(d, 3).below());
         f.getLookControl().setLookAt(look.x, look.y, look.z);
         if (f.getRandom().nextInt(90) == 0) {
             level.sendParticles(ParticleTypes.FISHING, look.x, look.y + 0.6, look.z, 6, 0.3, 0.0, 0.3, 0.05);
             f.swing(InteractionHand.MAIN_HAND);
-            if (f.getRandom().nextInt(3) == 0) {
-                f.insertItem(new ItemStack(Items.COD));
+            if (rod && f.getRandom().nextInt(3) == 0) {
+                f.insertItem(Mint.make(Mint.Reason.HARVEST, new ItemStack(Items.COD)));   // [organic] caught
                 FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "One.", "Small, but it counts.", "That's tea.", "Don't tell me it's the same fish as last week.",
                     "Put it in the book.", "Nobody saw that one get away."));
             } else if (f.getRandom().nextInt(4) == 0) {

@@ -4159,7 +4159,9 @@ public class VillageGameTests {
             + " and put by " + putBy + "; with 40 it paid " + paid + " for " + wool + " wool");
         helper.assertTrue(com.jrpetty.mcassistant.entity.Market.bedsShort(id) > 0, "the houses are waiting on beds");
         helper.assertTrue(none == 0 && putBy > 0, "short of coin, the wool is saved for: " + putBy);
-        helper.assertTrue(paid > 0 && wool >= 8, "with the coin, the wool is bought into the stores: " + wool);
+        // [organic] Coin buys only what a seller has: with no other town holding wool to sell, none is bought and none appears
+        // (OrganicGameTests og03 has the sale between two towns).
+        helper.assertTrue(paid == 0, "with the coin but nobody to sell it, no wool out of nothing: " + paid + " paid, " + wool + " wool");
         // A larder run dry: the farmer still goes to its field (its work is the food); a woodcutter waits on rations.
         for (BlockPos c : Villages.storeChests(level, id)) {
             if (level.getBlockEntity(c) instanceof net.minecraft.world.Container box2) {

@@ -76,7 +76,7 @@ public final class GroundCrew {
     public static volatile long fromSpoil, fromStores, borrowed, unfilled;
 
     /** [organic] What the stores give for a block of fill: earth, sand, gravel, rubble. */
-    static final java.util.function.Predicate<net.minecraft.world.item.ItemStack> FILL_STUFF = s -> s.isComponentsPatchEmpty()
+    public static final java.util.function.Predicate<net.minecraft.world.item.ItemStack> FILL_STUFF = s -> s.isComponentsPatchEmpty()
         && (s.is(net.minecraft.world.item.Items.DIRT) || s.is(net.minecraft.world.item.Items.COARSE_DIRT)
         || s.is(net.minecraft.world.item.Items.COBBLESTONE) || s.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE)
         || s.is(net.minecraft.world.item.Items.GRAVEL) || s.is(net.minecraft.world.item.Items.SAND)

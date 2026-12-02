@@ -516,7 +516,7 @@ public final class Newcomers {
             f.persona().roll(r, f.life(), t == null ? StationTask.NONE : t, day, afar[0]);
             if (t != null) f.schoolXp(t, AssistantEntity.xpForLevel((settlers ? 3 : 8) + r.nextInt(settlers ? 6 : 9)));
             if (settlers) com.jrpetty.mcassistant.VillageSpawner.starterKit(f);   // [grow54] a settler's kit: food, tools, seed
-            else f.insertGiven(new ItemStack(Items.BREAD, 3 + r.nextInt(4)));
+            else f.insertGiven(Mint.make(Mint.Reason.VISITOR, new ItemStack(Items.BREAD, 3 + r.nextInt(4))));   // [organic] brought with it
             f.setPersistenceRequired();
             f.addTag(TAG);
             CompoundTag d = new CompoundTag();

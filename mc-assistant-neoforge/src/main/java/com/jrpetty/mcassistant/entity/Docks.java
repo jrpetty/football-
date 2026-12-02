@@ -103,7 +103,8 @@ public final class Docks {
     /** The carrying docker with a cask on his shoulder while the work goes on. */
     private static void carrying(ServerLevel level, Villages.Village v) {
         VillageFolkEntity f = TownJobs.crewOf(level, v, CARRY);
-        if (f != null && f.getItemBySlot(EquipmentSlot.MAINHAND).isEmpty()) f.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BARREL));
+        // [organic] A prop cask (for show: never dropped, never stored), not a barrel out of nothing.
+        if (f != null && f.getItemBySlot(EquipmentSlot.MAINHAND).isEmpty()) f.setItemSlot(EquipmentSlot.MAINHAND, Leisure.prop(Items.BARREL));
     }
 
     /** A lot out of her hold: out of her chests, up in the net, onto the wharf, into the stores. */

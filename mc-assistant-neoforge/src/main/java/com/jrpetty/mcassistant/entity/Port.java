@@ -886,17 +886,32 @@ public final class Port {
         for (BlockPos wc : warehouseChests(level, id)) if (level.getBlockState(wc).is(Blocks.CHEST)) ZoneChests.mark(level, wc);
     }
 
-    /** The lighthouse lens set in the light's lamp room, over its fire (if the light stands). */
+    /** The lighthouse lens set in the light's lamp room, over its fire (if the light stands). [organic] A lamp out of the
+     *  stores, or made at the bench of their gold, glass and a torch (Bench); short of those it waits, and is looked for
+     *  again each night the light is lit (Harbours.light). */
     static void lens(ServerLevel level, Villages.Village v) {
         BlockPos fire = Harbours.beacon(v.id());
         if (fire == null || !level.isLoaded(fire)) return;
+        for (int h = 1; h <= 2; h++) if (level.getBlockState(fire.above(h)).is(HarbourItems.HARBOUR_LAMP.get())) return;   // set already
         for (int h = 1; h <= 2; h++) {
             BlockPos p = fire.above(h);
             if (level.getBlockState(p).isAir()) {
+                if (!lampPaid(level, v)) return;
                 level.setBlock(p, HarbourItems.HARBOUR_LAMP.get().defaultBlockState(), Block.UPDATE_ALL);
+                Mint.placed("Port lens", true);
                 return;
             }
         }
+    }
+
+    /** [organic] One harbour lamp out of the stores, made at the bench first if they have the makings. */
+    private static boolean lampPaid(ServerLevel level, Villages.Village v) {
+        net.minecraft.world.item.Item lamp = HarbourItems.HARBOUR_LAMP_ITEM.get();
+        if (TownWork.take(level, v, s -> s.is(lamp), 1)) return true;
+        Bench.Hand hand = Bench.handOf(level, v, null, "workshop");
+        Bench.Plan plan = Bench.plan(level, v, lamp, 1, hand);
+        if (!plan.ok() || Bench.make(level, v, plan, null, hand).isEmpty()) return false;
+        return TownWork.take(level, v, s -> s.is(lamp), 1);
     }
 
     /** Tests and the stage: a tier's works done at once, out of nothing (the stage's own staging). */

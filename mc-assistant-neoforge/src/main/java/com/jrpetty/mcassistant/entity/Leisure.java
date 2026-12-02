@@ -154,6 +154,15 @@ final class Leisure {
         };
     }
 
+    /** [organic] One of this thing as a prop: for show in a hand, never dropped, never put into a pack or the stores. */
+    public static ItemStack prop(Item item) {
+        ItemStack prop = new ItemStack(item);
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        tag.putBoolean(PROP, true);
+        prop.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag));
+        return prop;
+    }
+
     private static void holdProp(VillageFolkEntity f, Item item) {
         if (item == Items.AIR) return;
         ItemStack off = f.getItemBySlot(EquipmentSlot.OFFHAND);
