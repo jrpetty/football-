@@ -305,12 +305,35 @@ public final class Terraform {
     // ------------------------------------------------------------------ [organic] the earthworks' book
 
     /**
-     * [organic] The earth a works moves, kept: every block of the land's own earth or rock it cuts away, and every block it
-     * lays (fill, a cave sealed, a cut's face closed, a terrace's wall). What it lays comes first out of what it cut; the
-     * rest out of the town's stores ({@link #settle}); and what neither covers is counted as laid unpaid (Mint).
+     * [organic] The earth a works moves, kept, and paid for block by block. Every block of the land's own earth or rock it cuts
+     * away goes on its spoil heap ({@link #cut}); every block it lays (fill, a cave sealed, a cut's face closed, a terrace's
+     * wall) is paid for before it is laid ({@link #payOne}): out of the spoil, else a spit dug out of its borrow pit (a quarry
+     * scar opened in the natural ground just outside the town's worked ground, on the high side, stepped in as it deepens),
+     * else a block of earth or rubble out of the town's stores. With none of those the block is not laid: the column waits
+     * for the next pass, a little lower, and nothing is ever laid unpaid. Swapping one natural block for another in place
+     * (a top dressed, sand under a top made firm, a bank faced in stone) is the same block worked, not a block laid.
      */
     public static final class Earthworks {
-        public long cut, laid, fromStores, unpaid;
+        public long cut, laid, fromStores, borrowed, unpaid;
+        /** Where the works is, how far round it the borrow pit keeps off, and which town's stores pay last. */
+        @javax.annotation.Nullable public BlockPos heart;
+        public int clear;
+        @javax.annotation.Nullable public java.util.UUID village;
+        public String what = "earthworks";
+        // The borrow pit: its centre, its top, the layer and cell it has dug to, and the pits used up.
+        @javax.annotation.Nullable BlockPos pit;
+        int pitLayer, pitCell, pitsOpened;
+        final java.util.List<BlockPos> spent = new java.util.ArrayList<>();
+        public final java.util.List<BlockPos> pits = new java.util.ArrayList<>();
+
+        /** Set up for a works round {@code heart}, its pit outside {@code clear} blocks of it, {@code village}'s stores last. */
+        public Earthworks at(BlockPos heart, int clear, @javax.annotation.Nullable java.util.UUID village, String what) {
+            this.heart = heart;
+            this.clear = clear;
+            this.village = village;
+            this.what = what;
+            return this;
+        }
     }
 
     /** The book of the works now shaping (the server thread's), or null: shape() writes into it. */
@@ -328,36 +351,163 @@ public final class Terraform {
         book = was;
     }
 
-    /** Blocks laid by a works outside shape() (a terrace's wall, a quay), into the open book. */
-    public static void laid(int n) {
-        if (book != null && n > 0) book.laid += n;
+    /** A block of the land's earth cut away by a works outside shape(), onto the open book's spoil heap. */
+    public static void cut(int n) {
+        if (book != null && n > 0) book.cut += n;
     }
 
-    /** [organic] A works done: what it laid over what it cut paid out of the town's stores (earth, rubble), block for block,
-     *  and the rest counted as laid unpaid. The book is emptied of what it settled. */
+    /** [organic] One block about to be laid, paid for: true if it was (and is booked as laid), false if there is nothing to
+     *  pay with (then it must not be laid). No book open (no works keeping one): nothing to keep, true. */
+    public static boolean payOne(ServerLevel level) {
+        Earthworks e = book;
+        if (e == null) return true;
+        if (e.cut > e.laid || borrow(level, e)) {
+            e.laid++;
+            return true;
+        }
+        Villages.Village v = e.village == null ? null : Villages.get(e.village);
+        if (v != null && !TownLod.away(v.id()) && TownWork.take(level, v, GroundCrew.FILL_STUFF, 1)) {
+            e.fromStores++;
+            e.laid++;
+            return true;
+        }
+        e.unpaid++;                                                              // wanted, and left unlaid
+        return false;
+    }
+
+    /** The book's tally, for the log and the town's books: never anything laid unpaid (the left-undone count is what waits). */
     public static void settle(ServerLevel level, @javax.annotation.Nullable Villages.Village v, Earthworks e, String what) {
-        long over = e.laid - e.cut;
-        if (over > 0 && v != null) {
-            int have = Market.stock(level, v.id(), GroundCrew.FILL_STUFF);
-            int take = (int) Math.min(over, have);
-            for (int left = take; left > 0; ) {
-                int n = Math.min(64, left);
-                if (!TownWork.take(level, v, GroundCrew.FILL_STUFF, n)) break;
-                e.fromStores += n;
-                left -= n;
-            }
-            over -= e.fromStores;
+        Mint.placed(what, true, (int) Math.min(Integer.MAX_VALUE, e.laid));
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-ORGANIC] {}: {}: cut {}, laid {} ({} of it dug from {} borrow pit(s), {} out of the stores), "
+            + "0 unpaid; {} left undone for want of earth", v == null ? "-" : Villages.name(v.id()), what, e.cut, e.laid, e.borrowed,
+            e.pitsOpened, e.fromStores, e.unpaid);
+        if (v != null && e.borrowed > 0 && !e.pits.isEmpty()) {
+            Villages.tell(v.id(), level.getDayTime() / 24000L, "the ground was made up with " + e.borrowed + " blocks of earth and stone dug from "
+                + (e.pits.size() == 1 ? "a pit" : e.pits.size() + " pits") + " outside the town");
         }
-        Mint.placed(what, true, (int) Math.min(Integer.MAX_VALUE, Math.min(e.laid, e.cut + e.fromStores)));
-        if (over > 0) {
-            e.unpaid += over;
-            Mint.placed(what, false, (int) Math.min(Integer.MAX_VALUE, over));
-        }
-        com.mojang.logging.LogUtils.getLogger().info("[MCA-ORGANIC] {}: {}: cut {}, laid {} ({} of what was cut, {} out of the stores, {} unpaid)",
-            v == null ? "-" : Villages.name(v.id()), what, e.cut, e.laid, Math.min(e.laid, e.cut), e.fromStores, Math.max(0, over));
         e.cut = Math.max(0, e.cut - e.laid);
         e.laid = 0;
         e.fromStores = 0;
+        e.borrowed = 0;
+        e.unpaid = 0;
+    }
+
+    // ------------------------------------------------------------------ [organic] the borrow pit
+
+    /** [organic] Every borrow pit opened this session, where (the tests, the log). */
+    public static final java.util.List<BlockPos> PITS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** How wide the borrow pit opens at its top (its half width), and how deep it is dug (stepping in a block every two). */
+    static final int PIT_HALF = 4, PIT_DEEP = 8;
+
+    /** One block dug out of the works' borrow pit (a new pit opened where the last is spent). True if one was. */
+    static boolean borrow(ServerLevel level, Earthworks e) {
+        if (e.heart == null) return false;
+        for (int tries = 0; tries < 4; tries++) {
+            if (e.pit == null && !openPit(level, e)) return false;
+            if (digPit(level, e)) {
+                e.cut++;
+                e.borrowed++;
+                return true;
+            }
+            e.spent.add(e.pit);
+            e.pit = null;
+        }
+        return false;
+    }
+
+    /** Is this a block the pit may dig: the land's own earth or rock, never anything built, nothing wet beside it. */
+    private static boolean diggable(ServerLevel level, BlockPos p, BlockState s) {
+        if (!earth(s) || s.is(Blocks.BEDROCK) || !natural(s) || com.jrpetty.mcassistant.entity.PlayerBlocks.placed(level, p)) return false;
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+            if (!level.getFluidState(p.relative(d)).isEmpty()) return false;
+        }
+        return true;
+    }
+
+    /** A pit opened on the high, open, natural ground just outside the works: false if there is nowhere. */
+    private static boolean openPit(ServerLevel level, Earthworks e) {
+        BlockPos h = e.heart;
+        BlockPos best = null;
+        double bestScore = -1e9;
+        for (int ring = e.clear + PIT_HALF + 4; ring <= e.clear + PIT_HALF + 40; ring += 6) {
+            for (int k = 0; k < 24; k++) {
+                double a = Math.toRadians(k * 15.0 + ring * 7);
+                int x = h.getX() + (int) Math.round(Math.cos(a) * ring), z = h.getZ() + (int) Math.round(Math.sin(a) * ring);
+                if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) continue;
+                BlockPos c = new BlockPos(x, 0, z);
+                boolean near = false;
+                for (BlockPos o : e.spent) if (o.distManhattan(c) < 2 * PIT_HALF + 3) near = true;
+                for (BlockPos o : e.pits) if (o.distManhattan(c) < 2 * PIT_HALF + 3 && !o.equals(e.pit)) near = true;
+                if (near) continue;
+                int g = groundY(level, x, z);
+                if (g == Integer.MIN_VALUE) continue;
+                // Open natural ground all round: no water, no tree, nobody's work, no town's ground but open land.
+                boolean ok = true;
+                int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+                for (int dx = -PIT_HALF - 1; dx <= PIT_HALF + 1 && ok; dx += 1) {
+                    for (int dz = -PIT_HALF - 1; dz <= PIT_HALF + 1 && ok; dz += 1) {
+                        int gx = x + dx, gz = z + dz;
+                        if (level.getChunkSource().getChunkNow(gx >> 4, gz >> 4) == null) { ok = false; break; }
+                        int gy = groundY(level, gx, gz);
+                        if (gy == Integer.MIN_VALUE) { ok = false; break; }
+                        lo = Math.min(lo, gy);
+                        hi = Math.max(hi, gy);
+                        BlockPos top = new BlockPos(gx, gy, gz);
+                        BlockState ts = level.getBlockState(top), over = level.getBlockState(top.above());
+                        if (!earth(ts) || !natural(ts) || !level.getFluidState(top.above()).isEmpty() || over.is(BlockTags.LOGS)
+                                || over.is(BlockTags.LEAVES) || !natural(over) && !over.isAir()) ok = false;
+                        Villages.Village town = TownBlocks.townAt(level, top);
+                        if (ok && town != null && TownBlocks.zone(level, town, top) != TownBlocks.Zone.OPEN) ok = false;
+                    }
+                }
+                if (!ok || hi - lo > 6) continue;
+                // The high side (a knoll cut into reads as a quarry face), and not too far off.
+                double score = (g - h.getY()) * 2.0 - ring * 0.15;
+                if (score > bestScore) { bestScore = score; best = new BlockPos(x, g, z); }
+            }
+            if (best != null && ring >= e.clear + PIT_HALF + 16) break;
+        }
+        if (best == null) return false;
+        e.pit = best;
+        e.pitLayer = 0;
+        e.pitCell = 0;
+        e.pits.add(best);
+        PITS.add(best);
+        e.pitsOpened++;
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-ORGANIC] {}: a borrow pit opened at {}", e.what, best.toShortString());
+        return true;
+    }
+
+    /** The next block of the pit dug: its layers taken top down, each a ring narrower every two (a stepped quarry's sides). */
+    private static boolean digPit(ServerLevel level, Earthworks e) {
+        BlockPos c = e.pit;
+        while (e.pitLayer < PIT_DEEP) {
+            int r = PIT_HALF - e.pitLayer / 2;
+            int side = 2 * r + 1, cells = side * side;
+            int y = c.getY() - e.pitLayer;
+            while (e.pitCell < cells) {
+                int i = e.pitCell;
+                int dx = i % side - r, dz = i / side - r;
+                int x = c.getX() + dx, z = c.getZ() + dz;
+                if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) { e.pitCell++; continue; }
+                // The highest block of the column still standing at or over this layer, dug first.
+                int top = groundY(level, x, z);
+                if (top == Integer.MIN_VALUE || top < y) { e.pitCell++; continue; }
+                BlockPos p = new BlockPos(x, top, z);
+                BlockState s = level.getBlockState(p);
+                if (!diggable(level, p, s)) { e.pitCell++; continue; }
+                BlockState over = level.getBlockState(p.above());
+                if (over.is(BlockTags.LOGS) || over.is(BlockTags.LEAVES)) { e.pitCell++; continue; }
+                if (!over.isAir() && (growth(over) || over.is(Blocks.SNOW))) level.setBlock(p.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                if (top == y) e.pitCell++;
+                return true;
+            }
+            e.pitLayer++;
+            e.pitCell = 0;
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ working a column
@@ -416,6 +566,13 @@ public final class Terraform {
             level.setBlock(m, air, felling == null && s.is(BlockTags.LOGS) ? Block.UPDATE_ALL : QUIET);
             changed++;
         }
+        // [organic] The fill paid for first, block by block from the bottom (the spoil, the borrow pit, the stores): the column
+        // is raised only as far as was paid for, and the rest waits for a later pass.
+        if (book != null && target > ground) {
+            int paidTo = ground;
+            for (int y = ground + 1; y <= target && payOne(level); y++) paidTo = y;
+            target = paidTo;
+        }
         for (int y = ground + 1; y <= target; y++) {
             BlockState want = y == target ? surface.defaultBlockState() : under(surface, target - y);
             if (felling != null) {                                               // [terra10] a tree buried by the fill: felled whole
@@ -424,7 +581,6 @@ public final class Terraform {
             }
             level.setBlock(m.set(x, y, z), want, QUIET);
             changed++;
-            if (book != null) book.laid++;                                       // [organic]
         }
         if (target <= ground) {
             BlockState at = chunk.getBlockState(m.set(x, target, z));
@@ -434,10 +590,10 @@ public final class Terraform {
             else if (at.isAir() || wet(at)) dress = true;                      // a cave or a spring under a cut: closed over
             else if (!soil(surface) || at.is(surface)) dress = false;          // rock left rock; the right soil already
             else dress = cut || (levelled && topOf(at) != 0);                  // a cut, or any other earth in the square
+            if (dress && (at.isAir() || wet(at)) && !payOne(level)) dress = false;   // [organic] a hollow closed over, paid for
             if (dress) {
                 // Sand or gravel over a hollow would fall into it: its stone instead.
                 boolean falls = surface.defaultBlockState().getBlock() instanceof net.minecraft.world.level.block.FallingBlock;
-                if (book != null && (at.isAir() || wet(at))) book.laid++;          // [organic] a hollow closed over
                 level.setBlock(m, at.isAir() && falls ? under(surface, 4) : surface.defaultBlockState(), QUIET);
                 changed++;
                 for (int d = 1; d <= 2 && cut && soil(surface); d++) {
@@ -461,14 +617,12 @@ public final class Terraform {
             BlockState topNow = chunk.getBlockState(m.set(x, target, z));
             boolean hollowTop = topNow.isAir() || wet(topNow) || growth(topNow);
             if (natural(topNow) && !topNow.is(Blocks.BEDROCK) && !topNow.is(surface)
-                    && (hollowTop || (levelled && soil(surface) && topOf(topNow) != 0))) {
-                if (book != null && hollowTop) book.laid++;                       // [organic]
+                    && (hollowTop || (levelled && soil(surface) && topOf(topNow) != 0)) && (!hollowTop || payOne(level))) {
                 level.setBlock(m, surface.defaultBlockState(), QUIET);
                 changed++;
             }
             int sealed = GroundWork.seal(level, chunk, x, z, target, surface, false, felling);   // [terra10] solid twelve deep
-            changed += sealed;
-            laid(sealed);                                                        // [organic]
+            changed += sealed;                                                   // [organic] each paid for (GroundWork.seal)
             // [terra10] Sand or gravel's stone set for a top over a hollow (above): the hollow filled now, its own top on it.
             BlockState set = chunk.getBlockState(m.set(x, target, z));
             if (surface.defaultBlockState().getBlock() instanceof net.minecraft.world.level.block.FallingBlock
@@ -481,8 +635,7 @@ public final class Terraform {
         }
         if (target < ground) {
             int faced = GroundWork.faces(level, x, z, target, ground);           // [terra10] the cut's sides closed
-            changed += faced;
-            laid(faced);                                                         // [organic]
+            changed += faced;                                                    // [organic] each paid for (GroundWork.faces)
         }
         for (SiteWork.Carried c : chests) SiteWork.setDown(level, new BlockPos(x, target + 1, z), c);   // [build5] on the new ground
         // Grass that had snow lying on it, cleared: green again (its neighbours were not told).

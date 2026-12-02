@@ -393,7 +393,11 @@ public final class FoundingPlan {
         }
         if (n == 0) return seaLevel;
         Arrays.sort(heights, 0, n);
-        int middle = heights[n / 2];
+        // [organic] The middle height, or the mean if that is lower: at the mean what is cut off the high ground fills the low
+        // (a lopsided square brought to its middle height wanted far more fill than it cut).
+        long sum = 0;
+        for (int i = 0; i < n; i++) sum += heights[i];
+        int middle = Math.min(heights[n / 2], (int) Math.floor(sum / (double) n));
         if (water && middle < seaLevel - 1 && seaLevel - 1 - middle <= MOST_LIFT) return seaLevel - 1;
         // An island, or a shore with a lake or the sea over much of the square: the town sits a block over the
         // water, its edge a step down to it, not a quay as high as the hill was. A jungle island's town was

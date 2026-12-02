@@ -565,6 +565,7 @@ public final class PlayerSuspects {
         String when = Detective.when(level.getDayTime());
         if (by instanceof ServerPlayer a) {
             ItemStack bag = EvidenceBagItem.sealed(DetectiveItems.EVIDENCE_BAG.get(), k.id, -1, kind, what, where, a.getName().getString(), when);
+            Mint.make(Mint.Reason.RECORD, bag);                                // [organic] a record token, a note of what was found
             if (!a.getInventory().add(bag)) a.drop(bag, false);
         }
         k.evidence.add(kind + "|" + what + "|" + where + "|" + byName + "|" + when);

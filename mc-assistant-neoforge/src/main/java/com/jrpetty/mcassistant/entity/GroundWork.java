@@ -92,6 +92,10 @@ public final class GroundWork {
             if (d >= Terraform.SOLID_DEPTH && builtBeside(chunk, level, n, x, y, z)) break;
             if (look) return 1;
             if (felling != null && (b.is(BlockTags.LOGS) || b.is(BlockTags.LEAVES) || b.is(Blocks.VINE))) felling.note(m.immutable());
+            // [organic] Sand or gravel made firm in place is the same block worked; a hollow filled is a block laid, paid for
+            // (stone out of the cut, the borrow pit or the stores), else the sealing stops here.
+            boolean swap = !b.isAir() && b.getFluidState().isEmpty() && b.getBlock() instanceof FallingBlock;
+            if (!swap && !Terraform.payOne(level)) break;
             level.setBlock(m, Terraform.under(surface, d), QUIET);
             changed++;
         }
@@ -139,6 +143,7 @@ public final class GroundWork {
                 }
                 if (!fluid && (top == Integer.MIN_VALUE || y >= top)) break;   // open air over the neighbour: its own ground is lower
                 int depth = top == Integer.MIN_VALUE ? 99 : Math.max(1, top - y);
+                if (!Terraform.payOne(level)) break;                              // [organic] the face closed with earth paid for
                 level.setBlock(m.set(nx, y, nz), Terraform.under(soil, depth), QUIET);
                 changed++;
             }

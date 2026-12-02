@@ -690,8 +690,8 @@ public final class Quarry {
         BlockState st = level.getBlockState(p);
         if (st.isAir() || st.hasBlockEntity() || p.getY() <= level.getMinBuildHeight()) return false;
         if (!st.getFluidState().isEmpty()) {
-            // Water or lava standing in the cut itself: stopped with stone, cut next time round.
-            level.setBlock(p, Blocks.COBBLESTONE.defaultBlockState(), 3);
+            // Water or lava standing in the cut itself: stopped with stone ([organic] a cobble out of the stores), cut next time round.
+            if (payStone(level)) level.setBlock(p, Blocks.COBBLESTONE.defaultBlockState(), 3);
             return false;
         }
         return quarryStone(level, p, st);
@@ -750,14 +750,15 @@ public final class Quarry {
             BlockState st = level.getBlockState(n);
             if (st.is(Blocks.BEDROCK)) continue;
             if (!st.getFluidState().isEmpty() && !st.is(Blocks.LADDER)) {
-                level.setBlock(n, Blocks.COBBLESTONE.defaultBlockState(), 3);
+                if (payStone(level)) level.setBlock(n, Blocks.COBBLESTONE.defaultBlockState(), 3);   // [organic] the stores' cobble
                 continue;
             }
             if (core && s != null) {
                 // The stair's room: whatever round it is not the stair (under the stairhead's floor) made sound, its roof too.
                 if (n.getY() > head(s) || stairStep(level, s, n) >= 0) continue;
                 if (st.is(Blocks.WALL_TORCH) || st.is(Blocks.TORCH) || st.getBlock() instanceof StairBlock) continue;
-                if (st.isAir() || st.canBeReplaced() || ShaftStair.falls(st)) {
+                // [organic] Sand made firm in place is the same block worked; a hole stopped is a cobble out of the stores.
+                if (ShaftStair.falls(st) && !st.isAir() && !st.canBeReplaced() || (st.isAir() || st.canBeReplaced()) && payStone(level)) {
                     level.setBlock(n, st.is(BlockTags.SAND) ? Blocks.SANDSTONE.defaultBlockState() : Blocks.COBBLESTONE.defaultBlockState(), 3);
                 }
                 continue;
@@ -770,7 +771,7 @@ public final class Quarry {
             boolean open = st.isAir() || st.canBeReplaced();
             boolean loose = st.getBlock() instanceof Fallable;
             if (d == Direction.DOWN && !open) continue;                       // the floor: only a hole under it stopped
-            if (open || loose) {
+            if (loose && !open || open && payStone(level)) {                       // [organic] a hole stopped with the stores' cobble
                 level.setBlock(n, st.is(BlockTags.SAND) ? Blocks.SANDSTONE.defaultBlockState() : Blocks.COBBLESTONE.defaultBlockState(), 3);
             }
         }
@@ -907,8 +908,11 @@ public final class Quarry {
                     m.set(x, y, z);
                     if (stairStep(level, s, m) >= 0) continue;
                     BlockState st = level.getBlockState(m);
-                    if (st.isAir() || st.canBeReplaced() || !st.getFluidState().isEmpty() || st.is(BlockTags.FENCES) || st.is(Blocks.LANTERN)
-                        || st.is(Blocks.TORCH)) level.setBlock(m, Blocks.COBBLESTONE.defaultBlockState(), 3);
+                    if ((st.isAir() || st.canBeReplaced() || !st.getFluidState().isEmpty() || st.is(BlockTags.FENCES) || st.is(Blocks.LANTERN)
+                        || st.is(Blocks.TORCH)) && payStone(level)) {                // [organic] the stores' cobble; what stood there, back
+                        if (st.is(BlockTags.FENCES) || st.is(Blocks.LANTERN) || st.is(Blocks.TORCH)) giveBack(level, st);
+                        level.setBlock(m, Blocks.COBBLESTONE.defaultBlockState(), 3);
+                    }
                 }
             }
         }
@@ -1258,8 +1262,10 @@ public final class Quarry {
                     if (sy == Integer.MIN_VALUE) continue;
                     BlockPos p = new BlockPos(x + dx, sy + 1, z + dz);
                     if ( !level.getBlockState(p).canBeReplaced() || !level.getBlockState(p).getFluidState().isEmpty()) continue;
+                    // [organic] The spoil heap of stone the quarry cut: each block out of the stores (its rubble), or none.
+                    if (!payStone(level)) return;
                     level.setBlock(p, stone, 3);
-                    if (dx == 0 && dz == 0 && level.getBlockState(p.above()).canBeReplaced()) level.setBlock(p.above(), stone, 3);
+                    if (dx == 0 && dz == 0 && level.getBlockState(p.above()).canBeReplaced() && payStone(level)) level.setBlock(p.above(), stone, 3);
                 }
             }
         }
@@ -1400,7 +1406,36 @@ public final class Quarry {
         return Villages.hasBuilt(town, "storage") || Villages.hasBuilt(town, "storehouse");
     }
 
+    // ------------------------------------------------------------------ [organic] the quarry's stone, paid for
+
+    /** The town whose quarry is at work now (its stores pay for the stone its seals, stair fill and heaps are laid of). */
+    @Nullable private static Villages.Village payer;
+
+    /** One block of stone for the quarry's own laying: a cobble out of the town's stores (where the quarry's cut stone goes),
+     *  never out of nothing. False (lay nothing) if the stores have none. */
+    static boolean payStone(ServerLevel level) {
+        Villages.Village v = payer;
+        boolean ok = v != null && TownWork.take(level, v, st -> (st.is(Items.COBBLESTONE) || st.is(Items.COBBLED_DEEPSLATE)) && st.isComponentsPatchEmpty(), 1);
+        if (ok) Mint.placed("Quarry stone", true);
+        return ok;
+    }
+
+    /** What a block taken up by the quarry's laying (a fence, a lantern, a torch in the way) goes back as, into the stores. */
+    private static void giveBack(ServerLevel level, BlockState st) {
+        if (payer != null && st.getBlock().asItem() != Items.AIR) TownWork.give(level, payer, new ItemStack(st.getBlock().asItem()));
+    }
+
     static void tick(ServerLevel level, Villages.Village v) {
+        Villages.Village was = payer;
+        payer = v;
+        try {
+            tickWork(level, v);
+        } finally {
+            payer = was;
+        }
+    }
+
+    private static void tickWork(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         if (standDown || !level.isLoaded(v.centre())) return;
         long now = level.getGameTime();
@@ -1608,6 +1643,16 @@ public final class Quarry {
      * no town's work calling it; and at the day's end, or the bell, until it has climbed out of the pit).
      */
     public static boolean hold(VillageFolkEntity f, ServerLevel level) {
+        Villages.Village was = payer;
+        payer = Villages.get(f.ownerId());
+        try {
+            return holdWork(f, level);
+        } finally {
+            payer = was;
+        }
+    }
+
+    private static boolean holdWork(VillageFolkEntity f, ServerLevel level) {
         if (standDown || f.isBaby() || f.isSleeping() || f.ownerId() == null || f.isHired()) return release(f);
         if (!isMan(f)) return release(f);
         // [quarry2] Pushing the quarry's handcart: the cart walks it (QuarryCart), whatever the hour, till the trip is done.
@@ -2043,6 +2088,16 @@ public final class Quarry {
     /** Tests: so many blocks cut now (no walking), into the yard, the quarry grown as each stage is cut (its fence, ladder
      *  and lights put up as it goes); returns how many were. */
     public static int cutForTests(ServerLevel level, Villages.Village v, int n) {
+        Villages.Village was = payer;
+        payer = v;
+        try {
+            return cutForTestsWork(level, v, n);
+        } finally {
+            payer = was;
+        }
+    }
+
+    private static int cutForTestsWork(ServerLevel level, Villages.Village v, int n) {
         Site s = site(v.id());
         if (s == null) return 0;
         Map<Item, Integer> load = new HashMap<>();
@@ -2085,6 +2140,16 @@ public final class Quarry {
 
     /** Tests: so many blocks of this stage cut now, the quarry not grown when the stage is done; returns how many were. */
     public static int cutStageForTests(ServerLevel level, Villages.Village v, int n) {
+        Villages.Village was = payer;
+        payer = v;
+        try {
+            return cutStageForTestsWork(level, v, n);
+        } finally {
+            payer = was;
+        }
+    }
+
+    private static int cutStageForTestsWork(ServerLevel level, Villages.Village v, int n) {
         Site s = site(v.id());
         if (s == null) return 0;
         Map<Item, Integer> load = new HashMap<>();
