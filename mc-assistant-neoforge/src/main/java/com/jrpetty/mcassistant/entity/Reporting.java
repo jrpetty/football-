@@ -381,6 +381,7 @@ public final class Reporting {
                 noted(level, f, t, playerWords(level, p, t));
                 t.stage = 1;
                 t.step = gt;
+                t.best = opener.isEmpty() ? 1 : 0;                      // the report itself is said out loud after the opener
                 return "reporting to " + p.getName().getString();
             }
             case "desk" -> {
@@ -495,6 +496,10 @@ public final class Reporting {
             if (retarget(level, v, f, t, gt, t.player)) return "on its way to the watch house";
             Incidents.endTask(f);
             return null;
+        }
+        if (t.best == 0 && gt - t.step >= 50 && !t.said.isEmpty()) {
+            t.best = 1;
+            FolkTalk.speak(f, t.said);
         }
         if (gt - t.step > WAIT) {
             FolkTalk.speak(f, ReportLines.pick(r, ReportLines.IGNORED));
@@ -679,6 +684,7 @@ public final class Reporting {
         String lower = text == null ? "" : text.toLowerCase(Locale.ROOT);
         if (topic == TalkTopic.OPEN) {
             if (t.said.isEmpty()) t.said = report(level, f, t, new Random(f.getRandom().nextLong()));
+            if (t.stage <= 1) t.best = 1;                                // said now, in the talk screen: not again out loud
             if (t.stage == 0) {
                 t.stage = 1;
                 arrive(f, p);
@@ -975,6 +981,7 @@ public final class Reporting {
         }
         boolean wantsVictim = kind != Mystery.Kind.SHOPLIFTING && kind != Mystery.Kind.VANDALISM;
         if (wantsVictim && victim == null) return "!Nobody near enough to be the victim.";
+        if (wantsVictim && victim.purse() < 4) victim.earn(6);                // something in the purse to lift, for the camera
         forceTo = to;
         Mystery m = Misdeeds.commitNow(level, culprit, kind, wantsVictim ? victim : null, null);
         if (m == null) { forceTo = ""; return "!It couldn't be done here."; }
