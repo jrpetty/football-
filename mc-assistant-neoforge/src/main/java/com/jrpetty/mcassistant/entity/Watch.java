@@ -493,7 +493,9 @@ public final class Watch {
         if (hung != null) return hung;
         BlockPos floor = floorAt(level, at.getX(), at.getZ(), v.centre().getY());
         // [convert] The plan's spot against a house, on a path or a field, or by a door: the best spot round the heart.
-        CivicSites.Plot better = floor == null || CivicSites.bellSpotOk(level, v, floor) ? null : CivicSites.bellPlot(level, v);
+        // (Looked at only when there is a bell to hang: the alarm asks for the bell again and again while it rings.)
+        boolean toHang = free || Market.stock(level, v.id(), st -> st.is(Items.BELL)) > 0;
+        CivicSites.Plot better = !toHang || floor == null || CivicSites.bellSpotOk(level, v, floor) ? null : CivicSites.bellPlot(level, v);
         if (better != null) floor = better.origin();
         if (floor == null) return null;
         // The bell itself out of the stores too, now, and not cast from nothing: no bell put by,
