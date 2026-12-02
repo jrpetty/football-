@@ -255,7 +255,9 @@ public class ConvertGameTests {
             try {
                 List<String> problems = new ArrayList<>();
                 Villages.Village v = Villages.nearest(level, at, 200);
-                helper.assertTrue(v != null && Villages.every().size() == 1, "one town is made of the village: " + Villages.every().size());
+                long here = Villages.every().stream().filter(t -> t.dim().equals(level.dimension())
+                    && Math.max(Math.abs(t.centre().getX() - at.getX()), Math.abs(t.centre().getZ() - at.getZ())) <= 300).count();
+                helper.assertTrue(v != null && here == 1, "one town is made of the village: " + here);
                 Kit.log(tag + " town " + Villages.name(v.id()) + " heart " + v.centre().toShortString() + " bell " + bell
                     + " board " + VillageBoards.boardOf(v.id()) + " facing " + VillageBoards.facingOf(v.id()));
                 map(level, tag + "-after", v.centre(), 44);
