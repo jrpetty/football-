@@ -330,6 +330,7 @@ public class ReportingGameTests {
                 helper.assertTrue(Math.sqrt(victim.blockPosition().distSqr(site)) <= 6.5, "it is at the desk, in the watch house: "
                     + victim.blockPosition().toShortString() + " vs " + site.toShortString());
                 helper.assertTrue(jumps == 0, "nobody jumped in the player's sight: " + jumps);
+                helper.assertTrue(Police.tallyForTests(village, 0, "report") > 0, "[crimefix] and it is written in the watch's casebook");
                 helper.succeed();
                 return;
             }

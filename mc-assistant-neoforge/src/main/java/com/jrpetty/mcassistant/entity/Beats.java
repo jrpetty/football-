@@ -450,6 +450,10 @@ final class Beats {
             if (c.stage == Crime.Stage.UNNOTICED || day - c.day > 6) continue;
             if (c.hour >= 13000L || c.hour < 1000L) dark++;
         }
+        for (Mystery m : Detective.reportedSince(v.id(), day - 6)) {        // [crimefix] the detective game's crimes after dark too
+            long h = Math.floorMod(m.time, 24000L);
+            if (h >= 13000L || h < 1000L) dark++;
+        }
         for (CompoundTag one : Police.logSince(v.id(), day - 6)) {
             String k = one.getString("kind");
             long t = one.getLong("t");

@@ -1095,6 +1095,11 @@ public final class Crime extends SavedData {
             if (c.stage == Stage.CONVICTED) solved++;
             else if (c.stage == Stage.UNSOLVED) unsolved++;
         }
+        for (Mystery m : Detective.reportedSince(village, day - 27)) {     // [crimefix] the detective game's crimes are the town's crime too
+            n++;
+            if (m.status == Mystery.Status.SOLVED) solved++;
+            else if (m.status == Mystery.Status.COLD) unsolved++;
+        }
         return new int[]{ n, solved, unsolved };
     }
 
@@ -1156,6 +1161,12 @@ public final class Crime extends SavedData {
             if (w < 0 || w >= 8) continue;
             weeks[7 - w]++;
             if (c.stage == Stage.CONVICTED) solvedWeeks[7 - w]++;
+        }
+        for (Mystery m : Detective.reportedSince(id, day - 55)) {           // [crimefix] and the detective game's
+            int w = (int) ((day - m.time / 24000L) / 7);
+            if (w < 0 || w >= 8) continue;
+            weeks[7 - w]++;
+            if (m.status == Mystery.Status.SOLVED) solvedWeeks[7 - w]++;
         }
         for (Tag x : town(id).getList("deterred", Tag.TAG_COMPOUND)) {
             int w = (int) ((day - ((CompoundTag) x).getLong("day")) / 7);

@@ -546,6 +546,7 @@ public final class Reporting {
             }
             noted(level, f, t, "the desk at the watch house");
             note(level, t, desk != null ? desk.displayNameCap() + ", on the desk, wrote it down." : "Nobody was on the desk; it went in the casebook.");
+            casebook(level, v, f, t, desk);                                    // [crimefix] and it really is in the casebook
             toldWatch(level, f, t);
             if (!t.mystery && desk != null) {
                 Crime.Case c = Crime.get(t.caseId);
@@ -749,7 +750,7 @@ public final class Reporting {
             c.note(level.getDayTime() / 24000L, name + " took the report from " + f.displayNameCap() + ".");
             Crime.listeners(l -> l.helped(p, v.id(), c.id, "took a report"));
             Crime.changed();
-            CrimeBoard.open(p, f.blockPosition(), -1);
+            CrimeBoard.open(p, f.blockPosition(), c.id);                     // [crimefix] the board opens at this case (a card of its own)
         }
         t.stage = 3;
         t.step = gt;
@@ -771,6 +772,26 @@ public final class Reporting {
     }
 
     // ------------------------------------------------------------------ the books
+
+    /**
+     * [crimefix] A report made at the desk, written in the watch's casebook: its log has the line, and the book on the
+     * lectern is written up again now so the page is there to read.
+     */
+    private static void casebook(ServerLevel level, Villages.Village v, VillageFolkEntity f, Incidents.Task t, @Nullable VillageFolkEntity desk) {
+        String what;
+        if (t.mystery) {
+            Mystery m = Detective.get(t.caseId);
+            what = m == null ? "a crime" : m.kind.word + " at " + m.place + " (case " + m.id + ")";
+        } else {
+            Crime.Case c = Crime.get(t.caseId);
+            what = c == null ? "a crime" : c.kind.word + " at " + c.place + " (case " + c.id + ")";
+        }
+        Police.log(v.id(), level.getDayTime(), "report", f.displayNameCap() + " reported " + what + " at the desk", desk, 0);
+        Ledger.Building b = WatchHouse.of(v.id());
+        if (b == null) return;
+        Police.town(v.id()).remove("casebookDay");
+        WatchHouse.casebook(level, v, b);
+    }
 
     /** "Bree walked up to Hob of the watch and reported it." */
     private static void noted(ServerLevel level, VillageFolkEntity f, Incidents.Task t, String who) {
