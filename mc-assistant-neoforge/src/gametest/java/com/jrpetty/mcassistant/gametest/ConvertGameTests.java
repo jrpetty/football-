@@ -280,6 +280,7 @@ public class ConvertGameTests {
                     if (now.getBlock() == e.getValue()) continue;
                     if (e.getValue() == Blocks.FARMLAND || now.is(Blocks.FARMLAND)) continue;   // trodden or tilled by the folk
                     if (e.getValue() instanceof net.minecraft.world.level.block.CropBlock) continue;   // harvested
+                    if (isPathBlock(e.getValue()) && now.is(Blocks.DIRT)) continue;                // a worn path gone back to earth
                     if (lost++ < 8) problems.add("a block of the village's own (" + name(e.getValue()) + ") at "
                         + BlockPos.of(e.getKey()).toShortString() + " is now " + name(now.getBlock()));
                 }
@@ -293,6 +294,7 @@ public class ConvertGameTests {
                     BlockState b = before[i];
                     BlockPos p = pos(i, cx, cz, r, y0, w, h);
                     if (b.isAir() || b.getBlock() == after[i].getBlock() || b.is(Blocks.FARMLAND) || b.is(BlockTags.CROPS)) continue;
+                    if (b.is(Blocks.DIRT_PATH) && after[i].is(Blocks.DIRT)) continue;
                     if (Terraform.natural(b) && !built.containsKey(p.asLong())) continue;
                     if (notNatural++ < 6) problems.add("the town moved " + name(b.getBlock()) + " at " + p.toShortString()
                         + " (now " + name(after[i].getBlock()) + ")");
