@@ -68,7 +68,8 @@ final class Casework {
             Villages.Village v = Villages.get(m.village);
             if (v != null ? !v.dim().equals(level.dimension()) : level.dimension() != net.minecraft.world.level.Level.OVERWORLD) continue;   // another world's case: its own round
             if (!m.status.current()) {
-                if (m.cleanAt > 0 && level.getDayTime() >= m.cleanAt) clean(level, m);
+                // [crimescene] cleaned up when its while is up, or at once if the clock has been set back before it closed
+                if (m.cleanAt > 0 && (level.getDayTime() >= m.cleanAt || level.getDayTime() < m.closedAt)) clean(level, m);
                 continue;
             }
             if (v == null) continue;
