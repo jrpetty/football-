@@ -207,6 +207,7 @@ public final class Church {
     public static void born(VillageFolkEntity child) {
         UUID village = child.ownerId();
         if (village == null || !(child.level() instanceof ServerLevel level)) return;
+        MayorDuty.born(child);                                               // [mayorduty] a family for the leader to welcome
         long day = level.getDayTime() / 24000L;
         long sunday = day + Math.max(1, Calendar.daysTo(day, Calendar.Day.SUNDAY));
         if (Calendar.daysTo(day, Calendar.Day.SUNDAY) == 0) sunday = day + 7;

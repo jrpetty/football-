@@ -431,6 +431,8 @@ public final class TalkMenu {
                 say("debate", Items.BELL, "Let's hold a debate at the board"),
                 say("chamber", Items.BOOKSHELF, "Take me to the council chamber"),
                 say("mayor_desk", Items.WRITABLE_BOOK, "Open the mayor's desk"),
+                say("mayor_docket", Items.PAPER, "What's on my docket today?"),                 // [mayorduty] the order of the day
+                say("mayor_hear", Items.LECTERN, "What's troubling you?"),                     // [mayorduty] surgery, a striker, a feud, an aide
                 say("oath", Items.GOLD_INGOT, "Swear me in"),
                 LEADER,
                 PLANNER_NEXT,                                                // [roles-e] the town planner's plans

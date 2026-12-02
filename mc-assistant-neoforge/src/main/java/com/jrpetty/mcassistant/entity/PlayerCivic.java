@@ -80,6 +80,8 @@ public final class PlayerCivic {
                     PlayerLife.open(sp, "council", null);
                     return "The chamber. Mind the third step; it squeaks.";
                 }
+                String job = MayorDuty.talk(f, p, t);                        // [mayorduty] the docket, surgery, the strikers, a feud, an aide
+                if (job != null) return job;
                 if (has(t, "mayor's desk", "mayors desk", "my desk", "seal of office", "the leader's desk", "leaders desk")) {
                     PlayerLife.open(sp, "desk", null);
                     return PlayerLeader.townLedBy(p.getUUID()) == null ? "The desk is the leader's. Stand at the next election." : "Your desk. The ink's fresh.";

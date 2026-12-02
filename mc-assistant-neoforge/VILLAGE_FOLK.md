@@ -7649,6 +7649,84 @@ little, a law most of the town does not want costs it. A mayor arrested is a sca
 office and every post. Away three days, the steward acts and approval slips a point a day more; five, the steward takes
 the plan. The world may set a term limit: a mayor at it is not put on the list again.
 
+### The mayor's job (entity/MayorDuty, Docket, Duties, Troubles, DutyDesk)
+
+Holding office is work, every day, and the town keeps count. The desk opens on **Today**, with three more tabs before the
+old six: **Today** (the order of the day), **Duties** (the week's calendar), **Problems** (the town's troubles) and
+**Record** (what was decided, by whom, and how it landed). In every form of government the leader has the same job under
+its own title (the lord's desk, the guildmaster's), and the council's meeting goes by its own name (the elders' sitting,
+the lord's court, the guild's chapter, the commune's assembly, the committee's session, the officers' briefing).
+
+**The order of the day.** Each morning, two to five things from the town as it is, and a quiet word in chat:
+
+| Item | Comes from | The choices |
+|---|---|---|
+| A petition | an open petition on the board (Petitions), or a folk's own grievance got up as one | approve on the treasury (the coin buys what the stores lack from other towns, the rest pays the hand; built on the town's works of the stores' makings); put to the council (a vote; slower, may fail); turn it down |
+| A dispute | the two grown folk who can least abide each other | for one (a debt paid back out of the loser's purse; a fence mended of two planks), for the other, or split it (they may speak again) |
+| The builders' plan | the next building on the list | sign it off, or put another first |
+| The steward's accounts | the end of the week (and any morning the desk would be bare) | sign them, or go through them at the hall: an aide not honest enough is found out (a scandal) |
+| The watch | too few guards for the town, crimes this week, or a raid | two more, one more (from the busiest trades), or none |
+| The court | a folk convicted yesterday and serving its sentence (Crime, Trial) | pardon (free today), halve it, let it stand |
+| A merchant | a neighbour's trader, now and then | licence for a fee (out of the merchant's town's purse), licence free, send home; a market the next day (MarketDays) |
+| An envoy | an envoy waiting at the board (Envoys) | yes or no, given at the board |
+| An opening | a building finished | walk there and cut the ribbon (the folk gather, the bell, a short speech, a cheer); or send the steward |
+| A wedding | a couple pledged (Gatherings) | officiate at the board at dusk, or send the steward |
+| A funeral | a death in town | attend at the board, chapel or graveyard and say a word, or send a note |
+| A new baby | a birth | call on the family with two coins from the treasury, or send a note |
+| An honour | a great leader (below) | a statue, a plaque, or decline (they like that too) |
+
+An item left past its day while the leader was about lapses with its own consequence (the petitioners sour, the feud goes
+on, the family notices who was not at the graveside), costs approval and counts as neglect. If the leader has not been
+seen since it was posted, the steward decides it instead, the safe middling way, at half the good and a point less.
+
+**The standing duties**, week by week (the week is seven days; the calendar shows done, due, now, missed or n/a):
+
+| Duty | When and where | Done | Missed |
+|---|---|---|---|
+| Chair the council's meeting | the fourth day, afternoon to night, at the hall or board in person | the petitions with names enough put on the works, the troubles and the treasury reported, the members speak; approval +3, influence +2 | approval -4, neglect 2 |
+| Set the week's budget | by the week's end | the watch, the works (the public fund or the hands' pay) and relief (the poorest), each 0 to 3 steps of two coins a day, paid every morning to real folk; set against what the treasury takes in and pays in wages; a deficit costs approval, and a treasury run dry is trouble | approval -3; the steward rolls last week's over |
+| Surgery hours | the second morning, at the hall | two to four folk (the lowest in spirits) walk to the hall with what is on their minds; hear them (or ask "What's troubling you?") | approval -3 |
+| Inspect the watch, the stores, the walls | walk to the watch house (or a guard), the storehouse, the walls | the guards stand straighter (crime deterred), the stores counted (and audited), the walls looked over | approval -1 each |
+| Represent the town at market | the town's own market on market day, or a neighbour's town | relations with the neighbour, approval | approval -1 |
+
+**The troubles.** Bigger and rarer, each from the town's real state (or, for the chance ones, one morning in nine in a
+town of eight), with its steps on the Problems tab, a deadline, a stage every two days it is left, and a resolution:
+
+| Trouble | Begins when | Routes | Over when |
+|---|---|---|---|
+| Food shortage | the stores under two days a head, or the books say famine | buy food from other towns (TownImports), ration by decree (two more days), hands to the fields | the stores at four days a head |
+| Strike | wages under the town's own, or dissent at a protest | the biggest trade downs tools (off its trade, picketing the hall). Hear the spokesperson (or ask "What do you want?"), then meet the demand, compromise (they may refuse), or face them down (works under a firm hand or high approval; else they dig in and others join) | an offer taken |
+| Sickness | three folk ill (Health) | quarantine (the cold spreads a quarter as fast), appoint a healer, remedies out of the stores or bought in | nobody ill |
+| Crime wave | three crimes in a week | two more constables, a curfew (the law-book; the council in a democracy), a bounty held for the next conviction | three quiet days, or a conviction |
+| Treasury in debt | under two days' wages, or the budget run dry | cut wages and the budget, raise the tithe, borrow from the richest neighbour (paid back a fifth over, a little each morning) | four days' wages in hand |
+| Feud | the chance, between the two households that hate each other most | hear each side (walk up, or "Tell me your side"), then terms at the hall: an apology, compensation, or keep apart | terms set |
+| Fire damage | burnt blocks waiting (Rebuilding) | buy in the makings, call a works day | every block put back |
+| Bandits on the roads | a raid lately, or the chance | raise a militia (paid), hire a neighbour's guards; six monsters put down near the town, by anybody | six down |
+| Housing shortage | two grown folk with no bed | a house first on the builders' list, beds bought in, the hall's floor opened, the borders closed | everybody in a bed |
+| Scandal | an aide found out at an audit or an inspection, or the chance: the coin really goes from the treasury to its purse | read the books at the hall, confront it, then dismiss and recover, repay quietly (a third of the time it gets out later), or stand by it | decided |
+| Border dispute | contested lands with the nearest neighbour, or the chance with cool relations | an envoy with gifts, walk the line, then agree it (Borders), concede, or stand firm | decided |
+
+Put right: approval (more the sooner), influence, a line on the trend ("handled the strike well +9"). Let run past its
+day: lasting damage (approval, the town's opinion; a scandal on the leader's influence; a neighbour's grudge) and neglect.
+In a town the folk lead, troubles come all the same and its own leader settles them its own way in a day or two; the
+board says how.
+
+**Approval, neglect and repute.** Every choice moves approval with a reason, on the Today and Record tabs; the folk it
+concerned say so (only they, and only one who has dealt with the leader gossips about it), drily, six ways at least.
+Neglect is a point for each thing ignored or missed and two for a trouble let run, worked off by doing the job: at eight
+the town gets up a petition to recall the leader (the vote the next morning), at twelve the council moves no confidence
+where it can. A leader at three quarters' approval five mornings running, with a trouble put right, is offered a statue
+by the hall of the stores' own stone (bought in if short) or a plaque of the town's wood, and carries a reputation (up to
+twelve) into its next election. Away, the steward decides the docket and the troubles go on; back in town, a word in chat
+and a "while you were away" box on the Today tab. The world's `mc_assistant-mayorduty-server.toml` turns each part on or
+off and sets the docket's size, the chance troubles' odds and the neglect marks.
+
+The game tests `MayorDutyGameTests` (md01 to md21) check the docket drawn from the town's real state, a ruling and a
+ribbon cut; a petition paid for and built of the stores' makings; an item ignored lapsing; the council chaired in person
+and then missed; each trouble begun, worse and put right by one of its routes; the steward deciding while the leader is
+away and the box on its return; a town the folk lead settling its own strike; neglect bringing a recall; a great leader's
+statue; every line six ways and the same job under a lord; and surgery and the budget paid into real purses.
+
 ### Towns that do not elect a mayor (entity/FormPaths)
 
 | Form | The first step (asked on the influence page or in the Council chamber) | The top |

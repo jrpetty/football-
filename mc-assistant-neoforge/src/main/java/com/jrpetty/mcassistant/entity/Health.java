@@ -644,7 +644,7 @@ public final class Health {
             for (VillageFolkEntity m : Homes.loadedMembers(id, h)) {
                 if (m == f || !m.isAlive() || m.health().cold > 0 || m.health().caughtDay == day) continue;
                 if (caughtThisWeek(id, day) >= WEEKLY_MOST) return caught;
-                if (level.getRandom().nextInt(Math.max(1, oneIn)) != 0) continue;
+                if (level.getRandom().nextInt(Math.max(1, oneIn) * (Troubles.quarantined(id) ? 4 : 1)) != 0) continue;   // [mayorduty] a quarantine
                 catchCold(level, m, "from " + f.displayNameCap() + " at home", day);
                 caught++;
             }

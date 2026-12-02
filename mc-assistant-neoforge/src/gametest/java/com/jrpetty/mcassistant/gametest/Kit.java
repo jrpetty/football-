@@ -94,6 +94,7 @@ final class Kit {
         com.jrpetty.mcassistant.entity.Bedside.resetForTests();          // [tp46] nobody left lying on a floor
         com.jrpetty.mcassistant.entity.FirmTrades.offForTests(false);     // [supply]
         com.jrpetty.mcassistant.entity.TownWake.liveForTests(false);      // [long6] towns kept awake with nobody near: LongGameTests only
+        com.jrpetty.mcassistant.entity.MayorDuty.standDownForTests(true); com.jrpetty.mcassistant.entity.MayorDuty.resetForTests();   // [mayorduty] the job: MayorDutyGameTests only
     }
 
     /**
