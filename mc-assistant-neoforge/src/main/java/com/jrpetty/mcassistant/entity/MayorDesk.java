@@ -149,13 +149,23 @@ public final class MayorDesk implements PlayerLife.Page {
         return "The oath, at the board. The town's eyes are on you.";
     }
 
+    /** [organic] The seal struck by the smith of its recipe's makings out of the stores (gold, honeycomb for the wax, red dye,
+     *  string for the ribbon), all or none. */
+    private static boolean sealOfMakings(net.minecraft.server.level.ServerLevel level, Villages.Village v) {
+        net.minecraft.world.item.Item[] makings = { Items.GOLD_INGOT, Items.HONEYCOMB, Items.RED_DYE, Items.STRING };
+        for (net.minecraft.world.item.Item it : makings) if (Market.stock(level, v.id(), s -> s.is(it)) < 1) return false;
+        for (net.minecraft.world.item.Item it : makings) if (!TownWork.take(level, v, s -> s.is(it), 1)) return false;
+        Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(com.jrpetty.mcassistant.item.MayorItems.SEAL_OF_OFFICE.get()));
+        return true;
+    }
+
     /** The Seal of Office into the player's pack, marked with the town (it opens this desk). [organic] One the town's smith has
      *  made (of the stores' gold, wax and ribbon: TownWork.makeOrTake), never one out of nothing: with none to be had, the
      *  player is told so (the desk opens from the talk menu all the same) and asks for it again at the desk. */
     static void giveSeal(ServerPlayer p, UUID village) {
         Villages.Village v = Villages.get(village);
         if (v == null || !(p.level() instanceof net.minecraft.server.level.ServerLevel sl)
-                || !TownWork.makeOrTake(sl, v, com.jrpetty.mcassistant.item.MayorItems.SEAL_OF_OFFICE.get())) {
+                || !TownWork.makeOrTake(sl, v, com.jrpetty.mcassistant.item.MayorItems.SEAL_OF_OFFICE.get()) && !sealOfMakings(sl, v)) {
             p.displayClientMessage(net.minecraft.network.chat.Component.literal("The seal isn't made yet: the stores are short of its gold, wax or ribbon.")
                 .withStyle(net.minecraft.ChatFormatting.GRAY), false);
             return;
