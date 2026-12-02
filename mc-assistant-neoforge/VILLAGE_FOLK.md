@@ -10833,10 +10833,9 @@ special constable on patrol counts as the watch, wherever it walks.
 
 The watch meets things as they happen; it does not go looking for them every tick.
 
-* **A crime reported.** When a crime is reported, the victim (or the witness who saw it plainly) runs to the nearest
-  guard within seventy-odd blocks, calling for the watch ("Watch! Someone's been at my chest!", "Watch! My purse,
-  somebody's had my coins!"). It tells the guard what happened and where, and the guard runs back with it to the
-  scene and keeps it for the case. If the culprit is still in sight there with the goods on it, the guard chases it.
+* **A crime reported.** When a crime is reported, the victim (or the witness who saw it plainly) walks up to the
+  police with it: see *Walking up to the police*, below. A guard told runs back with it to the scene and keeps it for
+  the case. If the culprit is still in sight there with the goods on it, the guard chases it.
 * **A crime in progress.** A guard who sees a deed done, plainly enough to know who it was, gives chase. A folk who
   sees it plainly cries "Stop, thief!", and the nearest guard within thirty blocks gives chase.
 * **The chase.** The culprit runs for it through the streets, and the guard runs after it. A guard is a little faster
@@ -10873,6 +10872,41 @@ The watch meets things as they happen; it does not go looking for them every tic
   all."). With no gathering on, it stands at the bank's door at night when the vault holds a hundred coins or more, at
   the stores on market day, or on the square on a festival's or an election's day. On escort duty it sees a caravan
   leaving the town safe to the town's edge.
+
+### Walking up to the police
+
+When folk witness or suffer a crime, or find a body, they go and tell the police in person (Reporting), for the petty
+cases and the detective's alike (burglaries, pickpocketing, assaults, murders and the rest).
+
+* **Who reports.** The victim, if it knows; else the witness who saw it. A murder nobody saw is found by the grown folk
+  nearest the body who is up and about, and the case says so by name ("Murder at the well. Reported by Bree.") rather
+  than "a passer-by". The culprit never reports its own crime. Each folk reports a case once, never twice.
+* **Who it goes to.** The nearest of a free guard of the watch and a *player of the watch*: one sworn in as a special
+  constable or detective, or carrying the town's badge, online, in the same world and within 64 blocks. With neither
+  about, it walks to the front desk of the watch house. It sets off at a run, slows to a walk for the last few steps,
+  stops at talking distance and turns to face the one it tells. It walks every step (never put anywhere in a player's
+  sight).
+* **To a player.** The player hears it is coming ("Wren is coming to you with a report", over the hotbar, with a
+  chime). It says its piece (it may remark on the badge), in its speech bubble and in the player's chat, and waits.
+  Right-click it (the badge in hand is fine: a folk with a report is heard, not arrested) and the talk screen opens on
+  its report with three answers at the top: **Take the report** (the case opens on the crime board, the player becomes
+  its investigator unless another player has it, and its statement goes on the case: a witness's account is a found
+  clue), **Ask what they saw** (only what it saw with its own eyes: a finder says what it found and when, a victim who
+  only missed its things says so, a child says nothing it should have to), or **Send them to the watch house**.
+  Ignored for twenty seconds, or walked away from, it gives up with a word and goes to the desk instead. No commands.
+* **At the desk.** It stands at the counter and says it; the desk's guard writes it down (or, nobody on the desk, it
+  goes in the casebook); the pages turn. A guard told of a detective case nobody has yet takes it on.
+* **Children** run to a parent if one is near (else to the watch) and say only that something is wrong; the parent
+  tells the watch in its place.
+* **Asleep or still panicking**, it reports once it is up and calm: a sleeper the next morning. That waits in the
+  watch's books, so a restart keeps it; a report already under way (a walk) is dropped cleanly by a restart. The case
+  itself is on the books when it is reported, by the same timings as ever, whether or not anybody walks.
+* **The notes.** The case has it all: "Wren walked up to Hob of the watch and reported it", "...walked up to Steve,
+  special constable, and reported it", "Steve took the report from Wren and has the case", "Steve didn't take it; Wren
+  took it to the watch house instead", "Wren walked up to the desk at the watch house and reported it".
+* **For filming** (operators): `/village crime mystery report <kind> [player|guard|desk]` does a crime of that kind
+  among the folk near you, and its victim, witness or finder walks up to the nearest player (you, sworn or not), the
+  nearest guard, or the desk to report it. `/village crime mystery swear <player>` swears a player in first.
 
 ### Arrest, custody and the court
 

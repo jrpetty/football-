@@ -99,9 +99,12 @@ public class ReportingGameTests {
 
     /** A sworn special constable of the town, the badge in hand: a stand-in player who also counts as watching (Blink). */
     private static ServerPlayer constable(GameTestHelper helper, ServerLevel level, UUID village, BlockPos at) {
+        Kit.noLeftoverPlayers(level);                                   // the swearing finds the player by its name: only this one
         ServerPlayer p = BlinkGameTests.watcher(helper, level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
-        PlayerLaw.constableRecordForTests(village, p.getUUID()).putLong("sworn", Math.max(1, level.getDayTime() / 24000L));
-        PlayerLaw.constableRecordForTests(village, p.getUUID()).putString("name", p.getName().getString());
+        // Sworn as the operators' staging command swears one (for the camera): the town's record and a badge.
+        level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withPermission(4).withSuppressedOutput(),
+            "village crime mystery swear " + p.getName().getString());
+        helper.assertTrue(PlayerLaw.swornForTests(village, p.getUUID()), "the player is sworn in");
         ItemStack badge = Detective.badgeForTests(village, p.getName().getString());
         p.getInventory().setItem(p.getInventory().selected, badge);
         return p;
@@ -236,8 +239,8 @@ public class ReportingGameTests {
                 done[0] = true;
                 double d = victim.distanceTo(p);
                 helper.assertTrue(d <= 4.0, "it stopped at talking distance: " + String.format("%.1f", d));
-                helper.assertTrue(noted(id[0], true, victim.displayNameCap() + " walked up to " + p.getName().getString(), "reported it"),
-                    "the case has it: walked up to the player");
+                helper.assertTrue(noted(id[0], true, victim.displayNameCap() + " walked up to " + p.getName().getString() + ", special constable,", "reported it"),
+                    "the case has it: walked up to the player, a special constable");
                 helper.assertTrue(Reporting.contextForTests(victim, p).contains("reporting"), "the talk screen offers the answers");
                 String opened = Reporting.talkForTests(victim, p, null);
                 Kit.log("rp02 right-clicked: " + opened);
