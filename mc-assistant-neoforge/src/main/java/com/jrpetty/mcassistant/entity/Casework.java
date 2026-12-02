@@ -91,6 +91,7 @@ final class Casework {
         m.reported = true;
         m.reportedAt = level.getDayTime();
         m.watchNext = level.getGameTime() + pause(1200);
+        by = Reporting.mystery(level, v, m, by);                     // [reporting] a real folk walks up to the police with it
         for (Mystery.Clue c : m.clues) {
             if (c.holder == null || c.found) continue;
             Mystery.Sighting s = m.sighting(c.holder);

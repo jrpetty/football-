@@ -238,6 +238,10 @@ public final class TalkMenu {
     static final Entry HAGGLE = ask("haggle", Items.COPPER_INGOT, TalkTopic.HAGGLE, trade("STORE", "SHOP", "COOK"));
     static final Entry MEAL = ask("meal", Items.BREAD, TalkTopic.MEAL);
     static final Entry LESSON = say("lesson", Items.WRITTEN_BOOK, "What's my next lesson?");
+    // [reporting] A folk come to you (with the badge) to report a crime: take it, ask what it saw, or send it to the desk.
+    static final Entry RP_TAKE = say("rp_take", Items.WRITABLE_BOOK, "I'll take the report", flag("reporting"));
+    static final Entry RP_SAW = say("rp_saw", Items.ENDER_EYE, "What did you see, exactly?", c -> !c.known() || c.has("reporting") || c.has("reported"));
+    static final Entry RP_DESK = say("rp_desk", Items.LECTERN, "Take it to the watch house desk", flag("reporting"));
     static final Entry SEE_TO = ask("see_to", Items.GLISTERING_MELON_SLICE, TalkTopic.SEE_TO);   // [roles-a] the healer
     // [roles-b] The crafts' own: the tailor's orders, the brewer's potions, the enchanter's table, the beekeeper's honey.
     static final Entry TAILOR = ask("tailor_order", Items.WHITE_BANNER, TalkTopic.TAILOR, trade("TAILOR"));
@@ -457,6 +461,7 @@ public final class TalkMenu {
                 say("lawyer", Items.WRITTEN_BOOK, "I need a lawyer", flag("accusedme")),
                 WATCH,
                 say("report", Items.REDSTONE_TORCH, "I want to report a crime"),
+                RP_TAKE, RP_SAW, RP_DESK,                                // [reporting] a report brought to you
                 say("roster", Items.WRITABLE_BOOK, "Who's on the roster today?"),
                 say("swear", Items.IRON_HELMET, "Swear me in as a special constable"),
                 FINE,
@@ -584,6 +589,8 @@ public final class TalkMenu {
      */
     public static List<Entry> suggested(Context c) {
         List<Entry> out = new ArrayList<>(MAX_SUGGESTED);
+        if (c.known() && c.has("reporting")) { out.add(RP_TAKE); out.add(RP_SAW); out.add(RP_DESK); }   // [reporting] it waits on your answer
+        else if (c.known() && c.has("reported")) out.add(RP_SAW);
         if (c.errand()) out.add(DELIVER);
         if (c.following()) out.add(STAY);
         if (c.known() && c.has("leaving")) out.add(MIG_STAY);             // [trade-world] it means to leave: talk it round first

@@ -66,6 +66,13 @@ final class Incidents {
         boolean sawWell;
         double best = Double.MAX_VALUE;
         long unseen;
+        /** [reporting] A report's: who it goes to ("guard", "player", "desk", "parent"), the teller's part in the case
+         *  ("victim", "witness", "finder", "child", "parent"), what it said, a detective case or a petty one, the desk's spot,
+         *  and when it was first wanted (a sleeper's or a panicking witness's, kept till it could go), or -1. */
+        String target = "", role = "", said = "";
+        boolean mystery;
+        @Nullable BlockPos desk;
+        long queued = -1;
 
         Task(Kind kind, UUID village, long since) {
             this.kind = kind;
@@ -153,6 +160,7 @@ final class Incidents {
             // Anything gone on far too long (its folk unloaded, a path that never came right) is let go.
             if (gt - t.since > (t.kind == Kind.HIDE ? 24000L * 3 : 2400L) || gt < t.since) TASKS.remove(e.getKey(), t);
         }
+        Reporting.round(level, v);                                   // [reporting] those who could not go then, now up and calm
     }
 
     /** The town's emergency just now (FIRE, FLOOD), or null. */
@@ -181,7 +189,7 @@ final class Incidents {
         if (f.isSleeping() && t.kind != Kind.HIDE) f.stopSleeping();
         long gt = level.getGameTime();
         return switch (t.kind) {
-            case REPORT -> report(level, v, f, t, gt);
+            case REPORT -> Reporting.step(level, v, f, t, gt);
             case RESPOND -> respond(level, v, f, t, gt);
             case CHASE -> chase(level, v, f, t, gt);
             case FLEE -> flee(level, v, f, t, gt);
@@ -202,86 +210,13 @@ final class Incidents {
     // ------------------------------------------------------------------ a crime seen: run for the watch
 
     /**
-     * A case reported (Crime.report): the victim (or the witness who told) runs to the nearest guard with it, crying for
-     * the watch, and the guard runs to the scene. A case the watch has in hand already (a chase) is not run for.
+     * A case reported (Crime.report): the victim (or the witness who told) walks up to the police with it, a guard, a
+     * player of the watch or the desk at the watch house (Reporting), and a guard told runs to the scene. A case the watch
+     * has in hand already (a chase) is not run for.
      */
     static void reported(ServerLevel level, Villages.Village v, Crime.Case c, String by) {
         if (QUIET.remove(c.id) || !Police.active()) return;
-        VillageFolkEntity reporter = c.victim == null ? null : Civics.find(level, c.victim);
-        if (reporter == null || !fitToRun(reporter) || reporter.getUUID().equals(c.culprit)) {
-            reporter = null;
-            for (Crime.Witness w : c.witnesses) {
-                if (w.player || !w.name.equals(by)) continue;
-                VillageFolkEntity o = Civics.find(level, w.id);
-                if (o != null && fitToRun(o)) reporter = o;
-                break;
-            }
-        }
-        if (reporter == null || reporter.stationTask() == AssistantEntity.StationTask.GUARD) return;
-        VillageFolkEntity g = WatchHouse.nearestGuard(level, v, reporter.blockPosition(), CALL * 1.5, null);
-        if (g == null) return;
-        long gt = level.getGameTime();
-        Task t = new Task(Kind.REPORT, v.id(), gt);
-        t.other = g.getUUID();
-        t.caseId = c.id;
-        t.to = c.where;
-        put(reporter, t);
-        reporter.setSprinting(true);
-        boolean victim = reporter.getUUID().equals(c.victim);
-        FolkTalk.speak(reporter, victim ? switch (c.kind) {
-            case BURGLARY -> FolkTalk.pick(reporter.getRandom(), "Watch! Someone's been at my chest!", "Watch! Watch! I've been robbed!");
-            case PICKPOCKET -> FolkTalk.pick(reporter.getRandom(), "Watch! My purse — somebody's had my coins!", "Thief! Watch!");
-            case VANDALISM -> "Watch! Somebody's broken " + (c.brokeWhat.isEmpty() ? "it" : c.brokeWhat) + "!";
-            case POACHING -> "Watch! A beast's been taken from the pen!";
-            case FORGERY -> "Watch! There's a bad coin in the takings!";
-            default -> "Watch! The stores have been robbed!";
-        } : FolkTalk.pick(reporter.getRandom(), "Watch! I saw it — come quick!", "Watch! Over here! I saw who did it!"));
-    }
-
-    private static boolean fitToRun(VillageFolkEntity f) {
-        return f.isAlive() && !f.isSleeping() && !f.isBaby() && !f.isHired() && TASKS.get(f.getUUID()) == null
-            && WatchHouse.custodyOf(f.getUUID()) == null && f.trip() == null;
-    }
-
-    private static String report(ServerLevel level, Villages.Village v, VillageFolkEntity f, Task t, long gt) {
-        Crime.Case c = Crime.get(t.caseId);
-        VillageFolkEntity g = t.other == null ? null : Civics.find(level, t.other);
-        if (c == null) {
-            end(f);
-            return null;
-        }
-        if (t.stage == 0) {
-            if (g == null || gt - t.since > 600) {
-                end(f);
-                if (g != null) respondTo(level, v, g, c, f);
-                return null;
-            }
-            double d = f.distanceTo(g);
-            if (d > 3.0) {
-                walk(f, g.blockPosition(), 1.15D);
-                if (d < 12 && TASKS.get(g.getUUID()) == null) {
-                    g.getNavigation().stop();
-                    g.getLookControl().setLookAt(f, 30.0F, 30.0F);
-                }
-                return "running to the watch";
-            }
-            f.getNavigation().stop();
-            f.setSprinting(false);
-            f.getLookControl().setLookAt(g, 30.0F, 30.0F);
-            FolkTalk.speak(f, Mischief.capital(c.what()) + ", at " + c.place + (c.day == level.getDayTime() / 24000L ? "" : " — on day " + c.day) + "!");
-            respondTo(level, v, g, c, f);
-            c.note(level.getDayTime() / 24000L, f.displayNameCap() + " ran to " + g.displayNameCap() + " of the watch with it.");
-            Crime.changed();
-            t.stage = 1;
-            t.step = gt;
-            return "telling the watch what happened";
-        }
-        if (gt - t.step > 300 || Mischief.near(f, c.where, 3.0)) {
-            end(f);
-            return null;
-        }
-        walk(f, c.where, 0.9D);
-        return "showing the watch where it happened";
+        Reporting.crime(level, v, c, by);
     }
 
     /** The guard runs to the scene of a reported case. */

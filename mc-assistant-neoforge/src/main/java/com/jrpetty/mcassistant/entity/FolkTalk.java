@@ -69,6 +69,14 @@ public final class FolkTalk {
         long day = f.level().getDayTime() / 24000L;
         Persona.Opinion op = me.opinionOf(p.getUUID(), p.getName().getString());
         // [player15] "Show me my life in town", "I'd like to start a business", the jobs board, my shop: the page opens.
+        // [reporting] A folk come to this player with a report: its report, and the player's answer to it.
+        if (p instanceof net.minecraft.server.level.ServerPlayer rp) {
+            String report = Reporting.talk(f, rp, topic, text);
+            if (report != null) {
+                f.startTalking(p);
+                return report;
+            }
+        }
         if (topic == TalkTopic.SAY && p instanceof net.minecraft.server.level.ServerPlayer sp) {
             String life = PlayerLife.heard(f, sp, text);
             if (life != null) return life;
@@ -396,6 +404,7 @@ public final class FolkTalk {
         if (!f.isBaby() && !Clubs.clubsOf(f).isEmpty()) sb.append(" club");   // [featlife] it is in a club you could join
         sb.append(Justice.contextFlags(f, p));                                // [wpe] hurtme, wantedme, accusedme, jailedme
         sb.append(Detective.contextFlags(f, p));                              // [detective] case, evidence, accusedby, police
+        sb.append(Reporting.contextFlags(f, p));                              // [reporting] reporting (to you), reported
         return sb.toString();
     }
 

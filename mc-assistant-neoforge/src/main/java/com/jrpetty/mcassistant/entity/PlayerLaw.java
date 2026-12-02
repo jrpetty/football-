@@ -825,6 +825,7 @@ public final class PlayerLaw {
         if (!Police.active()) return;
         ItemStack held = e.getItemStack();
         if (!held.is(PoliceItems.CONSTABLE_BADGE.get())) return;
+        if (Reporting.reportingTo(f, p)) return;                               // [reporting] come to you with a report: it is heard, not arrested
         e.setCanceled(true);
         e.setCancellationResult(InteractionResult.SUCCESS);
         com.jrpetty.mcassistant.Guard.run("a constable's arrest", () -> {
