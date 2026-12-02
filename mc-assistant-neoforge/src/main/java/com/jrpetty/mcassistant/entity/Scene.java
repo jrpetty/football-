@@ -61,12 +61,19 @@ final class Scene {
     /** Set a block for the crime or its scene, writing down first what stood there (once: the first is the original). */
     static void set(ServerLevel level, Mystery m, BlockPos p, BlockState st, int flags) {
         // A path or a tilled field under it turns to dirt under anything solid: written down first, to come back after.
+        // It is set without telling the path (a path under anything solid turns to dirt); written down all the same.
         BlockState under = level.getBlockState(p.below());
-        if (under.getBlock() instanceof net.minecraft.world.level.block.DirtPathBlock || under.getBlock() instanceof net.minecraft.world.level.block.FarmBlock) {
+        if (soft(under)) {
             if (!m.was.containsKey(p.below().asLong())) note(m, p.below(), under, Blocks.DIRT.defaultBlockState());
+            flags |= 16;
         }
         note(m, p, level.getBlockState(p), st);
         level.setBlock(p, st, flags);
+    }
+
+    /** A path or a tilled field: it turns to dirt under anything solid set on it with the usual neighbour updates. */
+    static boolean soft(BlockState s) {
+        return s.getBlock() instanceof net.minecraft.world.level.block.DirtPathBlock || s.getBlock() instanceof net.minecraft.world.level.block.FarmBlock;
     }
 
     /** Write a change down without making it (the deed makes it its own way: a window smashed, a door forced). */
@@ -329,7 +336,7 @@ final class Scene {
             if (s.getBlock() instanceof CrimeTapeBlock) level.setBlock(p, s.updateShape(Direction.NORTH, level.getBlockState(p.north()), level, p, p.north())
                 .updateShape(Direction.SOUTH, level.getBlockState(p.south()), level, p, p.south())
                 .updateShape(Direction.EAST, level.getBlockState(p.east()), level, p, p.east())
-                .updateShape(Direction.WEST, level.getBlockState(p.west()), level, p, p.west()), 2);
+                .updateShape(Direction.WEST, level.getBlockState(p.west()), level, p, p.west()), soft(level.getBlockState(p.below())) ? 2 | 16 : 2);
         }
     }
 
