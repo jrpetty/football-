@@ -25,7 +25,7 @@ class OrganicSourceTest {
 
     static final Pattern SINK = Pattern.compile("(insertItem|insertGiven|intoStores|intoStoresForTests|TownWork\\.give|Crafts\\.store|\\bstore"
         + "|\\bgive|getInventory\\(\\)\\.add|spawnAtLocation|setItemSlot|setItemInHand|putInto|Stacking\\.insert|TownLod\\.store|giveBack)"
-        + "\\(\\s*(?:[^(),]*,\\s*)*(?:WatchKit\\.mark\\()?new ItemStack\\(");
+        + "\\(\\s*(?:[^(),]*,\\s*)*(?:WatchKit\\.mark\\()?new (?:net\\.minecraft\\.world\\.item\\.)?ItemStack\\(");
     static final Pattern EXEMPT = Pattern.compile("(Stage\\.java|Commands\\.java|/Showcase\\.java|/Gallery\\.java|/client/)");
     static final Set<String> REASONS = Set.of("CRAFT_FROM_INPUTS", "HARVEST", "DROP", "RETURN", "STARTING_GEAR", "BOUGHT", "VISITOR",
         "OPERATOR", "TEST", "CREATIVE", "COIN", "MOB");

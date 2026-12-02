@@ -149,8 +149,17 @@ public final class MayorDesk implements PlayerLife.Page {
         return "The oath, at the board. The town's eyes are on you.";
     }
 
-    /** The Seal of Office into the player's pack, marked with the town (it opens this desk). */
+    /** The Seal of Office into the player's pack, marked with the town (it opens this desk). [organic] One the town's smith has
+     *  made (of the stores' gold, wax and ribbon: TownWork.makeOrTake), never one out of nothing: with none to be had, the
+     *  player is told so (the desk opens from the talk menu all the same) and asks for it again at the desk. */
     static void giveSeal(ServerPlayer p, UUID village) {
+        Villages.Village v = Villages.get(village);
+        if (v == null || !(p.level() instanceof net.minecraft.server.level.ServerLevel sl)
+                || !TownWork.makeOrTake(sl, v, com.jrpetty.mcassistant.item.MayorItems.SEAL_OF_OFFICE.get())) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal("The seal isn't made yet: the stores are short of its gold, wax or ribbon.")
+                .withStyle(net.minecraft.ChatFormatting.GRAY), false);
+            return;
+        }
         ItemStack seal = new ItemStack(com.jrpetty.mcassistant.item.MayorItems.SEAL_OF_OFFICE.get());
         CompoundTag t = new CompoundTag();
         t.putString("mca_seal_town", village.toString());

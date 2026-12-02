@@ -463,6 +463,18 @@ public final class CampaignTrail implements PlayerLife.Page {
     public static final int POSTERS = 6;
 
     /** A campaign poster set down by a candidate: a sign in its colour and a banner, the folk passing leaning a little. */
+    /** [organic] One plain banner out of the player's own pack, if it has one. */
+    private static boolean takeBanner(ServerPlayer p) {
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+            ItemStack st = p.getInventory().getItem(i);
+            if (st.is(net.minecraft.tags.ItemTags.BANNERS) && st.isComponentsPatchEmpty()) {
+                st.shrink(1);
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static String placePoster(ServerLevel level, ServerPlayer p, BlockPos clicked, Direction face) {
         Villages.Village v = Villages.nearest(level, clicked, Villages.VILLAGE_RANGE);
         if (v == null) return "!A poster wants a town to be read in.";
@@ -499,7 +511,9 @@ public final class CampaignTrail implements PlayerLife.Page {
         }
         String saved = me + "@" + Polls.key(at);
         BlockPos bannerAt = at.relative(toward.getClockWise());
-        if (level.getBlockState(bannerAt).isAir() && !level.getBlockState(bannerAt.below()).isAir() && level.getBlockState(bannerAt.above()).isAir()) {
+        // [organic] The banner beside it only if the player carries one to set down (a poster is a sign's worth: its recipe's sign).
+        if (level.getBlockState(bannerAt).isAir() && !level.getBlockState(bannerAt.below()).isAir() && level.getBlockState(bannerAt.above()).isAir()
+                && (p.getAbilities().instabuild || takeBanner(p))) {
             level.setBlock(bannerAt, BannerBlock.byColor(colour).defaultBlockState().setValue(BannerBlock.ROTATION, RotationSegment.convertToSegment(toward)), Block.UPDATE_ALL);
             saved += "@" + Polls.key(bannerAt);
         }

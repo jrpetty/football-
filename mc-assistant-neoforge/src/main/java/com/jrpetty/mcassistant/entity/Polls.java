@@ -133,6 +133,7 @@ public final class Polls {
         BlockPos spot = boxSpot(level, v);
         if (spot == null) return null;
         Direction face = BOX_FACE.getOrDefault(id, queueDirection(level, v));   // the side boxSpot found room for the queue on
+        if (!TownWork.makeOrTake(level, v, McAssistantMod.BALLOT_BOX_ITEM.get())) return null;   // [organic] a box the stores have or make
         level.setBlock(spot, McAssistantMod.BALLOT_BOX.get().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, face), Block.UPDATE_ALL);
         Ledger.note(id, "polls.box", spot.getX() + "," + spot.getY() + "," + spot.getZ());
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, spot.getX() + 0.5, spot.getY() + 1.0, spot.getZ() + 0.5, 8, 0.3, 0.3, 0.3, 0.0);
@@ -327,6 +328,9 @@ public final class Polls {
             if (toBoard.getAxis() == Direction.Axis.Y) toBoard = Direction.NORTH;
             BlockPos bannerAt = outdoors(level, signAt.relative(toBoard.getClockWise()), signAt.getY());
             if (bannerAt == null || Math.abs(bannerAt.getY() - signAt.getY()) > 1) continue;
+            if (!Crafts.sign(level, v)) break;                                   // [organic] the stores' sign (made of their planks), or no poster
+            boolean banner = TownWork.take(level, v, st -> st.is(BannerBlock.byColor(colour).asItem()) && st.isComponentsPatchEmpty(), 1)
+                || TownWork.take(level, v, st -> st.is(net.minecraft.world.item.Items.WHITE_BANNER) && st.isComponentsPatchEmpty(), 1);
             level.setBlock(signAt, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(toBoard)), Block.UPDATE_ALL);
             if (level.getBlockEntity(signAt) instanceof SignBlockEntity s) {
                 String office = Government.title(id);
@@ -341,10 +345,12 @@ public final class Polls {
                 s.setText(text, false);
                 s.setWaxed(true);
             }
-            level.setBlock(bannerAt, BannerBlock.byColor(colour).defaultBlockState()
-                .setValue(net.minecraft.world.level.block.BannerBlock.ROTATION, RotationSegment.convertToSegment(toBoard)), Block.UPDATE_ALL);
+            if (banner) {                                                        // [organic] only a banner the stores had
+                level.setBlock(bannerAt, BannerBlock.byColor(colour).defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.BannerBlock.ROTATION, RotationSegment.convertToSegment(toBoard)), Block.UPDATE_ALL);
+            }
             level.playSound(null, signAt, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.7F, 1.0F);
-            saved.add(k.id() + "@" + key(signAt) + "@" + key(bannerAt));
+            saved.add(k.id() + "@" + key(signAt) + (banner ? "@" + key(bannerAt) : ""));
             placed++;
         }
         savePosters(id, saved);
@@ -411,6 +417,7 @@ public final class Polls {
                     level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, st), p.getX() + 0.5, p.getY() + 0.8, p.getZ() + 0.5, 18, 0.25, 0.4, 0.25, 0.05);
                     level.playSound(null, p, i == 1 ? SoundEvents.WOOD_BREAK : SoundEvents.WOOL_BREAK, SoundSource.BLOCKS, 0.8F, 1.0F);
                     level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    TownWork.give(level, v, new net.minecraft.world.item.ItemStack(st.getBlock().asItem()));   // [organic] taken down into the stores
                 }
             }
             down++;
@@ -441,6 +448,7 @@ public final class Polls {
             if (at == null || Math.abs(at.getY() - board.getY()) > 6 || nearPoster(saved, at)) continue;
             Direction toBoard = Direction.getNearest(board.getX() - at.getX(), 0, board.getZ() - at.getZ());
             if (toBoard.getAxis() == Direction.Axis.Y) toBoard = Direction.NORTH;
+            if (!Crafts.sign(level, v)) break;                                   // [organic] the stores' sign, or no notice
             level.setBlock(at, Blocks.SPRUCE_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(toBoard)), Block.UPDATE_ALL);
             if (level.getBlockEntity(at) instanceof SignBlockEntity s) {
                 SignText text = new SignText();
