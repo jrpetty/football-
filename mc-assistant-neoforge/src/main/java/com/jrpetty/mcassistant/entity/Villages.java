@@ -171,6 +171,7 @@ public final class Villages {
         while (d.size() > 12) d.pollLast();
         com.jrpetty.mcassistant.village.Chronicle.record(villageId, day, text);
         Identity.heard(villageId, day, text);                      // [identity] what happened to it, toward its traits and its ethos
+        TownMind.heard(villageId, day, text);                      // [mayormind] the hall's doings, for the leader's style
     }
 
     // ------------------------------ a village's name --------------------------

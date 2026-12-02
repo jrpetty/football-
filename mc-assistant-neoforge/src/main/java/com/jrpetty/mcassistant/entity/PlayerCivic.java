@@ -97,7 +97,7 @@ public final class PlayerCivic {
                 "run for leader", "run for election", "run for office", "put my name forward", "i'll stand", "ill stand", "stand as candidate",
                 "be a candidate", "i want to lead", "i'd like to lead", "id like to lead")) return Hustings.stand(f, p);
         if (has(t, "i promise", "i pledge", "my promise is", "i'll promise", "ill promise")) return Hustings.promise(f, p, t);
-        if (has(t, "vote for me", "your vote", "support me", "back me", "my campaign")) return Hustings.canvass(f, p);
+        if (has(t, "vote for me", "your vote", "support me", "back me", "my campaign")) return TownMind.canvass(f, p, Hustings.canvass(f, p));   // [mayormind] and what the town asks
         if (has(t, "make a speech", "give a speech", "my speech", "a speech") && f.level() instanceof ServerLevel level) {
             return "You make a speech, then: " + Hustings.speech(level, p);
         }

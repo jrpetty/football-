@@ -1547,6 +1547,7 @@ public class VillageFolkEntity extends AssistantEntity {
         m = Pastimes.mood(this, day, m, why);           // [leisure] a night under a quilt, a game won, a kite, a kickabout, the lanterns
         m = Perks.mood(this, day, m, why);              // [perks] Vespers, Remembrance, the almshouse, the Cathedral, its quirks
         m = Stagecraft.mood(this, day, m, why);         // [culture-wonders] a night at the play, played on the stage, the town's wonder
+        m = IndustryWages.mood(this, day, m, why);      // [mayormind] its trade's pay: well paid or poorly, a rise or a cut, a strike
         why.sort((a, b) -> Integer.compare((Integer) b[1], (Integer) a[1]));
         java.util.List<String> keys = new java.util.ArrayList<>();
         for (Object[] w : why) keys.add((String) w[0]);
@@ -1708,7 +1709,8 @@ public class VillageFolkEntity extends AssistantEntity {
             + FieldTools.workPercent(this)                                                      // [fields] its seed satchel
             + Keepsakes.spectaclesPercent(this)                                                 // [individual] spectacles on old eyes
             + Ethos.workPercent(ownerId(), stationTask())                                       // [identity] a practical town; Golden Fields, Seafarers
-            + Perks.workPercent(this);                                                          // [perks] its quirks
+            + Perks.workPercent(this)                                                           // [perks] its quirks
+            + IndustryWages.workPercent(this);                                                  // [mayormind] its trade's pay; a strike
     }
 
     /** A good mood makes for quick hands, a black one for slow ones. */

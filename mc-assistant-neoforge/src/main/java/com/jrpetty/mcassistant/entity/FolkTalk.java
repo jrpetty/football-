@@ -120,6 +120,8 @@ public final class FolkTalk {
             return bye(f, p);
         }
         f.startTalking(p);
+        String manners = Manners.heard(f, p, topic, text, typed);       // [mayormind] a kind word or a nasty one, felt, seen and counted
+        if (manners != null) return manner(f, manners);
         // [featfolk] The courting buttons, the proposal, a baby, its name: said in words (PlayerFamily).
         String family = typed || topic == TalkTopic.SAY ? PlayerFamily.talk(f, p, text) : null;
         if (family != null) return manner(f, family);
@@ -892,6 +894,7 @@ public final class FolkTalk {
             case "homecooking", "delicacy", "townfeast", "ownfeast", "blessed" -> TownWays.moodWords(f, why);   // [culture2]
             case "quilt", "warmquilt", "draughts", "kite", "kickabout", "lanterns" -> Pastimes.moodWords(f, why);   // [leisure]
             case "play", "portrayed", "portrayedsore", "wonder", "wonderbuilt", "wonderopened", "minster" -> Stagecraft.words(f, why);   // [culture-wonders]
+            case "wellpaid", "underpaid", "wagerise", "wagecut", "strike" -> IndustryWages.moodWords(f, why);   // [mayormind]
             default -> "";
         };
     }

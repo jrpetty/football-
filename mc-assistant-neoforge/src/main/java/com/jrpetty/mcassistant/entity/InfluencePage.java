@@ -50,6 +50,7 @@ public final class InfluencePage implements PlayerLife.Page {
                 page.row(part.source().stack(), part.source().label, capital(part.detail()) + ".", Integer.toString(part.points()));
             }
         }
+        Manners.influenceSection(level, id, me, page);                      // [mayormind] friends and manners, with the latest reasons
         page.heading("What it opens");
         for (String[] u : Influence.unlocks(id, iv.total())) {
             boolean open = "1".equals(u[2]);

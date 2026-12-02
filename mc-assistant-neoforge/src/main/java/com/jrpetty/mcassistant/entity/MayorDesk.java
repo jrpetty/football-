@@ -561,6 +561,7 @@ public final class MayorDesk implements PlayerLife.Page {
         }
         VillageFolkEntity s = PlayerLeader.steward(id);
         page.row(new ItemStack(Items.PLAYER_HEAD), "Steward: " + (s == null ? "none yet" : s.displayNameCap()), "Speaks for you at the gatherings, runs the day when you're away.", "");
+        TownMindPage.deskSummary(level, p, v, page);                        // [mayormind] the town's mind, your style, wages by trade
         page.heading("Your promises");
         List<Pledges.Promise> list = PlayerLeader.promises(id);
         if (list.isEmpty()) page.text("None made. The town judges you on your record all the same.", 4);

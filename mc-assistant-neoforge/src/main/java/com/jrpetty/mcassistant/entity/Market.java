@@ -886,6 +886,7 @@ public final class Market {
                 if (civic <= 0 || Businesses.employer(id, f) == null) continue;
                 w = civic;                                                // the town's part, paid with the town's own hands below
             }
+            if (own < 0) w = IndustryWages.payFor(id, f, w);              // [mayormind] the leader's pay for its trade
             hands.add(f);
             wages.add(w);
             bill += w;
