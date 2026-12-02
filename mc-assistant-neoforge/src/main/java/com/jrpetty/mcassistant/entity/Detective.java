@@ -352,9 +352,12 @@ public final class Detective extends SavedData {
     // ------------------------------------------------------------------ the operators' stage
 
     /**
-     * Operators only, for the camera (never a player's way in): {@code /village crime mystery <kind> [now] [profile]}. The
-     * least honest grown folk near the operator plans the crime and goes to do it (or, with "now", does it where it
-     * stands), on a fitting victim; the evidence profile may be named (single, medium, obvious, subtle).
+     * Operators only, for the camera (never a player's way in): {@code /village crime mystery <kind> [now] [profile] [seed]}.
+     * The least honest grown folk near the operator plans the crime and goes to do it (or, with "now", does it at once
+     * on the folk nearest the operator, and to the chest, barrel, window, lamp or fence nearest the operator), on a
+     * fitting victim; the evidence profile may be named (single, medium, obvious, subtle) and the planner's luck fixed by
+     * a seed, for the same scene take after take. {@code /village crime mystery clear} closes the scenes near the operator
+     * and puts everything back.
      */
     public static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> stageCommand() {
         com.mojang.brigadier.suggestion.SuggestionProvider<net.minecraft.commands.CommandSourceStack> kinds = (ctx, b) -> {
@@ -429,9 +432,23 @@ public final class Detective extends SavedData {
             if (culprit == null || Mischief.honesty(f) < Mischief.honesty(culprit)) culprit = f;
         }
         if (culprit == null) { src.sendFailure(Component.literal("Nobody near enough could be tempted.")); return 0; }
+        // [crimescene] With "now", for the camera: the victim is whoever stands nearest the operator, and the thing broken
+        // into or smashed is the one nearest the operator, so the scene is where the camera is.
+        net.minecraft.world.phys.Vec3 here = now ? src.getPosition() : culprit.position();
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (!(a instanceof VillageFolkEntity f) || f == culprit || f.isBaby() || !f.isAlive()) continue;
-            if (victim == null || f.distanceToSqr(culprit) < victim.distanceToSqr(culprit)) victim = f;
+            if (victim == null || f.distanceToSqr(here) < victim.distanceToSqr(here)) victim = f;
+        }
+        net.minecraft.core.BlockPos target = null;
+        if (now && (kind == Mystery.Kind.BURGLARY || kind == Mystery.Kind.SHOPLIFTING || kind == Mystery.Kind.VANDALISM)) {
+            double bd = Double.MAX_VALUE;
+            for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(at.offset(-6, -3, -6), at.offset(6, 4, 6))) {
+                boolean fits = kind == Mystery.Kind.VANDALISM ? Mischief.breakable(level.getBlockState(q))
+                    : level.getBlockEntity(q) instanceof net.minecraft.world.Container && !(level.getBlockEntity(q) instanceof net.minecraft.world.level.block.entity.HopperBlockEntity);
+                if (!fits) continue;
+                double d = q.distSqr(at);
+                if (d < bd) { bd = d; target = q.immutable(); }
+            }
         }
         if (!profile.isEmpty()) {
             try { Breadcrumbs.PROFILE_FOR_TESTS = com.jrpetty.mcassistant.detective.EvidencePlan.Profile.valueOf(profile.toUpperCase(java.util.Locale.ROOT)); }
@@ -441,7 +458,7 @@ public final class Detective extends SavedData {
         if (seed != null) Breadcrumbs.SEED_FOR_TESTS = seed;
         try {
             if (now) {
-                Mystery m = Misdeeds.commitNow(level, culprit, kind, kind == Mystery.Kind.SHOPLIFTING || kind == Mystery.Kind.VANDALISM ? null : victim, null);
+                Mystery m = Misdeeds.commitNow(level, culprit, kind, kind == Mystery.Kind.SHOPLIFTING || kind == Mystery.Kind.VANDALISM ? null : victim, target);
                 said = m == null ? "It couldn't be done here." : "DETECTIVE case " + m.id + ": " + m.title() + " (" + m.profile + ", " + m.clues.size()
                     + " clues) by " + m.culpritName() + " at " + m.where.toShortString() + ".";
             } else {
