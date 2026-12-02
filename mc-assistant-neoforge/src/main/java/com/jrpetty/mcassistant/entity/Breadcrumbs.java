@@ -284,6 +284,13 @@ public final class Breadcrumbs {
         };
     }
 
+    /** [crimescene] A dropped thing's name for its bag: its words up to the first comma or stop ("A stub of miner's candle"). */
+    static String droppedName(String text) {
+        int i = text.length();
+        for (char ch : new char[]{ ',', '.' }) { int k = text.indexOf(ch); if (k > 0 && k < i) i = k; }
+        return text.substring(0, i).trim();
+    }
+
     /** [crimescene] What a trade drops in a hurry, in words. */
     static String droppedOf(String trade) {
         return switch (trade) {
@@ -594,9 +601,10 @@ public final class Breadcrumbs {
             case "lock" -> "Splinters of a forced lock";
             case "hair" -> "A few hairs";
             case "weapon" -> cap(m.secret.replace("the ", ""));
-            case "goods" -> cap(m.goods);
+            case "goods" -> c.kind.equals("tool") ? droppedName(c.text) : cap(m.goods);
             default -> "Evidence";
         };
+        if (what.isBlank()) what = "Evidence";
         String when = Detective.when(level.getDayTime());
         ItemStack bag = EvidenceBagItem.sealed(DetectiveItems.EVIDENCE_BAG.get(), m.id, c.n, c.evidence, what, where, p.getName().getString(), when);
         EvidenceBagItem.suggests(bag, suggests(c));
