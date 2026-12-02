@@ -357,9 +357,9 @@ public final class MayorDesk implements PlayerLife.Page {
 
     /** Is this day a holiday the leader declared (RestDay)? */
     public static boolean holiday(@Nullable UUID village, long day) {
-        if (village == null || PlayerLeader.leaderId(village) == null) return false;
+        if (village == null) return false;
         String s = Ledger.note(village, "civic.holiday");
-        return s != null && s.equals(Long.toString(day));
+        return s != null && !s.isEmpty() && s.equals(Long.toString(day)) && PlayerLeader.leaderId(village) != null;
     }
 
     /** Two coins from the treasury for each of the watch. */
