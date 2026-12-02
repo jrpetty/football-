@@ -2878,7 +2878,8 @@ public final class Villages {
             for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
                 BlockPos p = c.relative(d);
                 if (level.getBlockState(p).isAir() && level.getBlockState(p.above()).isAir()
-                        && level.getBlockState(p.below()).isFaceSturdy(level, p.below(), net.minecraft.core.Direction.UP)) {
+                        && level.getBlockState(p.below()).isFaceSturdy(level, p.below(), net.minecraft.core.Direction.UP)
+                        && CivicSites.chestSpotOk(level, p)) {                       // [convert] never in a doorway or on a path
                     spot = p;
                     break;
                 }
@@ -2888,6 +2889,11 @@ public final class Villages {
         if (spot == null) {
             BlockPos house = builtAt(villageId, "storage");
             spot = Trades.floorSpot(level, house != null ? house : v.centre(), 6);
+            if (spot != null && !CivicSites.chestSpotOk(level, spot)) spot = null;
+            if (spot == null && house == null) {                               // [convert] by the heart, on a good plot
+                CivicSites.Plot p = CivicSites.storesPlot(level, v);
+                if (p != null && p.ready()) spot = p.origin();
+            }
         }
         if (spot == null || !inStoreArea(villageId, spot)) return null;
         // Knocked together and set down by a hand from the village (TownJobs). (Unpaid hands
@@ -3202,6 +3208,7 @@ public final class Villages {
             boolean offWalk = false;                                    // [city9] a lot passed over for its street (CityPlan)
             SiteWhy.begin();                                            // [econ32b] why each lot is passed over
             int enough = project.equals("lighthouse") ? 24 : 6;         // [econ32b] the lighthouse looks further for the water's edge
+            boolean takenOver = CivicSites.takenOver(villageId);        // [convert]
             for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : places) {
                 if (valid >= enough) break;
                 SiteWhy.lot(half[0] <= lot.halfAcross() && half[1] <= lot.halfDeep());   // [econ32d] the big enough lots' reasons too
@@ -3249,6 +3256,8 @@ public final class Villages {
                     : groundFor(level, x, z, hx, hz, true, walked ? Integer.MIN_VALUE : heartGround, laps,
                     great || homesClimb(villageId, project) ? 4 : 2, whyNot(villageId));
                 if (ground == null) { SiteWhy.count("ground (wet, cliff, height, built)"); continue; }
+                // [convert] In a village taken over from the villagers: never on their houses, paths or fields, nor against them.
+                if (takenOver && CivicSites.lotOnTheirGround(level, x, z, hx + 1, hz + 1) != null) { SiteWhy.count("the villagers' houses or fields"); continue; }
                 if (Floods.lowGround(villageId, ground)) { SiteWhy.count("flood ground"); continue; }     // [disasters] not on the low ground the river came over
                 if (PlayerGap.crowds(level, villageId, ground, hx, hz)) { SiteWhy.count("a player's building"); continue; }   // [join21] never on or against a player's building
                 // [districts] A park's lawn at the middle height of its lot, cut and filled to it (ParkGround).

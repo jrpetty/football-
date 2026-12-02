@@ -108,6 +108,11 @@ public final class CivicSites {
         }
     }
 
+    /** What the world paves a village's streets with besides worn earth (a desert village's smooth sandstone). */
+    public static boolean paving(BlockState s) {
+        return s.is(Blocks.SMOOTH_SANDSTONE) || s.is(Blocks.SMOOTH_RED_SANDSTONE);
+    }
+
     /** To the right as you face this way (the board's columns run so: VillageBoardBlock.right). */
     static Direction right(Direction facing) {
         return facing.getCounterClockWise();
@@ -242,7 +247,7 @@ public final class CivicSites {
                 boolean inLine = (x >= x0 && x <= x1) || (z >= z0 && z <= z1);
                 if (g.doorBetween(c, level - 1, level + 3) && (ring <= 2 || (inLine && ring <= 4))) r.doorNear++;
                 if (ring > 2) continue;
-                if (ring == 1 && (g.builtBetween(c, lo, hi + 3) || (g.house[c] && kind != CivicPlot.PATH))) r.builtNear++;
+                if (ring == 1 && (g.builtBetween(c, lo, hi + Math.max(3, piece.tall)) || (g.house[c] && kind != CivicPlot.PATH))) r.builtNear++;
                 if (kind == CivicPlot.FARM) r.farmNear++;
                 if (kind == CivicPlot.WET) r.wetNear++;
                 if (kind != CivicPlot.VOID && kind != CivicPlot.WET) r.cliff = Math.max(r.cliff, level - g.top[c]);
@@ -347,6 +352,10 @@ public final class CivicSites {
                 if (s.isAir()) continue;
                 if (Terraform.wet(s)) { top[c] = y; kind[c] = CivicPlot.WET; return; }
                 if (s.is(Blocks.DIRT_PATH)) { top[c] = y; kind[c] = CivicPlot.PATH; return; }
+                if (paving(s) && built[c] == 0L) {                    // a street the world paved (a desert village's)
+                    BlockState under = chunk.getBlockState(m.set(x, y - 1, z));
+                    if (!under.isAir() && under.getFluidState().isEmpty()) { top[c] = y; kind[c] = CivicPlot.PATH; return; }
+                }
                 if (s.is(Blocks.FARMLAND)) { top[c] = y; kind[c] = CivicPlot.FARM; return; }
                 if (Terraform.earth(s)) { top[c] = y; kind[c] = CivicPlot.EARTH; return; }
                 if (tree(chunk, m, s)) { growth[c]++; continue; }
@@ -637,10 +646,12 @@ public final class CivicSites {
         if (from.getY() <= level.getMinBuildHeight() + 1) from = around;
         Plot p = find(level, from, Piece.HEART, 24, null, Set.of());
         if (p == null) return near;
-        BlockPos at = p.middle().relative(p.facing(), 1);
+        BlockPos centre = p.middle().relative(p.facing(), 1);
+        // Stood on the centre's own ground (a worn path's top, or the earth's), not the plot's highest.
+        BlockPos at = centre.atY(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, centre.getX(), centre.getZ()));
         LOG.info("[MCA-CIVIC] the heart of a town taken over: {} ({}; {} {})", at.toShortString(), p.verdict().why(),
             bell != null ? "by the bell at" : "near the villager at", around.toShortString());
-        return at.atY(p.floor());
+        return at;
     }
 
     // ------------------------------------------------------------------ the other pieces
@@ -715,6 +726,64 @@ public final class CivicSites {
     @Nullable
     public static Plot storesPlot(ServerLevel level, Villages.Village v) {
         return find(level, v.centre(), Piece.CHEST, 12, null, keepOffBoard(v));
+    }
+
+    // ------------------------------------------------------------------ the town's buildings, in a village taken over
+
+    /** Was this town taken over from the villagers (its ground their village, houses, paths and fields and all)? */
+    public static boolean takenOver(java.util.UUID village) {
+        return com.jrpetty.mcassistant.village.Ledger.note(village, TAKEN_NOTE) != null;
+    }
+
+    /**
+     * [convert] What keeps a building's lot (centred here, so many blocks each way) off the villagers' own ground in a
+     * town taken over from them: one of their houses (its walls, its ground), a path, a field, water, a door, a bed or a
+     * workstation inside the lot or right against it. Null if nothing does. The plan's own test (Villages.groundFor) lets a
+     * fifth of a lot be built on, and nothing under its floor was looked at, so the storehouse went up over the villagers'
+     * farm, across their paths and into the corner of a house.
+     */
+    @Nullable
+    public static String lotOnTheirGround(ServerLevel level, int x, int z, int hx, int hz) {
+        if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) return null;
+        Ground g = new Ground(level, new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z), Math.max(hx, hz) + 2, true);
+        int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+        for (int dx = -hx; dx <= hx; dx++) {
+            for (int dz = -hz; dz <= hz; dz++) {
+                int c = g.index(x + dx, z + dz);
+                if (c < 0) continue;
+                byte k = g.kind(c);
+                if (k == CivicPlot.VOID) return null;                     // not loaded: the plan's own test waits for it
+                if (g.house[c]) return "their houses";
+                if (k == CivicPlot.PATH) return "their paths";
+                if (k == CivicPlot.FARM) return "their fields";
+                if (k == CivicPlot.WET) return "water";
+                lo = Math.min(lo, g.top[c]);
+                hi = Math.max(hi, g.top[c]);
+            }
+        }
+        if (lo == Integer.MAX_VALUE) return null;
+        for (int dx = -hx - 1; dx <= hx + 1; dx++) {
+            for (int dz = -hz - 1; dz <= hz + 1; dz++) {
+                int c = g.index(x + dx, z + dz);
+                if (c < 0 || g.kind(c) == CivicPlot.VOID) continue;
+                boolean edge = Math.abs(dx) > hx || Math.abs(dz) > hz;
+                if (g.doorBetween(c, lo - 1, hi + 3)) return "their doors";
+                if (g.builtBetween(c, lo + 1, hi + 4)) return edge ? "against their houses" : "their houses";
+                if (edge && g.house[c]) return "against their houses";
+            }
+        }
+        return null;
+    }
+
+    /** May a chest be set down here without blocking a door or a path (a store chest added beside the others)? */
+    public static boolean chestSpotOk(ServerLevel level, BlockPos p) {
+        if (level.getBlockState(p.below()).is(Blocks.DIRT_PATH) || level.getBlockState(p.below()).is(Blocks.FARMLAND)) return false;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            for (int dy = -1; dy <= 1; dy++) {
+                if (level.getBlockState(p.relative(d).above(dy)).is(BlockTags.DOORS)) return false;
+            }
+        }
+        return true;
     }
 
     /** The columns a plot takes, and those in front of it (to keep other pieces off them), as BlockPos.asLong(x, 0, z). */

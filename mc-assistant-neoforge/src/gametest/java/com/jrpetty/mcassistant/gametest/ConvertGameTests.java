@@ -270,7 +270,7 @@ public class ConvertGameTests {
     /** The heart: somebody can stand there (solid underfoot, room over), and it is in no house and against none. */
     static void checkHeart(ServerLevel level, Villages.Village v, Map<Long, Block> built, List<String> problems) {
         BlockPos h = v.centre();
-        if (!level.getBlockState(h.below()).isFaceSturdy(level, h.below(), Direction.UP)) problems.add("the heart " + h.toShortString() + " has nothing solid under it");
+        if (level.getBlockState(h.below()).getCollisionShape(level, h.below()).isEmpty()) problems.add("the heart " + h.toShortString() + " has nothing solid under it");
         if (!level.getBlockState(h).getCollisionShape(level, h).isEmpty() || !level.getBlockState(h.above()).getCollisionShape(level, h.above()).isEmpty()) {
             problems.add("no room to stand at the heart " + h.toShortString());
         }
@@ -307,7 +307,7 @@ public class ConvertGameTests {
             }
             BlockPos top = new BlockPos(col.getX(), y, col.getZ());
             BlockState s = level.getBlockState(top);
-            if (s.is(Blocks.DIRT_PATH)) problems.add("the board stands on a path at " + top.toShortString());
+            if (isPathBlock(s.getBlock())) problems.add("the board stands on a path at " + top.toShortString());
             else if (s.is(Blocks.FARMLAND)) problems.add("the board stands on farmland at " + top.toShortString());
             else if (!s.getFluidState().isEmpty()) problems.add("the board stands in water at " + top.toShortString());
             else if (built.containsKey(top.asLong())) problems.add("the board stands on the village's own " + name(built.get(top.asLong())) + " at " + top.toShortString());
@@ -325,7 +325,7 @@ public class ConvertGameTests {
                 BlockPos underAt = new BlockPos(col.getX(), y - 1, col.getZ());
                 BlockState under = level.getBlockState(underAt);
                 if (!under.getFluidState().isEmpty() || under.is(Blocks.FARMLAND)
-                        || built.containsKey(underAt.asLong()) && !under.is(Blocks.DIRT_PATH)) {
+                        || built.containsKey(underAt.asLong()) && !isPathBlock(under.getBlock())) {
                     problems.add("in front of the board, " + name(under.getBlock()) + " at " + underAt.toShortString());
                 }
                 if (Math.abs(y - 1 - hi) > 1) problems.add("the ground in front of the board is " + (y - 1 - hi) + " off its level at " + col.toShortString());
@@ -338,7 +338,7 @@ public class ConvertGameTests {
                 BlockPos col = a.relative(right, c).relative(f, j);
                 for (int y = lo + 1; y <= a.getY() + VillageBoardBlock.HIGH; y++) {
                     Block b = built.get(new BlockPos(col.getX(), y, col.getZ()).asLong());
-                    if (b != null && !isPlant(b) && b != Blocks.DIRT_PATH && b != Blocks.FARMLAND) {
+                    if (b != null && !isPlant(b) && !isPathBlock(b) && b != Blocks.FARMLAND) {
                         problems.add("the board is against the village's " + name(b) + " at " + new BlockPos(col.getX(), y, col.getZ()).toShortString());
                         break outer;
                     }
@@ -371,13 +371,17 @@ public class ConvertGameTests {
             for (int dz = -1; dz <= 1; dz++) {
                 for (int dy = 0; dy <= 2; dy++) {
                     Block b = built.get(at.offset(dx, dy, dz).asLong());
-                    if (b != null && !isPlant(b) && b != Blocks.DIRT_PATH) { problems.add(what + " would be against the village's " + name(b) + " at " + at.toShortString()); return; }
+                    if (b != null && !isPlant(b) && !isPathBlock(b)) { problems.add(what + " would be against the village's " + name(b) + " at " + at.toShortString()); return; }
                 }
             }
         }
         for (BlockPos q : BlockPos.betweenClosed(at.offset(-2, -1, -2), at.offset(2, 3, 2))) {
             if (level.getBlockState(q).is(BlockTags.DOORS)) { problems.add(what + " would be by a door at " + q.toShortString()); return; }
         }
+    }
+
+    private static boolean isPathBlock(Block b) {
+        return b == Blocks.DIRT_PATH || CivicSites.paving(b.defaultBlockState());
     }
 
     private static boolean isPlant(Block b) {
@@ -408,7 +412,7 @@ public class ConvertGameTests {
         while (!q.isEmpty()) {
             BlockPos p = q.poll();
             int d = seen.get(BlockPos.asLong(p.getX(), 0, p.getZ()));
-            if (level.getBlockState(p.below()).is(Blocks.DIRT_PATH) || level.getBlockState(p).is(Blocks.DIRT_PATH)) return d;
+            if (isPathBlock(level.getBlockState(p.below()).getBlock()) || level.getBlockState(p).is(Blocks.DIRT_PATH)) return d;
             if (d >= most) continue;
             for (Direction s : Direction.Plane.HORIZONTAL) {
                 BlockPos n = p.relative(s);
@@ -472,10 +476,15 @@ public class ConvertGameTests {
             for (int z = cz - r; z <= cz + r; z++) {
                 int d = near.getOrDefault(BlockPos.asLong(x, 0, z), 4);
                 if (d <= 1) continue;
-                double hill = noise == 0.0
-                    ? amp * (Math.sin(x / 9.0) * 0.6 + Math.cos(z / 7.0) * 0.5 + Math.sin((x + z) / 13.0) * 0.4)
-                    : amp * ((((x * 31 + z * 17) & 3) - 1.2) * 0.6 + Math.sin(x / 3.0) * 0.5);
-                int hgt = (int) Math.round(hill * (d >= 4 ? 1.0 : (d - 1) / 3.0));
+                int hgt;
+                if (noise == 0.0) {
+                    double hill = amp * (Math.sin(x / 9.0) * 0.6 + Math.cos(z / 7.0) * 0.5 + Math.sin((x + z) / 13.0) * 0.4);
+                    hgt = (int) Math.round(hill * (d >= 4 ? 1.0 : (d - 1) / 3.0));
+                } else {
+                    // Lumps a block or two up and down, every few columns, right up to a block from the houses.
+                    hgt = Math.floorMod(x + 2 * z, 3) - 1;
+                    if (Math.floorMod(x * 5 + z * 3, 7) == 0) hgt = Math.min(amp, 2);
+                }
                 if (hgt == 0) continue;
                 BlockPos top = new BlockPos(x, surface - 1, z);
                 if (!level.getBlockState(top).is(Blocks.GRASS_BLOCK)) continue;          // paths, fields and water left as they are
@@ -538,6 +547,7 @@ public class ConvertGameTests {
      *  height above it, letters a-e below it. */
     static void map(ServerLevel level, String label, BlockPos at, int r) {
         StringBuilder sb = new StringBuilder();
+        Map<String, Integer> tops = new java.util.TreeMap<>();
         int y0 = Terraform.groundY(level, at.getX(), at.getZ()) + 1;
         for (int dz = -r; dz <= r; dz++) {
             sb.setLength(0);
@@ -545,11 +555,13 @@ public class ConvertGameTests {
                 int x = at.getX() + dx, z = at.getZ() + dz;
                 int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
                 char c = mapChar(level, x, z, top, y0);
+                if (c == '#') tops.merge(name(level.getBlockState(new BlockPos(x, top, z)).getBlock()), 1, Integer::sum);
                 if (dx == 0 && dz == 0) c = '@';
                 sb.append(c);
             }
             Kit.log("map " + label + " " + String.format("%+04d", dz) + " " + sb);
         }
+        Kit.log("map " + label + " # tops: " + tops);
     }
 
     static char mapChar(ServerLevel level, int x, int z, int top, int y0) {
@@ -562,7 +574,7 @@ public class ConvertGameTests {
         }
         BlockState s = level.getBlockState(new BlockPos(x, top, z));
         if (!s.getFluidState().isEmpty()) return '~';
-        if (s.is(Blocks.DIRT_PATH)) return '=';
+        if (s.is(Blocks.DIRT_PATH) || CivicSites.paving(s)) return '=';
         if (s.is(Blocks.FARMLAND) || s.is(BlockTags.CROPS)) return 'f';
         if (s.is(BlockTags.LEAVES) && !s.getValue(LeavesBlock.PERSISTENT)) return 't';
         if (!Terraform.natural(s) || s.is(BlockTags.LOGS) || s.is(BlockTags.LEAVES)) return '#';
