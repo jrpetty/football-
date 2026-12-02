@@ -299,7 +299,6 @@ HARVEST|com/jrpetty/mcassistant/entity/Links.java|ItemStack left = f.insertItem(
 HARVEST|com/jrpetty/mcassistant/entity/Museum.java|if (it != Items.AIR) Crafts.store(level, v, new ItemStack(it));
 HARVEST|com/jrpetty/mcassistant/entity/NetherWork.java|f.insertItem(new ItemStack(Items.COBBLESTONE));
 HARVEST|com/jrpetty/mcassistant/entity/OutdoorShifts.java|ItemStack left = Market.intoStores(level, village, new ItemStack(wool == Items.AIR ? Items.WHITE_WOOL : wool, n));
-HARVEST|com/jrpetty/mcassistant/entity/Quarry.java|Crafts.store(level, v, new ItemStack(back));
 HARVEST|com/jrpetty/mcassistant/entity/Stalls.java|if (v != null) TownWork.give(level, v, new ItemStack(st.getBlock().asItem())); // [organic] back where it was lent from
 HARVEST|com/jrpetty/mcassistant/entity/Tailoring.java|Crafts.store(level, v, new ItemStack(it));
 HARVEST|com/jrpetty/mcassistant/entity/TownFeast.java|Crafts.store(level, v, new ItemStack(it));
