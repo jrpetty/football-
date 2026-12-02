@@ -121,19 +121,20 @@ public final class Duties {
         UUID id = v.id();
         long w = week(day);
         int dow = (int) (day % 7);
+        long since = PlayerLeader.since(id);                                 // nothing held against a leader for before it took office
         // The council sat yesterday: chaired or not.
-        if (dow == 4 && state(id, w, Duty.COUNCIL).isEmpty()) {
+        if (dow == 4 && state(id, w, Duty.COUNCIL).isEmpty() && since < day) {
             if (Council.members(id).size() >= 2 || Government.of(id) != Government.Form.DEMOCRACY) missed(level, v, Duty.COUNCIL, 4, 2);
             else markNa(id, w, Duty.COUNCIL);
         }
         // Surgery was yesterday: heard anybody?
-        if (dow == 2 && state(id, w, Duty.SURGERY).isEmpty()) {
+        if (dow == 2 && state(id, w, Duty.SURGERY).isEmpty() && since < day) {
             if (!queue(id).isEmpty()) missed(level, v, Duty.SURGERY, 3, 1);
             else markNa(id, w, Duty.SURGERY);
             DutyBook.list(id, "queue").clear();
         }
         // A new week: what the old one left undone.
-        if (dow == 0 && day > 0) {
+        if (dow == 0 && day > 0 && since <= (w - 1) * 7 + 1) {
             long last = w - 1;
             CompoundTag lw = weekBook(id, last);
             for (Duty d : new Duty[]{ Duty.BUDGET, Duty.WATCH, Duty.STORES, Duty.WALLS, Duty.FAIR }) {
