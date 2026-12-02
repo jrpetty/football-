@@ -79,6 +79,7 @@ public final class Gatherings {
     public static void mourn(UUID village, String name, long day) {
         DIED.put(village, day);
         DIED_NAME.put(village, name);
+        MayorDuty.died(village, name);                                       // [mayorduty] a funeral for the leader to attend
     }
 
     public static void resetForTests() {

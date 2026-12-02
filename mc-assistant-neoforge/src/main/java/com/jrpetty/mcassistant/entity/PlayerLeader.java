@@ -575,6 +575,7 @@ public final class PlayerLeader {
         }
         int r = kept * 6 - broken * 8;
         if (leads(village, player)) r += (approval(village) - 50) / 5;
+        r += MayorDuty.repute(village, player);                              // [mayorduty] the job well done, remembered at the count
         return Math.max(-25, Math.min(25, r));
     }
 
@@ -804,6 +805,7 @@ public final class PlayerLeader {
         }
         String seat = Hustings.seatNews(village);
         if (!seat.isEmpty()) out.add("LM|" + seat.trim());
+        out.addAll(MayorDuty.board(level, village, day));                    // [mayorduty] the troubles, the week's duties, the docket
         return out;
     }
 

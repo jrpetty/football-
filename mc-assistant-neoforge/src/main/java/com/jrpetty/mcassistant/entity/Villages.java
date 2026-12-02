@@ -1741,6 +1741,7 @@ public final class Villages {
             com.jrpetty.mcassistant.village.Ledger.built(villageId, structure, raised.anchor(), raised.facing());
             // And opened: the village gathers in front of it this evening (Assemblies).
             Assemblies.opening(villageId, structure, raised.anchor(), raised.facing(), gameTime);
+            MayorDuty.raised(villageId, structure, raised.anchor());            // [mayorduty] an opening for the leader to perform
         }
         Perks.raised(villageId, structure, gameTime);               // [perks] a wonder claimed for the world (where it stands); a deed of the reign
         if (KnightManors.STRUCTURE.equals(structure) || KnightManors.GRAND.equals(structure)) {
