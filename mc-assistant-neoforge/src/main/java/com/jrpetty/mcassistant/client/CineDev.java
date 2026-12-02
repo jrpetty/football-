@@ -92,8 +92,12 @@ public final class CineDev {
         mc.player.setXRot(pitch);
     }
 
+    /** Client ticks with a level, counted here (CineDev's recording clock). */
+    private static long clientTicks;
+
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
+        if (Minecraft.getInstance().level != null && !Minecraft.getInstance().isPaused()) clientTicks++;
         if (FILE == null || ++every % 5 != 0) return;
         try {
             Path p = Path.of(FILE);
@@ -377,7 +381,9 @@ public final class CineDev {
         Minecraft mc = Minecraft.getInstance();
         if (dir == null || times == null || mc.level == null) return;
         if (PENDING.get() > 24) return;                                // the disk behind: skip rather than run out of memory
-        double world = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        // The client's own ticks (not the level's clock, which the server's time packets set back and forth every second),
+        // and the part of a tick this frame is drawn at: a clock that only runs forward, as the frame shows it.
+        double world = clientTicks + event.getPartialTick().getGameTimeDeltaPartialTick(false);
         int n = frame++;
         // [harbour] the nearest ship as drawn in this frame (x, z, heading), to check her motion frame by frame
         String ship = "";
