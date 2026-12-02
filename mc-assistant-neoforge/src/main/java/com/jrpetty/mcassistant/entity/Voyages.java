@@ -353,8 +353,21 @@ public final class Voyages {
     /** Alongside: she is made fast, set down as blocks at her berth, everybody aboard standing on her where they stood. */
     static void makeFast(ServerLevel level, Ships.Ship s, ShipEntity e) {
         ShipDesign.Plan plan = s.plan();
-        if (ShipPlace.blocked(level, plan, s.origin, s.bow, s.surface) != null || ShipPlace.inTheWay(level, plan, s.origin, s.bow, e) != null) {
-            return;                                                              // something in her way: she waits
+        BlockPos stop = ShipPlace.blocked(level, plan, s.origin, s.bow, s.surface);
+        Entity in = stop == null ? ShipPlace.inTheWay(level, plan, s.origin, s.bow, e) : null;
+        if (stop != null || in != null) {
+            // Something in her way: she waits. A beast swimming in her berth is shooed off (it swims clear); a person waits for.
+            if (in != null && !(in instanceof net.minecraft.world.entity.player.Player) && !(in instanceof VillageFolkEntity)) {
+                net.minecraft.world.phys.Vec3 away = in.position().subtract(e.position()).multiply(1, 0, 1);
+                if (away.lengthSqr() < 1.0E-4) away = new net.minecraft.world.phys.Vec3(1, 0, 0);
+                in.setDeltaMovement(away.normalize().scale(0.35).add(0, 0.05, 0));
+                in.hurtMarked = true;
+            }
+            if (level.getGameTime() % 200 == 0) {
+                LOG.info("[MCA-HARBOUR] {} waits to make fast at {}: {}", s.name, s.port == null ? "?" : Villages.name(s.port),
+                    stop != null ? level.getBlockState(stop).getBlock().getName().getString() + " at " + stop.toShortString() : in.getName().getString() + " in her berth");
+            }
+            return;
         }
         if (e.distanceToSqr(s.origin.getX() + 0.5, s.origin.getY(), s.origin.getZ() + 0.5) > 2.0 * 2.0) {
             // Not quite alongside (a course that left her off her berth's line): brought up to it, never jumped there.
