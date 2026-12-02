@@ -125,6 +125,38 @@ public final class ShipDesign {
         public int length() { return maxA - minA + 1; }
     }
 
+    /**
+     * Her blocks the client draws by their block entity's renderer as she sails (beds, chests, a bell's bell), each in its own
+     * place and turned as it stands in her plan (ShipRenderer). The rest of her is her baked hull.
+     */
+    public static List<Cell> drawnByBlockEntity(Plan p) {
+        List<Cell> out = new ArrayList<>();
+        for (Cell c : p.cells) {
+            if (c.role == Role.AIR || c.role == Role.FLAG || !(c.state.getBlock() instanceof net.minecraft.world.level.block.EntityBlock)) continue;
+            if (c.state.getRenderShape() == net.minecraft.world.level.block.RenderShape.ENTITYBLOCK_ANIMATED
+                || c.state.getBlock() instanceof net.minecraft.world.level.block.BellBlock) out.add(c);
+        }
+        return out;
+    }
+
+    /**
+     * The other place of a two-block fitting (a bed's other half, a door's other half), in her frame, or null for a block that
+     * stands alone. A bed's foot has its head the way it faces; a head, its foot behind it.
+     */
+    @Nullable
+    public static long[] partner(Cell c) {
+        BlockState st = c.state;
+        if (st.getBlock() instanceof BedBlock) {
+            Direction f = st.getValue(BedBlock.FACING);
+            if (st.getValue(BedBlock.PART) == BedPart.HEAD) f = f.getOpposite();
+            return new long[]{ pack(c.a + f.getStepX(), c.b + f.getStepZ(), c.y) };
+        }
+        if (st.getBlock() instanceof DoorBlock) {
+            return new long[]{ pack(c.a, c.b, c.y + (st.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER ? 1 : -1)) };
+        }
+        return null;
+    }
+
     public static long pack(int a, int b, int y) {
         return ((long) (a + 512) << 40) | ((long) (b + 512) << 20) | (long) (y + 512);
     }

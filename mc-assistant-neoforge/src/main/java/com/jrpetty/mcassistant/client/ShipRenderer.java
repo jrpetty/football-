@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -26,7 +27,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Vector3f;
@@ -83,19 +86,31 @@ public class ShipRenderer extends EntityRenderer<ShipEntity> {
     }
 
     private static final Map<ShipDesign.Plan, Baked[]> FITTED = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-    private static final Map<ShipDesign.Plan, List<ShipDesign.Cell>> ANIMATED = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private static final Map<ShipDesign.Plan, List<Drawn>> ANIMATED = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
-    /** Her blocks drawn by their block entity's renderer (chests, beds, banners on her): drawn as their items are, each frame. */
-    private static List<ShipDesign.Cell> animated(ShipDesign.Plan p) {
+    /**
+     * Her blocks drawn by their block entity's renderer (beds, chests and the like on her): each drawn as it stands in its own
+     * place, turned as her plan has it, never as its item. A bed's item is both halves lying north to south, so drawn at each
+     * half's place it would put a whole bed through her side or her bulkhead; drawn as a block entity each half is its own
+     * piece, turned to its facing, within its own block.
+     */
+    private static List<Drawn> animated(ShipDesign.Plan p) {
         return ANIMATED.computeIfAbsent(p, k -> {
-            List<ShipDesign.Cell> out = new java.util.ArrayList<>();
-            for (ShipDesign.Cell c : k.cells) {
-                if (c.role() == ShipDesign.Role.AIR || c.role() == ShipDesign.Role.FLAG) continue;
-                if (c.state().getRenderShape() == RenderShape.ENTITYBLOCK_ANIMATED) out.add(c);
+            List<Drawn> out = new java.util.ArrayList<>();
+            for (ShipDesign.Cell c : ShipDesign.drawnByBlockEntity(k)) {
+                if (!(c.state().getBlock() instanceof EntityBlock eb)) continue;
+                // Placed outside the world's height: nothing in the world is ever taken for its other half or its light.
+                BlockEntity be = eb.newBlockEntity(new BlockPos(0, OUT_OF_WORLD, 0), c.state());
+                if (be != null) out.add(new Drawn(c, be));
             }
             return out;
         });
     }
+
+    private record Drawn(ShipDesign.Cell cell, BlockEntity be) {}
+
+    /** Over any world's build height (2031 at the most) yet a place the game can pack: a block entity drawn on her finds no neighbour there. */
+    private static final int OUT_OF_WORLD = 2040;
 
     /** Forget the baked hulls (a resource reload). */
     public static void forget() {
@@ -212,10 +227,15 @@ public class ShipRenderer extends EntityRenderer<ShipEntity> {
         draw(p, buffers.getBuffer(Sheets.cutoutBlockSheet()), b.solid(), light);
         if (b.translucent().count() > 0) draw(p, buffers.getBuffer(Sheets.translucentCullBlockSheet()), b.translucent(), light);
         if (near) {
-            for (ShipDesign.Cell c : animated(plan)) {
+            net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher bes = Minecraft.getInstance().getBlockEntityRenderDispatcher();
+            for (Drawn d : animated(plan)) {
+                BlockEntityRenderer<BlockEntity> r = bes.getRenderer(d.be());
+                if (r == null) continue;
+                ShipDesign.Cell c = d.cell();
+                d.be().setLevel(e.level());
                 pose.pushPose();
                 pose.translate(c.a() - 0.5F, c.y(), c.b() - 0.5F);
-                Minecraft.getInstance().getBlockRenderer().renderSingleBlock(c.state(), pose, buffers, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
+                r.render(d.be(), partial, pose, buffers, light, OverlayTexture.NO_OVERLAY);
                 pose.popPose();
             }
         }
