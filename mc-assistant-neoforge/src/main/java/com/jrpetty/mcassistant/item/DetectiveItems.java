@@ -51,7 +51,7 @@ public final class DetectiveItems {
 
     public static final DeferredBlock<CrimeTapeBlock> CRIME_TAPE = BLOCKS.registerBlock("crime_tape", CrimeTapeBlock::new,
         BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_YELLOW).strength(0.2F).sound(SoundType.WOOL).noOcclusion()
-            .pushReaction(PushReaction.DESTROY));
+            .pushReaction(PushReaction.DESTROY).forceSolidOff());   // [crimescene] a band, not a wall: a path or a field under it stays as it is
     public static final DeferredItem<BlockItem> CRIME_TAPE_ITEM = ITEMS.registerSimpleBlockItem(CRIME_TAPE);
 
     public static final DeferredBlock<EvidenceMarkerBlock> EVIDENCE_MARKER = BLOCKS.registerBlock("evidence_marker", EvidenceMarkerBlock::new,
