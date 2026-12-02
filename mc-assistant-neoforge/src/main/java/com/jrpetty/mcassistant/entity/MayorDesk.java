@@ -574,7 +574,7 @@ public final class MayorDesk implements PlayerLife.Page {
         int shown = 0;
         LifePage.Row builds = null;
         for (String w : Villages.projectsWanted(id)) {
-            if (w.equals(next) || shown >= 4) continue;
+            if (w.equals(next) || shown >= 3) continue;
             if (builds == null) builds = page.buttons();
             builds.button("Build " + Villages.spoken(w), "build", LifePage.args("what", w));
             shown++;

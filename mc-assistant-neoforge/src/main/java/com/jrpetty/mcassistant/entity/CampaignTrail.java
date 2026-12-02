@@ -543,7 +543,7 @@ public final class CampaignTrail implements PlayerLife.Page {
         Elections.Campaign camp = Elections.campaign(id);
         boolean on = camp != null && !camp.counted && !camp.candidates.isEmpty();
         long vote = on ? camp.voteDay : Elections.nextVote(id, day);
-        LifePage page = new LifePage("campaign", "Campaign · " + town, on ? "Polling day: day " + vote + " (" + Math.max(0, vote - day) + " days left)"
+        LifePage page = new LifePage("campaign", "Campaign · " + town, on ? "Polling day: day " + vote + " (" + (vote - day <= 0 ? "today" : vote - day == 1 ? "tomorrow" : (vote - day) + " days left") + ")"
             : Government.holdsElections(id) ? "Next election: day " + vote : "No elections here", p.registryAccess());
         TownHall.confirmBox(page, c);
         TownHall.hint(p, page, "mayor.campaign", "Stand, promise, canvass (\"Will you vote for me?\" to each folk), speak and debate at the board, "
@@ -621,14 +621,14 @@ public final class CampaignTrail implements PlayerLife.Page {
         List<Pledges.Pledge> made = s == null ? List.of() : s.pledges();
         page.heading("Your platform");
         if (made.isEmpty()) page.text("No promises yet. Up to " + Pledges.MOST + ", from what the town wants: they're what you stand for.", 4);
-        for (Pledges.Pledge pl : made) page.row(new ItemStack(Items.PAPER), capital(pl.words(id)), "What " + pl.value().type + "s care for.", "promised");
+        for (Pledges.Pledge pl : made) page.row(new ItemStack(Items.PAPER), capital(pl.words(id)), "What a " + pl.value().type + " cares for.", "promised");
         if (s != null && !s.out() && made.size() < Pledges.MOST) {
             LifePage.Row b = page.buttons();
             int n = 0;
             for (Pledges.Pledge pl : Pledges.offered(level, id)) {
                 boolean have = false;
                 for (Pledges.Pledge q : made) if (q.key().equals(pl.key())) have = true;
-                if (have || n >= 4) continue;
+                if (have || n >= 3) continue;
                 b.button("Promise: " + pl.words(id), "promise", LifePage.args("key", pl.key()));
                 n++;
             }
