@@ -426,6 +426,14 @@ public class FolkLinesGameTests {
             Ledger.takeCoins(id, Ledger.coins(id));
             a.earn(60);
             b.earn(60);
+            // Wildflowers are picked off the land round the town now, not conjured: a meadow's worth growing out past the square.
+            BlockPos c = v.centre();
+            for (int i = 0; i < 24; i++) {
+                int fx = c.getX() + 14 + 2 * (i % 4), fz = c.getZ() - 12 + 2 * (i / 4) * 2;
+                BlockPos f = new BlockPos(fx, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, fx, fz), fz);
+                if (level.getBlockState(f.below()).is(Blocks.GRASS_BLOCK) && level.getBlockState(f).isAir())
+                    level.setBlock(f, (i % 2 == 0 ? Blocks.POPPY : Blocks.DANDELION).defaultBlockState(), 3);
+            }
             int put = WeddingDecor.dressNowForTests(level, v);
             List<String> what = WeddingDecor.placedForTests(id);
             Kit.log("[VT] fl05 poor: " + WeddingDecor.tierForTests(id) + " " + put + " " + what);

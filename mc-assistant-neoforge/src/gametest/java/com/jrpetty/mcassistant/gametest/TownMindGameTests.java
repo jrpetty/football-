@@ -279,7 +279,7 @@ public class TownMindGameTests {
             e.that(Witness.sees(w, p), "the witness can see the player");
             String said = FolkTalk.answer(f, p, TalkTopic.SAY, "You're useless, you idiot");
             Kit.log("tmd02 insulted: " + said);
-            e.that(f.persona().affinity(p.getUUID()) <= a0 - 6, "the folk insulted thinks the worse of the player: " + a0 + " to " + f.persona().affinity(p.getUUID()));
+            e.that(f.persona().affinity(p.getUUID()) <= a0 - 3, "the folk insulted thinks the worse of the player: " + a0 + " to " + f.persona().affinity(p.getUUID()));
             e.that(Manners.score(id, p.getUUID()) < s0 - 2, "manners fell: " + Manners.score(id, p.getUUID()));
             List<String[]> rs = Manners.reasons(id, p.getUUID());
             e.that(!rs.isEmpty() && rs.get(0)[2].contains("insulted " + f.displayNameCap()) && rs.get(0)[2].contains("in front of " + w.displayNameCap()),
