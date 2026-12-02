@@ -11025,6 +11025,31 @@ market (ran from the watch past the town's edge). 5 coins to whoever brings them
 on the quest board by the captain: find it lying low out past the fields, and it comes quietly with you to the watch
 house, where the treasury pays the bounty. A bounty comes down after a week.
 
+**Players as suspects.** A crime by a player that a folk saw plainly goes the justice way (a fine, a warrant, the court).
+One that nobody saw plainly (a killing, an attack from behind, a theft from a folk's house or a shop, damage to what the
+town built) becomes a case on the crime board like a folk's, with the player as its culprit and fair evidence of what it
+really did: its boot prints along the way it really walked (none on stone, none in the rain), blood for a killing, the
+wound (and so what sort of weapon), the weapon itself with blood on it or the goods marked as stolen in its pack, anything
+it dropped near the scene, what folk who glimpsed it from a way off made out (its armour, its colour, its height; never a
+name or a face), and the hour. A citizen's right to the town's stores, shops and workshops stands; a folk's own house is
+its own, citizen or not. Every player in town about then is on the list too, with its skin's face on the board.
+
+* **Questioning.** The watch (a guard walks up) or a sworn constable (right-click the player with the badge or the case
+  notebook, or click its face on the board) asks "Where were you at nine in the evening on day 12?". The player picks
+  a place in town, out of town, somebody it was with, or declines. A lie a witness can give the lie to is a slip, as a
+  folk's slip is; the truth a witness bears out clears an innocent; owning to being at the scene is a slip of its own;
+  declining counts a little against it. A lie nobody can contradict stands.
+* **Searching.** The same people may ask to search a player on a case's list. It can agree (its pack is turned out for
+  the searcher, and only the case's things are taken: the marked goods, the weapon with the blood still on it) or refuse
+  (on the file, a little against it, and with grounds the watch comes back with a warrant). A blade rinsed in water is
+  clean; goods stashed somewhere aren't in its pack. What is held as evidence goes back if it is cleared.
+* **Accusing.** Rightly, a warrant: the guard walks to the player while it is in town (an offline player's warrant waits
+  for it), the irons, the walk to the cells, the court, a verdict by the case's evidence, and the sentence by the crime
+  (a fine, the cells, banishment for a murder); on its record and the town's book, and the town thinks less of it.
+  Wrongly, the accuser takes the strikes. A player on a case's list can't take that case until it is cleared.
+* Operators can stage one for the camera: `/village crime mystery by <murder|assault|burglary|shoplifting|vandalism>`
+  has the player nearest them do it, unseen.
+
 | Thing | Recipe | Age | Worth | Made by | What it's for |
 |---|---|---|---|---|---|
 | Constable's Badge | an iron ingot ringed by four gold nuggets (a star of gold about an iron boss) | Iron | 6.5c | the smith (else the shop's workshop), from the stores, for the constable when it has none and for each player sworn in | a special constable's warrant: right-click a culprit to arrest it, use it to walk the beat; the constable wears its own |

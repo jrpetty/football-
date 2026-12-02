@@ -268,6 +268,20 @@ public final class Detective extends SavedData {
         deliverIfOnline(who);
     }
 
+    /** [suspects] A thing held as evidence, back to a player: now if it is online, else when it next logs in. */
+    static void returnItem(UUID who, net.minecraft.world.item.ItemStack s, String text) {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        CompoundTag pl = player(who);
+        ListTag l = pl.getList("returns", Tag.TAG_COMPOUND);
+        if (server != null) l.add(s.save(server.registryAccess()));
+        pl.put("returns", l);
+        ListTag mail = pl.getList("mail", Tag.TAG_STRING);
+        mail.add(net.minecraft.nbt.StringTag.valueOf(text));
+        pl.put("mail", mail);
+        changed();
+        deliverIfOnline(who);
+    }
+
     private static void deliverIfOnline(UUID who) {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         ServerPlayer p = server == null ? null : server.getPlayerList().getPlayer(who);
@@ -282,6 +296,13 @@ public final class Detective extends SavedData {
             CrimeBoard.giveCoins(p, owed);
             pl.remove("owed");
         }
+        // [suspects] Things the watch held as evidence, handed back.
+        ListTag back = pl.getList("returns", Tag.TAG_COMPOUND);
+        for (int i = 0; i < back.size(); i++) {
+            net.minecraft.world.item.ItemStack s = net.minecraft.world.item.ItemStack.parseOptional(p.registryAccess(), back.getCompound(i));
+            if (!s.isEmpty() && !p.getInventory().add(s)) p.drop(s, false);
+        }
+        if (!back.isEmpty()) { pl.remove("returns"); changed(); }
         ListTag l = pl.getList("mail", Tag.TAG_STRING);
         for (int i = 0; i < l.size(); i++) p.sendSystemMessage(Component.literal(l.getString(i)).withStyle(ChatFormatting.GOLD));
         pl.remove("mail");
@@ -360,6 +381,7 @@ public final class Detective extends SavedData {
         t.putBoolean("acc", f.accounted());
         t.putLong("look", f.look());
         t.putInt("marks", f.marks());
+        if (f.player()) t.putBoolean("pl", true);                          // [suspects]
         return t;
     }
 
@@ -367,7 +389,7 @@ public final class Detective extends SavedData {
         return new Facts(t.getUUID("id"), t.getString("name"), t.getBoolean("male"), t.getInt("age"), t.getByte("h"), t.getByte("b"),
             t.getByte("tone"), t.getByte("hair"), t.getByte("fac"), t.getString("trade"), t.getString("outfit"), t.getByte("col"),
             t.getBoolean("hood"), t.getString("carry"), t.getBoolean("limp"), t.getByte("boot"), t.getInt("hx"), t.getInt("hz"),
-            t.getBoolean("home"), t.getBoolean("acc"), t.getLong("look"), t.getInt("marks"));
+            t.getBoolean("home"), t.getBoolean("acc"), t.getLong("look"), t.getInt("marks"), t.getBoolean("pl"));
     }
 
     // ------------------------------------------------------------------ the folk's part
@@ -381,6 +403,7 @@ public final class Detective extends SavedData {
         if (f.isShowcase() || f.ownerId() == null || !f.isAlive()) return false;
         String doing = Panic.hold(f, level);
         if (doing == null) doing = Misdeeds.hold(f, level);
+        if (doing == null) doing = PlayerSuspects.hold(f, level);          // [suspects] a guard sent to a player
         if (doing == null) doing = Casework.hold(f, level);
         if (doing == null) doing = Questioning.hold(f, level);
         if (doing == null) return false;
@@ -465,6 +488,7 @@ public final class Detective extends SavedData {
         pages.put("crimes", new CrimeBoard.LifeCrimes());
         pages.put("accuse", new Accusations.Page());
         pages.put("body", new Bodies.Page());
+        PlayerSuspects.pages(pages);                                        // [suspects] a player suspect, its alibi, a search
     }
 
     // ------------------------------------------------------------------ the operators' stage
@@ -535,7 +559,36 @@ public final class Detective extends SavedData {
                 ctx.getSource().sendSuccess(() -> Component.literal("DETECTIVE " + done + (done == 1 ? " scene" : " scenes") + " cleared."), false);
                 return done;
             }))
+            // [suspects] a crime done "by" the player nearest the operator (not the operator, if anybody else is about), unseen
+            .then(net.minecraft.commands.Commands.literal("by").then(net.minecraft.commands.Commands.argument("kind",
+                com.mojang.brigadier.arguments.StringArgumentType.word()).suggests(kinds).executes(Detective::stageByPlayer)))
             .then(kind);
+    }
+
+    /**
+     * [suspects] Operators only, for the camera: {@code /village crime mystery by <murder|assault|burglary|shoplifting|vandalism>}.
+     * The player nearest the operator (another than the operator, if there is one) does it, for real, as if nobody saw:
+     * the nearest folk killed or struck, the nearest chest's dearest thing taken, the nearest window or lamp broken.
+     */
+    private static int stageByPlayer(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx) {
+        var src = ctx.getSource();
+        ServerLevel level = src.getLevel();
+        net.minecraft.world.phys.Vec3 here = src.getPosition();
+        Mystery.Kind kind;
+        try { kind = Mystery.Kind.valueOf(com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "kind").toUpperCase(java.util.Locale.ROOT)); }
+        catch (IllegalArgumentException e) { src.sendFailure(Component.literal("No such crime.")); return 0; }
+        ServerPlayer self = src.getPlayer(), p = null;
+        for (ServerPlayer o : level.players()) {
+            if (o == self || o.isSpectator()) continue;
+            if (p == null || o.distanceToSqr(here) < p.distanceToSqr(here)) p = o;
+        }
+        if (p == null) p = self;
+        if (p == null) { src.sendFailure(Component.literal("No player to do it.")); return 0; }
+        Villages.Village v = Villages.nearest(level, p.blockPosition(), 128);
+        if (v == null) { src.sendFailure(Component.literal("No town near " + p.getName().getString() + ".")); return 0; }
+        String said = PlayerCases.stage(level, v, p, kind);
+        src.sendSuccess(() -> Component.literal(said), false);
+        return 1;
     }
 
     private static int stage(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx, boolean now, String profile,
@@ -610,6 +663,7 @@ public final class Detective extends SavedData {
                 if (l != level && Villages.every().stream().noneMatch(v -> v.dim().equals(l.dimension()))) continue;
                 if (DetectiveConfig.enabled()) Misdeeds.round(l);
                 Casework.round(l);
+                PlayerSuspects.round(l);                                    // [suspects] questions left unanswered
             }
             prune(level);
             digests(server);                                                // [crimefix] the followers' digests due
@@ -654,6 +708,7 @@ public final class Detective extends SavedData {
         Accusations.SEARCHES.clear();
         DIGESTS.clear();
         Casework.PINGED.clear();
+        PlayerSuspects.resetForTests();
         lastPrune = Long.MIN_VALUE;
     }
 

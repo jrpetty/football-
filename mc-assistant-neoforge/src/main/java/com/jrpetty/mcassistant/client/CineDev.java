@@ -152,6 +152,9 @@ public final class CineDev {
                                 id = sh.getId();
                             }
                         }
+                    } else if (w[1].equals("player") && w.length > 2 && mc.level != null) {  // [suspects] another player, by its name
+                        for (net.minecraft.world.entity.player.Player o : mc.level.players()) if (o.getGameProfile().getName().equals(w[2])) { id = o.getId(); break; }
+                        w = java.util.Arrays.copyOfRange(w, 1, w.length);
                     } else if (w[1].equals("named") && w.length > 2 && mc.level != null) {   // [detective] the folk whose name holds this
                         for (Entity e : mc.level.entitiesForRendering()) {
                             if (e instanceof VillageFolkEntity f && f.getDisplayName().getString().contains(w[2])) { id = f.getId(); break; }
@@ -272,6 +275,12 @@ public final class CineDev {
                     if (mc.player != null && mc.gameMode != null && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
                         && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
                         mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+                        mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                    }
+                }
+                case "eclick" -> {                                                  // [suspects] a right-click on whoever the crosshair is on (a player, a folk)
+                    if (mc.player != null && mc.gameMode != null && mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit) {
+                        mc.gameMode.interact(mc.player, hit.getEntity(), net.minecraft.world.InteractionHand.MAIN_HAND);
                         mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
                     }
                 }

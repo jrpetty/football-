@@ -274,6 +274,12 @@ public final class Homes {
         return homeAt(village, p) != null;
     }
 
+    /** [suspects] In a house folk live in (not one a player owns or rents): a household's own things. */
+    static boolean folksHome(UUID village, BlockPos p) {
+        Home h = homeAt(village, p);
+        return h != null && !h.members.isEmpty() && h.tenure != Tenure.PLAYER;
+    }
+
     /** The plan of the house as it stands: grown houses have their second storey. */
     static String drawing(UUID village, Home h) {
         if (h.structure.equals("house")) return Themes.design(village, Ledger.grown(village, h.anchor) ? "house2" : "house");   // [styles]

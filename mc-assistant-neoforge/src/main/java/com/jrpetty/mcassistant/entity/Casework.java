@@ -74,6 +74,7 @@ final class Casework {
                 continue;
             }
             if (v == null) continue;
+            if (m.jcase > 0 && PlayerSuspects.sync(level, v, m)) { Scene.tick(level, m); continue; }   // [suspects] the court has the player
             if (m.investigatorPlayer && (m.status == Mystery.Status.OPEN || m.status == Mystery.Status.SUSPECT)) idle(level, v, m);   // [crimefix]
             Scene.tick(level, m);                                                 // [crimescene] the lid, the trampling, the weather
             if (!m.was.isEmpty() && level.getDayTime() / 24000L - m.time / 24000L >= Scene.RELEASE_DAYS && m.status != Mystery.Status.COURT
@@ -111,7 +112,9 @@ final class Casework {
         // [crimescene] The report says when (the victim knows when it last had its things): the hour is on the books. A body's
         // hour is the coroner's to give.
         if (m.kind != Mystery.Kind.MURDER) {
-            for (Mystery.Clue c : m.clues) if (c.kind.equals("hour") && !c.found) Breadcrumbs.found(level, m, c, null);
+            for (Mystery.Clue c : m.clues) if ((c.kind.equals("hour") || c.kind.equals("wound") || c.kind.equals("note") && c.at == null && c.holder == null) && !c.found) Breadcrumbs.found(level, m, c, null);
+        } else {
+            for (Mystery.Clue c : m.clues) if (c.kind.equals("note") && c.at == null && c.holder == null && !c.found) Breadcrumbs.found(level, m, c, null);   // [suspects] the watch knew the motive
         }
         Villages.tell(v.id(), level.getDayTime() / 24000L, m.title() + ": " + m.what());
         ping(level, v, m);                                                        // [crimefix] the sworn in town hear of it
@@ -383,8 +386,13 @@ final class Casework {
         b.setInfo(t);
         Detective.note(m, by, (by instanceof VillageFolkEntity f && f.stationTask() == AssistantEntity.StationTask.HEAL ? "As coroner: " : "") + m.coroner, !(by instanceof net.minecraft.world.entity.player.Player));
         // The hour is itself a clue.
-        for (Mystery.Clue c : m.clues) if (c.kind.equals("hour") && !c.found) Breadcrumbs.found(level, m, c, by);
+        for (Mystery.Clue c : m.clues) if ((c.kind.equals("hour") || c.kind.equals("wound")) && !c.found) Breadcrumbs.found(level, m, c, by);
         Detective.changed();
+    }
+
+    /** [suspects] A clue only a search of a player can turn up (the weapon, the goods, on it). */
+    static boolean onPerson(Mystery.Clue c) {
+        return c.at == null && c.holder == null && (c.kind.equals("weapon_person") || c.kind.equals("goods_person"));
     }
 
     // ------------------------------------------------------------------ the watch's own work
@@ -406,7 +414,7 @@ final class Casework {
         }
         // The next clue not yet found: off to it.
         for (Mystery.Clue c : m.clues) {
-            if (c.found) continue;
+            if (c.found || onPerson(c)) continue;                              // [suspects] what a player carries, only a search finds
             BlockPos to = c.at != null ? c.at : c.holder != null ? where(level, c.holder) : m.where;
             if (g != null && to != null && g.blockPosition().distSqr(to) > 25 && !hurry) {
                 ERRANDS.put(g.getUUID(), new Errand(m.id, "clue:" + c.n, to, g.tickCount + 1200));
@@ -427,6 +435,10 @@ final class Casework {
         List<Facts> left = m.left();
         if (left.size() <= QUESTION_MOST && !left.isEmpty()) {
             for (Facts s : left) {
+                if (m.isPlayer(s.id())) {                                     // [suspects] a player: asked, searched, named only on what it gives away
+                    if (PlayerSuspects.watchStep(level, m, g, s.id()) != 0) return;
+                    continue;
+                }
                 if (m.guilty(s.id())) {
                     Detective.note(m, g, "Questioned " + s.name() + ": " + slipWords(m) + " Named as suspect.", true);
                     name(level, m, s.id(), s.name(), null);
@@ -472,7 +484,10 @@ final class Casework {
         m.accused = who;
         m.accusedName = name;
         m.accusedBy = by;
+        if (m.slips.contains(who)) m.slipped = true;                         // [suspects] a player's own slip in questioning
         if (m.status == Mystery.Status.OPEN) m.status = Mystery.Status.SUSPECT;
+        // [suspects] A player named on the case it is working: it can't run its own case; the watch takes it.
+        if (m.investigatorPlayer && who.equals(m.investigator)) handBack(level, m, name + " is named in it themselves");
         Detective.changed();
         CrimeBoard.refresh(m.village);
     }
@@ -480,6 +495,7 @@ final class Casework {
     /** The named suspect, if it is the culprit, taken in by the watch. (An innocent named is the accuser's affair: Accusations.) */
     static void arrestNamed(ServerLevel level, Villages.Village v, Mystery m) {
         if (m.accused == null) return;
+        if (m.isPlayer(m.accused)) { PlayerSuspects.warrant(level, v, m); return; }   // [suspects] a player: the court's warrant (Justice)
         VillageFolkEntity f = Civics.find(level, m.accused);
         if (f == null || !f.isAlive()) return;
         if (WatchHouse.custodyOf(f.getUUID()) != null) {
@@ -636,6 +652,7 @@ final class Casework {
     }
 
     static void close(ServerLevel level, Mystery m) {
+        PlayerSuspects.closed(level, m);                                // [suspects] what was held from a player, back to it (or forfeit)
         CrimeBoard.settle(level, m);                                    // [crimefix] a bounty nobody earned goes back to its posters
         m.closedAt = level.getDayTime();
         m.cleanAt = level.getDayTime() + (hurry ? 20 : 2000);

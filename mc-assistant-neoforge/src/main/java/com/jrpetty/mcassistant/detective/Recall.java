@@ -66,8 +66,8 @@ public final class Recall {
         r.dark = s.light() < 7;
         r.panicked = s.panicked();
         r.certainty = Math.max(5, Math.min(95, (int) Math.round(100 - eff * 3.2)));
-        boolean face = !f.hooded();
-        if (eff <= 22) r.male = f.male() ? 1 : 0;
+        boolean face = !f.hooded() && !f.player();                  // [suspects] a player's face isn't one the town can read
+        if (eff <= 22 && !f.player()) r.male = f.male() ? 1 : 0;
         if (eff <= 10) r.height = f.height();
         else if (eff <= 26) { r.height = f.heightCoarse(); r.heightCoarse = true; }
         if (eff <= 20) r.build = f.build();
@@ -78,7 +78,7 @@ public final class Recall {
         }
         if (s.light() >= 7 && eff <= 12 && f.colour() >= 0) r.colour = f.colour();
         if (eff <= 14 && !f.carrying().isEmpty()) r.carrying = f.carrying();
-        if (eff <= 9 && s.light() >= 6) r.age = f.ageBand();
+        if (eff <= 9 && s.light() >= 6 && !f.player()) r.age = f.ageBand();
         if (face && eff <= 7 && s.light() >= 8 && f.hair() >= 0) r.hair = f.hair();
         if (face && f.tone() >= 0 && s.light() >= 8) {
             if (eff <= 4) r.tone = f.tone();
@@ -87,7 +87,7 @@ public final class Recall {
         if (face && eff <= 5 && s.light() >= 8) r.facial = f.facial();
         if (f.limp() && s.seconds() >= 1.5 && eff <= 20) r.limp = true;
         if (f.hooded() && eff <= 18) r.hood = true;
-        if (s.knowsThem() && face && eff <= 6 && s.light() >= 6 && s.seconds() >= 1) {
+        if (s.knowsThem() && (face || f.player()) && eff <= 6 && s.light() >= 6 && s.seconds() >= 1) {
             r.named = true;
             r.name = f.name();
         }

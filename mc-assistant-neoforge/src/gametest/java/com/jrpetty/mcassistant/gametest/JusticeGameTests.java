@@ -215,7 +215,10 @@ public class JusticeGameTests {
 
     // ============================================================ ju02: nobody saw: no arrest
 
-    /** The same theft with nobody near enough to see it: missed and reported, but nothing points at anybody: unsolved. */
+    /**
+     * The same theft with nobody near enough to see it: no court case (nobody can name anybody), and no arrest. [suspects]
+     * It is a detective's case instead, the player its culprit, the bread marked as that case's.
+     */
     @GameTest(template = EMPTY, timeoutTicks = 600, batch = "ju02_unseen")
     public static void ju02_unseen(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -228,11 +231,14 @@ public class JusticeGameTests {
         helper.runAtTickTime(20, () -> {
             burgle(level, t, p);
             Justice.JCase c = latest(p.getUUID(), Justice.Charge.BURGLARY);
-            helper.assertTrue(c != null && c.witnesses.isEmpty(), "a case, with no witness");
+            helper.assertTrue(c == null, "no court case: nobody saw it");
+            com.jrpetty.mcassistant.entity.Mystery m = null;
+            for (com.jrpetty.mcassistant.entity.Mystery o : com.jrpetty.mcassistant.entity.Detective.casesForTests(t.id())) if (p.getUUID().equals(o.culprit())) m = o;
+            helper.assertTrue(m != null && m.isPlayer(p.getUUID()) && m.kind == com.jrpetty.mcassistant.entity.Mystery.Kind.BURGLARY, "a detective case instead");
+            helper.assertTrue(p.getInventory().items.stream().anyMatch(s -> com.jrpetty.mcassistant.entity.Detective.caseOfForTests(s) > 0), "the bread marked as its");
             for (int i = 0; i < 4; i++) { Justice.reportNowForTests(t.id()); Justice.roundForTests(level, t.v()); }
             log("ju02", p.getUUID());
             Kit.noLeftoverPlayers(level);
-            helper.assertTrue(c.stage == Justice.Stage.UNSOLVED, "unsolved: " + c.stage);
             helper.assertTrue(Justice.officerTaskForTests(t.guard()).isEmpty() && !Restraint.restrained(p) && !Jail.held(p.getUUID()), "nobody came for it");
             helper.succeed();
         });
@@ -541,7 +547,8 @@ public class JusticeGameTests {
 
     /**
      * A folk alone sees a player's burglary and has told nobody; the player kills it with nobody to see, on stone (no
-     * prints) and empty-handed. What it saw dies with it: the burglary goes unsolved, and so does the killing.
+     * prints) and empty-handed. What it saw dies with it: the burglary goes unsolved. [suspects] The killing, seen by nobody,
+     * is no court case but a detective's.
      */
     @GameTest(template = EMPTY, timeoutTicks = 400, batch = "ju10_silenced")
     public static void ju10_silenced(GameTestHelper helper) {
@@ -564,7 +571,10 @@ public class JusticeGameTests {
             Kit.noLeftoverPlayers(level);
             helper.assertTrue(b != null && b.witnesses.get(0).lost, "the witness's testimony lost with it");
             helper.assertTrue(b.stage == Justice.Stage.UNSOLVED, "the burglary unsolved: " + b.stage);
-            helper.assertTrue(k != null && k.stage == Justice.Stage.UNSOLVED, "the killing unsolved too");
+            helper.assertTrue(k == null, "the killing is no court case");
+            boolean dt = com.jrpetty.mcassistant.entity.Detective.casesForTests(t.id()).stream()
+                .anyMatch(m -> p.getUUID().equals(m.culprit()) && m.kind == com.jrpetty.mcassistant.entity.Mystery.Kind.MURDER);
+            helper.assertTrue(dt, "the killing is a detective case, the player its culprit");
             helper.assertTrue(Justice.officerTaskForTests(t.guard()).isEmpty(), "nobody sent for it");
             helper.succeed();
         });

@@ -246,6 +246,8 @@ public final class CrimeBoard {
             x.putInt("marks", f.marks());
             x.putBoolean("left", left.contains(f));
             x.putBoolean("accused", f.id().equals(m.accused));
+            if (m.players.contains(f.id())) x.putBoolean("player", true);      // [suspects] a player: its skin's face on the board
+            if (m.cleared.contains(f.id())) x.putBoolean("cleared", true);
             VillageFolkEntity live = Civics.find(level, f.id());
             x.putInt("eid", live == null ? -1 : live.getId());
             sus.add(x);
@@ -338,6 +340,9 @@ public final class CrimeBoard {
                             m.investigatorName + " is working this. Follow it if you want to hear how it goes.",
                             "Already spoken for: " + m.investigatorName + ".", "Not yours to take. " + m.investigatorName + " has it.");
                         break;
+                    } else if (!PlayerSuspects.mayTake(m, p.getUUID())) {
+                        said = PlayerSuspects.tooClose(new java.util.Random(m.id + p.getUUID().hashCode()));   // [suspects] not on its own list
+                        break;
                     } else {
                         m.investigator = p.getUUID();
                         m.investigatorName = p.getName().getString();
@@ -369,6 +374,7 @@ public final class CrimeBoard {
                 }
                 case "court" -> {
                     if (m.status != Mystery.Status.ARREST || v == null) { said = "There's nobody in custody to try."; break; }
+                    if (m.jcase > 0) { said = "The court has this one: it sits when the prisoner is brought up."; break; }   // [suspects] a player's: the Assize
                     if (!p.getUUID().equals(m.investigator) && !Accusations.police(m.village, p)) {   // [crimefix] the investigator's, or a constable's
                         said = FolkTalk.pick(p.getRandom(), "The court hears the investigator or the watch. Not you.", "Only the one on the case can put it to the court.",
                             "The council won't hear it from a member of the public.", "That's for the investigator, or a sworn constable.",
@@ -380,6 +386,14 @@ public final class CrimeBoard {
                         + m.evidence.size() + " pieces of evidence" + (m.confessed ? ", and a confession." : "."), false);
                     Casework.court(p.serverLevel(), v, m, true);
                     said = m.verdict.isEmpty() ? "The court heard it." : "The court: " + m.verdict;
+                }
+                case "suspect" -> {                                            // [suspects] a player's face on the board: its page
+                    java.util.UUID who = PlayerSuspects.uuid(args.getString("who"));
+                    ServerPlayer b = who == null ? null : p.serverLevel().getServer().getPlayerList().getPlayer(who);
+                    if (b == null) { said = "They're not about just now."; break; }
+                    if (b == p) { said = "That's you. You know where you were."; break; }
+                    PlayerSuspects.openPage(p, b);
+                    return;
                 }
                 case "reopen" -> {
                     if (m.status != Mystery.Status.COLD) break;

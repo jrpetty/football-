@@ -429,6 +429,7 @@ final class Misdeeds {
             m.suspects.add(Detective.factsOf(o, accounted, ""));
         }
         if (m.suspect(f.getUUID()) == null) m.suspects.add(m.truth);
+        PlayerCases.addPlayers(level, v, m, where, victim);                   // [suspects] the players about at the hour are on the list too
         // Off home, carrying it; the way it goes is the way the trail runs.
         BlockPos to = home != null ? home : away(f, where);
         double heading = Lead.headingOf(where.getX(), where.getZ(), to.getX(), to.getZ());
