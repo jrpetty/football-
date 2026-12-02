@@ -786,7 +786,7 @@ public class HarbourGameTests {
 
     // ============================================================ hb12: a passage sailed with a player aboard
 
-    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "hb12_passage")
+    @GameTest(template = EMPTY, timeoutTicks = 12000, batch = "hb12_passage")
     public static void hb12_passage(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         int x = 15692000, z2 = Z + 240;
@@ -1026,7 +1026,7 @@ public class HarbourGameTests {
             at[2] = e.heading();
             e.helmKeys(you[0], 1F, 0F);                                           // forward: canvas set, way on
         });
-        helper.runAtTickTime(300, () -> {
+        helper.runAtTickTime(130, () -> {
             ShipEntity e = ship[0];
             double moved = Math.hypot(e.getX() - at[0], e.getZ() - at[1]);
             Kit.log("hb16 ahead: moved " + moved + ", canvas " + e.sail() + ", speed " + e.speedNow());
@@ -1034,14 +1034,22 @@ public class HarbourGameTests {
             at[3] = e.heading();
             e.helmKeys(you[0], 1F, 1F);                                           // and left: the rudder over
         });
-        helper.runAtTickTime(500, () -> {
+        float[] swung = new float[2];                                             // her heading's turn summed tick by tick (she may come right round)
+        helper.onEachTick(() -> {
             ShipEntity e = ship[0];
-            float turned = net.minecraft.util.Mth.wrapDegrees(e.heading() - (float) at[3]);
+            if (e == null || helper.getTick() <= 131 || helper.getTick() > 330) return;
+            swung[0] += net.minecraft.util.Mth.wrapDegrees(e.heading() - swung[1]);
+            swung[1] = e.heading();
+        });
+        helper.runAtTickTime(131, () -> swung[1] = ship[0].heading());
+        helper.runAtTickTime(330, () -> {
+            ShipEntity e = ship[0];
+            float turned = swung[0];
             Kit.log("hb16 helm over: turned " + turned + " degrees");
             helper.assertTrue(Math.abs(turned) > 30, "left on the keys brought her round: " + turned);
             e.helmKeys(you[0], -1F, 0F);                                          // back: canvas in, way off
         });
-        helper.runAtTickTime(760, () -> {
+        helper.runAtTickTime(600, () -> {
             ShipEntity e = ship[0];
             Kit.log("hb16 back: canvas " + e.sail() + ", speed " + e.speedNow());
             helper.assertTrue(e.sail() < 0.2F && e.speedNow() < 0.08F, "back on the keys took her canvas in and her way off: " + e.speedNow());

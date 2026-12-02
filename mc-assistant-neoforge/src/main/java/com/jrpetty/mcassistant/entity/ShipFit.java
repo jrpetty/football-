@@ -98,12 +98,18 @@ public final class ShipFit {
     static int capture(ServerLevel level, Ships.Ship s) {
         ShipDesign.Plan plan = s.plan();
         Map<Long, ShipDesign.Cell> cells = plan.byKey();
-        java.util.Set<Long> columns = new java.util.HashSet<>();
-        for (ShipDesign.Cell c : plan.cells) if (c.role() != ShipDesign.Role.AIR) columns.add(ShipDesign.pack(c.a(), c.b(), 0));
+        // Her own columns: where her hull is (keel, frames, planking, deck), from her bottom there up past her topmost block;
+        // never a column only her yards or bowsprit reach out over (the quay, the wharf's piles, the sea floor are not hers).
+        Map<Long, Integer> columns = new java.util.HashMap<>();
+        for (ShipDesign.Cell c : plan.cells) {
+            ShipDesign.Role r = c.role();
+            if (r != ShipDesign.Role.KEEL && r != ShipDesign.Role.FRAME && r != ShipDesign.Role.HULL && r != ShipDesign.Role.DECK) continue;
+            columns.merge(ShipDesign.pack(c.a(), c.b(), 0), c.y(), Math::min);
+        }
         int changes = 0;
-        for (long col : columns) {
-            int[] ab = ShipDesign.unpack(col);
-            for (int y = plan.minY; y <= plan.maxY + 2; y++) {
+        for (Map.Entry<Long, Integer> col : columns.entrySet()) {
+            int[] ab = ShipDesign.unpack(col.getKey());
+            for (int y = col.getValue(); y <= plan.maxY + 2; y++) {
                 long key = ShipDesign.pack(ab[0], ab[1], y);
                 BlockPos p = ShipPlace.at(s.origin, s.bow, ab[0], ab[1], y);
                 if (!level.isLoaded(p)) continue;
@@ -357,13 +363,15 @@ public final class ShipFit {
     /** Why this place of hers will not take a block ("" never; null if it will). */
     @Nullable
     static String room(ShipDesign.Plan plan, Map<Long, ShipDesign.Cell> cells, int a, int b, int y) {
-        boolean column = false;
+        int bottom = Integer.MAX_VALUE;
         for (int yy = plan.minY; yy <= plan.maxY; yy++) {
             ShipDesign.Cell c = cells.get(ShipDesign.pack(a, b, yy));
-            if (c != null && c.role() != ShipDesign.Role.AIR) { column = true; break; }
+            if (c == null) continue;
+            ShipDesign.Role r = c.role();
+            if (r == ShipDesign.Role.KEEL || r == ShipDesign.Role.FRAME || r == ShipDesign.Role.HULL || r == ShipDesign.Role.DECK) bottom = Math.min(bottom, yy);
         }
-        if (!column) return "that is overboard";
-        if (y > plan.maxY + 1 || y < plan.minY) return "that is off her";
+        if (bottom == Integer.MAX_VALUE) return "that is overboard";
+        if (y > plan.maxY + 1 || y < bottom) return "that is off her";
         ShipDesign.Cell here = cells.get(ShipDesign.pack(a, b, y));
         if (here != null && here.role() != ShipDesign.Role.AIR && !here.state().canBeReplaced()) return "something of hers is there";
         return null;
