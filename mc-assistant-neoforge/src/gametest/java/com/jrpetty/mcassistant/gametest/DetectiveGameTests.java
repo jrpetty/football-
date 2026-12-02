@@ -1364,10 +1364,11 @@ public class DetectiveGameTests {
             int bTape = b.tape().size(), kTape = k.tape().size(), bCells = b.changedCells().size(), kCells = k.changedCells().size();
             java.util.Set<Long> changed = new java.util.HashSet<>(b.changedCells());
             changed.addAll(k.changedCells());
-            BlockPos stood = b.stoodAt(owner.getUUID());
+            BlockPos stood = b.stoodAt(folk.get(5).getUUID());
             Mystery b2 = Detective.reloadForTests(b), k2 = Detective.reloadForTests(k);
             helper.assertTrue(b2 != b && b2.tape().size() == bTape && b2.changedCells().size() == bCells && door.equals(b2.forced())
-                && chest.equals(b2.opened()) && stood != null && stood.equals(b2.stoodAt(owner.getUUID())), "the break-in's scene read back whole");
+                && chest.equals(b2.opened()) && stood != null && stood.equals(b2.stoodAt(folk.get(5).getUUID())), "the break-in's scene read back whole: "
+                + b2.tape().size() + "/" + bTape + " tape, " + b2.changedCells().size() + "/" + bCells + " cells, forced " + b2.forced() + ", opened " + b2.opened() + ", stood " + stood);
             helper.assertTrue(k2.tape().size() == kTape && k2.changedCells().size() == kCells && k2.markers().size() == k.markers().size(),
                 "the killing's too: " + k2.tape().size() + " tape, " + k2.markers().size() + " markers");
             helper.assertTrue(Detective.caseForTests(b.id) == b2, "the books keep the one read back");

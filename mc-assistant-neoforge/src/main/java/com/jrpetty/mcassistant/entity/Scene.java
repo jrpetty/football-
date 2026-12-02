@@ -94,6 +94,11 @@ final class Scene {
             && !(s.getBlock() instanceof ClueBlock);
     }
 
+    /** Out under the sky (by the heightmap, which knows a roof the moment it is up; leaves are no roof to the rain either). */
+    static boolean open(ServerLevel level, BlockPos p, boolean sky) {
+        return level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, p.getX(), p.getZ()) <= p.getY() + 1;
+    }
+
     /** One cell put back as it was (a trace taken up, smeared, washed out): if what is there is still what was put there. */
     static void unset(ServerLevel level, Mystery m, BlockPos p) {
         String e = m.was.remove(p.asLong());
@@ -405,7 +410,7 @@ final class Scene {
             if (!level.isLoaded(p)) continue;
             BlockState s = level.getBlockState(p);
             if (!(s.getBlock() instanceof ClueBlock) || s.getValue(ClueBlock.TRACE) != ClueBlock.Trace.FOOTPRINT) continue;
-            if (!level.canSeeSky(p) || kept(m, p)) continue;
+            if (!open(level, p, true) || kept(m, p)) continue;
             m.traces.remove(l);
             unset(level, m, p);
             took++;
