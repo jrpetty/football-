@@ -144,8 +144,33 @@ public final class Ships {
         /** The places the sea is kept out of her under way (Bilge), given back when she is done with them. */
         public final java.util.Set<Long> bilge = new java.util.LinkedHashSet<>();
 
+        /** [harbour] What her people have fitted aboard her (blocks set by her frame's place), and fittings taken off. */
+        public final Map<Long, net.minecraft.world.level.block.state.BlockState> built = new LinkedHashMap<>();
+        public final java.util.Set<Long> unbuilt = new java.util.LinkedHashSet<>();
+        /** Bumped at every change of her fitting (the plan's cache, her ship under sail's copy). */
+        public int fitting;
+        private ShipDesign.Plan fittedPlan;
+        private int fittedAt = -1;
+
         public ShipDesign.Plan plan() {
-            return ShipDesign.of(kind, colour);
+            ShipDesign.Plan base = ShipDesign.of(kind, colour);
+            if (built.isEmpty() && unbuilt.isEmpty()) return base;
+            if (fittedPlan == null || fittedAt != fitting) {
+                fittedPlan = ShipDesign.fitted(base, built, unbuilt);
+                fittedAt = fitting;
+            }
+            return fittedPlan;
+        }
+
+        /** Her fitting as the ship under sail carries it to the clients. */
+        public CompoundTag fittingTag() {
+            CompoundTag t = new CompoundTag();
+            t.putInt("v", fitting);
+            CompoundTag b = new CompoundTag();
+            built.forEach((k, st) -> b.put(Long.toString(k), net.minecraft.nbt.NbtUtils.writeBlockState(st)));
+            t.put("set", b);
+            t.putLongArray("off", unbuilt.stream().mapToLong(Long::longValue).toArray());
+            return t;
         }
 
         public String title() {
@@ -201,6 +226,7 @@ public final class Ships {
             t.putInt("cable", cable);
             t.putLong("launched", launchedDay);
             if (!bilge.isEmpty()) t.putLongArray("bilge", bilge.stream().mapToLong(Long::longValue).toArray());
+            if (!built.isEmpty() || !unbuilt.isEmpty()) t.put("fit", fittingTag());
             return t;
         }
 
@@ -247,6 +273,17 @@ public final class Ships {
             s.cable = t.getInt("cable");
             s.launchedDay = t.contains("launched") ? t.getLong("launched") : -1;
             for (long b : t.getLongArray("bilge")) s.bilge.add(b);
+            if (t.contains("fit")) {
+                CompoundTag f = t.getCompound("fit");
+                CompoundTag b = f.getCompound("set");
+                for (String key : b.getAllKeys()) {
+                    try {
+                        s.built.put(Long.parseLong(key), net.minecraft.nbt.NbtUtils.readBlockState(reg.lookupOrThrow(net.minecraft.core.registries.Registries.BLOCK), b.getCompound(key)));
+                    } catch (RuntimeException ignored) { }
+                }
+                for (long o : f.getLongArray("off")) s.unbuilt.add(o);
+                s.fitting = f.getInt("v");
+            }
             return s;
         }
     }
@@ -406,6 +443,10 @@ public final class Ships {
     /** [ShipEntity.tick] A ship under sail: nothing to do here between the books' rounds (they read her). */
     static void entityTick(ShipEntity e) {
         if (e.tickCount % 20 != 0) return;
+        if (e.isVisitor()) {
+            if (!ShipCalls.ours(e)) e.discard();                                 // a visiting ship the harbour has forgotten
+            return;
+        }
         Ship s = get((ServerLevel) e.level(), e.shipId());
         if (s == null || !e.getUUID().equals(s.entity)) e.discard();             // a ship the books have forgotten
     }
@@ -629,6 +670,7 @@ public final class Ships {
                 if (onBoard(level, s, e)) riders.add(e);
             }
         }
+        if (ShipFit.capture(level, s) > 0) plan = s.plan();                  // what her people set aboard her goes with her
         s.stowed.clear();
         s.stowed.putAll(ShipPlace.remove(level, plan, s.origin, s.bow, s.surface));
         if (!sail) {
@@ -639,6 +681,7 @@ public final class Ships {
         ShipEntity e = HarbourItems.SHIP.get().create(level);
         if (e == null) return null;
         e.setUp(s.id, s.kind, s.colour, s.name, s.bow);
+        e.setFitting(s.fittingTag());
         e.moveTo(s.origin.getX() + 0.5, s.origin.getY(), s.origin.getZ() + 0.5, 0, 0);
         level.addFreshEntity(e);
         s.entity = e.getUUID();
@@ -691,6 +734,18 @@ public final class Ships {
             boolean players = false;
             for (Entity r : e.getPassengers()) if (r instanceof ServerPlayer) players = true;
             if (players) {
+                if (e.helmsman() != null) return;                                // a player has her helm: she goes where he steers
+                if (Voyages.cruising(s) && e.idle() && s.owner != null && !e.helmOffered) {
+                    // Her owner's turn round the bay: once she is warped out, the helm is his.
+                    e.helmOffered = true;
+                    for (Entity r : e.getPassengers()) {
+                        if (r instanceof ServerPlayer sp && sp.getUUID().equals(s.owner)) {
+                            e.takeHelm(sp);
+                            sp.displayClientMessage(net.minecraft.network.chat.Component.literal("She is clear of the berth: you have the helm. W and S her canvas and way, A and D her rudder; sneak to leave it and she sails herself home."), false);
+                            return;
+                        }
+                    }
+                }
                 Voyages.passageTick(level, s, e);                                // she really sails it, with them aboard
                 return;
             }
@@ -776,6 +831,28 @@ public final class Ships {
         return s;
     }
 
+    /** Tests: taken up off her berth into a ship under sail where she lies (everybody on her deck aboard), outbound. */
+    @Nullable
+    public static ShipEntity takeUpForTests(ServerLevel level, Ship s) {
+        ShipEntity e = takeUp(level, s, true);
+        if (e != null) s.state = State.OUTBOUND;
+        return e;
+    }
+
+    /** Tests: her record as saved, and read again. */
+    public static CompoundTag saveForTests(Ship s, HolderLookup.Provider reg) {
+        return s.save(reg);
+    }
+
+    public static Ship loadForTests(CompoundTag t, HolderLookup.Provider reg) {
+        return Ship.load(t, reg);
+    }
+
+    /** Tests: set down at her berth again (with what she carries). */
+    public static boolean mooredAgainForTests(ServerLevel level, Ship s) {
+        return moor(level, s, s.port, s.berth, false);
+    }
+
     /** Tests and the stage: a ship set down whole at a berth of the town, moored there, at once. Null if it would not fit. */
     @Nullable
     public static Ship mooredForTests(ServerLevel level, UUID town, ShipClass kind, int berth) {
@@ -799,7 +876,11 @@ public final class Ships {
         BlockPos o = Port.originFor(sh, l, b, s.kind);
         ShipDesign.Plan plan = s.plan();
         if (!ShipPlace.loaded(level, plan, o, b.bow())) return false;
-        if (!force && ShipPlace.blocked(level, plan, o, b.bow(), sh.surface) != null) return false;
+        BlockPos in = force ? null : ShipPlace.blocked(level, plan, o, b.bow(), sh.surface);
+        if (in != null) {
+            LOG.info("[MCA-HARBOUR] {} cannot be set down at {} berth {}: {} at {}", s.name, Villages.name(port), berth, level.getBlockState(in), in.toShortString());
+            return false;
+        }
         s.port = port;
         s.berth = berth;
         s.origin = o;

@@ -48,10 +48,15 @@ final class ShipHull {
 
     /** [harbour] Her plan: the cutter of her land's colours (the flag's dye). */
     static ShipDesign.Plan plan(Block flag) {
+        return ShipDesign.visitor(colourOf(flag));
+    }
+
+    /** Her land's colour, from its flag's dye. */
+    static net.minecraft.world.item.DyeColor colourOf(Block flag) {
         net.minecraft.resources.ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(flag);
         net.minecraft.world.item.DyeColor colour = net.minecraft.world.item.DyeColor.WHITE;
         for (net.minecraft.world.item.DyeColor d : net.minecraft.world.item.DyeColor.values()) if (id.getPath().equals(d.getName() + "_wool")) colour = d;
-        return ShipDesign.visitor(colour);
+        return colour;
     }
 
     /** Her heading: bow to the shore coming in, to the sea going out. */

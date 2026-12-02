@@ -144,8 +144,9 @@ public final class ShipCalls {
         /** The day's dealings with the town: which day, and how many bought and sold. */
         long dealt = -1;
         int buys, sells;
-        // Not saved: what holds it up.
+        // Not saved: what holds it up, and the ship under sail coming in or going out (her blocks are only at her berth).
         long blockedSince = -1, waitedSince = -1;
+        @Nullable UUID hull;
 
         @Nullable ForeignShips.Land land() { return ForeignShips.land(land); }
 
@@ -464,78 +465,135 @@ public final class ShipCalls {
         });
     }
 
-    /** A step of the ship's way: in to its berth, or out to sea, a block at a time. */
+    /**
+     * [harbour] The ship's way: in to its berth, or out to sea, as a ship under sail (ShipEntity, moving as a boat does: no
+     * block-to-block stepping), her blocks set down only when she lies alongside, and taken up when she casts off.
+     */
     static void sail(ServerLevel level, Villages.Village v, Harbours.Shore s, Ship ship) {
         UUID id = v.id();
         long now = level.getGameTime();
+        ShipDesign.Plan plan = ShipHull.plan(ship.flag());
+        ShipEntity e = ship.hull != null && level.getEntity(ship.hull) instanceof ShipEntity se && se.isAlive() ? se : null;
         switch (ship.stage) {
             case "in" -> {
-                if (!ship.drawn) {
-                    ShipHull.Move m = ShipHull.move(level, s, ship.flag(), false, 0, true, ship.pos, true);
-                    if (m == ShipHull.Move.DONE) {
-                        ship.drawn = true;
-                        save(id, ship);
-                    } else if (waited(ship, now, m) > WAIT_ABOARD) {
-                        // Nobody to see it come in (or nowhere to show it): it is simply alongside when the harbour is looked at.
-                        ship.pos = ShipHull.BERTH;
-                        moored(level, v, s, ship);
-                    }
-                    return;
-                }
-                if (ship.pos <= ShipHull.BERTH) {
+                if (ship.drawn) {
                     moored(level, v, s, ship);
                     return;
                 }
-                ShipHull.Move m = ShipHull.move(level, s, ship.flag(), true, ship.pos, true, ship.pos - 1, true);
-                if (m == ShipHull.Move.DONE) {
-                    ship.pos--;
-                    ship.blockedSince = -1;
-                    if (ship.pos % 6 == 0 || ship.pos <= ShipHull.BERTH) save(id, ship);
-                    if (ship.pos <= ShipHull.BERTH) moored(level, v, s, ship);
+                BlockPos berth = ShipHull.origin(s, plan, ShipHull.BERTH, true), off = ShipHull.origin(s, plan, ShipHull.OFFING, true);
+                if (e == null) {
+                    boolean seen = Blink.seenAt(level, berth.getX(), berth.getZ(), 64) && level.isLoaded(off) && level.isLoaded(berth);
+                    if (!seen || ship.pos < ShipHull.OFFING) {
+                        // Nobody to see it come in (or its ship lost with the ground): it is simply alongside when the harbour is looked at.
+                        ShipHull.Move m = ShipHull.move(level, s, ship.flag(), false, 0, true, ShipHull.BERTH, true);
+                        if (m == ShipHull.Move.DONE) {
+                            ship.drawn = true;
+                            ship.pos = ShipHull.BERTH;
+                            moored(level, v, s, ship);
+                        } else if (waited(ship, now, m) > WAIT_ABOARD) {
+                            ship.pos = ShipHull.BERTH;
+                            ship.anchored = true;
+                            moored(level, v, s, ship);
+                        }
+                        return;
+                    }
+                    e = launch(level, s, ship, plan, off, true);
+                    if (e == null) return;
+                    float h = ShipEntity.degrees(ShipHull.bow(s, true));
+                    BlockPos in12 = ShipHull.origin(s, plan, ShipHull.BERTH + 12, true);
+                    e.setSail(1F);
+                    e.order(ShipEntity.Leg.berth(in12.getX() + 0.5, in12.getZ() + 0.5, h, 0.2, 1F));
+                    e.order(ShipEntity.Leg.berth(berth.getX() + 0.5, berth.getZ() + 0.5, h, 0.07, 0F));
+                    e.order(ShipEntity.Leg.hold(20, 0F));
+                    ship.pos = ShipHull.OFFING;
+                    save(id, ship);
                     return;
                 }
-                if (m == ShipHull.Move.BLOCKED) {
+                if (!e.idle()) {
+                    ship.pos = Math.max(ShipHull.BERTH, (int) Math.round(Math.sqrt(e.distanceToSqr(berth.getX() + 0.5, e.getY(), berth.getZ() + 0.5))) + ShipHull.BERTH);
+                    return;
+                }
+                // Alongside: her blocks set down where she lies, and the ship under sail gone into them.
+                ShipHull.Move m = ShipHull.move(level, s, ship.flag(), false, 0, true, ShipHull.BERTH, true);
+                if (m == ShipHull.Move.DONE) {
+                    e.discard();
+                    ship.hull = null;
+                    ship.drawn = true;
+                    ship.pos = ShipHull.BERTH;
+                    ship.blockedSince = -1;
+                    moored(level, v, s, ship);
+                } else if (m == ShipHull.Move.BLOCKED) {
                     if (ship.blockedSince < 0) ship.blockedSince = now;
                     if (now - ship.blockedSince > HELD_UP) {
-                        // Held up a long while: alongside if the berth is clear, else at anchor where it lies.
-                        if (ShipHull.move(level, s, ship.flag(), true, ship.pos, true, ShipHull.BERTH, true) == ShipHull.Move.DONE) {
-                            ship.pos = ShipHull.BERTH;
-                        } else {
-                            ship.anchored = true;
-                        }
+                        // Something in her berth a long while: she lies at anchor off it, her people ashore by the boat.
+                        ship.anchored = true;
                         moored(level, v, s, ship);
                     }
                 }
             }
             case "out" -> {
-                if (!ship.drawn) {
+                if (e == null) {
+                    if (ship.drawn) {
+                        BlockPos berth = ShipHull.origin(s, plan, ship.pos, ship.bowIn);
+                        boolean seen = Blink.seenAt(level, berth.getX(), berth.getZ(), 64) && level.isLoaded(berth);
+                        if (!ShipHull.erase(level, s, ship.flag(), ship.pos, ship.bowIn)) return;      // her ground asleep: she goes when it wakes
+                        ship.drawn = false;
+                        if (!seen) {
+                            gone(level, v, ship);
+                            return;
+                        }
+                        // Taken up into a ship under sail where she lay: warped out stern first, round, and away down the lane.
+                        e = launch(level, s, ship, plan, berth, ship.bowIn);
+                        if (e == null) {
+                            gone(level, v, ship);
+                            return;
+                        }
+                        float outH = ShipEntity.degrees(s.out);
+                        e.setSail(0F);
+                        e.order(ShipEntity.Leg.astern(30, 0.11));
+                        e.order(ShipEntity.Leg.turn(outH, 1.5, 0F));
+                        e.order(ShipEntity.Leg.hold(40, 1F));
+                        e.order(ShipEntity.Leg.ahead(ShipHull.OFFING + 40, 0.22, 1F));
+                        save(id, ship);
+                        return;
+                    }
                     gone(level, v, ship);
                     return;
                 }
-                if (ship.pos >= ShipHull.OFFING) {
-                    if (ShipHull.erase(level, s, ship.flag(), ship.pos, ship.bowIn)) gone(level, v, ship);
-                    return;
-                }
-                ShipHull.Move m = ShipHull.move(level, s, ship.flag(), true, ship.pos, ship.bowIn, ship.pos + 1, ship.bowIn);
-                if (m == ShipHull.Move.DONE) {
-                    ship.pos++;
-                    ship.blockedSince = -1;
-                    if (ship.pos % 6 == 0) save(id, ship);
-                } else if (m == ShipHull.Move.BLOCKED) {
-                    if (ship.blockedSince < 0) ship.blockedSince = now;
-                    // Held up going out: it slips away beyond the headland, and the sea is put back where it lay.
-                    if (now - ship.blockedSince > HELD_UP && ShipHull.erase(level, s, ship.flag(), ship.pos, ship.bowIn)) gone(level, v, ship);
+                if (e.idle() || !Blink.seenAt(level, e.getX(), e.getZ(), 48)) {
+                    e.discard();
+                    ship.hull = null;
+                    gone(level, v, ship);
                 }
             }
             default -> {
                 // In harbour: drawn at its berth when the ground there next wakes, if it was moored unseen.
-                if (!ship.drawn && ShipHull.move(level, s, ship.flag(), false, 0, true, ship.pos, ship.bowIn) == ShipHull.Move.DONE) {
+                if (!ship.drawn && !ship.anchored && ShipHull.move(level, s, ship.flag(), false, 0, true, ship.pos, ship.bowIn) == ShipHull.Move.DONE) {
                     ship.drawn = true;
-                    if (!ship.anchored && ship.called < 0) ShipHull.gangplank(level, s, ship.pos, ship.bowIn, true);
+                    if (ship.called < 0) ShipHull.gangplank(level, s, ship.pos, ship.bowIn, true);
                     save(id, ship);
                 }
             }
         }
+    }
+
+    /** Her ship under sail put on the water at this origin of hers, bow in to the shore or out to sea. */
+    @Nullable
+    static ShipEntity launch(ServerLevel level, Harbours.Shore s, Ship ship, ShipDesign.Plan plan, BlockPos origin, boolean bowIn) {
+        ShipEntity e = com.jrpetty.mcassistant.item.HarbourItems.SHIP.get().create(level);
+        if (e == null) return null;
+        e.setVisitor(true);
+        e.setUp(UUID.randomUUID(), ShipClass.CUTTER, ShipHull.colourOf(ship.flag()), ship.name, ShipHull.bow(s, bowIn));
+        e.moveTo(origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5, 0, 0);
+        level.addFreshEntity(e);
+        ship.hull = e.getUUID();
+        return e;
+    }
+
+    /** [Ships.entityTick] Is this ship under sail one of the visiting ships'? */
+    static boolean ours(ShipEntity e) {
+        for (Ship s : SHIPS.values()) if (e.getUUID().equals(s.hull)) return true;
+        return false;
     }
 
     /** How long a move has gone undone for want of ground to draw it on (or room), in ticks. */
@@ -629,12 +687,7 @@ public final class ShipCalls {
     static void castOff(ServerLevel level, Villages.Village v, Harbours.Shore s, Ship ship) {
         UUID id = v.id();
         Seafarers.allAboard(level, ship);
-        if (ship.drawn) {
-            ShipHull.gangplank(level, s, ship.pos, ship.bowIn, false);
-            ShipHull.Move m = ShipHull.move(level, s, ship.flag(), true, ship.pos, ship.bowIn, ship.pos, false);
-            if (m == ShipHull.Move.UNLOADED) return;                    // nobody to see it go: it goes when somebody can
-            if (m == ShipHull.Move.DONE) ship.bowIn = false;
-        }
+        if (ship.drawn) ShipHull.gangplank(level, s, ship.pos, ship.bowIn, false);
         ship.stage = "out";
         save(id, ship);
     }
@@ -900,7 +953,7 @@ public final class ShipCalls {
     /** Tests: the ship's stage, its place on the lane and whether it is drawn ("in 44 drawn"), or "" with none. */
     public static String stateForTests(UUID village) {
         Ship s = ship(village);
-        return s == null ? "" : s.stage + " " + s.pos + (s.drawn ? " drawn" : "") + (s.anchored ? " anchored" : "") + (s.bowIn ? "" : " turned");
+        return s == null ? "" : s.stage + " " + s.pos + (s.drawn ? " drawn" : "") + (s.hull != null ? " sailing" : "") + (s.anchored ? " anchored" : "");
     }
 
     /** Tests: a step of the ship's way now. */
