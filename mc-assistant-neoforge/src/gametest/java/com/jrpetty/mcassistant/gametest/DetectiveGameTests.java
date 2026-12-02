@@ -1009,6 +1009,8 @@ public class DetectiveGameTests {
         level.setBlock(door.above(), Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, Direction.NORTH)
             .setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 2 | 16);
         level.setBlock(c.offset(-3, 1, 0), Blocks.GLASS_PANE.defaultBlockState(), 3);   // a window on the west
+        for (int dx = -2; dx <= 2; dx++) for (int dz = 4; dz <= 7; dz++)                // a path up to the door, as the town lays them
+            level.setBlock(c.offset(dx, -1, dz), Blocks.DIRT_PATH.defaultBlockState(), 2 | 16);
         return door;
     }
 
@@ -1226,7 +1228,8 @@ public class DetectiveGameTests {
             java.util.Set<Integer> nums = new java.util.HashSet<>();
             for (BlockPos mk : k.markers()) nums.add(level.getBlockState(mk).getValue(com.jrpetty.mcassistant.block.EvidenceMarkerBlock.NUMBER));
             helper.assertTrue(!k.markers().isEmpty() && nums.size() == k.markers().size(), "numbered markers, each its own number: " + nums);
-            helper.assertTrue(!b.tape().isEmpty(), "the house taped");
+            helper.assertTrue(b.tape().size() >= 3, "the house taped across its path: " + b.tape());
+            helper.assertTrue(b.tape().stream().anyMatch(t -> level.getBlockState(t.below()).is(Blocks.DIRT_PATH)), "on the path itself");
             for (BlockPos t : b.tape()) {
                 boolean in = Math.abs(t.getX() - hc.getX()) <= 3 && Math.abs(t.getZ() - hc.getZ()) <= 3;
                 helper.assertTrue(!in, "the house is taped across its way in, not through its rooms: " + t);
@@ -1589,6 +1592,8 @@ public class DetectiveGameTests {
             Bodies.ageForTests(level, b[0], fifteen + 40);
             Bodies.ageForTests(level, b[1], fifteen - 1200);                // fourteen minutes
             Bodies.ageForTests(level, b[2], 13 * 1200);
+            for (BodyEntity body : b) Kit.log("dt25 body " + body.deadName() + " kind " + body.kind() + " case " + Bodies.caseForTests(body)
+                + " age " + Bodies.ageOfForTests(level, body) + " removed " + body.isRemoved() + " minutes " + DetectiveConfig.bodyMinutes());
             for (BodyEntity body : b) Bodies.tickForTests(level, body);
             helper.assertTrue(b[0].isRemoved(), "an ordinary body is gone after fifteen minutes");
             helper.assertTrue(!b[1].isRemoved(), "one under the wait stays");

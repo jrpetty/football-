@@ -59,6 +59,6 @@ public class EvidenceMarkerBlock extends Block {
 
     @Override
     protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
-        return level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP);
+        return ClueBlock.firm(level, pos.below());
     }
 }

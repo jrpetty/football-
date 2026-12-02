@@ -441,6 +441,10 @@ public final class Bodies {
 
     public static void tickForTests(ServerLevel level, BodyEntity b) { tick(level, b); }
 
+    public static int caseForTests(BodyEntity b) { return b.caseId; }
+
+    public static long ageOfForTests(ServerLevel level, BodyEntity b) { return b.born < 0 ? -1 : level.getGameTime() - b.born; }
+
     /** [crimescene] A body made older by so many ticks, as if it had lain there that long. */
     public static void ageForTests(ServerLevel level, BodyEntity b, long ticks) {
         if (b.born < 0) b.born = level.getGameTime();

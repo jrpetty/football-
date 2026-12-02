@@ -227,7 +227,7 @@ final class Scene {
         for (Direction d : Direction.Plane.HORIZONTAL) if (!ways.contains(d)) ways.add(d);
         for (Direction d : ways) {
             BlockPos q = box.relative(d);
-            if (open(level, q) && level.getBlockState(q.below()).isFaceSturdy(level, q.below(), Direction.UP)) return q.below().immutable();
+            if (open(level, q) && ClueBlock.firm(level, q.below())) return q.below().immutable();
         }
         return null;
     }
@@ -341,7 +341,7 @@ final class Scene {
             if (t.distSqr(m.where) > 6 * 6 && t.distSqr(near) > 6 * 6) continue;
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos q = t.relative(d);
-                if (level.getBlockState(q).isAir() && level.getBlockState(q.below()).isFaceSturdy(level, q.below(), Direction.UP)) {
+                if (level.getBlockState(q).isAir() && ClueBlock.firm(level, q.below())) {
                     set(level, m, q, DetectiveItems.EVIDENCE_MARKER.get().defaultBlockState().setValue(EvidenceMarkerBlock.NUMBER, n++)
                         .setValue(EvidenceMarkerBlock.FACING, d), 3);
                     m.markers.add(q);

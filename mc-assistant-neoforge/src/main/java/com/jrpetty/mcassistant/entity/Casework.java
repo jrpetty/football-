@@ -211,7 +211,7 @@ final class Casework {
         BlockPos.MutableBlockPos p = at.mutable().move(0, 2, 0);
         for (int i = 0; i < 6; i++) {
             BlockState under = level.getBlockState(p.below());
-            if (Scene.open(level, p) && under.isFaceSturdy(level, p.below(), Direction.UP)) return p.immutable();
+            if (Scene.open(level, p) && ClueBlock.firm(level, p.below())) return p.immutable();
             if (!level.getBlockState(p).getFluidState().isEmpty()) return null;   // never over water
             p.move(0, -1, 0);
         }

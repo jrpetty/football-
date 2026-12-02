@@ -70,7 +70,20 @@ public class ClueBlock extends Block {
 
     @Override
     protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
-        return level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP);
+        return firm(level, pos.below());
+    }
+
+    /**
+     * [crimescene] Ground a trace, a marker or the tape can lie on: a sturdy top, or near enough one (a dirt path, farmland:
+     * the town's lanes are where most of it happens).
+     */
+    public static boolean firm(LevelReader level, BlockPos pos) {
+        BlockState s = level.getBlockState(pos);
+        if (s.isFaceSturdy(level, pos, Direction.UP)) return true;
+        VoxelShape shape = s.getCollisionShape(level, pos);
+        if (shape.isEmpty()) return false;
+        net.minecraft.world.phys.AABB b = shape.bounds();
+        return b.maxY >= 0.875 && b.minX <= 0.01 && b.maxX >= 0.99 && b.minZ <= 0.01 && b.maxZ >= 0.99 && s.getFluidState().isEmpty();
     }
 
     @Override

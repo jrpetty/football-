@@ -407,7 +407,7 @@ public final class Breadcrumbs {
             if (!cover) continue;
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos q = p.relative(d);
-                if (level.getBlockState(q).isAir() && level.getBlockState(q.below()).isFaceSturdy(level, q.below(), Direction.UP)) return q.immutable();
+                if (level.getBlockState(q).isAir() && ClueBlock.firm(level, q.below())) return q.immutable();
             }
         }
         return null;
@@ -420,7 +420,7 @@ public final class Breadcrumbs {
             if (!(level.getBlockState(p).getBlock() instanceof FenceBlock)) continue;
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos q = p.relative(d);
-                if (level.getBlockState(q).isAir() && level.getBlockState(q.below()).isFaceSturdy(level, q.below(), Direction.UP)) return q.immutable();
+                if (level.getBlockState(q).isAir() && ClueBlock.firm(level, q.below())) return q.immutable();
             }
         }
         return null;
@@ -440,7 +440,7 @@ public final class Breadcrumbs {
         for (int i = 0; i < 8; i++) {
             BlockState here = level.getBlockState(p), under = level.getBlockState(p.below());
             if (here.getBlock() instanceof ClueBlock) return null;          // another trace (perhaps another case's) is here
-            if (Scene.open(level, p) && under.isFaceSturdy(level, p.below(), Direction.UP)) {
+            if (Scene.open(level, p) && ClueBlock.firm(level, p.below())) {
                 Scene.set(level, m, p, DetectiveItems.CLUE.get().defaultBlockState().setValue(ClueBlock.TRACE, kind).setValue(ClueBlock.FACING, face), 3);
                 m.traces.put(p.asLong(), Math.max(0, clue));
                 return p.immutable();
