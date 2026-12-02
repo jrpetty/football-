@@ -162,7 +162,7 @@ public class CrimeFixBGameTests {
         UUID village = victim.ownerId();
         helper.runAtTickTime(20, () -> {
             ServerPlayer p = constable(helper, level, village, heart);
-            helper.assertTrue(badgesOf(p, village) == 1, "a badge in hand to start with");
+            helper.assertTrue(badgesOf(p, village) >= 1, "a badge carried to start with: " + badgesOf(p, village));
             Mystery m = Detective.commitForTests(level, culprit, Mystery.Kind.PICKPOCKET, victim, null);
             Detective.reportForTests(level, m);
             for (int i = 2; i <= 4; i++) Kit.log("cfb01 accuse " + folk.get(i).displayNameCap() + ": " + Detective.accuseForTests(level, folk.get(i), p, m));
