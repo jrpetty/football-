@@ -829,6 +829,23 @@ public final class CivicSites {
         return false;
     }
 
+    /** [convert] In a town taken over from the villagers: is anything of theirs (not earth, plants, water or a worn path)
+     *  right beside this block of ground, or on it, so that cutting it down or banking it up would undermine a house, a
+     *  well or a field? False in any other town. */
+    public static boolean besideTheirs(ServerLevel level, Villages.Village v, BlockPos ground) {
+        if (!takenOver(v.id())) return false;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                for (int dy = -1; dy <= 3; dy++) {
+                    BlockState s = level.getBlockState(ground.offset(dx, dy, dz));
+                    if (s.isAir() || s.is(Blocks.DIRT_PATH)) continue;
+                    if (s.is(Blocks.FARMLAND) || !Terraform.natural(s) || (s.is(BlockTags.LOGS) && dy > 0)) return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** May a chest be set down here without blocking a door or a path (a store chest added beside the others)? */
     public static boolean chestSpotOk(ServerLevel level, BlockPos p) {
         if (level.getBlockState(p.below()).is(Blocks.DIRT_PATH) || level.getBlockState(p.below()).is(Blocks.FARMLAND)) return false;

@@ -172,6 +172,27 @@ public class ConvertGameTests {
 
     enum Ground { LEVEL, HILLY, CRAMPED }
 
+    /** The village's own blocks being watched (who takes one, with the stack that did it, for the log). */
+    private static final Map<Long, Block> WATCHED = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final int[] TRACED = { 0 };
+    private static boolean listening;
+
+    private static void listen() {
+        if (listening) return;
+        listening = true;
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent e) -> {
+            Block was = WATCHED.get(e.getPos().asLong());
+            if (was == null || e.getState().getBlock() == was || TRACED[0] >= 4) return;
+            TRACED[0]++;
+            StringBuilder st = new StringBuilder();
+            for (StackTraceElement el : new Throwable().getStackTrace()) {
+                String c = el.getClassName();
+                if (c.contains("jrpetty") && !c.contains("ConvertGameTests")) st.append(" < ").append(el.getClassName().replace("com.jrpetty.mcassistant.", "")).append('.').append(el.getMethodName()).append(':').append(el.getLineNumber());
+            }
+            Kit.log("TRACE " + name(was) + " at " + e.getPos().toShortString() + " -> " + name(e.getState().getBlock()) + st);
+        });
+    }
+
     private static void village(GameTestHelper helper, String tag, String kind, int cx, int cz, Ground ground) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
@@ -198,7 +219,14 @@ public class ConvertGameTests {
         // Who takes a block of the village's, and when (for the log: the first few, with the folk by them and what they do).
         final int[] told = { 0 };
         final List<Long> watch = new ArrayList<>();
-        for (Map.Entry<Long, Block> e : built.entrySet()) if (!isPathBlock(e.getValue()) && e.getValue() != Blocks.FARMLAND && !isPlant(e.getValue())) watch.add(e.getKey());
+        listen();
+        WATCHED.clear();
+        TRACED[0] = 0;
+        for (Map.Entry<Long, Block> e : built.entrySet()) {
+            if (isPathBlock(e.getValue()) || e.getValue() == Blocks.FARMLAND || isPlant(e.getValue())) continue;
+            watch.add(e.getKey());
+            WATCHED.put(e.getKey(), e.getValue());
+        }
         helper.onEachTick(() -> {
             if (told[0] >= 3 || level.getGameTime() % 2 != 0) return;
             for (long k : new ArrayList<>(watch)) {
@@ -290,6 +318,15 @@ public class ConvertGameTests {
                 Kit.log(tag + " the storehouse's lot: " + (site == null ? "none yet (" + com.jrpetty.mcassistant.entity.SiteWhy.class.getSimpleName() + ")"
                     : site.anchor().toShortString() + " facing " + site.facing()));
                 if (site != null) checkLot(level, "the storehouse", site, com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint("storehouse"), built, problems);
+                // And twenty seconds of the town's life later, still not one block of the villagers' own taken.
+                int lostLater = 0;
+                for (Map.Entry<Long, Block> e : built.entrySet()) {
+                    BlockState now = level.getBlockState(BlockPos.of(e.getKey()));
+                    if (now.getBlock() == e.getValue() || e.getValue() == Blocks.FARMLAND || now.is(Blocks.FARMLAND)
+                        || e.getValue() instanceof net.minecraft.world.level.block.CropBlock || isPathBlock(e.getValue())) continue;
+                    if (lostLater++ < 6) problems.add("later, a block of the village's own (" + name(e.getValue()) + ") at "
+                        + BlockPos.of(e.getKey()).toShortString() + " is now " + name(now.getBlock()));
+                }
                 helper.assertTrue(problems.isEmpty(), tag + " " + kind + ": " + problems);
                 helper.succeed();
             } finally {

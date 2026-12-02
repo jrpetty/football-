@@ -252,6 +252,9 @@ public final class Land {
         if (inABuilding(v.id(), ground)) return 0;
         BlockState g = level.getBlockState(ground);
         if (!earth(g) || level.getBlockEntity(ground) != null) return 0;
+        // [convert] In a village taken over from the villagers, never their blocks (a snowy house's snow, a desert house's
+        // sandstone) and never the ground right against their houses, wells and fields.
+        if (CivicSites.theirs(level, v, ground, g) || CivicSites.besideTheirs(level, v, ground)) return 0;
         // Never next to water (a cut would drain it into the town), never under anything placed.
         for (Direction d : Direction.Plane.HORIZONTAL) {
             if (!level.getFluidState(ground.relative(d)).isEmpty() || !level.getFluidState(top.relative(d)).isEmpty()) return 0;
