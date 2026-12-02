@@ -383,6 +383,7 @@ final class Misdeeds {
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (!(a instanceof VillageFolkEntity o) || o.isBaby() || o.isShowcase() || !o.isAlive() && o != f) continue;
             if (victim != null && o.getUUID().equals(victim.getUUID())) continue;
+            m.stood.put(o.getUUID(), o.blockPosition().asLong());             // [crimescene] where it was, for its alibi
             if (o == f) { m.suspects.add(m.truth); continue; }
             if (accomplice != null && o == accomplice) { m.suspects.add(m.accomplice); continue; }
             boolean accounted = o.isSleeping() || o.distanceToSqr(Vec3.atCenterOf(where)) > 64 * 64;
@@ -394,7 +395,9 @@ final class Misdeeds {
         double heading = Lead.headingOf(where.getX(), where.getZ(), to.getX(), to.getZ());
         sightings(level, v, m, f, victim, heading);
         Panic.react(level, m, f, victim);
+        Scene.before(level, m);                                             // [crimescene] the door forced, the box left open
         Breadcrumbs.lay(level, v, m, f, victim, to, heading, r);
+        Scene.after(level, m);                                              // [crimescene] scuffs, spilt things, broken glass
         // The case: seen or violent, reported at once; else when the victim misses its things.
         boolean noticed = kind.violent() && kind != Mystery.Kind.MURDER || !m.sightings.isEmpty() && m.sightings.stream().anyMatch(s -> s.recall.certainty >= 35);
         if (noticed) Casework.report(level, v, m, m.sightings.isEmpty() ? m.victimName : m.sightings.get(0).name);
@@ -475,6 +478,7 @@ final class Misdeeds {
                 m.goods = what;
                 m.secret = "the stone";
                 m.method = "smashed " + what + " with a stone";
+                Scene.note(m, where, st, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());   // [crimescene] put back after
                 level.destroyBlock(where, false);
                 return ItemStack.EMPTY;
             }

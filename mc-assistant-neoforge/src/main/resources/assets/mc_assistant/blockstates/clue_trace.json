@@ -119,6 +119,51 @@
     "facing=west,trace=bundle": {
       "model": "mc_assistant:block/clue_bundle",
       "y": 270
+    },
+    "facing=north,trace=scuff": {
+      "model": "mc_assistant:block/clue_scuff"
+    },
+    "facing=east,trace=scuff": {
+      "model": "mc_assistant:block/clue_scuff",
+      "y": 90
+    },
+    "facing=south,trace=scuff": {
+      "model": "mc_assistant:block/clue_scuff",
+      "y": 180
+    },
+    "facing=west,trace=scuff": {
+      "model": "mc_assistant:block/clue_scuff",
+      "y": 270
+    },
+    "facing=north,trace=spill": {
+      "model": "mc_assistant:block/clue_spill"
+    },
+    "facing=east,trace=spill": {
+      "model": "mc_assistant:block/clue_spill",
+      "y": 90
+    },
+    "facing=south,trace=spill": {
+      "model": "mc_assistant:block/clue_spill",
+      "y": 180
+    },
+    "facing=west,trace=spill": {
+      "model": "mc_assistant:block/clue_spill",
+      "y": 270
+    },
+    "facing=north,trace=shards": {
+      "model": "mc_assistant:block/clue_shards"
+    },
+    "facing=east,trace=shards": {
+      "model": "mc_assistant:block/clue_shards",
+      "y": 90
+    },
+    "facing=south,trace=shards": {
+      "model": "mc_assistant:block/clue_shards",
+      "y": 180
+    },
+    "facing=west,trace=shards": {
+      "model": "mc_assistant:block/clue_shards",
+      "y": 270
     }
   }
 }

@@ -99,6 +99,7 @@ public final class Breadcrumbs {
             m.clues.add(c);
             place(level, m, c, d, f, to, heading);
         }
+        findable(level, m, chosen, victim, f);
         // A violent crime leaves blood whether or not it is a clue the plan chose.
         if (m.kind.violent()) trace(level, m, m.where, ClueBlock.Trace.BLOOD, Direction.NORTH, -1);
         Detective.changed();
@@ -187,6 +188,15 @@ public final class Breadcrumbs {
                 "The lock's been forced, with " + tool[1] + " by the marks. The sort of thing a " + tool[0] + " carries.", "", m.where, null, "",
                 "lock", ClueBlock.Trace.SPLINTERS, "scene", 11));
         }
+        // [crimescene] Something of its trade dropped in the struggle or the hurry: the sort of thing one trade carries.
+        if (m.kind.violent() || m.kind == Mystery.Kind.BURGLARY) {
+            String[] tool = toolOf(t.trade());
+            Set<UUID> group = new HashSet<>();
+            for (Facts s : m.suspects) if (toolOf(s.trade())[0].equals(tool[0])) group.add(s.id());
+            out.add(new Draft(new EvidencePlan.Option("tool", List.of(Lead.motive(group, "carries a " + tool[0] + "'s things")), false, false),
+                droppedOf(tool[0]) + " The sort of thing a " + tool[0] + " has about them.", "", m.where, null, "", "goods", ClueBlock.Trace.TOOL,
+                "scene", 13));
+        }
         // Blood, and its drops leading off.
         if (m.kind.violent()) {
             List<Lead> leads = new ArrayList<>(List.of(Lead.heading(m.where.getX(), m.where.getZ(), heading, "off to the " + dir)));
@@ -274,6 +284,18 @@ public final class Breadcrumbs {
         };
     }
 
+    /** [crimescene] What a trade drops in a hurry, in words. */
+    static String droppedOf(String trade) {
+        return switch (trade) {
+            case "miner" -> "A stub of miner's candle, trodden into the ground.";
+            case "smith" -> "A scorched leather glove, the forge kind, dropped and not missed.";
+            case "woodworker" -> "A whittling knife and a curl of fresh shavings, left behind.";
+            case "farmhand" -> "A seed-sack's drawstring, knotted the way farmhands knot them.";
+            case "fisher" -> "A coil of fishing line, the hook still on it. Careless.";
+            default -> "A button, torn off. An ordinary button. Annoyingly ordinary.";
+        };
+    }
+
     /** A shopkeeper, storekeeper or tavern hand to have noticed something (not the culprit or the victim). */
     @Nullable
     static VillageFolkEntity trader(ServerLevel level, Villages.Village v, VillageFolkEntity f, @Nullable VillageFolkEntity not, Random r) {
@@ -314,11 +336,14 @@ public final class Breadcrumbs {
             case "trail", "door" -> {
                 double dist = Math.sqrt(m.where.distSqr(to));
                 double len = d.place().equals("door") ? Math.max(2, dist - 1) : Math.min(16, Math.max(6, dist * 0.6));
+                BlockPos from = m.forced != null ? m.forced : m.where;
+                int y = from.getY();
                 for (double s = 1.5; s <= len; s += 2.0) {
                     double k = s / Math.max(1, dist);
-                    BlockPos p = BlockPos.containing(m.where.getX() + (to.getX() - m.where.getX()) * k, m.where.getY() + 2,
-                        m.where.getZ() + (to.getZ() - m.where.getZ()) * k);
-                    trace(level, m, p, ClueBlock.Trace.FOOTPRINT, face, c.n);
+                    BlockPos p = BlockPos.containing(from.getX() + (to.getX() - from.getX()) * k, y + 3,
+                        from.getZ() + (to.getZ() - from.getZ()) * k);
+                    BlockPos laid = traceAt(level, m, p, ClueBlock.Trace.FOOTPRINT, face, c.n);
+                    if (laid != null) y = laid.getY();                  // the trail follows the ground, up a slope or down a step
                 }
             }
             case "drops" -> {
@@ -352,6 +377,8 @@ public final class Breadcrumbs {
             }
             case "scene" -> {
                 if (d.trace() != null) {
+                    BlockPos in = d.opt().kind().equals("lock") && m.forced != null ? Scene.inside(level, m.forced, m.where) : null;
+                    if (in != null && trace(level, m, in.above(), d.trace(), face, c.n)) break;   // the lock forced is the door's
                     BlockPos near = m.where.offset(level.getRandom().nextInt(3) - 1, 1, level.getRandom().nextInt(3) - 1);
                     trace(level, m, near, d.trace(), face, c.n);
                 }
@@ -392,19 +419,69 @@ public final class Breadcrumbs {
         return null;
     }
 
-    /** One trace on the ground at the first open spot at or under this one (none on water, none in a wall). */
-    static void trace(ServerLevel level, Mystery m, BlockPos at, ClueBlock.Trace kind, Direction face, int clue) {
+    /**
+     * One trace on the ground at the first open spot at or under this one (none on water, none in a wall, never over
+     * anything but open air or a tuft of grass, which is written down and comes back). True if it was laid.
+     */
+    static boolean trace(ServerLevel level, Mystery m, BlockPos at, ClueBlock.Trace kind, Direction face, int clue) {
+        return traceAt(level, m, at, kind, face, clue) != null;
+    }
+
+    @Nullable
+    static BlockPos traceAt(ServerLevel level, Mystery m, BlockPos at, ClueBlock.Trace kind, Direction face, int clue) {
         BlockPos.MutableBlockPos p = at.mutable();
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 8; i++) {
             BlockState here = level.getBlockState(p), under = level.getBlockState(p.below());
-            if ((here.isAir() || here.canBeReplaced()) && here.getFluidState().isEmpty() && under.isFaceSturdy(level, p.below(), Direction.UP)) {
-                if (here.getBlock() instanceof ClueBlock) return;
-                level.setBlock(p, DetectiveItems.CLUE.get().defaultBlockState().setValue(ClueBlock.TRACE, kind).setValue(ClueBlock.FACING, face), 3);
-                if (clue > 0) m.traces.put(p.asLong(), clue);
-                else m.traces.put(p.asLong(), 0);
-                return;
+            if (here.getBlock() instanceof ClueBlock) return null;          // another trace (perhaps another case's) is here
+            if (Scene.open(level, p) && under.isFaceSturdy(level, p.below(), Direction.UP)) {
+                Scene.set(level, m, p, DetectiveItems.CLUE.get().defaultBlockState().setValue(ClueBlock.TRACE, kind).setValue(ClueBlock.FACING, face), 3);
+                m.traces.put(p.asLong(), Math.max(0, clue));
+                return p.immutable();
             }
+            if (!here.getFluidState().isEmpty()) return null;              // water: no trace on it, none under it
             p.move(0, -1, 0);
+        }
+        return null;
+    }
+
+    /** Where the clues that lie in the world are laid: those that could not be laid where they belong (water, walls). */
+    static final java.util.Set<String> LAID = java.util.Set.of("trail", "door", "drops", "ditch", "along", "scene");
+
+    /**
+     * [crimescene] Every clue the plan chose can be found: one that lies in the world but found no ground where it belonged
+     * (all water, all wall) is laid on the nearest open ground round the spot instead; if there is none at all, it is
+     * kept in the memory of whoever was nearest (the victim, else a neighbour), to be told when asked.
+     */
+    static void findable(ServerLevel level, Mystery m, List<Draft> chosen, @Nullable VillageFolkEntity victim, VillageFolkEntity culprit) {
+        for (int i = 0; i < m.clues.size(); i++) {
+            Mystery.Clue c = m.clues.get(i);
+            Draft d = i < chosen.size() ? chosen.get(i) : null;
+            if (d == null || !LAID.contains(d.place()) || d.trace() == null && !d.place().equals("trail") && !d.place().equals("door")
+                && !d.place().equals("drops")) continue;
+            if (m.traces.containsValue(c.n)) continue;
+            ClueBlock.Trace kind = d.trace() != null ? d.trace() : d.place().equals("drops") ? ClueBlock.Trace.BLOOD : ClueBlock.Trace.FOOTPRINT;
+            boolean laid = false;
+            for (int r = 1; r <= 6 && !laid; r++) {
+                for (int dx = -r; dx <= r && !laid; dx++) {
+                    for (int dz = -r; dz <= r && !laid; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                        laid = trace(level, m, m.where.offset(dx, 3, dz), kind, Direction.NORTH, c.n);
+                    }
+                }
+            }
+            if (laid) continue;
+            VillageFolkEntity keeper = victim != null && victim.isAlive() ? victim : null;
+            if (keeper == null) {
+                for (VillageFolkEntity o : level.getEntitiesOfClass(VillageFolkEntity.class, new net.minecraft.world.phys.AABB(m.where).inflate(48),
+                        o -> o.isAlive() && !o.isBaby() && !o.isShowcase() && !m.culprits.contains(o.getUUID()))) {
+                    if (keeper == null || o.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(m.where))
+                        < keeper.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(m.where))) keeper = o;
+                }
+            }
+            if (keeper == null) continue;
+            Mystery.Clue held = new Mystery.Clue(c.n, c.kind, keeper.displayNameCap() + " noticed it: " + c.text, c.hint, c.leads, c.strong, null,
+                keeper.getUUID(), keeper.displayNameCap(), c.evidence);
+            m.clues.set(i, held);
         }
     }
 
@@ -416,7 +493,7 @@ public final class Breadcrumbs {
             BlockState s = level.getBlockState(p);
             if (!(s.getBlock() instanceof ClueBlock)) { gone.add(l); continue; }
             if (footprintsOnly && s.getValue(ClueBlock.TRACE) != ClueBlock.Trace.FOOTPRINT) continue;
-            level.removeBlock(p, false);
+            Scene.unset(level, m, p);
             gone.add(l);
         }
         for (Long l : gone) m.traces.remove(l);
@@ -425,7 +502,11 @@ public final class Breadcrumbs {
 
     // ------------------------------------------------------------------ finding it
 
-    /** A player looks closer at a trace: its words, its pointer, and the evidence bagged. */
+    /**
+     * A player looks closer at a trace: a short reveal (a dry line, a sound, a glint), its words, what it suggests, where it
+     * points next, and the evidence bagged with its chain of custody. The scene's own marks (a scuff, spilt things, broken
+     * glass, a spot of blood that is not a clue) get a dry word of their own and point at nobody.
+     */
     public static void examine(ServerLevel level, ServerPlayer p, BlockPos pos, BlockState state) {
         Mystery m = caseAt(pos);
         ClueBlock.Trace kind = state.getValue(ClueBlock.TRACE);
@@ -436,25 +517,53 @@ public final class Breadcrumbs {
         }
         int n = m.traces.getOrDefault(pos.asLong(), 0);
         Mystery.Clue c = n > 0 ? m.clue(n) : null;
+        Random r = new Random(level.getGameTime() ^ pos.asLong());
         if (c == null) {
-            p.displayClientMessage(Component.literal(switch (kind) {
-                case BLOOD -> "Blood. Whatever happened here was not small.";
-                default -> "Something was here. Not much to go on.";
-            }), true);
+            p.displayClientMessage(Component.literal(com.jrpetty.mcassistant.detective.Lines.pick(r, switch (kind) {
+                case SCUFF -> com.jrpetty.mcassistant.detective.Lines.SCUFF;
+                case SPILL -> com.jrpetty.mcassistant.detective.Lines.SPILL;
+                case SHARDS -> com.jrpetty.mcassistant.detective.Lines.SHARDS;
+                case BLOOD -> com.jrpetty.mcassistant.detective.Lines.BLOOD;
+                default -> com.jrpetty.mcassistant.detective.Lines.NOTHING_MUCH;
+            })).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC), true);
+            level.sendParticles(p, ParticleTypes.SMOKE, false, pos.getX() + 0.5, pos.getY() + 0.15, pos.getZ() + 0.5, 4, 0.2, 0.02, 0.2, 0.005);
+            level.playSound(null, pos, SoundEvents.BRUSH_GENERIC, SoundSource.PLAYERS, 0.6F, 1.0F);
             return;
         }
         boolean fresh = !c.found;
         if (fresh) found(level, m, c, p);
-        p.sendSystemMessage(Component.literal("[Case " + m.id + "] ").withStyle(ChatFormatting.GOLD).append(Component.literal(c.text).withStyle(ChatFormatting.WHITE)));
+        // The reveal: a dry word over the hotbar, a chime and a glint where it lies.
+        p.displayClientMessage(Component.literal(com.jrpetty.mcassistant.detective.Lines.pick(r, fresh ? com.jrpetty.mcassistant.detective.Lines.REVEAL
+            : com.jrpetty.mcassistant.detective.Lines.SEEN)).withStyle(ChatFormatting.GOLD, ChatFormatting.ITALIC), true);
+        level.sendParticles(ParticleTypes.WAX_ON, pos.getX() + 0.5, pos.getY() + 0.2, pos.getZ() + 0.5, fresh ? 12 : 4, 0.3, 0.1, 0.3, 0.02);
+        level.sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5, pos.getY() + 0.3, pos.getZ() + 0.5, fresh ? 5 : 1, 0.15, 0.25, 0.15, 0.01);
+        level.playSound(null, pos, SoundEvents.BRUSH_GENERIC, SoundSource.PLAYERS, 0.7F, 1.1F);
+        if (fresh) level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9F, 1.4F);
+        p.sendSystemMessage(Component.literal("[Case " + m.id + ", evidence " + c.n + "] ").withStyle(ChatFormatting.GOLD)
+            .append(Component.literal(c.text).withStyle(ChatFormatting.WHITE)));
+        String sug = suggests(c);
+        if (!sug.isEmpty()) p.sendSystemMessage(Component.literal("  Suggests: " + sug).withStyle(ChatFormatting.YELLOW));
         if (!c.hint.isEmpty()) p.sendSystemMessage(Component.literal("  " + c.hint).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         if (fresh && !c.evidence.isEmpty()) {
             give(level, p, m, c, Justice.placeOf(level, Villages.get(m.village), pos));
+            level.playSound(null, p.blockPosition(), SoundEvents.BUNDLE_INSERT, SoundSource.PLAYERS, 0.8F, 1.0F);
             if (kind != ClueBlock.Trace.FOOTPRINT && kind != ClueBlock.Trace.BLOOD) {
-                level.removeBlock(pos, false);
                 m.traces.remove(pos.asLong());
+                Scene.unset(level, m, pos);
             }
         }
-        level.playSound(null, pos, SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 0.6F, 1.2F);
+    }
+
+    /** What a clue suggests, in words: whoever did it, as its leads have it ("boot size 7; wears red"). */
+    public static String suggests(Mystery.Clue c) {
+        List<String> out = new ArrayList<>();
+        for (Lead l : c.leads) {
+            String w = l.label();
+            if (w == null || w.isEmpty()) continue;
+            if (l.type() == Lead.Type.HEADING) w = "went " + w.replaceFirst("^lives ", "");
+            if (!out.contains(w)) out.add(w);
+        }
+        return out.isEmpty() ? "" : "whoever did it " + (out.size() == 1 ? "" : "- ") + String.join("; ", out) + ".";
     }
 
     /** A clue found by someone (a player, a guard): on the board as a note, its followers told. */
@@ -490,6 +599,7 @@ public final class Breadcrumbs {
         };
         String when = Detective.when(level.getDayTime());
         ItemStack bag = EvidenceBagItem.sealed(DetectiveItems.EVIDENCE_BAG.get(), m.id, c.n, c.evidence, what, where, p.getName().getString(), when);
+        EvidenceBagItem.suggests(bag, suggests(c));
         if (!p.getInventory().add(bag)) p.drop(bag, false);
         m.evidence.add(c.evidence + "|" + what + "|" + where + "|" + p.getName().getString() + "|" + when);
         Detective.changed();

@@ -145,8 +145,11 @@ final class Questioning {
         }
         // What it holds for the case (it saw it; it heard a boast; it bought the goods): told now it is asked.
         if (ask != Tells.Ask.WHERE) {
-            for (Mystery.Clue c : m.clues) {
-                if (!f.getUUID().equals(c.holder)) continue;
+            // [crimescene] What it has not told yet first: a fence who bought the goods and saw the coin spent tells both, in turn.
+            List<Mystery.Clue> held = new java.util.ArrayList<>();
+            for (Mystery.Clue c : m.clues) if (f.getUUID().equals(c.holder)) held.add(c);
+            held.sort((a, b) -> Boolean.compare(a.found, b.found));
+            for (Mystery.Clue c : held) {
                 boolean fresh = !c.found;
                 Breadcrumbs.found(p.serverLevel(), m, c, p);
                 Mystery.Sighting s = m.sighting(f.getUUID());
@@ -179,19 +182,54 @@ final class Questioning {
         return sentence(Lines.fill(Lines.pick(r, Lines.ALIBI), "alibi", where, "friend", friend));
     }
 
-    /** Somebody it would name as having been with it: its partner, else one of its trade (never one of the culprits when honest). */
+    /**
+     * Somebody it would name as having been with it. The innocent name only who really was: the partner abed with it at
+     * night, else whoever stood nearest it at the hour (within sixteen blocks), never one of the culprits; nobody, if it
+     * was alone. The guilty name a friend who was in fact elsewhere (and who, asked, won't bear it out).
+     */
     @Nullable
     static UUID friendOf(VillageFolkEntity f, Mystery m, boolean honest) {
         UUID partner = f.life().partner();
-        if (partner != null && m.suspect(partner) != null && !(honest && m.guilty(partner))) return partner;
         Facts s = m.suspect(f.getUUID());
-        for (Facts o : m.suspects) {
-            if (o.id().equals(f.getUUID()) || honest && m.guilty(o.id()) || m.culprits.contains(o.id())) continue;
-            if (s != null && o.trade().equals(s.trade())) return o.id();
+        BlockPos mine = m.stoodAt(f.getUUID());
+        if (honest) {
+            Facts p = partner == null ? null : m.suspect(partner);
+            if (p != null && s != null && s.accounted() && p.accounted() && !m.guilty(partner)) return partner;
+            if (mine != null) {
+                UUID best = null;
+                double bd = 16 * 16 + 1;
+                for (Facts o : m.suspects) {
+                    if (o.id().equals(f.getUUID()) || m.culprits.contains(o.id())) continue;
+                    BlockPos at = m.stoodAt(o.id());
+                    if (at == null) continue;
+                    double d = at.distSqr(mine);
+                    if (d < bd) { bd = d; best = o.id(); }
+                }
+                return best;
+            }
+            // A case from before positions were kept: the old way.
+            if (p != null && !m.guilty(partner)) return partner;
+            for (Facts o : m.suspects) {
+                if (o.id().equals(f.getUUID()) || m.culprits.contains(o.id())) continue;
+                if (s != null && o.trade().equals(s.trade())) return o.id();
+            }
+            return null;
         }
-        if (honest) return null;
-        for (Facts o : m.suspects) if (!m.culprits.contains(o.id())) return o.id();
-        return null;
+        // The guilty: a friend it was not with (far off at the hour), else anybody who wasn't in it.
+        UUID any = null;
+        if (partner != null && m.suspect(partner) != null && !m.culprits.contains(partner) && far(m, mine, partner)) return partner;
+        for (Facts o : m.suspects) {
+            if (o.id().equals(f.getUUID()) || m.culprits.contains(o.id())) continue;
+            if (any == null) any = o.id();
+            if (s != null && o.trade().equals(s.trade()) && far(m, mine, o.id())) return o.id();
+        }
+        for (Facts o : m.suspects) if (!m.culprits.contains(o.id()) && far(m, mine, o.id())) return o.id();
+        return any;
+    }
+
+    private static boolean far(Mystery m, @Nullable BlockPos mine, UUID other) {
+        BlockPos at = m.stoodAt(other);
+        return mine == null || at == null || at.distSqr(mine) > 16 * 16;
     }
 
     static String nameOf(Mystery m, ServerLevel level, UUID who) {

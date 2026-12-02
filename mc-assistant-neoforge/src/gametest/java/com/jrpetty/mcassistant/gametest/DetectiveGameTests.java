@@ -948,4 +948,605 @@ public class DetectiveGameTests {
             if (t > 2900) { log("dt18", m); Detective.hurryForTests(false); helper.fail("still " + m.status() + " after " + t / 20 + " s"); }
         });
     }
+
+    // ============================================================ [crimescene] helpers
+
+    /** Every block state in a box, to compare after a scene is cleaned up. */
+    private static java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> snapshot(ServerLevel level, BlockPos a, BlockPos b) {
+        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> out = new java.util.HashMap<>();
+        for (BlockPos q : BlockPos.betweenClosed(a, b)) out.put(q.immutable(), level.getBlockState(q));
+        return out;
+    }
+
+    /**
+     * The cells that differ from the snapshot (empty: the same), but only the cells round the scenes (these boxes, centre and reach) and the cells the scenes changed: the
+     * town's own works elsewhere (a path worn, a lamp post) are not the scene's to answer for.
+     */
+    private static List<String> differNear(ServerLevel level, java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> was,
+                                           List<BlockPos> centres, int reach, java.util.Set<Long> changed) {
+        List<String> out = new ArrayList<>();
+        for (var e : was.entrySet()) {
+            BlockPos q = e.getKey();
+            boolean near = changed.contains(q.asLong());
+            for (BlockPos c : centres) if (Math.abs(q.getX() - c.getX()) <= reach && Math.abs(q.getZ() - c.getZ()) <= reach) near = true;
+            if (!near) continue;
+            var now = level.getBlockState(q);
+            if (!now.equals(e.getValue())) out.add(q.toShortString() + " " + e.getValue() + " -> " + now);
+        }
+        return out;
+    }
+
+    /** The traces of a clue in the world. */
+    private static List<BlockPos> tracesOf(ServerLevel level, Mystery m, int n) {
+        List<BlockPos> out = new ArrayList<>();
+        for (var e : m.traces().entrySet()) {
+            BlockPos q = BlockPos.of(e.getKey());
+            if (e.getValue() == n && level.getBlockState(q).getBlock() instanceof com.jrpetty.mcassistant.block.ClueBlock) out.add(q);
+        }
+        return out;
+    }
+
+    private static int countTrace(ServerLevel level, Mystery m, com.jrpetty.mcassistant.block.ClueBlock.Trace kind) {
+        int n = 0;
+        for (Long l : m.traces().keySet()) {
+            var st = level.getBlockState(BlockPos.of(l));
+            if (st.getBlock() instanceof com.jrpetty.mcassistant.block.ClueBlock && st.getValue(com.jrpetty.mcassistant.block.ClueBlock.TRACE) == kind) n++;
+        }
+        return n;
+    }
+
+    /** A small stone house round this spot: walls five inside, a roof, an oak door on the south. The door's lower half. */
+    private static BlockPos house(ServerLevel level, BlockPos c) {
+        for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) for (int dy = 0; dy <= 3; dy++) {
+            boolean wall = Math.abs(dx) == 3 || Math.abs(dz) == 3;
+            BlockPos q = c.offset(dx, dy, dz);
+            if (dy == 3) level.setBlock(q, Blocks.STONE_BRICKS.defaultBlockState(), 3);
+            else if (wall) level.setBlock(q, Blocks.STONE_BRICKS.defaultBlockState(), 3);
+        }
+        BlockPos door = c.offset(0, 0, 3);
+        level.setBlock(door, Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, Direction.NORTH)
+            .setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER), 2 | 16);
+        level.setBlock(door.above(), Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, Direction.NORTH)
+            .setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 2 | 16);
+        level.setBlock(c.offset(-3, 1, 0), Blocks.GLASS_PANE.defaultBlockState(), 3);   // a window on the west
+        return door;
+    }
+
+    // ============================================================ dt19: every staged mystery is solvable from what can be found
+
+    /**
+     * [crimescene] Many crimes staged, every kind, every evidence profile, a run of seeds, all in one town (their scenes
+     * crowding each other): each is solved by a player working only what a player can reach. Every clue lies where it
+     * can be found (a trace in the world, a folk to ask, the chest a search opens, the hour the report or the coroner
+     * gives); none points away from the culprit; every witness saw only what was true; every innocent's alibi names only
+     * somebody who really stood near it at the hour (or nobody); and what the player found narrows to six or fewer with
+     * the culprit among them.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "dt19_fair")
+    public static void dt19_fair(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14360000;
+        start(level, x, 48);
+        BlockPos heart = flat(level, x, Z, 40);
+        at(level, 3000L);
+        List<VillageFolkEntity> folk = town(helper, level, heart, 12);
+        for (int i = 0; i < folk.size(); i++) {
+            VillageFolkEntity f = folk.get(i);
+            still(f, Direction.NORTH);
+            BlockPos home = heart.offset((i % 6) * 5 - 14, 0, i < 6 ? 22 : -22);
+            f.setHome(home);
+            level.setBlock(home.offset(1, 0, 0), Blocks.CHEST.defaultBlockState(), 3);
+            f.earn(40);
+        }
+        for (int k = 0; k < 6; k++) level.setBlock(heart.offset(-6 + k * 2, 0, 4), Blocks.OAK_LEAVES.defaultBlockState(), 3);   // a hedge
+        BlockPos stall = heart.offset(3, 0, -3);
+        level.setBlock(stall, Blocks.CHEST.defaultBlockState(), 3);
+        ServerPlayer p = helper.makeMockServerPlayerInLevel();
+        Mystery.Kind[] kinds = Mystery.Kind.values();
+        EvidencePlan.Profile[] profiles = EvidencePlan.Profile.values();
+        int[] solved = { 0 }, total = { 0 };
+        for (int seed = 0; seed < 6; seed++) {
+            final int sd = seed;
+            helper.runAtTickTime(20 + seed * 15, () -> {
+                for (int k = 0; k < kinds.length; k++) {
+                    Mystery.Kind kind = kinds[k];
+                    int ci = (sd * 3 + k) % folk.size(), vi = (ci + 1 + sd) % folk.size();
+                    VillageFolkEntity culprit = folk.get(ci);
+                    VillageFolkEntity victim = folk.get(vi == ci ? (ci + 2) % folk.size() : vi);
+                    if (kind == Mystery.Kind.MURDER) {                         // a newcomer to be the victim: the town stays whole
+                        victim = VillageFolkSpawnerBlock.raise(level, heart.offset(sd * 3 - 8, 0, 8), 0.0F);
+                        helper.assertTrue(victim != null, "a victim");
+                        still(victim, Direction.NORTH);
+                    }
+                    if (level.getBlockEntity(stall) instanceof Container c) c.setItem(0, new ItemStack(Items.BREAD, 16));
+                    BlockPos vchest = victim.getHome() != null ? victim.getHome().offset(1, 0, 0) : stall;
+                    if (level.getBlockEntity(vchest) instanceof Container c) c.setItem(3, new ItemStack(Items.IRON_INGOT, 4));
+                    BlockPos fence = heart.offset(-12 + sd * 4, 0, -10);
+                    level.setBlock(fence, Blocks.OAK_FENCE.defaultBlockState(), 3);
+                    BlockPos target = switch (kind) {
+                        case SHOPLIFTING -> stall;
+                        case BURGLARY -> vchest;
+                        case VANDALISM -> fence;
+                        default -> null;
+                    };
+                    culprit.earn(5);
+                    victim.earn(20);
+                    Detective.profileForTests(profiles[(sd + k) % profiles.length]);
+                    Detective.seedForTests((long) sd * 101 + k);
+                    Mystery m;
+                    try {
+                        m = Detective.commitForTests(level, culprit, kind, kind == Mystery.Kind.SHOPLIFTING || kind == Mystery.Kind.VANDALISM ? null : victim, target);
+                    } finally {
+                        Detective.profileForTests(null);
+                        Detective.seedForTests(null);
+                    }
+                    helper.assertTrue(m != null, kind + " seed " + sd + " was done");
+                    total[0]++;
+                    String tag = kind + "/" + m.profile() + "/seed " + sd + " (case " + m.id + ")";
+                    Detective.homeForTests(level, culprit);
+                    Detective.reportForTests(level, m);
+                    // The truth: never pointed away from, never misdescribed.
+                    for (Mystery.Clue c : m.clues()) helper.assertTrue(Lead.allAdmit(c.leads, m.truth()), tag + ": clue " + c.kind + " points away from the culprit");
+                    for (Mystery.Sighting s : m.sightings()) helper.assertTrue(s.recall.consistentWith(m.truth()), tag + ": witness " + s.name + " saw something untrue");
+                    List<Facts> all = m.leftByAll();
+                    helper.assertTrue(all.stream().anyMatch(f -> f.id().equals(m.culprit())), tag + ": the culprit is among those all the clues leave");
+                    // The player works it: every clue by the way a player can reach it.
+                    Detective.playerForTests(p.getUUID()).putInt("working", m.id);
+                    p.getInventory().clearContent();                                // a bag in hand would ask about its own case
+                    for (Mystery.Clue c : m.clues()) {
+                        if (c.found()) continue;
+                        if (c.holder != null) {
+                            net.minecraft.world.entity.Entity h = level.getEntity(c.holder);
+                            helper.assertTrue(h instanceof VillageFolkEntity hf && hf.isAlive(), tag + ": clue " + c.kind + " is held by somebody alive to ask");
+                            p.moveTo(h.getX() + 1.2, h.getY(), h.getZ());
+                            for (int t = 0; t < 3 && !c.found(); t++) Detective.askForTests((VillageFolkEntity) h, p, "Did you see what happened?");
+                            helper.assertTrue(c.found(), tag + ": asking " + c.holderName + " told clue " + c.kind);
+                        } else if (c.kind.equals("weapon") || c.kind.equals("goods_home")) {
+                            helper.assertTrue(m.lootAt() != null && level.getBlockEntity(m.lootAt()) instanceof Container, tag + ": what was hidden is in a chest a search opens");
+                            boolean in = false;
+                            if (level.getBlockEntity(m.lootAt()) instanceof Container box) {
+                                for (int i = 0; i < box.getContainerSize(); i++) if (Detective.caseOfForTests(box.getItem(i)) == m.id) in = true;
+                            }
+                            helper.assertTrue(in, tag + ": and it really is in there");
+                            Detective.findForTests(level, m, c, p);
+                        } else if (c.kind.equals("hour")) {
+                            helper.assertTrue(kind == Mystery.Kind.MURDER, tag + ": the hour is on the books from the report");
+                            helper.assertTrue(!Bodies.near(level, m.where, 4).isEmpty(), tag + ": a body for the coroner to read the hour from");
+                            Detective.findForTests(level, m, c, p);
+                        } else {
+                            List<BlockPos> laid = tracesOf(level, m, c.n);
+                            helper.assertTrue(!laid.isEmpty(), tag + ": clue " + c.n + " " + c.kind + " lies in the world");
+                            BlockPos q = laid.get(0);
+                            p.moveTo(q.getX() + 1.5, q.getY(), q.getZ() + 0.5);
+                            com.jrpetty.mcassistant.entity.Breadcrumbs.examine(level, p, q, level.getBlockState(q));
+                            helper.assertTrue(c.found(), tag + ": looking at it found clue " + c.kind);
+                        }
+                    }
+                    List<Facts> left = m.left();
+                    helper.assertTrue(left.stream().anyMatch(f -> f.id().equals(m.culprit())) && left.size() <= 6,
+                        tag + ": what the player found leaves " + left.size() + " with the culprit among them");
+                    // Alibis: an innocent names only who really stood near it (or its partner abed), never a culprit.
+                    for (VillageFolkEntity f : folk) {
+                        if (m.guilty(f.getUUID()) || f.getUUID().equals(m.victim) || !f.isAlive()) continue;
+                        UUID friend = Detective.friendForTests(f, m);
+                        if (friend == null) continue;
+                        helper.assertTrue(!m.guilty(friend), tag + ": an innocent's alibi never names a culprit");
+                        BlockPos a = m.stoodAt(f.getUUID()), b = m.stoodAt(friend);
+                        helper.assertTrue(friend.equals(f.life().partner()) || a != null && b != null && a.distSqr(b) <= 16 * 16,
+                            tag + ": " + f.displayNameCap() + "'s alibi holds against where folk stood: " + a + " / " + b);
+                    }
+                    solved[0]++;
+                    if (sd == 0) log("dt19 " + tag, m);
+                }
+            });
+        }
+        helper.runAtTickTime(20 + 6 * 15 + 5, () -> {
+            Kit.log("dt19 solved " + solved[0] + " of " + total[0] + " staged crimes from what a player can find");
+            helper.assertTrue(total[0] == 6 * kinds.length && solved[0] == total[0], "every one solved: " + solved[0] + " of " + total[0]);
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ dt20: each kind of crime staged, and put back as it was
+
+    /**
+     * [crimescene] A break-in forces the house's door and leaves the chest open with things spilt before it (the lock's
+     * splinters inside the door); a killing leaves a body, blood and scuffed ground; a smashed window leaves glass under it;
+     * an assault scuffs the ground. The watch tapes the open-air scenes round (a lantern on the corners, numbered markers,
+     * the clues first) and the house across its way in, never through its rooms. Closed and cleaned up, every block in the
+     * area is as it was: the door shut, the window back, the grass and the flowers where they grew.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dt20_staged")
+    public static void dt20_staged(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14380000;
+        start(level, x, 48);
+        BlockPos heart = flat(level, x, Z, 40);
+        at(level, 16000L);
+        List<VillageFolkEntity> folk = town(helper, level, heart, 9);
+        for (int i = 0; i < folk.size(); i++) {
+            still(folk.get(i), Direction.NORTH);
+            folk.get(i).setHome(heart.offset(i * 3 - 12, 0, -20));
+        }
+        BlockPos hc = heart.offset(16, 0, 14);
+        BlockPos door = house(level, hc);
+        BlockPos chest = hc.offset(-1, 0, -1);
+        level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3);
+        if (level.getBlockEntity(chest) instanceof Container c) { c.setItem(0, new ItemStack(Items.IRON_INGOT, 6)); c.setItem(5, new ItemStack(Items.BREAD, 8)); }
+        BlockPos field = heart.offset(-14, 0, 14);                           // grass and flowers where the killing happens
+        for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
+            if ((dx + dz) % 2 == 0) level.setBlock(field.offset(dx, 0, dz), Blocks.SHORT_GRASS.defaultBlockState(), 3);
+            else if ((dx * 3 + dz) % 7 == 0) level.setBlock(field.offset(dx, 0, dz), Blocks.POPPY.defaultBlockState(), 3);
+        }
+        level.setBlock(field, Blocks.AIR.defaultBlockState(), 3);
+        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState>[] snap = new java.util.Map[1];
+        Mystery[] ms = new Mystery[4];
+        helper.runAtTickTime(20, () -> {
+            snap[0] = snapshot(level, heart.offset(-28, -1, -12), heart.offset(28, 5, 26));
+            VillageFolkEntity burglar = folk.get(1), owner = folk.get(2), killer = folk.get(3), victim = folk.get(4), vandal = folk.get(5),
+                brute = folk.get(6), hurt = folk.get(7);
+            owner.setHome(hc);
+            place(victim, field);
+            place(killer, field.offset(1, 0, 0));
+            place(hurt, heart.offset(0, 0, 12));
+            place(brute, heart.offset(1, 0, 12));
+            place(burglar, chest.offset(0, 0, 1));
+            ms[0] = Detective.commitForTests(level, burglar, Mystery.Kind.BURGLARY, owner, chest);
+            ms[1] = Detective.commitForTests(level, killer, Mystery.Kind.MURDER, victim, null);
+            ms[2] = Detective.commitForTests(level, vandal, Mystery.Kind.VANDALISM, null, hc.offset(-3, 1, 0));
+            ms[3] = Detective.commitForTests(level, brute, Mystery.Kind.ASSAULT, hurt, null);
+            for (Mystery m : ms) helper.assertTrue(m != null, "done");
+            for (Mystery m : ms) log("dt20", m);
+            // The break-in.
+            Mystery b = ms[0];
+            helper.assertTrue(door.equals(b.forced()), "the burglar forced the house's door: " + b.forced());
+            helper.assertTrue(level.getBlockState(door).getValue(net.minecraft.world.level.block.DoorBlock.OPEN)
+                && level.getBlockState(door.above()).getValue(net.minecraft.world.level.block.DoorBlock.OPEN), "it stands open, both halves");
+            helper.assertTrue(chest.equals(b.opened()), "the chest is left open");
+            helper.assertTrue(countTrace(level, b, com.jrpetty.mcassistant.block.ClueBlock.Trace.SPILL) >= 1, "things spilt in front of it");
+            for (Mystery.Clue c : b.clues()) if (c.kind.equals("lock")) {
+                List<BlockPos> at = tracesOf(level, b, c.n);
+                helper.assertTrue(!at.isEmpty() && at.get(0).distSqr(door) <= 4, "the forced lock's splinters lie inside the door: " + at);
+            }
+            // The killing.
+            Mystery k = ms[1];
+            helper.assertTrue(countTrace(level, k, com.jrpetty.mcassistant.block.ClueBlock.Trace.SCUFF) >= 2, "the ground scuffed");
+            helper.assertTrue(countTrace(level, k, com.jrpetty.mcassistant.block.ClueBlock.Trace.BLOOD) >= 1, "and blood");
+            // The window.
+            Mystery w = ms[2];
+            helper.assertTrue(level.getBlockState(hc.offset(-3, 1, 0)).isAir(), "the window is smashed");
+            helper.assertTrue(countTrace(level, w, com.jrpetty.mcassistant.block.ClueBlock.Trace.SHARDS) >= 1, "glass on the ground under it");
+            helper.assertTrue(countTrace(level, ms[3], com.jrpetty.mcassistant.block.ClueBlock.Trace.SCUFF) >= 1, "the assault scuffed the ground");
+            // The watch's tape.
+            for (Mystery m : ms) Detective.tapeForTests(level, m);
+            int lanterns = 0;
+            for (BlockPos t : k.tape()) if (level.getBlockState(t.above()).is(Blocks.LANTERN)) lanterns++;
+            helper.assertTrue(k.tape().size() >= 20 && lanterns >= 3, "the field taped round, lanterns on its corners: " + k.tape().size() + " tape, " + lanterns + " lanterns");
+            for (BlockPos t : k.tape()) helper.assertTrue(level.getBlockState(t.below()).isFaceSturdy(level, t.below(), Direction.UP), "tape on firm ground at " + t);
+            java.util.Set<Integer> nums = new java.util.HashSet<>();
+            for (BlockPos mk : k.markers()) nums.add(level.getBlockState(mk).getValue(com.jrpetty.mcassistant.block.EvidenceMarkerBlock.NUMBER));
+            helper.assertTrue(!k.markers().isEmpty() && nums.size() == k.markers().size(), "numbered markers, each its own number: " + nums);
+            helper.assertTrue(!b.tape().isEmpty(), "the house taped");
+            for (BlockPos t : b.tape()) {
+                boolean in = Math.abs(t.getX() - hc.getX()) <= 3 && Math.abs(t.getZ() - hc.getZ()) <= 3;
+                helper.assertTrue(!in, "the house is taped across its way in, not through its rooms: " + t);
+            }
+        });
+        helper.runAtTickTime(40, () -> {
+            java.util.Set<Long> changed = new java.util.HashSet<>();
+            for (Mystery m : ms) changed.addAll(m.changedCells());
+            Kit.log("dt20 the scenes changed " + changed.size() + " cells");
+            for (Mystery m : ms) Detective.closeAndCleanForTests(level, m);
+            for (BodyEntity body : Bodies.near(level, field, 6)) Bodies.bury(body, "buried");
+            List<String> d = differNear(level, snap[0], List.of(field, hc, heart.offset(0, 0, 12)), 7, changed);
+            for (String line : d.subList(0, Math.min(12, d.size()))) Kit.log("dt20 not put back: " + line);
+            helper.assertTrue(d.isEmpty(), "every block as it was after the clean-up: " + d.size() + " differ");
+            for (Mystery m : ms) helper.assertTrue(m.changedCells().isEmpty() && m.tape().isEmpty() && m.markers().isEmpty(), "nothing left on the books to put back");
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ dt21: a living scene: trampled, rained on, and kept out of
+
+    /**
+     * [crimescene] Before the tape is up, folk walking through a scene smear the prints they tread on, but never the last of
+     * a trail: the clue is still there to find. The rain thins prints out of doors the same way, leaving those under
+     * cover. Once taped, the tape stands in a folk's way and not in a player's.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dt21_living")
+    public static void dt21_living(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14400000;
+        start(level, x, 48);
+        BlockPos heart = flat(level, x, Z, 40);
+        at(level, 3000L);
+        List<VillageFolkEntity> folk = town(helper, level, heart, 7);
+        for (VillageFolkEntity f : folk) still(f, Direction.NORTH);
+        VillageFolkEntity victim = folk.get(0), culprit = folk.get(1), walker = folk.get(2), c2 = folk.get(3), brute = folk.get(4), hurt = folk.get(5);
+        victim.earn(30);
+        culprit.setHome(heart.offset(0, 0, 24));
+        c2.setHome(heart.offset(24, 0, 0));
+        place(victim, heart.offset(0, 0, -6));
+        place(culprit, heart.offset(1, 0, -6));
+        ServerPlayer p = helper.makeMockServerPlayerInLevel();
+        helper.runAtTickTime(20, () -> {
+            Detective.onlyCluesForTests(java.util.Set.of("footprints", "trail"));
+            Detective.profileForTests(EvidencePlan.Profile.MEDIUM);
+            Mystery m, m2;
+            try {
+                m = Detective.commitForTests(level, culprit, Mystery.Kind.PICKPOCKET, victim, null);
+                place(c2, heart.offset(-6, 0, 0));
+                place(victim, heart.offset(-6, 0, 1));
+                m2 = Detective.commitForTests(level, c2, Mystery.Kind.PICKPOCKET, victim, null);
+            } finally {
+                Detective.onlyCluesForTests(null);
+                Detective.profileForTests(null);
+            }
+            Detective.reportForTests(level, m);
+            log("dt21", m);
+            int trodden = 0;
+            for (Mystery.Clue c : m.clues()) {
+                List<BlockPos> prints = tracesOf(level, m, c.n);
+                helper.assertTrue(prints.size() >= 2, "a trail of prints for clue " + c.kind + ": " + prints.size());
+                for (BlockPos q : prints) {
+                    walker.moveTo(q.getX() + 0.5, q.getY(), q.getZ() + 0.5);
+                    Detective.sceneTickForTests(level, m);
+                    if (!(level.getBlockState(q).getBlock() instanceof com.jrpetty.mcassistant.block.ClueBlock)) trodden++;
+                }
+                List<BlockPos> left = tracesOf(level, m, c.n);
+                helper.assertTrue(left.size() == 1, "trodden over, the last print of the trail is left: " + left.size());
+                helper.assertTrue(level.getBlockState(left.get(0).below()).is(Blocks.GRASS_BLOCK), "and the ground under the rest is as it was");
+            }
+            helper.assertTrue(trodden > 0, "folk walking through smeared the prints");
+            helper.assertTrue(m.notes().stream().anyMatch(n -> n.text.contains("tramped")), "and the board says so");
+            // The rain: the prints out of doors thinned; one under cover kept.
+            Mystery.Clue trail = m2.clues().get(0);
+            List<BlockPos> prints = tracesOf(level, m2, trail.n);
+            helper.assertTrue(prints.size() >= 3, "a second trail: " + prints.size());
+            BlockPos covered = null;
+            for (BlockPos q : prints) if (!Detective.keptForTests(m2, q)) { covered = q; break; }
+            level.setBlock(covered.above(2), Blocks.OAK_SLAB.defaultBlockState(), 3);   // a porch roof over one print
+            Detective.weatherForTests(level, m2);
+            List<BlockPos> after = tracesOf(level, m2, trail.n);
+            helper.assertTrue(after.contains(covered) && after.size() == 2, "the rain left the print under cover and the last of the trail: " + after.size());
+            level.setBlock(covered.above(2), Blocks.AIR.defaultBlockState(), 3);
+            // The tape: in a folk's way, not a player's.
+            place(hurt, heart.offset(8, 0, 8));
+            place(brute, heart.offset(9, 0, 8));
+            Mystery a = Detective.commitForTests(level, brute, Mystery.Kind.ASSAULT, hurt, null);
+            Detective.tapeForTests(level, a);
+            helper.assertTrue(!a.tape().isEmpty(), "taped");
+            BlockPos t = a.tape().get(0);
+            var st = level.getBlockState(t);
+            helper.assertTrue(!st.getCollisionShape(level, t, net.minecraft.world.phys.shapes.CollisionContext.of(walker)).isEmpty(), "the tape stops a folk");
+            helper.assertTrue(st.getCollisionShape(level, t, net.minecraft.world.phys.shapes.CollisionContext.of(p)).isEmpty(), "a player ducks under it");
+            int before = a.traces().size();
+            walker.moveTo(a.where.getX() + 0.5, a.where.getY(), a.where.getZ() + 0.5);
+            Detective.sceneTickForTests(level, a);
+            helper.assertTrue(a.traces().size() == before, "a taped scene is not trampled");
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ dt22: two scenes at once, through a save and a restart
+
+    /**
+     * [crimescene] A break-in and a killing side by side, both taped, their tape and traces crowding each other. Written
+     * out and read back mid-case (as a save and a restart do), each keeps its tape, markers, forced door, the book of what
+     * it changed and where folk stood. Cleaned up one at a time: the first leaves the second's scene standing; the second
+     * puts the rest back, every block as it was.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dt22_reload")
+    public static void dt22_reload(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14420000;
+        start(level, x, 48);
+        BlockPos heart = flat(level, x, Z, 40);
+        at(level, 16000L);
+        List<VillageFolkEntity> folk = town(helper, level, heart, 7);
+        for (int i = 0; i < folk.size(); i++) { still(folk.get(i), Direction.NORTH); folk.get(i).setHome(heart.offset(i * 3 - 9, 0, -22)); }
+        BlockPos hc = heart.offset(10, 0, 10);
+        BlockPos door = house(level, hc);
+        BlockPos chest = hc.offset(1, 0, -1);
+        level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3);
+        if (level.getBlockEntity(chest) instanceof Container c) c.setItem(0, new ItemStack(Items.IRON_INGOT, 6));
+        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState>[] snap = new java.util.Map[1];
+        helper.runAtTickTime(20, () -> {
+            snap[0] = snapshot(level, heart.offset(-20, -1, -12), heart.offset(24, 5, 24));
+            VillageFolkEntity burglar = folk.get(1), owner = folk.get(2), killer = folk.get(3), victim = folk.get(4);
+            owner.setHome(hc);
+            place(victim, door.offset(0, 0, 4));                             // the killing just outside the house's door
+            place(killer, door.offset(1, 0, 4));
+            Mystery b = Detective.commitForTests(level, burglar, Mystery.Kind.BURGLARY, owner, chest);
+            Mystery k = Detective.commitForTests(level, killer, Mystery.Kind.MURDER, victim, null);
+            Detective.tapeForTests(level, b);
+            Detective.tapeForTests(level, k);
+            int bTape = b.tape().size(), kTape = k.tape().size(), bCells = b.changedCells().size(), kCells = k.changedCells().size();
+            java.util.Set<Long> changed = new java.util.HashSet<>(b.changedCells());
+            changed.addAll(k.changedCells());
+            BlockPos stood = b.stoodAt(owner.getUUID());
+            Mystery b2 = Detective.reloadForTests(b), k2 = Detective.reloadForTests(k);
+            helper.assertTrue(b2 != b && b2.tape().size() == bTape && b2.changedCells().size() == bCells && door.equals(b2.forced())
+                && chest.equals(b2.opened()) && stood != null && stood.equals(b2.stoodAt(owner.getUUID())), "the break-in's scene read back whole");
+            helper.assertTrue(k2.tape().size() == kTape && k2.changedCells().size() == kCells && k2.markers().size() == k.markers().size(),
+                "the killing's too: " + k2.tape().size() + " tape, " + k2.markers().size() + " markers");
+            helper.assertTrue(Detective.caseForTests(b.id) == b2, "the books keep the one read back");
+            Detective.closeAndCleanForTests(level, b2);
+            helper.assertTrue(!level.getBlockState(door).getValue(net.minecraft.world.level.block.DoorBlock.OPEN), "the door shut again");
+            for (BlockPos t : k2.tape()) helper.assertTrue(level.getBlockState(t).getBlock() instanceof com.jrpetty.mcassistant.block.CrimeTapeBlock,
+                "the killing's tape still up after the break-in's clean-up: " + t);
+            for (Long l : k2.traces().keySet()) helper.assertTrue(level.getBlockState(BlockPos.of(l)).getBlock() instanceof com.jrpetty.mcassistant.block.ClueBlock,
+                "and its traces: " + BlockPos.of(l));
+            Detective.closeAndCleanForTests(level, k2);
+            for (BodyEntity body : Bodies.near(level, k.where, 6)) Bodies.bury(body, "buried");
+            List<String> d = differNear(level, snap[0], List.of(hc, k.where), 7, changed);
+            for (String line : d.subList(0, Math.min(12, d.size()))) Kit.log("dt22 not put back: " + line);
+            helper.assertTrue(d.isEmpty(), "both cleaned up: every block as it was: " + d.size() + " differ");
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ dt23: looking closer feels like something
+
+    /**
+     * [crimescene] A clue looked at: found, and bagged with what it is and what it suggests on the tag. A mark of the
+     * scene's own (a scuff) says something dry, points at nobody and bags nothing. The reveal lines are many and dry.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "dt23_examine")
+    public static void dt23_examine(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14440000;
+        start(level, x, 40);
+        BlockPos heart = flat(level, x, Z, 30);
+        at(level, 3000L);
+        List<VillageFolkEntity> folk = town(helper, level, heart, 6);
+        for (VillageFolkEntity f : folk) still(f, Direction.NORTH);
+        VillageFolkEntity victim = folk.get(0), culprit = folk.get(1);
+        culprit.setHome(heart.offset(0, 0, 20));
+        place(victim, heart);
+        place(culprit, heart.offset(1, 0, 0));
+        ServerPlayer p = helper.makeMockServerPlayerInLevel();
+        helper.runAtTickTime(20, () -> {
+            helper.assertTrue(Lines.REVEAL.length >= 6 && Lines.SCUFF.length >= 6 && Lines.SPILL.length >= 6 && Lines.SHARDS.length >= 6
+                && Lines.SEEN.length >= 6, "six dry lines or more for each");
+            Detective.onlyCluesForTests(java.util.Set.of("footprints", "blood", "tool", "hair"));
+            Mystery m;
+            try {
+                m = Detective.commitForTests(level, culprit, Mystery.Kind.ASSAULT, victim, null);
+            } finally {
+                Detective.onlyCluesForTests(null);
+            }
+            log("dt23", m);
+            Mystery.Clue c = null;
+            for (Mystery.Clue o : m.clues()) if (!o.evidence.isEmpty() && !tracesOf(level, m, o.n).isEmpty()) { c = o; break; }
+            helper.assertTrue(c != null, "a clue to look at");
+            BlockPos q = tracesOf(level, m, c.n).get(0);
+            p.moveTo(q.getX() + 1.5, q.getY(), q.getZ());
+            com.jrpetty.mcassistant.entity.Breadcrumbs.examine(level, p, q, level.getBlockState(q));
+            helper.assertTrue(c.found(), "found");
+            ItemStack bag = ItemStack.EMPTY;
+            for (int i = 0; i < p.getInventory().getContainerSize(); i++) if (EvidenceBagItem.sealed(p.getInventory().getItem(i))) bag = p.getInventory().getItem(i);
+            helper.assertTrue(!bag.isEmpty(), "bagged");
+            CompoundTag tag = EvidenceBagItem.tag(bag);
+            Kit.log("dt23 the bag: " + tag);
+            helper.assertTrue(!tag.getString("what").isEmpty() && tag.getString("suggests").startsWith("whoever did it"),
+                "the tag says what it is and what it suggests: " + tag.getString("suggests"));
+            helper.assertTrue(Detective.suggestsForTests(c).equals(tag.getString("suggests")), "as the clue does");
+            // A scuff: a dry word, no bag, still there.
+            BlockPos scuff = null;
+            for (Long l : m.traces().keySet()) {
+                var st = level.getBlockState(BlockPos.of(l));
+                if (st.getBlock() instanceof com.jrpetty.mcassistant.block.ClueBlock && st.getValue(com.jrpetty.mcassistant.block.ClueBlock.TRACE)
+                    == com.jrpetty.mcassistant.block.ClueBlock.Trace.SCUFF) scuff = BlockPos.of(l);
+            }
+            helper.assertTrue(scuff != null, "the struggle scuffed the ground");
+            int bags = 0;
+            for (int i = 0; i < p.getInventory().getContainerSize(); i++) if (EvidenceBagItem.sealed(p.getInventory().getItem(i))) bags++;
+            com.jrpetty.mcassistant.entity.Breadcrumbs.examine(level, p, scuff, level.getBlockState(scuff));
+            int bags2 = 0;
+            for (int i = 0; i < p.getInventory().getContainerSize(); i++) if (EvidenceBagItem.sealed(p.getInventory().getItem(i))) bags2++;
+            helper.assertTrue(bags2 == bags && level.getBlockState(scuff).getBlock() instanceof com.jrpetty.mcassistant.block.ClueBlock,
+                "a scuff points at nobody: nothing bagged, and it stays");
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ dt24: odd ground: a slope, the water, a stair, a little house
+
+    /**
+     * [crimescene] A killing on a hillside: the tape follows the slope on firm ground, the body lies on it. A body that falls
+     * in a pond comes up and washes ashore on the bank, not left on the bottom. One that falls on a stair lies low on it,
+     * not hovering. A break-in at a cramped house is taped outside its door, and its walls are untouched.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 900, batch = "dt24_terrain")
+    public static void dt24_terrain(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14460000;
+        start(level, x, 48);
+        BlockPos heart = flat(level, x, Z, 44);
+        at(level, 3000L);
+        List<VillageFolkEntity> folk = town(helper, level, heart, 8);
+        for (VillageFolkEntity f : folk) still(f, Direction.NORTH);
+        // A hillside: steps of a block every two, rising east.
+        BlockPos hill = heart.offset(-24, 0, -16);
+        for (int dx = 0; dx < 14; dx++) for (int dz = -7; dz <= 7; dz++) for (int dy = 0; dy < dx / 2; dy++)
+            level.setBlock(hill.offset(dx, dy, dz), Blocks.GRASS_BLOCK.defaultBlockState(), 3);
+        // A pond, three deep, with a bank.
+        BlockPos pond = heart.offset(18, 0, -16);
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = -3; dy <= -1; dy++)
+            level.setBlock(pond.offset(dx, dy, dz), Blocks.WATER.defaultBlockState(), 3);
+        // A stair.
+        BlockPos stair = heart.offset(0, 0, -20);
+        level.setBlock(stair, Blocks.OAK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, Direction.EAST), 3);
+        BlockPos hc = heart.offset(18, 0, 16);
+        BlockPos door = house(level, hc);
+        BlockPos chest = hc.offset(1, 0, 1);
+        level.setBlock(chest, Blocks.BARREL.defaultBlockState(), 3);
+        if (level.getBlockEntity(chest) instanceof Container c) c.setItem(0, new ItemStack(Items.IRON_INGOT, 6));
+        VillageFolkEntity killer = folk.get(1), onSlope = folk.get(2), drowned = folk.get(3), stairs = folk.get(4), burglar = folk.get(5), owner = folk.get(6);
+        BodyEntity[] wet = new BodyEntity[1];
+        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState>[] walls = new java.util.Map[1];
+        Mystery[] ms = new Mystery[2];
+        helper.runAtTickTime(20, () -> {
+            BlockPos on = Kit.surface(level, hill.getX() + 7, hill.getZ());
+            place(onSlope, on);
+            place(killer, on.offset(0, 0, 1));
+            ms[0] = Detective.commitForTests(level, killer, Mystery.Kind.MURDER, onSlope, null);
+            Detective.tapeForTests(level, ms[0]);
+            helper.assertTrue(ms[0].tape().size() >= 16, "the hillside scene taped: " + ms[0].tape().size());
+            java.util.Set<Integer> heights = new java.util.HashSet<>();
+            for (BlockPos t : ms[0].tape()) {
+                heights.add(t.getY());
+                helper.assertTrue(level.getBlockState(t.below()).isFaceSturdy(level, t.below(), Direction.UP), "tape on the ground, not in the air: " + t);
+            }
+            helper.assertTrue(heights.size() >= 3, "the tape follows the slope: " + heights);
+            drowned.setNoAi(false);
+            drowned.moveTo(pond.getX() + 0.5, pond.getY() - 2, pond.getZ() + 0.5);
+            drowned.hurt(level.damageSources().generic(), 1000.0F);
+            stairs.moveTo(stair.getX() + 0.3, stair.getY() + 0.5, stair.getZ() + 0.5, Direction.NORTH.toYRot(), 0);
+            stairs.hurt(level.damageSources().generic(), 1000.0F);
+            owner.setHome(hc);
+            walls[0] = new java.util.HashMap<>();
+            for (BlockPos q : BlockPos.betweenClosed(hc.offset(-3, 0, -3), hc.offset(3, 3, 3))) {
+                var st = level.getBlockState(q);
+                if (st.is(Blocks.STONE_BRICKS) || st.is(Blocks.GLASS_PANE)) walls[0].put(q.immutable(), st);
+            }
+            place(burglar, chest.offset(0, 0, -1));
+            ms[1] = Detective.commitForTests(level, burglar, Mystery.Kind.BURGLARY, owner, chest);
+            helper.assertTrue(level.getBlockState(chest).getValue(net.minecraft.world.level.block.BarrelBlock.OPEN), "the barrel left open");
+            Detective.tapeForTests(level, ms[1]);
+            helper.assertTrue(!ms[1].tape().isEmpty(), "the cramped house taped");
+            for (BlockPos t : ms[1].tape()) helper.assertTrue(Math.abs(t.getX() - hc.getX()) > 3 || Math.abs(t.getZ() - hc.getZ()) > 3, "outside it: " + t);
+            for (var e : walls[0].entrySet()) helper.assertTrue(level.getBlockState(e.getKey()).equals(e.getValue()), "its walls untouched: " + e.getKey());
+        });
+        helper.runAtTickTime(80, () -> {
+            List<BodyEntity> slope = Bodies.near(level, ms[0].where, 3);
+            helper.assertTrue(!slope.isEmpty(), "a body on the hillside");
+            BodyEntity sb = slope.get(0);
+            Kit.log("dt24 slope body at " + sb.position() + " tilt " + sb.info().getFloat("tilt") + " lift " + sb.info().getFloat("lift"));
+            helper.assertTrue(sb.info().getFloat("lift") < 0.6, "lying on the slope, not hovering");
+            List<BodyEntity> st = Bodies.near(level, stair, 2.5);
+            helper.assertTrue(!st.isEmpty(), "a body on the stair");
+            Kit.log("dt24 stair body at " + st.get(0).position() + " lift " + st.get(0).info().getFloat("lift"));
+            helper.assertTrue(st.get(0).getY() - stair.getY() < 1.05 && st.get(0).info().getFloat("lift") < 0.8, "lying low on the stair, not hovering");
+            List<BodyEntity> w = Bodies.near(level, pond, 10);
+            helper.assertTrue(!w.isEmpty(), "a body from the pond");
+            wet[0] = w.get(0);
+        });
+        helper.onEachTick(() -> {
+            if (wet[0] == null) return;
+            BodyEntity b = wet[0];
+            long t = helper.getTick();
+            if (t % 40 == 0) Kit.log("dt24 tick " + t + ": the body from the pond at " + b.position() + (b.isInWater() ? " (in the water)" : ""));
+            if (!b.isInWater() && b.onGround() && b.getY() >= pond.getY() - 0.05) {
+                helper.assertTrue(Math.abs(b.getY() - pond.getY()) < 0.3, "washed ashore on the bank: " + b.position());
+                Detective.closeAndCleanForTests(level, ms[1]);
+                helper.assertTrue(!level.getBlockState(chest).getValue(net.minecraft.world.level.block.BarrelBlock.OPEN)
+                    && !level.getBlockState(door).getValue(net.minecraft.world.level.block.DoorBlock.OPEN), "cleaned up: the barrel shut, the door shut");
+                helper.succeed();
+                return;
+            }
+            if (t > 860) helper.fail("the body is still in the pond: " + b.position());
+        });
+    }
 }
