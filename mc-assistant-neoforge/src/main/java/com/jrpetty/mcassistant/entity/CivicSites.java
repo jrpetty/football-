@@ -775,6 +775,25 @@ public final class CivicSites {
         return null;
     }
 
+    /**
+     * [convert] Is this block one of the villagers' own, in a town taken over from them: a block of what their houses are
+     * built of that also reads as earth (snow, packed ice, sandstone, terracotta: a snowy or desert house), or anything
+     * inside one of their houses, their well or their farms (the rigid pieces of the village the world built)? Such a block
+     * is never dug out by the town's tidying, whatever it reads as. False in any other town.
+     */
+    public static boolean theirs(ServerLevel level, Villages.Village v, BlockPos p, BlockState s) {
+        if (!takenOver(v.id())) return false;
+        if (s.is(Blocks.SNOW_BLOCK) || s.is(Blocks.PACKED_ICE) || s.is(Blocks.BLUE_ICE) || s.is(BlockTags.TERRACOTTA)
+                || s.is(Blocks.SANDSTONE) || s.is(Blocks.RED_SANDSTONE)) return true;
+        StructureStart start = level.structureManager().getStructureWithPieceAt(p, StructureTags.VILLAGE);
+        if (start == null || !start.isValid()) return false;
+        for (StructurePiece piece : start.getPieces()) {
+            if (piece instanceof PoolElementStructurePiece pe && pe.getElement().getProjection() == StructureTemplatePool.Projection.RIGID
+                    && piece.getBoundingBox().isInside(p)) return true;
+        }
+        return false;
+    }
+
     /** May a chest be set down here without blocking a door or a path (a store chest added beside the others)? */
     public static boolean chestSpotOk(ServerLevel level, BlockPos p) {
         if (level.getBlockState(p.below()).is(Blocks.DIRT_PATH) || level.getBlockState(p.below()).is(Blocks.FARMLAND)) return false;

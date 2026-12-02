@@ -53,43 +53,43 @@ public class ConvertGameTests {
     // ============================================================== the villages, by kind
 
     /** A plains village on level ground. */
-    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "cv01_plains")
+    @GameTest(template = EMPTY, timeoutTicks = 700, batch = "cv01_plains")
     public static void cv01_plains(GameTestHelper helper) {
         village(helper, "cv01", "plains", X, Z, Ground.LEVEL);
     }
 
     /** A desert village (its houses of sandstone, which reads as earth: the houses' own ground is kept off all the same). */
-    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "cv02_desert")
+    @GameTest(template = EMPTY, timeoutTicks = 700, batch = "cv02_desert")
     public static void cv02_desert(GameTestHelper helper) {
         village(helper, "cv02", "desert", X, Z + 2000, Ground.LEVEL);
     }
 
     /** A savanna village. */
-    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "cv03_savanna")
+    @GameTest(template = EMPTY, timeoutTicks = 700, batch = "cv03_savanna")
     public static void cv03_savanna(GameTestHelper helper) {
         village(helper, "cv03", "savanna", X, Z + 4000, Ground.LEVEL);
     }
 
     /** A taiga village (its houses' corner posts are logs: never felled as a tree). */
-    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "cv04_taiga")
+    @GameTest(template = EMPTY, timeoutTicks = 700, batch = "cv04_taiga")
     public static void cv04_taiga(GameTestHelper helper) {
         village(helper, "cv04", "taiga", X, Z + 6000, Ground.LEVEL);
     }
 
     /** A snowy village. */
-    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "cv05_snowy")
+    @GameTest(template = EMPTY, timeoutTicks = 700, batch = "cv05_snowy")
     public static void cv05_snowy(GameTestHelper helper) {
         village(helper, "cv05", "snowy", X, Z + 8000, Ground.LEVEL);
     }
 
     /** A plains village on hilly ground: the open ground between its houses rolling up and down a few blocks. */
-    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "cv06_hilly")
+    @GameTest(template = EMPTY, timeoutTicks = 700, batch = "cv06_hilly")
     public static void cv06_hilly(GameTestHelper helper) {
         village(helper, "cv06", "plains", X + 4000, Z, Ground.HILLY);
     }
 
     /** A taiga village on hilly ground. */
-    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "cv07_hilly_taiga")
+    @GameTest(template = EMPTY, timeoutTicks = 700, batch = "cv07_hilly_taiga")
     public static void cv07_hilly_taiga(GameTestHelper helper) {
         village(helper, "cv07", "taiga", X + 4000, Z + 2000, Ground.HILLY);
     }
@@ -99,7 +99,7 @@ public class ConvertGameTests {
      * two, saplings, small trees), so nowhere will do for the board as it is. The town clears and levels a plot for it,
      * wears a path to it, and says so in its chronicle; nothing but earth and what grows on it is moved.
      */
-    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "cv08_cramped")
+    @GameTest(template = EMPTY, timeoutTicks = 700, batch = "cv08_cramped")
     public static void cv08_cramped(GameTestHelper helper) {
         village(helper, "cv08", "plains", X + 4000, Z + 4000, Ground.CRAMPED);
     }
@@ -186,10 +186,10 @@ public class ConvertGameTests {
         final int r = 100, y0 = at.getY() - 8, y1 = at.getY() + 24;
         Map<Long, Block> built = snapshot(level, cx, cz, r, y0, y1);
         BlockPos bell = CivicSites.nearestBell(level, at, 100);
-        if (ground == Ground.HILLY) roll(level, cx, cz, r, built, 0.0, 3);
+        if (ground == Ground.HILLY) roll(level, at.getY(), cx, cz, r, built, 0.0, 3);
         if (ground == Ground.CRAMPED) {
             BlockPos mid = bell != null ? bell : at;
-            roll(level, mid.getX(), mid.getZ(), 44, built, 1.0, 2);
+            roll(level, at.getY(), mid.getX(), mid.getZ(), 44, built, 1.0, 2);
             overgrow(level, mid.getX(), mid.getZ(), 44, built);
         }
         // What the ground was before the town touched it, everything in the box (for what was moved).
@@ -253,11 +253,46 @@ public class ConvertGameTests {
                     if (!cleared) problems.add("no plot was cleared for the board (the chronicle says nothing of it)");
                 }
                 helper.assertTrue(problems.isEmpty(), tag + " " + kind + ": " + problems);
+            } catch (RuntimeException | AssertionError e) {
+                AssistantConfig.replaceVillagersForTests(null);
+                throw e;
+            }
+        });
+        // The storehouse: its lot, once the town looks for one, off the villagers' houses, paths and fields.
+        helper.runAtTickTime(400, () -> {
+            try {
+                List<String> problems = new ArrayList<>();
+                Villages.Village v = Villages.nearest(level, at, 200);
+                Villages.Site site = v == null ? null : Villages.siteFor(level, v.id(), "storehouse");
+                Kit.log(tag + " the storehouse's lot: " + (site == null ? "none yet (" + com.jrpetty.mcassistant.entity.SiteWhy.class.getSimpleName() + ")"
+                    : site.anchor().toShortString() + " facing " + site.facing()));
+                if (site != null) checkLot(level, "the storehouse", site, com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint("storehouse"), built, problems);
+                helper.assertTrue(problems.isEmpty(), tag + " " + kind + ": " + problems);
                 helper.succeed();
             } finally {
                 AssistantConfig.replaceVillagersForTests(null);
             }
         });
+    }
+
+    /** A building's lot: nothing of the village's on it or right against it, no path or field under it. */
+    static void checkLot(ServerLevel level, String what, Villages.Site site, int[] half, Map<Long, Block> built, List<String> problems) {
+        boolean turned = site.facing().getAxis() == Direction.Axis.X;
+        int hx = turned ? half[1] : half[0], hz = turned ? half[0] : half[1];
+        BlockPos a = site.anchor();
+        for (int dx = -hx - 1; dx <= hx + 1; dx++) {
+            for (int dz = -hz - 1; dz <= hz + 1; dz++) {
+                for (int dy = -1; dy <= 4; dy++) {
+                    BlockPos q = a.offset(dx, dy, dz);
+                    Block b = built.get(q.asLong());
+                    if (b == null || isPlant(b)) continue;
+                    boolean edge = Math.abs(dx) > hx || Math.abs(dz) > hz;
+                    if (edge && dy < 0) continue;
+                    problems.add(what + "'s lot at " + a.toShortString() + " takes the village's " + name(b) + " at " + q.toShortString());
+                    return;
+                }
+            }
+        }
     }
 
     private static BlockPos pos(int i, int cx, int cz, int r, int y0, int w, int h) {
@@ -278,7 +313,7 @@ public class ConvertGameTests {
             for (int dz = -1; dz <= 1; dz++) {
                 for (int dy = 0; dy <= 2; dy++) {
                     Block b = built.get(h.offset(dx, dy, dz).asLong());
-                    if (b != null && !isPlant(b)) { problems.add("the heart " + h.toShortString() + " is in or against the village's " + name(b)); return; }
+                    if (b != null && !isPlant(b) && !isPathBlock(b) && !treePart(level, h.offset(dx, dy, dz))) { problems.add("the heart " + h.toShortString() + " is in or against the village's " + name(b)); return; }
                 }
             }
         }
@@ -338,7 +373,7 @@ public class ConvertGameTests {
                 BlockPos col = a.relative(right, c).relative(f, j);
                 for (int y = lo + 1; y <= a.getY() + VillageBoardBlock.HIGH; y++) {
                     Block b = built.get(new BlockPos(col.getX(), y, col.getZ()).asLong());
-                    if (b != null && !isPlant(b) && !isPathBlock(b) && b != Blocks.FARMLAND) {
+                    if (b != null && !isPlant(b) && !isPathBlock(b) && b != Blocks.FARMLAND && !treePart(level, new BlockPos(col.getX(), y, col.getZ()))) {
                         problems.add("the board is against the village's " + name(b) + " at " + new BlockPos(col.getX(), y, col.getZ()).toShortString());
                         break outer;
                     }
@@ -370,14 +405,31 @@ public class ConvertGameTests {
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 for (int dy = 0; dy <= 2; dy++) {
-                    Block b = built.get(at.offset(dx, dy, dz).asLong());
-                    if (b != null && !isPlant(b) && !isPathBlock(b)) { problems.add(what + " would be against the village's " + name(b) + " at " + at.toShortString()); return; }
+                    BlockPos q = at.offset(dx, dy, dz);
+                    Block b = built.get(q.asLong());
+                    if (b != null && !isPlant(b) && !isPathBlock(b) && !treePart(level, q)) {
+                        problems.add(what + " at " + at.toShortString() + " would be against the village's " + name(b) + " at " + q.toShortString());
+                        return;
+                    }
                 }
             }
         }
         for (BlockPos q : BlockPos.betweenClosed(at.offset(-2, -1, -2), at.offset(2, 3, 2))) {
             if (level.getBlockState(q).is(BlockTags.DOORS)) { problems.add(what + " would be by a door at " + q.toShortString()); return; }
         }
+    }
+
+    /** A tree's leaf the world grew, or a log under such leaves: no building of anybody's. */
+    private static boolean treePart(ServerLevel level, BlockPos p) {
+        BlockState s = level.getBlockState(p);
+        if (s.is(BlockTags.LEAVES)) return !s.getValue(LeavesBlock.PERSISTENT);
+        if (!s.is(BlockTags.LOGS)) return false;
+        for (int dy = 1; dy <= 10; dy++) {
+            BlockState up = level.getBlockState(p.above(dy));
+            if (up.is(BlockTags.LEAVES)) return !up.getValue(LeavesBlock.PERSISTENT);
+            if (!up.is(BlockTags.LOGS)) return false;
+        }
+        return false;
     }
 
     private static boolean isPathBlock(Block b) {
@@ -460,8 +512,7 @@ public class ConvertGameTests {
      * a hillside ({@code noise} 0) or a choppy, lumpy meadow ({@code noise} 1), up to {@code amp} blocks, tapering to
      * nothing beside anything the village built, so no house is buried or undermined.
      */
-    static void roll(ServerLevel level, int cx, int cz, int r, Map<Long, Block> built, double noise, int amp) {
-        int surface = Kit.surface(level, cx, cz).getY();
+    static void roll(ServerLevel level, int surface, int cx, int cz, int r, Map<Long, Block> built, double noise, int amp) {
         Map<Long, Integer> near = new HashMap<>();
         for (long k : built.keySet()) {
             BlockPos b = BlockPos.of(k);

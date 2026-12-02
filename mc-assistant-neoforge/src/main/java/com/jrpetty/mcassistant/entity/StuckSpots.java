@@ -326,6 +326,7 @@ public final class StuckSpots {
                 // A bank two blocks high: its top block cut out, a step a folk can jump.
                 BlockPos top = ahead.above();
                 if (!Footways.stray(level, v, top, level.getBlockState(top))) return false;
+                if (CivicSites.theirs(level, v, top, level.getBlockState(top))) return false;   // [convert] the villagers' own
                 if (!TownBlocks.mayBreak(level, v, top, TownBlocks.Why.TIDY)) return false;
                 dig(level, v, top);
                 return true;
@@ -342,6 +343,9 @@ public final class StuckSpots {
                     if (c.equals(ahead) && !Footways.passable(level, ahead.relative(d)) && Terraform.earth(st)) return false;
                     // [city26] Nor a step of a stair (a terraced street's, a door's flight): it is the way up, not in the way.
                     if (st.getBlock() instanceof net.minecraft.world.level.block.StairBlock) return false;
+                    // [convert] Nor, in a village taken over from the villagers, a block of theirs (a snowy house's snow, a
+                    // desert house's sandstone, anything of their houses, well or farms): it reads as earth, and is not.
+                    if (CivicSites.theirs(level, v, c, st)) return false;
                     if (!TownBlocks.mayBreak(level, v, c, TownBlocks.Why.TIDY)) return false;
                     dig(level, v, c);
                     return true;
