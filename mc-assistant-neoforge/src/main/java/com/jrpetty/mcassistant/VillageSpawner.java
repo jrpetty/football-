@@ -314,6 +314,7 @@ public final class VillageSpawner {
         Villages.Village village = Villages.found(level, ground);
         supplyChest(level, ground);
         pitchCamp(level, ground, size + spareBedding(size));                // [grow54] and a few beds to spare
+        com.jrpetty.mcassistant.entity.Mint.founders(level, village.id(), brought());   // [organic] the founders' stock, in the books
 
         Set<String> used = new HashSet<>();
         for (int i = 0; i < size; i++) {
@@ -376,29 +377,29 @@ public final class VillageSpawner {
         // the rest its rations for the work.
         ItemStack own = new ItemStack(Items.BREAD, 4);
         com.jrpetty.mcassistant.entity.Homes.keepsake(own, folk, com.jrpetty.mcassistant.entity.Homes.Source.KIT);
-        folk.insertGiven(new ItemStack(Items.BREAD, 12));
-        folk.insertGiven(own);
-        folk.insertGiven(new ItemStack(Items.STONE_AXE));
-        folk.insertGiven(new ItemStack(Items.STONE_PICKAXE));
-        folk.insertGiven(new ItemStack(Items.STONE_SWORD));
+        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.BREAD, 12)));
+        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, own));
+        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.STONE_AXE)));
+        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.STONE_PICKAXE)));
+        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.STONE_SWORD)));
         // A bench to carry. Half of what a village lives on is a three-by-three
         // recipe — bread off the wheat, a chest, a furnace, ladders — and a
         // farmer on a plot with no trees has nothing to make a bench FROM, so
         // wheat piled up in the chest and nobody ever ate any of it.
-        folk.insertGiven(new ItemStack(Items.CRAFTING_TABLE));
+        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.CRAFTING_TABLE)));
         // A chest — not for its own plot: what it makes goes to the village's stores (the
         // founding chest at the heart, then the Village Storehouse). A village founded with
         // no stores at all has its first chest carried to its heart as its stores; anywhere
         // else it goes into the stores with everything else.
-        folk.insertGiven(new ItemStack(Items.CHEST));
-        folk.insertGiven(new ItemStack(Items.WHEAT_SEEDS, 6));
+        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.CHEST)));
+        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.WHEAT_SEEDS, 6)));
         // Roots are what a field is FOR: a wheat plant gives one ear and a few
         // seeds, a carrot or a potato plant gives three or so to eat, and each of
         // those is a plant again. A village that started with wheat alone was
         // out of bread on its third day, waiting on the first harvest.
-        folk.insertGiven(new ItemStack(Items.CARROT, 3));
-        folk.insertGiven(new ItemStack(Items.POTATO, 3));
-        folk.insertGiven(new ItemStack(Items.OAK_SAPLING, 4));
+        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.CARROT, 3)));
+        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.POTATO, 3)));
+        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.OAK_SAPLING, 4)));
     }
 
     /**
@@ -447,9 +448,27 @@ public final class VillageSpawner {
             // never make the only tool it needs.
             new ItemStack(Items.STRING, 4));
         for (int i = 0; i < stores.size() && i < chest.getContainerSize(); i++) {
-            chest.setItem(i, stores.get(i).copy());
+            chest.setItem(i, brought(stores.get(i).copy()));                   // [organic] the founders' stock, once
         }
         chest.setChanged();
+    }
+
+    /** [organic] What the founders brought at this founding (the stores' chests and the camp's beds), as STARTING_GEAR:
+     *  gathered here as it is set down, and written into the town's books once the town has its name (Mint.founders). */
+    private static final List<ItemStack> BROUGHT = new java.util.ArrayList<>();
+
+    private static ItemStack brought(ItemStack s) {
+        synchronized (BROUGHT) { BROUGHT.add(s.copy()); }
+        return s;
+    }
+
+    /** What the founders brought since last asked, and forgotten here (the founding writes it into the town's books). */
+    public static List<ItemStack> brought() {
+        synchronized (BROUGHT) {
+            List<ItemStack> out = new java.util.ArrayList<>(BROUGHT);
+            BROUGHT.clear();
+            return out;
+        }
     }
 
     /** Where the founding stores' further chests go: a ring two blocks out from the first, clear of the camp's beds. */
@@ -484,7 +503,7 @@ public final class VillageSpawner {
                     goods.add(new ItemStack(BEDDING[beds % BEDDING.length].asItem()));
                 }
             }
-            for (int i = 0; i < goods.size() && i < chest.getContainerSize(); i++) chest.setItem(i, goods.get(i));
+            for (int i = 0; i < goods.size() && i < chest.getContainerSize(); i++) chest.setItem(i, brought(goods.get(i)));   // [organic]
             chest.setChanged();
             set++;
         }
@@ -571,7 +590,10 @@ public final class VillageSpawner {
     public static int pitchCamp(ServerLevel level, BlockPos heart, int beds) {
         int laid = 0;
         for (int i = 0; i < CAMP.length && laid < beds; i++) {
-            if (layCampBed(level, heart, CAMP[i][0], CAMP[i][1], BEDDING[(laid + i) % BEDDING.length])) laid++;
+            if (layCampBed(level, heart, CAMP[i][0], CAMP[i][1], BEDDING[(laid + i) % BEDDING.length])) {
+                laid++;
+                brought(new ItemStack(BEDDING[(laid - 1 + i) % BEDDING.length].asItem()));   // [organic] the founders' own bedding
+            }
         }
         return laid;
     }

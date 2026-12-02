@@ -446,13 +446,31 @@ public final class Dissent {
         VillageFolkEntity leader = Identity.leader(id);
         if (leader != null && !leader.getUUID().equals(a.host)) a.principals.add(leader.getUUID());
         DyeColor c = Regimes.colour(wanted(id));
+        Villages.Village v = Villages.get(id);
+        if (v == null) return;
         for (VillageFolkEntity f : angry) {
             if (BANNERS.containsKey(f.getUUID())) continue;
             boolean off = f.getOffhandItem().isEmpty(), main = f.getMainHandItem().isEmpty();
             if (!off && !main) continue;
-            f.setItemInHand(off ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND, new ItemStack(BannerBlock.byColor(c).asItem()));
+            // [organic] The stores' own banners (the regime's colour if it has one, else any), carried and given back after:
+            // none in the stores, none carried.
+            net.minecraft.world.item.Item want = BannerBlock.byColor(c).asItem();
+            net.minecraft.world.item.Item got = TownWork.take(level, v, s -> s.is(want) && s.isComponentsPatchEmpty(), 1) ? want
+                : takeAnyBanner(level, v);
+            if (got == null) break;
+            f.setItemInHand(off ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND, new ItemStack(got));
             BANNERS.put(f.getUUID(), id);
         }
+    }
+
+    /** [organic] Any plain banner out of the stores: the item taken, or null if the stores have none. */
+    @javax.annotation.Nullable
+    private static net.minecraft.world.item.Item takeAnyBanner(ServerLevel level, Villages.Village v) {
+        for (DyeColor d : DyeColor.values()) {
+            net.minecraft.world.item.Item it = BannerBlock.byColor(d).asItem();
+            if (TownWork.take(level, v, s -> s.is(it) && s.isComponentsPatchEmpty(), 1)) return it;
+        }
+        return null;
     }
 
     static int bannersBack(ServerLevel level, Villages.Village v) {
@@ -462,7 +480,12 @@ public final class Dissent {
             BANNERS.remove(e.getKey());
             if (!(level.getEntity(e.getKey()) instanceof VillageFolkEntity f)) continue;
             for (InteractionHand h : InteractionHand.values()) {
-                if (f.getItemInHand(h).getItem() instanceof BannerItem) { f.setItemInHand(h, ItemStack.EMPTY); back++; break; }
+                if (f.getItemInHand(h).getItem() instanceof BannerItem) {
+                    TownWork.give(level, v, f.getItemInHand(h).copy());          // [organic] back into the stores it came out of
+                    f.setItemInHand(h, ItemStack.EMPTY);
+                    back++;
+                    break;
+                }
             }
         }
         return back;

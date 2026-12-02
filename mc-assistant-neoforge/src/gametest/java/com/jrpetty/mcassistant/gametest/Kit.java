@@ -404,6 +404,23 @@ final class Kit {
      * The stores topped up with what building takes, so a town grows at speed in a long test (a test of how it builds and
      * lays out, not of how it fells and quarries): wood, stone, glass, the fittings, each up to so much. [integrity] [paths]
      */
+    /** [organic] A town's civic makings, as a test sets them up (the box, posters and banners, the seal's gold and wax), so its
+     *  elections and its oath have what they are made of: nothing in the game is set out of nothing. */
+    static void civicStock(ServerLevel level, Villages.Village v) {
+        Object[][] want = {
+            { com.jrpetty.mcassistant.McAssistantMod.BALLOT_BOX_ITEM.get(), 2 }, { net.minecraft.world.item.Items.OAK_SIGN, 48 },
+            { net.minecraft.world.item.Items.WHITE_BANNER, 32 }, { net.minecraft.world.item.Items.GOLD_INGOT, 4 },
+            { net.minecraft.world.item.Items.HONEYCOMB, 4 }, { net.minecraft.world.item.Items.RED_DYE, 4 }, { net.minecraft.world.item.Items.STRING, 4 },
+            { net.minecraft.world.item.Items.OAK_PLANKS, 64 }, { net.minecraft.world.item.Items.STICK, 32 },
+        };
+        for (Object[] w : want) {
+            net.minecraft.world.item.Item it = (net.minecraft.world.item.Item) w[0];
+            for (int left = (Integer) w[1]; left > 0; left -= it.getDefaultMaxStackSize()) {
+                com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(it, Math.min(left, it.getDefaultMaxStackSize())));
+            }
+        }
+    }
+
     static void stockForGrowth(ServerLevel level, Villages.Village v) {
         stockForGrowth(level, v, true);
     }

@@ -84,6 +84,8 @@ public record Lead(Type type, int a, int b, String s, Set<UUID> set, String labe
 
     /** Does this person fit it? */
     public boolean admits(Facts f) {
+        // [suspects] What the town can't know of a player (its sex, its age, its hair under the skin) can't rule it out.
+        if (f.player() && (type == Type.SEX || type == Type.AGE || type == Type.HAIR)) return true;
         return switch (type) {
             case SEX -> (a == 1) == f.male();
             case HEIGHT -> f.heightCoarse() == a;

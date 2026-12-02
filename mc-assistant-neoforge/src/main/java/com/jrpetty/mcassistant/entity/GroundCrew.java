@@ -45,6 +45,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>Only what the world put there is ever moved: earth, rock, sand, what grows, water in a shallow hole. A column with
  * anything built in or beside it (a house, a fence, a field, a path, a street, a player's block, the villagers' own) is
  * left exactly as it is.
+ *
+ * <p>[organic] Nothing laid out of nothing: the earth cut off the high ground is the plot's spoil heap, and every block of
+ * fill is a block of it, else a block of earth or rubble out of the town's stores, else a spit of earth borrowed off the
+ * land just outside the plot (dug, as anybody digs it). With none of those a fill is left undone (the builder's footing
+ * fills it). The tufts let back round the edge are the ones cleared off it, and the sapling set again is one the felled
+ * tree's own leaves let fall (the rest of them, and their sticks, go to the stores).
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
 public final class GroundCrew {
@@ -66,6 +72,17 @@ public final class GroundCrew {
     public static volatile long byHand, quickly;
     /** Trees felled whole, and saplings set again. */
     public static volatile long felled, replanted;
+    /** [organic] Fill laid out of the spoil, the stores and earth borrowed off the land, and fill left undone for want of any. */
+    public static volatile long fromSpoil, fromStores, borrowed, unfilled;
+
+    /** [organic] What the stores give for a block of fill: earth, sand, gravel, rubble. */
+    public static final java.util.function.Predicate<net.minecraft.world.item.ItemStack> FILL_STUFF = s -> s.isComponentsPatchEmpty()
+        && (s.is(net.minecraft.world.item.Items.DIRT) || s.is(net.minecraft.world.item.Items.COARSE_DIRT)
+        || s.is(net.minecraft.world.item.Items.COBBLESTONE) || s.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE)
+        || s.is(net.minecraft.world.item.Items.GRAVEL) || s.is(net.minecraft.world.item.Items.SAND)
+        || s.is(net.minecraft.world.item.Items.RED_SAND) || s.is(net.minecraft.world.item.Items.ANDESITE)
+        || s.is(net.minecraft.world.item.Items.DIORITE) || s.is(net.minecraft.world.item.Items.GRANITE)
+        || s.is(net.minecraft.world.item.Items.TUFF));
 
     enum Kind { FELL, CLEAR, CUT, FILL, DRESS, SNOW, PLANT }
 
@@ -83,6 +100,8 @@ public final class GroundCrew {
         final long made;
         long lastWork;
         public int byFolk, atOnce;
+        /** [organic] Earth cut and not yet laid again (the plot's spoil heap), and plants cleared that may be let back. */
+        int spoil, plantsCleared;
         public boolean done;
         @Nullable Runnable then;
 
@@ -111,6 +130,7 @@ public final class GroundCrew {
         quickly = 0;
         felled = 0;
         replanted = 0;
+        fromSpoil = fromStores = borrowed = unfilled = 0;
     }
 
     /** The plot's work under this key, or null. */
@@ -433,7 +453,7 @@ public final class GroundCrew {
         Op op = j.ops.get(j.next);
         if (!TownJobs.atWork(level, v, WORKS, op.pos(), "making the ground ready for " + j.what)) return;
         VillageFolkEntity hand = TownJobs.handAt(level, v.id(), WORKS);
-        if (apply(level, v, op, true)) {
+        if (apply(level, v, j, op, true)) {
             j.byFolk++;
             byHand++;
         }
@@ -450,7 +470,7 @@ public final class GroundCrew {
     static void allAtOnce(ServerLevel level, Job j, String why) {
         Villages.Village v = j.village == null ? null : Villages.get(j.village);
         int n = 0;
-        for (; j.next < j.ops.size(); j.next++) if (apply(level, v, j.ops.get(j.next), false)) n++;
+        for (; j.next < j.ops.size(); j.next++) if (apply(level, v, j, j.ops.get(j.next), false)) n++;
         j.atOnce += n;
         quickly += n;
         if (n > 0) LOG.info("[MCA-GROUND] {}: the ground for {} at {} made ready at once ({}): {} blocks",
@@ -488,7 +508,21 @@ public final class GroundCrew {
 
     /** Work one block. True if anything was changed. */
     static boolean apply(ServerLevel level, @Nullable Villages.Village v, Op op, boolean seen) {
+        return apply(level, v, null, op, seen);
+    }
+
+    /** As apply, keeping the job's spoil heap ([organic]: the fill paid out of what was cut, the stores, or borrowed earth). */
+    static boolean apply(ServerLevel level, @Nullable Villages.Village v, @Nullable Job j, Op op, boolean seen) {
         if (!level.isLoaded(op.pos()) || !wanted(level, op)) return false;
+        if (op.kind() == Kind.FILL && !payFill(level, v, j, op.pos())) {
+            unfilled++;
+            return false;
+        }
+        if (op.kind() == Kind.PLANT) {
+            // [organic] Only the tufts and flowers cleared off this plot are let back, never grown out of nothing.
+            if (j == null || j.plantsCleared <= 0) return false;
+            j.plantsCleared--;
+        }
         BlockPos p = op.pos();
         BlockState was = level.getBlockState(p);
         int quiet = Block.UPDATE_CLIENTS;
@@ -504,12 +538,18 @@ public final class GroundCrew {
                 }
                 level.setBlock(q, Blocks.AIR.defaultBlockState(), quiet);
                 if (seen) level.levelEvent(2001, q, Block.getId(plant));
+                if (j != null) j.plantsCleared++;                                 // [organic] kept to set back round the edge
             }
             case CUT -> {
                 level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
                 if (seen) level.levelEvent(2001, p, Block.getId(was));
+                if (j != null && Terraform.earth(was)) j.spoil++;                 // [organic] onto the plot's spoil heap
+                else if (v != null && was.getBlock().asItem() != net.minecraft.world.item.Items.AIR && was.getFluidState().isEmpty()) {
+                    TownWork.give(level, v, Mint.make(Mint.Reason.HARVEST, new net.minecraft.world.item.ItemStack(dug(was))));
+                }
             }
             case FILL -> {
+                Mint.placed("GroundCrew fill", true);                              // [organic] paid (payFill)
                 level.setBlock(p, op.state(), Block.UPDATE_ALL);
                 if (seen) {
                     level.playSound(null, p, op.state().getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8F, 0.9F);
@@ -523,6 +563,79 @@ public final class GroundCrew {
             case SNOW, PLANT -> level.setBlock(p, op.state(), Block.UPDATE_ALL);
         }
         return true;
+    }
+
+    /** [organic] What a block cut out of the ground gives (stone its cobble, grass its dirt), as a pick or a spade gets it. */
+    private static net.minecraft.world.item.Item dug(BlockState was) {
+        if (was.is(Blocks.STONE)) return net.minecraft.world.item.Items.COBBLESTONE;
+        if (was.is(Blocks.DEEPSLATE)) return net.minecraft.world.item.Items.COBBLED_DEEPSLATE;
+        if (was.is(Blocks.GRASS_BLOCK) || was.is(Blocks.MYCELIUM) || was.is(Blocks.PODZOL) || was.is(Blocks.DIRT_PATH)
+            || was.is(Blocks.FARMLAND)) return net.minecraft.world.item.Items.DIRT;
+        return was.getBlock().asItem();
+    }
+
+    /**
+     * [organic] A block of fill paid for: out of the plot's spoil heap, else a block of earth or rubble out of the town's
+     * stores, else a spit of earth dug off the land just outside the plot (borrowed). False if there was none to be had.
+     */
+    static boolean payFill(ServerLevel level, @Nullable Villages.Village v, @Nullable Job j, BlockPos at) {
+        if (j != null && j.spoil > 0) {
+            j.spoil--;
+            fromSpoil++;
+            return true;
+        }
+        if (v != null && TownWork.take(level, v, FILL_STUFF, 1)) {
+            fromStores++;
+            return true;
+        }
+        if (borrow(level, j, at)) {
+            borrowed++;
+            return true;
+        }
+        return false;
+    }
+
+    /** [organic] One block of earth dug off the land a little way outside the plot (its top dressed back as it was): the
+     *  natural ground's top block taken, the soil under it laid over as its new top. False if there was nowhere to dig. */
+    private static boolean borrow(ServerLevel level, @Nullable Job j, BlockPos near) {
+        BlockPos c = j == null ? near : j.centre;
+        int r0 = 8;
+        if (j != null) {
+            int x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z0 = Integer.MAX_VALUE, z1 = Integer.MIN_VALUE;
+            for (long k : j.pad) {
+                x0 = Math.min(x0, BlockPos.getX(k)); x1 = Math.max(x1, BlockPos.getX(k));
+                z0 = Math.min(z0, BlockPos.getZ(k)); z1 = Math.max(z1, BlockPos.getZ(k));
+            }
+            r0 = Math.max(x1 - x0, z1 - z0) / 2 + 8;
+        }
+        for (int r = r0; r <= r0 + 6; r++) {
+            for (int i = 0; i < 8 * r; i++) {
+                int dx, dz, s = i % (2 * r), side = i / (2 * r);
+                switch (side) {
+                    case 0 -> { dx = -r + s; dz = -r; }
+                    case 1 -> { dx = r; dz = -r + s; }
+                    case 2 -> { dx = r - s; dz = r; }
+                    default -> { dx = -r; dz = r - s; }
+                }
+                int x = c.getX() + dx, z = c.getZ() + dz;
+                if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) continue;
+                if (busyNear(new BlockPos(x, c.getY(), z), 3) && (j == null || !j.centre.equals(c))) continue;
+                int g = Terraform.groundY(level, x, z);
+                if (Math.abs(g - c.getY()) > 6) continue;
+                BlockPos top = new BlockPos(x, g, z), under = top.below();
+                BlockState ts = level.getBlockState(top), us = level.getBlockState(under);
+                if (!Terraform.earth(ts) || !Terraform.natural(ts) || PlayerBlocks.placed(level, top)) continue;
+                if (!Terraform.earth(us) || !Terraform.natural(us)) continue;
+                if (!level.getBlockState(top.above()).isAir() && !Terraform.growth(level.getBlockState(top.above()))) continue;
+                Villages.Village town = TownBlocks.townAt(level, top);
+                if (town != null && TownBlocks.zone(level, town, top) != TownBlocks.Zone.OPEN) continue;
+                if (!level.getBlockState(top.above()).isAir()) level.setBlock(top.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                level.setBlock(top, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                level.setBlock(under, ts, Block.UPDATE_ALL);                          // the top dressed back over the soil under it
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A plant on the ground at or a block or two over this spot, or null. */
@@ -574,6 +687,15 @@ public final class GroundCrew {
             }
         }
         Block logBlock = level.getBlockState(foot).getBlock();
+        // [organic] What the leaves let fall as they come down, as they would rotting: a sapling now and then (one in
+        // twenty), a stick or two, and off an oak an apple. The sapling set again is one of these, never out of nothing.
+        int saplings = 0, sticks = 0, apples = 0;
+        boolean oak = logBlock == Blocks.OAK_LOG || logBlock == Blocks.DARK_OAK_LOG;
+        for (BlockPos l : leaves) {
+            if (level.random.nextInt(20) == 0) saplings++;
+            if (level.random.nextInt(50) == 0) sticks += 1 + level.random.nextInt(2);
+            if (oak && level.random.nextInt(200) == 0) apples++;
+        }
         for (BlockPos l : leaves) level.setBlock(l, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         int i = 0;
         for (BlockPos l : logs) {
@@ -590,11 +712,13 @@ public final class GroundCrew {
             orphans++;
         }
         if (v != null && logBlock.asItem() != net.minecraft.world.item.Items.AIR) {
-            TownWork.give(level, v, new ItemStack(logBlock.asItem(), Math.min(64, logs.size())));
+            for (int left = logs.size(); left > 0; left -= 64) {
+                TownWork.give(level, v, Mint.make(Mint.Reason.HARVEST, new ItemStack(logBlock.asItem(), Math.min(64, left))));
+            }
         }
         felled++;
         Block sapling = saplingFor(logBlock);
-        if (sapling != null) {
+        if (sapling != null && saplings > 0) {
             // Set again a few blocks off, where it has grass under it, room over it and nothing near it.
             outer:
             for (int r = 5; r <= 9; r++) {
@@ -616,10 +740,16 @@ public final class GroundCrew {
                         if (!clear) continue;
                         level.setBlock(at, sapling.defaultBlockState(), Block.UPDATE_ALL);
                         replanted++;
+                        saplings--;                                            // [organic] one the leaves let fall
                         break outer;
                     }
                 }
             }
+        }
+        if (v != null) {                                                      // [organic] the rest of the fall, to the stores
+            if (sapling != null && saplings > 0) TownWork.give(level, v, Mint.make(Mint.Reason.DROP, new ItemStack(sapling.asItem(), saplings)));
+            if (sticks > 0) TownWork.give(level, v, Mint.make(Mint.Reason.DROP, new ItemStack(net.minecraft.world.item.Items.STICK, sticks)));
+            if (apples > 0) TownWork.give(level, v, Mint.make(Mint.Reason.DROP, new ItemStack(net.minecraft.world.item.Items.APPLE, apples)));
         }
         return true;
     }

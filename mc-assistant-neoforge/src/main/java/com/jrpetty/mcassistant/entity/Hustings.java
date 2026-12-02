@@ -198,6 +198,11 @@ public final class Hustings {
         String name = p.getName().getString();
         long day = Civics.day(level);
         if (PlayerLeader.leads(village, p.getUUID())) {
+            int limit = com.jrpetty.mcassistant.MayorConfig.termLimit();
+            if (MayorDesk.termLimited(village, p.getUUID())) {                // [mayor] the term limit, where the world sets one
+                return "You've served " + limit + (limit == 1 ? " term" : " terms") + " in a row, the most " + Villages.name(village)
+                    + " allows. You'll hand over at the election on day " + Elections.nextVote(village, day) + ".";
+            }
             Stand s = of(village, p.getUUID());
             if (s != null && s.out()) put(village, new Stand(p.getUUID(), name, s.pledges(), day, false));
             return "You're our " + title + " already. You'll stand again at the election on day " + Elections.nextVote(village, day)
@@ -211,10 +216,21 @@ public final class Hustings {
             return "Stand for " + title + "? The town hardly knows you. Be a friend to it first — you're " + view.title().words + ".";
         }
         if (Laws.owes(village, p.getUUID()) > 0 || Laws.banished(village, p.getUUID(), day)) return "Not while you owe the town. Settle up first.";
+        // [mayor] Influence: the town must listen to a candidate before it votes for one (Influence: its page says how).
+        int infl = Influence.score(level, village, p.getUUID()), need = Influence.leaderNeeds();
+        if (infl < need) {
+            return "Stand for " + title + "? You don't count for enough here yet: influence " + infl + " of the " + need
+                + " a candidate needs. Your influence page (the Town Hall's Duties tab) says where it comes from and how to earn more.";
+        }
+        Stand was = of(village, p.getUUID());
+        // [mayor] No standing and withdrawing and standing again to be talked about: two days after a withdrawal.
+        if (was != null && was.out() && day - was.since() < 2) {
+            return "You withdrew on day " + was.since() + ". The town likes its candidates to make up their minds: stand again from day "
+                + (was.since() + 2) + ".";
+        }
         if (!atTheBoard(village, p)) return "You put your name forward at the board, or in the hall. Come and say it there.";
         Elections.Campaign c = Elections.campaign(village);
         long t = level.getDayTime() % 24000L;
-        Stand was = of(village, p.getUUID());
         List<Pledges.Pledge> pledges = was == null ? new ArrayList<>() : new ArrayList<>(was.pledges());
         if (c != null && !c.counted && c.voteDay == day && t >= Elections.OPEN) return "Too late for this one — the polls are open. Stand at the next.";
         put(village, new Stand(p.getUUID(), name, pledges, day, false));
@@ -321,7 +337,10 @@ public final class Hustings {
     static void enter(ServerLevel level, Villages.Village v, Elections.Campaign c, long day) {
         UUID id = v.id();
         UUID leader = PlayerLeader.leaderId(id);
-        if (leader != null) {
+        if (leader != null && MayorDesk.termLimited(id, leader)) {          // [mayor] served the most terms allowed: not on the list
+            Stand s = of(id, leader);
+            put(id, new Stand(leader, PlayerLeader.leaderName(id), s == null ? List.of() : s.pledges(), day, true));
+        } else if (leader != null) {
             Stand s = of(id, leader);
             if (s == null) {
                 // One who leads stands again on its record: what it promised last time.
@@ -421,12 +440,17 @@ public final class Hustings {
         Standing.stir(id, s.player());
         VillageFolkEntity w = Elections.loaded(id, winner.id());
         int share = share(id, s.name());
-        boolean seat = w != null && (w.persona().affinity(s.player()) >= 10 || share >= 25);
+        // [mayor] A player who wins offers the seat too, to a rival who took a quarter of the vote (the council's custom).
+        boolean seat = w != null ? w.persona().affinity(s.player()) >= 10 || share >= 25 : share >= 25 && isPlayerWinner(level, id, winner);
         if (seat) {
             Ledger.note(id, "civic.seat", s.player() + "~" + s.name() + "~" + winner.name() + "~" + day);
             Villages.tell(id, day, winner.name() + " offered " + s.name() + " a seat on the council");
-            FolkTalk.speak(w, FolkTalk.pick(level.getRandom(), "Well fought, " + s.name() + ". Sit on the council with us.",
-                s.name() + " — the council could use you. Take a seat."));
+            if (w != null) FolkTalk.speak(w, FolkTalk.pick(level.getRandom(), "Well fought, " + s.name() + ". Sit on the council with us.",
+                s.name() + " — the council could use you. Take a seat.", "You ran a fair race, " + s.name() + ". The council has a chair for you.",
+                "No hard feelings, " + s.name() + ". Come and sit with us.", s.name() + ", the town listened to you. Sit on the council.",
+                "Take a seat on the council, " + s.name() + ". Keep me honest."));
+            Player won = level.getPlayerByUUID(winner.id());
+            if (won != null) won.sendSystemMessage(Component.literal("By custom you've offered " + s.name() + " a seat on the council.").withStyle(ChatFormatting.GOLD));
         }
         Player p = level.getPlayerByUUID(s.player());
         if (p != null) {
@@ -434,6 +458,11 @@ public final class Hustings {
                 + (share >= 0 ? " (" + share + "% of the vote)" : "") + ". The town thinks the better of you for standing"
                 + (seat ? ", and " + winner.name() + " has offered you a seat on the council." : ".")).withStyle(ChatFormatting.GOLD));
         }
+    }
+
+    /** Is the winner a player (one who stood)? */
+    static boolean isPlayerWinner(ServerLevel level, UUID village, Elections.Candidate winner) {
+        return !(level.getEntity(winner.id()) instanceof VillageFolkEntity) && Elections.loaded(village, winner.id()) == null;
     }
 
     /** A candidate's share of the last count, in the hundred, from the count written down (Elections), or -1. */
@@ -460,13 +489,11 @@ public final class Hustings {
 
     /** The council's vote (Council.vote): a seated player's proposal has a councillor's vote as well as a citizen's. */
     static void seatVotes(UUID village, Map<UUID, String> proposals, Map<String, Integer> tally) {
-        String s = Ledger.note(village, "civic.seat");
-        if (s == null || s.isEmpty()) return;
-        try {
-            UUID who = UUID.fromString(s.split("~", 2)[0]);
-            String theirs = proposals.get(who);
+        // [mayor] every player who sits: elected, co-opted, or at the winner's invitation
+        for (CivicPosts.Holder h : CouncilChamber.playerMembers(village)) {
+            String theirs = proposals.get(h.id());
             if (theirs != null && tally.containsKey(theirs)) tally.merge(theirs, 1, Integer::sum);
-        } catch (RuntimeException ignored) { }
+        }
     }
 
     /** "Steve sits on the council too, at Bryn's invitation." for the council's news, or "". */

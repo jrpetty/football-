@@ -124,7 +124,7 @@ public final class Merchants {
         List<ItemStack> kit = new ArrayList<>();
         StringBuilder sb = new StringBuilder();
         for (Ware w : wares) {
-            kit.add(new ItemStack(w.item(), w.count()));
+            kit.add(Mint.make(Mint.Reason.VISITOR, new ItemStack(w.item(), w.count())));   // [organic] its own pack, finite, sold or carried off
             if (sb.length() > 0) sb.append(',');
             sb.append(BuiltInRegistries.ITEM.getKey(w.item()).getPath());
         }
@@ -226,7 +226,7 @@ public final class Merchants {
             }
             f.earn(paid);
             Economy.spent(id, paid);
-            Crafts.store(level, town, new ItemStack(w.item(), took));
+            Crafts.store(level, town, Mint.make(Mint.Reason.BOUGHT, new ItemStack(w.item(), took)));   // [organic] out of its pack
             bought.add(took + " " + w.words() + " for " + Visitors.coins(paid) + " (" + why + ")");
         }
         if (!bought.isEmpty()) Villages.tell(id, day, "the town bought " + list(bought) + " from the merchant from afar");

@@ -623,6 +623,12 @@ public final class TaxBook {
         return CivicLand.sub(CivicLand.sub(CivicLand.town(village), "pay"), player.toString()).getInt("owed");
     }
 
+    /** [mayor] All the taxes a player has paid this town, in coins (its influence counts them). */
+    public static int paidAll(UUID village, UUID player) {
+        if (!CivicLand.known(village)) return 0;
+        return CivicLand.sub(CivicLand.sub(CivicLand.town(village), "pay"), player.toString()).getInt("paidAll");
+    }
+
     /** A player pays what it owes this town, out of the coin it carries. What is said. */
     public static String pay(ServerLevel level, UUID village, Player p) {
         int owed = owedBy(village, p.getUUID());

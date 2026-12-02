@@ -111,8 +111,7 @@ public final class HarbourStage {
                     if (s.state != Ships.State.YARD) continue;
                     HarbourConfig.movementForTests(true);
                     int all = Shipyard.stepsForTests(s);
-                    Shipyard.scaffold = true;
-                    try { Shipyard.work(level, Villages.get(id), s, all); } finally { Shipyard.scaffold = false; }
+                    Shipyard.stagedWork(level, Villages.get(id), s, all);
                     return "launched " + s.name + ": " + s.state;
                 }
                 return "nothing on the slip";
@@ -147,7 +146,7 @@ public final class HarbourStage {
                 Item[] goods = { Items.WHEAT, Items.OAK_LOG, Items.WHITE_WOOL, Items.IRON_INGOT, Items.WHEAT, Items.COBBLESTONE };
                 for (Item it : goods) {
                     ItemStack st = new ItemStack(it, it == Items.IRON_INGOT ? 32 : 64);
-                    Market.intoStores(level, id, st.copy());
+                    Market.intoStores(level, id, Mint.make(Mint.Reason.OPERATOR, st.copy()));   // the stage's own goods, said so
                     Docks.lotForTests(s, st, to, 12);
                 }
                 for (Ships.Lot l : s.cargo) l.from = id;

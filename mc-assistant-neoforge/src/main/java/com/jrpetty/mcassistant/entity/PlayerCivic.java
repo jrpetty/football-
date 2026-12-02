@@ -53,6 +53,44 @@ public final class PlayerCivic {
             GovActions.openHall(sp, ballot ? "Ballot" : "Overview");
             return GovTalk.answer(f, ballot);
         }
+        // [mayor] Influence, the council, the campaign's pages, endorsements, a debate, the Mayor's desk.
+        if (f.ownerId() != null && f.level() instanceof ServerLevel lv) {
+            UUID town = f.ownerId();
+            if (has(t, "stand for the council", "stand for council", "a seat on the council", "run for the council", "run for council")) {
+                String said = CouncilChamber.stand(lv, town, p);
+                return said.startsWith("!") ? said.substring(1) : said;
+            }
+            if (has(t, "endorse me", "your endorsement", "back me publicly", "put your name to me", "will you endorse")) return CampaignTrail.askEndorse(f, p);
+            if (has(t, "hold a debate", "start a debate", "a debate at the board", "let's debate", "lets debate")) {
+                String said = CampaignTrail.startDebate(lv, p);
+                if (p instanceof ServerPlayer sp && !said.startsWith("!")) PlayerLife.open(sp, "campaign", null);
+                return said.startsWith("!") ? said.substring(1) : said;
+            }
+            if (p instanceof ServerPlayer sp) {
+                if (has(t, "my influence", "how much influence", "how much do i count", "what do i count for", "my sway")) {
+                    PlayerLife.open(sp, "influence", null);
+                    Influence.View iv = Influence.of(lv, town, p.getUUID());
+                    return "Around here? " + iv.title() + ", I'd say: " + iv.total() + ". Your page has where it comes from.";
+                }
+                if (has(t, "show me my campaign", "the campaign page", "how am i doing in the polls", "the polls", "how's my campaign", "hows my campaign")) {
+                    PlayerLife.open(sp, "campaign", null);
+                    return "The campaign: your promises, your rivals and the polls, such as they are.";
+                }
+                if (has(t, "council chamber", "the chamber", "council business", "my council seat")) {
+                    PlayerLife.open(sp, "council", null);
+                    return "The chamber. Mind the third step; it squeaks.";
+                }
+                if (has(t, "mayor's desk", "mayors desk", "my desk", "seal of office", "the leader's desk", "leaders desk")) {
+                    PlayerLife.open(sp, "desk", null);
+                    return PlayerLeader.townLedBy(p.getUUID()) == null ? "The desk is the leader's. Stand at the next election." : "Your desk. The ink's fresh.";
+                }
+                if (has(t, "swear me in", "take the oath", "the oath of office")) {
+                    Villages.Village vv = Villages.get(town);
+                    String said = vv == null ? "!No town." : MayorDesk.swearIn(lv, vv, sp);
+                    return said.startsWith("!") ? said.substring(1) : said;
+                }
+            }
+        }
         // Standing for leader, and the campaign.
         if (has(t, " coin", " coins", " pay you", "bribe", " buy your vote") && has(t, " vote")) return Hustings.bribe(f, p, t);
         if (has(t, "stand for election", "stand for leader", "stand in the election", "stand for elder", "stand for mayor", "stand for thane",
@@ -122,6 +160,11 @@ public final class PlayerCivic {
         UUID town = PlayerLeader.townLedBy(p.getUUID());
         String office = town == null ? null : Homeland.leaderTitle(town).substring(0, 1).toUpperCase(Locale.ROOT)
             + Homeland.leaderTitle(town).substring(1) + " of " + Villages.name(town);
+        if (town != null && !Identity.neutral()) {                                   // [mayor] the form's own title: Mayor, Speaker, Guildmaster
+            String t = Government.title(town);
+            office = Character.toUpperCase(t.charAt(0)) + t.substring(1) + " of " + Villages.name(town);
+        }
+        if (office == null) office = CivicPosts.titleOf(p.getUUID());               // [mayor] Councillor of Oakford, Reeve of Kingsgate
         String base = office != null ? office : best;
         String trade = PlayerTrades.title(p.getUUID());
         if (trade == null) return base;

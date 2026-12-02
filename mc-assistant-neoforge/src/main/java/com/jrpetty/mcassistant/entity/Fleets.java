@@ -34,8 +34,6 @@ public final class Fleets {
     private Fleets() {}
 
     static final String LAST = "hb.fleet.ordered", WHY = "hb.fleet.why";
-    /** What a seller keeps of a thing for itself. */
-    static final int RESERVE = 32;
 
     /** [Port.tick] The council looks at its fleet (about once a minute; an order at most every other day). */
     static void council(ServerLevel level, Villages.Village v) {
@@ -106,24 +104,21 @@ public final class Fleets {
         InputWants.want(v.id(), shown, n);
         int f = fund.getAsInt();
         if (f <= 0) return false;
-        List<Villages.Village> towns = new ArrayList<>();
-        for (Villages.Village o : Villages.every()) if (!o.id().equals(v.id()) && o.dim().equals(v.dim())) towns.add(o);
-        towns.sort((a, b) -> Double.compare(a.centre().distSqr(v.centre()), b.centre().distSqr(v.centre())));
-        for (Villages.Village o : towns) {
-            if (Market.stock(level, o.id(), what) - RESERVE < n) continue;
-            int price = Math.max(1, Market.askLot(level, o.id(), new ItemStack(shown), n));
-            if (price > f) return false;
-            if (!TownWork.take(level, o, what, n)) continue;
-            setFund.accept(f - price);
-            Ledger.addCoins(o.id(), price);
-            Economy.sold(o.id(), price);
-            Economy.spent(v.id(), price);
-            Villages.forgetStock();
-            LOG.info("[MCA-HARBOUR] {} bought {} {} for its works out of {}'s stores for {} coin", Villages.name(v.id()), n,
-                new ItemStack(shown).getHoverName().getString(), Villages.name(o.id()), price);
-            return true;
+        // [organic] Bought of another town's stores (TownImports: out of its chests, its coin into its treasury), paid out of the
+        // works' fund: the fund's coin goes back into the treasury to pay with, and what was not spent comes out again.
+        int price = Math.max(1, Market.askLot(level, v.id(), new ItemStack(shown), n));
+        if (price > f) return false;
+        Ledger.addCoins(v.id(), price);
+        TownImports.Bought got = TownImports.buy(level, v, shown, n, price, 1, false);
+        if (got.lots() <= 0) {
+            Ledger.takeCoins(v.id(), price);
+            return false;
         }
-        return false;
+        setFund.accept(f - got.coins());
+        if (got.coins() < price) Ledger.takeCoins(v.id(), price - got.coins());
+        Villages.forgetStock();
+        LOG.info("[MCA-HARBOUR] {} bought {} {} for its works of {} for {} coin", Villages.name(v.id()), n, new ItemStack(shown).getHoverName().getString(), got.from(), got.coins());
+        return true;
     }
 
     /** Tests: the ship the council would order now. */

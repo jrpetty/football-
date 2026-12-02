@@ -179,7 +179,9 @@ public final class Jail {
                 for (int up = 0; up <= 1; up++) {
                     BlockPos p = WatchHouse.at(b, c[k][0], up, c[k][2]);
                     BlockState st = level.getBlockState(p);
-                    if (!st.is(Blocks.IRON_BARS) && (st.canBeReplaced() || st.is(net.minecraft.tags.BlockTags.FENCES))) {
+                    if (!st.is(Blocks.IRON_BARS) && (st.canBeReplaced() || st.is(net.minecraft.tags.BlockTags.FENCES))
+                            && TownWork.makeOrTake(level, v, net.minecraft.world.item.Items.IRON_BARS)) {   // [organic] the smith's bars
+                        if (st.is(net.minecraft.tags.BlockTags.FENCES)) TownWork.give(level, v, new net.minecraft.world.item.ItemStack(st.getBlock().asItem()));
                         level.setBlock(p, Block.updateFromNeighbourShapes(Blocks.IRON_BARS.defaultBlockState(), level, p), 3);
                     }
                 }
@@ -187,14 +189,20 @@ public final class Jail {
             BlockPos door = at(b, c[1]);
             if (!level.getBlockState(door).is(Blocks.IRON_DOOR)) WatchHouse.hangIronDoor(level, v, door);
             BlockPos bucket = at(b, c[5]);
-            if (level.getBlockState(bucket).isAir()) level.setBlock(bucket, Blocks.CAULDRON.defaultBlockState(), 3);
+            if (level.getBlockState(bucket).isAir() && TownWork.makeOrTake(level, v, net.minecraft.world.item.Items.CAULDRON)) {
+                level.setBlock(bucket, Blocks.CAULDRON.defaultBlockState(), 3);
+            }
             BlockPos window = at(b, c[6]);
-            if (!level.getBlockState(window).is(Blocks.IRON_BARS)) {
+            BlockState was = level.getBlockState(window);
+            if (!was.is(Blocks.IRON_BARS) && TownWork.makeOrTake(level, v, net.minecraft.world.item.Items.IRON_BARS)) {
+                if (!was.canBeReplaced() && was.getBlock().asItem() != net.minecraft.world.item.Items.AIR) {
+                    TownWork.give(level, v, new net.minecraft.world.item.ItemStack(was.getBlock().asItem()));   // [organic] what came out, kept
+                }
                 level.setBlock(window, Block.updateFromNeighbourShapes(Blocks.IRON_BARS.defaultBlockState(), level, window), 3);
             }
         }
         BlockPos key = at(b, KEY);
-        if (level.getBlockState(key).isAir()) {
+        if (level.getBlockState(key).isAir() && TownWork.makeOrTake(level, v, net.minecraft.world.item.Items.TRIPWIRE_HOOK)) {
             level.setBlock(key, Blocks.TRIPWIRE_HOOK.defaultBlockState().setValue(TripWireHookBlock.FACING, right.getOpposite()), 3);
         }
     }
@@ -467,7 +475,8 @@ public final class Jail {
             if (!court && p.getFoodData().getFoodLevel() < 16 && now - t.getLong("meal") > Justice.pause(2400)) {
                 t.putLong("meal", now);
                 JCase c = Justice.get(t.getInt("case"));
-                if (!Arrests.meal(level, v, p, c == null ? 0 : c.id)) {
+                // [organic] Bread out of the town's stores, never out of nothing: a town with none has none to pass through.
+                if (!Arrests.meal(level, v, p, c == null ? 0 : c.id) && v != null && TownWork.take(level, v, st -> st.is(Items.BREAD), 2)) {
                     p.getInventory().add(new ItemStack(Items.BREAD, 2));
                     p.displayClientMessage(Component.literal("A meal was passed through the bars.").withStyle(ChatFormatting.GRAY), true);
                 }

@@ -180,11 +180,10 @@ public class BuildGoal extends Goal {
     private int placed;
     /** What we set out to build, kept so the finish can report it. */
     @Nullable private String building;
-    /** The beds a new house gets laid free, wool or none: a town of eight stood a week at eight folk with
-     *  five houses up and their twelve beds unmade, and no child was born for want of one. */
+    /** The beds a new house is first sent out of the town's stores, when its builder carries none: a town of eight stood
+     *  a week at eight folk with five houses up and their twelve beds unmade, and no child was born for want of one.
+     *  [organic] Out of the stores (the founders' spare bedding, the tailor's beds), never laid out of nothing. */
     public static final int FREE_BEDS = 2;
-    /** The bed being laid now is one of those. */
-    private boolean freeBedNow;
     /** Toward the next block, in hundredths of a tick (a hundred a tick; buildPaceHundredths a block). */
     private int workTicks;
     private int stuckTicks;
@@ -1209,6 +1208,7 @@ public class BuildGoal extends Goal {
             assistant.level().setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState());
             assistant.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             placed++;
+            com.jrpetty.mcassistant.entity.Mint.placed("BuildGoal water", true);
             cursor++;
             return;
         }
@@ -1258,13 +1258,14 @@ public class BuildGoal extends Goal {
                 // None in the pack: one of the founders' beds comes in from the camp, now it will be laid.
                 if (bedItem.isEmpty() && (tries > 0 || !assistant.bedFromTheCamp())) break;
             }
-            // None to be had: a new house gets its first two beds all the same (FREE_BEDS), so it can take
-            // folk in the day it goes up rather than wait a week on wool. Past those, Grow.furnish brings
-            // one later, made of the stores' wool.
-            freeBedNow = bedItem.isEmpty() && assistant.isSettler() && homeForFreeBeds(building) && bedsLaidHere() < FREE_BEDS;
-            if (bedItem.isEmpty() && !freeBedNow) { cursor++; return; }
-            net.minecraft.world.item.Item kind = freeBedNow ? Items.WHITE_BED : bedItem.getItem();
-            if (!freeBedNow && assistant.removeMatching(st -> st.is(kind), 1) < 1) { cursor++; return; }
+            // None to be had: a new house's first two beds (FREE_BEDS) are sent for out of the town's stores, so it can
+            // take folk in the day it goes up. [organic] Out of the stores, paid: none there, the bed waits (Grow.furnish
+            // brings one later, made of the stores' wool).
+            net.minecraft.world.item.Item fromStores = bedItem.isEmpty() && assistant.isSettler() && homeForFreeBeds(building)
+                && bedsLaidHere() < FREE_BEDS ? bedOutOfStores() : null;
+            if (bedItem.isEmpty() && fromStores == null) { cursor++; return; }
+            net.minecraft.world.item.Item kind = fromStores != null ? fromStores : bedItem.getItem();
+            if (fromStores == null && assistant.removeMatching(st -> st.is(kind), 1) < 1) { cursor++; return; }
             state = net.minecraft.world.level.block.Block.byItem(kind) instanceof net.minecraft.world.level.block.BedBlock bb
                 ? bb.defaultBlockState() : Blocks.RED_BED.defaultBlockState();
         } else {
@@ -1306,6 +1307,7 @@ public class BuildGoal extends Goal {
         assistant.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         com.jrpetty.mcassistant.entity.BuildFx.placed(assistant, pos);   // [vision27] heard and seen going in
         placed++;
+        com.jrpetty.mcassistant.entity.Mint.placed("BuildGoal", true);   // [organic] out of the builder's pack, every one
         assistant.note(AssistantEntity.Deed.BLOCKS_BUILT, 1);
         skipped = 0;
         nearest = Double.MAX_VALUE;
@@ -1377,6 +1379,17 @@ public class BuildGoal extends Goal {
      *  anybody living here skips a night. */
     private Direction bedHead(Placement p) {
         return p.way() == Blueprints.Way.UP ? facing : Blueprints.world(p.way(), facing);
+    }
+
+    /** [organic] One bed out of the town's stores, whatever its colour (the item taken), or null if the stores have none. */
+    @Nullable
+    private net.minecraft.world.item.Item bedOutOfStores() {
+        if (!(assistant.level() instanceof net.minecraft.server.level.ServerLevel sl) || assistant.ownerId() == null) return null;
+        for (var h : net.minecraft.core.registries.BuiltInRegistries.ITEM.getTagOrEmpty(ItemTags.BEDS)) {
+            net.minecraft.world.item.Item it = h.value();
+            if (com.jrpetty.mcassistant.entity.TownWork.takeFromTown(sl, assistant.ownerId(), st -> st.is(it), 1)) return it;
+        }
+        return null;
     }
 
     /** A home folk sleep in: a house of either kind, or a manor. */

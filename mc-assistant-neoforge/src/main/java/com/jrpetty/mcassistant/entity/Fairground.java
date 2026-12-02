@@ -244,7 +244,7 @@ public final class Fairground {
         List<Stalls.Stall> l = Stalls.of(town.id());
         for (Stalls.Stall s : new ArrayList<>(l)) {
             if (!s.seller.equals(f.getUUID())) continue;
-            Stalls.takeDown(level, s.at, s.front);
+            Stalls.takeDown(level, town, s.at, s.front);
             for (ItemStack w : s.wares) if (!w.isEmpty()) f.insertItem(w.copy());
             l.remove(s);
             Stalls.remember(town.id());
@@ -320,6 +320,10 @@ public final class Fairground {
             if (Math.abs(at.getY() - c.getY()) > 2) continue;
             if (!level.getBlockState(at).canBeReplaced() || !level.getBlockState(at.above()).canBeReplaced() || !level.getBlockState(at.above(2)).canBeReplaced()) continue;
             if (!level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP)) continue;
+            // [organic] Two fences and a lantern lent out of the stores for the fair (back as it comes down); short, no more lamps.
+            if (Market.stock(level, v.id(), s -> s.is(Items.SPRUCE_FENCE)) < 2 || Market.stock(level, v.id(), s -> s.is(Items.LANTERN)) < 1) break;
+            if (!TownWork.take(level, v, s -> s.is(Items.SPRUCE_FENCE), 2)) break;
+            if (!TownWork.take(level, v, s -> s.is(Items.LANTERN), 1)) { TownWork.give(level, v, new ItemStack(Items.SPRUCE_FENCE, 2)); break; }
             level.setBlock(at, Blocks.SPRUCE_FENCE.defaultBlockState(), 2);
             level.setBlock(at.above(), Blocks.SPRUCE_FENCE.defaultBlockState(), 2);
             level.setBlock(at.above(2), Blocks.LANTERN.defaultBlockState(), 2);
@@ -332,6 +336,7 @@ public final class Fairground {
     }
 
     static void takeDown(ServerLevel level, UUID village) {
+        Villages.Village town = Villages.get(village);
         List<BlockPos> all = new ArrayList<>(LAMPS.getOrDefault(village, List.of()));
         String kept = Ledger.note(village, "life.lamps");
         if (kept != null && !kept.isEmpty()) {
@@ -343,7 +348,10 @@ public final class Fairground {
             if (!level.isLoaded(p)) continue;
             for (int h = 0; h <= 2; h++) {
                 BlockState st = level.getBlockState(p.above(h));
-                if (st.is(Blocks.SPRUCE_FENCE) || st.is(Blocks.LANTERN)) level.setBlock(p.above(h), Blocks.AIR.defaultBlockState(), 2);
+                if (st.is(Blocks.SPRUCE_FENCE) || st.is(Blocks.LANTERN)) {
+                    level.setBlock(p.above(h), Blocks.AIR.defaultBlockState(), 2);
+                    if (town != null) TownWork.give(level, town, new ItemStack(st.getBlock().asItem()));   // [organic] back to the stores
+                }
             }
         }
         LAMPS.remove(village);

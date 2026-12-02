@@ -282,6 +282,13 @@ public final class TownHall implements PlayerLife.Page {
         page.text(Elections.line(id, day), 0);
         page.buttons().button("Elections and the ballot", "elections", null).primary()
             .button("Stand for election", "say", LifePage.args("t", "I'd like to stand for election"), citizen, "Only a citizen may stand");
+        // [mayor] What the player counts for here, its campaign, the council chamber and (for the leader) the desk.
+        Influence.View iv = Influence.of(level, id, me);
+        page.row(new ItemStack(Items.GOLDEN_HELMET), "Your influence: " + iv.total() + " (" + iv.title().toLowerCase(java.util.Locale.ROOT) + ")",
+            "A seat on the council at " + Influence.councilNeeds() + "; standing for " + Government.title(id) + " at " + Influence.leaderNeeds() + ".", "")
+            .button("Influence", "wpc", LifePage.args("p", "influence"));
+        page.buttons().button("Campaign", "wpc", LifePage.args("p", "campaign")).button("Council chamber", "wpc", LifePage.args("p", "council"))
+            .button(PlayerLeader.leads(id, me) ? "Mayor's desk" : "The way up", "wpc", LifePage.args("p", PlayerLeader.leads(id, me) ? "desk" : "influence"));
         // a question put to the town
         List<CompoundTag> qs = Referendums.open(id);
         page.heading("Put to the town");
@@ -440,7 +447,8 @@ public final class TownHall implements PlayerLife.Page {
                 page.row(new ItemStack(Items.WHITE_BANNER), envoy.displayNameCap() + " has come " + envoy.trip().errand.purpose, "Your answer is the town's, given at the board.", "")
                     .button("Yes", "envoy", LifePage.args("yes", true)).button("No", "envoy", LifePage.args("yes", false));
             }
-            page.buttons().button("The leader's page", "leaderpage", null);
+            page.buttons().button("The Mayor's desk", "wpc", LifePage.args("p", "desk")).primary()       // [mayor] the desk: everything, one page
+                .button("The leader's page", "leaderpage", null);
         }
         if (Knights.isKnight(id, me)) {
             page.heading("Your knighthood");

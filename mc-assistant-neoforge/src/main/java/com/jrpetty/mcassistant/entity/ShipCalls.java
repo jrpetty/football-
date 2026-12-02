@@ -383,6 +383,8 @@ public final class ShipCalls {
         ship.sighted = day;
         ship.purse = ship.purse0 = 40 + 10 * r.nextInt(5);           // its own coin, from abroad
         ship.hold.addAll(cargo(level, v, land, r));
+        // [organic] What a foreign ship brings is the visitor's own (finite, counted down as it sells), as a merchant's pack is.
+        for (Lot l : ship.hold) Mint.make(Mint.Reason.VISITOR, l.one(land).copyWithCount(Math.max(1, l.count)));
         SHIPS.put(id, ship);
         save(id, ship);
         Ledger.note(id, VISITS, Integer.toString(visits + 1));
@@ -824,7 +826,7 @@ public final class ShipCalls {
                 Economy.spent(id, paid);
                 CoinCensus.flow(id, CoinCensus.Flow.VISITOR_OUT, paid);     // [business-books] away with the ship
                 Businesses.storesIn(id, lot, lot.getCount(), paid * 100L);   // [business-books] the stores' cost: what was paid
-                Crafts.store(level, v, lot);
+                Crafts.store(level, v, Mint.make(Mint.Reason.BOUGHT, lot));      // [organic] out of her counted hold
                 Villages.tell(id, day, "the town bought " + l.words + " (" + lot.getCount() + ") off " + ship.name + " for "
                     + Visitors.coins(paid) + ": " + why);
                 save(id, ship);

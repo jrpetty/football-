@@ -176,12 +176,9 @@ public final class Shipyard {
         return laid;
     }
 
-    /** Pay for a piece: out of the stores, else out of her price. */
-    /** Tests and the stage only: pieces set up without being paid for (never in play). */
-    public static volatile boolean scaffold;
-
+    /** Pay for a piece: out of the stores, else out of her price. [organic] Her price buys the piece of a town that has it in
+     *  its stores (TownImports.buyOne, a coin into its treasury), never out of nothing: nobody has it, she waits. */
     static boolean pay(ServerLevel level, Villages.Village v, Ships.Ship s, BlockState b) {
-        if (scaffold || fastForStage > 0) return true;
         Predicate<ItemStack> what;
         Block k = b.getBlock();
         String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(k).getPath();
@@ -192,15 +189,22 @@ public final class Shipyard {
         else if (id.contains("glass")) what = st -> st.is(Items.GLASS) || st.is(Items.GLASS_PANE);
         else if (b.isAir()) return true;
         else what = st -> st.is(ItemTags.PLANKS);
-        // [harbour] Out of the stores, else bought out of another town's stores with her fund; never made of coin.
+        if (TownWork.take(level, v, what, 1)) return true;
+        if (STAGED || fastForStage > 0) {
+            Mint.make(Mint.Reason.TEST, new ItemStack(Items.OAK_PLANKS));
+            return true;
+        }
+        // [harbour] The town says it is short of it (its producers hear), and buys it of a town that has it.
+        InputWants.want(v.id(), id.endsWith("_log") || id.endsWith("_wood") ? Items.SPRUCE_LOG : id.contains("wool") || id.contains("furled_sail") ? Items.WHITE_WOOL
+            : id.contains("glass") ? Items.GLASS : id.equals("anchor") || id.equals("chain") || id.contains("lantern") || id.equals("bell") ? Items.IRON_INGOT : Items.SPRUCE_PLANKS, 1);
         String key = FUND + s.id;
-        net.minecraft.world.item.Item shown = id.endsWith("_log") || id.endsWith("_wood") ? Items.SPRUCE_LOG
-            : id.contains("wool") || id.contains("carpet") || id.contains("bed") || id.contains("banner") || id.equals("furled_sail") ? Items.WHITE_WOOL
-            : id.contains("copper") ? Items.COPPER_INGOT : id.equals("anchor") || id.equals("chain") || id.contains("lantern") || id.equals("bell") ? Items.IRON_INGOT
-            : id.contains("glass") ? Items.GLASS : Items.SPRUCE_PLANKS;
-        UUID town = v.id();
-        return Fleets.makings(level, v, what, shown, 1, () -> (int) Math.max(0, Harbours.parse(Ledger.note(town, key))),
-            f -> Ledger.note(town, key, Integer.toString(Math.max(0, f))));
+        int f = (int) Math.max(0, Harbours.parse(Ledger.note(v.id(), key)));
+        if (f > 0 && TownImports.buyOne(level, v, what, 1)) {
+            Ledger.note(v.id(), key, Integer.toString(f - 1));
+            Mint.make(Mint.Reason.BOUGHT, new ItemStack(Items.OAK_PLANKS));
+            return true;
+        }
+        return false;
     }
 
     /** Her launch: the ceremony, then down the ways stern first and round to a berth. */
@@ -268,6 +272,7 @@ public final class Shipyard {
     static void rockets(ServerLevel level, Villages.Village v, Ships.Ship s) {
         java.util.List<net.minecraft.world.item.DyeColor> cs = FireworksMaker.townColours(v.id());
         for (int i = 0; i < 4; i++) {
+            if (!TownWork.take(level, v, st -> st.is(Items.FIREWORK_ROCKET), 1)) break;   // [organic] the fireworks maker's, or none
             ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
             List<net.minecraft.world.item.component.FireworkExplosion> ex = new ArrayList<>();
             net.minecraft.world.item.DyeColor c = cs.isEmpty() ? s.colour : cs.get(i % cs.size());
@@ -293,11 +298,24 @@ public final class Shipyard {
     /** Tests: her whole build now (every piece, the stores or her price paying), up to the launch. */
     public static void buildNowForTests(ServerLevel level, Ships.Ship s) {
         Villages.Village v = Villages.get(s.home);
-        scaffold = true;
+        STAGED = true;                                                      // [organic] a test's or a stage's own ship: said so
         try {
             for (int i = 0; i < 400 && s.state == Ships.State.YARD; i++) work(level, v, s, 100);
         } finally {
-            scaffold = false;
+            STAGED = false;
+        }
+    }
+
+    /** [organic] A test's or an operator's stage's ship being set down whole: its pieces are the stage's (Mint TEST), not bought. */
+    private static boolean STAGED;
+
+    /** The stage's own ship worked now (a stage's ship: said so, its pieces not of the stores). */
+    public static int stagedWork(ServerLevel level, Villages.Village v, Ships.Ship s, int n) {
+        STAGED = true;
+        try {
+            return work(level, v, s, n);
+        } finally {
+            STAGED = false;
         }
     }
 

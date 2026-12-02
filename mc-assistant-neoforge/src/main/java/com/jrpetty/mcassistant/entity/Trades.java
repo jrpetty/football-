@@ -462,7 +462,7 @@ public final class Trades {
         Economy.spent(village, price);
         Ledger.note(village, key, Long.toString(level.getGameTime() / 24000L));
         for (int i = 0; i < BUCKETS; i++) {
-            ItemStack left = f.insertItem(new ItemStack(Items.WATER_BUCKET));
+            ItemStack left = f.insertItem(Mint.make(Mint.Reason.STARTING_GEAR, new ItemStack(Items.WATER_BUCKET)));   // [organic] a farmer's gear, once a hire
             if (!left.isEmpty()) { Villages.Village v = Villages.get(village); if (v != null) Crafts.store(level, v, left); }
         }
         f.brain("ten buckets of water for the field");
@@ -508,9 +508,9 @@ public final class Trades {
     }
 
     /**
-     * Give this folk its trade's kit, if its village has not had it yet (or has lost what it
-     * was given: nobody carries it, the stores have none and it stands nowhere, three days on).
-     * Returns whether anything was given.
+     * Give this folk its trade's kit, if its village has not had it yet. [organic] Starting gear, given once: a kit
+     * lost is not given again (a hive is made of a hive's comb, a stand of the runners' blaze rods, a table of
+     * diamonds and a book: Crafts), so nothing comes back out of nothing. Returns whether anything was given.
      */
     public static boolean kit(VillageFolkEntity f) {
         UUID village = f.ownerId();
@@ -521,7 +521,7 @@ public final class Trades {
         // Game time, not the clock: /time set turns the clock back and would stall a lost kit.
         long today = level.getGameTime() / 24000L;
         Long given = given(village, t);
-        if (given != null && (Math.abs(today - given) < 3 || !lost(level, v, t))) return false;
+        if (given != null) return false;                                     // [organic] once: never again, lost or not
         List<ItemStack> kit = kitFor(level, v, t);
         // Bought, not conjured: a pedlar sells the village what it could not make, for coin out of
         // its treasury (which only fills by selling what it makes). No coin, no kit — yet.
@@ -540,7 +540,7 @@ public final class Trades {
         List<String> words = new ArrayList<>();
         for (ItemStack s : kit) {
             words.add(isSwarm(s) ? "a hive with a swarm in it" : Crafts.named(s));
-            ItemStack left = f.insertGiven(s.copy());
+            ItemStack left = f.insertGiven(Mint.make(Mint.Reason.STARTING_GEAR, s.copy()));
             if (!left.isEmpty()) Crafts.store(level, v, left);
         }
         String what = String.join(", ", words);
@@ -564,25 +564,6 @@ public final class Trades {
         }
         GIVEN.computeIfAbsent(village, k -> new ConcurrentHashMap<>()).put(t.name(), day);
         return day;
-    }
-
-    /** Has the village lost the one thing it could not make again (the hive, the stand, the table...)?
-     *  Only if every place it could stand is in sight: ground out of view is not ground without it. */
-    private static boolean lost(ServerLevel level, Villages.Village v, StationTask t) {
-        String building = CraftScale.houseOf(v.id(), t);                    // [roles-b]
-        BlockPos at = building == null ? null : Villages.builtAt(v.id(), building);
-        if (at != null && !Land.areaLoaded(level, at, 9)) return false;
-        for (AssistantEntity a : Villages.folkOf(v.id())) {
-            if (a.stationTask() != t) continue;
-            BlockPos c = a.workZone() != null ? a.workZone().center() : a.blockPosition();
-            if (!Land.areaLoaded(level, c, 9)) return false;
-        }
-        return switch (t) {
-            case BEEKEEP -> !has(level, v, t, Items.BEEHIVE, Blocks.BEEHIVE);
-            case BREW -> !has(level, v, t, Items.BREWING_STAND, Blocks.BREWING_STAND);
-            case ENCHANT -> !has(level, v, t, Items.ENCHANTING_TABLE, Blocks.ENCHANTING_TABLE);
-            default -> false;
-        };
     }
 
     private static String broughtLine(StationTask t) {

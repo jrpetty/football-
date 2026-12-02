@@ -228,21 +228,19 @@ public final class Docks {
         int want = Math.max(1, l.want > 0 ? l.want : l.stack.getCount());
         int have = Market.stock(level, s.port, st -> st.is(it) && st.isComponentsPatchEmpty());
         int n = Math.min(want, have);
+        int cost = l.cost * n / want;
+        if (n > 0 && !Voyages.purseIs(s, l.from) && Voyages.purseCoins(level, s) < cost) {
+            Ships.log(s, Ships.day(level), "could not pay for " + words(l.stack) + ": left in the stores");
+            s.cargo.remove(l);
+            return false;
+        }
         if (n <= 0 || !TownWork.take(level, v, st -> st.is(it) && st.isComponentsPatchEmpty(), n)) {
             Ships.log(s, Ships.day(level), "no " + words(l.stack) + " in the stores for her: struck off her manifest");
             s.cargo.remove(l);
             return false;
         }
         Villages.forgetStock();
-        int cost = l.cost * n / want;
-        int paid = Voyages.outOfPurse(level, s, l.from, cost, "cargo");
-        if (paid < cost && !Voyages.purseIs(s, l.from)) {
-            Market.intoStores(level, s.port, new ItemStack(it, n));             // her purse could not pay: the goods back
-            Voyages.refund(level, s, l.from, paid);
-            Ships.log(s, Ships.day(level), "could not pay for " + words(l.stack) + ": left ashore");
-            s.cargo.remove(l);
-            return false;
-        }
+        Voyages.outOfPurse(level, s, l.from, cost, "cargo");                  // paid for as it is taken (her owner's books on credit if short)
         if (n < want) Ships.log(s, Ships.day(level), "took on " + n + " of the " + want + " " + words(l.stack) + " on her manifest (the stores had no more)");
         l.cost = cost;
         l.value = l.value * n / want;
@@ -265,7 +263,8 @@ public final class Docks {
         VillageFolkEntity f = TownJobs.crewOf(level, v, h);
         if (f == null) return;
         f.setDropChance(EquipmentSlot.MAINHAND, 0F);
-        f.setItemSlot(EquipmentSlot.MAINHAND, what.isEmpty() ? ItemStack.EMPTY : what.copyWithCount(1));
+        // [organic] A prop of what it carries (for show: never dropped, never stored); the goods themselves are the lot's.
+        f.setItemSlot(EquipmentSlot.MAINHAND, what.isEmpty() ? ItemStack.EMPTY : Leisure.prop(what.getItem()));
     }
 
     /** Her ground let go mid-work: hands let go of their lots (the goods stay the lot's: the books finish the job). */

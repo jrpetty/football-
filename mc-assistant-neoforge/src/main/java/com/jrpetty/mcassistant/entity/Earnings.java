@@ -98,6 +98,7 @@ public final class Earnings {
     public static void record(Player p, UUID village, Source src, int coins, String from, String what) {
         if (coins <= 0 || !(p.level() instanceof ServerLevel level)) return;
         book(p, village, src, coins, level.getDayTime() / 24000L);
+        com.jrpetty.mcassistant.Guard.run("influence earned", () -> Influence.earned(p, village, src, coins));   // [mayor] work, goods, bounties
         String line = "+" + coins + (coins == 1 ? " coin" : " coins") + (from.isEmpty() ? "" : " from " + from) + (what.isEmpty() ? "" : " " + what);
         p.sendSystemMessage(Component.literal(line).withStyle(ChatFormatting.GOLD));
         if (p instanceof ServerPlayer sp) {

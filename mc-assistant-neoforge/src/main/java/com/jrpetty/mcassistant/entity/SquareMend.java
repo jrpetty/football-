@@ -60,6 +60,8 @@ public final class SquareMend {
         final Block surface;
         final List<long[]> inside = new ArrayList<>(), wall = new ArrayList<>();
         int cursor, mended, relaid, left;
+        /** [organic] The earth the mend cuts and lays, settled out of the stores at its end. */
+        final Terraform.Earthworks earth = new Terraform.Earthworks();
 
         Job(int level, Block surface) {
             this.level = level;
@@ -181,6 +183,15 @@ public final class SquareMend {
     }
 
     private static void work(ServerLevel level, Villages.Village v, Job job) {
+        Terraform.Earthworks was = Terraform.open(job.earth);                 // [organic] its cut and fill kept
+        try {
+            workRound(level, v, job);
+        } finally {
+            Terraform.close(was);
+        }
+    }
+
+    private static void workRound(ServerLevel level, Villages.Village v, Job job) {
         int done = 0;
         int all = job.inside.size() + job.wall.size();
         while (job.cursor < all && done < PER_ROUND) {
@@ -223,6 +234,7 @@ public final class SquareMend {
         }
         if (job.cursor < all) return;
         JOBS.remove(v.id());
+        Terraform.settle(level, v, job.earth, "the square's mend");           // [organic] its fill out of its cut and the stores
         SquareDress.dress(level, v, job.level);                                // [life28] the floor paved, the strays up, the wall whole
         Ledger.note(v.id(), DONE, "mended " + job.mended + ", wall relaid " + job.relaid + ", left " + job.left);
         LOG.info("[MCA-FOUND] [life28] {}: its square made good at y={}: {} columns levelled, {} of the wall laid again on the level,"

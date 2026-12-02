@@ -366,6 +366,35 @@ public final class Mystery {
     /** [crimefix] Clues lying in the world, still unfound, whose traces were taken up when the case closed (found on a reopening). */
     final Set<Integer> lost = new java.util.TreeSet<>();
 
+    // ------------------------------------------------------------------ [suspects] players on the books
+
+    /** The players among its suspects (and its culprit, if a player did it). */
+    final Set<UUID> players = new java.util.HashSet<>();
+    /** Players whose alibi a witness bore out: off the list the clues leave. */
+    final Set<UUID> cleared = new java.util.HashSet<>();
+    /** Players caught out in questioning (a lie a witness gave the lie to, or owning to being at the scene at the hour). */
+    final Set<UUID> slips = new java.util.HashSet<>();
+    /** Each player's answer to "where were you?": "kind|what|how it stood" (the board's, and the watch's). */
+    final Map<UUID, String> answers = new java.util.LinkedHashMap<>();
+    /** Players who refused to be searched (how often), declined to say where they were, or were searched. */
+    final Map<UUID, Integer> refused = new HashMap<>();
+    final Set<UUID> declined = new java.util.HashSet<>(), searched = new java.util.HashSet<>();
+    /** Who each player present was with at the hour (the nearest within eight blocks), and one folk who saw it there. */
+    final Map<UUID, UUID> with = new HashMap<>(), seenBy = new HashMap<>();
+    /** The court's case (Justice) this one went to when a player was named; marks of intent in a killing. */
+    int jcase, intent;
+    /** Things taken from a player in a search, held as evidence: {"owner", "stack"}; back to it if it is cleared. */
+    final List<CompoundTag> kept = new ArrayList<>();
+
+    public boolean isPlayer(UUID who) { return players.contains(who); }
+    public boolean playerCulprit() { return culprit() != null && players.contains(culprit()); }
+    public Set<UUID> players() { return Set.copyOf(players); }
+    public Set<UUID> cleared() { return Set.copyOf(cleared); }
+    public Set<UUID> slips() { return Set.copyOf(slips); }
+    public Map<UUID, String> answers() { return Map.copyOf(answers); }
+    public Map<UUID, Integer> refused() { return Map.copyOf(refused); }
+    public int jcase() { return jcase; }
+
     Mystery(int id, UUID village, Kind kind, long time, BlockPos where, String place, @Nullable UUID victim, String victimName) {
         this.id = id;
         this.village = village;
@@ -456,7 +485,9 @@ public final class Mystery {
 
     /** Who the found clues leave. */
     public List<Facts> left() {
-        return Lead.narrow(suspects, foundLeads());
+        List<Facts> out = Lead.narrow(suspects, foundLeads());
+        if (!cleared.isEmpty()) out.removeIf(f -> cleared.contains(f.id()));   // [suspects] an alibi a witness bore out
+        return out;
     }
 
     /** Who all its clues leave, found or not (the planner's promise: the culprit among a few). */
@@ -496,6 +527,8 @@ public final class Mystery {
         for (Clue c : clues) if (c.found) w += c.strong ? 3.0 : 1.0;
         if (confessed) w += 4.0;
         if (slipped) w += 2.0;                                        // [crimefix] the watch's slip of the tongue
+        // [suspects] The accused refused to be searched, or to say where it was: it counts, a little; never enough alone.
+        if (accused != null && (refused.getOrDefault(accused, 0) > 0 || declined.contains(accused))) w += refused.getOrDefault(accused, 0) > 0 ? 1.0 : 0.5;
         return w;
     }
 
@@ -623,6 +656,29 @@ public final class Mystery {
         for (Map.Entry<UUID, Integer> e : posted.entrySet()) po.putInt(e.getKey().toString(), e.getValue());
         t.put("posted", po);
         t.putIntArray("lost", lost.stream().mapToInt(Integer::intValue).toArray());
+        // [suspects]
+        t.put("players", uuids(players));
+        t.put("cleared", uuids(cleared));
+        t.put("slips", uuids(slips));
+        t.put("declined", uuids(declined));
+        t.put("searched", uuids(searched));
+        CompoundTag an = new CompoundTag();
+        for (Map.Entry<UUID, String> e : answers.entrySet()) an.putString(e.getKey().toString(), e.getValue());
+        t.put("answers", an);
+        CompoundTag rf = new CompoundTag();
+        for (Map.Entry<UUID, Integer> e : refused.entrySet()) rf.putInt(e.getKey().toString(), e.getValue());
+        t.put("refused", rf);
+        CompoundTag wi = new CompoundTag();
+        for (Map.Entry<UUID, UUID> e : with.entrySet()) wi.putUUID(e.getKey().toString(), e.getValue());
+        t.put("with", wi);
+        CompoundTag sb = new CompoundTag();
+        for (Map.Entry<UUID, UUID> e : seenBy.entrySet()) sb.putUUID(e.getKey().toString(), e.getValue());
+        t.put("seenBy", sb);
+        t.putInt("jcase", jcase);
+        t.putInt("intent", intent);
+        ListTag kp = new ListTag();
+        kp.addAll(kept);
+        t.put("kept", kp);
         return t;
     }
 
@@ -714,7 +770,34 @@ public final class Mystery {
         CompoundTag po = t.getCompound("posted");
         for (String k : po.getAllKeys()) try { m.posted.put(UUID.fromString(k), po.getInt(k)); } catch (IllegalArgumentException ignored) { }
         for (int n : t.getIntArray("lost")) m.lost.add(n);
+        // [suspects]
+        readUuids(t, "players", m.players);
+        readUuids(t, "cleared", m.cleared);
+        readUuids(t, "slips", m.slips);
+        readUuids(t, "declined", m.declined);
+        readUuids(t, "searched", m.searched);
+        CompoundTag an = t.getCompound("answers");
+        for (String k : an.getAllKeys()) try { m.answers.put(UUID.fromString(k), an.getString(k)); } catch (IllegalArgumentException ignored) { }
+        CompoundTag rf = t.getCompound("refused");
+        for (String k : rf.getAllKeys()) try { m.refused.put(UUID.fromString(k), rf.getInt(k)); } catch (IllegalArgumentException ignored) { }
+        CompoundTag wi = t.getCompound("with");
+        for (String k : wi.getAllKeys()) try { m.with.put(UUID.fromString(k), wi.getUUID(k)); } catch (IllegalArgumentException ignored) { }
+        CompoundTag sb = t.getCompound("seenBy");
+        for (String k : sb.getAllKeys()) try { m.seenBy.put(UUID.fromString(k), sb.getUUID(k)); } catch (IllegalArgumentException ignored) { }
+        m.jcase = t.getInt("jcase");
+        m.intent = t.getInt("intent");
+        for (Tag x : t.getList("kept", Tag.TAG_COMPOUND)) m.kept.add((CompoundTag) x);
         return m;
+    }
+
+    private static ListTag uuids(Set<UUID> set) {
+        ListTag l = new ListTag();
+        for (UUID u : set) l.add(NbtUtils.createUUID(u));
+        return l;
+    }
+
+    private static void readUuids(CompoundTag t, String key, Set<UUID> into) {
+        for (Tag x : t.getList(key, Tag.TAG_INT_ARRAY)) into.add(NbtUtils.loadUUID(x));
     }
 
     private static BlockPos readPos(Tag x) {

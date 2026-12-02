@@ -181,6 +181,7 @@ public class VillageFolkSpawnerBlock extends Block {
             // a village the world grew gets. `at` is a free ground-level spot,
             // so that is exactly where a chest stands.
             VillageSpawner.supplyChest(server, at);
+            com.jrpetty.mcassistant.entity.Mint.founders(server, village.id(), VillageSpawner.brought());   // [organic] once, in the books
         }
         com.jrpetty.mcassistant.ChunkLoad.setLoaded(server, village.id(), village.centre(),
             VillageSpawner.loadedRadiusFor(Villages.headcount(village.id())), true);

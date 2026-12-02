@@ -145,15 +145,20 @@ public final class Stalls {
     static List<ItemStack> surplus(ServerLevel level, VillageFolkEntity f) {
         List<ItemStack> out = new ArrayList<>();
         if (f.isBaby() || DONE.getOrDefault(f.getUUID(), -1L) == level.getDayTime() / 24000L) return out;
+        // [organic] What its hobby made is what it has: the flowers it picked, the fish it caught, a toy whittled out of a stick
+        // or a plank it carries (made as it is taken up), the berries it grew. Nothing put on the stall out of nothing.
         if (f.persona().rolled()) {
             switch (f.persona().hobby()) {
-                case GARDENING -> out.add(new ItemStack(flower(f), 3));
-                case FISHING -> out.add(new ItemStack(Items.COD, 2));
-                case WHITTLING -> out.add(new ItemStack(McAssistantMod.WOODEN_TOY.get(), 1));
+                case GARDENING -> { int n = f.countCarried(s -> s.is(flower(f))); if (n > 0) out.add(new ItemStack(flower(f), Math.min(3, n))); }
+                case FISHING -> { int n = f.countCarried(s -> s.is(Items.COD)); if (n > 0) out.add(new ItemStack(Items.COD, Math.min(2, n))); }
+                case WHITTLING -> { if (f.countCarried(Stalls::whittlings) > 0) out.add(new ItemStack(McAssistantMod.WOODEN_TOY.get(), 1)); }
                 default -> { }
             }
         }
-        if (Quirks.has(f, Quirks.Quirk.GREEN_FINGERS)) out.add(new ItemStack(Items.SWEET_BERRIES, 6));
+        if (Quirks.has(f, Quirks.Quirk.GREEN_FINGERS)) {
+            int n = f.countCarried(s -> s.is(Items.SWEET_BERRIES));
+            if (n > 0) out.add(new ItemStack(Items.SWEET_BERRIES, Math.min(6, n)));
+        }
         for (Item food : new Item[]{ Items.BREAD, Items.APPLE, Items.BAKED_POTATO, Items.CARROT, Items.COOKED_COD }) {
             int n = f.countCarried(s -> s.is(food));
             if (n > 16) out.add(new ItemStack(food, Math.min(8, n - 16)));
@@ -166,15 +171,22 @@ public final class Stalls {
         return all[Math.floorMod(f.getUUID().hashCode(), all.length)];
     }
 
-    /** Its wares taken up (the pack's food out of its pack; what its hobby made is its own work). */
+    /** [organic] What a whittler makes a toy of: a stick, or a plank. */
+    static boolean whittlings(ItemStack s) {
+        return s.is(Items.STICK) || s.is(net.minecraft.tags.ItemTags.PLANKS);
+    }
+
+    /** Its wares taken up, every one out of its pack ([organic] a toy whittled now, of a stick or a plank it had). */
     static List<ItemStack> takeUp(ServerLevel level, VillageFolkEntity f) {
         List<ItemStack> out = new ArrayList<>();
         for (ItemStack s : surplus(level, f)) {
-            if (s.is(Items.BREAD) || s.is(Items.APPLE) || s.is(Items.BAKED_POTATO) || s.is(Items.CARROT) || s.is(Items.COOKED_COD)) {
-                Item it = s.getItem();
-                int took = f.removeMatching(x -> x.is(it), s.getCount());
-                if (took > 0) out.add(new ItemStack(it, took));
-            } else out.add(s.copy());
+            if (s.is(McAssistantMod.WOODEN_TOY.get())) {
+                if (f.removeMatching(Stalls::whittlings, 1) == 1) out.add(Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(s.getItem())));
+                continue;
+            }
+            Item it = s.getItem();
+            int took = f.removeMatching(x -> x.is(it), s.getCount());
+            if (took > 0) out.add(new ItemStack(it, took));
         }
         return out;
     }
@@ -213,7 +225,7 @@ public final class Stalls {
                 if (near) continue;
                 Stall s = new Stall(seller, name, at, front, day, trader, AWNINGS[Math.floorMod(seller.hashCode(), AWNINGS.length)]);
                 if (!fits(level, s)) continue;
-                build(level, s);
+                build(level, v, s);
                 for (ItemStack w : wares) {
                     s.wares.add(w.copy());
                     s.prices.add(price(level, v.id(), w));
@@ -238,19 +250,45 @@ public final class Stalls {
         return true;
     }
 
-    static void build(ServerLevel level, Stall s) {
+    /** [organic] One of these things out of the town's stores ({@code n} of it), the first it has: the item taken, or null. */
+    @Nullable
+    private static Item takeFirst(ServerLevel level, Villages.Village v, int n, Item... options) {
+        for (Item it : options) if (TownWork.take(level, v, x -> x.is(it) && x.isComponentsPatchEmpty(), n)) return it;
+        return null;
+    }
+
+    /** The stall put up, [organic] of the town's own barrel, fences and cloth, lent out of its stores for the day (given back
+     *  as it comes down). Short of any of them, no stall: the wares are sold off a blanket on the ground. */
+    static void build(ServerLevel level, Villages.Village v, Stall s) {
+        Item awning = takeFirst(level, v, 2, s.awning.asItem(), Items.WHITE_WOOL);
+        Item cloth = awning == null ? null : takeFirst(level, v, 1, Items.WHITE_WOOL, awning);
+        Item barrel = cloth == null ? null : takeFirst(level, v, 1, Items.BARREL);
+        Item fence = barrel == null ? null : takeFirst(level, v, 4, Items.SPRUCE_FENCE, Items.OAK_FENCE, Items.BIRCH_FENCE, Items.DARK_OAK_FENCE);
+        if (fence == null) {                                                    // something short: what was taken, back
+            if (awning != null) TownWork.give(level, v, new ItemStack(awning, 2));
+            if (cloth != null) TownWork.give(level, v, new ItemStack(cloth));
+            if (barrel != null) TownWork.give(level, v, new ItemStack(barrel));
+            return;
+        }
         Direction side = s.front.getClockWise();
         level.setBlock(s.at, Blocks.BARREL.defaultBlockState(), 2);
+        Block post = Block.byItem(fence);
         for (int k = -1; k <= 1; k += 2) {
-            level.setBlock(s.at.relative(side, k), Blocks.SPRUCE_FENCE.defaultBlockState(), 2);
-            level.setBlock(s.at.relative(side, k).above(), Blocks.SPRUCE_FENCE.defaultBlockState(), 2);
+            level.setBlock(s.at.relative(side, k), post.defaultBlockState(), 2);
+            level.setBlock(s.at.relative(side, k).above(), post.defaultBlockState(), 2);
         }
-        for (int k = -1; k <= 1; k++) level.setBlock(s.at.relative(side, k).above(2), (k == 0 ? Blocks.WHITE_WOOL : s.awning).defaultBlockState(), 2);
+        for (int k = -1; k <= 1; k++) level.setBlock(s.at.relative(side, k).above(2), Block.byItem(k == 0 ? cloth : awning).defaultBlockState(), 2);
+        Mint.placed("Stalls", true, 8);
         level.playSound(null, s.at, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.8F, 1.0F);
     }
 
     /** Down again: every block of it that is still what was put up. */
     static void takeDown(ServerLevel level, BlockPos at, Direction front) {
+        takeDown(level, null, at, front);
+    }
+
+    /** As takeDown, [organic] what it was made of given back to the town's stores it was lent out of. */
+    static void takeDown(ServerLevel level, @Nullable Villages.Village v, BlockPos at, Direction front) {
         Direction side = front.getClockWise();
         List<BlockPos> ps = new ArrayList<>();
         ps.add(at);
@@ -259,7 +297,11 @@ public final class Stalls {
         if (!level.isLoaded(at)) return;
         for (BlockPos p : ps) {
             BlockState st = level.getBlockState(p);
-            if (st.is(Blocks.BARREL) || st.is(Blocks.SPRUCE_FENCE) || st.is(net.minecraft.tags.BlockTags.WOOL)) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+            if (st.is(Blocks.BARREL) || st.is(net.minecraft.tags.BlockTags.WOODEN_FENCES) || st.is(net.minecraft.tags.BlockTags.WOOL)) {
+                if (st.is(Blocks.BARREL) && level.getBlockEntity(p) instanceof net.minecraft.world.Container c) c.clearContent();
+                level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+                if (v != null) TownWork.give(level, v, new ItemStack(st.getBlock().asItem()));   // [organic] back where it was lent from
+            }
         }
     }
 
@@ -276,8 +318,9 @@ public final class Stalls {
     /** The day over (or a restart with stalls on the list): every stall taken down, the unsold wares back to their sellers. */
     public static void clear(ServerLevel level, UUID village) {
         List<Stall> l = of(village);
+        Villages.Village town = Villages.get(village);
         for (Stall s : l) {
-            takeDown(level, s.at, s.front);
+            takeDown(level, town, s.at, s.front);
             if (!s.trader && level.getEntity(s.seller) instanceof VillageFolkEntity f) {
                 for (ItemStack w : s.wares) if (!w.isEmpty()) f.insertItem(w.copy());
                 f.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
@@ -288,7 +331,7 @@ public final class Stalls {
         if (kept != null && !kept.isEmpty()) {
             for (String part : kept.split(";")) {
                 String[] q = part.split(",");
-                try { takeDown(level, BlockPos.of(Long.parseLong(q[0])), Direction.from3DDataValue(Integer.parseInt(q[1]))); } catch (RuntimeException ignored) { }
+                try { takeDown(level, town, BlockPos.of(Long.parseLong(q[0])), Direction.from3DDataValue(Integer.parseInt(q[1]))); } catch (RuntimeException ignored) { }
             }
             Ledger.note(village, "life.stalls", "");
         }

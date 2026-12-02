@@ -728,7 +728,17 @@ public class HarbourGameTests {
             Ships.Ship s = Shipyard.order(level, id, ShipClass.CUTTER, null, why);
             helper.assertTrue(s != null, "a cutter ordered: " + why[0]);
             helper.assertTrue(told(id, "keel of " + s.name), "the chronicle has her keel laid: " + history(id));
-            makings(level, x - 2, Kit.surface(level, x - 2, Z - 12).getY(), Z - 12, 6);   // her timber, wool and iron in the stores
+            // [organic] Her makings in the stores (the fund buys only what a seller has, and there is no other town here).
+            Villages.Village yardTown = Villages.get(id);
+            Object[][] makings = { { net.minecraft.world.item.Items.DARK_OAK_LOG, 384 }, { net.minecraft.world.item.Items.SPRUCE_PLANKS, 640 },
+                { net.minecraft.world.item.Items.WHITE_WOOL, 64 }, { net.minecraft.world.item.Items.IRON_INGOT, 64 },
+                { net.minecraft.world.item.Items.COPPER_INGOT, 32 }, { net.minecraft.world.item.Items.GLASS, 32 } };
+            for (Object[] m : makings) {
+                for (int left = (Integer) m[1]; left > 0; left -= 64) {
+                    com.jrpetty.mcassistant.entity.Homes.storeForTests(level, yardTown,
+                        new net.minecraft.world.item.ItemStack((net.minecraft.world.item.Item) m[0], Math.min(64, left)));
+                }
+            }
             ShipDesign.Plan p = s.plan();
             int keel = 0;
             for (ShipDesign.Cell c : p.cells) if (c.role() == ShipDesign.Role.KEEL) keel++;

@@ -154,6 +154,7 @@ public final class Tills {
             }
             if (!level.getBlockState(at).isAir() || !level.getEntitiesOfClass(ItemFrame.class, new AABB(at)).isEmpty()) continue;
             if (!TownBlocks.mayBuild(level, v, at, b.anchor(), TownBlocks.Why.RENOVATE)) continue;
+            if (!TownWork.makeOrTake(level, v, TillItems.TILL_ITEM.get())) return;   // [organic] a till the stores have or make
             level.setBlock(at, TillItems.TILL.get().defaultBlockState().setValue(TillBlock.FACING, point.front()), 3);
             if (level.getBlockEntity(at) instanceof TillBlockEntity be) {
                 be.bind(v.id(), key, null);
@@ -187,6 +188,8 @@ public final class Tills {
             BlockState cs = level.getBlockState(c);
             Direction front = cs.hasProperty(com.jrpetty.mcassistant.block.ShopCounterBlock.FACING)
                 ? cs.getValue(com.jrpetty.mcassistant.block.ShopCounterBlock.FACING) : Direction.NORTH;
+            Villages.Village town = Villages.get(s.village);
+            if (town == null || !TownWork.makeOrTake(level, town, TillItems.TILL_ITEM.get())) return;   // [organic] the town's own till, made
             level.setBlock(at, TillItems.TILL.get().defaultBlockState().setValue(TillBlock.FACING, front), 3);
             if (level.getBlockEntity(at) instanceof TillBlockEntity be) {
                 be.bind(s.village, key, s.owner);
@@ -210,6 +213,7 @@ public final class Tills {
             if (!level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP)) continue;
             Villages.Village v = Villages.get(village);
             if (v == null || !TownBlocks.mayPlace(level, v, at, TownBlocks.Why.RENOVATE)) continue;
+            if (!TownWork.makeOrTake(level, v, TillItems.KIOSK_ITEM.get())) return;  // [organic] a kiosk the stores have or make
             level.setBlock(at, TillItems.KIOSK.get().defaultBlockState().setValue(TillBlock.FACING, d), 3);
             if (level.getBlockEntity(at) instanceof TillBlockEntity be) {
                 be.bind(village, key, null);

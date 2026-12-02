@@ -1397,23 +1397,33 @@ public final class MineWorks {
         return b == Blocks.AIR ? (stripped ? Blocks.STRIPPED_SPRUCE_LOG : Blocks.SPRUCE_LOG) : b;
     }
 
-    /** The landing furnished: a chest, a crafting table and a bench, a lantern hung in the middle, a timber set at the mouth. */
+    /** [organic] One of a landing's fittings paid for out of the town's stores: the thing itself, or its planks. */
+    private static boolean paid(ServerLevel level, @Nullable Villages.Village v, java.util.function.Predicate<net.minecraft.world.item.ItemStack> what, int planks) {
+        if (v == null) return false;
+        if (TownWork.take(level, v, what, 1)) return true;
+        return planks > 0 && Crafts.usePlanks(level, v, planks);
+    }
+
+    /** The landing furnished: a chest, a crafting table and a bench, a lantern hung in the middle, a timber set at the mouth.
+     *  [organic] Each out of the town's stores (the thing, or the planks it is made of), or left out. */
     static void furnish(ServerLevel level, Works w, Lvl l) {
+        Villages.Village v = Villages.get(w.village);
         int[] o = diag(l.side());
         int y = l.y();
         BlockPos chest = new BlockPos(w.sx + 8 * o[0], y, w.sz + 8 * o[1]);
         BlockPos table = new BlockPos(w.sx + 8 * o[0], y, w.sz + 4 * o[1]);
         BlockPos bench = new BlockPos(w.sx + 4 * o[0], y, w.sz + 8 * o[1]);
         BlockPos lamp = roomMiddle(w, l).above(2);
-        if (level.getBlockState(chest).isAir()) level.setBlock(chest, Blocks.CHEST.defaultBlockState()
+        if (level.getBlockState(chest).isAir() && paid(level, v, s -> s.is(net.minecraft.world.item.Items.CHEST), 8)) level.setBlock(chest, Blocks.CHEST.defaultBlockState()
             .setValue(net.minecraft.world.level.block.ChestBlock.FACING, o[0] < 0 ? Direction.EAST : Direction.WEST), 3);
-        if (level.getBlockState(table).isAir()) level.setBlock(table, Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
+        if (level.getBlockState(table).isAir() && paid(level, v, s -> s.is(net.minecraft.world.item.Items.CRAFTING_TABLE), 4)) level.setBlock(table, Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
         String wood = wood(level, w);
         Block stairs = BuiltInRegistries.BLOCK.get(ResourceLocation.withDefaultNamespace(wood + "_stairs"));
         if (stairs == Blocks.AIR) stairs = Blocks.SPRUCE_STAIRS;
-        if (level.getBlockState(bench).isAir()) level.setBlock(bench, stairs.defaultBlockState()
+        if (level.getBlockState(bench).isAir() && paid(level, v, s -> s.is(net.minecraft.tags.ItemTags.WOODEN_STAIRS), 6)) level.setBlock(bench, stairs.defaultBlockState()
             .setValue(StairBlock.FACING, o[1] < 0 ? Direction.NORTH : Direction.SOUTH), 3);
-        if (level.getBlockState(lamp).isAir() && level.getBlockState(lamp.above()).isFaceSturdy(level, lamp.above(), Direction.DOWN)) {
+        if (level.getBlockState(lamp).isAir() && level.getBlockState(lamp.above()).isFaceSturdy(level, lamp.above(), Direction.DOWN)
+                && paid(level, v, s -> s.is(net.minecraft.world.item.Items.LANTERN), 0)) {
             level.setBlock(lamp, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
         }
         // A torch either side of the room, on the walls away from the drifts' mouths.
@@ -1421,7 +1431,7 @@ public final class MineWorks {
         for (int s = -1; s <= 1; s += 2) {
             BlockPos at = new BlockPos(r.getX() + s, y + 1, r.getZ() + 2 * -o[1]);
             BlockPos wall = at.relative(o[1] < 0 ? Direction.SOUTH : Direction.NORTH);
-            if (level.getBlockState(at).isAir() && level.getBlockState(wall).isSolid()) {
+            if (level.getBlockState(at).isAir() && level.getBlockState(wall).isSolid() && paid(level, v, st -> st.is(net.minecraft.world.item.Items.TORCH), 0)) {
                 level.setBlock(at, Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, o[1] < 0 ? Direction.NORTH : Direction.SOUTH), 3);
             }
         }

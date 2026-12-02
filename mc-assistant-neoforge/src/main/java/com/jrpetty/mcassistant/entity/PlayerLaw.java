@@ -149,7 +149,11 @@ public final class PlayerLaw {
         }
         if (!enabled() || Patrols.watch(v.id()).isEmpty()) return false;
         VillageFolkEntity seen = Laws.witness(level, v.id(), p);
-        if (seen == null) return true;
+        if (seen == null) {
+            // [suspects] Damage nobody saw: a detective's case, the player's prints and all.
+            if (what.startsWith("damaging") && p instanceof ServerPlayer sp && PlayerCases.enabled()) PlayerCases.vandalism(level, v, sp, what);
+            return true;
+        }
         Offence kind = what.startsWith("taking") ? Offence.THEFT : what.startsWith("damaging") ? Offence.DAMAGE
             : what.startsWith("killing") || what.startsWith("poaching") ? Offence.POACHING : Offence.OTHER;
         handle(level, v, p, seen, kind, what, fine, 0.0F);

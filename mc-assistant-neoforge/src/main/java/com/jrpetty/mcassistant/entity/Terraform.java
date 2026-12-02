@@ -302,6 +302,64 @@ public final class Terraform {
         return !on.isAir() && natural(on) && (growth(on) || wet(on));
     }
 
+    // ------------------------------------------------------------------ [organic] the earthworks' book
+
+    /**
+     * [organic] The earth a works moves, kept: every block of the land's own earth or rock it cuts away, and every block it
+     * lays (fill, a cave sealed, a cut's face closed, a terrace's wall). What it lays comes first out of what it cut; the
+     * rest out of the town's stores ({@link #settle}); and what neither covers is counted as laid unpaid (Mint).
+     */
+    public static final class Earthworks {
+        public long cut, laid, fromStores, unpaid;
+    }
+
+    /** The book of the works now shaping (the server thread's), or null: shape() writes into it. */
+    @javax.annotation.Nullable private static Earthworks book;
+
+    /** Open a works' book for the span of its shaping; returns the one it replaces, to be put back with {@link #close}. */
+    @javax.annotation.Nullable
+    public static Earthworks open(@javax.annotation.Nullable Earthworks e) {
+        Earthworks was = book;
+        book = e;
+        return was;
+    }
+
+    public static void close(@javax.annotation.Nullable Earthworks was) {
+        book = was;
+    }
+
+    /** Blocks laid by a works outside shape() (a terrace's wall, a quay), into the open book. */
+    public static void laid(int n) {
+        if (book != null && n > 0) book.laid += n;
+    }
+
+    /** [organic] A works done: what it laid over what it cut paid out of the town's stores (earth, rubble), block for block,
+     *  and the rest counted as laid unpaid. The book is emptied of what it settled. */
+    public static void settle(ServerLevel level, @javax.annotation.Nullable Villages.Village v, Earthworks e, String what) {
+        long over = e.laid - e.cut;
+        if (over > 0 && v != null) {
+            int have = Market.stock(level, v.id(), GroundCrew.FILL_STUFF);
+            int take = (int) Math.min(over, have);
+            for (int left = take; left > 0; ) {
+                int n = Math.min(64, left);
+                if (!TownWork.take(level, v, GroundCrew.FILL_STUFF, n)) break;
+                e.fromStores += n;
+                left -= n;
+            }
+            over -= e.fromStores;
+        }
+        Mint.placed(what, true, (int) Math.min(Integer.MAX_VALUE, Math.min(e.laid, e.cut + e.fromStores)));
+        if (over > 0) {
+            e.unpaid += over;
+            Mint.placed(what, false, (int) Math.min(Integer.MAX_VALUE, over));
+        }
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-ORGANIC] {}: {}: cut {}, laid {} ({} of what was cut, {} out of the stores, {} unpaid)",
+            v == null ? "-" : Villages.name(v.id()), what, e.cut, e.laid, Math.min(e.laid, e.cut), e.fromStores, Math.max(0, over));
+        e.cut = Math.max(0, e.cut - e.laid);
+        e.laid = 0;
+        e.fromStores = 0;
+    }
+
     // ------------------------------------------------------------------ working a column
 
     /** How deep the town's own ground is made solid: its top and four of earth under it. */
@@ -354,6 +412,7 @@ public final class Terraform {
             // [terra10] or, where the founding fells its trees whole, noted for that (and nothing told, nothing dropped).
             boolean tree = s.is(BlockTags.LOGS) || s.is(BlockTags.LEAVES) || s.is(Blocks.VINE);
             if (felling != null && tree) felling.note(m.immutable());
+            if (book != null && !tree && earth(s)) book.cut++;                 // [organic] the land's earth, kept to fill with
             level.setBlock(m, air, felling == null && s.is(BlockTags.LOGS) ? Block.UPDATE_ALL : QUIET);
             changed++;
         }
@@ -365,6 +424,7 @@ public final class Terraform {
             }
             level.setBlock(m.set(x, y, z), want, QUIET);
             changed++;
+            if (book != null) book.laid++;                                       // [organic]
         }
         if (target <= ground) {
             BlockState at = chunk.getBlockState(m.set(x, target, z));
@@ -377,6 +437,7 @@ public final class Terraform {
             if (dress) {
                 // Sand or gravel over a hollow would fall into it: its stone instead.
                 boolean falls = surface.defaultBlockState().getBlock() instanceof net.minecraft.world.level.block.FallingBlock;
+                if (book != null && (at.isAir() || wet(at))) book.laid++;          // [organic] a hollow closed over
                 level.setBlock(m, at.isAir() && falls ? under(surface, 4) : surface.defaultBlockState(), QUIET);
                 changed++;
                 for (int d = 1; d <= 2 && cut && soil(surface); d++) {
@@ -401,10 +462,13 @@ public final class Terraform {
             boolean hollowTop = topNow.isAir() || wet(topNow) || growth(topNow);
             if (natural(topNow) && !topNow.is(Blocks.BEDROCK) && !topNow.is(surface)
                     && (hollowTop || (levelled && soil(surface) && topOf(topNow) != 0))) {
+                if (book != null && hollowTop) book.laid++;                       // [organic]
                 level.setBlock(m, surface.defaultBlockState(), QUIET);
                 changed++;
             }
-            changed += GroundWork.seal(level, chunk, x, z, target, surface, false, felling);   // [terra10] solid twelve deep
+            int sealed = GroundWork.seal(level, chunk, x, z, target, surface, false, felling);   // [terra10] solid twelve deep
+            changed += sealed;
+            laid(sealed);                                                        // [organic]
             // [terra10] Sand or gravel's stone set for a top over a hollow (above): the hollow filled now, its own top on it.
             BlockState set = chunk.getBlockState(m.set(x, target, z));
             if (surface.defaultBlockState().getBlock() instanceof net.minecraft.world.level.block.FallingBlock
@@ -415,7 +479,11 @@ public final class Terraform {
                 }
             }
         }
-        if (target < ground) changed += GroundWork.faces(level, x, z, target, ground);   // [terra10] the cut's sides closed
+        if (target < ground) {
+            int faced = GroundWork.faces(level, x, z, target, ground);           // [terra10] the cut's sides closed
+            changed += faced;
+            laid(faced);                                                         // [organic]
+        }
         for (SiteWork.Carried c : chests) SiteWork.setDown(level, new BlockPos(x, target + 1, z), c);   // [build5] on the new ground
         // Grass that had snow lying on it, cleared: green again (its neighbours were not told).
         BlockState now = chunk.getBlockState(m.set(x, target, z));
