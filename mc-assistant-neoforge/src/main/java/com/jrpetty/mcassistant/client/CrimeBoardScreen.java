@@ -665,6 +665,8 @@ public final class CrimeBoardScreen extends Screen {
             case "boast" -> "Overheard";
             case "spending" -> "Spending";
             case "hour" -> "The hour";
+            case "tool" -> "Dropped";
+            case "ditched" -> "Ditched clothes";
             default -> cap(kind);
         };
     }
