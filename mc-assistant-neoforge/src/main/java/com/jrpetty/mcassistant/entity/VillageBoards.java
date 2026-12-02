@@ -233,15 +233,23 @@ public final class VillageBoards {
         Direction right = VillageBoardBlock.right(facing);
         int lowest = Integer.MAX_VALUE;
         for (int c = 0; c < VillageBoardBlock.WIDE; c++) {
-            for (int j = 0; j <= 2; j++) {
-                BlockPos col = anchor.relative(right, c).relative(facing, j);
-                if (!level.isLoaded(col)) return null;
-                int g = groundY(level, col.getX(), col.getZ());
-                if (j == 0) lowest = Math.min(lowest, anchor.getY() - g);
-                if (j == 0 && g < anchor.getY() - 1 && !level.getFluidState(new BlockPos(col.getX(), g, col.getZ())).isEmpty()) return "standing in water";
-                if (!level.getFluidState(new BlockPos(col.getX(), g - 1, col.getZ())).isEmpty()
-                        || !level.getFluidState(new BlockPos(col.getX(), g, col.getZ())).isEmpty()) {
-                    return j == 0 ? "standing in water" : "water where you stand to read it";
+            BlockPos col = anchor.relative(right, c);
+            if (!level.isLoaded(col)) return null;
+            // Down from under the board, past its posts and what grows, to what it stands on.
+            int y = anchor.getY() - 1;
+            while (y > anchor.getY() - 32) {
+                BlockState s = level.getBlockState(col.atY(y));
+                if (s.isAir() || s.is(Blocks.DARK_OAK_LOG) || (s.canBeReplaced() && s.getFluidState().isEmpty())) y--;
+                else break;
+            }
+            if (!level.getFluidState(col.atY(y)).isEmpty()) return "standing in water";
+            lowest = Math.min(lowest, anchor.getY() - 1 - y);
+            for (int j = 1; j <= 2; j++) {
+                BlockPos front = col.relative(facing, j);
+                if (!level.isLoaded(front)) return null;
+                int g = groundY(level, front.getX(), front.getZ());
+                if (!level.getFluidState(front.atY(g - 1)).isEmpty() || !level.getFluidState(front.atY(g)).isEmpty()) {
+                    return "standing with water in front of it";
                 }
             }
         }
@@ -265,7 +273,7 @@ public final class VillageBoards {
         if (level.getBlockEntity(spot.anchor()) instanceof com.jrpetty.mcassistant.block.VillageBoardBlockEntity be) be.markRaised();
         known(level, spot.anchor(), v.id());
         com.jrpetty.mcassistant.village.Ledger.note(v.id(), MOVED_NOTE, String.valueOf(level.getDayTime() / 24000L));
-        Villages.tell(v.id(), level.getDayTime() / 24000L, "the board was " + why + ", so it was taken down and put up again on good ground");
+        Villages.tell(v.id(), level.getDayTime() / 24000L, "the board was taken down and put up again on good ground (it was " + why + ")");
         LOG.info("[MCA-BOARD] {}: the board at {} was {}; moved to {} facing {}", Villages.name(v.id()), anchor.toShortString(), why,
             spot.anchor().toShortString(), spot.facing());
         return "moved the board off bad ground";
