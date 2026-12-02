@@ -165,7 +165,8 @@ public final class CampaignTrail implements PlayerLife.Page {
                 for (Elections.Candidate k : c.candidates) if (k.id().equals(f.getUUID())) return "I'm standing myself. I'll be endorsing me.";
             }
         }
-        if (aff < 35 || !fits) return MayorLines.say(level.getRandom(), MayorLines.Kind.ENDORSE_NO, name, title, town, "");
+        // A close friend backs a friend whatever it stands for; anyone else wants to agree with it as well.
+        if (aff < 35 || !fits && aff < 55) return MayorLines.say(level.getRandom(), MayorLines.Kind.ENDORSE_NO, name, title, town, "");
         Influence.endorse(village, f.getUUID(), f.displayNameCap(), me, day, false);
         int swayed = 0;
         for (VillageFolkEntity o : Elections.voters(village)) {

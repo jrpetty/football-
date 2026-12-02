@@ -250,6 +250,7 @@ public class MayorPathGameTests {
             int endorsed = 0;
             for (VillageFolkEntity f : folk) {
                 String e = FolkTalk.answer(f, p, TalkTopic.SAY, "Will you endorse me?");
+                Kit.log("mp01 endorse? " + f.displayNameCap() + ": " + e);
                 if (!Influence.endorsementsOf(id, me, day(level)).isEmpty() && endorsed == 0) Kit.log("mp01 endorsed by " + f.displayNameCap() + ": " + e);
                 endorsed = Influence.endorsementsOf(id, me, day(level)).size();
             }
@@ -258,6 +259,7 @@ public class MayorPathGameTests {
             helper.assertTrue(speech.startsWith("You spoke") || speech.contains("empty square"), "a speech at the board: " + speech);
             helper.assertTrue(!debate.startsWith("!"), "a debate at the board: " + debate);
             helper.assertTrue(poll.asked() >= 3, "the polls from the canvass: " + poll);
+            helper.assertTrue(endorsed >= 1, "a respected folk endorsed the player");
             // The player votes too, at the board.
             String ballot = press(p, "campaign", "vote", args("who", me.toString()));
             Kit.log("mp01 ballot: " + ballot);

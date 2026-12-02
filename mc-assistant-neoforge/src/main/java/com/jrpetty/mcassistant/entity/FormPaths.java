@@ -214,7 +214,7 @@ public final class FormPaths {
             default -> "appointed";
         };
         CivicPosts.grant(level, id, step, me, name, true, how);
-        return voice.displayNameCap() + ": \"" + said + "\" You hold the " + step.words + " in " + Villages.name(id) + "." + count;
+        return voice.displayNameCap() + ": \"" + said + "\" You are " + Villages.name(id) + "'s new " + step.title.toLowerCase(java.util.Locale.ROOT) + "." + count;
     }
 
     /** May this player stand for the leader of a council, a guild or a commune? Null if it may, else why not (Government.standBarred). */
