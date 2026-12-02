@@ -135,7 +135,7 @@ public final class Voyages {
             int n = Math.min(64, have / 4);
             // [harbour] Her trade: bought here at this port's price, sold there at that one's; only what fetches more there.
             int cost = Math.max(1, Market.bidLot(level, from, new ItemStack(it), n)), value = Math.max(1, Market.bidLot(level, to, new ItemStack(it), n));
-            if (value <= cost) continue;
+            if (value < cost || value == cost && Market.stock(level, to, st -> st.is(it)) >= 64) continue;   // dearer there, or there short of it
             if (!purseIs(s, from) && purseCoins(level, s) < cost) continue;
             // A lot on her manifest: it stays in the stores till a docker takes it down to her (Docks), and is paid for then.
             Ships.Lot l = new Ships.Lot();

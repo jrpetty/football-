@@ -177,7 +177,11 @@ public final class Shipyard {
     }
 
     /** Pay for a piece: out of the stores, else out of her price. */
+    /** Tests and the stage only: pieces set up without being paid for (never in play). */
+    public static volatile boolean scaffold;
+
     static boolean pay(ServerLevel level, Villages.Village v, Ships.Ship s, BlockState b) {
+        if (scaffold || fastForStage > 0) return true;
         Predicate<ItemStack> what;
         Block k = b.getBlock();
         String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(k).getPath();
@@ -289,8 +293,12 @@ public final class Shipyard {
     /** Tests: her whole build now (every piece, the stores or her price paying), up to the launch. */
     public static void buildNowForTests(ServerLevel level, Ships.Ship s) {
         Villages.Village v = Villages.get(s.home);
-        Ledger.note(s.home, FUND + s.id, "100000");
-        for (int i = 0; i < 400 && s.state == Ships.State.YARD; i++) work(level, v, s, 100);
+        scaffold = true;
+        try {
+            for (int i = 0; i < 400 && s.state == Ships.State.YARD; i++) work(level, v, s, 100);
+        } finally {
+            scaffold = false;
+        }
     }
 
     /** Tests: so many pieces now. */

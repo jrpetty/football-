@@ -776,7 +776,11 @@ public final class Port {
     }
 
     /** Pay for a piece: out of the stores, else out of the fund (a coin a piece). */
+    /** Tests and the stage only: the scaffold set up at once, its pieces not paid for (never in play). */
+    private static boolean scaffold;
+
     static boolean pay(ServerLevel level, Villages.Village v, Piece p, int n) {
+        if (scaffold) return true;
         Predicate<ItemStack> what = switch (p.cost()) {
             case STONE -> st -> st.is(Items.STONE_BRICKS) || st.is(Items.COBBLESTONE) || st.is(Items.STONE);
             case PLANK -> st -> st.is(ItemTags.PLANKS);
@@ -938,6 +942,7 @@ public final class Port {
         if (plan.isEmpty()) return 0;
         int laid = 0;
         boolean waiting = false, left = false;
+        String short_ = "";
         for (Piece p : plan) {
             if (!level.hasChunk(p.pos().getX() >> 4, p.pos().getZ() >> 4)) return laid;
             if (!missing(level, p)) continue;
@@ -947,6 +952,7 @@ public final class Port {
             if (!TownJobs.atWork(level, v, WORKS, p.pos(), "building the harbour's " + b.label, AssistantEntity.StationTask.FISH)) return laid;
             if (!lay(level, v, p)) {
                 waiting = true;
+                short_ = p.cost().name().toLowerCase(java.util.Locale.ROOT);
                 break;
             }
             laid++;
@@ -954,7 +960,7 @@ public final class Port {
         if (!left || !waiting && laid < budget && !anyLeft(level, plan)) {
             open(level, v, b);
         } else if (waiting) {
-            Ledger.note(id, DONE, "waiting on the stores");
+            Ledger.note(id, DONE, "waiting on the stores for " + short_);
         } else {
             Ledger.note(id, DONE, "");
         }
@@ -1002,12 +1008,15 @@ public final class Port {
     public static void buildNowForTests(ServerLevel level, Villages.Village v, Tier t) {
         UUID id = v.id();
         Ledger.note(id, BUILDING, t.name());
-        for (Piece p : pieces(level, id, t)) {
-            if (!level.hasChunk(p.pos().getX() >> 4, p.pos().getZ() >> 4) || !missing(level, p) || !free(level, p)) continue;
-            Ledger.note(id, FUND, "100000");
-            lay(level, v, p);
+        scaffold = true;
+        try {
+            for (Piece p : pieces(level, id, t)) {
+                if (!level.hasChunk(p.pos().getX() >> 4, p.pos().getZ() >> 4) || !missing(level, p) || !free(level, p)) continue;
+                lay(level, v, p);
+            }
+        } finally {
+            scaffold = false;
         }
-        Ledger.note(id, FUND, "0");
         open(level, v, t);
     }
 

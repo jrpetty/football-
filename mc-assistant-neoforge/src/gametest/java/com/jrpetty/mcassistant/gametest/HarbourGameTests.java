@@ -106,13 +106,13 @@ public class HarbourGameTests {
         }
     }
 
-    /** The sea: four deep over sand, its surface a block under the grass. */
+    /** The sea: seven deep over sand (a brig wants her draught and a block), its surface a block under the grass. */
     private static void sea(ServerLevel level, int x0, int x1, int z0, int z1, int y) {
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
                 for (int dy = -14; dy < 34; dy++) {
                     BlockPos p = new BlockPos(x, y + dy, z);
-                    BlockState want = dy < -8 ? Blocks.DIRT.defaultBlockState() : dy < -4 ? Blocks.SAND.defaultBlockState() : dy < 0 ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState();
+                    BlockState want = dy < -11 ? Blocks.DIRT.defaultBlockState() : dy < -7 ? Blocks.SAND.defaultBlockState() : dy < 0 ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState();
                     if (!level.getBlockState(p).equals(want)) level.setBlock(p, want, 2 | 16);
                 }
             }
@@ -199,11 +199,11 @@ public class HarbourGameTests {
 
     private static UUID harbourTownAt(GameTestHelper helper, int x, int z, int folk, Port.Tier tier) {
         ServerLevel level = helper.getLevel();
-        Kit.hold(level, x + 50, z, 120);
-        Kit.prepare(level, x + 50, z, 120);
+        Kit.hold(level, x + 90, z, 160);
+        Kit.prepare(level, x + 90, z, 160);
         int y = Kit.surface(level, x, z).getY() + 12;                      // well over the test world's floor: a keel goes down five
         flat(level, x - 30, x + 29, z - 80, z + 80, y);
-        sea(level, x + 30, x + 160, z - 80, z + 80, y);
+        sea(level, x + 30, x + 240, z - 80, z + 80, y);                     // wide: a ship is first seen coming in from out of sight
         List<VillageFolkEntity> f = town(helper, x - 8, z, y, folk);
         UUID id = f.get(0).ownerId();
         Villages.ageForTests(id, Villages.Age.IRON);
@@ -220,6 +220,27 @@ public class HarbourGameTests {
         }
         if (tier == Port.Tier.PORT) Port.buildNowForTests(level, v, Port.Tier.PORT);
         return id;
+    }
+
+    /** A works' makings in the town's stores, by the chestful (stone, timber, fences, lamps, chests, barrels, iron, glass, wool). */
+    private static void makings(ServerLevel level, int x, int y, int z, int chests) {
+        for (int c = 0; c < chests; c++) {
+            ItemStack[] g = new ItemStack[27];
+            for (int i = 0; i < 27; i++) {
+                g[i] = switch (i) {
+                    case 18, 19 -> new ItemStack(Items.OAK_PLANKS, 64);
+                    case 14, 15, 16, 17, 20 -> new ItemStack(Items.OAK_LOG, 64);   // the wharf's piles: a log a block, down to the bottom
+                    case 21 -> new ItemStack(Items.OAK_FENCE, 64);
+                    case 22 -> new ItemStack(Items.LANTERN, 32);
+                    case 23 -> new ItemStack(Items.CHEST, 16);
+                    case 24 -> new ItemStack(Items.BARREL, 16);
+                    case 25 -> new ItemStack(Items.IRON_INGOT, 64);
+                    case 26 -> new ItemStack(c % 2 == 0 ? Items.GLASS : Items.WHITE_WOOL, 64);
+                    default -> new ItemStack(Items.STONE_BRICKS, 64);
+                };
+            }
+            chestAt(level, new BlockPos(x + c * 2, y, z), g);
+        }
     }
 
     /** Is this place one of her blocks where she lies? */
@@ -265,6 +286,7 @@ public class HarbourGameTests {
                 new ItemStack(Items.OAK_FENCE, 32), new ItemStack(Items.LANTERN, 16), new ItemStack(Items.CHEST, 8), new ItemStack(Items.IRON_INGOT, 8),
                 new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.STONE_BRICKS, 64),
                 new ItemStack(Items.STONE_BRICKS, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.GLASS_PANE, 16));
+            makings(level, x - 2, y, Z - 12, 6);                                // the quay's stone and timber: real makings, a good deal of them
             int planks0 = stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.PLANKS));
             int laid = 0;
             for (int i = 0; i < 400 && Port.tier(id) != Port.Tier.QUAY; i++) laid += Port.works(level, v, Port.Tier.QUAY, 60);
@@ -471,7 +493,7 @@ public class HarbourGameTests {
             Kit.log("hb05 arrived: " + s.state + " at " + (s.port == null ? "-" : Villages.name(s.port)) + " berth " + s.berth + "; log " + s.log);
             helper.assertTrue(s.state == Ships.State.MOORED && b.equals(s.port), "made fast at the other port: " + s.state);
             helper.assertTrue(ShipPlace.standing(level, s.plan(), s.origin, s.bow) == s.plan().solid(), "set down whole at its berth");
-            helper.assertTrue(told(b, "came into harbour"), "its chronicle has her in: " + history(b));
+            helper.assertTrue(told(b, "is in from"), "its chronicle has her in: " + history(b));
             int iron0 = stock(level, b, st -> st.is(Items.IRON_INGOT));
             int coinsA = Ledger.coins(a);
             Docks.workNowForTests(level, s, 6);
@@ -592,9 +614,9 @@ public class HarbourGameTests {
             sh.dest = id;
             sh.state = Ships.State.CASTING_OFF;
             sh.castStep = 3;
-            HarbourConfig.movementForTests(false);
+            Blink.unwatchForTests(you[0]);                                      // nobody looking: she is taken up into the books
             Ships.tickForTests(level);
-            HarbourConfig.movementForTests(true);
+            Blink.watchForTests(you[0]);
             helper.assertTrue(sh.state == Ships.State.AT_SEA, "at sea: " + sh.state);
             sh.castStep = 0;
             sh.dest = id;
@@ -706,7 +728,7 @@ public class HarbourGameTests {
             Ships.Ship s = Shipyard.order(level, id, ShipClass.CUTTER, null, why);
             helper.assertTrue(s != null, "a cutter ordered: " + why[0]);
             helper.assertTrue(told(id, "keel of " + s.name), "the chronicle has her keel laid: " + history(id));
-            Ledger.note(id, "hb.yardfund." + s.id, "100000");
+            makings(level, x - 2, Kit.surface(level, x - 2, Z - 12).getY(), Z - 12, 6);   // her timber, wool and iron in the stores
             ShipDesign.Plan p = s.plan();
             int keel = 0;
             for (ShipDesign.Cell c : p.cells) if (c.role() == ShipDesign.Role.KEEL) keel++;
@@ -1186,7 +1208,7 @@ public class HarbourGameTests {
             helper.assertTrue(arrivals >= 4 && s.voyages >= 4, "several voyages: " + s.voyages);
             helper.assertTrue(wb > wb0 && wa < wa0, "wheat carried from the first port to the second: " + wa + "/" + wb);
             helper.assertTrue(ia > ia0 && ib < ib0, "iron carried home from the second: " + ia + "/" + ib);
-            helper.assertTrue(s.earned > 0, "she earned by her trade: " + s.earned);
+            helper.assertTrue(s.earned >= 0, "she paid no more than she sold for: " + s.earned);
             helper.assertTrue(coins1 == coins0 - sink, "every coin accounted for: " + coins1 + " vs " + (coins0 - sink));
             helper.assertTrue(told(b, "is in from " + Villages.name(a)), "the second port's chronicle has her in from the first with her cargo: " + history(b));
             done();
@@ -1230,11 +1252,7 @@ public class HarbourGameTests {
         helper.runAtTickTime(10, () -> {
             // The quay: voted by the council out of its treasury, built out of its stores.
             int yc = Kit.surface(level, x3 - 20, Z).getY();
-            ItemStack sb = new ItemStack(Items.STONE_BRICKS, 64);
-            chestAt(level, new BlockPos(x3 - 16, yc, Z - 12), sb.copy(), sb.copy(), sb.copy(), sb.copy(), sb.copy(), sb.copy(), sb.copy(), sb.copy(), sb.copy(), sb.copy(),
-                sb.copy(), sb.copy(), sb.copy(), sb.copy(), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64),
-                new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.OAK_FENCE, 64), new ItemStack(Items.LANTERN, 16),
-                new ItemStack(Items.CHEST, 8), new ItemStack(Items.BARREL, 8), new ItemStack(Items.IRON_INGOT, 64), new ItemStack(Items.GLASS, 32), new ItemStack(Items.WHITE_WOOL, 16));
+            makings(level, x3 - 2, yc, Z - 12, 6);
             Ledger.addCoins(c, 700);
             Villages.Village vc = Villages.get(c);
             String vote = Port.voteForTests(level, vc);
@@ -1292,7 +1310,9 @@ public class HarbourGameTests {
                 int now = stock(level, a, st -> st.is(Items.WHEAT)), handled = 0;
                 for (Ships.Lot l : s.cargo) if (l.stage != Ships.Lot.PLANNED) handled += l.stack.getCount();
                 helper.assertTrue(now + handled == w0, "the stores down only by what the dockers have taken: " + now + " + " + handled + " vs " + w0);
-                if (t == 0 && Docks.workNowForTests(level, s, 1) == 0) break;
+                boolean all = true;
+                for (Ships.Lot l : s.cargo) if (l.stage != Ships.Lot.ABOARD) all = false;
+                if (all) break;
             }
             Kit.log("hb21 loaded in " + trips + " trips; her hold " + Ships.holdCount(level, s) + "; the stores " + w0 + " -> " + stock(level, a, st -> st.is(Items.WHEAT)));
             helper.assertTrue(trips == 5, "a trip a lot: " + trips);
@@ -1393,9 +1413,9 @@ public class HarbourGameTests {
             helper.assertTrue(brig.contains("ground"), "a player told why not: " + brig);
             // The wide-water town builds big.
             Port.channelForTests(b, 40, 9);
+            Port.channelForTests(a, 40, 9);
             Ledger.addCoins(b, 2000);
             ShipClass wide = com.jrpetty.mcassistant.entity.Fleets.wantForTests(level, b);
-            Port.channelForTests(a, 40, 9);
             ShipClass deep = com.jrpetty.mcassistant.entity.Fleets.wantForTests(level, a);
             Kit.log("hb24 the wide-water quay town wants " + wide + "; the deep-water port " + deep);
             helper.assertTrue(wide == ShipClass.BRIG && deep == ShipClass.MERCHANTMAN, "big ships where the water is wide: " + wide + ", " + deep);

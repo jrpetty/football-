@@ -110,9 +110,9 @@ public final class HarbourStage {
                 for (Ships.Ship s : Ships.of(level, id)) {
                     if (s.state != Ships.State.YARD) continue;
                     HarbourConfig.movementForTests(true);
-                    Ledger.note(id, Shipyard.FUND + s.id, "100000");
                     int all = Shipyard.stepsForTests(s);
-                    Shipyard.work(level, Villages.get(id), s, all);
+                    Shipyard.scaffold = true;
+                    try { Shipyard.work(level, Villages.get(id), s, all); } finally { Shipyard.scaffold = false; }
                     return "launched " + s.name + ": " + s.state;
                 }
                 return "nothing on the slip";
@@ -134,7 +134,6 @@ public final class HarbourStage {
                 String[] why = new String[1];
                 Ships.Ship s = Shipyard.order(level, id, ShipClass.BRIG, null, why);
                 if (s == null) return "no: " + why[0];
-                Ledger.note(id, Shipyard.FUND + s.id, "100000");
                 return "keel laid: " + s.name;
             }
             case "load" -> {
