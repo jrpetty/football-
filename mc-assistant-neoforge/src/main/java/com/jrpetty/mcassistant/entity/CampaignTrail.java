@@ -522,7 +522,7 @@ public final class CampaignTrail implements PlayerLife.Page {
             }
         }
         Ledger.note(id, seenKey, voteDay + "|" + String.join(",", already));
-        return "Poster up: " + (mine + 1) + " of " + POSTERS + ". " + (swayed > 0 ? swayed + (swayed == 1 ? " folk has" : " folk have") + " seen it already." : "Nobody about to see it yet.");
+        return "Poster up: " + (mine + 1) + " of " + POSTERS + ". " + (swayed > 0 ? swayed + (swayed == 1 ? " folk has" : " folk have") + " seen it already." : "Nobody new about to see it yet.");
     }
 
     // ------------------------------------------------------------------ the page

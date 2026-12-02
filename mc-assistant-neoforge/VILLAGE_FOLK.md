@@ -7512,8 +7512,7 @@ now you can stand too.
 * **Promises.** Make up to three, out of what the town wants just now: *build the schoolhouse within 10 days* (its
   next buildings), *lower the tithe*, *better wages*, *more guards* (once it keeps a watch), *peace with Kingsgate*
   (a neighbour it is at odds or at war with), *feed everyone*, *a festival every season*, *a bed for everyone* (while
-  somebody sleeps on the ground). Say *I promise to lower the tithe*, or press a promise on the hustings page
-  (`/village civic`). What you promise is what you stand for: a Merchant hears *a lower tithe*, a Guardian *more
+  somebody sleeps on the ground). Say *I promise to lower the tithe*, or press a promise on the Campaign page. What you promise is what you stand for: a Merchant hears *a lower tithe*, a Guardian *more
   guards*, a Visionary *the schoolhouse*. The board, the gossip and the evening count say your pledge as they say a
   folk candidate's.
 * **The campaign.**
@@ -7534,8 +7533,8 @@ now you can stand too.
 * **If you win**, you are the town's leader in name: the title over your name, the board and the gazette say so,
   and the *By the Folk's Vote* advancement is yours. The town's folk still run its days, and the one the town thinks
   most of after you is your **steward**: it speaks for you at the gatherings when you are not there, and runs the
-  orders when you leave them to it. You set the town's direction from **the Leader's page** (`/village leader`, or
-  *Leader's page* on the talk screen):
+  orders when you leave them to it. You set the town's direction from **the Mayor's desk** (the Seal of Office you are handed at the oath, the Town
+  Hall's Office tab, or *Mayor's desk* on the talk screen):
   * **the plan**: food first, growth (timber in the Wood Age, then the mines), defence, trade, steady, or left to the
     steward. In a famine the steward calls the town to the fields whatever the plan;
   * **the next building**, out of what the town would build anyway;
@@ -7543,7 +7542,7 @@ now you can stand too.
     the hundred. The folk feel both in their purses, Merchants most of all;
   * **envoys**: when one comes you are told, with *[Yes]* and *[No]* to click; your answer is the town's at the
     board (an offer of trade, or the business of war, is the council's to bargain);
-  * **a referendum**: `/village leader referendum should we build a tavern`. Until the town-wide votes on great works
+  * **a referendum**: a question put from the desk (*should we build a tavern?*). Until the town-wide votes on great works
     are in, it is a show of hands at the board, each folk by what it cares for, its liking for you and your approval;
     carried, a building it names goes up next.
 * **Held to your word.** Every promise has its deadline, and every morning the town looks at it. Kept, your
@@ -7557,16 +7556,118 @@ now you can stand too.
   council** (it does if it likes you, or you took a quarter of the vote): your proposals for what to build next count
   a councillor's vote as well as a citizen's, until the next election.
 
-Commands: `/village leader` (and `plan`, `build`, `tithe`, `wages`, `envoy yes|no`, `referendum`), `/village civic`
-(and `stand`, `promise`, `speech`, `withdraw`). For operators: `/village civic now` calls an election in the nearest
-town for tomorrow, `/village civic count` counts it, and `/village civic judge` has the town judge its leader's
-promises now.
+Nothing here needs a command: every step is a talk-menu line, a page's button (the Town Hall, the Campaign page, the
+Council chamber, the Mayor's desk) or an item. For operators only, the old staging commands remain (`/village civic now`,
+`count`, `judge`, `stage`), and `/village mayorstage <scene> <player>` fast-forwards a player's way up for the camera.
 
 The game test `PlayerCivicGameTests.pc01` checks that a citizen the town likes stands while the election is called,
 promises a lower tithe and the town's next building, canvasses and makes a speech, and wins the count over the folk
 who stood; that in office it sets the tithe (the town then pays half what it did) and the plan; and that the next
 morning the tithe promise is kept and approval rises, and past the building's deadline, nothing built, it is broken
 and approval falls.
+
+## From newcomer to mayor [mayor]
+
+A player's way to the top of a town, step by step, every step on a screen, in talk or in the hand.
+
+| Step | How | Where |
+|---|---|---|
+| Arrive | The arrival card; sign the town's book at the hall's desk | Town Hall → Join |
+| A citizen | A friend of the town (warmth 12), nothing owed, 20 coins (or a house the town built) | Town Hall → Citizen, or "May I live here?" |
+| Influence | Earned (below); the page shows where it comes from and what to do next | Town Hall → Duties → Influence; "What's my influence here?" |
+| The council | Thirty influence: stand at an election (a third of the voters approving wins a seat); or a seat offered after losing a race well; or co-opted by a player mayor | Campaign page; Council chamber; "I'd like to stand for the council" |
+| Stand for mayor | A citizen, a friend, forty-five influence, nothing owed, at the board or hall | Campaign page → Stand; or say it at the board |
+| Campaign | Up to three promises; canvass; a speech and a debate at the board; endorsements; posters | Campaign page; "Will you endorse me?"; "Let's hold a debate"; the Campaign Poster |
+| Vote and count | Your ballot at the box, the board or the Campaign page; the count at dusk, live over the box | Campaign page → Vote; the Town Hall's ballot |
+| Installed | The oath at the board: the steward swears you in, the bell, a salute, the Seal of Office, the title over your name | Mayor's desk → Take the oath; "Swear me in" |
+| Govern | The Mayor's desk | the Seal of Office; Town Hall → Office; "Open the mayor's desk" |
+| Held to account | Approval, promises, scandals, recall, the council's confidence, re-election, a term limit, stepping down | the desk; the board; the gazette |
+
+### Influence (entity/Influence)
+
+What you count for in one town, worked out from the town's own opinion of you (Standing, TownOpinion) and what you have
+done there, each part capped so no one thing buys a town:
+
+| Source | Points | Cap |
+|---|---|---|
+| Good name | half the town's standing score | ±40 |
+| Belonging | on the book 2, a citizen 8, a point every three days on the book | 14 |
+| Work | 2 a day worked at a job here (once a day), 5 a business owned, 1 a hand employed | 22 |
+| Taxes | a third of what you have paid in taxes, and 2 for paying at all | 10 |
+| Giving | a point for every two coins to the public works or the town's works; goods brought for its wanted orders and quests | 18 |
+| Deeds | what the folk saw (a raid fought off, monsters put down near the houses, a folk rescued, the watch's oath); 3 a bounty | 20 |
+| Friends and backing | 2 for each folk who counts you a close friend (12 at most); 4 an endorsement (12 at most) | 20 |
+| Offices | councillor 10; a post (chief constable, treasurer, elder, guild seat, delegate, reeve, warden, committee, officer) 8 to 10; the leader 15; a former leader 4; a knight 8; a master's title 4; the jury roll 2; the militia 2 | 20 |
+| Property | 5 a house, 3 a property on the register, 4 the house the town built you | 12 |
+| Family | married into a town family 10, 2 a child | 14 |
+| Your word | 4 a promise kept in office, 6 off one broken | -20 to 12 |
+| Crimes | 6 an offence on the town's books, 10 a conviction in its court | -30 |
+| Debts | a point for every two coins owed (fines, taxes, the debts ledger) | -15 |
+| Scandal | a bribe found out (15 while it lasts); an arrest in office, a conviction, a fine in office (forgotten at a point a day) | -25 |
+| Absence | two days' grace, then a point a day; and work, giving and deeds fade by a tenth a day | -15 |
+
+What it opens: 20, a post a player mayor can give you, and your word heard; 30, your endorsement of another player
+counts, and the council (or asking for a seat where the council is not stood for); 45, standing for the town's leader;
+50, next in line where nobody votes. The thresholds for the council and the leader are in the world's
+`mc_assistant-mayor-server.toml`, with the term limit (0, none, by default). The page has a "Give to the town's works"
+button (5, 10 or 20 coins: the public works fund while it is open, the treasury otherwise).
+
+### The campaign (entity/CampaignTrail)
+
+* **The polls** are your own: every folk you canvassed or who heard you at the board, reckoned as it would vote today,
+  shown with the margin so few deserve (under three asked, it will not guess).
+* **Endorsements.** A folk the town listens to (on the council, a club's leader, a master of its trade, the elder) who
+  likes you (35) and cares for what you stand for puts its name to you; the folk who like it lean your way. A player of
+  thirty influence not in the race may endorse a player candidate; a rival may not.
+* **A debate at the board**, once a day in a campaign: three questions on what the town needs most, the steward asking;
+  you pick one of three answers (each stands for something the folk care for), a folk candidate answers by its platform,
+  and the folk within earshot cheer, groan and lean. Two players both answer before the next question (or "Next
+  question" moves on), and at the end the steward says who had the better of it.
+* **The Campaign Poster** (three paper, an ink sac, an oak sign and a red dye make three): set down in town by one
+  standing, a sign in your colour with your name, office and promise, a banner beside it; the folk near it lean a little.
+  Six to a candidate; they come down after the count with the rest.
+* **No spamming.** A candidate who withdraws cannot stand again for two days; a council race the same.
+
+### The council (entity/CouncilChamber)
+
+A councillor's vote counts on what goes up next of the extras, on the taxes at the weekly sitting, on a law it tables (put
+to the council there and then: a democracy's members vote on the party line, the mover's vote is aye, a player mayor's
+counts twice), and on a motion of no confidence in the leader (carried, the leader is out and the town chooses again in
+two days). A council that has lost faith in a player mayor (approval under 35 three mornings running) moves it itself.
+The council's term ends at each count; stand again. The loser of a mayor's race who took a quarter of the vote is offered
+a seat, by a player winner as by a folk one.
+
+### The Mayor's desk (entity/MayorDesk)
+
+Six tabs: the office (approval, the oath, the steward, the promises, the term, stepping down), the town (the plan, the
+next building, the tithe and the wages), the laws (decreed, or put to a democracy's council), the people (the steward,
+the chief constable, the treasurer, one co-opted councillor; a folk or a player of twenty influence), the purse (a festival
+tonight for fifteen coins, which keeps a festival promise; a holiday tomorrow, kept as a day of rest; a bonus for the
+watch; coin to the public works) and abroad (envoys, a question to the town). Every choice moves approval and the folk say
+so, dryly: a tithe raised or wages cut costs it, a holiday with the larder low costs more, a liked appointment wins a
+little, a law most of the town does not want costs it. A mayor arrested is a scandal (approval -15); convicted, out of
+office and every post. Away three days, the steward acts and approval slips a point a day more; five, the steward takes
+the plan. The world may set a term limit: a mayor at it is not put on the list again.
+
+### Towns that do not elect a mayor (entity/FormPaths)
+
+| Form | The first step (asked on the influence page or in the Council chamber) | The top |
+|---|---|---|
+| Council of elders | A seat among the elders (30 influence, an honoured guest): the eldest five vote | only an elder stands for speaker |
+| Guild republic | A guild seat (30, and a business, a master's title or 100 coins about you): the masters vote | only a guild master stands for guildmaster |
+| Commune | The quarter's delegate (30): a show of hands | only a delegate stands for steward |
+| Lordship | The lord's reeve (45): the lord takes you on if it likes you | a lord with no heir and no partner names its reeve (50), who founds a house; or marry into the house; or the town votes the lord out |
+| Chaplain's rule | The chapel's warden (30): the chaplain names you | at a chaplain's death the warden of 50 is chosen |
+| Planned state | A committee seat (30, ten of work): the chair appoints | at the next congress a member of 50 is made chair |
+| Military rule | A commission (30, six of deeds, in the militia): the general | the senior officer of 50 takes command |
+
+The game tests `MayorPathGameTests` (mp01 to mp09) check the whole way end to end (a newcomer refused, made a citizen,
+working and giving, elected to the council, standing with promises, canvassing, speaking, debating, endorsed, voting,
+winning, sworn in with the seal and the title, setting the tithe and appointing a chief constable from the desk, a promise
+kept, a recall survived, re-elected); the sources and the fading; the thresholds, the withdraw-and-stand rule and the term
+limit; the elders', the guild's and the commune's seats; the reeve, the warden, the committee and the officer taking an
+empty seat; two players in one race; every step with commands banned; a mayor away, convicted, stepping down; and the
+poster.
 
 ## Apprenticeship
 

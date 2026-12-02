@@ -18,7 +18,8 @@ import java.util.UUID;
  * [player-civic] A player who leads: elected (Hustings), the town's leader in name.
  *
  * <p><b>The powers.</b> The town's own folk still run its days (its leader's nature is the steward's: Leader), but
- * the player sets its direction, from the Leader's page (/village leader) or by command:
+ * the player sets its direction, from the Mayor's desk (MayorDesk: the Seal of Office, the Town Hall's Office tab, the talk
+ * menu) or the Leader's page:
  * <ul>
  * <li>the plan: food first, growth (timber in the Wood Age, the mines after), defence, trade, steady, or left to
  *     the steward (Orders: the order stands as the leader gave it, renewed every three days);</li>
