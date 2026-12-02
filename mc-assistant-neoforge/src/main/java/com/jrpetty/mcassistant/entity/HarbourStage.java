@@ -139,17 +139,18 @@ public final class HarbourStage {
                 // [harbour] Her cargo for the sister port: into the town's stores first, then on her manifest for the dockers to carry aboard.
                 Ships.Ship s = brig != null && brig.state == Ships.State.MOORED ? brig : big;
                 if (s == null) return "no ship moored";
-                UUID to = null;
-                for (UUID q : Voyages.partners(level, id)) { to = q; break; }
+                UUID at = s.port == null ? id : s.port, to = null;
+                if (!at.equals(id)) to = id;                                    // lying at the sister port: home with a load of its goods
+                else for (UUID q : Voyages.partners(level, id)) { to = q; break; }
                 if (to == null) return "no sister port";
                 s.cargo.clear();
                 Item[] goods = { Items.WHEAT, Items.OAK_LOG, Items.WHITE_WOOL, Items.IRON_INGOT, Items.WHEAT, Items.COBBLESTONE };
                 for (Item it : goods) {
                     ItemStack st = new ItemStack(it, it == Items.IRON_INGOT ? 32 : 64);
-                    Market.intoStores(level, id, Mint.make(Mint.Reason.OPERATOR, st.copy()));   // the stage's own goods, said so
+                    Market.intoStores(level, at, Mint.make(Mint.Reason.OPERATOR, st.copy()));   // the stage's own goods, said so
                     Docks.lotForTests(s, st, to, 12);
                 }
-                for (Ships.Lot l : s.cargo) l.from = id;
+                for (Ships.Lot l : s.cargo) l.from = at;
                 s.dest = to;
                 s.departAt = level.getGameTime() + 10_000_000L;
                 Ships.dirty();
