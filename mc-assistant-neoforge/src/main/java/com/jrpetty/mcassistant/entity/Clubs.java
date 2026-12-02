@@ -662,8 +662,32 @@ public final class Clubs {
         return m;
     }
 
-    /** The green marked for the day: a goal of two posts at each end and a flag at each corner (taken up after). */
+    /** [organic] One of these lent out of the town's stores for the match (given back as the green is cleared): its block, or null. */
+    @Nullable
+    private static net.minecraft.world.level.block.Block lend(ServerLevel level, @Nullable Villages.Village v, net.minecraft.world.item.Item... options) {
+        if (v == null) return null;
+        for (net.minecraft.world.item.Item it : options) {
+            if (TownWork.take(level, v, s -> s.is(it) && s.isComponentsPatchEmpty(), 1)) return net.minecraft.world.level.block.Block.byItem(it);
+        }
+        return null;
+    }
+
+    private static final net.minecraft.world.item.Item[] POSTS = { net.minecraft.world.item.Items.BIRCH_FENCE, net.minecraft.world.item.Items.OAK_FENCE,
+        net.minecraft.world.item.Items.SPRUCE_FENCE, net.minecraft.world.item.Items.DARK_OAK_FENCE };
+
+    /** A mark of the green's, taken up, [organic] back into the stores it was lent out of. */
+    private static boolean takeUpMark(ServerLevel level, @Nullable Villages.Village v, BlockPos p) {
+        BlockState st = level.getBlockState(p);
+        if (!(st.is(net.minecraft.tags.BlockTags.WOODEN_FENCES) || st.is(net.minecraft.tags.BlockTags.WOOL) || st.is(net.minecraft.tags.BlockTags.WOOL_CARPETS))) return false;
+        level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+        if (v != null) TownWork.give(level, v, new ItemStack(st.getBlock().asItem()));
+        return true;
+    }
+
+    /** The green marked for the day: a goal of two posts at each end and a flag at each corner (taken up after). [organic] Of the
+     *  stores' own fences, cloth and carpet, lent for the day; what the stores have not got, the green goes without. */
     static void mark(ServerLevel level, UUID village, Match m) {
+        Villages.Village town = Villages.get(village);
         Field f = m.field;
         List<BlockPos> goals = new ArrayList<>();
         for (int end = -1; end <= 1; end += 2) {
@@ -673,35 +697,46 @@ public final class Clubs {
         for (BlockPos g : goals) {
             BlockPos at = new BlockPos(g.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getX(), g.getZ()), g.getZ());
             if (!level.getBlockState(at).canBeReplaced() || !level.getBlockState(at.above()).canBeReplaced()) continue;
-            level.setBlock(at, Blocks.BIRCH_FENCE.defaultBlockState(), 2);
-            level.setBlock(at.above(), Blocks.BIRCH_FENCE.defaultBlockState(), 2);
+            net.minecraft.world.level.block.Block lo = lend(level, town, POSTS);
+            if (lo == null) continue;
+            net.minecraft.world.level.block.Block hi = lend(level, town, POSTS);
+            level.setBlock(at, lo.defaultBlockState(), 2);
             m.marks.add(at);
-            m.marks.add(at.above());
+            if (hi != null) {
+                level.setBlock(at.above(), hi.defaultBlockState(), 2);
+                m.marks.add(at.above());
+            }
         }
         for (int u = -1; u <= 1; u += 2) {
             for (int w = -1; w <= 1; w += 2) {
                 BlockPos g = f.at(u * (HALF_WIDE + 1), w * (HALF_LONG + 1));
                 BlockPos at = new BlockPos(g.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getX(), g.getZ()), g.getZ());
                 if (!level.getBlockState(at).canBeReplaced() || !level.getBlockState(at.above()).canBeReplaced()) continue;
-                level.setBlock(at, Blocks.BIRCH_FENCE.defaultBlockState(), 2);
-                level.setBlock(at.above(), Blocks.RED_WOOL.defaultBlockState(), 2);
+                net.minecraft.world.level.block.Block pole = lend(level, town, POSTS);
+                if (pole == null) continue;
+                net.minecraft.world.level.block.Block flag = lend(level, town, net.minecraft.world.item.Items.RED_WOOL, net.minecraft.world.item.Items.WHITE_WOOL);
+                level.setBlock(at, pole.defaultBlockState(), 2);
                 m.marks.add(at);
-                m.marks.add(at.above());
+                if (flag != null) {
+                    level.setBlock(at.above(), flag.defaultBlockState(), 2);
+                    m.marks.add(at.above());
+                }
             }
         }
         // The halfway line and the touchlines, chalked in white carpet on the grass.
         for (int w = -HALF_LONG; w <= HALF_LONG; w += 1) {
-            for (int u : new int[]{ -HALF_WIDE - 1, HALF_WIDE + 1 }) chalk(level, m, f.at(u, w));
+            for (int u : new int[]{ -HALF_WIDE - 1, HALF_WIDE + 1 }) chalk(level, town, m, f.at(u, w));
         }
-        for (int u = -HALF_WIDE; u <= HALF_WIDE; u++) chalk(level, m, f.at(u, 0));
+        for (int u = -HALF_WIDE; u <= HALF_WIDE; u++) chalk(level, town, m, f.at(u, 0));
         StringBuilder sb = new StringBuilder();
         for (BlockPos p : m.marks) sb.append(sb.length() == 0 ? "" : ";").append(p.asLong());
         Ledger.note(village, "life.green", sb.toString());
     }
 
-    static void chalk(ServerLevel level, Match m, BlockPos g) {
+    static void chalk(ServerLevel level, @Nullable Villages.Village town, Match m, BlockPos g) {
         BlockPos at = new BlockPos(g.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getX(), g.getZ()), g.getZ());
         if (!level.getBlockState(at).isAir() || !level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP)) return;
+        if (lend(level, town, net.minecraft.world.item.Items.WHITE_CARPET) == null) return;   // [organic] the stores' carpet, or no line
         level.setBlock(at, Blocks.WHITE_CARPET.defaultBlockState(), 2);
         m.marks.add(at);
     }
@@ -716,10 +751,7 @@ public final class Clubs {
         }
         MATCHES.remove(v.id());
         clearMarks(level, v.id(), null);
-        for (BlockPos p : m.marks) {
-            BlockState st = level.getBlockState(p);
-            if (st.is(Blocks.BIRCH_FENCE) || st.is(Blocks.RED_WOOL) || st.is(Blocks.WHITE_CARPET)) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
-        }
+        for (BlockPos p : m.marks) takeUpMark(level, v, p);
         if (level.getEntity(m.ball) instanceof FootballEntity b) {
             if (m.fromStores) Crafts.store(level, v, b.getItem());
             b.discard();
@@ -746,8 +778,7 @@ public final class Clubs {
                 try {
                     BlockPos p = BlockPos.of(Long.parseLong(s));
                     if (!level.isLoaded(p)) continue;
-                    BlockState st = level.getBlockState(p);
-                    if (st.is(Blocks.BIRCH_FENCE) || st.is(Blocks.RED_WOOL) || st.is(Blocks.WHITE_CARPET)) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+                    takeUpMark(level, Villages.get(village), p);
                 } catch (RuntimeException ignored) { }
             }
         }

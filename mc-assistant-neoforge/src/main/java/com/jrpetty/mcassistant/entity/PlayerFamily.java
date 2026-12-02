@@ -439,6 +439,11 @@ public final class PlayerFamily {
                 f.walkTo(foot, 0.9D);
                 return;                                                // walking over to put it up: next look, it is done
             }
+            // [organic] The crib a bed out of its own pack or the town's stores, never out of nothing: none, it waits.
+            Villages.Village town = Villages.get(village);
+            boolean had = f.removeMatching(st -> st.is(net.minecraft.world.item.Items.WHITE_BED), 1) == 1
+                || town != null && TownWork.takeFromTown(level, village, st -> st.is(net.minecraft.world.item.Items.WHITE_BED), 1);
+            if (!had) return;
             BlockState bed = Blocks.WHITE_BED.defaultBlockState().setValue(BedBlock.FACING, d);
             level.setBlock(foot, bed.setValue(BedBlock.PART, BedPart.FOOT), 3);
             level.setBlock(head, bed.setValue(BedBlock.PART, BedPart.HEAD), 3);

@@ -289,6 +289,16 @@ public final class TownWork {
         stack.setCount(left.getCount());
     }
 
+    /** [organic] One of this thing for the town's works: out of its stores, else made at the bench of the stores' makings
+     *  (Bench), then taken. False (nothing taken, nothing laid) if neither. */
+    public static boolean makeOrTake(ServerLevel level, Villages.Village v, net.minecraft.world.item.Item item) {
+        if (take(level, v, s -> s.is(item) && s.isComponentsPatchEmpty(), 1)) return true;
+        Bench.Hand hand = Bench.handOf(level, v, null, "workshop");
+        Bench.Plan plan = Bench.plan(level, v, item, 1, hand);
+        if (!plan.ok() || Bench.make(level, v, plan, null, hand).isEmpty()) return false;
+        return take(level, v, s -> s.is(item) && s.isComponentsPatchEmpty(), 1);
+    }
+
     /** [organic] The same, for code outside this package (a builder's goal): so many of a thing out of the town's stores,
      *  all or nothing. */
     public static boolean takeFromTown(ServerLevel level, UUID village, Predicate<ItemStack> what, int n) {

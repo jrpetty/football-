@@ -411,3 +411,6 @@ RETURN|com/jrpetty/mcassistant/entity/Windmill.java|ItemStack left = store(level
 RETURN|com/jrpetty/mcassistant/item/BrewersStoutItem.java|if (who instanceof Player p && !p.getInventory().add(new ItemStack(Items.GLASS_BOTTLE))) {
 RETURN|com/jrpetty/mcassistant/item/DishItem.java|if (who instanceof Player p && !p.getInventory().add(new ItemStack(Items.BOWL))) p.drop(new ItemStack(Items.BOWL), false);
 TEST|com/jrpetty/mcassistant/entity/goal/DiagnosticsGoal.java|ItemStack leftover = a.insertItem(new ItemStack(Items.COBBLESTONE, 1));
+RETURN|com/jrpetty/mcassistant/entity/Clubs.java|if (v != null) TownWork.give(level, v, new ItemStack(st.getBlock().asItem()));
+RETURN|com/jrpetty/mcassistant/entity/Fairground.java|if (!TownWork.take(level, v, s -> s.is(Items.LANTERN), 1)) { TownWork.give(level, v, new ItemStack(Items.SPRUCE_FENCE, 2)); break; }
+RETURN|com/jrpetty/mcassistant/entity/Fairground.java|if (town != null) TownWork.give(level, town, new ItemStack(st.getBlock().asItem())); // [organic] back to the stores

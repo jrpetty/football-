@@ -368,6 +368,8 @@ public final class TownDigs {
                 if ((st.is(BlockTags.WOODEN_FENCES) || st.is(BlockTags.ALL_SIGNS) || st.is(Blocks.LANTERN) || portalTimber(level, c, st))
                         && TownBlocks.mayPlace(level, v, c, TownBlocks.Why.TERRAFORM)) {
                     level.setBlock(c, Blocks.AIR.defaultBlockState(), 3);
+                    net.minecraft.world.item.Item back = st.getBlock().asItem();     // [organic] taken up, into the stores
+                    if (back != net.minecraft.world.item.Items.AIR) TownWork.give(level, v, new net.minecraft.world.item.ItemStack(back));
                 }
             }
         }
@@ -386,8 +388,10 @@ public final class TownDigs {
                 if (!fillable(st)) continue;
                 if (!TownBlocks.mayPlace(level, v, c, TownBlocks.Why.TERRAFORM)) continue;
                 if (laid >= most) return new int[]{ laid, 0 };
+                if (!TownWork.take(level, v, GroundCrew.FILL_STUFF, 1)) return new int[]{ laid, 0 };   // [organic] earth or rubble out of the stores
                 boolean top = y == ground - 1;
                 level.setBlock(c, (top ? Blocks.GRASS_BLOCK : y >= ground - 4 ? Blocks.DIRT : Blocks.COBBLESTONE).defaultBlockState(), 3);
+                Mint.placed("TownDigs fill", true);
                 laid++;
             }
             // The step's head room over the ground (a step cut into a knoll above the head): opened back up is not

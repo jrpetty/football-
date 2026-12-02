@@ -372,6 +372,8 @@ public final class Roadside {
         BlockState st = level.getBlockState(at);
         if (!(st.getBlock() instanceof WallSignBlock)) {
             if (!st.isAir() || !level.getBlockState(at.relative(h.back)).isSolid()) return;
+            Villages.Village town = Villages.get(h.owner);                       // [organic] a sign the owning town makes
+            if (town == null || !Crafts.sign(level, town)) return;
             level.setBlock(at, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, h.back.getOpposite()), Block.UPDATE_ALL);
         }
         if (level.getBlockEntity(at) instanceof SignBlockEntity sign) {
