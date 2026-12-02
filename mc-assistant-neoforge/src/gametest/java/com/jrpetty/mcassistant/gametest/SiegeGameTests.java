@@ -347,7 +347,8 @@ public class SiegeGameTests {
 
     /**
      * A player with siege stones in its pack works a mangonel through the aim screen's own asks (SiegeEngines.asked): aims
-     * it at a spot, loads a stone out of the pack, winds it (alone: slowly), and fires; the stone comes down near the spot.
+     * it at a spot, does its drill step by step (the skein twisted alone, slowly; latched; the cup loaded out of the pack),
+     * and fires; the stone comes down near the spot.
      */
     @GameTest(template = EMPTY, timeoutTicks = 900, batch = "sg06_player_fires_end_to_end")
     public static void sg06_player_fires_end_to_end(GameTestHelper helper) {
@@ -366,16 +367,17 @@ public class SiegeGameTests {
             t.putDouble("a", s[0]);
             t.putDouble("b", s[1]);
         });
-        ask(p, m, "load", t -> { });
-        helper.assertTrue(m.loaded() == Ammo.STONE && p.getInventory().countItem(SiegeRegistry.SIEGE_STONE.get()) == 3,
-            "loaded out of the pack: " + m.loaded() + ", " + p.getInventory().countItem(SiegeRegistry.SIEGE_STONE.get()) + " left");
+        // [loading] Its drill from the screen, a step at a time: the skein twisted (alone: slowly), latched, the cup loaded.
         ask(p, m, "wind", t -> { });
-        helper.assertTrue(m.state() == SiegeEngineEntity.State.WINDING, "winding: " + m.state());
+        helper.assertTrue(m.state() == SiegeEngineEntity.State.WINDING && m.step() == com.jrpetty.mcassistant.entity.siege.SiegeLoading.Step.TWIST,
+            "its drill begun at the skein: " + m.state() + " " + m.step());
         int before = SiegeEngines.lastImpacts().size();
         boolean[] fired = { false };
+        int[] packAtReady = { -1 };
         helper.onEachTick(() -> {
-            if (level.getGameTime() % 80 == 0 && m.state() == SiegeEngineEntity.State.WINDING) ask(p, m, "wind", t -> { });
+            if (level.getGameTime() % 20 == 0 && m.state() == SiegeEngineEntity.State.WINDING) ask(p, m, "wind", t -> { });
             if (!fired[0] && m.state() == SiegeEngineEntity.State.READY) {
+                packAtReady[0] = p.getInventory().countItem(SiegeRegistry.SIEGE_STONE.get());
                 SiegeEngines.steadyForTests(m);
                 ask(p, m, "fire", t -> { });
                 fired[0] = true;
@@ -388,6 +390,7 @@ public class SiegeGameTests {
             Kit.log(String.format("sg06 the player's stone came down %.1f blocks off (aimed at 40): %s", range, SiegeApi.status(m)));
             helper.assertTrue(Math.abs(range - 40) < 3.0, "came down near 40 blocks off: " + range);
             helper.assertTrue(m.shots() == 1, "one shot fired: " + m.shots());
+            helper.assertTrue(packAtReady[0] == 3, "the cup loaded out of the pack: " + packAtReady[0] + " stones left");
         });
     }
 
@@ -980,6 +983,240 @@ public class SiegeGameTests {
             helper.assertTrue(bNews.size() == 1, "one breach, one line in B's news: " + bNews);
             helper.assertTrue(aNews.size() == 1, "one breach, one line in A's news: " + aNews);
             helper.assertTrue(siege.breaches().size() == 1, "war-battle has the breach as a way in: " + siege.breaches().size());
+        });
+    }
+
+    // ============================================================ [loading] sg18-sg22: the drills
+
+    private static final com.jrpetty.mcassistant.entity.siege.SiegeLoading.Step[] CANNON_DRILL = {
+        com.jrpetty.mcassistant.entity.siege.SiegeLoading.Step.SWAB, com.jrpetty.mcassistant.entity.siege.SiegeLoading.Step.CHARGE,
+        com.jrpetty.mcassistant.entity.siege.SiegeLoading.Step.WAD, com.jrpetty.mcassistant.entity.siege.SiegeLoading.Step.BALL,
+        com.jrpetty.mcassistant.entity.siege.SiegeLoading.Step.RAM_HOME, com.jrpetty.mcassistant.entity.siege.SiegeLoading.Step.RUN_OUT,
+        com.jrpetty.mcassistant.entity.siege.SiegeLoading.Step.PRIME, com.jrpetty.mcassistant.entity.siege.SiegeLoading.Step.LAY };
+
+    /**
+     * Every engine's drill is in its order, and out of order is refused with what comes first: a ball into an unswabbed
+     * cannon ("Swab the bore first"), a stone into a trebuchet whose arm is not down, a mangonel's cup before its skein,
+     * a ballista's bolt before it is spanned; the swab at the breech is sent to the muzzle; none fires till its drill is done.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "sg18_drill_order_enforced")
+    public static void sg18_drill_order_enforced(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        int x0 = X + 30000;
+        arena(level, x0, 60, 10);
+        ServerPlayer p = player(helper, x0 - 3.5, Y, Z + 3.5);
+        var L = com.jrpetty.mcassistant.entity.siege.SiegeLoading.class;
+        helper.assertTrue(java.util.Arrays.equals(com.jrpetty.mcassistant.entity.siege.SiegeLoading.cycle(Engine.CANNON), CANNON_DRILL), "the cannon's drill");
+        Object[][] cases = {
+            { SiegeApi.Engine.CANNON, new ItemStack(SiegeRegistry.CANNONBALL.get()), "Swab the bore first." },
+            { SiegeApi.Engine.TREBUCHET, new ItemStack(SiegeRegistry.SIEGE_STONE.get()), "Wind the arm down first." },
+            { SiegeApi.Engine.MANGONEL, new ItemStack(SiegeRegistry.SIEGE_STONE.get()), "Twist the skein first." },
+            { SiegeApi.Engine.BALLISTA, new ItemStack(SiegeRegistry.BALLISTA_BOLT.get()), "Span the bow first." } };
+        int i = 0;
+        for (Object[] c : cases) {
+            SiegeEngineEntity e = SiegeApi.place(level, (SiegeApi.Engine) c[0], new Vec3(x0 + 10.5 + i * 12, Y, Z + 0.5), -90, null, p.getUUID());
+            String no = com.jrpetty.mcassistant.entity.siege.SiegeLoading.byHand(level, e, p, (ItemStack) c[1], null);
+            Kit.log("sg18 " + e.kind().title + ": " + no + " (at " + e.step() + ")");
+            helper.assertTrue(c[2].equals(no), e.kind().title + ": out of order told what comes first: " + no);
+            String fire = SiegeEngines.fireForTests(e);
+            helper.assertTrue(fire != null && fire.contains("loaded"), e.kind().title + " will not fire half-loaded: " + fire);
+            i++;
+        }
+        SiegeEngineEntity cannon = SiegeApi.place(level, SiegeApi.Engine.CANNON, new Vec3(x0 + 10.5, Y, Z + 8.5), -90, null, p.getUUID());
+        String breech = com.jrpetty.mcassistant.entity.siege.SiegeLoading.byHand(level, cannon, p, new ItemStack(Items.WATER_BUCKET), new Vec3(-1.0, 0.8, 0));
+        helper.assertTrue("Swab the bore at the muzzle.".equals(breech), "the swab is done at the muzzle: " + breech);
+        String muzzle = com.jrpetty.mcassistant.entity.siege.SiegeLoading.byHand(level, cannon, p, new ItemStack(Items.WATER_BUCKET), new Vec3(1.2, 0.8, 0));
+        helper.assertTrue(muzzle == null, "at the muzzle it is begun: " + muzzle);
+        helper.succeed();
+    }
+
+    /**
+     * A town's folk crew of three on a cannon, its keg and pile stocked, a target given and fire at will: they walk to each
+     * step's place (never a jump) and serve it through the whole drill, swab to lay, and it fires on its own.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "sg19_crew_serves_the_cannon")
+    public static void sg19_crew_serves_the_cannon(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        int x0 = X + 32000;
+        arena(level, x0, 100, 8);
+        Villages.Village v = town(level, x0 - 300, Z, 6);
+        helper.assertTrue(v != null, "a town");
+        List<VillageFolkEntity> folk = grownFolk(v.id());
+        helper.assertTrue(folk.size() >= 3, "three grown folk: " + folk.size());
+        List<VillageFolkEntity> crew = folk.subList(0, 3);
+        for (int i = 0; i < crew.size(); i++) setDown(crew.get(i), x0 - 4.5 + i, Y, Z + 4.5);
+        SiegeEngineEntity c = SiegeApi.place(level, SiegeApi.Engine.CANNON, new Vec3(x0 + 0.5, Y, Z + 0.5), -90, v.id(), null);
+        SiegeApi.stock(c, SiegeApi.Ammo.CANNONBALL, 3);
+        com.jrpetty.mcassistant.entity.siege.SiegeLoading.powderForTests(c, 12);
+        SiegeApi.crew(c, crew);
+        SiegeApi.target(c, new Vec3(x0 + 80.5, Y, Z + 0.5));
+        SiegeApi.fireAtWill(c);
+        int before = SiegeEngines.lastImpacts().size();
+        java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+        Map<UUID, Vec3> last = new HashMap<>();
+        double[] jump = { 0 };
+        helper.onEachTick(() -> {
+            if (c.step() != null) seen.add(c.step().name());
+            for (VillageFolkEntity f : crew) {
+                Vec3 was = last.put(f.getUUID(), f.position());
+                if (was != null) jump[0] = Math.max(jump[0], was.distanceTo(f.position()));
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(impactsSince(before) >= 1, "not fired yet (" + c.state() + " " + c.step() + " " + c.stepProgress() + ", hands " + c.hands() + "): " + SiegeApi.status(c));
+            Kit.log("sg19 the crew served " + seen + "; biggest step " + String.format("%.2f", jump[0]) + "; " + SiegeApi.status(c));
+            for (var st : CANNON_DRILL) {
+                if (st == com.jrpetty.mcassistant.entity.siege.SiegeLoading.Step.RUN_OUT) continue;   // never fired: nothing to run out
+                helper.assertTrue(seen.contains(st.name()), "the crew did " + st.label + ": " + seen);
+            }
+            helper.assertTrue(jump[0] < 1.5, "nobody jumped: " + jump[0]);
+            helper.assertTrue(c.powder() < 12, "the charge out of its keg: " + c.powder());
+        });
+    }
+
+    /** Two mangonels, one crewed by one folk and one by three: the three load theirs a good deal quicker (spare hands get the next step ready). */
+    @GameTest(template = EMPTY, timeoutTicks = 1400, batch = "sg20_more_crew_is_faster")
+    public static void sg20_more_crew_is_faster(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        int x0 = X + 34000;
+        arena(level, x0, 40, 16);
+        Villages.Village v = town(level, x0 - 300, Z, 7);
+        helper.assertTrue(v != null, "a town");
+        List<VillageFolkEntity> folk = grownFolk(v.id());
+        helper.assertTrue(folk.size() >= 4, "four grown folk: " + folk.size());
+        SiegeEngineEntity one = SiegeApi.place(level, SiegeApi.Engine.MANGONEL, new Vec3(x0 + 0.5, Y, Z - 7.5), -90, v.id(), null);
+        SiegeEngineEntity three = SiegeApi.place(level, SiegeApi.Engine.MANGONEL, new Vec3(x0 + 0.5, Y, Z + 7.5), -90, v.id(), null);
+        for (SiegeEngineEntity m : List.of(one, three)) SiegeApi.stock(m, SiegeApi.Ammo.STONE, 3);
+        setDown(folk.get(0), x0 - 1.5, Y, Z - 7.5);
+        for (int i = 1; i < 4; i++) setDown(folk.get(i), x0 - 1.5, Y, Z + 6.5 + i * 0.7);
+        SiegeApi.crew(one, List.of(folk.get(0)));
+        SiegeApi.crew(three, folk.subList(1, 4));
+        long t0 = level.getGameTime();
+        long[] done = { -1, -1 };
+        helper.onEachTick(() -> {
+            if (done[0] < 0 && one.state() == SiegeEngineEntity.State.READY) done[0] = level.getGameTime() - t0;
+            if (done[1] < 0 && three.state() == SiegeEngineEntity.State.READY) done[1] = level.getGameTime() - t0;
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(done[0] > 0 && done[1] > 0, "not both loaded: one " + one.step() + " " + one.stepProgress() + ", three " + three.step() + " " + three.stepProgress());
+            Kit.log("sg20 loaded by one hand in " + done[0] + " ticks, by three in " + done[1]);
+            helper.assertTrue(done[1] < done[0] * 0.7, "three hands much quicker than one: " + done[1] + " against " + done[0]);
+        });
+    }
+
+    /**
+     * A cannon served by stand-in hands to the ramming, then left (its hands gone): half-loaded, it stays where it was
+     * (and says so). Written out and read back as a restart would, it is at the same step, as far through it, with its
+     * charge in; given hands again it carries on from there to ready.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1600, batch = "sg21_drill_kept_over_save")
+    public static void sg21_drill_kept_over_save(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        int x0 = X + 36000;
+        arena(level, x0, 30, 6);
+        SiegeEngineEntity c = SiegeApi.place(level, SiegeApi.Engine.CANNON, new Vec3(x0 + 0.5, Y, Z + 0.5), -90, null, null);
+        SiegeApi.stock(c, SiegeApi.Ammo.CANNONBALL, 2);
+        com.jrpetty.mcassistant.entity.siege.SiegeLoading.powderForTests(c, 6);
+        com.jrpetty.mcassistant.entity.siege.SiegeLoading.handsForTests(c, 1, 2000);
+        SiegeApi.wind(c);
+        int[] phase = { 0 };
+        float[] held = { -1 };
+        long[] leftAt = { -1 };
+        String[] saved = { "" };
+        helper.onEachTick(() -> {
+            if (phase[0] == 0 && c.step() == com.jrpetty.mcassistant.entity.siege.SiegeLoading.Step.RAM_HOME && c.stepProgress() > 0.3F) {
+                com.jrpetty.mcassistant.entity.siege.SiegeLoading.handsForTests(c, 0, 0);
+                held[0] = c.stepProgress();
+                leftAt[0] = level.getGameTime();
+                phase[0] = 1;
+            } else if (phase[0] == 1 && level.getGameTime() - leftAt[0] > 60) {
+                helper.assertTrue(Math.abs(c.stepProgress() - held[0]) < 0.001F && c.step() == com.jrpetty.mcassistant.entity.siege.SiegeLoading.Step.RAM_HOME,
+                    "half-loaded, it stays where it was: " + c.step() + " " + c.stepProgress());
+                CompoundTag tag = new CompoundTag();
+                c.saveWithoutId(tag);
+                SiegeEngineEntity back = new SiegeEngineEntity(SiegeRegistry.ENGINE.get(), level);
+                back.load(tag);
+                saved[0] = back.step() + " " + back.stepProgress() + " charged " + back.charged() + " powder " + back.powder();
+                Kit.log("sg21 left at " + c.step() + " " + c.stepProgress() + " (" + SiegeApi.status(c) + "); read back: " + saved[0]);
+                helper.assertTrue(back.step() == c.step() && Math.abs(back.stepProgress() - c.stepProgress()) < 0.001F, "the same step, as far through, read back: " + saved[0]);
+                helper.assertTrue(back.charged() == c.charged() && c.charged() > 0, "its charge in, read back: " + back.charged());
+                helper.assertTrue(back.state() == SiegeEngineEntity.State.WINDING, "still being loaded, read back: " + back.state());
+                com.jrpetty.mcassistant.entity.siege.SiegeLoading.handsForTests(c, 2, 2000);
+                phase[0] = 2;
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(phase[0] == 2, "not left half-loaded yet: " + c.step() + " " + c.stepProgress());
+            helper.assertTrue(c.state() == SiegeEngineEntity.State.READY && c.loaded() == Ammo.CANNONBALL, "carried on to ready: " + c.state() + " " + c.step());
+        });
+    }
+
+    /**
+     * A player serves a cannon by hand, every step with a right-click on it: a water bucket at the muzzle to swab, two
+     * gunpowder for the charge, a wad, a cannonball (a cannonball offered before the charge is refused: "Ladle in the
+     * charge first"), an empty hand to ram it home, gunpowder at the breech to prime, an empty hand to lay it; then flint
+     * and steel at the touch-hole, and the ball flies.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "sg22_player_loads_by_hand")
+    public static void sg22_player_loads_by_hand(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        int x0 = X + 38000;
+        arena(level, x0, 100, 6);
+        ServerPlayer p = player(helper, x0 + 2.0, Y, Z + 1.5);
+        SiegeEngineEntity c = SiegeApi.place(level, SiegeApi.Engine.CANNON, new Vec3(x0 + 0.5, Y, Z + 0.5), -90, null, p.getUUID());
+        Vec3 muzzle = new Vec3(1.2, 0.8, 0), breech = new Vec3(-1.0, 0.8, 0);
+        int before = SiegeEngines.lastImpacts().size();
+        List<String> said = new ArrayList<>();
+        boolean[] refusedOrder = { false };
+        helper.onEachTick(() -> {
+            if (level.getGameTime() % 4 != 0) return;
+            var st = c.step();
+            ItemStack hand;
+            Vec3 at = muzzle;
+            if (c.state() == SiegeEngineEntity.State.READY) {
+                hand = new ItemStack(Items.FLINT_AND_STEEL);
+                at = breech;
+            } else if (c.state() == SiegeEngineEntity.State.FIRING) {
+                return;
+            } else if (st == null) {
+                hand = new ItemStack(Items.WATER_BUCKET);
+            } else {
+                switch (st) {
+                    case SWAB -> hand = new ItemStack(Items.WATER_BUCKET);
+                    case CHARGE -> {
+                        if (!refusedOrder[0]) {
+                            String no = com.jrpetty.mcassistant.entity.siege.SiegeLoading.byHand(level, c, p, new ItemStack(SiegeRegistry.CANNONBALL.get()), muzzle);
+                            said.add(String.valueOf(no));
+                            refusedOrder[0] = "Ladle in the charge first.".equals(no);
+                        }
+                        hand = new ItemStack(Items.GUNPOWDER, 2);
+                    }
+                    case WAD -> hand = new ItemStack(Items.PAPER);
+                    case BALL -> hand = new ItemStack(SiegeRegistry.CANNONBALL.get());
+                    case PRIME -> {
+                        hand = new ItemStack(Items.GUNPOWDER);
+                        at = breech;
+                    }
+                    case LAY -> {
+                        hand = ItemStack.EMPTY;
+                        at = breech;
+                    }
+                    default -> hand = ItemStack.EMPTY;
+                }
+            }
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, hand);
+            c.interactAt(p, at, net.minecraft.world.InteractionHand.MAIN_HAND);
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(impactsSince(before) >= 1, "not fired yet: " + c.state() + " " + c.step() + " " + c.stepProgress() + ": " + SiegeApi.status(c));
+            Kit.log("sg22 loaded by hand and fired: " + SiegeApi.status(c) + "; refusals " + said);
+            helper.assertTrue(refusedOrder[0], "a ball before the charge refused: " + said);
+            helper.assertTrue(c.shots() == 1, "one shot: " + c.shots());
         });
     }
 }

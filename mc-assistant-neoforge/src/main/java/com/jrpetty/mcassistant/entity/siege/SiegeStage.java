@@ -33,6 +33,7 @@ import java.util.Locale;
  *   siegestage ready [AMMO]             siegestage fire           siegestage steady
  *   siegestage ram X Y Z [HANDS]        siegestage watch on|off   siegestage open        siegestage stock AMMO N
  *   siegestage wear X Y Z               (how worn the stretch of wall there is)
+ *   siegestage load [KIND] [HANDS]      (the loading scene: back to the top of its drill, stocked, its crew serving it)
  * </pre>
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
@@ -128,6 +129,10 @@ public final class SiegeStage {
                 SiegeEngines.open(p, en);
                 return say(c, "opened");
             }))
+            .then(Commands.literal("load").executes(c -> load(c, null, 0))
+                .then(Commands.argument("kind", StringArgumentType.word()).executes(c -> load(c, StringArgumentType.getString(c, "kind"), 0))
+                    .then(Commands.argument("hands", IntegerArgumentType.integer(0, 8))
+                        .executes(c -> load(c, StringArgumentType.getString(c, "kind"), IntegerArgumentType.getInteger(c, "hands"))))))
             .then(Commands.literal("wear").then(Commands.argument("at", BlockPosArgument.blockPos()).executes(c -> {
                 // How worn the stretch of wall there is, as seen from where the operator stands.
                 BlockPos at = BlockPosArgument.getBlockPos(c, "at");
@@ -170,6 +175,50 @@ public final class SiegeStage {
         en.stagedUntil = c.getSource().getLevel().getGameTime() + 20 * 600;
         SiegeApi.ram(en, g);
         return say(c, "ram set on " + g.toShortString());
+    }
+
+    /**
+     * [loading] The loading scene, for filming: the nearest engine (of this kind, if one is named) emptied back to the top
+     * of its drill (a cannon rolled back from its last shot, to be run out), its pile and keg stocked, held from firing; its
+     * crew (or so many stand-in hands, if no crew) then serve it step by step.
+     */
+    private static int load(CommandContext<CommandSourceStack> c, @Nullable String kind, int hands) {
+        ServerLevel level = c.getSource().getLevel();
+        Vec3 at = c.getSource().getPosition();
+        Engine want = null;
+        if (kind != null && !kind.equals("any")) {
+            try {
+                want = Engine.valueOf(kind.toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException x) {
+                c.getSource().sendFailure(Component.literal("no such engine: " + kind));
+                return 0;
+            }
+        }
+        Engine wk = want;
+        SiegeEngineEntity en = SiegeEngines.all(level).stream().filter(x -> x.position().distanceTo(at) < 48 && (wk == null || x.kind() == wk))
+            .min(Comparator.comparingDouble(x -> x.position().distanceTo(at))).orElse(null);
+        if (en == null || !en.kind().throwsShot()) {
+            c.getSource().sendFailure(Component.literal("no engine that is loaded within 48 blocks"));
+            return 0;
+        }
+        SiegeLoading.reset(en);
+        en.setLoaded(null);
+        en.setWind(0.0F);
+        en.setState(SiegeEngineEntity.State.IDLE);
+        en.order = SiegeEngineEntity.Order.HOLD;
+        if (en.kind() == Engine.CANNON) {
+            en.setBack(1.0F);
+            en.powder = Math.max(en.powder, 12);
+        }
+        Ammo a = en.kind().usual();
+        en.pile[a.ordinal()] = Math.max(en.pile[a.ordinal()], 6);
+        en.syncPile();
+        if (hands > 0) {
+            en.stagedHands = hands;
+            en.stagedUntil = level.getGameTime() + 20 * 600;
+        }
+        SiegeLoading.begin(en);
+        return say(c, en.kind().title + ": loading from the top (" + SiegeLoading.cycle(en.kind()).length + " steps)");
     }
 
     @Nullable

@@ -166,6 +166,28 @@ public final class SiegeLoading {
         return 0;
     }
 
+    /** Is this step of its drill done (the step it is at is later, or it is loaded and ready, or firing)? For drawing too. */
+    public static boolean past(SiegeEngineEntity e, Step s) {
+        SiegeEngineEntity.State st = e.state();
+        if (st == SiegeEngineEntity.State.READY || st == SiegeEngineEntity.State.FIRING) return true;
+        if (st != SiegeEngineEntity.State.WINDING) return false;
+        Step now = e.step();
+        if (now == null) return false;
+        Step[] c = cycle(e.kind());
+        int a = -1, b = -1;
+        for (int i = 0; i < c.length; i++) {
+            if (c[i] == now) a = i;
+            if (c[i] == s) b = i;
+        }
+        return a > b && b >= 0;
+    }
+
+    /** How far through this step it is for drawing: 0 before it, its progress at it, 1 past it. */
+    public static float through(SiegeEngineEntity e, Step s, float pt) {
+        if (e.step() == s && e.state() == SiegeEngineEntity.State.WINDING) return e.stepShown(pt);
+        return past(e, s) ? 1.0F : 0.0F;
+    }
+
     /** The step after this one in its drill, or null (the last). */
     @Nullable
     public static Step after(Engine k, @Nullable Step s) {
@@ -612,6 +634,18 @@ public final class SiegeLoading {
         }
         String no = byHand(level, e, p, use, null);
         return no == null || no.isEmpty() ? null : no;
+    }
+
+    /** Tests: so many stand-in hands at it for so many ticks (as the operator's staging), 0 to take them away. */
+    public static void handsForTests(SiegeEngineEntity e, int hands, int ticks) {
+        e.stagedHands = hands;
+        e.stagedUntil = e.level().getGameTime() + ticks;
+    }
+
+    /** Tests: a cannon's powder in its keg. */
+    public static void powderForTests(SiegeEngineEntity e, int n) {
+        e.powder = n;
+        e.syncPile();
     }
 
     static String capital(String s) {

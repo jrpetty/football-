@@ -169,6 +169,9 @@ public class SiegeEngineEntity extends Entity {
 
     /** A client's own: the wind eased between the server's words, and how far its wheels have rolled. */
     private float windO, windC;
+    /** [loading] A client's own: the step's progress and the carriage's run back, eased; the step they were eased for. */
+    private float progO, progC, backO, backC;
+    private int progStep = -9;
     private double wheel, wheelO, lastX = Double.NaN, lastZ;
     private int lerpSteps;
     private double lerpX, lerpY, lerpZ;
@@ -185,6 +188,16 @@ public class SiegeEngineEntity extends Entity {
     /** How far it is wound, eased for drawing. */
     public float windShown(float pt) {
         return Mth.lerp(pt, windO, windC);
+    }
+
+    /** [loading] How far through its step, eased for drawing. */
+    public float stepShown(float pt) {
+        return Mth.lerp(pt, progO, progC);
+    }
+
+    /** [loading] A cannon's carriage run back (0 out, 1 back), eased for drawing. */
+    public float backShown(float pt) {
+        return Mth.lerp(pt, backO, backC);
     }
 
     /** How far its wheels have turned (radians), for drawing. */
@@ -395,6 +408,17 @@ public class SiegeEngineEntity extends Entity {
             windC += (want - windC) * 0.5F;
             if (Math.abs(want - windC) > 0.3F || want == 0.0F) windC = want;
             if (windO > windC + 0.3F) windO = windC;
+            int st = entityData.get(STEP);
+            float wantP = stepProgress();
+            if (st != progStep) {
+                progStep = st;
+                progO = progC = wantP;
+            }
+            progO = progC;
+            progC += (wantP - progC) * 0.5F;
+            if (Math.abs(wantP - progC) > 0.4F) progC = wantP;
+            backO = backC;
+            backC += (back() - backC) * 0.35F;
             wheelO = wheel;
             double r = Math.toRadians(getYRot());
             if (!Double.isNaN(lastX)) wheel += ((getX() - lastX) * -Math.sin(r) + (getZ() - lastZ) * Math.cos(r)) / 0.45;

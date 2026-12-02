@@ -2,6 +2,7 @@ package com.jrpetty.mcassistant.client;
 
 import com.jrpetty.mcassistant.client.SiegeCuboids.Tex;
 import com.jrpetty.mcassistant.entity.siege.SiegeEngineEntity;
+import com.jrpetty.mcassistant.entity.siege.SiegeLoading;
 import com.jrpetty.mcassistant.village.SiegeSpec.Ammo;
 import com.jrpetty.mcassistant.village.SiegeSpec.Engine;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -244,6 +245,15 @@ public class SiegeEngineRenderer extends EntityRenderer<SiegeEngineEntity> {
             }
             // The trigger: an iron hook and its pin at the back of the chute.
             b(ps, vc, iron, -0.12, 0.3, -5.3, 0.12, 0.6, -5.05, 1, L);
+            // [loading] The ratchet wheels on the drum and their pawls, clicking over the teeth as it is wound.
+            for (int s = -1; s <= 1; s += 2) {
+                ps.pushPose();
+                ps.translate(s * 0.62, 1.05, -2.45);
+                SiegeCuboids.wheel(ps, vc, iron, ironDark, iron, 0.42F, 0.08F, 12, (float) drum, false, iron, L);
+                ps.popPose();
+                double pawl = 0.06 * Math.abs(Math.sin(drum * 6));
+                beam(ps, vc, ironDark, s * 0.62, 1.95, -2.05, s * 0.62, 1.48 + pawl, -2.32, 0.07, L);
+            }
         }
         ps.popPose();
 
@@ -299,7 +309,8 @@ public class SiegeEngineRenderer extends EntityRenderer<SiegeEngineEntity> {
         }
         // The sling and its pouch, with the stone in it till it is let go.
         if (build > 0.9F) {
-            float sl = SiegeAnim.trebSling(arm, firing, t, wind);
+            float laid = SiegeLoading.through(e, SiegeLoading.Step.LAY_SLING, pt);
+            float sl = SiegeAnim.trebSling(arm, firing, t, laid);
             double sr = Math.toRadians(sl);
             double qx = tx, qy = ty + Math.cos(sr) * sling, qz = tz + Math.sin(sr) * sling;
             if (qy < 0.22) {
@@ -317,15 +328,25 @@ public class SiegeEngineRenderer extends EntityRenderer<SiegeEngineEntity> {
             b(ps, vc, leather, -0.22, 0.0, 0.16, 0.22, 0.14, 0.22, 0, L);
             ps.popPose();
             boolean stoneIn = e.loaded() != null && (!firing || t < SiegeAnim.TREB_RELEASE_AT);
-            if (stoneIn) {
+            boolean layingIn = e.step() == SiegeLoading.Step.LOAD_SLING && e.state() == SiegeEngineEntity.State.WINDING;
+            if (stoneIn || layingIn) {
+                // [loading] Lifted over the pouch and lowered into it.
+                double lift = layingIn ? (1 - e.stepShown(pt)) * 1.3 : 0;
                 ps.pushPose();
-                ps.translate(qx, qy + 0.3, qz);
+                ps.translate(qx + (layingIn ? 0.6 * (1 - e.stepShown(pt)) : 0), qy + 0.3 + lift, qz);
                 ps.mulPose(Axis.YP.rotationDegrees(25));
                 SiegeCuboids.ball(ps, vc, e.loaded() == Ammo.FIRE_POT ? terracotta : stone, 0.33F, L);
                 ps.popPose();
             }
             // The winch rope, taut from the drum to the arm's end while it is wound down.
             if (!firing && wind > 0.01F) beam(ps, vc, rope, 0, 1.35, -2.45, tx, ty, tz, 0.07, L);
+            // [loading] The trigger's hook, swung over onto the arm's prong once it is down; thrown open as the pin is pulled.
+            float hooked = firing ? Math.max(0, 1 - t / 3.0F) : SiegeLoading.through(e, SiegeLoading.Step.HOOK, pt);
+            if (wind > 0.9F || firing) {
+                double hx = 0, hy = 1.4 + (ty - 1.4) * hooked, hz = -5.6 + (tz + 5.6) * hooked;
+                beam(ps, vc, iron, 0, 0.55, -5.18, hx, hy, hz, 0.06, L);
+                b(ps, vc, ironDark, hx - 0.07, hy - 0.07, hz - 0.07, hx + 0.07, hy + 0.07, hz + 0.07, 1, L);
+            }
         }
         pile(e, ps, vc, L, 2.4, -3.6);
     }
@@ -400,9 +421,10 @@ public class SiegeEngineRenderer extends EntityRenderer<SiegeEngineEntity> {
             b(ps, vc, oakP, -0.33, 2.05, -0.25, -0.25, 2.2, 0.25, 2, L);
             b(ps, vc, oakP, 0.25, 2.05, -0.25, 0.33, 2.2, 0.25, 2, L);
             boolean shotIn = e.loaded() != null && (!firing || t < SiegeAnim.MANG_RELEASE_AT);
-            if (shotIn) {
+            boolean cupping = e.step() == SiegeLoading.Step.LOAD_CUP && e.state() == SiegeEngineEntity.State.WINDING;
+            if (shotIn || cupping) {
                 ps.pushPose();
-                ps.translate(0, 2.27, 0);
+                ps.translate(0, 2.27 + (cupping ? (1 - e.stepShown(pt)) * 1.0 : 0), 0);
                 SiegeCuboids.ball(ps, vc, e.loaded() == Ammo.FIRE_POT ? terracotta : stone, 0.22F, L);
                 ps.popPose();
             }
@@ -420,6 +442,15 @@ public class SiegeEngineRenderer extends EntityRenderer<SiegeEngineEntity> {
             if (!firing && wind > 0.01F) {
                 double r = Math.toRadians(arm);
                 beam(ps, vc, rope, 0, 1.0, -1.48, 0, 0.5 + Math.cos(r) * 1.9, -0.6 + Math.sin(r) * 1.9, 0.05, L);
+            }
+            // [loading] The latch: an iron hook swung over the arm once it is down, knocked off as it is loosed.
+            float latched = firing ? 0 : SiegeLoading.through(e, SiegeLoading.Step.LATCH, pt);
+            if (wind > 0.9F || latched > 0) {
+                double r = Math.toRadians(arm);
+                double ax = 0, ay = 0.5 + Math.cos(r) * 0.9, az = -0.6 + Math.sin(r) * 0.9;
+                double hy = 1.2 + (ay - 1.2) * latched, hz = -1.0 + (az + 1.0) * latched;
+                beam(ps, vc, iron, 0.18, 0.62, -1.45, 0.18, hy, hz, 0.05, L);
+                b(ps, vc, ironDark, 0.12, hy - 0.06, hz - 0.06, 0.24, hy + 0.06, hz + 0.06, 0, L);
             }
         }
         ps.popPose();
@@ -495,9 +526,10 @@ public class SiegeEngineRenderer extends EntityRenderer<SiegeEngineEntity> {
             b(ps, vc, strip, -0.03, -0.3, -0.03, 0.03, 0.3, 0.03, 1, L);
             ps.popPose();
         }
-        // The bolt in the groove.
-        if (e.loaded() != null && (!firing || t < 2)) {
-            double z0 = draw > 0.05 ? clawZ : 0.0;
+        // The bolt in the groove ([loading] slid in from behind as it is laid).
+        boolean nocking = e.step() == SiegeLoading.Step.NOCK && e.state() == SiegeEngineEntity.State.WINDING;
+        if (e.loaded() != null && (!firing || t < 2) || nocking) {
+            double z0 = (draw > 0.05 ? clawZ : 0.0) - (nocking ? (1 - e.stepShown(pt)) * 1.3 : 0);
             beam(ps, vc, strip, 0, 0.16, z0, 0, 0.16, z0 + 1.45, 0.05, L);
             b(ps, vc, iron, -0.05, 0.11, z0 + 1.45, 0.05, 0.21, z0 + 1.6, 2, L);
             b(ps, vc, iron, -0.02, 0.14, z0 + 1.6, 0.02, 0.18, z0 + 1.68, 2, L);
@@ -513,16 +545,17 @@ public class SiegeEngineRenderer extends EntityRenderer<SiegeEngineEntity> {
 
     private void cannon(SiegeEngineEntity e, float pt, PoseStack ps, VertexConsumer vc, int L, float build) {
         float since = e.now() - e.recoilAt() + pt;
-        float back = SiegeAnim.cannonRecoil(since);
+        // [loading] Thrown back by the blast, it stays back on its trucks till its crew run it out again.
+        float back = since >= 0 && since < 12 ? SiegeAnim.cannonRecoil(since) : e.backShown(pt) * 1.2F;
         float kick = SiegeAnim.cannonKick(since);
-        float wind = wind(e, pt);
         double turn = -back / 0.5;
+        SiegeLoading.Step step = e.state() == SiegeEngineEntity.State.WINDING ? e.step() : null;
+        float prog = e.stepShown(pt);
         // The keg, the rammer (resting) and the balls stay where they stand.
         b(ps, vc, barrel, 0.95, 0, -1.2, 1.45, 0.62, -0.7, 1, L);
         b(ps, vc, iron, 0.94, 0.12, -1.21, 1.46, 0.17, -0.69, 1, L);
         b(ps, vc, iron, 0.94, 0.45, -1.21, 1.46, 0.5, -0.69, 1, L);
-        float ram = SiegeAnim.rammer(wind);
-        boolean ramming = ram > 0.001F && e.state() == SiegeEngineEntity.State.WINDING;
+        boolean ramming = step == SiegeLoading.Step.RAM_HOME || step == SiegeLoading.Step.SWAB || step == SiegeLoading.Step.CHARGE;
         if (!ramming) {
             beam(ps, vc, strip, 0.98, 0, -0.35, 1.18, 1.55, -0.62, 0.045, L);
             b(ps, vc, black, 1.12, 1.52, -0.66, 1.25, 1.75, -0.53, 1, L);
@@ -547,11 +580,17 @@ public class SiegeEngineRenderer extends EntityRenderer<SiegeEngineEntity> {
         rodX(ps, vc, ironDark, 0.5, 0.3, -0.78, 0.78, 0.06, 6, 0, L);
         wheelAt(ps, vc, -0.66, 0.5, 0.3, 0.5, 0.12, 8, turn, L);
         wheelAt(ps, vc, 0.66, 0.5, 0.3, 0.5, 0.12, 8, turn, L);
+        // [loading] The quoin under the breech: driven in to lay the gun (out while it is served level).
+        float laid = e.state() == SiegeEngineEntity.State.WINDING ? SiegeLoading.through(e, SiegeLoading.Step.LAY, pt) : 1.0F;
+        double elev = e.controlA() * laid;
+        double qz = -0.95 + 0.25 * Math.min(1.0, elev / 30.0);
+        b(ps, vc, dOakP, -0.16, 0.62, qz - 0.18, 0.16, 0.62 + 0.06 + 0.1 * Math.min(1.0, elev / 30.0), qz + 0.18, 0, L);
+        b(ps, vc, dOakP, -0.05, 0.6, qz - 0.42, 0.05, 0.68, qz - 0.18, 2, L);
         // The barrel on its trunnions.
         if (build > 0.5F) {
             ps.pushPose();
             ps.translate(0, 0.95, 0.12);
-            ps.mulPose(Axis.XP.rotationDegrees((float) -(e.controlA() + kick)));
+            ps.mulPose(Axis.XP.rotationDegrees((float) -(elev + kick)));
             SiegeCuboids.rod(ps, vc, metal, 0.21F, -0.72F, 0.0F, 8, 0, L);
             SiegeCuboids.rod(ps, vc, metal, 0.18F, 0.0F, 1.0F, 8, 0, L);
             SiegeCuboids.rod(ps, vc, metal, 0.235F, -0.5F, -0.4F, 8, 0, L);
@@ -565,10 +604,46 @@ public class SiegeEngineRenderer extends EntityRenderer<SiegeEngineEntity> {
             boolean lit = firing(e) && e.sinceFired(pt) < SiegeEngineEntity.releaseDelay(Engine.CANNON);
             b(ps, vc, lit ? SiegeCuboids.tex("minecraft:block/magma").tint(0xFFC060) : black, -0.035, 0.2, -0.56, 0.035, 0.24, -0.5, 1,
                 lit ? LightTexture.FULL_BRIGHT : L);
-            if (ramming) {
-                double d = 1.6 - ram * 1.35;
-                beam(ps, vc, strip, 0, 0, d, 0, 0, d + 1.6, 0.05, L);
-                b(ps, vc, black, -0.1, -0.1, d - 0.18, 0.1, 0.1, d, 2, L);
+            // [loading] The bore served: the sponge in and out, the ladle, the wad, the ball rolled in, the rammer's strokes.
+            if (step != null) {
+                switch (step) {
+                    case SWAB -> {
+                        double d = 1.1 - Math.abs(Math.sin(prog * Math.PI * 2)) * 1.0;
+                        beam(ps, vc, strip, 0, 0, d, 0, 0, d + 1.8, 0.05, L);
+                        b(ps, vc, wool, -0.13, -0.13, d - 0.3, 0.13, 0.13, d, 2, L);
+                    }
+                    case CHARGE -> {
+                        double d = 1.1 - Math.sin(prog * Math.PI) * 1.05;
+                        beam(ps, vc, strip, 0, 0, d, 0, 0, d + 1.8, 0.045, L);
+                        b(ps, vc, iron, -0.12, -0.12, d - 0.32, 0.12, 0.0, d, 2, L);
+                        if (prog < 0.5) b(ps, vc, black, -0.09, -0.02, d - 0.28, 0.09, 0.05, d - 0.04, 2, L);
+                    }
+                    case WAD -> {
+                        double d = 1.35 - prog * 0.55;
+                        b(ps, vc, wool, -0.11, -0.11, d - 0.1, 0.11, 0.11, d + 0.06, 2, L);
+                    }
+                    case BALL -> {
+                        double d = 1.38 - prog * 0.6;
+                        ps.pushPose();
+                        ps.translate(0, 0, d);
+                        SiegeCuboids.ball(ps, vc, black, 0.15F, L);
+                        ps.popPose();
+                    }
+                    case RAM_HOME -> {
+                        double d = 1.1 - Math.abs(Math.sin(prog * Math.PI * 3)) * 1.05;
+                        beam(ps, vc, strip, 0, 0, d, 0, 0, d + 1.8, 0.05, L);
+                        b(ps, vc, black, -0.1, -0.1, d - 0.18, 0.1, 0.1, d, 2, L);
+                    }
+                    case PRIME -> {
+                        // The powder horn over the touch-hole, tipped to pour.
+                        ps.pushPose();
+                        ps.translate(0.0, 0.34, -0.53);
+                        ps.mulPose(Axis.ZP.rotationDegrees((float) (-30 - 40 * Math.sin(prog * Math.PI))));
+                        b(ps, vc, SiegeCuboids.tex("minecraft:block/bone_block_side"), -0.04, -0.04, -0.04, 0.24, 0.05, 0.05, 0, L);
+                        ps.popPose();
+                    }
+                    default -> { }
+                }
             }
             ps.popPose();
         }
@@ -578,11 +653,12 @@ public class SiegeEngineRenderer extends EntityRenderer<SiegeEngineEntity> {
     // ------------------------------------------------------------------ the ram
 
     private void ram(SiegeEngineEntity e, float pt, PoseStack ps, VertexConsumer vc, int L, float build) {
-        int every = SiegeEngineEntity.blowEvery(Math.max(1, e.hands()));
+        boolean heave = e.heaveShown();
+        int every = SiegeEngineEntity.ramEvery(Math.max(1, e.hands()), heave);
         float since = e.now() - e.blowAt() + pt;
         boolean battering = since < every * 2.2F && e.state() == SiegeEngineEntity.State.READY;
         float idle = (float) Math.sin((e.tickCount + pt) * 0.08) * 2.0F;
-        float swing = SiegeAnim.ramSwing(since, every, battering, idle);
+        float swing = SiegeAnim.ramSwing(since, every, battering, idle, heave);
         double roll = e.wheelTurn(pt);
         for (int s = -1; s <= 1; s += 2) {
             b(ps, vc, oakLog, s * 0.95 - 0.16, 0.32, -1.95, s * 0.95 + 0.16, 0.62, 1.95, 2, L);
