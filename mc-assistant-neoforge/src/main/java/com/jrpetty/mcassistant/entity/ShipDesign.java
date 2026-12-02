@@ -304,6 +304,41 @@ public final class ShipDesign {
         return VISITORS.computeIfAbsent(colour.getId(), k -> mirrored(of(ShipClass.CUTTER, colour)));
     }
 
+    /**
+     * [harbour] Her plan as fitted out by her people: blocks set (a chest, a torch, a bed put aboard, a fitting changed, a door
+     * open) and fittings taken off. The rest is her plan as built. Worked out again only when her fitting changes.
+     */
+    public static Plan fitted(Plan p, Map<Long, BlockState> set, java.util.Set<Long> removed) {
+        if (set.isEmpty() && removed.isEmpty()) return p;
+        Plan m = new Plan(p.kind);
+        for (Cell c : p.cells) {
+            if (removed.contains(c.key())) {
+                m.cells.add(new Cell(c.a(), c.b(), c.y(), Blocks.AIR.defaultBlockState(), Role.AIR));
+                continue;
+            }
+            BlockState st = set.get(c.key());
+            m.cells.add(st == null ? c : new Cell(c.a(), c.b(), c.y(), st, st.isAir() ? Role.AIR : c.role() == Role.AIR ? Role.FITTING : c.role()));
+        }
+        java.util.Set<Long> had = new java.util.HashSet<>();
+        for (Cell c : p.cells) had.add(c.key());
+        for (Map.Entry<Long, BlockState> e : set.entrySet()) {
+            if (had.contains(e.getKey()) || e.getValue().isAir()) continue;
+            int[] k = unpack(e.getKey());
+            m.cells.add(new Cell(k[0], k[1], k[2], e.getValue(), Role.FITTING));
+        }
+        m.ropes.putAll(p.ropes);
+        m.sails.addAll(p.sails);
+        m.holds.addAll(p.holds);
+        m.captainsChest = p.captainsChest;
+        m.wheel = p.wheel; m.gangway = p.gangway; m.hatch = p.hatch;
+        m.portAnchor = p.portAnchor; m.starboardAnchor = p.starboardAnchor;
+        m.stands.putAll(p.stands);
+        m.minA = p.minA; m.maxA = p.maxA; m.minB = p.minB; m.maxB = p.maxB; m.minY = p.minY; m.maxY = p.maxY;
+        for (Cell c : m.cells) { m.minY = Math.min(m.minY, c.y()); m.maxY = Math.max(m.maxY, c.y()); }
+        m.mainDeck = p.mainDeck; m.bottom = p.bottom; m.lowerDeck = p.lowerDeck; m.half = p.half; m.canvas = p.canvas;
+        return m;
+    }
+
     /** Her plan mirrored side for side (starboard for port): every block, rope, place and fitting. */
     static Plan mirrored(Plan p) {
         Plan m = new Plan(p.kind);

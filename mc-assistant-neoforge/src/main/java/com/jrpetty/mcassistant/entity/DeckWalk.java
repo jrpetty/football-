@@ -132,6 +132,13 @@ public final class DeckWalk {
         return HULLS.computeIfAbsent(k, x -> new Hull(ShipDesign.of(x, DyeColor.WHITE)));
     }
 
+    private static final Map<ShipDesign.Plan, Hull> BY_PLAN = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** [harbour] Her hull as she is fitted now (what her people put aboard her is as solid as her own blocks). */
+    public static Hull hull(ShipDesign.Plan p) {
+        return BY_PLAN.computeIfAbsent(p, Hull::new);
+    }
+
     public static AABB box(double u, double v, double w) {
         return new AABB(u - HALF, v, w - HALF, u + HALF, v + HEIGHT, w + HALF);
     }

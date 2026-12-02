@@ -96,7 +96,7 @@ public final class DeckShifts {
     @Nullable
     private static Task station(ServerLevel level, ServerPlayer p, ShipEntity e, long now) {
         ShipDesign.Plan plan = e.plan();
-        DeckWalk.Hull hull = DeckWalk.hull(e.kind());
+        DeckWalk.Hull hull = DeckWalk.hull(e.plan());
         List<Object[]> spots = new ArrayList<>();
         String[] mastNames = masts(plan);
         List<ShipDesign.Cell> feet = feet(plan);

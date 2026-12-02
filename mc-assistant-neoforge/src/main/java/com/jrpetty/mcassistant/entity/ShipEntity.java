@@ -53,6 +53,7 @@ public class ShipEntity extends Entity {
     private static final EntityDataAccessor<Float> SWAY = SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<String> HELM = SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Boolean> VISITOR = SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<CompoundTag> FIT = SynchedEntityData.defineId(ShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
 
     /** One order: go ahead (or astern, negative) so many blocks at so much a tick, turn to a heading (degrees), or wait. */
     public record Leg(String kind, double amount, double speed, float sail, double x, double z) {
@@ -100,6 +101,7 @@ public class ShipEntity extends Entity {
         b.define(SWAY, 0F);
         b.define(HELM, "");
         b.define(VISITOR, false);
+        b.define(FIT, new CompoundTag());
     }
 
     // ------------------------------------------------------------------ what she is
@@ -113,8 +115,41 @@ public class ShipEntity extends Entity {
         return DyeColor.byId(entityData.get(COLOUR));
     }
 
+    private ShipDesign.Plan fittedPlan, fittedBase;
+    private int fittedV = -1;
+
+    /** Her plan as fitted out (what her people put aboard her, what they took off). */
     public ShipDesign.Plan plan() {
-        return isVisitor() ? ShipDesign.visitor(colour()) : ShipDesign.of(kind(), colour());
+        ShipDesign.Plan base = isVisitor() ? ShipDesign.visitor(colour()) : ShipDesign.of(kind(), colour());
+        CompoundTag f = entityData.get(FIT);
+        if (f.isEmpty()) return base;
+        int v = f.getInt("v");
+        if (fittedPlan == null || fittedV != v || fittedBase != base) {
+            java.util.Map<Long, net.minecraft.world.level.block.state.BlockState> set = new java.util.HashMap<>();
+            CompoundTag b = f.getCompound("set");
+            for (String k : b.getAllKeys()) {
+                try {
+                    set.put(Long.parseLong(k), net.minecraft.nbt.NbtUtils.readBlockState(level().holderLookup(net.minecraft.core.registries.Registries.BLOCK), b.getCompound(k)));
+                } catch (RuntimeException ignored) { }
+            }
+            java.util.Set<Long> off = new java.util.HashSet<>();
+            for (long o : f.getLongArray("off")) off.add(o);
+            fittedPlan = ShipDesign.fitted(base, set, off);
+            fittedBase = base;
+            fittedV = v;
+        }
+        return fittedPlan;
+    }
+
+    /** Her fitting's version (0 as built): the renderer's and the walkers' cache key. */
+    public int fittingVersion() {
+        CompoundTag f = entityData.get(FIT);
+        return f.isEmpty() ? 0 : f.getInt("v") + 1;
+    }
+
+    /** Her fitting, from the harbour's books (her record is the truth of it). */
+    public void setFitting(CompoundTag t) {
+        entityData.set(FIT, t.copy());
     }
 
     /** A merchant ship from over the sea (ShipCalls): her plan the visitor's, her gangway to the pier. */
@@ -328,6 +363,8 @@ public class ShipEntity extends Entity {
     /** The player at her helm (steering with the keys, as a boat's rider does), and his keys. */
     @Nullable private UUID helmsman;
     private float helmForward, helmStrafe;
+    /** Her owner has been given the helm once this cruise. */
+    public boolean helmOffered;
     /** Grounded: her keel touched the bottom or a pier last tick. */
     private boolean aground;
 
@@ -357,6 +394,17 @@ public class ShipEntity extends Entity {
         if (helmsman == null || !helmsman.equals(p.getUUID()) || p.getVehicle() != this) return;
         helmForward = Mth.clamp(forward, -1F, 1F);
         helmStrafe = Mth.clamp(strafe, -1F, 1F);
+    }
+
+    /** A player takes her helm: her orders given over to him, and he stands at her wheel. */
+    public void takeHelm(net.minecraft.server.level.ServerPlayer p) {
+        clearOrders();
+        setHelmsman(p.getUUID());
+        helmForward = 0;
+        helmStrafe = 0;
+        ShipDesign.Plan pl = plan();
+        Vec3 at = new Vec3(pl.wheel[0] - 1, pl.wheel[2], pl.wheel[1]);
+        if (DeckWalk.clear(DeckWalk.hull(pl), at)) setSpot(p, at, true);
     }
 
     /** The helmsman on the client (the keys steer, not walk). */
@@ -539,10 +587,10 @@ public class ShipEntity extends Entity {
     }
 
     /** Her hull's sides and bottom: the cells of hers next to the water or the outside (where she would touch ground). */
-    private static final java.util.Map<Long, List<ShipDesign.Cell>> SKIN = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<ShipDesign.Plan, List<ShipDesign.Cell>> SKIN = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     private List<ShipDesign.Cell> skin() {
-        long key = (long) kind().ordinal() << 8 | (isVisitor() ? 1 : 0);
+        ShipDesign.Plan key = plan();
         return SKIN.computeIfAbsent(key, k -> {
             ShipDesign.Plan p = plan();
             java.util.Map<Long, ShipDesign.Cell> m = p.byKey();
@@ -682,7 +730,7 @@ public class ShipEntity extends Entity {
         float[] was = spotTag(p.getUUID());
         if (was == null) return;
         Vec3 from = new Vec3(was[0], was[1], was[2]);
-        DeckWalk.Hull h = DeckWalk.hull(kind());
+        DeckWalk.Hull h = DeckWalk.hull(plan());
         boolean ok = Double.isFinite(to.x) && Double.isFinite(to.y) && Double.isFinite(to.z) && to.distanceToSqr(from) < 2.5 * 2.5 && DeckWalk.clear(h, to);
         if (ok) {
             if (to.distanceToSqr(from) > 1.0E-6) setSpot(p, to, false);
@@ -761,7 +809,7 @@ public class ShipEntity extends Entity {
         }
         if (spot == null) {
             // Aboard with no place kept for him (never so, but if it were): her main deck's standing place, not her stern's planks.
-            spot = DeckWalk.hull(kind()).deck();
+            spot = DeckWalk.hull(plan()).deck();
             if (!level().isClientSide) setSpot(rider, spot, true);
         }
         Vec3 w = DeckWalk.toWorld(getX(), getY(), getZ(), heading(), spot);

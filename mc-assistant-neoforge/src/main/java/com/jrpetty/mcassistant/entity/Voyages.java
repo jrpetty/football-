@@ -323,6 +323,7 @@ public final class Voyages {
         ShipEntity e = com.jrpetty.mcassistant.item.HarbourItems.SHIP.get().create(level);
         if (e == null) return;
         e.setUp(s.id, s.kind, s.colour, s.name, b.bow());
+        e.setFitting(s.fittingTag());
         e.moveTo(off.getX() + 0.5, off.getY(), off.getZ() + 0.5, 0, 0);
         level.addFreshEntity(e);
         s.entity = e.getUUID();
@@ -743,6 +744,7 @@ public final class Voyages {
         ShipEntity n = com.jrpetty.mcassistant.item.HarbourItems.SHIP.get().create(level);
         if (n == null) return;
         n.setUp(s.id, s.kind, s.colour, s.name, b.bow());
+        n.setFitting(s.fittingTag());
         n.moveTo(off.getX() + 0.5, off.getY(), off.getZ() + 0.5, 0, 0);
         n.setSail(1F);
         level.addFreshEntity(n);
