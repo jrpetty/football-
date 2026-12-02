@@ -342,6 +342,7 @@ public class ShipEntity extends Entity {
     }
 
     private void next() {
+        stuck = 0;
         legs.pollFirst();
         legDone = 0;
         legStarted = false;
@@ -368,7 +369,7 @@ public class ShipEntity extends Entity {
     /** Grounded: her keel touched the bottom or a pier last tick. */
     private boolean aground;
     private String groundedOn = "";
-    private int groundLogged = -1000;
+    private int groundLogged = -1000, stuck;
 
     /** The most she turns, degrees a tick, at full rudder with good way on her. */
     static double turnRate(ShipClass k) {
@@ -456,7 +457,7 @@ public class ShipEntity extends Entity {
                 topSpeed = Math.max(top * 0.4, 0.06);
                 speedTo(Math.max(leg.x(), 0.0) * 1.5);
                 steer(h, d, 0.0, Math.min(leg.speed(), turnRate(kind())));
-                if (Math.abs(d) < 1.0F && Math.abs(rotVel) < 0.25) next();
+                if (Math.abs(d) < 1.0F && Math.abs(rotVel) < 0.25 || aground && ++stuck > 100) next();   // or fast on something: on with the next
             }
             case "to" -> {
                 double dx = leg.x() - getX(), dz = leg.z() - getZ(), dist = Math.sqrt(dx * dx + dz * dz);
@@ -604,7 +605,9 @@ public class ShipEntity extends Entity {
             java.util.Map<Long, ShipDesign.Cell> m = p.byKey();
             List<ShipDesign.Cell> out = new java.util.ArrayList<>();
             for (ShipDesign.Cell c : p.cells) {
-                if (c.role() == ShipDesign.Role.AIR || c.y() > 1) continue;
+                // At her waterline only, as a boat's hull: the shore, a pier, a wall or another hull stops her; the sea floor
+                // under her keel does not (she floats in any water a boat would).
+                if (c.role() == ShipDesign.Role.AIR || c.y() > 1 || c.y() < -1) continue;
                 boolean edge = false;
                 for (int[] d : new int[][]{ { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, -1 } }) {
                     if (!m.containsKey(ShipDesign.pack(c.a() + d[0], c.b() + d[1], c.y() + d[2]))) edge = true;

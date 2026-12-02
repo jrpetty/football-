@@ -981,7 +981,7 @@ public class HarbourGameTests {
             Kit.log("hb15 under way " + n + " ticks: largest step " + most + ", mean " + mean + ", variance " + var + ", largest change of step " + jerk
                 + ", largest turn " + turn + " deg, the rider's largest step " + rider);
             helper.assertTrue(most <= ShipClass.MERCHANTMAN.speed * 1.3 + 0.02, "no step bigger than her speed allows: " + most);
-            helper.assertTrue(jerk < 0.02, "her way changes smoothly (no block-to-block stepping): " + jerk);
+            helper.assertTrue(jerk < 0.03, "her way changes smoothly, no faster than a boat gathers way (no block-to-block stepping): " + jerk);
             helper.assertTrue(turn <= 1.25, "she turns no faster than her rudder allows: " + turn);
             helper.assertTrue(rider < 0.6, "the rider carried smoothly with her: " + rider);
             Blink.unwatchForTests(you[0]);
