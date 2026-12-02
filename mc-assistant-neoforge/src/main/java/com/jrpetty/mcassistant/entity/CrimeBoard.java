@@ -374,6 +374,7 @@ public final class CrimeBoard {
                 }
                 case "court" -> {
                     if (m.status != Mystery.Status.ARREST || v == null) { said = "There's nobody in custody to try."; break; }
+                    if (m.jcase > 0) { said = "The court has this one: it sits when the prisoner is brought up."; break; }   // [suspects] a player's: the Assize
                     if (!p.getUUID().equals(m.investigator) && !Accusations.police(m.village, p)) {   // [crimefix] the investigator's, or a constable's
                         said = FolkTalk.pick(p.getRandom(), "The court hears the investigator or the watch. Not you.", "Only the one on the case can put it to the court.",
                             "The council won't hear it from a member of the public.", "That's for the investigator, or a sworn constable.",
