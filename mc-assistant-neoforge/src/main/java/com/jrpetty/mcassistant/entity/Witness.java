@@ -61,6 +61,10 @@ public final class Witness {
         FALSE_ACCUSATION(-8, "accuse {v} of {d}, and get it wrong", "accused {v} of {d}, and got it wrong"),   // [detective]
         WRONGFUL_ARREST(-15, "have {v} put in irons for {d} they never did", "had {v} put in irons for {d} they never did"),
         SEARCHED(-2, "search {v}'s house for nothing", "searched {v}'s house for nothing"),
+        INSULTED(-6, "insult {v} to their face", "insulted {v} to their face"),                // [mayormind] Manners: what was said
+        THREATENED(-12, "threaten {v}", "threatened {v}"),
+        SNAPPED(-3, "snap at {v}", "snapped at {v}"),
+        KIND_WORD(2, "say a kind word to {v}", "said a kind word to {v}"),
         /** A word passed: contact, and nothing worth repeating. */
         TALKED(0, "stop for a word with {v}", "stopped for a word with {v}");
 

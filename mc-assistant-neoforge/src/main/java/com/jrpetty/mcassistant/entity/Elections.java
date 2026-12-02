@@ -243,6 +243,10 @@ public final class Elections {
 
     /** What it promises, for the village as it is: "a full larder: wider fields and more hands on the water". */
     static String pledge(ServerLevel level, UUID village, Values.Value p) {
+        return TownMind.platform(village, p, plainPledge(village, p));     // [mayormind] in the town's own terms
+    }
+
+    static String plainPledge(UUID village, Values.Value p) {
         return switch (p) {
             case FOOD -> "a full larder: wider fields and more hands on the water";
             case HOMES -> "a home for every family, and the houses built first";
@@ -301,6 +305,7 @@ public final class Elections {
         total += WarAndPeace.electionLean(level, voter, c);           // [war-peace] the war: weary for peace, or a war going well
         total += Hustings.lean(level, voter, c);                       // [player-civic] the campaign; a player's liking and record
         total += TaxUnrest.electionLean(level, voter, c);              // [civic-land] the taxes: the one who led answers for them
+        total += TownMind.electionLean(voter, c);                      // [mayormind] a platform of the town's own sort
         double presence = Perks.hustings(village, cf, c.id());          // [perks] a Born Leader's presence, an Orator standing again
         total += presence;
         // The reason it gives: whichever weighed most.

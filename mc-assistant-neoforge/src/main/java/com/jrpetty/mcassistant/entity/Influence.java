@@ -62,6 +62,7 @@ public final class Influence {
         GIVING("Giving", "coin to the public works, goods for the town's orders", Items.EMERALD, true),
         DEEDS("Deeds", "raids fought off, monsters cleared, folk rescued, bounties brought in", Items.IRON_SWORD, true),
         FRIENDS("Friends and backing", "close friends here, and endorsements", Items.POPPY, true),
+        MANNERS("Friends and manners", "folk you know across the town, and how you speak to them", Items.SUNFLOWER, true),   // [mayormind] Manners
         OFFICE("Offices held", "councillor, an appointed post, a knight's seat, a master's title", Items.WRITABLE_BOOK, true),
         PROPERTY("Property", "houses, premises and land held here", Items.OAK_DOOR, true),
         FAMILY("Family", "married into a town family, and children", Items.CAKE, true),
@@ -379,6 +380,8 @@ public final class Influence {
         for (Endorsement e : ends) if (names.size() < 3) names.add(e.byName());
         parts.add(new Part(Source.FRIENDS, InfluenceMath.clamp(backing, 0, 20), friends + (friends == 1 ? " close friend" : " close friends")
             + (ends.isEmpty() ? "" : "; endorsed by " + String.join(", ", names) + (ends.size() > 3 ? " and " + (ends.size() - 3) + " more" : ""))));
+
+        parts.add(Manners.part(village, player));                            // [mayormind] knowing the town, and your manners
 
         // Offices.
         int office = CivicPosts.sway(village, player);

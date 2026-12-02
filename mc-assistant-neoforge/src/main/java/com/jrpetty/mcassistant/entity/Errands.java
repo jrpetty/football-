@@ -93,6 +93,7 @@ public final class Errands {
         if (!me.hasErrand()) return false;
         long day = f.level().getDayTime() / 24000L;
         if (day - me.errandDay() > LASTS_DAYS) {
+            Manners.brokeWord(f, me.errandFor());                         // [mayormind] taken on and let lapse: a broken word
             me.clearErrand();
             return false;
         }

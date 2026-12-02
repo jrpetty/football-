@@ -64,6 +64,11 @@ public final class MayorDuty {
         standDown = down;
     }
 
+    /** [mayormind] Is the leader's job running (the troubles with it): a strike over pay goes to it. */
+    public static boolean up() {
+        return !standDown && MayorDutyConfig.troubles();
+    }
+
     public static void resetForTests() {
         DutyBook.SAID.clear();
     }

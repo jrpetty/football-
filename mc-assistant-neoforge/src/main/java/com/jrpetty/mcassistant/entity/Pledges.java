@@ -40,7 +40,8 @@ public final class Pledges {
         PEACE(Values.Value.SAFETY, 10),
         FEED(Values.Value.FOOD, 7),
         FESTIVAL(Values.Value.LEISURE, Seasons.DAYS),
-        HOMES(Values.Value.HOMES, 10);
+        HOMES(Values.Value.HOMES, 10),
+        MIND(Values.Value.TRADITION, 12);                      // [mayormind] what the town's mind wants (MindGoals): a wall, a market, the chapel paid
 
         public final Values.Value value;
         public final int days;
@@ -68,6 +69,7 @@ public final class Pledges {
 
         /** What the folk care for in it: a hall or a chapel is the old ways, a tavern rest, a wall safety. */
         public Values.Value value() {
+            if (kind == Kind.MIND) return MindGoals.value(arg);                 // [mayormind]
             if (kind != Kind.BUILD) return kind.value;
             return switch (arg) {
                 case "tavern", "cafe", "park", "pitch", "theatre", "fountain", "inn" -> Values.Value.LEISURE;
@@ -92,6 +94,7 @@ public final class Pledges {
                 case FEED -> "feed everyone";
                 case FESTIVAL -> "a festival every season";
                 case HOMES -> "a bed for everyone";
+                case MIND -> MindGoals.words(village, arg);                     // [mayormind]
             };
         }
 
@@ -106,6 +109,7 @@ public final class Pledges {
                 case FEED -> "food for everyone";
                 case FESTIVAL -> "a festival every season";
                 case HOMES -> "a bed for everyone";
+                case MIND -> MindGoals.noun(arg);                               // [mayormind]
             };
         }
     }
@@ -135,6 +139,7 @@ public final class Pledges {
     /** What the town wants just now, as promises a candidate could make: its next buildings first. */
     public static List<Pledge> offered(ServerLevel level, UUID village) {
         List<Pledge> out = new ArrayList<>();
+        for (String g : MindGoals.pledgeArgs(level, village)) out.add(new Pledge(Kind.MIND, g));   // [mayormind] the town's own wishes first
         Set<String> seen = new LinkedHashSet<>();
         for (String s : Villages.projectsWanted(village)) {
             if (s.equals("house") || s.equals("colony") || s.equals("storage") || s.equals("storehouse") || !seen.add(s)) continue;
@@ -167,6 +172,7 @@ public final class Pledges {
                 case FEED -> t.contains("feed") || t.contains(" food") || t.contains("hungry") || t.contains("larder");
                 case FESTIVAL -> t.contains("festival") || t.contains("feast") || t.contains("season");
                 case HOMES -> t.contains(" bed") || t.contains("homes") || t.contains("house everyone");
+                case MIND -> MindGoals.named(p.arg(), t);                       // [mayormind]
             };
             if (hit) return p;
         }
@@ -211,6 +217,7 @@ public final class Pledges {
             case BUILD -> builtCount(village, pledge.arg());
             case GUARDS -> guards(village);
             case HOMES -> bedless(village);
+            case MIND -> MindGoals.pledgeBase(level, village, pledge.arg());    // [mayormind]
             default -> 0;
         };
         return p;
@@ -258,6 +265,7 @@ public final class Pledges {
                 yield State.OPEN;
             }
             case HOMES -> bedless(village) == 0 ? State.KEPT : late ? State.BROKEN : State.OPEN;
+            case MIND -> MindGoals.judge(level, village, p.pledge.arg(), p.base, p.made, late);   // [mayormind]
         };
     }
 
