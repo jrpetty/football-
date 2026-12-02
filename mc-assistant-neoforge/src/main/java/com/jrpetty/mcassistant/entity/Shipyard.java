@@ -182,6 +182,10 @@ public final class Shipyard {
         else if (b.isAir()) return true;
         else what = st -> st.is(ItemTags.PLANKS);
         if (TownWork.take(level, v, what, 1)) return true;
+        if (STAGED) {
+            Mint.make(Mint.Reason.TEST, new ItemStack(Items.OAK_PLANKS));
+            return true;
+        }
         String key = FUND + s.id;
         int f = (int) Math.max(0, Harbours.parse(Ledger.note(v.id(), key)));
         if (f > 0 && TownImports.buyOne(level, v, what, 1)) {
@@ -281,8 +285,16 @@ public final class Shipyard {
     public static void buildNowForTests(ServerLevel level, Ships.Ship s) {
         Villages.Village v = Villages.get(s.home);
         Ledger.note(s.home, FUND + s.id, "100000");
-        for (int i = 0; i < 400 && s.state == Ships.State.YARD; i++) work(level, v, s, 100);
+        STAGED = true;                                                      // [organic] a test's or a stage's own ship: said so
+        try {
+            for (int i = 0; i < 400 && s.state == Ships.State.YARD; i++) work(level, v, s, 100);
+        } finally {
+            STAGED = false;
+        }
     }
+
+    /** [organic] A test's or an operator's stage's ship being set down whole: its pieces are the stage's (Mint TEST), not bought. */
+    private static boolean STAGED;
 
     /** Tests: so many pieces now. */
     public static int workForTests(ServerLevel level, Ships.Ship s, int n) {
