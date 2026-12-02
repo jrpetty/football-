@@ -549,6 +549,11 @@ public final class ShipFit {
     public static void stowForTests(ServerLevel level, Ships.Ship s, int a, int b, int y, ItemStack st) {
         ShipEntity e = Ships.entity(level, s);
         Store box = new Store(level, s, e, ShipDesign.pack(a, b, y));
-        box.setItem(0, st);
+        for (int i = 0; i < box.getContainerSize(); i++) {
+            if (box.getItem(i).isEmpty()) {
+                box.setItem(i, st);
+                return;
+            }
+        }
     }
 }

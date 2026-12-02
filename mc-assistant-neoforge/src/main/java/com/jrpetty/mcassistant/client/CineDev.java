@@ -233,7 +233,7 @@ public final class CineDev {
                 }
                 case "aim" -> {                                                     // [harbour] look at a ship's cell (a b y, her frame) or her wheel; off
                     if (w[1].equals("off")) aim = null;
-                    else if (w[1].equals("wheel")) { aimAt = "wheel"; aim = new double[]{ 0, 0, 0.5 }; }
+                    else if (w[1].equals("wheel")) { aimAt = "wheel"; aim = w.length > 4 ? new double[]{ d(w[2]), d(w[3]), d(w[4]) } : new double[]{ 0, 0, 0.5 }; }   // aim wheel [DA DB DY]
                     else if (w[1].equals("stand")) { aimAt = w[2]; aim = new double[]{ d(w[3]), d(w[4]), d(w[5]) }; }   // aim stand deck DA DB DY
                     else { aimAt = null; aim = new double[]{ d(w[1]), d(w[2]), d(w[3]) }; }
                 }
@@ -379,8 +379,20 @@ public final class CineDev {
         if (PENDING.get() > 24) return;                                // the disk behind: skip rather than run out of memory
         double world = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
         int n = frame++;
+        // [harbour] the nearest ship as drawn in this frame (x, z, heading), to check her motion frame by frame
+        String ship = "";
+        if (mc.player != null) {
+            float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+            com.jrpetty.mcassistant.entity.ShipEntity best = null;
+            for (com.jrpetty.mcassistant.entity.ShipEntity e : mc.level.getEntitiesOfClass(com.jrpetty.mcassistant.entity.ShipEntity.class, mc.player.getBoundingBox().inflate(160)))
+                if (best == null || e.distanceToSqr(mc.player) < best.distanceToSqr(mc.player)) best = e;
+            if (best != null) {
+                Vec3 at = best.getPosition(pt);
+                ship = String.format(Locale.ROOT, " %.4f %.4f %.3f", at.x, at.z, net.minecraft.util.Mth.rotLerp(pt, best.headingO, best.heading()));
+            }
+        }
         try {
-            times.write(String.format(Locale.ROOT, "%06d %.4f %d%n", n, world, System.nanoTime() / 1_000_000L));
+            times.write(String.format(Locale.ROOT, "%06d %.4f %d%s%n", n, world, System.nanoTime() / 1_000_000L, ship));
         } catch (IOException ignored) {
             // The list is a help, not the pictures.
         }

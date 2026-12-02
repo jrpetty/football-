@@ -1106,9 +1106,13 @@ public class HarbourGameTests {
             Container box = level.getBlockEntity(chestAt) instanceof Container c ? c : null;
             Kit.log("hb17 at her berth again: " + level.getBlockState(chestAt) + " " + (box == null ? "-" : box.getItem(0) + "," + box.getItem(1)));
             helper.assertTrue(box != null && level.getBlockState(Ships.place(s, d[0], d[1] + 1, d[2])).is(Blocks.LANTERN), "the chest and the lantern set down with her");
-            boolean bread = false;
-            for (int i = 0; i < box.getContainerSize(); i++) if (box.getItem(i).is(Items.BREAD)) bread = true;
+            boolean bread = false, diamonds = false;
+            for (int i = 0; i < box.getContainerSize(); i++) {
+                if (box.getItem(i).is(Items.BREAD)) bread = true;
+                if (box.getItem(i).is(Items.DIAMOND) && box.getItem(i).getCount() == 7) diamonds = true;
+            }
             helper.assertTrue(bread, "the bread stowed at sea is in the chest");
+            helper.assertTrue(diamonds, "and the diamonds it held at her berth");
             done();
             helper.succeed();
         });
