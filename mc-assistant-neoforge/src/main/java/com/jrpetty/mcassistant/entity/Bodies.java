@@ -239,8 +239,8 @@ public final class Bodies {
         String id = s.getMsgId();
         Entity by = s.getEntity();
         if (dead instanceof VillageFolkEntity f && ("genericKill".equals(id) || "outOfWorld".equals(id) && by == null) && f.isOld()) return "old age; died peacefully";
-        if (by instanceof Player p && by != dead) return "struck down by " + p.getGameProfile().getName();
-        if (by instanceof VillageFolkEntity f) return "struck down by " + f.displayNameCap();
+        // [crimefix] A person's hand: the wound, never the name (who did it is the case's to find, not the body's to say).
+        if (by instanceof Player && by != dead || by instanceof VillageFolkEntity) return wound((LivingEntity) by, s.getDirectEntity());
         if (by != null) return "attacked by " + by.getDisplayName().getString().toLowerCase(java.util.Locale.ROOT);
         return switch (id) {
             case "fall" -> "a bad fall";
@@ -254,6 +254,20 @@ public final class Bodies {
             case "inWall", "cramming" -> "crushed";
             default -> "unknown causes";
         };
+    }
+
+    /** The wound a person's attack leaves, by what it was done with. */
+    static String wound(LivingEntity by, @Nullable Entity direct) {
+        if (direct instanceof net.minecraft.world.entity.projectile.AbstractArrow) return "an arrow wound";
+        if (direct instanceof net.minecraft.world.entity.projectile.Projectile) return "a blow from something thrown";
+        ItemStack held = by.getMainHandItem();
+        net.minecraft.world.item.Item it = held.getItem();
+        if (it instanceof net.minecraft.world.item.SwordItem) return "a deep cut from a blade";
+        if (it instanceof net.minecraft.world.item.AxeItem) return "a heavy blow from an axe (blunt and cutting)";
+        if (it instanceof net.minecraft.world.item.TridentItem) return "a stab wound from a pronged blade";
+        if (it instanceof net.minecraft.world.item.DiggerItem) return "a heavy blow to the head (blunt)";
+        if (held.isEmpty()) return "a beating: bruising and cuts, as from a fight";
+        return "a heavy blow (blunt)";
     }
 
     // ------------------------------------------------------------------ its keeping
@@ -309,7 +323,10 @@ public final class Bodies {
     static String wounds(String cause) {
         String c = cause.toLowerCase(java.util.Locale.ROOT);
         if (c.contains("old age")) return "None. Peaceful, by the look of it.";
+        if (c.contains("small cuts")) return "A hundred small scratches. Thorns, or a cactus.";
         if (c.contains("stab")) return "A single deep wound to the side. Quick, at least.";
+        if (c.contains("blade") || c.contains("cut from")) return "A deep cut. A blade did that.";
+        if (c.contains("beating") || c.contains("fight")) return "Bruising and cuts, as from a fight.";
         if (c.contains("blow") || c.contains("blunt")) return "A heavy blow to the back of the head.";
         if (c.contains("poison")) return "No wound. A bitter smell at the lips, and the colour's wrong.";
         if (c.contains("arrow")) return "An arrow wound.";
@@ -349,8 +366,9 @@ public final class Bodies {
             }
             page.heading("The body");
             boolean coroner = m == null || m.coronerDone;
-            page.box("Cause of death", List.of(coroner || !"folk".equals(kind) ? cap(b.cause()) : "For the coroner to say. (A healer can tell you.)",
-                "Wounds: " + (coroner ? wounds(b.cause()) : "not yet examined"), "Time since death: " + since(b.died(), now)), 0xFF7A2E2E);
+            String cause = b.cause().startsWith("struck down by") ? "a violent death: bruising and cuts, as from a fight" : b.cause();   // [crimefix] an old body's name
+            page.box("Cause of death", List.of(coroner || !"folk".equals(kind) ? cap(cause) : "For the coroner to say. (A healer can tell you.)",
+                "Wounds: " + (coroner ? wounds(cause) : "not yet examined"), "Time since death: " + since(b.died(), now)), 0xFF7A2E2E);
             if (m != null) {
                 page.heading("The case");
                 page.text("Case " + m.id + ": " + m.title() + ". " + m.status.words + ".", 0);

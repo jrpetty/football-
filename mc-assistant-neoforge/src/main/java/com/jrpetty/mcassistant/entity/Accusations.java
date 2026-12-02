@@ -53,13 +53,16 @@ final class Accusations {
 
     private Accusations() {}
 
-    /** Police for the purposes of a search or an arrest: a sworn special constable of the town, or a badge sworn to it. */
+    /** Police for the purposes of a search or an arrest: a sworn special constable of the town. A badge alone is not a
+     *  warrant (one struck off has it taken back, and a found or kept one is only tin). */
     static boolean police(UUID village, ServerPlayer p) {
-        if (PlayerLaw.sworn(village, p.getUUID())) return true;
-        for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
-            ItemStack s = p.getInventory().getItem(i);
-            if (s.is(com.jrpetty.mcassistant.item.PoliceItems.CONSTABLE_BADGE.get()) && village.equals(PlayerLaw.badgeTown(s))) return true;
-        }
+        return PlayerLaw.sworn(village, p.getUUID());
+    }
+
+    /** Is this folk tied to the case by what has been found (a clue found, and they among the few it leaves)? */
+    static boolean tied(Mystery m, VillageFolkEntity f) {
+        if (m.found().isEmpty()) return false;
+        for (com.jrpetty.mcassistant.detective.Facts s : m.left()) if (s.id().equals(f.getUUID())) return true;
         return false;
     }
 
@@ -131,18 +134,33 @@ final class Accusations {
         return line;
     }
 
-    /** A strike against a constable; too many and the badge goes back. */
+    /**
+     * A strike against the player for a false accusation, counted whether or not it holds a badge (the watch keeps the
+     * complaints); a sworn constable at the limit is struck off and its badge taken back. Every strike is said aloud.
+     */
     static void strike(ServerLevel level, ServerPlayer p, UUID village, int strikes) {
-        if (!PlayerLaw.sworn(village, p.getUUID())) return;
         int most = DetectiveConfig.strikes();
+        CompoundTag pl = Detective.player(p.getUUID());
+        pl.putLong("strikeDay:" + village, level.getDayTime() / 24000L);
+        Detective.changed();
+        boolean sworn = PlayerLaw.sworn(village, p.getUUID());
         if (strikes >= most) {
-            PlayerLaw.constable(village, p.getUUID()).putLong("sworn", 0);
-            Police.changed();
-            p.sendSystemMessage(Component.literal("The watch has had enough complaints. " + Villages.name(village)
-                + " takes back your badge: you are no longer a special constable.").withStyle(ChatFormatting.RED));
-        } else {
+            boolean badge = PlayerLaw.takeBadges(level, village, p) > 0;
+            if (sworn) {
+                PlayerLaw.revoke(level, village, p);
+                p.sendSystemMessage(Component.literal("The watch has had enough complaints. " + Villages.name(village)
+                    + " takes back your badge: you are no longer a special constable.").withStyle(ChatFormatting.RED));
+            } else {
+                p.sendSystemMessage(Component.literal("Another complaint goes to the watch of " + Villages.name(village) + ". False accusations: "
+                    + strikes + ". " + (badge ? "The badge you carried is taken back. " : "") + "Nobody will swear you in for a while.")
+                    .withStyle(ChatFormatting.RED));
+            }
+        } else if (sworn) {
             p.sendSystemMessage(Component.literal("A complaint goes to the watch. False accusations: " + strikes + " of " + most
                 + " before they take back your badge.").withStyle(ChatFormatting.GOLD));
+        } else {
+            p.sendSystemMessage(Component.literal("A complaint about you goes to the watch. False accusations: " + strikes + " of " + most
+                + " before the watch won't have you as a constable.").withStyle(ChatFormatting.GOLD));
         }
     }
 
@@ -180,16 +198,26 @@ final class Accusations {
         return paid >= n ? "That's square, then. I'll try to forget it." : "That's " + paid + ". You still owe " + (n - paid) + ".";
     }
 
-    /** From PlayerLaw's badge arrest: the charge, if this folk stands accused on one of the player's cases. */
+    /**
+     * From PlayerLaw's badge arrest: the charge, if this folk stands accused on one of the player's cases. {case, words,
+     * until}: case 0 (a detective case is no petty case of the council's), and an end to the custody (two days, as the
+     * watch's own arrests; the court hears it before). An innocent is not taken at all: {-1, why not}, and the price of
+     * trying is paid (wrongArrest). Nothing is ever held on a badge with no end.
+     */
     @Nullable
     static Object[] badgeCharge(ServerLevel level, ServerPlayer p, VillageFolkEntity f) {
         UUID village = f.ownerId();
         if (village == null) return null;
         for (Mystery m : Detective.current(village)) {
             if (!f.getUUID().equals(m.accused)) continue;
-            if (!m.guilty(f.getUUID())) wrongArrest(level, p, f, m);
-            else Casework.arrested(level, m, p);
-            return new Object[]{ 0, "suspicion of " + m.kind.word + " at " + m.place };
+            if (!m.guilty(f.getUUID())) {
+                String kind = m.kind.word;
+                wrongArrest(level, p, f, m);
+                return new Object[]{ -1, f.displayNameCap() + " won't come, and the watch won't hold them: nothing ties them to the " + kind
+                    + " at " + m.place + ". A wrongful arrest: compensation owed, and a complaint to the court." };
+            }
+            Casework.arrested(level, m, p);
+            return new Object[]{ 0, "suspicion of " + m.kind.word + " at " + m.place, level.getDayTime() + 24000L * 2 };
         }
         return null;
     }
@@ -232,21 +260,37 @@ final class Accusations {
             }
             LifePage page = new LifePage("accuse", "Accuse " + f.displayNameCap() + "?", "Case " + m.id + ": " + m.title(), p.registryAccess());
             page.row(null, f.displayNameCap(), f.stationTask().title + ", " + f.ageYears() + " years", m.strength()).face(f);
+            // [crimefix] More than one case open: which one, chosen here, not guessed.
+            List<Mystery> open = new ArrayList<>();
+            for (Mystery o : Detective.current(m.village)) if (o.reported) open.add(o);
+            if (open.size() > 1) {
+                page.heading("Which case?");
+                LifePage.Row pick = page.buttons();
+                for (Mystery o : open) {
+                    var b = pick.button((o.id == m.id ? "> " : "") + "Case " + o.id + ": " + o.kind.word, "pick", LifePage.args("folk", f.getId(), "case", o.id));
+                    if (o.id == m.id) b.primary();
+                }
+            }
+            boolean tied = tied(m, f);
+            int strikes = Detective.player(p.getUUID()).getInt("strikes:" + m.village);
+            if (!tied) {
+                page.box("Nothing ties them to it", List.of("Nothing you have found on case " + m.id + " points at " + f.displayNameCap() + ".",
+                    "If you accuse them and you're wrong, it goes on your record as a false accusation (" + strikes + " so far)."), 0xFF8A2A1E);
+            }
             page.heading("What's at stake");
             List<String> stake = new ArrayList<>();
             stake.add("If they did it: they'll crack, and the watch takes them in.");
             stake.add("If they didn't: they'll be hurt or angry, and think a good deal less of you.");
             stake.add("Folk who see it think less of you too, and they talk.");
-            if (police(m.village, p)) {
-                int strikes = Detective.player(p.getUUID()).getInt("strikes:" + m.village);
-                stake.add("False accusations so far: " + strikes + " of " + DetectiveConfig.strikes() + " before the watch takes back your badge.");
-                stake.add("Arresting the wrong person costs far more: compensation, and a complaint at court.");
-            }
+            stake.add("False accusations so far: " + strikes + " of " + DetectiveConfig.strikes() + (police(m.village, p)
+                ? " before the watch takes back your badge." : " before the watch won't swear you in."));
+            if (police(m.village, p)) stake.add("Arresting the wrong person costs far more: compensation, and a complaint at court.");
             page.box("If you're wrong", stake, 0xFF8A2A1E);
             page.heading("What you have");
             page.text("Leads: " + m.strength() + ". " + m.found().size() + (m.found().size() == 1 ? " clue" : " clues") + " found, "
                 + m.left().size() + (m.left().size() == 1 ? " suspect" : " suspects") + " they leave.", 0);
-            page.buttons().button("Accuse " + f.displayNameCap() + " of " + m.kind.word, "accuse", LifePage.args("folk", f.getId(), "case", m.id)).primary()
+            page.buttons().button((tied ? "Accuse " : "Accuse anyway: ") + f.displayNameCap() + " of " + m.kind.word, "accuse",
+                    LifePage.args("folk", f.getId(), "case", m.id)).primary()
                 .button("Not yet", "cancel", null);
             return page;
         }
@@ -255,6 +299,11 @@ final class Accusations {
         @Nullable
         public String act(ServerPlayer p, PlayerLife.Ctx c, String action, CompoundTag args) {
             if (action.equals("cancel")) return "#close";
+            if (action.equals("pick")) {
+                c.args.putInt("folk", args.getInt("folk"));
+                c.args.putInt("case", args.getInt("case"));
+                return "";
+            }
             if (!action.equals("accuse")) return null;
             var e = p.serverLevel().getEntity(args.getInt("folk"));
             Mystery m = Detective.get(args.getInt("case"));

@@ -859,7 +859,8 @@ public final class Crime extends SavedData {
                     if (Inquiry.covers(f, c, w)) continue;
                     by = w.name;
                     FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "I saw something I didn't like. The watch should hear of it.",
-                        "Somebody fetch the watch — I saw what happened."));
+                        "Somebody fetch the watch — I saw what happened.", "That wasn't right. I'm telling the watch.",
+                        "I know what I saw. The watch can have it.", "Right. Watch house. Somebody has to.", "I'll not keep quiet about that."));
                     break;
                 }
             }
@@ -886,11 +887,16 @@ public final class Crime extends SavedData {
             r.putInt("robbedCase", c.id);
             FolkTalk.speak(victim, switch (c.kind) {
                 case PICKPOCKET -> FolkTalk.pick(victim.getRandom(), "My purse! Somebody's had " + c.coins + (c.coins == 1 ? " coin" : " coins") + " out of it!",
-                    "I've been robbed — my purse is light!", "Thief! My coins have gone!");
+                    "I've been robbed — my purse is light!", "Thief! My coins have gone!", "My purse. Somebody's been in my purse.",
+                    "I had more than this this morning. Somebody's had my coins.", "Pickpocket! I've been done!");
                 case BURGLARY -> FolkTalk.pick(victim.getRandom(), "Somebody's been in my chest! " + Mischief.capital(c.goods) + ", gone!",
-                    "My things — somebody's been in the house!");
-                case VANDALISM -> FolkTalk.pick(victim.getRandom(), "Who did this? Look at it!", "Vandals! Somebody's broken it!");
-                default -> FolkTalk.pick(victim.getRandom(), "We've been robbed!", "Somebody's been at it in the night.");
+                    "My things — somebody's been in the house!", "The chest's been opened. I didn't open it.", "Somebody's been in my house. Things are gone.",
+                    "Burgled! In broad daylight, or near enough.", "My house. My things. Somebody's had them.");
+                case VANDALISM -> FolkTalk.pick(victim.getRandom(), "Who did this? Look at it!", "Vandals! Somebody's broken it!",
+                    "That was whole yesterday.", "Somebody's smashed it. On purpose, too.", "Who breaks things for fun? Honestly.",
+                    "Look at the state of it. Somebody did that.");
+                default -> FolkTalk.pick(victim.getRandom(), "We've been robbed!", "Somebody's been at it in the night.", "Things are missing. Somebody took them.",
+                    "We're short. Somebody's helped themselves.", "Robbed. Right under our noses.", "Somebody's had what wasn't theirs.");
             });
             victim.refreshMood();
         }

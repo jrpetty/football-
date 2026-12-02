@@ -80,6 +80,8 @@ final class Questioning {
             return FolkTalk.pick(f.getRandom(), "There's a board at the watch house. Here's what's on it.", "Everything that's going on. Have a look.",
                 "The watch pins it all up. Have a read.", "Here. Don't let it keep you up at night.", "It's not a cheerful read.", "Here you go.");
         }
+        // [crimefix] Asleep: nothing is answered, nothing confessed, nobody searched, till it is woken some other way.
+        if (f.isSleeping() && caseWords(t)) return asleep(f);
         if (t.contains("sorry i accused") || t.contains("sorry for accusing")) return Accusations.apologise(f, p);
         if (t.contains("i'm accusing you") || t.startsWith("i accuse")) return Accusations.ask(f, p);
         if (t.contains("search your house") || t.contains("search your home")) return Accusations.search(f, p);
@@ -92,10 +94,40 @@ final class Questioning {
         if (stormed(f, p)) return FolkTalk.pick(f.getRandom(), "I'm not talking to you.", "Go away.", "We're done.", "...", "Not now. Not with you.", "Leave me be.");
         Mystery m = caseFor(f, p);
         if (m == null) return Lines.fill(Lines.pick(new Random(), Lines.CONFUSED), "case", "what");
-        return press ? press(f, p, m) : ask(f, p, m, ask);
+        String said = press ? press(f, p, m) : ask(f, p, m, ask);
+        int working = Detective.player(p.getUUID()).getInt("working");
+        if (said != null && working > 0 && working != m.id && Detective.get(working) != null && Detective.get(working).status.current()
+                && !EvidenceBagItem.sealed(p.getMainHandItem())) {
+            said = "If it's " + spoken(m) + " you mean: " + said;          // [crimefix] not the case the player is on: it says which
+        }
+        Mystery other = press ? null : alsoKnows(f, p, m);
+        if (other != null && said != null) said += " " + Lines.fill(FolkTalk.pick(f.getRandom(), "I saw something of {case} too, if that's any use.",
+            "There's {case} as well. I saw some of that.", "Ask me about {case} another time. I was there for that too.",
+            "And I know a bit about {case}, if you want it.", "That's not the only thing I saw. There's {case}.",
+            "I could tell you about {case} too. Show me something from it and I will."), "case", spoken(other));
+        return said;
     }
 
-    /** Which case: the one the evidence in hand is from, else the one the player is working, else the town's latest. */
+    /** The phrases of the Case group (a question, a press, an accusation, a search, a vouch, the compensation, an apology). */
+    static boolean caseWords(String t) {
+        return t.contains("sorry i accused") || t.contains("sorry for accusing") || t.contains("i'm accusing you") || t.startsWith("i accuse")
+            || t.contains("search your house") || t.contains("search your home") || t.contains("compensation") || t.contains("vouch for")
+            || t.contains("where were you") || t.contains("know anything about") || t.contains("whose is this") || t.contains("see what happened")
+            || t.contains("the truth, now") || t.contains("tell me the truth") || t.contains("i know it was you");
+    }
+
+    /** A sleeper spoken to about a case. */
+    static String asleep(VillageFolkEntity f) {
+        return FolkTalk.pick(f.getRandom(), "Zzz... mm. Not now. Morning.", "...Hm? No. Sleeping. Ask me in the morning.",
+            "*snores, and rolls over*", "Mmf. Whatever it is, it'll keep till daylight.", "...Go away. It's the middle of the night.",
+            "Zzz. *mutters something about turnips*", "Not... now. Asleep. Very asleep.");
+    }
+
+    /**
+     * Which case: the one the evidence in hand is from; else the one this folk has to do with (it saw it, it holds
+     * something for it, it was robbed or hurt in it), the one the player is working first among those; else the one the
+     * player is working; else the town's latest. (Having done it is no tie: that would give it away.)
+     */
     @Nullable
     static Mystery caseFor(VillageFolkEntity f, ServerPlayer p) {
         ItemStack held = p.getMainHandItem();
@@ -103,12 +135,36 @@ final class Questioning {
             Mystery m = Detective.get(EvidenceBagItem.tag(held).getInt("case"));
             if (m != null) return m;
         }
+        UUID village = f.ownerId();
         int working = Detective.player(p.getUUID()).getInt("working");
         Mystery w = working > 0 ? Detective.get(working) : null;
-        if (w != null && w.status.current() && w.village.equals(f.ownerId())) return w;
-        UUID village = f.ownerId();
-        if (village == null) return null;
+        if (w != null && (!w.status.current() || !w.village.equals(village))) w = null;
+        if (village == null) return w;
+        if (w != null && knows(f, w)) return w;
+        for (Mystery m : Detective.current(village)) if (m.reported && knows(f, m)) return m;
+        if (w != null) return w;
         for (Mystery m : Detective.current(village)) if (m.reported) return m;
+        return null;
+    }
+
+    /** It has to do with the case: saw it, holds a clue to it, or was its victim. */
+    static boolean knows(VillageFolkEntity f, Mystery m) {
+        if (f.getUUID().equals(m.victim) || m.sighting(f.getUUID()) != null) return true;
+        for (Mystery.Clue c : m.clues) if (f.getUUID().equals(c.holder)) return true;
+        return false;
+    }
+
+    /** Another open case this folk knows something of besides the one asked about (it says so), or null. */
+    @Nullable
+    static Mystery alsoKnows(VillageFolkEntity f, ServerPlayer p, Mystery asked) {
+        UUID village = f.ownerId();
+        if (village == null || asked.guilty(f.getUUID())) return null;
+        for (Mystery m : Detective.current(village)) {
+            if (m.id == asked.id || !m.reported || m.guilty(f.getUUID()) || !knows(f, m) || f.getUUID().equals(m.victim)) continue;
+            boolean untold = false;
+            for (Mystery.Clue c : m.clues) if (f.getUUID().equals(c.holder) && !c.found) untold = true;
+            if (untold) return m;
+        }
         return null;
     }
 
