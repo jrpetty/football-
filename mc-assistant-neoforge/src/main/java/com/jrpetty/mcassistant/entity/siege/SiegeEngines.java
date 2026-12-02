@@ -248,7 +248,7 @@ public final class SiegeEngines {
                     else startWinding(e);
                 }
             }
-            case WINDING -> winding(level, e, hands, folk);
+            case WINDING -> SiegeLoading.tick(level, e);                        // [loading] its drill, a step at a time
             case READY -> {
                 if (k == Engine.RAM) ram(level, e, hands);
                 else ready(level, e, folk);
@@ -281,17 +281,9 @@ public final class SiegeEngines {
         }
     }
 
+    /** [loading] Its drill begun (from where it was left, if it was left half-loaded). */
     static void startWinding(SiegeEngineEntity e) {
-        if (e.state() == SiegeEngineEntity.State.IDLE) {
-            e.setState(SiegeEngineEntity.State.WINDING);
-            e.status = switch (e.kind()) {
-                case TREBUCHET -> "Winching the arm down...";
-                case MANGONEL -> "Twisting the torsion ropes...";
-                case BALLISTA -> "Drawing the string back...";
-                case CANNON -> "Sponging, charging and ramming...";
-                case RAM -> "";
-            };
-        }
+        if (e.state() == SiegeEngineEntity.State.IDLE) SiegeLoading.begin(e);
     }
 
     /** The crew's skill (0 to 1): its folk's drill at this engine, a player's steady 0.7. */
@@ -310,61 +302,14 @@ public final class SiegeEngines {
         return n == 0 ? 0.3 : sum / n;
     }
 
-    static void winding(ServerLevel level, SiegeEngineEntity e, int hands, int folk) {
-        Engine k = e.kind();
-        if (hands <= 0) return;
-        int ticks = Ballistics.reload(k.reload, hands, k.crew, skill(level, e));
-        float was = e.wind();
-        float w = was + 1.0F / ticks;
-        e.setWind(w);
-        long now = level.getGameTime();
-        // The sounds of it: the winch's creak and ratchet, the torsion's groan, the ballista's clicks, the cannon's ramrod.
-        switch (k) {
-            case TREBUCHET -> {
-                if (now % 9 == 0) level.playSound(null, e.getX(), e.getY() + 1, e.getZ(), SoundEvents.WOODEN_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.7F, 0.5F + w * 0.2F);
-                if (now % 23 == 0) level.playSound(null, e.getX(), e.getY() + 4, e.getZ(), SoundEvents.CROSSBOW_LOADING_MIDDLE.value(), SoundSource.BLOCKS, 0.9F, 0.5F);
-                if (now % 31 == 0) level.playSound(null, e.getX(), e.getY() + 6, e.getZ(), SoundEvents.CHERRY_WOOD_DOOR_CLOSE, SoundSource.BLOCKS, 0.5F, 0.5F);
-            }
-            case MANGONEL -> {
-                if (now % 12 == 0) level.playSound(null, e.getX(), e.getY() + 1, e.getZ(), SoundEvents.CROSSBOW_LOADING_MIDDLE.value(), SoundSource.BLOCKS, 0.8F, 0.6F + w * 0.3F);
-            }
-            case BALLISTA -> {
-                int clicks = (int) Math.round(e.controlB());
-                if ((int) (was * clicks * 2) != (int) (w * clicks * 2)) level.playSound(null, e.getX(), e.getY() + 1, e.getZ(), SoundEvents.CROSSBOW_LOADING_END.value(), SoundSource.BLOCKS, 0.9F, 1.4F);
-            }
-            case CANNON -> {
-                if ((int) (was * 6) != (int) (w * 6)) level.playSound(null, e.getX(), e.getY() + 1, e.getZ(), SoundEvents.SAND_STEP, SoundSource.BLOCKS, 0.9F, 0.6F);
-            }
-            default -> { }
-        }
-        // Players at it swing their arms (seen by the rest); a folk loader puts the shot in once the arm is down.
-        if (now % 15 == 0) {
-            for (UUID u : e.players.keySet()) {
-                ServerPlayer p = level.getServer().getPlayerList().getPlayer(u);
-                if (p != null) p.swing(InteractionHand.MAIN_HAND, true);
-            }
-        }
-        if (folk > 0 && e.loaded() == null && w >= 0.85F) loadFromPile(level, e, null);
-        if (w >= 1.0F) {
-            if (k == Engine.CANNON) {
-                int charge = (int) Math.round(e.controlB());
-                if (e.powder < charge) {
-                    e.setWind(0.95F);
-                    e.status = "Not enough powder for a charge of " + charge + " (" + e.powder + " in the keg).";
-                    return;
-                }
-                e.powder -= charge;
-                e.syncPile();
-            }
-            e.setState(SiegeEngineEntity.State.READY);
-            e.status = (e.loaded() == null ? "Wound. Load a shot." : "Wound and loaded. Ready to fire.");
-            if (k == Engine.TREBUCHET) level.playSound(null, e.getX(), e.getY() + 2, e.getZ(), SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 1.0F, 0.6F);
-        }
-    }
-
     /** Wound: a folk crew loads and, firing at will on a target, aims and lets go. */
     static void ready(ServerLevel level, SiegeEngineEntity e, int folk) {
-        if (folk > 0 && e.loaded() == null) loadFromPile(level, e, null);
+        if (e.loaded() == null) {
+            // Ready with nothing in it (a world from before the drills): the drill again.
+            SiegeLoading.reset(e);
+            e.setState(SiegeEngineEntity.State.IDLE);
+            return;
+        }
         if (e.order != SiegeEngineEntity.Order.AT_WILL || e.loaded() == null || folk == 0) return;
         Vec3 t = currentTarget(level, e);
         if (t == null) return;
@@ -401,6 +346,7 @@ public final class SiegeEngines {
             e.setState(SiegeEngineEntity.State.IDLE);
             e.setWind(0.0F);
             e.firing = null;
+            SiegeLoading.reset(e);                                              // [loading] the drill again from the top
         }
     }
 
@@ -419,7 +365,7 @@ public final class SiegeEngines {
         }
         String no = whyNotWind(e);
         if (no != null) return no;
-        if (p != null) e.players.put(p.getUUID(), level.getGameTime());
+        if (p != null) return SiegeLoading.fromScreen(level, e, p);         // [loading] the step done by the player's hand
         startWinding(e);
         return null;
     }
@@ -429,29 +375,23 @@ public final class SiegeEngines {
         return switch (e.state()) {
             case BUILDING -> "it is still being put together";
             case FIRING -> "it is firing";
-            case READY -> e.kind() == Engine.RAM ? "a ram is not wound: push it to a gate" : "it is already wound";
+            case READY -> e.kind() == Engine.RAM ? "a ram is not wound: push it to a gate" : "it is already loaded";
             case BROKEN -> "it is broken";
             default -> e.kind() == Engine.RAM ? "a ram is not wound: push it to a gate" : null;
         };
     }
 
-    /** Load a shot: from the player's own pack (or the engine's pile). Why not, or null. */
+    /**
+     * [loading] Load this shot: it is the next to go in, and its drill is begun (a player does the step in hand from the
+     * screen, out of the pack or the engine's own store). Why not, or null.
+     */
     @Nullable
     static String load(ServerLevel level, SiegeEngineEntity e, @Nullable ServerPlayer p, @Nullable Ammo want) {
+        if (want != null && e.kind().takes(want)) e.next = want;
         String no = whyNotLoad(e, p, want);
         if (no != null) return no;
-        Ammo a = want != null ? want : e.next;
-        if (e.pile[a.ordinal()] > 0) {
-            loadFromPile(level, e, a);
-        } else if (p != null) {
-            int slot = findSlot(p, SiegeRegistry.ammoItem(a));
-            if (slot < 0 && !p.getAbilities().instabuild) return "you have no " + a.word + " and the pile has none";
-            if (slot >= 0) p.getInventory().getItem(slot).shrink(1);
-            e.setLoaded(a);
-            loadedSound(level, e);
-        }
-        if (p != null) e.players.put(p.getUUID(), level.getGameTime());
-        e.status = "Loaded a " + a.word + "." + (e.state() == SiegeEngineEntity.State.READY ? " Ready to fire." : "");
+        if (p != null) return SiegeLoading.fromScreen(level, e, p);
+        startWinding(e);
         return null;
     }
 
@@ -461,6 +401,7 @@ public final class SiegeEngines {
         if (e.state() == SiegeEngineEntity.State.BUILDING) return "it is still being put together";
         if (e.state() == SiegeEngineEntity.State.FIRING) return "it is firing";
         if (e.loaded() != null) return "it is already loaded (" + e.loaded().word + ")";
+        if (e.state() == SiegeEngineEntity.State.WINDING && e.step() != null && e.step().need != SiegeLoading.Need.SHOT && e.step().need != SiegeLoading.Need.POWDER) return null;
         Ammo a = want != null ? want : e.next;
         if (!e.kind().takes(a)) return "a " + e.kind().title.toLowerCase(Locale.ROOT) + " doesn't take " + a.word + "s";
         if (e.pile[a.ordinal()] > 0) return null;
@@ -525,10 +466,11 @@ public final class SiegeEngines {
         return switch (e.state()) {
             case BUILDING -> "it is still being put together";
             case FIRING -> "it is firing";
-            case IDLE -> "wind it first";
-            case WINDING -> "it is still being wound (" + (int) (e.wind() * 100) + "%)";
+            case IDLE -> "load it first: " + SiegeLoading.cycle(e.kind())[0].label.toLowerCase(Locale.ROOT);
+            case WINDING -> e.step() == null ? "it is still being loaded"
+                : "it is still being loaded: " + e.step().label.toLowerCase(Locale.ROOT) + " (" + Math.round(e.stepProgress() * 100) + "%)";
             case BROKEN -> "it is broken";
-            case READY -> e.loaded() == null ? "load a shot first" : null;
+            case READY -> e.loaded() == null ? "load a shot first" : e.kind() == Engine.CANNON && e.charged <= 0 ? "there is no charge in it" : null;
         };
     }
 
@@ -538,6 +480,7 @@ public final class SiegeEngines {
         Ammo a = e.firing;
         e.firing = null;
         e.setLoaded(null);
+        e.charged = 0;
         double skill = skill(level, e);
         double windX = 0, windZ = 0;
         if (SiegeConfig.wind() && !e.steadyForTests) {
@@ -616,6 +559,7 @@ public final class SiegeEngines {
                 SiegeImpact.burst(level, ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, from.x + dir[0] * 1.5, from.y, from.z + dir[2] * 1.5, 40, 1.4, 0.6, 1.4, 0.02);
                 SiegeImpact.burst(level, ParticleTypes.LARGE_SMOKE, from.x + dir[0] * 2, from.y, from.z + dir[2] * 2, 50, 1.0, 0.5, 1.0, 0.08);
                 e.setRecoilAt(e.now());
+                e.setBack(1.0F);                                                // [loading] rolled back on its trucks: to be run out again
                 CompoundTag t = new CompoundTag();
                 t.putString("op", "impact");
                 t.putDouble("x", from.x);
@@ -703,15 +647,33 @@ public final class SiegeEngines {
             return;
         }
         int since = e.now() - e.blowAt();
-        int every = SiegeEngineEntity.blowEvery(hands);
+        int every = SiegeEngineEntity.ramEvery(hands, e.heave);
         if (since < every) return;
+        boolean big = e.heave;
         e.setBlowAt(e.now());
         e.blows++;
-        blow(level, e);
+        blow(level, e, big);
+        // In their rhythm: three blows, then all of them together on a long draw back (a heave), a great blow.
+        e.setHeave(e.blows % 4 == 3);
     }
 
-    /** One blow of the ram on the gate: every gate block before its head takes it; the gate gives at last. */
-    static void blow(ServerLevel level, SiegeEngineEntity e) {
+    /** [ram] A player at the ram swings with its crew: just before it strikes, it makes the next a heave. */
+    static boolean rammedByHand(ServerLevel level, SiegeEngineEntity e, ServerPlayer p) {
+        wind(level, e, p);
+        int every = SiegeEngineEntity.ramEvery(Math.max(1, e.hands()), e.heave);
+        int left = every - (e.now() - e.blowAt());
+        p.swing(InteractionHand.MAIN_HAND, true);
+        if (!e.heave && left >= 0 && left <= 12) {
+            e.setHeave(true);
+            p.displayClientMessage(Component.literal("Heave! All together: a great blow.").withStyle(ChatFormatting.GOLD), true);
+        } else {
+            p.displayClientMessage(Component.literal("Swinging the ram with them (right-click just before it strikes for a heave).").withStyle(ChatFormatting.YELLOW), true);
+        }
+        return true;
+    }
+
+    /** One blow of the ram on the gate ({@code big}: a heave, twice the blow): every gate block before its head takes it; the gate gives at last. */
+    static void blow(ServerLevel level, SiegeEngineEntity e, boolean big) {
         BlockPos g = e.gate;
         int blows = e.town != null ? com.jrpetty.mcassistant.entity.InventionArms.gateBlows(e.town, 10) : 6;
         List<BlockPos> leaves = gateBlocks(level, g);
@@ -723,7 +685,7 @@ public final class SiegeEngines {
             double hp = SiegeDamage.health(level, p, st);
             if (Double.isInfinite(hp) || hp <= 0) continue;
             if (!allowed) continue;
-            if (SiegeDamage.strike(level, p, hp / blows + 0.01)) {
+            if (SiegeDamage.strike(level, p, (hp / blows + 0.01) * (big ? 2 : 1))) {
                 level.levelEvent(2001, p, net.minecraft.world.level.block.Block.getId(st));
                 level.destroyBlock(p, false);
                 broke++;
@@ -732,6 +694,11 @@ public final class SiegeEngines {
         Vec3 h = Vec3.atCenterOf(g);
         level.playSound(null, h.x, h.y, h.z, SoundEvents.ZOMBIE_ATTACK_WOODEN_DOOR, SoundSource.BLOCKS, 4.0F, 0.5F);
         level.playSound(null, h.x, h.y, h.z, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 1.5F, 0.4F);
+        if (big) {
+            level.playSound(null, h.x, h.y, h.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 1.2F, 0.5F);
+            level.playSound(null, h.x, h.y, h.z, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.BLOCKS, 2.5F, 0.5F);
+            SiegeImpact.burst(level, ParticleTypes.CLOUD, h.x, h.y - 0.6, h.z, 14, 0.6, 0.3, 0.6, 0.04);
+        }
         SiegeImpact.burst(level, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OAK_PLANKS.defaultBlockState()), h.x, h.y, h.z, 30, 0.5, 0.7, 0.5, 0.2);
         SiegeImpact.burst(level, ParticleTypes.POOF, h.x, h.y - 0.3, h.z, 6, 0.4, 0.2, 0.4, 0.02);
         CompoundTag t = new CompoundTag();
@@ -754,7 +721,7 @@ public final class SiegeEngines {
             level.playSound(null, h.x, h.y, h.z, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.BLOCKS, 5.0F, 0.6F);
             for (Consumer<SiegeEngineEntity> c : GATE_HEARD) com.jrpetty.mcassistant.Guard.run("siege gate heard", () -> c.accept(e));
         } else {
-            e.status = "Blow " + e.blows + " on the gate.";
+            e.status = big ? "Heave! A great blow on the gate (" + e.blows + ")." : "Blow " + e.blows + " on the gate.";
         }
     }
 
@@ -846,11 +813,28 @@ public final class SiegeEngines {
 
     // ------------------------------------------------------------------ a player at it
 
-    /** A player uses the engine: shot in hand goes onto its pile (powder into a cannon's keg); otherwise the aim screen. */
-    static boolean used(ServerPlayer p, SiegeEngineEntity e, InteractionHand hand) {
+    /**
+     * A player uses the engine ({@code at}: where on it, from its middle, if known). Sneaking: shot onto its pile, powder
+     * into a cannon's keg, an empty hand the aim screen. Otherwise the step of its drill done by hand with what is held
+     * (SiegeLoading), out-of-order told why; a ram is lent a hand (a timed swing a heave); else the aim screen.
+     */
+    static boolean used(ServerPlayer p, SiegeEngineEntity e, InteractionHand hand, @Nullable Vec3 at) {
         ItemStack held = p.getItemInHand(hand);
         Ammo a = SiegeEngineEntity.ammoOf(held);
         ServerLevel level = p.serverLevel();
+        if (!p.isShiftKeyDown() && e.kind() == Engine.RAM && held.isEmpty() && hand == InteractionHand.MAIN_HAND && e.gate != null && !e.gateDown) {
+            return rammedByHand(level, e, p);
+        }
+        if (!p.isShiftKeyDown() && e.kind().throwsShot()) {
+            if (hand != InteractionHand.MAIN_HAND && held.isEmpty()) return false;
+            String no = SiegeLoading.byHand(level, e, p, held, at);
+            if (no == null) return true;
+            if (!no.isEmpty()) {
+                p.displayClientMessage(Component.literal(no).withStyle(ChatFormatting.RED), true);
+                return true;
+            }
+            if (!held.isEmpty() && a == null && !SiegeEngineEntity.powder(held)) return false;
+        }
         if (a != null && e.kind().takes(a)) {
             int room = SiegeEngineEntity.PILE_MOST - pileTotal(e);
             int n = Math.min(room, p.isShiftKeyDown() ? held.getCount() : 1);
@@ -926,6 +910,13 @@ public final class SiegeEngines {
         t.putInt("order", e.order.ordinal());
         t.putInt("shots", e.shots);
         t.putDouble("skill", skill(level, e));
+        // [loading] Its drill: the step it is at, how far, what it wants; the charge in it, and a cannon's carriage.
+        SiegeLoading.Step st = e.step();
+        t.putInt("step", st == null ? -1 : st.ordinal());
+        t.putFloat("prog", e.stepProgress());
+        t.putInt("charged", e.charged);
+        t.putFloat("back", e.back());
+        if (st != null) t.putString("needs", st.needWords(e.kind()));
         if (p != null) {
             t.putInt("mine", findCount(p, e));
             t.putBoolean("watching", e.watchers.contains(p.getUUID()));
@@ -1016,8 +1007,8 @@ public final class SiegeEngines {
         d.putBoolean(key, true);
         String text = switch (k) {
             case RAM -> "Battering ram: use it to set it on a gate (look at the gate), then stand by it to push. Folk crews push it for an army.";
-            case CANNON -> "Cannon: put cannonballs and gunpowder on it (use them on it), then use it to aim, wind (charge) and fire.";
-            default -> k.title + ": put shot on its pile (use the shot on it), then use it to aim. Wind, load, fire. The arc shows where it lands.";
+            case CANNON -> "Cannon: serve it step by step with a right-click each: a water bucket to swab, gunpowder, a wad, a ball, then an empty hand to ram, run out, prime and lay; fire with flint and steel. Sneak-use to stock its pile and keg or aim it.";
+            default -> k.title + ": hold right-click on it to wind, then a right-click with its shot to load, step by step (the next step shows when you look at it). Sneak-use to stock its pile or aim it.";
         };
         p.displayClientMessage(Component.literal(text).withStyle(ChatFormatting.YELLOW), false);
     }
@@ -1027,9 +1018,7 @@ public final class SiegeEngines {
     /** Tests: wound and loaded with this shot, now. */
     public static void readyForTests(SiegeEngineEntity e, Ammo a) {
         e.setBuild(1.0F);
-        e.setWind(1.0F);
-        e.setLoaded(a);
-        e.setState(SiegeEngineEntity.State.READY);
+        SiegeLoading.completeAll(e, a);
     }
 
     /** Tests: no spread and no wind on its shots, and its body turned to its bearing at once. */

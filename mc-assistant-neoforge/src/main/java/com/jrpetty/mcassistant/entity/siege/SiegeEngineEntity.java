@@ -79,6 +79,10 @@ public class SiegeEngineEntity extends Entity {
     static final EntityDataAccessor<Integer> HANDS = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.INT);
     static final EntityDataAccessor<Integer> BLOW_AT = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.INT);
     static final EntityDataAccessor<Integer> RECOIL_AT = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.INT);
+    /** [loading] The step of its drill it is at (SiegeLoading.Step, -1 none), how far through it, and a cannon's carriage run back. */
+    static final EntityDataAccessor<Integer> STEP = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.INT);
+    static final EntityDataAccessor<Float> STEP_PROG = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.FLOAT);
+    static final EntityDataAccessor<Float> BACK = SynchedEntityData.defineId(SiegeEngineEntity.class, EntityDataSerializers.FLOAT);
 
     /** Ticks from the word to fire till the shot leaves it, by kind: the arm's swing, the string, the fuse. */
     public static int releaseDelay(Engine k) {
@@ -105,6 +109,12 @@ public class SiegeEngineEntity extends Entity {
     /** A ram's blow every so many ticks with this many hands (a full crew of four, forty; fewer, slower). */
     public static int blowEvery(int hands) {
         return (int) Math.round(40 * Math.max(1.0, Engine.RAM.crew / (double) Math.max(1, hands)));
+    }
+
+    /** [ram] A blow every so many ticks, a heave's draw back longer. */
+    public static int ramEvery(int hands, boolean heave) {
+        int every = blowEvery(hands);
+        return heave ? every * 3 / 2 : every;
     }
 
     /** The most shot its pile holds, and powder. */
@@ -145,6 +155,17 @@ public class SiegeEngineEntity extends Entity {
     long stagedUntil;
     /** Tests: no spread at all (the ballistics checked to the block). */
     boolean steadyForTests;
+    /** [loading] The next step got ready beforehand by spare hands; what this step used is taken; the charge in; the shot going in. */
+    float pre;
+    boolean took;
+    int charged;
+    @Nullable Ammo loadingShot;
+    /** [loading] A player doing the step by hand (and which step), and the players holding right-click on a winch: when last. */
+    @Nullable UUID handWorker;
+    @Nullable SiegeLoading.Step handStep;
+    final Map<UUID, Long> cranks = new LinkedHashMap<>();
+    /** [ram] The next blow a heave (a timed swing by all of them together: a great blow). */
+    boolean heave;
 
     /** A client's own: the wind eased between the server's words, and how far its wheels have rolled. */
     private float windO, windC;
@@ -193,6 +214,9 @@ public class SiegeEngineEntity extends Entity {
         b.define(HANDS, 0);
         b.define(BLOW_AT, -100000);
         b.define(RECOIL_AT, -100000);
+        b.define(STEP, -1);
+        b.define(STEP_PROG, 0.0F);
+        b.define(BACK, 0.0F);
     }
 
     // ------------------------------------------------------------------ what it is
@@ -230,6 +254,13 @@ public class SiegeEngineEntity extends Entity {
     public int powder() { return powder; }
     public List<UUID> crew() { return List.copyOf(crew); }
     public Ammo next() { return next; }
+    /** [loading] The step of its drill it is at (null: none, idle or ready), how far through it (0 to 1). */
+    @Nullable public SiegeLoading.Step step() { return SiegeLoading.Step.of(entityData.get(STEP)); }
+    public float stepProgress() { return entityData.get(STEP_PROG); }
+    /** [loading] A cannon's carriage run back from its last shot (1) or run out (0). */
+    public float back() { return entityData.get(BACK); }
+    /** [loading] The cannon's charge rammed in (measures), 0 if none. */
+    public int charged() { return charged; }
 
     void setKind(Engine k) {
         entityData.set(KIND, k.ordinal());
@@ -255,6 +286,16 @@ public class SiegeEngineEntity extends Entity {
     void setHealth(float h) { entityData.set(HEALTH, Math.max(0, h)); }
     void setBuild(float b) { entityData.set(BUILD, Mth.clamp(b, 0.0F, 1.0F)); }
     void setHands(int n) { entityData.set(HANDS, n); }
+    void setStep(@Nullable SiegeLoading.Step st) { entityData.set(STEP, st == null ? -1 : st.ordinal()); }
+    void setStepProgress(float p) { entityData.set(STEP_PROG, Mth.clamp(p, 0.0F, 1.0F)); }
+    void setBack(float b) { entityData.set(BACK, Mth.clamp(b, 0.0F, 1.0F)); }
+    /** [ram] The next blow a heave: kept, and shown (its step is -2 while it is). */
+    void setHeave(boolean h) {
+        heave = h;
+        if (kind() == Engine.RAM) entityData.set(STEP, h ? -2 : -1);
+    }
+    /** [ram] Is the next blow a heave (drawn back further)? */
+    public boolean heaveShown() { return entityData.get(STEP) == -2; }
     void syncPile() {
         int n = powder > 0 && kind() == Engine.CANNON ? Math.min(4, (powder + 3) / 4) << 8 : 0;
         int s = 0;
@@ -401,7 +442,15 @@ public class SiegeEngineEntity extends Entity {
     @Override
     public InteractionResult interact(Player p, InteractionHand hand) {
         if (level().isClientSide) return InteractionResult.SUCCESS;
-        if (p instanceof ServerPlayer sp) return SiegeEngines.used(sp, this, hand) ? InteractionResult.CONSUME : InteractionResult.PASS;
+        if (p instanceof ServerPlayer sp) return SiegeEngines.used(sp, this, hand, null) ? InteractionResult.CONSUME : InteractionResult.PASS;
+        return InteractionResult.PASS;
+    }
+
+    /** [loading] Where on it it was used (relative to its middle): a cannon's muzzle is served apart from its breech. */
+    @Override
+    public InteractionResult interactAt(Player p, Vec3 at, InteractionHand hand) {
+        if (level().isClientSide) return InteractionResult.SUCCESS;
+        if (p instanceof ServerPlayer sp) return SiegeEngines.used(sp, this, hand, at) ? InteractionResult.CONSUME : InteractionResult.PASS;
         return InteractionResult.PASS;
     }
 
@@ -459,6 +508,14 @@ public class SiegeEngineEntity extends Entity {
         gateDown = t.getBoolean("GateDown");
         shots = t.getInt("Shots");
         blows = t.getInt("Blows");
+        setStep(t.contains("Step") ? SiegeLoading.Step.of(t.getInt("Step")) : null);
+        setStepProgress(t.getFloat("StepProg"));
+        setBack(t.getFloat("Back"));
+        pre = t.getFloat("Pre");
+        took = t.getBoolean("Took");
+        charged = t.getInt("Charged");
+        loadingShot = t.contains("LoadingShot") ? Ammo.of(t.getInt("LoadingShot")) : null;
+        setHeave(t.getBoolean("Heave"));
         syncPile();
     }
 
@@ -492,6 +549,14 @@ public class SiegeEngineEntity extends Entity {
         t.putBoolean("GateDown", gateDown);
         t.putInt("Shots", shots);
         t.putInt("Blows", blows);
+        if (step() != null) t.putInt("Step", step().ordinal());
+        t.putFloat("StepProg", stepProgress());
+        t.putFloat("Back", back());
+        t.putFloat("Pre", pre);
+        t.putBoolean("Took", took);
+        t.putInt("Charged", charged);
+        if (loadingShot != null) t.putInt("LoadingShot", loadingShot.ordinal());
+        t.putBoolean("Heave", heave);
     }
 
     /** The item it is put up from (and goes back to when taken down). */
