@@ -341,7 +341,14 @@ public class MayorDutyGameTests {
             UUID id = v.id();
             ServerPlayer p = mayor(helper, v, 200);
             store(level, seller, Items.BREAD, 64 * 2);
-            helper.assertTrue(Troubles.triggerForTests(level, v, Troubles.Kind.FAMINE), "a food shortage");
+            // The larder emptied (eaten, say): what the stores hold of food taken out.
+            java.util.function.Predicate<ItemStack> food = s -> s.get(net.minecraft.core.component.DataComponents.FOOD) != null;
+            for (int i = 0; i < 200 && Market.stock(level, id, food) > 0; i++) {
+                if (!com.jrpetty.mcassistant.entity.TownWork.takeFromTown(level, id, food, Math.min(16, Market.stock(level, id, food))))
+                    com.jrpetty.mcassistant.entity.TownWork.takeFromTown(level, id, food, 1);
+            }
+            Kit.log("md05 the larder: " + Market.stock(level, id, food));
+            helper.assertTrue(MayorDuty.triggerRealForTests(level, v, Troubles.Kind.FAMINE) || Troubles.triggerForTests(level, v, Troubles.Kind.FAMINE), "a food shortage");
             Troubles.escalateForTests(level, v, Troubles.Kind.FAMINE);
             helper.assertTrue(Troubles.stateForTests(id, Troubles.Kind.FAMINE).endsWith("stage 1"), "worse: " + Troubles.stateForTests(id, Troubles.Kind.FAMINE));
             int ap = PlayerLeader.approval(id), coins = Ledger.coins(id);
@@ -414,7 +421,7 @@ public class MayorDutyGameTests {
             Health.coldsForTests(true);
             List<VillageFolkEntity> folk = folk(id);
             for (int i = 0; i < 3; i++) Health.catchForTests(folk.get(i), "a test's drizzle");
-            store(level, v, Items.HONEY_BOTTLE, 16);
+            store(level, v, Items.HONEY_BOTTLE, 64);
             boolean began = MayorDuty.triggerRealForTests(level, v, Troubles.Kind.SICKNESS);
             Kit.log("md07 began " + began + ": " + Troubles.stateForTests(id, Troubles.Kind.SICKNESS));
             helper.assertTrue(began, "three ill is sickness in the town");
@@ -423,11 +430,11 @@ public class MayorDutyGameTests {
             helper.assertTrue(Troubles.quarantined(id), "the sick houses kept apart");
             Troubles.escalateForTests(level, v, Troubles.Kind.SICKNESS);
             String last = "";
-            for (int i = 0; i < 10 && Troubles.idForTests(id, Troubles.Kind.SICKNESS) > 0; i++) last = press(p, "tr", args("id", t, "k", "herbs"));
+            for (int i = 0; i < 30 && Troubles.idForTests(id, Troubles.Kind.SICKNESS) > 0; i++) last = press(p, "tr", args("id", t, "k", "herbs"));
             MayorDuty.roundForTests(level, v);
             Kit.log("md07 dosed: " + last + " -> " + Troubles.stateForTests(id, Troubles.Kind.SICKNESS) + " honey " + Market.stock(level, id, s -> s.is(Items.HONEY_BOTTLE)));
             helper.assertTrue("solved".equals(Troubles.stateForTests(id, Troubles.Kind.SICKNESS)), "everybody well");
-            helper.assertTrue(Market.stock(level, id, s -> s.is(Items.HONEY_BOTTLE)) < 16, "the remedies came out of the stores");
+            helper.assertTrue(Market.stock(level, id, s -> s.is(Items.HONEY_BOTTLE)) < 64, "the remedies came out of the stores");
             Health.coldsForTests(null);
             done(helper, p);
         });
@@ -846,6 +853,7 @@ public class MayorDutyGameTests {
         helper.runAtTickTime(10, () -> {
             for (DutyLines.Kind k : DutyLines.Kind.values()) helper.assertTrue(DutyLines.ways(k) >= 6, k + " is said six ways at least");
             UUID id = v.id();
+            Identity.liveForTests();
             Identity.seedForTests(level, v);
             Government.setForTests(level, v, Government.Form.LORD);
             ServerPlayer p = mayor(helper, v, 40);

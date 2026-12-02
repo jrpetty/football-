@@ -79,9 +79,20 @@ public final class Docket {
         return null;
     }
 
+    /** On the desk now, or decided in the last four days (the same two folk are not back on the desk the morning after). */
     static boolean has(UUID village, Kind k, String key) {
         for (CompoundTag c : open(village)) if (c.getString("kind").equals(k.name()) && c.getString("key").equals(key)) return true;
-        return false;
+        CompoundTag done = Civics.sub(DutyBook.book(village), "decided");
+        String dk = k.name() + "|" + key;
+        if (!done.contains(dk)) return false;
+        Drawing now = Drawing.NOW;
+        return now.day < 0 || now.day - done.getLong(dk) < 4;
+    }
+
+    /** The day the morning's docket is being drawn up (for has()). */
+    static final class Drawing {
+        static final Drawing NOW = new Drawing();
+        volatile long day = -1;
     }
 
     static Kind kind(CompoundTag c) {
@@ -104,6 +115,9 @@ public final class Docket {
     }
 
     static void remove(UUID village, CompoundTag c) {
+        CompoundTag done = Civics.sub(DutyBook.book(village), "decided");
+        done.putLong(c.getString("kind") + "|" + c.getString("key"), c.getLong("due"));
+        for (String k : new ArrayList<>(done.getAllKeys())) if (c.getLong("due") - done.getLong(k) > 10) done.remove(k);
         ListTag l = items(village);
         for (int i = l.size() - 1; i >= 0; i--) if (l.getCompound(i).getInt("id") == c.getInt("id")) l.remove(i);
         DutyBook.changed();
@@ -144,6 +158,7 @@ public final class Docket {
      */
     static int morning(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
+        Drawing.NOW.day = day;
         for (CompoundTag c : open(id)) if (day > c.getLong("due")) lapse(level, v, c, day);
         List<Runnable> found = new ArrayList<>();
         List<Runnable> ceremonies = new ArrayList<>();

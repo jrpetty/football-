@@ -140,7 +140,7 @@ public final class MayorDuty {
         if (v == null) return;
         long day = Civics.day(level);
         String due = Ledger.note(village, "civic.recall");
-        if (now >= MayorDutyConfig.neglectRecall() && (due == null || due.isEmpty()) && day - b.getLong("petitioned") >= 5
+        if (now >= MayorDutyConfig.neglectRecall() && (due == null || due.isEmpty()) && (!b.contains("petitioned") || day - b.getLong("petitioned") >= 5)
                 && Government.holdsElections(village)) {
             b.putLong("petitioned", day);
             Ledger.note(village, "civic.recall", Long.toString(day + 1));
@@ -154,7 +154,7 @@ public final class MayorDuty {
             DutyBook.away(level, village, "the town got up a petition to recall you");
         }
         if (now >= MayorDutyConfig.neglectNoConfidence() && Government.holdsElections(village) && CouncilChamber.folkMembers(village).size() >= 3
-                && day - b.getLong("noconf") >= 5) {
+                && (!b.contains("noconf") || day - b.getLong("noconf") >= 5)) {
             b.putLong("noconf", day);
             String said = CouncilChamber.noConfidence(level, v, null);
             DutyBook.record(level, village, "The council moved no confidence", said, 0, "the council", null);

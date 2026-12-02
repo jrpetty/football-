@@ -207,7 +207,7 @@ public final class Troubles {
         int grown = DutyBook.grown(id);
         // One roll a morning for the chance troubles (the first that fits takes it), and none just after one has ended.
         boolean chance = force || Math.floorMod(id.hashCode() * 31L + day * 17L, MayorDutyConfig.troubleOdds()) == 0
-            && day - DutyBook.book(id).getLong("lastEnd") >= 3;
+            && (!DutyBook.book(id).contains("lastEnd") || day - DutyBook.book(id).getLong("lastEnd") >= 3);
         switch (k) {
             case FAMINE -> {
                 int food = DutyBook.food(level, id);
