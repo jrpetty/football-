@@ -351,6 +351,8 @@ public final class Mystery {
     @Nullable BlockPos forced, opened;
     /** [crimescene] Folk have tramped through it before the tape went up (said once); the rain or the days have thinned the prints. */
     boolean trampled, weathered;
+    /** [crimescene] The game time it was reported and when its scene is due to be cleaned (the day clock may be frozen). */
+    long reportedGame = -1, cleanGame = -1;
 
     Mystery(int id, UUID village, Kind kind, long time, BlockPos where, String place, @Nullable UUID victim, String victimName) {
         this.id = id;
@@ -391,6 +393,9 @@ public final class Mystery {
     public String cause() { return cause; }
     public String coroner() { return coroner; }
     public boolean coronerDone() { return coronerDone; }
+
+    /** [crimescene] For the tests: closed (cold) by the watch's own book, as the round closes a case; its scene due for clean-up. */
+    public void closeForTests(net.minecraft.server.level.ServerLevel level) { Casework.cold(level, this, "Closed for a test."); }
     @Nullable public UUID body() { return body; }
 
     public boolean guilty(UUID who) { return culprits.contains(who); }
@@ -591,6 +596,8 @@ public final class Mystery {
         if (opened != null) t.put("opened", NbtUtils.writeBlockPos(opened));
         t.putBoolean("trampled", trampled);
         t.putBoolean("weathered", weathered);
+        t.putLong("reportedGame", reportedGame);
+        t.putLong("cleanGame", cleanGame);
         return t;
     }
 
@@ -672,6 +679,8 @@ public final class Mystery {
         m.opened = NbtUtils.readBlockPos(t, "opened").orElse(null);
         m.trampled = t.getBoolean("trampled");
         m.weathered = t.getBoolean("weathered");
+        m.reportedGame = t.contains("reportedGame") ? t.getLong("reportedGame") : -1;
+        m.cleanGame = t.contains("cleanGame") ? t.getLong("cleanGame") : -1;
         return m;
     }
 

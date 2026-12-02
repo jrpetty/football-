@@ -1608,4 +1608,55 @@ public class DetectiveGameTests {
             helper.succeed();
         });
     }
+
+    // ============================================================ dt26: a stopped day clock does not stall a scene
+
+    /**
+     * [crimescene] On a server with the day clock stopped (doDaylightCycle off, as builders and film sets keep it), the
+     * watch still tapes a scene once its while is up (counted in game ticks), and a closed case's scene is still cleaned up.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dt26_frozen_clock")
+    public static void dt26_frozen_clock(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14500000;
+        start(level, x, 40);
+        BlockPos heart = flat(level, x, Z, 30);
+        at(level, 3000L);
+        List<VillageFolkEntity> folk = town(helper, level, heart, 6);
+        for (VillageFolkEntity f : folk) still(f, Direction.NORTH);
+        var rule = level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT);
+        boolean was = rule.get();
+        Mystery[] ms = new Mystery[1];
+        long[] day = { 0 };
+        helper.runAtTickTime(20, () -> {
+            rule.set(false, level.getServer());
+            Detective.hurryForTests(true);
+            place(folk.get(0), heart.offset(4, 0, 4));
+            place(folk.get(1), heart.offset(5, 0, 4));
+            ms[0] = Detective.commitForTests(level, folk.get(1), Mystery.Kind.ASSAULT, folk.get(0), null);
+            Detective.reportForTests(level, ms[0]);
+            day[0] = level.getDayTime();
+        });
+        helper.onEachTick(() -> {
+            if (ms[0] == null) return;
+            Mystery m = ms[0];
+            long t = helper.getTick();
+            if (t % 20 == 0) Detective.roundForTests(level);
+            if (m.taped() && !m.tape().isEmpty() && m.status().current()) {
+                helper.assertTrue(level.getDayTime() == day[0], "the day clock really is stopped");
+                m.closeForTests(level);
+            }
+            if (!m.status().current() && m.tape().isEmpty() && m.changedCells().isEmpty()) {
+                rule.set(was, level.getServer());
+                Detective.hurryForTests(false);
+                helper.succeed();
+                return;
+            }
+            if (t > 360) {
+                rule.set(was, level.getServer());
+                Detective.hurryForTests(false);
+                helper.fail("with the clock stopped: taped " + m.taped() + ", status " + m.status() + ", tape " + m.tape().size());
+            }
+        });
+    }
 }

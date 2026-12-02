@@ -69,7 +69,8 @@ final class Casework {
             if (v != null ? !v.dim().equals(level.dimension()) : level.dimension() != net.minecraft.world.level.Level.OVERWORLD) continue;   // another world's case: its own round
             if (!m.status.current()) {
                 // [crimescene] cleaned up when its while is up, or at once if the clock has been set back before it closed
-                if (m.cleanAt > 0 && (level.getDayTime() >= m.cleanAt || level.getDayTime() < m.closedAt)) clean(level, m);
+                if (m.cleanAt > 0 && (level.getDayTime() >= m.cleanAt || level.getDayTime() < m.closedAt
+                    || m.cleanGame > 0 && level.getGameTime() >= m.cleanGame)) clean(level, m);
                 continue;
             }
             if (v == null) continue;
@@ -97,6 +98,7 @@ final class Casework {
         if (m.reported) return;
         m.reported = true;
         m.reportedAt = level.getDayTime();
+        m.reportedGame = level.getGameTime();
         m.watchNext = level.getGameTime() + pause(1200);
         for (Mystery.Clue c : m.clues) {
             if (c.holder == null || c.found) continue;
@@ -183,7 +185,8 @@ final class Casework {
     static void scene(ServerLevel level, Villages.Village v, Mystery m) {
         boolean wants = m.kind.violent() || m.kind == Mystery.Kind.BURGLARY || m.kind == Mystery.Kind.VANDALISM;
         // [crimescene] Since the report, by the clock; a clock set back before it (an operator's /time) counts as time gone by.
-        long since = level.getDayTime() - m.reportedAt;
+        // (In game ticks where it is known: a server with the day clock stopped still sees time go by.)
+        long since = m.reportedGame >= 0 ? level.getGameTime() - m.reportedGame : level.getDayTime() - m.reportedAt;
         if (since < 0) since = Long.MAX_VALUE / 2;
         if (wants && !m.taped && since > (hurry ? 20 : 400)) tape(level, m);
         if (m.kind == Mystery.Kind.MURDER && !m.coronerDone) {
@@ -483,6 +486,7 @@ final class Casework {
     static void close(ServerLevel level, Mystery m) {
         m.closedAt = level.getDayTime();
         m.cleanAt = level.getDayTime() + (hurry ? 20 : 2000);
+        m.cleanGame = level.getGameTime() + (hurry ? 20 : 2000);
         for (UUID u : new ArrayList<>(ERRANDS.keySet())) if (ERRANDS.get(u).caseId() == m.id) ERRANDS.remove(u);
         Detective.tell(m, "Closed: " + m.status.words + ".", null);
         CrimeBoard.refresh(m.village);
