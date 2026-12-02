@@ -93,6 +93,21 @@ public final class VillageBoards {
      */
     @Nullable
     public static BlockPos raiseFor(ServerLevel level, Villages.Village v) {
+        return raiseFor(level, v, false);
+    }
+
+    /**
+     * [organic] The founders' board, put up as the town is founded (Villages.found): its posts are of what the founders
+     * brought, as a founding board's before the town is (raisePending), not out of whatever village store chest stands
+     * round the heart; the founders' stores are not even set down yet.
+     */
+    @Nullable
+    public static BlockPos raiseAtFounding(ServerLevel level, Villages.Village v) {
+        return raiseFor(level, v, true);
+    }
+
+    @Nullable
+    private static BlockPos raiseFor(ServerLevel level, Villages.Village v, boolean founding) {
         // A village founded where its founding board stood (entity/Founding) puts its own up on
         // the same side, where the player who chose its founders last saw it.
         Direction prefer = PREFER.remove(column(v.centre()));
@@ -101,7 +116,7 @@ public final class VillageBoards {
             if (!WAITING.containsKey(v.id())) LOG.info("[MCA-BOARD] {}: nowhere on the square for a board", Villages.name(v.id()));
             return null;
         }
-        put(level, spot, v);
+        put(level, spot, founding ? null : v);
         VillageBoardBlock.raise(level, spot.anchor(), spot.facing(), v.id());
         if (level.getBlockEntity(spot.anchor()) instanceof com.jrpetty.mcassistant.block.VillageBoardBlockEntity be) be.markRaised();
         known(level, spot.anchor(), v.id());

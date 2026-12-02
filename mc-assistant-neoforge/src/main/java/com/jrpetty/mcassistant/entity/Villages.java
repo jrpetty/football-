@@ -621,7 +621,7 @@ public final class Villages {
         // The founders' notice board, on the square: what the village is doing, how it is
         // getting on, and what it is working towards (VillageBoards).
         if (level instanceof net.minecraft.server.level.ServerLevel server) {
-            com.jrpetty.mcassistant.Guard.run("village board", () -> VillageBoards.raiseFor(server, v));
+            com.jrpetty.mcassistant.Guard.run("village board", () -> VillageBoards.raiseAtFounding(server, v));   // [organic] on the founders' posts
             com.jrpetty.mcassistant.Guard.run("a ruin taken up", () -> Ruins.founded(server, v));   // [war-after] Ashford rises again
         }
         return v;

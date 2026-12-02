@@ -69,22 +69,49 @@ public final class SquareDress {
 
         /** Pay for one block of this: out of what came down, else the stores. False (laid nothing) if neither has it. */
         boolean pay(ServerLevel level, Villages.Village v, BlockState st) {
+            boolean ok = take(level, v, st);
+            if (ok) Mint.placed("SquareDress", true);
+            else unpaid++;
+            return ok;
+        }
+
+        /**
+         * [organic] Pay for one block of the drawing's stone, or, short of it, of the plainer stone it may be laid in: the
+         * pavement's polished andesite and chiselled bricks in stone bricks, stone bricks in cobblestone, the coping's
+         * brick slab (or one cut from a brick) in a cobblestone slab (or a block of cobble), the gate's brick stairs in cobblestone stairs, and the
+         * pillars' lanterns in torches: a town's stores mostly hold cobble, and the old wall that came down was mostly
+         * cobble. What was laid, or null (nothing laid) if none of them is to be had.
+         */
+        @javax.annotation.Nullable
+        BlockState lay(ServerLevel level, Villages.Village v, BlockState st) {
+            for (BlockState c : plainer(st)) {
+                if (!take(level, v, c)) continue;
+                Mint.placed("SquareDress", true);
+                return c;
+            }
+            unpaid++;
+            return null;
+        }
+
+        private boolean take(ServerLevel level, Villages.Village v, BlockState st) {
             net.minecraft.world.item.Item it = st.getBlock().asItem();
             if (it == net.minecraft.world.item.Items.AIR) return false;
-            boolean ok;
             if (up.getOrDefault(it, 0) > 0) {
                 up.merge(it, -1, Integer::sum);
                 fromUp++;
-                ok = true;
-            } else if (TownWork.take(level, v, s -> s.is(it) && s.isComponentsPatchEmpty(), 1)) {
-                fromStores++;
-                ok = true;
-            } else {
-                unpaid++;
-                ok = false;
+                return true;
             }
-            if (ok) Mint.placed("SquareDress", true);
-            return ok;
+            if (TownWork.take(level, v, s -> s.is(it) && s.isComponentsPatchEmpty(), 1)) {
+                fromStores++;
+                return true;
+            }
+            // A slab cut from a block of its stone (one block, two slabs): the other half kept to lay, or back to the stores.
+            Block whole = st.is(Blocks.STONE_BRICK_SLAB) ? Blocks.STONE_BRICKS : st.is(Blocks.COBBLESTONE_SLAB) ? Blocks.COBBLESTONE : null;
+            if (whole != null && take(level, v, whole.defaultBlockState())) {
+                up.merge(it, 1, Integer::sum);
+                return true;
+            }
+            return false;
         }
 
         /** Pay for a block of fill under the floor: earth or rubble out of what came down, else the stores. */
@@ -115,6 +142,18 @@ public final class SquareDress {
             }
             up.clear();
         }
+    }
+
+    /** [organic] This block, then the plainer ones it may be laid in instead (Pay.lay), best first. */
+    static java.util.List<BlockState> plainer(BlockState st) {
+        Block b = st.getBlock();
+        BlockState bricks = Blocks.STONE_BRICKS.defaultBlockState(), cobble = Blocks.COBBLESTONE.defaultBlockState();
+        if (b == Blocks.POLISHED_ANDESITE || b == Blocks.CHISELED_STONE_BRICKS) return java.util.List.of(st, bricks, cobble);
+        if (b == Blocks.STONE_BRICKS) return java.util.List.of(st, cobble);
+        if (b == Blocks.STONE_BRICK_SLAB) return java.util.List.of(st, Blocks.COBBLESTONE_SLAB.withPropertiesOf(st), cobble);
+        if (b == Blocks.STONE_BRICK_STAIRS) return java.util.List.of(st, Blocks.COBBLESTONE_STAIRS.withPropertiesOf(st));
+        if (b == Blocks.LANTERN) return java.util.List.of(st, Blocks.TORCH.defaultBlockState());
+        return java.util.List.of(st);
     }
 
     /** The pavement's pattern at this offset from the heart. */
@@ -201,6 +240,10 @@ public final class SquareDress {
             takeDownBoard(level, board);
             did.merge("board", 1, Integer::sum);
         }
+        // The wall: down, and laid again whole.
+        // (Only a town that has its wall, or has it going up: the wall is the fortify's, built when the town wants it.)
+        // [organic] The wall first: its stones out of the stores' brick, and what came down of the old wall kept to pave the floor.
+        if (Villages.hasBuilt(v.id(), "fortify") || Villages.sitesOf(v.id()).containsKey("fortify")) did.put("wall", wall(level, v, lv, pay));
         // The floor and what stands loose on it.
         for (int dx = -INSIDE; dx <= INSIDE; dx++) {
             for (int dz = -INSIDE; dz <= INSIDE; dz++) {
@@ -246,20 +289,22 @@ public final class SquareDress {
                 }
                 BlockState top = level.getBlockState(ground);
                 Block want = paving(dx, dz);
-                if ((top.isAir() || top.canBeReplaced() || floor(level, ground, top)) && !top.is(want)
-                        && pay.pay(level, v, want.defaultBlockState())) {
-                    if (!top.isAir() && !top.canBeReplaced() && SiteWork.townPaving(level, ground, top)) pay.down(top);   // the old paving up
+                // [organic] Earth or a hole paved in the drawing's stone or a plainer one (Pay.lay); paving already down
+                // relaid only in the drawing's own stone (never cobble up for cobble).
+                boolean paved = !top.isAir() && !top.canBeReplaced() && SiteWork.townPaving(level, ground, top);
+                BlockState laid = (top.isAir() || top.canBeReplaced() || floor(level, ground, top)) && !top.is(want)
+                    ? paved ? (pay.pay(level, v, want.defaultBlockState()) ? want.defaultBlockState() : null) : pay.lay(level, v, want.defaultBlockState())
+                    : null;
+                if (laid != null) {
+                    if (paved) pay.down(top);                                                                       // the old paving up
                     else if (Terraform.earth(top)) pay.up.merge(net.minecraft.world.item.Items.DIRT, 1, Integer::sum);   // the turf cut
-                    level.setBlock(ground, want.defaultBlockState(), 2 | 16);
+                    level.setBlock(ground, laid, 2 | 16);
                     did.merge("paved", 1, Integer::sum);
                 }
                 BlockState over = level.getBlockState(ground.above());
                 if (over.canBeReplaced() && !over.isAir() && over.getFluidState().isEmpty()) level.setBlock(ground.above(), Blocks.AIR.defaultBlockState(), 2 | 16);
             }
         }
-        // The wall: down, and laid again whole.
-        // (Only a town that has its wall, or has it going up: the wall is the fortify's, built when the town wants it.)
-        if (Villages.hasBuilt(v.id(), "fortify") || Villages.sitesOf(v.id()).containsKey("fortify")) did.put("wall", wall(level, v, lv, pay));
         pay.settle(level, v);                                                    // [organic] what came down and was not laid, to the stores
         did.put("laid of what came down", pay.fromUp);
         did.put("laid out of the stores", pay.fromStores);
@@ -305,9 +350,10 @@ public final class SquareDress {
                     BlockPos p = new BlockPos(x, y, z);
                     BlockState s = level.getBlockState(p);
                     boolean hole = s.isAir() || s.canBeReplaced() || !s.getFluidState().isEmpty();
-                    if ((hole || y == lv && !floor(level, p, s)) && pay.pay(level, v, Blocks.STONE_BRICKS.defaultBlockState())) {
+                    BlockState laid = hole || y == lv && !floor(level, p, s) ? pay.lay(level, v, Blocks.STONE_BRICKS.defaultBlockState()) : null;
+                    if (laid != null) {
                         if (!hole) pay.down(s);
-                        level.setBlock(p, Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16);
+                        level.setBlock(p, laid, 2 | 16);
                     }
                 }
             }
@@ -316,7 +362,7 @@ public final class SquareDress {
         int laid = BuildGoal.stamp(level, "fortify", new BlockPos(heart.getX(), lv + 1, heart.getZ()), Direction.NORTH, TownPlan.PLAZA,
             q -> {
                 BlockState st = paint(q);
-                return st != null && pay.pay(level, v, st) ? st : null;
+                return st == null ? null : pay.lay(level, v, st);
             });
         laid += terrace(level, v, heart, lv, pay);
         // A wall still going up is up now: its builders' plan (laid to the broken ground) put away, the wall the town's built.
@@ -356,15 +402,17 @@ public final class SquareDress {
                     for (int i = 0; i < rise; i++) {
                         BlockPos step = col.relative(out, i).atY(lv + 1 + i);
                         for (int y = lv + 1; y < step.getY(); y++) {
-                            if (pay.pay(level, v, Blocks.STONE_BRICKS.defaultBlockState())) level.setBlock(step.atY(y), Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16);
+                            BlockState fill = pay.lay(level, v, Blocks.STONE_BRICKS.defaultBlockState());
+                            if (fill != null) level.setBlock(step.atY(y), fill, 2 | 16);
                         }
-                        if (pay.pay(level, v, Blocks.STONE_BRICK_STAIRS.defaultBlockState())) {
-                            level.setBlock(step, Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, out)
-                                .setValue(StairBlock.HALF, Half.BOTTOM), 2 | 16);
+                        BlockState stair = pay.lay(level, v, Blocks.STONE_BRICK_STAIRS.defaultBlockState());
+                        if (stair != null) {
+                            level.setBlock(step, stair.setValue(StairBlock.FACING, out).setValue(StairBlock.HALF, Half.BOTTOM), 2 | 16);
                         }
                         for (int y = step.getY() + 1; y <= step.getY() + 3; y++) {
                             BlockPos p = step.atY(y);
-                            if (!level.getBlockState(p).isAir() && !level.getBlockState(p).is(Blocks.STONE_BRICKS) && !level.getBlockState(p).is(Blocks.STONE_BRICK_SLAB)) {
+                            BlockState o = level.getBlockState(p);
+                            if (!o.isAir() && !o.is(Blocks.STONE_BRICKS) && !o.is(Blocks.STONE_BRICK_SLAB) && !o.is(Blocks.COBBLESTONE) && !o.is(Blocks.COBBLESTONE_SLAB)) {
                                 level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
                             }
                         }
@@ -374,8 +422,9 @@ public final class SquareDress {
                     // The terrace's face: the wall built up solid to the ground behind it.
                     for (int y = lv + 1; y <= lv + rise; y++) {
                         BlockState s = level.getBlockState(col.atY(y));
-                        if ((s.isAir() || s.canBeReplaced()) && pay.pay(level, v, Blocks.STONE_BRICKS.defaultBlockState())) {
-                            level.setBlock(col.atY(y), Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16);
+                        BlockState face = s.isAir() || s.canBeReplaced() ? pay.lay(level, v, Blocks.STONE_BRICKS.defaultBlockState()) : null;
+                        if (face != null) {
+                            level.setBlock(col.atY(y), face, 2 | 16);
                             laid++;
                         }
                     }

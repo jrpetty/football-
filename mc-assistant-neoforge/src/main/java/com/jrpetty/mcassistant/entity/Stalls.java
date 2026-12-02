@@ -258,12 +258,23 @@ public final class Stalls {
     }
 
     /** The stall put up, [organic] of the town's own barrel, fences and cloth, lent out of its stores for the day (given back
-     *  as it comes down). Short of any of them, no stall: the wares are sold off a blanket on the ground. */
+     *  as it comes down). What the stores have none of is made of their planks, as the town's small works are (Crafts): a
+     *  barrel of seven, two lengths of fence of four, and, with no wool for an awning, a roof of boards (three slabs of
+     *  two); made once, it is the town's market kit, lent again the next market day. Short of planks as well, no stall:
+     *  the wares are sold off a blanket on the ground. */
     static void build(ServerLevel level, Villages.Village v, Stall s) {
         Item awning = takeFirst(level, v, 2, s.awning.asItem(), Items.WHITE_WOOL);
         Item cloth = awning == null ? null : takeFirst(level, v, 1, Items.WHITE_WOOL, awning);
+        if (cloth == null) {
+            if (awning != null) TownWork.give(level, v, new ItemStack(awning, 2));
+            Item boards = takeFirst(level, v, 3, Items.OAK_SLAB, Items.SPRUCE_SLAB, Items.BIRCH_SLAB, Items.DARK_OAK_SLAB);
+            if (boards == null && Crafts.usePlanks(level, v, 2)) boards = Items.OAK_SLAB;
+            awning = cloth = boards;
+        }
         Item barrel = cloth == null ? null : takeFirst(level, v, 1, Items.BARREL);
+        if (barrel == null && cloth != null && Crafts.usePlanks(level, v, 7)) barrel = Items.BARREL;
         Item fence = barrel == null ? null : takeFirst(level, v, 4, Items.SPRUCE_FENCE, Items.OAK_FENCE, Items.BIRCH_FENCE, Items.DARK_OAK_FENCE);
+        if (fence == null && barrel != null && Crafts.usePlanks(level, v, 8)) fence = Items.OAK_FENCE;
         if (fence == null) {                                                    // something short: what was taken, back
             if (awning != null) TownWork.give(level, v, new ItemStack(awning, 2));
             if (cloth != null) TownWork.give(level, v, new ItemStack(cloth));
@@ -297,7 +308,8 @@ public final class Stalls {
         if (!level.isLoaded(at)) return;
         for (BlockPos p : ps) {
             BlockState st = level.getBlockState(p);
-            if (st.is(Blocks.BARREL) || st.is(net.minecraft.tags.BlockTags.WOODEN_FENCES) || st.is(net.minecraft.tags.BlockTags.WOOL)) {
+            if (st.is(Blocks.BARREL) || st.is(net.minecraft.tags.BlockTags.WOODEN_FENCES) || st.is(net.minecraft.tags.BlockTags.WOOL)
+                    || st.is(net.minecraft.tags.BlockTags.WOODEN_SLABS)) {
                 if (st.is(Blocks.BARREL) && level.getBlockEntity(p) instanceof net.minecraft.world.Container c) c.clearContent();
                 level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
                 if (v != null) TownWork.give(level, v, new ItemStack(st.getBlock().asItem()));   // [organic] back where it was lent from

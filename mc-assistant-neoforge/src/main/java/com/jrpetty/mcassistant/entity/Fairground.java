@@ -14,6 +14,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -320,19 +321,54 @@ public final class Fairground {
             if (Math.abs(at.getY() - c.getY()) > 2) continue;
             if (!level.getBlockState(at).canBeReplaced() || !level.getBlockState(at.above()).canBeReplaced() || !level.getBlockState(at.above(2)).canBeReplaced()) continue;
             if (!level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP)) continue;
-            // [organic] Two fences and a lantern lent out of the stores for the fair (back as it comes down); short, no more lamps.
-            if (Market.stock(level, v.id(), s -> s.is(Items.SPRUCE_FENCE)) < 2 || Market.stock(level, v.id(), s -> s.is(Items.LANTERN)) < 1) break;
-            if (!TownWork.take(level, v, s -> s.is(Items.SPRUCE_FENCE), 2)) break;
-            if (!TownWork.take(level, v, s -> s.is(Items.LANTERN), 1)) { TownWork.give(level, v, new ItemStack(Items.SPRUCE_FENCE, 2)); break; }
-            level.setBlock(at, Blocks.SPRUCE_FENCE.defaultBlockState(), 2);
-            level.setBlock(at.above(), Blocks.SPRUCE_FENCE.defaultBlockState(), 2);
-            level.setBlock(at.above(2), Blocks.LANTERN.defaultBlockState(), 2);
+            // [organic] Its post, two lengths of fence, and its light lent out of the stores for the fair (back as it comes
+            // down), made or bought if the stores have none (lamp, post); short of a post or a light, no more lamps.
+            net.minecraft.world.item.Item fence = post(level, v);
+            if (fence == null) break;
+            Block light = light(level, v);
+            if (light == null) { TownWork.give(level, v, new ItemStack(fence, 2)); break; }
+            Block f = Block.byItem(fence);
+            level.setBlock(at, f.defaultBlockState(), 2);
+            level.setBlock(at.above(), f.defaultBlockState(), 2);
+            level.setBlock(at.above(2), light.defaultBlockState(), 2);
+            Mint.placed("fair lamp", true, 3);
             put.add(at);
         }
         LAMPS.put(v.id(), put);
         StringBuilder sb = new StringBuilder();
         for (BlockPos p : put) sb.append(sb.length() == 0 ? "" : ";").append(p.asLong());
         Ledger.note(v.id(), "life.lamps", sb.toString());
+    }
+
+    /** The coin a fair lamp's lantern may cost the treasury, bought of a neighbour that has lanterns to spare. */
+    static final int LANTERN_PRICE = 6;
+
+    /**
+     * [organic] A fair lamp's post: two lengths of the same wooden fence out of the stores, else two made of the stores'
+     * planks (Crafts.fence: two planks a length). The fence's item, taken; null (nothing taken) if neither.
+     */
+    @Nullable
+    static net.minecraft.world.item.Item post(ServerLevel level, Villages.Village v) {
+        for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[]{ Items.SPRUCE_FENCE, Items.OAK_FENCE, Items.BIRCH_FENCE,
+                Items.DARK_OAK_FENCE, Items.JUNGLE_FENCE, Items.ACACIA_FENCE, Items.MANGROVE_FENCE, Items.CHERRY_FENCE }) {
+            if (Market.stock(level, v.id(), s -> s.is(it) && s.isComponentsPatchEmpty()) >= 2
+                    && TownWork.take(level, v, s -> s.is(it) && s.isComponentsPatchEmpty(), 2)) return it;
+        }
+        return Crafts.usePlanks(level, v, 4) ? Items.OAK_FENCE : null;
+    }
+
+    /**
+     * [organic] A fair lamp's light, by what the town has and can afford: a lantern out of the stores; else one made at the
+     * bench of the stores' makings (iron nuggets and a torch); else one bought out of a neighbour's stores with the
+     * treasury's coin (TownImports); else, the cheaper light, one of the stores' torches. Taken; null if none of them.
+     */
+    @Nullable
+    static Block light(ServerLevel level, Villages.Village v) {
+        if (TownWork.makeOrTake(level, v, Items.LANTERN)) return Blocks.LANTERN;
+        if (Ledger.coins(v.id()) >= LANTERN_PRICE && TownImports.buy(level, v, Items.LANTERN, 1, LANTERN_PRICE, 1, true).lots() > 0
+                && TownWork.take(level, v, s -> s.is(Items.LANTERN) && s.isComponentsPatchEmpty(), 1)) return Blocks.LANTERN;
+        if (TownWork.take(level, v, s -> s.is(Items.TORCH) && s.isComponentsPatchEmpty(), 1)) return Blocks.TORCH;
+        return null;
     }
 
     static void takeDown(ServerLevel level, UUID village) {
@@ -348,7 +384,7 @@ public final class Fairground {
             if (!level.isLoaded(p)) continue;
             for (int h = 0; h <= 2; h++) {
                 BlockState st = level.getBlockState(p.above(h));
-                if (st.is(Blocks.SPRUCE_FENCE) || st.is(Blocks.LANTERN)) {
+                if (st.is(net.minecraft.tags.BlockTags.WOODEN_FENCES) || st.is(Blocks.LANTERN) || st.is(Blocks.TORCH)) {
                     level.setBlock(p.above(h), Blocks.AIR.defaultBlockState(), 2);
                     if (town != null) TownWork.give(level, town, new ItemStack(st.getBlock().asItem()));   // [organic] back to the stores
                 }

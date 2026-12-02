@@ -373,6 +373,17 @@ public class LifeFilmGameTests {
         }
         // Loose things on it: two crafting tables stacked by a chest, a stray block, a tree seeded in it.
         com.jrpetty.mcassistant.village.Ledger.built(town, "storehouse", new BlockPos(cx + 40, lv + 1, cz), Direction.NORTH);
+        // [organic] The town's stores, off the square: a walled town's stone, its masons' bricks for the wall and its cobble,
+        // which the wall's new courses and the paving are laid out of (with the old wall's cobble as it comes down), block for block.
+        for (int k = 0; k < 2; k++) {
+            BlockPos store = new BlockPos(cx + 16, lv + 1, cz + 8 + 2 * k);
+            level.setBlock(store, Blocks.CHEST.defaultBlockState(), 3);
+            ZoneChests.mark(level, store);
+            if (level.getBlockEntity(store) instanceof Container c) {
+                for (int i = 0; i < (k == 0 ? 9 : 6); i++) c.setItem(i, new ItemStack(k == 0 ? Items.STONE_BRICKS : Items.COBBLESTONE, 64));
+                c.setChanged();
+            }
+        }
         level.setBlock(new BlockPos(cx + 5, lv + 1, cz + 2), Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
         level.setBlock(new BlockPos(cx + 5, lv + 2, cz + 2), Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
         level.setBlock(new BlockPos(cx + 6, lv + 1, cz + 2), Blocks.CHEST.defaultBlockState(), 3);
