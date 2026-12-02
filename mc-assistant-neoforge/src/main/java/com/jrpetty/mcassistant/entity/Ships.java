@@ -443,6 +443,10 @@ public final class Ships {
     /** [ShipEntity.tick] A ship under sail: nothing to do here between the books' rounds (they read her). */
     static void entityTick(ShipEntity e) {
         if (e.tickCount % 20 != 0) return;
+        if (e.isVisitor()) {
+            if (!ShipCalls.ours(e)) e.discard();                                 // a visiting ship the harbour has forgotten
+            return;
+        }
         Ship s = get((ServerLevel) e.level(), e.shipId());
         if (s == null || !e.getUUID().equals(s.entity)) e.discard();             // a ship the books have forgotten
     }
@@ -825,6 +829,28 @@ public final class Ships {
         s.insured = kind == ShipClass.BRIG || kind == ShipClass.MERCHANTMAN;      // the big ships' cargoes are insured as a matter of course
         add(level, s);
         return s;
+    }
+
+    /** Tests: taken up off her berth into a ship under sail where she lies (everybody on her deck aboard), outbound. */
+    @Nullable
+    public static ShipEntity takeUpForTests(ServerLevel level, Ship s) {
+        ShipEntity e = takeUp(level, s, true);
+        if (e != null) s.state = State.OUTBOUND;
+        return e;
+    }
+
+    /** Tests: her record as saved, and read again. */
+    public static CompoundTag saveForTests(Ship s, HolderLookup.Provider reg) {
+        return s.save(reg);
+    }
+
+    public static Ship loadForTests(CompoundTag t, HolderLookup.Provider reg) {
+        return Ship.load(t, reg);
+    }
+
+    /** Tests: set down at her berth again (with what she carries). */
+    public static boolean mooredAgainForTests(ServerLevel level, Ship s) {
+        return moor(level, s, s.port, s.berth, false);
     }
 
     /** Tests and the stage: a ship set down whole at a berth of the town, moored there, at once. Null if it would not fit. */
