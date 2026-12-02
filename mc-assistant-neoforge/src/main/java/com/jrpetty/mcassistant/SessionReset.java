@@ -5,6 +5,7 @@ import com.jrpetty.mcassistant.entity.Requests;
 import com.jrpetty.mcassistant.entity.Town;
 import com.jrpetty.mcassistant.entity.Villages;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
@@ -17,7 +18,13 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
  * spawner placed near the same coordinates joined the OLD village, never made a
  * founding chest, and waited on a clock that belonged to a different world.
  *
- * <p>So the register is wiped when a world closes and again when one starts.
+ * <p>So the register is wiped when a world closes and again when one starts. The starting wipe runs at ServerStarting,
+ * once the levels are there (some of the resets read books kept with them). But the levels load before that: the
+ * spawn chunks are brought up and waited on, the chunks a town held are put back, and a chunk's folk are read as soon
+ * as its file is in, putting their town back on the register — which the wipe then took off again, for good, since
+ * those chunks never unload ("No village within reach" in a town full of its own folk). So from ServerAboutToStart the
+ * register writes down what the folk put back (Villages.worldLoading) and puts it back again straight after the wipe
+ * (Villages.worldLoaded).
  */
 public final class SessionReset {
 
@@ -37,13 +44,23 @@ public final class SessionReset {
     }
 
     @SubscribeEvent
+    public static void onServerAboutToStart(ServerAboutToStartEvent event) {
+        Villages.worldLoading();                            // the levels load next: what their folk put back is kept
+    }
+
+    @SubscribeEvent
     public static void onServerStarting(ServerStartingEvent event) {
-        session();
-        com.jrpetty.mcassistant.entity.Prices.reset();      // this world's recipes, priced afresh
+        try {
+            session();
+            com.jrpetty.mcassistant.entity.Prices.reset();  // this world's recipes, priced afresh
+        } finally {
+            Villages.worldLoaded();                         // the towns the loaded folk put back, back again
+        }
     }
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
+        Villages.worldClosed();
         session();
         com.jrpetty.mcassistant.entity.Prices.reset();
     }
