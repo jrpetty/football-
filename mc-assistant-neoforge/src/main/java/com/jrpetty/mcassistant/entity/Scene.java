@@ -375,6 +375,11 @@ final class Scene {
                 }
             } else m.opened = null;
         }
+        // A forced door stays as it was found (folk going in and out shut doors behind them) till the scene is cleaned up.
+        if (m.forced != null && m.was.containsKey(m.forced.asLong()) && level.isLoaded(m.forced)) {
+            BlockState d = level.getBlockState(m.forced);
+            if (d.getBlock() instanceof DoorBlock door && !d.getValue(DoorBlock.OPEN)) door.setOpen(null, level, d, m.forced, true);
+        }
         if (!m.taped && !m.traces.isEmpty() && level.isLoaded(m.where)) trample(level, m);
         long days = level.getDayTime() / 24000L - m.time / 24000L;
         if (!m.weathered && (days >= 2 || level.isRaining() && level.getRandom().nextInt(40) == 0)) weather(level, m, days >= 2 ? "days" : "rain");
