@@ -374,6 +374,8 @@ public class TownMindGameTests {
             UUID id = v.id();
             List<VillageFolkEntity> fs = folk(id);
             List<VillageFolkEntity> miners = new ArrayList<>();
+            for (VillageFolkEntity f : fs) f.refreshMood();
+            fs.sort((x, y) -> Integer.compare(x.persona().mood(), y.persona().mood()));   // the glummest five down the mine: a cheerful lot never strike
             for (int i = 0; i < 5; i++) { fs.get(i).setJob(StationTask.MINE); miners.add(fs.get(i)); }
             ServerPlayer p = player(helper, v);
             TownMind.installForTests(level, v, p);
@@ -723,6 +725,8 @@ public class TownMindGameTests {
             UUID id = v.id();
             List<VillageFolkEntity> fs = folk(id);
             List<VillageFolkEntity> miners = new ArrayList<>();
+            for (VillageFolkEntity f : fs) f.refreshMood();
+            fs.sort((x, y) -> Integer.compare(x.persona().mood(), y.persona().mood()));   // the glummest five down the mine: a cheerful lot never strike
             for (int i = 0; i < 5; i++) { fs.get(i).setJob(StationTask.MINE); miners.add(fs.get(i)); }
             ServerPlayer p = player(helper, v);
             TownMind.installForTests(level, v, p);
