@@ -107,6 +107,7 @@ public class MayorPathGameTests {
         Villages.Village v = town(helper, x, n);
         Identity.seedForTests(helper.getLevel(), v);
         Government.setForTests(helper.getLevel(), v, form);
+        Kit.civicStock(helper.getLevel(), v);                              // [organic] the box, posters and the seal's makings
         return v;
     }
 

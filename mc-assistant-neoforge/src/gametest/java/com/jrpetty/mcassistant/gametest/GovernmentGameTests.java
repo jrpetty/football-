@@ -86,6 +86,7 @@ public class GovernmentGameTests {
         Villages.Village v = Villages.nearest(level, heart, Villages.VILLAGE_RANGE);
         helper.assertTrue(v != null, "a town at " + x + ", " + z);
         for (VillageFolkEntity f : folk(v.id())) f.ensurePersona();
+        Kit.civicStock(level, v);                                          // [organic] the box, posters and banners are made of something
         return v;
     }
 
