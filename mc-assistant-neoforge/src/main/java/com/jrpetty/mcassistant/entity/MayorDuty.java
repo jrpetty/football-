@@ -527,6 +527,11 @@ public final class MayorDuty {
     }
 
     /** Tests: a petition got up by this folk for this kind of thing at this spot, as Petitions.raiseFor writes one. Its number. */
+    /** Tests: the town's petitions cleared, so the one a test raises is the one on the desk. */
+    public static void clearPetitionsForTests(UUID village) {
+        Petitions.all(village).clear();
+    }
+
     public static int petitionForTests(ServerLevel level, Villages.Village v, VillageFolkEntity f, BlockPos at, String kind) {
         Petitions.Kind k = Petitions.Kind.valueOf(kind);
         CompoundTag c = new CompoundTag();

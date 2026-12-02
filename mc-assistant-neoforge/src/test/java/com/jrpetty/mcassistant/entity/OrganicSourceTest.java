@@ -28,7 +28,7 @@ class OrganicSourceTest {
         + "\\(\\s*(?:[^(),]*,\\s*)*(?:WatchKit\\.mark\\()?new (?:net\\.minecraft\\.world\\.item\\.)?ItemStack\\(");
     static final Pattern EXEMPT = Pattern.compile("(Stage\\.java|Commands\\.java|/Showcase\\.java|/Gallery\\.java|/client/)");
     static final Set<String> REASONS = Set.of("CRAFT_FROM_INPUTS", "HARVEST", "DROP", "RETURN", "STARTING_GEAR", "BOUGHT", "VISITOR",
-        "OPERATOR", "TEST", "CREATIVE", "COIN", "MOB");
+        "OPERATOR", "TEST", "CREATIVE", "COIN", "MOB", "RECORD");
 
     private static Path project() {
         Path p = Path.of(System.getProperty("user.dir")).toAbsolutePath();

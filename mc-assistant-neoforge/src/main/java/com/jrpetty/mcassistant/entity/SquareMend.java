@@ -183,6 +183,7 @@ public final class SquareMend {
     }
 
     private static void work(ServerLevel level, Villages.Village v, Job job) {
+        job.earth.at(v.centre(), Villages.townReach(v.id()) + 6, v.id(), "the square's mend");   // [organic] its pit outside the town
         Terraform.Earthworks was = Terraform.open(job.earth);                 // [organic] its cut and fill kept
         try {
             workRound(level, v, job);

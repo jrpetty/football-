@@ -234,6 +234,7 @@ public class MayorDutyGameTests {
             store(level, v, Items.OAK_FENCE, 2);
             BlockPos spot = MayorDuty.lampSpotForTests(level, v);
             helper.assertTrue(spot != null, "somewhere for a street light");
+            MayorDuty.clearPetitionsForTests(id);                            // only the street light on the desk: a folk may have raised another already
             int n = MayorDuty.petitionForTests(level, v, folk(id).get(0), spot, "LIGHT");
             MayorDuty.morningForTests(level, v, day(level));
             int item = MayorDuty.docketIdForTests(id, Docket.Kind.PETITION);

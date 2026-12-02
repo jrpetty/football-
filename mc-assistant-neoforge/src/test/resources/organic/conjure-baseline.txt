@@ -462,3 +462,4 @@ OPERATOR|com/jrpetty/mcassistant/entity/Watch.java|TownWork.give(level, v, new n
 OPERATOR|com/jrpetty/mcassistant/entity/Watch.java|TownWork.give(level, v, new net.minecraft.world.item.ItemStack(Items.BELL));
 RETURN|com/jrpetty/mcassistant/entity/siege/SiegeApi.java|if (e.pile[a.ordinal()] > 0) com.jrpetty.mcassistant.entity.SiegeTown.store(level, e.town, new net.minecraft.world.item.ItemStack(SiegeRegistry.ammoItem(a), e.pile[a.ordinal()]));
 RETURN|com/jrpetty/mcassistant/entity/siege/SiegeApi.java|if (e.powder > 0) com.jrpetty.mcassistant.entity.SiegeTown.store(level, e.town, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GUNPOWDER, e.powder));
+RETURN|com/jrpetty/mcassistant/entity/Quarry.java|if (payer != null && st.getBlock().asItem() != Items.AIR) TownWork.give(level, payer, new ItemStack(st.getBlock().asItem()));
