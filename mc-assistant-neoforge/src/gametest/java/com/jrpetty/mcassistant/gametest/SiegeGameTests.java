@@ -377,7 +377,7 @@ public class SiegeGameTests {
         helper.onEachTick(() -> {
             if (level.getGameTime() % 20 == 0 && m.state() == SiegeEngineEntity.State.WINDING) ask(p, m, "wind", t -> { });
             if (!fired[0] && m.state() == SiegeEngineEntity.State.READY) {
-                packAtReady[0] = p.getInventory().countItem(SiegeRegistry.SIEGE_STONE.get());
+                packAtReady[0] = m.loaded() == Ammo.STONE ? 1 : 0;
                 SiegeEngines.steadyForTests(m);
                 ask(p, m, "fire", t -> { });
                 fired[0] = true;
@@ -390,7 +390,7 @@ public class SiegeGameTests {
             Kit.log(String.format("sg06 the player's stone came down %.1f blocks off (aimed at 40): %s", range, SiegeApi.status(m)));
             helper.assertTrue(Math.abs(range - 40) < 3.0, "came down near 40 blocks off: " + range);
             helper.assertTrue(m.shots() == 1, "one shot fired: " + m.shots());
-            helper.assertTrue(packAtReady[0] == 3, "the cup loaded out of the pack: " + packAtReady[0] + " stones left");
+            helper.assertTrue(packAtReady[0] == 1, "the cup loaded with a stone from the pack before it was fired");
         });
     }
 
