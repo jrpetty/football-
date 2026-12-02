@@ -114,6 +114,8 @@ public final class Docks {
             door = st.isEmpty() ? v.centre() : st.get(0);
         }
         boolean landingNow = left(s)[0] > 0;
+        SHIP_FOR_SHOULDER = s;
+        if (done(level, s)) standDown(s);
         // The crane: a lot up out of her hatch onto the wharf, or one off the wharf down into her.
         if (crane != null && (quick || !crane.busy(now))) {
             Ships.Lot up = null, down = null;
@@ -122,7 +124,9 @@ public final class Docks {
                 if (down == null && !forHere(s, l) && l.stage == Ships.Lot.ON_WHARF_IN) down = l;
             }
             Ships.Lot lot = up != null ? up : landingNow ? null : down;
-            if (lot != null && TownJobs.atWork(level, v, CRANE, craneAt, lot == up ? "landing " + s.name + "'s cargo" : "loading " + s.name)) {
+            String job = lot == up ? "landing " + s.name + "'s cargo" : "loading " + s.name;
+            if (lot != null && (TownJobs.atWork(level, v, CRANE, craneAt, job)
+                || TownJobs.crewOf(level, v, CRANE) == null && reach(level, v, s, HANDS, craneAt, job))) {   // none of the town's at the crane: one of hers
                 if (lot == up) {
                     lot.want = lot.stack.getCount();
                     int got = takeFromHold(level, s, lot.stack, lot.want);
@@ -153,6 +157,48 @@ public final class Docks {
         Ships.dirty();
     }
 
+    /** Her own company working her cargo for want of the town's dockers: crew member's id -> the place it is going. */
+    private static final Map<UUID, BlockPos> SHIPHANDS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Is this one of a ship's company carrying her cargo (her post-keeping leaves it to it)? */
+    static boolean carrying(UUID crew) {
+        return SHIPHANDS.containsKey(crew);
+    }
+
+    /** The one doing hand i's trips: the town's docker, or (none to be had) one of her own company. */
+    @Nullable
+    static VillageFolkEntity who(ServerLevel level, Villages.Village v, Ships.Ship s, int i) {
+        VillageFolkEntity f = TownJobs.crewOf(level, v, hand(i));
+        if (f != null) return f;
+        List<VillageFolkEntity> company = ShipCrew.about(level, s);
+        // Her hands only (the captain keeps the quarterdeck): the last of her company first.
+        int k = company.size() - 1 - i;
+        return k >= 1 ? company.get(k) : null;
+    }
+
+    /**
+     * Is a hand at this spot for hand i's next leg? The town's docker is called (TownJobs); with none to be had (a town with
+     * no fit hand free), one of her own company walks there instead: her hands work her cargo themselves.
+     */
+    static boolean reach(ServerLevel level, Villages.Village v, Ships.Ship s, int i, BlockPos at, String what) {
+        if (TownJobs.atWork(level, v, hand(i), at, what)) return true;
+        if (TownJobs.crewOf(level, v, hand(i)) != null) return false;           // the town's docker on its way
+        long t = level.getDayTime() % 24000L;
+        if (t >= 12500L && t < 23500L) return false;                            // by day
+        VillageFolkEntity f = who(level, v, s, i);
+        if (f == null) return false;
+        SHIPHANDS.put(f.getUUID(), at);
+        if (f.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(at)) < 3.0 * 3.0) return true;
+        if (f.isPassenger()) f.stopRiding();
+        if (f.getNavigation().isDone()) f.getNavigation().moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.6);
+        return false;
+    }
+
+    /** Her company back to their posts (the work on her done, or she is sailing). */
+    static void standDown(Ships.Ship s) {
+        for (UUID u : s.crew) SHIPHANDS.remove(u);
+    }
+
     /** The next lot for a hand that has none: landing first (her hold, or the wharf under the crane), then loading. */
     @Nullable
     static Ships.Lot assign(Ships.Ship s, int i, boolean crane, boolean landingNow) {
@@ -173,7 +219,7 @@ public final class Docks {
         String h = hand(i);
         switch (l.stage) {
             case Ships.Lot.ABOARD -> {                                          // out of her hold at the gangplank (no crane)
-                if (!TownJobs.atWork(level, v, h, ship, "carrying " + s.name + "'s cargo ashore")) return;
+                if (!reach(level, v, s, i, ship, "carrying " + s.name + "'s cargo ashore")) return;
                 l.want = l.stack.getCount();
                 int got = takeFromHold(level, s, l.stack, l.want);
                 l.stack = l.stack.copyWithCount(got);
@@ -182,18 +228,18 @@ public final class Docks {
                 shoulder(level, v, h, l.stack);
             }
             case Ships.Lot.ON_WHARF_OUT -> {                                    // off the wharf where the crane set it down
-                if (!TownJobs.atWork(level, v, h, ship, "carrying " + s.name + "'s cargo up the wharf")) return;
+                if (!reach(level, v, s, i, ship, "carrying " + s.name + "'s cargo up the wharf")) return;
                 l.stage = Ships.Lot.CARRIED_ASHORE;
                 shoulder(level, v, h, l.stack);
             }
             case Ships.Lot.CARRIED_ASHORE -> {                                  // up to the warehouse, into the stores
-                if (!TownJobs.atWork(level, v, h, door, "rolling a cask up to the warehouse")) return;
+                if (!reach(level, v, s, i, door, "rolling a cask up to the warehouse")) return;
                 l.gang = -1;
                 shoulder(level, v, h, ItemStack.EMPTY);
                 settle(level, s, l, l.stack.copy(), Math.max(l.want, l.stack.getCount()), true);
             }
             case Ships.Lot.PLANNED -> {                                         // out of the stores at the warehouse door
-                if (!TownJobs.atWork(level, v, h, door, "fetching " + s.name + "'s cargo out of the warehouse")) return;
+                if (!reach(level, v, s, i, door, "fetching " + s.name + "'s cargo out of the warehouse")) return;
                 if (!pickUp(level, v, s, l)) {
                     l.gang = -1;
                     return;
@@ -202,7 +248,7 @@ public final class Docks {
                 shoulder(level, v, h, l.stack);
             }
             case Ships.Lot.CARRIED_ABOARD -> {                                  // down the quay: up the gangplank, or under the crane
-                if (!TownJobs.atWork(level, v, h, ship, crane ? "bringing a lot down to the crane" : "carrying a lot up " + s.name + "'s gangplank")) return;
+                if (!reach(level, v, s, i, ship, crane ? "bringing a lot down to the crane" : "carrying a lot up " + s.name + "'s gangplank")) return;
                 l.gang = -1;
                 shoulder(level, v, h, ItemStack.EMPTY);
                 if (crane) {
@@ -258,9 +304,12 @@ public final class Docks {
         Voyages.noteOut(s, l.stack);
     }
 
+    private static Ships.Ship SHIP_FOR_SHOULDER;
+
     /** A hand with what it carries on its shoulder (shown in its hand; nothing it could drop: the goods are the lot's). */
     static void shoulder(ServerLevel level, Villages.Village v, String h, ItemStack what) {
         VillageFolkEntity f = TownJobs.crewOf(level, v, h);
+        if (f == null && SHIP_FOR_SHOULDER != null) f = who(level, v, SHIP_FOR_SHOULDER, Integer.parseInt(h.substring(h.length() - 1)));
         if (f == null) return;
         f.setDropChance(EquipmentSlot.MAINHAND, 0F);
         // [organic] A prop of what it carries (for show: never dropped, never stored); the goods themselves are the lot's.

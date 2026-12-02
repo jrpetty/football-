@@ -707,6 +707,7 @@ public final class Ships {
         long day = day(level);
         switch (s.castStep) {
             case 1 -> {
+                Docks.standDown(s);
                 ShipCrew.allAboard(level, s);
                 level.playSound(null, place(s, s.plan().hatch[0], 0, s.plan().mainDeck + 1), SoundEvents.WOODEN_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 1.0F, 0.8F);   // her hatch battened
                 gangplank(level, s, false);

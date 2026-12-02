@@ -206,6 +206,7 @@ public final class ShipCrew {
             return false;
         }
         if (f.isPassenger() || !s.blocks()) return false;
+        if (Docks.carrying(f.getUUID())) return false;                       // [harbour] working her cargo for want of the town's dockers
         int i = s.crew.indexOf(f.getUUID());
         String role = role(vis);
         int[] at = post(s, role, Math.max(0, i - (s.kind.cook ? 2 : 1)));
