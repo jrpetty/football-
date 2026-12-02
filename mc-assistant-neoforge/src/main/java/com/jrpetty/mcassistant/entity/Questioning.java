@@ -125,8 +125,7 @@ final class Questioning {
     static String ask(VillageFolkEntity f, ServerPlayer p, Mystery m, Tells.Ask ask) {
         Random r = new Random(f.getRandom().nextLong());
         m.asked.merge(f.getUUID(), 1, Integer::sum);
-        m.followers.add(p.getUUID());
-        Detective.changed();
+        Detective.changed();                                                 // [crimefix] asking doesn't follow the case: the board's Follow does
         String caseWords = spoken(m);
         if (m.guilty(f.getUUID())) {
             List<Tells.Tell> tells = new java.util.ArrayList<>(Tells.light(r, ask, m.secret, m.lootAt != null ? m.loot : ""));
