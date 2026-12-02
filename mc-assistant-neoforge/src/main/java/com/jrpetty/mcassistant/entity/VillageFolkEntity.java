@@ -4022,6 +4022,8 @@ public class VillageFolkEntity extends AssistantEntity {
         // against it; the heart itself was a villager's spot inside a house in a village the folk took over.
         Villages.Village home = Villages.get(village);
         firstChestPlot = home == null ? null : CivicSites.storesPlot(server, home);
+        // Its ground made ready first where it needs it (GroundCrew: a hand digs it where anybody could see).
+        if (firstChestPlot != null && !firstChestPlot.ready()) CivicSites.groundwork(server, home, storesKey(village), firstChestPlot, null);
         lentTo = WorkZone.around(firstChestPlot != null ? firstChestPlot.origin() : villageCentre, 2, 4);
         lentFor = null;
         lentToFound = true;
@@ -4031,6 +4033,11 @@ public class VillageFolkEntity extends AssistantEntity {
         lentStalls = 0;
         brain("taking a chest to the heart: the village's first stores");
         return true;
+    }
+
+    /** [convert] The groundwork key of a town's first stores chest's plot. */
+    static String storesKey(@Nullable UUID village) {
+        return "stores:" + village;
     }
 
     /** [convert] The plot chosen for the town's first stores chest, if any. */
@@ -4044,9 +4051,9 @@ public class VillageFolkEntity extends AssistantEntity {
         firstChestPlot = null;
         if (plot != null && plot.origin().distSqr(feet) <= 6.0 * 6.0 && countMatching(st -> st.is(net.minecraft.world.item.Items.CHEST)) > 0
                 && level() instanceof net.minecraft.server.level.ServerLevel server) {
-            Villages.Village home = ownerId() == null ? null : Villages.get(ownerId());
-            if (!plot.ready()) CivicSites.prepare(server, home, plot);
-            BlockPos p = plot.origin().atY(plot.floor());
+            GroundCrew.forget(storesKey(ownerId()));
+            BlockPos p = plot.origin().atY(server.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                plot.origin().getX(), plot.origin().getZ()));
             if (level().getBlockState(p).canBeReplaced() && level().getFluidState(p).isEmpty()
                     && level().getBlockState(p.below()).isFaceSturdy(level(), p.below(), net.minecraft.core.Direction.UP)
                     && !getBoundingBox().intersects(new net.minecraft.world.phys.AABB(p))
@@ -4203,6 +4210,11 @@ public class VillageFolkEntity extends AssistantEntity {
             return true;
         }
         if (lentToFound) {
+            // [convert] The stores' plot still being dug and filled: it waits by it (or lends a hand) till it is ready.
+            if (firstChestPlot != null && ownerId() != null && !GroundCrew.ready(storesKey(ownerId())) && tickCount < lentUntil) {
+                brain("waiting by the heart while the ground for the stores is made ready");
+                return true;
+            }
             setDownTheFirstChest();
             endLending();
             return true;
@@ -7699,6 +7711,13 @@ public class VillageFolkEntity extends AssistantEntity {
             // stopping it will not have changed in thirty seconds.)
             if (madeAFixture && fixtureTries < 4) { madeAFixture = false; Villages.retryIn(village, now, 600L); }
             else { madeAFixture = false; Villages.retrySoon(village, now); }
+            return;
+        }
+        // [convert] The lot's ground made ready first: brought level under the footing and feathered out round it, by a
+        // hand of the town where anybody could see (GroundCrew). The builder waits for it with its load.
+        if (!GroundCrew.lotReady(server, Villages.get(village), project, site)) {
+            buildNote("build: the ground being made ready for the " + project);
+            Villages.retryIn(village, now, 200L);
             return;
         }
         Villages.noteAttempt(village, now);

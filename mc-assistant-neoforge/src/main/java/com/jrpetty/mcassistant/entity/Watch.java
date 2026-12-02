@@ -496,7 +496,16 @@ public final class Watch {
         // (Looked at only when there is a bell to hang: the alarm asks for the bell again and again while it rings.)
         boolean toHang = free || Market.stock(level, v.id(), st -> st.is(Items.BELL)) > 0;
         CivicSites.Plot better = !toHang || floor == null || CivicSites.bellSpotOk(level, v, floor) ? null : CivicSites.bellPlot(level, v);
-        if (better != null) floor = better.origin();
+        if (better != null && !better.ready()) {
+            // [convert] Its ground made ready first (GroundCrew: a hand digs it where anybody could see); hung once it is.
+            GroundCrew.Job job = CivicSites.groundwork(level, v, "bell:" + v.id(), better, null);
+            if (!job.done && free) GroundCrew.allAtOnce(level, job, "a bell hung for the scene");
+            if (!job.done) return null;
+            GroundCrew.forget(job.key);
+            better = CivicSites.bellPlot(level, v);
+        }
+        if (better != null) floor = better.origin().atY(level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            better.origin().getX(), better.origin().getZ()));
         if (floor == null) return null;
         // The bell itself out of the stores too, now, and not cast from nothing: no bell put by,
         // no bell on the square (and no plinth for it) until one is. Nobody in a village can make a
@@ -516,7 +525,6 @@ public final class Watch {
                 return null;
             }
         }
-        if (better != null && !better.ready()) CivicSites.prepare(level, v, better);
         level.setBlock(floor, plinth, 3);
         BlockPos b = floor.above();
         if (better != null) CivicSites.bellHung(v, b);

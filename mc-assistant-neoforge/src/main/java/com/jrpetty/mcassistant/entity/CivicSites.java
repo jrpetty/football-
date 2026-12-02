@@ -506,50 +506,25 @@ public final class CivicSites {
      */
     public static int prepare(ServerLevel level, @Nullable Villages.Village v, Plot p) {
         if (p.ready() || !p.verdict().fit()) return 0;
-        int target = p.verdict().level();
-        Block surface = surfaceOf(level, p);
-        int changed = 0, shown = 0;
-        for (int j = 0; j < p.piece().d; j++) {
-            for (int i = 0; i < p.piece().w; i++) {
-                BlockPos at = p.cell(i, j);
-                int x = at.getX(), z = at.getZ();
-                LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-                if (chunk == null) continue;
-                BlockState top = level.getBlockState(new BlockPos(x, Terraform.groundY(level, x, z), z));
-                BlockState was = level.getBlockState(new BlockPos(x, Math.max(target, Terraform.groundY(level, x, z)) + 1, z));
-                int ground = Terraform.groundY(level, x, z);
-                BlockState pathTop = level.getBlockState(new BlockPos(x, ground + 1, z));
-                if (pathTop.is(Blocks.DIRT_PATH)) {                  // a path in front: left a path, cleared over
-                    changed += clearPlants(level, new BlockPos(x, ground + 2, z), p.piece().tall);
-                    continue;
-                }
-                int done = Terraform.shape(level, chunk, x, z, ground, target, true, surface);
-                if (done > 0) {
-                    changed += done;
-                    if (shown++ < 12) {
-                        BlockState seen = !was.isAir() ? was : top;
-                        level.levelEvent(2001, new BlockPos(x, target + 1, z), Block.getId(seen));
-                    }
-                }
-            }
-        }
-        // Round its edge: the grass and flowers cleared, so it can be walked round.
-        for (int j = -1; j <= p.piece().d; j++) {
-            for (int i = -1; i <= p.piece().w; i++) {
-                if (i >= 0 && i < p.piece().w && j >= 0 && j < p.piece().d) continue;
-                BlockPos at = p.cell(i, j);
-                changed += clearPlants(level, new BlockPos(at.getX(), target + 1, at.getZ()), 2);
-            }
-        }
-        int worn = linkPath(level, p);
-        changed += worn;
-        LOG.info("[MCA-CIVIC] a plot made ready for {} at {}: {} blocks ({} cut, {} filled, {} felled), {} of path worn",
-            p.piece().words, p.origin().toShortString(), changed, p.verdict().cut(), p.verdict().fill(), p.verdict().fell(), worn);
-        if (v != null) {
-            Villages.tell(v.id(), level.getDayTime() / 24000L, "a plot was cleared and levelled for " + p.piece().words
-                + (worn > 0 ? ", and a path worn to it" : ""));
-        }
-        return changed;
+        GroundCrew.Job j = groundwork(level, v, "now:" + p.piece() + ":" + p.origin().asLong(), p, null);
+        if (!j.done) GroundCrew.allAtOnce(level, j, "asked for at once");
+        GroundCrew.forget(j.key);
+        return j.byFolk + j.atOnce;
+    }
+
+    /**
+     * [convert] The groundwork for a plot started (GroundCrew): its trees felled whole, its ground brought level and its
+     * edge feathered out, dug by a hand of the town where a player could see it and done at once where nobody could; a
+     * path worn from its front to the nearest path when it is done, and then {@code then}. The job (done, if it was done
+     * at once or there was nothing to do).
+     */
+    public static GroundCrew.Job groundwork(ServerLevel level, @Nullable Villages.Village v, String key, Plot p, @Nullable Runnable then) {
+        Runnable after = () -> {
+            int worn = linkPath(level, p);
+            if (worn > 0) LOG.info("[MCA-CIVIC] {} of path worn to {} at {}", worn, p.piece().words, p.origin().toShortString());
+            if (then != null) then.run();
+        };
+        return GroundCrew.start(level, v, key, p.piece().words, columns(p, 0), p.verdict().level(), 3, after);
     }
 
     /** Grass, flowers, saplings and snow over this spot, cleared (never a log or anything built). */
