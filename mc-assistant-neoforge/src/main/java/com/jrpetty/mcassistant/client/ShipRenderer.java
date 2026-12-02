@@ -176,11 +176,12 @@ public class ShipRenderer extends EntityRenderer<ShipEntity> {
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(-Mth.rotLerp(partial, e.headingO, e.heading())));
         // The swell under her, and her heel to her canvas.
-        float roll = Mth.sin(time * 0.045F) * 0.9F + fill * 3.2F;
-        float pitch = Mth.sin(time * 0.031F + 1.3F) * 0.55F;
+        float calm = e.swayAmount();                                            // eased out alongside: no jolt at her berth
+        float roll = (Mth.sin(time * 0.045F) * 0.9F + fill * 3.2F) * calm;
+        float pitch = Mth.sin(time * 0.031F + 1.3F) * 0.55F * calm;
         pose.mulPose(Axis.XP.rotationDegrees(roll));
         pose.mulPose(Axis.ZP.rotationDegrees(pitch));
-        pose.translate(0, Mth.sin(time * 0.06F) * 0.04F, 0);
+        pose.translate(0, Mth.sin(time * 0.06F) * 0.04F * calm, 0);
         Baked b = baked(e, sail > 0.12F);
         PoseStack.Pose p = pose.last();
         draw(p, buffers.getBuffer(Sheets.cutoutBlockSheet()), b.solid(), light);
