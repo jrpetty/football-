@@ -39,19 +39,19 @@ final class SiegeAnim {
     }
 
     /** The sling's direction (degrees, as the arm's), its tip at the arm's end: trailing, opening, released, dangling. */
-    static float trebSling(float arm, boolean firing, float t, float wind) {
+    static float trebSling(float arm, boolean firing, float t, float laid) {
         if (!firing) {
-            // Hanging (180) till the loader lays it out forward along the trough as the arm comes down.
-            float laid = Math.max(0, (wind - 0.7F) / 0.3F);
+            // Hanging (180) till its crew lay it out forward along the trough ([loading] its own step).
+            laid = Math.max(0, Math.min(1, laid));
             return 180.0F + (142.0F - 180.0F) * laid;
         }
         if (t < TREB_RELEASE_AT) {
             float s = t / TREB_RELEASE_AT;
             float lag = 90.0F * (1 - (float) Math.pow(s, 1.6));              // trailing the tip, then whipping round into line
             float a = arm - lag;
-            float laid = 142.0F - 360.0F;                                     // at first it still lies forward in the trough
+            float inTrough = 142.0F - 360.0F;                                 // at first it still lies forward in the trough
             float early = Math.max(0, 1 - s * 2.2F);
-            return a * (1 - early) + laid * early;
+            return a * (1 - early) + inTrough * early;
         }
         // Let go: whips on past the arm, then falls to hang and swings.
         float c = t - TREB_RELEASE_AT;
@@ -142,16 +142,17 @@ final class SiegeAnim {
     // ------------------------------------------------------------------ the ram
 
     /** The log's swing on its chains (degrees, forward positive), {@code t} ticks since the last blow, at a gate. */
-    static float ramSwing(float t, int every, boolean battering, float idle) {
+    static float ramSwing(float t, int every, boolean battering, float idle, boolean heave) {
         if (!battering) return idle;
         float c = Math.min(t, every);
         if (c < 5) return (float) (-9.0 * Math.sin(Math.PI * c / 10.0));           // the jolt back off the gate
         float back = every - 16;
+        float far = heave ? 34.0F : 19.0F;                                           // a heave: drawn back further, all together
         if (c < back) {
             float s = (c - 5) / Math.max(1, back - 5);
-            return -9.0F - 19.0F * s * s * (3 - 2 * s);                              // drawn back by the crew
+            return -9.0F - far * s * s * (3 - 2 * s);                                // drawn back by the crew
         }
         float s = (c - back) / 16.0F;
-        return -28.0F + 40.0F * s * s;                                               // run in, faster, to the gate
+        return -9.0F - far + (21.0F + far) * s * s;                                  // run in, faster, to the gate
     }
 }

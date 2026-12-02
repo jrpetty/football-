@@ -6,6 +6,7 @@ import com.jrpetty.mcassistant.entity.siege.SiegeEngineEntity;
 import com.jrpetty.mcassistant.entity.siege.SiegeRegistry;
 import com.jrpetty.mcassistant.entity.siege.SiegeShot;
 import com.jrpetty.mcassistant.village.SiegeSpec;
+import com.jrpetty.mcassistant.village.SiegeSpec.Engine;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.CameraType;
@@ -299,5 +300,53 @@ public final class SiegeClient {
         vc.addVertex(m, (float) x1, (float) y1, (float) z1).setColor((aBottom << 24) | rgb);
         vc.addVertex(m, (float) x2, (float) y2, (float) z2).setColor((aTop << 24) | rgb);
         vc.addVertex(m, (float) x3, (float) y3, (float) z3).setColor((aTop << 24) | rgb);
+    }
+
+    // ------------------------------------------------------------------ [loading] looking at it
+
+    /**
+     * Looking at an engine near by: under the crosshair, its drill as it stands (the step it is at and how far, what comes
+     * next, and what a hand needs for it), or that it is loaded and ready.
+     */
+    @SubscribeEvent
+    public static void onGui(net.neoforged.neoforge.client.event.RenderGuiEvent.Post e) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen != null || mc.options.hideGui || mc.player == null) return;
+        if (!(mc.crosshairPickEntity instanceof com.jrpetty.mcassistant.entity.siege.SiegeEngineEntity en) || en.distanceToSqr(mc.player) > 10 * 10) return;
+        Engine k = en.kind();
+        String top = k.title, under;
+        var st = en.state();
+        var step = en.step();
+        if (k == Engine.RAM) {
+            under = en.gate() != null || en.heaveShown() ? (en.heaveShown() ? "Next blow: a heave!" : "Swinging at the gate: right-click just before it strikes for a heave")
+                : "Sneak-use to set it on a gate";
+        } else if (st == com.jrpetty.mcassistant.entity.siege.SiegeEngineEntity.State.WINDING && step != null) {
+            var next = com.jrpetty.mcassistant.entity.siege.SiegeLoading.after(k, step);
+            top += ": " + step.label + " " + Math.round(en.stepShown(e.getPartialTick().getGameTimeDeltaPartialTick(false)) * 100) + "%";
+            under = step.needWords(k) + (next != null ? "  ·  next: " + next.label.toLowerCase(java.util.Locale.ROOT) : "  ·  then fire");
+        } else if (st == com.jrpetty.mcassistant.entity.siege.SiegeEngineEntity.State.READY) {
+            top += ": loaded, ready";
+            under = k == Engine.CANNON ? "Fire: flint and steel or a torch at the touch-hole (or use it to aim)" : "Use it to aim and fire";
+        } else if (st == com.jrpetty.mcassistant.entity.siege.SiegeEngineEntity.State.FIRING) {
+            top += ": firing";
+            under = "Stand clear";
+        } else if (st == com.jrpetty.mcassistant.entity.siege.SiegeEngineEntity.State.BUILDING) {
+            top += ": being put together";
+            under = Math.round(en.build() * 100) + "%";
+        } else {
+            var drill = com.jrpetty.mcassistant.entity.siege.SiegeLoading.cycle(k);
+            top += ": not loaded";
+            under = drill.length > 0 ? "First: " + drill[0].label.toLowerCase(java.util.Locale.ROOT) + " (" + drill[0].needWords(k) + ")" : "";
+        }
+        var g = e.getGuiGraphics();
+        int cx = mc.getWindow().getGuiScaledWidth() / 2, cy = mc.getWindow().getGuiScaledHeight() / 2 + 14;
+        int w = Math.max(mc.font.width(top), mc.font.width(under)) + 10;
+        g.fill(cx - w / 2, cy - 2, cx + w / 2, cy + 21, 0x90101014);
+        g.drawCenteredString(mc.font, top, cx, cy + 1, 0xFFF0E0B0);
+        g.drawCenteredString(mc.font, under, cx, cy + 11, 0xFFD0D0D0);
+        if (st == com.jrpetty.mcassistant.entity.siege.SiegeEngineEntity.State.WINDING && step != null) {
+            float p = en.stepShown(e.getPartialTick().getGameTimeDeltaPartialTick(false));
+            g.fill(cx - w / 2, cy + 21, cx - w / 2 + Math.round(w * p), cy + 23, 0xFF4A82C8);
+        }
     }
 }

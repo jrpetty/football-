@@ -1,6 +1,7 @@
 package com.jrpetty.mcassistant.client;
 
 import com.jrpetty.mcassistant.entity.siege.SiegeEngineEntity;
+import com.jrpetty.mcassistant.entity.siege.SiegeLoading;
 import com.jrpetty.mcassistant.net.SiegeNetwork;
 import com.jrpetty.mcassistant.village.SiegeSpec;
 import com.jrpetty.mcassistant.village.SiegeSpec.Ammo;
@@ -239,19 +240,52 @@ public class SiegeAimScreen extends Screen {
         String pack = "in your pack: " + s.getInt("mine") + (k == Engine.CANNON ? " · powder " + s.getInt("powder") : "");
         UiStyle.text(g, font, pack, cx + 2, y + 3, x + w - cx - 2, UiStyle.TEXT_FAINT);
         y += 18;
-        // Wound.
-        float wind = s.getFloat("wind");
-        UiStyle.bar(g, x, y, w, 7, wind, wind >= 1 ? UiStyle.SUCCESS_FILL : UiStyle.INFO_FILL);
+        // [loading] Its drill: each step, the one it is at lit, how far through it, what comes next, and what a hand needs.
+        SiegeLoading.Step[] drill = SiegeLoading.cycle(k);
+        SiegeLoading.Step now = SiegeLoading.Step.of(s.getInt("step"));
+        SiegeEngineEntity.State st = SiegeEngineEntity.State.values()[Mth.clamp(s.getInt("state"), 0, 5)];
+        boolean done = st == SiegeEngineEntity.State.READY || st == SiegeEngineEntity.State.FIRING;
+        int at = done ? drill.length : 0;
+        for (int i = 0; i < drill.length; i++) if (drill[i] == now) at = i;
+        int chipX = x;
+        for (int i = 0; i < drill.length; i++) {
+            String word = (i + 1) + " " + shortWord(drill[i]);
+            int cw = font.width(word) + 6;
+            if (chipX + cw > x + w) {
+                y += 13;                                                       // a second row for a long drill (the cannon's eight)
+                chipX = x;
+            }
+            int fill = i < at ? UiStyle.SUCCESS_FILL : i == at && st == SiegeEngineEntity.State.WINDING ? UiStyle.INFO_FILL : UiStyle.WELL;
+            g.fill(chipX, y, chipX + cw, y + 11, fill);
+            g.drawString(font, word, chipX + 3, y + 2, i <= at && fill != UiStyle.WELL ? UiStyle.TEXT_ON_DARK : UiStyle.TEXT_MUTED, false);
+            hits.add(new Hit(chipX, y, cw, 11, "none", null, drill[i].label + " (" + drill[i].needWords(k) + ")"));
+            chipX += cw + 2;
+        }
+        y += 14;
+        float prog = done ? 1.0F : now == null ? 0.0F : s.getFloat("prog");
+        UiStyle.bar(g, x, y, w, 7, prog, done ? UiStyle.SUCCESS_FILL : UiStyle.INFO_FILL);
         y += 10;
-        String loaded = s.getInt("loaded") >= 0 ? "Loaded: " + Ammo.of(s.getInt("loaded")).word : "Not loaded";
-        UiStyle.text(g, font, String.format(Locale.ROOT, "%s · wound %d%% · %d shots fired", loaded, (int) (wind * 100), s.getInt("shots")), x, y, w, UiStyle.TEXT_MUTED);
+        String line;
+        if (done) {
+            String loaded = s.getInt("loaded") >= 0 ? Ammo.of(s.getInt("loaded")).word : "nothing";
+            line = (st == SiegeEngineEntity.State.FIRING ? "Firing" : "Loaded (" + loaded + (k == Engine.CANNON ? ", " + s.getInt("charged") + " measures" : "")
+                + "): ready to fire") + " · " + s.getInt("shots") + " shots fired";
+        } else if (now != null) {
+            SiegeLoading.Step after = SiegeLoading.after(k, now);
+            line = "Now: " + now.label + " " + Math.round(prog * 100) + "%" + (after != null ? " · next: " + after.label.toLowerCase(Locale.ROOT) : " · then fire");
+        } else {
+            line = "Not loaded · first: " + (drill.length > 0 ? drill[0].label.toLowerCase(Locale.ROOT) : "-");
+        }
+        UiStyle.text(g, font, line, x, y, w, UiStyle.TEXT_MUTED);
         y += 13;
-        // Wind, Load, Fire.
-        int bw = (w - 8) / 3;
-        y = buttons(g, mx, my, x, y, bw, new String[]{ "Wind", "Load", "Fire!" }, new String[]{ "wind", "load", "fire" },
-            new String[]{ s.contains("noWind") ? s.getString("noWind") : null, s.contains("noLoad") ? s.getString("noLoad") : null,
-                s.contains("noFire") ? s.getString("noFire") : null },
-            new String[]{ "Lend a hand at the winch: the more hands the quicker", "Put a shot in from its pile or your pack", "Let it go" });
+        // Do the step (by hand: the winch lent a hand, any other with what your pack has, else its own store), and Fire.
+        int bw = (w - 4) / 2;
+        String doWhy = s.contains("noWind") && now == null && !done && st != SiegeEngineEntity.State.IDLE ? s.getString("noWind") : done ? "it is loaded" : null;
+        String doTip = now != null ? now.label + ": " + (now.crank ? "lend a hand at it (stay close)" : s.getString("needs") + ", from your pack or its own store")
+            : "Begin its drill: " + (drill.length > 0 ? drill[0].label.toLowerCase(Locale.ROOT) : "");
+        y = buttons(g, mx, my, x, y, bw, new String[]{ now != null ? shortWord(now) + (now.crank ? " (lend a hand)" : " (by hand)") : "Load it", "Fire!" },
+            new String[]{ "wind", "fire" }, new String[]{ doWhy, s.contains("noFire") ? s.getString("noFire") : null },
+            new String[]{ doTip, k == Engine.CANNON ? "Put the linstock to the touch-hole" : "Pull the pin" });
         // Watch, and the crew's orders.
         boolean watching = s.getBoolean("watching");
         int hw = (w - 4) / 2;
@@ -330,12 +364,38 @@ public class SiegeAimScreen extends Screen {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
+    /** [loading] A step in a word or two, for its chip. */
+    static String shortWord(SiegeLoading.Step st) {
+        return switch (st) {
+            case SWAB -> "Swab";
+            case CHARGE -> "Charge";
+            case WAD -> "Wad";
+            case BALL -> "Ball";
+            case RAM_HOME -> "Ram";
+            case RUN_OUT -> "Run out";
+            case PRIME -> "Prime";
+            case LAY -> "Lay";
+            case WIND_ARM -> "Wind";
+            case HOOK -> "Hook";
+            case LOAD_SLING -> "Stone";
+            case LAY_SLING -> "Sling";
+            case TWIST -> "Twist";
+            case LATCH -> "Latch";
+            case LOAD_CUP -> "Cup";
+            case SPAN -> "Span";
+            case NOCK -> "Bolt";
+        };
+    }
+
     private String stateWords() {
         SiegeEngineEntity.State st = SiegeEngineEntity.State.values()[Mth.clamp(s.getInt("state"), 0, 5)];
         return switch (st) {
             case BUILDING -> "Building " + (int) (s.getFloat("build") * 100) + "%";
             case IDLE -> kind().throwsShot() ? "Slack" : "Standing";
-            case WINDING -> "Winding " + (int) (s.getFloat("wind") * 100) + "%";
+            case WINDING -> {
+                SiegeLoading.Step now = SiegeLoading.Step.of(s.getInt("step"));
+                yield now == null ? "Loading" : shortWord(now) + " " + (int) (s.getFloat("prog") * 100) + "%";
+            }
             case READY -> kind().throwsShot() ? (s.getInt("loaded") >= 0 ? "Ready" : "Wound") : "Battering";
             case FIRING -> "Firing";
             case BROKEN -> "Broken";

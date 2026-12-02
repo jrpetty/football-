@@ -194,6 +194,9 @@ public final class CineDev {
                 }
                 case "size" -> mc.getWindow().setWindowed(Integer.parseInt(w[1]), Integer.parseInt(w[2]));
                 case "close" -> mc.setScreen(null);
+                // [siege] the player's own right-click, for filming a hand at work: one click, or held down (a winch)
+                case "use" -> net.minecraft.client.KeyMapping.click(mc.options.keyUse.getKey());
+                case "hold" -> mc.options.keyUse.setDown(w[1].equals("on"));
                 case "deckwalk" -> {                                                // [harbour] walk a ship's deck under way, to her (u, w)
                     if (w[1].equals("clear")) DeckWalkClient.clearRoute(); else DeckWalkClient.route(d(w[1]), d(w[2]));
                 }

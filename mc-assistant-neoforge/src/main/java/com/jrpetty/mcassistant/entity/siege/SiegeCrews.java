@@ -2,7 +2,6 @@ package com.jrpetty.mcassistant.entity.siege;
 
 import com.jrpetty.mcassistant.entity.SiegeTown;
 import com.jrpetty.mcassistant.entity.VillageFolkEntity;
-import com.jrpetty.mcassistant.village.SiegeSpec.Ammo;
 import com.jrpetty.mcassistant.village.SiegeSpec.Engine;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -41,12 +40,17 @@ public final class SiegeCrews {
         long duckUntil;
         ItemStack kept = ItemStack.EMPTY;
         boolean carrying;
+        /** [loading] What it is at in the drill: the step itself, getting the next ready, or standing by. */
+        Role role = Role.STANDBY;
 
         Post(UUID engine, int slot) {
             this.engine = engine;
             this.slot = slot;
         }
     }
+
+    /** [loading] A hand's part in the drill. */
+    enum Role { STEP, PREP, STANDBY }
 
     static final Map<UUID, Post> POSTS = new ConcurrentHashMap<>();
     /** A hand further off than this is struck off (it has fled, or is lost); nearer, it is on its way. */
@@ -122,6 +126,51 @@ public final class SiegeCrews {
         }
     }
 
+    /**
+     * [loading] The crew at the drill now: {hands at the step's place doing it, hands at the store getting the next one
+     * ready}. Only those there count; those on their way do not yet.
+     */
+    static int[] atWork(SiegeEngineEntity e) {
+        int[] n = new int[2];
+        for (UUID u : e.crew) {
+            Post p = POSTS.get(u);
+            if (p == null || !p.there || !p.engine.equals(e.getUUID())) continue;
+            if (p.role == Role.STEP) n[0]++;
+            else if (p.role == Role.PREP) n[1]++;
+        }
+        return n;
+    }
+
+    /** [loading] Where a hand stands to get this step ready (by the pile or the keg), right and forward of the middle. */
+    static double[] prepSpot(SiegeLoading.Step next) {
+        return switch (next) {
+            case CHARGE -> new double[]{ 1.2, -0.25 };
+            case BALL -> new double[]{ -1.25, -0.35 };
+            case LOAD_SLING -> new double[]{ 2.4, -2.8 };
+            case LOAD_CUP -> new double[]{ 1.3, -2.6 };
+            case NOCK -> new double[]{ 1.5, -1.9 };
+            default -> new double[]{ 0, -2.5 };
+        };
+    }
+
+    /** [loading] This hand's part and place in the drill now (its slot among the crew), and where it stands for it. */
+    static double[] role(SiegeEngineEntity e, Post p) {
+        SiegeLoading.Step s = e.state() == SiegeEngineEntity.State.WINDING ? e.step() : null;
+        if (s != null) {
+            if (p.slot < s.most) {
+                p.role = Role.STEP;
+                return s.spots[p.slot % s.spots.length];
+            }
+            SiegeLoading.Step next = SiegeLoading.after(e.kind(), s);
+            if (next != null && next.prep && p.slot < s.most + next.most && e.pre < SiegeLoading.PREP_MOST) {
+                p.role = Role.PREP;
+                return prepSpot(next);
+            }
+        }
+        p.role = Role.STANDBY;
+        return post(e.kind(), p.slot);
+    }
+
     /** How many of the engine's crew stand at their posts now. */
     static int atPosts(ServerLevel level, SiegeEngineEntity e) {
         int n = 0;
@@ -194,7 +243,11 @@ public final class SiegeCrews {
 
     /** That post in the world, for an engine at its bearing. */
     static Vec3 postAt(SiegeEngineEntity e, int slot) {
-        double[] o = post(e.kind(), slot);
+        return spotAt(e, post(e.kind(), slot));
+    }
+
+    /** A place round the engine (right, forward of its middle) in the world. */
+    static Vec3 spotAt(SiegeEngineEntity e, double[] o) {
         double r = Math.toRadians(e.getYRot());
         double fx = -Math.sin(r), fz = Math.cos(r);       // forward
         double rx = -fz, rz = fx;                          // right of the way it faces
@@ -226,7 +279,7 @@ public final class SiegeCrews {
 
     static void step(VillageFolkEntity f, SiegeEngineEntity e, Post p, ServerLevel level) {
         long now = level.getGameTime();
-        Vec3 at = postAt(e, p.slot);
+        Vec3 at = spotAt(e, role(e, p));                                     // [loading] where its part in the drill is done
         // A ram's crew walks with it: its posts move as it is pushed.
         double dx = at.x - f.getX(), dz = at.z - f.getZ(), d2 = dx * dx + dz * dz;
         boolean close = d2 <= (e.kind() == Engine.RAM ? 4.0 : 1.0);
@@ -249,8 +302,10 @@ public final class SiegeCrews {
         p.there = close;
         if (!close) return;
         // Facing the engine (a ram's crew faces the way it goes, as it pushes).
+        // [loading] At the muzzle, facing the bore; elsewhere, the engine.
+        Vec3 look = p.role == Role.STEP && e.step() != null && e.step().part == SiegeLoading.Part.MUZZLE ? e.muzzle() : e.position();
         float face = e.kind() == Engine.RAM ? e.getYRot()
-            : (float) (Mth.atan2(-(e.getX() - f.getX()), e.getZ() - f.getZ()) * Mth.RAD_TO_DEG);
+            : (float) (Mth.atan2(-(look.x - f.getX()), look.z - f.getZ()) * Mth.RAD_TO_DEG);
         f.setYRot(face);
         f.setYHeadRot(face);
         f.yBodyRot = face;
@@ -266,36 +321,61 @@ public final class SiegeCrews {
         if (act != null) SiegeTown.act(f, act, 22);
     }
 
-    /** What this hand does now (its body's action), and what it carries. */
+    /** What this hand does now (its body's action), and what it carries for it (the staff, the powder, the ball, the linstock). */
     @Nullable
     static String work(SiegeEngineEntity e, Post p, VillageFolkEntity f) {
         Engine k = e.kind();
         SiegeEngineEntity.State s = e.state();
-        boolean loader = k.throwsShot() && p.slot == 2;
-        // The loader carries a shot from the pile while there is one to load; puts it down once it is in.
-        boolean wantsShot = loader && e.loaded() == null && (s == SiegeEngineEntity.State.WINDING || s == SiegeEngineEntity.State.READY) && e.pileShown() % 256 > 0;
-        if (wantsShot && !p.carrying) {
-            Ammo a = e.next;
-            p.kept = f.getMainHandItem().copy();
-            f.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(SiegeRegistry.ammoItem(k.takes(a) ? a : k.usual())));
-            p.carrying = true;
-        } else if (!wantsShot && p.carrying) {
-            restoreHand(f, p);
+        SiegeLoading.Step st = s == SiegeEngineEntity.State.WINDING ? e.step() : null;
+        ItemStack want = ItemStack.EMPTY;
+        String act;
+        if (st != null && p.role == Role.STEP) {
+            want = handItem(e, st);
+            act = st.act;
+        } else if (st != null && p.role == Role.PREP) {
+            SiegeLoading.Step next = SiegeLoading.after(k, st);
+            if (next != null) want = handItem(e, next);
+            act = "carry";
+        } else {
+            if (k == Engine.CANNON && s == SiegeEngineEntity.State.READY && p.slot == 0) want = new ItemStack(net.minecraft.world.item.Items.TORCH);
+            act = switch (s) {
+                case BUILDING -> "hammer";
+                case WINDING -> "watch";
+                case READY -> switch (k) {
+                    case RAM -> e.gate != null && !e.gateDown ? "thrust" : "watch";
+                    case CANNON -> p.slot == 0 ? "fuse" : "watch";
+                    default -> p.slot == 1 ? "point" : "watch";
+                };
+                case FIRING -> k == Engine.CANNON ? (p.slot == 0 ? "fuse" : "watch") : p.slot >= 1 ? "cheer" : "watch";
+                default -> null;
+            };
         }
-        return switch (s) {
-            case BUILDING -> "hammer";
-            case WINDING -> switch (k) {
-                case TREBUCHET, MANGONEL, BALLISTA -> loader ? (p.carrying ? "carry" : "watch") : p.slot >= 3 ? "point" : "row";
-                case CANNON -> p.slot == 0 ? "thrust" : p.slot == 1 ? "carry" : "watch";
-                case RAM -> "thrust";
-            };
-            case READY -> switch (k) {
-                case RAM -> e.gate != null && !e.gateDown ? "thrust" : "watch";
-                case CANNON -> p.slot == 2 ? "fuse" : "watch";
-                default -> p.carrying ? "carry" : p.slot == 3 ? "point" : "watch";
-            };
-            case FIRING -> k == Engine.CANNON ? (p.slot == 2 ? "fuse" : "watch") : p.slot >= 2 ? "cheer" : "watch";
-            default -> null;
+        hold(f, p, want);
+        return act;
+    }
+
+    /** What a hand at this step holds: the sponge staff and the rammer, the ladle's powder, the wad, the shot. */
+    static ItemStack handItem(SiegeEngineEntity e, SiegeLoading.Step st) {
+        return switch (st) {
+            case SWAB, RAM_HOME -> new ItemStack(net.minecraft.world.item.Items.STICK);
+            case CHARGE, PRIME -> new ItemStack(net.minecraft.world.item.Items.GUNPOWDER);
+            case WAD -> new ItemStack(net.minecraft.world.item.Items.PAPER);
+            case BALL, LOAD_SLING, LOAD_CUP, NOCK -> new ItemStack(SiegeRegistry.ammoItem(e.loadingShot != null ? e.loadingShot
+                : SiegeLoading.pick(e) != null ? SiegeLoading.pick(e) : e.kind().usual()));
+            default -> ItemStack.EMPTY;
         };
+    }
+
+    /** A hand takes this in its main hand (its own put by), or puts it down and takes its own back. */
+    static void hold(VillageFolkEntity f, Post p, ItemStack want) {
+        if (want.isEmpty()) {
+            if (p.carrying) restoreHand(f, p);
+            return;
+        }
+        if (!p.carrying) {
+            p.kept = f.getMainHandItem().copy();
+            p.carrying = true;
+        }
+        if (!ItemStack.isSameItem(f.getMainHandItem(), want)) f.setItemSlot(EquipmentSlot.MAINHAND, want);
     }
 }
