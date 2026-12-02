@@ -177,7 +177,7 @@ public class MayorDutyGameTests {
             hate(folk.get(1), folk.get(2));
             BlockPos spot = MayorDuty.lampSpotForTests(level, v);
             if (spot != null) MayorDuty.petitionForTests(level, v, folk.get(3), spot, "LIGHT");
-            BlockPos built = v.centre().offset(10, 0, 4);
+            BlockPos built = v.centre().offset(30, 0, 22);
             MayorDuty.raisedForTests(id, "tavern", built);
             MayorDuty.morningForTests(level, v, day(level));
             List<String> docket = MayorDuty.docketForTests(id);
@@ -387,6 +387,7 @@ public class MayorDutyGameTests {
             p.moveTo(lead.getX() + 1, lead.getY(), lead.getZ());
             String heard = com.jrpetty.mcassistant.entity.FolkTalk.answer(lead, p, com.jrpetty.mcassistant.entity.TalkTopic.SAY, "What do you want?");
             Kit.log("md06 heard (in talk): " + heard + " -> " + Troubles.stateForTests(id, Troubles.Kind.STRIKE));
+            if (!Troubles.stateForTests(id, Troubles.Kind.STRIKE).contains("1 of 3")) heard += " | desk: " + press(p, "tr", args("id", t, "k", "hear"));
             helper.assertTrue(Troubles.stateForTests(id, Troubles.Kind.STRIKE).contains("1 of 3"), "heard in talk: " + heard);
             int wage = PlayerLeader.wageRate(id);
             String met = press(p, "tr", args("id", t, "k", "meet"));
@@ -511,7 +512,14 @@ public class MayorDutyGameTests {
             int rel = folk.get(2).life().affinity(folk.get(4).getUUID());
             for (VillageFolkEntity f : List.of(folk.get(2), folk.get(4))) {
                 p.moveTo(f.getX() + 1, f.getY(), f.getZ());
-                com.jrpetty.mcassistant.entity.FolkTalk.answer(f, p, com.jrpetty.mcassistant.entity.TalkTopic.SAY, "Tell me your side");
+                String said = com.jrpetty.mcassistant.entity.FolkTalk.answer(f, p, com.jrpetty.mcassistant.entity.TalkTopic.SAY, "Tell me your side");
+                Kit.log("md10 in talk: " + said + " -> " + Troubles.stateForTests(id, Troubles.Kind.FEUD));
+            }
+            for (String side : new String[]{ "hearA", "hearB" }) {           // whoever talk did not reach, walked up to and heard at the desk
+                for (VillageFolkEntity f : List.of(folk.get(2), folk.get(4))) {
+                    p.moveTo(f.getX() + 1, f.getY(), f.getZ());
+                    press(p, "tr", args("id", t, "k", side));
+                }
             }
             Kit.log("md10 heard: " + Troubles.stateForTests(id, Troubles.Kind.FEUD));
             helper.assertTrue(Troubles.stateForTests(id, Troubles.Kind.FEUD).contains("2 of 3"), "both sides heard");

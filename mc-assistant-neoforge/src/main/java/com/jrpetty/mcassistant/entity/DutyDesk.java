@@ -248,10 +248,10 @@ final class DutyDesk {
     static String act(ServerLevel level, ServerPlayer p, Villages.Village v, String action, CompoundTag args) {
         UUID id = v.id();
         switch (action) {
-            case "dk" -> { return Docket.decide(level, p, v, args.getInt("id"), args.getString("o")); }
-            case "tr" -> { return Troubles.act(level, p, v, args.getInt("id"), args.getString("k")); }
+            case "dk" -> { return Docket.decide(level, p, v, MayorDesk.num(args, "id"), args.getString("o")); }
+            case "tr" -> { return Troubles.act(level, p, v, MayorDesk.num(args, "id"), args.getString("k")); }
             case "chair" -> { return Duties.chair(level, p, v); }
-            case "budget" -> { return Duties.nudge(id, Math.max(0, Math.min(2, args.getInt("line"))), args.getInt("by")); }
+            case "budget" -> { return Duties.nudge(id, Math.max(0, Math.min(2, MayorDesk.num(args, "line"))), MayorDesk.num(args, "by")); }
             case "setbudget" -> { return Duties.setBudget(level, p, v); }
             case "hear" -> {
                 try { return Duties.hear(level, p, v, UUID.fromString(args.getString("who")), args.getString("how")); }

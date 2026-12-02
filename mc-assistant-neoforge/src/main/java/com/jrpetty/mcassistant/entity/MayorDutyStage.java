@@ -87,7 +87,7 @@ public final class MayorDutyStage {
                 int n = Docket.morning(level, v, day);
                 Docket.ping(level, id, n);
                 PlayerLife.open(p, "desk", LifePage.args("tab", "today"));
-                return n + " on the desk";
+                return n + " on the desk; DISPUTE " + MayorDuty.docketIdForTests(id, Docket.Kind.DISPUTE) + " PETITION " + MayorDuty.docketIdForTests(id, Docket.Kind.PETITION);
             }
             case "ribbon" -> {
                 Ledger.Building near = null;
@@ -98,7 +98,7 @@ public final class MayorDutyStage {
                 if (near == null) return "nothing built";
                 Docket.ribbon(level, id, near.structure(), near.anchor(), Villages.spoken(near.structure()));
                 BlockPos a = near.anchor();
-                return "RIBBON " + a.getX() + " " + a.getY() + " " + a.getZ() + " " + near.facing().getName();
+                return "RIBBON " + MayorDuty.docketIdForTests(id, Docket.Kind.RIBBON) + " " + a.getX() + " " + a.getY() + " " + a.getZ() + " " + near.facing().getName();
             }
             case "council" -> {
                 long to = day + Math.floorMod(Duties.Duty.COUNCIL.dow - day, 7);
