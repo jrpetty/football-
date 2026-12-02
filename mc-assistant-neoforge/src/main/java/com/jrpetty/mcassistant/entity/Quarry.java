@@ -1326,10 +1326,23 @@ public final class Quarry {
         return n;
     }
 
+    /** [quarrytidy] Is the stage's fence up: every post and light it wants standing but where something stands in the way (a
+     *  horse tied at the cart's station, the cart parked there, a beast grazing on the line: the gap is filled by what stands
+     *  in it, and the old rings come down rather than stand round the pit for as long as it stays). */
+    static boolean fenceUp(ServerLevel level, Site s) {
+        for (BlockPos[] f : fence(level, s)) {
+            if (!wantsWork(level, f)) continue;
+            BlockPos at = !fenced(level.getBlockState(f[0])) ? f[0] : f[3] != null && !fenced(level.getBlockState(f[3])) ? f[3] : null;
+            if (at == null || level.getEntities((net.minecraft.world.entity.Entity) null,
+                    new net.minecraft.world.phys.AABB(at).inflate(0.35, 0.0, 0.35).expandTowards(0, 1.0, 0), e -> !(e instanceof net.minecraft.world.entity.item.ItemEntity)).isEmpty()) return false;
+        }
+        return true;
+    }
+
     /** The old stages' fences, once the new one round the grown pit is all up: taken down (never before: no open edge); and
      *  then, once a stage, its ground tidied ({@link #tidy}). */
     static void oldFence(ServerLevel level, Villages.Village v, Site s) {
-        if (fenceWanted(level, v, s) != null) return;
+        if (!fenceUp(level, s)) return;
         if (!oldFences(v.id()).isEmpty()) takeDownOld(level, v, s);
         if (!text(s).equals(Ledger.note(v.id(), TIDIED))) {
             tidy(level, v, s);
@@ -2471,6 +2484,25 @@ public final class Quarry {
     public static void closeForTests(ServerLevel level, Villages.Village v, String why) {
         Site s = site(v.id());
         if (s != null) close(level, v, s, why);
+    }
+
+    /** [quarrytidy] Tests and the staging: the next post or light the stage's fence still wants (null: all up), and what
+     *  stands there. */
+    @Nullable
+    public static String fenceWantedForTests(ServerLevel level, Villages.Village v) {
+        Site s = site(v.id());
+        if (s == null) return null;
+        StringBuilder out = new StringBuilder();
+        int n = 0;
+        for (BlockPos[] f : fence(level, s)) {
+            if (!wantsWork(level, f)) continue;
+            BlockPos at = !fenced(level.getBlockState(f[0])) ? f[0] : f[3] != null && !fenced(level.getBlockState(f[3])) ? f[3] : f[2];
+            List<net.minecraft.world.entity.Entity> on = level.getEntities((net.minecraft.world.entity.Entity) null,
+                new net.minecraft.world.phys.AABB(at).inflate(0.35, 0.0, 0.35).expandTowards(0, 1.0, 0), e -> !(e instanceof net.minecraft.world.entity.item.ItemEntity));
+            if (n++ < 6) out.append(n == 1 ? "" : ", ").append(at.toShortString()).append(' ').append(level.getBlockState(at).getBlock().getName().getString())
+                .append(on.isEmpty() ? "" : " under " + on.get(0).getName().getString());
+        }
+        return n == 0 ? null : n + " (" + out + ")" + (fenceUp(level, s) ? ", up but for what stands in the way" : "");
     }
 
     /** [quarrytidy] Tests: the stages' fences still remembered as standing. */

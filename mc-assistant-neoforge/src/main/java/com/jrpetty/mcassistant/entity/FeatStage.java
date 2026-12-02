@@ -51,6 +51,8 @@ public final class FeatStage {
         s = Quarry.site(id);
         if (s != null) out.add("QUARRY " + s.centre().getX() + " " + s.centre().getY() + " " + s.centre().getZ() + " size " + s.size() + " cut " + n
             + " growth " + Quarry.growthReach(id));
+        String wanted = Quarry.fenceWantedForTests(level, v);
+        out.add("FENCE " + (wanted == null ? "all up" : "wants " + wanted) + "; old stages' fences standing " + Quarry.oldFencesForTests(id));
         if (y != null) out.add("YARD " + y.centre().getX() + " " + y.centre().getY() + " " + y.centre().getZ() + " gate " + y.gate().getName()
             + " stock " + StoneYard.stock(id));
         return out;
