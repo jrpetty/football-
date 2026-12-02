@@ -163,7 +163,8 @@ public final class CivicSites {
             }
         }
         long ms = (System.nanoTime() - t0) / 1_000_000L;
-        LOG.info("[MCA-CIVIC] {} round {}: {} plots tried in {} ms; {}", piece.words, heart.toShortString(), tried, ms,
+        boolean loud = piece == Piece.BOARD || piece == Piece.HEART || ms > 20;   // the small pieces, asked again and again, quietly
+        if (loud || LOG.isDebugEnabled()) LOG.info("[MCA-CIVIC] {} round {}: {} plots tried in {} ms; {}", piece.words, heart.toShortString(), tried, ms,
             best == null ? "nowhere" : best.origin().toShortString() + " facing " + best.facing() + " (" + best.verdict().why()
                 + ", score " + Math.round(bestScore) + (best.ready() ? "" : ", work " + best.verdict().work()) + ")");
         return best;
