@@ -943,6 +943,7 @@ public final class PlayerLeader {
             }
         }
         Standing.stir(id, p.getUUID());
+        if (!leads(id, p.getUUID())) out.add("TRUST " + String.join("; ", MayorPath.stage(level, id, p.getUUID(), name)));   // [mayortrust]
         long day = Civics.day(level);
         List<Pledges.Pledge> on = Pledges.offered(level, id);
         List<Pledges.Pledge> mine = new ArrayList<>();

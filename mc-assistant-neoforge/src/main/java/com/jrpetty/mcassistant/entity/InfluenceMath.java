@@ -14,11 +14,28 @@ public final class InfluenceMath {
     /** A player's endorsement of another counts from here. */
     public static final int ENDORSE = 30;
     /** Standing for the council (and asking the elders, the masters or the town for a seat) from here. */
-    public static final int COUNCIL = 30;
-    /** Standing for the town's leader from here. */
-    public static final int LEADER = 45;
-    /** A player next in line in a town that does not vote (the lord's reeve, the chapel's warden...) from here. */
-    public static final int SUCCEED = 50;
+    public static final int COUNCIL = 35;
+    /** Offering the lord one's service as its reeve (a step up, not the seat) from here. */
+    public static final int REEVE = 45;
+    /** Standing for the town's leader from here ([mayortrust] with the town's trust besides: MayorPath). */
+    public static final int LEADER = 60;
+    /** A player next in line in a town that does not vote (the lord's reeve, the chapel's warden...) from here: above the leader's. */
+    public static final int SUCCEED = 65;
+
+    /** What being next in line needs, kept above whatever the world sets for standing for leader. */
+    public static int succeed(int leaderNeeds) {
+        return Math.max(SUCCEED, leaderNeeds + 5);
+    }
+
+    /**
+     * [mayortrust] How many townsfolk must back a nomination: the more of {@code least} and {@code sharePct} in the hundred
+     * of the town's grown folk (rounded up), never more than the town has, and one at least where it has anybody.
+     */
+    public static int backersNeeded(int grown, int least, int sharePct) {
+        int share = (int) Math.ceil(Math.max(0, grown) * Math.max(0, sharePct) / 100.0);
+        int need = Math.max(least, share);
+        return grown <= 0 ? Math.max(0, need) : Math.max(1, Math.min(grown, need));
+    }
 
     /** Days a player may be away before what it earned starts to fade. */
     public static final int GRACE = 2;
@@ -69,15 +86,15 @@ public final class InfluenceMath {
         if (score < 0) return "Mistrusted";
         if (score < 10) return "Unknown";
         if (score < APPOINT) return "A known face";
-        if (score < COUNCIL) return "Listened to";
-        if (score < LEADER) return "A voice in the town";
+        if (score < 30) return "Listened to";
+        if (score < 45) return "A voice in the town";
         if (score < 70) return "A leading citizen";
         return "A pillar of the town";
     }
 
     /** How far toward the next threshold, 0 to 1, for the page's bar. */
     public static double toward(int score) {
-        int[] steps = { 0, APPOINT, COUNCIL, LEADER, 70, 100 };
+        int[] steps = { 0, APPOINT, COUNCIL, LEADER, 80, 100 };
         for (int i = 1; i < steps.length; i++) {
             if (score < steps[i]) return Math.max(0, (score - steps[i - 1]) / (double) (steps[i] - steps[i - 1]));
         }
@@ -86,7 +103,7 @@ public final class InfluenceMath {
 
     /** The next threshold above this score, or -1 past the last. */
     public static int next(int score) {
-        for (int t : new int[]{ APPOINT, COUNCIL, LEADER, 70 }) if (score < t) return t;
+        for (int t : new int[]{ APPOINT, COUNCIL, LEADER, 80 }) if (score < t) return t;
         return -1;
     }
 }

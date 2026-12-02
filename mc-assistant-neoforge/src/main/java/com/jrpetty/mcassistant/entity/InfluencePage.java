@@ -1,5 +1,6 @@
 package com.jrpetty.mcassistant.entity;
 
+import com.jrpetty.mcassistant.MayorConfig;
 import com.jrpetty.mcassistant.village.Ledger;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -33,7 +34,7 @@ public final class InfluencePage implements PlayerLife.Page {
         LifePage page = new LifePage("influence", "Your influence in " + Villages.name(id), iv.title() + " · " + iv.total(), p.registryAccess());
         TownHall.hint(p, page, "mayor.influence", "Influence is what you count for here: the town's opinion of you, and what you've done for it. "
             + "It opens a seat on the council at " + Influence.councilNeeds() + " and the race for " + Government.title(id) + " at " + Influence.leaderNeeds()
-            + ". It fades slowly while you're away.");
+            + ", though for that the town wants to trust you too: see below. It fades slowly while you're away.");
         int next = InfluenceMath.next(iv.total());
         page.bar(iv.title(), InfluenceMath.toward(iv.total()), iv.total() + (next > 0 ? " (next: " + next + ")" : ""));
         page.heading("Where your influence comes from");
@@ -66,6 +67,18 @@ public final class InfluencePage implements PlayerLife.Page {
             page.row(new ItemStack(done ? Items.LIME_DYE : Items.GRAY_DYE), (done ? "Done: " : "") + s[0], "", "");
         }
         FormPaths.askButton(level, id, p, page);
+        // [mayortrust] Influence alone doesn't put a name forward: the town's trust, as the real check asks it (MayorPath).
+        if (!PlayerLeader.leads(id, me)) {
+            boolean successor = !Government.holdsElections(id);
+            page.heading(successor ? "Trusted to be next in line" : "Trusted to stand for " + Government.title(id));
+            page.text("Influence opens the door; the town decides whether you walk through it. Before you may "
+                + (successor ? "be named to the seat" : "even put your name forward") + ", it wants a citizen of " + MayorConfig.citizenDays()
+                + " days, " + MayorConfig.leaderStanding().words + " at least, " + (MayorConfig.serviceFirst() ? "who has served it in something (a council seat, a post, "
+                + "the jury roll, the militia, the watch's oath, a master's title), " : "") + "with no conviction here in " + MayorConfig.cleanRecordDays()
+                + " days, no case open and no scandal, and a nomination paper: " + MayorPath.backersNeeded(id) + " townsfolk who trust you ("
+                + MayorPath.trustNeeded() + " or more) and say so (\"Would you back me for mayor?\"). A backer who cools on you takes its name off.", 4);
+            MayorPath.show(page, MayorPath.checks(level, id, me, successor));
+        }
         page.heading("Give to the town's works");
         page.text(PublicFund.open(id) ? "To the public works fund: " + PublicFund.held(id) + " of " + PublicFund.NEEDED + " raised. One influence for every two coins."
             : "Into the treasury, for the town's works. One influence for every two coins.", 4);

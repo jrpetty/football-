@@ -60,6 +60,9 @@ public final class PlayerCivic {
                 String said = CouncilChamber.stand(lv, town, p);
                 return said.startsWith("!") ? said.substring(1) : said;
             }
+            // [mayortrust] The nomination paper: "Would you back me for mayor?" (before the endorsement and the canvass, which say "back me" too).
+            if (has(t, "back me for", "back my nomination", "nominate me", "sign my nomination", "sign my paper", "my nomination paper",
+                    "put your name to my nomination", "second my nomination")) return MayorPath.askBacking(f, p);
             if (has(t, "endorse me", "your endorsement", "back me publicly", "put your name to me", "will you endorse")) return CampaignTrail.askEndorse(f, p);
             if (has(t, "hold a debate", "start a debate", "a debate at the board", "let's debate", "lets debate")) {
                 String said = CampaignTrail.startDebate(lv, p);
@@ -148,6 +151,7 @@ public final class PlayerCivic {
         long day = Civics.day(level), t = level.getDayTime() % 24000L;
         Hustings.tick(level, v, day, t);
         PlayerLeader.tick(level, v, day, t);
+        MayorPath.sweep(level, id);                                       // [mayortrust] backers who've cooled take their names off
         if (t >= 2000L && JOURNALS.getOrDefault(id, -1L) != day) {
             JOURNALS.put(id, day);
             TradeGoods.journals(level, v, day);

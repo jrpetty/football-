@@ -126,6 +126,8 @@ public class PlayerCivicGameTests {
             f.persona().met(p.getUUID());
         }
         Standing.stir(village, p.getUUID());
+        // [mayortrust] The town's trust a candidate needs (a week a citizen, a past post, backers who trust it, the influence).
+        Kit.log("pc01 trust: " + com.jrpetty.mcassistant.entity.MayorPath.stage(level, village, p.getUUID(), name));
         long day = level.getDayTime() / 24000L;
         int called = Elections.callForTests(level, v, day + 1);
         Kit.log("pc01 called: " + Elections.standingForTests(village));
