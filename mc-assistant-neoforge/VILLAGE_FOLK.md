@@ -9790,6 +9790,20 @@ the mod for anybody who wants it: set `replaceVillagers = true` in the `[village
 unless you turn it on. With it on, everything below is switched off and the villagers' villages become towns, as they
 always did.
 
+**Where a taken-over town puts its pieces** (entity/CivicSites, village/CivicPlot). A village the folk move into has no
+levelled square, so its heart, board, first stores chest and bell are sited by one shared score: solid, level ground
+with room overhead, a path within a short walk, near the heart, nothing built against it, no door beside it or looking
+onto it, and never on a path, a field, water, a roof or the well. The heart goes on open ground by the villagers' bell
+(it used to be wherever the first villager stood, often inside a house); the town rings the villagers' own bell rather
+than hanging a second one. Plots are tried from the heart outward, the same way every time. Where none will do as it
+is, the plot wanting the least work is made ready: grass, flowers and small trees cleared, hollows filled with earth,
+humps of a block or two cut down, and a path worn to the nearest path. Only earth and what grows on it is moved. The
+town's buildings (the storehouse first) take no lot on or against the villagers' houses, paths or fields, and the
+town's levelling, its tidying of the streets and its folk digging out of a pit never cut the villagers' blocks (a snowy
+house's snow, a desert house's sandstone read as earth, and are not). A town's own board found on stilts over a hollow
+or standing in water is moved once to good ground, and the town says so in its chronicle. The same score checks the
+plan's spot for a board in any new town; where the plan's spot is good (a founded town's levelled square) it is kept.
+
 **How the folk know a village of villagers.** Two ways, and either will do:
 * **By what the world built.** A village the world generated is a structure, and its ground is the structure's own:
   every house, field and path the world laid. The mod looks these up the way the game's own locator does, round each

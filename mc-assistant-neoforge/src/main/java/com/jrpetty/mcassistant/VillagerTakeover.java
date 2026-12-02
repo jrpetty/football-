@@ -190,7 +190,13 @@ public final class VillagerTakeover {
         folk.moveTo(where.getX() + 0.5, where.getY(), where.getZ() + 0.5, snap.yaw(), 0.0F);
 
         Villages.Village village = Villages.nearest(level, where, JOIN_RANGE);
-        if (village == null) village = Villages.found(level, where);
+        // [convert] A town taken over from the villagers has its heart on open, level ground by their meeting place (the
+        // bell), not wherever its first villager stood: that was as often as not inside a house, and the board, the
+        // stores chest and the bell all went down round it.
+        if (village == null) {
+            village = Villages.found(level, com.jrpetty.mcassistant.entity.CivicSites.heartFor(level, where));
+            com.jrpetty.mcassistant.village.Ledger.note(village.id(), com.jrpetty.mcassistant.entity.CivicSites.TAKEN_NOTE, "1");
+        }
         // Named, then joined: joining files it on the register under that
         // name at once, so the next villager converted in this same tick
         // asks for a free name and does not get this one.
