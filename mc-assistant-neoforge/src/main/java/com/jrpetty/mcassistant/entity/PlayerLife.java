@@ -60,6 +60,7 @@ public final class PlayerLife {
         String msg = "";
         boolean ok = true;
         @Nullable CompoundTag marker;
+        boolean refreshOnly;
 
         public String str(String k) {
             return args.getString(k);
@@ -178,6 +179,14 @@ public final class PlayerLife {
         send(p, c);
     }
 
+    /** Bring this page up to date for the player if it is the page they have open; never opens it if they closed it. */
+    public static void refresh(ServerPlayer p, String page) {
+        Ctx c = CTX.get(p.getUUID());
+        if (c == null || !c.page.equals(page)) return;
+        c.refreshOnly = true;
+        try { send(p, c); } finally { c.refreshOnly = false; }
+    }
+
     /** Write the player's page and send it. */
     static void send(ServerPlayer p, Ctx c) {
         Page pg = PAGES.get(c.page);
@@ -192,6 +201,7 @@ public final class PlayerLife {
         page.message(c.msg, c.ok);
         CompoundTag t = page.done();
         if (!t.contains("key")) t.putString("key", c.page);
+        if (c.refreshOnly) t.putBoolean("ifOpen", true);
         if (c.marker != null) {
             t.put("marker", c.marker);
             c.marker = null;

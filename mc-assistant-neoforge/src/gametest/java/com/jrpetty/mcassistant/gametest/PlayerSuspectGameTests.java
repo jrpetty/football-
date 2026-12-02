@@ -313,6 +313,44 @@ public class PlayerSuspectGameTests {
         });
     }
 
+    // ============================================================ ps08: the answers on the detective's own screen
+
+    /**
+     * The detective has the suspect's page open while it asks: the question goes on it at once with the suspect still
+     * thinking, then the suspect's answer in its own words and what the file makes of it; then the search asked, agreed
+     * to, and what was turned out. All on the page, not only in chat.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "ps08_page")
+    public static void ps08_answers_on_page(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 21124000;
+        Town t = town(helper, level, x, 2);
+        VillageFolkEntity victim = folkAt(helper, level, t.heart().offset(6, 0, 0), Direction.EAST);
+        VillageFolkEntity friend = folkAt(helper, level, t.heart().offset(-20, 0, -20), Direction.NORTH);
+        ServerPlayer k = player(helper, t.heart().offset(5, 0, 0));
+        ServerPlayer inn = player(helper, t.heart().offset(-20, 0, -18));
+        ServerPlayer d = detective(helper, level, t, t.heart().offset(400, 0, 0));
+        helper.runAtTickTime(20, () -> {
+            Mystery m = murder(helper, level, t, k, victim);
+            Detective.reportForTests(level, m);
+            d.moveTo(inn.getX() + 2, inn.getY(), inn.getZ());
+            com.jrpetty.mcassistant.entity.PlayerLife.open(d, "suspect", com.jrpetty.mcassistant.entity.LifePage.args("who", inn.getStringUUID()));
+            PlayerSuspects.askForTests(level, d, inn, m);
+            String page = com.jrpetty.mcassistant.entity.PlayerLife.pageForTests(d).toString();
+            helper.assertTrue(page.contains("What was said") && page.contains("thinking about where they were"), "the question on the page, waiting: " + page);
+            PlayerSuspects.answerForTests(inn, "with", friend.getStringUUID());
+            page = com.jrpetty.mcassistant.entity.PlayerLife.pageForTests(d).toString();
+            helper.assertTrue(page.contains("I was with " + friend.displayNameCap()), "the answer in their words on the page: " + page);
+            helper.assertTrue(page.contains("The file: ") && !page.contains("thinking about where they were"), "what the file makes of it, no longer waiting: " + page);
+            PlayerSuspects.askSearchForTests(level, d, inn, m);
+            PlayerSuspects.consentForTests(inn, true);
+            page = com.jrpetty.mcassistant.entity.PlayerLife.pageForTests(d).toString();
+            helper.assertTrue(page.contains("Go on, then.") && page.contains("Turned out: "), "the search's answer and what was turned out: " + page);
+            Kit.noLeftoverPlayers(level);
+            helper.succeed();
+        });
+    }
+
     // ============================================================ ps03: a search refused, then a warrant
 
     /**
