@@ -306,6 +306,7 @@ public class MayorPathGameTests {
             Kit.log("mp01 re-election: leads " + PlayerLeader.leads(id, me) + ", terms " + MayorDesk.terms(id, me));
             helper.assertTrue(PlayerLeader.leads(id, me) && MayorDesk.terms(id, me) == 2, "re-elected for a second term: " + MayorDesk.terms(id, me));
             level.getServer().getPlayerList().remove(p);
+            Identity.resetForTests();                // the plain towns back for the tests after
             helper.succeed();
         });
     }
@@ -456,6 +457,7 @@ public class MayorPathGameTests {
                 helper.assertTrue(after == null, Government.of(id) + ": with it, standing is open: " + after);
                 level.getServer().getPlayerList().remove(p);
             }
+            Identity.resetForTests();                // the plain towns back for the tests after
             helper.succeed();
         });
     }
@@ -504,6 +506,7 @@ public class MayorPathGameTests {
                 helper.assertTrue(!CivicPosts.holds(id, me, post), "the post that brought it there is given up");
                 level.getServer().getPlayerList().remove(p);
             }
+            Identity.resetForTests();                // the plain towns back for the tests after
             helper.succeed();
         });
     }
