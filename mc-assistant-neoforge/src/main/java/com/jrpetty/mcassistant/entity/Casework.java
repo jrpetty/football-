@@ -181,7 +181,10 @@ final class Casework {
 
     static void scene(ServerLevel level, Villages.Village v, Mystery m) {
         boolean wants = m.kind.violent() || m.kind == Mystery.Kind.BURGLARY || m.kind == Mystery.Kind.VANDALISM;
-        if (wants && !m.taped && level.getDayTime() - m.reportedAt > (hurry ? 20 : 400)) tape(level, m);
+        // [crimescene] Since the report, by the clock; a clock set back before it (an operator's /time) counts as time gone by.
+        long since = level.getDayTime() - m.reportedAt;
+        if (since < 0) since = Long.MAX_VALUE / 2;
+        if (wants && !m.taped && since > (hurry ? 20 : 400)) tape(level, m);
         if (m.kind == Mystery.Kind.MURDER && !m.coronerDone) {
             BodyEntity body = body(level, m);
             if (body != null) {
@@ -189,12 +192,12 @@ final class Casework {
                 if (healer != null && !ERRANDS.containsKey(healer.getUUID())) {
                     ERRANDS.put(healer.getUUID(), new Errand(m.id, "coroner", body.blockPosition(), healer.tickCount + 1800));
                 }
-            } else if (level.getDayTime() - m.reportedAt > 6000) {
+            } else if (since > 6000) {
                 m.coronerDone = true;
             }
         }
         // The curious gather at the tape for the first hours.
-        if (m.taped && level.getDayTime() - m.reportedAt < 5000 && level.getRandom().nextInt(6) == 0) onlookers(level, v, m);
+        if (m.taped && since < 5000 && level.getRandom().nextInt(6) == 0) onlookers(level, v, m);
     }
 
     /** Tape round the spot (or across the way in), lanterns on its corners, markers by the traces (Scene.cordon). */
