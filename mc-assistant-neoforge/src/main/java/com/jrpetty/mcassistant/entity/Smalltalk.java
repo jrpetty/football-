@@ -79,6 +79,8 @@ public final class Smalltalk {
         }
         String[] word = PlayerLeader.gossip(a, b);           // [player-civic] the leader's promises, kept and broken
         if (word != null) options.add(new Talk(word[0], word[1], word[2]));
+        String[] job = MayorDuty.gossip(a, b);               // [mayorduty] the leader's ruling on one's own business
+        if (job != null) options.add(new Talk(job[0], job[1], job[2]));
         String[] civic = Referendums.gossip(a, b);           // [civic] the town's vote: a great work, or newcomers
         if (civic != null) options.add(new Talk(civic[0], civic[1], civic[2]));
         // The weather.

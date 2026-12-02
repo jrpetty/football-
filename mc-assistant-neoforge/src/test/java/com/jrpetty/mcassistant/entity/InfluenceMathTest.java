@@ -15,6 +15,21 @@ class InfluenceMathTest {
         assertEquals("A leading citizen", InfluenceMath.title(50));
         assertEquals("Mistrusted", InfluenceMath.title(-3));
         assertEquals(-1, InfluenceMath.next(200));
+        // [mayortrust] Leader above the council, and next in line above the leader whatever the world sets.
+        assertEquals(60, InfluenceMath.LEADER);
+        assertEquals(35, InfluenceMath.COUNCIL);
+        assertEquals(InfluenceMath.SUCCEED, InfluenceMath.succeed(InfluenceMath.LEADER));
+        assertTrue(InfluenceMath.succeed(90) > 90);
+    }
+
+    @Test
+    void backersAreFiveOrAFifth() {
+        assertEquals(5, InfluenceMath.backersNeeded(12, 5, 20));      // a fifth of twelve is three: five
+        assertEquals(6, InfluenceMath.backersNeeded(30, 5, 20));      // a fifth of thirty is six
+        assertEquals(9, InfluenceMath.backersNeeded(41, 5, 20));      // rounded up
+        assertEquals(3, InfluenceMath.backersNeeded(3, 5, 20));       // never more than the town has
+        assertEquals(1, InfluenceMath.backersNeeded(4, 0, 0));        // one at least
+        assertEquals(5, InfluenceMath.backersNeeded(0, 5, 20));
     }
 
     @Test

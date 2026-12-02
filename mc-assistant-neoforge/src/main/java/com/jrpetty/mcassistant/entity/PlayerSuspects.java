@@ -68,6 +68,47 @@ public final class PlayerSuspects {
     /** How long a question waits for an answer (then it is taken as declined). */
     static final long ANSWER_WAIT = 1200;
 
+    /** One thing said in a questioning, as the detective's page shows it: who said it, what, and its colour (0: plain). */
+    record Said(String who, String text, int colour) {}
+
+    /** What has been said between the watch and each player on each case ("case:player"), shown on the suspect page. */
+    static final Map<String, List<Said>> TALK = new ConcurrentHashMap<>();
+    static final int TALK_KEEP = 24;
+    static final int ASKED = 0xFF3A4A6A, ANSWERED = 0xFF2A2A2A, GOOD = 0xFF2E6B2E, BAD = 0xFF8A2A1E, NOTE = 0xFF6A5A40;
+
+    /** Put a line on the record of this case's questioning of this player, and bring any open page about them up to date. */
+    static void said(ServerLevel level, Mystery m, UUID player, String who, String text, int colour) {
+        List<Said> l = TALK.computeIfAbsent(m.id + ":" + player, k -> java.util.Collections.synchronizedList(new ArrayList<>()));
+        l.add(new Said(who, text, colour));
+        while (l.size() > TALK_KEEP) l.remove(0);
+        refreshPages(level, player);
+    }
+
+    /** Every sworn player looking at this player's suspect page sees it change as it happens. */
+    static void refreshPages(ServerLevel level, UUID player) {
+        if (level.getServer() == null) return;
+        for (ServerPlayer o : level.getServer().getPlayerList().getPlayers()) {
+            PlayerLife.Ctx c = PlayerLife.ctx(o);
+            if (c.page.equals("suspect") && player.toString().equals(c.args.getString("who"))) PlayerLife.refresh(o, "suspect");
+        }
+    }
+
+    static List<Said> talk(Mystery m, UUID player) {
+        List<Said> l = TALK.get(m.id + ":" + player);
+        if (l == null) return List.of();
+        synchronized (l) { return new ArrayList<>(l); }
+    }
+
+    /** The answer in the suspect's own words, as it chose it on its screen. */
+    static String ownWords(ServerLevel level, Mystery m, String kind, String value) {
+        return switch (kind) {
+            case "place" -> "I was at " + value + ".";
+            case "away" -> "I was out of town.";
+            case "with" -> "I was with " + (uuid(value) == null ? "somebody" : nameOf(level, m, uuid(value))) + ".";
+            default -> "I'd rather not say.";
+        };
+    }
+
     enum Job { QUESTION, SEARCH_ASK, SEARCH_WARRANT }
 
     /** A guard sent to a player: what for, which case, since when, whether it has spoken. */
@@ -279,6 +320,7 @@ public final class PlayerSuspects {
         String words = fill(ASK_WORDS, r, "name", Belonging.first(target), "hour", hour(m), "day", String.valueOf(m.time / 24000L));
         if (by instanceof VillageFolkEntity g) FolkTalk.speak(g, words);
         else target.sendSystemMessage(Component.literal(byName + ": " + words).withStyle(ChatFormatting.YELLOW));
+        said(level, m, target.getUUID(), byName, words, ASKED);
         PlayerLife.open(target, "alibi", LifePage.args("case", m.id));
         Detective.changed();
         return "You ask " + Belonging.called(target) + " where they were at " + hour(m) + " on day " + (m.time / 24000L) + ".";
@@ -291,6 +333,7 @@ public final class PlayerSuspects {
         Mystery m = Detective.get(a.caseId());
         ServerLevel level = b.serverLevel();
         if (m == null) return "!That's been seen to.";
+        said(level, m, b.getUUID(), Belonging.called(b), ownWords(level, m, kind, value), ANSWERED);
         String result = judge(level, m, b.getUUID(), kind, value, a);
         String said = switch (kind) {
             case "place" -> "you said you were at " + value;
@@ -359,6 +402,12 @@ public final class PlayerSuspects {
         };
         if (result.equals("declined")) m.declined.add(b);
         else m.answers.put(b, kind + "|" + said + "|" + result);
+        if (result.equals("declined") && !kind.equals("decline")) said(level, m, b, name, "(No answer. Taken as declined.)", NOTE);
+        said(level, m, b, "The file", line, switch (result) {
+            case "caught", "scene" -> BAD;
+            case "confirmed" -> GOOD;
+            default -> NOTE;
+        });
         // A lie given the lie, or the truth that puts the culprit at the scene: a slip, as a folk's to the watch.
         if (result.equals("caught") || result.equals("scene") && m.guilty(b)) {
             m.slips.add(b);
@@ -459,6 +508,7 @@ public final class PlayerSuspects {
         String words = fill(SEARCH_WORDS, r, "name", Belonging.first(target));
         if (by instanceof VillageFolkEntity g) FolkTalk.speak(g, words);
         else target.sendSystemMessage(Component.literal(byName + ": " + words).withStyle(ChatFormatting.YELLOW));
+        said(level, m, target.getUUID(), byName, words, ASKED);
         PlayerLife.open(target, "searchme", LifePage.args("case", m.id));
         return "You ask " + Belonging.called(target) + " to turn out their pockets.";
     }
@@ -471,6 +521,7 @@ public final class PlayerSuspects {
         ServerLevel level = b.serverLevel();
         if (m == null) return "!That's been seen to.";
         Entity by = a.byPlayer() ? online(level, a.by()) : Civics.find(level, a.by());
+        said(level, m, b.getUUID(), Belonging.called(b), yes ? "Go on, then." : "No. You're not going through my things.", ANSWERED);
         if (yes) {
             search(level, b, by, m, false);
             return "You turn out your pockets.";
@@ -489,6 +540,7 @@ public final class PlayerSuspects {
         boolean sent = false;
         if (grounds && v != null) sent = send(level, v, m, b, Job.SEARCH_WARRANT);
         Detective.note(m, by, line + (sent ? " The watch has asked the court for a warrant to search them." : ""), !byPlayer);
+        said(level, m, b.getUUID(), "The file", line + (sent ? " The watch has asked the court for a warrant." : ""), BAD);
         if (by instanceof ServerPlayer a) a.sendSystemMessage(Component.literal(line + (sent ? " The watch will come back with a warrant." : "")).withStyle(ChatFormatting.GOLD));
         Detective.changed();
     }
@@ -532,6 +584,9 @@ public final class PlayerSuspects {
         String note = byName + (warrant ? ", with a warrant," : "") + " searched " + name + ": " + (found.isEmpty() ? "nothing to do with the case."
             : "found " + String.join(", ", found) + ".");
         Detective.note(m, by, note, !(by instanceof ServerPlayer));
+        said(level, m, b.getUUID(), "Turned out", seen.isEmpty() ? "Nothing at all." : Casework.cap(String.join(", ", seen)) + ".", ANSWERED);
+        said(level, m, b.getUUID(), "The file", found.isEmpty() ? "Nothing of the case's on them." : "Taken as evidence: " + String.join(", ", found) + ".",
+            found.isEmpty() ? NOTE : BAD);
         if (by instanceof ServerPlayer a) {
             a.sendSystemMessage(Component.literal("Searched " + name + ". Turned out: " + (seen.isEmpty() ? "nothing at all." : String.join(", ", seen) + "."))
                 .withStyle(ChatFormatting.GOLD));
@@ -970,6 +1025,15 @@ public final class PlayerSuspects {
                 } else if (m.declined.contains(b.getUUID())) page.text("Declined to say where they were.", 0);
                 if (m.refused.getOrDefault(b.getUUID(), 0) > 0) page.text("Refused to be searched.", 0);
                 if (m.searched.contains(b.getUUID())) page.text("Searched.", 0);
+                List<Said> talk = talk(m, b.getUUID());
+                if (!talk.isEmpty() || QUESTIONS.containsKey(b.getUUID()) || SEARCH_ASKS.containsKey(b.getUUID())) {
+                    page.heading("What was said");
+                    for (Said t : talk) page.text(t.who() + ": " + t.text(), t.colour());
+                    Ask q = QUESTIONS.get(b.getUUID());
+                    if (q != null && q.caseId() == m.id) page.text(bName + " is thinking about where they were...", NOTE);
+                    Ask sa = SEARCH_ASKS.get(b.getUUID());
+                    if (sa != null && sa.caseId() == m.id) page.text(bName + " is deciding whether to be searched...", NOTE);
+                }
                 boolean asked = m.answers.containsKey(b.getUUID()) || m.declined.contains(b.getUUID()) || QUESTIONS.containsKey(b.getUUID());
                 LifePage.Row row = page.buttons();
                 row.button("Where were you at " + hour(m) + "?", "ask", LifePage.args("case", m.id, "who", b.getStringUUID()), sworn && !asked,

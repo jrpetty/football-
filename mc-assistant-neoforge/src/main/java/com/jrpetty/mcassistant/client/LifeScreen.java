@@ -61,6 +61,7 @@ public class LifeScreen extends Screen {
             open.rebuildWidgets();
             return;
         }
+        if (data.getBoolean("ifOpen")) return;                             // an update to a page that has since been closed
         mc.setScreen(new LifeScreen(data));
     }
 

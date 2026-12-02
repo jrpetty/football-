@@ -305,9 +305,17 @@ public final class Government {
 
     // ------------------------------------------------------------------ a player who would lead
 
-    /** Why a player may not stand for leader here (Hustings.stand), or null if it may. */
+    /**
+     * Why a player may not stand for leader here by this form's own rule, or null if it may. Only the form's rule: the
+     * town's trust a candidate needs besides is MayorPath.leaderBarred, which asks this first.
+     */
     @Nullable
     public static String standBarred(ServerLevel level, UUID village, Player p) {
+        return standBarred(level, village, p.getUUID());
+    }
+
+    @Nullable
+    public static String standBarred(ServerLevel level, UUID village, UUID player) {
         Identity.Rec r = Identity.known(village);
         if (r == null || Identity.neutral()) return null;
         String name = Villages.name(village);
@@ -318,7 +326,7 @@ public final class Government {
             case PLANNED -> "There are no elections in " + name + ": it is a planned state, and the party congress appoints the chair of its committee. "
                 + "You can work for the state; only a reform or a revolution would open the seat to a vote.";
             case JUNTA -> name + " is under military rule: the general commands, and the senior officer succeeds. Nobody stands, and nobody votes.";
-            case COUNCIL, GUILD, COMMUNE -> FormPaths.standNeeds(village, p.getUUID());     // [mayor] an elder, a master of the guild, a delegate
+            case COUNCIL, GUILD, COMMUNE -> FormPaths.standNeeds(village, player);          // [mayor] an elder, a master of the guild, a delegate
             default -> null;
         };
     }
@@ -329,8 +337,10 @@ public final class Government {
             case REEVE, COMMUNE, COUNCIL, GUILD, CHAPLAIN, PLANNED, JUNTA -> FormPaths.route(village);   // [mayor] each form's way up
             case LORD -> FormPaths.route(village) + " (Or marry into " + (r.house.isEmpty() ? "the ruling house" : r.house)
                 + ": the lord's consort takes the seat at its death.)";
-            case DEMOCRACY -> "Any citizen the town counts a friend, with the influence, may stand for the council and for mayor at its elections; "
-                + "every citizen votes, at the ballot box.";
+            case DEMOCRACY -> "Any citizen the town counts a friend, with the influence, may stand for the council at its elections; for mayor "
+                + "the town wants more (MayorPath): a citizen of " + com.jrpetty.mcassistant.MayorConfig.citizenDays() + " days, counted "
+                + com.jrpetty.mcassistant.MayorConfig.leaderStanding().words + " at least, who has served it, with a clean record, a nomination paper of townsfolk who trust them, and " + Influence.leaderNeeds()
+                + " influence. Every citizen votes, at the ballot box.";
         };
     }
 
