@@ -280,6 +280,7 @@ final class Arrests {
             if (o != c) join(c, o);
         }
         p.getInventory().setChanged();
+        PlayerSuspects.arrestSearch(level, p, c.officer == null ? null : Civics.find(level, c.officer), found);   // [suspects] a detective case's things too
         return found;
     }
 

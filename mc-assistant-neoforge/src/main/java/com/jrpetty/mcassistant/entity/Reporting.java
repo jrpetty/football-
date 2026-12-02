@@ -707,7 +707,8 @@ public final class Reporting {
         if (t.mystery) {
             Mystery m = Detective.get(t.caseId);
             if (m == null) return "Never mind. It's been seen to.";
-            if (m.status.current() && (m.investigator == null || !m.investigatorPlayer || p.getUUID().equals(m.investigator))) {
+            if (m.status.current() && (m.investigator == null || !m.investigatorPlayer || p.getUUID().equals(m.investigator))
+                    && PlayerSuspects.mayTake(m, p.getUUID())) {                 // [suspects] never a case with the player on its list
                 boolean was = p.getUUID().equals(m.investigator);
                 m.investigator = p.getUUID();
                 m.investigatorName = name;
