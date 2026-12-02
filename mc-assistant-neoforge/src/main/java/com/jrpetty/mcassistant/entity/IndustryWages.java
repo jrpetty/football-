@@ -553,6 +553,65 @@ public final class IndustryWages implements PlayerLife.Page {
         return s.label + ": " + (now == 0 ? "no longer paid" : now + " coins a day from the treasury") + ".";
     }
 
+    // ------------------------------------------------------------------ for the leader's job (Duties, Troubles)
+
+    /** What the industries' pay adds to (or takes off) a day's wage bill at the going rate (Duties' budget). */
+    public static int extraBill(UUID village) {
+        Map<Industry, Integer> pays = pays(village);
+        boolean any = false;
+        for (int p : pays.values()) if (p != IndustryMath.USUAL) { any = true; break; }
+        if (!any) return 0;
+        int extra = 0;
+        for (AssistantEntity a : Villages.folkOf(village)) {
+            if (!(a instanceof VillageFolkEntity f) || f.isBaby()) continue;
+            Industry ind = of(f.stationTask());
+            if (ind == null || pays.get(ind) == IndustryMath.USUAL || !townPaid(village, f)) continue;
+            int w = JobWorth.atLeadersRate(village, Wealth.wage(f));
+            extra += IndustryMath.pay(w, pays.get(ind)) - w;
+        }
+        return extra;
+    }
+
+    /** The worst-paid industry with hands at it, under its going rate (96 or less), or null (Troubles: a cause of a strike). */
+    @Nullable
+    public static Industry underpaid(UUID village) {
+        Industry worst = null;
+        int lo = IndustryMath.USUAL - 4;
+        for (Map.Entry<Industry, Integer> e : pays(village).entrySet()) {
+            if (e.getValue() >= lo || hands(village, e.getKey()).size() < 2) continue;
+            lo = e.getValue();
+            worst = e.getKey();
+        }
+        return worst;
+    }
+
+    /** Of the trades that could walk out, the one of the worst-paid industry with the most hands (Troubles.strike), or null. */
+    @Nullable
+    public static StationTask strikeTrade(UUID village, Map<StationTask, List<VillageFolkEntity>> by) {
+        Industry low = underpaid(village);
+        if (low == null) return null;
+        StationTask best = null;
+        for (Map.Entry<StationTask, List<VillageFolkEntity>> e : by.entrySet()) {
+            if (!low.covers(e.getKey()) || e.getValue().size() < 2) continue;
+            if (best == null || e.getValue().size() > by.get(best).size()) best = e.getKey();
+        }
+        return best;
+    }
+
+    /** A strike settled (Troubles: the demand met, or halfway): the striking trade's industry back to its going rate at least. */
+    public static void settle(ServerLevel level, Villages.Village v, String trade) {
+        StationTask t;
+        try { t = StationTask.valueOf(trade); } catch (IllegalArgumentException e) { return; }
+        Industry ind = of(t);
+        if (ind == null || pay(v.id(), ind) >= IndustryMath.USUAL) return;
+        putPay(v.id(), ind, IndustryMath.USUAL);
+        Map<String, String> st = state(v.id(), ind);
+        st.remove("grumble");
+        st.remove("strike");
+        state(v.id(), ind, st);
+        Villages.tell(v.id(), level.getDayTime() / 24000L, capital(ind.hands) + "'s pay went back to the going rate, to end the strike");
+    }
+
     // ------------------------------------------------------------------ the morning
 
     /**
@@ -608,7 +667,14 @@ public final class IndustryWages implements PlayerLife.Page {
             if (struck == day - 1 && p.pct() > 85) {
                 for (VillageFolkEntity f : hands(id, p.ind())) { FolkTalk.speak(f, MindLines.pay(level.getRandom(), MindLines.Kind.STRIKE_END, p.ind().hands, title, "")); break; }
             }
-            if (IndustryMath.strikes(p.pct(), p.morale(), p.supply(), grumbled) && struck != day && struck != day - 1) {
+            if (IndustryMath.strikes(p.pct(), p.morale(), p.supply(), grumbled) && struck != day && struck != day - 1
+                    && MayorDuty.up() && PlayerLeader.leaderId(id) != null) {
+                // The leader's job is running: the strike is one of its troubles, the hands at the hall with their demand.
+                if (Troubles.of(id, Troubles.Kind.STRIKE) == null && Troubles.trigger(level, v, Troubles.Kind.STRIKE, day, true)) {
+                    st.put("grumble", "0");
+                    NEWS.add("strike:" + p.ind().name());
+                }
+            } else if (IndustryMath.strikes(p.pct(), p.morale(), p.supply(), grumbled) && struck != day && struck != day - 1) {
                 st.put("strike", Long.toString(day));
                 Villages.tell(id, day, capital(p.ind().hands) + " downed tools over their pay");
                 NEWS.add("strike:" + p.ind().name());

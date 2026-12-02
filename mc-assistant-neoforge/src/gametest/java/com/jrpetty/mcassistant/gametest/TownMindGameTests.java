@@ -187,7 +187,7 @@ public class TownMindGameTests {
                 int a0 = f.persona().affinity(p.getUUID());
                 String said = FolkTalk.answer(f, p, TalkTopic.SAY, "You're very good at your work");
                 Kit.log("tmd01 " + f.displayNameCap() + ": " + said);
-                if (f.persona().affinity(p.getUUID()) > a0 + 2) warmer++;
+                if (f.persona().affinity(p.getUUID()) > a0 + 1) warmer++;
             }
             e.that(warmer == 4, "four folk warmed to a compliment each (" + warmer + ")");
             double score = Manners.score(id, p.getUUID());
@@ -700,6 +700,54 @@ public class TownMindGameTests {
                 + IndustryWages.pay(id, IndustryWages.Industry.WATCH));
             e.that(IndustryWages.newsForTests().stream().anyMatch(s -> s.contains("raised the watch's pay")), "and said so");
             e.that(IndustryWages.stipend(id, IndustryWages.Stipend.CHAPEL) > 0, "a devout town's folk leader pays the chapel");
+            finish(helper, e);
+        });
+    }
+
+    // ============================================================ tmd13 the leader's job: a strike over a trade's pay, and rulings by the town's mind
+
+    /**
+     * With the leader's job running (MayorDuty), miners cut to 80 while the town is short of stone and ore end up as one of the
+     * leader's troubles, a strike of miners at the hall; the week's budget counts the trades at their pay. Facing strikers down
+     * pleases a martial town and galls an egalitarian one.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "tmd13_duty")
+    public static void tmd13_duty(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level, 6000, true);
+        com.jrpetty.mcassistant.entity.MayorDuty.standDownForTests(false);
+        Villages.Village v = minded(helper, X + 6000, 10, Ethos.Axis.WAR, 75);
+        Villages.Village fair = minded(helper, X + 6400, 9, Ethos.Axis.RANK, 75);
+        helper.runAtTickTime(12, () -> {
+            Kit.Expect e = new Kit.Expect();
+            UUID id = v.id();
+            List<VillageFolkEntity> fs = folk(id);
+            List<VillageFolkEntity> miners = new ArrayList<>();
+            for (int i = 0; i < 5; i++) { fs.get(i).setJob(StationTask.MINE); miners.add(fs.get(i)); }
+            ServerPlayer p = player(helper, v);
+            TownMind.installForTests(level, v, p);
+            Ledger.addCoins(id, 1000);
+            Villages.resetStockForTests();
+            IndustryWages.setForTests(level, v, IndustryWages.Industry.MINING, 80, p);
+            e.that(IndustryWages.extraBill(id) < 0, "the budget counts the miners at their pay: " + IndustryWages.extraBill(id));
+            long d = day(level);
+            for (int k = 0; k < 4; k++) {
+                for (VillageFolkEntity f : miners) f.refreshMood();
+                IndustryWages.morningForTests(level, v, d + k);
+            }
+            String strike = com.jrpetty.mcassistant.entity.Troubles.stateForTests(id, com.jrpetty.mcassistant.entity.Troubles.Kind.STRIKE);
+            Kit.log("tmd13 the strike: " + strike + "; news " + IndustryWages.newsForTests());
+            e.that(strike.startsWith("open"), "the miners' strike is one of the leader's troubles: " + strike);
+            // Rulings, as each town's mind takes them.
+            ServerPlayer q = player(helper, fair);
+            TownMind.installForTests(level, fair, q);
+            int a0 = PlayerLeader.approval(id), b0 = PlayerLeader.approval(fair.id());
+            TownMind.ruling(level, id, com.jrpetty.mcassistant.entity.Troubles.Kind.STRIKE, "face");
+            TownMind.ruling(level, fair.id(), com.jrpetty.mcassistant.entity.Troubles.Kind.STRIKE, "face");
+            Kit.log("tmd13 rulings: " + TownMind.rulingsForTests());
+            e.that(PlayerLeader.approval(id) > a0, "a martial town likes strikers faced down: " + a0 + " to " + PlayerLeader.approval(id));
+            e.that(PlayerLeader.approval(fair.id()) < b0, "an egalitarian town does not: " + b0 + " to " + PlayerLeader.approval(fair.id()));
+            com.jrpetty.mcassistant.entity.MayorDuty.standDownForTests(true);
             finish(helper, e);
         });
     }

@@ -259,6 +259,80 @@ public final class TownMind {
         }
     }
 
+    /**
+     * A ruling on one of the leader's troubles (Troubles.act), as the town's mind takes it: meeting strikers' demand pleases an
+     * egalitarian town and galls a hierarchical or martial one, facing them down the other way; buying food in pleases a
+     * mercantile town and shames a self-sufficient one, sending hands to the fields the reverse; rationing suits an
+     * egalitarian town; a quarantine or a curfew suits a closed one; more constables a martial one. A player leader's approval
+     * moves (five either way at most) and a folk says so in the town's own words; a folk leader is thought the better or worse of.
+     */
+    public static void ruling(ServerLevel level, UUID village, Troubles.Kind kind, String key) {
+        if (Identity.neutral() || Identity.known(village) == null) return;
+        double[] v = new double[Ethos.Axis.values().length];
+        String what;
+        switch (kind) {
+            case STRIKE -> {
+                switch (key) {
+                    case "meet" -> { v[Ethos.Axis.RANK.ordinal()] = 0.7; v[Ethos.Axis.WAR.ordinal()] = -0.3; what = "the strikers given what they asked"; }
+                    case "halfway" -> { v[Ethos.Axis.RANK.ordinal()] = 0.3; v[Ethos.Axis.WAYS.ordinal()] = 0.2; what = "the strikers met halfway"; }
+                    case "face" -> { v[Ethos.Axis.RANK.ordinal()] = -0.7; v[Ethos.Axis.WAR.ordinal()] = 0.5; what = "the strikers faced down"; }
+                    case "hear" -> { v[Ethos.Axis.RANK.ordinal()] = 0.3; what = "the strikers heard out"; }
+                    default -> { return; }
+                }
+            }
+            case FAMINE -> {
+                switch (key) {
+                    case "buy" -> { v[Ethos.Axis.TRADE.ordinal()] = 0.7; what = "food bought in from outside"; }
+                    case "ration" -> { v[Ethos.Axis.RANK.ordinal()] = 0.5; v[Ethos.Axis.WAYS.ordinal()] = 0.3; what = "the larder rationed"; }
+                    case "fields" -> { v[Ethos.Axis.TRADE.ordinal()] = -0.7; what = "hands sent to our own fields"; }
+                    default -> { return; }
+                }
+            }
+            case SICKNESS -> {
+                if (!key.equals("quarantine")) return;
+                v[Ethos.Axis.DOORS.ordinal()] = -0.5; what = "the sick houses shut up";
+            }
+            case CRIME -> {
+                switch (key) {
+                    case "constables" -> { v[Ethos.Axis.WAR.ordinal()] = 0.5; v[Ethos.Axis.RANK.ordinal()] = -0.2; what = "more constables on the streets"; }
+                    case "curfew" -> { v[Ethos.Axis.DOORS.ordinal()] = -0.4; v[Ethos.Axis.FAITH.ordinal()] = 0.4; what = "a curfew"; }
+                    case "bounty" -> { v[Ethos.Axis.TRADE.ordinal()] = 0.3; what = "a bounty on the next culprit"; }
+                    default -> { return; }
+                }
+            }
+            default -> { return; }
+        }
+        double sum = 0;
+        Ethos.Axis loud = null;
+        double most = 0;
+        for (Ethos.Axis a : Ethos.Axis.values()) {
+            double x = v[a.ordinal()] * lean(village, a) / 100.0;
+            sum += x;
+            if (Math.abs(x) > most && Math.abs(lean(village, a)) >= Ethos.NAMED) { most = Math.abs(x); loud = a; }
+        }
+        int pts = (int) Math.max(-5, Math.min(5, Math.round(sum * 6)));
+        if (pts != 0 && PlayerLeader.leaderId(village) != null) PlayerLeader.approval(village, PlayerLeader.approval(village) + pts);
+        else if (pts != 0) MindGoals.nudgeFolkLeader(village, Integer.signum(pts));
+        if (loud != null && pts != 0) {
+            String[] rs = rivalAndSubject(village);
+            boolean plus = lean(village, loud) >= 0;
+            for (VillageFolkEntity f : Elections.voters(village)) {
+                if (f.isSleeping()) continue;
+                FolkTalk.speak(f, MindLines.mind(level.getRandom(), loud, plus, pts > 0 ? "glad" : "sour", Government.title(village), what, rs[0], rs[1]));
+                break;
+            }
+        }
+        RULINGS.add(kind.name() + ":" + key + ":" + pts);
+        MindPolicy.forget(village);
+    }
+
+    /** The rulings and what the town made of them, for the tests: "STRIKE:face:3". */
+    private static final List<String> RULINGS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static List<String> rulingsForTests() {
+        return new ArrayList<>(RULINGS);
+    }
+
     /** A few folk, awake and about, say a line of this kind. */
     static void murmur(ServerLevel level, UUID village, MindLines.Kind line, String what, int most) {
         String title = Government.title(village), town = Villages.name(village);
