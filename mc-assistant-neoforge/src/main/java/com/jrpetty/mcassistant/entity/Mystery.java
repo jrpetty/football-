@@ -390,6 +390,7 @@ public final class Mystery {
     public List<BlockPos> tape() { return List.copyOf(tape); }
     public String cause() { return cause; }
     public String coroner() { return coroner; }
+    public boolean coronerDone() { return coronerDone; }
     @Nullable public UUID body() { return body; }
 
     public boolean guilty(UUID who) { return culprits.contains(who); }

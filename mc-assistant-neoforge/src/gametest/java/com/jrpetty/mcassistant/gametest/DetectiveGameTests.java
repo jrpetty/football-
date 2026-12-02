@@ -1550,4 +1550,57 @@ public class DetectiveGameTests {
             if (t > 860) helper.fail("the body is still in the pond: " + b.position());
         });
     }
+
+    // ============================================================ dt25: every body goes after fifteen minutes
+
+    /**
+     * [crimescene] A body lies fifteen real minutes by default (the config's bodyMinutes), then the healer or the undertaker
+     * takes it: an ordinary body past the wait is gone; one still under it stays; a murder victim the coroner never reached
+     * goes too, but the coroner's word is written into the case first (the cause and the hour), with a dry line on the board.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "dt25_bodies15")
+    public static void dt25_bodies15(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 14480000;
+        start(level, x, 40);
+        BlockPos heart = flat(level, x, Z, 30);
+        at(level, 3000L);
+        List<VillageFolkEntity> folk = town(helper, level, heart, 7);
+        for (VillageFolkEntity f : folk) still(f, Direction.NORTH);
+        BodyEntity[] b = new BodyEntity[3];
+        Mystery[] ms = new Mystery[1];
+        helper.runAtTickTime(20, () -> {
+            DetectiveConfig.bodyMinutesForTests = null;
+            helper.assertTrue(DetectiveConfig.DEFAULT_BODY_MINUTES == 15.0 && DetectiveConfig.bodyMinutes() == 15.0,
+                "fifteen minutes by default: " + DetectiveConfig.bodyMinutes());
+            b[0] = Bodies.spawnForTests(level, folk.get(2), "a bad fall");
+            b[1] = Bodies.spawnForTests(level, folk.get(3), "old age");
+            place(folk.get(5), heart.offset(4, 0, 4));
+            place(folk.get(4), heart.offset(5, 0, 4));
+            ms[0] = Detective.commitForTests(level, folk.get(4), Mystery.Kind.MURDER, folk.get(5), null);
+        });
+        helper.runAtTickTime(40, () -> {
+            Mystery m = ms[0];
+            List<BodyEntity> victim = Bodies.near(level, m.where, 3);
+            helper.assertTrue(!victim.isEmpty() && b[0] != null && b[1] != null, "three bodies");
+            b[2] = victim.get(0);
+            helper.assertTrue(!m.coronerDone(), "the coroner hasn't seen the victim");
+            long fifteen = 15 * 1200;
+            Bodies.ageForTests(level, b[0], fifteen + 40);
+            Bodies.ageForTests(level, b[1], fifteen - 1200);                // fourteen minutes
+            Bodies.ageForTests(level, b[2], 13 * 1200);
+            for (BodyEntity body : b) Bodies.tickForTests(level, body);
+            helper.assertTrue(b[0].isRemoved(), "an ordinary body is gone after fifteen minutes");
+            helper.assertTrue(!b[1].isRemoved(), "one under the wait stays");
+            helper.assertTrue(!b[2].isRemoved() && !m.coronerDone(), "the victim under the wait stays, for the coroner");
+            Bodies.ageForTests(level, b[2], 3 * 1200);                      // sixteen minutes now
+            Bodies.tickForTests(level, b[2]);
+            Kit.log("dt25 the coroner's word: " + m.coroner());
+            helper.assertTrue(b[2].isRemoved(), "the victim's body is taken away past the wait, coroner or no");
+            helper.assertTrue(m.coronerDone() && !m.coroner().isEmpty() && m.coroner().contains("Cause of death"), "and the coroner's word is in the file first");
+            helper.assertTrue(m.notes().stream().anyMatch(n -> containsAny(n.text, Lines.UNDERTAKER)), "with a line on the board");
+            helper.assertTrue(Lines.UNDERTAKER.length >= 6, "six ways of saying it");
+            helper.succeed();
+        });
+    }
 }

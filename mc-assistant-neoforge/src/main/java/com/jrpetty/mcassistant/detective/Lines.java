@@ -168,4 +168,11 @@ public final class Lines {
     /** One of the curious who saw something, at the tape: what it saw, and only that. */
     public static final String[] ONLOOKER_SAW = {"I was there, you know.", "I saw it, near enough.", "I'll tell the watch what I told my neighbour:",
         "I didn't see much, but I saw this:", "I keep going over it.", "It's all I can think about."};
+    /** A body the coroner never reached, taken all the same: the coroner's notes go in the file. */
+    public static final String[] UNDERTAKER = {"The undertaker came for {name}. The coroner's notes went in the file.",
+        "{name} has been taken away. The coroner wrote it all down first, as coroners do.",
+        "The healer took {name} at last. The cause and the hour are in the file; nobody else need look.",
+        "{name} could not wait for the watch any longer. The coroner's word is on the board.",
+        "The undertaker would not be put off. {name} is gone; the coroner's notes are not.",
+        "{name} was carried off quietly. The file has everything the body could have told you."};
 }

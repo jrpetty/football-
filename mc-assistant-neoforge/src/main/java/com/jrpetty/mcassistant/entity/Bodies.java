@@ -261,11 +261,23 @@ public final class Bodies {
     /** Every two seconds per body: the funeral, the undertaker, or the while it waits. */
     static void tick(ServerLevel level, BodyEntity b) {
         if (b.born < 0) return;
-        if (evidence(b)) return;                                        // the coroner first
         long age = level.getGameTime() - b.born;
         long wait = (long) (DetectiveConfig.bodyMinutes() * 1200);
-        if ("player".equals(b.kind()) && b.holdsItems()) wait *= 4;    // its owner's things: longer to come back for them
-        if (age > wait) { bury(b, "taken away"); return; }
+        // Its owner's things: longer to come back for them, but never past the hour.
+        if ("player".equals(b.kind()) && b.holdsItems()) wait = Math.min(wait * 4, (long) (DetectiveConfig.MOST_PLAYER_BODY_MINUTES * 1200));
+        if (age > wait) {
+            // [crimescene] Every body goes in the end. One the coroner hasn't seen: the coroner's word goes in the file first,
+            // so the case can still be worked.
+            if (evidence(b)) {
+                Mystery m = Detective.get(b.caseId);
+                Casework.coroner(level, m, b, null);
+                Detective.note(m, null, com.jrpetty.mcassistant.detective.Lines.fill(com.jrpetty.mcassistant.detective.Lines.pick(
+                    new java.util.Random(b.caseId * 31L + age), com.jrpetty.mcassistant.detective.Lines.UNDERTAKER), "name", b.deadName()), true);
+            }
+            bury(b, "taken away");
+            return;
+        }
+        if (evidence(b)) return;                                        // the coroner first, then the funeral
         // A folk's body: buried at its funeral, the morning after.
         if ("folk".equals(b.kind())) {
             long died = b.died(), now = level.getDayTime();
@@ -428,6 +440,12 @@ public final class Bodies {
     public static BodyEntity spawnForTests(ServerLevel level, LivingEntity dead, String cause) { return spawn(level, dead, cause, false); }
 
     public static void tickForTests(ServerLevel level, BodyEntity b) { tick(level, b); }
+
+    /** [crimescene] A body made older by so many ticks, as if it had lain there that long. */
+    public static void ageForTests(ServerLevel level, BodyEntity b, long ticks) {
+        if (b.born < 0) b.born = level.getGameTime();
+        b.born -= ticks;
+    }
 
     public static String causeForTests(BodyEntity b) { return b.cause(); }
 }
