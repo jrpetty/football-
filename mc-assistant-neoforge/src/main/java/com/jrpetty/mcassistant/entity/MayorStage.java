@@ -79,7 +79,20 @@ public final class MayorStage {
                 PlayerLife.open(p, "council", null);
                 return "a councillor";
             }
+            case "board" -> {
+                BlockPos board = VillageBoards.lectern(id);
+                BlockPos at = board != null ? board : v.centre();
+                net.minecraft.core.Direction face = VillageBoards.facingOf(id);
+                BlockPos stand = face != null ? at.relative(face, 3) : at.offset(3, 0, 0);
+                p.teleportTo(level, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, java.util.Set.of(),
+                    (float) Math.toDegrees(Math.atan2(-(at.getX() - stand.getX()), at.getZ() - stand.getZ())), 10.0F);
+                return "at the board " + at.getX() + " " + at.getY() + " " + at.getZ();
+            }
             case "stand" -> {
+                for (AssistantEntity a : Villages.folkOf(id)) {                 // the town warm to the player, for the camera's sake
+                    if (a instanceof VillageFolkEntity f && !f.isBaby() && f.persona().affinity(me) < 70) f.persona().feelFor(me, name, 70 - f.persona().affinity(me));
+                }
+                Standing.stir(id, me);
                 Elections.Campaign c = Elections.campaign(id);
                 if (c == null || c.counted) Elections.callForTests(level, v, day + 1);
                 List<Pledges.Pledge> mine = new ArrayList<>();
@@ -118,7 +131,7 @@ public final class MayorStage {
                 PlayerLeader.recall(level, v, day);
                 return "approval 25; " + Ledger.note(id, "civic.recall");
             }
-            default -> { return "scenes: citizen, influence, council, stand, debate, pollingday, count, oath, desk, recall"; }
+            default -> { return "scenes: citizen, influence, council, board, stand, debate, pollingday, count, oath, desk, recall"; }
         }
     }
 }
