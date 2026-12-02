@@ -218,7 +218,8 @@ public final class Troubles {
                 return true;
             }
             case STRIKE -> {
-                boolean cause = PlayerLeader.wageRate(id) < Leader.payRate(id) && grown >= 8 || Dissent.level(id) >= Dissent.PROTEST;
+                boolean cause = PlayerLeader.wageRate(id) < Leader.payRate(id) && grown >= 8 || Dissent.level(id) >= Dissent.PROTEST
+                    || IndustryWages.underpaid(id) != null && grown >= 8;                // [mayormind] a trade paid under its going rate
                 if (!force && !(cause && chance) && !(Dissent.level(id) >= Dissent.STRIKE)) return false;
                 return strike(level, v);
             }
@@ -318,6 +319,8 @@ public final class Troubles {
         }
         AssistantEntity.StationTask trade = null;
         for (var e : by.entrySet()) if (trade == null || e.getValue().size() > by.get(trade).size()) trade = e.getKey();
+        AssistantEntity.StationTask low = IndustryWages.strikeTrade(id, by);          // [mayormind] the trade paid under its rate walks out first
+        if (low != null) trade = low;
         if (trade == null || by.get(trade).size() < 2) return false;
         List<VillageFolkEntity> hands = by.get(trade).subList(0, Math.min(4, by.get(trade).size()));
         int demand = Math.min(PlayerLeader.WAGES_MOST, Math.max(PlayerLeader.wageRate(id), Leader.payRate(id)) + 10);
@@ -736,6 +739,7 @@ public final class Troubles {
         String said = doAct(level, p, v, t, key);
         if (!said.startsWith("!")) {
             t.putLong("acted", Civics.day(level));
+            TownMind.ruling(level, village, kind(t), key);                    // [mayormind] how the town's mind takes the ruling
             MayorDuty.didSomething(level, village, 1);
             DutyBook.record(level, village, MayorDesk.capital(kind(t).words) + ": " + a.label(), said, 0, p == null ? DutyBook.styled(village) : DutyBook.styled(village), null);
             if (solved(level, v, t)) resolve(level, v, t, true, a.label().toLowerCase(Locale.ROOT));
@@ -798,6 +802,7 @@ public final class Troubles {
                     }
                     case "meet" -> {
                         setWages(level, id, p, demand);
+                        IndustryWages.settle(level, v, t.getString("trade"));          // [mayormind] the striking trade back to its going rate
                         for (UUID u : strikers(t)) DutyBook.feel(level, id, u, 6);
                         done(t, "offer");
                         done(t, "back");
@@ -815,6 +820,7 @@ public final class Troubles {
                             return "!They talked it over and said no: not enough, not yet. Their spokesperson asks " + t.getInt("demand") + ".";
                         }
                         setWages(level, id, p, demand - 5);
+                        IndustryWages.settle(level, v, t.getString("trade"));          // [mayormind]
                         for (UUID u : strikers(t)) { VillageFolkEntity f = Civics.find(level, u); if (f != null && Ledger.coins(id) >= 2) { Ledger.takeCoins(id, 2); f.earn(2); } DutyBook.feel(level, id, u, 2); }
                         done(t, "back");
                         endStrike(level, t);

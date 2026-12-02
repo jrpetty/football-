@@ -383,9 +383,9 @@ public final class MayorPath {
         for (Backer b : backers) if (names.size() < 4) names.add(b.name());
         String list = names.isEmpty() ? "" : ": " + String.join(", ", names) + (have > 4 ? " and " + (have - 4) + " more" : "");
         out.add(new Check(Need.BACKERS, have >= need, "Nominated by " + need + " townsfolk", have + " of " + need + " backers" + list,
-            "Folk who trust you (" + trustNeeded() + "+): ask \"Would you back me for mayor?\". A backer who cools on you withdraws.",
+            "Folk who trust you (" + trustNeeded() + "+): ask \"Would you back me for " + title + "?\". A backer who cools on you withdraws.",
             "Stand for " + title + "? Your nomination paper has " + have + " of the " + need + " names it needs" + list + ". Ask the folk who trust "
-                + "you: \"Would you back me for mayor?\". The rest will tell you to your face."));
+                + "you: \"Would you back me for " + title + "?\". The rest will tell you to your face."));
         int infl = Influence.score(level, village, player), needInfl = successor ? succeedNeeds() : Influence.leaderNeeds();
         out.add(new Check(Need.INFLUENCE, infl >= needInfl, "Influence " + needInfl, infl + " of " + needInfl,
             "Your influence page says where it comes from and how to earn more.",

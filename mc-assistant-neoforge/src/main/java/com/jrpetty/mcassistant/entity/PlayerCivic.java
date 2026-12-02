@@ -61,7 +61,7 @@ public final class PlayerCivic {
                 return said.startsWith("!") ? said.substring(1) : said;
             }
             // [mayortrust] The nomination paper: "Would you back me for mayor?" (before the endorsement and the canvass, which say "back me" too).
-            if (has(t, "back me for", "back my nomination", "nominate me", "sign my nomination", "sign my paper", "my nomination paper",
+            if (has(t, "back me for", "back me to lead", "back my nomination", "nominate me", "sign my nomination", "sign my paper", "my nomination paper",
                     "put your name to my nomination", "second my nomination")) return MayorPath.askBacking(f, p);
             if (has(t, "endorse me", "your endorsement", "back me publicly", "put your name to me", "will you endorse")) return CampaignTrail.askEndorse(f, p);
             if (has(t, "hold a debate", "start a debate", "a debate at the board", "let's debate", "lets debate")) {
@@ -102,7 +102,7 @@ public final class PlayerCivic {
                 "run for leader", "run for election", "run for office", "put my name forward", "i'll stand", "ill stand", "stand as candidate",
                 "be a candidate", "i want to lead", "i'd like to lead", "id like to lead")) return Hustings.stand(f, p);
         if (has(t, "i promise", "i pledge", "my promise is", "i'll promise", "ill promise")) return Hustings.promise(f, p, t);
-        if (has(t, "vote for me", "your vote", "support me", "back me", "my campaign")) return Hustings.canvass(f, p);
+        if (has(t, "vote for me", "your vote", "support me", "back me", "my campaign")) return TownMind.canvass(f, p, Hustings.canvass(f, p));   // [mayormind] and what the town asks
         if (has(t, "make a speech", "give a speech", "my speech", "a speech") && f.level() instanceof ServerLevel level) {
             return "You make a speech, then: " + Hustings.speech(level, p);
         }

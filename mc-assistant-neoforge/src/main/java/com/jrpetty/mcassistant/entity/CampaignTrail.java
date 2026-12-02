@@ -225,7 +225,12 @@ public final class CampaignTrail implements PlayerLife.Page {
     // ------------------------------------------------------------------ the debate
 
     /** A question at the debate: what it is about, how it is asked, three answers and what each stands for. */
-    record Question(Values.Value about, String ask, String[] answers, Values.Value[] stands) {}
+    record Question(Values.Value about, String ask, String[] answers, Values.Value[] stands, @Nullable Ethos.Axis axis, int[] lean) {
+        /** [mayormind] A question of what the town needs, of no particular mind. */
+        Question(Values.Value about, String ask, String[] answers, Values.Value[] stands) {
+            this(about, ask, answers, stands, null, new int[3]);
+        }
+    }
 
     static final Question[] QUESTIONS = {
         new Question(Values.Value.FOOD, "The larder's thin and the nights are drawing in. What would you do?",
@@ -264,6 +269,8 @@ public final class CampaignTrail implements PlayerLife.Page {
         final long day;
         final BlockPos at;
         final List<Integer> questions = new ArrayList<>();
+        /** [mayormind] The questions put tonight, as the town's mind chose them (MindQuestions.debate). */
+        final List<Question> set = new ArrayList<>();
         int round = 0;
         boolean asked;                                   // this round's question has been put
         final Map<UUID, Integer> answered = new HashMap<>();
@@ -278,7 +285,7 @@ public final class CampaignTrail implements PlayerLife.Page {
 
         @Nullable
         Question question() {
-            return round < questions.size() ? QUESTIONS[questions.get(round)] : null;
+            return round >= questions.size() ? null : set.isEmpty() ? QUESTIONS[questions.get(round)] : set.get(questions.get(round));
         }
     }
 
@@ -318,7 +325,10 @@ public final class CampaignTrail implements PlayerLife.Page {
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < QUESTIONS.length; i++) order.add(i);
         order.sort((a, b) -> Integer.compare(need.getOrDefault(QUESTIONS[b].about(), 0), need.getOrDefault(QUESTIONS[a].about(), 0)));
-        d.questions.addAll(order.subList(0, 3));
+        List<Question> classic = new ArrayList<>();
+        for (int i : order) classic.add(QUESTIONS[i]);
+        d.set.addAll(MindQuestions.debate(id, classic, level.getRandom()));   // [mayormind] the questions the town's mind asks
+        for (int i = 0; i < d.set.size(); i++) d.questions.add(i);
         VillageFolkEntity mod = PlayerLeader.steward(id);
         if (mod == null || Elections.find(c, mod.getUUID()) != null) {
             for (VillageFolkEntity f : Elections.voters(id)) if (Elections.find(c, f.getUUID()) == null) { mod = f; break; }
@@ -364,7 +374,7 @@ public final class CampaignTrail implements PlayerLife.Page {
                 if (d.round != round) return;
                 VillageFolkEntity f = Elections.loaded(d.village, k.id());
                 if (f != null) CivicCues.folkSays(f, q.answers()[choice]);
-                react(level, d, k.id(), q.stands()[choice]);
+                react(level, d, k.id(), q.stands()[choice], choice);
             });
         }
     }
@@ -379,7 +389,7 @@ public final class CampaignTrail implements PlayerLife.Page {
         if (choice < 0 || choice > 2) return "!Choose an answer.";
         d.answered.put(p.getUUID(), choice);
         CivicCues.playerSays(level, d.at, p.getName().getString(), q.answers()[choice]);
-        int[] r = react(level, d, p.getUUID(), q.stands()[choice]);
+        int[] r = react(level, d, p.getUUID(), q.stands()[choice], choice);
         String said = r[0] > r[1] ? "The board liked that: " + r[0] + " nodding, " + r[1] + " not." : r[1] > r[0] ? "That went down poorly: " + r[1] + " shaking their heads, "
             + r[0] + " nodding." : "The board's divided on that.";
         if (allAnswered(level, d)) advance(level, d);
@@ -431,7 +441,8 @@ public final class CampaignTrail implements PlayerLife.Page {
     }
 
     /** The folk within earshot hear an answer standing for this: they lean, cheer or groan. Returns {nodding, not}. */
-    static int[] react(ServerLevel level, Debate d, UUID cand, Values.Value stands) {
+    static int[] react(ServerLevel level, Debate d, UUID cand, Values.Value stands, int choice) {
+        Question asked = d.question();
         Elections.Campaign c = Elections.campaign(d.village);
         int yes = 0, no = 0, cheered = 0, grumbled = 0;
         List<UUID> heard = new ArrayList<>();
@@ -442,6 +453,7 @@ public final class CampaignTrail implements PlayerLife.Page {
             boolean cares = Values.top(f) == stands || Values.second(f) == stands;
             int w = Values.weight(f, stands);
             int lean = cares ? 6 : w >= 25 ? 2 : w < 10 ? -2 : 0;
+            lean += TownMind.landing(d.village, f, asked, choice);           // [mayormind] as the town's mind, and its own, take it
             if (lean != 0) Hustings.sway(d.village, f.getUUID(), cand, lean);
             d.gained.merge(cand, lean, Integer::sum);
             if (lean > 0) yes++;
@@ -737,7 +749,7 @@ public final class CampaignTrail implements PlayerLife.Page {
                     double dd = f.distanceToSqr(p);
                     if (dd < bd) { bd = dd; best = f; }
                 }
-                if (best == null) return "!Nobody near enough who hasn't signed already. Walk about the town and ask: \"Would you back me for mayor?\"";
+                if (best == null) return "!Nobody near enough who hasn't signed already. Walk about the town and ask: \"Would you back me for " + Government.title(id) + "?\"";
                 String said = MayorPath.askBacking(best, p);
                 FolkTalk.speak(best, FolkTalk.firstSentence(said));
                 return best.displayNameCap() + ": " + said;

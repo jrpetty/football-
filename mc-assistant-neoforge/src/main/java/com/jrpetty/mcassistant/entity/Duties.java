@@ -274,7 +274,7 @@ public final class Duties {
     /** The week's budget: {in, wages, watch+works+relief, balance}. */
     public static int[] reckon(UUID village, int[] lines) {
         int in = dailyIn(village) * 7;
-        int wages = Market.wageBill(village) * 7;
+        int wages = (Market.wageBill(village) + IndustryWages.extraBill(village)) * 7;   // [mayormind] each trade at the pay the leader set it
         int out = (lines[0] + lines[1] + lines[2]) * STEP * 7;
         return new int[]{ in, wages, out, Ledger.coins(village) + in - out };
     }

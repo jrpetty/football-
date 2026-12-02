@@ -317,7 +317,13 @@ public final class TalkMenu {
                 SORRY,
                 emote("emote_wave", Items.FEATHER, "wave"),                 // [anim] a gesture of the player's own
                 emote("emote_handshake", Items.EMERALD, "handshake"),
-                emote("emote_bow", Items.GOLDEN_HELMET, "bow"))),
+                emote("emote_bow", Items.GOLDEN_HELMET, "bow"),
+                // [mayormind] Manners: kind words and nasty ones, each felt and counted (Manners), witnessed and passed on.
+                say("kind_work", Items.SUNFLOWER, "You're very good at your work"),
+                say("kind_glad", Items.CORNFLOWER, "It's good to see you, my friend"),
+                say("kind_thanks", Items.HONEYCOMB, "Thank you for all you do here"),
+                say("rude_way", Items.POISONOUS_POTATO, "Get out of my way"),
+                say("rude_useless", Items.DEAD_BUSH, "You're useless"))),
         // About: its life.
         List.of(
             ask("about", Items.NAME_TAG, TalkTopic.ABOUT),
@@ -421,9 +427,10 @@ public final class TalkMenu {
                 prompt("build", Items.BRICK, TalkTopic.BUILD, "You should build a "),
                 ask("citizen", Items.BLUE_BANNER, TalkTopic.CITIZEN, c -> !c.has("citizen")),
                 INTERVIEWS,
-                say("nominate", Items.NAME_TAG, "Would you back me for mayor?"),     // [mayortrust] a name on the nomination paper
+                say("nominate", Items.NAME_TAG, "Would you back me to lead the town?"),     // [mayortrust] a name on the nomination paper
                 say("stand", Items.TARGET, "I'd like to stand for election"),
                 say("vote", Items.PAPER, "Will you vote for me?"),
+                say("leader_wish", Items.GOLDEN_HELMET, "What do you want from a leader?"),   // [mayormind] the town's mind
                 // [mayor] Influence, the council, the campaign, an endorsement, a debate, the Mayor's desk, the oath.
                 say("influence", Items.GOLDEN_HELMET, "What's my influence here?"),
                 say("council_stand", Items.LECTERN, "I'd like to stand for the council"),

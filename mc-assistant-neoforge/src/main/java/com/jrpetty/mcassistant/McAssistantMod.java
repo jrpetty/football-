@@ -433,6 +433,7 @@ public final class McAssistantMod {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, com.jrpetty.mcassistant.entity.siege.SiegeConfig.SPEC, "mc_assistant-siege-server.toml");   // [siege]
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, com.jrpetty.mcassistant.client.SiegeClientConfig.SPEC, "mc_assistant-siege-client.toml");   // [siege] shake, echo
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, DetectiveConfig.SPEC, "mc_assistant-detective-server.toml");   // [detective] folk crime, clues, bodies
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, TownMindConfig.SPEC, "mc_assistant-townmind-server.toml");   // [mayormind] manners, wages by trade, the town's mind
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, com.jrpetty.mcassistant.entity.HarbourConfig.SPEC, "mc_assistant-harbour-server.toml");   // [harbour] ships moving, how many, the sea's risks   // [wpe] the courts, the jail
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT, com.jrpetty.mcassistant.pa.PaClientConfig.SPEC, "mc_assistant-assistant-client.toml");   // [pa33] voice, HUD   // [ui] favourites' toasts and tracker
         ENTITY_TYPES.register(modBus);

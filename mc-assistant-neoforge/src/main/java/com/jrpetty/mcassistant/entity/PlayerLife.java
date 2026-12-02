@@ -97,6 +97,7 @@ public final class PlayerLife {
         PAGES.put("offer", new OfferPage());                                // [wpb] an offer for a business, answered by its owners
         PAGES.put("core", new CorePage());                                  // [wpb] a Business Core's public face
         Detective.pages(PAGES);                                             // [detective] the crimes, an accusation, a body
+        TownMind.pages(PAGES);                                              // [mayormind] wages by trade, the town's mind
         PAGES.put("harbour", new HarbourPage());                            // [harbour] the port, the ships, passages, shares, the yard
         PAGES.put("influence", new InfluencePage());                        // [mayor] your influence, where it comes from, the way up
         PAGES.put("campaign", new CampaignTrail());                         // [mayor] standing, the polls, rivals, debates, endorsements
