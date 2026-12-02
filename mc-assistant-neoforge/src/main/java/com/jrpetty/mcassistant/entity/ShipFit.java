@@ -68,6 +68,8 @@ public final class ShipFit {
 
     private ShipFit() {}
 
+    private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
+
     /** The most blocks her people may put aboard one ship. */
     public static final int MOST = 256;
 
@@ -118,7 +120,8 @@ public final class ShipFit {
                     }
                     continue;
                 }
-                if (emptyWorld || world.getBlock() instanceof LiquidBlock) continue;
+                if (emptyWorld || world.getBlock() instanceof LiquidBlock || world.is(net.minecraft.tags.BlockTags.REPLACEABLE)
+                    || world.is(Blocks.KELP) || world.is(Blocks.KELP_PLANT) || world.is(Blocks.BUBBLE_COLUMN)) continue;
                 if (s.built.size() >= MOST && !s.built.containsKey(key)) continue;
                 if (world.hasProperty(BlockStateProperties.WATERLOGGED)) here = here.setValue(BlockStateProperties.WATERLOGGED, false);
                 if (!here.equals(s.built.get(key))) {
@@ -140,6 +143,14 @@ public final class ShipFit {
         if (changes > 0) {
             s.fitting++;
             Ships.dirty();
+            StringBuilder sb = new StringBuilder();
+            int shown = 0;
+            for (Map.Entry<Long, BlockState> e : s.built.entrySet()) {
+                if (shown++ >= 8) break;
+                int[] k = ShipDesign.unpack(e.getKey());
+                sb.append(' ').append(k[0]).append(',').append(k[1]).append(',').append(k[2]).append('=').append(e.getValue().getBlock().getName().getString());
+            }
+            LOG.info("[MCA-HARBOUR] {}: {} changes to her fitting taken aboard as she cast off ({} set, {} off):{}", s.name, changes, s.built.size(), s.unbuilt.size(), sb);
         }
         return changes;
     }
@@ -205,12 +216,12 @@ public final class ShipFit {
         Ships.Ship s = Ships.get(level, e.shipId());
         if (s == null) return;
         // Checked again here: the player's own look at her, within his reach.
-        double reach = p.blockInteractionRange() + 1.5;
-        Vec3 eye = p.getEyePosition();
-        Hit h = raycast(e, eye, eye.add(p.getViewVector(1F).scale(reach)));
-        if (h == null || h.key() != key) return;
+        // Checked again here: within his reach of her block where she is now (his client saw her a tick or two behind).
+        double reach = p.blockInteractionRange() + 2.5;
         ShipDesign.Cell c = e.plan().byKey().get(key);
-        if (c == null) return;
+        if (c == null || c.role() == ShipDesign.Role.AIR) return;
+        Vec3 centre = DeckWalk.toWorld(e.getX(), e.getY(), e.getZ(), e.heading(), new Vec3(c.a(), c.y() + 0.5, c.b()));
+        if (p.getEyePosition().distanceToSqr(centre) > reach * reach) return;
         BlockState st = c.state();
         if (!use) {
             take(level, p, e, s, c);

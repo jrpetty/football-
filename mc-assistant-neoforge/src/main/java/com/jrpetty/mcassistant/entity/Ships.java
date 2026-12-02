@@ -876,7 +876,11 @@ public final class Ships {
         BlockPos o = Port.originFor(sh, l, b, s.kind);
         ShipDesign.Plan plan = s.plan();
         if (!ShipPlace.loaded(level, plan, o, b.bow())) return false;
-        if (!force && ShipPlace.blocked(level, plan, o, b.bow(), sh.surface) != null) return false;
+        BlockPos in = force ? null : ShipPlace.blocked(level, plan, o, b.bow(), sh.surface);
+        if (in != null) {
+            LOG.info("[MCA-HARBOUR] {} cannot be set down at {} berth {}: {} at {}", s.name, Villages.name(port), berth, level.getBlockState(in), in.toShortString());
+            return false;
+        }
         s.port = port;
         s.berth = berth;
         s.origin = o;

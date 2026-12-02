@@ -1012,7 +1012,12 @@ public class HarbourGameTests {
             s.ownerName = you[0].getName().getString();
             ShipEntity e = Ships.takeUpForTests(level, s);
             helper.assertTrue(e != null && you[0].getVehicle() == e, "aboard her under sail");
+            // Out in the open water off her berth, her head to the sea (warped out), before the helm is taken.
+            net.minecraft.core.Direction out = s.bow.getOpposite();
+            BlockPos off = s.origin.relative(out, 45);
             e.clearOrders();
+            e.moveTo(off.getX() + 0.5, e.getY(), off.getZ() + 0.5, 0, 0);
+            e.setHeading(ShipEntity.degrees(out));
             e.takeHelm(you[0]);
             helper.assertTrue(you[0].getUUID().equals(e.helmsman()), "the helm is his");
             ship[0] = e;

@@ -427,7 +427,8 @@ public class ShipEntity extends Entity {
                 rudder = -helmStrafe;
                 return;
             }
-            topSpeed = top;
+            topSpeed = Math.max(0.05, top * 0.4);
+            speedTo(0);                                                          // no orders: she lies to, her way off
             steer(h, 0, 0.0, turnRate(kind()));
             return;
         }
@@ -611,7 +612,8 @@ public class ShipEntity extends Entity {
     private boolean grounds(Vec3 at, float heading, Vec3 was, float wasHeading) {
         int oy = Mth.floor(getY() + 0.01);
         for (ShipDesign.Cell c : skin()) {
-            Vec3 l = new Vec3(c.a(), c.y() + 0.5, c.b());
+            // Sounded a little inside her skin, so a pier she lies against is not a grounding (only one she would run into).
+            Vec3 l = new Vec3(c.a(), c.y() + 0.75, c.b() == 0 ? 0 : c.b() - Math.signum(c.b()) * 0.4);
             Vec3 w = DeckWalk.toWorld(at.x, oy, at.z, heading, l);
             BlockPos p = BlockPos.containing(w);
             if (!level().isLoaded(p)) continue;
