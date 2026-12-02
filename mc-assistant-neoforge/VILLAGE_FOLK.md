@@ -7575,13 +7575,51 @@ A player's way to the top of a town, step by step, every step on a screen, in ta
 | Arrive | The arrival card; sign the town's book at the hall's desk | Town Hall → Join |
 | A citizen | A friend of the town (warmth 12), nothing owed, 20 coins (or a house the town built) | Town Hall → Citizen, or "May I live here?" |
 | Influence | Earned (below); the page shows where it comes from and what to do next | Town Hall → Duties → Influence; "What's my influence here?" |
-| The council | Thirty influence: stand at an election (a third of the voters approving wins a seat); or a seat offered after losing a race well; or co-opted by a player mayor | Campaign page; Council chamber; "I'd like to stand for the council" |
-| Stand for mayor | A citizen, a friend, forty-five influence, nothing owed, at the board or hall | Campaign page → Stand; or say it at the board |
+| The council | Thirty-five influence: stand at an election (a third of the voters approving wins a seat); or a seat offered after losing a race well; or co-opted by a player mayor | Campaign page; Council chamber; "I'd like to stand for the council" |
+| Serve the town | Any office first: a council seat, a post, the jury roll, the militia, the watch's oath, a knight's seat or a master's title | Town Hall → Duties; Council chamber |
+| Backers | A nomination paper: five townsfolk at least (or a fifth of the grown folk, if more) who trust you (60) put their names to it | "Would you back me for mayor?"; Campaign page → Ask for backing |
+| Stand for mayor | The town's trust (below): a citizen seven days, an honoured guest, service, a clean record, the backers, sixty influence, nothing owed; at the board or hall | Campaign page → Stand; or say it at the board |
 | Campaign | Up to three promises; canvass; a speech and a debate at the board; endorsements; posters | Campaign page; "Will you endorse me?"; "Let's hold a debate"; the Campaign Poster |
 | Vote and count | Your ballot at the box, the board or the Campaign page; the count at dusk, live over the box | Campaign page → Vote; the Town Hall's ballot |
 | Installed | The oath at the board: the steward swears you in, the bell, a salute, the Seal of Office, the title over your name | Mayor's desk → Take the oath; "Swear me in" |
 | Govern | The Mayor's desk | the Seal of Office; Town Hall → Office; "Open the mayor's desk" |
 | Held to account | Approval, promises, scandals, recall, the council's confidence, re-election, a term limit, stepping down | the desk; the board; the gazette |
+
+### The town's trust: before you may stand (entity/MayorPath) [mayortrust]
+
+Influence is not enough to put your name forward for mayor (or the top seat in any town that elects one). The town has to
+trust you, and one rule, `MayorPath.leaderBarred`, decides it: standing itself, the campaign page's checklist, the Town
+Hall's report, the influence page and each form's way to the top all read it, so a screen never promises what the stand
+refuses. Every requirement is on the campaign page with a tick or a cross and how far along you are:
+
+| Requirement | Default | How to earn it |
+|---|---|---|
+| A citizen, and the town's own rules | — | the Town Hall's Citizen tab; an elder, a guild master or a delegate where only they stand |
+| Nothing owed | — | fines and taxes paid; not banished |
+| A clean record | no conviction in the town's court in the last 10 days; no case open against you (summoned, a warrant, held, on trial); not the accused on a detective's case; no scandal still talked of | keep your nose clean; answer a case in court; a scandal fades a point a day |
+| Time in town | a citizen 7 game days | the day you become a citizen is written down; wait |
+| The town's regard | an honoured guest (a friend of the town is still enough for the council) | talk, help, gifts, deeds |
+| Public service | any office first: a council seat, a post a mayor gives, the jury roll, the militia, the watch's oath, a knight's seat, a master's title (once served, it counts after) | Town Hall → Duties; the council election; an apprenticeship |
+| A nomination paper | max(5, a fifth of the grown folk) backers, never more than the town has | ask each folk "Would you back me for mayor?" (the talk menu, Town → Council), or the campaign page's Ask for backing |
+| Influence | 60 | the influence page |
+
+**The nomination paper.** A folk signs only if it trusts you for itself (its own opinion of you, 60 or more): it says yes
+in a line of its own ("I'll put my name to it. Don't make me regret the ink.") and how far the paper has got; a stranger
+or a near-friend refuses to your face, dryly, in one of half a dozen ways each. A folk signs once; a child, a candidate
+itself and anyone asked by a non-citizen say why not. The paper is remembered (the town's notes, "civic.nom"): a backer
+whose trust in you falls below the mark takes its name off again the next time the paper is looked at (the town looks
+every few seconds), says why, and you are told. A backer away from the town is kept but not counted.
+
+**Next in line where nobody votes** (the reeve, the warden, a committee member, an officer) needs the same trust, with
+the influence of succession, 65 (always five above the leader's), in place of sixty; one the town does not yet trust is
+passed over and the seat goes as it would without a player.
+
+**A leader in office keeps it.** The trust is asked of one putting its name forward, never of one sitting: a mayor stands
+again on its record. Every number is in the world's `mc_assistant-mayor-server.toml` under `[trust]` (`backersMin`,
+`backersShare`, `backerTrust`, `citizenDays`, `leaderStanding`, `serviceFirst`, `cleanRecordDays`), with `leaderInfluence`
+(60) and `councilInfluence` (35) under `[mayor]`. A world whose file was written before keeps its old influence numbers
+until an admin edits them. The operators' staging (`/village mayorstage trust|stand <player>`, `/village civic stage`)
+stages the trust too: a week a citizen, the jury roll, the warmest folk signing the paper, the influence.
 
 ### Influence (entity/Influence)
 
@@ -7607,8 +7645,8 @@ done there, each part capped so no one thing buys a town:
 | Absence | two days' grace, then a point a day; and work, giving and deeds fade by a tenth a day | -15 |
 
 What it opens: 20, a post a player mayor can give you, and your word heard; 30, your endorsement of another player
-counts, and the council (or asking for a seat where the council is not stood for); 45, standing for the town's leader;
-50, next in line where nobody votes. The thresholds for the council and the leader are in the world's
+counts; 35, the council (or asking for a seat where the council is not stood for); 60, standing for the town's leader,
+with the town's trust besides (above); 65, next in line where nobody votes, with its trust too. The thresholds for the council and the leader are in the world's
 `mc_assistant-mayor-server.toml`, with the term limit (0, none, by default). The page has a "Give to the town's works"
 button (5, 10 or 20 coins: the public works fund while it is open, the treasury otherwise).
 
@@ -7649,25 +7687,107 @@ little, a law most of the town does not want costs it. A mayor arrested is a sca
 office and every post. Away three days, the steward acts and approval slips a point a day more; five, the steward takes
 the plan. The world may set a term limit: a mayor at it is not put on the list again.
 
+### The mayor's job (entity/MayorDuty, Docket, Duties, Troubles, DutyDesk)
+
+Holding office is work, every day, and the town keeps count. The desk opens on **Today**, with three more tabs before the
+old six: **Today** (the order of the day), **Duties** (the week's calendar), **Problems** (the town's troubles) and
+**Record** (what was decided, by whom, and how it landed). In every form of government the leader has the same job under
+its own title (the lord's desk, the guildmaster's), and the council's meeting goes by its own name (the elders' sitting,
+the lord's court, the guild's chapter, the commune's assembly, the committee's session, the officers' briefing).
+
+**The order of the day.** Each morning, two to five things from the town as it is, and a quiet word in chat:
+
+| Item | Comes from | The choices |
+|---|---|---|
+| A petition | an open petition on the board (Petitions), or a folk's own grievance got up as one | approve on the treasury (the coin buys what the stores lack from other towns, the rest pays the hand; built on the town's works of the stores' makings); put to the council (a vote; slower, may fail); turn it down |
+| A dispute | the two grown folk who can least abide each other | for one (a debt paid back out of the loser's purse; a fence mended of two planks), for the other, or split it (they may speak again) |
+| The builders' plan | the next building on the list | sign it off, or put another first |
+| The steward's accounts | the end of the week (and any morning the desk would be bare) | sign them, or go through them at the hall: an aide not honest enough is found out (a scandal) |
+| The watch | too few guards for the town, crimes this week, or a raid | two more, one more (from the busiest trades), or none |
+| The court | a folk convicted yesterday and serving its sentence (Crime, Trial) | pardon (free today), halve it, let it stand |
+| A merchant | a neighbour's trader, now and then | licence for a fee (out of the merchant's town's purse), licence free, send home; a market the next day (MarketDays) |
+| An envoy | an envoy waiting at the board (Envoys) | yes or no, given at the board |
+| An opening | a building finished | walk there and cut the ribbon (the folk gather, the bell, a short speech, a cheer); or send the steward |
+| A wedding | a couple pledged (Gatherings) | officiate at the board at dusk, or send the steward |
+| A funeral | a death in town | attend at the board, chapel or graveyard and say a word, or send a note |
+| A new baby | a birth | call on the family with two coins from the treasury, or send a note |
+| An honour | a great leader (below) | a statue, a plaque, or decline (they like that too) |
+
+An item left past its day while the leader was about lapses with its own consequence (the petitioners sour, the feud goes
+on, the family notices who was not at the graveside), costs approval and counts as neglect. If the leader has not been
+seen since it was posted, the steward decides it instead, the safe middling way, at half the good and a point less.
+
+**The standing duties**, week by week (the week is seven days; the calendar shows done, due, now, missed or n/a):
+
+| Duty | When and where | Done | Missed |
+|---|---|---|---|
+| Chair the council's meeting | the fourth day, afternoon to night, at the hall or board in person | the petitions with names enough put on the works, the troubles and the treasury reported, the members speak; approval +3, influence +2 | approval -4, neglect 2 |
+| Set the week's budget | by the week's end | the watch, the works (the public fund or the hands' pay) and relief (the poorest), each 0 to 3 steps of two coins a day, paid every morning to real folk; set against what the treasury takes in and pays in wages; a deficit costs approval, and a treasury run dry is trouble | approval -3; the steward rolls last week's over |
+| Surgery hours | the second morning, at the hall | two to four folk (the lowest in spirits) walk to the hall with what is on their minds; hear them (or ask "What's troubling you?") | approval -3 |
+| Inspect the watch, the stores, the walls | walk to the watch house (or a guard), the storehouse, the walls | the guards stand straighter (crime deterred), the stores counted (and audited), the walls looked over | approval -1 each |
+| Represent the town at market | the town's own market on market day, or a neighbour's town | relations with the neighbour, approval | approval -1 |
+
+**The troubles.** Bigger and rarer, each from the town's real state (or, for the chance ones, one morning in nine in a
+town of eight), with its steps on the Problems tab, a deadline, a stage every two days it is left, and a resolution:
+
+| Trouble | Begins when | Routes | Over when |
+|---|---|---|---|
+| Food shortage | the stores under two days a head, or the books say famine | buy food from other towns (TownImports), ration by decree (two more days), hands to the fields | the stores at four days a head |
+| Strike | wages under the town's own, or dissent at a protest | the biggest trade downs tools (off its trade, picketing the hall). Hear the spokesperson (or ask "What do you want?"), then meet the demand, compromise (they may refuse), or face them down (works under a firm hand or high approval; else they dig in and others join) | an offer taken |
+| Sickness | three folk ill (Health) | quarantine (the cold spreads a quarter as fast), appoint a healer, remedies out of the stores or bought in | nobody ill |
+| Crime wave | three crimes in a week | two more constables, a curfew (the law-book; the council in a democracy), a bounty held for the next conviction | three quiet days, or a conviction |
+| Treasury in debt | under two days' wages, or the budget run dry | cut wages and the budget, raise the tithe, borrow from the richest neighbour (paid back a fifth over, a little each morning) | four days' wages in hand |
+| Feud | the chance, between the two households that hate each other most | hear each side (walk up, or "Tell me your side"), then terms at the hall: an apology, compensation, or keep apart | terms set |
+| Fire damage | burnt blocks waiting (Rebuilding) | buy in the makings, call a works day | every block put back |
+| Bandits on the roads | a raid lately, or the chance | raise a militia (paid), hire a neighbour's guards; six monsters put down near the town, by anybody | six down |
+| Housing shortage | two grown folk with no bed | a house first on the builders' list, beds bought in, the hall's floor opened, the borders closed | everybody in a bed |
+| Scandal | an aide found out at an audit or an inspection, or the chance: the coin really goes from the treasury to its purse | read the books at the hall, confront it, then dismiss and recover, repay quietly (a third of the time it gets out later), or stand by it | decided |
+| Border dispute | contested lands with the nearest neighbour, or the chance with cool relations | an envoy with gifts, walk the line, then agree it (Borders), concede, or stand firm | decided |
+
+Put right: approval (more the sooner), influence, a line on the trend ("handled the strike well +9"). Let run past its
+day: lasting damage (approval, the town's opinion; a scandal on the leader's influence; a neighbour's grudge) and neglect.
+In a town the folk lead, troubles come all the same and its own leader settles them its own way in a day or two; the
+board says how.
+
+**Approval, neglect and repute.** Every choice moves approval with a reason, on the Today and Record tabs; the folk it
+concerned say so (only they, and only one who has dealt with the leader gossips about it), drily, six ways at least.
+Neglect is a point for each thing ignored or missed and two for a trouble let run, worked off by doing the job: at eight
+the town gets up a petition to recall the leader (the vote the next morning), at twelve the council moves no confidence
+where it can. A leader at three quarters' approval five mornings running, with a trouble put right, is offered a statue
+by the hall of the stores' own stone (bought in if short) or a plaque of the town's wood, and carries a reputation (up to
+twelve) into its next election. Away, the steward decides the docket and the troubles go on; back in town, a word in chat
+and a "while you were away" box on the Today tab. The world's `mc_assistant-mayorduty-server.toml` turns each part on or
+off and sets the docket's size, the chance troubles' odds and the neglect marks.
+
+The game tests `MayorDutyGameTests` (md01 to md21) check the docket drawn from the town's real state, a ruling and a
+ribbon cut; a petition paid for and built of the stores' makings; an item ignored lapsing; the council chaired in person
+and then missed; each trouble begun, worse and put right by one of its routes; the steward deciding while the leader is
+away and the box on its return; a town the folk lead settling its own strike; neglect bringing a recall; a great leader's
+statue; every line six ways and the same job under a lord; and surgery and the budget paid into real purses.
+
 ### Towns that do not elect a mayor (entity/FormPaths)
 
 | Form | The first step (asked on the influence page or in the Council chamber) | The top |
 |---|---|---|
-| Council of elders | A seat among the elders (30 influence, an honoured guest): the eldest five vote | only an elder stands for speaker |
-| Guild republic | A guild seat (30, and a business, a master's title or 100 coins about you): the masters vote | only a guild master stands for guildmaster |
-| Commune | The quarter's delegate (30): a show of hands | only a delegate stands for steward |
-| Lordship | The lord's reeve (45): the lord takes you on if it likes you | a lord with no heir and no partner names its reeve (50), who founds a house; or marry into the house; or the town votes the lord out |
-| Chaplain's rule | The chapel's warden (30): the chaplain names you | at a chaplain's death the warden of 50 is chosen |
-| Planned state | A committee seat (30, ten of work): the chair appoints | at the next congress a member of 50 is made chair |
-| Military rule | A commission (30, six of deeds, in the militia): the general | the senior officer of 50 takes command |
+| Council of elders | A seat among the elders (35 influence, an honoured guest): the eldest five vote | only an elder stands for speaker (60, and the town's trust) |
+| Guild republic | A guild seat (35, and a business, a master's title or 100 coins about you): the masters vote | only a guild master stands for guildmaster (60, and the trust) |
+| Commune | The quarter's delegate (35): a show of hands | only a delegate stands for steward (60, and the trust) |
+| Lordship | The lord's reeve (45): the lord takes you on if it likes you | a lord with no heir and no partner names its reeve (65, and the trust), who founds a house; or marry into the house; or the town votes the lord out |
+| Chaplain's rule | The chapel's warden (35): the chaplain names you | at a chaplain's death the warden of 65, whom the town trusts, is chosen |
+| Planned state | A committee seat (35, ten of work): the chair appoints | at the next congress a member of 65, trusted, is made chair |
+| Military rule | A commission (35, six of deeds, in the militia): the general | the senior officer of 65, trusted, takes command |
 
-The game tests `MayorPathGameTests` (mp01 to mp09) check the whole way end to end (a newcomer refused, made a citizen,
-working and giving, elected to the council, standing with promises, canvassing, speaking, debating, endorsed, voting,
+The game tests `MayorPathGameTests` (mp01 to mp17) check the whole way end to end (a newcomer refused, made a citizen,
+working and giving, elected to the council, a week on, refused without backers and then backed by the folk asked in talk,
+standing with promises, canvassing, speaking, debating, endorsed, voting,
 winning, sworn in with the seal and the title, setting the tithe and appointing a chief constable from the desk, a promise
 kept, a recall survived, re-elected); the sources and the fading; the thresholds, the withdraw-and-stand rule and the term
 limit; the elders', the guild's and the commune's seats; the reeve, the warden, the committee and the officer taking an
-empty seat; two players in one race; every step with commands banned; a mayor away, convicted, stepping down; and the
-poster.
+empty seat; two players in one race; every step with commands banned; a mayor away, convicted, stepping down; the
+poster; and the town's trust (mp10 to mp17): no backers, a citizen of three days, a friend of the town but no more, no
+service, a recent conviction, a warrant and a scandal each refused on its own with the rule's own words; a folk that
+doesn't trust the player refusing, and signing once it does; a backer who cools withdrawing (and a sitting mayor keeping
+office); and every requirement met, the campaign page standing it, while a warden the town doesn't trust is passed over.
 
 ## Apprenticeship
 

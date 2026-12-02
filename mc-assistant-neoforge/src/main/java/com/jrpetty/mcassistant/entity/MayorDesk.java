@@ -533,9 +533,11 @@ public final class MayorDesk implements PlayerLife.Page {
         long day = Civics.day(level);
         LifePage page = new LifePage("desk", capital(title) + "'s desk · " + town, capital(title) + " " + PlayerLeader.leaderName(id) + " · approval "
             + PlayerLeader.approval(id) + "%", p.registryAccess());
-        if (c.tab.isEmpty()) c.tab = "office";
+        if (c.tab.isEmpty()) c.tab = "today";                                                // [mayorduty] the order of the day first
+        for (String[] t : DutyDesk.TABS) page.tab(t[0], t[1], c.tab.equals(t[0]));          // [mayorduty] Today, Duties, Problems, Record
         for (String[] t : TABS) page.tab(t[0], t[1], c.tab.equals(t[0]));
         TownHall.confirmBox(page, c);
+        if (DutyDesk.ours(c.tab)) { DutyDesk.build(level, p, v, page, c.tab); return page; }  // [mayorduty]
         switch (c.tab) {
             case "town" -> townTab(level, p, v, page);
             case "laws" -> lawsTab(level, p, v, page);
@@ -717,6 +719,8 @@ public final class MayorDesk implements PlayerLife.Page {
         Villages.Village v = ruled(p);
         if (v == null) return "!You don't lead a town.";
         UUID id = v.id();
+        String duty = DutyDesk.act(level, p, v, action, args);                               // [mayorduty] the job's buttons
+        if (duty != null) return duty;
         switch (action) {
             case "oath" -> { return swearIn(level, v, p); }
             case "plan" -> {

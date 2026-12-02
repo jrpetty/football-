@@ -1,5 +1,7 @@
 package com.jrpetty.mcassistant.entity;
 
+import com.jrpetty.mcassistant.MayorConfig;
+
 import com.jrpetty.mcassistant.village.Ledger;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -23,7 +25,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * [player-civic] Standing for leader: a player in the town's election (Elections).
  *
- * <p><b>Standing.</b> A citizen of the town that the town counts at least a friend (Standing), owing it nothing, may
+ * <p><b>Standing.</b> A citizen the town has come to trust ([mayortrust] MayorPath.leaderBarred: a citizen long enough, honoured,
+ * who has served, with a clean record, a nomination paper of townsfolk who trust it, and the influence), owing it nothing, may
  * put its name forward at the board or in the hall (anywhere in a town that has neither yet): to any folk there, "I'd
  * like to stand for election". Its name goes down for the next vote, or into the one under way until the polls open.
  * A player who leads stands again of its own accord, on its record.
@@ -198,7 +201,7 @@ public final class Hustings {
         String name = p.getName().getString();
         long day = Civics.day(level);
         if (PlayerLeader.leads(village, p.getUUID())) {
-            int limit = com.jrpetty.mcassistant.MayorConfig.termLimit();
+            int limit = MayorConfig.termLimit();
             if (MayorDesk.termLimited(village, p.getUUID())) {                // [mayor] the term limit, where the world sets one
                 return "You've served " + limit + (limit == 1 ? " term" : " terms") + " in a row, the most " + Villages.name(village)
                     + " allows. You'll hand over at the election on day " + Elections.nextVote(village, day) + ".";
@@ -208,20 +211,10 @@ public final class Hustings {
             return "You're our " + title + " already. You'll stand again at the election on day " + Elections.nextVote(village, day)
                 + ", and we'll judge you on your record.";
         }
-        if (!Citizens.is(village, p.getUUID())) return "Only a citizen of " + Villages.name(village) + " may stand. Ask to live here first.";
-        String barred = Government.standBarred(level, village, p);     // [identity] a lordship, the chaplain's, the elders', the guild's
+        // [mayortrust] The one rule (MayorPath): a citizen of long enough, the form's own rule, nothing owed, a clean record, the
+        // town's regard, service, a nomination paper of folk who trust the player, and the influence. A sitting leader is past it.
+        String barred = MayorPath.leaderBarred(level, village, p.getUUID());
         if (barred != null) return barred;
-        Standing.View view = Standing.of(village, p.getUUID(), level.getGameTime());
-        if (!view.title().atLeast(Standing.Title.FRIEND)) {
-            return "Stand for " + title + "? The town hardly knows you. Be a friend to it first — you're " + view.title().words + ".";
-        }
-        if (Laws.owes(village, p.getUUID()) > 0 || Laws.banished(village, p.getUUID(), day)) return "Not while you owe the town. Settle up first.";
-        // [mayor] Influence: the town must listen to a candidate before it votes for one (Influence: its page says how).
-        int infl = Influence.score(level, village, p.getUUID()), need = Influence.leaderNeeds();
-        if (infl < need) {
-            return "Stand for " + title + "? You don't count for enough here yet: influence " + infl + " of the " + need
-                + " a candidate needs. Your influence page (the Town Hall's Duties tab) says where it comes from and how to earn more.";
-        }
         Stand was = of(village, p.getUUID());
         // [mayor] No standing and withdrawing and standing again to be talked about: two days after a withdrawal.
         if (was != null && was.out() && day - was.since() < 2) {
@@ -763,8 +756,12 @@ public final class Hustings {
         sb.append("Election: ").append(Elections.line(id, day)).append("\n");
         Stand s = of(id, p.getUUID());
         if (s == null || s.out()) {
-            sb.append("\nYou are not standing. A citizen the town counts a friend may stand for ").append(title)
-                .append(": say \"I'd like to stand for election\" to any folk at the board or in the hall.\n");
+            String barred = MayorPath.leaderBarred(level, id, p.getUUID());
+            sb.append("\nYou are not standing. The town lets a citizen it trusts stand for ").append(title)
+                .append(": " + MayorConfig.citizenDays() + " days a citizen, " + MayorConfig.leaderStanding().words + " at least, some service, a clean record, "
+                    + MayorPath.backersNeeded(id) + " townsfolk to back the nomination (\"Would you back me for mayor?\") and " + Influence.leaderNeeds()
+                    + " influence. Then say \"I'd like to stand for election\" to any folk at the board or in the hall.\n");
+            if (barred != null) sb.append("Not yet: ").append(barred).append("\n");
             buttons.add("Stand for " + title + "\tvillage civic stand\tPut your name forward (at the board or in the hall)");
         } else {
             sb.append("\nYou are standing for ").append(title).append(". Your promises: ").append(nouns(s.pledges())).append(".\n");

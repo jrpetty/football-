@@ -1,5 +1,6 @@
 package com.jrpetty.mcassistant.entity;
 
+import com.jrpetty.mcassistant.MayorConfig;
 import com.jrpetty.mcassistant.village.Ledger;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
@@ -13,24 +14,26 @@ import java.util.UUID;
 /**
  * [mayor] The way to the top for a player in each form of government, the same influence driving every one of them.
  * <ul>
- * <li><b>A democracy, an elected leader:</b> stand for the council at an election (a seat at thirty influence), then for
- *     mayor (forty-five). The council seat is a stepping stone, not a gate.</li>
- * <li><b>A council of elders:</b> ask the elders for a seat among them (thirty influence, an honoured guest): the eldest
+ * <li><b>A democracy, an elected leader:</b> stand for the council at an election (a seat at thirty-five influence), then for
+ *     mayor (sixty, and the town's trust: [mayortrust] MayorPath). A council seat is one way of having served the town first.</li>
+ * <li><b>A council of elders:</b> ask the elders for a seat among them (thirty-five influence, an honoured guest): the eldest
  *     five vote on it. Then stand for speaker when they choose one; only an elder may.</li>
- * <li><b>A guild republic:</b> ask the masters for a seat on the guild (thirty influence, and a business of your own, a
+ * <li><b>A guild republic:</b> ask the masters for a seat on the guild (thirty-five influence, and a business of your own, a
  *     master's title in a trade or a hundred coins about you): the masters vote. Then stand for guildmaster.</li>
- * <li><b>A commune:</b> ask the town to make you its quarter's delegate (thirty influence): a show of hands. Delegates
+ * <li><b>A commune:</b> ask the town to make you its quarter's delegate (thirty-five influence): a show of hands. Delegates
  *     stand for steward.</li>
  * <li><b>A lordship:</b> offer the lord your service as its reeve (forty-five influence): the lord takes you on if it likes
- *     you. A lord with no heir and no partner names its reeve to the seat (fifty influence), and the reeve founds a house of
+ *     you. A lord with no heir and no partner names its reeve to the seat (sixty-five influence), and the reeve founds a house of
  *     its own. Marrying into the house, or the town voting the lord out, still open it too.</li>
- * <li><b>The chaplain's rule:</b> become the chapel's warden (thirty influence; the chaplain must think well of you). At a
- *     chaplain's death the chapel names a warden of fifty influence before any other.</li>
+ * <li><b>The chaplain's rule:</b> become the chapel's warden (thirty-five influence; the chaplain must think well of you). At a
+ *     chaplain's death the chapel names a warden of sixty-five influence before any other.</li>
  * <li><b>A planned state:</b> work for the state (ten of work in your influence), and the chair puts you on the committee.
- *     At the next congress a committee member of fifty influence is made chair.</li>
+ *     At the next congress a committee member of sixty-five influence is made chair.</li>
  * <li><b>Military rule:</b> drill with the militia and earn your deeds (six), and the general gives you a commission. The
- *     senior officer of fifty influence takes command when the general goes.</li>
+ *     senior officer of sixty-five influence takes command when the general goes.</li>
  * </ul>
+ * Whoever stands for the top seat, or is next in line for it, needs the town's trust besides (MayorPath: a citizen long
+ * enough, honoured, a clean record, service, a nomination paper of folk who trust it); the first steps do not.
  * Every ask is a button on the Council chamber and the influence page (a body's vote, or one ruler's yes), once in three days.
  */
 public final class FormPaths {
@@ -56,19 +59,28 @@ public final class FormPaths {
     /** How a player could come to lead here, in a line. */
     public static String route(UUID village) {
         String title = Government.title(village);
-        if (Identity.neutral()) return "Become a citizen, earn thirty influence and stand for the council, then forty-five and stand for " + title + ".";
+        int council = Influence.councilNeeds(), leader = Influence.leaderNeeds(), succeed = MayorPath.succeedNeeds(), reeve = InfluenceMath.REEVE;
+        String trust = " and the town's trust (a citizen " + MayorConfig.citizenDays() + " days, " + MayorConfig.leaderStanding().words
+            + ", a clean record, " + (MayorConfig.serviceFirst() ? "some service, " : "") + "and townsfolk to back you)";
+        if (Identity.neutral()) return "Become a citizen, earn " + council + " influence and stand for the council or serve the town; then, with "
+            + leader + " influence" + trust + ", stand for " + title + ".";
         return switch (Government.of(village)) {
-            case DEMOCRACY, REEVE -> "Become a citizen, earn thirty influence and stand for the council at an election, then forty-five and stand for " + title + ".";
-            case COUNCIL -> "Earn thirty influence and the town's honour, and ask the elders for a seat among them; only an elder may stand for speaker.";
-            case GUILD -> "Earn thirty influence and a business, a master's title or a purse of a hundred coins, and ask the masters for a seat on the guild; "
-                + "then stand for guildmaster.";
-            case COMMUNE -> "Earn thirty influence and ask the town to make you its quarter's delegate; delegates stand for steward.";
-            case LORD -> "Earn forty-five influence and offer the lord your service as its reeve. A lord with no heir names its reeve to the seat "
-                + "(fifty influence). Marrying into the house, or the town voting its lord out, open it too.";
-            case CHAPLAIN -> "Earn thirty influence and become the chapel's warden; at the chaplain's death the chapel names a warden of fifty influence.";
-            case PLANNED -> "Work for the state, earn thirty influence and a seat on the committee; at the next congress a member of fifty influence is made chair.";
-            case JUNTA -> "Drill with the militia, earn your deeds and thirty influence, and take a commission; the senior officer of fifty influence "
-                + "takes command when the general goes.";
+            case DEMOCRACY, REEVE -> "Become a citizen, earn " + council + " influence and stand for the council at an election, or serve the town "
+                + "another way; then, with " + leader + " influence" + trust + ", stand for " + title + ".";
+            case COUNCIL -> "Earn " + council + " influence and the town's honour, and ask the elders for a seat among them; only an elder may stand "
+                + "for speaker, with " + leader + " influence" + trust + ".";
+            case GUILD -> "Earn " + council + " influence and a business, a master's title or a purse of a hundred coins, and ask the masters for a seat "
+                + "on the guild; then stand for guildmaster, with " + leader + " influence" + trust + ".";
+            case COMMUNE -> "Earn " + council + " influence and ask the town to make you its quarter's delegate; delegates stand for steward, with "
+                + leader + " influence" + trust + ".";
+            case LORD -> "Earn " + reeve + " influence and offer the lord your service as its reeve. A lord with no heir names its reeve to the seat ("
+                + succeed + " influence" + trust + "). Marrying into the house, or the town voting its lord out, open it too.";
+            case CHAPLAIN -> "Earn " + council + " influence and become the chapel's warden; at the chaplain's death the chapel names a warden of "
+                + succeed + " influence" + trust + ".";
+            case PLANNED -> "Work for the state, earn " + council + " influence and a seat on the committee; at the next congress a member of "
+                + succeed + " influence" + trust + " is made chair.";
+            case JUNTA -> "Drill with the militia, earn your deeds and " + council + " influence, and take a commission; the senior officer of "
+                + succeed + " influence" + trust + " takes command when the general goes.";
         };
     }
 
@@ -83,18 +95,31 @@ public final class FormPaths {
         String title = Government.title(village);
         if (step == null) {
             out.add(new String[]{ "Influence " + Influence.councilNeeds() + ": stand for the council", infl >= Influence.councilNeeds() ? "1" : "0" });
-            out.add(new String[]{ "A seat on the council (a stepping stone)", CouncilChamber.isCouncillor(village, player) ? "1" : "0" });
-            out.add(new String[]{ "Influence " + Influence.leaderNeeds() + ": stand for " + title, infl >= Influence.leaderNeeds() ? "1" : "0" });
+            out.add(new String[]{ "Served the town (a council seat, a post, the jury roll, the militia...)", MayorPath.service(village, player) != null ? "1" : "0" });
+            out.add(trusted(level, village, player, "stand for " + title, false));
         } else {
-            int need = step == CivicPosts.Post.REEVE ? Influence.leaderNeeds() : Influence.councilNeeds();
+            int need = needFor(step);
             out.add(new String[]{ "Influence " + need + ": ask to be " + step.words, infl >= need ? "1" : "0" });
             out.add(new String[]{ "Hold the " + step.words, CivicPosts.holds(village, player, step) ? "1" : "0" });
             boolean elected = Government.holdsElections(village);
-            out.add(new String[]{ elected ? "Influence " + Influence.leaderNeeds() + ": stand for " + title
-                : "Influence " + InfluenceMath.SUCCEED + ": next in line when the seat falls empty", infl >= (elected ? Influence.leaderNeeds() : InfluenceMath.SUCCEED) ? "1" : "0" });
+            out.add(elected ? trusted(level, village, player, "stand for " + title, false)
+                : trusted(level, village, player, "next in line when the seat falls empty", true));
         }
         out.add(new String[]{ capital(title) + " of " + Villages.name(village), PlayerLeader.leads(village, player) ? "1" : "0" });
         return out;
+    }
+
+    /** [mayortrust] The town's trust, as one step: how many of its requirements are met (MayorPath, the one rule). */
+    static String[] trusted(ServerLevel level, UUID village, UUID player, String what, boolean successor) {
+        List<MayorPath.Check> checks = MayorPath.checks(level, village, player, successor);
+        int met = 0;
+        for (MayorPath.Check c : checks) if (c.met()) met++;
+        return new String[]{ "The town's trust, to " + what + " (" + met + " of " + checks.size() + ": the campaign page has the list)", met == checks.size() ? "1" : "0" };
+    }
+
+    /** The influence a form's first step wants: the reeve's a little more than the rest. */
+    static int needFor(CivicPosts.Post step) {
+        return step == CivicPosts.Post.REEVE ? InfluenceMath.REEVE : Influence.councilNeeds();
     }
 
     /** The ask for this form's first step, as a button on a page (or a line saying why not). */
@@ -130,7 +155,7 @@ public final class FormPaths {
         long day = Civics.day(level);
         if (Laws.owes(village, me) > 0 || Laws.banished(village, me, day)) return "not while you owe the town.";
         Influence.View iv = Influence.of(level, village, me);
-        int need = step == CivicPosts.Post.REEVE ? Influence.leaderNeeds() : Influence.councilNeeds();
+        int need = needFor(step);
         if (iv.total() < need) return "influence " + iv.total() + " of the " + need + " it wants.";
         switch (step) {
             case ELDER -> {
@@ -236,7 +261,8 @@ public final class FormPaths {
 
     /**
      * Who of the players takes an empty seat in a town that does not vote (Government): the lord's reeve (a lord with no
-     * heir), the chapel's warden, a member of the committee, the senior officer; fifty influence, the most of them first.
+     * heir), the chapel's warden, a member of the committee, the senior officer; the influence of succession and the town's
+     * trust ([mayortrust] MayorPath.successorBarred), the most influential of them first.
      */
     @Nullable
     static CivicPosts.Holder successor(ServerLevel level, UUID village, Government.Form form) {
@@ -249,9 +275,9 @@ public final class FormPaths {
         };
         if (post == null) return null;
         CivicPosts.Holder best = null;
-        int top = InfluenceMath.SUCCEED - 1;
+        int top = MayorPath.succeedNeeds() - 1;
         for (CivicPosts.Holder h : CivicPosts.holders(village, post)) {
-            if (!h.player()) continue;
+            if (!h.player() || MayorPath.successorBarred(level, village, h.id()) != null) continue;
             int infl = Influence.score(level, village, h.id());
             if (infl > top) { top = infl; best = h; }
         }

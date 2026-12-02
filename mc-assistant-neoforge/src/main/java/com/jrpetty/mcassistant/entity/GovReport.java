@@ -338,7 +338,7 @@ public final class GovReport {
         if (vote == null) can.add("Vote in this election: at the ballot box or here.");
         else cannot.add("Vote: " + vote);
         String stand = Government.holdsElections(id) ? standWhy(level, id, p) : Government.standBarred(level, id, p);
-        if (stand == null) can.add("Stand for " + Government.title(id) + " (a citizen the town counts a friend).");
+        if (stand == null) can.add("Stand for " + Government.title(id) + " (the town trusts you enough: put your name forward at the board).");
         else cannot.add("Stand for " + Government.title(id) + ": " + stand);
         String biz = Regimes.businessBarred(id);
         if (biz == null) can.add("Open a business: the board's Start a business button, or the bank.");
@@ -379,13 +379,7 @@ public final class GovReport {
     @Nullable
     static String standWhy(ServerLevel level, UUID id, ServerPlayer p) {
         if (PlayerLeader.leads(id, p.getUUID())) return null;
-        if (!Citizens.is(id, p.getUUID())) return "only a citizen may stand. Ask any folk if you may live here.";
-        String barred = Government.standBarred(level, id, p);
-        if (barred != null) return barred;
-        Standing.View view = Standing.of(id, p.getUUID(), level.getGameTime());
-        if (!view.title().atLeast(Standing.Title.FRIEND)) return "the town hardly knows you yet (you are " + view.title().words + "). Be a friend to it first.";
-        if (Laws.owes(id, p.getUUID()) > 0) return "not while you owe the town. Settle up first.";
-        return null;
+        return MayorPath.leaderBarred(level, id, p.getUUID());                     // [mayortrust] the one rule
     }
 
     static ListTag strings(List<String> lines) {
