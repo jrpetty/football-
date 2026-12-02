@@ -19,7 +19,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * [wpe] The serious crimes of folk, rare: a grudge that comes to blows (an assault, its victim and whoever saw it the
  * witnesses), and, only for the most dishonest and only when its own skin is at stake, a witness to that assault
- * silenced before it tells the watch: a killing done where nobody sees, investigated as a murder like any other (Justice).
+ * silenced before it tells the watch: the assailant goes to it and kills it where nobody sees, a murder like any other in
+ * the detective game (Misdeeds: the case, the tape, the coroner, the clues).
  * The watch takes a folk assailant into the cells (on the lead, in irons) for a few days, and makes it pay its victim;
  * a folk murderer, if the court convicts, is banished.
  */
@@ -117,20 +118,21 @@ final class FolkCrimes {
         return out;
     }
 
-    /** The witness killed where nobody sees, if nobody does; the killing a case of its own (Justice.died). */
-    static void silence(ServerLevel level, Villages.Village v, VillageFolkEntity a, Wit w) {
+    /**
+     * The witness to be silenced: no blow from afar. The assailant makes a plan of it (Misdeeds), walks to the witness and
+     * does it when nobody else is by, and it is a murder like any other the detective game knows: a case on the board, the
+     * tape, a body for the coroner, clues to find (Misdeeds.commit). True if the plan is made.
+     */
+    static boolean silence(ServerLevel level, Villages.Village v, VillageFolkEntity a, Wit w) {
         VillageFolkEntity target = Civics.find(level, w.id);
-        if (target == null || !target.isAlive()) return;
-        List<VillageFolkEntity> seen = seers(level, a, target);
-        JCase k = Justice.open(level, v.id(), Charge.MURDER, a.getUUID(), a.displayNameCap(), false, target.getUUID(), target.displayNameCap(), false,
-            Justice.placeOf(level, v, target.blockPosition()), target.blockPosition());
-        k.intent = 2;
-        k.notes.add(target.displayNameCap() + " was found dead");
-        long now = level.getGameTime();
-        for (VillageFolkEntity f : seen) Justice.addWitness(k, f, false, now, level.getRandom());
-        target.hurt(level.damageSources().mobAttack(a), 1000.0F);
-        if (seen.isEmpty()) k.notes.add("nobody saw it");
+        if (target == null || !target.isAlive() || target == a) return false;
+        if (!Misdeeds.plan(level, v, a, Mystery.Kind.MURDER, target, true)) return false;
+        for (JCase c : Justice.cases(v.id())) {
+            if (c.player || !a.getUUID().equals(c.accused)) continue;
+            for (Wit o : c.witnesses) if (o.id.equals(w.id)) { c.notes.add("its witness " + w.name + " is in danger"); break; }
+        }
         Justice.changed();
+        return true;
     }
 
     /** A folk named by the watch (Justice.name): an assailant into the cells for a few days and its victim paid; a killer held for the court. */
@@ -139,7 +141,7 @@ final class FolkCrimes {
         VillageFolkEntity g = Arrests.officerFor(level, v, c.where);
         if (f == null || !f.isAlive() || g == null) return;
         if (c.charge.killing()) {
-            if (WatchHouse.arrest(level, v, g, f, 0, c.charge.word, -1)) {
+            if (WatchHouse.arrestForAssize(level, v, g, f, c.id, c.charge.word)) {   // [crimefix] held for the assize, on the record
                 c.stage = Stage.REMAND;
                 c.courtAt = level.getGameTime() + Justice.pause(2400);
             }

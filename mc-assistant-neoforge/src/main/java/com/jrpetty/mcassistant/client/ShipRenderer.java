@@ -70,13 +70,38 @@ public class ShipRenderer extends EntityRenderer<ShipEntity> {
     // ------------------------------------------------------------------ the bake
 
     private static Baked baked(ShipEntity e, boolean set) {
+        if (e.fittingVersion() > 0 || e.isVisitor()) {
+            // Fitted out by her people (or a ship from over the sea): her own plan's mesh, made again when her fitting changes.
+            ShipDesign.Plan p = e.plan();
+            Baked[] two = FITTED.computeIfAbsent(p, k -> new Baked[2]);
+            int i = set ? 1 : 0;
+            if (two[i] == null) two[i] = bake(p, set);
+            return two[i];
+        }
         long key = ((long) e.kind().ordinal() << 40) | ((long) e.colour().getId() << 8) | (set ? 1 : 0);
         return CACHE.computeIfAbsent(key, k -> bake(e.plan(), set));
+    }
+
+    private static final Map<ShipDesign.Plan, Baked[]> FITTED = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private static final Map<ShipDesign.Plan, List<ShipDesign.Cell>> ANIMATED = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** Her blocks drawn by their block entity's renderer (chests, beds, banners on her): drawn as their items are, each frame. */
+    private static List<ShipDesign.Cell> animated(ShipDesign.Plan p) {
+        return ANIMATED.computeIfAbsent(p, k -> {
+            List<ShipDesign.Cell> out = new java.util.ArrayList<>();
+            for (ShipDesign.Cell c : k.cells) {
+                if (c.role() == ShipDesign.Role.AIR || c.role() == ShipDesign.Role.FLAG) continue;
+                if (c.state().getRenderShape() == RenderShape.ENTITYBLOCK_ANIMATED) out.add(c);
+            }
+            return out;
+        });
     }
 
     /** Forget the baked hulls (a resource reload). */
     public static void forget() {
         CACHE.clear();
+        FITTED.clear();
+        ANIMATED.clear();
     }
 
     private static final class Builder {
@@ -176,15 +201,24 @@ public class ShipRenderer extends EntityRenderer<ShipEntity> {
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(-Mth.rotLerp(partial, e.headingO, e.heading())));
         // The swell under her, and her heel to her canvas.
-        float roll = Mth.sin(time * 0.045F) * 0.9F + fill * 3.2F;
-        float pitch = Mth.sin(time * 0.031F + 1.3F) * 0.55F;
+        float calm = e.swayAmount();                                            // eased out alongside: no jolt at her berth
+        float roll = (Mth.sin(time * 0.045F) * 0.9F + fill * 3.2F) * calm;
+        float pitch = Mth.sin(time * 0.031F + 1.3F) * 0.55F * calm;
         pose.mulPose(Axis.XP.rotationDegrees(roll));
         pose.mulPose(Axis.ZP.rotationDegrees(pitch));
-        pose.translate(0, Mth.sin(time * 0.06F) * 0.04F, 0);
+        pose.translate(0, Mth.sin(time * 0.06F) * 0.04F * calm, 0);
         Baked b = baked(e, sail > 0.12F);
         PoseStack.Pose p = pose.last();
         draw(p, buffers.getBuffer(Sheets.cutoutBlockSheet()), b.solid(), light);
         if (b.translucent().count() > 0) draw(p, buffers.getBuffer(Sheets.translucentCullBlockSheet()), b.translucent(), light);
+        if (near) {
+            for (ShipDesign.Cell c : animated(plan)) {
+                pose.pushPose();
+                pose.translate(c.a() - 0.5F, c.y(), c.b() - 0.5F);
+                Minecraft.getInstance().getBlockRenderer().renderSingleBlock(c.state(), pose, buffers, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
+                pose.popPose();
+            }
+        }
         VertexConsumer vc = buffers.getBuffer(Sheets.cutoutBlockSheet());
         if (sail > 0.01F) sails(p, vc, plan, sail, fill, time, light, mid ? 1 : 2);
         flags(p, vc, plan, e, time, light, fill);

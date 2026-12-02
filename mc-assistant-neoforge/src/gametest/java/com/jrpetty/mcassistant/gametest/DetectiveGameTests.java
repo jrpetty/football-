@@ -640,7 +640,9 @@ public class DetectiveGameTests {
             Kit.log("dt12 not the police: " + no);
             helper.assertTrue(containsAny(no, Lines.SEARCH_NOT_POLICE) && !Detective.searchingForTests(nosy.getUUID()), "a polite no: " + no);
             cop.getInventory().add(Detective.badgeForTests(village, cop.getName().getString()));
-            helper.assertTrue(Detective.policeForTests(village, cop), "a badge sworn to the town makes the police");
+            helper.assertTrue(!Detective.policeForTests(village, cop), "a badge alone is no warrant");      // [crimefix] B6
+            com.jrpetty.mcassistant.entity.PlayerLaw.swearNowForTests(level, village, cop);
+            helper.assertTrue(Detective.policeForTests(village, cop), "a sworn constable is the police");
             cop.moveTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5);
             String ok = Detective.searchForTests(culprit, cop);
             Kit.log("dt12 the constable: " + ok);
@@ -922,6 +924,7 @@ public class DetectiveGameTests {
             id[0] = m.id;
             UUID village = culprit.ownerId();
             cop.getInventory().add(Detective.badgeForTests(village, cop.getName().getString()));
+            com.jrpetty.mcassistant.entity.PlayerLaw.swearNowForTests(level, village, cop);   // [crimefix] B6: sworn, not just badged
             // The constable works it: every clue found, then the culprit asked and accused.
             for (Mystery.Clue c : m.clues()) Detective.findForTests(level, m, c, cop);
             cop.moveTo(culprit.getX() + 1, culprit.getY(), culprit.getZ());

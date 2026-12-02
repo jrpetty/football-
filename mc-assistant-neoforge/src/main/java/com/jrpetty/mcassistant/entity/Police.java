@@ -858,6 +858,10 @@ public final class Police extends SavedData {
             int w = (int) ((day - c.day) / 7);
             if (w >= 0 && w < 8) crimes[7 - w]++;
         }
+        for (Mystery m : Detective.reportedSince(id, day - 55)) {           // [crimefix] the detective game's crimes on the chart too
+            int w = (int) ((day - m.time / 24000L) / 7);
+            if (w >= 0 && w < 8) crimes[7 - w]++;
+        }
         for (CompoundTag one : logSince(id, day - 55)) {
             int w = (int) ((day - one.getLong("day")) / 7);
             if (w < 0 || w >= 8) continue;

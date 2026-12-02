@@ -74,6 +74,7 @@ final class Casework {
                 continue;
             }
             if (v == null) continue;
+            if (m.investigatorPlayer && (m.status == Mystery.Status.OPEN || m.status == Mystery.Status.SUSPECT)) idle(level, v, m);   // [crimefix]
             Scene.tick(level, m);                                                 // [crimescene] the lid, the trampling, the weather
             if (!m.was.isEmpty() && level.getDayTime() / 24000L - m.time / 24000L >= Scene.RELEASE_DAYS && m.status != Mystery.Status.COURT
                 && m.status != Mystery.Status.ARREST) {
@@ -113,6 +114,116 @@ final class Casework {
             for (Mystery.Clue c : m.clues) if (c.kind.equals("hour") && !c.found) Breadcrumbs.found(level, m, c, null);
         }
         Villages.tell(v.id(), level.getDayTime() / 24000L, m.title() + ": " + m.what());
+        ping(level, v, m);                                                        // [crimefix] the sworn in town hear of it
+        Detective.changed();
+    }
+
+    // ------------------------------------------------------------------ [crimefix] the sworn told of a new case
+
+    /** By player: the game time a sworn player was last told of a new case (one ping in two minutes at most). */
+    static final Map<UUID, Long> PINGED = new ConcurrentHashMap<>();
+    static final long PING_GAP = 2400;
+
+    static final String[] PINGS = {
+        "The watch has a new one: {what} at {place}.",
+        "New on the crime board: {what} at {place}.",
+        "Another for the board: {what} at {place}.",
+        "Word from the watch house: {what} at {place}.",
+        "The crime board's grown by one: {what} at {place}.",
+        "Something for the watch: {what} at {place}. It's on the board.",
+    };
+
+    /**
+     * A new case: a short word to every sworn constable of the town who is online and in it (not one a folk is already
+     * walking up to with it), at most one in two minutes each, so a busy night isn't a wall of chat.
+     */
+    static void ping(ServerLevel level, Villages.Village v, Mystery m) {
+        if (level.getServer() == null) return;
+        long game = level.getGameTime();
+        String line = Lines.fill(Lines.pick(new Random(m.id), PINGS), "what", m.kind.word, "place", m.place);
+        for (net.minecraft.server.level.ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
+            if (p.level() != level || !PlayerLaw.sworn(v.id(), p.getUUID())) continue;
+            Villages.Village here = Villages.nearest(level, p.blockPosition(), 160);
+            if (here == null || !here.id().equals(v.id()) || toldBy(v, m, p.getUUID())) continue;
+            Long last = PINGED.get(p.getUUID());
+            if (last != null && game >= last && game - last < PING_GAP) continue;
+            PINGED.put(p.getUUID(), game);
+            p.sendSystemMessage(net.minecraft.network.chat.Component.literal(line).withStyle(net.minecraft.ChatFormatting.GOLD));
+        }
+    }
+
+    /** Is a folk already on its way to tell this player of this case (Reporting's walk-up)? */
+    private static boolean toldBy(Villages.Village v, Mystery m, UUID player) {
+        for (AssistantEntity a : Villages.folkOf(v.id())) {
+            if (!(a instanceof VillageFolkEntity f)) continue;
+            Incidents.Task t = Incidents.task(f);
+            if (t != null && t.kind == Incidents.Kind.REPORT && t.mystery && t.caseId == m.id && player.equals(t.player)) return true;
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ [crimefix] a player's case left lying
+
+    /** A player's case with no work on it for two game days, or its player away this long (ten minutes), goes back to the watch. */
+    static final long IDLE = 48000L, AWAY = 12000L;
+
+    static final String[] HANDED_BACK = {
+        "Handed back to the watch: {why}.",
+        "The watch takes the case back from {name}: {why}.",
+        "Back on the watch's desk. {name} had it, but {why}.",
+        "The watch picks this one up again; {why}.",
+        "Returned to the watch, {why}. Somebody has to work it.",
+        "{name}'s name comes off the case: {why}. The watch has it now.",
+    };
+
+    static final String[] HANDED_BACK_TOLD = {
+        "Case {id} ({title}) has gone back to the watch. You can take it up again at the board.",
+        "The watch has taken back case {id} ({title}). Nobody had heard from you on it.",
+        "Case {id} ({title}) is the watch's again. The board still has it, if you want it back.",
+        "Case {id} ({title}): the watch got tired of waiting and took it back.",
+        "You've been taken off case {id} ({title}). It's on the board if you want it.",
+        "Case {id} ({title}) went back to the watch while you were elsewhere.",
+    };
+
+    /** Work on the case by its player investigator (a note, a clue, a question, the board): the clock starts again. */
+    static void touch(Mystery m) {
+        net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
+        m.activeGame = server.overworld().getGameTime();
+        m.activeDay = server.overworld().getDayTime();
+        m.offlineSince = -1;
+    }
+
+    static void idle(ServerLevel level, Villages.Village v, Mystery m) {
+        if (m.investigator == null) return;
+        long game = level.getGameTime(), day = level.getDayTime();
+        if (m.activeGame == Long.MIN_VALUE || m.activeDay == Long.MIN_VALUE || m.activeGame > game || m.activeDay > day) { m.activeGame = game; m.activeDay = day; }
+        boolean online = level.getServer() != null && level.getServer().getPlayerList().getPlayer(m.investigator) != null;
+        if (online) m.offlineSince = -1;
+        else if (m.offlineSince < 0 || m.offlineSince > game) m.offlineSince = game;
+        long quiet = Math.max(game - m.activeGame, day - m.activeDay);
+        String why = quiet >= IDLE ? "two days without a word from " + m.investigatorName
+            : m.offlineSince >= 0 && game - m.offlineSince >= AWAY ? m.investigatorName + " has been away too long" : null;
+        if (why != null) handBack(level, m, why);
+    }
+
+    /** The case off its player and back to the watch, with a note, and a word to the player (now, or when next online). */
+    static void handBack(ServerLevel level, Mystery m, String why) {
+        UUID who = m.investigator;
+        String name = m.investigatorName;
+        Random r = new Random(m.id * 31L + level.getGameTime());
+        m.investigator = null;
+        m.investigatorName = "";
+        m.investigatorPlayer = false;
+        m.activeGame = m.activeDay = Long.MIN_VALUE;
+        m.offlineSince = -1;
+        m.watchNext = level.getGameTime() + pause(1200);
+        if (who != null) {
+            CompoundTag pl = Detective.player(who);
+            if (pl.getInt("working") == m.id) pl.remove("working");
+            Detective.mail(who, Lines.fill(Lines.pick(r, HANDED_BACK_TOLD), "id", String.valueOf(m.id), "title", m.title()));
+        }
+        Detective.note(m, null, Lines.fill(Lines.pick(r, HANDED_BACK), "why", why, "name", name), true);
         Detective.changed();
     }
 
@@ -305,26 +416,33 @@ final class Casework {
             return;
         }
         // All found, or as many as there are: whom they leave, asked in turn.
-        if (m.status == Mystery.Status.OPEN) {
-            List<Facts> left = m.left();
-            if (left.size() <= 6 && !left.isEmpty()) {
-                for (Facts s : left) {
-                    if (m.guilty(s.id())) {
-                        Detective.note(m, g, "Questioned " + s.name() + ": " + slipWords(m) + " Named as suspect.", true);
-                        name(level, m, s.id(), s.name(), null);
-                        return;
-                    }
-                    if (m.asked.merge(s.id(), 1, Integer::sum) == 1) {
-                        Detective.note(m, g, "Questioned " + s.name() + ". The alibi holds up.", true);
-                        return;
-                    }
+        if (m.status == Mystery.Status.OPEN) question(level, m, g, game);
+    }
+
+    /** [crimefix] The watch has as many clues as there are to find; the most it questions, and how few a slip must leave to convict. */
+    static final int QUESTION_MOST = 6;
+
+    /** Whom the clues leave, asked in turn: the guilty slips and is named; an innocent's alibi holds. Out of leads, it goes cold. */
+    static void question(ServerLevel level, Mystery m, @Nullable VillageFolkEntity g, long game) {
+        List<Facts> left = m.left();
+        if (left.size() <= QUESTION_MOST && !left.isEmpty()) {
+            for (Facts s : left) {
+                if (m.guilty(s.id())) {
+                    Detective.note(m, g, "Questioned " + s.name() + ": " + slipWords(m) + " Named as suspect.", true);
+                    name(level, m, s.id(), s.name(), null);
+                    m.slipped = true;                                         // [crimefix] the slip is evidence the court weighs
+                    return;
+                }
+                if (m.asked.merge(s.id(), 1, Integer::sum) == 1) {
+                    Detective.note(m, g, "Questioned " + s.name() + ". The alibi holds up.", true);
+                    return;
                 }
             }
-            if (m.watchStep++ > 3) {
-                cold(level, m, "The watch has run out of leads.");
-            } else {
-                Detective.note(m, g, Lines.pick(new Random(game), Lines.WATCH_NOTHING), true);
-            }
+        }
+        if (m.watchStep++ > 3) {
+            cold(level, m, "The watch has run out of leads.");
+        } else {
+            Detective.note(m, g, Lines.pick(new Random(game), Lines.WATCH_NOTHING), true);
         }
     }
 
@@ -350,6 +468,7 @@ final class Casework {
 
     /** A suspect named (by the watch, or a player's accusation the evidence bears out). */
     static void name(ServerLevel level, Mystery m, UUID who, String name, @Nullable UUID by) {
+        if (!who.equals(m.accused)) m.slipped = false;                       // [crimefix] a slip is the one named's
         m.accused = who;
         m.accusedName = name;
         m.accusedBy = by;
@@ -402,7 +521,7 @@ final class Casework {
         if (!presented && level.getGameTime() < m.watchNext) return;
         if (!presented && !hurry && (t < 1500 || t > 8000)) return;
         m.status = Mystery.Status.COURT;
-        boolean guilty = m.accused != null && (m.confessed || m.weight() >= 3.0) && m.guilty(m.accused);
+        boolean guilty = convicts(m);
         VillageFolkEntity f = m.accused == null ? null : Civics.find(level, m.accused);
         if (guilty) {
             String sentence = sentence(level, v, m, f);
@@ -424,10 +543,42 @@ final class Casework {
             m.status = Mystery.Status.OPEN;
             m.accused = null;
             m.accusedName = "";
+            m.slipped = false;
+            // [crimefix] An acquittal counts towards going cold: the second and the watch gives it up, so no case loops.
+            m.acquittals++;
+            m.watchStep += 2;
+            if (m.acquittals >= 2) {
+                m.status = Mystery.Status.COLD;
+                Detective.note(m, null, "Gone cold. " + Lines.pick(new Random(m.id), TWICE_LET_GO), true);
+            }
         }
         if (!m.status.current()) close(level, m);
         Detective.changed();
     }
+
+    /**
+     * [crimefix] The court's test: the accused is the culprit, and it confessed, or the clues found weigh three (a strong
+     * one three, any other one, the watch's slip of the tongue two), or it slipped and the found clues leave only a few,
+     * itself among them.
+     */
+    static boolean convicts(Mystery m) {
+        if (m.accused == null || !m.guilty(m.accused)) return false;
+        if (m.confessed || m.weight() >= 3.0) return true;
+        if (!m.slipped) return false;
+        List<Facts> left = m.left();
+        if (left.size() > QUESTION_MOST) return false;
+        for (Facts f : left) if (f.id().equals(m.accused)) return true;
+        return false;
+    }
+
+    static final String[] TWICE_LET_GO = {
+        "The court has let a suspect go twice; the watch has nothing more to bring.",
+        "Two acquittals. The watch won't put it to the council a third time on the same nothing.",
+        "The council has sent it back twice. The watch files it.",
+        "Twice before the court and twice let go. That's the end of it, for now.",
+        "No third try: the court wants more than the watch has, and the watch has looked.",
+        "Acquitted twice. The file goes in the drawer until something new turns up.",
+    };
 
     /** By the crime: paying back and a fine, days in the cells, and for a killing, banishment. */
     static String sentence(ServerLevel level, Villages.Village v, Mystery m, @Nullable VillageFolkEntity f) {
@@ -485,6 +636,7 @@ final class Casework {
     }
 
     static void close(ServerLevel level, Mystery m) {
+        CrimeBoard.settle(level, m);                                    // [crimefix] a bounty nobody earned goes back to its posters
         m.closedAt = level.getDayTime();
         m.cleanAt = level.getDayTime() + (hurry ? 20 : 2000);
         m.cleanGame = level.getGameTime() + (hurry ? 20 : 2000);
@@ -497,6 +649,7 @@ final class Casework {
     /** The scene cleaned up: the tape and the markers down, the traces gone. */
     static void clean(ServerLevel level, Mystery m) {
         boolean mendedByBook = m.brokeAt != null && m.was.containsKey(m.brokeAt.asLong());
+        gather(level, m);                                               // [crimefix] the clues on the ground, before they go
         Scene.clean(level, m);                                          // [crimescene] every cell put back as it was
         for (BlockPos p : m.tape) if (level.getBlockState(p).getBlock() instanceof CrimeTapeBlock) level.removeBlock(p, false);
         for (BlockPos p : m.markers) if (level.getBlockState(p).getBlock() instanceof EvidenceMarkerBlock) level.removeBlock(p, false);
@@ -507,6 +660,71 @@ final class Casework {
         else mend(level, m);                                            // a case from before the book: the window put back all the same
         m.cleanAt = -1;
         Detective.changed();
+    }
+
+    static final String[] GATHERED = {
+        "The watch bagged what was left at the scene before the tape came down: {what}.",
+        "Taken up with the tape and filed on the board: {what}.",
+        "Before the scene went back to the town, the watch collected {what}.",
+        "The watch went over the scene one last time and filed {what}.",
+        "Picked up at the scene as it was cleared: {what}. On the board now.",
+        "Nothing left lying: the watch took {what} when it cleared the scene.",
+    };
+
+    /**
+     * [crimefix] The scene taken up: a clue still lying in the world, unfound, is not lost. On an open case the watch
+     * finds it as the tape comes down and files it on the board; on a closed one it is set aside, found if it is reopened.
+     */
+    static void gather(ServerLevel level, Mystery m) {
+        java.util.Set<Integer> lying = new java.util.TreeSet<>();
+        for (Map.Entry<Long, Integer> e : m.traces.entrySet()) {
+            if (e.getValue() <= 0) continue;
+            if (!(level.getBlockState(BlockPos.of(e.getKey())).getBlock() instanceof ClueBlock)) continue;
+            Mystery.Clue c = m.clue(e.getValue());
+            if (c != null && !c.found) lying.add(c.n);
+        }
+        if (lying.isEmpty()) return;
+        if (!m.status.current()) {
+            m.lost.addAll(lying);
+            Detective.changed();
+            return;
+        }
+        fileAsWatch(level, m, lying, GATHERED);
+    }
+
+    /** These clues found by the watch, bagged and filed, in one note. */
+    static void fileAsWatch(ServerLevel level, Mystery m, java.util.Collection<Integer> which, String[] lines) {
+        List<String> what = new ArrayList<>();
+        String when = Detective.when(level.getDayTime());
+        for (int n : which) {
+            Mystery.Clue c = m.clue(n);
+            if (c == null || c.found) continue;
+            c.found = true;
+            c.foundAt = level.getDayTime();
+            c.foundBy = "the watch";
+            if (!c.evidence.isEmpty()) m.evidence.add(c.evidence + "|" + c.text + "|at the scene|the watch|" + when);
+            what.add(c.text.isEmpty() ? "a trace" : Character.toLowerCase(c.text.charAt(0)) + c.text.substring(1));
+        }
+        if (what.isEmpty()) return;
+        Detective.note(m, null, Lines.fill(Lines.pick(new Random(m.id + level.getGameTime()), lines), "what", String.join("; ", what)), true);
+        Detective.changed();
+    }
+
+    static final String[] REOPENED_FILED = {
+        "The watch's notes from the scene go back on the board: {what}.",
+        "From the file kept when the tape came down: {what}.",
+        "Out of the watch's drawer, with the case: {what}.",
+        "What the watch took up at the scene, filed again: {what}.",
+        "The old scene notes come back with it: {what}.",
+        "Pinned up again from the watch's records: {what}.",
+    };
+
+    /** [crimefix] A cold case reopened: what was taken up with its scene is filed again, found by the watch. */
+    static void reopened(ServerLevel level, Mystery m) {
+        if (m.lost.isEmpty()) return;
+        List<Integer> was = new ArrayList<>(m.lost);
+        m.lost.clear();
+        fileAsWatch(level, m, was, REOPENED_FILED);
     }
 
     /** The rain takes the boot prints (all of them: the tests' old way; the round thins them with Scene.weather). */

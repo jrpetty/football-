@@ -309,15 +309,13 @@ public class TradeWorldGameTests {
             folk.get(3).setStation(folk.get(3).blockPosition(), com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.FISH);
             String name = ShipCalls.sightNow(level, v, "vellmark");
             helper.assertTrue(name != null && ShipCalls.stateForTests(id).startsWith("in 44"), "a ship sighted far out: " + ShipCalls.stateForTests(id));
-            ShipCalls.sailForTests(level, v);
-            helper.assertTrue(ShipCalls.stateForTests(id).contains("drawn") && ShipCalls.hullForTests(level, v) > 100,
-                "its hull is on the water: " + ShipCalls.stateForTests(id) + " " + ShipCalls.hullForTests(level, v));
             int treasury0 = Ledger.coins(id);
             int steps = 0;
-            while (!ShipCalls.stateForTests(id).startsWith("docked") && steps++ < 60) ShipCalls.sailForTests(level, v);
+            // [harbour] Nobody here to see it sail in (it sails in as a ship under sail when somebody is: hb15): alongside.
+            while (!ShipCalls.stateForTests(id).startsWith("docked") && steps++ < 10) ShipCalls.sailForTests(level, v);
             Kit.log("tw02 " + name + " in after " + steps + " steps: " + ShipCalls.stateForTests(id) + "; hull " + ShipCalls.hullForTests(level, v));
-            helper.assertTrue(ShipCalls.stateForTests(id).startsWith("docked 3 drawn"), "alongside the pier: " + ShipCalls.stateForTests(id));
-            helper.assertTrue(steps >= 40, "it came in a block at a time: " + steps);
+            helper.assertTrue(ShipCalls.stateForTests(id).startsWith("docked 3 drawn") && ShipCalls.hullForTests(level, v) > 100,
+                "alongside the pier, its hull on the water: " + ShipCalls.stateForTests(id) + " " + ShipCalls.hullForTests(level, v));
             BlockPos plank = ShipCalls.plankForTests(id);
             helper.assertTrue(plank != null && level.getBlockState(plank).is(Blocks.SPRUCE_STAIRS), "its gangplank down to the pier: " + (plank == null ? "none" : level.getBlockState(plank)));
             // [harbour] Laid off as the towns' own ships are: her mast's head rigged.
@@ -362,7 +360,7 @@ public class TradeWorldGameTests {
             helper.assertTrue(Ledger.coins(id) > coins1 && sold[0] < after[0], "the town's surplus sold to the ship for its coin");
             // Away: called aboard, turned about, out down the lane, gone, the sea put back.
             ShipCalls.castOffForTests(level, v);
-            helper.assertTrue(ShipCalls.stateForTests(id).startsWith("out 3 drawn turned"), "turned about to sail: " + ShipCalls.stateForTests(id));
+            helper.assertTrue(ShipCalls.stateForTests(id).startsWith("out 3 drawn"), "casting off: " + ShipCalls.stateForTests(id));
             helper.assertTrue(!level.getBlockState(plank).is(Blocks.SPRUCE_PLANKS), "the gangplank up");
             helper.assertTrue(captain.isRemoved(), "its people went aboard with it");
             steps = 0;

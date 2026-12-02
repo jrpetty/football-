@@ -42,6 +42,13 @@ public final class DeckWalkClient implements ShipEntity.Walker {
     @Nullable private DeckWalk.Walk walk;
     private float seen = -1, heading;
     private int quiet;
+    private float helmF, helmS;
+    /** [CineDev] the helmsman's keys held by the rig (forward, strafe), or none. */
+    @Nullable private static float[] rigKeys;
+
+    public static void rigKeys(@Nullable float[] keys) {
+        rigKeys = keys;
+    }
     @Nullable private Vec3 told;
 
     @Override
@@ -73,6 +80,22 @@ public final class DeckWalkClient implements ShipEntity.Walker {
         }
         boolean free = mc.screen == null;
         float strafe = free ? p.input.leftImpulse : 0, forward = free ? p.input.forwardImpulse : 0;
+        float[] rig = rigKeys;
+        if (rig != null) {
+            forward = rig[0];
+            strafe = rig[1];
+        }
+        if (s.atHelm(p)) {
+            // At her helm: the keys steer her (as a boat's), not his feet; sneak leaves the wheel.
+            boolean leave = free && p.input.shiftKeyDown;
+            if (leave || forward != helmF || strafe != helmS || ++quiet >= 10) {
+                quiet = 0;
+                helmF = forward;
+                helmS = strafe;
+                PacketDistributor.sendToServer(new com.jrpetty.mcassistant.net.ShipHelmPayload(s.getId(), forward, strafe, leave));
+            }
+            return;
+        }
         double[] goal = ROUTE.peekFirst();
         if (goal != null && ++routeTicks > 200) {
             ROUTE.pollFirst();                                                  // a place it cannot get to: on to the next
@@ -99,7 +122,7 @@ public final class DeckWalkClient implements ShipEntity.Walker {
         boolean jump = free && p.input.jumping, sneak = free && p.input.shiftKeyDown;
         boolean sprint = free && mc.options.keySprint.isDown() && forward > 0 && !sneak;
         double speed = p.getAttributeBaseValue(Attributes.MOVEMENT_SPEED);
-        walk = DeckWalk.step(DeckWalk.hull(s.kind()), walk, strafe, forward, jump, sneak, sprint, p.getYRot(), s.heading(), speed);
+        walk = DeckWalk.step(DeckWalk.hull(s.plan()), walk, strafe, forward, jump, sneak, sprint, p.getYRot(), s.heading(), speed);
         Vec3 at = walk.at();
         if (told == null || told.distanceToSqr(at) > 1.0E-6 || ++quiet >= 20) {
             quiet = 0;

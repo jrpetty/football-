@@ -209,7 +209,9 @@ final class Mischief {
 
     /** The morning's look at a town's folk (Crime.tick): who is tempted today, and what it means to do. Returns the plans made. */
     static int daily(ServerLevel level, Villages.Village v, long day) {
-        if (Villages.headcount(v.id()) < 3) return 0;
+        // [crimefix] The folk's own crime is one setting (folkCrime), and a purse, a house or a window is the detective
+        // game's (Misdeeds: clues, tape, the board): the watch's petty book keeps only what that game doesn't do.
+        if (!com.jrpetty.mcassistant.DetectiveConfig.enabled() || Villages.headcount(v.id()) < 3) return 0;
         double prevent = prevention(v) * Beats.cover(level, v);    // [police] a town whose beats walk its trouble spots tempts fewer
         RandomSource r = level.getRandom();
         for (AssistantEntity a : Villages.folkOf(v.id())) {
@@ -220,15 +222,25 @@ final class Mischief {
             double chance = Math.min(0.35, (t - 10) / 120.0) * prevent;
             if (r.nextDouble() >= chance) continue;
             for (int tries = 0; tries < 3; tries++) {
-                Kind k = choose(level, v, f, m, r);
+                Kind k = choose(level, v, f, m, r, true);
+                if (k == null) break;
                 if (plan(level, v, f, k, m, day, false, m.grudge(), null)) return 1;      // one a day in a town at most
             }
         }
         return 0;
     }
 
-    /** What it means to do, by why. */
+    /** [crimefix] The kinds the detective game commits and works itself (Misdeeds): never planned by the day's temptations. */
+    static final java.util.Set<Kind> DETECTIVES = java.util.EnumSet.of(Kind.PICKPOCKET, Kind.BURGLARY, Kind.VANDALISM);
+
     static Kind choose(ServerLevel level, Villages.Village v, VillageFolkEntity f, Motive m, RandomSource r) {
+        Kind k = choose(level, v, f, m, r, false);
+        return k == null ? Kind.PICKPOCKET : k;
+    }
+
+    /** What it means to do, by why (only what the detective game doesn't do, if pettyOnly; null if nothing is left). */
+    @Nullable
+    static Kind choose(ServerLevel level, Villages.Village v, VillageFolkEntity f, Motive m, RandomSource r, boolean pettyOnly) {
         Map<Kind, Integer> w = new EnumMap<>(Kind.class);
         w.put(Kind.PICKPOCKET, 1);
         boolean poor = m.has("poor") || m.has("in debt") || m.has("short of coin");
@@ -241,6 +253,10 @@ final class Mischief {
             w.merge(Kind.FORGERY, 1, Integer::sum);
         }
         if ((poor || m.has("greedy")) && (t == StationTask.HAUL || t == StationTask.STORE)) w.merge(Kind.SMUGGLING, 1, Integer::sum);
+        if (pettyOnly) {
+            w.keySet().removeAll(DETECTIVES);
+            if (w.isEmpty()) return null;
+        }
         int total = 0;
         for (int n : w.values()) total += n;
         int pick = r.nextInt(Math.max(1, total));

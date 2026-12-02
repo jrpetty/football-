@@ -138,6 +138,13 @@ public final class Detective extends SavedData {
         return new ArrayList<>(of().cases.values());
     }
 
+    /** [crimefix] A town's detective cases reported, done on this day or since (the crime stats count them beside the petty book's). */
+    public static List<Mystery> reportedSince(UUID village, long sinceDay) {
+        List<Mystery> out = new ArrayList<>();
+        for (Mystery m : cases(village)) if (m.reported && m.time / 24000L >= sinceDay) out.add(m);
+        return out;
+    }
+
     /** A player's standing with the game: false accusations, apologies owed, the case it is working. */
     static CompoundTag player(UUID id) {
         Detective d = of();
@@ -161,23 +168,129 @@ public final class Detective extends SavedData {
         }
         m.notes.add(n);
         while (m.notes.size() > 80) m.notes.remove(0);
+        if (author instanceof Player p && m.investigatorPlayer && p.getUUID().equals(m.investigator)) Casework.touch(m);   // [crimefix] its player at work
         changed();
         tell(m, (author == null ? "" : n.name + ": ") + text, author instanceof Player p ? p.getUUID() : null);
         CrimeBoard.refresh(m.village);
         return n;
     }
 
-    /** Followers of the case who are online hear of an update (all but the one who made it). */
+    /**
+     * Followers of the case who are online hear of an update (all but the one who made it). [crimefix] Not every note as
+     * it is written: a follower hears at most once a minute, the first at once and the rest as a digest (the latest, and
+     * how many more are on the board).
+     */
     static void tell(Mystery m, String what, @Nullable UUID not) {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) return;
+        long game = server.overworld().getGameTime();
         for (UUID u : m.followers) {
             if (u.equals(not)) continue;
             ServerPlayer p = server.getPlayerList().getPlayer(u);
             if (p == null) continue;
-            p.sendSystemMessage(Component.literal("[Case " + m.id + ": " + m.title() + "] ").withStyle(ChatFormatting.GOLD)
-                .append(Component.literal(what).withStyle(ChatFormatting.GRAY)));
+            Digest d = DIGESTS.computeIfAbsent(u, k -> new Digest());
+            d.add(m, what);
+            if (d.last < 0 || game < d.last || game - d.last >= DIGEST_GAP) d.send(p, game);
         }
+    }
+
+    /** [crimefix] A follower's updates waiting to be told: by case, the latest line and how many came in. */
+    static final class Digest {
+        long last = -1;
+        final Map<Integer, String[]> latest = new LinkedHashMap<>();
+        final Map<Integer, Integer> count = new LinkedHashMap<>();
+
+        void add(Mystery m, String what) {
+            latest.put(m.id, new String[]{ m.title(), what });
+            count.merge(m.id, 1, Integer::sum);
+        }
+
+        void send(ServerPlayer p, long game) {
+            last = game;
+            if (latest.isEmpty()) return;
+            if (latest.size() == 1) {
+                Map.Entry<Integer, String[]> e = latest.entrySet().iterator().next();
+                int more = count.getOrDefault(e.getKey(), 1) - 1;
+                p.sendSystemMessage(Component.literal("[Case " + e.getKey() + ": " + e.getValue()[0] + "] ").withStyle(ChatFormatting.GOLD)
+                    .append(Component.literal(e.getValue()[1] + (more > 0 ? " (and " + more + (more == 1 ? " more note" : " more notes") + " on the board)" : ""))
+                        .withStyle(ChatFormatting.GRAY)));
+            } else {
+                List<String> titles = new ArrayList<>();
+                int n = 0;
+                for (Map.Entry<Integer, String[]> e : latest.entrySet()) { titles.add(e.getValue()[0]); n += count.getOrDefault(e.getKey(), 1); }
+                p.sendSystemMessage(Component.literal("[Crime board] ").withStyle(ChatFormatting.GOLD)
+                    .append(Component.literal(n + " updates on " + latest.size() + " cases: " + String.join("; ", titles) + ".").withStyle(ChatFormatting.GRAY)));
+            }
+            latest.clear();
+            count.clear();
+        }
+    }
+
+    static final Map<UUID, Digest> DIGESTS = new java.util.concurrent.ConcurrentHashMap<>();
+    static final long DIGEST_GAP = 1200;
+
+    /** The digests due, sent (from the round). */
+    static void digests(MinecraftServer server) {
+        long game = server.overworld().getGameTime();
+        for (Map.Entry<UUID, Digest> e : DIGESTS.entrySet()) {
+            Digest d = e.getValue();
+            if (d.latest.isEmpty()) continue;
+            if (d.last >= 0 && game >= d.last && game - d.last < DIGEST_GAP) continue;
+            ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+            if (p == null) { DIGESTS.remove(e.getKey()); continue; }
+            d.send(p, game);
+        }
+    }
+
+    // ------------------------------------------------------------------ [crimefix] word and coins kept for a player till it is online
+
+    /** A word for a player: told now if it is online, else when it next logs in. */
+    static void mail(UUID who, String text) {
+        CompoundTag pl = player(who);
+        ListTag l = pl.getList("mail", Tag.TAG_STRING);
+        l.add(net.minecraft.nbt.StringTag.valueOf(text));
+        while (l.size() > 12) l.remove(0);
+        pl.put("mail", l);
+        changed();
+        deliverIfOnline(who);
+    }
+
+    /** Coins owed a player (a bounty earned, a bounty paid back): handed over now if it is online, else when it next logs in. */
+    static void owe(UUID who, int coins, String text) {
+        if (coins <= 0) return;
+        CompoundTag pl = player(who);
+        pl.putInt("owed", pl.getInt("owed") + coins);
+        ListTag l = pl.getList("mail", Tag.TAG_STRING);
+        l.add(net.minecraft.nbt.StringTag.valueOf(text));
+        while (l.size() > 12) l.remove(0);
+        pl.put("mail", l);
+        changed();
+        deliverIfOnline(who);
+    }
+
+    private static void deliverIfOnline(UUID who) {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        ServerPlayer p = server == null ? null : server.getPlayerList().getPlayer(who);
+        if (p != null) deliver(p);
+    }
+
+    /** What is kept for this player, given it. */
+    static void deliver(ServerPlayer p) {
+        CompoundTag pl = player(p.getUUID());
+        int owed = pl.getInt("owed");
+        if (owed > 0) {
+            CrimeBoard.giveCoins(p, owed);
+            pl.remove("owed");
+        }
+        ListTag l = pl.getList("mail", Tag.TAG_STRING);
+        for (int i = 0; i < l.size(); i++) p.sendSystemMessage(Component.literal(l.getString(i)).withStyle(ChatFormatting.GOLD));
+        pl.remove("mail");
+        if (owed > 0 || !l.isEmpty()) changed();
+    }
+
+    @SubscribeEvent
+    public static void onLogin(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p) com.jrpetty.mcassistant.Guard.run("the detective's post", () -> deliver(p));
     }
 
     static long now() {
@@ -284,7 +397,12 @@ public final class Detective extends SavedData {
     /** The talk menu's Case phrases (FolkTalk.answer). Null for anything else. */
     @Nullable
     public static String heard(VillageFolkEntity f, ServerPlayer p, String text) {
-        return Questioning.heard(f, p, text);
+        String said = Questioning.heard(f, p, text);
+        if (said != null) {                                                  // [crimefix] a question is work on the player's own case
+            Mystery m = Questioning.caseFor(f, p);
+            if (m != null && m.investigatorPlayer && p.getUUID().equals(m.investigator)) Casework.touch(m);
+        }
+        return said;
     }
 
     /** The crier's lines (Crime.crierLines). */
@@ -402,7 +520,12 @@ public final class Detective extends SavedData {
                     if (m.where.distSqr(at) > 48 * 48 || m.was.isEmpty() && m.tape.isEmpty() && m.traces.isEmpty()) continue;
                     Villages.Village v = Villages.get(m.village);
                     if (v != null && !v.dim().equals(level.dimension())) continue;
-                    if (m.status.current()) { m.status = Mystery.Status.COLD; m.closedAt = level.getDayTime(); note(m, null, "Closed for the camera.", true); }
+                    if (m.status.current()) {
+                        m.status = Mystery.Status.COLD;
+                        m.closedAt = level.getDayTime();
+                        note(m, null, "Closed for the camera.", true);
+                        CrimeBoard.settle(level, m);                         // [crimefix] its bounty back to its posters
+                    }
                     Casework.clean(level, m);
                     BodyEntity b = Casework.body(level, m);
                     if (b != null) Bodies.bury(b, "taken away");
@@ -489,19 +612,26 @@ public final class Detective extends SavedData {
                 Casework.round(l);
             }
             prune(level);
+            digests(server);                                                // [crimefix] the followers' digests due
+            CrimeBoard.flush(server);                                       // [crimefix] the boards open, sent fresh once a second at most
         });
     }
 
-    /** Closed cases past keeping. */
+    /** [crimefix] The game time closed cases were last pruned (the round is every 20 ticks; a minute between prunings). */
+    static long lastPrune = Long.MIN_VALUE;
+
+    /** Closed cases past keeping: the archive keeps the last {@link #KEEP_MOST} a town, none older than {@link #KEEP_DAYS} days. */
     static void prune(ServerLevel level) {
-        if (level.getGameTime() % 1200 != 0) return;
+        long game = level.getGameTime();
+        if (lastPrune != Long.MIN_VALUE && game >= lastPrune && game - lastPrune < 1200) return;
+        lastPrune = game;
         long day = level.getDayTime() / 24000L;
         Detective d = of();
         Map<UUID, Integer> kept = new java.util.HashMap<>();
         List<Mystery> sorted = new ArrayList<>(d.cases.values());
         sorted.sort((a, b) -> Integer.compare(b.id, a.id));
         for (Mystery m : sorted) {
-            if (m.status.current()) continue;
+            if (m.status.current() || m.cleanAt > 0) continue;              // [crimefix] never one whose scene is still to be cleaned up
             int n = kept.merge(m.village, 1, Integer::sum);
             if (n > KEEP_MOST || m.closedAt > 0 && day - m.closedAt / 24000L > KEEP_DAYS) {
                 d.cases.remove(m.id);
@@ -522,6 +652,9 @@ public final class Detective extends SavedData {
         Breadcrumbs.SEED_FOR_TESTS = null;
         Breadcrumbs.ONLY_FOR_TESTS = null;
         Accusations.SEARCHES.clear();
+        DIGESTS.clear();
+        Casework.PINGED.clear();
+        lastPrune = Long.MIN_VALUE;
     }
 
     // ------------------------------------------------------------------ for the tests
@@ -655,4 +788,66 @@ public final class Detective extends SavedData {
 
     /** What a clue suggests, in words. */
     public static String suggestsForTests(Mystery.Clue c) { return Breadcrumbs.suggests(c); }
+
+    // ------------------------------------------------------------------ [crimefix] for the tests
+
+    /** The watch's questioning, once, as its round does when every clue is found (the guilty slips, an innocent's alibi holds). */
+    public static void questionForTests(ServerLevel level, Mystery m) { Casework.question(level, m, null, level.getGameTime()); }
+
+    /** Would the court convict the one named on what the case has now? */
+    public static boolean convictsForTests(Mystery m) { return Casework.convicts(m); }
+
+    /** The court sits on the case now (as if presented). */
+    public static void courtForTests(ServerLevel level, Mystery m) {
+        Villages.Village v = Villages.get(m.village);
+        if (v != null) Casework.court(level, v, m, true);
+    }
+
+    /** The case named and arrested as the round would (the watch's or a player's naming): status ARREST. */
+    public static void arrestForTests(ServerLevel level, Mystery m, UUID who, String name) {
+        Casework.name(level, m, who, name, null);
+        Casework.arrested(level, m, null);
+    }
+
+    /** The prune now (the round's own runs at most once a minute of game time, and has just run). */
+    public static void pruneForTests(ServerLevel level) {
+        lastPrune = Long.MIN_VALUE;
+        prune(level);
+    }
+
+    /** Closed cases put straight on a town's archive, closed this many days ago (to test the archive's bounds). */
+    public static void archiveForTests(UUID village, int n, long closedDay) {
+        for (int i = 0; i < n; i++) {
+            Mystery m = new Mystery(nextId(), village, Mystery.Kind.PICKPOCKET, closedDay * 24000L, net.minecraft.core.BlockPos.ZERO, "the test",
+                null, "nobody");
+            m.status = Mystery.Status.SOLVED;
+            m.reported = true;
+            m.closedAt = closedDay * 24000L + 100;
+            add(m);
+        }
+    }
+
+    /** The coins and words kept for a player till it is next online. */
+    public static int owedForTests(UUID player) { return player(player).getInt("owed"); }
+
+    public static int mailForTests(UUID player) { return player(player).getList("mail", Tag.TAG_STRING).size(); }
+
+    /** The updates waiting in a follower's digest. */
+    public static int digestForTests(UUID player) {
+        Digest d = DIGESTS.get(player);
+        int n = 0;
+        if (d != null) for (int c : d.count.values()) n += c;
+        return n;
+    }
+
+    /** A player investigator's last work set back this far (in game time and day time), to test the hand-back. */
+    public static void idleForTests(Mystery m, long ticks) {
+        if (m.activeGame == Long.MIN_VALUE) Casework.touch(m);
+        m.activeGame -= ticks;
+        m.activeDay -= ticks;
+    }
+
+    /** When a sworn player was last told of a new case (null: never). */
+    @Nullable
+    public static Long pingedForTests(UUID player) { return Casework.PINGED.get(player); }
 }

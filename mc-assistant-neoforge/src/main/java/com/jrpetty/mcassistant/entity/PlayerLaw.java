@@ -664,10 +664,52 @@ public final class PlayerLaw {
             return "The " + c.title().toLowerCase(java.util.Locale.ROOT) + "? It's on the books. " + (w.thinks != null ? "Tell me who — say \"I saw "
                 + w.thinksName + " do it\" — and it goes in the case." : "What did you see?");
         }
+        String seen = statement(level, v, f, p);                             // [crimefix] a detective case the player saw
+        if (seen != null) return seen;
         List<String> wanted = wantedNames(village);
         if (!wanted.isEmpty()) return "Nothing of yours on the books. We're after " + wanted.get(0) + " — if you see them, tell me where. "
             + "Else, tell me what you saw: \"I saw Fen take the bread\".";
         return "Nothing on the books that you saw. Tell me who and what — \"I saw Fen take the bread\" — and I'll look into it.";
+    }
+
+    /**
+     * [crimefix] "I want to report a crime" about a detective case the player saw (an assault, a murder, a theft): it goes
+     * on the books if it isn't, and the player's statement (what it saw, as it saw it) is taken down on the case. Null if
+     * the player saw none still open.
+     */
+    @Nullable
+    static String statement(ServerLevel level, Villages.Village v, VillageFolkEntity g, ServerPlayer p) {
+        Mystery seen = null;
+        Mystery.Sighting mine = null;
+        for (Mystery m : Detective.current(v.id())) {
+            Mystery.Sighting s = m.sighting(p.getUUID());
+            if (s == null || !s.player) continue;
+            if (seen == null || m.time > seen.time) { seen = m; mine = s; }
+        }
+        if (seen == null) return null;
+        Mystery m = seen;
+        boolean fresh = !m.reported;
+        if (fresh) Casework.report(level, v, m, p.getName().getString());
+        mine.told = true;
+        boolean taken = false;
+        for (Mystery.Clue c : m.clues) {
+            if (!p.getUUID().equals(c.holder) || c.found) continue;
+            Breadcrumbs.found(level, m, c, p);
+            taken = true;
+        }
+        String account = mine.recall.describe(new java.util.Random(p.getUUID().hashCode() ^ m.id));
+        boolean already = m.notes.stream().anyMatch(n -> n.text.startsWith("Statement from " + p.getName().getString() + ":"));
+        if (!already) {
+            Detective.note(m, g, "Statement from " + p.getName().getString() + ": \"" + account + "\"", true);
+            taken = true;
+        }
+        Detective.changed();
+        String what = Casework.cap(m.what());
+        if (fresh) return "You saw it? " + what + ", at " + m.place + ". Right: it's on the books now, case " + m.id + ", and your statement with it. "
+            + "The board at the watch house has the rest.";
+        if (taken) return "Case " + m.id + ": " + what + ", at " + m.place
+            + ". We have it. Your statement's written down now, as you gave it.";
+        return "Case " + m.id + ". Your statement's already on it. If you remember anything else, tell me.";
     }
 
     // ------------------------------------------------------------------ special constables
@@ -717,6 +759,8 @@ public final class PlayerLaw {
         if (v == null) return "Sworn in? Here?";
         if (f.stationTask() != AssistantEntity.StationTask.GUARD) return "Only the watch can swear you in. Ask a guard, or the constable at the watch house.";
         if (sworn(village, p.getUUID())) return "You're sworn already, constable. Badge on, and walk the beat with us when you will.";
+        String struck = struckOff(level, village, p, f.getRandom());               // [crimefix] too many false accusations: not yet
+        if (struck != null) return struck;
         boolean citizen = Citizens.is(village, p.getUUID());
         Standing.Title title = Standing.of(village, p.getUUID(), level.getGameTime()).title();
         if (!citizen && !title.atLeast(Standing.Title.FRIEND)) {
@@ -739,6 +783,7 @@ public final class PlayerLaw {
         bind(badge, village, p.getName().getString());
         if (!own && !p.getInventory().add(badge)) p.drop(badge, false);
         Police.town(village).remove("badgeFor");
+        cleanSlate(village, p);
         Witness.dealt(f, p, Witness.Kind.SERVED_WATCH, "");                   // [featfolk] sworn before it, and seen sworn
         Witness.seen(level, p, Witness.Kind.SERVED_WATCH, "", f, 2);
         CompoundTag c = constable(village, p.getUUID());
@@ -770,11 +815,84 @@ public final class PlayerLaw {
             badge = carriedBadge(p);
         }
         if (!badge.isEmpty()) bind(badge, v.id(), p.getName().getString());
+        cleanSlate(v.id(), p);                                                 // the operators' word overrides the complaints
         CompoundTag c = constable(v.id(), p.getUUID());
         c.putString("name", p.getName().getString());
         c.putLong("sworn", Math.max(1, level.getDayTime() / 24000L));
         Police.changed();
         return p.getName().getString() + " is sworn in as a special constable of " + Villages.name(v.id()) + ".";
+    }
+
+    /** How long the watch won't swear a player in again after it reached the false-accusation limit, in days. */
+    static final int STRUCK_DAYS = 7;
+
+    /**
+     * [crimefix] A player at the false-accusation limit: the watch's dry no, with the days left, till {@link #STRUCK_DAYS}
+     * have passed since the last complaint. Null if it may be sworn.
+     */
+    @Nullable
+    static String struckOff(ServerLevel level, UUID village, ServerPlayer p, net.minecraft.util.RandomSource r) {
+        CompoundTag pl = Detective.player(p.getUUID());
+        int strikes = pl.getInt("strikes:" + village);
+        if (strikes < com.jrpetty.mcassistant.DetectiveConfig.strikes()) return null;
+        long day = level.getDayTime() / 24000L;
+        long left = pl.getLong("strikeDay:" + village) + STRUCK_DAYS - day;
+        if (left <= 0) return null;
+        String days = left == 1 ? "a day" : left + " days";
+        return FolkTalk.pick(r, "Not yet. The complaints about you are still on the desk. Come back in " + days + ".",
+            "The watch has had its fill of your accusations for now. Give it " + days + ", then ask again.",
+            "You were struck off. That doesn't wear off overnight. " + Mischief.capital(days) + ", then we'll talk.",
+            "Folk you called guilty weren't. Let the town forget it for " + days + ".",
+            "No badge for you just now. " + Mischief.capital(days) + ", and keep your accusations to yourself meanwhile.",
+            "The captain says not yet. " + Mischief.capital(days) + " more.");
+    }
+
+    /** Sworn (again): the old complaints set aside. */
+    static void cleanSlate(UUID village, ServerPlayer p) {
+        CompoundTag pl = Detective.player(p.getUUID());
+        if (pl.getInt("strikes:" + village) == 0) return;
+        pl.putInt("strikes:" + village, 0);
+        Detective.changed();
+    }
+
+    /** [crimefix] Struck off: no longer sworn, off the beat, and every badge of the town it carries taken back. */
+    static void revoke(ServerLevel level, UUID village, ServerPlayer p) {
+        CompoundTag c = constable(village, p.getUUID());
+        c.putLong("sworn", 0);
+        c.putBoolean("patrol", false);
+        c.putLong("revoked", level.getDayTime() / 24000L);
+        takeBadges(level, village, p);
+        Police.log(village, level.getDayTime(), "constable", p.getName().getString() + " was struck off as a special constable after too many false accusations", null, 0);
+        Police.changed();
+    }
+
+    /** Every badge sworn to the town in the player's pack (hands, armour, all of it), taken back to the stores unsworn. How many. */
+    static int takeBadges(ServerLevel level, UUID village, ServerPlayer p) {
+        int n = 0;
+        Villages.Village v = Villages.get(village);
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+            ItemStack s = p.getInventory().getItem(i);
+            if (!s.is(PoliceItems.CONSTABLE_BADGE.get()) || !village.equals(badgeTown(s))) continue;
+            ItemStack back = s.copy();
+            p.getInventory().setItem(i, ItemStack.EMPTY);
+            unbind(back);
+            if (v != null) Crafts.store(level, v, back);
+            n += back.getCount();
+        }
+        if (n > 0) p.getInventory().setChanged();
+        return n;
+    }
+
+    /** A badge sworn to nobody again. */
+    static void unbind(ItemStack badge) {
+        CustomData d = badge.get(DataComponents.CUSTOM_DATA);
+        if (d == null) return;
+        CompoundTag t = d.copyTag();
+        t.remove("mca_badge_town");
+        t.remove("mca_badge_townName");
+        t.remove("mca_badge_holder");
+        if (t.isEmpty()) badge.remove(DataComponents.CUSTOM_DATA);
+        else badge.set(DataComponents.CUSTOM_DATA, CustomData.of(t));
     }
 
     private static ItemStack carriedBadge(Player p) {
@@ -855,7 +973,8 @@ public final class PlayerLaw {
             VillageFolkEntity g = t.other == null ? null : Civics.find(level, t.other);
             if (g != null) {
                 Incidents.endTask(g);
-                FolkTalk.speak(g, "Well held, constable!");
+                FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Well held, constable!", "Got them? Good. Hold on to them.", "That's the one. Nicely done.",
+                    "Thank you, constable. My legs were going.", "Hold them there. I'm coming.", "Good catch. Bring them in."));
             }
         } else if (isWanted(town, f.getUUID())) {
             caseId = bountyCase(town, f.getUUID());
@@ -887,6 +1006,7 @@ public final class PlayerLaw {
         }
         if (why == null) {                                                  // [detective] accused on a detective case
             Object[] d = Detective.badgeCharge(level, p, f);
+            if (d != null && (Integer) d[0] < 0) return (String) d[1];      // [crimefix] an innocent is never taken in on a badge
             if (d != null) { caseId = (Integer) d[0]; why = (String) d[1]; }
         }
         if (why == null) {
@@ -894,7 +1014,8 @@ public final class PlayerLaw {
             c.putInt("refused", c.getInt("refused") + 1);
             Police.changed();
             f.persona().feelFor(p.getUUID(), p.getName().getString(), -2);
-            FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "What for? You've nothing on me!", "On what charge, constable?"));
+            FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "What for? You've nothing on me!", "On what charge, constable?", "That's a badge, not a reason.",
+                "I've done nothing. Ask anyone.", "You'll want a charge before you want me.", "No. Not without a reason."));
             return "On what charge? The watch holds a folk who is running from it, wanted, accused, or one you saw do the deed — not on a badge alone.";
         }
         Crime.Case c = Crime.get(caseId);
@@ -914,7 +1035,8 @@ public final class PlayerLaw {
             }
         }
         Incidents.putTask(f, led);
-        FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "All right, constable. I'll come quietly.", "...Fair enough. Lead on."));
+        FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "All right, constable. I'll come quietly.", "...Fair enough. Lead on.", "I'm coming. No need for that.",
+            "You'll be sorry when it comes out. But fine.", "Lead on, then.", "I'd like it noted I'm walking of my own accord."));
         return "You've arrested " + f.displayNameCap() + " (" + why + "). Bring them to any guard of the watch.";
     }
 
@@ -936,8 +1058,12 @@ public final class PlayerLaw {
         if (f.isLeashed()) f.dropLeash(true, false);
         if (t.stage == 1 && !p.getInventory().add(new ItemStack(Items.LEAD))) p.drop(new ItemStack(Items.LEAD), false);
         Incidents.endTask(f);
-        FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Good work, constable. I'll take it from here.", "Well done. In you come, " + f.displayNameCap() + "."));
-        WatchHouse.arrest(level, v, g, f, t.caseId, t.why, -1);
+        FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Good work, constable. I'll take it from here.", "Well done. In you come, " + f.displayNameCap() + ".",
+            "I'll have them. Thank you, constable.", "Right. The cells, " + f.displayNameCap() + ".", "Handed over. It's in the book.",
+            "Thank you. I'll see them in."));
+        // [crimefix] Never held with no end: a petty case waits for the council (which frees or sentences it); anything else
+        // (a detective case, a bounty with no case) is held two days at most, the court hearing it before then.
+        WatchHouse.arrest(level, v, g, f, t.caseId, t.why, t.caseId > 0 && Crime.get(t.caseId) != null ? -1 : level.getDayTime() + 24000L * 2);
         caught(v.id(), f.getUUID());
         CompoundTag c = constable(v.id(), p.getUUID());
         c.putInt("arrests", c.getInt("arrests") + 1);
@@ -1313,5 +1439,53 @@ public final class PlayerLaw {
     /** A special constable's record: its arrests, its cases closed, its wages paid. */
     public static CompoundTag constableRecordForTests(UUID village, UUID player) {
         return constable(village, player).copy();
+    }
+
+    // ---- [crimefix] for the tests
+
+    /** The plan a folk has in mind (Misdeeds): its kind and its victim, "KIND victim-uuid", or "". */
+    public static String planForTests(UUID folk) {
+        Misdeeds.Plan p = Misdeeds.PLANS.get(folk);
+        return p == null ? "" : p.kind.name() + " " + p.victim;
+    }
+
+    /**
+     * A case's thing (a marked stick) put in the culprit's hand with no flight home on the books, as after a restart, the
+     * case's chest given as {@code chest}; then put away as the folk's hold would. Where it went (a container's spot), or null.
+     */
+    @Nullable
+    public static BlockPos stashForTests(ServerLevel level, VillageFolkEntity f, Mystery m, BlockPos chest) {
+        m.lootAt = chest;
+        ItemStack club = new ItemStack(Items.STICK);
+        Misdeeds.mark(club, m.id, "Cudgel");
+        Misdeeds.FLEEING.remove(f.getUUID());
+        f.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, club);
+        Misdeeds.stashLeftover(level, f);
+        if (Misdeeds.caseOf(f.getMainHandItem()) > 0) return null;
+        for (BlockPos around : f.getHome() == null ? List.of(chest) : List.of(chest, f.getHome())) {
+            for (BlockPos q : BlockPos.betweenClosed(around.offset(-7, -3, -7), around.offset(7, 4, 7))) {
+                if (!(level.getBlockEntity(q) instanceof net.minecraft.world.Container c)) continue;
+                for (int i = 0; i < c.getContainerSize(); i++) if (Misdeeds.caseOf(c.getItem(i)) == m.id) return q.immutable();
+            }
+        }
+        return null;
+    }
+
+    /** A custody made as an old save could have it: no case, no end (for the safety net's test). */
+    public static void foreverForTests(VillageFolkEntity f) {
+        CompoundTag t = WatchHouse.custodyOf(f.getUUID());
+        if (t != null) { t.putInt("case", 0); t.putLong("until", -1); t.remove("jcase"); }
+    }
+
+    /** Sworn in now as the operators' staging command swears one (the badge carried bound to the town). */
+    public static String swearNowForTests(ServerLevel level, UUID village, ServerPlayer p) {
+        Villages.Village v = Villages.get(village);
+        return v == null ? "" : swearNow(level, v, p);
+    }
+
+    /** A sighting of the case by this player, for a test (as if it had stood and watched). */
+    public static boolean sawForTests(Mystery m, UUID player) {
+        Mystery.Sighting s = m.sighting(player);
+        return s != null && s.player;
     }
 }

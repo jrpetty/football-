@@ -786,7 +786,7 @@ public class HarbourGameTests {
 
     // ============================================================ hb12: a passage sailed with a player aboard
 
-    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "hb12_passage")
+    @GameTest(template = EMPTY, timeoutTicks = 12000, batch = "hb12_passage")
     public static void hb12_passage(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         int x = 15692000, z2 = Z + 240;
@@ -927,6 +927,192 @@ public class HarbourGameTests {
             Kit.log("hb14 shift: " + java.util.Arrays.toString(st) + "; last " + com.jrpetty.mcassistant.entity.Shifts.lastForTests(you));
             helper.assertTrue(st != null && st[0] >= jobs && st[1] > 0, "the jobs counted and paid: " + java.util.Arrays.toString(st));
             com.jrpetty.mcassistant.entity.Shifts.endForTests(level, you);
+            done();
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ hb15: smooth way under sail (a boat's physics)
+
+    @GameTest(template = EMPTY, timeoutTicks = 1400, batch = "hb15_smooth")
+    public static void hb15_smooth(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15686000;
+        fresh(helper, DAY + 2000);
+        UUID id = harbourTown(helper, x, 12, Port.Tier.PORT);
+        Ships.Ship[] ship = new Ships.Ship[1];
+        ServerPlayer[] you = new ServerPlayer[1];
+        List<double[]> track = new ArrayList<>();
+        helper.runAtTickTime(10, () -> {
+            HarbourConfig.movementForTests(true);
+            Ships.Ship s = Ships.mooredForTests(level, id, ShipClass.MERCHANTMAN, 0);
+            helper.assertTrue(s != null, "a merchantman");
+            ship[0] = s;
+            BlockPos foot = Ships.place(s, s.plan().stands.get("deck")[0], s.plan().stands.get("deck")[1], s.plan().stands.get("deck")[2]);
+            you[0] = BlinkGameTests.watcher(helper, level, foot.getX() + 0.5, foot.getY(), foot.getZ() + 0.5);
+            s.dest = id;
+            s.cruise = true;
+            s.departAt = level.getGameTime();
+            s.castStep = 1;
+            s.state = Ships.State.CASTING_OFF;
+            for (int i = 0; i < 40 && s.state == Ships.State.CASTING_OFF; i++) Ships.tickForTests(level);
+            helper.assertTrue(s.state == Ships.State.OUTBOUND, "under way: " + s.state);
+        });
+        helper.onEachTick(() -> {
+            if (ship[0] == null || ship[0].entity == null || !(level.getEntity(ship[0].entity) instanceof ShipEntity e)) return;
+            track.add(new double[]{ e.getX(), e.getZ(), e.heading(), you[0].getX(), you[0].getZ() });
+        });
+        helper.runAtTickTime(1300, () -> {
+            helper.assertTrue(track.size() > 1000, "tracked her under way: " + track.size());
+            double most = 0, jerk = 0, sum = 0, sum2 = 0, turn = 0, rider = 0;
+            int n = 0;
+            for (int i = 2; i < track.size(); i++) {
+                double[] a = track.get(i - 2), b = track.get(i - 1), c = track.get(i);
+                double d1 = Math.hypot(b[0] - a[0], b[1] - a[1]), d2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+                most = Math.max(most, d2);
+                jerk = Math.max(jerk, Math.abs(d2 - d1));
+                turn = Math.max(turn, Math.abs(net.minecraft.util.Mth.wrapDegrees((float) (c[2] - b[2]))));
+                rider = Math.max(rider, Math.hypot(c[3] - b[3], c[4] - b[4]));
+                sum += d2;
+                sum2 += d2 * d2;
+                n++;
+            }
+            double mean = sum / n, var = sum2 / n - mean * mean;
+            Kit.log("hb15 under way " + n + " ticks: largest step " + most + ", mean " + mean + ", variance " + var + ", largest change of step " + jerk
+                + ", largest turn " + turn + " deg, the rider's largest step " + rider);
+            helper.assertTrue(most <= ShipClass.MERCHANTMAN.speed * 1.3 + 0.02, "no step bigger than her speed allows: " + most);
+            helper.assertTrue(jerk < 0.03, "her way changes smoothly, no faster than a boat gathers way (no block-to-block stepping): " + jerk);
+            helper.assertTrue(turn <= 1.25, "she turns no faster than her rudder allows: " + turn);
+            helper.assertTrue(rider < 0.6, "the rider carried smoothly with her: " + rider);
+            Blink.unwatchForTests(you[0]);
+            if (level.getEntity(ship[0].entity) instanceof ShipEntity e) e.discard();
+            done();
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ hb16: the helm steered with a boat's keys
+
+    @GameTest(template = EMPTY, timeoutTicks = 800, batch = "hb16_helm")
+    public static void hb16_helm(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15688000;
+        fresh(helper, DAY + 2000);
+        UUID id = harbourTown(helper, x, 12, Port.Tier.QUAY);
+        ShipEntity[] ship = new ShipEntity[1];
+        ServerPlayer[] you = new ServerPlayer[1];
+        double[] at = new double[4];
+        helper.runAtTickTime(10, () -> {
+            HarbourConfig.movementForTests(true);
+            Ships.Ship s = Ships.mooredForTests(level, id, ShipClass.BRIG, 0);
+            helper.assertTrue(s != null, "a brig");
+            BlockPos foot = Ships.place(s, s.plan().stands.get("deck")[0], s.plan().stands.get("deck")[1], s.plan().stands.get("deck")[2]);
+            you[0] = BlinkGameTests.watcher(helper, level, foot.getX() + 0.5, foot.getY(), foot.getZ() + 0.5);
+            s.owner = you[0].getUUID();
+            s.ownerName = you[0].getName().getString();
+            ShipEntity e = Ships.takeUpForTests(level, s);
+            helper.assertTrue(e != null && you[0].getVehicle() == e, "aboard her under sail");
+            // Out in the open water off her berth, her head to the sea (warped out), before the helm is taken.
+            net.minecraft.core.Direction out = s.bow.getOpposite();
+            BlockPos off = s.origin.relative(out, 45);
+            e.clearOrders();
+            e.moveTo(off.getX() + 0.5, e.getY(), off.getZ() + 0.5, 0, 0);
+            e.setHeading(ShipEntity.degrees(out));
+            e.takeHelm(you[0]);
+            helper.assertTrue(you[0].getUUID().equals(e.helmsman()), "the helm is his");
+            ship[0] = e;
+            at[0] = e.getX();
+            at[1] = e.getZ();
+            at[2] = e.heading();
+            e.helmKeys(you[0], 1F, 0F);                                           // forward: canvas set, way on
+        });
+        helper.runAtTickTime(130, () -> {
+            ShipEntity e = ship[0];
+            double moved = Math.hypot(e.getX() - at[0], e.getZ() - at[1]);
+            Kit.log("hb16 ahead: moved " + moved + ", canvas " + e.sail() + ", speed " + e.speedNow());
+            helper.assertTrue(moved > 8 && e.sail() > 0.5F, "forward on the keys set her canvas and gave her way: " + moved);
+            at[3] = e.heading();
+            e.helmKeys(you[0], 1F, 1F);                                           // and left: the rudder over
+        });
+        float[] swung = new float[2];                                             // her heading's turn summed tick by tick (she may come right round)
+        helper.onEachTick(() -> {
+            ShipEntity e = ship[0];
+            if (e == null || helper.getTick() <= 131 || helper.getTick() > 330) return;
+            swung[0] += net.minecraft.util.Mth.wrapDegrees(e.heading() - swung[1]);
+            swung[1] = e.heading();
+        });
+        helper.runAtTickTime(131, () -> swung[1] = ship[0].heading());
+        helper.runAtTickTime(330, () -> {
+            ShipEntity e = ship[0];
+            float turned = swung[0];
+            Kit.log("hb16 helm over: turned " + turned + " degrees");
+            helper.assertTrue(Math.abs(turned) > 30, "left on the keys brought her round: " + turned);
+            e.helmKeys(you[0], -1F, 0F);                                          // back: canvas in, way off
+        });
+        helper.runAtTickTime(600, () -> {
+            ShipEntity e = ship[0];
+            Kit.log("hb16 back: canvas " + e.sail() + ", speed " + e.speedNow());
+            helper.assertTrue(e.sail() < 0.2F && e.speedNow() < 0.08F, "back on the keys took her canvas in and her way off: " + e.speedNow());
+            Blink.unwatchForTests(you[0]);
+            e.discard();
+            done();
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ hb17: what her people put aboard sails with her
+
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "hb17_fitted")
+    public static void hb17_fitted(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15689000;
+        fresh(helper, DAY + 2000);
+        UUID id = harbourTown(helper, x, 12, Port.Tier.QUAY);
+        helper.runAtTickTime(10, () -> {
+            HarbourConfig.movementForTests(true);
+            Ships.Ship s = Ships.mooredForTests(level, id, ShipClass.BRIG, 0);
+            helper.assertTrue(s != null, "a brig");
+            ShipDesign.Plan p = s.plan();
+            int[] d = p.stands.get("deck");
+            // At her berth: a chest with goods and a torch set on her deck by hand.
+            BlockPos chestAt = Ships.place(s, d[0] + 1, d[1] + 1, d[2]), torchAt = Ships.place(s, d[0] - 1, d[1] + 1, d[2]);
+            level.setBlock(chestAt, Blocks.CHEST.defaultBlockState(), 3);
+            ((Container) level.getBlockEntity(chestAt)).setItem(0, new ItemStack(Items.DIAMOND, 7));
+            level.setBlock(torchAt, Blocks.TORCH.defaultBlockState(), 3);
+            ShipEntity e = Ships.takeUpForTests(level, s);
+            helper.assertTrue(e != null, "under sail");
+            long ck = ShipDesign.pack(d[0] + 1, d[1] + 1, d[2]), tk = ShipDesign.pack(d[0] - 1, d[1] + 1, d[2]);
+            helper.assertTrue(e.plan().byKey().get(ck) != null && e.plan().byKey().get(ck).state().is(Blocks.CHEST), "the chest sails with her");
+            helper.assertTrue(e.plan().byKey().get(tk) != null && e.plan().byKey().get(tk).state().is(Blocks.TORCH), "the torch sails with her");
+            helper.assertTrue(level.getBlockState(chestAt).isAir() || level.getBlockState(chestAt).is(Blocks.WATER), "nothing left at the berth");
+            List<ItemStack> kept = com.jrpetty.mcassistant.entity.ShipFit.storeForTests(level, s, d[0] + 1, d[1] + 1, d[2]);
+            helper.assertTrue(kept.get(0).is(Items.DIAMOND) && kept.get(0).getCount() == 7, "the chest's goods kept: " + kept.get(0));
+            // Under way: a lantern put aboard, and the chest used.
+            helper.assertTrue(com.jrpetty.mcassistant.entity.ShipFit.putForTests(level, s, d[0], d[1] + 1, d[2], Blocks.LANTERN.defaultBlockState()), "a lantern put aboard");
+            com.jrpetty.mcassistant.entity.ShipFit.stowForTests(level, s, d[0] + 1, d[1] + 1, d[2], new ItemStack(Items.BREAD, 5));
+            helper.assertTrue(e.plan().byKey().get(ShipDesign.pack(d[0], d[1] + 1, d[2])).state().is(Blocks.LANTERN), "her ship under sail carries it");
+            // Collision: the chest is solid to a walker on her deck.
+            helper.assertTrue(!com.jrpetty.mcassistant.entity.DeckWalk.clear(com.jrpetty.mcassistant.entity.DeckWalk.hull(e.plan()), new Vec3(d[0] + 1, d[2] + 0.2, d[1] + 1)),
+                "a walker cannot stand in the chest");
+            // Saved and read again (a restart): the same fitting and stowage.
+            net.minecraft.nbt.CompoundTag saved = Ships.saveForTests(s, level.registryAccess());
+            Ships.Ship again = Ships.loadForTests(saved, level.registryAccess());
+            helper.assertTrue(again.built.size() == s.built.size() && again.built.get(ck) != null && again.built.get(ck).is(Blocks.CHEST), "her fitting outlasts a restart");
+            helper.assertTrue(again.stowed.containsKey(ck), "and her chest's goods");
+            // Made fast again: set down as blocks at her berth with what she carries.
+            e.discard();
+            s.entity = null;
+            helper.assertTrue(Ships.mooredAgainForTests(level, s), "set down again");
+            Container box = level.getBlockEntity(chestAt) instanceof Container c ? c : null;
+            Kit.log("hb17 at her berth again: " + level.getBlockState(chestAt) + " " + (box == null ? "-" : box.getItem(0) + "," + box.getItem(1)));
+            helper.assertTrue(box != null && level.getBlockState(Ships.place(s, d[0], d[1] + 1, d[2])).is(Blocks.LANTERN), "the chest and the lantern set down with her");
+            boolean bread = false, diamonds = false;
+            for (int i = 0; i < box.getContainerSize(); i++) {
+                if (box.getItem(i).is(Items.BREAD)) bread = true;
+                if (box.getItem(i).is(Items.DIAMOND) && box.getItem(i).getCount() == 7) diamonds = true;
+            }
+            helper.assertTrue(bread, "the bread stowed at sea is in the chest");
+            helper.assertTrue(diamonds, "and the diamonds it held at her berth");
             done();
             helper.succeed();
         });

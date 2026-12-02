@@ -18,6 +18,7 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import net.minecraft.nbt.Tag;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -61,11 +62,17 @@ public final class CrimeBoard {
         DetectiveNetwork.sendBoard(p, t);
     }
 
-    /** A case changed: the town's board, fresh, to whoever has it open (sent on the next round). */
+    /**
+     * A case changed: the town's board, fresh, to whoever has it open (sent on the next round). [crimefix] Only marked
+     * here: a burst of notes is one board sent, not one a note.
+     */
     static void refresh(UUID village) {
         if (VIEWERS.containsValue(village)) DIRTY.add(village);
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        if (server == null) return;
+    }
+
+    /** The boards marked changed, sent to whoever has them open (Detective's round, once a second). */
+    static void flush(MinecraftServer server) {
+        if (DIRTY.isEmpty()) return;
         for (UUID v : List.copyOf(DIRTY)) {
             DIRTY.remove(v);
             Villages.Village town = Villages.get(v);
@@ -98,17 +105,67 @@ public final class CrimeBoard {
             if (!m.reported) continue;
             cases.add(card(level, p, m));
         }
+        // [crimefix] The watch's petty cases (Crime) on the board as cases of their own, not as footnote lines.
+        try {
+            for (Crime.Case c : Crime.cases(v.id())) if (c.stage != Crime.Stage.UNNOTICED) cases.add(petty(level, c));
+        } catch (RuntimeException ignored) {
+            // the petty books are the board's guests
+        }
         t.put("cases", cases);
-        // The watch's other business (the petty cases' and the law's own books), as lines.
+        // The watch's other business (the stocks, the month's crime, the law's warrants), as plain lines.
         ListTag other = new ListTag();
         try {
-            for (String s : Crime.board(level, v.id())) other.add(StringTag.valueOf(s));
-            for (String s : Justice.boardLines(level, v.id())) other.add(StringTag.valueOf(s));
+            for (String s : Crime.board(level, v.id())) if (s.startsWith("RM|")) other.add(StringTag.valueOf(plain(s)));   // the case lines are cards above
+            for (String s : Justice.boardLines(level, v.id())) other.add(StringTag.valueOf(plain(s)));
         } catch (RuntimeException ignored) {
             // the other books are only a footnote
         }
         t.put("other", other);
         return t;
+    }
+
+    /** [crimefix] A town board's line without its colour code ("RW|..." to "..."). */
+    static String plain(String s) {
+        return s.length() > 3 && s.charAt(2) == '|' && s.charAt(0) == 'R' ? s.substring(3) : s;
+    }
+
+    /** [crimefix] A petty case (Crime) as a card: what, where, when, its stage, who is on it, its clues, statements and notes. */
+    static CompoundTag petty(ServerLevel level, Crime.Case k) {
+        CompoundTag f = Crime.file(level, k);
+        CompoundTag c = new CompoundTag();
+        c.putInt("id", k.id);
+        c.putBoolean("petty", true);
+        c.putString("kind", "PETTY");
+        c.putString("headline", k.kind.headline);
+        c.putString("title", k.title());
+        c.putString("what", f.getString("what"));
+        c.putString("place", k.place);
+        c.putString("when", "Day " + k.day + ", " + f.getString("hour"));
+        String status = switch (k.stage) {
+            case UNNOTICED, REPORTED, SCENE, QUESTIONING, SEARCHING -> "OPEN";
+            case ACCUSED -> "SUSPECT";
+            case TRIAL -> "COURT";
+            case CONVICTED -> "SOLVED";
+            case ACQUITTED, UNSOLVED -> "COLD";
+        };
+        c.putString("status", status);
+        c.putString("statusWords", Casework.cap(k.stage.words));
+        c.putBoolean("current", k.stage.open());
+        int n = f.getList("clues", Tag.TAG_STRING).size();
+        c.putString("strength", n == 0 ? "No leads yet" : n == 1 ? "One lead" : n + " leads");
+        c.putString("victim", k.victimName);
+        if (k.victim != null) {
+            VillageFolkEntity vf = Civics.find(level, k.victim);
+            if (vf != null) c.put("victimFace", face(k.victim, k.victimName, false, vf.getId(), vf.clientLook(), vf.clientMarks()));
+        }
+        c.putString("investigator", k.investigatorName.isEmpty() ? "The watch" : k.investigatorName);
+        c.putString("accused", k.accusedName);
+        c.putString("verdict", k.verdict.isEmpty() ? "" : Casework.cap(k.verdict) + (k.sentence.isEmpty() ? "" : ". " + Casework.cap(k.sentence)));
+        c.put("lines", f.getList("clues", Tag.TAG_STRING).copy());
+        c.put("statements", f.getList("witnesses", Tag.TAG_STRING).copy());
+        c.put("plainNotes", f.getList("notes", Tag.TAG_STRING).copy());
+        c.put("suspectLines", f.getList("suspects", Tag.TAG_STRING).copy());
+        return c;
     }
 
     static CompoundTag card(ServerLevel level, ServerPlayer p, Mystery m) {
@@ -139,6 +196,9 @@ public final class CrimeBoard {
                 g == null ? 0 : g.clientLook(), g == null ? 0 : g.clientMarks()));
         }
         c.putBoolean("mine", p.getUUID().equals(m.investigator));
+        // [crimefix] Another player's case: the board says whose, and Take is not offered; court is the investigator's or a constable's.
+        if (m.investigatorPlayer && m.investigator != null && !p.getUUID().equals(m.investigator)) c.putString("takenBy", m.investigatorName);
+        c.putBoolean("mayPresent", p.getUUID().equals(m.investigator) || Accusations.police(m.village, p));
         c.putBoolean("followed", m.followers.contains(p.getUUID()));
         c.putInt("bounty", m.bounty);
         c.putString("accused", m.accusedName);
@@ -246,6 +306,7 @@ public final class CrimeBoard {
         String said = null;
         if (m != null) {
             Villages.Village v = Villages.get(m.village);
+            if (m.investigatorPlayer && p.getUUID().equals(m.investigator) && !action.equals("follow")) Casework.touch(m);   // [crimefix] at work on it
             switch (action) {
                 case "note" -> {
                     String text = clean(args.getString("text"));
@@ -270,12 +331,20 @@ public final class CrimeBoard {
                         Detective.player(p.getUUID()).remove("working");
                         Detective.note(m, p, p.getName().getString() + " handed the case back to the watch.", false);
                         said = "Handed back to the watch.";
+                    } else if (m.investigatorPlayer && m.investigator != null) {
+                        // [crimefix] Another player's case, as the walk-up take refuses it: it comes back to the board if they let it go.
+                        said = FolkTalk.pick(p.getRandom(), m.investigatorName + " has this one. It comes back to the board if they let it go.",
+                            "Taken. " + m.investigatorName + "'s name is on it.", "That's " + m.investigatorName + "'s case.",
+                            m.investigatorName + " is working this. Follow it if you want to hear how it goes.",
+                            "Already spoken for: " + m.investigatorName + ".", "Not yours to take. " + m.investigatorName + " has it.");
+                        break;
                     } else {
                         m.investigator = p.getUUID();
                         m.investigatorName = p.getName().getString();
                         m.investigatorPlayer = true;
                         m.followers.add(p.getUUID());
                         Detective.player(p.getUUID()).putInt("working", m.id);
+                        Casework.touch(m);
                         Detective.note(m, p, p.getName().getString() + " has taken over the case. The watch steps back.", false);
                         said = "It's your case now. Your questions go to it.";
                     }
@@ -293,12 +362,19 @@ public final class CrimeBoard {
                     if (Market.coinsHeld(p) < n) { said = "You haven't " + n + " coins on you."; break; }
                     Market.payOut(p, n);
                     m.bounty += n;
+                    m.posted.merge(p.getUUID(), n, Integer::sum);                  // [crimefix] whose coins, to pay back if nobody earns them
                     m.followers.add(p.getUUID());
                     Detective.note(m, p, p.getName().getString() + " added " + n + " coins to the bounty (" + m.bounty + " now).", false);
                     said = "Bounty posted.";
                 }
                 case "court" -> {
                     if (m.status != Mystery.Status.ARREST || v == null) { said = "There's nobody in custody to try."; break; }
+                    if (!p.getUUID().equals(m.investigator) && !Accusations.police(m.village, p)) {   // [crimefix] the investigator's, or a constable's
+                        said = FolkTalk.pick(p.getRandom(), "The court hears the investigator or the watch. Not you.", "Only the one on the case can put it to the court.",
+                            "The council won't hear it from a member of the public.", "That's for the investigator, or a sworn constable.",
+                            "You'd need a badge or the case to present it.", "The court has its own way in, and it isn't you.");
+                        break;
+                    }
                     m.followers.add(p.getUUID());
                     Detective.note(m, p, p.getName().getString() + " presented the case at court: " + m.found().size() + " clues, "
                         + m.evidence.size() + " pieces of evidence" + (m.confessed ? ", and a confession." : "."), false);
@@ -312,8 +388,10 @@ public final class CrimeBoard {
                     m.closedAt = -1;
                     m.cleanAt = -1;
                     m.watchStep = 0;
+                    m.acquittals = 0;
                     m.followers.add(p.getUUID());
                     Detective.note(m, p, p.getName().getString() + " reopened the case.", false);
+                    Casework.reopened(p.serverLevel(), m);                          // [crimefix] what went with its scene, filed again
                     said = "Reopened.";
                 }
                 default -> { }
@@ -341,16 +419,56 @@ public final class CrimeBoard {
         Detective.changed();
     }
 
-    /** The court convicted: the bounty to whoever cracked it. */
+    /**
+     * The court convicted: the bounty to whoever cracked it (handed over when next online if away now). [crimefix] Solved
+     * by the watch with no player's hand in it, the coins go back to whoever put them up.
+     */
     static void payBounty(ServerLevel level, Mystery m) {
-        if (m.bounty <= 0 || m.solver == null) return;
-        ServerPlayer p = level.getServer().getPlayerList().getPlayer(m.solver);
-        if (p == null) return;
-        ItemStack coins = new ItemStack(McAssistantMod.VILLAGE_COIN.get(), m.bounty);
-        if (!p.getInventory().add(coins)) p.drop(coins, false);
-        p.sendSystemMessage(Component.literal("The bounty on case " + m.id + " is yours: " + m.bounty + " coins.").withStyle(ChatFormatting.GOLD));
-        Detective.note(m, null, "Bounty of " + m.bounty + " coins paid to " + m.solverName + ".", true);
+        if (m.bounty <= 0) return;
+        if (m.solver == null) { settle(level, m); return; }
+        int n = m.bounty;
+        Detective.owe(m.solver, n, "The bounty on case " + m.id + " is yours: " + n + " coins.");
+        Detective.note(m, null, "Bounty of " + n + " coins paid to " + m.solverName + ".", true);
         m.bounty = 0;
+        m.posted.clear();
+        Detective.changed();
+    }
+
+    static final String[] REFUNDED = {
+        "Your {n} coins on case {id} ({title}) come back to you: {why}.",
+        "Case {id} ({title}): {why}, so your {n} coins of bounty are returned.",
+        "The bounty you posted on case {id} ({title}) is yours again, {n} coins: {why}.",
+        "{n} coins back from the board: case {id} ({title}), {why}.",
+        "Nobody earned your bounty on case {id} ({title}); {why}. {n} coins returned.",
+        "Returned: {n} coins you put on case {id} ({title}). {Why}.",
+    };
+
+    /** [crimefix] A bounty nobody earned (the watch solved it, it went cold, it closed for the camera), back to its posters. */
+    static void settle(ServerLevel level, Mystery m) {
+        if (m.bounty <= 0) return;
+        String why = m.status == Mystery.Status.SOLVED ? "the watch solved it without you" : m.status == Mystery.Status.COLD ? "it went cold" : "it was closed";
+        java.util.Random r = new java.util.Random(m.id);
+        for (Map.Entry<UUID, Integer> e : m.posted.entrySet()) {
+            int n = Math.min(e.getValue(), m.bounty);
+            if (n <= 0) continue;
+            String line = com.jrpetty.mcassistant.detective.Lines.fill(com.jrpetty.mcassistant.detective.Lines.pick(r, REFUNDED), "n", String.valueOf(n),
+                "id", String.valueOf(m.id), "title", m.title(), "why", why, "Why", Casework.cap(why));
+            Detective.owe(e.getKey(), n, line);
+        }
+        Detective.note(m, null, m.posted.isEmpty() ? "The bounty lapses." : "The bounty of " + m.bounty + " coins goes back to whoever put it up.", true);
+        m.bounty = 0;
+        m.posted.clear();
+        Detective.changed();
+    }
+
+    /** Coins into a player's pack (in stacks it can hold), the rest at its feet. */
+    static void giveCoins(ServerPlayer p, int n) {
+        while (n > 0) {
+            int k = Math.min(n, new ItemStack(McAssistantMod.VILLAGE_COIN.get()).getMaxStackSize());
+            ItemStack coins = new ItemStack(McAssistantMod.VILLAGE_COIN.get(), k);
+            if (!p.getInventory().add(coins)) p.drop(coins, false);
+            n -= k;
+        }
     }
 
     // ------------------------------------------------------------------ the player's own page
@@ -373,6 +491,11 @@ public final class CrimeBoard {
                 if (!m.reported) continue;
                 page.row(null, m.title(), m.status.words + " · " + m.strength() + (m.investigatorName.isEmpty() ? "" : " · " + m.investigatorName),
                     Detective.when(m.time)).button("On the board", "board", LifePage.args("case", m.id));
+            }
+            for (Crime.Case k : Crime.open(v.id())) {                         // [crimefix] the watch's petty cases, on the same board
+                if (k.stage == Crime.Stage.UNNOTICED) continue;
+                page.row(null, k.title(), Casework.cap(k.stage.words) + (k.investigatorName.isEmpty() ? "" : " · " + k.investigatorName),
+                    "Day " + k.day).button("On the board", "board", LifePage.args("case", k.id));
             }
             int solved = 0, cold = 0;
             for (Mystery m : Detective.cases(v.id())) if (m.status == Mystery.Status.SOLVED) solved++; else if (m.status == Mystery.Status.COLD) cold++;

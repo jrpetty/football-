@@ -228,7 +228,8 @@ final class Incidents {
         t.other = reporter == null ? null : reporter.getUUID();
         put(g, t);
         g.setSprinting(true);
-        FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Show me — quick!", "I'm coming. Where?", "Right. Let's have a look."));
+        FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Show me — quick!", "I'm coming. Where?", "Right. Let's have a look.",
+            "Lead the way.", "On my way. Don't touch anything.", "Where did it happen? Show me."));
         Police.count(g, "responded", 1);
     }
 
@@ -252,13 +253,16 @@ final class Incidents {
             VillageFolkEntity culprit = Civics.find(level, c.culprit);
             if (culprit != null && culprit.isAlive() && culprit.distanceTo(g) <= 24 && g.hasLineOfSight(culprit) && WatchHouse.custodyOf(culprit.getUUID()) == null
                     && (carries(culprit, c.id) || Mischief.PLANS.get(culprit.getUUID()) != null && Mischief.PLANS.get(culprit.getUUID()).done == c)) {
-                FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "There! " + culprit.displayNameCap() + " — stop!", "You! Stop right there!"));
+                FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "There! " + culprit.displayNameCap() + " — stop!", "You! Stop right there!",
+                    culprit.displayNameCap() + "! A word. Now.", "Stay where you are, " + culprit.displayNameCap() + ".", "Don't you move. Watch!",
+                    "Hold it there. You're carrying something."));
                 end(g);
                 startChase(level, v, g, culprit, c.id, c.kind.word + " at " + c.place, true);
                 return "after the culprit";
             }
             FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Nobody touch anything. The watch will get to the bottom of it.",
-                "So this is where it happened. Leave it with us.", "Right. It'll be looked into — you have my word."));
+                "So this is where it happened. Leave it with us.", "Right. It'll be looked into — you have my word.",
+                "I've seen it. It goes in the book.", "Stand back, please. Let me look.", "Right. Nobody leaves town without telling me."));
             c.note(day, g.displayNameCap() + " of the watch came at a run when the alarm was raised, and kept the scene for the investigation.");
             Crime.changed();
             Police.log(v.id(), level.getDayTime(), "report", g.displayNameCap() + " ran to " + c.place + " when the " + c.kind.word + " was reported", g, 0);
@@ -295,7 +299,8 @@ final class Incidents {
             if (crier == null && w.certainty >= 65 && culprit.getUUID().equals(w.thinks)) crier = o;
         }
         if (guard == null && crier != null) {
-            FolkTalk.speak(crier, FolkTalk.pick(crier.getRandom(), "Stop, thief!", "Thief! Stop " + culprit.displayNameCap() + "!", "Watch! Thief!"));
+            FolkTalk.speak(crier, FolkTalk.pick(crier.getRandom(), "Stop, thief!", "Thief! Stop " + culprit.displayNameCap() + "!", "Watch! Thief!",
+                "Somebody stop " + culprit.displayNameCap() + "!", "Watch! Over here! Thief!", "Oi! Put that back!"));
             guard = WatchHouse.nearestGuard(level, v, culprit.blockPosition(), 32.0, null);
         }
         if (guard == null) return;

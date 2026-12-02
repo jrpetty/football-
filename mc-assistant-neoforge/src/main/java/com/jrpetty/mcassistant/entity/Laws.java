@@ -233,7 +233,8 @@ public final class Laws {
         if (r[0] == 1) {
             verdict = fine(p, id, r, fine) + " in " + Villages.name(id) + " for " + what + ".";
             sting = 6;
-            FolkTalk.speak(seen, FolkTalk.pick(seen.getRandom(), "Oi! That's the village's!", "Thief! Stop!", "I saw that!"));
+            FolkTalk.speak(seen, FolkTalk.pick(seen.getRandom(), "Oi! That's the village's!", "Thief! Stop!", "I saw that!",
+                "That isn't yours. Put it back.", "The watch will hear about that.", "Not in this town, you don't."));
             Villages.tell(id, day, name + " was fined for " + what);
         } else if (r[0] == 2 || r[2] > day) {
             boolean guilty = Council.tries(level, id, p);
@@ -246,12 +247,14 @@ public final class Laws {
                 sting = 3;
                 Villages.tell(id, day, "the council tried " + name + " for " + what + " and let them off with a warning");
             }
-            FolkTalk.speak(seen, FolkTalk.pick(seen.getRandom(), "Again?! The council will hear of this.", "That's twice now."));
+            FolkTalk.speak(seen, FolkTalk.pick(seen.getRandom(), "Again?! The council will hear of this.", "That's twice now.",
+                "You again. The council's going to love this.", "Some folk never learn.", "Twice. I'm counting, you know.", "Right. That's the council, then."));
         } else {
             r[2] = (int) day + BANISHED_DAYS;
             verdict = "You are banished from " + Villages.name(id) + " for " + BANISHED_DAYS + " days, for " + what + ". The watch will turn you out.";
             sting = 40;
-            FolkTalk.speak(seen, FolkTalk.pick(seen.getRandom(), "That's it — out! And don't come back!", "Guards! Guards!"));
+            FolkTalk.speak(seen, FolkTalk.pick(seen.getRandom(), "That's it — out! And don't come back!", "Guards! Guards!",
+                "That's enough. Out of this town.", "We're done with you. Go.", "Watch! See them out!", "Three times. You're not welcome here."));
             Villages.tell(id, day, name + " was banished from the village for " + what);
             Ledger.removeCitizen(id, p.getUUID());
         }

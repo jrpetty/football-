@@ -353,6 +353,18 @@ public final class Mystery {
     boolean trampled, weathered;
     /** [crimescene] The game time it was reported and when its scene is due to be cleaned (the day clock may be frozen). */
     long reportedGame = -1, cleanGame = -1;
+    /**
+     * [crimefix] The named suspect gave itself away under the watch's questioning (a slip of the tongue): evidence the
+     * court weighs. How often the court has let a suspect go on this case (twice and the case goes cold).
+     */
+    boolean slipped;
+    int acquittals;
+    /** [crimefix] A player investigator's last work on the case (game time and day time), and when it was last seen offline. */
+    long activeGame = Long.MIN_VALUE, activeDay = Long.MIN_VALUE, offlineSince = -1;   // MIN_VALUE: not yet
+    /** [crimefix] Who put coins on the bounty, and how many: paid back if the watch solves it or it goes cold. */
+    final Map<UUID, Integer> posted = new java.util.LinkedHashMap<>();
+    /** [crimefix] Clues lying in the world, still unfound, whose traces were taken up when the case closed (found on a reopening). */
+    final Set<Integer> lost = new java.util.TreeSet<>();
 
     Mystery(int id, UUID village, Kind kind, long time, BlockPos where, String place, @Nullable UUID victim, String victimName) {
         this.id = id;
@@ -384,6 +396,9 @@ public final class Mystery {
     @Nullable public BlockPos lootAt() { return lootAt; }
     @Nullable public UUID accused() { return accused; }
     public boolean confessed() { return confessed; }
+    public boolean slipped() { return slipped; }
+    public int acquittals() { return acquittals; }
+    public Map<UUID, Integer> posted() { return Map.copyOf(posted); }
     @Nullable public UUID investigator() { return investigator; }
     public String investigatorName() { return investigatorName; }
     public String verdict() { return verdict; }
@@ -480,6 +495,7 @@ public final class Mystery {
         double w = 0;
         for (Clue c : clues) if (c.found) w += c.strong ? 3.0 : 1.0;
         if (confessed) w += 4.0;
+        if (slipped) w += 2.0;                                        // [crimefix] the watch's slip of the tongue
         return w;
     }
 
@@ -598,6 +614,15 @@ public final class Mystery {
         t.putBoolean("weathered", weathered);
         t.putLong("reportedGame", reportedGame);
         t.putLong("cleanGame", cleanGame);
+        t.putBoolean("slipped", slipped);
+        t.putInt("acquittals", acquittals);
+        t.putLong("activeGame", activeGame);
+        t.putLong("activeDay", activeDay);
+        t.putLong("offlineSince", offlineSince);
+        CompoundTag po = new CompoundTag();
+        for (Map.Entry<UUID, Integer> e : posted.entrySet()) po.putInt(e.getKey().toString(), e.getValue());
+        t.put("posted", po);
+        t.putIntArray("lost", lost.stream().mapToInt(Integer::intValue).toArray());
         return t;
     }
 
@@ -681,6 +706,14 @@ public final class Mystery {
         m.weathered = t.getBoolean("weathered");
         m.reportedGame = t.contains("reportedGame") ? t.getLong("reportedGame") : -1;
         m.cleanGame = t.contains("cleanGame") ? t.getLong("cleanGame") : -1;
+        m.slipped = t.getBoolean("slipped");
+        m.acquittals = t.getInt("acquittals");
+        m.activeGame = t.contains("activeGame") ? t.getLong("activeGame") : Long.MIN_VALUE;
+        m.activeDay = t.contains("activeDay") ? t.getLong("activeDay") : Long.MIN_VALUE;
+        m.offlineSince = t.contains("offlineSince") ? t.getLong("offlineSince") : -1;
+        CompoundTag po = t.getCompound("posted");
+        for (String k : po.getAllKeys()) try { m.posted.put(UUID.fromString(k), po.getInt(k)); } catch (IllegalArgumentException ignored) { }
+        for (int n : t.getIntArray("lost")) m.lost.add(n);
         return m;
     }
 

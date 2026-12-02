@@ -141,7 +141,11 @@ public final class CrimeBoardScreen extends Screen {
         CompoundTag c = find(cases, pick);
         int cx = lx + lw + 8, cy = ly, cw = w - (cx - left) - 10, ch = lh;
         noteBox.visible = false;
-        if (c == null) {
+        if (c != null && c.getBoolean("notices")) {
+            drawNotices(g, cx, cy, cw, ch);
+        } else if (c != null && c.getBoolean("petty")) {
+            drawPetty(g, c, cx, cy, cw, ch, mx, my);
+        } else if (c == null) {
             note(g, cx + 20, cy + 30, cw - 40, 70, PAPER);
             pin(g, cx + cw / 2, cy + 33, PIN_GREY);
             centred(g, archive ? "No closed cases yet." : "Nothing on the board.", cx + cw / 2, cy + 50, INK);
@@ -162,12 +166,109 @@ public final class CrimeBoardScreen extends Screen {
         }
     }
 
+    /** [crimefix] The pick of the watch's other business (the stocks, the month's crime, warrants): always last on the Current tab. */
+    private static final int NOTICES = Integer.MAX_VALUE;
+
     private List<CompoundTag> cases() {
         List<CompoundTag> out = new ArrayList<>();
         for (Tag t : data.getList("cases", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) t;
             if (c.getBoolean("current") != archive) out.add(c);
         }
+        List<String> other = strings(data.getList("other", Tag.TAG_STRING));
+        if (!archive && !other.isEmpty()) {
+            CompoundTag n = new CompoundTag();
+            n.putInt("id", NOTICES);
+            n.putBoolean("notices", true);
+            n.putString("kind", "NOTICES");
+            n.putString("headline", "Notices");
+            n.putString("title", "The watch's other business");
+            n.putString("what", other.size() + (other.size() == 1 ? " notice" : " notices"));
+            n.putString("place", "The watch's other business");
+            n.putString("when", other.size() + (other.size() == 1 ? " notice" : " notices"));
+            n.putString("status", "NOTICE");
+            n.putString("statusWords", "Notices");
+            n.putString("strength", "");
+            out.add(n);
+        }
+        return out;
+    }
+
+    /** [crimefix] The watch's other business, as a notice sheet. */
+    private void drawNotices(GuiGraphics g, int x, int y, int w, int h) {
+        note(g, x, y, w, h - 2, PAPER);
+        pin(g, x + w / 2, y + 3, PIN_GREY);
+        g.drawString(font, "The watch's other business", x + 6, y + 8, INK, false);
+        g.fill(x + 6, y + 18, x + w - 6, y + 19, PAPER_EDGE);
+        int ly = y + 24;
+        for (String s : strings(data.getList("other", Tag.TAG_STRING))) {
+            List<FormattedCharSequence> lines = font.split(FormattedText.of("- " + s), (int) ((w - 14) / 0.75F));
+            for (FormattedCharSequence l : lines) {
+                if (ly > y + h - 12) return;
+                smallSeq(g, l, x + 7, ly, INK);
+                ly += 8;
+            }
+            ly += 3;
+        }
+    }
+
+    private String pettyTab = "clues";
+
+    /** [crimefix] A petty case the watch works (Crime): its note, and its clues, statements and notes as written in the watch's book. */
+    private void drawPetty(GuiGraphics g, CompoundTag c, int x, int y, int w, int h, int mx, int my) {
+        int nh = 58;
+        note(g, x, y, w, nh, PAPER);
+        pin(g, x + 6, y + 3, pinColour(c.getString("status")));
+        pin(g, x + w - 6, y + 3, pinColour(c.getString("status")));
+        int fx = x + 6;
+        if (c.contains("victimFace")) {
+            face(g, c.getCompound("victimFace"), fx, y + 8, 30, mx, my);
+            small(g, "Victim", fx, y + 40, INK_FAINT, 30);
+            fx += 36;
+        }
+        g.drawString(font, clip("Case " + c.getInt("id") + ": " + c.getString("title"), w - (fx - x) - 90), fx, y + 7, INK, false);
+        small(g, c.getString("what") + ".", fx, y + 19, INK_SOFT, w - (fx - x) - 90);
+        small(g, c.getString("when") + " · " + c.getString("place"), fx, y + 28, INK_SOFT, w - (fx - x) - 90);
+        small(g, "On the case: " + c.getString("investigator"), fx, y + 43, INK, w - (fx - x) - 110);
+        stamp(g, c.getString("statusWords"), x + w - 84, y + 8, pinColour(c.getString("status")));
+        small(g, c.getString("strength"), x + w - 84, y + 28, INK, 80);
+        if (!c.getString("accused").isEmpty()) small(g, "Accused: " + c.getString("accused"), x + w - 84, y + 49, UiStyle.DANGER, 80);
+        int ty = y + nh + 4;
+        String[][] tabs = { { "clues", "Clues" }, { "statements", "Statements" }, { "suspects", "Suspects" }, { "notes", "Notes" } };
+        int tx = x;
+        for (String[] t : tabs) {
+            int tw = font.width(t[1]) + 12;
+            tabButton(g, t[1], tx, ty, pettyTab.equals(t[0]), mx, my, () -> pettyTab = t[0]);
+            tx += tw + 3;
+        }
+        int by = ty + 18, bh = h - (by - y) - 22;
+        String key = switch (pettyTab) { case "statements" -> "statements"; case "suspects" -> "suspectLines"; case "notes" -> "plainNotes"; default -> "lines"; };
+        List<String> rows = strings(c.getList(key, Tag.TAG_STRING));
+        note(g, x, by, w, bh - 2, PAPER);
+        int ly = by + 5;
+        if (rows.isEmpty()) small(g, switch (pettyTab) {
+            case "statements" -> "Nobody has said anything to the watch yet.";
+            case "suspects" -> "The watch hasn't narrowed it down yet.";
+            case "notes" -> "Nothing written up yet.";
+            default -> "Nothing turned up yet.";
+        }, x + 6, ly, INK_SOFT, w - 12);
+        for (String s : pettyTab.equals("notes") ? reversed(rows) : rows) {
+            for (FormattedCharSequence l : font.split(FormattedText.of(s), (int) ((w - 14) / 0.75F))) {
+                if (ly > by + bh - 12) break;
+                smallSeq(g, l, x + 7, ly, INK);
+                ly += 8;
+            }
+            ly += 2;
+        }
+        int fy = y + h - 16;
+        String foot = !c.getString("verdict").isEmpty() ? "Verdict: " + c.getString("verdict")
+            : "The watch's own case. If you saw something, tell the watch; ask folk what they saw.";
+        small(g, foot, x + 2, fy + 4, 0xFF1E140A, w - 4);
+    }
+
+    private static List<String> reversed(List<String> l) {
+        List<String> out = new ArrayList<>(l);
+        java.util.Collections.reverse(out);
         return out;
     }
 
@@ -197,7 +298,7 @@ public final class CrimeBoardScreen extends Screen {
             g.drawString(font, clip(c.getString("headline"), w - 8), x + 4, ry + 5, kindColour(c.getString("kind")), false);
             small(g, c.getString("place"), x + 4, ry + 15, INK_SOFT, w - 8);
             small(g, c.getString("when"), x + 4, ry + 23, INK_FAINT, w / 2 + 6);
-            strengthPips(g, c.getString("strength"), x + w - 26, ry + 24);
+            if (!c.getBoolean("notices")) strengthPips(g, c.getString("strength"), x + w - 26, ry + 24);
             g.pose().popPose();
             final int id = c.getInt("id");
             click(x, ry, w, rowH - 4, () -> { pick = id; noteScroll = 0; filters.clear(); });
@@ -255,9 +356,10 @@ public final class CrimeBoardScreen extends Screen {
         final int id = c.getInt("id");
         bx += paperButton(g, c.getBoolean("followed") ? "Unfollow" : "Follow", bx, fy, 0, mx, my, true, () -> act("follow", id)) + 4;
         if (c.getBoolean("current")) {
-            bx += paperButton(g, c.getBoolean("mine") ? "Hand back to the watch" : "Take the case", bx, fy, 0, mx, my, true, () -> act("take", id)) + 4;
+            if (c.contains("takenBy")) bx += paperButton(g, "Taken by " + c.getString("takenBy"), bx, fy, 0, mx, my, false, () -> { }) + 4;
+            else bx += paperButton(g, c.getBoolean("mine") ? "Hand back to the watch" : "Take the case", bx, fy, 0, mx, my, true, () -> act("take", id)) + 4;
             if (data.getInt("working") != id) bx += paperButton(g, "Ask about this case", bx, fy, 0, mx, my, true, () -> act("work", id)) + 4;
-            if (c.getString("status").equals("ARREST")) bx += paperButton(g, "Present at court", bx, fy, 0, mx, my, true, () -> act("court", id)) + 4;
+            if (c.getString("status").equals("ARREST") && c.getBoolean("mayPresent")) bx += paperButton(g, "Present at court", bx, fy, 0, mx, my, true, () -> act("court", id)) + 4;
             bx += paperButton(g, "Bounty +5", bx, fy, 0, mx, my, true, () -> {
                 CompoundTag a = new CompoundTag();
                 a.putInt("case", id);
