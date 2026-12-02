@@ -228,6 +228,18 @@ public final class CivicSites {
             }
         }
         if (lo == Integer.MAX_VALUE) return null;
+        // Ground no plot may have rules it out at once (most plots in a village), before the rest is read.
+        for (int k = 0; k < n; k++) {
+            byte kind = r.kind[k];
+            if (kind == CivicPlot.VOID || kind == CivicPlot.BUILT || kind == CivicPlot.WET || kind == CivicPlot.FARM
+                    || (k < w && kind == CivicPlot.PATH && !r.rowMayBePath)) {
+                boolean own = k < w;
+                String why = kind == CivicPlot.VOID ? "not loaded" : kind == CivicPlot.PATH ? "on a path"
+                    : kind == CivicPlot.BUILT ? (own ? "on something built" : "something built in front")
+                    : kind == CivicPlot.WET ? (own ? "in water" : "water in front") : (own ? "on farmland" : "farmland in front");
+                return new Plot(piece, new BlockPos(ox, rowHi + 1, oz), f, CivicPlot.Verdict.no(why));
+            }
+        }
         // Anything built over the plot, up to its headroom above the highest column (a roof, an awning, a lamp).
         for (int k = 0; k < n; k++) {
             int i = k % w, j = k / w;
@@ -803,6 +815,17 @@ public final class CivicSites {
             }
         }
         return true;
+    }
+
+    /** How a column round a spot reads (its top, what tops it, what is built in it), for the log and the tests. */
+    public static String describe(ServerLevel level, BlockPos centre, int x, int z) {
+        Ground g = new Ground(level, centre, Math.max(Math.abs(x - centre.getX()), Math.abs(z - centre.getZ())) + 1, true);
+        int c = g.index(x, z);
+        if (c < 0) return "off the ground read";
+        byte k = g.kind(c);
+        StringBuilder b = new StringBuilder("kind " + k + " top " + g.top[c] + " growth " + g.growth[c] + (g.house[c] ? " house" : "") + " built at");
+        for (int y = g.baseY; y <= g.baseY + 63; y++) if ((g.built[c] & (1L << (y - g.baseY))) != 0L) b.append(' ').append(y);
+        return b.toString();
     }
 
     /** The columns a plot takes, and those in front of it (to keep other pieces off them), as BlockPos.asLong(x, 0, z). */

@@ -63,7 +63,7 @@ public final class CivicPlot {
     /** The verdict on a plot: {@code fit} (may stand there at all), {@code ready} (as the ground is), the level its earth
      *  is to be (the top block, stood on), the blocks to cut, fill and fell to make it so, its score, and why not. */
     public record Verdict(boolean fit, boolean ready, int level, int cut, int fill, int fell, double score, String why) {
-        static Verdict no(String why) {
+        public static Verdict no(String why) {
             return new Verdict(false, false, 0, 0, 0, 0, Double.MAX_VALUE, why);
         }
 

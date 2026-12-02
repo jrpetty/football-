@@ -195,6 +195,27 @@ public class ConvertGameTests {
         // What the ground was before the town touched it, everything in the box (for what was moved).
         BlockState[] before = scan(level, cx, cz, r, y0, y1);
         map(level, tag + "-before", bell != null ? bell : at, 44);
+        // Who takes a block of the village's, and when (for the log: the first few, with the folk by them and what they do).
+        final int[] told = { 0 };
+        final List<Long> watch = new ArrayList<>();
+        for (Map.Entry<Long, Block> e : built.entrySet()) if (!isPathBlock(e.getValue()) && e.getValue() != Blocks.FARMLAND && !isPlant(e.getValue())) watch.add(e.getKey());
+        helper.onEachTick(() -> {
+            if (told[0] >= 3 || level.getGameTime() % 2 != 0) return;
+            for (long k : new ArrayList<>(watch)) {
+                BlockPos p = BlockPos.of(k);
+                if (level.getBlockState(p).getBlock() == built.get(k)) continue;
+                if (built.get(k) instanceof net.minecraft.world.level.block.CropBlock) continue;
+                told[0]++;
+                StringBuilder who = new StringBuilder();
+                for (com.jrpetty.mcassistant.entity.VillageFolkEntity f : level.getEntitiesOfClass(com.jrpetty.mcassistant.entity.VillageFolkEntity.class, new AABB(p).inflate(6))) {
+                    who.append(" | ").append(f.debugLine());
+                }
+                Kit.log(tag + " LOST " + name(built.get(k)) + " at " + p.toShortString() + " -> " + name(level.getBlockState(p).getBlock())
+                    + " (tick " + level.getGameTime() + ")" + who);
+                watch.remove(Long.valueOf(k));                                           // told once
+                break;
+            }
+        });
         helper.runAtTickTime(10, () -> {
             int villagers = level.getEntitiesOfClass(Villager.class, new AABB(at).inflate(r)).size();
             VillagerTakeover.suspended = false;
@@ -408,7 +429,8 @@ public class ConvertGameTests {
                     BlockPos q = at.offset(dx, dy, dz);
                     Block b = built.get(q.asLong());
                     if (b != null && !isPlant(b) && !isPathBlock(b) && !treePart(level, q)) {
-                        problems.add(what + " at " + at.toShortString() + " would be against the village's " + name(b) + " at " + q.toShortString());
+                        problems.add(what + " at " + at.toShortString() + " (" + p.facing() + ") would be against the village's " + name(b) + " at " + q.toShortString()
+                            + " [reads: " + CivicSites.describe(level, at, q.getX(), q.getZ()) + "; its own: " + CivicSites.describe(level, at, at.getX(), at.getZ()) + "]");
                         return;
                     }
                 }
@@ -514,9 +536,9 @@ public class ConvertGameTests {
      */
     static void roll(ServerLevel level, int surface, int cx, int cz, int r, Map<Long, Block> built, double noise, int amp) {
         Map<Long, Integer> near = new HashMap<>();
-        for (long k : built.keySet()) {
-            BlockPos b = BlockPos.of(k);
-            if (b.getY() < surface - 2) continue;
+        for (Map.Entry<Long, Block> e : built.entrySet()) {
+            BlockPos b = BlockPos.of(e.getKey());
+            if (b.getY() < surface - 2 || isPathBlock(e.getValue()) || e.getValue() == Blocks.FARMLAND) continue;   // buildings only
             for (int dx = -3; dx <= 3; dx++) {
                 for (int dz = -3; dz <= 3; dz++) {
                     near.merge(BlockPos.asLong(b.getX() + dx, 0, b.getZ() + dz), Math.max(Math.abs(dx), Math.abs(dz)), Math::min);
@@ -565,7 +587,8 @@ public class ConvertGameTests {
                 for (int dx = -3; dx <= 3 && clear; dx++) {
                     for (int dz = -3; dz <= 3 && clear; dz++) {
                         for (int dy = -2; dy <= 6; dy++) {
-                            if (built.containsKey(p.offset(dx, dy, dz).asLong())) { clear = false; break; }
+                            Block b = built.get(p.offset(dx, dy, dz).asLong());
+                            if (b != null && !isPathBlock(b)) { clear = false; break; }
                         }
                     }
                 }
