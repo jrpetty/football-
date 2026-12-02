@@ -177,7 +177,7 @@ public class OrganicGameTests {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
         Mint.resetForTests();
-        int ax = 9_528_000, bx = ax + 200, z = 52_000;
+        int ax = 9_528_000, bx = ax + 600, z = 52_000;
         Kit.hold(level, ax, z, 16);
         Kit.prepare(level, ax, z, 16);
         VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, ax, z), 0.0F);
@@ -192,9 +192,8 @@ public class OrganicGameTests {
         // A second town with wool to spare.
         Kit.hold(level, bx, z, 16);
         Kit.prepare(level, bx, z, 16);
-        Villages.Village sellerV = Villages.found(level, Kit.surface(level, bx, z));
-        VillageFolkEntity b = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, bx, z), 0.0F);
-        helper.assertTrue(b != null && sellerV != null && !b.ownerId().equals(buyer.id()), "a seller");
+        VillageFolkEntity b = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, bx, z), 0.0F);   // founded with its stores
+        helper.assertTrue(b != null && b.ownerId() != null && !b.ownerId().equals(buyer.id()), "a seller");
         Villages.Village seller = Villages.get(b.ownerId());
         stock(level, seller, Items.WHITE_WOOL, 64);
         int sellerWool = Market.stock(level, seller.id(), s -> s.is(Items.WHITE_WOOL)), sellerCoin = Ledger.coins(seller.id());
