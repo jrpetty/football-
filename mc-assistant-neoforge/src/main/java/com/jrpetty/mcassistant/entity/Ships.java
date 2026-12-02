@@ -736,6 +736,12 @@ public final class Ships {
         LOG.info("[MCA-HARBOUR] {} left the game aboard {}: put ashore at {}", p.getName().getString(), s.name, to == null ? "-" : Villages.name(to));
     }
 
+    /** Riding a ship under way, nobody chokes in a wall (her course over a sandbar or past a pier's end puts no one in the stone). */
+    @SubscribeEvent
+    public static void onHurt(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent ev) {
+        if (ev.getEntity().getVehicle() instanceof ShipEntity && ev.getSource().is(net.minecraft.world.damagesource.DamageTypes.IN_WALL)) ev.setCanceled(true);
+    }
+
     private static final Map<UUID, Integer> TOLD = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** No dismounting from a ship under way (a sneak tells you why); at her berth she is blocks, and you walk off. */

@@ -190,14 +190,32 @@ public final class Voyages {
         float h = e.heading();
         e.clearOrders();
         e.setSail(0F);
-        e.order(ShipEntity.Leg.astern(OFFING, 0.12));
+        // As far out as the open water off her berth runs (never out over the land beyond a small bay).
+        int room = seaRoom(level, s), half = s.plan().length() / 2;
+        double out = Math.max(OFFING, Math.min(OFFING + OFFING + 60, room - half - 8));
+        double back = Math.min(OFFING, out / 2);
+        e.order(ShipEntity.Leg.astern(back, 0.12));
         e.order(ShipEntity.Leg.turn(h + 180F, 1.5, 0F));
         e.order(ShipEntity.Leg.hold(70, 1F));
-        e.order(ShipEntity.Leg.ahead(OFFING + 60, s.kind.speed, 1F));
+        e.order(ShipEntity.Leg.ahead(Math.max(10, out - back), s.kind.speed, 1F));
         if (cruising(s)) {
             e.order(ShipEntity.Leg.turn(h, 1.2, 1F));
             e.order(ShipEntity.Leg.ahead(60, s.kind.speed, 1F));
         }
+    }
+
+    /** How many blocks of open water run straight out to sea from her berth (as far as is loaded; up to 220). */
+    static int seaRoom(ServerLevel level, Ships.Ship s) {
+        Direction out = s.bow.getOpposite();
+        int k = 1;
+        for (; k <= 220; k++) {
+            BlockPos p = s.origin.relative(out, k);
+            if (!level.isLoaded(p)) break;
+            boolean wet = level.getFluidState(p).isSource() && level.getBlockState(p.above()).getFluidState().isEmpty()
+                && level.getBlockState(p.above(2)).isAir();
+            if (!wet && k > 6) break;
+        }
+        return k;
     }
 
     /** In to her berth from the offing: under full sail, then her canvas taken in as she glides up alongside. */

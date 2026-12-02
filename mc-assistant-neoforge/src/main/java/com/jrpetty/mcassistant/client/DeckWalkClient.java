@@ -37,6 +37,7 @@ public final class DeckWalkClient implements ShipEntity.Walker {
         ROUTE.clear();
     }
 
+    private static int routeTicks;
     private int ship = -1;
     @Nullable private DeckWalk.Walk walk;
     private float seen = -1, heading;
@@ -73,11 +74,17 @@ public final class DeckWalkClient implements ShipEntity.Walker {
         boolean free = mc.screen == null;
         float strafe = free ? p.input.leftImpulse : 0, forward = free ? p.input.forwardImpulse : 0;
         double[] goal = ROUTE.peekFirst();
+        if (goal != null && ++routeTicks > 200) {
+            ROUTE.pollFirst();                                                  // a place it cannot get to: on to the next
+            routeTicks = 0;
+            goal = ROUTE.peekFirst();
+        }
         if (goal != null) {
             // The rig's walker: turned toward the next place (a few degrees a tick, as a hand on the mouse), and on.
             double du = goal[0] - walk.u(), dw = goal[1] - walk.w();
             if (du * du + dw * dw < 0.09) {
                 ROUTE.pollFirst();
+                routeTicks = 0;
             } else {
                 double hr = Math.toRadians(s.heading());
                 double wx = du * Math.cos(hr) - dw * Math.sin(hr), wz = du * Math.sin(hr) + dw * Math.cos(hr);

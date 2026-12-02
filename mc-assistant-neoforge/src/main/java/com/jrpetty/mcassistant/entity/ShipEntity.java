@@ -481,8 +481,9 @@ public class ShipEntity extends Entity {
             if (spot != null) spot = sway(tickCount, fill(), spot);
         }
         if (spot == null) {
-            move.accept(rider, getX(), getY() + plan().mainDeck + 1, getZ());
-            return;
+            // Aboard with no place kept for him (never so, but if it were): her main deck's standing place, not her stern's planks.
+            spot = DeckWalk.hull(kind()).deck();
+            if (!level().isClientSide) setSpot(rider, spot, true);
         }
         Vec3 w = DeckWalk.toWorld(getX(), getY(), getZ(), heading(), spot);
         move.accept(rider, w.x, w.y, w.z);

@@ -173,8 +173,8 @@ public final class HarbourStage {
         BlockPos at = p.blockPosition();
         int y = level.getSeaLevel();
         // The water between the two coasts.
-        for (int cx = (at.getX() + 30) >> 4; cx <= (at.getX() + 190) >> 4; cx++) for (int cz = (at.getZ() + 100) >> 4; cz <= (at.getZ() + 160) >> 4; cz++) level.getChunk(cx, cz);
-        for (int x = at.getX() - 70; x <= at.getX() + 190; x++) {
+        for (int cx = (at.getX() + 30) >> 4; cx <= (at.getX() + 260) >> 4; cx++) for (int cz = (at.getZ() + 100) >> 4; cz <= (at.getZ() + 160) >> 4; cz++) level.getChunk(cx, cz);
+        for (int x = at.getX() - 70; x <= at.getX() + 260; x++) {
             for (int z = at.getZ() + 100; z <= at.getZ() + 160; z++) {
                 boolean land = x <= at.getX() + 29;
                 for (int dy = -8; dy < 96; dy++) {
@@ -188,8 +188,19 @@ public final class HarbourStage {
         }
         BlockPos was = p.blockPosition();
         p.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 260.5, p.getYRot(), p.getXRot());
-        String said = build(level, p, false);
+        String said = build(level, p, true);
         UUID sis = STAGED;
+        // Her berths left free for the staged port's ships to come in to.
+        if (sis != null && !sis.equals(home)) {
+            Ships.Book book = Ships.book(level);
+            for (Ships.Ship o : new java.util.ArrayList<>(Ships.of(level, sis))) {
+                if (o.state != Ships.State.MOORED || book == null) continue;
+                ShipCrew.discard(level, o);
+                ShipPlace.remove(level, o.plan(), o.origin, o.bow, o.surface);
+                book.ships.remove(o.id);
+            }
+            Ships.dirty();
+        }
         STAGED = home;
         p.teleportTo(level, was.getX() + 0.5, was.getY(), was.getZ() + 0.5, p.getYRot(), p.getXRot());
         return "sister port: " + said + (sis != null && !sis.equals(home) ? " (" + Villages.name(sis) + ")" : "");
@@ -199,7 +210,7 @@ public final class HarbourStage {
     static String build(ServerLevel level, ServerPlayer p, boolean top) {
         BlockPos at = p.blockPosition();
         int y = level.getSeaLevel();
-        int x0 = at.getX() - 70, x1 = at.getX() + 29, sx1 = at.getX() + 190, z0 = at.getZ() - 100, z1 = at.getZ() + 100;
+        int x0 = at.getX() - 70, x1 = at.getX() + 29, sx1 = at.getX() + 260, z0 = at.getZ() - 100, z1 = at.getZ() + 100;
         for (int cx = x0 >> 4; cx <= sx1 >> 4; cx++) for (int cz = z0 >> 4; cz <= z1 >> 4; cz++) level.getChunk(cx, cz);
         for (int x = x0; x <= sx1; x++) {
             for (int z = z0; z <= z1; z++) {
