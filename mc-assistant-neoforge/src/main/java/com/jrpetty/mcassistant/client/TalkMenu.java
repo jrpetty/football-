@@ -427,6 +427,7 @@ public final class TalkMenu {
                 prompt("build", Items.BRICK, TalkTopic.BUILD, "You should build a "),
                 ask("citizen", Items.BLUE_BANNER, TalkTopic.CITIZEN, c -> !c.has("citizen")),
                 INTERVIEWS,
+                say("nominate", Items.NAME_TAG, "Would you back me for mayor?"),     // [mayortrust] a name on the nomination paper
                 say("stand", Items.TARGET, "I'd like to stand for election"),
                 say("vote", Items.PAPER, "Will you vote for me?"),
                 say("leader_wish", Items.GOLDEN_HELMET, "What do you want from a leader?"),   // [mayormind] the town's mind

@@ -7575,13 +7575,51 @@ A player's way to the top of a town, step by step, every step on a screen, in ta
 | Arrive | The arrival card; sign the town's book at the hall's desk | Town Hall → Join |
 | A citizen | A friend of the town (warmth 12), nothing owed, 20 coins (or a house the town built) | Town Hall → Citizen, or "May I live here?" |
 | Influence | Earned (below); the page shows where it comes from and what to do next | Town Hall → Duties → Influence; "What's my influence here?" |
-| The council | Thirty influence: stand at an election (a third of the voters approving wins a seat); or a seat offered after losing a race well; or co-opted by a player mayor | Campaign page; Council chamber; "I'd like to stand for the council" |
-| Stand for mayor | A citizen, a friend, forty-five influence, nothing owed, at the board or hall | Campaign page → Stand; or say it at the board |
+| The council | Thirty-five influence: stand at an election (a third of the voters approving wins a seat); or a seat offered after losing a race well; or co-opted by a player mayor | Campaign page; Council chamber; "I'd like to stand for the council" |
+| Serve the town | Any office first: a council seat, a post, the jury roll, the militia, the watch's oath, a knight's seat or a master's title | Town Hall → Duties; Council chamber |
+| Backers | A nomination paper: five townsfolk at least (or a fifth of the grown folk, if more) who trust you (60) put their names to it | "Would you back me for mayor?"; Campaign page → Ask for backing |
+| Stand for mayor | The town's trust (below): a citizen seven days, an honoured guest, service, a clean record, the backers, sixty influence, nothing owed; at the board or hall | Campaign page → Stand; or say it at the board |
 | Campaign | Up to three promises; canvass; a speech and a debate at the board; endorsements; posters | Campaign page; "Will you endorse me?"; "Let's hold a debate"; the Campaign Poster |
 | Vote and count | Your ballot at the box, the board or the Campaign page; the count at dusk, live over the box | Campaign page → Vote; the Town Hall's ballot |
 | Installed | The oath at the board: the steward swears you in, the bell, a salute, the Seal of Office, the title over your name | Mayor's desk → Take the oath; "Swear me in" |
 | Govern | The Mayor's desk | the Seal of Office; Town Hall → Office; "Open the mayor's desk" |
 | Held to account | Approval, promises, scandals, recall, the council's confidence, re-election, a term limit, stepping down | the desk; the board; the gazette |
+
+### The town's trust: before you may stand (entity/MayorPath) [mayortrust]
+
+Influence is not enough to put your name forward for mayor (or the top seat in any town that elects one). The town has to
+trust you, and one rule, `MayorPath.leaderBarred`, decides it: standing itself, the campaign page's checklist, the Town
+Hall's report, the influence page and each form's way to the top all read it, so a screen never promises what the stand
+refuses. Every requirement is on the campaign page with a tick or a cross and how far along you are:
+
+| Requirement | Default | How to earn it |
+|---|---|---|
+| A citizen, and the town's own rules | — | the Town Hall's Citizen tab; an elder, a guild master or a delegate where only they stand |
+| Nothing owed | — | fines and taxes paid; not banished |
+| A clean record | no conviction in the town's court in the last 10 days; no case open against you (summoned, a warrant, held, on trial); not the accused on a detective's case; no scandal still talked of | keep your nose clean; answer a case in court; a scandal fades a point a day |
+| Time in town | a citizen 7 game days | the day you become a citizen is written down; wait |
+| The town's regard | an honoured guest (a friend of the town is still enough for the council) | talk, help, gifts, deeds |
+| Public service | any office first: a council seat, a post a mayor gives, the jury roll, the militia, the watch's oath, a knight's seat, a master's title (once served, it counts after) | Town Hall → Duties; the council election; an apprenticeship |
+| A nomination paper | max(5, a fifth of the grown folk) backers, never more than the town has | ask each folk "Would you back me for mayor?" (the talk menu, Town → Council), or the campaign page's Ask for backing |
+| Influence | 60 | the influence page |
+
+**The nomination paper.** A folk signs only if it trusts you for itself (its own opinion of you, 60 or more): it says yes
+in a line of its own ("I'll put my name to it. Don't make me regret the ink.") and how far the paper has got; a stranger
+or a near-friend refuses to your face, dryly, in one of half a dozen ways each. A folk signs once; a child, a candidate
+itself and anyone asked by a non-citizen say why not. The paper is remembered (the town's notes, "civic.nom"): a backer
+whose trust in you falls below the mark takes its name off again the next time the paper is looked at (the town looks
+every few seconds), says why, and you are told. A backer away from the town is kept but not counted.
+
+**Next in line where nobody votes** (the reeve, the warden, a committee member, an officer) needs the same trust, with
+the influence of succession, 65 (always five above the leader's), in place of sixty; one the town does not yet trust is
+passed over and the seat goes as it would without a player.
+
+**A leader in office keeps it.** The trust is asked of one putting its name forward, never of one sitting: a mayor stands
+again on its record. Every number is in the world's `mc_assistant-mayor-server.toml` under `[trust]` (`backersMin`,
+`backersShare`, `backerTrust`, `citizenDays`, `leaderStanding`, `serviceFirst`, `cleanRecordDays`), with `leaderInfluence`
+(60) and `councilInfluence` (35) under `[mayor]`. A world whose file was written before keeps its old influence numbers
+until an admin edits them. The operators' staging (`/village mayorstage trust|stand <player>`, `/village civic stage`)
+stages the trust too: a week a citizen, the jury roll, the warmest folk signing the paper, the influence.
 
 ### Influence (entity/Influence)
 
@@ -7607,8 +7645,8 @@ done there, each part capped so no one thing buys a town:
 | Absence | two days' grace, then a point a day; and work, giving and deeds fade by a tenth a day | -15 |
 
 What it opens: 20, a post a player mayor can give you, and your word heard; 30, your endorsement of another player
-counts, and the council (or asking for a seat where the council is not stood for); 45, standing for the town's leader;
-50, next in line where nobody votes. The thresholds for the council and the leader are in the world's
+counts; 35, the council (or asking for a seat where the council is not stood for); 60, standing for the town's leader,
+with the town's trust besides (above); 65, next in line where nobody votes, with its trust too. The thresholds for the council and the leader are in the world's
 `mc_assistant-mayor-server.toml`, with the term limit (0, none, by default). The page has a "Give to the town's works"
 button (5, 10 or 20 coins: the public works fund while it is open, the treasury otherwise).
 
@@ -7653,21 +7691,25 @@ the plan. The world may set a term limit: a mayor at it is not put on the list a
 
 | Form | The first step (asked on the influence page or in the Council chamber) | The top |
 |---|---|---|
-| Council of elders | A seat among the elders (30 influence, an honoured guest): the eldest five vote | only an elder stands for speaker |
-| Guild republic | A guild seat (30, and a business, a master's title or 100 coins about you): the masters vote | only a guild master stands for guildmaster |
-| Commune | The quarter's delegate (30): a show of hands | only a delegate stands for steward |
-| Lordship | The lord's reeve (45): the lord takes you on if it likes you | a lord with no heir and no partner names its reeve (50), who founds a house; or marry into the house; or the town votes the lord out |
-| Chaplain's rule | The chapel's warden (30): the chaplain names you | at a chaplain's death the warden of 50 is chosen |
-| Planned state | A committee seat (30, ten of work): the chair appoints | at the next congress a member of 50 is made chair |
-| Military rule | A commission (30, six of deeds, in the militia): the general | the senior officer of 50 takes command |
+| Council of elders | A seat among the elders (35 influence, an honoured guest): the eldest five vote | only an elder stands for speaker (60, and the town's trust) |
+| Guild republic | A guild seat (35, and a business, a master's title or 100 coins about you): the masters vote | only a guild master stands for guildmaster (60, and the trust) |
+| Commune | The quarter's delegate (35): a show of hands | only a delegate stands for steward (60, and the trust) |
+| Lordship | The lord's reeve (45): the lord takes you on if it likes you | a lord with no heir and no partner names its reeve (65, and the trust), who founds a house; or marry into the house; or the town votes the lord out |
+| Chaplain's rule | The chapel's warden (35): the chaplain names you | at a chaplain's death the warden of 65, whom the town trusts, is chosen |
+| Planned state | A committee seat (35, ten of work): the chair appoints | at the next congress a member of 65, trusted, is made chair |
+| Military rule | A commission (35, six of deeds, in the militia): the general | the senior officer of 65, trusted, takes command |
 
-The game tests `MayorPathGameTests` (mp01 to mp09) check the whole way end to end (a newcomer refused, made a citizen,
-working and giving, elected to the council, standing with promises, canvassing, speaking, debating, endorsed, voting,
+The game tests `MayorPathGameTests` (mp01 to mp17) check the whole way end to end (a newcomer refused, made a citizen,
+working and giving, elected to the council, a week on, refused without backers and then backed by the folk asked in talk,
+standing with promises, canvassing, speaking, debating, endorsed, voting,
 winning, sworn in with the seal and the title, setting the tithe and appointing a chief constable from the desk, a promise
 kept, a recall survived, re-elected); the sources and the fading; the thresholds, the withdraw-and-stand rule and the term
 limit; the elders', the guild's and the commune's seats; the reeve, the warden, the committee and the officer taking an
-empty seat; two players in one race; every step with commands banned; a mayor away, convicted, stepping down; and the
-poster.
+empty seat; two players in one race; every step with commands banned; a mayor away, convicted, stepping down; the
+poster; and the town's trust (mp10 to mp17): no backers, a citizen of three days, a friend of the town but no more, no
+service, a recent conviction, a warrant and a scandal each refused on its own with the rule's own words; a folk that
+doesn't trust the player refusing, and signing once it does; a backer who cools withdrawing (and a sitting mayor keeping
+office); and every requirement met, the campaign page standing it, while a warden the town doesn't trust is passed over.
 
 ## Apprenticeship
 

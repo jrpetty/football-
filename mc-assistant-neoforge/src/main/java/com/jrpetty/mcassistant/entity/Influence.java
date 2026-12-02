@@ -40,8 +40,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * was earned by work, giving and deeds fades by a tenth a day, and a point a day besides, fifteen at most.
  *
  * <p><b>What it opens</b> (InfluenceMath): twenty, a post the leader may give, and an endorsement folk will hear; thirty,
- * standing for the council (or asking the elders, the masters or the town for a seat where it has no council election);
- * forty-five, standing for the town's leader; fifty, being next in line in a town that does not vote. Shown on the
+ * an endorsement of another player; thirty-five, standing for the council (or asking the elders, the masters or the town for
+ * a seat where it has no council election); sixty, standing for the town's leader; sixty-five, being next in line in a town
+ * that does not vote. Influence alone is not enough for either of the last two: the town's trust is asked besides
+ * ([mayortrust] MayorPath: time as a citizen, its regard, service, a clean record, a nomination paper). Shown on the
  * player's page (InfluencePage) with its parts and the next few things to do.
  *
  * <p>Kept in the town's ledger notes: what was earned ("infl.<player>": work days, giving, deeds, scandal, when last seen
@@ -478,8 +480,8 @@ public final class Influence {
         out.add(new String[]{ "Appointed to a post, and heard when you endorse", Integer.toString(InfluenceMath.APPOINT), total >= InfluenceMath.APPOINT ? "1" : "0" });
         out.add(new String[]{ "Your endorsement of another player counts", Integer.toString(InfluenceMath.ENDORSE), total >= InfluenceMath.ENDORSE ? "1" : "0" });
         out.add(new String[]{ "Stand for the council, or ask for a seat", Integer.toString(councilNeeds()), total >= councilNeeds() ? "1" : "0" });
-        out.add(new String[]{ "Stand for " + Government.title(village), Integer.toString(leaderNeeds()), total >= leaderNeeds() ? "1" : "0" });
-        out.add(new String[]{ "Next in line where the town does not vote", Integer.toString(InfluenceMath.SUCCEED), total >= InfluenceMath.SUCCEED ? "1" : "0" });
+        out.add(new String[]{ "Stand for " + Government.title(village) + " (with the town's trust besides)", Integer.toString(leaderNeeds()), total >= leaderNeeds() ? "1" : "0" });
+        out.add(new String[]{ "Next in line where the town does not vote (with its trust)", Integer.toString(MayorPath.succeedNeeds()), total >= MayorPath.succeedNeeds() ? "1" : "0" });
         return out;
     }
 

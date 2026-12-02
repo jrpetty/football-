@@ -22,8 +22,10 @@ import com.jrpetty.mcassistant.entity.Identity;
 import com.jrpetty.mcassistant.entity.Influence;
 import com.jrpetty.mcassistant.entity.InfluenceMath;
 import com.jrpetty.mcassistant.entity.InfluencePage;
+import com.jrpetty.mcassistant.entity.Justice;
 import com.jrpetty.mcassistant.entity.MayorDesk;
 import com.jrpetty.mcassistant.entity.MayorLines;
+import com.jrpetty.mcassistant.entity.MayorPath;
 import com.jrpetty.mcassistant.entity.PlayerCivic;
 import com.jrpetty.mcassistant.entity.PlayerLeader;
 import com.jrpetty.mcassistant.entity.PlayerLife;
@@ -43,6 +45,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -61,7 +66,10 @@ import java.util.UUID;
  * standing for mayor, the campaign (promises, canvass, a speech, a debate, an endorsement, posters), the vote and the count,
  * the oath and the seal, governing from the Mayor's desk, the promises judged, a recall, and the re-election; and beside
  * it the influence's sources and decay, the thresholds, the way up in every other form of government, two players in one
- * race, and the same steps with commands banned (only pages, talk and items, as the screens call them).
+ * race, and the same steps with commands banned (only pages, talk and items, as the screens call them). [mayortrust] And the
+ * town's trust a candidate needs before it may even stand (MayorPath, mp10 to mp17): a nomination paper of townsfolk who
+ * trust it, a week a citizen, an honoured guest, service first, a clean record, and sixty influence; each blocks on its own,
+ * a folk signs only for one it trusts and takes its name off when it cools, and the screens say what the check says.
  *
  * <p>Each on its own ground (x 9,300,000 to 9,330,000, z 93,000), a batch of its own, the server's handlers called directly.
  */
@@ -132,15 +140,56 @@ public class MayorPathGameTests {
         return p;
     }
 
-    /** Every folk of the town meets the player and thinks this of it. */
+    /** Every folk of the town meets the player and thinks this of it (a town slow to trust is pressed until it does). */
     private static void warm(UUID village, ServerPlayer p, int to) {
-        for (VillageFolkEntity f : folk(village)) {
-            f.persona().met(p.getUUID());
-            int now = f.persona().affinity(p.getUUID());
-            if (now != to) f.persona().feelFor(p.getUUID(), p.getName().getString(), to - now);
-        }
+        for (VillageFolkEntity f : folk(village)) feel(f, p, to);
         Standing.stir(village, p.getUUID());
         Influence.forget();
+    }
+
+    /** One folk thinks this of the player. */
+    private static void feel(VillageFolkEntity f, ServerPlayer p, int to) {
+        f.persona().met(p.getUUID());
+        for (int i = 0; i < 6 && f.persona().affinity(p.getUUID()) != to; i++) {
+            f.persona().feelFor(p.getUUID(), p.getName().getString(), to - f.persona().affinity(p.getUUID()));
+        }
+    }
+
+    /** [mayortrust] The town's trust staged (MayorPath.stage: a week a citizen, a past post, backers, the influence), logged. */
+    private static void trusted(ServerLevel level, UUID village, ServerPlayer p, String tag) {
+        List<String> staged = MayorPath.stage(level, village, p.getUUID(), p.getName().getString());
+        Standing.stir(village, p.getUUID());
+        Influence.forget();
+        Kit.log(tag + " trust staged: " + staged);
+    }
+
+    /** [mayortrust] Whether this requirement is met for the player, as the one rule has it. */
+    private static boolean met(ServerLevel level, UUID village, ServerPlayer p, MayorPath.Need need) {
+        Influence.forget();
+        for (MayorPath.Check c : MayorPath.checks(level, village, p.getUUID(), false)) if (c.need() == need) return c.met();
+        return true;
+    }
+
+    /** [mayortrust] The checks in a line, for the log. */
+    private static String checks(ServerLevel level, UUID village, ServerPlayer p) {
+        Influence.forget();
+        StringBuilder sb = new StringBuilder();
+        for (MayorPath.Check c : MayorPath.checks(level, village, p.getUUID(), false)) {
+            sb.append(c.met() ? "+" : "-").append(c.need()).append('(').append(c.progress()).append(") ");
+        }
+        return sb.toString().trim();
+    }
+
+    /** [mayortrust] Standing refused, and the refusal the very one the rule gives (so the screens and the check agree). */
+    private static String refused(GameTestHelper helper, ServerLevel level, UUID village, ServerPlayer p, String needle, String tag) {
+        Influence.forget();
+        String rule = MayorPath.leaderBarred(level, village, p.getUUID());
+        String said = Hustings.stand(level, village, p, null);
+        Kit.log(tag + ": " + said + " | " + checks(level, village, p));
+        helper.assertTrue(!onTheList(village, p.getName().getString()), tag + ": not on the list: " + said);
+        helper.assertTrue(said.contains(needle), tag + ": the refusal says what's missing (\"" + needle + "\"): " + said);
+        helper.assertTrue(said.equals(rule), tag + ": the stand and the rule agree: " + said + " | " + rule);
+        return said;
     }
 
     private static int infl(ServerLevel level, UUID village, ServerPlayer p) {
@@ -232,11 +281,20 @@ public class MayorPathGameTests {
             helper.assertTrue(CouncilChamber.isCouncillor(id, me), "elected to the council: " + CivicPosts.all(id));
             int i2 = infl(level, id, p);
             Kit.log("mp01 councillor; influence " + i2);
-            // 5. Stands for mayor at the next election, two promises, the campaign.
-            level.setDayTime((day(level) + 1) * 24000L + 2000L);
+            // 5. [mayortrust] The town's trust: a week a citizen (the council seat is its service), then a nomination paper of
+            // folk who trust it, asked one by one in talk; refused before, and standing after.
+            long since = MayorPath.citizenSince(level, id, me);
+            level.setDayTime(Math.max(day(level) + 1, since + MayorConfig.citizenDays()) * 24000L + 2000L);
+            Influence.seenForTests(id, me, day(level));
+            warm(id, p, 75);
+            String unbacked = press(p, "campaign", "stand", new CompoundTag());
+            Kit.log("mp01 before the paper: " + unbacked + " | " + checks(level, id, p));
+            helper.assertTrue(unbacked.startsWith("!") && unbacked.contains("nomination paper") && !onTheList(id, name), "no standing without backers: " + unbacked);
+            for (VillageFolkEntity f : folk) Kit.log("mp01 back me? " + f.displayNameCap() + ": " + FolkTalk.answer(f, p, TalkTopic.SAY, "Would you back me for mayor?"));
+            helper.assertTrue(met(level, id, p, MayorPath.Need.BACKERS), "a full nomination paper: " + checks(level, id, p));
+            // Stands for mayor at the next election, two promises, the campaign.
             Elections.callForTests(level, v, day(level) + 1);
             weakenFolkCandidates(id);
-            warm(id, p, 60);
             String stood = press(p, "campaign", "stand", new CompoundTag());
             Kit.log("mp01 stands: " + stood + " | " + Elections.standingForTests(id));
             helper.assertTrue(onTheList(id, name), "on the ballot: " + stood);
@@ -388,22 +446,24 @@ public class MayorPathGameTests {
             String mayor = Hustings.stand(level, id, p, null);
             Kit.log("mp03 low " + low + ": council " + council + " | mayor " + mayor);
             helper.assertTrue(low < InfluenceMath.COUNCIL && council != null && council.contains("influence"), "under thirty, no council: " + low + " " + council);
-            helper.assertTrue(mayor.contains("influence") && Hustings.promisesForTests(id, me) == null, "under forty-five, no standing: " + mayor);
+            helper.assertTrue(!met(level, id, p, MayorPath.Need.INFLUENCE) && Hustings.promisesForTests(id, me) == null, "under sixty, no standing: " + mayor);
             warm(id, p, 45);
             int mid = infl(level, id, p);
             Kit.log("mp03 mid " + mid + " " + InfluencePage.partsForTests(level, id, me));
             helper.assertTrue(mid >= InfluenceMath.COUNCIL, "warmer: " + mid);
             if (mid < InfluenceMath.LEADER) {
                 helper.assertTrue(CouncilChamber.whyNot(level, id, p) == null, "thirty: the council: " + CouncilChamber.whyNot(level, id, p));
-                helper.assertTrue(Hustings.stand(level, id, p, null).contains("influence"), "but not yet mayor");
+                Hustings.stand(level, id, p, null);
+                helper.assertTrue(!onTheList(id, name), "but not yet mayor");
             }
             warm(id, p, 100);
+            trusted(level, id, p, "mp03");
             int high = infl(level, id, p);
             Elections.callForTests(level, v, day(level) + 1);
             String stood = Hustings.stand(level, id, p, null);
             Kit.log("mp03 high " + high + ": " + stood);
-            helper.assertTrue(high >= InfluenceMath.LEADER && onTheList(id, name), "forty-five: standing: " + stood);
-            helper.assertTrue(Influence.unlocks(id, high).stream().allMatch(u -> "1".equals(u[2]) || u[0].startsWith("Next in line") && high < InfluenceMath.SUCCEED),
+            helper.assertTrue(high >= InfluenceMath.LEADER && onTheList(id, name), "sixty, and trusted: standing: " + stood);
+            helper.assertTrue(Influence.unlocks(id, high).stream().allMatch(u -> "1".equals(u[2]) || u[0].startsWith("Next in line") && high < MayorPath.succeedNeeds()),
                 "everything open");
             // No standing and withdrawing and standing again.
             Hustings.withdraw(level, id, me, name);
@@ -499,7 +559,9 @@ public class MayorPathGameTests {
                 String asked = press(p, "influence", "ask", args("post", post.name()));
                 Kit.log("mp05 " + Government.of(id) + ": ruler " + Villages.elderName(id) + "; asked: " + asked + "; influence " + infl(level, id, p));
                 helper.assertTrue(CivicPosts.holds(id, me, post), Government.of(id) + ": the " + post.words + " given: " + asked);
-                // The seat falls empty: a lord with no heir and no partner names its reeve; the others their player of fifty.
+                // The seat falls empty: a lord with no heir and no partner names its reeve; the others their player of sixty-five,
+                // whom the town trusts ([mayortrust] the same rule as standing: a week a citizen, backers, a clean record).
+                trusted(level, id, p, "mp05 " + Government.of(id));
                 if (post == CivicPosts.Post.REEVE) for (VillageFolkEntity f : folk(id)) if (ruler != null && ruler.equals(f.life().partner())) f.life().widowed();
                 boolean seen = Government.vacancy(level, id, Villages.elderName(id), day(level));
                 Kit.log("mp05 " + Government.of(id) + ": vacancy seen to " + seen + "; leads " + PlayerLeader.leads(id, me) + " (" + Villages.elderName(id) + ")");
@@ -526,6 +588,7 @@ public class MayorPathGameTests {
             for (ServerPlayer p : List.of(a, b, c)) {
                 Ledger.addCitizen(id, p.getUUID(), p.getName().getString());
                 warm(id, p, 70);
+                trusted(level, id, p, "mp06");
             }
             Elections.callForTests(level, v, day(level) + 1);
             weakenFolkCandidates(id);
@@ -585,6 +648,12 @@ public class MayorPathGameTests {
                 String said = FolkTalk.answer(folk.get(0), p, TalkTopic.SAY, "What's my influence here?");
                 helper.assertTrue(PlayerLife.ctx(p).page.equals("influence"), "the influence page from talk: " + said);
                 warm(id, p, 90);
+                // [mayortrust] The town's trust, by talk: a week a citizen, the jury roll, and the folk asked to back it one by one.
+                MayorPath.citizenSinceForTests(id, me, day(level) - MayorConfig.citizenDays());
+                Belonging.setJuryRoll(id, me, true);
+                for (VillageFolkEntity f : folk) FolkTalk.answer(f, p, TalkTopic.SAY, "Would you back me for mayor?");
+                Influence.forget();
+                Kit.log("mp07 trust by talk: " + checks(level, id, p));
                 Elections.callForTests(level, v, day(level) + 1);
                 weakenFolkCandidates(id);
                 String stood = press(p, "campaign", "stand", new CompoundTag());
@@ -635,6 +704,7 @@ public class MayorPathGameTests {
                 ServerPlayer p = player(helper, t, 0);
                 Ledger.addCitizen(id, p.getUUID(), p.getName().getString());
                 warm(id, p, 90);
+                trusted(level, id, p, "mp08");
                 Elections.callForTests(level, t, day(level) + 1);
                 weakenFolkCandidates(id);
                 Hustings.stand(level, id, p, null);
@@ -680,6 +750,7 @@ public class MayorPathGameTests {
             helper.assertTrue(early.startsWith("!"), "not standing: no poster: " + early);
             Ledger.addCitizen(id, p.getUUID(), p.getName().getString());
             warm(id, p, 90);
+            trusted(level, id, p, "mp09");
             Elections.callForTests(level, v, day(level) + 1);
             Hustings.stand(level, id, p, null);
             List<String> said = new ArrayList<>();
@@ -695,6 +766,308 @@ public class MayorPathGameTests {
             helper.assertTrue(Polls.posters(id).getOrDefault(p.getUUID(), 0) == CampaignTrail.POSTERS, "six at most: " + Polls.posters(id));
             helper.assertTrue(said.get(6).startsWith("!"), "the seventh refused: " + said.get(6));
             level.getServer().getPlayerList().remove(p);
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ [mayortrust] mp10 to mp17: the town's trust
+
+    /** A ready candidate (staged), on its own ground, in a plain town of nine; the clock at two in the morning's light. */
+    private static ServerPlayer ready(GameTestHelper helper, ServerLevel level, Villages.Village v, String tag) {
+        ServerPlayer p = player(helper, v, 0);
+        Ledger.addCitizen(v.id(), p.getUUID(), p.getName().getString());
+        warm(v.id(), p, 70);
+        trusted(level, v.id(), p, tag);
+        Influence.seenForTests(v.id(), p.getUUID(), day(level));
+        helper.assertTrue(MayorPath.leaderBarred(level, v.id(), p.getUUID()) == null, tag + ": staged, it may stand: " + checks(level, v.id(), p));
+        return p;
+    }
+
+    /** No backers on the paper: refused, the paper on the campaign page says so; the folk asked in talk sign, and it stands. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "mp10_no_backers")
+    public static void mp10_no_backers_refused(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level, 2000, false);
+        Villages.Village v = town(helper, X + 45000, 9);
+        helper.runAtTickTime(10, () -> {
+            UUID id = v.id();
+            ServerPlayer p = ready(helper, level, v, "mp10");
+            int need = MayorPath.backersNeeded(id);
+            helper.assertTrue(need == Math.max(5, (int) Math.ceil(folk(id).size() * 0.2)) || need == folk(id).size(), "five, or a fifth of the grown folk: " + need);
+            Ledger.note(id, "civic.nom", "");                                // the paper torn up
+            refused(helper, level, id, p, "nomination paper", "mp10 no backers");
+            PlayerLife.open(p, "campaign", null);
+            String page = PlayerLife.pageForTests(p).toString();
+            helper.assertTrue(page.contains("0 of " + need + " backers"), "the paper on the checklist: 0 of " + need);
+            helper.assertTrue(PlayerLife.pageForTests(p).toString().contains("of " + MayorConfig.citizenDays() + " days"), "the days on the checklist with progress");
+            // Asked in talk, the folk who trust it sign (it is warm to all of them).
+            for (VillageFolkEntity f : folk(id)) FolkTalk.answer(f, p, TalkTopic.SAY, "Would you back me for mayor?");
+            List<MayorPath.Backer> backers = MayorPath.backers(level, id, p.getUUID());
+            PlayerLife.open(p, "campaign", null);
+            String after = PlayerLife.pageForTests(p).toString();
+            Kit.log("mp10 backers: " + backers.size() + " of " + need + " " + checks(level, id, p));
+            helper.assertTrue(backers.size() >= need, "the paper filled: " + backers.size());
+            helper.assertTrue(after.contains(backers.get(0).name()), "the backers' names on the checklist: " + backers.get(0).name());
+            Elections.callForTests(level, v, day(level) + 1);
+            String stood = Hustings.stand(level, id, p, null);
+            helper.assertTrue(onTheList(id, p.getName().getString()), "with the paper full, it stands: " + stood);
+            level.getServer().getPlayerList().remove(p);
+            helper.succeed();
+        });
+    }
+
+    /** A citizen of three days: refused (the day it became one is in the ledger from the start); at seven, it stands. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "mp11_citizen_days")
+    public static void mp11_too_few_days_refused(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level, 2000, false);
+        Villages.Village v = town(helper, X + 48000, 8);
+        helper.runAtTickTime(10, () -> {
+            UUID id = v.id();
+            ServerPlayer fresh = player(helper, v, 0);
+            Ledger.addCitizen(id, fresh.getUUID(), fresh.getName().getString());
+            helper.assertTrue(MayorPath.citizenSince(level, id, fresh.getUUID()) == day(level) && MayorPath.citizenDays(level, id, fresh.getUUID()) == 0,
+                "a new citizen's day is written down: " + MayorPath.citizenSince(level, id, fresh.getUUID()));
+            ServerPlayer p = ready(helper, level, v, "mp11");
+            MayorPath.citizenSinceForTests(id, p.getUUID(), day(level) - 3);
+            refused(helper, level, id, p, "citizen 3 days", "mp11 three days");
+            helper.assertTrue(!met(level, id, p, MayorPath.Need.DAYS), "time in town unmet");
+            MayorPath.citizenSinceForTests(id, p.getUUID(), day(level) - MayorConfig.citizenDays());
+            Elections.callForTests(level, v, day(level) + 1);
+            String stood = Hustings.stand(level, id, p, null);
+            helper.assertTrue(onTheList(id, p.getName().getString()), "seven days a citizen: stands: " + stood);
+            for (ServerPlayer q : List.of(fresh, p)) level.getServer().getPlayerList().remove(q);
+            helper.succeed();
+        });
+    }
+
+    /** A friend of the town, but no more: refused for leader (an honoured guest is wanted), while the council asks no more than a friend. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "mp12_friend_only")
+    public static void mp12_friend_only_refused(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level, 2000, false);
+        Villages.Village v = town(helper, X + 51000, 9);
+        helper.runAtTickTime(10, () -> {
+            UUID id = v.id();
+            ServerPlayer p = ready(helper, level, v, "mp12");
+            // Those who did not sign its paper turn cold: the town's average falls to a friend's, its backers still trusting it.
+            java.util.Set<UUID> signed = new java.util.HashSet<>();
+            for (MayorPath.Backer b : MayorPath.paper(id, p.getUUID())) signed.add(b.id());
+            for (VillageFolkEntity f : folk(id)) if (!signed.contains(f.getUUID())) feel(f, p, -60);
+            Standing.stir(id, p.getUUID());
+            Standing.Title t = Standing.of(id, p.getUUID(), level.getGameTime()).title();
+            Kit.log("mp12 the town counts it " + t + " " + checks(level, id, p));
+            helper.assertTrue(!t.atLeast(Standing.Title.HONOURED), "below an honoured guest: " + t);
+            helper.assertTrue(met(level, id, p, MayorPath.Need.BACKERS), "its backers still trust it");
+            refused(helper, level, id, p, "honoured guest", "mp12 " + t);
+            helper.assertTrue(!met(level, id, p, MayorPath.Need.STANDING), "the town's regard unmet");
+            if (t.atLeast(Standing.Title.FRIEND)) {
+                String council = CouncilChamber.whyNot(level, id, p);
+                helper.assertTrue(council == null || !council.contains("honoured"), "the council asks no honour of a friend: " + council);
+            }
+            level.getServer().getPlayerList().remove(p);
+            helper.succeed();
+        });
+    }
+
+    /** Never served the town: refused; a council seat given, it may; the seat gone again, the service is remembered. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "mp13_no_service")
+    public static void mp13_no_service_refused(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level, 2000, false);
+        Villages.Village v = town(helper, X + 54000, 8);
+        helper.runAtTickTime(10, () -> {
+            UUID id = v.id();
+            ServerPlayer p = ready(helper, level, v, "mp13");
+            UUID me = p.getUUID();
+            Belonging.setJuryRoll(id, me, false);
+            Ledger.forget(id, "civic.served." + me);
+            helper.assertTrue(MayorPath.service(id, me) == null, "no service at all");
+            refused(helper, level, id, p, "never served", "mp13 no service");
+            CivicPosts.grant(level, id, CivicPosts.Post.COUNCILLOR, me, p.getName().getString(), true, "test");
+            helper.assertTrue(met(level, id, p, MayorPath.Need.SERVICE), "a councillor has served: " + MayorPath.service(id, me));
+            CivicPosts.revoke(level, id, CivicPosts.Post.COUNCILLOR, me, "test");
+            Ledger.note(id, "civic.seat", "");
+            Kit.log("mp13 after the seat: " + MayorPath.service(id, me));
+            helper.assertTrue(met(level, id, p, MayorPath.Need.SERVICE), "served once, it counts after: " + MayorPath.service(id, me));
+            helper.assertTrue(MayorPath.leaderBarred(level, id, me) == null, "and it may stand: " + checks(level, id, p));
+            level.getServer().getPlayerList().remove(p);
+            helper.succeed();
+        });
+    }
+
+    /** A conviction here four days ago: refused until ten days have passed; then a case open (a warrant) refuses; then a scandal does. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "mp14_clean_record")
+    public static void mp14_recent_conviction_refused(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level, 2000, false);
+        Villages.Village v = town(helper, X + 57000, 8);
+        helper.runAtTickTime(10, () -> {
+            UUID id = v.id();
+            ServerPlayer p = ready(helper, level, v, "mp14");
+            UUID me = p.getUUID();
+            try {
+                long d0 = day(level) + 20;
+                level.setDayTime(d0 * 24000L + 2000L);
+                Influence.seenForTests(id, me, d0);
+                CompoundTag rec = Justice.record(me);
+                ListTag conv = rec.getList("conv", Tag.TAG_STRING);
+                conv.add(StringTag.valueOf((d0 - 4) + "|THEFT|a fine|" + Villages.name(id)));
+                rec.put("conv", conv);
+                refused(helper, level, id, p, "convicted of theft", "mp14 convicted");
+                helper.assertTrue(!met(level, id, p, MayorPath.Need.RECORD), "the record unmet");
+                // Ten clean days on, the conviction no longer bars it.
+                level.setDayTime((d0 + 6) * 24000L + 2000L);
+                Influence.seenForTests(id, me, d0 + 6);
+                helper.assertTrue(met(level, id, p, MayorPath.Need.RECORD), "ten clean days: " + checks(level, id, p));
+                // A case open against it: a warrant out.
+                int cid = Justice.openForTests(level, v, Justice.Charge.ASSAULT, p, null);
+                Justice.get(cid).stage = Justice.Stage.WARRANT;
+                refused(helper, level, id, p, "case open", "mp14 a warrant");
+                Justice.get(cid).stage = Justice.Stage.ACQUITTED;
+                helper.assertTrue(met(level, id, p, MayorPath.Need.RECORD), "acquitted: clean again");
+                // A scandal still talked of.
+                Influence.scandal(level, id, me, 8);
+                refused(helper, level, id, p, "still talking", "mp14 a scandal");
+            } finally {
+                Justice.forgetForTests(me);
+            }
+            level.getServer().getPlayerList().remove(p);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A folk who doesn't trust the player won't back it, a stranger and a near-friend refused in their own dry words (six
+     * ways at least each); trusting it, it signs, once; a child, a non-citizen and a candidate itself say why not.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "mp15_asking_folk")
+    public static void mp15_folk_backs_only_whom_it_trusts(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level, 2000, false);
+        Villages.Village v = town(helper, X + 60000, 7);
+        helper.runAtTickTime(10, () -> {
+            for (MayorPath.Line k : MayorPath.Line.values()) helper.assertTrue(MayorPath.ways(k) >= 6, k + " is said six ways at least");
+            UUID id = v.id();
+            ServerPlayer p = player(helper, v, 0);
+            UUID me = p.getUUID();
+            VillageFolkEntity f = folk(id).get(0);
+            feel(f, p, 80);
+            String outsider = FolkTalk.answer(f, p, TalkTopic.SAY, "Would you back me for mayor?");
+            helper.assertTrue(MayorPath.paper(id, me).isEmpty() && outsider.contains("citizen"), "only a citizen: " + outsider);
+            Ledger.addCitizen(id, me, p.getName().getString());
+            java.util.Set<String> cold = new java.util.HashSet<>();
+            feel(f, p, 5);
+            for (int i = 0; i < 12; i++) cold.add(FolkTalk.answer(f, p, TalkTopic.SAY, "Would you back me for mayor?"));
+            feel(f, p, 45);
+            String warmish = FolkTalk.answer(f, p, TalkTopic.SAY, "Would you back me for mayor?");
+            Kit.log("mp15 cold: " + cold + " | warmish: " + warmish);
+            helper.assertTrue(MayorPath.paper(id, me).isEmpty(), "no name on the paper from a folk that doesn't trust it");
+            helper.assertTrue(cold.size() >= 2, "refused in more ways than one: " + cold);
+            helper.assertTrue(!cold.contains(warmish), "a near-friend refuses in other words than a stranger: " + warmish);
+            feel(f, p, MayorPath.trustNeeded() + 10);
+            String yes = FolkTalk.answer(f, p, TalkTopic.SAY, "Would you back me for mayor?");
+            String again = FolkTalk.answer(f, p, TalkTopic.SAY, "Would you back me for mayor?");
+            Kit.log("mp15 yes: " + yes + " | again: " + again);
+            helper.assertTrue(MayorPath.paper(id, me).size() == 1 && MayorPath.paper(id, me).get(0).id().equals(f.getUUID()), "trusting it, it signs: " + yes);
+            helper.assertTrue(yes.contains("1 of the " + MayorPath.backersNeeded(id)), "and says how far the paper has got: " + yes);
+            helper.assertTrue(again.contains("already") && MayorPath.paper(id, me).size() == 1, "once is plenty: " + again);
+            // The button on the campaign page asks the nearest who hasn't signed.
+            VillageFolkEntity g = folk(id).get(1);
+            feel(g, p, MayorPath.trustNeeded() + 10);
+            g.moveTo(p.getX() + 1, p.getY(), p.getZ());
+            for (VillageFolkEntity o : folk(id)) if (o != g && o != f && o.distanceToSqr(p) < 12 * 12) o.moveTo(p.getX() + 40, p.getY(), p.getZ());
+            String button = press(p, "campaign", "askback", new CompoundTag());
+            Kit.log("mp15 the button: " + button);
+            helper.assertTrue(MayorPath.paper(id, me).size() == 2 || button.contains(g.displayNameCap()), "the campaign page's button asks a folk: " + button);
+            level.getServer().getPlayerList().remove(p);
+            helper.succeed();
+        });
+    }
+
+    /** A backer whose trust falls below the mark takes its name off (whenever the paper is looked at); a mayor in office keeps it. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "mp16_backer_withdraws")
+    public static void mp16_backer_withdraws(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level, 2000, false);
+        Villages.Village v = town(helper, X + 63000, 8);
+        helper.runAtTickTime(10, () -> {
+            UUID id = v.id();
+            ServerPlayer p = ready(helper, level, v, "mp16");
+            UUID me = p.getUUID();
+            List<MayorPath.Backer> before = MayorPath.backers(level, id, me);
+            MayorPath.Backer gone = before.get(0);
+            VillageFolkEntity cooled = null;
+            for (VillageFolkEntity f : folk(id)) if (f.getUUID().equals(gone.id())) cooled = f;
+            helper.assertTrue(cooled != null, "the backer is about");
+            feel(cooled, p, MayorPath.trustNeeded() - 25);
+            MayorPath.backers(level, id, me);                                  // the paper looked at (the town's own look does the same)
+            List<String> paper = new ArrayList<>();
+            for (MayorPath.Backer b : MayorPath.paper(id, me)) paper.add(b.name());
+            Kit.log("mp16 " + gone.name() + " cooled: the paper " + paper + " " + checks(level, id, p));
+            helper.assertTrue(!paper.contains(gone.name()) && MayorPath.paper(id, me).size() == before.size() - 1, "it took its name off: " + paper);
+            helper.assertTrue(!met(level, id, p, MayorPath.Need.BACKERS), "one short now: " + checks(level, id, p));
+            refused(helper, level, id, p, "nomination paper", "mp16 one short");
+            // Put back, and elected: a sitting mayor keeps office whatever its paper says.
+            feel(cooled, p, MayorPath.trustNeeded() + 10);
+            FolkTalk.answer(cooled, p, TalkTopic.SAY, "Would you back me for mayor?");
+            Elections.callForTests(level, v, day(level) + 1);
+            weakenFolkCandidates(id);
+            Hustings.stand(level, id, p, null);
+            Elections.countForTests(level, v);
+            helper.assertTrue(PlayerLeader.leads(id, me), "elected: " + PlayerLeader.leaderName(id));
+            Ledger.note(id, "civic.nom", "");
+            MayorPath.citizenSinceForTests(id, me, day(level));
+            Influence.forget();
+            String again = Hustings.stand(level, id, p, null);
+            helper.assertTrue(PlayerLeader.leads(id, me) && again.contains("already"), "a mayor keeps office: " + again);
+            level.getServer().getPlayerList().remove(p);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Every requirement met: it stands, from the campaign page; the influence page and the Town Hall's report say what the
+     * rule says; and where nobody votes, a warden the town doesn't yet trust is not named to the seat.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "mp17_all_met")
+    public static void mp17_all_met_and_the_screens_agree(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level, 2000, true);
+        Villages.Village v = governed(helper, X + 66000, 8, Government.Form.DEMOCRACY);
+        Villages.Village chapel = governed(helper, X + 69000, 8, Government.Form.CHAPLAIN);
+        helper.runAtTickTime(10, () -> {
+            UUID id = v.id();
+            ServerPlayer p = player(helper, v, 0);
+            UUID me = p.getUUID();
+            Ledger.addCitizen(id, me, p.getName().getString());
+            warm(id, p, 70);
+            String early = press(p, "campaign", "stand", new CompoundTag());
+            String rule = MayorPath.leaderBarred(level, id, me);
+            Kit.log("mp17 not yet: " + early + " | " + checks(level, id, p));
+            helper.assertTrue(early.startsWith("!") && early.substring(1).equals(rule), "the page's refusal is the rule's: " + early);
+            PlayerLife.open(p, "influence", null);
+            helper.assertTrue(PlayerLife.pageForTests(p).toString().contains("Trusted to stand"), "the influence page shows the town's trust");
+            trusted(level, id, p, "mp17");
+            helper.assertTrue(MayorPath.checks(level, id, me, false).stream().allMatch(MayorPath.Check::met), "every requirement met: " + checks(level, id, p));
+            Elections.callForTests(level, v, day(level) + 1);
+            String stood = press(p, "campaign", "stand", new CompoundTag());
+            helper.assertTrue(!stood.startsWith("!") && onTheList(id, p.getName().getString()), "it stands from the campaign page: " + stood);
+            // Where nobody votes: the chapel's warden of influence enough, but no paper and new to the town, is passed over.
+            UUID cid = chapel.id();
+            ServerPlayer w = player(helper, chapel, 0);
+            Ledger.addCitizen(cid, w.getUUID(), w.getName().getString());
+            warm(cid, w, 100);
+            CivicPosts.grant(level, cid, CivicPosts.Post.WARDEN, w.getUUID(), w.getName().getString(), true, "test");
+            Influence.workedForTests(level, cid, w.getUUID(), 11);
+            Influence.forget();
+            String why = MayorPath.successorBarred(level, cid, w.getUUID());
+            Kit.log("mp17 the warden: influence " + infl(level, cid, w) + "; " + why);
+            helper.assertTrue(why != null, "a warden the town doesn't yet trust is not next in line");
+            Government.vacancy(level, cid, Villages.elderName(cid), day(level));
+            helper.assertTrue(!PlayerLeader.leads(cid, w.getUUID()), "nor named to the seat: " + Villages.elderName(cid));
+            for (ServerPlayer q : List.of(p, w)) level.getServer().getPlayerList().remove(q);
+            Identity.resetForTests();
             helper.succeed();
         });
     }

@@ -40,8 +40,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * [mayor] The campaign, as a player candidate runs it (page "campaign"; the hustings' own speech, canvass and bribes are
  * Hustings').
  * <ul>
- * <li><b>Standing:</b> the checklist (a citizen, a friend of the town, the influence, nothing owed, at the board or the
- *     hall) and the button; and the council race beside it (CouncilChamber).</li>
+ * <li><b>Standing:</b> the checklist, which is the real check ([mayortrust] MayorPath: a citizen long enough, the town's own
+ *     rules, nothing owed, a clean record, an honoured guest, service, the nomination paper with its backers' names, the
+ *     influence), and at the board or the hall; the button, and one to ask the nearest folk to back the nomination; and the
+ *     council race beside it (CouncilChamber).</li>
  * <li><b>The polls:</b> approximate, from the player's own canvassing: every folk it asked (or who heard it at the board)
  *     is reckoned as it would vote today, and the shares are shown with the margin so few asked deserves.</li>
  * <li><b>The rivals,</b> the days left, the promises made and on offer.</li>
@@ -585,26 +587,24 @@ public final class CampaignTrail implements PlayerLife.Page {
         boolean standing = s != null && !s.out() || PlayerLeader.leads(id, me);
         if (!standing) {
             page.heading("Standing for " + title);
-            Standing.View view = Standing.of(id, me, level.getGameTime());
-            int infl = Influence.score(level, id, me), need = Influence.leaderNeeds();
-            boolean citizen = Citizens.is(id, me), friend = view.title().atLeast(Standing.Title.FRIEND);
-            boolean clear = Laws.owes(id, me) == 0 && !Laws.banished(id, me, day), there = Hustings.atTheBoard(id, p);
-            String barred = Government.standBarred(level, id, p);
-            row(page, citizen, "A citizen of " + town, citizen ? "" : "The Town Hall's Citizen tab.");
-            row(page, friend, "A friend of the town", "The town counts you " + view.title().words + ".");
-            row(page, infl >= need, "Influence " + need, "Yours: " + infl + ". Your influence page says how to earn more.");
-            row(page, clear, "Nothing owed", clear ? "" : "Settle your fines and taxes first.");
-            if (barred != null) row(page, false, "The town's rules", barred);
-            row(page, there, "At the board or the hall", there ? "You're there." : "Names are put forward there.");
-            boolean ok = citizen && friend && infl >= need && clear && barred == null && there;
-            page.buttons().button("Stand for " + title, "stand", null, ok, ok ? "" : "Not all of the above yet").primary();
+            // [mayortrust] The checklist is the real check (MayorPath): every requirement, ticked or crossed, with how far along.
+            page.text("The town lets a name go forward only once it trusts the one behind it.", 4);
+            List<MayorPath.Check> checks = MayorPath.checks(level, id, me, false);
+            int met = MayorPath.show(page, checks);
+            boolean there = Hustings.atTheBoard(id, p);
+            page.row(new ItemStack(there ? Items.LIME_DYE : Items.GRAY_DYE), (there ? "\u2714 " : "\u2718 ") + "At the board or the hall",
+                there ? "You're there." : "Names are put forward there.", there ? "here" : "away");
+            boolean ok = MayorPath.refusal(checks) == null && there;
+            page.buttons().button("Stand for " + title, "stand", null, ok, ok ? "" : met + " of " + checks.size() + " met: not all of the above yet").primary()
+                .button("Ask for backing", "askback", null);
             page.heading("Standing for the council");
             String why = CouncilChamber.whyNot(level, id, p);
             if (CouncilChamber.standing(id, me)) {
                 page.text("Your name is down for the council: the count is with the election on day " + vote + ".", 1);
                 page.buttons().button("Withdraw from the council race", "cwithdraw", null);
             } else {
-                page.text("A seat on the council is the first step: thirty influence, and a third of the voters approving at the count.", 4);
+                page.text("A seat on the council is one way to serve the town first: " + Influence.councilNeeds()
+                    + " influence, and a third of the voters approving at the count.", 4);
                 page.buttons().button("Stand for the council", "cstand", null, why == null, why == null ? "" : why);
             }
         } else {
@@ -633,10 +633,6 @@ public final class CampaignTrail implements PlayerLife.Page {
         page.buttons().button("Your influence", "open", LifePage.args("p", "influence")).button("Council chamber", "open", LifePage.args("p", "council"))
             .button("The Town Hall", "open", LifePage.args("p", "hall"));
         return page;
-    }
-
-    private static void row(LifePage page, boolean done, String label, String sub) {
-        page.row(new ItemStack(done ? Items.LIME_DYE : Items.GRAY_DYE), (done ? "Done: " : "") + label, sub, "");
     }
 
     private void standingSection(ServerLevel level, ServerPlayer p, Villages.Village v, LifePage page, @Nullable Hustings.Stand s,
@@ -743,6 +739,21 @@ public final class CampaignTrail implements PlayerLife.Page {
             case "debate" -> { return startDebate(level, p); }
             case "answer" -> { return answer(level, p, num(args, "a")); }
             case "dnext" -> { return next(level, p); }
+            case "askback" -> {                                                 // [mayortrust] the nearest grown folk not yet on the paper
+                VillageFolkEntity best = null;
+                double bd = 10 * 10;
+                java.util.Set<UUID> signed = new HashSet<>();
+                for (MayorPath.Backer b : MayorPath.paper(id, p.getUUID())) signed.add(b.id());
+                for (VillageFolkEntity f : level.getEntitiesOfClass(VillageFolkEntity.class, p.getBoundingBox().inflate(10))) {
+                    if (f.isBaby() || f.isSleeping() || f.isShowcase() || !id.equals(f.ownerId()) || signed.contains(f.getUUID())) continue;
+                    double dd = f.distanceToSqr(p);
+                    if (dd < bd) { bd = dd; best = f; }
+                }
+                if (best == null) return "!Nobody near enough who hasn't signed already. Walk about the town and ask: \"Would you back me for mayor?\"";
+                String said = MayorPath.askBacking(best, p);
+                FolkTalk.speak(best, FolkTalk.firstSentence(said));
+                return best.displayNameCap() + ": " + said;
+            }
             case "askend" -> {
                 VillageFolkEntity best = null;
                 double bd = 10 * 10;

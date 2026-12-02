@@ -257,6 +257,13 @@ public final class Ledger extends SavedData {
         Ledger l = of();
         if (l == null) return;
         l.citizens.computeIfAbsent(village, k -> new HashMap<>()).put(player, name);
+        // [mayortrust] The day the player became a citizen, so the town can ask how long it has been one (MayorPath).
+        Map<String, String> n = l.notes.computeIfAbsent(village, k -> new HashMap<>());
+        if (!n.containsKey("civic.since." + player)) {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            long day = server == null ? 0 : server.overworld().getDayTime() / 24000L;
+            n.put("civic.since." + player, Long.toString(day));
+        }
         l.setDirty();
     }
 
@@ -264,7 +271,11 @@ public final class Ledger extends SavedData {
         Ledger l = of();
         if (l == null) return;
         Map<UUID, String> m = l.citizens.get(village);
-        if (m != null && m.remove(player) != null) l.setDirty();
+        if (m != null && m.remove(player) != null) {
+            Map<String, String> n = l.notes.get(village);
+            if (n != null) n.remove("civic.since." + player);              // [mayortrust] the clock starts again if it comes back
+            l.setDirty();
+        }
     }
 
     public static Map<UUID, String> citizens(UUID village) {
