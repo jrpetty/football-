@@ -229,6 +229,7 @@ final class Arrests {
     /** The irons on, the search, the notice; then the walk. */
     static void arrest(ServerLevel level, Villages.Village v, VillageFolkEntity g, Task t, JCase c, ServerPlayer p) {
         Restraint.on(p, g, Jail.irons(level, v) ? Restraint.Kind.CUFFS : Restraint.Kind.ROPE);
+        com.jrpetty.mcassistant.Guard.run("a mayor arrested", () -> MayorDesk.arrested(level, v, p));     // [mayor] a scandal in office
         c.stage = Stage.ARREST;
         c.notes.add(g.displayNameCap() + " arrested " + c.accusedName);
         List<String> found = search(level, v, p, c);

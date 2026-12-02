@@ -594,6 +594,9 @@ public final class Knights {
             UUID p = q.length >= 2 ? CivicLand.uuid(q[0]) : null;
             if (p != null && seen.add(p)) out.add(new Say(p, q[1], pref.getInt(p.toString()), 1));
         }
+        for (CivicPosts.Holder h : CivicPosts.holders(town, CivicPosts.Post.COUNCILLOR)) {          // [mayor] the players elected or co-opted
+            if (h.player() && seen.add(h.id())) out.add(new Say(h.id(), "Councillor " + h.name(), pref.getInt(h.id().toString()), 1));
+        }
         UUID leader = PlayerLeader.leaderId(town);
         if (leader != null && seen.add(leader)) {
             String name = PlayerLeader.leaderName(town);

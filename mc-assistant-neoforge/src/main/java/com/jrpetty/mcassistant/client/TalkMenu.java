@@ -423,6 +423,15 @@ public final class TalkMenu {
                 INTERVIEWS,
                 say("stand", Items.TARGET, "I'd like to stand for election"),
                 say("vote", Items.PAPER, "Will you vote for me?"),
+                // [mayor] Influence, the council, the campaign, an endorsement, a debate, the Mayor's desk, the oath.
+                say("influence", Items.GOLDEN_HELMET, "What's my influence here?"),
+                say("council_stand", Items.LECTERN, "I'd like to stand for the council"),
+                say("campaign", Items.FILLED_MAP, "Show me my campaign"),
+                say("endorse", Items.POPPY, "Will you endorse me?"),
+                say("debate", Items.BELL, "Let's hold a debate at the board"),
+                say("chamber", Items.BOOKSHELF, "Take me to the council chamber"),
+                say("mayor_desk", Items.WRITABLE_BOOK, "Open the mayor's desk"),
+                say("oath", Items.GOLD_INGOT, "Swear me in"),
                 LEADER,
                 PLANNER_NEXT,                                                // [roles-e] the town planner's plans
                 // [civic-land] The taxes (any folk), and a knight's own: its service, its vote, its retinue.

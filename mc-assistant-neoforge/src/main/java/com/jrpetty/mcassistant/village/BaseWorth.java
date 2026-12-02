@@ -172,6 +172,9 @@ public final class BaseWorth {
         "mc_assistant:constable_badge 6.5 C",
         // [war-after] A Wanted Poster: its sheet of paper, its ink and its red, and a little for the hand that wrote it.
         "mc_assistant:wanted_poster 0.4 C",
+        // [mayor] A campaign poster (three to a making): its paper, ink, a third of a sign and a dye, and the lettering;
+        // the Seal of Office: a gold ingot, wax, a red ribbon, and the engraver's day.
+        "mc_assistant:campaign_poster 0.6 C", "mc_assistant:seal_of_office 12.0 C",
         // [itemaudit] The town's coin is worth a coin, whatever its minting took (a ninth of a bar of gold and the fire);
         // and a companion's memory core is nobody's to buy or sell: it is a friend, and nothing makes another.
         "mc_assistant:village_coin 1.0 C", "mc_assistant:memory_core 0 C",

@@ -139,7 +139,8 @@ public final class GovActions {
         if (day > c.voteDay || day == c.voteDay && t >= Elections.CLOSE) return "the polls have closed. The count is at the board at dusk.";
         if (!Citizens.is(id, p.getUUID())) return "only a citizen votes. Ask any folk if you may live here.";
         if (form == Government.Form.COUNCIL || form == Government.Form.GUILD) {
-            if (!Standing.of(id, p.getUUID(), level.getGameTime()).title().atLeast(Standing.Title.HONOURED)) {
+            if (!Standing.of(id, p.getUUID(), level.getGameTime()).title().atLeast(Standing.Title.HONOURED)
+                    && !CivicPosts.holds(id, p.getUUID(), form == Government.Form.COUNCIL ? CivicPosts.Post.ELDER : CivicPosts.Post.GUILD)) {   // [mayor] or a seat
                 return form == Government.Form.COUNCIL ? "only the elders vote here (an honoured guest may sit with them)." : "only the masters vote here (an honoured guest may vote with them).";
             }
         }
