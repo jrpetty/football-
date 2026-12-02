@@ -487,7 +487,14 @@ public final class Watch {
             BlockPos p = new BlockPos(at.getX(), y, at.getZ());
             if (level.getBlockState(p).is(Blocks.BELL)) return p;
         }
+        // [convert] Hung somewhere better than the plan's spot (below), or the villagers' own bell at their meeting place in
+        // a village the folk took over: rung where it is, and no second bell hung beside it.
+        BlockPos hung = CivicSites.bellOf(level, v);
+        if (hung != null) return hung;
         BlockPos floor = floorAt(level, at.getX(), at.getZ(), v.centre().getY());
+        // [convert] The plan's spot against a house, on a path or a field, or by a door: the best spot round the heart.
+        CivicSites.Plot better = floor == null || CivicSites.bellSpotOk(level, v, floor) ? null : CivicSites.bellPlot(level, v);
+        if (better != null) floor = better.origin();
         if (floor == null) return null;
         // The bell itself out of the stores too, now, and not cast from nothing: no bell put by,
         // no bell on the square (and no plinth for it) until one is. Nobody in a village can make a
@@ -507,8 +514,10 @@ public final class Watch {
                 return null;
             }
         }
+        if (better != null && !better.ready()) CivicSites.prepare(level, v, better);
         level.setBlock(floor, plinth, 3);
         BlockPos b = floor.above();
+        if (better != null) CivicSites.bellHung(v, b);
         level.setBlock(b, Blocks.BELL.defaultBlockState()
             .setValue(BellBlock.FACING, Direction.NORTH)
             .setValue(BellBlock.ATTACHMENT, BellAttachType.FLOOR), 3);

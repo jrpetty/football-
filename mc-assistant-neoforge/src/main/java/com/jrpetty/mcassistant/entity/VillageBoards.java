@@ -74,6 +74,8 @@ public final class VillageBoards {
     public static void resetForTests() {
         BOARDS.clear();
         FACING.clear();
+        PENDING_PLOT.clear();                            // [convert]
+        CHECKED.clear();
         PREFER.clear();
         LOOKED.clear();                                  // [itemaudit]
     }
@@ -93,7 +95,7 @@ public final class VillageBoards {
         // A village founded where its founding board stood (entity/Founding) puts its own up on
         // the same side, where the player who chose its founders last saw it.
         Direction prefer = PREFER.remove(column(v.centre()));
-        Spot spot = findSpot(level, v.centre(), prefer, 2.0, false);
+        Spot spot = settled(level, v.centre(), findSpot(level, v.centre(), prefer, 2.0, false), v, true);
         if (spot == null) {
             LOG.info("[MCA-BOARD] {}: nowhere on the square for a board", Villages.name(v.id()));
             return null;
@@ -117,6 +119,12 @@ public final class VillageBoards {
     public static BlockPos raisePending(ServerLevel level, BlockPos heart, Direction side) {
         Spot spot = findSpot(level, heart, side, 12.0, false);
         if (spot == null) spot = findSpot(level, heart, side, 12.0, true);
+        // [convert] Never against a house, across a path, on a field or by a door, even before the ground is levelled:
+        // somewhere else round the heart that is not (its ground is levelled with the founding's all the same).
+        if (spot == null || badPlace(level, heart, spot) != null) {
+            CivicSites.Plot p = CivicSites.find(level, heart, CivicSites.Piece.BOARD, 32, null, heartColumns(heart));
+            if (p != null) spot = spotOf(level, p);
+        }
         if (spot == null) return null;
         put(level, spot);
         VillageBoardBlock.raise(level, spot.anchor(), spot.facing(), null);
@@ -157,6 +165,10 @@ public final class VillageBoards {
         UUID id = v.id();
         if (!level.isLoaded(v.centre()) || Raids.underAlarm(id)) return null;
         BlockPos at = BOARDS.get(id);
+        if (at != null && level.isLoaded(at) && level.getBlockState(at).getBlock() instanceof VillageBoardBlock && CHECKED.add(id)) {
+            String moved = moveIfBroken(level, v, at);                  // [convert] once: a board on stilts or in water
+            if (moved != null) return moved;
+        }
         if (at != null && (!level.isLoaded(at) || level.getBlockState(at).getBlock() instanceof VillageBoardBlock)) return null;
         if (at == null) {
             // Not heard of: a board may stand all the same, in a chunk whose blocks are not ticking. Looked for along the
@@ -168,8 +180,9 @@ public final class VillageBoards {
             }
         }
         Direction faced = FACING.get(id);
-        Spot spot = findSpot(level, v.centre(), faced == null ? null : faced.getOpposite(), 2.0, false);
+        Spot spot = settled(level, v.centre(), findSpot(level, v.centre(), faced == null ? null : faced.getOpposite(), 2.0, false), v, false);
         if (spot == null) return null;
+        CivicSites.Plot toPrepare = PENDING_PLOT.remove(id);
         net.minecraft.world.item.Item board = com.jrpetty.mcassistant.McAssistantMod.VILLAGE_BOARD_ITEM.get();
         java.util.function.Predicate<net.minecraft.world.item.ItemStack> isBoard = s -> s.is(board);
         boolean made = false;
@@ -188,6 +201,10 @@ public final class VillageBoards {
             return null;
         }
         if (!TownWork.take(level, v, isBoard, 1)) return null;
+        if (toPrepare != null) {                                         // [convert] the hand that put it up cleared its plot first
+            CivicSites.prepare(level, v, toPrepare);
+            spot = spotOf(level, toPrepare);
+        }
         put(level, spot);
         VillageBoardBlock.raise(level, spot.anchor(), spot.facing(), id);
         if (level.getBlockEntity(spot.anchor()) instanceof com.jrpetty.mcassistant.block.VillageBoardBlockEntity be) be.markRaised();
@@ -196,6 +213,86 @@ public final class VillageBoards {
         Villages.tell(id, day, made ? "a new board was made of the stores' timber and put up on the square" : "the town's board was put back up on the square");
         LOG.info("[MCA-BOARD] {}: the board {} at {}", Villages.name(id), made ? "made anew and put up" : "put back up", spot.anchor().toShortString());
         return made ? "made a new board and put it up" : "put the board back up";
+    }
+
+    // ------------------------------------------------------------------ [convert] a board put up badly, moved once
+
+    /** Towns whose board has been looked over this session. */
+    private static final java.util.Set<UUID> CHECKED = ConcurrentHashMap.newKeySet();
+    /** The town's notes key for a board moved off bad ground (it is moved once, ever). */
+    static final String MOVED_NOTE = "civic.boardMoved";
+
+    /** What is wrong with a standing board so plainly that it should be moved: up on stilts over a hollow (more than
+     *  four blocks over the ground under every post), or standing in water or with water where you stand to read it.
+     *  Null if nothing is. */
+    @Nullable
+    public static String broken(ServerLevel level, BlockPos anchor) {
+        BlockState st = level.getBlockState(anchor);
+        if (!(st.getBlock() instanceof VillageBoardBlock)) return null;
+        Direction facing = st.getValue(VillageBoardBlock.FACING);
+        Direction right = VillageBoardBlock.right(facing);
+        int lowest = Integer.MAX_VALUE;
+        for (int c = 0; c < VillageBoardBlock.WIDE; c++) {
+            for (int j = 0; j <= 2; j++) {
+                BlockPos col = anchor.relative(right, c).relative(facing, j);
+                if (!level.isLoaded(col)) return null;
+                int g = groundY(level, col.getX(), col.getZ());
+                if (j == 0) lowest = Math.min(lowest, anchor.getY() - g);
+                if (j == 0 && g < anchor.getY() - 1 && !level.getFluidState(new BlockPos(col.getX(), g, col.getZ())).isEmpty()) return "standing in water";
+                if (!level.getFluidState(new BlockPos(col.getX(), g - 1, col.getZ())).isEmpty()
+                        || !level.getFluidState(new BlockPos(col.getX(), g, col.getZ())).isEmpty()) {
+                    return j == 0 ? "standing in water" : "water where you stand to read it";
+                }
+            }
+        }
+        return lowest > 4 ? "up on stilts " + lowest + " blocks over the ground" : null;
+    }
+
+    /** A board standing badly (see {@link #broken}), taken down and put up again on a good plot, once in the town's life;
+     *  the town told in its chronicle. What was done, or null. */
+    @Nullable
+    private static String moveIfBroken(ServerLevel level, Villages.Village v, BlockPos anchor) {
+        String why = broken(level, anchor);
+        if (why == null || com.jrpetty.mcassistant.village.Ledger.note(v.id(), MOVED_NOTE) != null) return null;
+        Direction facing = level.getBlockState(anchor).getValue(VillageBoardBlock.FACING);
+        CivicSites.Plot p = CivicSites.find(level, v.centre(), CivicSites.Piece.BOARD, 32, null, heartColumns(v.centre()));
+        if (p == null) return null;
+        takeDownQuietly(level, anchor, facing);
+        if (!p.ready()) CivicSites.prepare(level, v, p);
+        Spot spot = spotOf(level, p);
+        put(level, spot);
+        VillageBoardBlock.raise(level, spot.anchor(), spot.facing(), v.id());
+        if (level.getBlockEntity(spot.anchor()) instanceof com.jrpetty.mcassistant.block.VillageBoardBlockEntity be) be.markRaised();
+        known(level, spot.anchor(), v.id());
+        com.jrpetty.mcassistant.village.Ledger.note(v.id(), MOVED_NOTE, String.valueOf(level.getDayTime() / 24000L));
+        Villages.tell(v.id(), level.getDayTime() / 24000L, "the board was " + why + ", so it was taken down and put up again on good ground");
+        LOG.info("[MCA-BOARD] {}: the board at {} was {}; moved to {} facing {}", Villages.name(v.id()), anchor.toShortString(), why,
+            spot.anchor().toShortString(), spot.facing());
+        return "moved the board off bad ground";
+    }
+
+    /** The board's panels and its posts taken away, nothing dropped. */
+    private static void takeDownQuietly(ServerLevel level, BlockPos anchor, Direction facing) {
+        Direction right = VillageBoardBlock.right(facing);
+        for (int r = VillageBoardBlock.HIGH - 1; r >= 0; r--) {
+            for (int c = 0; c < VillageBoardBlock.WIDE; c++) {
+                BlockPos p = VillageBoardBlock.cell(anchor, facing, c, r);
+                if (level.getBlockState(p).getBlock() instanceof VillageBoardBlock) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+            }
+        }
+        for (int c : new int[]{ 0, 3, 6, VillageBoardBlock.WIDE - 1 }) {
+            BlockPos q = anchor.relative(right, c).below();
+            for (int i = 0; i < 24 && level.getBlockState(q).is(Blocks.DARK_OAK_LOG); i++, q = q.below()) {
+                level.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
+            }
+        }
+        gone(level, anchor);
+    }
+
+    /** [convert] Tests: the board looked over again as at a start. */
+    public static void lookAgainForTests(UUID village) {
+        CHECKED.remove(village);
+        LOOKED.remove(village);
     }
 
     /** The anchor of a board standing on one of the lines round this heart a board goes on, or null. */
@@ -218,6 +315,78 @@ public final class VillageBoards {
             }
         }
         return null;
+    }
+
+    // ------------------------------------------------------------------ [convert] a good place for it
+
+    /** A plot found for a board that wants clearing before it goes up, by town (keepNow clears it once a hand is there). */
+    private static final Map<UUID, CivicSites.Plot> PENDING_PLOT = new ConcurrentHashMap<>();
+
+    /**
+     * [convert] The spot the plan's lines chose, if it is a good one (CivicSites: on solid, level ground, nothing built
+     * against it or over it, no door by it, off the paths and the fields, in reach of the paths); else the best plot
+     * round the heart by the shared site score, its ground made ready first if it needs it ({@code prepareNow}; else
+     * kept for whoever puts the board up). A town founded on its own levelled square keeps the plan's spot, as before.
+     */
+    @Nullable
+    private static Spot settled(ServerLevel level, BlockPos heart, @Nullable Spot planned, @Nullable Villages.Village v, boolean prepareNow) {
+        if (planned != null && goodPlace(level, heart, planned)) return planned;
+        CivicSites.Plot p = CivicSites.find(level, heart, CivicSites.Piece.BOARD, 32, null, heartColumns(heart));
+        if (p == null) return planned;
+        if (!p.ready()) {
+            if (prepareNow) CivicSites.prepare(level, v, p);
+            else if (v != null) PENDING_PLOT.put(v.id(), p);
+        }
+        LOG.info("[MCA-BOARD] {}: the plan's spot {} would not do ({}); the board goes at {} facing {} ({})",
+            v == null ? "a founding" : Villages.name(v.id()), planned == null ? "none" : planned.anchor().toShortString(),
+            planned == null ? "none on its lines" : String.valueOf(whyNot(level, heart, planned)), p.origin().toShortString(), p.facing(),
+            p.verdict().why());
+        return spotOf(level, p);
+    }
+
+    /** The board's spot on a plot: its first column, on posts a block over the highest ground of its row. */
+    private static Spot spotOf(ServerLevel level, CivicSites.Plot p) {
+        int hi = Integer.MIN_VALUE;
+        for (int c = 0; c < VillageBoardBlock.WIDE; c++) {
+            BlockPos col = p.cell(c, 0);
+            hi = Math.max(hi, groundY(level, col.getX(), col.getZ()));
+        }
+        int base = hi + 1;
+        return new Spot(p.origin().atY(base), p.facing(), base);
+    }
+
+    /** The board's plot for a spot (its row and the two in front of it), judged as the ground stands. */
+    @Nullable
+    private static CivicSites.Plot plotOf(ServerLevel level, BlockPos heart, Spot spot) {
+        return CivicSites.check(level, heart, CivicSites.Piece.BOARD, spot.anchor().atY(spot.base() - 1), spot.facing(), true);
+    }
+
+    private static boolean goodPlace(ServerLevel level, BlockPos heart, Spot spot) {
+        CivicSites.Plot p = plotOf(level, heart, spot);
+        return p != null && p.ready();
+    }
+
+    @Nullable
+    private static String whyNot(ServerLevel level, BlockPos heart, Spot spot) {
+        CivicSites.Plot p = plotOf(level, heart, spot);
+        return p == null ? "off the ground read" : p.ready() ? null : p.verdict().why();
+    }
+
+    /** What makes a spot no place for a board however its ground is levelled (built against, a path, a field, water, a
+     *  door), or null. */
+    @Nullable
+    private static String badPlace(ServerLevel level, BlockPos heart, Spot spot) {
+        CivicSites.Plot p = plotOf(level, heart, spot);
+        if (p == null) return null;
+        String why = p.verdict().why();
+        return p.verdict().fit() || why.startsWith("too ") ? null : why;
+    }
+
+    /** The heart and the ground right round it, which no board takes. */
+    private static java.util.Set<Long> heartColumns(BlockPos heart) {
+        java.util.Set<Long> out = new java.util.HashSet<>();
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) out.add(BlockPos.asLong(heart.getX() + dx, 0, heart.getZ() + dz));
+        return out;
     }
 
     /** The side the board of the village about to be founded here is to go on (entity/Founding). */

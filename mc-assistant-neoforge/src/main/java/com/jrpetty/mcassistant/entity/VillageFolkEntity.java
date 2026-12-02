@@ -4018,7 +4018,11 @@ public class VillageFolkEntity extends AssistantEntity {
         if (lentTo != null || villageCentre == null || !onShift() || isBaby()) return false;
         if (countMatching(st -> st.is(net.minecraft.world.item.Items.CHEST)) == 0) return false;
         if (Villages.hasStores(server, village)) return false;
-        lentTo = WorkZone.around(villageCentre, 2, 4);
+        // [convert] Set down on good ground by the heart (CivicSites): off the paths, out of the doorways, nothing built
+        // against it; the heart itself was a villager's spot inside a house in a village the folk took over.
+        Villages.Village home = Villages.get(village);
+        firstChestPlot = home == null ? null : CivicSites.storesPlot(server, home);
+        lentTo = WorkZone.around(firstChestPlot != null ? firstChestPlot.origin() : villageCentre, 2, 4);
         lentFor = null;
         lentToFound = true;
         lentUntil = tickCount + 2400;
@@ -4029,9 +4033,35 @@ public class VillageFolkEntity extends AssistantEntity {
         return true;
     }
 
+    /** [convert] The plot chosen for the town's first stores chest, if any. */
+    @Nullable
+    private CivicSites.Plot firstChestPlot;
+
     /** Set the chest down here, at the heart, as the village's stores. */
     private void setDownTheFirstChest() {
         BlockPos feet = blockPosition();
+        CivicSites.Plot plot = firstChestPlot;
+        firstChestPlot = null;
+        if (plot != null && plot.origin().distSqr(feet) <= 6.0 * 6.0 && countMatching(st -> st.is(net.minecraft.world.item.Items.CHEST)) > 0
+                && level() instanceof net.minecraft.server.level.ServerLevel server) {
+            Villages.Village home = ownerId() == null ? null : Villages.get(ownerId());
+            if (!plot.ready()) CivicSites.prepare(server, home, plot);
+            BlockPos p = plot.origin().atY(plot.floor());
+            if (level().getBlockState(p).canBeReplaced() && level().getFluidState(p).isEmpty()
+                    && level().getBlockState(p.below()).isFaceSturdy(level(), p.below(), net.minecraft.core.Direction.UP)
+                    && !getBoundingBox().intersects(new net.minecraft.world.phys.AABB(p))
+                    && TownBlocks.mayPlace(level(), p, TownBlocks.Why.CIVIC)
+                    && removeMatching(st -> st.is(net.minecraft.world.item.Items.CHEST), 1) >= 1) {
+                level().setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.ChestBlock.FACING, plot.facing()));
+                ZoneChests.mark(level(), p);
+                if (ownerId() != null) Villages.forgetStores(ownerId());
+                forgetChestIndex();
+                swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                FolkTalk.speak(this, "There — the village's stores, here by the heart.");
+                return;
+            }
+        }
         for (int r = 1; r <= 2; r++) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
