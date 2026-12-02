@@ -219,6 +219,7 @@ public final class Laws {
 
     /** A player was seen breaking the village's law: the fine, the trial or banishment. */
     public static void offence(ServerLevel level, Villages.Village v, Player p, String what, int fine) {
+        com.jrpetty.mcassistant.Guard.run("an office-holder fined", () -> MayorDesk.fined(level, v, p, what));   // [mayor] a scandal in office
         if (PlayerLaw.offence(level, v, p, what, fine)) return;     // [police] the watch's way: warned, fined, barred (PlayerLaw)
         VillageFolkEntity seen = witness(level, v.id(), p);
         if (seen == null) return;                                    // nobody saw

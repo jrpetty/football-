@@ -523,6 +523,7 @@ public final class Justice extends SavedData {
         for (Charge ch : c.charges()) l.add(StringTag.valueOf(c.day + "|" + ch.name() + "|" + words + "|" + Villages.name(c.village)));
         r.put("conv", l);
         changed();
+        if (c.player) com.jrpetty.mcassistant.Guard.run("a mayor convicted", () -> MayorDesk.convicted(c.village, c.accused, c.charge.name()));   // [mayor]
     }
 
     // ------------------------------------------------------------------ pace

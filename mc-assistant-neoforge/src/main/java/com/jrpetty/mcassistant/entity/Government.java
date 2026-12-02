@@ -318,9 +318,7 @@ public final class Government {
             case PLANNED -> "There are no elections in " + name + ": it is a planned state, and the party congress appoints the chair of its committee. "
                 + "You can work for the state; only a reform or a revolution would open the seat to a vote.";
             case JUNTA -> name + " is under military rule: the general commands, and the senior officer succeeds. Nobody stands, and nobody votes.";
-            case COUNCIL, GUILD -> Standing.of(village, p.getUUID(), level.getGameTime()).title().atLeast(Standing.Title.HONOURED) ? null
-                : r.gov == Form.COUNCIL ? "Only the elders sit on " + name + "'s council; an honoured guest may be asked to sit with them. Be one first."
-                : "In " + name + " the masters of the trades choose the guildmaster: be an honoured guest here first.";
+            case COUNCIL, GUILD, COMMUNE -> FormPaths.standNeeds(village, p.getUUID());     // [mayor] an elder, a master of the guild, a delegate
             default -> null;
         };
     }
@@ -328,15 +326,11 @@ public final class Government {
     /** How a player could come to lead here, for the page. */
     static String routes(UUID village, Identity.Rec r) {
         return switch (r.gov) {
-            case REEVE, COMMUNE -> "A citizen the town counts a friend may stand at its elections.";
-            case COUNCIL -> "An honoured guest may stand before the elders.";
-            case GUILD -> "An honoured guest may stand before the masters.";
-            case LORD -> "Only by marrying into " + (r.house.isEmpty() ? "the ruling house" : r.house)
-                + " (the lord's consort takes the seat at its death), or by a vote of no confidence and then standing.";
-            case CHAPLAIN -> "No player leads the chaplain's town; a vote to change its government would open it.";
-            case DEMOCRACY -> "Any citizen the town counts a friend may stand for mayor at its elections; every citizen votes, at the ballot box.";
-            case PLANNED -> "No player leads a planned state: the committee appoints its chair. You can work for the state; a reform or a revolution would open the seat.";
-            case JUNTA -> "No player leads under military rule: only a change of government opens the seat.";
+            case REEVE, COMMUNE, COUNCIL, GUILD, CHAPLAIN, PLANNED, JUNTA -> FormPaths.route(village);   // [mayor] each form's way up
+            case LORD -> FormPaths.route(village) + " (Or marry into " + (r.house.isEmpty() ? "the ruling house" : r.house)
+                + ": the lord's consort takes the seat at its death.)";
+            case DEMOCRACY -> "Any citizen the town counts a friend, with the influence, may stand for the council and for mayor at its elections; "
+                + "every citizen votes, at the ballot box.";
         };
     }
 
@@ -387,6 +381,8 @@ public final class Government {
 
     /** [featcivic] The chair is gone: the committee meets in congress and appoints the next. */
     static boolean congress(ServerLevel level, UUID village, Identity.Rec r, String who, @Nullable UUID was, long day) {
+        CivicPosts.Holder member = FormPaths.successor(level, village, Form.PLANNED);          // [mayor] a player of the committee
+        if (member != null) return playerTakes(level, village, r, member, "appointed by the party congress from the committee" + (who.isEmpty() ? "" : " after " + who), day);
         VillageFolkEntity c = Regimes.chairChoice(village, was);
         if (c == null) return false;
         install(level, village, r, c, day, who.isEmpty() ? "appointed by the party congress" : "appointed by the party congress after " + who);
@@ -395,6 +391,8 @@ public final class Government {
 
     /** [featcivic] The general is gone: the senior officer takes command. */
     static boolean command(ServerLevel level, UUID village, Identity.Rec r, String who, @Nullable UUID was, long day) {
+        CivicPosts.Holder officer = FormPaths.successor(level, village, Form.JUNTA);           // [mayor] a player of the officers
+        if (officer != null) return playerTakes(level, village, r, officer, "the senior officer, who took command" + (who.isEmpty() ? "" : " after " + who), day);
         VillageFolkEntity c = Regimes.generalChoice(village, was);
         if (c == null) return false;
         install(level, village, r, c, day, who.isEmpty() ? "the senior officer, who took command" : "the senior officer, after " + who);
@@ -429,6 +427,15 @@ public final class Government {
             heir = partnerOf(village, was);
             how = heir == null ? null : who + "'s partner, holding the seat";
         }
+        if (heir == null) {                                                  // [mayor] a lord with no heir names its reeve
+            CivicPosts.Holder reeve = FormPaths.successor(level, village, Form.LORD);
+            if (reeve != null) {
+                String old = r.house;
+                r.house = "the House of " + reeve.name();
+                return playerTakes(level, village, r, reeve, (old.isEmpty() || who.isEmpty() ? "the lord's reeve, named to the seat"
+                    : "named to the seat as " + who + "'s reeve, the line of " + old.replace("the House of ", "") + " ended") + "; first of " + r.house, day);
+            }
+        }
         if (heir == null) {
             heir = esteemed(village, was);
             if (heir == null) return false;
@@ -443,9 +450,36 @@ public final class Government {
 
     /** The chaplain is dead: the chapel chooses the most devout. */
     static boolean chaplain(ServerLevel level, UUID village, Identity.Rec r, String who, @Nullable UUID was, long day) {
+        CivicPosts.Holder warden = FormPaths.successor(level, village, Form.CHAPLAIN);         // [mayor] the chapel's own warden first
+        if (warden != null) return playerTakes(level, village, r, warden, "the chapel's warden, chosen by the chapel" + (who.isEmpty() ? "" : " after " + who), day);
         VillageFolkEntity c = devout(village, was);
         if (c == null) return false;
         install(level, village, r, c, day, who.isEmpty() ? "chosen by the chapel" : "chosen by the chapel after " + who);
+        return true;
+    }
+
+    /**
+     * [mayor] A player into a seat nobody votes for (FormPaths.successor): the town's leader in name, as a consort takes a
+     * lord's seat; the post that brought it there is given up. True if it took the seat.
+     */
+    static boolean playerTakes(ServerLevel level, UUID village, Identity.Rec r, CivicPosts.Holder h, String how, long day) {
+        Villages.Village v = Villages.get(village);
+        if (v == null) return false;
+        HOW.put(village, how);
+        Villages.electElder(village, h.id(), h.name(), day, null);
+        Ledger.note(village, "mandate", "");
+        Ledger.note(village, "election.now", "");
+        CivicPosts.revoke(level, village, h.post(), h.id(), "");
+        PlayerLeader.take(level, v, h.id(), h.name(), List.of(), day);
+        if (r.gov == Form.LORD) r.line.add(day + "|" + h.name() + "|" + how);
+        while (r.line.size() > 24) r.line.remove(0);
+        r.change(day, h.name() + " " + switch (r.gov) {
+            case LORD -> "became lord, ";
+            case PLANNED -> "became chair of the committee, ";
+            case JUNTA -> "took command as general, ";
+            default -> "became chaplain, ";
+        } + how);
+        Identity.dirty();
         return true;
     }
 

@@ -149,6 +149,9 @@ public final class PlayerLeader {
             Advancements.grant(sp, "village/elected");
             Citizens.refresh(sp);
         }
+        CouncilChamber.withdraw(level, id, player);                       // [mayor] a council seat is no use to the leader
+        CivicPosts.revoke(level, id, CivicPosts.Post.COUNCILLOR, player, "");
+        MayorDesk.tookOffice(level, v, player, name, again, day);         // [mayor] the term counted, the oath, the seal
     }
 
     /** The term is over (lost, or recalled): the town's rates go back to its own, and the record is kept. */
@@ -162,6 +165,7 @@ public final class PlayerLeader {
         Ledger.note(id, "civic.wages", "");
         Ledger.note(id, "civic.plan", "");
         Ledger.note(id, "civic.recall", "");
+        MayorDesk.leftOffice(id, was);                                     // [mayor] the term limit's count starts again
         if (was != null) {
             Player p = level.getPlayerByUUID(was);
             if (p != null) {
@@ -643,6 +647,8 @@ public final class PlayerLeader {
         String seen = Ledger.note(id, "civic.seen");
         if (seen == null || !seen.equals(Long.toString(day)) && !seen.equals(Long.toString(day - 1))) appr -= 1;
         approval(id, appr);
+        MayorDesk.morning(level, v, day);                                  // [mayor] away long: the steward acts; the council's confidence
+        if (leaderId(id) == null) return;
         recall(level, v, day);
     }
 
@@ -783,7 +789,12 @@ public final class PlayerLeader {
             if (!said.isEmpty()) out.add("RN|Promised: " + String.join("; ", said) + ".");
             String due = Ledger.note(village, "civic.recall");
             if (due != null && !due.isEmpty()) out.add("RB|A vote to recall " + leaderName(village) + " on day " + due.split("\\|")[0] + ".");
+            String away = Ledger.note(village, "civic.awaydays");                                  // [mayor] the steward acting
+            if (away != null && !away.isEmpty() && !away.equals("0") && Long.parseLong(away) >= 3) {
+                out.add("RB|" + leaderName(village) + " has been away " + away + " days; " + (s == null ? "the steward" : s.displayNameCap()) + " acts for them.");
+            }
         }
+        for (CivicPosts.Holder h : CivicPosts.holders(village, CivicPosts.Post.COUNCILLOR)) out.add("LM|Councillor " + h.name() + " sits on the council (" + h.how() + ").");   // [mayor]
         Elections.Campaign c = Elections.campaign(village);
         if (c == null || c.counted) {
             List<String> names = new ArrayList<>();

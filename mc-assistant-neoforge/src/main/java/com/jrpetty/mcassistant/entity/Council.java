@@ -206,6 +206,20 @@ public final class Council {
         return "I'll put " + article(what) + " to the council. " + (member ? mine : "I'm not on it myself, mind.");
     }
 
+    /** [mayor] A player's vote on what goes up next, from the Council chamber (no folk to say it to): its proposal, as said. */
+    public static void proposeAs(UUID village, UUID player, String name, String what) {
+        PROPOSED.computeIfAbsent(village, k -> new ConcurrentHashMap<>()).put(player, what);
+        NAMES.put(player, name);
+        CHOSEN.remove(village);
+    }
+
+    /** [mayor] What this player has put to the council, or null. */
+    @Nullable
+    public static String proposalOf(UUID village, UUID player) {
+        Map<UUID, String> p = PROPOSED.get(village);
+        return p == null ? null : p.get(player);
+    }
+
     /** The council sits and votes afresh on what to build next of the extras (Assemblies). */
     @Nullable
     public static String revote(UUID village) {

@@ -97,6 +97,10 @@ public final class PlayerLife {
         PAGES.put("core", new CorePage());                                  // [wpb] a Business Core's public face
         Detective.pages(PAGES);                                             // [detective] the crimes, an accusation, a body
         PAGES.put("harbour", new HarbourPage());                            // [harbour] the port, the ships, passages, shares, the yard
+        PAGES.put("influence", new InfluencePage());                        // [mayor] your influence, where it comes from, the way up
+        PAGES.put("campaign", new CampaignTrail());                         // [mayor] standing, the polls, rivals, debates, endorsements
+        PAGES.put("council", new CouncilChamber());                         // [mayor] the council chamber: seats, motions, confidence
+        PAGES.put("desk", new MayorDesk());                                 // [mayor] the Mayor's desk
     }
 
     /** [wpa] Is there a page called this (another package's, not yet merged)? */
