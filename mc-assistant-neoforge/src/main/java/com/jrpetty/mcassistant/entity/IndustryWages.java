@@ -702,7 +702,9 @@ public final class IndustryWages implements PlayerLife.Page {
             if (p.workers() == 0 && !p.supply().wanting()) continue;
             int to = IndustryMath.aiTarget(p.pct(), p.supply(), days, TownMind.industryLean(id, p.ind()), generous);
             if (to == p.pct()) continue;
-            int u = p.supply() == IndustryMath.Supply.SHORT ? 3 : p.supply() == IndustryMath.Supply.PLENTY ? 2 : p.supply().wanting() ? 2 : 1;
+            double lean = TownMind.industryLean(id, p.ind());
+            int u = (p.supply() == IndustryMath.Supply.SHORT ? 30 : p.supply() == IndustryMath.Supply.PLENTY ? 20 : p.supply().wanting() ? 20 : 10)
+                + (int) Math.round(8 * Math.abs(lean)) + Math.min(5, p.workers());   // the trades the town's mind cares for, and the big ones, first
             if (u > urgency) { urgency = u; pick = p; pickTo = to; }
         }
         if (pick != null) set(level, v, pick.ind(), pickTo, capital(Government.title(id)) + " " + Villages.elderName(id), false);

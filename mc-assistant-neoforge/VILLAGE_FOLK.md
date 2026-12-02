@@ -7635,6 +7635,7 @@ done there, each part capped so no one thing buys a town:
 | Giving | a point for every two coins to the public works or the town's works; goods brought for its wanted orders and quests | 18 |
 | Deeds | what the folk saw (a raid fought off, monsters put down near the houses, a folk rescued, the watch's oath); 3 a bounty | 20 |
 | Friends and backing | 2 for each folk who counts you a close friend (12 at most); 4 an endorsement (12 at most) | 20 |
+| Friends and manners | knowing the town (folk who like you, across trades and families: 10 at most) and your manners in talk (8 at most, -15 at worst); see "The town's mind" below | -15 to 16 |
 | Offices | councillor 10; a post (chief constable, treasurer, elder, guild seat, delegate, reeve, warden, committee, officer) 8 to 10; the leader 15; a former leader 4; a knight 8; a master's title 4; the jury roll 2; the militia 2 | 20 |
 | Property | 5 a house, 3 a property on the register, 4 the house the town built you | 12 |
 | Family | married into a town family 10, 2 a child | 14 |
@@ -7710,6 +7711,98 @@ poster; and the town's trust (mp10 to mp17): no backers, a citizen of three days
 service, a recent conviction, a warrant and a scandal each refused on its own with the rule's own words; a folk that
 doesn't trust the player refusing, and signing once it does; a backer who cools withdrawing (and a sitting mayor keeping
 office); and every requirement met, the campaign page standing it, while a warden the town doesn't trust is passed over.
+
+### The town's mind: manners, wages by trade, and a leader of its own sort [mayormind]
+
+A town is a people with a character (its seven leanings: martial or peaceable, mercantile or self-sufficient, devout or
+worldly, learned or practical, open or closed, traditional or forward-looking, egalitarian or hierarchical), and it wants
+a leader of its own sort. Everything here is a page, a talk line or a button: no commands.
+
+**Friends and manners (entity/Manners, MannersMath).** A source of influence of its own on the influence page, with its
+latest reasons ("+2 made a friend of Bree", "-3 insulted Tom in front of Ada"):
+
+* *Knowing the town*: a point for every two folk who like you (warmth 15), more for liking across trades and families,
+  ten at most. One close friend is not a town.
+* *Manners*: what you say, typed or from the talk menu's Chat → More lines (*You're good at your work*, *Good to see you*,
+  *Thank you for all you do*; *Get out of my way*, *You're useless*). A compliment, thanks, a kind word, a folk's name
+  remembered on a second meeting, what it loves remembered once it told you, a friend made (warmth 40): up. Rudeness, an
+  insult, a threat, an errand taken on and let lapse: down, half again for every folk who saw (to twice), more to a
+  friend. Witnesses remember it as their own and tell others, a witness's word only: hearsay is never passed on.
+* *Not farmable*: the second kind word to the same folk in a day is worth half, the third a quarter, the fourth nothing
+  ("That's plenty of sweetness for one day"); the same compliment twice is hollow ("You said that already"), and laid on
+  thick it costs. A good name fades a tenth a day, a sour one half as fast. The part runs from -15 to +16.
+
+**Wages by trade (entity/IndustryWages, IndustryMath; page "industry", the desk's office tab).** Twelve industries, as the
+job model has them: farming (farm, ranch, hives), fishing (and the divers), forestry, mining (the mine, the smeltery, the
+caves), smithing (and the fletcher), hunting, kitchens (cooks and brewers), cloth, trade (shop, stores, haulers, the
+emerald trader, the bank), the watch (guards and golem keepers), the learned crafts, and healing and the ferry. Each row
+shows its hands, their morale, the work done since dawn, its pace, its goods in the stores against what the town wants
+(short, tight, enough, plenty, with a bar) and what its pay costs a day. Pay runs from 70 to 140 in the hundred of the
+going rate, in fives:
+
+* the town's hands are paid at it out of the treasury (Market.payWages); a firm's hands are their firm's;
+* a good wage lifts spirits (up to +6) and pace (up to +8%); a poor one sinks them (to -9 and -12%); a rise or a cut is
+  felt for three days, and the hands think the better or worse of the leader;
+* a trade paying a tenth more that is short draws a hand a morning from a trade with enough (never the last hand, never
+  a firm's hand, never an appointed post);
+* cut a trade short of its goods, or low, and it grumbles each morning; cut it to 85 or under and leave it, and on the
+  third morning it downs tools for a day (pace -60%, half pay); approval falls each time;
+* raise a trade drowning in its goods and the coin is thrown away: the page says how much a day, and the merchants say so;
+* the folk of each trade say what they make of a change, and the others say what they make of that;
+* the chapel's stipend and the school's purse (none, 2 or 4 a day) are paid there too, to the chaplain and the teacher.
+
+A folk leader uses the same pay, one industry a morning: short and wanting goes up (to 115, 130 for a trade the town's
+mind favours: a martial town's watch, a mercantile town's trade), a glut comes down, a thin treasury comes down, and a
+devout or learned town's folk leader pays the chapel or the school while the treasury can stand it.
+
+**The fit (entity/MindPolicy, TownMind; page "mind", the desk's office tab).** Each policy leans one way along an axis, and
+the town likes it as far as it leans the same way: the watch's pay, a wall, the armoury, the plan, a war, conscription
+(martial and peaceable); the tariffs, a market, the traders' and farmers' pay, a light tithe, a full larder (mercantile and
+self-sufficient); the chapel and its stipend, the day of rest, the tavern's hours, festivals (devout and worldly); the
+school, the library, its purse, the apprentice age, the crafts' and the workshops' pay (learned and practical); the
+borders, newcomers taken in, an inn, a gate (open and closed); how often the hall changes things, a new age (traditional
+and forward-looking); the spread of the trades' pay, who may own a house, the town asked or told, a grand hall, folk
+without a bed (egalitarian and hierarchical). Whatever the town: promises kept and broken, its wishes met or missed, how
+the leader speaks to folk, a heavy tithe, coin wasted on a glut. The fit runs from -20 to 20 with every reason shown:
+
+* the town's contentment moves by it (eight either way at most, "a leader of our own sort" or "the leader's ways grate");
+* a player leader's approval moves the moment a policy changes on these pages, by the fit before and after (a martial
+  town minds a cut to the watch, a peaceable one is glad of it), and each morning by how the fit has moved and stands;
+* a folk leader is thought the better or worse of as its ways come to suit the town.
+
+*The style* is read from what the hall does (the chronicle: the tithe and wages set, a trade's pay, a festival, a bonus for
+the watch, a law decreed or put to the council, a question to the town, the plan, a promise kept or broken): "Your style:
+hawkish, steady, kindly" (hawkish, dovish, frugal, open-handed, populist, iron-fisted, consultative, steady, restless,
+pious, bookish, mercantile, favours some trades, kindly, abrasive, trustworthy, unreliable; a folk leader's own way from
+its Policy). A style that matches the town's leanings counts a little more.
+
+**The campaign by the town's mind (entity/MindQuestions, MindLines).** Six questions or more for each end of each axis,
+three answers each (the town's way, the middle, against it). The debate at the board asks two from the ends the town leans
+to most (a martial town: {rival} pacing out {subject}, the armoury, drilling, the wall, raiders, the watch's pay; a
+mercantile one: tolls, the square, undercutting, a trading hall, the treasury, a warehouse; a devout one: the chapel's
+roof, the tavern's hours, the day of rest...), and one of what it needs. An answer lands with each folk who hears it by
+the town's lean (five) and its own (three), on top of what it cares for. Canvassing, a folk asks what the town asks
+("Where do you stand on the walls? Half of us sleep with a cudgel.") and weighs your promises as the answer. The town's
+wishes are promises on offer ("put a wall round the town", "take the iron hill from Brook", "a purse for the school").
+"What do you want from a leader?" (talk menu, Town → Council) is answered in the town's terms. Folk candidates promise in
+the town's terms too ("arms for the watch, stone on the wall, and the iron hill taken back from Brook"), and a platform of
+the town's own sort weighs more with its voters.
+
+**The town's wishes (entity/MindGoals).** The morning a new leader takes office (player or folk, under any title), the
+town sets two or three wishes from its strongest leanings, each with its days: an armed watch, a wall, a full armoury,
+{subject} taken from {rival}; peace with {rival}, no war; a market, a full treasury, free trade; a larder for the winter,
+the stores full of our own; the chapel built, its stipend, the day of rest kept; a tavern, a festival; the school, its
+purse; iron in the stores, the workshops paid; newcomers taken in, an inn; the borders closed; a steady hand, the feast
+kept; the next age; fair pay, a bed for everyone; a proper hall, skill paid. Judged each morning: met, the folk say so and
+approval rises 6; missed at its day, -8. Shown on the town's mind page with how each stands.
+
+The world's `mc_assistant-townmind-server.toml` turns manners, the fit's hold on approval and folk leaders' pay on or off,
+and sets how many hands a morning better pay may draw (one). The game tests `TownMindGameTests` (tmd01 to tmd12) check kind
+words with diminishing returns and hollow repeats, an insult before a witness passed on witness-only, a rise for the farmers
+(spirits, pace, the treasury), a cut to the miners while short (grumbling, a strike), a farmer drawn to a well-paid watch, a
+cut to the watch in a martial and a peaceable town and a wall built, the style and the pages, the debate and the canvass by
+the town's mind, folk candidates' platforms, the wishes set and judged for a player and a folk leader, a folk leader's pay,
+and the lines; `TownMindMathTest` the sums.
 
 ## Apprenticeship
 

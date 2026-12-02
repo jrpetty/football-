@@ -206,6 +206,7 @@ public final class Manners {
         }
         if (shown == 0) page.text("Talk to folk: a kind word, a compliment, their name remembered. Many folk count for more than one friend, "
             + "and the same nice thing said twice counts for nothing.", 4);
+        page.buttons().button("The town's mind", "open", LifePage.args("p", "mind")).button("Wages by trade", "open", LifePage.args("p", "industry"));
     }
 
     // ------------------------------------------------------------------ hearing it
@@ -309,7 +310,7 @@ public final class Manners {
                 credited = true;
             }
         }
-        boolean pure = topic == TalkTopic.SAY || topic == TalkTopic.OPEN || topic == TalkTopic.PRAISE && typed;
+        boolean pure = topic == TalkTopic.SAY || topic == TalkTopic.OPEN;   // "thank you" is the folk's own to answer (FolkTalk.praise)
         if (read.tone() == MannersMath.Tone.KIND) {
             String gist = MannersMath.gist(text, first);
             boolean hollow = !gist.isEmpty() && talk.gists.contains(gist) || recentGist(me, f.getUUID(), gist);

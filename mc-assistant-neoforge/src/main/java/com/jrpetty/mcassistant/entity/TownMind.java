@@ -5,6 +5,7 @@ import com.jrpetty.mcassistant.TownMindConfig;
 import com.jrpetty.mcassistant.village.Ledger;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -536,7 +537,48 @@ public final class TownMind {
         return out;
     }
 
-    public static int landingForTests(UUID village, VillageFolkEntity f, CampaignTrail.Question q, int choice) {
-        return landing(village, f, q, choice);
+    /** Tests: this player made the town's leader, as an election would (PlayerLeader.take), the elder its own. */
+    public static void installForTests(ServerLevel level, Villages.Village v, ServerPlayer p) {
+        long day = level.getDayTime() / 24000L;
+        Villages.electElder(v.id(), p.getUUID(), p.getName().getString(), day, null);
+        PlayerLeader.take(level, v, p.getUUID(), p.getName().getString(), List.of(), day);
+        PlayerLeader.approval(v.id(), 50);
     }
+
+    /** Tests: this player standing in an election called now, with these promises. */
+    public static void standForTests(ServerLevel level, Villages.Village v, ServerPlayer p, List<Pledges.Pledge> pledges) {
+        UUID id = v.id();
+        long day = level.getDayTime() / 24000L;
+        if (!Citizens.is(id, p.getUUID())) Ledger.addCitizen(id, p.getUUID(), p.getName().getString());
+        Hustings.put(id, new Hustings.Stand(p.getUUID(), p.getName().getString(), pledges, day, false));
+        Elections.Campaign c = Elections.campaign(id);
+        if (c == null || c.counted) Elections.callForTests(level, v, day);
+        c = Elections.campaign(id);
+        if (c != null) Hustings.enterNow(c, id, p.getUUID());
+    }
+
+    /** Tests: the candidates of the election under way, "name|platform|pledge". */
+    public static List<String> candidatesForTests(UUID village) {
+        List<String> out = new ArrayList<>();
+        Elections.Campaign c = Elections.campaign(village);
+        if (c != null) for (Elections.Candidate k : c.candidates) out.add(k.name() + "|" + k.platform().name() + "|" + k.pledge());
+        return out;
+    }
+
+    /** Tests: how a platform weighs with a voter in this town, for a candidate standing for this. */
+    public static double electionLeanForTests(VillageFolkEntity voter, Values.Value platform) {
+        return electionLean(voter, new Elections.Candidate(UUID.randomUUID(), "A", platform, platform, "x"));
+    }
+
+    /** Tests: how the first question of an end lands with this folk: {its own end's answer, the other end's}. */
+    public static int[] landingsForTests(UUID village, VillageFolkEntity f, Ethos.Axis a, boolean plus) {
+        CampaignTrail.Question q = MindQuestions.pool(a, plus).get(0);
+        int toward = 0, away = 0;
+        for (int i = 0; i < 3; i++) {
+            if (q.lean()[i] == (plus ? 1 : -1)) toward = landing(village, f, q, i);
+            if (q.lean()[i] == (plus ? -1 : 1)) away = landing(village, f, q, i);
+        }
+        return new int[]{ toward, away };
+    }
+
 }

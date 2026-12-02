@@ -307,6 +307,14 @@ public final class MindLines {
         return LINES.get(k).length;
     }
 
+    /** Every way of saying one of the town's mind's lines, filled in (the tests check a line came from its pool). */
+    public static java.util.List<String> allFilled(String pole, String kind, String title, String rival, String subject) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        String[] all = MIND.get(pole + "." + kind);
+        if (all != null) for (String s : all) out.add(fill(s, "", title, "", "", "", rival, subject));
+        return out;
+    }
+
     /** And each of the town's mind's (pole "WAR+", kind "glad"). */
     public static int ways(String pole, String kind) {
         String[] all = MIND.get(pole + "." + kind);

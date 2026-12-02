@@ -77,7 +77,7 @@ public final class InfluencePage implements PlayerLife.Page {
                 + " days, " + MayorConfig.leaderStanding().words + " at least, " + (MayorConfig.serviceFirst() ? "who has served it in something (a council seat, a post, "
                 + "the jury roll, the militia, the watch's oath, a master's title), " : "") + "with no conviction here in " + MayorConfig.cleanRecordDays()
                 + " days, no case open and no scandal, and a nomination paper: " + MayorPath.backersNeeded(id) + " townsfolk who trust you ("
-                + MayorPath.trustNeeded() + " or more) and say so (\"Would you back me for mayor?\"). A backer who cools on you takes its name off.", 4);
+                + MayorPath.trustNeeded() + " or more) and say so (\"Would you back me for " + Government.title(id) + "?\"). A backer who cools on you takes its name off.", 4);
             MayorPath.show(page, MayorPath.checks(level, id, me, successor));
         }
         page.heading("Give to the town's works");

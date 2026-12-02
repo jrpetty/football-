@@ -749,7 +749,7 @@ public final class CampaignTrail implements PlayerLife.Page {
                     double dd = f.distanceToSqr(p);
                     if (dd < bd) { bd = dd; best = f; }
                 }
-                if (best == null) return "!Nobody near enough who hasn't signed already. Walk about the town and ask: \"Would you back me for mayor?\"";
+                if (best == null) return "!Nobody near enough who hasn't signed already. Walk about the town and ask: \"Would you back me for " + Government.title(id) + "?\"";
                 String said = MayorPath.askBacking(best, p);
                 FolkTalk.speak(best, FolkTalk.firstSentence(said));
                 return best.displayNameCap() + ": " + said;

@@ -24,6 +24,8 @@ class TownMindMathTest {
         assertEquals(MannersMath.Tone.KIND, MannersMath.read("Thank you for all you do here").tone());
         assertEquals(MannersMath.Tone.KIND, MannersMath.read("Your bread is lovely").tone());
         assertEquals(MannersMath.Tone.POLITE, MannersMath.read("Good morning").tone());
+        assertEquals(MannersMath.Tone.KIND, MannersMath.read("You're so brave").tone());
+        assertEquals(MannersMath.Tone.KIND, MannersMath.read("You're wonderful at this").tone());
         // Not aimed, or turned by a "not": no harm meant.
         assertEquals(MannersMath.Tone.NEUTRAL, MannersMath.read("Did you hear the awful news about the bridge?").tone());
         assertEquals(MannersMath.Tone.NEUTRAL, MannersMath.read("You're not useless, whatever they say").tone());
