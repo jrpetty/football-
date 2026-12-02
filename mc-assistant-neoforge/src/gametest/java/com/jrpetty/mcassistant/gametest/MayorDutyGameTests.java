@@ -717,7 +717,8 @@ public class MayorDutyGameTests {
             for (int i = 3; i < 8; i++) folk.get(i).setJob(AssistantEntity.StationTask.MINE);
             long d = day(level);
             MayorDuty.morningForTests(level, v, d);
-            helper.assertTrue(MayorDuty.docketIdForTests(id, Docket.Kind.DISPUTE) > 0, "a dispute on the desk");
+            int item = MayorDuty.docketIdForTests(id, Docket.Kind.DISPUTE);
+            helper.assertTrue(item > 0, "a dispute on the desk");
             // Off on its travels, and not seen since before it was posted.
             BlockPos home = board(v);
             p.moveTo(home.getX() + 6000, 120, home.getZ() + 6000);
@@ -726,7 +727,7 @@ public class MayorDutyGameTests {
             at(level, d + 2, 2000);
             MayorDuty.morningForTests(level, v, d + 2);
             Kit.log("md16 away: record " + MayorDuty.recordForTests(id) + " away " + MayorDuty.awayForTests(id) + " said " + MayorDuty.saidForTests());
-            helper.assertTrue(MayorDuty.docketIdForTests(id, Docket.Kind.DISPUTE) < 0, "dealt with in its absence");
+            helper.assertTrue(MayorDuty.docketTagForTests(id, item).isEmpty(), "dealt with in its absence");
             helper.assertTrue(recordHas(id, "the steward"), "by the steward");
             helper.assertTrue(!MayorDuty.awayForTests(id).isEmpty(), "noted for its return");
             helper.assertTrue(Troubles.stateForTests(id, Troubles.Kind.STRIKE).startsWith("open") && Troubles.stateForTests(id, Troubles.Kind.STRIKE).endsWith("stage 1"),
