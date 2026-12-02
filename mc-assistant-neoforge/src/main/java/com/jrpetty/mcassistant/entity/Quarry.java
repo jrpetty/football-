@@ -75,7 +75,12 @@ public final class Quarry {
 
     private Quarry() {}
 
-    static final String SITE = "quarry.site", MEN = "quarry.men", CUT = "quarry.cut", OLD_FENCE = "quarry.oldfence";
+    /** [quarrytidy] OLD_FENCE: every stage's rim fence still standing round the pit as it grew (sites, ';' between), all of
+     *  them taken down once the new one is up (it held one, so a stage grown twice before its fence came down left a ring
+     *  behind for good). TIDIED: the stage whose ground has been tidied (strays taken up) since its fence was finished. */
+    static final String SITE = "quarry.site", MEN = "quarry.men", CUT = "quarry.cut", OLD_FENCE = "quarry.oldfence", TIDIED = "quarry.tidied";
+    /** [quarrytidy] A lantern on every so many posts of the rim fence, counted round from the gate. */
+    static final int LANTERN_EVERY = 6;
     public static final int START = 9, WIDEST = 33, WIDER = 6, DEEP_STEP = 12, CORE = 2, LONGER = 6;
     /** The band the quarry is sited in, blocks from the heart. */
     public static final int NEAR = 150, FAR = 250;
@@ -122,6 +127,7 @@ public final class Quarry {
         UNREACHABLE.clear();
         SEARCH.clear();
         AWAKE.clear();
+        KEPT_OFF.clear();
         QuarryCart.resetForTests();
         readyForTests = false;
         widestForTests = WIDEST;
@@ -650,7 +656,7 @@ public final class Quarry {
             if (depth <= 0 || y < rim - depth + 1 || y < bottom(level, s)) continue;
             BlockPos p = new BlockPos(sh.x0 + rem / sh.d, y, sh.z0 + rem % sh.d);
             if (skipped.containsKey(p.asLong())) continue;
-            if (cuttable(level, p, y == rim - depth + 1) && terraced(level, p, rim, low)) {
+            if (cuttable(level, p, y == rim - depth + 1) && terraced(level, p, rim, low) && !keptOff(level, town, p)) {
                 CURSOR.put(town, i);
                 return p;
             }
@@ -676,6 +682,23 @@ public final class Quarry {
         }
         CORE_Y.put(town, Math.max(0, last));
         return null;
+    }
+
+    /** [quarrytidy] Columns the quarry keeps off (a building stands on or beside them), and those found clear, by town. */
+    private static final Map<UUID, Map<Long, Boolean>> KEPT_OFF = new ConcurrentHashMap<>();
+
+    /** Does a building stand on this column or one beside it (up to ten over the block)? The quarry cuts round it, never
+     *  under its edge: a house the town put up by the pit is left on its ground, not on a pillar of rock. */
+    static boolean keptOff(ServerLevel level, UUID town, BlockPos p) {
+        Map<Long, Boolean> m = KEPT_OFF.computeIfAbsent(town, k -> new ConcurrentHashMap<>());
+        long k = BlockPos.asLong(p.getX(), 0, p.getZ());
+        Boolean was = m.get(k);
+        if (was != null) return was;
+        boolean off = false;
+        for (int dx = -1; dx <= 1 && !off; dx++) for (int dz = -1; dz <= 1 && !off; dz++) off = builtNear(level, p.offset(dx, 0, dz), 10);
+        if (m.size() > 20000) m.clear();
+        m.put(k, off);
+        return off;
     }
 
     /** What the quarry cuts: the world's own ground (not its bedrock), and the stone it put in itself to plug or shore. */
@@ -731,16 +754,61 @@ public final class Quarry {
         seal(level, p, core, s);
         BlockState st = level.getBlockState(p);
         ItemStack pick = by != null && by.getMainHandItem().getItem() instanceof PickaxeItem ? by.getMainHandItem() : new ItemStack(Items.STONE_PICKAXE);
-        List<ItemStack> drops = Block.getDrops(st, level, p, null, by, pick);
+        List<ItemStack> drops = new ArrayList<>(Block.getDrops(st, level, p, null, by, pick));
+        // [quarrytidy] A tree's log cut: the whole tree felled, its logs with the load, never its crown left hanging in the air to
+        // rot into saplings lying round the pit, nor its trunk left standing as a bare post.
+        if (st.is(BlockTags.LOGS)) fell(level, p, drops);
+        // [quarrytidy] What hangs on the block (a torch on it, a torch on its side, a lantern under it) taken down first, back into
+        // the stores, never knocked off to lie on the ground.
+        unhang(level, p);
         level.levelEvent(2001, p, Block.getId(st));                       // the dust and the sound of it
         level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
-        // Snow, a plant or a torch over the course goes with it.
+        // Snow or a plant over the course goes with it.
         BlockState over = level.getBlockState(p.above());
-        if (over.is(Blocks.TORCH) || !over.isAir() && CastleWall.wild(level, p.above(), over) && !over.is(BlockTags.LOGS)) {
+        if (!over.isAir() && CastleWall.wild(level, p.above(), over) && !over.is(BlockTags.LOGS)) {
             level.setBlock(p.above(), Blocks.AIR.defaultBlockState(), 3);
         }
         if (s != null && core) stair(level, s);
         return drops;
+    }
+
+    /** [quarrytidy] The lights hung on a block about to be cut, taken down into the stores (the town's whose quarry is at work). */
+    static void unhang(ServerLevel level, BlockPos p) {
+        for (Direction d : Direction.values()) {
+            BlockPos n = p.relative(d);
+            BlockState st = level.getBlockState(n);
+            boolean hung = d == Direction.UP && (st.is(Blocks.TORCH) || st.is(Blocks.LANTERN) && !st.getValue(net.minecraft.world.level.block.LanternBlock.HANGING))
+                || d == Direction.DOWN && st.is(Blocks.LANTERN) && st.getValue(net.minecraft.world.level.block.LanternBlock.HANGING)
+                || d.getAxis().isHorizontal() && st.is(Blocks.WALL_TORCH) && st.getValue(WallTorchBlock.FACING) == d;
+            if (!hung) continue;
+            giveBack(level, st);
+            level.setBlock(n, Blocks.AIR.defaultBlockState(), 2);
+        }
+    }
+
+    /** [quarrytidy] A tree whose log is cut, felled whole: its logs (added to what the cut gives) and its own leaves taken down. */
+    static void fell(ServerLevel level, BlockPos cut, List<ItemStack> drops) {
+        java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>();
+        Set<Long> seen = new HashSet<>();
+        q.add(cut);
+        seen.add(cut.asLong());
+        int n = 0;
+        while (!q.isEmpty() && n < 400) {
+            BlockPos p = q.poll();
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+                BlockPos o = p.offset(dx, dy, dz);
+                if (o.getY() < cut.getY() - 16 || Math.abs(o.getX() - cut.getX()) > 7 || Math.abs(o.getZ() - cut.getZ()) > 7 || !seen.add(o.asLong())) continue;
+                BlockState st = level.getBlockState(o);
+                // Its trunk down to the ground too (cut from the top it was left a bare post, no longer a tree's to be cut).
+                boolean log = st.is(BlockTags.LOGS) && (o.getY() < cut.getY() && !builtNear(level, o, 0) || CastleWall.wild(level, o, st));
+                boolean leaf = st.is(BlockTags.LEAVES) && CastleWall.wild(level, o, st) && o.getY() >= cut.getY() - 2;
+                if (!log && !leaf) continue;
+                if (log) drops.add(new ItemStack(st.getBlock().asItem()));
+                level.setBlock(o, Blocks.AIR.defaultBlockState(), 2);
+                n++;
+                if (log || st.getValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE) < 7) q.add(o);
+            }
+        }
     }
 
     /** Water and lava next to a cut stopped with stone before it is opened; in the shaft, its walls and floor made sound. */
@@ -955,7 +1023,7 @@ public final class Quarry {
             Direction out = outward(r[n % r.length]);
             BlockPos w = at.relative(out);
             if (!level.getBlockState(at).isAir() || !level.getBlockState(w).isFaceSturdy(level, w, out.getOpposite())) continue;
-            if (v != null && !free) TownWork.take(level, v, it -> it.is(Items.TORCH), 1);
+            if (!free && (v == null || !TownWork.take(level, v, it -> it.is(Items.TORCH), 1))) return done;   // [quarrytidy] [organic] paid, or none
             level.setBlock(at, Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, out.getOpposite()), 3);
             done++;
         }
@@ -1048,12 +1116,27 @@ public final class Quarry {
                 }
             }
         }
-        for (int[] r : ring) {
+        // [quarrytidy] The posts in order round the rim (by their bearing from the middle), so the lanterns stand evenly along it:
+        // one either side of the gate, then one every LANTERN_EVERY posts on round (they were dotted wherever a hash fell).
+        ring.sort((p, q) -> {
+            int k = Double.compare(Math.atan2(p[1] - c.getZ(), p[0] - c.getX()), Math.atan2(q[1] - c.getZ(), q[0] - c.getX()));
+            return k != 0 ? k : Integer.compare(Math.abs(p[0] - c.getX()) + Math.abs(p[1] - c.getZ()), Math.abs(q[0] - c.getX()) + Math.abs(q[1] - c.getZ()));
+        });
+        int g0 = 0;
+        for (int i = 0; i < ring.size(); i++) if (gate != null && ring.get(i)[0] == gate[0] && ring.get(i)[1] == gate[1]) g0 = i;
+        int n = ring.size();
+        List<int[]> lit = new ArrayList<>();
+        for (int j = 0; j < n; j++) {
+            int i = (g0 + j) % n, k = j;                                      // round from the gate
+            int[] r = ring.get(i);
             int y = surface(level, r[0], r[1]);
             if (y == Integer.MIN_VALUE) continue;
             BlockPos post = new BlockPos(r[0], y + 1, r[1]);
+            if (builtNear(level, post, 0)) continue;                          // [quarrytidy] never a post in a building's ground
             boolean isGate = gate != null && r[0] == gate[0] && r[1] == gate[1];
-            boolean light = !isGate && noise(r[0], r[1], c) % 5 == 0;
+            boolean light = !isGate && (k % LANTERN_EVERY == 1 || k == n - 1 && n > 2 && (k % LANTERN_EVERY == 0 || k % LANTERN_EVERY >= 3));
+            for (int[] o : lit) if (Math.abs(o[0] - r[0]) + Math.abs(o[1] - r[1]) <= 2) light = false;   // never two lit posts together
+            if (light) lit.add(r);
             out.add(new BlockPos[]{ post, isGate ? post : null, light ? post.above() : null, null });
         }
         if (s.deep() > 0 && headLevel(level, s)) {
@@ -1093,17 +1176,27 @@ public final class Quarry {
     /** As above, the nearest to this spot first (a quarryman goes round the rim, not back and forth across it). */
     @Nullable
     static BlockPos[] fenceWanted(ServerLevel level, Villages.Village v, Site s, @Nullable BlockPos near) {
-        BlockPos[] best = null;
-        double bestD = Double.MAX_VALUE;
+        BlockPos[] best = null, joined = null;
+        double bestD = Double.MAX_VALUE, joinedD = Double.MAX_VALUE;
         Map<Long, Long> skipped = UNREACHABLE.getOrDefault(v.id(), Map.of());
-        for (BlockPos[] f : fence(level, s)) {
+        List<BlockPos[]> ring = fence(level, s);
+        for (int i = 0; i < ring.size(); i++) {
+            BlockPos[] f = ring.get(i);
             if (!wantsWork(level, f)) continue;
             if (near != null && skipped.containsKey(f[0].asLong())) continue;
             if (near == null) return f;
             double d = f[0].distSqr(near);
             if (d < bestD) { bestD = d; best = f; }
+            // [quarrytidy] A post beside one already up (the ring is in order round the rim) first: the fence goes up as one run
+            // round the pit, not as posts dotted wherever a hand stood.
+            boolean beside = false;
+            for (int j : new int[]{ i - 1, i + 1 }) {
+                BlockPos[] o = ring.get(Math.floorMod(j, ring.size()));
+                if (o != f && o[0].distManhattan(f[0]) <= 3 && fenced(level.getBlockState(o[0]))) beside = true;
+            }
+            if (beside && d < joinedD) { joinedD = d; joined = f; }
         }
-        return best;
+        return joined != null ? joined : best;
     }
 
     private static boolean fenced(BlockState st) {
@@ -1148,31 +1241,164 @@ public final class Quarry {
     /** The fence and lanterns of a pit taken down into the stores (closed). */
     static void takeDownFence(ServerLevel level, Villages.Village v, Site s) {
         takeDown(level, v, fence(level, s), Set.of());
+        flush(level, v);
     }
 
-    private static void takeDown(ServerLevel level, Villages.Village v, List<BlockPos[]> posts, Set<Long> keep) {
+    /**
+     * [quarrytidy] A fence's posts, gates, upper posts and lights taken down into the stores, wherever in their columns they
+     * stand (a ring worked out again later stands its posts on the ground as it is now, which a grown pit has cut away or a
+     * heap raised: the posts put up then are found a few blocks off). Only the quarry's own: oak posts and gates, and the
+     * lantern or torch on top of one. {@code keep}: the new fence's blocks, left standing.
+     */
+    private static int takeDown(ServerLevel level, Villages.Village v, List<BlockPos[]> posts, Set<Long> keep) {
+        int n = 0;
+        Set<Long> done = new HashSet<>();
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (BlockPos[] f : posts) {
-            for (BlockPos p : new BlockPos[]{ f[2], f[3], f[0] }) {
-                if (p == null || keep.contains(p.asLong())) continue;
-                BlockState st = level.getBlockState(p);
-                Item back = st.is(Blocks.LANTERN) ? Items.LANTERN : st.is(Blocks.TORCH) ? Items.TORCH : st.is(BlockTags.FENCE_GATES) ? Items.OAK_FENCE_GATE
-                    : st.is(BlockTags.FENCES) ? Items.OAK_FENCE : null;
-                if (back == null) continue;
-                level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
-                Crafts.store(level, v, new ItemStack(back));
-            }
+            BlockPos base = f[0];
+            if (!done.add(BlockPos.asLong(base.getX(), 0, base.getZ())) || !level.isLoaded(base)) continue;
+            for (int y = base.getY() + 4; y >= base.getY() - 8; y--) n += takeUp(level, v, m.set(base.getX(), y, base.getZ()), keep);
+        }
+        return n;
+    }
+
+    /** One of the quarry's fence blocks (an oak post or gate, a light standing on one) taken up into the stores; 1 if it was. */
+    private static int takeUp(ServerLevel level, Villages.Village v, BlockPos p, Set<Long> keep) {
+        if (keep.contains(p.asLong())) return 0;
+        BlockState st = level.getBlockState(p);
+        Item back = null;
+        if (st.is(Blocks.OAK_FENCE)) back = Items.OAK_FENCE;
+        else if (st.is(Blocks.OAK_FENCE_GATE)) back = Items.OAK_FENCE_GATE;
+        else if ((st.is(Blocks.LANTERN) || st.is(Blocks.TORCH)) && !keep.contains(p.below().asLong())) {
+            BlockState under = level.getBlockState(p.below());
+            if (under.is(Blocks.OAK_FENCE) || under.is(Blocks.OAK_FENCE_GATE)) back = st.is(Blocks.LANTERN) ? Items.LANTERN : Items.TORCH;
+        }
+        if (back == null) return 0;
+        if (builtNear(level, p, 0)) return 0;                                 // a building's own fence, not the quarry's
+        level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+        back(level, v, back);
+        return 1;
+    }
+
+    /** A fitting of the quarry's taken down, back into the town's stores. */
+    private static void back(ServerLevel level, Villages.Village v, Item back) {
+        PENDING.merge(back, 1, Integer::sum);
+    }
+
+    /** What has been taken down and not yet put in the stores (the server's thread only): put in, a stack at a time. */
+    private static final Map<Item, Integer> PENDING = new LinkedHashMap<>();
+
+    private static void flush(ServerLevel level, Villages.Village v) {
+        for (Map.Entry<Item, Integer> e : PENDING.entrySet()) Crafts.giveBack(level, v, e.getKey(), e.getValue());
+        PENDING.clear();
+    }
+
+    /** The stages' fences standing round the pit as it grew (oldest first). */
+    static List<Site> oldFences(UUID town) {
+        List<Site> out = new ArrayList<>();
+        String raw = Ledger.note(town, OLD_FENCE);
+        if (raw == null || raw.isEmpty()) return out;
+        for (String part : raw.split(";")) {
+            Site s = parse(part);
+            if (s != null) out.add(s);
+        }
+        return out;
+    }
+
+    /** A stage's fence remembered as still standing (once). */
+    static void rememberOldFence(UUID town, Site s) {
+        String raw = Ledger.note(town, OLD_FENCE), t = text(s);
+        if (raw == null || raw.isEmpty()) { Ledger.note(town, OLD_FENCE, t); return; }
+        for (String part : raw.split(";")) if (part.equals(t)) return;
+        Ledger.note(town, OLD_FENCE, raw + ";" + t);
+    }
+
+    /** Every old stage's fence taken down into the stores but what the new one stands on; returns the blocks taken up. */
+    static int takeDownOld(ServerLevel level, Villages.Village v, @Nullable Site now) {
+        Set<Long> keep = new HashSet<>();
+        if (now != null) for (BlockPos[] f : fence(level, now)) for (BlockPos p : f) if (p != null) keep.add(p.asLong());
+        int n = 0;
+        for (Site old : oldFences(v.id())) {
+            n += takeDown(level, v, fenceNow(level, old), keep);
+        }
+        Ledger.forget(v.id(), OLD_FENCE);
+        flush(level, v);
+        return n;
+    }
+
+    /** The old stages' fences, once the new one round the grown pit is all up: taken down (never before: no open edge); and
+     *  then, once a stage, its ground tidied ({@link #tidy}). */
+    static void oldFence(ServerLevel level, Villages.Village v, Site s) {
+        if (fenceWanted(level, v, s) != null) return;
+        if (!oldFences(v.id()).isEmpty()) takeDownOld(level, v, s);
+        if (!text(s).equals(Ledger.note(v.id(), TIDIED))) {
+            tidy(level, v, s);
+            Ledger.note(v.id(), TIDIED, text(s));
         }
     }
 
-    /** The old stage's fence, once the new one round the grown pit is all up: taken down (never before: no open edge). */
-    static void oldFence(ServerLevel level, Villages.Village v, Site s) {
-        Site old = parse(Ledger.note(v.id(), OLD_FENCE));
-        if (old == null) return;
-        if (fenceWanted(level, v, s) != null) return;
+    /**
+     * [quarrytidy] The pit's ground tidied, once its stage's fence is all up: whatever of the quarry's fittings stands inside the
+     * rim that the stage does not want (the posts and lanterns of a ring an earlier stage left behind, a lantern or torch on a
+     * post that is not one of the ring's lights) taken up into the stores; a light it wants that is a torch made a lantern when
+     * the stores have one. A building's own (its fence, its lamp) is never touched. Returns what was taken up.
+     */
+    static int tidy(ServerLevel level, Villages.Village v, Site s) {
+        List<BlockPos[]> ring = fence(level, s);
         Set<Long> keep = new HashSet<>();
-        for (BlockPos[] f : fence(level, s)) for (BlockPos p : f) if (p != null) keep.add(p.asLong());
-        takeDown(level, v, fence(level, old), keep);
-        Ledger.forget(v.id(), OLD_FENCE);
+        Set<Long> lights = new HashSet<>();
+        for (BlockPos[] f : ring) {
+            for (BlockPos p : f) if (p != null) keep.add(p.asLong());
+            if (f[2] != null) lights.add(f[2].asLong());
+        }
+        int n = 0;
+        // Lights on the ring's posts that are not its lights (the lanterns of the old hashed spacing).
+        for (BlockPos[] f : ring) {
+            for (BlockPos top : new BlockPos[]{ f[3] != null ? f[3].above() : f[0].above() }) {
+                if (lights.contains(top.asLong())) continue;
+                BlockState st = level.getBlockState(top);
+                if (!st.is(Blocks.LANTERN) && !st.is(Blocks.TORCH)) continue;
+                level.setBlock(top, Blocks.AIR.defaultBlockState(), 2);
+                back(level, v, st.is(Blocks.LANTERN) ? Items.LANTERN : Items.TORCH);
+                n++;
+            }
+            // A torch where a lantern is wanted: a lantern put up for it when the stores have one, the torch back.
+            if (f[2] != null && level.getBlockState(f[2]).is(Blocks.TORCH) && TownWork.take(level, v, x -> x.is(Items.LANTERN), 1)) {
+                level.setBlock(f[2], Blocks.LANTERN.defaultBlockState(), 3);
+                back(level, v, Items.TORCH);
+            }
+        }
+        // Strays inside the rim: posts and gates the stage does not stand, and a light on one.
+        int[] b = s.box();
+        int rim = s.centre().getY(), lo = rim - Math.max(terraceDepth(s), headDepth(s)) - 3;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int x = b[0] - 1; x <= b[2] + 1; x++) {
+            for (int z = b[1] - 1; z <= b[3] + 1; z++) {
+                if (!level.isLoaded(m.set(x, rim, z))) continue;
+                for (int y = rim + 8; y >= lo; y--) n += takeUp(level, v, m.set(x, y, z), keep);
+            }
+        }
+        flush(level, v);
+        if (n > 0) com.mojang.logging.LogUtils.getLogger().info("[MCA-QUARRY] {}: the quarry tidied: {} stray fence posts and lights taken up into the stores",
+            Villages.name(v.id()), n);
+        return n;
+    }
+
+    /**
+     * [quarrytidy] Is this spot a building's (its walls, its eaves, its door, its stair) or, with {@code up} over zero, is any of
+     * the column over it for so many blocks? The quarry keeps off: never cuts under a building's edge, never stands a post in
+     * its ground, never takes up its fence.
+     */
+    static boolean builtNear(ServerLevel level, BlockPos p, int up) {
+        Villages.Village t = TownBlocks.townAt(level, p);
+        if (t == null) return false;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int dy = 0; dy <= up; dy++) {
+            TownBlocks.Zone z = TownBlocks.zone(level, t, m.set(p.getX(), p.getY() + dy, p.getZ()));
+            if (z == TownBlocks.Zone.BUILDING || z == TownBlocks.Zone.EAVES || z == TownBlocks.Zone.DOORWAY || z == TownBlocks.Zone.APPROACH
+                || z == TownBlocks.Zone.STAIRS) return true;
+        }
+        return false;
     }
 
     /**
@@ -1197,7 +1423,8 @@ public final class Quarry {
                 if (y != rim - depth) continue;                               // not cut to its depth yet
                 BlockPos at = new BlockPos(x, y + 1, z);
                 if (!level.getBlockState(at).isAir() || !level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP)) continue;
-                if (!free) TownWork.take(level, v, it -> it.is(Items.TORCH), 1);   // (a light goes up whether or not the stores have one)
+                // [quarrytidy] [organic] A torch out of the stores, or none (one went up whether or not the stores had it).
+                if (!free && (v == null || !TownWork.take(level, v, it -> it.is(Items.TORCH), 1))) return done;
                 level.setBlock(at, Blocks.TORCH.defaultBlockState(), 3);
                 done++;
             }
@@ -1233,21 +1460,18 @@ public final class Quarry {
         }
     }
 
-    /** Heaps and a boulder or two outside the fence, once, as the pit opens (natural blocks: a later stage cuts them). */
+    /** Heaps outside the fence, once, as the pit opens (natural blocks: a later stage cuts them). [quarrytidy] Two, side by side
+     *  on the one side, past the widest the pit will open (four a stage, wherever a hash fell, piled up round it stage on stage). */
     static void heaps(ServerLevel level, Site s) {
         BlockPos c = s.centre();
-        int[] b = s.box();
-        Direction toTown = s.away().getOpposite();
-        // Only on the two sides across the way it grows, past the widest it will ever open there (a heap left inside a
-        // later stage's rim would hold the terraces up and keep the fence off its ground).
+        // Only across the way it grows, past the widest it will ever open there (a heap left inside a later stage's rim would
+        // hold the terraces up and keep the fence off its ground).
         Direction away = s.away();
-        Direction[] sides = { away.getClockWise(), away.getCounterClockWise() };
+        Direction side = away.getClockWise();
         int out = WIDEST / 2 + 5;
-        for (int k = 0; k < 4; k++) {
-            int n = noise(k * 13 + s.stage() * 101, k * 7, c);
-            Direction side = sides[n % 2];
-            int span = s.size() / 2 + s.ext();
-            int along = (n / 7) % Math.max(1, span + 8) - 4;                  // from a little toward the town to the far end
+        for (int k = 0; k < 2; k++) {
+            int n = noise(k * 13, k * 7, c);
+            int along = k * 4;                                                // two heaps, a gap between, level with the middle
             int x = c.getX() + side.getStepX() * out + away.getStepX() * along;
             int z = c.getZ() + side.getStepZ() * out + away.getStepZ() * along;
             int y = surface(level, x, z);
@@ -1322,31 +1546,30 @@ public final class Quarry {
                 return;
             }
         }
-        // The fence moves out with it: the new one first, the old one down only when the new one is all up.
-        if (Ledger.note(id, OLD_FENCE) == null) Ledger.note(id, OLD_FENCE, text(s));
+        // The fence moves out with it: the new one first, the old ones down only when the new one is all up.
+        rememberOldFence(id, s);
         save(id, next);
         CURSOR.remove(id);
         CORE_Y.remove(id);
+        KEPT_OFF.remove(id);
         stair(level, next);
         Villages.tell(id, day, news);
         if (free) {
-            for (int i = 0; i < 2000; i++) {
-                BlockPos[] f = fenceWanted(level, v, next);
-                if (f == null || !putFence(level, v, next, f, true)) break;
-            }
+            putAll(level, v, next);
             oldFence(level, v, next);
         }
-        heaps(level, next);
+        // [quarrytidy] No fresh heaps with each stage (they piled up round the pit stage on stage): the opening's stand.
     }
 
     static void close(ServerLevel level, Villages.Village v, Site s, String why) {
         UUID id = v.id();
         long day = level.getDayTime() / 24000L;
-        Site old = parse(Ledger.note(id, OLD_FENCE));
-        if (old != null) takeDownFence(level, v, old);
-        Ledger.forget(id, OLD_FENCE);
+        takeDownOld(level, v, s.deep() > 0 ? s : null);
         // Its fence stays round the drops of a shaft (a closed pit is still a hole); the terraces' rim fence comes in.
         if (s.deep() <= 0) takeDownFence(level, v, s);
+        Ledger.forget(id, TIDIED);
+        // [quarrytidy] Its yard goes with it (taken down into the stores, its stock kept): the next quarry's is laid beside it.
+        StoneYard.takeDown(level, v);
         keepAwake(level, v, s, false);
         Ledger.forget(id, SITE);
         Ledger.note(id, "quarry.old", Ledger.note(id, "quarry.old") == null ? s.centre().toShortString() : Ledger.note(id, "quarry.old") + ";" + s.centre().toShortString());
@@ -1473,7 +1696,24 @@ public final class Quarry {
             stair(level, s);
             lights(level, v, s, 3, false);
             if (t < 12000L) weather(level, s, 2);
+            if (working) gather(level, v, s);
         }
+    }
+
+    /** [quarrytidy] Whatever lies dropped in the pit or on its rim (a while, not just fallen) picked up by the hands at work and
+     *  put in the town's stores, so nothing is left lying about the quarry. Returns the stacks picked up. */
+    static int gather(ServerLevel level, Villages.Village v, Site s) {
+        int[] b = s.box();
+        int rim = s.centre().getY();
+        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(b[0] - 3, rim - Math.max(terraceDepth(s), s.deep()) - 2, b[1] - 3,
+            b[2] + 4, rim + 6, b[3] + 4);
+        int n = 0;
+        for (net.minecraft.world.entity.item.ItemEntity e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box, e -> e.isAlive() && e.getAge() > 200)) {
+            Crafts.store(level, v, e.getItem().copy());
+            e.discard();
+            n++;
+        }
+        return n;
     }
 
     /** The quarry's gate open by day for its hands and their loads, shut at night (and the yard's with it). */
@@ -1498,6 +1738,7 @@ public final class Quarry {
         s = s.facing(awayFrom(v.centre(), s.centre()));
         save(id, s);
         Ledger.forget(id, OLD_FENCE);
+        Ledger.forget(id, TIDIED);
         CURSOR.remove(id);
         CORE_Y.remove(id);
         Ledger.note(id, CUT, Ledger.note(id, CUT) == null ? "0" : Ledger.note(id, CUT));
@@ -2204,11 +2445,37 @@ public final class Quarry {
     public static void fenceForTests(ServerLevel level, Villages.Village v) {
         Site s = site(v.id());
         if (s == null) return;
-        for (int i = 0; i < 4000; i++) {
-            BlockPos[] f = fenceWanted(level, v, s);
-            if (f == null || !putFence(level, v, s, f, true)) break;
-        }
+        putAll(level, v, s);
         oldFence(level, v, s);
+    }
+
+    /** [quarrytidy] The staging's fence put up for nothing: every post it wants, each tried (one spot with somebody standing on
+     *  it no longer stops the rest going up). */
+    private static void putAll(ServerLevel level, Villages.Village v, Site s) {
+        for (int pass = 0; pass < 3; pass++) {
+            for (BlockPos[] f : fence(level, s)) if (wantsWork(level, f)) putFence(level, v, s, f, true);
+        }
+    }
+
+    /** [quarrytidy] Tests: every block the stage's fence stands (posts, gates, upper posts, lights), and the lights alone. */
+    public static Set<BlockPos> ringForTests(ServerLevel level, Site s, boolean lightsOnly) {
+        Set<BlockPos> out = new HashSet<>();
+        for (BlockPos[] f : fence(level, s)) {
+            if (lightsOnly) { if (f[2] != null) out.add(f[2]); continue; }
+            for (BlockPos p : f) if (p != null) out.add(p);
+        }
+        return out;
+    }
+
+    /** [quarrytidy] Tests: the quarry closed (as when the town grows out to it), its fences and yard taken down. */
+    public static void closeForTests(ServerLevel level, Villages.Village v, String why) {
+        Site s = site(v.id());
+        if (s != null) close(level, v, s, why);
+    }
+
+    /** [quarrytidy] Tests: the stages' fences still remembered as standing. */
+    public static int oldFencesForTests(UUID town) {
+        return oldFences(town).size();
     }
 
     public static void saveForTests(UUID town, Site s) {

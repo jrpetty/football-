@@ -393,6 +393,7 @@ public final class StoneYard {
         if (last != null && now - last < 100L && now >= last && !DIRTY.containsKey(v.id())) return;
         LOOKED.put(v.id(), now);
         reconcile(level, v.id(), s);
+        if (Ledger.note(v.id(), "yard.laid") != null) fit(level, v, s, false);   // [quarrytidy] what the stores could not run to, as they can
         dress(level, v, s, false);
         piles(level, v.id(), s);
         DIRTY.remove(v.id());
@@ -536,8 +537,8 @@ public final class StoneYard {
         Ledger.note(town, "yard.shown", put[0] + "," + put[1] + "," + put[2]);
     }
 
-    /** The yard laid out (once, by the quarry's first hands): its ground made level, its fence and gate, the sign, the mason's
-     *  stonecutter, furnace and barrel. Out of the stores, unless {@code free}. Returns whether it is laid. */
+    /** The yard laid out (once, by the quarry's first hands): its ground made level, then its fittings put up (fit()). Out of
+     *  the stores, unless {@code free}. Returns whether it is laid. */
     static boolean layOut(ServerLevel level, Villages.Village v, Site s, boolean free) {
         UUID id = v.id();
         if (Ledger.note(id, "yard.laid") != null) return true;
@@ -548,7 +549,10 @@ public final class StoneYard {
                 // The ground made level: the floor at y - 1, nothing natural over it.
                 BlockPos floor = new BlockPos(x, y - 1, z);
                 BlockState fs = level.getBlockState(floor);
-                if (fs.isAir() || fs.canBeReplaced()) level.setBlock(floor, Blocks.COARSE_DIRT.defaultBlockState(), 3);
+                // [quarrytidy] [organic] A hole in the floor stopped with the stores' earth (it was laid out of nothing).
+                if ((fs.isAir() || fs.canBeReplaced()) && (free || TownWork.take(level, v, GroundCrew.FILL_STUFF, 1))) {
+                    level.setBlock(floor, Blocks.COARSE_DIRT.defaultBlockState(), 3);
+                }
                 for (int up = 0; up < 4; up++) {
                     BlockPos p = new BlockPos(x, y + up, z);
                     BlockState st = level.getBlockState(p);
@@ -557,35 +561,137 @@ public final class StoneYard {
                     }
                 }
                 boolean edge = x == b[0] || x == b[2] || z == b[1] || z == b[3];
-                if (!edge) {
-                    if (fs.is(Blocks.GRASS_BLOCK) || fs.is(Blocks.DIRT)) level.setBlock(floor, Blocks.COARSE_DIRT.defaultBlockState(), 3);
-                    continue;
-                }
-                BlockPos p = new BlockPos(x, y, z);
-                level.setBlock(p, Blocks.SPRUCE_FENCE.defaultBlockState(), 3);
+                if (!edge && (fs.is(Blocks.GRASS_BLOCK) || fs.is(Blocks.DIRT))) level.setBlock(floor, Blocks.COARSE_DIRT.defaultBlockState(), 3);
             }
         }
-        // The gate in the middle of the town side; the sign beside it; a lantern on each gate post.
-        BlockPos gate = ground(at(s, 0, -HALF_D), s);
-        level.setBlock(gate, Blocks.SPRUCE_FENCE_GATE.defaultBlockState().setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, s.gate()), 3);
-        for (int side : new int[]{ -1, 1 }) {
-            BlockPos post = ground(at(s, side, -HALF_D), s);
-            level.setBlock(post.above(), Blocks.LANTERN.defaultBlockState(), 3);
-        }
-        BlockPos signAt = ground(at(s, 2, -HALF_D), s).relative(s.gate());
-        if (level.getBlockState(signAt).isAir() || level.getBlockState(signAt).canBeReplaced()) {
-            level.setBlock(signAt, Blocks.SPRUCE_SIGN.defaultBlockState().setValue(net.minecraft.world.level.block.StandingSignBlock.ROTATION,
-                net.minecraft.world.level.block.state.properties.RotationSegment.convertToSegment(s.gate().toYRot())), 3);
-            if (level.getBlockEntity(signAt) instanceof SignBlockEntity sign) {
-                TownLife.write(sign, new String[]{ "Stone yard", "of", Villages.name(id), "" });
-            }
-        }
-        level.setBlock(furnace(s), Blocks.FURNACE.defaultBlockState().setValue(FurnaceBlock.FACING, s.gate()), 3);
-        level.setBlock(ground(at(s, HALF_W - 1, 0), s), Blocks.STONECUTTER.defaultBlockState(), 3);
-        level.setBlock(ground(at(s, HALF_W - 1, HALF_D - 1), s), Blocks.BARREL.defaultBlockState(), 3);
-        level.setBlock(ground(at(s, HALF_W - 2, HALF_D - 1), s), Blocks.SMITHING_TABLE.defaultBlockState(), 3);
         Ledger.note(id, "yard.laid", Long.toString(level.getDayTime() / 24000L));
+        fit(level, v, s, free);
         piles(level, id, s);
+        return true;
+    }
+
+    /** [quarrytidy] One of the yard's fittings: where it stands, what it is, and how it is paid for out of the stores. */
+    record Fitting(BlockPos at, BlockState state, Item item) {}
+
+    /** The yard's fittings: its fence and gate, a lantern on each gate post, its one sign by the gate, the mason's furnace,
+     *  stonecutter, barrel and smithing table. */
+    static List<Fitting> fittings(Site s) {
+        List<Fitting> out = new ArrayList<>();
+        int[] b = box(s);
+        int y = s.centre().getY();
+        BlockPos gate = ground(at(s, 0, -HALF_D), s);
+        for (int x = b[0]; x <= b[2]; x++) {
+            for (int z = b[1]; z <= b[3]; z++) {
+                if (!(x == b[0] || x == b[2] || z == b[1] || z == b[3]) || x == gate.getX() && z == gate.getZ()) continue;
+                out.add(new Fitting(new BlockPos(x, y, z), Blocks.SPRUCE_FENCE.defaultBlockState(), Items.SPRUCE_FENCE));
+            }
+        }
+        out.add(new Fitting(gate, Blocks.SPRUCE_FENCE_GATE.defaultBlockState().setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, s.gate()),
+            Items.SPRUCE_FENCE_GATE));
+        for (int side : new int[]{ -1, 1 }) out.add(new Fitting(ground(at(s, side, -HALF_D), s).above(), Blocks.LANTERN.defaultBlockState(), Items.LANTERN));
+        out.add(new Fitting(signAt(s), Blocks.SPRUCE_SIGN.defaultBlockState().setValue(net.minecraft.world.level.block.StandingSignBlock.ROTATION,
+            net.minecraft.world.level.block.state.properties.RotationSegment.convertToSegment(s.gate().toYRot())), Items.SPRUCE_SIGN));
+        out.add(new Fitting(furnace(s), Blocks.FURNACE.defaultBlockState().setValue(FurnaceBlock.FACING, s.gate()), Items.FURNACE));
+        out.add(new Fitting(ground(at(s, HALF_W - 1, 0), s), Blocks.STONECUTTER.defaultBlockState(), Items.STONECUTTER));
+        out.add(new Fitting(ground(at(s, HALF_W - 1, HALF_D - 1), s), Blocks.BARREL.defaultBlockState(), Items.BARREL));
+        out.add(new Fitting(ground(at(s, HALF_W - 2, HALF_D - 1), s), Blocks.SMITHING_TABLE.defaultBlockState(), Items.SMITHING_TABLE));
+        return out;
+    }
+
+    /** The yard's sign: beside the gate, outside the fence, facing the way in. One, put up once, kept. */
+    static BlockPos signAt(Site s) {
+        return ground(at(s, 2, -HALF_D), s).relative(s.gate());
+    }
+
+    /**
+     * [quarrytidy] [organic] The yard's fittings put up where they are missing, each paid for out of the stores (the thing itself
+     * if one is put by, else what it is made of), unless {@code free}; what the stores cannot run to yet waits for a later look
+     * (they were all put up out of nothing). Never a second of anything: a fitting already standing is kept. Returns how
+     * many were put up.
+     */
+    static int fit(ServerLevel level, Villages.Village v, Site s, boolean free) {
+        int n = 0;
+        for (Fitting f : fittings(s)) {
+            if (!level.isLoaded(f.at())) continue;
+            BlockState st = level.getBlockState(f.at());
+            if (st.is(f.state().getBlock())) continue;
+            if (!(st.isAir() || st.canBeReplaced()) || !st.getFluidState().isEmpty()) continue;
+            if (!free && !pay(level, v, f.item())) continue;
+            level.setBlock(f.at(), f.state(), 3);
+            if (f.item() == Items.SPRUCE_SIGN && level.getBlockEntity(f.at()) instanceof SignBlockEntity sign) {
+                TownLife.write(sign, new String[]{ "Stone yard", "of", Villages.name(v.id()), "" });
+            }
+            n++;
+        }
+        return n;
+    }
+
+    /** One fitting paid for out of the stores: one put by, else its makings (the yard's own stone for the stonework). */
+    private static boolean pay(ServerLevel level, Villages.Village v, Item it) {
+        UUID id = v.id();
+        if (Crafts.take(level, v, x -> x.is(it), 1)) return true;
+        if (it == Items.SPRUCE_FENCE) return Crafts.fence(level, v);
+        if (it == Items.SPRUCE_SIGN) return Crafts.sign(level, v);
+        if (it == Items.SPRUCE_FENCE_GATE) return Crafts.wooden(level, v, x -> x.is(net.minecraft.tags.ItemTags.FENCE_GATES), 4);
+        if (it == Items.BARREL) return Crafts.usePlanks(level, v, 7);
+        if (it == Items.LANTERN) return false;
+        if (it == Items.FURNACE) return take(id, Items.COBBLESTONE, 8) || Crafts.take(level, v, x -> x.is(Items.COBBLESTONE), 8);
+        if (it == Items.STONECUTTER || it == Items.SMITHING_TABLE) {
+            int iron = it == Items.STONECUTTER ? 1 : 2;
+            if (Crafts.stock(level, v, x -> x.is(Items.IRON_INGOT)) < iron) return false;
+            boolean rest = it == Items.STONECUTTER ? (count(id, Items.COBBLESTONE) >= 3 && take(id, Items.COBBLESTONE, 3)
+                || Crafts.take(level, v, x -> x.is(Items.COBBLESTONE) || x.is(Items.STONE), 3)) : Crafts.usePlanks(level, v, 4);
+            return rest && Crafts.take(level, v, x -> x.is(Items.IRON_INGOT), iron);
+        }
+        return false;
+    }
+
+    /**
+     * [quarrytidy] The yard taken down (its quarry closed: the next one's yard is laid beside it): its fittings back into the
+     * stores, and what the barrel and furnace hold; its piles back into its stock, which goes with it to the new yard. Then
+     * forgotten. Nothing of it left standing where nobody works.
+     */
+    public static void takeDown(ServerLevel level, Villages.Village v) {
+        UUID id = v.id();
+        Site s = site(id);
+        if (s == null) return;
+        if (Ledger.note(id, "yard.laid") != null && level.isLoaded(s.centre())) {
+            Map<Item, Integer> st = stock(id);
+            for (int row = 0; row < 3; row++) {
+                Block pile = pileBlock(row);
+                for (BlockPos base : slots(s, row)) {
+                    for (int y = 0; y < HIGH; y++) {
+                        if (!level.getBlockState(base.above(y)).is(pile)) continue;
+                        level.setBlock(base.above(y), Blocks.AIR.defaultBlockState(), 2);
+                        st.merge(pile.asItem(), 1, Integer::sum);
+                    }
+                }
+            }
+            save(id, st);
+            List<Fitting> fs = fittings(s);
+            for (int i = fs.size() - 1; i >= 0; i--) {                      // the lanterns before their posts
+                Fitting f = fs.get(i);
+                BlockState at = level.getBlockState(f.at());
+                if (!at.is(f.state().getBlock())) continue;
+                if (level.getBlockEntity(f.at()) instanceof net.minecraft.world.Container box) {
+                    for (int k = 0; k < box.getContainerSize(); k++) {
+                        if (!box.getItem(k).isEmpty()) Crafts.store(level, v, box.getItem(k).copy());
+                    }
+                    box.clearContent();
+                }
+                level.setBlock(f.at(), Blocks.AIR.defaultBlockState(), 2);
+                Crafts.giveBack(level, v, f.item(), 1);
+            }
+        }
+        Ledger.forget(id, SITE);
+        Ledger.forget(id, "yard.laid");
+        Ledger.forget(id, "yard.shown");
+    }
+
+    public static boolean fittedForTests(ServerLevel level, Villages.Village v) {
+        Site s = site(v.id());
+        if (s == null) return false;
+        for (Fitting f : fittings(s)) if (!level.getBlockState(f.at()).is(f.state().getBlock())) return false;
         return true;
     }
 
@@ -666,6 +772,12 @@ public final class StoneYard {
 
     public static void siteForTests(UUID town, BlockPos centre, Direction gate) {
         place(town, centre, gate);
+    }
+
+    /** [quarrytidy] Tests: laid out as the quarry's hand does it, out of the stores ({@code free} false). */
+    public static boolean layOutForTests(ServerLevel level, Villages.Village v, boolean free) {
+        Site s = site(v.id());
+        return s != null && layOut(level, v, s, free);
     }
 
     public static boolean layOutForTests(ServerLevel level, Villages.Village v) {

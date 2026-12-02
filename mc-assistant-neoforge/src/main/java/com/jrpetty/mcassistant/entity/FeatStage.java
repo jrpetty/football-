@@ -25,9 +25,7 @@ public final class FeatStage {
         UUID id = v.id();
         Quarry.Site s = Quarry.site(id);
         if (s != null && cut < 0) {                                       // a new site: the old one closed
-            Quarry.close(level, v, s, "moved for the film");
-            Ledger.forget(id, StoneYard.SITE);
-            Ledger.forget(id, "yard.laid");
+            Quarry.close(level, v, s, "moved for the film");   // [quarrytidy] its yard taken down with it (never a second left standing)
             s = null;
             cut = -cut;
         }
