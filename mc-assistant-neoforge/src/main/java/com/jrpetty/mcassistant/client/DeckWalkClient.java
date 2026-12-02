@@ -43,6 +43,12 @@ public final class DeckWalkClient implements ShipEntity.Walker {
     private float seen = -1, heading;
     private int quiet;
     private float helmF, helmS;
+    /** [CineDev] the helmsman's keys held by the rig (forward, strafe), or none. */
+    @Nullable private static float[] rigKeys;
+
+    public static void rigKeys(@Nullable float[] keys) {
+        rigKeys = keys;
+    }
     @Nullable private Vec3 told;
 
     @Override
@@ -74,6 +80,11 @@ public final class DeckWalkClient implements ShipEntity.Walker {
         }
         boolean free = mc.screen == null;
         float strafe = free ? p.input.leftImpulse : 0, forward = free ? p.input.forwardImpulse : 0;
+        float[] rig = rigKeys;
+        if (rig != null) {
+            forward = rig[0];
+            strafe = rig[1];
+        }
         if (s.atHelm(p)) {
             // At her helm: the keys steer her (as a boat's), not his feet; sneak leaves the wheel.
             boolean leave = free && p.input.shiftKeyDown;

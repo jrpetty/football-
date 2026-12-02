@@ -367,6 +367,8 @@ public class ShipEntity extends Entity {
     public boolean helmOffered;
     /** Grounded: her keel touched the bottom or a pier last tick. */
     private boolean aground;
+    private String groundedOn = "";
+    private int groundLogged = -1000;
 
     /** The most she turns, degrees a tick, at full rudder with good way on her. */
     static double turnRate(ShipClass k) {
@@ -568,6 +570,11 @@ public class ShipEntity extends Entity {
         }
         Vec3 next = here.add(vx, 0, vz);
         aground = (vx * vx + vz * vz > 1.0E-6 || Math.abs(rotVel) > 0.01) && grounds(next, nh, here, h);
+        if (aground && tickCount - groundLogged > 100) {
+            groundLogged = tickCount;
+            Leg lg = legs.peekFirst();
+            com.mojang.logging.LogUtils.getLogger().info("[MCA-HARBOUR] ship {} touched ground: {}; leg {}, way {}", getId(), groundedOn, lg == null ? "none" : lg.kind(), String.format(java.util.Locale.ROOT, "%.3f", fwd));
+        }
         if (aground) {
             // Her keel on the bottom or her side on a pier: she stops there and comes off it a little.
             vx *= -0.2;
@@ -620,6 +627,7 @@ public class ShipEntity extends Entity {
             net.minecraft.world.level.block.state.BlockState st = level().getBlockState(p);
             if (st.isAir() || !st.getFluidState().isEmpty() && st.getCollisionShape(level(), p).isEmpty() || !st.blocksMotion()) continue;
             if (BlockPos.containing(DeckWalk.toWorld(was.x, oy, was.z, wasHeading, l)).equals(p)) continue;   // touching it already (her berth)
+            groundedOn = st.getBlock().getName().getString() + " at " + p.toShortString() + " (her " + c.a() + "," + c.b() + "," + c.y() + ")";
             return true;
         }
         return false;

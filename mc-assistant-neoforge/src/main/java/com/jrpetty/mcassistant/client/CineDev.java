@@ -40,6 +40,10 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   record DIR                                   every frame drawn written to DIR as a numbered PNG, with frames.txt (the
  *                                                world's time of each, in ticks, to make a steady clip of it); record off
  *   screen camera | none                         the camera screen opened (for its pictures), or closed
+ *   aim A B Y | aim wheel | aim stand S DA DB DY | aim off   [harbour] look at a point in a ship's frame (or her wheel's, or off
+ *                                                one of her stands), held
+ *   click use|attack                             a mouse button, as pressed (the ship's hands take it as a player's)
+ *   helmkeys F S | helmkeys off                  the helmsman's keys held (at her wheel)
  * </pre>
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID, value = Dist.CLIENT)
@@ -57,6 +61,36 @@ public final class CineDev {
     private static int frame;
     private static ExecutorService writer;
     private static final AtomicInteger PENDING = new AtomicInteger();
+
+    /** [harbour] Where the player looks, held: a ship's cell in her frame (a, b, y), or her wheel (NaN first). */
+    @Nullable private static double[] aim;
+    @Nullable private static String aimAt;
+
+    /** Before the keys are handled: his look turned onto the cell aimed at, on the nearest ship, where she is now. */
+    @SubscribeEvent
+    public static void onClientTickPre(ClientTickEvent.Pre event) {
+        double[] t = aim;
+        Minecraft mc = Minecraft.getInstance();
+        if (t == null || mc.player == null || mc.level == null) return;
+        com.jrpetty.mcassistant.entity.ShipEntity best = null;
+        for (com.jrpetty.mcassistant.entity.ShipEntity e : mc.level.getEntitiesOfClass(com.jrpetty.mcassistant.entity.ShipEntity.class, mc.player.getBoundingBox().inflate(64)))
+            if (best == null || e.distanceToSqr(mc.player) < best.distanceToSqr(mc.player)) best = e;
+        if (best == null) return;
+        double a = t[0], b = t[1], y = t[2];
+        String from = aimAt;
+        int[] base = from == null ? null : from.equals("wheel") ? best.plan().wheel : best.plan().stands.get(from);
+        if (from != null && base == null) return;
+        if (base != null) {
+            a += base[0]; b += base[1]; y += base[2];
+        }
+        Vec3 at = com.jrpetty.mcassistant.entity.DeckWalk.toWorld(best.getX(), best.getY(), best.getZ(), best.heading(), new Vec3(a, y, b));
+        Vec3 d = at.subtract(mc.player.getEyePosition());
+        float yaw = (float) (Math.toDegrees(Math.atan2(d.z, d.x)) - 90.0);
+        float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)));
+        mc.player.setYRot(yaw);
+        mc.player.setYHeadRot(yaw);
+        mc.player.setXRot(pitch);
+    }
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
@@ -196,6 +230,16 @@ public final class CineDev {
                 case "close" -> mc.setScreen(null);
                 case "deckwalk" -> {                                                // [harbour] walk a ship's deck under way, to her (u, w)
                     if (w[1].equals("clear")) DeckWalkClient.clearRoute(); else DeckWalkClient.route(d(w[1]), d(w[2]));
+                }
+                case "aim" -> {                                                     // [harbour] look at a ship's cell (a b y, her frame) or her wheel; off
+                    if (w[1].equals("off")) aim = null;
+                    else if (w[1].equals("wheel")) { aimAt = "wheel"; aim = new double[]{ 0, 0, 0.5 }; }
+                    else if (w[1].equals("stand")) { aimAt = w[2]; aim = new double[]{ d(w[3]), d(w[4]), d(w[5]) }; }   // aim stand deck DA DB DY
+                    else { aimAt = null; aim = new double[]{ d(w[1]), d(w[2]), d(w[3]) }; }
+                }
+                case "click" -> net.minecraft.client.KeyMapping.click((w[1].equals("attack") ? mc.options.keyAttack : mc.options.keyUse).getKey());   // [harbour] as a mouse button
+                case "helmkeys" -> {                                                // [harbour] the helmsman's keys held: forward strafe (each -1..1), or off
+                    if (w[1].equals("off")) DeckWalkClient.rigKeys(null); else DeckWalkClient.rigKeys(new float[]{ f(w[1]), f(w[2]) });
                 }
                 case "persp" -> mc.options.setCameraType(net.minecraft.client.CameraType.valueOf(w[1].toUpperCase(Locale.ROOT)));   // [wpe] FIRST_PERSON, THIRD_PERSON_BACK, THIRD_PERSON_FRONT
                 case "page" -> LifeClient.open(w[1]);                               // a player page, as its button asks
