@@ -259,6 +259,7 @@ final class Misdeeds {
     @Nullable
     static String hold(VillageFolkEntity f, ServerLevel level) {
         Flight fl = FLEEING.get(f.getUUID());
+        if (fl == null && (f.tickCount & 31) == 0) stashLeftover(level, f);
         if (fl != null) {
             if (f.tickCount > fl.until() || f.blockPosition().distSqr(fl.to()) <= 4) {
                 home(level, f, fl);
@@ -306,21 +307,59 @@ final class Misdeeds {
         }
     }
 
-    /** Home: what it carried put away (into its chest, where the search will find it), its own tool back in its hand. */
+    /**
+     * Home: what it carried put away (into its chest, where the search will find it), its own tool back in its hand. The
+     * thing is never lost: the chest full, it goes in another box of the house; none with room, it is hidden in a barrel
+     * set down beside the house (still a house search's find). With no chest planned for it (the fence has it, or it was
+     * ditched on the way: Breadcrumbs), it is gone from the culprit's hand as the plan says.
+     */
     static void home(ServerLevel level, VillageFolkEntity f, Flight fl) {
         FLEEING.remove(f.getUUID());
         f.setSprinting(false);
         ItemStack held = f.getItemInHand(InteractionHand.MAIN_HAND);
         if (!held.isEmpty() && held.has(DataComponents.CUSTOM_DATA) && caseOf(held) > 0) {
-            Mystery m = Detective.get(fl.caseId());
+            Mystery m = Detective.get(fl.caseId() > 0 ? fl.caseId() : caseOf(held));
             BlockPos at = m == null ? null : m.lootAt;
-            if (at != null && level.getBlockEntity(at) instanceof Container c && put(c, held.copy())) {
-                f.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-            }
+            if (at != null && stash(level, f, at, held.copy())) f.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            else if (at != null) return;                                     // nowhere at all (unloaded): it keeps it till it can
         }
         if (f.getItemInHand(InteractionHand.MAIN_HAND).isEmpty() || caseOf(f.getItemInHand(InteractionHand.MAIN_HAND)) > 0) {
             f.setItemSlot(EquipmentSlot.MAINHAND, fl.before());
         }
+    }
+
+    /** Into the chest planned for it; else any box of the house with room; else a barrel set down by the house. */
+    static boolean stash(ServerLevel level, VillageFolkEntity f, BlockPos chest, ItemStack s) {
+        if (!level.isLoaded(chest)) return false;
+        if (level.getBlockEntity(chest) instanceof Container c && put(c, s)) return true;
+        BlockPos home = f.getHome() != null ? f.getHome() : chest;
+        // The house search looks within seven blocks of home, three down and four up: somewhere it will look.
+        for (BlockPos q : BlockPos.betweenClosed(home.offset(-6, -2, -6), home.offset(6, 3, 6))) {
+            if (q.equals(chest)) continue;
+            BlockEntity be = level.getBlockEntity(q);
+            if (be instanceof Container c && !(be instanceof net.minecraft.world.level.block.entity.HopperBlockEntity) && put(c, s)) return true;
+        }
+        for (BlockPos q : BlockPos.betweenClosed(home.offset(-4, -1, -4), home.offset(4, 1, 4))) {
+            if (!level.getBlockState(q).isAir() || !level.getBlockState(q.above()).isAir()) continue;
+            if (!level.getBlockState(q.below()).isFaceSturdy(level, q.below(), net.minecraft.core.Direction.UP)) continue;
+            BlockPos spot = q.immutable();
+            level.setBlock(spot, net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState(), 3);
+            if (level.getBlockEntity(spot) instanceof Container c && put(c, s)) return true;
+            level.setBlock(spot, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+        }
+        return false;
+    }
+
+    /**
+     * [crimefix] A case's thing still in a culprit's hand with no flight home on the books (the server restarted on the
+     * way): put away now, as it would have been.
+     */
+    static void stashLeftover(ServerLevel level, VillageFolkEntity f) {
+        ItemStack held = f.getItemInHand(InteractionHand.MAIN_HAND);
+        if (held.isEmpty() || !held.has(DataComponents.CUSTOM_DATA)) return;
+        int id = caseOf(held);
+        if (id <= 0) return;
+        home(level, f, new Flight(id, f.blockPosition(), 0, ItemStack.EMPTY));
     }
 
     static boolean put(Container c, ItemStack s) {
@@ -573,6 +612,9 @@ final class Misdeeds {
         boolean small = Villages.headcount(v.id()) <= 25;
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (!(a instanceof VillageFolkEntity w) || w == f || w.isSleeping() || !w.isAlive() || w.isShowcase()) continue;
+            // [crimefix] A child's fright is not a witness's account: nobody questions a child, so its sighting would be a clue
+            // nobody could collect. (A child that finds a body still runs to a grown-up: Reporting.)
+            if (w.isBaby()) continue;
             if (victim != null && w == victim && m.kind != Mystery.Kind.ASSAULT && m.kind != Mystery.Kind.SHOPLIFTING) continue;
             if (m.culprits.contains(w.getUUID())) continue;
             double d = w.distanceTo(f);

@@ -57,30 +57,33 @@ public final class ReportLines {
 
     // ------------------------------------------------------------------ the report: the victim, by kind
 
-    public static final String[] VICTIM_PURSE = {"My purse is lighter than it was this morning, and I haven't bought anything.", "Somebody's had their hand in my purse. {what}.",
-        "I've been robbed. Coins. Out of my own purse. In daylight.", "My purse — {what}. I felt nothing. That's the worst part.",
-        "Pickpocket. Had my coins while I was looking at turnips.", "I counted it twice. Then three times. It's {what}."};
-    public static final String[] VICTIM_HOUSE = {"Somebody's been in my house. {what}.", "My chest's been gone through. {what}.",
-        "I came home and things were missing. {what}. Nothing else touched, which is somehow worse.", "Burgled. Me. {what}. I'd only just tidied.",
-        "There's been somebody in my house. I can tell. They moved the stool.", "{what}. Out of my own house. I want it back and I want them caught."};
-    public static final String[] VICTIM_STORES = {"The stores are short. {what}. Somebody's helped themselves.", "I've counted the stores twice. {what}. Gone.",
-        "{what}. The stores don't eat it, so somebody did.", "Somebody's been at the town's stores. {what}.", "The stores have been robbed. Again? No, for the first time. Still.",
-        "{what}, and nobody signed for it."};
-    public static final String[] VICTIM_BROKEN = {"Somebody's broken {what}. On purpose. You can tell.", "{what}. Smashed. Who does that?",
-        "Vandals. {what}. I'd like a word with them, and then you can have one.", "Look at {what}. Just look at it. Actually, come and look at it.",
-        "Somebody's had a go at {what}. With enthusiasm.", "{what}. Broken. It was fine yesterday."};
-    public static final String[] VICTIM_BEAST = {"One of the beasts is gone from the pen. Gate shut behind it, very polite.", "We're a head short in the pen. {what}.",
-        "Somebody's had a beast out of the pen. They don't wander off and close gates.", "The pen's short. {what}.",
+    // [crimefix] The victim says {thing} (short: "3 coins", "my window", "a loaf of bread"), never the case's summary with its
+    // own name in it, and never at the start of a sentence (so no capital is wanted).
+    public static final String[] VICTIM_PURSE = {"My purse is lighter than it was this morning, and I haven't bought anything.",
+        "Somebody's had their hand in my purse. I'm down {thing}.", "I've been robbed of {thing}. Out of my own purse. In daylight.",
+        "My purse is short {thing}. I felt nothing. That's the worst part.", "Pickpocket. Had {thing} off me while I was looking at turnips.",
+        "I counted it twice. Then three times. It's {thing} short."};
+    public static final String[] VICTIM_HOUSE = {"Somebody's been in my house and had {thing}.", "My chest's been gone through. They took {thing}.",
+        "I came home to find {thing} missing. Nothing else touched, which is somehow worse.", "Burgled. Me. They had {thing}, and I'd only just tidied.",
+        "There's been somebody in my house. I can tell. They moved the stool.", "Somebody took {thing} out of my own house. I want it back and I want them caught."};
+    public static final String[] VICTIM_STORES = {"The stores are short. Somebody's helped themselves to {thing}.", "I've counted the stores twice. We're down {thing}.",
+        "Somebody's had {thing} out of the stores. The stores don't eat it themselves.", "Somebody's been at the town's stores and walked off with {thing}.",
+        "The stores have been robbed. Again? No, for the first time. Still.", "We're missing {thing} from the stores, and nobody signed for it."};
+    public static final String[] VICTIM_BROKEN = {"Somebody's broken {thing}. On purpose. You can tell.", "Somebody's smashed {thing}. Who does that?",
+        "Vandals. They've done {thing}. I'd like a word with them, and then you can have one.", "Look at {thing}. Just look at it. Actually, come and look at it.",
+        "Somebody's had a go at {thing}. With enthusiasm.", "It was fine yesterday, {thing}. Now look at it."};
+    public static final String[] VICTIM_BEAST = {"One of the beasts is gone from the pen. Gate shut behind it, very polite.", "We're short in the pen. Somebody's had {thing}.",
+        "Somebody's had a beast out of the pen. They don't wander off and close gates.", "The pen's short by {thing}.",
         "A beast's gone missing. I'd like it back before it's dinner.", "Count the pen with me. One short. Exactly."};
     public static final String[] VICTIM_COIN = {"There's a bad coin in the takings. Lead, by the weight of it.", "Somebody's passed me a forged coin. Look at it. Bites like soap.",
-        "Bad coin. In my till. I'd like whoever made it to take it back.", "{what}. Didn't notice till I weighed it.", "Forged coin. I've been cheated, and politely.",
-        "This coin is a liar, and so's whoever spent it."};
-    public static final String[] VICTIM_STALL = {"Somebody's walked off with stock from my stall. {what}.", "Shoplifter. {what}. Right off the counter.",
-        "{what}, gone from the stall while I turned my back. Once. I turned it once.", "I've been robbed at my own stall. {what}.",
-        "Somebody's had {what} off my stall. Without paying, which is the main thing.", "Stock's gone. {what}. Not sold. Gone."};
-    public static final String[] VICTIM_CHEATED = {"I've been swindled. {what}.", "Somebody's cheated me. {what}. I thought it was a fair price.",
-        "I was had. {what}. I'd like it on the record that I'm usually sharp.", "{what}. Fraud. That's the word, isn't it? Fraud.",
-        "I paid for something that wasn't. {what}.", "Taken for a fool. {what}. Write that down. Not the fool part."};
+        "Bad coin. In my till. I'd like whoever made it to take it back.", "Somebody passed me {thing}. Didn't notice till I weighed it.",
+        "Forged coin. I've been cheated, and politely.", "This coin is a liar, and so's whoever spent it."};
+    public static final String[] VICTIM_STALL = {"Somebody's walked off with {thing} from my stall.", "Shoplifter. Had {thing} right off the counter.",
+        "They had {thing} off the stall while I turned my back. Once. I turned it once.", "I've been robbed at my own stall. They took {thing}.",
+        "Somebody's had {thing} off my stall. Without paying, which is the main thing.", "Somebody's had {thing}. Not sold. Gone."};
+    public static final String[] VICTIM_CHEATED = {"I've been swindled out of {thing}.", "Somebody's cheated me of {thing}. I thought it was a fair price.",
+        "I was had for {thing}. I'd like it on the record that I'm usually sharp.", "That's {thing} gone. Fraud. That's the word, isn't it? Fraud.",
+        "I paid {thing} for something that wasn't.", "Taken for a fool, and for {thing}. Write that down. Not the fool part."};
     /** The victim of an assault: hurt, cross, and upright. */
     public static final String[] VICTIM_ASSAULT = {"Somebody went for me. At {place}. I'm all right. Mostly.", "I was attacked. At {place}. I'd like them caught, please, and soon.",
         "Somebody hit me. Not a slap. A proper go. At {place}.", "I've been set upon. At {place}. I'm still shaking, if you want to know.",
@@ -97,8 +100,12 @@ public final class ReportLines {
         "I found {victim} at {place}. I didn't touch anything. I didn't know what to do.", "You need to come. {victim}'s at {place} and they won't wake up.",
         "There's — at {place}. It's {victim}. I'm sorry. I need to sit down.", "{victim}. At {place}. Somebody's killed them, I think. I came straight here.",
         "I was walking past {place} and there was {victim}. Just lying there. Please come.", "It's {victim}. At {place}. I knew them. I didn't look long."};
-    /** A child: something wrong, no detail. */
-    public static final String[] CHILD = {"There's something bad at {place}. I don't want to go back.", "Something's wrong at {place}. Can we go home?",
+    /** A child: something wrong, no detail. Nobody hurt in it: a theft, a broken thing. */
+    public static final String[] CHILD = {"Somebody was being sneaky at {place}. I saw. Am I in trouble?", "Something's wrong at {place}. A grown-up should look.",
+        "I saw somebody doing something they shouldn't, at {place}. Are you cross?", "Somebody broke a rule at {place}. A big one, I think.",
+        "I'm not supposed to tell tales. But at {place}, somebody did a bad thing.", "There's something not right at {place}. I came straight to you."};
+    /** A child, when somebody was hurt (an assault, a body): something wrong, no detail, and it wants a grown-up. */
+    public static final String[] CHILD_HURT = {"There's something bad at {place}. I don't want to go back.", "Something's wrong at {place}. Can we go home?",
         "I saw something scary at {place}. I don't like it.", "Somebody's lying down at {place} and they won't get up. Can I stay with you?",
         "Something happened at {place}. A grown-up needs to go. Not me.", "I don't want to talk about it. It's at {place}. Hold my hand?"};
     /** The parent (or guard) a child ran to. */
@@ -146,4 +153,64 @@ public final class ReportLines {
     /** A child, asked what it saw: nothing it should have to say. */
     public static final String[] CHILD_SAW = {"I don't want to say. Ask my mum.", "I just saw something bad. That's all.", "Can I go home now?",
         "I didn't look. I shut my eyes.", "I don't remember. I don't want to.", "A grown-up knows. Ask a grown-up."};
+
+    // ------------------------------------------------------------------ [crimefix] the victim's own words
+
+    /**
+     * The victim's pool by the kind of crime (the detective's or the petty one's names: SHOPLIFTING, PICKPOCKET, BURGLARY,
+     * VANDALISM, FRAUD, ASSAULT, MURDER, STORES, SMUGGLING, POACHING, FORGERY).
+     */
+    public static String[] victimPool(String kind) {
+        return switch (kind) {
+            case "SHOPLIFTING" -> VICTIM_STALL;
+            case "PICKPOCKET" -> VICTIM_PURSE;
+            case "BURGLARY" -> VICTIM_HOUSE;
+            case "VANDALISM" -> VICTIM_BROKEN;
+            case "FRAUD" -> VICTIM_CHEATED;
+            case "POACHING" -> VICTIM_BEAST;
+            case "FORGERY" -> VICTIM_COIN;
+            case "STORES", "SMUGGLING" -> VICTIM_STORES;
+            default -> VICTIM_ASSAULT;
+        };
+    }
+
+    /** A child's pool: somebody hurt (an assault, a body) or not. */
+    public static String[] childPool(String kind) {
+        return kind.equals("MURDER") || kind.equals("ASSAULT") ? CHILD_HURT : CHILD;
+    }
+
+    /**
+     * What the victim says was taken or broken, short and in its own mouth: "3 coins", "a loaf of bread", "my window". From
+     * the case's goods ("a bread", "3 iron ingots", "a window"), its coins, and its kind.
+     */
+    public static String thing(String kind, String goods, int coins) {
+        String g = goods == null ? "" : goods.trim();
+        String money = coins > 0 ? coins + (coins == 1 ? " coin" : " coins") : "some coins";
+        return switch (kind) {
+            case "PICKPOCKET", "FRAUD" -> money;
+            case "FORGERY" -> "a bad coin";
+            case "VANDALISM" -> g.isEmpty() || g.equals("property") || g.startsWith("something") ? "my things" : mine(g);
+            case "POACHING" -> g.isEmpty() ? "a beast" : goods(g);
+            case "SHOPLIFTING" -> g.isEmpty() || g.equals("nothing much") || g.equals("goods") ? "some stock" : goods(g);
+            default -> g.isEmpty() || g.equals("nothing much") || g.equals("things") ? "a few things" : goods(g);
+        };
+    }
+
+    /** "a window" to "my window". */
+    private static String mine(String g) {
+        String l = g.toLowerCase(java.util.Locale.ROOT);
+        if (l.startsWith("a ")) return "my " + g.substring(2);
+        if (l.startsWith("an ")) return "my " + g.substring(3);
+        if (l.startsWith("the ")) return "my " + g.substring(4);
+        if (l.startsWith("my ")) return g;
+        return "my " + g;
+    }
+
+    /** Goods as said: bread by the loaf. */
+    private static String goods(String g) {
+        String l = g.toLowerCase(java.util.Locale.ROOT);
+        if (l.equals("a bread")) return "a loaf of bread";
+        if (l.matches("\\d+ bread")) return l.replace(" bread", " loaves of bread");
+        return g;
+    }
 }

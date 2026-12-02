@@ -599,17 +599,12 @@ public final class Reporting {
             String what = Casework.cap(m.what());
             return switch (t.role) {
                 case "finder" -> Lines.fill(ReportLines.pick(r, ReportLines.FINDER), "victim", m.victimName, "place", place);
-                case "child" -> Lines.fill(ReportLines.pick(r, ReportLines.CHILD), "place", place);
+                case "child" -> Lines.fill(ReportLines.pick(r, ReportLines.childPool(m.kind.name())), "place", place);
                 case "parent" -> Lines.fill(ReportLines.pick(r, ReportLines.PARENT_REPORT), "place", place, "what", m.kind == Mystery.Kind.MURDER
                     ? "Somebody's been hurt, badly" : what);
-                case "victim" -> Lines.fill(ReportLines.pick(r, switch (m.kind) {
-                    case SHOPLIFTING -> ReportLines.VICTIM_STALL;
-                    case PICKPOCKET -> ReportLines.VICTIM_PURSE;
-                    case BURGLARY -> ReportLines.VICTIM_HOUSE;
-                    case VANDALISM -> ReportLines.VICTIM_BROKEN;
-                    case FRAUD -> ReportLines.VICTIM_CHEATED;
-                    default -> ReportLines.VICTIM_ASSAULT;
-                }), "what", what, "place", place);
+                // [crimefix] In its own words: "my window", "3 coins", never "Bree's" of itself.
+                case "victim" -> Lines.fill(ReportLines.pick(r, ReportLines.victimPool(m.kind.name())), "thing",
+                    ReportLines.thing(m.kind.name(), m.goods, m.coins), "place", place);
                 default -> Lines.fill(ReportLines.pick(r, ReportLines.WITNESS), "what", what, "place", place);
             };
         }
@@ -619,14 +614,8 @@ public final class Reporting {
         return switch (t.role) {
             case "child" -> Lines.fill(ReportLines.pick(r, ReportLines.CHILD), "place", place);
             case "parent" -> Lines.fill(ReportLines.pick(r, ReportLines.PARENT_REPORT), "place", place, "what", what);
-            case "victim" -> Lines.fill(ReportLines.pick(r, switch (c.kind) {
-                case PICKPOCKET -> ReportLines.VICTIM_PURSE;
-                case BURGLARY -> ReportLines.VICTIM_HOUSE;
-                case VANDALISM -> ReportLines.VICTIM_BROKEN;
-                case POACHING -> ReportLines.VICTIM_BEAST;
-                case FORGERY -> ReportLines.VICTIM_COIN;
-                default -> ReportLines.VICTIM_STORES;
-            }), "what", what, "place", place);
+            case "victim" -> Lines.fill(ReportLines.pick(r, ReportLines.victimPool(c.kind.name())), "thing",
+                ReportLines.thing(c.kind.name(), c.kind == Crime.Kind.VANDALISM ? c.brokeWhat : c.goods, c.coins), "place", place);
             default -> Lines.fill(ReportLines.pick(r, ReportLines.WITNESS), "what", what, "place", place);
         };
     }

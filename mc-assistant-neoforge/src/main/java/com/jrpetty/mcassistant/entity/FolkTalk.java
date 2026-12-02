@@ -81,7 +81,7 @@ public final class FolkTalk {
             String life = PlayerLife.heard(f, sp, text);
             if (life != null) return life;
             String detective = Detective.heard(f, sp, text);            // [detective] questions about a case, an accusation, a search
-            if (detective != null) return manner(f, detective);
+            if (detective != null) return detective;                    // [crimefix] testimony as said: no chatter on it
         }
         // [caves] Said to one of the cave team: an ask of it, going along, its map, a share (CaveGuests.meant).
         if (topic == TalkTopic.SAY && f.stationTask() == AssistantEntity.StationTask.CAVE && CaveGuests.meant(text)) topic = TalkTopic.CAVES;
@@ -257,7 +257,8 @@ public final class FolkTalk {
             case CAVES -> CaveGuests.talk(f, p, text);                         // [caves] the report; an ask, going along, the map
             case NETHER -> NetherGuests.talk(f, p, text);                      // [nether] the report; an ask, going through, the chart
             case FASHION -> Fashion.talk(f);                                   // [fashion] the season's look
-            case WATCH -> p instanceof ServerPlayer sp ? Crime.talk(f, sp, text) : puzzled(f);   // [crime] seen anything amiss?
+            case WATCH -> f.isSleeping() ? Questioning.asleep(f)                                  // [crimefix] asleep: no statement
+                : p instanceof ServerPlayer sp ? Crime.talk(f, sp, text) : puzzled(f);   // [crime] seen anything amiss?
             case FOR_SALE -> Budget.answer(f, p);
             case LETTER -> Bonds.letter(f, p, text);
             case BROKER -> Bonds.broker(f, p, text);
@@ -300,6 +301,8 @@ public final class FolkTalk {
             said = pick(f.getRandom(), "I've nothing to say to you.", "Leave me be.",
                 "Go away. I haven't forgotten.", "Hmph.");
         }
+        // [crimefix] The watch's business (a report, a statement, the cells, a confession) is said plainly: no tails, no "Ha!".
+        if (topic == TalkTopic.WATCH) return said;
         boolean answering = switch (topic) {
             case HOW, DOING, ABOUT, PEOPLE, VILLAGE, DREAMS, HOBBY, MEMORY, REPUTE, GOSSIP, COUNCIL, RIVALS, QUESTS, ORDERS, WORKINGS, SHORT,
                  WORTH, KNACK, HOUSE -> true;

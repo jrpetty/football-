@@ -216,6 +216,22 @@ final class WatchHouse {
      * is the day time its time is up (a sentence, a night's lock-up), or -1 to wait for the council.
      */
     static boolean arrest(ServerLevel level, Villages.Village v, VillageFolkEntity guard, VillageFolkEntity f, int caseId, String why, long until) {
+        // [crimefix] Never held with neither a case of the council's nor an end: two days at most (the detective court and
+        // the watch's own arrests hear it before then). A killing held for the assize goes by arrestForAssize.
+        if (caseId <= 0 && until < 0) until = level.getDayTime() + 24000L * 2;
+        return take(level, v, guard, f, caseId, why, until);
+    }
+
+    /** [crimefix] A folk killer held for the assize (FolkCrimes): no end of its own, the Justice case on the record; the
+     *  assize banishes or frees it. */
+    static boolean arrestForAssize(ServerLevel level, Villages.Village v, VillageFolkEntity guard, VillageFolkEntity f, int jcase, String why) {
+        if (!take(level, v, guard, f, 0, why, -1)) return false;
+        CompoundTag t = custodyOf(f.getUUID());
+        if (t != null) t.putInt("jcase", jcase);
+        return true;
+    }
+
+    private static boolean take(ServerLevel level, Villages.Village v, VillageFolkEntity guard, VillageFolkEntity f, int caseId, String why, long until) {
         if (custodyOf(f.getUUID()) != null) return false;
         Cell cell = freeCell(level, v.id());
         CompoundTag t = new CompoundTag();
@@ -346,8 +362,8 @@ final class WatchHouse {
                     else g = null;
                 }
                 if (g == null || Raids.underAlarm(village) && g.stationTask() == AssistantEntity.StationTask.GUARD) {
-                    f.getNavigation().stop();
                     if (g == null) recover(level, v, f, t, cell);
+                    else f.getNavigation().stop();
                     return "waiting under guard";
                 }
                 if (f.isSleeping()) f.stopSleeping();
@@ -364,21 +380,39 @@ final class WatchHouse {
         }
     }
 
-    /** With its guard gone (unloaded, sent to the walls for good): straight to its cell, or let wait at the hall. */
+    /**
+     * With its guard gone (unloaded, sent to the walls for good): to its cell, or let wait at the hall. Put there in an
+     * instant only where nobody can see it (Blink); in a player's sight it walks itself in, the door held open for it.
+     */
     private static void recover(ServerLevel level, Villages.Village v, VillageFolkEntity f, CompoundTag t, @Nullable Cell cell) {
-        if (Raids.underAlarm(v.id())) return;
+        if (Raids.underAlarm(v.id())) { f.getNavigation().stop(); return; }
         long since = STEP.computeIfAbsent(f.getUUID(), k -> level.getGameTime());
-        if (level.getGameTime() - since < 400) return;
-        STEP.remove(f.getUUID());
-        unlead(level, f, null, t);
+        if (level.getGameTime() - since < 400) { f.getNavigation().stop(); return; }
         if (cell != null && !t.getString("state").equals("COURT_WALK")) {
-            f.moveTo(cell.inside().getX() + 0.5, cell.inside().getY(), cell.inside().getZ() + 0.5, f.getYRot(), 0.0F);
+            BlockPos in = cell.inside();
+            double dx = f.getX() - (in.getX() + 0.5), dz = f.getZ() - (in.getZ() + 0.5);
+            boolean there = dx * dx + dz * dz <= 0.8 && Math.abs(f.getY() - in.getY()) < 1.0;
+            if (!there && !Blink.mayJumpTo(f, in.getX() + 0.5, in.getZ() + 0.5, "a prisoner put in its cell, its guard gone")) {
+                unlead(level, f, null, t);
+                setDoor(level, cell.door(), true);
+                TO_SHUT.put(cell.door(), level.getGameTime() + 100);
+                walk(f, in, 0.8D);
+                // A prisoner that cannot get there (a wall in the way) waits, and is put in when nobody is looking.
+                return;
+            }
+            STEP.remove(f.getUUID());
+            unlead(level, f, null, t);
+            if (!there) f.moveTo(in.getX() + 0.5, in.getY(), in.getZ() + 0.5, f.getYRot(), 0.0F);
+            f.getNavigation().stop();
             setDoor(level, cell.door(), false);
+            TO_SHUT.remove(cell.door());
             t.putString("state", "CELL");
-        } else if (t.getString("state").equals("COURT_WALK")) {
-            t.putString("state", "COURT");                          // it walks itself to the dock (Trial.hold)
         } else {
-            t.putString("state", "HALL");
+            STEP.remove(f.getUUID());
+            unlead(level, f, null, t);
+            f.getNavigation().stop();
+            if (t.getString("state").equals("COURT_WALK")) t.putString("state", "COURT");      // it walks itself to the dock (Trial.hold)
+            else t.putString("state", "HALL");
         }
         Police.changed();
     }
@@ -415,8 +449,20 @@ final class WatchHouse {
         double dx = f.getX() - (cell.inside().getX() + 0.5), dz = f.getZ() - (cell.inside().getZ() + 0.5);
         if (dx * dx + dz * dz > 2.4 * 2.4 || Math.abs(f.getY() - cell.inside().getY()) > 1.5) {
             if (f.isSleeping()) f.stopSleeping();
-            f.moveTo(cell.inside().getX() + 0.5, cell.inside().getY(), cell.inside().getZ() + 0.5, f.getYRot(), 0.0F);
-            setDoor(level, cell.door(), false);
+            // [crimefix] Put back in an instant only out of sight (Blink); in sight it walks back in through the door.
+            if (Blink.mayJumpTo(f, cell.inside().getX() + 0.5, cell.inside().getZ() + 0.5, "a prisoner put back in its cell")) {
+                f.moveTo(cell.inside().getX() + 0.5, cell.inside().getY(), cell.inside().getZ() + 0.5, f.getYRot(), 0.0F);
+                setDoor(level, cell.door(), false);
+                TO_SHUT.remove(cell.door());
+            } else {
+                setDoor(level, cell.door(), true);
+                TO_SHUT.put(cell.door(), level.getGameTime() + 100);
+                walk(f, cell.inside(), 0.8D);
+                return "going back into its cell";
+            }
+        } else if (TO_SHUT.containsKey(cell.door()) && dx * dx + dz * dz <= 0.8) {
+            setDoor(level, cell.door(), false);                         // walked back in: the door shut behind it
+            TO_SHUT.remove(cell.door());
         }
         f.getNavigation().stop();
         long tod = Math.floorMod(now, 24000L);
@@ -656,6 +702,16 @@ final class WatchHouse {
             if (!t.hasUUID("village") || !t.getUUID("village").equals(v.id()) || !t.getString("state").equals("CELL")) continue;
             VillageFolkEntity f = Civics.find(level, UUID.fromString(key));
             if (f == null) continue;
+            if (heldForNothing(t, now)) {
+                // [crimefix] The safety net: held with no case and no end (nothing will ever free it), a day on: let go, and noted.
+                Ledger.Building b = of(v.id());
+                Police.log(v.id(), now, "release", f.displayNameCap() + " was let out: held a day with no charge on the books and no end to it", null, 0);
+                release(level, v, f, b == null ? null : cell(b, t.getInt("cell")), FolkTalk.pick(f.getRandom(),
+                    "Nobody's charged you with anything, " + f.displayNameCap() + ". Off you go.", "There's nothing in the book to hold you on. You're free to go.",
+                    "Out you come, " + f.displayNameCap() + ". A mistake, by the look of it.", "No charge, no reason to keep you. Go on.",
+                    "You can go. Somebody forgot to write down why you were here.", "Door's open, " + f.displayNameCap() + ". Sorry for the wait."), "release");
+                continue;
+            }
             if (tod >= 6000 && tod < 7000 && t.getLong("fed") != day) {
                 t.putLong("fed", day);
                 feed(level, v, f);
@@ -669,6 +725,20 @@ final class WatchHouse {
                 jailbreak(level, v, f, t);
             }
         }
+    }
+
+    /**
+     * In a cell a day or more with no case of the council's, no end to its time, and no killing waiting for the assize
+     * (FolkCrimes' remand): nothing would ever let it out.
+     */
+    static boolean heldForNothing(CompoundTag t, long now) {
+        if (t.getInt("case") > 0 || t.getLong("until") > 0 || now - t.getLong("since") < 24000L) return false;
+        int jcase = t.getInt("jcase");
+        if (jcase > 0) {
+            Justice.JCase c = Justice.get(jcase);
+            if (c != null && (c.stage.open() || c.stage == Justice.Stage.REMAND)) return false;
+        }
+        return true;
     }
 
     /** Dinner, at the town's cost: bread (or whatever the stores have) to the prisoner, brought by the desk if it is there. */
