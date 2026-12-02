@@ -492,7 +492,7 @@ public final class TownJobs {
     }
 
     static boolean essential(String works) {
-        return works.equals("beds") || works.equals("stores")
+        return works.equals("beds") || works.equals("stores") || works.equals(GroundCrew.WORKS)   // [convert] a plot waits on it
             || works.equals("rebuild");                                  // [disasters] what a fire burnt put back
     }
 

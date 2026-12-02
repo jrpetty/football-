@@ -74,7 +74,8 @@ public final class VillageBoards {
     public static void resetForTests() {
         BOARDS.clear();
         FACING.clear();
-        PENDING_PLOT.clear();                            // [convert]
+        WAITING.clear();
+        FIRST.clear();
         CHECKED.clear();
         PREFER.clear();
         LOOKED.clear();                                  // [itemaudit]
@@ -97,7 +98,7 @@ public final class VillageBoards {
         Direction prefer = PREFER.remove(column(v.centre()));
         Spot spot = settled(level, v.centre(), findSpot(level, v.centre(), prefer, 2.0, false), v, true);
         if (spot == null) {
-            LOG.info("[MCA-BOARD] {}: nowhere on the square for a board", Villages.name(v.id()));
+            if (!WAITING.containsKey(v.id())) LOG.info("[MCA-BOARD] {}: nowhere on the square for a board", Villages.name(v.id()));
             return null;
         }
         put(level, spot);
@@ -149,6 +150,7 @@ public final class VillageBoards {
     public static void keep(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         long now = level.getGameTime();
+        if (FIRST.contains(id) && GroundCrew.ready(groundKey(id))) raiseWaiting(level, v);   // [convert]
         Long last = LOOKED.get(id);
         if (last == null || now < last) {
             LOOKED.put(id, now);
@@ -182,7 +184,6 @@ public final class VillageBoards {
         Direction faced = FACING.get(id);
         Spot spot = settled(level, v.centre(), findSpot(level, v.centre(), faced == null ? null : faced.getOpposite(), 2.0, false), v, false);
         if (spot == null) return null;
-        CivicSites.Plot toPrepare = PENDING_PLOT.remove(id);
         net.minecraft.world.item.Item board = com.jrpetty.mcassistant.McAssistantMod.VILLAGE_BOARD_ITEM.get();
         java.util.function.Predicate<net.minecraft.world.item.ItemStack> isBoard = s -> s.is(board);
         boolean made = false;
@@ -201,10 +202,6 @@ public final class VillageBoards {
             return null;
         }
         if (!TownWork.take(level, v, isBoard, 1)) return null;
-        if (toPrepare != null) {                                         // [convert] the hand that put it up cleared its plot first
-            CivicSites.prepare(level, v, toPrepare);
-            spot = spotOf(level, toPrepare);
-        }
         put(level, spot);
         VillageBoardBlock.raise(level, spot.anchor(), spot.facing(), id);
         if (level.getBlockEntity(spot.anchor()) instanceof com.jrpetty.mcassistant.block.VillageBoardBlockEntity be) be.markRaised();
@@ -267,8 +264,13 @@ public final class VillageBoards {
         Direction facing = level.getBlockState(anchor).getValue(VillageBoardBlock.FACING);
         CivicSites.Plot p = CivicSites.find(level, v.centre(), CivicSites.Piece.BOARD, 32, null, heartColumns(v.centre()));
         if (p == null) return null;
+        if (!p.ready()) {
+            // Its new ground made ready first (by a hand, where anybody could see); moved at a later look once it is.
+            GroundCrew.Job job = CivicSites.groundwork(level, v, groundKey(v.id()), p, null);
+            if (!job.done) { CHECKED.remove(v.id()); return null; }
+            GroundCrew.forget(groundKey(v.id()));
+        }
         takeDownQuietly(level, anchor, facing);
-        if (!p.ready()) CivicSites.prepare(level, v, p);
         Spot spot = spotOf(level, p);
         put(level, spot);
         VillageBoardBlock.raise(level, spot.anchor(), spot.facing(), v.id());
@@ -329,8 +331,6 @@ public final class VillageBoards {
 
     // ------------------------------------------------------------------ [convert] a good place for it
 
-    /** A plot found for a board that wants clearing before it goes up, by town (keepNow clears it once a hand is there). */
-    private static final Map<UUID, CivicSites.Plot> PENDING_PLOT = new ConcurrentHashMap<>();
 
     /**
      * [convert] The spot the plan's lines chose, if it is a good one (CivicSites: on solid, level ground, nothing built
@@ -341,17 +341,65 @@ public final class VillageBoards {
     @Nullable
     private static Spot settled(ServerLevel level, BlockPos heart, @Nullable Spot planned, @Nullable Villages.Village v, boolean prepareNow) {
         if (planned != null && goodPlace(level, heart, planned)) return planned;
+        // [convert] A plot whose ground was being made ready for the board, ready now: the board goes there.
+        CivicSites.Plot waited = v == null ? null : WAITING.get(v.id());
+        if (waited != null) {
+            if (!GroundCrew.ready(groundKey(v.id()))) return null;
+            WAITING.remove(v.id());
+            GroundCrew.forget(groundKey(v.id()));
+            return spotOf(level, waited);
+        }
         CivicSites.Plot p = CivicSites.find(level, heart, CivicSites.Piece.BOARD, 32, null, heartColumns(heart));
         if (p == null) return planned;
-        if (!p.ready()) {
-            if (prepareNow) CivicSites.prepare(level, v, p);
-            else if (v != null) PENDING_PLOT.put(v.id(), p);
+        if (!p.ready() && v != null) {
+            // Its ground made ready first, by a hand of the town where anybody could see (GroundCrew): the board waits
+            // for it, and goes up when it is ready (the town's first board then and there; a new one at the next look).
+            final Villages.Village town = v;
+            GroundCrew.Job job = CivicSites.groundwork(level, v, groundKey(v.id()), p, prepareNow ? () -> raiseWaiting(level, town) : null);
+            if (!job.done) {
+                WAITING.put(v.id(), p);
+                if (prepareNow) FIRST.add(v.id());
+                LOG.info("[MCA-BOARD] {}: the board waits while the ground at {} is made ready ({} blocks of work)",
+                    Villages.name(v.id()), p.origin().toShortString(), job.size());
+                return null;
+            }
+            GroundCrew.forget(groundKey(v.id()));
         }
         LOG.info("[MCA-BOARD] {}: the plan's spot {} would not do ({}); the board goes at {} facing {} ({})",
             v == null ? "a founding" : Villages.name(v.id()), planned == null ? "none" : planned.anchor().toShortString(),
             planned == null ? "none on its lines" : String.valueOf(whyNot(level, heart, planned)), p.origin().toShortString(), p.facing(),
             p.verdict().why());
         return spotOf(level, p);
+    }
+
+    /** [convert] Board plots whose ground is being made ready, by town; and the towns whose first board waits on one. */
+    private static final Map<UUID, CivicSites.Plot> WAITING = new ConcurrentHashMap<>();
+    private static final java.util.Set<UUID> FIRST = ConcurrentHashMap.newKeySet();
+
+    static String groundKey(UUID village) {
+        return "board:" + village;
+    }
+
+    /** Is the town's board waiting on its ground being made ready? */
+    public static boolean waitingForGround(UUID village) {
+        return WAITING.containsKey(village);
+    }
+
+    /** The town's first board, put up on the plot made ready for it (the town's own, as at its founding). */
+    private static void raiseWaiting(ServerLevel level, Villages.Village v) {
+        FIRST.remove(v.id());
+        CivicSites.Plot w = WAITING.remove(v.id());
+        GroundCrew.forget(groundKey(v.id()));
+        if (w == null || Villages.get(v.id()) == null) return;
+        BlockPos at = BOARDS.get(v.id());
+        if (at != null && level.isLoaded(at) && level.getBlockState(at).getBlock() instanceof VillageBoardBlock) return;
+        Spot spot = spotOf(level, w);
+        put(level, spot);
+        VillageBoardBlock.raise(level, spot.anchor(), spot.facing(), v.id());
+        if (level.getBlockEntity(spot.anchor()) instanceof com.jrpetty.mcassistant.block.VillageBoardBlockEntity be) be.markRaised();
+        known(level, spot.anchor(), v.id());
+        LOG.info("[MCA-BOARD] {}: the board is up at {}, facing {}, on the ground made ready for it", Villages.name(v.id()),
+            spot.anchor().toShortString(), spot.facing());
     }
 
     /** The board's spot on a plot: its first column, on posts a block over the highest ground of its row. */
@@ -375,8 +423,10 @@ public final class VillageBoards {
      *  water, and its ground level as it stands (a drop beyond it, the shade, or a long walk to a path is no reason to
      *  move a board the plan put on a town's own square). */
     private static boolean goodPlace(ServerLevel level, BlockPos heart, Spot spot) {
-        CivicSites.Plot p = plotOf(level, heart, spot);
-        return p != null && p.verdict().fit() && !p.verdict().why().equals("wants levelling");
+        CivicSites.Plot p = CivicSites.check(level, heart, CivicSites.Piece.BOARD, spot.anchor().atY(spot.base() - 1), spot.facing(), false);
+        if (p == null || !p.verdict().fit()) return false;
+        String why = p.verdict().why();
+        return p.ready() || !(why.equals("wants levelling") || why.equals("trees to clear"));   // [convert] flush, and no tree in the way
     }
 
     @Nullable
