@@ -329,7 +329,8 @@ public class PoliceGameTests {
                 CompoundTag rec = Police.guardRecordForTests(g);
                 boolean told = false, came = false;
                 for (String n : c.notes()) {
-                    if (n.contains(victim.displayNameCap() + " ran to " + g.displayNameCap())) told = true;
+                    if (n.contains(victim.displayNameCap() + " ran to " + g.displayNameCap())
+                        || n.contains(victim.displayNameCap() + " walked up to " + g.displayNameCap())) told = true;   // [reporting]
                     if (n.contains("came at a run")) came = true;
                 }
                 helper.assertTrue(ran[0] && responded[0], "the victim ran to the guard, and the guard responded");

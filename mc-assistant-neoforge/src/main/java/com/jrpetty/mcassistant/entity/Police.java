@@ -143,6 +143,7 @@ public final class Police extends SavedData {
         Beats.resetForTests();
         WatchHouse.resetForTests();
         PlayerLaw.resetForTests();
+        Reporting.resetForTests();
     }
 
     private static volatile boolean standDown;

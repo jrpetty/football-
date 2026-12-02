@@ -184,6 +184,11 @@ final class Panic {
                 return "hiding indoors";
             }
             case REPORT -> {
+                // [reporting] Walked up to the police (a guard, a player of the watch, the desk) and told, face to face.
+                if (s.step % 20 == 1 && Reporting.fromPanic(level, f, s.caseId)) {
+                    STATES.remove(f.getUUID());
+                    return null;
+                }
                 BlockPos to = reportTo(level, f);
                 if (to == null && s.step < 200) {                           // no watch to run to: away first, and tell later
                     if (s.target == null) s.target = away(level, f, from != null ? from.position() : Vec3.atCenterOf(s.scene), 16);
