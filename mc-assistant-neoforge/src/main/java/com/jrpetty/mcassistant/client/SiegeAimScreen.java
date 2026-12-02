@@ -251,7 +251,10 @@ public class SiegeAimScreen extends Screen {
         for (int i = 0; i < drill.length; i++) {
             String word = (i + 1) + " " + shortWord(drill[i]);
             int cw = font.width(word) + 6;
-            if (chipX + cw > x + w) break;
+            if (chipX + cw > x + w) {
+                y += 13;                                                       // a second row for a long drill (the cannon's eight)
+                chipX = x;
+            }
             int fill = i < at ? UiStyle.SUCCESS_FILL : i == at && st == SiegeEngineEntity.State.WINDING ? UiStyle.INFO_FILL : UiStyle.WELL;
             g.fill(chipX, y, chipX + cw, y + 11, fill);
             g.drawString(font, word, chipX + 3, y + 2, i <= at && fill != UiStyle.WELL ? UiStyle.TEXT_ON_DARK : UiStyle.TEXT_MUTED, false);
