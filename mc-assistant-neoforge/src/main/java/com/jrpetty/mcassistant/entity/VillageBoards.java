@@ -101,7 +101,7 @@ public final class VillageBoards {
             if (!WAITING.containsKey(v.id())) LOG.info("[MCA-BOARD] {}: nowhere on the square for a board", Villages.name(v.id()));
             return null;
         }
-        put(level, spot);
+        put(level, spot, v);
         VillageBoardBlock.raise(level, spot.anchor(), spot.facing(), v.id());
         if (level.getBlockEntity(spot.anchor()) instanceof com.jrpetty.mcassistant.block.VillageBoardBlockEntity be) be.markRaised();
         known(level, spot.anchor(), v.id());
@@ -127,7 +127,7 @@ public final class VillageBoards {
             if (p != null) spot = spotOf(level, p);
         }
         if (spot == null) return null;
-        put(level, spot);
+        put(level, spot, null);
         VillageBoardBlock.raise(level, spot.anchor(), spot.facing(), null);
         LOG.info("[MCA-BOARD] a founding board is up at {}, facing {}", spot.anchor().toShortString(), spot.facing());
         return spot.anchor();
@@ -202,7 +202,7 @@ public final class VillageBoards {
             return null;
         }
         if (!TownWork.take(level, v, isBoard, 1)) return null;
-        put(level, spot);
+        put(level, spot, v);
         VillageBoardBlock.raise(level, spot.anchor(), spot.facing(), id);
         if (level.getBlockEntity(spot.anchor()) instanceof com.jrpetty.mcassistant.block.VillageBoardBlockEntity be) be.markRaised();
         known(level, spot.anchor(), id);
@@ -272,7 +272,7 @@ public final class VillageBoards {
         }
         takeDownQuietly(level, anchor, facing);
         Spot spot = spotOf(level, p);
-        put(level, spot);
+        put(level, spot, v);
         VillageBoardBlock.raise(level, spot.anchor(), spot.facing(), v.id());
         if (level.getBlockEntity(spot.anchor()) instanceof com.jrpetty.mcassistant.block.VillageBoardBlockEntity be) be.markRaised();
         known(level, spot.anchor(), v.id());
@@ -296,6 +296,7 @@ public final class VillageBoards {
             BlockPos q = anchor.relative(right, c).below();
             for (int i = 0; i < 24 && level.getBlockState(q).is(Blocks.DARK_OAK_LOG); i++, q = q.below()) {
                 level.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
+                sparePosts++;                                                    // [organic] kept to stand the board on again
             }
         }
         gone(level, anchor);
@@ -394,7 +395,7 @@ public final class VillageBoards {
         BlockPos at = BOARDS.get(v.id());
         if (at != null && level.isLoaded(at) && level.getBlockState(at).getBlock() instanceof VillageBoardBlock) return;
         Spot spot = spotOf(level, w);
-        put(level, spot);
+        put(level, spot, v);
         VillageBoardBlock.raise(level, spot.anchor(), spot.facing(), v.id());
         if (level.getBlockEntity(spot.anchor()) instanceof com.jrpetty.mcassistant.block.VillageBoardBlockEntity be) be.markRaised();
         known(level, spot.anchor(), v.id());
@@ -518,8 +519,20 @@ public final class VillageBoards {
         return best;
     }
 
+    /** [organic] Posts taken down with a board (moved, or made good), kept to stand it on again. */
+    private static int sparePosts;
+
+    /** [organic] One log for a board's post: one kept from a board taken down, else the town's stores' (any log), else, for
+     *  the founders' own first board before there is a town, one of what the founders brought. False: no post. */
+    private static boolean postPaid(ServerLevel level, @Nullable Villages.Village v) {
+        if (sparePosts > 0) { sparePosts--; return true; }
+        if (v != null) return TownWork.take(level, v, st -> st.is(net.minecraft.tags.ItemTags.LOGS) && st.isComponentsPatchEmpty(), 1);
+        Mint.make(Mint.Reason.STARTING_GEAR, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DARK_OAK_LOG));
+        return true;
+    }
+
     /** Clear what grows where the board goes, and set it on four posts. */
-    private static void put(ServerLevel level, Spot spot) {
+    private static void put(ServerLevel level, Spot spot, @Nullable Villages.Village v) {
         Direction right = VillageBoardBlock.right(spot.facing());
         for (int c = 0; c < VillageBoardBlock.WIDE; c++) {
             for (int r = -1; r < VillageBoardBlock.HIGH; r++) {
@@ -530,7 +543,11 @@ public final class VillageBoards {
                 BlockPos foot = spot.anchor().relative(right, c);
                 int g = groundY(level, foot.getX(), foot.getZ());
                 for (int y = g; y < spot.base(); y++) {
-                    level.setBlock(new BlockPos(foot.getX(), y, foot.getZ()), Blocks.DARK_OAK_LOG.defaultBlockState(), 3);
+                    BlockPos q = new BlockPos(foot.getX(), y, foot.getZ());
+                    if (level.getBlockState(q).is(Blocks.DARK_OAK_LOG)) continue;
+                    if (!postPaid(level, v)) break;                               // [organic] a log for every block of post
+                    level.setBlock(q, Blocks.DARK_OAK_LOG.defaultBlockState(), 3);
+                    Mint.placed("board post", true);
                 }
             }
         }

@@ -173,6 +173,18 @@ public final class StoneYard {
         flow(level, town, 0, n);
     }
 
+    /** [organic] One stone of this row out of the yard's stock (any of its kinds), for a pile: true if there was one. */
+    static boolean takeOfRow(UUID town, int row) {
+        Map<Item, Integer> st = stock(town);
+        for (Map.Entry<Item, Integer> e : st.entrySet()) {
+            if (row(e.getKey()) != row || e.getValue() <= 0) continue;
+            e.setValue(e.getValue() - 1);
+            save(town, st);
+            return true;
+        }
+        return false;
+    }
+
     /** Take so many of a thing out of the yard; all or nothing. */
     static boolean take(UUID town, Item it, int n) {
         Map<Item, Integer> st = stock(town);
@@ -507,11 +519,16 @@ public final class StoneYard {
                 for (int y = 0; y < HIGH; y++, k++) {
                     BlockPos p = base.above(y);
                     BlockState st = level.getBlockState(p);
+                    // [organic] Each block of a pile is one of the yard's own stones, stacked out of its stock (and put back into
+                    // it as the pile comes down), so the piles are real stone, never more than the yard holds.
                     if (k < want) {
-                        if (st.isAir() || st.canBeReplaced() && st.getFluidState().isEmpty()) level.setBlock(p, b.defaultBlockState(), 3);
+                        if ((st.isAir() || st.canBeReplaced() && st.getFluidState().isEmpty()) && takeOfRow(town, row)) level.setBlock(p, b.defaultBlockState(), 3);
                         if (level.getBlockState(p).is(b)) put[row]++;
                     } else if (st.is(b)) {
                         level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+                        Map<Item, Integer> stk = stock(town);
+                        stk.merge(b.asItem(), 1, Integer::sum);
+                        save(town, stk);
                     }
                 }
             }

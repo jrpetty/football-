@@ -276,4 +276,57 @@ public class OrganicGameTests {
             helper.succeed();
         });
     }
+
+    /**
+     * A founding on hills (the rough ground that laid thousands of blocks of fill out of nothing): every block of its
+     * earthworks paid for (its own cut, a borrow pit dug outside the town, the stores), none laid unpaid; any pit it opened
+     * stands outside the town's worked ground, a dug hollow in the natural land. Then the town lives two days: still nothing
+     * unpaid, nothing conjured.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 30000, batch = "organic_og06_hill_founding")
+    public static void og06_hill_founding(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        com.jrpetty.mcassistant.entity.Founding.resetForTests(level.getServer());
+        Mint.resetForTests();
+        com.jrpetty.mcassistant.entity.Terraform.PITS.clear();
+        level.setDayTime(1000L);
+        int cx = 9_540_000, cz = 52_000;
+        int reach = com.jrpetty.mcassistant.village.TownPlan.reach();
+        BuildAuditGameTests.shape(level, BuildAuditGameTests.Ground.HILLS, cx, cz, reach + 40, 6607);
+        BlockPos heart = Kit.surface(level, cx, cz);
+        Kit.log("og06 found: " + Kit.command(level, "village found 24 " + cx + " " + cz));
+        UUID[] id = { null };
+        long[] began = { -1 };
+        helper.onEachTick(() -> {
+            if (began[0] == -2) return;
+            if (id[0] == null) {
+                if (com.jrpetty.mcassistant.entity.Founding.near(level, heart, 8)) return;
+                Villages.Village v = Villages.nearest(level, heart, 96);
+                if (v == null) { began[0] = -2; helper.fail("no town at " + heart); return; }
+                id[0] = v.id();
+                began[0] = level.getGameTime();
+                java.util.List<BlockPos> pits = com.jrpetty.mcassistant.entity.Terraform.PITS;
+                Kit.log("og06 " + Villages.name(v.id()) + " founded on the hills: " + Mint.summary() + "; borrow pits " + pits);
+                helper.assertTrue(Mint.placedUnpaid() == 0, "the founding laid nothing unpaid: " + Mint.unpaidAt());
+                helper.assertTrue(Mint.placedPaid() > 0, "the founding's earthworks were paid for and counted: " + Mint.summary());
+                for (BlockPos p : pits) {
+                    double d = Math.sqrt(Math.pow(p.getX() - heart.getX(), 2) + Math.pow(p.getZ() - heart.getZ(), 2));
+                    int floor = com.jrpetty.mcassistant.entity.Terraform.groundY(level, p.getX(), p.getZ());
+                    Kit.log("og06 pit at " + p.toShortString() + ", " + (int) d + " out, its floor at y=" + floor + " (opened at y=" + p.getY() + ")");
+                    helper.assertTrue(d > 20, "the pit is outside the town's ground: " + (int) d + " out");
+                }
+                Kit.stockForGrowth(level, v);
+                return;
+            }
+            long ran = level.getGameTime() - began[0];
+            if (ran > 0 && ran % 4000 == 0) level.setDayTime(level.getDayTime() + 8000L);
+            if (ran < 16000) return;
+            began[0] = -2;
+            Kit.log("og06 two days on: " + Mint.summary());
+            helper.assertTrue(Mint.placedUnpaid() == 0, "nothing laid unpaid: " + Mint.unpaidAt());
+            helper.assertTrue(Mint.conjured() == 0, "nothing conjured: " + Mint.conjuredAt());
+            helper.succeed();
+        });
+    }
 }

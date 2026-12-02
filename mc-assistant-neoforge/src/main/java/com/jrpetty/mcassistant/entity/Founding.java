@@ -825,6 +825,7 @@ public final class Founding extends SavedData {
     /** Shape the ground, the heart first; found the village when the camp is level; bring the folk. [organic] Every block
      *  cut and laid kept in the founding's earthworks book (Terraform.Earthworks): the fill comes out of the cut. */
     private static void shape(ServerLevel level, Founding f, Site s, long deadline) {
+        s.earth.at(s.heart, Math.max(s.radius, s.outer) + 4, s.village, "the founding's earthworks");   // [organic] its pit outside its ground
         Terraform.Earthworks was = Terraform.open(s.earth);
         try {
             shapeWorks(level, f, s, deadline);
@@ -864,9 +865,9 @@ public final class Founding extends SavedData {
                     Block top = own ? Terraform.top(s.tops[i]) : s.surface;
                     if (own) top = Terraform.edgeTop(top, s.surface);   // [build5] a cut edge turfed; [terra10] and a built-up one
                     int c = Terraform.shape(level, chunk, x, z, g.ground[i], g.target[i], levelled, top, s.felling);
-                    if (c >= 0) { int q = quayBeside(level, g, i, x, z, top); c += q; Terraform.laid(q); }   // [terra10] a stone quay over kept water
-                    if (c >= 0 && g.terrace != null) { int w = TerraceWalls.build(level, g, i, x, z, s.surface); c += w; Terraform.laid(w); }   // [city26] a terrace's wall
-                    if (c >= 0 && g.terrace != null) { int w = TerraceWalls.step(level, g, i, x, z, s.surface); c += w; Terraform.laid(w); }    // [city26] a street's step
+                    if (c >= 0) c += quayBeside(level, g, i, x, z, top);                // [terra10] a stone quay over kept water (its bank faced in place)
+                    if (c >= 0 && g.terrace != null) c += TerraceWalls.build(level, g, i, x, z, s.surface);   // [city26] a terrace's wall ([organic] paid for)
+                    if (c >= 0 && g.terrace != null) c += TerraceWalls.step(level, g, i, x, z, s.surface);    // [city26] a street's step (its top worked)
                     if (c < 0 && levelled && s.blocked++ == 0) {
                         s.blockedFirst = Terraform.inTheWay(chunk, x, z, g.ground[i], g.target[i]) + " at " + x + "," + z;
                     }
@@ -875,9 +876,7 @@ public final class Founding extends SavedData {
                     // [city26] The land left as it was beside a terrace, two or more over it: walled down to it.
                     int x = s.heart.getX() + dx, z = s.heart.getZ() + dz;
                     if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) return;
-                    int w = TerraceWalls.build(level, g, i, x, z, s.surface);
-                    Terraform.laid(w);                                                      // [organic]
-                    moved += Math.max(1, w);
+                    moved += Math.max(1, TerraceWalls.build(level, g, i, x, z, s.surface));
                 }
             }
             s.cursor++;
@@ -959,8 +958,8 @@ public final class Founding extends SavedData {
                         level.getBlockState(new BlockPos(x, y, z)).getBlock(), tv == null ? "-" : TownBlocks.zone(level, tv, new BlockPos(x, want, z)), who);
                 }
                 if (Terraform.shape(level, chunk, x, z, y, want, square, top, s.felling) > 0) s.goodMended++;
-                if (g.terrace != null) Terraform.laid(TerraceWalls.build(level, g, i, x, z, s.surface));   // [city26] its wall again
-                if (g.terrace != null) Terraform.laid(TerraceWalls.step(level, g, i, x, z, s.surface));    // [city26] its step again
+                if (g.terrace != null) TerraceWalls.build(level, g, i, x, z, s.surface);           // [city26] its wall again
+                if (g.terrace != null) TerraceWalls.step(level, g, i, x, z, s.surface);            // [city26] its step again
             }
             s.goodMendedAll += s.goodMended;
             LOG.info("[MCA-FOUND] looked the square over again ({} of {}): {} columns mended", s.goodPass + 1, GOOD_PASSES, s.goodMended);

@@ -162,6 +162,10 @@ public final class TerraceWalls {
             BlockState s = level.getBlockState(m.set(x, y, z));
             if (s.is(Blocks.DEEPSLATE) || s.is(Blocks.COBBLED_DEEPSLATE)) deep = true;
             if (isWall(s)) continue;
+            // [organic] Earth dressed into the wall's stone in place is the same block worked; a gap built up is a block laid,
+            // paid for (the cut, the borrow pit, the stores), else the wall stops short and is finished on a later pass.
+            boolean gap = s.isAir() || !s.getFluidState().isEmpty() || Terraform.growth(s);
+            if (gap && !Terraform.payOne(level)) break;
             BlockState want = deep && !surface.defaultBlockState().is(Blocks.SAND) ? Blocks.DEEPSLATE_BRICKS.defaultBlockState()
                 : stone(surface, x, y, z);
             level.setBlock(m, want, QUIET);

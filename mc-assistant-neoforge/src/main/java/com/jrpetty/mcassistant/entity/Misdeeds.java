@@ -463,6 +463,27 @@ final class Misdeeds {
         return BlockPos.containing(f.getX() + d.x, f.getY(), f.getZ() + d.z);
     }
 
+    /**
+     * [organic] One of these things the culprit really has: out of its own pack or hands first, else out of the town's stores
+     * (taken, as a thief takes); the first of {@code kinds} found. EMPTY if it has none and the stores have none: then the deed
+     * leaves no such thing behind.
+     */
+    static ItemStack owned(ServerLevel level, @javax.annotation.Nullable Villages.Village v, VillageFolkEntity f, net.minecraft.world.item.Item... kinds) {
+        for (net.minecraft.world.item.Item k : kinds) {
+            for (ItemStack s : f.getInventoryItems()) {
+                if (!s.isEmpty() && s.is(k) && !Leisure.isProp(s) && caseOf(s) == 0) return s.split(1);
+            }
+            ItemStack hand = f.getMainHandItem();
+            if (!hand.isEmpty() && hand.is(k) && !Leisure.isProp(hand) && caseOf(hand) == 0) return hand.split(1);
+        }
+        if (v != null) {
+            for (net.minecraft.world.item.Item k : kinds) {
+                if (TownWork.take(level, v, s -> s.is(k) && s.isComponentsPatchEmpty(), 1)) return new ItemStack(k);
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
     /** What it does, by the kind: what it takes, breaks or does, and what it goes home holding (the evidence of it). */
     static ItemStack deed(ServerLevel level, Villages.Village v, Mystery m, VillageFolkEntity f, @Nullable VillageFolkEntity victim, BlockPos where,
                           RandomSource r) {
@@ -488,8 +509,12 @@ final class Misdeeds {
                     m.goods = coins + " coins";
                     m.secret = "the coin box";
                     m.method = m.kind == Mystery.Kind.BURGLARY ? "broke in and emptied a money box" : "helped themselves from the till";
-                    took = new ItemStack(Items.GOLD_NUGGET);
-                    mark(took, m.id, "Coin box takings");
+                    // [organic] The coins it took, in hand (out of the purse they went into), or a nugget it has: real, not made.
+                    took = owned(level, v, f, Items.GOLD_NUGGET);
+                    if (took.isEmpty() && coins > 0 && f.spend(coins)) {
+                        took = Mint.make(Mint.Reason.COIN, new ItemStack(com.jrpetty.mcassistant.McAssistantMod.VILLAGE_COIN.get(), coins));
+                    }
+                    if (!took.isEmpty()) mark(took, m.id, "Coin box takings");
                     return took;
                 }
                 if (took.isEmpty()) {
@@ -545,27 +570,42 @@ final class Misdeeds {
                         f.hurt(level.damageSources().mobAttack(victim), Math.min(f.getHealth() * 0.4F, 7.0F));
                     }
                 }
-                ItemStack club = new ItemStack(Items.STICK);
-                mark(club, m.id, "Cudgel");
+                // [organic] A stick it has, or one out of the woodpile (a plank split, the other half back), not a stick out of nothing.
+                ItemStack club = owned(level, v, f, Items.STICK);
+                if (club.isEmpty() && v != null && TownWork.take(level, v, s -> s.is(net.minecraft.tags.ItemTags.PLANKS), 1)) {
+                    TownWork.give(level, v, Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(Items.STICK, 3)));
+                    club = Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(Items.STICK));
+                }
+                if (!club.isEmpty()) mark(club, m.id, "Cudgel");
                 return club;
             }
             case MURDER -> {
                 AssistantEntity.StationTask t = f.stationTask();
                 String weapon, cause;
                 ItemStack item;
+                // [organic] The weapon is a thing of its own (its pack, its hands) or one taken out of the stores, never one made.
                 if (t == AssistantEntity.StationTask.COOK || t == AssistantEntity.StationTask.SHOP || t == AssistantEntity.StationTask.HUNT) {
-                    weapon = "the knife"; cause = "a single stab wound"; item = new ItemStack(Items.IRON_SWORD);
+                    weapon = "the knife"; cause = "a single stab wound";
+                    item = owned(level, v, f, Items.IRON_SWORD, Items.STONE_SWORD, Items.WOODEN_SWORD, Items.GOLDEN_SWORD, Items.DIAMOND_SWORD);
                 } else if (t == AssistantEntity.StationTask.BREW || t == AssistantEntity.StationTask.HEAL || t == AssistantEntity.StationTask.BEEKEEP) {
-                    weapon = "the little bottle"; cause = "poison"; item = new ItemStack(Items.GLASS_BOTTLE);
+                    weapon = "the little bottle"; cause = "poison"; item = owned(level, v, f, Items.GLASS_BOTTLE);
                 } else if (t == AssistantEntity.StationTask.SMITH || t == AssistantEntity.StationTask.SMELT) {
-                    weapon = "the hammer"; cause = "a heavy blow to the head (blunt)"; item = new ItemStack(Items.IRON_AXE);
+                    weapon = "the hammer"; cause = "a heavy blow to the head (blunt)";
+                    item = owned(level, v, f, Items.IRON_AXE, Items.STONE_AXE, Items.WOODEN_AXE, Items.IRON_PICKAXE, Items.STONE_PICKAXE);
                 } else {
-                    weapon = "the spade"; cause = "a heavy blow to the head (blunt)"; item = new ItemStack(Items.IRON_SHOVEL);
+                    weapon = "the spade"; cause = "a heavy blow to the head (blunt)";
+                    item = owned(level, v, f, Items.IRON_SHOVEL, Items.STONE_SHOVEL, Items.WOODEN_SHOVEL, Items.IRON_AXE, Items.STONE_AXE,
+                        Items.STONE_PICKAXE, Items.IRON_PICKAXE, Items.WOODEN_AXE, Items.STONE_HOE, Items.IRON_HOE);
+                }
+                // Nothing of the kind to hand: whatever tool it carries does (a heavy blow), else bare hands.
+                if (item.isEmpty() && !cause.equals("poison")) {
+                    item = owned(level, null, f, Items.IRON_AXE, Items.STONE_AXE, Items.IRON_PICKAXE, Items.STONE_PICKAXE, Items.STONE_SWORD,
+                        Items.WOODEN_SWORD, Items.STONE_SHOVEL, Items.WOODEN_PICKAXE, Items.WOODEN_AXE, Items.STONE_HOE, Items.STICK);
                 }
                 m.secret = weapon;
                 m.cause = cause;
                 m.method = cause.equals("poison") ? "poison in a drink" : "attacked when they were alone";
-                mark(item, m.id, cause.equals("poison") ? "Small bottle, a bitter smell" : "Stained " + weapon.substring(4));
+                if (!item.isEmpty()) mark(item, m.id, cause.equals("poison") ? "Small bottle, a bitter smell" : "Stained " + weapon.substring(4));
                 if (victim != null) {
                     Bodies.expect(victim.getUUID(), cause, m.id);
                     victim.hurt(level.damageSources().generic(), 1000.0F);

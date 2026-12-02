@@ -62,6 +62,10 @@ public final class Mint {
         TEST,
         /** A creative player's. */
         CREATIVE,
+        /** Coin out of a purse or the treasury's books paid out as coin in hand (no goods made). */
+        COIN,
+        /** A record token: a sealed evidence bag, a paper of the court's (a note of what was found, not a good). */
+        RECORD,
         /** Out of nothing: never meant to happen. */
         CONJURED
     }

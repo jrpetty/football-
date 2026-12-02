@@ -237,6 +237,18 @@ final class Casework {
      * The watch hangs a Crime Board in its watch house if there's none: on an inside wall at head height, nothing in front
      * of it, out of the stores' planks and paper. Once a day a town at most.
      */
+    /** [organic] A crime board put together of its recipe's makings out of the stores (six planks, two paper, a red dye, a
+     *  string), all or none. */
+    private static boolean boardOfMakings(ServerLevel level, Villages.Village v) {
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> planks = s -> s.is(net.minecraft.tags.ItemTags.PLANKS);
+        if (Market.stock(level, v.id(), planks) < 6 || Market.stock(level, v.id(), s -> s.is(net.minecraft.world.item.Items.PAPER)) < 2
+            || Market.stock(level, v.id(), s -> s.is(net.minecraft.world.item.Items.RED_DYE)) < 1
+            || Market.stock(level, v.id(), s -> s.is(net.minecraft.world.item.Items.STRING)) < 1) return false;
+        return TownWork.take(level, v, planks, 6) && TownWork.take(level, v, s -> s.is(net.minecraft.world.item.Items.PAPER), 2)
+            && TownWork.take(level, v, s -> s.is(net.minecraft.world.item.Items.RED_DYE), 1)
+            && TownWork.take(level, v, s -> s.is(net.minecraft.world.item.Items.STRING), 1);
+    }
+
     static void hangBoard(ServerLevel level, Villages.Village v) {
         long day = level.getDayTime() / 24000L;
         Long last = BOARD_LOOKED.get(v.id());
@@ -265,13 +277,8 @@ final class Casework {
             if (spot != null) break;
         }
         if (spot == null) return;
-        net.minecraft.world.item.ItemStack planks = Crafts.takeOne(level, v, s -> s.is(net.minecraft.tags.ItemTags.PLANKS));
-        if (planks.isEmpty()) return;
-        net.minecraft.world.item.ItemStack paper = Crafts.takeOne(level, v, s -> s.is(net.minecraft.world.item.Items.PAPER));
-        if (paper.isEmpty()) {
-            Crafts.store(level, v, planks);
-            return;
-        }
+        // [organic] A board the stores have, or one made at the bench by its recipe (planks, paper, red dye, string), or none yet.
+        if (!TownWork.makeOrTake(level, v, DetectiveItems.CRIME_BOARD_ITEM.get()) && !boardOfMakings(level, v)) return;
         level.setBlock(spot, DetectiveItems.CRIME_BOARD.get().defaultBlockState().setValue(com.jrpetty.mcassistant.block.CrimeBoardBlock.FACING, facing), 3);
         Police.log(v.id(), level.getDayTime(), "board", "The watch hung a Crime Board in the watch house", null, 0);
     }
