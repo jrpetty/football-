@@ -991,6 +991,7 @@ public final class PlayerSuspects {
             UUID who = uuid(args.getString("who"));
             ServerPlayer b = who == null ? null : online(p.serverLevel(), who);
             if (m == null || b == null) return "!They've gone.";
+            c.args.putString("who", who.toString());                       // the page stays on them, however it was reached
             return switch (action) {
                 case "ask" -> ask(p.serverLevel(), p, b, m);
                 case "search" -> askSearch(p.serverLevel(), p, b, m);
