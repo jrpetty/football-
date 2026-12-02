@@ -129,6 +129,11 @@ public final class PlayerTrail {
         if (m != null) PlayerCases.walked(level, m, w.steps);
     }
 
+    /** Tests: one sample of this player now; its walk after a deed finished now. */
+    public static void sampleForTests(ServerPlayer p) { sample(p); }
+
+    public static void walkedForTests(ServerLevel level, ServerPlayer p) { finishWalk(level, p.getUUID()); }
+
     // ------------------------------------------------------------------ a blade washed
 
     static final String[] RINSED = {
