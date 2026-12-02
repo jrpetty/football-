@@ -200,7 +200,7 @@ public final class PitStep {
             } else {
                 f.getNavigation().stop();
                 f.swing(InteractionHand.MAIN_HAND);
-                if (diggable(level.getBlockState(cell)) && safe(level, cell)) {
+                if (diggable(level.getBlockState(cell)) && safe(level, cell) && !theirs(level, f, cell)) {
                     level.destroyBlock(cell, false, f);
                     CUT++;
                 }
@@ -404,6 +404,13 @@ public final class PitStep {
         if (level.getBlockState(at).getCollisionShape(level, at).isEmpty()) return false;
         for (int k = 1; k < h; k++) if (!diggable(level.getBlockState(at.above(k)))) return false;
         return clear(level, at.above(h)) && clear(level, at.above(h + 1));
+    }
+
+    /** [convert] A block of the villagers' own in a town taken over from them (a snowy house's snow, a desert house's
+     *  sandstone): never cut for a stair, whatever it reads as. */
+    private static boolean theirs(Level level, AssistantEntity f, BlockPos cell) {
+        Villages.Village v = f.ownerId() == null ? null : Villages.get(f.ownerId());
+        return v != null && level instanceof ServerLevel sl && CivicSites.theirs(sl, v, cell, level.getBlockState(cell));
     }
 
     /** Natural ground a spade cuts: earth, stone, gravel, sand, clay. Never anything built. */

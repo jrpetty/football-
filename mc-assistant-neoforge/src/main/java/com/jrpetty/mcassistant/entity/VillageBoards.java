@@ -369,9 +369,12 @@ public final class VillageBoards {
         return CivicSites.check(level, heart, CivicSites.Piece.BOARD, spot.anchor().atY(spot.base() - 1), spot.facing(), true);
     }
 
+    /** The plan's spot will do: nothing built against it or over it, no door by it, off the paths, the fields and the
+     *  water, and its ground level as it stands (a drop beyond it, the shade, or a long walk to a path is no reason to
+     *  move a board the plan put on a town's own square). */
     private static boolean goodPlace(ServerLevel level, BlockPos heart, Spot spot) {
         CivicSites.Plot p = plotOf(level, heart, spot);
-        return p != null && p.ready();
+        return p != null && p.verdict().fit() && !p.verdict().why().equals("wants levelling");
     }
 
     @Nullable

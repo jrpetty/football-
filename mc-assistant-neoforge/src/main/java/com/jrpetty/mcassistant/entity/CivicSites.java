@@ -142,6 +142,7 @@ public final class CivicSites {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                    if (r > 10 && ((dx | dz) & 1) != 0) continue;    // further out, every other column will do
                     for (Direction f : FACINGS) {
                         if (facing != null && f != facing) continue;
                         // The plot centred on this column: its first cell back by half its width and depth.
@@ -276,9 +277,12 @@ public final class CivicSites {
         r.pathsAround = g.paths > 0;
         double mx = (x0 + x1) / 2.0, mz = (z0 + z1) / 2.0;
         r.heartDistance = Math.sqrt((mx - heart.getX()) * (mx - heart.getX()) + (mz - heart.getZ()) * (mz - heart.getZ()));
-        BlockPos mid = new BlockPos(ox + rt.getStepX() * (w / 2), rowHi + 1, oz + rt.getStepZ() * (w / 2));
-        r.sky = g.level.canSeeSky(mid.above());
         CivicPlot.Verdict v = CivicPlot.judge(r, piece.rules);
+        if (v.ready()) {                                       // the sky looked at only where it would make the difference
+            BlockPos mid = new BlockPos(ox + rt.getStepX() * (w / 2), rowHi + 1, oz + rt.getStepZ() * (w / 2));
+            r.sky = g.level.canSeeSky(mid.above());
+            if (!r.sky) v = CivicPlot.judge(r, piece.rules);
+        }
         return new Plot(piece, new BlockPos(ox, v.fit() ? v.level() + 1 : rowHi + 1, oz), f, v);
     }
 
@@ -369,7 +373,7 @@ public final class CivicSites {
                     if (!under.isAir() && under.getFluidState().isEmpty()) { top[c] = y; kind[c] = CivicPlot.PATH; return; }
                 }
                 if (s.is(Blocks.FARMLAND)) { top[c] = y; kind[c] = CivicPlot.FARM; return; }
-                if (Terraform.earth(s)) { top[c] = y; kind[c] = CivicPlot.EARTH; return; }
+                if (Terraform.earth(s) && !(houseEarth(s) && builtUnder(chunk, m, x, y, z))) { top[c] = y; kind[c] = CivicPlot.EARTH; return; }
                 if (tree(chunk, m, s)) { growth[c]++; continue; }
                 if (s.is(BlockTags.CROPS)) continue;                   // its farmland is under it
                 if (Terraform.growth(s) && !s.is(BlockTags.LOGS) && !s.is(BlockTags.LEAVES)) continue;   // grass, flowers, snow
@@ -378,6 +382,25 @@ public final class CivicSites {
             }
             top[c] = floor;
             kind[c] = CivicPlot.BUILT;
+        }
+
+        /** Earth a village's houses are built of (a desert's sandstone, a snowy village's snow and ice, terracotta). */
+        private static boolean houseEarth(BlockState s) {
+            return s.is(Blocks.SANDSTONE) || s.is(Blocks.RED_SANDSTONE) || s.is(Blocks.SNOW_BLOCK) || s.is(Blocks.PACKED_ICE)
+                || s.is(Blocks.BLUE_ICE) || s.is(BlockTags.TERRACOTTA);
+        }
+
+        /** Something built under this block, within three: it is part of what was built, not the ground. */
+        private boolean builtUnder(LevelChunk chunk, BlockPos.MutableBlockPos m, int x, int y, int z) {
+            for (int d = 1; d <= 3; d++) {
+                BlockState b = chunk.getBlockState(m.set(x, y - d, z));
+                if (!b.isAir() && !Terraform.natural(b) && !b.is(Blocks.DIRT_PATH) && !b.is(Blocks.FARMLAND)) {
+                    m.set(x, y, z);
+                    return true;
+                }
+            }
+            m.set(x, y, z);
+            return false;
         }
 
         /** A tree's log or leaf, which may be felled: leaves the world grew, and a log of a trunk with nothing built

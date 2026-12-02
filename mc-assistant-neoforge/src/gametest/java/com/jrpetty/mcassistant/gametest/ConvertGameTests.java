@@ -148,7 +148,7 @@ public class ConvertGameTests {
         helper.assertTrue(!(level.getBlockState(good).getBlock() instanceof VillageBoardBlock), "and not where it was");
         helper.assertTrue(VillageBoards.broken(level, moved) == null, "on good ground");
         boolean told = false;
-        for (Villages.News n : Villages.news(v.id())) told |= n.text().contains("board was");
+        for (com.jrpetty.mcassistant.village.Chronicle.Entry n : com.jrpetty.mcassistant.village.Chronicle.of(v.id())) told |= n.text().contains("board was");
         helper.assertTrue(told, "the town is told");
         List<String> problems = new ArrayList<>();
         checkBoard(level, v, Map.of(), problems, false);
@@ -270,7 +270,9 @@ public class ConvertGameTests {
                 Kit.log(tag + " blocks changed in the village: " + moved + "; problems: " + problems);
                 if (ground == Ground.CRAMPED) {
                     boolean cleared = false;
-                    for (Villages.News n : Villages.news(v.id())) cleared |= n.text().contains("plot was cleared and levelled for the village board");
+                    for (com.jrpetty.mcassistant.village.Chronicle.Entry n : com.jrpetty.mcassistant.village.Chronicle.of(v.id())) {
+                        cleared |= n.text().contains("plot was cleared and levelled for the village board");
+                    }
                     if (!cleared) problems.add("no plot was cleared for the board (the chronicle says nothing of it)");
                 }
                 helper.assertTrue(problems.isEmpty(), tag + " " + kind + ": " + problems);
