@@ -2,6 +2,7 @@ package com.jrpetty.mcassistant.entity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.resources.ResourceKey;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -660,9 +661,51 @@ public final class Villages {
         POP.remove(id);
     }
 
+    // ------------------------------ a world opening ----------------
+    //
+    // The server fires ServerAboutToStart, loads its levels (the spawn chunks brought up and waited on, the chunks held
+    // by a ticket put back), and only then fires ServerStarting, where the session's reset runs (SessionReset: it needs
+    // the levels, some of its books are kept in them). A chunk's entities are read on the entity-deserializer worker as
+    // soon as its file is in, so the folk of a town in the spawn chunks, or in chunks it held, put their town back on
+    // the register during the level load, and the reset took it off again; those chunks never unload, so nobody put it
+    // back: "No village within reach" in a town full of its own folk. So what the folk put back while the world loads
+    // is written down too, and put back again straight after the reset.
+
+    private static volatile boolean opening;
+    private static final java.util.concurrent.ConcurrentLinkedQueue<Runnable> PUT_BACK = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    /** ServerAboutToStart: the world's levels are about to load; what its folk put back is written down. */
+    public static void worldLoading() {
+        PUT_BACK.clear();
+        opening = true;
+    }
+
+    /** ServerStarting, after the session's reset: what the folk put back while the world loaded, put back again. */
+    public static void worldLoaded() {
+        Runnable r;
+        while ((r = PUT_BACK.poll()) != null) r.run();
+        opening = false;
+        while ((r = PUT_BACK.poll()) != null) r.run();       // any read while the last were being put back
+    }
+
+    /** ServerStopped: nothing carried over. */
+    public static void worldClosed() {
+        opening = false;
+        PUT_BACK.clear();
+    }
+
     public static void restore(Level level, UUID id, BlockPos centre, Age age,
                                List<String> built, int population) {
-        ALL.putIfAbsent(id, new Village(id, centre, level.dimension()));
+        if (opening) {
+            ResourceKey<Level> dim = level.dimension();
+            List<String> kept = List.copyOf(built);
+            PUT_BACK.add(() -> put(dim, id, centre, age, kept, population));
+        }
+        put(level.dimension(), id, centre, age, built, population);
+    }
+
+    private static void put(ResourceKey<Level> dim, UUID id, BlockPos centre, Age age, List<String> built, int population) {
+        ALL.putIfAbsent(id, new Village(id, centre, dim));
         AGE.putIfAbsent(id, age);
         BUILT.computeIfAbsent(id, k -> new ArrayList<>(built));
         if (population > 0) POP.merge(id, population, Math::max);
@@ -2663,7 +2706,9 @@ public final class Villages {
 
     /** Put back where a building stands, from what a folk remembers (the first to load wins). */
     public static void rememberBuiltAt(UUID villageId, String structure, BlockPos at) {
-        BUILT_AT.computeIfAbsent(villageId, k -> new ConcurrentHashMap<>()).putIfAbsent(structure, at.immutable());
+        BlockPos kept = at.immutable();
+        if (opening) PUT_BACK.add(() -> BUILT_AT.computeIfAbsent(villageId, k -> new ConcurrentHashMap<>()).putIfAbsent(structure, kept));
+        BUILT_AT.computeIfAbsent(villageId, k -> new ConcurrentHashMap<>()).putIfAbsent(structure, kept);
     }
 
     /** [econ32c] Tests: the sites of the buildings going up forgotten, as a restart forgets them. */

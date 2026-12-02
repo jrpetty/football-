@@ -52,23 +52,25 @@ public class RestartGameTests {
         CompoundTag saved = new CompoundTag();
         helper.assertTrue(f.save(saved), "the folk saved");
 
-        // The world opens again: the opening event, then the level load reads the folk back (its chunk is in at once,
-        // as the spawn chunks are), then the starting event.
-        NeoForge.EVENT_BUS.post(new ServerAboutToStartEvent(level.getServer()));
+        // The world closed: its register is only memory, gone with it (the folk carry the town).
+        Villages.offTheRegisterForTests(id);
         boolean wiped = Villages.get(id) == null;
+        // The world opens again: the opening event, then the level load reads the folk back (its chunk is in at once,
+        // as the spawn chunks are), then the starting event, with the session's reset.
+        NeoForge.EVENT_BUS.post(new ServerAboutToStartEvent(level.getServer()));
         Entity read = EntityType.loadEntityRecursive(saved, level, e -> e);
         helper.assertTrue(read instanceof VillageFolkEntity, "the folk read back from its save");
         boolean restored = Villages.get(id) != null;
         NeoForge.EVENT_BUS.post(new ServerStartingEvent(level.getServer()));
         Villages.Village after = Villages.get(id);
         Villages.Village found = Villages.nearest(level, heart, Villages.VILLAGE_RANGE);
-        Kit.log("rs01 town " + Villages.name(id) + " at " + before.centre().toShortString() + ": the opening wiped the old register " + wiped
+        Kit.log("rs01 town " + Villages.name(id) + " at " + before.centre().toShortString() + ": off the register when the world closed " + wiped
             + "; the folk read back put it there " + restored + "; after the starting event "
             + (after == null ? "GONE" : "on the register at " + after.centre().toShortString()) + "; a town action finds "
             + (found == null ? "no village within reach" : Villages.name(found.id())));
         read.discard();                                                    // only read, never added: nothing to tidy in the world
 
-        helper.assertTrue(wiped, "the world's opening starts from an empty register (the last world's towns forgotten)");
+        helper.assertTrue(wiped, "a closed world leaves the town off the register");
         helper.assertTrue(restored, "its folk, read back, put the town on the register");
         helper.assertTrue(after != null && after.centre().equals(before.centre()) && after.dim().equals(before.dim()),
             "and it is still there once the server has started, where it was");
