@@ -260,6 +260,8 @@ public final class VillageBoards {
      *  the town told in its chronicle. What was done, or null. */
     @Nullable
     private static String moveIfBroken(ServerLevel level, Villages.Village v, BlockPos anchor) {
+        // Only the town's own board (put up by it, not one a player set up where they wanted it).
+        if (!(level.getBlockEntity(anchor) instanceof com.jrpetty.mcassistant.block.VillageBoardBlockEntity own) || !own.raised()) return null;
         String why = broken(level, anchor);
         if (why == null || com.jrpetty.mcassistant.village.Ledger.note(v.id(), MOVED_NOTE) != null) return null;
         Direction facing = level.getBlockState(anchor).getValue(VillageBoardBlock.FACING);
