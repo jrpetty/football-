@@ -463,7 +463,7 @@ public final class CouncilChamber implements PlayerLife.Page {
             case "cwithdraw" -> { return withdraw(level, id, p.getUUID()); }
             case "ask" -> { return FormPaths.ask(level, v, p, args.getString("post")); }
             case "bvote" -> { return buildVote(level, id, p, args.getString("what")); }
-            case "tax" -> { return taxVote(level, id, p, args.getInt("c")); }
+            case "tax" -> { return taxVote(level, id, p, num(args, "c")); }
             case "law" -> {
                 String m = f.getString("motion");
                 if (m.isEmpty()) m = args.getString("motion");
@@ -515,5 +515,13 @@ public final class CouncilChamber implements PlayerLife.Page {
 
     static String lower(String s) {
         return s.toLowerCase(Locale.ROOT);
+    }
+
+    /** A number from a button's arguments, sent as a number or as words. */
+    static int num(CompoundTag args, String k) {
+        if (args.contains(k, net.minecraft.nbt.Tag.TAG_STRING)) {
+            try { return Integer.parseInt(args.getString(k).trim()); } catch (NumberFormatException e) { return 0; }
+        }
+        return args.getInt(k);
     }
 }

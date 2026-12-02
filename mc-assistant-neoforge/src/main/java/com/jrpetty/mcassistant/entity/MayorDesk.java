@@ -706,17 +706,17 @@ public final class MayorDesk implements PlayerLife.Page {
             }
             case "build" -> { return PlayerLeader.build(level, p, args.getString("what")); }
             case "tithe" -> {
-                int to = args.contains("to") ? args.getInt("to") : PlayerLeader.titheRate(id) + args.getInt("d");
+                int to = args.contains("to") ? num(args, "to") : PlayerLeader.titheRate(id) + num(args, "d");
                 return tithe(level, p, Math.max(PlayerLeader.TITHE_LEAST, Math.min(PlayerLeader.TITHE_MOST, to)));
             }
             case "wages" -> {
-                int to = args.contains("to") ? args.getInt("to") : PlayerLeader.wageRate(id) + args.getInt("d");
+                int to = args.contains("to") ? num(args, "to") : PlayerLeader.wageRate(id) + num(args, "d");
                 return wages(level, p, Math.max(PlayerLeader.WAGES_LEAST, Math.min(PlayerLeader.WAGES_MOST, to)));
             }
             case "law" -> {
                 LawBook.Law l = LawBook.Law.named(args.getString("law"));
                 if (l == null) return "!No such law.";
-                int n = args.getInt("n");
+                int n = num(args, "n");
                 if (!args.getBoolean("sure")) return TownHall.ask(c, "law", LifePage.args("law", l.name(), "n", n), "Make it the law: " + l.name + ", "
                     + l.option(n) + "? The town will feel it.", "Yes");
                 return law(level, p, l, n);
@@ -748,5 +748,13 @@ public final class MayorDesk implements PlayerLife.Page {
             }
             default -> { return null; }
         }
+    }
+
+    /** A number from a button's arguments, sent as a number or as words. */
+    static int num(CompoundTag args, String k) {
+        if (args.contains(k, net.minecraft.nbt.Tag.TAG_STRING)) {
+            try { return Integer.parseInt(args.getString(k).trim()); } catch (NumberFormatException e) { return 0; }
+        }
+        return args.getInt(k);
     }
 }

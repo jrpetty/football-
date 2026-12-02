@@ -112,7 +112,7 @@ public final class InfluencePage implements PlayerLife.Page {
         }
         if (v == null) return "!No town near.";
         return switch (action) {
-            case "give" -> give(level, v, p, args.getInt("n"));
+            case "give" -> give(level, v, p, num(args, "n"));
             case "ask" -> FormPaths.ask(level, v, p, args.getString("post"));
             default -> null;
         };
@@ -123,5 +123,13 @@ public final class InfluencePage implements PlayerLife.Page {
         List<String> out = new java.util.ArrayList<>();
         for (Influence.Part part : Influence.of(level, village, player).parts()) out.add(part.source().name() + "=" + part.points());
         return out;
+    }
+
+    /** A number from a button's arguments, sent as a number or as words. */
+    static int num(CompoundTag args, String k) {
+        if (args.contains(k, net.minecraft.nbt.Tag.TAG_STRING)) {
+            try { return Integer.parseInt(args.getString(k).trim()); } catch (NumberFormatException e) { return 0; }
+        }
+        return args.getInt(k);
     }
 }

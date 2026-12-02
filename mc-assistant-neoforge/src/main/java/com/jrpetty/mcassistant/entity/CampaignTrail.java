@@ -714,7 +714,7 @@ public final class CampaignTrail implements PlayerLife.Page {
                 return said.startsWith("You spoke to ") ? said : "!" + said;
             }
             case "debate" -> { return startDebate(level, p); }
-            case "answer" -> { return answer(level, p, args.getInt("a")); }
+            case "answer" -> { return answer(level, p, num(args, "a")); }
             case "dnext" -> { return next(level, p); }
             case "askend" -> {
                 VillageFolkEntity best = null;
@@ -746,5 +746,13 @@ public final class CampaignTrail implements PlayerLife.Page {
             }
             default -> { return null; }
         }
+    }
+
+    /** A number from a button's arguments, sent as a number or as words. */
+    static int num(CompoundTag args, String k) {
+        if (args.contains(k, net.minecraft.nbt.Tag.TAG_STRING)) {
+            try { return Integer.parseInt(args.getString(k).trim()); } catch (NumberFormatException e) { return 0; }
+        }
+        return args.getInt(k);
     }
 }
