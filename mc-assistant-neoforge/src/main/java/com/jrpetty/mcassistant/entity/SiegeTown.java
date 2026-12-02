@@ -118,4 +118,45 @@ public final class SiegeTown {
         FolkAction.Act a = FolkAction.Act.named(act);
         if (a != null) FolkAction.play(f, a, ticks);
     }
+
+    /** [siege] A block come down as rubble (stone as cobble, some as gravel): the sappers' rule (SiegeWorks). */
+    public static net.minecraft.world.level.block.state.BlockState rubble(net.minecraft.world.level.block.state.BlockState st, boolean gravel) {
+        return SiegeWorks.rubble(st, gravel);
+    }
+
+    /** [siege] The hand at these town works now (TownJobs), or null. */
+    @Nullable
+    public static VillageFolkEntity handAt(ServerLevel level, UUID town, String works) {
+        return TownJobs.handAt(level, town, works);
+    }
+
+    /** [siege] The level the town stands in, or null. */
+    @Nullable
+    public static net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimOf(@Nullable UUID town) {
+        Villages.Village v = Villages.get(town);
+        return v == null ? null : v.dim();
+    }
+
+    /** [siege] Every town whose ground this is: each whose plan reaches it, the mine's ground, the border's owner. */
+    public static List<UUID> ownersAt(ServerLevel level, BlockPos p) {
+        List<UUID> out = new java.util.ArrayList<>();
+        for (Villages.Village v : Villages.every()) {
+            if (!v.dim().equals(level.dimension())) continue;
+            int reach = CityGrowth.reach(v.id()) + 8;
+            if (Math.abs(p.getX() - v.centre().getX()) <= reach && Math.abs(p.getZ() - v.centre().getZ()) <= reach) out.add(v.id());
+        }
+        Villages.Village mine = MineGround.villageAt(level, p);
+        if (mine != null && !out.contains(mine.id())) out.add(mine.id());
+        UUID border = Borders.on() ? Borders.owner(level, p) : null;
+        if (border != null && !out.contains(border)) out.add(border);
+        return out;
+    }
+
+    /** [siege] The town laying siege to this one, or null. */
+    @Nullable
+    public static UUID besiegedBy(@Nullable UUID town) {
+        if (town == null) return null;
+        SiegeWorks.Siege s = SiegeWorks.against(town);
+        return s == null ? null : s.attacker;
+    }
 }

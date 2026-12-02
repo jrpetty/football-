@@ -195,7 +195,10 @@ public final class BattleHud {
             long days = Math.max(1, (level.getGameTime() - since) / 24000L + 1);
             StringBuilder sb = new StringBuilder("Siege of " + bn + ": day " + days);
             if (s != null) {
+                var wear = com.jrpetty.mcassistant.entity.siege.SiegeApi.wallWear(level, s.defender);   // [siege] the wall worn by the engines
                 if (s.mine != null && s.mine.fired) sb.append(", ").append(wallSide(s.mine.face)).append(" wall breached ").append(s.breachPercent).append("%");
+                else if (s.wallTop != null) sb.append(", a breach in the ").append(s.wallSide).append(" wall");
+                else if (wear != null && wear.percent() >= 10) sb.append(", the ").append(wear.side()).append(" wall breaking (").append(wear.percent()).append("%)");
                 else if (s.tower != null) sb.append(s.tower.docked() ? ", the tower at the wall" : ", the tower " + (int) Math.ceil(s.tower.s) + " blocks out");
             }
             if (c != null && c.stage == Campaigns.Stage.ASSAULT) sb.append(", the assault");

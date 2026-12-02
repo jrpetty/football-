@@ -179,6 +179,9 @@ public final class SiegeWorks {
         long lastOil = -1000, lastSlit = -1000, sallyAt = -1;
         final List<UUID> engines = new ArrayList<>();
         int breachPercent, engineBroken;
+        /** [siege] A breach the engines wore through the wall (WallSections): the way in, from outside to inside, and its side. */
+        @Nullable BlockPos wallFoot, wallTop;
+        String wallSide = "";
         String status = "";
 
         Siege(UUID attacker, UUID defender) {
@@ -195,6 +198,7 @@ public final class SiegeWorks {
         public UUID defender() { return defender; }
         public List<UUID> engines() { return engines; }
         public int engineBroken() { return engineBroken; }
+        @Nullable public BlockPos wallBreach() { return wallTop; }
     }
 
     private static final Map<UUID, Siege> SIEGES = new ConcurrentHashMap<>();
@@ -242,6 +246,7 @@ public final class SiegeWorks {
 
     /** Begin (or carry on) a siege's works. */
     public static Siege begin(UUID attacker, UUID defender) {
+        listen();                                                          // [siege] a siege laid hears the engines' breaches
         return SIEGES.computeIfAbsent(attacker, k -> new Siege(attacker, defender));
     }
 
@@ -408,6 +413,20 @@ public final class SiegeWorks {
                 if (e.level() instanceof ServerLevel level) Villages.tell(s.attacker, level.getDayTime() / 24000L, "our ram broke in " + Villages.name(s.defender) + "'s gate");
             }
         });
+        SiegeApi.onBreach(b -> {                                                   // [siege] the engines wore through the wall, or shot the gate down
+            if (gen != heard || b.town() == null) return;
+            if (!b.gate()) breachedWay(b.level(), b.attacker(), b.foot(), b.top(), true);   // [siege] the way in, once (climbs, the map); the news is the siege side's
+            for (Siege s : SIEGES.values()) {
+                if (!s.defender.equals(b.town()) || b.attacker() != null && !b.attacker().equals(s.attacker)) continue;
+                if (b.gate()) {
+                    GATE_GIVEN.add(s.attacker);
+                } else if (s.wallTop == null) {
+                    s.wallFoot = b.foot();
+                    s.wallTop = b.top();
+                    s.wallSide = b.side();
+                }
+            }
+        });
         SiegeApi.onImpact(i -> {
             if (gen != heard) return;
             Siege s = i.town() == null ? null : SIEGES.get(i.town());
@@ -494,12 +513,22 @@ public final class SiegeWorks {
      * landing-by-landing guess above stands down (breachAt), so one breach is never written twice. Whether it was new.
      */
     public static boolean breachedWay(ServerLevel level, @Nullable UUID attacker, BlockPos foot, BlockPos top) {
+        return breachedWay(level, attacker, foot, top, false);
+    }
+
+    /**
+     * [siege] As above; {@code quiet}: the siege side has told the war's news and the chronicle of this breach itself
+     * ("a breach in the east wall!"), so the way in is written down, put on the map and among the climbs, without a
+     * second line.
+     */
+    public static boolean breachedWay(ServerLevel level, @Nullable UUID attacker, BlockPos foot, BlockPos top, boolean quiet) {
         sidesBreaches = true;
         for (Siege s : SIEGES.values()) {
             if (attacker != null ? !s.attacker.equals(attacker) : s.gate == null || s.gate.distSqr(foot) > 80 * 80) continue;
             for (BlockPos[] b : s.breaches) if (b[0].distSqr(foot) < 9 || b[1].distSqr(top) < 9) return false;
             if (s.breaches.size() >= BREACHES) return false;
             s.breaches.add(new BlockPos[]{ foot.immutable(), top.immutable() });
+            if (quiet) return true;
             WarCommand.note(s.attacker, "siege", "a breach in the wall at " + foot.getX() + ", " + foot.getZ() + ": a way in");
             WarCommand.note(s.defender, "siege", "the wall is breached at " + foot.getX() + ", " + foot.getZ());
             Villages.tell(s.defender, level.getDayTime() / 24000L, "the enemy's engines broke a breach in the wall");
@@ -587,6 +616,7 @@ public final class SiegeWorks {
         if (s.tower != null) out.add(s.tower.docked() ? "the tower at the wall" : "the tower " + (int) Math.ceil(s.tower.s) + " blocks out");
         for (Ladder l : s.ladders) out.add(l.up() ? "a ladder up" : "a ladder carried up");
         if (s.mine != null) out.add(s.mine.fired ? "a breach (" + s.breachPercent + "%)" : "the mine " + s.mine.dug + " blocks in");
+        if (s.wallTop != null) out.add("a breach in the " + s.wallSide + " wall");                          // [siege]
         return String.join(", ", out);
     }
 

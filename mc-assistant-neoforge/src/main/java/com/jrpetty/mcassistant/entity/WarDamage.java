@@ -28,9 +28,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * it, a ladder or a tower's platform set against a wall) is written down here with what stood there before, on the books
  * of the town it belongs to (Ledger "war.damage", kept with the world). The siege's own blocks (ladders, platforms) come
  * down when the siege is over. The town's own (its wall, the ground under it) are put back once it is at peace with
- * everybody: a few blocks every couple of seconds, the lowest first, each paid for out of its stores as a fire's damage is
- * (Rebuilding.pay: the block itself, else what it is made of; short of it, the work waits and says what for), with the
- * sound and the dust of the mason's work. What it cost goes into the town's war books (PastWars).
+ * everybody, by a mason of the town's who walks to the wall and sets them course by course, the lowest first ([siege]
+ * WallMasons: nothing is mended out of sight), each paid for out of its stores as a fire's damage is (Rebuilding.pay: the
+ * block itself, else what it is made of; short of it, the work waits and says what for). What it cost goes into the
+ * town's war books (PastWars).
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
 public final class WarDamage {
@@ -86,14 +87,85 @@ public final class WarDamage {
         com.jrpetty.mcassistant.Guard.run("war damage", () -> {
             load();
             for (UUID t : new ArrayList<>(dirty)) { save(t); dirty.remove(t); }
-            for (Map.Entry<UUID, LinkedHashMap<Long, BlockState>> e : BROKEN.entrySet()) {
-                if (e.getValue().isEmpty() || !Wars.enemies(e.getKey()).isEmpty()) continue;
-                if (SiegeWorks.besieged(e.getKey())) continue;
-                Villages.Village v = Villages.get(e.getKey());
-                ServerLevel level = v == null ? null : event.getServer().getLevel(v.dim());
-                if (level != null) mend(level, v, e.getValue(), A_ROUND);
-            }
+            // [siege] The mending itself is a mason's, walking to the wall and setting each block: WallMasons.
         });
+    }
+
+    /** [siege] Does this block still wait to be put back? */
+    public static boolean pending(UUID town, BlockPos p) {
+        load();
+        Map<Long, BlockState> m = BROKEN.get(town);
+        return m != null && m.containsKey(p.asLong());
+    }
+
+    /** [siege] The towns with blocks waiting to be put back. */
+    public static List<UUID> towns() {
+        load();
+        List<UUID> out = new ArrayList<>();
+        for (Map.Entry<UUID, LinkedHashMap<Long, BlockState>> e : BROKEN.entrySet()) if (!e.getValue().isEmpty()) out.add(e.getKey());
+        return out;
+    }
+
+    /**
+     * [siege] The next block for the town's mason: the lowest course first, along it from where the mason last set one
+     * (blocks already standing as they stood struck off as it goes). Null when none waits (that is loaded).
+     */
+    @javax.annotation.Nullable
+    public static BlockPos next(ServerLevel level, UUID town, @javax.annotation.Nullable BlockPos near) {
+        load();
+        LinkedHashMap<Long, BlockState> m = BROKEN.get(town);
+        if (m == null) return null;
+        BlockPos best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (java.util.Iterator<Map.Entry<Long, BlockState>> it = m.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<Long, BlockState> e = it.next();
+            BlockPos p = BlockPos.of(e.getKey());
+            if (!level.isLoaded(p)) continue;
+            if (level.getBlockState(p).equals(e.getValue())) { it.remove(); dirty.add(town); continue; }
+            double score = p.getY() * 10000.0 + (near == null ? 0 : near.distSqr(p));
+            if (score < bestScore) { bestScore = score; best = p; }
+        }
+        return best;
+    }
+
+    /**
+     * [siege] Put back this one block (the town's mason at it): paid out of the stores, set as it stood, with the dust
+     * and the sound. Null when it is back (or nothing waits there); else what the work waits for.
+     */
+    @javax.annotation.Nullable
+    public static String mendAt(ServerLevel level, UUID town, BlockPos p) {
+        load();
+        LinkedHashMap<Long, BlockState> m = BROKEN.get(town);
+        Villages.Village v = Villages.get(town);
+        if (m == null || v == null) return null;
+        BlockState was = m.get(p.asLong());
+        if (was == null) return null;
+        BlockState now = level.getBlockState(p);
+        if (!now.equals(was)) {
+            if (!was.isAir()) {
+                String short_ = Rebuilding.pay(level, v, was);
+                if (short_ != null) {
+                    Ledger.note(v.id(), "war.damage.waits", short_);
+                    return short_;
+                }
+            } else if (!now.isAir()) {
+                level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, now), p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, 8, 0.3, 0.3, 0.3, 0.05);
+                level.playSound(null, p, now.getSoundType().getBreakSound(), SoundSource.BLOCKS, 0.8F, 0.9F);
+            }
+            level.setBlock(p, was, 2 | 16);                                      // as it stood: no neighbour knocks a half-mended door down
+            if (!was.isAir()) {
+                level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, was), p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, 6, 0.3, 0.3, 0.3, 0.05);
+                level.playSound(null, p, was.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 1.0F, 0.9F);
+            }
+            MENDED.merge(v.id(), 1, Integer::sum);
+        }
+        m.remove(p.asLong());
+        dirty.add(v.id());
+        if (m.isEmpty()) {
+            Villages.tell(v.id(), level.getDayTime() / 24000L, "the last of the siege's damage was put right: " + mended(v.id()) + " blocks of wall and ground mended");
+            PastWars.mended(v.id(), mended(v.id()));
+        }
+        return null;
     }
 
     /** Put back up to {@code most} blocks, lowest first, paid out of the stores. How many. */

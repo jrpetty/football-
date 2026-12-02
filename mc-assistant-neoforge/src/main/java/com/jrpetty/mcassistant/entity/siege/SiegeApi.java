@@ -127,29 +127,70 @@ public final class SiegeApi {
 
     /**
      * [war-battle] The whole siege train in one call: every engine {@code town} has in its armoury and stores (up to the cap),
-     * drawn up in a line {@code standoff} blocks before {@code gate} (each engine at the range it throws best at, the ram on
-     * the road), crewed out of {@code folk} (four to a trebuchet, three to a mangonel or cannon, two to a ballista, four to the
-     * ram), the throwers firing at will on the wall either side of the gate, the ram set on the gate. What was brought.
+     * drawn up in a line before {@code gate} (each engine at the range it throws best at, the ram on the road), crewed out of
+     * {@code folk}, the throwers firing at will on the wall either side of the gate, the ram set on the gate. What was brought.
+     *
+     * <p>The ram first, always: it is brought before the throwers (so the cap never leaves it behind) and manned first: four
+     * hands if a thrower still gets two, three of five (three swing it as fast as four), all of four or fewer. What is left
+     * is shared fairly among the throwers, two hands each before any gets a third; a thrower there are no hands for stays
+     * at home rather than stand in the field unmanned, and a single hand left over goes to the ram. With no folk at all,
+     * everything is brought (the engineers may man it later).
      */
     public static List<SiegeEngineEntity> siegeTrain(ServerLevel level, UUID town, BlockPos gate, net.minecraft.core.Direction out,
                                                      List<VillageFolkEntity> folk, @Nullable String battle) {
         List<SiegeEngineEntity> brought = new ArrayList<>();
         List<VillageFolkEntity> hands = new ArrayList<>(folk);
+        boolean none = hands.isEmpty();
         float yaw = out.getOpposite().toYRot();
+        net.minecraft.core.Direction across = out.getClockWise();
+        // What it has: the ram first, then the throwers in order of worth.
+        List<Engine> kinds = new ArrayList<>();
+        for (Engine k : new Engine[]{ Engine.RAM, Engine.TREBUCHET, Engine.CANNON, Engine.MANGONEL, Engine.BALLISTA, Engine.BALLISTA, Engine.CANNON }) {
+            if (canBuild(town, k)) kinds.add(k);
+        }
+        // The hands shared out before anything is brought: the ram's four, then two to each thrower, then the rest round.
+        int n = hands.size();
+        int[] share = new int[kinds.size()];
+        if (!none) {
+            int left = n;
+            for (int i = 0; i < kinds.size() && left > 0; i++) {
+                if (kinds.get(i) != Engine.RAM) continue;
+                // Four if that leaves a thrower its two; three swing it as fast as four (only the push is slower), so with
+                // five hands it is three and two; four hands or fewer are all the ram's.
+                share[i] = left >= Engine.RAM.spec().crew + 2 ? Engine.RAM.spec().crew : left == Engine.RAM.spec().crew + 1 ? 3 : left;
+                left -= share[i];
+            }
+            for (int i = 0; i < kinds.size() && left >= 2; i++) {
+                if (kinds.get(i) == Engine.RAM) continue;
+                share[i] = 2;
+                left -= 2;
+            }
+            for (boolean more = true; more && left > 0; ) {
+                more = false;
+                for (int i = 0; i < kinds.size() && left > 0; i++) {
+                    if (kinds.get(i) == Engine.RAM || share[i] == 0 || share[i] >= kinds.get(i).spec().crew) continue;
+                    share[i]++;
+                    left--;
+                    more = true;
+                }
+            }
+            // A hand still over: the ram's spare (it swings faster with more).
+            for (int i = 0; i < kinds.size() && left > 0; i++) if (kinds.get(i) == Engine.RAM) { share[i] += left; left = 0; }
+        }
         int side = 0;
-        for (Engine k : new Engine[]{ Engine.TREBUCHET, Engine.CANNON, Engine.MANGONEL, Engine.BALLISTA, Engine.BALLISTA, Engine.CANNON, Engine.RAM }) {
-            if (!canBuild(town, k)) continue;
+        for (int i = 0; i < kinds.size(); i++) {
+            Engine k = kinds.get(i);
+            if (!none && share[i] == 0) continue;                   // no hands for it: left at home
             double[] reach = k == Engine.RAM ? new double[]{ 10, 10 } : k.spec().reach(k.spec().usual());
             double stand = k == Engine.RAM ? 10 : Math.max(reach[0] + 2, Math.min(reach[1] - 6, reach[0] + (reach[1] - reach[0]) * 0.4));
             int lateral = k == Engine.RAM ? 0 : (side % 2 == 0 ? 1 : -1) * (4 + 6 * (side / 2));
-            net.minecraft.core.Direction across = out.getClockWise();
             BlockPos at = gate.relative(out, (int) Math.round(stand)).relative(across, lateral);
             at = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at);
             SiegeEngineEntity e = deploy(level, town, k, at, yaw, battle);
             if (e == null) continue;
             if (k != Engine.RAM) side++;
             List<VillageFolkEntity> mine = new ArrayList<>();
-            for (int i = 0; i < k.spec().crew && !hands.isEmpty(); i++) mine.add(hands.remove(0));
+            for (int j = 0; j < share[i] && !hands.isEmpty(); j++) mine.add(hands.remove(0));
             crew(e, mine);
             if (k == Engine.RAM) {
                 ram(e, gate);
@@ -321,6 +362,25 @@ public final class SiegeApi {
     /** Every shot's landing (any engine): where, whose, how many blocks broken and cracked, bodies struck, or why nothing broke. */
     public static void onImpact(Consumer<SiegeImpact.Impact> listener) {
         SiegeEngines.IMPACT_HEARD.add(listener);
+    }
+
+    /**
+     * Heard each time a wall's stretch gives way under the engines (a breach a few blocks wide, its rubble a slope to climb)
+     * or a gate is shot down: where, the way in (foot outside, top inside), whose wall, whose engines, which side.
+     */
+    public static void onBreach(Consumer<WallSections.Breach> listener) {
+        WallSections.HEARD.add(listener);
+    }
+
+    /** The worst-worn stretch of a town's wall still standing (0-99%), its side, and the breaches so far; null if none struck. */
+    @Nullable
+    public static WallSections.Wear wallWear(ServerLevel level, UUID town) {
+        return WallSections.wear(level, town);
+    }
+
+    /** How worn the wall at this block is, as struck from {@code from}: 0-99%, 100 for a breach, -1 for no wall, -2 for one that will not wear. */
+    public static int wallWearAt(ServerLevel level, BlockPos at, Vec3 from) {
+        return WallSections.wearAt(level, at, from);
     }
 
     /** A ram's gate giving. */

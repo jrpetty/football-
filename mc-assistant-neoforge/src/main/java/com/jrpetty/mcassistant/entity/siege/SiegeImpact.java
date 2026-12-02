@@ -94,6 +94,8 @@ public final class SiegeImpact {
                 if (SiegeDamage.strike(level, p.immutable(), hurt)) gone.add(p.immutable());
                 else if (SiegeDamage.taken(level, p) > 0) cracked++;
             }
+            // The stretch of wall it struck wears as a whole, and may give way (WallSections).
+            WallSections.hit(level, centre, at, velocity, ammo, eng, shot.town, gone);
             broken = shatter(level, gone, at, velocity);
             broken += collapse(level, gone);
         }

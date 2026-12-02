@@ -15,6 +15,11 @@ import com.jrpetty.mcassistant.entity.siege.SiegeImpact;
 import com.jrpetty.mcassistant.entity.siege.SiegeRegistry;
 import com.jrpetty.mcassistant.entity.siege.SiegeShot;
 import com.jrpetty.mcassistant.entity.siege.SiegeWorks;
+import com.jrpetty.mcassistant.entity.siege.WallMasons;
+import com.jrpetty.mcassistant.entity.siege.WallSections;
+import com.jrpetty.mcassistant.entity.SiegeTown;
+import com.jrpetty.mcassistant.entity.WarDamage;
+import com.jrpetty.mcassistant.entity.Wars;
 import com.jrpetty.mcassistant.village.InventionTree.Invention;
 import com.jrpetty.mcassistant.village.SiegeSpec.Ammo;
 import com.jrpetty.mcassistant.village.SiegeSpec.Engine;
@@ -69,6 +74,10 @@ public class SiegeGameTests {
         SiegeConfig.resetForTests();
         SiegeConfig.windForTests = false;
         SiegeDamage.resetForTests(level);
+        WallSections.resetForTests(level);
+        WarDamage.resetForTests();
+        com.jrpetty.mcassistant.entity.SiegeWorks.resetForTests(level);
+        com.jrpetty.mcassistant.entity.WarCommand.resetForTests();
         level.setDayTime(40L * 24000L + 4000L);
     }
 
@@ -545,5 +554,432 @@ public class SiegeGameTests {
         SiegeEngineEntity cannon = SiegeApi.deploy(level, a.id(), SiegeApi.Engine.CANNON, field.east(6), -90, "test-battle");
         helper.assertTrue(cannon == null && SiegeApi.why().contains("Black Powder"), "no cannon without Black Powder: " + SiegeApi.why());
         helper.succeed();
+    }
+
+    // ============================================================ sg12: a wall wears down, then a stretch of it gives way
+
+    /** Where each shot in turn strikes a stretch (along, up), as an engine's spread scatters them over it. */
+    private static final double[][] SCATTER = { { 1.5, 2.5 }, { 0.5, 3.5 }, { 2.5, 1.5 }, { 1.5, 4.5 }, { 0.6, 1.5 }, { 2.4, 3.5 }, { 1.5, 1.2 }, { 0.6, 4.4 }, { 2.4, 4.4 }, { 1.5, 3.2 } };
+
+    /** The most the stretch of wall at x (along z from z0 to z0+2, either face) has taken, struck from {@code from}. */
+    private static float stretchTaken(ServerLevel level, int x, int y0, int z0, Vec3 from) {
+        float best = -1;
+        for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 3; dz++) for (int y = y0; y < y0 + 6; y++) {
+            best = Math.max(best, WallSections.takenAt(level, new BlockPos(x + dx, y, z0 + dz), from));
+        }
+        return best;
+    }
+
+    /** A thick wall two blocks deep and six high, along z at x, nine wide (centred on Z), of this block. */
+    private static void thickWall(ServerLevel level, int x, int y0, int z0, int h, BlockState st) {
+        for (int dz = -4; dz <= 4; dz++) for (int dx = 0; dx < 2; dx++) for (int y = y0; y < y0 + h; y++) {
+            level.setBlock(new BlockPos(x + dx, y, z0 + dz), st, 3);
+        }
+    }
+
+    /**
+     * Trebuchet stones, one after another, into the same stretch of a stone brick wall: the stretch wears (what it has taken
+     * climbs with every shot), cracks spread over stones the shots never touched (cracked stone bricks off the line of
+     * fire), and at last it gives way as a whole: a breach five wide through the whole of its thickness and height, its bottom
+     * course left as rubble to climb, the rubble of its courses out on the ground before it, the wall either side standing.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 900, batch = "sg12_wall_wears_to_a_breach")
+    public static void sg12_wall_wears_to_a_breach(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        int x0 = X + 18000;
+        arena(level, x0, 40, 10);
+        int wx = x0 + 20;
+        thickWall(level, wx, Y, Z, 6, Blocks.STONE_BRICKS.defaultBlockState());
+        UUID owner = UUID.randomUUID();
+        Vec3 from = new Vec3(-1, 0, 0);
+        BlockPos face = new BlockPos(wx, Y + 2, Z + 1);
+        List<Float> worn = new ArrayList<>();
+        boolean[] crackedOffLine = { false };
+        int[] shots = { 0 }, before = { SiegeEngines.lastImpacts().size() }, breachAt = { -1 };
+        Runnable shoot = () -> {
+            double[] o = SCATTER[shots[0] % SCATTER.length];
+            SiegeEngines.shootForTests(level, Engine.TREBUCHET, Ammo.STONE, new Vec3(wx - 6.0, Y + o[1], Z + o[0]), new Vec3(2.0, 0.0, 0), null, owner);
+            shots[0]++;
+        };
+        shoot.run();
+        helper.onEachTick(() -> {
+            if (breachAt[0] > 0 || impactsSince(before[0]) < 1) return;
+            before[0] = SiegeEngines.lastImpacts().size();
+            float t = stretchTaken(level, wx, Y, Z, from);
+            worn.add(t);
+            for (int dz = -1; dz <= 3; dz++) for (int y = Y; y < Y + 6; y++) {
+                if (Math.abs(y - (Y + 2)) >= 2 && level.getBlockState(new BlockPos(wx, y, Z + dz)).is(Blocks.CRACKED_STONE_BRICKS)) crackedOffLine[0] = true;
+            }
+            Kit.log("sg12 after shot " + shots[0] + ": the stretch has taken " + t + "; breaches " + WallSections.lastBreaches().size());
+            if (!WallSections.lastBreaches().isEmpty()) {
+                breachAt[0] = shots[0];
+                return;
+            }
+            if (shots[0] < 10) shoot.run();
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(breachAt[0] > 0, "no breach yet after " + shots[0] + " shots: worn " + worn);
+            helper.assertTrue(helper.getTick() > 0 && level.getEntitiesOfClass(net.minecraft.world.entity.item.FallingBlockEntity.class,
+                new net.minecraft.world.phys.AABB(wx - 20, Y - 2, Z - 12, wx + 12, Y + 12, Z + 12)).isEmpty(), "the rubble still falling");
+            WallSections.Breach b = WallSections.lastBreaches().get(0);
+            int open = 0;
+            for (int dz = -1; dz <= 3; dz++) {
+                boolean through = true;
+                for (int dx = 0; dx < 2; dx++) for (int y = Y + 1; y < Y + 6; y++) if (!level.getBlockState(new BlockPos(wx + dx, y, Z + dz)).isAir()) through = false;
+                if (through) open++;
+            }
+            int rubble = 0;
+            for (int dx = 1; dx <= 9; dx++) for (int dz = -4; dz <= 6; dz++) for (int y = Y; y <= Y + 2; y++) {
+                if (!level.getBlockState(new BlockPos(wx - dx, y, Z + dz)).isAir()) rubble++;
+            }
+            BlockState floor = level.getBlockState(new BlockPos(wx, Y, Z + 1));
+            Kit.log(String.format("sg12 the breach at shot %d (%s side, %d wide, centre %s); open columns %d; rubble before it %d; floor %s; worn %s; foot %s top %s",
+                breachAt[0], b.side(), b.width(), b.centre().toShortString(), open, rubble, floor.getBlock(), worn, b.foot(), b.top()));
+            helper.assertTrue(breachAt[0] >= 3 && breachAt[0] <= 8, "it wore down over several shots, not at once: breach at shot " + breachAt[0]);
+            for (int i = 1; i < worn.size(); i++) helper.assertTrue(worn.get(i) >= worn.get(i - 1) || worn.get(i) < 0 && i == worn.size() - 1, "wear only climbs: " + worn);
+            helper.assertTrue(crackedOffLine[0], "cracks spread over the stretch before it gave");
+            helper.assertTrue(open >= 3, "a breach a few blocks wide, through the whole wall: " + open + " open columns");
+            helper.assertTrue(!floor.is(Blocks.STONE_BRICKS), "its bottom course broken (rubble to climb, or knocked out): " + floor);
+            helper.assertTrue(rubble >= 6, "its courses toppled out onto the ground before it: " + rubble);
+            helper.assertTrue(level.getBlockState(new BlockPos(wx, Y + 3, Z - 4)).is(Blocks.STONE_BRICKS) || level.getBlockState(new BlockPos(wx, Y + 3, Z - 4)).is(Blocks.CRACKED_STONE_BRICKS),
+                "the wall beyond the breach stands");
+            helper.assertTrue(b.foot().getX() < wx && b.top().getX() > wx + 1, "the way in goes from outside to inside: " + b.foot() + " -> " + b.top());
+        });
+    }
+
+    // ============================================================ sg13: the wear is kept with the world
+
+    /**
+     * Two cannonballs into a wall: what the stretch has taken is written out and read back in as a restart would
+     * (WallSections' saved data), the same after; the shots after that carry on from it (no fresh start), and the breach
+     * comes when all of them together, before the save and after, reach the stretch's strength.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 900, batch = "sg13_wall_wear_survives_a_save")
+    public static void sg13_wall_wear_survives_a_save(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        int x0 = X + 20000;
+        arena(level, x0, 40, 10);
+        int wx = x0 + 20;
+        thickWall(level, wx, Y, Z, 6, Blocks.STONE_BRICKS.defaultBlockState());
+        UUID owner = UUID.randomUUID();
+        Vec3 from = new Vec3(-1, 0, 0);
+        int[] shots = { 0 }, before = { SiegeEngines.lastImpacts().size() }, breachAt = { -1 };
+        float[] saved = { -1, -1 };
+        List<Float> worn = new ArrayList<>();
+        Runnable shoot = () -> {
+            double[] o = SCATTER[shots[0] % SCATTER.length];
+            SiegeEngines.shootForTests(level, Engine.CANNON, Ammo.CANNONBALL, new Vec3(wx - 6.0, Y + o[1], Z + o[0]), new Vec3(2.5, 0.0, 0), null, owner);
+            shots[0]++;
+        };
+        shoot.run();
+        helper.onEachTick(() -> {
+            if (breachAt[0] > 0 || impactsSince(before[0]) < 1) return;
+            before[0] = SiegeEngines.lastImpacts().size();
+            if (!WallSections.lastBreaches().isEmpty()) {
+                breachAt[0] = shots[0];
+                return;
+            }
+            worn.add(stretchTaken(level, wx, Y, Z, from));
+            if (shots[0] == 2 && saved[0] < 0) {
+                saved[0] = stretchTaken(level, wx, Y, Z, from);
+                WallSections.reloadForTests(level);
+                saved[1] = stretchTaken(level, wx, Y, Z, from);
+                Kit.log("sg13 before the save " + saved[0] + ", read back " + saved[1]);
+            }
+            if (shots[0] < 10) shoot.run();
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(saved[0] > 0, "worn before the save: " + saved[0]);
+            helper.assertTrue(Math.abs(saved[0] - saved[1]) < 0.01, "the same read back: " + saved[0] + " -> " + saved[1]);
+            helper.assertTrue(breachAt[0] > 0, "no breach after " + shots[0] + " shots: " + worn);
+            double per = saved[0] / 2.0;
+            Kit.log("sg13 breach at shot " + breachAt[0] + " (about " + per + " a shot); worn after each shot " + worn);
+            helper.assertTrue(worn.size() >= 3 && worn.get(2) >= saved[0], "the shots after the save carried on from it: " + worn);
+            float last = worn.get(worn.size() - 1);
+            helper.assertTrue(last + per * 1.5 >= SiegeConfig.sectionStrength(), "it gave once all the shots together reached its strength: " + worn);
+            helper.assertTrue(breachAt[0] > 2, "not before the save");
+        });
+    }
+
+    // ============================================================ sg14: a small army's ram is manned first
+
+    /**
+     * A town with a ram, a trebuchet, a mangonel and two ballistas in its stores brings its siege train with only five
+     * hands: the ram is brought and manned first (three: they swing it as fast as four), the trebuchet gets the other two,
+     * and the rest stay at home rather than stand in the field with nobody at them. With three hands, all three go to the
+     * ram and no thrower is brought.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "sg14_small_army_mans_the_ram")
+    public static void sg14_small_army_mans_the_ram(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        int x0 = X + 22000;
+        Villages.Village a = town(level, x0, Z, 10);
+        helper.assertTrue(a != null, "a town");
+        Inventions.grant(level, a.id(), Invention.SIEGE_ENGINES);
+        List<BlockPos> chests = Villages.storeChests(level, a.id());
+        helper.assertTrue(!chests.isEmpty(), "the stores");
+        Container c = (Container) level.getBlockEntity(chests.get(0));
+        Item ram = SiegeRegistry.engineItem(Engine.RAM), treb = SiegeRegistry.engineItem(Engine.TREBUCHET),
+            mang = SiegeRegistry.engineItem(Engine.MANGONEL), ball = SiegeRegistry.engineItem(Engine.BALLISTA);
+        ItemStack[] goods = { new ItemStack(ram), new ItemStack(ram), new ItemStack(treb), new ItemStack(mang), new ItemStack(ball), new ItemStack(ball),
+            new ItemStack(treb), new ItemStack(mang), new ItemStack(Items.COBBLESTONE, 64) };
+        for (int i = 0; i < goods.length; i++) c.setItem(i, goods[i]);
+        c.setChanged();
+        List<VillageFolkEntity> folk = grownFolk(a.id());
+        helper.assertTrue(folk.size() >= 8, "eight grown folk: " + folk.size());
+        BlockPos gate = Kit.surface(level, x0 + 70, Z);
+        List<SiegeEngineEntity> five = SiegeApi.siegeTrain(level, a.id(), gate, Direction.WEST, new ArrayList<>(folk.subList(0, 5)), "sg14-five");
+        StringBuilder sb = new StringBuilder();
+        SiegeEngineEntity theRam = null;
+        int hands = 0;
+        for (SiegeEngineEntity e : five) {
+            sb.append(e.kind().title).append(':').append(SiegeApi.crewOf(e).size()).append(' ');
+            hands += SiegeApi.crewOf(e).size();
+            if (e.kind() == Engine.RAM) theRam = e;
+            helper.assertTrue(SiegeApi.crewOf(e).size() >= 2, e.kind().title + " brought with " + SiegeApi.crewOf(e).size() + " hands: " + sb);
+        }
+        Kit.log("sg14 five hands: " + sb);
+        helper.assertTrue(theRam != null, "the ram brought: " + sb);
+        helper.assertTrue(SiegeApi.crewOf(theRam).size() >= 3, "the ram manned first: " + sb);
+        helper.assertTrue(five.size() == 2, "the ram and one thrower, no more: " + sb);
+        helper.assertTrue(hands == 5, "every hand on an engine: " + hands);
+        helper.assertTrue(SiegeApi.why().isEmpty() || theRam != null, SiegeApi.why());
+        List<SiegeEngineEntity> three = SiegeApi.siegeTrain(level, a.id(), gate.south(30), Direction.WEST, new ArrayList<>(folk.subList(5, 8)), "sg14-three");
+        StringBuilder sb3 = new StringBuilder();
+        for (SiegeEngineEntity e : three) sb3.append(e.kind().title).append(':').append(SiegeApi.crewOf(e).size()).append(' ');
+        Kit.log("sg14 three hands: " + sb3 + " (" + SiegeApi.why() + ")");
+        helper.assertTrue(three.size() == 1 && three.get(0).kind() == Engine.RAM && SiegeApi.crewOf(three.get(0)).size() == 3,
+            "three hands: all on the ram, no thrower left unmanned: " + sb3);
+        helper.succeed();
+    }
+
+    // ============================================================ sg15: the mason rebuilds the breach, walking
+
+    /**
+     * A town at war has a stretch of its wall shot through by the enemy's cannon: a breach, every block of it written down
+     * (WarDamage). The war over and the shots stopped, a hand of the town's is called to the wall (WallMasons, TownJobs):
+     * it walks there (never more than a step and a half in a tick: no jump) and sets the wall back out of the stores, a
+     * block at a time and the bottom course first: the breach's floor is dressed stone again before anything higher is.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "sg15_mason_rebuilds_walking")
+    public static void sg15_mason_rebuilds_walking(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        int x0 = X + 24000;
+        Villages.Village a = town(level, x0, Z, 6), b = town(level, x0 + 300, Z, 4);
+        helper.assertTrue(a != null && b != null, "two towns");
+        long day = level.getDayTime() / 24000L;
+        Wars.begin(a.id(), b.id(), day);
+        level.setWeatherParameters(6000, 0, false, false);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);       // the wall rebuilt by a hand who walks there, as in a game
+        BlockPos heart = a.centre();
+        int wx = heart.getX() + 12, wz = heart.getZ() + 9;
+        int g = Kit.surface(level, wx, wz).getY();
+        for (int x = wx - 6; x <= wx + 12; x++) for (int z = wz - 7; z <= wz + 7; z++) {
+            level.setBlock(new BlockPos(x, g - 1, z), Blocks.STONE.defaultBlockState(), 2);
+            for (int y = g; y < g + 9; y++) level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+        }
+        thickWall(level, wx, g, wz, 6, Blocks.STONE_BRICKS.defaultBlockState());
+        helper.assertTrue(a.id().equals(SiegeTown.ownerAt(level, new BlockPos(wx, g + 2, wz))), "the wall is the town's: " + SiegeTown.ownerAt(level, new BlockPos(wx, g + 2, wz)));
+        int[] shots = { 0 }, before = { SiegeEngines.lastImpacts().size() };
+        long[] peaceAt = { -1 };
+        int z0 = Math.floorDiv(wz, 3) * 3;                              // the stretch's first block along
+        Runnable shoot = () -> {
+            double[] o = SCATTER[shots[0] % SCATTER.length];
+            SiegeEngines.shootForTests(level, Engine.CANNON, Ammo.CANNONBALL, new Vec3(wx + 8.0, g + o[1], z0 + o[0]), new Vec3(-2.5, 0.0, 0), b.id(), null);
+            shots[0]++;
+        };
+        shoot.run();
+        Map<UUID, Vec3> last = new HashMap<>();
+        double[] jump = { 0 }, walked = { 0 };
+        int[] floorBack = { -1 }, highBack = { -1 };
+        UUID[] mason = { null };
+        List<BlockPos> floorHit = new ArrayList<>(), highHit = new ArrayList<>();
+        helper.onEachTick(() -> {
+            if (peaceAt[0] < 0) {
+                if (impactsSince(before[0]) < 1) return;
+                before[0] = SiegeEngines.lastImpacts().size();
+                if (WallSections.lastBreaches().isEmpty()) {
+                    if (shots[0] < 9) shoot.run();
+                    return;
+                }
+                // The breach made: the war over, the stores stocked; the rubble left to settle a moment.
+                peaceAt[0] = level.getGameTime();
+                Wars.end(a.id(), b.id());
+                Kit.log("sg15 breach at shot " + shots[0] + "; " + WarDamage.waiting(a.id()) + " blocks written down");
+                Container c = (Container) level.getBlockEntity(Villages.storeChests(level, a.id()).get(0));
+                c.setItem(0, new ItemStack(Items.STONE_BRICKS, 64));
+                c.setItem(1, new ItemStack(Items.STONE_BRICKS, 64));
+                c.setItem(2, new ItemStack(Items.COBBLESTONE, 64));
+                c.setChanged();
+                WallMasons.quietForTests = 0L;
+                // What the war knocked out of the wall: its bottom course, and its courses three and more up.
+                for (int dz = -4; dz <= 4; dz++) for (int dx = 0; dx < 2; dx++) for (int y = g; y < g + 6; y++) {
+                    BlockPos p = new BlockPos(wx + dx, y, wz + dz);
+                    if (level.getBlockState(p).is(Blocks.STONE_BRICKS)) continue;
+                    if (y == g) floorHit.add(p);
+                    else if (y >= g + 3) highHit.add(p);
+                }
+                Kit.log("sg15 knocked out: " + floorHit.size() + " of the bottom course, " + highHit.size() + " higher");
+                return;
+            }
+            VillageFolkEntity m = WallMasons.mason(level, a.id());
+            if (m != null) {
+                if (mason[0] == null) mason[0] = m.getUUID();
+                Vec3 was = last.put(m.getUUID(), m.position());
+                if (was != null) {
+                    double step = was.distanceTo(m.position());
+                    jump[0] = Math.max(jump[0], step);
+                    walked[0] += step;
+                }
+            }
+            int floor = 0, high = 0;
+            for (BlockPos p : floorHit) if (level.getBlockState(p).is(Blocks.STONE_BRICKS)) floor++;
+            for (BlockPos p : highHit) if (level.getBlockState(p).is(Blocks.STONE_BRICKS)) high++;
+            if (floorBack[0] < 0 && !floorHit.isEmpty() && floor == floorHit.size()) floorBack[0] = WallMasons.set(a.id());
+            if (highBack[0] < 0 && high >= 1) highBack[0] = WallMasons.set(a.id());
+            if (helper.getTick() % 200 == 0) Kit.log("sg15 @" + helper.getTick() + " mason " + (m == null ? "none" : m.getName().getString() + " at " + m.blockPosition())
+                + ", set " + WallMasons.set(a.id()) + ", waiting " + WarDamage.waiting(a.id()) + ", floor " + floor + ", high " + high + "; " + WallMasons.status(a.id()) + "; enemies " + Wars.enemies(a.id()).size());
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(peaceAt[0] > 0, "no breach yet after " + shots[0] + " shots");
+            helper.assertTrue(WallMasons.set(a.id()) >= 12, "the mason has set " + WallMasons.set(a.id()) + " of " + WarDamage.waiting(a.id()));
+            Kit.log(String.format("sg15 mason walked %.1f blocks, biggest step %.2f; floor back after %d set, high course after %d", walked[0], jump[0], floorBack[0], highBack[0]));
+            List<String> news = new ArrayList<>();
+            for (var n : com.jrpetty.mcassistant.entity.WarCommand.news(a.id())) news.add(n.text());
+            helper.assertTrue(news.stream().anyMatch(t -> t.contains("wall is breaking (")), "the war heard the wall breaking: " + news);
+            helper.assertTrue(news.stream().anyMatch(t -> t.contains("a breach in the")), "the war heard of the breach: " + news);
+            helper.assertTrue(mason[0] != null, "a hand came to the wall");
+            helper.assertTrue(jump[0] < 1.5, "the mason walked (biggest step in a tick " + jump[0] + ")");
+            helper.assertTrue(walked[0] > 2.0, "the mason walked to the wall: " + walked[0]);
+            helper.assertTrue(!floorHit.isEmpty() && floorBack[0] >= 0, "the breach's bottom course rebuilt (" + floorHit.size() + " knocked out)");
+            helper.assertTrue(highBack[0] < 0 || highBack[0] > floorBack[0], "course by course: the floor (" + floorBack[0] + ") before the courses above (" + highBack[0] + ")");
+        });
+    }
+
+    // ============================================================ sg16: a gate worn down by the engines' shots
+
+    /**
+     * Cannonballs into an oak door in a stone wall, no ram: the gate's stretch wears like any wall's and the gate gives at
+     * last, heard as a breach at the gate (what the battle takes as its way in), the door gone and the wall beside it
+     * standing. (The stretch's strength is set low here to keep the test short.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 900, batch = "sg16_gate_shot_down")
+    public static void sg16_gate_shot_down(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        SiegeConfig.sectionStrengthForTests = 30.0;
+        int x0 = X + 26000;
+        arena(level, x0, 30, 6);
+        int wx = x0 + 15;
+        wall(level, wx, 7, 4, Blocks.STONE_BRICKS.defaultBlockState());
+        BlockPos door = new BlockPos(wx, Y, Z);
+        BlockState d = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.WEST);
+        level.setBlock(door, d.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER), 3);
+        level.setBlock(door.above(), d.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
+        UUID owner = UUID.randomUUID();
+        int[] shots = { 0 }, before = { SiegeEngines.lastImpacts().size() };
+        Runnable shoot = () -> {
+            SiegeEngines.shootForTests(level, Engine.CANNON, Ammo.CANNONBALL, new Vec3(wx - 6.0, Y + 0.6 + (shots[0] % 2) * 0.8, Z + 0.5), new Vec3(2.5, 0.0, 0), null, owner);
+            shots[0]++;
+        };
+        shoot.run();
+        helper.onEachTick(() -> {
+            if (impactsSince(before[0]) < 1 || !WallSections.lastBreaches().isEmpty()) return;
+            before[0] = SiegeEngines.lastImpacts().size();
+            Kit.log("sg16 after shot " + shots[0] + ": door " + level.getBlockState(door).getBlock() + ", gate's stretch worn " + WallSections.wearAt(level, door, new Vec3(-1, 0, 0)) + "%");
+            if (shots[0] < 12) shoot.run();
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(!WallSections.lastBreaches().isEmpty(), "the gate still stands after " + shots[0] + " shots");
+            WallSections.Breach b = WallSections.lastBreaches().get(0);
+            Kit.log("sg16 the gate gave at shot " + shots[0] + ": " + b);
+            helper.assertTrue(b.gate(), "heard as the gate down: " + b);
+            helper.assertTrue(level.getBlockState(door).isAir() && level.getBlockState(door.above()).isAir(), "the door is gone");
+            helper.assertTrue(!level.getBlockState(door.north(3)).isAir(), "the wall beside it stands");
+        });
+    }
+
+    // ============================================================ sg17: a neutral town's claim over a besieged wall
+
+    /**
+     * Town A lays siege to town B; a third town, C, at peace with both, has its plan reaching over B's wall (the wall is
+     * nearer C's heart: C is the ground's first owner). A's cannon still wears the wall to a breach (B's wall: B's news),
+     * and A's ram still breaks the gate in it. The breach is one line in each side's war news (the siege side's "a breach
+     * in the ... wall!"; war-battle writes the way in down quietly), and war-battle has it as a way in.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 2000, batch = "sg17_neutral_claim_over_besieged_wall")
+    public static void sg17_neutral_claim_over_besieged_wall(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        int x0 = X + 28000;
+        Villages.Village a = town(level, x0, Z, 4), b = town(level, x0 + 400, Z, 4), c = town(level, x0 + 615, Z, 4);
+        helper.assertTrue(a != null && b != null && c != null && !b.id().equals(c.id()) && !a.id().equals(b.id()), "three towns: "
+            + (a == null ? "-" : a.centre().toShortString()) + " " + (b == null ? "-" : b.centre().toShortString()) + " " + (c == null ? "-" : c.centre().toShortString()));
+        long day = level.getDayTime() / 24000L;
+        Wars.begin(a.id(), b.id(), day);
+        com.jrpetty.mcassistant.entity.SiegeWorks.Siege siege = com.jrpetty.mcassistant.entity.SiegeWorks.begin(a.id(), b.id());
+        // Both plans grown out far (five rings): C's reaches over the wall that stands on B's side of the way between them.
+        com.jrpetty.mcassistant.entity.CityGrowth.setRings(b.id(), 5);
+        com.jrpetty.mcassistant.entity.CityGrowth.setRings(c.id(), 5);
+        BlockPos bc = b.centre(), cc = c.centre();
+        int wx = (bc.getX() + cc.getX()) / 2 + 6, wz = bc.getZ();
+        Kit.hold(level, wx, wz, 32);
+        int g = Kit.surface(level, wx, wz).getY();
+        for (int x = wx - 6; x <= wx + 16; x++) for (int z = wz - 9; z <= wz + 9; z++) {
+            level.setBlock(new BlockPos(x, g - 1, z), Blocks.STONE.defaultBlockState(), 2);
+            for (int y = g; y < g + 9; y++) level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+        }
+        for (int dz = -7; dz <= 7; dz++) for (int dx = 0; dx < 2; dx++) for (int y = g; y < g + 6; y++) {
+            level.setBlock(new BlockPos(wx + dx, y, wz + dz), Blocks.STONE_BRICKS.defaultBlockState(), 3);
+        }
+        // A gate in it further along: an oak door in the outer face, the way open behind it.
+        BlockPos door = new BlockPos(wx + 1, g, wz + 5);
+        BlockState d = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST);
+        level.setBlock(door, d.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER), 3);
+        level.setBlock(door.above(), d.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
+        level.setBlock(door.west(), Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(door.west().above(), Blocks.AIR.defaultBlockState(), 3);
+        List<UUID> owners = SiegeTown.ownersAt(level, new BlockPos(wx, g + 2, wz));
+        Kit.log("sg17 the wall's owners " + owners.size() + ", first " + SiegeTown.name(SiegeTown.ownerAt(level, new BlockPos(wx, g + 2, wz))));
+        helper.assertTrue(owners.contains(b.id()) && owners.contains(c.id()), "the wall is B's and C's ground both: " + owners.size());
+        helper.assertTrue(c.id().equals(SiegeTown.ownerAt(level, new BlockPos(wx, g + 2, wz))), "C (at peace) is its first owner");
+        // The cannon at the stretch away from the gate; the ram on the gate, four players at it.
+        int z0 = Math.floorDiv(wz - 3, 3) * 3;
+        int[] shots = { 0 }, before = { SiegeEngines.lastImpacts().size() };
+        Runnable shoot = () -> {
+            double[] o = SCATTER[shots[0] % SCATTER.length];
+            SiegeEngines.shootForTests(level, Engine.CANNON, Ammo.CANNONBALL, new Vec3(wx + 9.0, g + o[1], z0 + o[0]), new Vec3(-2.5, 0.0, 0), a.id(), null);
+            shots[0]++;
+        };
+        shoot.run();
+        helper.onEachTick(() -> {
+            if (!WallSections.lastBreaches().isEmpty() || impactsSince(before[0]) < 1) return;
+            before[0] = SiegeEngines.lastImpacts().size();
+            if (shots[0] < 10) shoot.run();
+        });
+        List<ServerPlayer> crew = new ArrayList<>();
+        for (int i = 0; i < 4; i++) crew.add(player(helper, wx + 8.5, g, wz + 7.5 + (i % 2) * -5));
+        SiegeEngineEntity ram = SiegeApi.place(level, SiegeApi.Engine.RAM, new Vec3(wx + 7.5, g, wz + 5.5), 90, a.id(), null);
+        SiegeApi.ram(ram, door);
+        for (ServerPlayer p : crew) SiegeApi.help(ram, p);
+        helper.onEachTick(() -> { if (level.getGameTime() % 60 == 0) for (ServerPlayer p : crew) SiegeApi.help(ram, p); });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(!WallSections.lastBreaches().isEmpty(), "no breach after " + shots[0] + " shots");
+            helper.assertTrue(SiegeApi.gateDown(ram), "the ram has not broken the gate: " + SiegeApi.status(ram));
+            WallSections.Breach br = WallSections.lastBreaches().get(0);
+            List<String> bNews = new ArrayList<>(), aNews = new ArrayList<>();
+            for (var n : com.jrpetty.mcassistant.entity.WarCommand.news(b.id())) if (n.text().contains("breach")) bNews.add(n.text());
+            for (var n : com.jrpetty.mcassistant.entity.WarCommand.news(a.id())) if (n.text().contains("breach")) aNews.add(n.text());
+            Kit.log("sg17 breach at shot " + shots[0] + " (" + br.side() + ", town " + SiegeTown.name(br.town()) + "); gate down after " + ram.blows()
+                + " blows; B's news " + bNews + "; A's news " + aNews + "; war-battle's ways in " + siege.breaches().size());
+            helper.assertTrue(!br.gate() && b.id().equals(br.town()), "the breach is in B's wall: " + SiegeTown.name(br.town()));
+            helper.assertTrue(bNews.size() == 1, "one breach, one line in B's news: " + bNews);
+            helper.assertTrue(aNews.size() == 1, "one breach, one line in A's news: " + aNews);
+            helper.assertTrue(siege.breaches().size() == 1, "war-battle has the breach as a way in: " + siege.breaches().size());
+        });
     }
 }
