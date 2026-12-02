@@ -227,6 +227,12 @@ public final class CineDev {
                         mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
                     }
                 }
+                case "eclick" -> {                                                  // [suspects] a right-click on whoever the crosshair is on (a player, a folk)
+                    if (mc.player != null && mc.gameMode != null && mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit) {
+                        mc.gameMode.interact(mc.player, hit.getEntity(), net.minecraft.world.InteractionHand.MAIN_HAND);
+                        mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                    }
+                }
                 case "waiting" -> { mc.setScreen(null); Waiting.start(line.trim().substring(8)); }   // the "opening..." line, as on a slow server
                 case "city" -> { if (mc.screen instanceof CityScreen c) c.devPage(line.trim().substring(5).replace('_', ' ')); }
                 // [ui53] the board test: a click on the Folk page's heading N, where it is drawn; the wheel N notches down

@@ -430,6 +430,12 @@ public final class PlayerSuspects {
         return null;
     }
 
+    /** A button's case number, sent as a number (the screen) or as words (the camera's dev hand). */
+    static int caseArg(CompoundTag args) {
+        if (args.contains("case", Tag.TAG_STRING)) try { return Integer.parseInt(args.getString("case").trim()); } catch (NumberFormatException e) { return 0; }
+        return args.getInt("case");
+    }
+
     @Nullable
     static UUID uuid(String s) {
         try { return s == null || s.isEmpty() ? null : UUID.fromString(s); } catch (IllegalArgumentException e) { return null; }
@@ -981,7 +987,7 @@ public final class PlayerSuspects {
         @Override
         @Nullable
         public String act(ServerPlayer p, PlayerLife.Ctx c, String action, CompoundTag args) {
-            Mystery m = Detective.get(args.getInt("case"));
+            Mystery m = Detective.get(caseArg(args));
             UUID who = uuid(args.getString("who"));
             ServerPlayer b = who == null ? null : online(p.serverLevel(), who);
             if (m == null || b == null) return "!They've gone.";
