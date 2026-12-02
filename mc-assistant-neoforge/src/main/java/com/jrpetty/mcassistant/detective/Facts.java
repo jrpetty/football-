@@ -27,10 +27,26 @@ import java.util.UUID;
  * @param accounted asleep, or far off, at the hour of the deed (somebody could say so)
  * @param look    Looks' packed face, for the board's faces; 0 unknown
  * @param marks   Individual's marks, for the board's faces
+ * @param player  [suspects] a player: its sex, age, face and hair are not known to the town (a witness never says them,
+ *                and a lead about them can't rule it out); its clothes are its armour, its colour its dyed leather or skin
  */
 public record Facts(UUID id, String name, boolean male, int age, int height, int build, int tone, int hair, int facial,
                     String trade, String outfit, int colour, boolean hooded, String carrying, boolean limp, int boot,
-                    int homeX, int homeZ, boolean hasHome, boolean accounted, long look, int marks) {
+                    int homeX, int homeZ, boolean hasHome, boolean accounted, long look, int marks, boolean player) {
+
+    /** A folk (every caller before players could be suspects). */
+    public Facts(UUID id, String name, boolean male, int age, int height, int build, int tone, int hair, int facial,
+                 String trade, String outfit, int colour, boolean hooded, String carrying, boolean limp, int boot,
+                 int homeX, int homeZ, boolean hasHome, boolean accounted, long look, int marks) {
+        this(id, name, male, age, height, build, tone, hair, facial, trade, outfit, colour, hooded, carrying, limp, boot, homeX, homeZ,
+            hasHome, accounted, look, marks, false);
+    }
+
+    /** [suspects] The same person, accounted for at the hour or not. */
+    public Facts accountedAs(boolean acc) {
+        return new Facts(id, name, male, age, height, build, tone, hair, facial, trade, outfit, colour, hooded, carrying, limp, boot, homeX, homeZ,
+            hasHome, acc, look, marks, player);
+    }
 
     public static final String[] HEIGHT_WORDS = {"short", "on the short side", "of middling height", "tall", "very tall"};
     public static final String[] HEIGHT_COARSE = {"shortish", "middling height", "tallish"};
@@ -52,7 +68,7 @@ public record Facts(UUID id, String name, boolean male, int age, int height, int
 
     public int toneCoarse() { return tone < 0 ? -1 : tone <= 3 ? 0 : tone <= 6 ? 1 : 2; }
 
-    public String sexWord() { return male ? "man" : "woman"; }
+    public String sexWord() { return player ? "person" : male ? "man" : "woman"; }
 
     public String colourWord() { return colour < 0 || colour >= COLOUR_WORDS.length ? "" : COLOUR_WORDS[colour]; }
 
@@ -61,7 +77,7 @@ public record Facts(UUID id, String name, boolean male, int age, int height, int
     /** "Tall and broad, in a farmer's smock (red)": the gist, as a description card has it. */
     public String gist() {
         StringBuilder sb = new StringBuilder();
-        sb.append(cap(male ? "a man" : "a woman")).append(", ").append(HEIGHT_WORDS[clamp(height, 0, 4)]).append(", ")
+        sb.append(cap(player ? "a player" : male ? "a man" : "a woman")).append(", ").append(HEIGHT_WORDS[clamp(height, 0, 4)]).append(", ")
             .append(BUILD_WORDS[clamp(build, 0, 2)]);
         if (!outfit.isEmpty()) sb.append(", in ").append(outfit);
         if (colour >= 0) sb.append(" (").append(colourWord()).append(")");

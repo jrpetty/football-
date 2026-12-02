@@ -360,6 +360,7 @@ public final class Detective extends SavedData {
         t.putBoolean("acc", f.accounted());
         t.putLong("look", f.look());
         t.putInt("marks", f.marks());
+        if (f.player()) t.putBoolean("pl", true);                          // [suspects]
         return t;
     }
 
@@ -367,7 +368,7 @@ public final class Detective extends SavedData {
         return new Facts(t.getUUID("id"), t.getString("name"), t.getBoolean("male"), t.getInt("age"), t.getByte("h"), t.getByte("b"),
             t.getByte("tone"), t.getByte("hair"), t.getByte("fac"), t.getString("trade"), t.getString("outfit"), t.getByte("col"),
             t.getBoolean("hood"), t.getString("carry"), t.getBoolean("limp"), t.getByte("boot"), t.getInt("hx"), t.getInt("hz"),
-            t.getBoolean("home"), t.getBoolean("acc"), t.getLong("look"), t.getInt("marks"));
+            t.getBoolean("home"), t.getBoolean("acc"), t.getLong("look"), t.getInt("marks"), t.getBoolean("pl"));
     }
 
     // ------------------------------------------------------------------ the folk's part
