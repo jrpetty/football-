@@ -368,6 +368,13 @@ public class ShipEntity extends Entity {
     public boolean helmOffered;
     /** Grounded: her keel touched the bottom or a pier last tick. */
     private boolean aground;
+    /** [harbour] Ticks she has been fetching up on the ground lately (none for two seconds: nought again). */
+    private int groundRun, lastAground = -1000;
+
+    /** How long she has been fast on the ground or a bank (a ship that cannot get through: Ships.underWay turns her back). */
+    public int groundedFor() {
+        return tickCount - lastAground > 40 ? 0 : groundRun;
+    }
     private String groundedOn = "";
     private int groundLogged = -1000, stuck;
 
@@ -571,6 +578,11 @@ public class ShipEntity extends Entity {
         }
         Vec3 next = here.add(vx, 0, vz);
         aground = (vx * vx + vz * vz > 1.0E-6 || Math.abs(rotVel) > 0.01) && grounds(next, nh, here, h);
+        if (aground) {
+            if (tickCount - lastAground > 40) groundRun = 0;
+            groundRun++;
+            lastAground = tickCount;
+        }
         if (aground && tickCount - groundLogged > 100) {
             groundLogged = tickCount;
             Leg lg = legs.peekFirst();

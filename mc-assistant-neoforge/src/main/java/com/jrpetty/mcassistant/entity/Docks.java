@@ -7,6 +7,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -49,17 +50,28 @@ public final class Docks {
         quick = on;
     }
 
-    /** Lots still to come out of her here, and to go into her. */
+    /** Her dockers: so many hands, each carrying one lot (a stack) a trip. */
+    static final int HANDS = 3;
+
+    static String hand(int i) {
+        return "harbour/dock" + i;
+    }
+
+    static boolean forHere(Ships.Ship s, Ships.Lot l) {
+        return s.port != null && s.port.equals(l.to);
+    }
+
+    /** Lots still to come out of her here (aboard, on the wharf, in hand), and to go into her (not yet aboard). */
     static int[] left(Ships.Ship s) {
         int out = 0, in = 0;
         for (Ships.Lot l : s.cargo) {
-            if (l.aboard && s.port != null && s.port.equals(l.to)) out++;
-            if (!l.aboard && (l.to == null || !l.to.equals(s.port))) in++;
+            if (forHere(s, l)) { if (l.stage == Ships.Lot.ABOARD || l.stage == Ships.Lot.ON_WHARF_OUT || l.stage == Ships.Lot.CARRIED_ASHORE) out++; }
+            else if (l.stage != Ships.Lot.ABOARD) in++;
         }
         return new int[]{ out, in };
     }
 
-    /** Has the work on her here been done (nothing to land, nothing to load)? */
+    /** Has the work on her here been done (nothing to land, nothing to load: her manifest stowed)? */
     static boolean done(ServerLevel level, Ships.Ship s) {
         int[] l = left(s);
         return l[0] == 0 && l[1] == 0;
@@ -67,67 +79,233 @@ public final class Docks {
 
     static String doing(ServerLevel level, Ships.Ship s) {
         int[] l = left(s);
-        if (l[0] > 0) return "landing her cargo (" + l[0] + " lots to come out)";
-        if (l[1] > 0) return "loading (" + l[1] + " lots to go in)";
+        if (l[0] > 0) {
+            int all = Math.max(s.landTotal, l[0]);
+            return "unloading: " + (all - l[0]) + " of " + all + " lots landed";
+        }
+        if (l[1] > 0) {
+            int all = 0;
+            for (Ships.Lot x : s.cargo) if (!forHere(s, x)) all++;
+            return "loading: " + (all - l[1]) + " of " + all + " lots stowed";
+        }
         return "lying at her berth";
     }
 
-    /** One turn of the work on her: a lot out (first), else a lot in, the crane's lift and the dockers' walk. */
+    /**
+     * One turn of the work on her at her berth. Her dockers (three hands of the town's) each carry a lot a trip: landing,
+     * out of her hold at the gangplank (or off the wharf where the crane set it down) and up to the warehouse door, into
+     * the stores; loading, out of the stores at the warehouse door and down the quay, up the gangplank into her hold (or onto
+     * the wharf under the crane, which swings it in through her hatch). The crane lifts one lot at a time, eight seconds a lift.
+     * Nothing leaves the stores or her hold till a hand takes it; nothing is in the other till it is carried in.
+     */
     static void work(ServerLevel level, Villages.Village v, Ships.Ship s) {
         if (s.port == null || s.state != Ships.State.MOORED) return;
-        Ships.Lot next = null;
-        boolean out = false;
-        for (Ships.Lot l : s.cargo) {
-            if (l.aboard && s.port.equals(l.to)) { next = l; out = true; break; }
-        }
-        if (next == null) {
-            for (Ships.Lot l : s.cargo) if (!l.aboard && (l.to == null || !l.to.equals(s.port))) { next = l; break; }
-        }
-        if (next == null) return;
         long now = level.getGameTime();
         BlockPos craneAt = s.berth == 0 ? Port.crane(level, s.port) : null;
         CargoCraneBlockEntity crane = craneAt != null && level.getBlockEntity(craneAt) instanceof CargoCraneBlockEntity c ? c : null;
-        if (crane != null && crane.busy(now) && !quick) return;
         BlockPos hatch = Ships.place(s, s.plan().hatch[0], 0, s.plan().mainDeck + 1);
-        BlockPos at = crane != null ? craneAt : hatch;
-        if (!TownJobs.atWork(level, v, CRANE, at, out ? "landing " + s.name + "'s cargo" : "loading " + s.name)) return;
         BlockPos landing = Port.landing(level, s.port);
+        if (crane != null && landing == null) crane = null;
+        BlockPos[] gw = Ships.gangwayPlaces(level, s);
+        BlockPos plank = gw != null ? gw[0] : hatch;
         BlockPos door = Port.warehouseDoor(level, s.port);
-        if (door != null) TownJobs.atWork(level, v, CARRY, door, "rolling casks up to the warehouse");
-        carrying(level, v);
-        if (out) land(level, s, next, crane, hatch, landing, now);
-        else load(level, s, next, crane, hatch, landing, now);
+        if (door == null) {
+            List<BlockPos> st = Villages.storeChests(level, s.port);
+            door = st.isEmpty() ? v.centre() : st.get(0);
+        }
+        boolean landingNow = left(s)[0] > 0;
+        // The crane: a lot up out of her hatch onto the wharf, or one off the wharf down into her.
+        if (crane != null && (quick || !crane.busy(now))) {
+            Ships.Lot up = null, down = null;
+            for (Ships.Lot l : s.cargo) {
+                if (up == null && forHere(s, l) && l.stage == Ships.Lot.ABOARD) up = l;
+                if (down == null && !forHere(s, l) && l.stage == Ships.Lot.ON_WHARF_IN) down = l;
+            }
+            Ships.Lot lot = up != null ? up : landingNow ? null : down;
+            if (lot != null && TownJobs.atWork(level, v, CRANE, craneAt, lot == up ? "landing " + s.name + "'s cargo" : "loading " + s.name)) {
+                if (lot == up) {
+                    lot.want = lot.stack.getCount();
+                    int got = takeFromHold(level, s, lot.stack, lot.want);
+                    lot.stack = lot.stack.copyWithCount(got);
+                    lot.aboard = false;
+                    lot.stage = Ships.Lot.ON_WHARF_OUT;
+                    lift(crane, now, hatch.below(), landing, got > 0 ? lot.stack : new ItemStack(net.minecraft.world.item.Items.BARREL));
+                } else {
+                    stow(level, s, lot);
+                    lift(crane, now, landing, hatch.below(), lot.stack);
+                }
+                level.playSound(null, hatch, SoundEvents.BARREL_CLOSE, SoundSource.BLOCKS, 0.8F, 0.8F);
+                Ships.dirty();
+            }
+        }
+        // The dockers.
+        for (int i = 0; i < HANDS; i++) {
+            Ships.Lot l = null;
+            for (Ships.Lot x : s.cargo) if (x.gang == i) { l = x; break; }
+            if (l == null) l = assign(s, i, crane != null, landingNow);
+            if (l == null) {
+                VillageFolkEntity f = TownJobs.crewOf(level, v, hand(i));
+                if (f != null && f.getItemBySlot(EquipmentSlot.MAINHAND).is(net.minecraft.world.item.Items.BARREL)) f.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+                continue;
+            }
+            step(level, v, s, l, i, crane != null ? landing : plank, door, crane != null);
+        }
         Ships.dirty();
     }
 
-    /** The carrying docker with a cask on his shoulder while the work goes on. */
-    private static void carrying(ServerLevel level, Villages.Village v) {
-        VillageFolkEntity f = TownJobs.crewOf(level, v, CARRY);
-        if (f != null && f.getItemBySlot(EquipmentSlot.MAINHAND).isEmpty()) f.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BARREL));
+    /** The next lot for a hand that has none: landing first (her hold, or the wharf under the crane), then loading. */
+    @Nullable
+    static Ships.Lot assign(Ships.Ship s, int i, boolean crane, boolean landingNow) {
+        for (Ships.Lot l : s.cargo) {
+            if (l.gang >= 0) continue;
+            boolean take = landingNow ? forHere(s, l) && (crane ? l.stage == Ships.Lot.ON_WHARF_OUT : l.stage == Ships.Lot.ABOARD)
+                : !forHere(s, l) && l.stage == Ships.Lot.PLANNED;
+            if (take) {
+                l.gang = i;
+                return l;
+            }
+        }
+        return null;
     }
 
-    /** A lot out of her hold: out of her chests, up in the net, onto the wharf, into the stores. */
-    static void land(ServerLevel level, Ships.Ship s, Ships.Lot lot, @Nullable CargoCraneBlockEntity crane, BlockPos hatch, @Nullable BlockPos landing,
-                     long now) {
-        int want = lot.stack.getCount(), got = takeFromHold(level, s, lot.stack, want);
-        ItemStack ashore = lot.stack.copyWithCount(got);
+    /** One leg of a hand's trip with its lot. */
+    static void step(ServerLevel level, Villages.Village v, Ships.Ship s, Ships.Lot l, int i, BlockPos ship, BlockPos door, boolean crane) {
+        String h = hand(i);
+        switch (l.stage) {
+            case Ships.Lot.ABOARD -> {                                          // out of her hold at the gangplank (no crane)
+                if (!TownJobs.atWork(level, v, h, ship, "carrying " + s.name + "'s cargo ashore")) return;
+                l.want = l.stack.getCount();
+                int got = takeFromHold(level, s, l.stack, l.want);
+                l.stack = l.stack.copyWithCount(got);
+                l.aboard = false;
+                l.stage = Ships.Lot.CARRIED_ASHORE;
+                shoulder(level, v, h, l.stack);
+            }
+            case Ships.Lot.ON_WHARF_OUT -> {                                    // off the wharf where the crane set it down
+                if (!TownJobs.atWork(level, v, h, ship, "carrying " + s.name + "'s cargo up the wharf")) return;
+                l.stage = Ships.Lot.CARRIED_ASHORE;
+                shoulder(level, v, h, l.stack);
+            }
+            case Ships.Lot.CARRIED_ASHORE -> {                                  // up to the warehouse, into the stores
+                if (!TownJobs.atWork(level, v, h, door, "rolling a cask up to the warehouse")) return;
+                l.gang = -1;
+                shoulder(level, v, h, ItemStack.EMPTY);
+                settle(level, s, l, l.stack.copy(), Math.max(l.want, l.stack.getCount()), true);
+            }
+            case Ships.Lot.PLANNED -> {                                         // out of the stores at the warehouse door
+                if (!TownJobs.atWork(level, v, h, door, "fetching " + s.name + "'s cargo out of the warehouse")) return;
+                if (!pickUp(level, v, s, l)) {
+                    l.gang = -1;
+                    return;
+                }
+                l.stage = Ships.Lot.CARRIED_ABOARD;
+                shoulder(level, v, h, l.stack);
+            }
+            case Ships.Lot.CARRIED_ABOARD -> {                                  // down the quay: up the gangplank, or under the crane
+                if (!TownJobs.atWork(level, v, h, ship, crane ? "bringing a lot down to the crane" : "carrying a lot up " + s.name + "'s gangplank")) return;
+                l.gang = -1;
+                shoulder(level, v, h, ItemStack.EMPTY);
+                if (crane) {
+                    l.stage = Ships.Lot.ON_WHARF_IN;
+                } else {
+                    stow(level, s, l);
+                    level.playSound(null, ship, SoundEvents.BARREL_OPEN, SoundSource.BLOCKS, 0.8F, 0.8F);
+                }
+            }
+            default -> l.gang = -1;
+        }
+        Ships.dirty();
+    }
+
+    /**
+     * A lot taken out of the stores for her: her own trade's as far as the stores have it (and paid for to the town at the
+     * price on her manifest, pro rata), a deal's load as dispatched (out of the stores already, waiting on the quay), a
+     * player's freight as he handed it over. False (and the lot struck off her manifest) if the stores have none of it.
+     */
+    static boolean pickUp(ServerLevel level, Villages.Village v, Ships.Ship s, Ships.Lot l) {
+        if (!"own".equals(l.shipment)) return true;
+        Item it = l.stack.getItem();
+        int want = Math.max(1, l.want > 0 ? l.want : l.stack.getCount());
+        int have = Market.stock(level, s.port, st -> st.is(it) && st.isComponentsPatchEmpty());
+        int n = Math.min(want, have);
+        if (n <= 0 || !TownWork.take(level, v, st -> st.is(it) && st.isComponentsPatchEmpty(), n)) {
+            Ships.log(s, Ships.day(level), "no " + words(l.stack) + " in the stores for her: struck off her manifest");
+            s.cargo.remove(l);
+            return false;
+        }
+        Villages.forgetStock();
+        int cost = l.cost * n / want;
+        int paid = Voyages.outOfPurse(level, s, l.from, cost, "cargo");
+        if (paid < cost && !Voyages.purseIs(s, l.from)) {
+            Market.intoStores(level, s.port, new ItemStack(it, n));             // her purse could not pay: the goods back
+            Voyages.refund(level, s, l.from, paid);
+            Ships.log(s, Ships.day(level), "could not pay for " + words(l.stack) + ": left ashore");
+            s.cargo.remove(l);
+            return false;
+        }
+        if (n < want) Ships.log(s, Ships.day(level), "took on " + n + " of the " + want + " " + words(l.stack) + " on her manifest (the stores had no more)");
+        l.cost = cost;
+        l.value = l.value * n / want;
+        l.stack = new ItemStack(it, n);
+        return true;
+    }
+
+    /** Into her hold (what has no room goes back ashore); aboard. */
+    static void stow(ServerLevel level, Ships.Ship s, Ships.Lot l) {
+        ItemStack left = intoHold(level, s, l.stack.copy());
+        stowedShort(level, s, l, left);
+        l.aboard = true;
+        l.stage = Ships.Lot.ABOARD;
+        if (l.to == null) l.to = s.dest;
+        Voyages.noteOut(s, l.stack);
+    }
+
+    /** A hand with what it carries on its shoulder (shown in its hand; nothing it could drop: the goods are the lot's). */
+    static void shoulder(ServerLevel level, Villages.Village v, String h, ItemStack what) {
+        VillageFolkEntity f = TownJobs.crewOf(level, v, h);
+        if (f == null) return;
+        f.setDropChance(EquipmentSlot.MAINHAND, 0F);
+        f.setItemSlot(EquipmentSlot.MAINHAND, what.isEmpty() ? ItemStack.EMPTY : what.copyWithCount(1));
+    }
+
+    /** Her ground let go mid-work: hands let go of their lots (the goods stay the lot's: the books finish the job). */
+    static void dropHands(ServerLevel level, Ships.Ship s) {
+        for (Ships.Lot l : s.cargo) l.gang = -1;
+    }
+
+    /**
+     * [harbour] A lot come ashore here (what of it came out of her hold): into the warehouse (or the stores), and settled.
+     * Her own trade's lot is sold to the port at its price (paid into her purse; her earnings the difference from what she
+     * paid for it where she took it on); a smack's catch goes to the fish market; a deal's load is delivered to its buyer
+     * when the last of it is ashore, and the sender pays her freight. Nothing comes ashore that did not come out of her.
+     */
+    static void settle(ServerLevel level, Ships.Ship s, Ships.Lot lot, ItemStack ashore, int want, boolean warehouse) {
+        int got = ashore.getCount();
         lot.aboard = false;
         s.cargo.remove(lot);
-        if (crane != null && landing != null) lift(crane, now, hatch.below(), landing, ashore.isEmpty() ? lot.stack : ashore);
-        level.playSound(null, hatch, SoundEvents.BARREL_CLOSE, SoundSource.BLOCKS, 0.8F, 0.8F);
         UUID port = s.port;
         if (got < want) Ships.log(s, Ships.day(level), "landed " + got + " of " + want + " " + words(lot.stack) + " (the rest gone from her hold)");
+        if (got > 0) Voyages.noteIn(s, ashore);
         if (lot.shipment.equals("own")) {
             if (got > 0) {
-                ItemStack left = intoWarehouse(level, port, ashore.copy());
+                ItemStack left = warehouse ? intoWarehouse(level, port, ashore.copy()) : ashore.copy();
                 if (!left.isEmpty()) Market.intoStores(level, port, left);
                 Villages.forgetStock();
             }
-            int pay = lot.value * got / Math.max(1, want);
-            int paid = pay <= 0 ? 0 : com.jrpetty.mcassistant.village.Ledger.takeCoins(port, pay);
-            if (paid > 0) earn(level, s, paid);
+            int pay = lot.value * got / Math.max(1, want), cost = lot.cost * got / Math.max(1, want);
+            int paid = Voyages.intoPurse(level, s, port, pay, "trade");
+            earn(level, s, paid - cost);
         } else if (lot.shipment.equals("catch")) {
             landCatch(level, s, ashore);
+        } else if (lot.shipment.startsWith(Voyages.FREIGHT)) {
+            // A player's freight: kept at the harbour office here for him (the harbourmaster, or her company, hands it over).
+            try {
+                UUID owner = UUID.fromString(lot.shipment.substring(Voyages.FREIGHT.length()));
+                Ships.parcel(level, owner, port, ashore);
+                net.minecraft.server.level.ServerPlayer pl = level.getServer().getPlayerList().getPlayer(owner);
+                if (pl != null) pl.displayClientMessage(net.minecraft.network.chat.Component.literal("Your freight is in at " + Villages.name(port)
+                    + " on the " + s.name + ": " + got + " " + words(lot.stack) + ". Ask the harbourmaster there."), false);
+            } catch (IllegalArgumentException ignored) { }
         } else {
             LANDED.computeIfAbsent(lot.shipment, k -> new ArrayList<>()).add(ashore);
             boolean more = false;
@@ -135,26 +313,16 @@ public final class Docks {
             if (!more) {
                 List<ItemStack> all = LANDED.remove(lot.shipment);
                 try {
-                    Shipments.delivered(level, UUID.fromString(lot.shipment), all == null ? List.of() : all);
-                    earn(level, s, Math.max(1, all == null ? 0 : all.size()) * 2);
+                    UUID id = UUID.fromString(lot.shipment);
+                    Shipments.Shipment sh = Shipments.get(id);
+                    Shipments.delivered(level, id, all == null ? List.of() : all);
+                    // Her freight: two coin a lot, paid by the sender (nothing moves when she is the sender's own town's ship).
+                    int freight = Math.max(1, all == null ? 0 : all.size()) * 2;
+                    UUID sender = sh != null ? sh.from() : lot.from;
+                    earn(level, s, sender == null ? 0 : Voyages.intoPurse(level, s, sender, freight, "freight"));
                 } catch (IllegalArgumentException ignored) { }
             }
         }
-    }
-
-    /** A lot into her hold: down from the warehouse, swung aboard, into her chests and barrels. */
-    static void load(ServerLevel level, Ships.Ship s, Ships.Lot lot, @Nullable CargoCraneBlockEntity crane, BlockPos hatch, @Nullable BlockPos landing,
-                     long now) {
-        ItemStack left = intoHold(level, s, lot.stack.copy());
-        if (!left.isEmpty()) {
-            // No room: the rest stays ashore, back into the stores.
-            Market.intoStores(level, s.port, left);
-            lot.stack = lot.stack.copyWithCount(lot.stack.getCount() - left.getCount());
-        }
-        lot.aboard = true;
-        if (lot.to == null) lot.to = s.dest;
-        if (crane != null && landing != null) lift(crane, now, landing, hatch.below(), lot.stack);
-        level.playSound(null, hatch, SoundEvents.BARREL_OPEN, SoundSource.BLOCKS, 0.8F, 0.8F);
     }
 
     private static void lift(CargoCraneBlockEntity crane, long now, BlockPos from, BlockPos to, ItemStack load) {
@@ -165,17 +333,115 @@ public final class Docks {
 
     /** Her earnings: the owner's (or the town's), shared with her shareholders. */
     static void earn(ServerLevel level, Ships.Ship s, int coin) {
+        // [harbour] Her earnings: what came into her purse (her owner's books, or her town's treasury: Voyages.intoPurse)
+        // over what she paid out. Her shareholders' parts are paid out of that purse: no coin is made here.
         s.earned += coin;
-        int toShares = 0;
+        if (coin <= 0) return;
         for (Map.Entry<UUID, Integer> e : s.shares.entrySet()) {
             int part = coin * e.getValue() / 100;
             if (part <= 0) continue;
-            ShipShares.owe(e.getKey(), part);
-            toShares += part;
+            int paid = Voyages.outOfPurse(level, s, null, part, "shares");
+            if (paid > 0) ShipShares.owe(e.getKey(), paid);
         }
-        int rest = coin - toShares;
-        // Her owner's part is her takings, into her books (ShipBooks): drawn as a business's profit, taxed as one.
-        if (rest > 0 && s.owner != null && !ShipBooks.takings(level, s, "freight", rest)) ShipShares.owe(s.owner, rest);
+    }
+
+    /** No room in her hold for all of a lot: the rest back into the stores of the port it came from, and what she paid for it back. */
+    static void stowedShort(ServerLevel level, Ships.Ship s, Ships.Lot lot, ItemStack left) {
+        if (left.isEmpty()) return;
+        int all = lot.stack.getCount();
+        UUID back = lot.from != null && lot.shipment.equals("own") ? lot.from : s.port;
+        Market.intoStores(level, back, left);
+        if (lot.shipment.equals("own") && lot.cost > 0 && all > 0) {
+            int refund = lot.cost * left.getCount() / all;
+            Voyages.refund(level, s, back, refund);
+            lot.cost -= refund;
+            lot.value = lot.value * (all - left.getCount()) / all;
+        }
+        lot.stack = lot.stack.copyWithCount(all - left.getCount());
+    }
+
+    // ------------------------------------------------------------------ [harbour] her hold in the books
+
+    private static net.minecraft.world.SimpleContainer box(ServerLevel level, net.minecraft.nbt.CompoundTag t) {
+        net.minecraft.core.NonNullList<ItemStack> l = net.minecraft.core.NonNullList.withSize(27, ItemStack.EMPTY);
+        net.minecraft.world.ContainerHelper.loadAllItems(t, l, level.registryAccess());
+        net.minecraft.world.SimpleContainer c = new net.minecraft.world.SimpleContainer(27);
+        for (int i = 0; i < 27; i++) c.setItem(i, l.get(i));
+        return c;
+    }
+
+    private static void back(ServerLevel level, net.minecraft.nbt.CompoundTag t, net.minecraft.world.SimpleContainer c) {
+        net.minecraft.core.NonNullList<ItemStack> l = net.minecraft.core.NonNullList.withSize(27, ItemStack.EMPTY);
+        for (int i = 0; i < 27; i++) l.set(i, c.getItem(i));
+        t.remove("Items");
+        net.minecraft.world.ContainerHelper.saveAllItems(t, l, true, level.registryAccess());
+    }
+
+    /** Take so many of a thing out of her hold as the books keep it (she is not blocks): how many came out. */
+    static int takeFromBooks(ServerLevel level, Ships.Ship s, ItemStack like, int n) {
+        int got = 0;
+        for (int[] h : s.plan().holds) {
+            if (got >= n) break;
+            net.minecraft.nbt.CompoundTag t = s.stowed.get(ShipDesign.pack(h[0], h[1], h[2]));
+            if (t == null) continue;
+            net.minecraft.world.SimpleContainer c = box(level, t);
+            for (int i = 0; i < 27 && got < n; i++) {
+                ItemStack st = c.getItem(i);
+                if (!ItemStack.isSameItemSameComponents(st, like)) continue;
+                int take = Math.min(n - got, st.getCount());
+                st.shrink(take);
+                got += take;
+            }
+            back(level, t, c);
+        }
+        if (got > 0) Ships.dirty();
+        return got;
+    }
+
+    /** Put this into her hold as the books keep it; what would not fit. */
+    static ItemStack intoBooks(ServerLevel level, Ships.Ship s, ItemStack stack) {
+        ItemStack left = stack.copy();
+        for (int[] h : s.plan().holds) {
+            if (left.isEmpty()) break;
+            net.minecraft.nbt.CompoundTag t = s.stowed.computeIfAbsent(ShipDesign.pack(h[0], h[1], h[2]), k -> new net.minecraft.nbt.CompoundTag());
+            net.minecraft.world.SimpleContainer c = box(level, t);
+            left = c.addItem(left);
+            back(level, t, c);
+        }
+        Ships.dirty();
+        return left;
+    }
+
+    /**
+     * [harbour] Her port's work done in the books (she lies at a port nobody is near): every lot for here out of her hold
+     * and settled into the port's stores, then every lot waiting for her taken aboard. What moves is what is in her hold
+     * and in the stores, as at a quay with a crane; only nobody is there to see the dockers do it.
+     */
+    static void workInBooks(ServerLevel level, Ships.Ship s) {
+        if (s.port == null) return;
+        Villages.Village v = Villages.get(s.port);
+        for (Ships.Lot l : new ArrayList<>(s.cargo)) {
+            if (!forHere(s, l)) continue;
+            l.gang = -1;
+            if (l.stage == Ships.Lot.ABOARD) {
+                int want = l.stack.getCount(), got = takeFromBooks(level, s, l.stack, want);
+                settle(level, s, l, l.stack.copyWithCount(got), want, false);
+            } else if (l.stage == Ships.Lot.ON_WHARF_OUT || l.stage == Ships.Lot.CARRIED_ASHORE) {
+                settle(level, s, l, l.stack.copy(), Math.max(l.want, l.stack.getCount()), false);
+            }
+        }
+        for (Ships.Lot l : new ArrayList<>(s.cargo)) {
+            if (forHere(s, l) || l.stage == Ships.Lot.ABOARD) continue;
+            l.gang = -1;
+            if (l.stage == Ships.Lot.PLANNED && (v == null || !pickUp(level, v, s, l))) continue;
+            ItemStack left = intoBooks(level, s, l.stack.copy());
+            stowedShort(level, s, l, left);
+            l.aboard = true;
+            l.stage = Ships.Lot.ABOARD;
+            if (l.to == null) l.to = s.dest;
+            Voyages.noteOut(s, l.stack);
+        }
+        Ships.dirty();
     }
 
     /** A smack's catch landed into the fish market by one of her hands (FishMarket), else into the stores. */
@@ -252,16 +518,42 @@ public final class Docks {
         quick = true;
         try {
             for (int i = 0; i < turns; i++) {
-                int before = s.cargo.size() * 100 + left(s)[1];
+                String before = state(s);
                 work(level, v, s);
-                int after = s.cargo.size() * 100 + left(s)[1];
-                if (before == after) break;
+                if (before.equals(state(s))) break;
                 n++;
             }
         } finally {
             quick = false;
         }
         return n;
+    }
+
+    /** Her cargo's handling in a word (tests: has a turn moved anything?). */
+    static String state(Ships.Ship s) {
+        StringBuilder sb = new StringBuilder();
+        for (Ships.Lot l : s.cargo) sb.append(l.stage).append(l.gang).append(l.stack.getCount()).append(',');
+        return sb.toString();
+    }
+
+    /** Tests: the dockers' trips counted (a lot carried out of the stores or her hold to the other is one). */
+    public static int tripsForTests(ServerLevel level, Ships.Ship s, int turns) {
+        Villages.Village v = Villages.get(s.port);
+        int trips = 0;
+        quick = true;
+        try {
+            for (int i = 0; i < turns; i++) {
+                java.util.Set<Ships.Lot> carried = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+                for (Ships.Lot l : s.cargo) if (l.stage == Ships.Lot.CARRIED_ABOARD || l.stage == Ships.Lot.CARRIED_ASHORE) carried.add(l);
+                String before = state(s);
+                work(level, v, s);
+                for (Ships.Lot l : s.cargo) if ((l.stage == Ships.Lot.CARRIED_ABOARD || l.stage == Ships.Lot.CARRIED_ASHORE) && !carried.contains(l)) trips++;
+                if (before.equals(state(s))) break;
+            }
+        } finally {
+            quick = false;
+        }
+        return trips;
     }
 
     /** Tests: a lot of her own trade put on the wharf for her to load, bound for that port. */
@@ -271,6 +563,8 @@ public final class Docks {
         l.stack = st.copy();
         l.to = to;
         l.value = value;
+        l.stage = Ships.Lot.PLANNED;
+        l.want = st.getCount();
         s.cargo.add(l);
         Ships.dirty();
     }

@@ -10,6 +10,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -146,6 +147,12 @@ public final class Port {
             return why == null || why.isEmpty() ? "no room on the shore for a quay and a wharf" : why;
         }
         if (t == Tier.PORT && !l.big) return "the water off the wharf is too narrow for a merchantman";
+        // [harbour] Sized to the water: no quay where the channel takes no trading craft, no deep-water port where it takes no merchantman.
+        int[] c = channel(village);
+        if (c != null && t == Tier.QUAY && !Voyages.channelFits(village, ShipClass.CUTTER))
+            return "the channel out is " + c[0] + " blocks across and " + c[1] + " deep: too small for any ship a quay is for";
+        if (c != null && t == Tier.PORT && !Voyages.channelFits(village, ShipClass.MERCHANTMAN))
+            return "the channel out is " + c[0] + " blocks across and " + c[1] + " deep: a merchantman wants " + (ShipClass.MERCHANTMAN.beam + 2) + " and " + (ShipClass.MERCHANTMAN.draught + 1);
         return "";
     }
 
@@ -785,14 +792,22 @@ public final class Port {
             default -> null;
         };
         if (what == null) return true;
-        if (TownWork.take(level, v, what, n)) return true;
-        int f = fund(v.id());
-        int price = p.cost() == Cost.CRANE ? 20 : p.cost() == Cost.LAMP ? 12 : Math.max(1, (n + 3) / 4);
-        if (f >= price) {
-            Ledger.note(v.id(), FUND, Integer.toString(f - price));
-            return true;
-        }
-        return false;
+        // [harbour] Out of the stores, else bought out of another town's stores with the works' fund; never made of coin.
+        Item shown = switch (p.cost()) {
+            case STONE -> Items.COBBLESTONE;
+            case PLANK -> Items.OAK_PLANKS;
+            case LOG -> Items.OAK_LOG;
+            case FENCE -> Items.OAK_FENCE;
+            case LIGHT -> Items.LANTERN;
+            case CHEST -> Items.CHEST;
+            case BARREL -> Items.BARREL;
+            case GLASS -> Items.GLASS;
+            case WOOL -> Items.WHITE_WOOL;
+            default -> Items.IRON_INGOT;
+        };
+        int k = p.cost() == Cost.CRANE ? n * 8 : p.cost() == Cost.LAMP ? n * 4 : n;      // a crane's iron, a lamp's
+        UUID id = v.id();
+        return Fleets.makings(level, v, what, shown, k, () -> fund(id), f -> Ledger.note(id, FUND, Integer.toString(Math.max(0, f))));
     }
 
     /** Lay one piece (paid for). False if it could not be paid for. */
@@ -819,15 +834,96 @@ public final class Port {
         return true;
     }
 
+    // ================================================================== [harbour] the channel
+
+    static final String CHANNEL = "hb.chan";
+
+    /**
+     * The harbour's channel, as last measured: {narrowest width of water two deep across it, shallowest depth down its middle}
+     * from off the berths out to open water (a hundred and twenty blocks); null if it has not been measured.
+     */
+    @Nullable
+    public static int[] channel(@Nullable UUID village) {
+        if (village == null) return null;
+        String n = Ledger.note(village, CHANNEL);
+        if (n == null || n.isEmpty()) return null;
+        String[] p = n.split(",");
+        try {
+            return new int[]{ Integer.parseInt(p[0]), Integer.parseInt(p[1]) };
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Measure the channel now (its ground loaded), and keep it: re-measured every few days as the town is visited. */
+    static void measure(ServerLevel level, UUID village, Harbours.Shore s) {
+        Layout l = layout(level, village);
+        int lat0 = l != null ? l.berthA() : 0;
+        int narrow = 99, shallow = 99;
+        for (int k = 24; k <= 140; k += 6) {
+            BlockPos mid = s.at(k, lat0, 0);
+            if (!level.isLoaded(mid)) return;                                    // not all there to measure: another time
+            int d = depth(level, mid);
+            if (d == 0) break;                                                   // past the end of the water out this way: the open sea is behind
+            shallow = Math.min(shallow, d);
+            int w = 1;
+            for (int sg = -1; sg <= 1; sg += 2) {
+                for (int q = 1; q <= 40; q++) {
+                    BlockPos p = s.at(k, lat0 + sg * q, 0);
+                    if (!level.isLoaded(p) || depth(level, p) < 2) break;
+                    w++;
+                }
+            }
+            narrow = Math.min(narrow, w);
+        }
+        if (narrow == 99) return;
+        Ledger.note(village, CHANNEL, narrow + "," + shallow + "," + (level.getDayTime() / 24000L));
+    }
+
+    /** Water under the surface here: how many blocks deep (0: none). */
+    static int depth(ServerLevel level, BlockPos surfaceAt) {
+        int n = 0;
+        for (BlockPos p = surfaceAt; n < 12 && level.getFluidState(p).isSource(); p = p.below()) n++;
+        return n;
+    }
+
+    /** Tests: the council's vote on the next tier now: "" if it voted it (the works begun), else why not. */
+    public static String voteForTests(ServerLevel level, Villages.Village v) {
+        Tier n = next(tier(v.id()));
+        if (n == null) return "no tier past this";
+        String why = cannot(level, v.id(), n);
+        if (!why.isEmpty()) return why;
+        if (Ledger.coins(v.id()) < cost(n) + 150) return "the treasury cannot spare it";
+        return fund(level, v.id(), n, null, true);
+    }
+
+    /** Tests: the channel set as if measured. */
+    public static void channelForTests(UUID village, int width, int depth) {
+        Ledger.note(village, CHANNEL, width + "," + depth + ",0");
+    }
+
+    /** Tests: the channel measured now. */
+    public static int[] measureForTests(ServerLevel level, UUID village) {
+        Harbours.Shore s = Harbours.shore(village);
+        if (s != null) measure(level, village, s);
+        return channel(village);
+    }
+
     /** [Harbours.tick] The council's vote on the next tier, then the works: a few pieces a visit, a hand there first. */
     static void tick(ServerLevel level, Villages.Village v, Harbours.Shore s) {
         UUID id = v.id();
         Tier now = tier(id);
         Tier b = building(id);
+        if (now.ordinal() >= Tier.PIER.ordinal()) {
+            String c = Ledger.note(id, CHANNEL);
+            long day = level.getDayTime() / 24000L;
+            if (c == null || c.isEmpty() || day - Harbours.parse(c.substring(c.lastIndexOf(',') + 1)) >= 3) measure(level, id, s);
+        }
+        if (now.ordinal() >= Tier.QUAY.ordinal() && b == null) Fleets.council(level, v);     // [harbour] the council's ships
         if (b == null) {
             Tier n = next(now);
             if (n != null && (n == Tier.QUAY || n == Tier.PORT) && level.getGameTime() % 2400L < 200L
-                && cannot(level, id, n).isEmpty() && Ledger.coins(id) >= cost(n) * 2) {
+                && cannot(level, id, n).isEmpty() && Ledger.coins(id) >= cost(n) + 150) {
                 fund(level, id, n, null, true);                           // the council votes it out of a treasury that can spare it
             }
             return;
@@ -873,6 +969,9 @@ public final class Port {
     /** The tier open: the books, the chronicle, the lens in the light at the top tier. */
     static void open(ServerLevel level, Villages.Village v, Tier t) {
         UUID id = v.id();
+        int left = fund(id);
+        if (left > 0) Ledger.addCoins(id, left);                                // [harbour] what the works did not spend, back to the treasury
+        Ledger.note(id, FUND, "0");
         Ledger.note(id, TIER, t.name());
         Ledger.note(id, BUILDING, "");
         Ledger.note(id, DONE, "");

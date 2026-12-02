@@ -144,6 +144,8 @@ public class HarbourGameTests {
         Harbours.resetForTests();
         Ships.resetForTests(level);
         Docks.resetForTests();
+        com.jrpetty.mcassistant.entity.Voyages.resetForTests();
+        com.jrpetty.mcassistant.entity.Voyages.FITS_FOR_TESTS = (a, b) -> true;   // the ways by sea sounded fit unless a test says otherwise
         HarbourConfig.movementForTests(false);
         HarbourConfig.wreckForTests(0);
         TownJobs.instantForTests(true);
@@ -152,6 +154,9 @@ public class HarbourGameTests {
     }
 
     private static void done() {
+        com.jrpetty.mcassistant.entity.Voyages.FITS_FOR_TESTS = null;
+        com.jrpetty.mcassistant.entity.Voyages.KIND_FITS_FOR_TESTS = null;
+        com.jrpetty.mcassistant.entity.Voyages.FORCE_BOOKS = false;
         HarbourConfig.movementForTests(null);
         HarbourConfig.wreckForTests(null);
         TownJobs.instantForTests(false);
@@ -402,6 +407,8 @@ public class HarbourGameTests {
             Ships.Ship s = Ships.mooredForTests(level, id, ShipClass.BRIG, 0);
             helper.assertTrue(s != null, "a brig at the berth");
             UUID elsewhere = UUID.randomUUID();
+            int yy = Kit.surface(level, x - 20, Z).getY();
+            chestAt(level, new BlockPos(x - 18, yy, Z - 12), new ItemStack(Items.IRON_INGOT, 48), new ItemStack(Items.WHEAT, 64));
             Docks.lotForTests(s, new ItemStack(Items.IRON_INGOT, 48), elsewhere, 60);
             Docks.lotForTests(s, new ItemStack(Items.WHEAT, 64), elsewhere, 20);
             int moved = Docks.workNowForTests(level, s, 10);
@@ -1115,6 +1122,386 @@ public class HarbourGameTests {
             helper.assertTrue(diamonds, "and the diamonds it held at her berth");
             done();
             helper.succeed();
+        });
+    }
+    // ============================================================ [round 4] trade by sea, as the towns do it
+
+    private static int itemsAboard(Ships.Ship s, net.minecraft.world.item.Item it) {
+        int n = 0;
+        for (Ships.Lot l : s.cargo) if (l.stage != Ships.Lot.PLANNED && l.stack.is(it)) n += l.stack.getCount();
+        return n;
+    }
+
+    private static int lotsAboard(Ships.Ship s) {
+        int n = 0;
+        for (Ships.Lot l : s.cargo) if (l.stage == Ships.Lot.ABOARD) n += l.stack.getCount();
+        return n;
+    }
+
+    /** Two ports trade by sea over several voyages, every call made in the books (nobody near either): goods and coin all accounted for. */
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "hb18_trade")
+    public static void hb18_trade(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15700000, x2 = 15700400;
+        fresh(helper, DAY + 2000);
+        UUID a = harbourTown(helper, x, 12, Port.Tier.QUAY);
+        UUID b = harbourTown(helper, x2, 12, Port.Tier.QUAY);
+        helper.runAtTickTime(10, () -> {
+            Ships.Ship s = Ships.mooredForTests(level, a, ShipClass.BRIG, 0);
+            helper.assertTrue(s != null, "a brig of the first port's");
+            s.insured = false;
+            int ya = Kit.surface(level, x - 20, Z).getY(), yb = Kit.surface(level, x2 - 20, Z).getY();
+            ItemStack w = new ItemStack(Items.WHEAT, 64), fe = new ItemStack(Items.IRON_INGOT, 64);
+            chestAt(level, new BlockPos(x - 16, ya, Z - 12), w.copy(), w.copy(), w.copy(), w.copy(), w.copy(), w.copy());
+            chestAt(level, new BlockPos(x2 - 16, yb, Z - 12), fe.copy(), fe.copy(), fe.copy(), fe.copy(), fe.copy(), fe.copy());
+            Ledger.addCoins(a, 500);
+            Ledger.addCoins(b, 500);
+            int coins0 = Ledger.coins(a) + Ledger.coins(b);
+            int wa0 = stock(level, a, st -> st.is(Items.WHEAT)), wb0 = stock(level, b, st -> st.is(Items.WHEAT));
+            int ia0 = stock(level, a, st -> st.is(Items.IRON_INGOT)), ib0 = stock(level, b, st -> st.is(Items.IRON_INGOT));
+            com.jrpetty.mcassistant.entity.Voyages.FORCE_BOOKS = true;
+            int arrivals = 0, home = 0;
+            for (int i = 0; i < 600 && arrivals < 5; i++) {
+                boolean atSea = s.state == Ships.State.AT_SEA && !s.calling;
+                Ships.tickForTests(level);
+                if (atSea && s.calling) {
+                    arrivals++;
+                    if (a.equals(s.port)) home++;
+                    int wNow = stock(level, a, st -> st.is(Items.WHEAT)) + stock(level, b, st -> st.is(Items.WHEAT)) + itemsAboard(s, Items.WHEAT);
+                    int iNow = stock(level, a, st -> st.is(Items.IRON_INGOT)) + stock(level, b, st -> st.is(Items.IRON_INGOT)) + itemsAboard(s, Items.IRON_INGOT);
+                    helper.assertTrue(wNow == wa0 + wb0 && iNow == ia0 + ib0, "nothing made or lost at call " + arrivals + ": wheat " + wNow + " of " + (wa0 + wb0)
+                        + ", iron " + iNow + " of " + (ia0 + ib0));
+                    helper.assertTrue(Ships.holdCount(level, s) == lotsAboard(s), "her hold as her manifest says: " + Ships.holdCount(level, s) + " / " + lotsAboard(s));
+                }
+                if (s.state == Ships.State.AT_SEA && !s.calling) s.arriveAt = level.getGameTime();
+                if (s.calling && s.dest != null) s.departAt = level.getGameTime();
+            }
+            int wa = stock(level, a, st -> st.is(Items.WHEAT)), wb = stock(level, b, st -> st.is(Items.WHEAT));
+            int ia = stock(level, a, st -> st.is(Items.IRON_INGOT)), ib = stock(level, b, st -> st.is(Items.IRON_INGOT));
+            int sink = arrivals * s.kind.crew * 2 + home * s.kind.upkeep();
+            int coins1 = Ledger.coins(a) + Ledger.coins(b);
+            Kit.log("hb18 " + s.name + ": " + s.voyages + " voyages, " + arrivals + " calls (" + home + " at home); wheat " + wa0 + "/" + wb0 + " -> " + wa + "/" + wb
+                + ", iron " + ia0 + "/" + ib0 + " -> " + ia + "/" + ib + "; earned " + s.earned + "; coin " + coins0 + " -> " + coins1 + " (wages and keep " + sink
+                + "); last in " + s.lastIn + "; last out " + s.lastOut + "; log " + s.log);
+            helper.assertTrue(arrivals >= 4 && s.voyages >= 4, "several voyages: " + s.voyages);
+            helper.assertTrue(wb > wb0 && wa < wa0, "wheat carried from the first port to the second: " + wa + "/" + wb);
+            helper.assertTrue(ia > ia0 && ib < ib0, "iron carried home from the second: " + ia + "/" + ib);
+            helper.assertTrue(s.earned > 0, "she earned by her trade: " + s.earned);
+            helper.assertTrue(coins1 == coins0 - sink, "every coin accounted for: " + coins1 + " vs " + (coins0 - sink));
+            helper.assertTrue(told(b, "is in from " + Villages.name(a)), "the second port's chronicle has her in from the first with her cargo: " + history(b));
+            done();
+            helper.succeed();
+        });
+    }
+
+    /** A town with no quay sends its load by the road, though the other has a ship. */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "hb19_road")
+    public static void hb19_road(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15704000, x2 = 15704400;
+        fresh(helper, DAY + 2000);
+        UUID a = harbourTown(helper, x, 12, Port.Tier.QUAY);
+        UUID b = harbourTown(helper, x2, 12, Port.Tier.PIER);
+        helper.runAtTickTime(10, () -> {
+            Ships.Ship s = Ships.mooredForTests(level, a, ShipClass.BRIG, 0);
+            helper.assertTrue(s != null, "a brig");
+            int y = Kit.surface(level, x - 20, Z).getY();
+            chestAt(level, new BlockPos(x - 16, y, Z - 12), new ItemStack(Items.IRON_INGOT, 32));
+            Shipments.Shipment sh = Shipments.dispatch(level, a, b, "deal/test", List.of(new ItemStack(Items.IRON_INGOT, 32)), 10);
+            String why = com.jrpetty.mcassistant.entity.Voyages.choiceOf(a, b);
+            Kit.log("hb19 " + why + "; her cargo " + Ships.manifest(s));
+            helper.assertTrue(sh != null, "dispatched");
+            helper.assertTrue(s.cargo.isEmpty(), "not by sea");
+            helper.assertTrue(why.contains("road") && why.contains("no quay"), "by the road, the other having no quay: " + why);
+            done();
+            helper.succeed();
+        });
+    }
+
+    /** The town builds its quay, and orders and builds a ship, of its own accord and out of real makings. */
+    @GameTest(template = EMPTY, timeoutTicks = 1600, batch = "hb20_council")
+    public static void hb20_council(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15708000, x2 = 15708400, x3 = 15708800;
+        fresh(helper, DAY + 2000);
+        UUID a = harbourTown(helper, x, 12, Port.Tier.QUAY);
+        UUID b = harbourTown(helper, x2, 12, Port.Tier.QUAY);
+        UUID c = harbourTown(helper, x3, 20, Port.Tier.PIER);
+        helper.runAtTickTime(10, () -> {
+            // The quay: voted by the council out of its treasury, built out of its stores.
+            int yc = Kit.surface(level, x3 - 20, Z).getY();
+            ItemStack sb = new ItemStack(Items.STONE_BRICKS, 64);
+            chestAt(level, new BlockPos(x3 - 16, yc, Z - 12), sb.copy(), sb.copy(), sb.copy(), sb.copy(), sb.copy(), sb.copy(), sb.copy(), sb.copy(), sb.copy(), sb.copy(),
+                sb.copy(), sb.copy(), sb.copy(), sb.copy(), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64),
+                new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.OAK_FENCE, 64), new ItemStack(Items.LANTERN, 16),
+                new ItemStack(Items.CHEST, 8), new ItemStack(Items.BARREL, 8), new ItemStack(Items.IRON_INGOT, 64), new ItemStack(Items.GLASS, 32), new ItemStack(Items.WHITE_WOOL, 16));
+            Ledger.addCoins(c, 700);
+            Villages.Village vc = Villages.get(c);
+            String vote = Port.voteForTests(level, vc);
+            helper.assertTrue(vote.isEmpty(), "the council voted the quay: " + vote);
+            int coinsC = Ledger.coins(c);
+            for (int i = 0; i < 80 && Port.tier(c) != Port.Tier.QUAY; i++) Port.works(level, vc, Port.Tier.QUAY, 200);
+            Kit.log("hb20 quay: tier " + Port.tier(c) + "; treasury " + coinsC + " -> " + Ledger.coins(c) + "; " + Ledger.note(c, "hb.done"));
+            helper.assertTrue(Port.tier(c) == Port.Tier.QUAY, "the quay built: " + Port.tier(c) + " (" + Ledger.note(c, "hb.done") + ")");
+            // The ship: the council orders the biggest its water and its trade take, and the yard builds her of real makings.
+            int ya = Kit.surface(level, x - 20, Z).getY(), yb = Kit.surface(level, x2 - 20, Z).getY();
+            ItemStack pl = new ItemStack(Items.SPRUCE_PLANKS, 64);
+            chestAt(level, new BlockPos(x - 16, ya, Z - 12), pl.copy(), pl.copy(), pl.copy(), pl.copy(), pl.copy(), pl.copy(), pl.copy(), pl.copy(), pl.copy(), pl.copy(),
+                new ItemStack(Items.SPRUCE_LOG, 64), new ItemStack(Items.SPRUCE_LOG, 64), new ItemStack(Items.WHITE_WOOL, 32), new ItemStack(Items.IRON_INGOT, 32));
+            chestAt(level, new BlockPos(x2 - 16, yb, Z - 12), new ItemStack(Items.WHITE_WOOL, 64), new ItemStack(Items.WHITE_WOOL, 64), new ItemStack(Items.GLASS, 64),
+                new ItemStack(Items.GLASS_PANE, 64), new ItemStack(Items.SPRUCE_PLANKS, 64), new ItemStack(Items.IRON_INGOT, 64));
+            Ledger.addCoins(a, 1000);
+            helper.assertTrue(com.jrpetty.mcassistant.entity.Fleets.wantForTests(level, a) == ShipClass.BRIG, "a quay town with a port to trade with wants a brig: "
+                + com.jrpetty.mcassistant.entity.Fleets.wantForTests(level, a));
+            int coinsA = Ledger.coins(a), coinsB = Ledger.coins(b), woolB = stock(level, b, st -> st.is(Items.WHITE_WOOL)), planksA = stock(level, a, st -> st.is(Items.SPRUCE_PLANKS));
+            Ships.Ship s = com.jrpetty.mcassistant.entity.Fleets.councilNowForTests(level, a);
+            helper.assertTrue(s != null && s.kind == ShipClass.BRIG && s.state == Ships.State.YARD, "her keel laid: " + (s == null ? "-" : s.state));
+            for (int i = 0; i < 400 && s.state == Ships.State.YARD; i++) Shipyard.workForTests(level, s, 40);
+            int planksA1 = stock(level, a, st -> st.is(Items.SPRUCE_PLANKS)), woolB1 = stock(level, b, st -> st.is(Items.WHITE_WOOL));
+            Kit.log("hb20 " + s.name + ": " + s.state + " after " + s.yard + " pieces; treasury " + coinsA + " -> " + Ledger.coins(a) + "; the other port " + coinsB + " -> "
+                + Ledger.coins(b) + "; planks " + planksA + " -> " + planksA1 + "; its wool " + woolB + " -> " + woolB1 + "; " + Ledger.note(a, "hb.yardwait"));
+            helper.assertTrue(s.state != Ships.State.YARD, "launched: " + s.state + " at piece " + s.yard + " of " + Shipyard.stepsForTests(s));
+            helper.assertTrue(planksA1 < planksA, "built out of the town's stores");
+            helper.assertTrue(woolB1 < woolB && Ledger.coins(b) > coinsB, "what the stores lacked bought out of another town's stores and paid for");
+            done();
+            helper.succeed();
+        });
+    }
+
+    /** Loading and landing by the dockers: a trip a lot, the stores down only as a lot is carried, the hold as the manifest, paid at the port's price. */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "hb21_dockers")
+    public static void hb21_dockers(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15712000, x2 = 15712400;
+        fresh(helper, DAY + 2000);
+        UUID a = harbourTown(helper, x, 12, Port.Tier.QUAY);
+        UUID b = harbourTown(helper, x2, 12, Port.Tier.QUAY);
+        helper.runAtTickTime(10, () -> {
+            Ships.Ship s = Ships.mooredForTests(level, a, ShipClass.BRIG, 0);
+            helper.assertTrue(s != null, "a brig");
+            int y = Kit.surface(level, x - 20, Z).getY();
+            ItemStack w = new ItemStack(Items.WHEAT, 64);
+            chestAt(level, new BlockPos(x - 16, y, Z - 12), w.copy(), w.copy(), w.copy(), w.copy(), w.copy());
+            int w0 = stock(level, a, st -> st.is(Items.WHEAT));
+            for (int i = 0; i < 5; i++) Docks.lotForTests(s, new ItemStack(Items.WHEAT, 64), b, 30);
+            helper.assertTrue(stock(level, a, st -> st.is(Items.WHEAT)) == w0, "on her manifest, still in the stores");
+            int trips = 0;
+            for (int turn = 0; turn < 40; turn++) {
+                int t = Docks.tripsForTests(level, s, 1);
+                trips += t;
+                int now = stock(level, a, st -> st.is(Items.WHEAT)), handled = 0;
+                for (Ships.Lot l : s.cargo) if (l.stage != Ships.Lot.PLANNED) handled += l.stack.getCount();
+                helper.assertTrue(now + handled == w0, "the stores down only by what the dockers have taken: " + now + " + " + handled + " vs " + w0);
+                if (t == 0 && Docks.workNowForTests(level, s, 1) == 0) break;
+            }
+            Kit.log("hb21 loaded in " + trips + " trips; her hold " + Ships.holdCount(level, s) + "; the stores " + w0 + " -> " + stock(level, a, st -> st.is(Items.WHEAT)));
+            helper.assertTrue(trips == 5, "a trip a lot: " + trips);
+            helper.assertTrue(Ships.holdCount(level, s) == 320 && lotsAboard(s) == 320, "her hold as her manifest: " + Ships.holdCount(level, s));
+            // Landed at a port as a ship of another town's: into its stores, paid for at its price.
+            s.home = b;
+            for (Ships.Lot l : s.cargo) l.to = a;
+            Ledger.addCoins(a, 400);
+            int ca = Ledger.coins(a), cb = Ledger.coins(b);
+            int t2 = Docks.tripsForTests(level, s, 60);
+            int w2 = stock(level, a, st -> st.is(Items.WHEAT));
+            Kit.log("hb21 landed in " + t2 + " trips; the stores " + w2 + "; treasuries " + ca + " -> " + Ledger.coins(a) + ", " + cb + " -> " + Ledger.coins(b) + "; earned " + s.earned);
+            helper.assertTrue(t2 == 5 && Ships.holdCount(level, s) == 0, "landed a trip a lot: " + t2);
+            helper.assertTrue(w2 == w0, "every grain ashore again: " + w2);
+            helper.assertTrue(ca - Ledger.coins(a) == 150 && Ledger.coins(b) - cb == 150 && s.earned == 150, "paid at the port's price into her purse");
+            done();
+            helper.succeed();
+        });
+    }
+
+    /** A player's freight: handed to her company, loaded, carried, landed and kept for him at the other port. */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "hb22_freight")
+    public static void hb22_freight(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15716000, x2 = 15716400;
+        fresh(helper, DAY + 2000);
+        UUID a = harbourTown(helper, x, 12, Port.Tier.QUAY);
+        UUID b = harbourTown(helper, x2, 12, Port.Tier.QUAY);
+        helper.runAtTickTime(10, () -> {
+            Ships.Ship s = Ships.mooredForTests(level, a, ShipClass.BRIG, 0);
+            helper.assertTrue(s != null, "a brig");
+            s.dest = b;
+            s.departAt = level.getGameTime() + 100000;
+            int y = Kit.surface(level, x - 20, Z).getY();
+            VillageFolkEntity mate = town(helper, x - 40, Z + 40, y, 1).get(0);
+            s.crew.add(mate.getUUID());
+            ServerPlayer p = helper.makeMockServerPlayerInLevel();
+            p.getInventory().add(new ItemStack(com.jrpetty.mcassistant.McAssistantMod.VILLAGE_COIN.get(), 20));
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.AMETHYST_SHARD, 32));
+            int coins0 = Market.coinsHeld(p);
+            boolean booked = com.jrpetty.mcassistant.entity.Voyages.freightForTests(mate, p, p.getMainHandItem());
+            helper.assertTrue(booked && p.getMainHandItem().isEmpty() && Market.coinsHeld(p) < coins0, "booked and paid: " + Market.coinsHeld(p));
+            Docks.workNowForTests(level, s, 8);
+            helper.assertTrue(Ships.holdCount(level, s) == 32, "loaded the same way: " + Ships.holdCount(level, s));
+            com.jrpetty.mcassistant.entity.Voyages.FORCE_BOOKS = true;
+            s.departAt = level.getGameTime();
+            for (int i = 0; i < 40 && !(s.calling && b.equals(s.port)); i++) {
+                Ships.tickForTests(level);
+                if (s.state == Ships.State.AT_SEA && !s.calling) s.arriveAt = level.getGameTime();
+                if (s.calling && a.equals(s.port)) s.departAt = level.getGameTime();
+            }
+            List<ItemStack> waiting = Ships.parcelsForTests(level, p.getUUID(), b);
+            int n = 0;
+            for (ItemStack st : waiting) if (st.is(Items.AMETHYST_SHARD)) n += st.getCount();
+            Kit.log("hb22 her log " + s.log + "; waiting for him at the other port: " + n);
+            helper.assertTrue(n == 32, "his freight landed and kept for him: " + n);
+            done();
+            helper.succeed();
+        });
+    }
+
+    /** A neck of water too narrow for a brig (or a merchantman) is no way for her; a smack goes through. */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "hb23_neck")
+    public static void hb23_neck(GameTestHelper helper) {
+        com.jrpetty.mcassistant.entity.SeaRoute.Sounder neck = (xx, zz) -> xx < 0 || xx > 200 || zz >= -12 && zz <= 11;
+        com.jrpetty.mcassistant.entity.SeaRoute.Sounder open = (xx, zz) -> true;
+        java.util.Map<ShipClass, Boolean> through = new java.util.LinkedHashMap<>();
+        for (ShipClass k : new ShipClass[]{ ShipClass.SMACK, ShipClass.CUTTER, ShipClass.BRIG, ShipClass.MERCHANTMAN }) {
+            through.put(k, !com.jrpetty.mcassistant.entity.SeaRoute.plot(neck, -100, 0, 300, 0, 62, com.jrpetty.mcassistant.entity.Voyages.room(k)).isEmpty());
+            helper.assertTrue(!com.jrpetty.mcassistant.entity.SeaRoute.plot(open, -100, 0, 300, 0, 62, com.jrpetty.mcassistant.entity.Voyages.room(k)).isEmpty(), "open water takes a " + k.label);
+        }
+        Kit.log("hb23 through a neck 24 wide: " + through);
+        helper.assertTrue(through.get(ShipClass.SMACK) && through.get(ShipClass.CUTTER), "the small craft go through");
+        helper.assertTrue(!through.get(ShipClass.BRIG) && !through.get(ShipClass.MERCHANTMAN), "the big ships do not");
+        helper.succeed();
+    }
+
+    /** A town on narrow water builds only small craft, whatever its treasury; a wide-water town builds big ships; a big ship never goes into a creek. */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "hb24_water")
+    public static void hb24_water(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15720000, x2 = 15720400;
+        fresh(helper, DAY + 2000);
+        UUID a = harbourTown(helper, x, 12, Port.Tier.PORT);
+        UUID b = harbourTown(helper, x2, 12, Port.Tier.QUAY);
+        helper.runAtTickTime(10, () -> {
+            Port.channelForTests(a, 8, 3);                                       // a river mouth: eight across, three deep
+            java.util.Set<ShipClass> wanted = new java.util.LinkedHashSet<>();
+            java.util.Random r = new java.util.Random(4);
+            for (int i = 0; i < 60; i++) {
+                Ledger.addCoins(a, r.nextInt(400));
+                ShipClass k = com.jrpetty.mcassistant.entity.Fleets.wantForTests(level, a);
+                if (k != null) wanted.add(k);
+            }
+            String brig = Shipyard.cannot(level, a, ShipClass.BRIG), port = Port.cannot(level, a, Port.Tier.PORT);
+            Kit.log("hb24 the river town would order " + wanted + "; a brig: " + brig);
+            helper.assertTrue(!wanted.contains(ShipClass.BRIG) && !wanted.contains(ShipClass.MERCHANTMAN) && !wanted.contains(ShipClass.CUTTER), "only small craft: " + wanted);
+            helper.assertTrue(brig.contains("ground"), "a player told why not: " + brig);
+            // The wide-water town builds big.
+            Port.channelForTests(b, 40, 9);
+            Ledger.addCoins(b, 2000);
+            ShipClass wide = com.jrpetty.mcassistant.entity.Fleets.wantForTests(level, b);
+            Port.channelForTests(a, 40, 9);
+            ShipClass deep = com.jrpetty.mcassistant.entity.Fleets.wantForTests(level, a);
+            Kit.log("hb24 the wide-water quay town wants " + wide + "; the deep-water port " + deep);
+            helper.assertTrue(wide == ShipClass.BRIG && deep == ShipClass.MERCHANTMAN, "big ships where the water is wide: " + wide + ", " + deep);
+            // A merchantman bound for a creek turns back.
+            Ships.Ship s = Ships.mooredForTests(level, a, ShipClass.MERCHANTMAN, 0);
+            helper.assertTrue(s != null, "a merchantman");
+            Port.channelForTests(b, 8, 3);
+            com.jrpetty.mcassistant.entity.Voyages.FORCE_BOOKS = true;
+            s.dest = b;
+            s.departAt = level.getGameTime();
+            for (int i = 0; i < 10 && s.state != Ships.State.AT_SEA; i++) Ships.tickForTests(level);
+            if (s.calling) { s.dest = b; s.departAt = level.getGameTime(); Ships.tickForTests(level); }
+            s.arriveAt = level.getGameTime();
+            Ships.tickForTests(level);
+            Kit.log("hb24 the merchantman: " + s.state + " bound for " + (s.dest == null ? "-" : Villages.name(s.dest)) + "; " + s.log);
+            helper.assertTrue(!b.equals(s.port) && !b.equals(s.dest), "she never goes into the creek");
+            done();
+            helper.succeed();
+        });
+    }
+
+    /** A town on a pond (no water a trading ship fits) sends its loads by the road. */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "hb25_pond")
+    public static void hb25_pond(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15724000, x2 = 15724400;
+        fresh(helper, DAY + 2000);
+        UUID a = harbourTown(helper, x, 12, Port.Tier.QUAY);
+        UUID b = harbourTown(helper, x2, 12, Port.Tier.QUAY);
+        helper.runAtTickTime(10, () -> {
+            Ships.Ship s = Ships.mooredForTests(level, a, ShipClass.CUTTER, 0);
+            helper.assertTrue(s != null, "a cutter");
+            Port.channelForTests(a, 6, 2);
+            int y = Kit.surface(level, x - 20, Z).getY();
+            chestAt(level, new BlockPos(x - 16, y, Z - 12), new ItemStack(Items.IRON_INGOT, 32));
+            Shipments.dispatch(level, a, b, "deal/test", List.of(new ItemStack(Items.IRON_INGOT, 32)), 10);
+            String why = com.jrpetty.mcassistant.entity.Voyages.choiceOf(a, b);
+            Kit.log("hb25 " + why);
+            helper.assertTrue(s.cargo.isEmpty() && why.contains("road"), "by the road: " + why);
+            helper.assertTrue(com.jrpetty.mcassistant.entity.Fleets.wantForTests(level, a) == null, "orders no trading ship");
+            done();
+            helper.succeed();
+        });
+    }
+
+    /** Out of one port in sight and into the other in sight: never put on or taken off the water in sight, no step bigger than her pace. */
+    @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "hb26_between")
+    public static void hb26_between(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 15728000, x2 = 15728400;
+        fresh(helper, DAY + 2000);
+        UUID a = harbourTown(helper, x, 12, Port.Tier.QUAY);
+        UUID b = harbourTown(helper, x2, 12, Port.Tier.QUAY);
+        Ships.Ship[] ship = new Ships.Ship[1];
+        ServerPlayer[] eye = new ServerPlayer[2];
+        List<double[]> track = new ArrayList<>();
+        boolean[] phase = new boolean[3];
+        String[] bad = { "" };
+        helper.runAtTickTime(10, () -> {
+            HarbourConfig.movementForTests(true);
+            Ships.Ship s = Ships.mooredForTests(level, a, ShipClass.BRIG, 0);
+            helper.assertTrue(s != null, "a brig");
+            ship[0] = s;
+            int y = Kit.surface(level, x - 20, Z).getY();
+            eye[0] = BlinkGameTests.watcher(helper, level, x - 10, y, Z + 20);
+            s.dest = b;
+            s.departAt = level.getGameTime();
+            s.castStep = 1;
+            s.state = Ships.State.CASTING_OFF;
+            for (int i = 0; i < 40 && s.state == Ships.State.CASTING_OFF; i++) Ships.tickForTests(level);
+            helper.assertTrue(s.state == Ships.State.OUTBOUND, "out in sight: " + s.state);
+        });
+        helper.onEachTick(() -> {
+            Ships.Ship s = ship[0];
+            if (s == null) return;
+            if (level.getGameTime() % 20 == 0) Ships.tickForTests(level);
+            ShipEntity e = s.entity == null ? null : (ShipEntity) level.getEntity(s.entity);
+            if (e != null) {
+                track.add(new double[]{ e.getX(), e.getZ(), phase[1] ? 1 : 0 });
+                if (track.size() == 1 || track.get(track.size() - 2)[2] != track.get(track.size() - 1)[2]) {
+                    if (phase[1] && Blink.seenAt(level, e.getX(), e.getZ(), 0)) bad[0] += " put on the water in sight at " + e.blockPosition().toShortString();
+                }
+            }
+            if (!phase[0] && s.state == Ships.State.OUTBOUND && track.size() > 400) {
+                phase[0] = true;                                                 // the first eye goes home; she stands out of sight and is in the books
+                Blink.unwatchForTests(eye[0]);
+                eye[0].discard();
+                int y2 = Kit.surface(level, x2 - 60, Z).getY();
+                eye[1] = BlinkGameTests.watcher(helper, level, x2 - 60, y2, Z);
+            }
+            if (phase[0] && !phase[1] && s.state == Ships.State.AT_SEA) {
+                phase[1] = true;
+                track.clear();
+                s.arriveAt = level.getGameTime();
+            }
+            if (phase[1] && s.state == Ships.State.MOORED && b.equals(s.port) && !phase[2]) {
+                phase[2] = true;
+                double most = 0;
+                for (int i = 1; i < track.size(); i++) most = Math.max(most, Math.hypot(track.get(i)[0] - track.get(i - 1)[0], track.get(i)[1] - track.get(i - 1)[1]));
+                Kit.log("hb26 in at the other port after " + track.size() + " ticks under sail; largest step " + most + bad[0] + "; " + s.log);
+                helper.assertTrue(bad[0].isEmpty(), bad[0]);
+                helper.assertTrue(track.size() > 100 && most <= ShipClass.BRIG.speed * 1.3 + 0.02, "sailed in at her pace: " + most + " over " + track.size());
+                if (eye[1] != null) Blink.unwatchForTests(eye[1]);
+                done();
+                helper.succeed();
+            }
         });
     }
 }

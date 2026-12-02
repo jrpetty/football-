@@ -1767,6 +1767,7 @@ public class VillageFolkEntity extends AssistantEntity {
             return super.mobInteract(player, hand);
         }
         if (!level().isClientSide && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+            if (Voyages.freightClick(this, sp, sp.getItemInHand(hand))) return net.minecraft.world.InteractionResult.SUCCESS;   // [harbour] freight booked or collected
             if (Tills.keeperClicked(this, sp)) return net.minecraft.world.InteractionResult.SUCCESS;       // [till] on duty at a till: the checkout
             if (StoreFloor.serveAPlayer(this, sp)) return net.minecraft.world.InteractionResult.SUCCESS;   // [econ-store]
             if (Buskers.tipFrom(this, sp, held)) return net.minecraft.world.InteractionResult.SUCCESS;     // [arms] a coin in the busker's hat

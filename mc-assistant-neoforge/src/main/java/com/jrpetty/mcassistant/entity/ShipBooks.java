@@ -87,6 +87,7 @@ public final class ShipBooks {
 
     /** Tests: her earnings booked as a voyage's (Docks.earn). */
     public static void earnForTests(ServerLevel level, Ships.Ship s, int coin) {
+        takings(level, s, "freight", coin);                                    // a voyage's coin into her till, as a landing pays it
         Docks.earn(level, s, coin);
     }
 

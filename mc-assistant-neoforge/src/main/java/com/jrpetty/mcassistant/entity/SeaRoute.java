@@ -34,6 +34,11 @@ public final class SeaRoute {
      * way by sea. {@code deepest}: the highest the bottom may come (the top of the ground under her keel, a world y).
      */
     public static CompletableFuture<List<Vec3>> plot(ServerLevel level, double sx, double sz, double gx, double gz, int deepest, int y) {
+        return plot(level, sx, sz, gx, gz, deepest, y, 6);
+    }
+
+    /** The same for a hull that wants {@code room} blocks of water either side of her course (Voyages.room: her beam, her length). */
+    public static CompletableFuture<List<Vec3>> plot(ServerLevel level, double sx, double sz, double gx, double gz, int deepest, int y, int room) {
         ChunkGenerator gen = level.getChunkSource().getGenerator();
         RandomState rs = level.getChunkSource().randomState();
         Sounder t = SOUNDER_FOR_TESTS;
@@ -58,7 +63,7 @@ public final class SeaRoute {
             int floor = h != null ? h[(x & 15) | (z & 15) << 4] : gen.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, rs);
             return floor <= deepest + 1;
         };
-        return CompletableFuture.supplyAsync(() -> plot(s, sx, sz, gx, gz, y), net.minecraft.Util.backgroundExecutor());
+        return CompletableFuture.supplyAsync(() -> plot(s, sx, sz, gx, gz, y, room), net.minecraft.Util.backgroundExecutor());
     }
 
     /** Tests: the chart's soundings from the test's own sea (null: the world's lie of the land). */
@@ -71,13 +76,21 @@ public final class SeaRoute {
 
     /** The course worked out with a given sounder (the tests use their own). */
     public static List<Vec3> plot(Sounder s, double sx, double sz, double gx, double gz, int y) {
+        return plot(s, sx, sz, gx, gz, y, 6);
+    }
+
+    /**
+     * [harbour] With {@code r} blocks of room either side: deep water at the square's middle and every block out to r each
+     * way (a neck narrower than her beam and her turning want, or a shoal across it, and there is no way through for her).
+     */
+    public static List<Vec3> plot(Sounder s, double sx, double sz, double gx, double gz, int y, int r) {
         Map<Long, Boolean> memo = new HashMap<>();
         Sounder room = (x, z) -> {
-            // Water for her and a beam's room either side: the square's middle and four points round it.
             long k = ((long) x << 32) ^ (z & 0xFFFFFFFFL);
             Boolean b = memo.get(k);
             if (b == null) {
-                b = s.deep(x, z) && s.deep(x + 6, z) && s.deep(x - 6, z) && s.deep(x, z + 6) && s.deep(x, z - 6);
+                b = s.deep(x, z);
+                for (int d = 1; b && d <= r; d++) b = s.deep(x + d, z) && s.deep(x - d, z) && s.deep(x, z + d) && s.deep(x, z - d);
                 memo.put(k, b);
             }
             return b;

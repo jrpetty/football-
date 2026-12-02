@@ -78,6 +78,13 @@ public final class Shipyard {
         Port.Tier t = Port.tier(town);
         if (t.ordinal() < kind.tier) return "it wants " + Port.Tier.values()[kind.tier].label;
         if (Port.slip(level, town, kind) == null) return "the harbour has no slip";
+        // [harbour] Sized to the water: never a hull the harbour's channel will not clear.
+        int[] c = Port.channel(town);
+        if (c != null && !Voyages.channelFits(town, kind)) {
+            ShipClass b = Fleets.biggestFor(town);
+            return "she'd ground in the channel (" + c[0] + " blocks across, " + c[1] + " deep; she wants " + (kind.beam + 2) + " and " + (kind.draught + 1) + ")"
+                + (b == null ? "; the water here takes no ship of the yard's" : ". The yard can build you " + b.article);
+        }
         for (Ships.Ship s : Ships.of(level, town)) if (s.state == Ships.State.YARD) return s.name + " is on the slip";
         if (Ships.all(level).size() >= HarbourConfig.maxShips()) return "the seas are full of ships (the server's limit)";
         return "";
@@ -89,8 +96,9 @@ public final class Shipyard {
         String no = cannot(level, town, kind);
         if (!no.isEmpty()) { why[0] = no; return null; }
         if (buyer == null) {
-            if (Ledger.coins(town) < kind.coins) { why[0] = "the treasury has " + Ledger.coins(town) + " of " + kind.coins + " coin"; return null; }
-            Ledger.takeCoins(town, kind.coins);
+            // The town's own yard: its hands are its own folk; the treasury puts up the fund for the makings it must buy.
+            if (Ledger.coins(town) < kind.coins / 2) { why[0] = "the treasury has " + Ledger.coins(town) + " of " + kind.coins / 2 + " coin"; return null; }
+            Ledger.takeCoins(town, kind.coins / 2);
         } else if (!Civics.takeCoins(buyer, kind.coins)) {
             why[0] = "her price is " + kind.coins + " coin";
             return null;
@@ -180,19 +188,23 @@ public final class Shipyard {
         else if (id.contains("glass")) what = st -> st.is(Items.GLASS) || st.is(Items.GLASS_PANE);
         else if (b.isAir()) return true;
         else what = st -> st.is(ItemTags.PLANKS);
-        if (TownWork.take(level, v, what, 1)) return true;
+        // [harbour] Out of the stores, else bought out of another town's stores with her fund; never made of coin.
         String key = FUND + s.id;
-        int f = (int) Math.max(0, Harbours.parse(Ledger.note(v.id(), key)));
-        if (f > 0) {
-            Ledger.note(v.id(), key, Integer.toString(f - 1));
-            return true;
-        }
-        return false;
+        net.minecraft.world.item.Item shown = id.endsWith("_log") || id.endsWith("_wood") ? Items.SPRUCE_LOG
+            : id.contains("wool") || id.contains("carpet") || id.contains("bed") || id.contains("banner") || id.equals("furled_sail") ? Items.WHITE_WOOL
+            : id.contains("copper") ? Items.COPPER_INGOT : id.equals("anchor") || id.equals("chain") || id.contains("lantern") || id.equals("bell") ? Items.IRON_INGOT
+            : id.contains("glass") ? Items.GLASS : Items.SPRUCE_PLANKS;
+        UUID town = v.id();
+        return Fleets.makings(level, v, what, shown, 1, () -> (int) Math.max(0, Harbours.parse(Ledger.note(town, key))),
+            f -> Ledger.note(town, key, Integer.toString(Math.max(0, f))));
     }
 
     /** Her launch: the ceremony, then down the ways stern first and round to a berth. */
     static void launch(ServerLevel level, Villages.Village v, Ships.Ship s) {
         long day = level.getDayTime() / 24000L;
+        int left = (int) Math.max(0, Harbours.parse(Ledger.note(v.id(), FUND + s.id)));
+        if (left > 0) Ledger.addCoins(v.id(), left);                            // [harbour] her fund's rest back to the treasury
+        Ledger.note(v.id(), FUND + s.id, "0");
         s.launchedDay = day;
         Villages.tell(v.id(), day, s.title() + ", was launched from the slip" + (s.owner == null ? "" : " for " + s.ownerName)
             + ", to cheers and the bell; " + FolkTalk.pick(level.getRandom(), "she floated", "she took the water well", "she sat true on her waterline"));

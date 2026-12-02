@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -135,6 +136,43 @@ public final class HarbourStage {
                 if (s == null) return "no: " + why[0];
                 Ledger.note(id, Shipyard.FUND + s.id, "100000");
                 return "keel laid: " + s.name;
+            }
+            case "load" -> {
+                // [harbour] Her cargo for the sister port: into the town's stores first, then on her manifest for the dockers to carry aboard.
+                Ships.Ship s = brig != null && brig.state == Ships.State.MOORED ? brig : big;
+                if (s == null) return "no ship moored";
+                UUID to = null;
+                for (UUID q : Voyages.partners(level, id)) { to = q; break; }
+                if (to == null) return "no sister port";
+                s.cargo.clear();
+                Item[] goods = { Items.WHEAT, Items.OAK_LOG, Items.WHITE_WOOL, Items.IRON_INGOT, Items.WHEAT, Items.COBBLESTONE };
+                for (Item it : goods) {
+                    ItemStack st = new ItemStack(it, it == Items.IRON_INGOT ? 32 : 64);
+                    Market.intoStores(level, id, st.copy());
+                    Docks.lotForTests(s, st, to, 12);
+                }
+                for (Ships.Lot l : s.cargo) l.from = id;
+                s.dest = to;
+                s.departAt = level.getGameTime() + 10_000_000L;
+                Ships.dirty();
+                return "loading " + s.name + " for " + Villages.name(to) + ": " + s.cargo.size() + " lots";
+            }
+            case "go" -> {
+                Ships.Ship s = brig != null && brig.state == Ships.State.MOORED ? brig : big;
+                if (s == null) return "no ship moored";
+                HarbourConfig.movementForTests(true);
+                s.departAt = level.getGameTime();
+                return "she sails when loaded: " + Docks.doing(level, s);
+            }
+            case "arrive" -> {
+                for (Ships.Ship s : Ships.of(level, id)) {
+                    if (s.state != Ships.State.AT_SEA || s.calling) continue;
+                    HarbourConfig.movementForTests(true);
+                    s.arriveAt = level.getGameTime();
+                    Ships.tick(level, s);
+                    return "sighted: " + s.name + " " + s.state + " for " + (s.dest == null ? "-" : Villages.name(s.dest));
+                }
+                return "nothing at sea";
             }
             case "crane" -> {
                 Ships.Ship s = brig != null && brig.state == Ships.State.MOORED && brig.berth == 0 ? brig : big;

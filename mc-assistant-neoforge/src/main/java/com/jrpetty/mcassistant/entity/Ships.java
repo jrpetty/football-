@@ -85,6 +85,20 @@ public final class Ships {
         @Nullable public UUID to;
         public boolean aboard;
         public int value;
+        /** [harbour] The port she took it on at, and what she paid for it there (her own trade's lots). */
+        @Nullable public UUID from;
+        public int cost;
+        /**
+         * [harbour] Where the lot is in its handling: on her manifest still in the stores (or the warehouse), in a docker's
+         * hands on the way aboard, waiting on the wharf under the crane to go aboard, aboard; and landing: hoisted out onto the
+         * wharf, in a docker's hands on the way up to the warehouse. The goods in hand or on the wharf are the lot's stack
+         * itself (out of the stores or her hold, not yet into the other), so nothing is in two places and nothing is lost.
+         */
+        public static final int PLANNED = 0, CARRIED_ABOARD = 1, ON_WHARF_IN = 2, ABOARD = 3, ON_WHARF_OUT = 4, CARRIED_ASHORE = 5;
+        public int stage = ABOARD;
+        /** Which of the dockers has it (-1 none); how many her manifest asked for; set down in the warehouse for her already. */
+        public int gang = -1, want;
+        public boolean staged;
 
         CompoundTag save(HolderLookup.Provider reg) {
             CompoundTag t = new CompoundTag();
@@ -93,6 +107,12 @@ public final class Ships {
             if (to != null) t.putUUID("to", to);
             t.putBoolean("a", aboard);
             t.putInt("v", value);
+            if (from != null) t.putUUID("fr", from);
+            t.putInt("c", cost);
+            t.putInt("st", stage);
+            t.putInt("g", gang);
+            t.putInt("w", want);
+            t.putBoolean("sg", staged);
             return t;
         }
 
@@ -103,6 +123,12 @@ public final class Ships {
             if (t.hasUUID("to")) l.to = t.getUUID("to");
             l.aboard = t.getBoolean("a");
             l.value = t.getInt("v");
+            if (t.hasUUID("fr")) l.from = t.getUUID("fr");
+            l.cost = t.getInt("c");
+            l.stage = t.contains("st") ? t.getInt("st") : l.aboard ? ABOARD : PLANNED;
+            l.gang = t.contains("g") ? t.getInt("g") : -1;
+            l.want = t.contains("w") ? t.getInt("w") : l.stack.getCount();
+            l.staged = t.getBoolean("sg");
             return l;
         }
     }
@@ -141,6 +167,17 @@ public final class Ships {
         /** The anchor's cable let down (blocks), and the step of casting off (0 nothing yet). */
         public int cable, castStep;
         public long launchedDay = -1;
+        /**
+         * [harbour] In port in the books: she lies at {@code port} (a port nobody is near, its ground asleep), her cargo
+         * worked out of and into her hold as it is kept in the books ({@code stowed}), till she sails again.
+         */
+        public boolean calling;
+        /** The port she last sailed from; what she last landed and took on, in a few words (the Harbour page). */
+        @Nullable public UUID from;
+        public String lastIn = "", lastOut = "";
+        /** A fresh call: what she takes on next starts a new "last took on"; the lots there were to land when she came in. */
+        public transient boolean outCall;
+        public int landTotal;
         /** The places the sea is kept out of her under way (Bilge), given back when she is done with them. */
         public final java.util.Set<Long> bilge = new java.util.LinkedHashSet<>();
 
@@ -225,6 +262,11 @@ public final class Ships {
             t.putBoolean("cruise", cruise);
             t.putInt("cable", cable);
             t.putLong("launched", launchedDay);
+            t.putBoolean("calling", calling);
+            if (from != null) t.putUUID("from", from);
+            t.putString("lastIn", lastIn);
+            t.putString("lastOut", lastOut);
+            t.putInt("landTotal", landTotal);
             if (!bilge.isEmpty()) t.putLongArray("bilge", bilge.stream().mapToLong(Long::longValue).toArray());
             if (!built.isEmpty() || !unbuilt.isEmpty()) t.put("fit", fittingTag());
             return t;
@@ -272,6 +314,11 @@ public final class Ships {
             s.cruise = t.getBoolean("cruise");
             s.cable = t.getInt("cable");
             s.launchedDay = t.contains("launched") ? t.getLong("launched") : -1;
+            s.calling = t.getBoolean("calling");
+            if (t.hasUUID("from")) s.from = t.getUUID("from");
+            s.lastIn = t.getString("lastIn");
+            s.lastOut = t.getString("lastOut");
+            s.landTotal = t.getInt("landTotal");
             for (long b : t.getLongArray("bilge")) s.bilge.add(b);
             if (t.contains("fit")) {
                 CompoundTag f = t.getCompound("fit");
@@ -295,6 +342,8 @@ public final class Ships {
         final Map<UUID, Ship> ships = new LinkedHashMap<>();
         /** Coin owed to players from their ships and their shares, till they draw it. */
         final Map<UUID, Integer> owed = new LinkedHashMap<>();
+        /** [harbour] Players' freight landed and waiting at a harbour office for them: "player|port" -> the goods. */
+        final Map<String, List<ItemStack>> parcels = new LinkedHashMap<>();
 
         @Override
         public CompoundTag save(CompoundTag tag, HolderLookup.Provider reg) {
@@ -304,6 +353,13 @@ public final class Ships {
             CompoundTag o = new CompoundTag();
             owed.forEach((k, v) -> o.putInt(k.toString(), v));
             tag.put("owed", o);
+            CompoundTag pc = new CompoundTag();
+            parcels.forEach((k, v) -> {
+                ListTag items = new ListTag();
+                for (ItemStack st : v) if (!st.isEmpty()) items.add(st.save(reg));
+                pc.put(k, items);
+            });
+            tag.put("parcels", pc);
             return tag;
         }
 
@@ -312,6 +368,12 @@ public final class Ships {
             CompoundTag o = tag.getCompound("owed");
             for (String k : o.getAllKeys()) {
                 try { b.owed.put(UUID.fromString(k), o.getInt(k)); } catch (IllegalArgumentException ignored) { }
+            }
+            CompoundTag pc = tag.getCompound("parcels");
+            for (String k : pc.getAllKeys()) {
+                List<ItemStack> goods = new ArrayList<>();
+                for (Tag x : pc.getList(k, Tag.TAG_COMPOUND)) goods.add(ItemStack.parseOptional(reg, (CompoundTag) x));
+                b.parcels.put(k, goods);
             }
             for (Tag x : tag.getList("ships", Tag.TAG_COMPOUND)) {
                 Ship s = Ship.load((CompoundTag) x, reg);
@@ -465,7 +527,11 @@ public final class Ships {
     static void moored(ServerLevel level, Ship s) {
         if (s.port == null) return;
         Villages.Village v = Villages.get(s.port);
-        if (v == null || !level.isLoaded(s.origin)) return;
+        if (v == null) return;
+        if (Voyages.FORCE_BOOKS || !level.isLoaded(s.origin)) {
+            Voyages.toBooks(level, s);                                           // her port asleep (nobody near): her calls go on in the books
+            return;
+        }
         long now = level.getGameTime();
         // Her anchor let go, link by link, and her gangplank down.
         if (s.cable < cableLength(level, s)) {
@@ -473,6 +539,18 @@ public final class Ships {
             return;
         }
         gangplank(level, s, true);
+        if (level.getGameTime() % 60L < 20L) {
+            BlockPos[] gw = gangwayPlaces(level, s);
+            if (gw != null) {
+                for (ServerPlayer pl : level.players()) {
+                    if (pl.distanceToSqr(Vec3.atCenterOf(gw[0])) < 3.5 * 3.5) {
+                        String m = manifest(s);
+                        pl.displayClientMessage(net.minecraft.network.chat.Component.literal(s.name + ": " + Docks.doing(level, s)
+                            + (m.isEmpty() ? "" : ". Manifest: " + m) + (s.dest == null ? "" : ". Bound for " + Villages.name(s.dest))), true);
+                    }
+                }
+            }
+        }
         if (level.getGameTime() % 100L < 20L) {
             for (ServerPlayer pl : level.players()) {
                 if (pl.distanceToSqr(centre(s.origin)) < 40 * 40 && onBoard(level, s, pl)) {
@@ -622,11 +700,15 @@ public final class Ships {
     // ================================================================== casting off
 
     static void castingOff(ServerLevel level, Ship s) {
-        if (!level.isLoaded(s.origin)) return;
+        if (!level.isLoaded(s.origin)) {
+            Voyages.toBooks(level, s);
+            return;
+        }
         long day = day(level);
         switch (s.castStep) {
             case 1 -> {
                 ShipCrew.allAboard(level, s);
+                level.playSound(null, place(s, s.plan().hatch[0], 0, s.plan().mainDeck + 1), SoundEvents.WOODEN_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 1.0F, 0.8F);   // her hatch battened
                 gangplank(level, s, false);
                 level.playSound(null, s.origin, SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 1.5F, 1.0F);
                 s.castStep = 2;
@@ -635,7 +717,11 @@ public final class Ships {
                 if (weigh(level, s)) s.castStep = 3;
             }
             case 3 -> {
-                if (!HarbourConfig.movement() || !Blink.seenAt(level, s.origin.getX(), s.origin.getZ(), 64)) {
+                boolean seen = Blink.seenAt(level, s.origin.getX(), s.origin.getZ(), 64);
+                if (seen && (!HarbourConfig.movement() || underSail(level) >= HarbourConfig.maxUnderSail())) {
+                    return;                                                      // [harbour] in sight and she may not sail out: she waits (never vanishes from her berth)
+                }
+                if (!seen) {
                     // Nobody to see her go (or the ships do not move): she is taken up and is at sea.
                     takeUp(level, s, false);
                     Voyages.sailed(level, s);
@@ -750,8 +836,14 @@ public final class Ships {
                 return;
             }
             Voyages.endPassage(e);
-            boolean away = e.idle() || !Blink.seenAt(level, e.getX(), e.getZ(), 32);
-            if (!away) return;
+            Voyages.keepLoaded(level, e);
+            if (e.groundedFor() > 200) Voyages.turnBack(level, s, e);              // [harbour] she cannot get through: back, the way marked unfit                                        // the ground under her kept while she is seen
+            boolean away = !Blink.seenAt(level, e.getX(), e.getZ(), 32);
+            if (!away) {
+                // [harbour] Still in sight with her orders done: she stands on out to sea (she is never taken off in sight).
+                if (e.idle()) Voyages.standOn(level, s, e);
+                return;
+            }
             {
                 ShipCrew.discard(level, s);
                 e.ejectPassengers();
@@ -760,8 +852,13 @@ public final class Ships {
                 s.state = State.AT_SEA;
                 dirty();
             }
-        } else if (e.idle()) {
-            Voyages.makeFast(level, s, e);
+        } else {
+            Voyages.keepLoaded(level, e);
+            if (e.groundedFor() > 200 && e.helmsman() == null) {
+                Voyages.turnBack(level, s, e);
+                return;
+            }
+            if (e.idle()) Voyages.makeFast(level, s, e);
         }
     }
 
@@ -905,23 +1002,25 @@ public final class Ships {
         out.add("H|Ships in port");
         boolean any = false;
         for (Ship s : here) {
-            if (s.state == State.AT_SEA || s.state == State.OUTBOUND || s.state == State.INBOUND) continue;
+            if (s.state == State.AT_SEA && !s.calling || s.state == State.OUTBOUND || s.state == State.INBOUND) continue;
             any = true;
             out.add("L|" + s.name + " (" + s.kind.label + (s.home.equals(id) ? "" : ", of " + Villages.name(s.home)) + "): "
                 + doing(level, s) + "; condition " + s.condition + "%.");
-            String m = manifest(s);
-            if (!m.isEmpty()) out.add("M|  Cargo: " + m + ".");
+            for (String ml : manifestLines(s)) out.add("M|  " + ml);
         }
         if (!any) out.add("M|None just now.");
         out.add("H|Under way and due");
         any = false;
         for (Ship s : all(level)) {
             if (!(s.state == State.AT_SEA || s.state == State.OUTBOUND || s.state == State.INBOUND)) continue;
+            if (s.calling && id.equals(s.port)) continue;                        // in port here (in the books): listed above
             if (!id.equals(s.home) && !id.equals(s.dest) && !id.equals(s.port)) continue;
             any = true;
             String eta = s.state == State.AT_SEA ? (s.arriveAt > now ? "due in " + Voyages.words(s.arriveAt - now) : "due any time")
                 : s.state == State.OUTBOUND ? "standing out to sea" : "coming in now";
-            out.add("L|" + s.name + " (" + s.kind.label + "), " + (s.dest == null ? "at sea" : "bound for " + Villages.name(s.dest)) + ": " + eta + ".");
+            if (s.calling) eta = doing(level, s);
+            out.add("L|" + s.name + " (" + s.kind.label + "), " + (s.dest == null ? "at sea" : (s.from != null && !s.calling ? "from " + Villages.name(s.from) + ", " : "")
+                + "bound for " + Villages.name(s.dest)) + ": " + eta + ".");
             String m = manifest(s);
             if (!m.isEmpty()) out.add("M|  Cargo: " + m + ".");
         }
@@ -931,6 +1030,10 @@ public final class Ships {
         for (Ship s : mine) {
             out.add("L|" + s.name + ": " + s.kind.label + (s.owner != null ? ", " + s.ownerName + "'s own" : "") + "; " + s.voyages + " voyages, earned "
                 + s.earned + " coin" + (s.insured ? "; insured" : "") + (s.shares.isEmpty() ? "" : "; " + s.shares.size() + " shareholders") + ".");
+            String route = Voyages.route(level, s);
+            if (!route.isEmpty()) out.add("M|  Her route: " + route + ".");
+            if (!s.lastOut.isEmpty()) out.add("M|  Last took on: " + s.lastOut + ".");
+            if (!s.lastIn.isEmpty()) out.add("M|  Last landed: " + s.lastIn + ".");
             if (!s.log.isEmpty()) out.add("M|  " + s.log.get(0));
         }
         out.addAll(Voyages.routeLines(level, v));
@@ -945,10 +1048,57 @@ public final class Ships {
                 + (s.departAt > level.getGameTime() ? " in " + Voyages.words(s.departAt - level.getGameTime()) : " when loaded"));
             case CASTING_OFF -> "casting off";
             case OUTBOUND -> "standing out to sea";
-            case AT_SEA -> "at sea";
+            case AT_SEA -> s.calling && s.port != null ? "in port at " + Villages.name(s.port) + (s.dest == null ? "" : ", sails for " + Villages.name(s.dest)
+                + (s.departAt > level.getGameTime() ? " in " + Voyages.words(s.departAt - level.getGameTime()) : " soon")) : "at sea";
             case INBOUND -> "coming in";
             case WRECKED -> "lost at sea";
         };
+    }
+
+    /** [harbour] Her manifest, a lot a line: what, from where, for where, its worth, and where it is in its handling. */
+    public static List<String> manifestLines(Ship s) {
+        List<String> out = new ArrayList<>();
+        for (Lot l : s.cargo) {
+            if (l.stack.isEmpty()) continue;
+            String stage = switch (l.stage) {
+                case Lot.PLANNED -> "in the stores";
+                case Lot.CARRIED_ABOARD -> "being carried aboard";
+                case Lot.ON_WHARF_IN -> "on the wharf for the crane";
+                case Lot.ON_WHARF_OUT -> "landed on the wharf";
+                case Lot.CARRIED_ASHORE -> "being carried to the warehouse";
+                default -> "stowed";
+            };
+            String whose = l.shipment.equals("own") ? "her own trade" : l.shipment.equals("catch") ? "her catch"
+                : l.shipment.startsWith(Voyages.FREIGHT) ? "a passenger's freight" : "a deal's load";
+            out.add("Manifest: " + l.stack.getCount() + (l.want > l.stack.getCount() && l.stage == Lot.PLANNED ? "" : l.want > l.stack.getCount() ? " of " + l.want : "")
+                + " " + l.stack.getHoverName().getString().toLowerCase(java.util.Locale.ROOT)
+                + (l.from != null ? " from " + Villages.name(l.from) : "") + (l.to != null ? " for " + Villages.name(l.to) : "")
+                + (l.value > 0 ? ", worth " + l.value + " coin" : "") + " (" + whose + "; " + stage + ")");
+        }
+        return out;
+    }
+
+    /** [harbour] A player's freight landed at this port: kept at the harbour office for him. */
+    static void parcel(ServerLevel level, UUID player, UUID port, ItemStack goods) {
+        Book b = book(level);
+        if (b == null || goods.isEmpty()) return;
+        b.parcels.computeIfAbsent(player + "|" + port, k -> new ArrayList<>()).add(goods.copy());
+        b.setDirty();
+    }
+
+    /** His freight waiting at this port, taken (into his hands). */
+    static List<ItemStack> collect(ServerLevel level, UUID player, UUID port) {
+        Book b = book(level);
+        if (b == null) return List.of();
+        List<ItemStack> got = b.parcels.remove(player + "|" + port);
+        b.setDirty();
+        return got == null ? List.of() : got;
+    }
+
+    /** Tests: his freight waiting at a port. */
+    public static List<ItemStack> parcelsForTests(ServerLevel level, UUID player, UUID port) {
+        Book b = book(level);
+        return b == null ? List.of() : b.parcels.getOrDefault(player + "|" + port, List.of());
     }
 
     /** Her cargo in a few words. */
@@ -957,7 +1107,8 @@ public final class Ships {
         for (Lot l : s.cargo) {
             if (l.stack.isEmpty()) continue;
             String w = l.stack.getHoverName().getString().toLowerCase(java.util.Locale.ROOT);
-            n.merge(w + (l.to == null ? "" : " for " + Villages.name(l.to)), l.stack.getCount(), Integer::sum);
+            String where = l.stage == Lot.PLANNED ? " (ashore)" : l.stage == Lot.ABOARD ? "" : " (in hand)";
+            n.merge(w + (l.to == null ? "" : " for " + Villages.name(l.to)) + where, l.stack.getCount(), Integer::sum);
         }
         StringBuilder sb = new StringBuilder();
         for (Map.Entry<String, Integer> e : n.entrySet()) {

@@ -95,6 +95,9 @@ public final class TradeWorld {
         long day = level.getDayTime() / 24000L;
         boolean master = Harbours.isMaster(f);
         StringBuilder sb = new StringBuilder();
+        String saw = Voyages.sawLine(f.getUUID(), day);                      // [harbour] only what it saw with its own eyes
+        if (saw != null) sb.append(saw).append(' ');
+        else if (master && Voyages.boardLine(id, day) != null) sb.append("By my books: ").append(Voyages.boardLine(id, day)).append(' ');
         if (ship != null) {
             ForeignShips.Land land = ship.land();
             sb.append(ship.name).append(" of ").append(land == null ? "over the sea" : land.name()).append(ship.docked()
@@ -156,6 +159,8 @@ public final class TradeWorld {
         List<String> parts = new ArrayList<>();
         ShipCalls.Ship ship = Harbours.ready(id) ? ShipCalls.ship(id) : null;
         long day = level.getDayTime() / 24000L;
+        String in = Voyages.boardLine(id, day);                                 // [harbour] the harbourmaster's notice: the last ship in
+        if (in != null) parts.add(in.substring(0, in.length() - 1));
         if (ship != null && ship.docked()) {
             ForeignShips.Land l = ship.land();
             parts.add(ship.name + " of " + (l == null ? "over the sea" : l.name()) + " is in harbour: trade with its captain on the quay");

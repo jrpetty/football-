@@ -64,6 +64,11 @@ public final class Voyages {
 
     /** The ports a town's ships trade with, nearest first. */
     static List<UUID> partners(ServerLevel level, UUID home) {
+        return partners(level, home, null);
+    }
+
+    /** The same, only those a ship of this kind has a way by sea to that she fits (as far as it is known yet). */
+    static List<UUID> partners(ServerLevel level, UUID home, @Nullable ShipClass kind) {
         Villages.Village h = Villages.get(home);
         List<UUID> out = new ArrayList<>();
         if (h == null) return out;
@@ -72,6 +77,7 @@ public final class Voyages {
             Villages.Village v = Villages.get(p);
             if (v == null || v.centre().distSqr(h.centre()) > (double) REACH * REACH) continue;
             if (Wars.atWar(home, p)) continue;
+            if (kind != null && Boolean.FALSE.equals(fitKnown(kind, home, p))) continue;   // [harbour] no channel that clears her
             out.add(p);
         }
         out.sort((a, b) -> Double.compare(Villages.get(a).centre().distSqr(h.centre()), Villages.get(b).centre().distSqr(h.centre())));
@@ -92,15 +98,23 @@ public final class Voyages {
             return;
         }
         UUID dest;
-        if (s.port.equals(s.home)) {
-            List<UUID> ps = partners(level, s.home);
+        UUID pending = pendingFor(s);
+        if (pending != null) {
+            dest = pending;                                                      // a deal's load aboard (or waiting) for a port: there first
+        } else if (s.port.equals(s.home)) {
+            List<UUID> ps = partners(level, s.home, s.kind);
             if (ps.isEmpty()) return;
             dest = ps.get(s.voyages / 2 % ps.size());
         } else {
             dest = s.home;
         }
+        if (!fits(level, s.kind, s.port, dest)) {
+            String idle = "no way by sea to " + Villages.name(dest) + " that she fits; she lies idle";
+            if (Boolean.FALSE.equals(fitKnown(s.kind, s.port, dest)) && (s.log.isEmpty() || !s.log.get(0).endsWith(idle))) Ships.log(s, Ships.day(level), idle);
+            return;                                                              // her course not sounded yet (or none fits her): she waits
+        }
         s.dest = dest;
-        s.departAt = now + TURNAROUND;
+        s.departAt = now + (pending != null ? loadTicks(s) : TURNAROUND);
         ownTrade(level, s, s.port, dest);
         Ships.dirty();
     }
@@ -119,38 +133,198 @@ public final class Voyages {
             int have = Market.stock(level, from, st -> st.is(it));
             if (have < 128) continue;
             int n = Math.min(64, have / 4);
-            if (!TownWork.take(level, v, st -> st.is(it), n)) continue;
+            // [harbour] Her trade: bought here at this port's price, sold there at that one's; only what fetches more there.
+            int cost = Math.max(1, Market.bidLot(level, from, new ItemStack(it), n)), value = Math.max(1, Market.bidLot(level, to, new ItemStack(it), n));
+            if (value <= cost) continue;
+            if (!purseIs(s, from) && purseCoins(level, s) < cost) continue;
+            // A lot on her manifest: it stays in the stores till a docker takes it down to her (Docks), and is paid for then.
             Ships.Lot l = new Ships.Lot();
             l.shipment = "own";
             l.stack = new ItemStack(it, n);
+            l.want = n;
             l.to = to;
-            l.value = Math.max(1, Market.bidLot(level, to, new ItemStack(it), n));
+            l.from = from;
+            l.cost = cost;
+            l.value = value;
+            l.stage = Ships.Lot.PLANNED;
             s.cargo.add(l);
             took++;
         }
     }
 
-    /** [Shipments.Carrier] A deal's load: carried by sea if both towns are ports and a ship of the sender's is in (or due). */
+    /**
+     * [Shipments.Carrier] A deal's load by sea, when that is the better way: both towns ports of a stone quay or better, a ship
+     * of the sender's with room in her hold and no load aboard for another port, a way by sea between them that she fits, and
+     * her time (her wait in port or her passage home first, her loading, the passage) no longer than a laden cart's on the road.
+     * Otherwise false: the wagon (or the road) takes it. The goods (already out of the sender's stores) are set down in its
+     * warehouse on the quay, if it has room, for the dockers to carry aboard.
+     */
     static boolean carry(ServerLevel level, Shipments.Shipment sh) {
-        if (Port.tier(sh.from()).ordinal() < Port.Tier.QUAY.ordinal() || Port.tier(sh.to()).ordinal() < Port.Tier.QUAY.ordinal()) return false;
+        if (Port.tier(sh.from()).ordinal() < Port.Tier.QUAY.ordinal() || Port.tier(sh.to()).ordinal() < Port.Tier.QUAY.ordinal()) {
+            choice(sh.from(), sh.to(), "by the road: " + (Port.tier(sh.from()).ordinal() < Port.Tier.QUAY.ordinal() ? Villages.name(sh.from()) : Villages.name(sh.to())) + " has no quay");
+            return false;
+        }
+        int stacks = 0;
+        for (ItemStack m : sh.manifest()) stacks += (m.getCount() + m.getMaxStackSize() - 1) / Math.max(1, m.getMaxStackSize());
         Ships.Ship best = null;
+        long bestTicks = Long.MAX_VALUE;
+        String why = "no ship of " + Villages.name(sh.from()) + "'s to take it";
         for (Ships.Ship s : Ships.of(level, sh.from())) {
-            if (s.kind == ShipClass.SMACK || s.state == Ships.State.WRECKED || s.state == Ships.State.YARD) continue;
-            if (sh.from().equals(s.port) && (s.state == Ships.State.MOORED)) { best = s; break; }
-            if (best == null) best = s;
+            if (s.kind == ShipClass.SMACK || s.state == Ships.State.WRECKED || s.state == Ships.State.YARD || s.cruise) continue;
+            if (!fits(level, s.kind, sh.from(), sh.to())) { why = "no way by sea that " + s.name + " fits"; continue; }
+            if (lotsOf(s) + stacks > s.kind.holds * 27) { why = s.name + "'s hold is full"; continue; }
+            if (boundElsewhere(s, sh.to())) { why = s.name + " has a load aboard for another port"; continue; }
+            long t = seaTicks(level, s, sh.from(), sh.to(), stacks);
+            if (t < bestTicks) { best = s; bestTicks = t; }
         }
-        if (best == null) return false;
+        long road = roadTicks(sh.from(), sh.to());
+        if (best == null || bestTicks > road) {
+            choice(sh.from(), sh.to(), "by the road (" + words(road) + ")" + (best == null ? ": " + why : " rather than by sea (" + words(bestTicks) + ")"));
+            return false;
+        }
+        long now = level.getGameTime();
+        boolean here = sh.from().equals(best.port) && (best.state == Ships.State.MOORED || best.calling);
         for (ItemStack it : sh.manifest()) {
-            Ships.Lot l = new Ships.Lot();
-            l.shipment = sh.id().toString();
-            l.stack = it.copy();
-            l.to = sh.to();
-            best.cargo.add(l);
+            ItemStack rest = it.copy();
+            while (!rest.isEmpty()) {
+                Ships.Lot l = new Ships.Lot();
+                l.shipment = sh.id().toString();
+                l.stack = rest.split(rest.getMaxStackSize());
+                l.want = l.stack.getCount();
+                l.to = sh.to();
+                l.from = sh.from();
+                l.stage = Ships.Lot.PLANNED;
+                best.cargo.add(l);
+            }
         }
-        if (sh.from().equals(best.port) && best.state == Ships.State.MOORED) best.dest = sh.to();
+        if (here) {
+            // Her own trade planned for elsewhere goes with her to this port instead; the deal's load hastens her.
+            for (Ships.Lot l : best.cargo) if ("own".equals(l.shipment) && l.stage == Ships.Lot.PLANNED) l.to = sh.to();
+            best.dest = sh.to();
+            best.departAt = Math.min(Math.max(best.departAt, now), now + loadTicks(best));
+        }
+        choice(sh.from(), sh.to(), "by sea in " + best.name + " (" + words(bestTicks) + ", the road " + words(road) + ")");
         Ships.log(best, level.getDayTime() / 24000L, "took on a deal's load of " + Shipments.words(sh) + " for " + Villages.name(sh.to()));
-        LOG.info("[MCA-HARBOUR] {} carries shipment {} ({}) for {}", best.name, sh.id(), Shipments.words(sh), Villages.name(sh.to()));
+        LOG.info("[MCA-HARBOUR] {} carries shipment {} ({}) for {}: sea {} ticks, road {}", best.name, sh.id(), Shipments.words(sh), Villages.name(sh.to()), bestTicks, road);
+        Ships.dirty();
         return true;
+    }
+
+    /** The last choice of carrier between two towns, in words (the Harbour page, the tests). */
+    private static final Map<String, String> CHOICE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static void choice(UUID from, UUID to, String why) {
+        CHOICE.put(from + ">" + to, why);
+    }
+
+    public static String choiceOf(UUID from, UUID to) {
+        return CHOICE.getOrDefault(from + ">" + to, "");
+    }
+
+    /** The first port a deal's load aboard her (or waiting for her) is bound for, if any. */
+    @Nullable
+    static UUID pendingFor(Ships.Ship s) {
+        for (Ships.Lot l : s.cargo) {
+            if (l.to == null || l.to.equals(s.port) || "own".equals(l.shipment) || "catch".equals(l.shipment)) continue;
+            return l.to;
+        }
+        return null;
+    }
+
+    /** Has she cargo (aboard, or a deal's waiting) for a port other than this one? */
+    static boolean boundElsewhere(Ships.Ship s, UUID to) {
+        for (Ships.Lot l : s.cargo) {
+            if (l.to == null || l.to.equals(to) || l.to.equals(s.port)) continue;
+            if (l.aboard || !"own".equals(l.shipment)) return true;
+        }
+        return false;
+    }
+
+    /** The stacks on her manifest. */
+    static int lotsOf(Ships.Ship s) {
+        return s.cargo.size();
+    }
+
+    /** Her loading's time: a lot every eight seconds, and a while to make ready. */
+    static long loadTicks(Ships.Ship s) {
+        int n = 0;
+        for (Ships.Lot l : s.cargo) if (!l.aboard) n++;
+        return 600L + n * 160L;
+    }
+
+    /** A passage's ticks between two ports at her kind's pace (the sea's way round half again the straight line). */
+    static long passageTicks(ShipClass k, @Nullable UUID a, @Nullable UUID b) {
+        Villages.Village va = a == null ? null : Villages.get(a), vb = b == null ? null : Villages.get(b);
+        double blocks = va != null && vb != null && !va.id().equals(vb.id()) ? Math.sqrt(va.centre().distSqr(vb.centre())) * 1.5 : 400;
+        return Math.max(1200L, (long) (blocks / Math.max(0.05, k.speed)));
+    }
+
+    /** How long a load would take by her from {@code from} to {@code to}: her wait (or her way back first), her loading, the passage. */
+    static long seaTicks(ServerLevel level, Ships.Ship s, UUID from, UUID to, int stacks) {
+        long now = level.getGameTime();
+        long load = 600L + stacks * 160L, wait;
+        boolean atFrom = from.equals(s.port) && (s.state == Ships.State.MOORED || s.calling);
+        if (atFrom) wait = s.dest == null ? load : Math.max(load, Math.min(s.departAt - now, load));
+        else if (s.state == Ships.State.AT_SEA && from.equals(s.dest)) wait = Math.max(0, s.arriveAt - now) + load;
+        else if (s.state == Ships.State.CASTING_OFF || s.state == Ships.State.OUTBOUND || s.state == Ships.State.AT_SEA || s.state == Ships.State.INBOUND)
+            wait = Math.max(0, s.arriveAt - now) + TURNAROUND + passageTicks(s.kind, s.dest, from) + load;
+        else wait = TURNAROUND + passageTicks(s.kind, s.port, from) + load;
+        return wait + passageTicks(s.kind, from, to);
+    }
+
+    /** A laden cart's time on the road between two towns (the roads wind: a third again the straight line). */
+    static long roadTicks(UUID from, UUID to) {
+        Villages.Village a = Villages.get(from), b = Villages.get(to);
+        if (a == null || b == null) return Long.MAX_VALUE;
+        double blocks = Math.sqrt(a.centre().distSqr(b.centre())) * 1.3;
+        return Math.max(1200L, (long) (blocks / Shipments.ROAD_BLOCKS_A_DAY * 24000L));
+    }
+
+    // ------------------------------------------------------------------ [harbour] her purse
+
+    /** Is her purse this town's own treasury (a town's ship, at home's account)? Then coin between them moves nowhere. */
+    static boolean purseIs(Ships.Ship s, @Nullable UUID town) {
+        return s.owner == null && town != null && town.equals(s.home);
+    }
+
+    /** What her purse holds: her town's treasury, or her owner's till (and what he could find for it). */
+    static int purseCoins(ServerLevel level, Ships.Ship s) {
+        if (s.owner == null) return s.home == null ? 0 : Ledger.coins(s.home);
+        Business b = ShipBooks.book(level, s);
+        return b == null ? 0 : (int) Math.max(0, b.till / 100);
+    }
+
+    /** Coin from a town into her purse (her home's treasury, or her owner's books): what came. */
+    static int intoPurse(ServerLevel level, Ships.Ship s, @Nullable UUID payer, int coin, String line) {
+        if (coin <= 0 || payer == null) return 0;
+        if (purseIs(s, payer)) return coin;                                   // her town's own treasury: nothing moves
+        int paid = Ledger.takeCoins(payer, coin);
+        if (paid <= 0) return 0;
+        Economy.spent(payer, paid);
+        if (s.owner == null) {
+            Ledger.addCoins(s.home, paid);
+            Economy.sold(s.home, paid);
+        } else if (!ShipBooks.takings(level, s, line, paid)) {
+            ShipShares.owe(s.owner, paid);
+        }
+        return paid;
+    }
+
+    /** Coin out of her purse to a town (or to nobody's treasury, for a shareholder's part: null): what was paid. */
+    static int outOfPurse(ServerLevel level, Ships.Ship s, @Nullable UUID payee, int coin, String line) {
+        if (coin <= 0) return 0;
+        if (purseIs(s, payee)) return coin;
+        int paid = s.owner == null ? (s.home == null ? 0 : Ledger.takeCoins(s.home, coin)) : ShipBooks.cost(level, s, line, coin);
+        if (paid > 0 && payee != null) {
+            Ledger.addCoins(payee, paid);
+            Economy.sold(payee, paid);
+        }
+        return paid;
+    }
+
+    /** A town gives back what she paid it for goods she had no room for. */
+    static void refund(ServerLevel level, Ships.Ship s, UUID town, int coin) {
+        intoPurse(level, s, town, coin, "refund");
     }
 
     /** May she sail now: no storm, no war on the way? */
@@ -162,10 +336,9 @@ public final class Voyages {
     /** She has sailed: her passage's length, a calm or not, her luck. */
     static void sailed(ServerLevel level, Ships.Ship s) {
         long now = level.getGameTime();
-        double blocks = 400;
-        Villages.Village a = s.port == null ? null : Villages.get(s.port), b = s.dest == null ? null : Villages.get(s.dest);
-        if (a != null && b != null && !a.id().equals(b.id())) blocks = Math.sqrt(a.centre().distSqr(b.centre())) * 1.5;
-        long ticks = Math.max(1200L, (long) (blocks / Math.max(0.05, s.kind.speed)));
+        s.from = s.port;
+        s.calling = false;
+        long ticks = passageTicks(s.kind, s.port, s.dest);
         if (s.kind == ShipClass.SMACK) ticks = 9000L;
         boolean calm = level.getRandom().nextInt(5) == 0;
         if (calm) ticks = ticks * 3 / 2;
@@ -258,6 +431,10 @@ public final class Voyages {
     /** The books' round for a ship at sea: lost, held off, or come in. */
     static void atSea(ServerLevel level, Ships.Ship s) {
         long now = level.getGameTime();
+        if (s.calling) {
+            callTick(level, s);
+            return;
+        }
         if (now < s.arriveAt || s.dest == null) return;
         long day = level.getDayTime() / 24000L;
         // Lost at sea (rarely)?
@@ -270,6 +447,14 @@ public final class Voyages {
         if (level.isThundering() && Blink.seenAt(level, v.centre().getX(), v.centre().getZ(), 64)) {
             s.arriveAt = now + 1200L;                                            // held off in the storm
             Ships.log(s, day, "held off " + Villages.name(s.dest) + " in a storm");
+            return;
+        }
+        if (!s.dest.equals(s.home) && !channelFits(s.dest, s.kind)) {
+            // [harbour] Her port of call's channel would not clear her: she turns back for home, and the way is marked unfit.
+            markUnfit(s.kind, s.from != null ? s.from : s.home, s.dest);
+            Ships.log(s, day, "turned back: the channel into " + Villages.name(s.dest) + " would not clear her");
+            s.dest = s.home;
+            s.arriveAt = now + passageTicks(s.kind, s.from, s.home);
             return;
         }
         int berth = freeBerth(level, s.dest, s);
@@ -305,9 +490,16 @@ public final class Voyages {
         if (b == null) return;
         BlockPos o = Port.originFor(sh, l, b, s.kind);
         ShipDesign.Plan plan = s.plan();
-        if (!ShipPlace.loaded(level, plan, o, b.bow())) return;                 // the port's ground not loaded: she waits off it
+        if (FORCE_BOOKS || !ShipPlace.loaded(level, plan, o, b.bow())) {
+            callInBooks(level, s, port, berth);                                  // [harbour] the port asleep: her call made in the books
+            return;
+        }
         boolean seen = Blink.seenAt(level, o.getX(), o.getZ(), 64);
-        if (!HarbourConfig.movement() || !seen || Ships.underSail(level) >= HarbourConfig.maxUnderSail()) {
+        if (seen && (!HarbourConfig.movement() || Ships.underSail(level) >= HarbourConfig.maxUnderSail())) {
+            s.arriveAt = level.getGameTime() + 600L;                             // in sight and she may not sail in: she waits off (never appears at her berth)
+            return;
+        }
+        if (!seen) {
             if (!Ships.moor(level, s, port, berth, false)) {
                 s.arriveAt = level.getGameTime() + 600L;
                 return;
@@ -316,10 +508,14 @@ public final class Voyages {
             arrived(level, s);
             return;
         }
-        // Sighted far out down the berth's line, her bow to the shore.
+        // Sighted far out down the berth's line, her bow to the shore: out where nobody can see her yet.
         Direction out = b.bow().getOpposite();
-        BlockPos off = o.relative(out, OFFING + 20);
-        if (!level.hasChunk(off.getX() >> 4, off.getZ() >> 4)) level.getChunk(off.getX() >> 4, off.getZ() >> 4);
+        int far = sightingFar(level, o, out, sh.surface);
+        if (far < 0) {
+            s.arriveAt = level.getGameTime() + 600L;                             // no open water out of sight down her line: she waits off
+            return;
+        }
+        BlockPos off = o.relative(out, far);
         ShipEntity e = com.jrpetty.mcassistant.item.HarbourItems.SHIP.get().create(level);
         if (e == null) return;
         e.setUp(s.id, s.kind, s.colour, s.name, b.bow());
@@ -333,7 +529,7 @@ public final class Voyages {
         s.bow = b.bow();
         s.surface = sh.surface;
         s.state = Ships.State.INBOUND;
-        orderIn(e, OFFING + 20, s.kind);
+        orderIn(e, far, s.kind);
         ShipCrew.spawnAboard(level, s, e);
         Ships.dirty();
         LOG.info("[MCA-HARBOUR] {} sighted off {}, coming in to berth {}", s.name, Villages.name(port), berth);
@@ -344,6 +540,8 @@ public final class Voyages {
         if (s.port != null && Ships.moor(level, s, s.port, s.berth, false)) {
             ShipCrew.spawnAboard(level, s, null);
             arrived(level, s);
+        } else if (s.port != null && !level.isLoaded(s.origin)) {
+            callInBooks(level, s, s.port, s.berth);
         } else {
             s.state = Ships.State.AT_SEA;
             s.arriveAt = level.getGameTime() + 200L;
@@ -443,9 +641,18 @@ public final class Voyages {
                 : Ledger.takeCoins(s.home, dues + customs);
             Ledger.addCoins(port, paid);
         }
+        s.lastIn = "";
+        s.outCall = true;
+        s.landTotal = 0;
+        for (Ships.Lot l : s.cargo) if (l.aboard && port.equals(l.to)) s.landTotal++;
         if (s.kind != ShipClass.SMACK) {
-            Villages.tell(port, day, s.title() + (port.equals(s.home) ? ", the town's own," : " of " + Villages.name(s.home) + ",") + " came into harbour"
-                + (paid > 0 ? " and paid " + paid + " coin in dues and customs" : ""));
+            String goods = goodsFor(s, port);
+            String line = "the " + s.name + (port.equals(s.home) ? ", the town's own," : " of " + Villages.name(s.home) + ",") + " is in"
+                + (s.from != null && !s.from.equals(port) ? " from " + Villages.name(s.from) : "") + (goods.isEmpty() ? " in ballast" : " with " + goods)
+                + (paid > 0 ? "; she paid " + paid + " coin in dues and customs" : "");
+            Villages.tell(port, day, line);
+            ARRIVALS.put(port, new Seen(day, Character.toUpperCase(line.charAt(0)) + line.substring(1) + "."));
+            witnesses(level, s, port, day, goods);
         }
         Ships.log(s, day, "made fast at " + Villages.name(port) + (paid > 0 ? ", paid " + paid + " coin" : ""));
         LOG.info("[MCA-HARBOUR] {} made fast at {} berth {} (dues {}, customs {})", s.name, Villages.name(port), s.berth, dues, customs);
@@ -834,6 +1041,373 @@ public final class Voyages {
     }
 
     /** Small helper: goods put into her books' hold while she is at sea. */
+
+    // ------------------------------------------------------------------ [harbour] a player's freight
+
+    public static final String FREIGHT = "freight/";
+
+    /** The ship this folk is one of the company of, if any. */
+    @Nullable
+    static Ships.Ship shipOfCrew(ServerLevel level, VillageFolkEntity f) {
+        for (Ships.Ship s : Ships.all(level)) if (s.crew.contains(f.getUUID())) return s;
+        return null;
+    }
+
+    /** Freight for a lot from her port to her port of call: two coin, and a coin for every five hundred blocks. */
+    static int freightPrice(@Nullable UUID a, @Nullable UUID b) {
+        Villages.Village va = a == null ? null : Villages.get(a), vb = b == null ? null : Villages.get(b);
+        double d = va == null || vb == null ? 0 : Math.sqrt(va.centre().distSqr(vb.centre()));
+        return 2 + (int) (d / 500);
+    }
+
+    /**
+     * [VillageFolkEntity.mobInteract] A player and a ship's company or the harbourmaster. With goods in hand, to one of a
+     * ship's company at her berth with a port of call: booked as freight (he pays the freight; the lot goes on her manifest
+     * and is carried aboard by the dockers as any lot is). Empty-handed, at a port where his freight has been landed: it is
+     * handed to him. True if it was this.
+     */
+    public static boolean freightClick(VillageFolkEntity f, ServerPlayer p, ItemStack held) {
+        ServerLevel level = p.serverLevel();
+        Ships.Ship s = shipOfCrew(level, f);
+        UUID town = s != null ? s.port : Harbours.isMaster(f) ? f.ownerId() : null;
+        if (town == null) return false;
+        if (held.isEmpty() || Market.isCoin(held)) {
+            List<ItemStack> got = Ships.collect(level, p.getUUID(), town);
+            if (got.isEmpty()) return false;
+            for (ItemStack st : got) if (!p.getInventory().add(st)) p.drop(st, false);
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal("Your freight, landed at " + Villages.name(town) + ": " + got.size() + " lots."), false);
+            FolkTalk.speak(f, "Here's what came in for you.");
+            return true;
+        }
+        if (s == null || held.getMaxStackSize() <= 1) return false;                // goods to ship (not the tool in his hand)
+        if (s.state != Ships.State.MOORED || s.dest == null) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal(s.name + " is not taking freight now" + (s.dest == null ? ": she has no port of call yet" : "")), true);
+            return true;
+        }
+        int price = freightPrice(s.port, s.dest);
+        if (!Civics.takeCoins(p, price)) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal("Freight to " + Villages.name(s.dest) + " is " + price + " coin a lot."), true);
+            return true;
+        }
+        ItemStack goods = held.copy();
+        held.setCount(0);
+        Ships.Lot l = new Ships.Lot();
+        l.shipment = FREIGHT + p.getUUID();
+        l.stack = goods;
+        l.want = goods.getCount();
+        l.to = s.dest;
+        l.from = s.port;
+        l.stage = Ships.Lot.PLANNED;
+        s.cargo.add(l);
+        if (s.owner == null) Ledger.addCoins(s.home, price);                   // the freight into her purse
+        else if (!ShipBooks.takings(level, s, "freight", price)) ShipShares.owe(s.owner, price);
+        Docks.earn(level, s, price);
+        Ships.log(s, Ships.day(level), "took " + p.getName().getString() + "'s freight of " + goods.getCount() + " " + Docks.words(goods) + " for " + Villages.name(s.dest));
+        Ships.dirty();
+        FolkTalk.speak(f, "Aye: " + goods.getCount() + " " + Docks.words(goods) + " for " + Villages.name(s.dest) + ". It'll be at the harbour office there.");
+        p.displayClientMessage(net.minecraft.network.chat.Component.literal("Booked: " + goods.getCount() + " " + Docks.words(goods) + " to " + Villages.name(s.dest)
+            + " on the " + s.name + " for " + price + " coin; collect it from the harbourmaster there."), false);
+        return true;
+    }
+
+    /** Tests: freight booked by a player with a ship's company. */
+    public static boolean freightForTests(VillageFolkEntity f, ServerPlayer p, ItemStack held) {
+        return freightClick(f, p, held);
+    }
+
+    // ------------------------------------------------------------------ [harbour] in port in the books
+
+    /** Tests: every call made in the books, as at a port nobody is near. */
+    public static volatile boolean FORCE_BOOKS;
+
+    /**
+     * Her port is asleep (nobody near) while she lies at it as blocks: she is taken up into the books there (her anchor
+     * weighed, her gangplank up, what is in her hold kept as it is), and her call goes on in the books. Her ground is
+     * loaded for it (a moment's work: nobody is near to see it).
+     */
+    static void toBooks(ServerLevel level, Ships.Ship s) {
+        if (s.port == null) return;
+        net.minecraft.world.phys.AABB box = ShipPlace.box(s.plan(), s.origin, s.bow).inflate(6, 0, 6);
+        for (int cx = (int) Math.floor(box.minX) >> 4; cx <= (int) Math.floor(box.maxX) >> 4; cx++)
+            for (int cz = (int) Math.floor(box.minZ) >> 4; cz <= (int) Math.floor(box.maxZ) >> 4; cz++) level.getChunk(cx, cz);
+        for (int i = 0; i < 40 && !Ships.weigh(level, s); i++) { }
+        Ships.gangplank(level, s, false);
+        Ships.takeUp(level, s, false);
+        s.state = Ships.State.AT_SEA;
+        s.calling = true;
+        s.castStep = 0;
+        Docks.dropHands(level, s);
+        Ships.dirty();
+        LOG.info("[MCA-HARBOUR] {}: her port {} asleep; her call goes on in the books", s.name, Villages.name(s.port));
+    }
+
+    /** Come in to a port nobody is near: in port in the books (her hold landed and loaded as it is kept: Docks.workInBooks). */
+    static void callInBooks(ServerLevel level, Ships.Ship s, UUID port, int berth) {
+        s.port = port;
+        s.berth = berth;
+        s.state = Ships.State.AT_SEA;
+        s.calling = true;
+        s.entity = null;
+        Ships.dirty();
+        if (s.kind == ShipClass.SMACK) catchOf(level, s);
+        arrived(level, s);
+        Docks.workInBooks(level, s);
+        LOG.info("[MCA-HARBOUR] {} in port at {} in the books", s.name, Villages.name(port));
+    }
+
+    /** The books' round for a ship in port in the books: set down at her berth if its ground is back and nobody sees; else her work and her sailing. */
+    static void callTick(ServerLevel level, Ships.Ship s) {
+        if (s.port == null) { s.calling = false; return; }
+        long now = level.getGameTime();
+        if (!FORCE_BOOKS) {
+            Harbours.Shore sh = Harbours.shore(s.port);
+            Port.Layout l = Port.layout(level, s.port);
+            int berth = freeBerth(level, s.port, s);
+            if (sh != null && l != null && berth >= 0) {
+                Port.Berth b = null;
+                for (Port.Berth x : Port.berths(level, s.port)) if (x.index() == berth) b = x;
+                BlockPos o = b == null ? null : Port.originFor(sh, l, b, s.kind);
+                if (o != null && ShipPlace.loaded(level, s.plan(), o, b.bow()) && !Blink.seenAt(level, o.getX(), o.getZ(), 64)
+                    && Ships.moor(level, s, s.port, berth, false)) {
+                    s.calling = false;                                           // her ground is back: she lies at her berth as blocks again
+                    ShipCrew.spawnAboard(level, s, null);
+                    Ships.dirty();
+                    return;
+                }
+            }
+        }
+        if (s.dest == null) plan(level, s);
+        Docks.workInBooks(level, s);
+        if (s.dest != null && now >= s.departAt && fair(level, s)) {
+            Ships.log(s, Ships.day(level), "sailed for " + Villages.name(s.dest));
+            sailed(level, s);
+        }
+    }
+
+    /** How far out down her berth's line a ship coming in is first put (open water nobody sees); -1 if there is none within reach. */
+    static int sightingFar(ServerLevel level, BlockPos origin, Direction out, int surface) {
+        int lastWet = -1;
+        for (int k = OFFING + 20; k <= 300; k += 8) {
+            BlockPos p = origin.relative(out, k);
+            level.getChunk(p.getX() >> 4, p.getZ() >> 4);
+            BlockPos w = new BlockPos(p.getX(), surface, p.getZ());
+            boolean wet = level.getFluidState(w).isSource() && level.getBlockState(w.above()).isAir();
+            if (!wet) break;
+            lastWet = k;
+            if (!Blink.seenAt(level, p.getX(), p.getZ(), 48)) return k;
+        }
+        return lastWet >= 0 && !Blink.seenAt(level, origin.relative(out, lastWet).getX(), origin.relative(out, lastWet).getZ(), 48) ? lastWet : -1;
+    }
+
+    /** The ground under a ship under sail kept ticking (a while after she has passed) while she is in the world. */
+    static void keepLoaded(ServerLevel level, ShipEntity e) {
+        if (e.tickCount % 20 != 0 && e.tickCount > 2) return;
+        net.minecraft.world.level.ChunkPos cp = e.chunkPosition();
+        level.getChunkSource().addRegionTicket(AHEAD, cp, 3, cp);
+    }
+
+    /** Out of orders and still in sight going out: on another stretch down her heading, away from the land. */
+    static void standOn(ServerLevel level, Ships.Ship s, ShipEntity e) {
+        e.order(ShipEntity.Leg.ahead(60, s.kind.speed, 1F));
+    }
+
+    /** Her trade in a few words: her home and the ports she trades with. */
+    static String route(ServerLevel level, Ships.Ship s) {
+        if (s.home == null || s.kind == ShipClass.SMACK) return s.kind == ShipClass.SMACK ? "the fishing grounds off " + Villages.name(s.home) : "";
+        List<UUID> ps = partners(level, s.home, s.kind);
+        if (ps.isEmpty()) return "";
+        List<String> n = new ArrayList<>();
+        for (int i = 0; i < Math.min(3, ps.size()); i++) n.add(Villages.name(ps.get(i)));
+        return Villages.name(s.home) + " to " + String.join(", ", n) + " and home";
+    }
+
+    /** Her lots for this port in a few words ("wool and iron"). */
+    static String goodsFor(Ships.Ship s, UUID port) {
+        java.util.LinkedHashSet<String> w = new java.util.LinkedHashSet<>();
+        for (Ships.Lot l : s.cargo) if (port.equals(l.to) && !l.stack.isEmpty()) w.add(Docks.words(l.stack));
+        List<String> all = new ArrayList<>(w);
+        if (all.isEmpty()) return "";
+        if (all.size() == 1) return all.get(0);
+        return String.join(", ", all.subList(0, all.size() - 1)) + " and " + all.get(all.size() - 1);
+    }
+
+    /** What she landed and took on here, for the Harbour page. */
+    static void noteIn(Ships.Ship s, ItemStack st) {
+        String w = st.getCount() + " " + Docks.words(st);
+        s.lastIn = s.lastIn.isEmpty() ? "at " + Villages.name(s.port) + ": " + w : s.lastIn + ", " + w;
+    }
+
+    static void noteOut(Ships.Ship s, ItemStack st) {
+        String w = st.getCount() + " " + Docks.words(st);
+        if (s.outCall || s.lastOut.isEmpty()) {
+            s.outCall = false;
+            s.lastOut = "at " + Villages.name(s.port) + ": " + w;
+        } else {
+            s.lastOut = s.lastOut + ", " + w;
+        }
+    }
+
+    // ------------------------------------------------------------------ [harbour] who saw her come in
+
+    record Seen(long day, String line) {}
+
+    /** The last of the town's own (or a trading) ship in at each port: the board's notice. */
+    private static final Map<UUID, Seen> ARRIVALS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Folk who saw a ship come in, and what they saw: only they speak of it. */
+    private static final Map<UUID, Seen> SAW = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static void witnesses(ServerLevel level, Ships.Ship s, UUID port, long day, String goods) {
+        if (s.origin == null || !level.isLoaded(s.origin) || s.calling) return;  // in the books: nobody saw it
+        net.minecraft.world.phys.AABB near = new net.minecraft.world.phys.AABB(s.origin).inflate(40, 12, 40);
+        String line = "I saw the " + s.name + " come in" + (s.from != null && !s.from.equals(port) ? " from " + Villages.name(s.from) : "")
+            + (goods.isEmpty() ? "" : " with " + goods) + ".";
+        for (VillageFolkEntity f : level.getEntitiesOfClass(VillageFolkEntity.class, near)) {
+            if (s.crew.contains(f.getUUID())) continue;
+            SAW.put(f.getUUID(), new Seen(day, line));
+        }
+        if (SAW.size() > 4000) SAW.entrySet().removeIf(e -> e.getValue().day() < day - 3);
+    }
+
+    /** What this folk saw come in lately (in the last three days), or null: it speaks only of what it saw. */
+    @Nullable
+    public static String sawLine(UUID folk, long day) {
+        Seen w = SAW.get(folk);
+        return w == null || w.day() < day - 3 ? null : w.line();
+    }
+
+    /** The harbourmaster's notice on the board: the last ship in (in the last two days), or null. */
+    @Nullable
+    public static String boardLine(UUID port, long day) {
+        Seen w = ARRIVALS.get(port);
+        return w == null || w.day() < day - 2 ? null : w.line();
+    }
+
+    public static void resetForTests() {
+        ARRIVALS.clear();
+        SAW.clear();
+        CHOICE.clear();
+        FITS.clear();
+        FORCE_BOOKS = false;
+    }
+
+    // ------------------------------------------------------------------ [harbour] the water she fits
+
+    /** A kind's room either side of her course: her half-beam and a block, and more for a long hull's turning circle. */
+    public static int room(ShipClass k) {
+        return Math.max((k.beam + 3) / 2, k.length / 4);
+    }
+
+    /** The bottom's highest that clears her: her draught and a block under the surface. */
+    static int deepest(int surface, ShipClass k) {
+        return surface - k.draught - 1;
+    }
+
+    /** Routes sounded for a kind: "kind|a|b" -> {fits, the day sounded}. */
+    private static final Map<String, long[]> FITS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, java.util.concurrent.CompletableFuture<List<Vec3>>> SOUNDING = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Tests: the routes' answers set (null: sounded from the world). */
+    public static volatile java.util.function.BiFunction<UUID, UUID, Boolean> FITS_FOR_TESTS;
+    public static volatile java.util.function.Function<ShipClass, Boolean> KIND_FITS_FOR_TESTS;
+
+    private static String fitKey(ShipClass k, UUID a, UUID b) {
+        return a.compareTo(b) < 0 ? k.name() + "|" + a + "|" + b : k.name() + "|" + b + "|" + a;
+    }
+
+    /** What is known of the way by sea between two ports for a ship of this kind: true, false, or null (not sounded yet). */
+    @Nullable
+    static Boolean fitKnown(ShipClass k, @Nullable UUID a, @Nullable UUID b) {
+        if (a == null || b == null || a.equals(b)) return Boolean.TRUE;
+        if (KIND_FITS_FOR_TESTS != null) { Boolean f = KIND_FITS_FOR_TESTS.apply(k); if (f != null && !f) return false; }
+        if (FITS_FOR_TESTS != null) { Boolean f = FITS_FOR_TESTS.apply(a, b); if (f != null) return f && channelFits(a, k) && channelFits(b, k); }
+        if (!channelFits(a, k) || !channelFits(b, k)) return Boolean.FALSE;
+        long[] f = FITS.get(fitKey(k, a, b));
+        return f == null ? null : f[0] == 1;
+    }
+
+    /**
+     * Does a ship of this kind fit the way by sea between these ports (both harbours' channels wide and deep enough for her,
+     * and a course between them all in water that clears her)? Sounded once (off the server's thread) and kept a week; till
+     * it is known, no.
+     */
+    static boolean fits(ServerLevel level, ShipClass k, @Nullable UUID a, @Nullable UUID b) {
+        Boolean known = fitKnown(k, a, b);
+        if (known != null) {
+            long[] f = a == null || b == null ? null : FITS.get(fitKey(k, a, b));
+            if (f != null && Accounts.dayNow() - f[1] > 7) FITS.remove(fitKey(k, a, b));   // sounded again a week on (the land changes)
+            return known;
+        }
+        String key = fitKey(k, a, b);
+        java.util.concurrent.CompletableFuture<List<Vec3>> sounding = SOUNDING.get(key);
+        if (sounding == null) {
+            Harbours.Shore sa = Harbours.shore(a), sb = Harbours.shore(b);
+            if (sa == null || sb == null) { FITS.put(key, new long[]{ 0, Accounts.dayNow() }); return false; }
+            BlockPos pa = sa.onDeck(1, 0), pb = sb.onDeck(1, 0);
+            int surface = Math.min(sa.surface, sb.surface);
+            SOUNDING.put(key, SeaRoute.plot(level, pa.getX(), pa.getZ(), pb.getX(), pb.getZ(), deepest(surface, k), surface, room(k)));
+            return false;
+        }
+        if (!sounding.isDone()) return false;
+        SOUNDING.remove(key);
+        boolean ok;
+        try { ok = !sounding.join().isEmpty(); } catch (RuntimeException e) { ok = false; }
+        FITS.put(key, new long[]{ ok ? 1 : 0, Accounts.dayNow() });
+        LOG.info("[MCA-HARBOUR] the way by sea {} - {} for a {}: {}", Villages.name(a), Villages.name(b), k.label, ok ? "fits her" : "none that clears her");
+        return ok;
+    }
+
+    /** Does this harbour's channel (out from its berths to open water: Port.channel) clear a ship of this kind? */
+    static boolean channelFits(UUID port, ShipClass k) {
+        int[] c = Port.channel(port);
+        if (c == null) return true;                                              // not measured yet (the berths were laid for their kinds)
+        return c[0] >= k.beam + 2 && c[1] >= k.draught + 1;
+    }
+
+    /** A way found not to clear her after all (she fetched up in it): known unfit for her kind till it is sounded again. */
+    static void markUnfit(ShipClass k, @Nullable UUID a, @Nullable UUID b) {
+        if (a == null || b == null || a.equals(b)) return;
+        FITS.put(fitKey(k, a, b), new long[]{ 0, Accounts.dayNow() });
+        LOG.info("[MCA-HARBOUR] the way {} - {} marked unfit for a {}", Villages.name(a), Villages.name(b), k.label);
+    }
+
+    /**
+     * [Ships.underWay] Fast on the ground or a bank a while with nobody at her helm: she stops trying, backs off, comes about and
+     * stands out the way she came; the way she was on is marked unfit for her kind, and she goes home.
+     */
+    static void turnBack(ServerLevel level, Ships.Ship s, ShipEntity e) {
+        UUID bound = s.state == Ships.State.INBOUND ? s.port : s.dest;
+        markUnfit(s.kind, s.from != null ? s.from : s.home, bound);
+        Ships.log(s, Ships.day(level), "fetched up on the way " + (bound == null ? "" : "to " + Villages.name(bound)) + " and turned back");
+        e.clearOrders();
+        e.setSail(0F);
+        e.order(ShipEntity.Leg.astern(24, 0.10));
+        e.order(ShipEntity.Leg.turn(e.heading() + 180F, 1.5, 0F));
+        e.order(ShipEntity.Leg.ahead(80, s.kind.speed, 1F));
+        if (s.state == Ships.State.INBOUND) {
+            s.state = Ships.State.OUTBOUND;                                      // out again: in the books once she is out of sight
+            s.port = s.from != null ? s.from : s.home;
+        }
+        s.dest = s.home;
+        s.arriveAt = level.getGameTime() + passageTicks(s.kind, s.port, s.home);
+        Ships.dirty();
+    }
+
+    /** Tests: the routes forgotten. */
+    public static void forgetFitsForTests() {
+        FITS.clear();
+        SOUNDING.clear();
+    }
+
+    /** Tests: the way between two ports sounded now (waiting for the chart). */
+    public static boolean fitsNowForTests(ServerLevel level, ShipClass k, UUID a, UUID b) {
+        for (int i = 0; i < 400; i++) {
+            if (fitKnown(k, a, b) != null) return fitKnown(k, a, b);
+            fits(level, k, a, b);
+            java.util.concurrent.CompletableFuture<List<Vec3>> f = SOUNDING.get(fitKey(k, a, b));
+            if (f != null) { try { f.join(); } catch (RuntimeException ignored) { } }
+        }
+        return Boolean.TRUE.equals(fitKnown(k, a, b));
+    }
+
     static final class CompoundTagHelper {
         static void stow(ServerLevel level, Ships.Ship s, List<ItemStack> goods) {
             ShipDesign.Plan p = s.plan();

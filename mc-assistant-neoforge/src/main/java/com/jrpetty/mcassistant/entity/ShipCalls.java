@@ -352,6 +352,11 @@ public final class ShipCalls {
     /** Why the ship due today has not come, in the chronicle's words, or null if nothing holds it. */
     @Nullable
     static String heldUp(ServerLevel level, Villages.Village v, Harbours.Shore s) {
+        // [harbour] The water sized for her: a channel that will not clear a merchant ship from over the sea, and none calls.
+        if (Port.channel(v.id()) != null && !Voyages.channelFits(v.id(), ShipClass.CUTTER)) {
+            int[] c = Port.channel(v.id());
+            return "no ship from over the sea came: the channel is " + c[0] + " blocks across and " + c[1] + " deep, too small for one";
+        }
         UUID id = v.id();
         ForeignShips.Land l = nextLand(id);
         String from = l == null ? "over the sea" : "from " + l.name();
@@ -560,7 +565,10 @@ public final class ShipCalls {
                     gone(level, v, ship);
                     return;
                 }
-                if (e.idle() || !Blink.seenAt(level, e.getX(), e.getZ(), 48)) {
+                if (e.idle() && Blink.seenAt(level, e.getX(), e.getZ(), 48)) {
+                    e.order(ShipEntity.Leg.ahead(60, 0.22, 1F));                // [harbour] still in sight: she stands on out (never taken off in sight)
+                    Voyages.keepLoaded(level, e);
+                } else if (!Blink.seenAt(level, e.getX(), e.getZ(), 48)) {
                     e.discard();
                     ship.hull = null;
                     gone(level, v, ship);
