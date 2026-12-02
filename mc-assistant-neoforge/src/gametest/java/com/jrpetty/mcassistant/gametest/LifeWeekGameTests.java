@@ -143,7 +143,9 @@ public class LifeWeekGameTests {
             helper.assertTrue(!Calendar.isWeekend(4) && Calendar.isWeekend(5) && Calendar.isWeekend(6) && !Calendar.isWeekend(7), "the weekend is Saturday and Sunday");
             helper.assertTrue(Calendar.isFairDay(26) && Calendar.day(26) == Calendar.Day.SATURDAY && Calendar.daysToFair(20) == 6, "the fair, the fourth Saturday");
             long base = founded(id) + 7;
-            long sat = next(base, Calendar.Day.SATURDAY), sun = sat + 1, mon = sat + 2;
+            long sat0 = next(base, Calendar.Day.SATURDAY);
+            if (Calendar.isFairDay(sat0)) sat0 += 7;                  // the fourth Saturday is fair day, not market day
+            long sat = sat0, sun = sat + 1, mon = sat + 2;
             helper.assertTrue(Market.marketDay(id, sat) && !Market.marketDay(id, mon), "market day is Saturday");
             helper.assertTrue(RestDay.today(id, sun) && !RestDay.today(id, sat), "the day of rest is Sunday: " + RestDay.today(id, sun));
             helper.assertTrue(SchoolDays.noSchool(id, sat) && SchoolDays.noSchool(id, sun) && !SchoolDays.noSchool(id, mon), "no school at weekends");
