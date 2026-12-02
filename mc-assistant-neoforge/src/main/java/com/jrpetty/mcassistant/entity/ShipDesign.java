@@ -503,7 +503,8 @@ public final class ShipDesign {
         for (int i = 1; i <= s.bowsprit; i++) {
             int y = stemTop + (i - 1) / 2;
             BlockState st = i <= 2 ? Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.X)
-                : Blocks.SPRUCE_FENCE.defaultBlockState();
+                : Blocks.SPRUCE_FENCE.defaultBlockState().setValue(net.minecraft.world.level.block.FenceBlock.EAST, i < s.bowsprit && (i % 2 == 1))
+                    .setValue(net.minecraft.world.level.block.FenceBlock.WEST, i % 2 == 0);       // her jib-boom's lengths joined, as in the world
             put(m, s.len - 1 + i, 0, y, st, Role.MAST);
         }
         if (s.bowsprit > 0) {
