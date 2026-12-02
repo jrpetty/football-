@@ -423,8 +423,10 @@ public final class VillageBoards {
      *  water, and its ground level as it stands (a drop beyond it, the shade, or a long walk to a path is no reason to
      *  move a board the plan put on a town's own square). */
     private static boolean goodPlace(ServerLevel level, BlockPos heart, Spot spot) {
-        CivicSites.Plot p = plotOf(level, heart, spot);
-        return p != null && p.verdict().fit() && !p.verdict().why().equals("wants levelling");
+        CivicSites.Plot p = CivicSites.check(level, heart, CivicSites.Piece.BOARD, spot.anchor().atY(spot.base() - 1), spot.facing(), false);
+        if (p == null || !p.verdict().fit()) return false;
+        String why = p.verdict().why();
+        return p.ready() || !(why.equals("wants levelling") || why.equals("trees to clear"));   // [convert] flush, and no tree in the way
     }
 
     @Nullable

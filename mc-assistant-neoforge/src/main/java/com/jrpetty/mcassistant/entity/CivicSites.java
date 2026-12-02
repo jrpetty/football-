@@ -375,6 +375,7 @@ public final class CivicSites {
                 }
                 if (s.is(Blocks.FARMLAND)) { top[c] = y; kind[c] = CivicPlot.FARM; return; }
                 if (Terraform.earth(s) && !(houseEarth(s) && builtUnder(chunk, m, x, y, z))) { top[c] = y; kind[c] = CivicPlot.EARTH; return; }
+                if (s.is(Blocks.DARK_OAK_LOG) && post(chunk, m)) continue;   // a board's post, not a tree
                 if (tree(chunk, m, s)) { growth[c]++; continue; }
                 if (s.is(BlockTags.CROPS)) continue;                   // its farmland is under it
                 if (Terraform.growth(s) && !s.is(BlockTags.LOGS) && !s.is(BlockTags.LEAVES)) continue;   // grass, flowers, snow
@@ -402,6 +403,19 @@ public final class CivicSites {
             }
             m.set(x, y, z);
             return false;
+        }
+
+        /** A post of a board (old or standing): a dark oak log with no leaves round it. */
+        private boolean post(LevelChunk chunk, BlockPos.MutableBlockPos m) {
+            int x = m.getX(), y = m.getY(), z = m.getZ();
+            for (int dy = -2; dy <= 3; dy++) {
+                for (Direction d : Direction.values()) {
+                    BlockPos q = new BlockPos(x, y + dy, z).relative(d);
+                    LevelChunk c = level.getChunkSource().getChunkNow(q.getX() >> 4, q.getZ() >> 4);
+                    if (c != null && c.getBlockState(q).is(BlockTags.LEAVES)) return false;
+                }
+            }
+            return true;
         }
 
         /** A tree's log or leaf, which may be felled: leaves the world grew, and a log of a trunk with nothing built

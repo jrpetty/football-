@@ -313,6 +313,7 @@ public final class GroundCrew {
                 BlockPos p = new BlockPos(x, y, z).relative(d);
                 if (level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) continue;
                 BlockState s = level.getBlockState(p);
+                if (!s.getFluidState().isEmpty()) return c;              // never opened to water or lava beside it
                 if (s.isAir() || Terraform.natural(s) || s.is(BlockTags.LEAVES) || s.is(Blocks.DIRT_PATH)) continue;
                 if (s.is(BlockTags.LOGS) && tree(level, p, s)) continue;
                 return c;
@@ -625,6 +626,42 @@ public final class GroundCrew {
         if (name.startsWith("dark_oak")) return Blocks.DARK_OAK_SAPLING;
         if (name.startsWith("cherry")) return Blocks.CHERRY_SAPLING;
         return null;
+    }
+
+    // ------------------------------------------------------------------ operators' staging
+
+    /**
+     * Operators only, for staging and the pictures: {@code /village groundworks} lists the plots being made ready;
+     * {@code /village groundworks lot <project>} has the nearest town choose its lot for a building and make it ready (as
+     * its builder would before raising it).
+     */
+    @SubscribeEvent
+    public static void onRegisterCommands(net.neoforged.neoforge.event.RegisterCommandsEvent event) {
+        event.getDispatcher().register(net.minecraft.commands.Commands.literal("village").then(
+            net.minecraft.commands.Commands.literal("groundworks").requires(src -> src.hasPermission(2))
+                .executes(ctx -> {
+                    for (Job j : JOBS.values()) {
+                        String line = j.key + " (" + j.what + ") at " + j.centre.toShortString() + ": " + j.next + "/" + j.ops.size()
+                            + (j.done ? " done" : "") + ", " + j.byFolk + " by hand, " + j.atOnce + " at once";
+                        ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(line), false);
+                    }
+                    return JOBS.size();
+                })
+                .then(net.minecraft.commands.Commands.literal("lot").then(
+                    net.minecraft.commands.Commands.argument("project", com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .executes(ctx -> {
+                            String project = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "project");
+                            ServerLevel level = ctx.getSource().getLevel();
+                            Villages.Village v = Villages.nearest(level, BlockPos.containing(ctx.getSource().getPosition()));
+                            if (v == null) { ctx.getSource().sendFailure(net.minecraft.network.chat.Component.literal("No town near.")); return 0; }
+                            Villages.Site site = Villages.siteFor(level, v.id(), project);
+                            if (site == null) { ctx.getSource().sendFailure(net.minecraft.network.chat.Component.literal("No lot for the " + project + " yet.")); return 0; }
+                            boolean ready = lotReady(level, v, project, site);
+                            String line = "The " + project + "'s lot at " + site.anchor().toShortString() + " facing " + site.facing()
+                                + (ready ? ": ready." : ": its ground being made ready.");
+                            ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(line), false);
+                            return 1;
+                        })))));
     }
 
     // ------------------------------------------------------------------ a building's lot

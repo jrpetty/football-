@@ -55,7 +55,7 @@ public final class CivicPlot {
     /** How hard a plot may be worked: the most a column may be cut down or built up to the level, and how far out of
      *  true the piece's own row may be and still count as ready (a board stands on posts; a chest wants it level). */
     public record Rules(int maxCut, int maxFill, int readyStep, int maxPathSteps) {
-        public static final Rules BOARD = new Rules(2, 3, 1, 12);
+        public static final Rules BOARD = new Rules(2, 3, 0, 12);          // [convert] its pad flush
         public static final Rules SMALL = new Rules(2, 3, 0, 10);
         public static final Rules HEART = new Rules(1, 2, 1, 6);
     }
@@ -100,7 +100,7 @@ public final class CivicPlot {
         // step of it, nothing to fell, no drop beside it, and (in a village) a path within reach.
         boolean pathOk = !r.pathsAround || (r.pathSteps >= 0 && r.pathSteps <= rules.maxPathSteps());
         boolean frontOk = true;
-        for (int c = r.w; c < n; c++) if (Math.abs(r.ground[c] - rowHi) > 1) { frontOk = false; break; }
+        for (int c = r.w; c < n; c++) if (Math.abs(r.ground[c] - rowHi) > Math.max(rules.readyStep(), r.kind[c] == PATH ? 1 : 0)) { frontOk = false; break; }
         boolean ready = rowHi - rowLo <= rules.readyStep() && frontOk && fell == 0 && r.cliff <= 2 && pathOk && r.sky;
         // The level a prepared plot is made to: the middle of its columns' heights (the least work), and how much.
         int[] hs = new int[n];
