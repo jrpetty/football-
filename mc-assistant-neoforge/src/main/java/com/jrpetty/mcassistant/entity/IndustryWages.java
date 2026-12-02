@@ -488,7 +488,7 @@ public final class IndustryWages implements PlayerLife.Page {
                 others++;
             }
         }
-        String line = (player ? capital(title) + " " + by : by) + (delta > 0 ? " raised " : " cut ") + ind.hands + "'s pay to " + now + " in the hundred";
+        String line = (player ? capital(title) + " " + by : by) + (delta > 0 ? " raised " : " cut ") + possessive(ind.hands) + " pay to " + now + " in the hundred";
         Villages.tell(id, day, line);
         NEWS.add(line);
         // The leader's standing: the hands' share of the town, and the town's mind.
@@ -609,7 +609,7 @@ public final class IndustryWages implements PlayerLife.Page {
         st.remove("grumble");
         st.remove("strike");
         state(v.id(), ind, st);
-        Villages.tell(v.id(), level.getDayTime() / 24000L, capital(ind.hands) + "'s pay went back to the going rate, to end the strike");
+        Villages.tell(v.id(), level.getDayTime() / 24000L, capital(possessive(ind.hands)) + " pay went back to the going rate, to end the strike");
     }
 
     // ------------------------------------------------------------------ the morning
@@ -890,6 +890,11 @@ public final class IndustryWages implements PlayerLife.Page {
             }
             default -> null;
         };
+    }
+
+    /** "the miners'", "the watch's". */
+    static String possessive(String s) {
+        return s.endsWith("s") ? s + "'" : s + "'s";
     }
 
     static String capital(String s) {

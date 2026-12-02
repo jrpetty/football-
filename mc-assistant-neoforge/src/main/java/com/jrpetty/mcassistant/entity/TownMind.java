@@ -138,8 +138,8 @@ public final class TownMind {
         else if (low.contains(" set the wages at ")) kind = before(low, "(they were ") ? up(low, " set the wages at ", "(they were ") ? "WAGES_UP" : "WAGES_DOWN" : null;
         else if (low.contains(" raised the watch's pay")) kind = "WATCH_UP";
         else if (low.contains(" cut the watch's pay")) kind = "WATCH_DOWN";
-        else if (low.contains("'s pay to ") && low.contains(" raised ")) kind = "PAY_UP";
-        else if (low.contains("'s pay to ") && low.contains(" cut ")) kind = "PAY_DOWN";
+        else if (low.contains(" pay to ") && low.contains(" in the hundred") && low.contains(" raised ")) kind = "PAY_UP";
+        else if (low.contains(" pay to ") && low.contains(" in the hundred") && low.contains(" cut ")) kind = "PAY_DOWN";
         else if (low.contains("called a festival")) kind = "FESTIVAL";
         else if (low.contains(" declared tomorrow")) kind = "HOLIDAY";
         else if (low.contains("paid the watch a bonus")) kind = "BONUS";
