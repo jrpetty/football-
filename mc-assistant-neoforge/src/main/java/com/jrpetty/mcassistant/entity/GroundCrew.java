@@ -580,6 +580,15 @@ public final class GroundCrew {
             if (seen && i++ % 3 == 0) level.levelEvent(2001, l, Block.getId(level.getBlockState(l)));
             level.setBlock(l, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
+        // Leaves of its neighbours that hung on through it, now cut off from any log: taken down too (they would only rot
+        // where they hang, and never fall).
+        int orphans = 0;
+        for (BlockPos q2 : BlockPos.betweenClosed(foot.offset(-8, -2, -8), foot.offset(8, 12, 8))) {
+            BlockState s2 = level.getBlockState(q2);
+            if (!s2.is(BlockTags.LEAVES) || !tree(level, q2, s2) || logOf(level, q2) != null) continue;
+            level.setBlock(q2, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            orphans++;
+        }
         if (v != null && logBlock.asItem() != net.minecraft.world.item.Items.AIR) {
             TownWork.give(level, v, new ItemStack(logBlock.asItem(), Math.min(64, logs.size())));
         }
