@@ -60,6 +60,11 @@ final class Scene {
 
     /** Set a block for the crime or its scene, writing down first what stood there (once: the first is the original). */
     static void set(ServerLevel level, Mystery m, BlockPos p, BlockState st, int flags) {
+        // A path or a tilled field under it turns to dirt under anything solid: written down first, to come back after.
+        BlockState under = level.getBlockState(p.below());
+        if (under.getBlock() instanceof net.minecraft.world.level.block.DirtPathBlock || under.getBlock() instanceof net.minecraft.world.level.block.FarmBlock) {
+            if (!m.was.containsKey(p.below().asLong())) note(m, p.below(), under, Blocks.DIRT.defaultBlockState());
+        }
         note(m, p, level.getBlockState(p), st);
         level.setBlock(p, st, flags);
     }

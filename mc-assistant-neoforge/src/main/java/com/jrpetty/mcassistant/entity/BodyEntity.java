@@ -43,7 +43,9 @@ public class BodyEntity extends Entity {
     /** A player's things, when its body holds them. */
     final SimpleContainer items = new SimpleContainer(54);
     /** The game time it fell (for the timeout), and whether the ground under it has been read. */
-    long born = -1;
+    /** The game time it fell, or UNSET till its first tick (a game time can be any number, so no -1). */
+    long born = UNSET;
+    static final long UNSET = Long.MIN_VALUE;
     boolean settled;
     private int nudges;
     /** [crimescene] In the water: the bank it drifts to (looked for now and then), never kept. */
@@ -95,7 +97,7 @@ public class BodyEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
-        if (!level().isClientSide && born < 0) born = level().getGameTime();
+        if (!level().isClientSide && born == UNSET) born = level().getGameTime();
         // It falls and settles as a body does: down onto whatever is under it, and there it stays.
         Vec3 v = getDeltaMovement();
         if (isInWater()) {
@@ -291,7 +293,7 @@ public class BodyEntity extends Entity {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         setInfo(tag.getCompound("info"));
-        born = tag.contains("born") ? tag.getLong("born") : -1;
+        born = tag.contains("born") && tag.getLong("born") != -1 ? tag.getLong("born") : UNSET;
         settled = tag.getBoolean("settled");
         caseId = tag.getInt("case");
         ListTag l = tag.getList("items", Tag.TAG_COMPOUND);

@@ -260,7 +260,7 @@ public final class Bodies {
 
     /** Every two seconds per body: the funeral, the undertaker, or the while it waits. */
     static void tick(ServerLevel level, BodyEntity b) {
-        if (b.born < 0) return;
+        if (b.born == BodyEntity.UNSET) return;
         long age = level.getGameTime() - b.born;
         long wait = (long) (DetectiveConfig.bodyMinutes() * 1200);
         // Its owner's things: longer to come back for them, but never past the hour.
@@ -443,11 +443,11 @@ public final class Bodies {
 
     public static int caseForTests(BodyEntity b) { return b.caseId; }
 
-    public static long ageOfForTests(ServerLevel level, BodyEntity b) { return b.born < 0 ? -1 : level.getGameTime() - b.born; }
+    public static long ageOfForTests(ServerLevel level, BodyEntity b) { return b.born == BodyEntity.UNSET ? -1 : level.getGameTime() - b.born; }
 
     /** [crimescene] A body made older by so many ticks, as if it had lain there that long. */
     public static void ageForTests(ServerLevel level, BodyEntity b, long ticks) {
-        if (b.born < 0) b.born = level.getGameTime();
+        if (b.born == BodyEntity.UNSET) b.born = level.getGameTime();
         b.born -= ticks;
     }
 
