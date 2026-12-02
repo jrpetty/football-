@@ -601,7 +601,7 @@ public final class Breadcrumbs {
             case "lock" -> "Splinters of a forced lock";
             case "hair" -> "A few hairs";
             case "weapon" -> cap(m.secret.replace("the ", ""));
-            case "goods" -> c.kind.equals("tool") ? droppedName(c.text) : cap(m.goods);
+            case "goods" -> c.kind.equals("tool") || c.kind.equals("dropped") ? droppedName(c.text) : cap(m.goods);
             default -> "Evidence";
         };
         if (what.isBlank()) what = "Evidence";

@@ -47,6 +47,7 @@ public final class RestDay {
 
     /** Is today this village's day of rest? */
     public static boolean today(@Nullable UUID village, long day) {
+        if (MayorDesk.holiday(village, day)) return true;                // [mayor] a holiday the town's leader declared
         if (village == null || !Calendar.isRestDay(day)) return false;   // [featlife] Sunday (Calendar)
         if (Villages.ageOf(village).ordinal() < Villages.Age.STONE.ordinal()) return false;
         if (!LawBook.restKept(village, day)) return false;             // [identity] kept loosely: every other week

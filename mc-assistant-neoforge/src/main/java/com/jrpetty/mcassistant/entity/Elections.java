@@ -533,6 +533,7 @@ public final class Elections {
         c.counted = true;
         save(c);
         NOW.remove(id);
+        com.jrpetty.mcassistant.Guard.run("the council's seats", () -> CouncilChamber.counted(level, v, day));   // [mayor] the players who stood for the council
         Ledger.note(id, "election.now", "");
         Ledger.note(id, "election.next", Long.toString(day + Government.term(id, TERM)));   // [identity] a commune's seven, the elders' fourteen
         String tally = tally(r);

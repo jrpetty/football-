@@ -523,6 +523,7 @@ public final class Justice extends SavedData {
         for (Charge ch : c.charges()) l.add(StringTag.valueOf(c.day + "|" + ch.name() + "|" + words + "|" + Villages.name(c.village)));
         r.put("conv", l);
         changed();
+        if (c.player) com.jrpetty.mcassistant.Guard.run("a mayor convicted", () -> MayorDesk.convicted(c.village, c.accused, c.charge.name()));   // [mayor]
     }
 
     // ------------------------------------------------------------------ pace
@@ -649,6 +650,11 @@ public final class Justice extends SavedData {
         if (!f.isAlive() || f.getHealth() - amount <= 0) return true;               // a killing: the death has it (onDeath)
         for (JCase c : namedAgainst(p.getUUID())) {
             if (c.charge == Charge.ASSAULT && f.getUUID().equals(c.victim) && now - c.at < 2400) return true;   // the same fight
+        }
+        // [suspects] Struck from behind with nobody else to see: the victim only glimpsed who; a detective's case.
+        if (PlayerCases.unseenAttack(level, p, f) && PlayerCases.assault(level, v, p, f, amount) != null) {
+            Witness.dealt(f, p, Witness.Kind.HIT, "");
+            return true;
         }
         JCase c = open(level, v.id(), Charge.ASSAULT, p.getUUID(), Belonging.called(p), true, f.getUUID(), f.displayNameCap(), false,
             placeOf(level, v, p.blockPosition()), p.blockPosition());
@@ -791,6 +797,16 @@ public final class Justice extends SavedData {
         c.notes.add(victimName + " was found dead" + (projectile ? ", an arrow in them" : ""));
         if (dead instanceof VillageFolkEntity vf && vf.life().partner() != null) c.notes.add("family:" + vf.life().partner() + ":" + vf.life().partnerName());
         witnesses(level, c, p, null, null);
+        // [suspects] Nobody saw it plainly: not the court's case but a detective's, with the evidence of what the player did.
+        if (dead instanceof VillageFolkEntity df && p instanceof ServerPlayer sp && (c.witnesses.isEmpty() || PlayerCases.staged(p))) {
+            of().cases.remove(c.id);
+            changed();
+            PlayerCases.murder(level, v, sp, df, direct, intent, motive);
+            for (AssistantEntity a : Villages.folkOf(v.id())) {
+                if (a instanceof VillageFolkEntity o && o != df) o.persona().feelFor(p.getUUID(), p.getName().getString(), 0);
+            }
+            return;
+        }
         // The evidence, there to be found when the watch looks.
         Map<UUID, Object[]> with = SEEN_WITH.get(dead.getUUID());
         Object[] last = with == null ? null : with.get(p.getUUID());
@@ -876,6 +892,14 @@ public final class Justice extends SavedData {
         c.goods = what.replaceFirst("^taking ", "").replaceFirst(" from .*$", "");
         c.notes.add(Belonging.called(p) + " was " + what);
         witnesses(level, c, sp, null, null);
+        // [suspects] Nobody saw it: a detective's case instead (its goods marked as that case's), never both.
+        if (c.witnesses.isEmpty() || PlayerCases.staged(p)) {
+            of().cases.remove(c.id);
+            changed();
+            if (charge == Charge.VANDALISM) PlayerCases.vandalism(level, v, sp, what);
+            else PlayerCases.theft(level, v, sp, charge == Charge.BURGLARY ? "a house" : place, took, p.blockPosition());
+            return true;
+        }
         if (took != null && !took.isEmpty()) markStolen(sp, took, c.id);
         if (c.witnesses.isEmpty()) c.notes.add("nobody saw it");
         changed();
@@ -912,7 +936,9 @@ public final class Justice extends SavedData {
         e.setCanceled(true);
         e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
         com.jrpetty.mcassistant.Guard.run("a constable's arrest of a player", () -> {
-            String said = Arrests.constableArrest((ServerLevel) p.level(), p, target);
+            String said = PlayerSuspects.badge(p, target);                      // [suspects] no warrant, but on a case's list: its page
+            if (said != null) return;
+            said = Arrests.constableArrest((ServerLevel) p.level(), p, target);
             if (said != null) p.displayClientMessage(Component.literal(said), false);
         });
     }

@@ -451,7 +451,9 @@ public final class Assize {
         List<JCase> guilty = new ArrayList<>(), cleared = new ArrayList<>();
         for (JCase k : all) {
             boolean g;
+            Boolean ruled = PlayerSuspects.ruling(k);                       // [suspects] a detective's case: by its own evidence, as for a folk
             if (c.plea.equals("guilty")) g = true;
+            else if (ruled != null) g = ruled;
             else {
                 double w = weigh(c, k);
                 int ayes = 0, noes = 0;
@@ -568,7 +570,8 @@ public final class Assize {
             case FRAUD -> { s.comp = k.worth * 2; s.fine = 10; s.jail = 1; }
             case ASSAULT -> { if (k.minor) { s.fine = 6; s.comp = 4; } else { s.comp = 10; s.jail = 2; } }
             case MANSLAUGHTER, MURDER -> {
-                if (finding.startsWith("causing death by accident")) { s.comp = 20; s.fine = 5; }
+                if (PlayerSuspects.linked(k) != null && finding.equals("murder")) { s.comp = 40; s.banish = Laws.BANISHED_DAYS; }   // [suspects] a murder a detective proved: banishment
+                else if (finding.startsWith("causing death by accident")) { s.comp = 20; s.fine = 5; }
                 else if (finding.equals("manslaughter")) { s.comp = 30; s.jail = 4; }
                 else { s.comp = 40; s.jail = 10; if (priors > 1) s.banish = 7; }
             }

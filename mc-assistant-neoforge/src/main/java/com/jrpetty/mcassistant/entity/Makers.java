@@ -198,6 +198,11 @@ public final class Makers {
         // [war-after] The Wanted Poster: a guard writes one up, of the stores' paper, ink and red dye, for a player who asks (Outlaws.poster).
         declare("wanted_poster", "the watch (a guard writes it up at the town's bench)",
             "when a player asks a guard for a poster of the town's outlaws", "Outlaws.poster");
+        // [mayor] The campaign poster, a player candidate's own (the folk candidates' posters go up out of the stores' timber and
+        // wool: Polls); the Seal of Office, handed to a player at its oath (MayorDesk.giveSeal).
+        declare("campaign_poster", "the shop's workshop", PLAYERS + ", for a player standing in a town's election", "CampaignTrail.placePoster");
+        declare("seal_of_office", "the smith (else the shop's workshop)", "when a player is sworn in as a town's leader: the seal handed over at the oath",
+            "MayorDesk.giveSeal");
         // [roles-e] The carter's driving whip, of the stores' stick, string and leather (Carters.make).
         declare("driving_whip", "the town, at its bench, for its carter", "once for the carter of a town with a wagon, when it first takes the bench",
             "Carters.whip");

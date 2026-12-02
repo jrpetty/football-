@@ -102,7 +102,9 @@ public final class Laws {
         BlockState s = level.getBlockState(pos);
         if (!(s.getBlock() instanceof ChestBlock) && !s.is(net.minecraft.world.level.block.Blocks.BARREL)) return;
         Villages.Village v = Villages.nearest(level, pos, Villages.VILLAGE_RANGE);
-        if (v == null || Citizens.is(v.id(), e.getEntity().getUUID())) return;
+        if (v == null) return;
+        // A citizen's right to the town's chests (its stores, its shops and workshops) stops at a folk's own front door.
+        if (Citizens.is(v.id(), e.getEntity().getUUID()) && !Homes.folksHome(v.id(), pos)) return;
         List<BlockPos> stores = Villages.storeChests(level, v.id());
         // [war-after] A chest in one of its homes or its shops and workshops is the town's folk's: taking from it is theft too.
         String place = stores.contains(pos) ? "the stores" : Homes.inAHome(v.id(), pos) ? "a house" : builtBy(level, v, pos);
@@ -185,6 +187,7 @@ public final class Laws {
         if (v == null || Citizens.is(v.id(), e.getPlayer().getUUID())) return;
         String what = builtBy(level, v, pos);
         if (what == null) return;
+        PlayerCases.BROKE.put(e.getPlayer().getUUID(), new Object[]{ pos.immutable(), s });   // [suspects] where, should nobody see it
         offence(level, v, e.getPlayer(), "damaging " + what, DAMAGE_FINE);
     }
 
@@ -219,9 +222,14 @@ public final class Laws {
 
     /** A player was seen breaking the village's law: the fine, the trial or banishment. */
     public static void offence(ServerLevel level, Villages.Village v, Player p, String what, int fine) {
+        com.jrpetty.mcassistant.Guard.run("an office-holder fined", () -> MayorDesk.fined(level, v, p, what));   // [mayor] a scandal in office
         if (PlayerLaw.offence(level, v, p, what, fine)) return;     // [police] the watch's way: warned, fined, barred (PlayerLaw)
         VillageFolkEntity seen = witness(level, v.id(), p);
-        if (seen == null) return;                                    // nobody saw
+        if (seen == null) {                                          // nobody saw
+            // [suspects] ...but the damage is there to be found: a detective's case.
+            if (what.startsWith("damaging") && p instanceof net.minecraft.server.level.ServerPlayer sp && PlayerCases.enabled()) PlayerCases.vandalism(level, v, sp, what);
+            return;
+        }
         Outlaws.crime(level, v, p, Outlaws.deedOf(what), what);      // [war-after] the more wanted for it
         UUID id = v.id();
         long day = level.getDayTime() / 24000L;

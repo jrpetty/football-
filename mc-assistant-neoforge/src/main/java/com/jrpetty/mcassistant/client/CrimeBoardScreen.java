@@ -481,9 +481,24 @@ public final class CrimeBoardScreen extends Screen {
             face.putInt("id", s.getInt("eid"));
             face.putLong("look", s.getLong("look"));
             face.putInt("marks", s.getInt("marks"));
+            face.putBoolean("p", s.getBoolean("player"));                    // [suspects] a player: its own skin
             face(g, face, fx + (cell - 4 - fs) / 2, fy + 2, fs, mx, my);
-            small(g, s.getString("name"), fx + 2, fy + 33, INK, cell - 6);
-            if (in(mx, my, fx, fy, cell - 4, 42)) {
+            small(g, s.getString("name"), fx + 2, fy + 33, s.getBoolean("player") ? 0xFF2A4A7A : INK, cell - 6);
+            if (s.getBoolean("player")) {
+                final java.util.UUID pid = s.getUUID("id");
+                final int caseId = c.getInt("id");
+                click(fx, fy, cell - 4, 42, () -> {
+                    CompoundTag a = new CompoundTag();
+                    a.putInt("case", caseId);
+                    a.putString("who", pid.toString());
+                    DetectiveNetwork.act("suspect", a);
+                });
+            }
+            if (in(mx, my, fx, fy, cell - 4, 42) && s.getBoolean("player")) {
+                tip(s.getString("name"), "A player" + (s.getBoolean("cleared") ? ", cleared: their alibi held" : ", in town at the hour"),
+                    "Wears " + s.getString("outfit") + (s.getInt("col") >= 0 ? " (" + COLOURS[clampI(s.getInt("col"), 0, 15)] + ")" : ""),
+                    "Click: question, search or accuse them (face to face)");
+            } else if (in(mx, my, fx, fy, cell - 4, 42)) {
                 tip(s.getString("name"), (s.getBoolean("male") ? "Man" : "Woman") + ", " + new String[]{ "shortish", "middling height", "tallish" }[clampI(s.getInt("h"), 0, 2)]
                     + ", " + new String[]{ "slim", "medium-built", "broad" }[clampI(s.getInt("b"), 0, 2)], "Wears " + s.getString("outfit")
                     + (s.getInt("col") >= 0 ? " (" + COLOURS[clampI(s.getInt("col"), 0, 15)] + ")" : ""));
@@ -498,7 +513,8 @@ public final class CrimeBoardScreen extends Screen {
 
     private static List<String[]> chipsOf(CompoundTag s) {
         List<String[]> out = new ArrayList<>();
-        out.add(new String[]{ "sex:" + s.getBoolean("male"), s.getBoolean("male") ? "Man" : "Woman" });
+        if (s.getBoolean("player")) out.add(new String[]{ "player", "Player" });
+        else out.add(new String[]{ "sex:" + s.getBoolean("male"), s.getBoolean("male") ? "Man" : "Woman" });
         out.add(new String[]{ "h:" + s.getInt("h"), new String[]{ "Shortish", "Middling", "Tallish" }[clampI(s.getInt("h"), 0, 2)] });
         out.add(new String[]{ "b:" + s.getInt("b"), new String[]{ "Slim", "Medium", "Broad" }[clampI(s.getInt("b"), 0, 2)] });
         if (!s.getString("trade").isEmpty()) out.add(new String[]{ "t:" + s.getString("trade"), cap(tradeWord(s.getString("outfit"))) });
@@ -509,6 +525,8 @@ public final class CrimeBoardScreen extends Screen {
 
     private static boolean has(CompoundTag s, String f) {
         for (String[] ch : chipsOf(s)) if (ch[0].equals(f)) return true;
+        // [suspects] What the town can't tell of a player (its sex, its hair) never rules it out.
+        if (s.getBoolean("player") && (f.startsWith("sex:") || f.startsWith("hair:"))) return true;
         // A chip of another kind than any this suspect has (no colour of its own): it can't be ruled in.
         return false;
     }
