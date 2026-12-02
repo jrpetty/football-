@@ -478,6 +478,14 @@ public class JusticeGameTests {
             Jail.swornForTests(t.id());
             boolean sworn = Jail.wantedForTests(t.id());
             boolean listed = Villages.projectsWanted(t.id()).contains(Jail.STRUCTURE);
+            // [organic] the smith's work in the stores first: the fitting takes it (nothing is hung for nothing)
+            for (net.minecraft.world.item.ItemStack st : new net.minecraft.world.item.ItemStack[] {
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_BARS, 16),
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_DOOR, 3),
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CAULDRON, 3),
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TRIPWIRE_HOOK, 1) }) {
+                com.jrpetty.mcassistant.entity.Homes.storeForTests(level, t.v(), st);
+            }
             Ledger.Building b = Jail.jailhouseForTests(level, t.v(), t.heart().offset(22, 0, 0));
             boolean after = Jail.wantedForTests(t.id());
             int iron = 0, doors = 0, buckets = 0;

@@ -187,7 +187,8 @@ public final class Jail {
                 }
             }
             BlockPos door = at(b, c[1]);
-            if (!level.getBlockState(door).is(Blocks.IRON_DOOR)) WatchHouse.hangIronDoor(level, v, door);
+            if (!level.getBlockState(door).is(Blocks.IRON_DOOR)
+                    && TownWork.makeOrTake(level, v, net.minecraft.world.item.Items.IRON_DOOR)) WatchHouse.hangIronDoor(level, v, door);   // [organic] the smith's door
             BlockPos bucket = at(b, c[5]);
             if (level.getBlockState(bucket).isAir() && TownWork.makeOrTake(level, v, net.minecraft.world.item.Items.CAULDRON)) {
                 level.setBlock(bucket, Blocks.CAULDRON.defaultBlockState(), 3);

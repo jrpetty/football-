@@ -314,7 +314,7 @@ public final class Terraform {
      * (a top dressed, sand under a top made firm, a bank faced in stone) is the same block worked, not a block laid.
      */
     public static final class Earthworks {
-        public long cut, laid, fromStores, borrowed, unpaid;
+        public long cut, laid, fromStores, borrowed, unpaid, spoilUsed;
         /** Where the works is, how far round it the borrow pit keeps off, and which town's stores pay last. */
         @javax.annotation.Nullable public BlockPos heart;
         public int clear;
@@ -322,8 +322,7 @@ public final class Terraform {
         public String what = "earthworks";
         // The borrow pit: its centre, its top, the layer and cell it has dug to, and the pits used up.
         @javax.annotation.Nullable BlockPos pit;
-        int pitLayer, pitCell, pitsOpened;
-        final java.util.List<BlockPos> spent = new java.util.ArrayList<>();
+        int pitLayer, pitCell, pitsOpened, quarries;
         public final java.util.List<BlockPos> pits = new java.util.ArrayList<>();
 
         /** Set up for a works round {@code heart}, its pit outside {@code clear} blocks of it, {@code village}'s stores last. */
@@ -361,7 +360,12 @@ public final class Terraform {
     public static boolean payOne(ServerLevel level) {
         Earthworks e = book;
         if (e == null) return true;
-        if (e.cut > e.laid || borrow(level, e)) {
+        if (e.cut > e.spoilUsed) {                                              // the cut's own spoil first
+            e.spoilUsed++;
+            e.laid++;
+            return true;
+        }
+        if (borrow(level, e)) {                                                  // then the borrow pit
             e.laid++;
             return true;
         }
@@ -378,14 +382,15 @@ public final class Terraform {
     /** The book's tally, for the log and the town's books: never anything laid unpaid (the left-undone count is what waits). */
     public static void settle(ServerLevel level, @javax.annotation.Nullable Villages.Village v, Earthworks e, String what) {
         Mint.placed(what, true, (int) Math.min(Integer.MAX_VALUE, e.laid));
-        com.mojang.logging.LogUtils.getLogger().info("[MCA-ORGANIC] {}: {}: cut {}, laid {} ({} of it dug from {} borrow pit(s), {} out of the stores), "
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-ORGANIC] {}: {}: cut {}, laid {} ({} of it dug from {} borrow pit(s) over {} cell(s), {} out of the stores), "
             + "0 unpaid; {} left undone for want of earth", v == null ? "-" : Villages.name(v.id()), what, e.cut, e.laid, e.borrowed,
-            e.pitsOpened, e.fromStores, e.unpaid);
+            e.quarries, e.pitsOpened, e.fromStores, e.unpaid);
         if (v != null && e.borrowed > 0 && !e.pits.isEmpty()) {
             Villages.tell(v.id(), level.getDayTime() / 24000L, "the ground was made up with " + e.borrowed + " blocks of earth and stone dug from "
-                + (e.pits.size() == 1 ? "a pit" : e.pits.size() + " pits") + " outside the town");
+                + (e.quarries <= 1 ? "a pit" : e.quarries + " pits") + " outside the town");
         }
-        e.cut = Math.max(0, e.cut - e.laid);
+        e.cut = Math.max(0, e.cut - e.spoilUsed);
+        e.spoilUsed = 0;
         e.laid = 0;
         e.fromStores = 0;
         e.borrowed = 0;
@@ -406,11 +411,9 @@ public final class Terraform {
         for (int tries = 0; tries < 4; tries++) {
             if (e.pit == null && !openPit(level, e)) return false;
             if (digPit(level, e)) {
-                e.cut++;
                 e.borrowed++;
                 return true;
             }
-            e.spent.add(e.pit);
             e.pit = null;
         }
         return false;
@@ -425,48 +428,48 @@ public final class Terraform {
         return true;
     }
 
-    /** A pit opened on the high, open, natural ground just outside the works: false if there is nowhere. */
+    /** A pit opened on the high, open, natural ground just outside the works: false if there is nowhere. Once one is
+     *  open, a spent pit is worked on into the open ground beside it (away from the town where it can), so the works
+     *  leaves one quarry spreading over the hillside and not a ring of holes; only where it can spread nowhere is a
+     *  fresh pit opened elsewhere round the town. */
     private static boolean openPit(ServerLevel level, Earthworks e) {
         BlockPos h = e.heart;
         BlockPos best = null;
         double bestScore = -1e9;
-        for (int ring = e.clear + PIT_HALF + 4; ring <= e.clear + PIT_HALF + 40; ring += 6) {
+        int step = 2 * PIT_HALF + 1, least = e.clear + PIT_HALF + 4;
+        // The quarry worked on: the cells beside its pits, kept round its first (a broad working, not a trench).
+        BlockPos first = e.pits.isEmpty() ? null : e.pits.get(0);
+        for (BlockPos o : e.pits) {
+            for (int[] d : new int[][] { { step, 0 }, { -step, 0 }, { 0, step }, { 0, -step } }) {
+                int x = o.getX() + d[0], z = o.getZ() + d[1];
+                if (Math.hypot(x - h.getX(), z - h.getZ()) < least) continue;
+                boolean taken = false;
+                for (BlockPos q : e.pits) if (q.getX() == x && q.getZ() == z) taken = true;
+                if (taken) continue;
+                int g = pitSite(level, x, z);
+                if (g == Integer.MIN_VALUE) continue;
+                double score = -Math.hypot(x - first.getX(), z - first.getZ()) + 0.3 * Math.hypot(x - h.getX(), z - h.getZ())
+                    + (g - h.getY()) * 2.0;
+                if (score > bestScore) { bestScore = score; best = new BlockPos(x, g, z); }
+            }
+        }
+        // Else a fresh pit on the rings round the works.
+        boolean fresh = best == null;
+        for (int ring = least; fresh && ring <= e.clear + PIT_HALF + 40; ring += 6) {
             for (int k = 0; k < 24; k++) {
                 double a = Math.toRadians(k * 15.0 + ring * 7);
                 int x = h.getX() + (int) Math.round(Math.cos(a) * ring), z = h.getZ() + (int) Math.round(Math.sin(a) * ring);
-                if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) continue;
                 BlockPos c = new BlockPos(x, 0, z);
                 boolean near = false;
-                for (BlockPos o : e.spent) if (o.distManhattan(c) < 2 * PIT_HALF + 3) near = true;
-                for (BlockPos o : e.pits) if (o.distManhattan(c) < 2 * PIT_HALF + 3 && !o.equals(e.pit)) near = true;
+                for (BlockPos o : e.pits) if (o.distManhattan(c) < 2 * PIT_HALF + 3) near = true;
                 if (near) continue;
-                int g = groundY(level, x, z);
+                int g = pitSite(level, x, z);
                 if (g == Integer.MIN_VALUE) continue;
-                // Open natural ground all round: no water, no tree, nobody's work, no town's ground but open land.
-                boolean ok = true;
-                int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
-                for (int dx = -PIT_HALF - 1; dx <= PIT_HALF + 1 && ok; dx += 1) {
-                    for (int dz = -PIT_HALF - 1; dz <= PIT_HALF + 1 && ok; dz += 1) {
-                        int gx = x + dx, gz = z + dz;
-                        if (level.getChunkSource().getChunkNow(gx >> 4, gz >> 4) == null) { ok = false; break; }
-                        int gy = groundY(level, gx, gz);
-                        if (gy == Integer.MIN_VALUE) { ok = false; break; }
-                        lo = Math.min(lo, gy);
-                        hi = Math.max(hi, gy);
-                        BlockPos top = new BlockPos(gx, gy, gz);
-                        BlockState ts = level.getBlockState(top), over = level.getBlockState(top.above());
-                        if (!earth(ts) || !natural(ts) || !level.getFluidState(top.above()).isEmpty() || over.is(BlockTags.LOGS)
-                                || over.is(BlockTags.LEAVES) || !natural(over) && !over.isAir()) ok = false;
-                        Villages.Village town = TownBlocks.townAt(level, top);
-                        if (ok && town != null && TownBlocks.zone(level, town, top) != TownBlocks.Zone.OPEN) ok = false;
-                    }
-                }
-                if (!ok || hi - lo > 6) continue;
                 // The high side (a knoll cut into reads as a quarry face), and not too far off.
                 double score = (g - h.getY()) * 2.0 - ring * 0.15;
                 if (score > bestScore) { bestScore = score; best = new BlockPos(x, g, z); }
             }
-            if (best != null && ring >= e.clear + PIT_HALF + 16) break;
+            if (best != null && ring >= least + 12) break;
         }
         if (best == null) return false;
         e.pit = best;
@@ -475,8 +478,38 @@ public final class Terraform {
         e.pits.add(best);
         PITS.add(best);
         e.pitsOpened++;
-        com.mojang.logging.LogUtils.getLogger().info("[MCA-ORGANIC] {}: a borrow pit opened at {}", e.what, best.toShortString());
+        if (fresh) e.quarries++;
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-ORGANIC] {}: a borrow pit {} at {}", e.what,
+            fresh ? "opened" : "worked on", best.toShortString());
         return true;
+    }
+
+    /** The ground's height at a pit's centre if a pit may be dug there (open natural ground all round, no water, no
+     *  tree, no town's ground but open land, not too steep), else MIN_VALUE. */
+    private static int pitSite(ServerLevel level, int x, int z) {
+        if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) return Integer.MIN_VALUE;
+        int g = groundY(level, x, z);
+        if (g == Integer.MIN_VALUE) return g;
+        int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+        for (int dx = -PIT_HALF - 1; dx <= PIT_HALF + 1; dx++) {
+            for (int dz = -PIT_HALF - 1; dz <= PIT_HALF + 1; dz++) {
+                int gx = x + dx, gz = z + dz;
+                if (level.getChunkSource().getChunkNow(gx >> 4, gz >> 4) == null) return Integer.MIN_VALUE;
+                int gy = groundY(level, gx, gz);
+                if (gy == Integer.MIN_VALUE) return Integer.MIN_VALUE;
+                if (Math.abs(dx) <= PIT_HALF && Math.abs(dz) <= PIT_HALF) {      // the slope of its own ground (a dug edge beside is fine)
+                    lo = Math.min(lo, gy);
+                    hi = Math.max(hi, gy);
+                }
+                BlockPos top = new BlockPos(gx, gy, gz);
+                BlockState ts = level.getBlockState(top), over = level.getBlockState(top.above());
+                if (!earth(ts) || !natural(ts) || !level.getFluidState(top.above()).isEmpty() || over.is(BlockTags.LOGS)
+                        || over.is(BlockTags.LEAVES) || !natural(over) && !over.isAir()) return Integer.MIN_VALUE;
+                Villages.Village town = TownBlocks.townAt(level, top);
+                if (town != null && TownBlocks.zone(level, town, top) != TownBlocks.Zone.OPEN) return Integer.MIN_VALUE;
+            }
+        }
+        return hi - lo > 6 ? Integer.MIN_VALUE : g;
     }
 
     /** The next block of the pit dug: its layers taken top down, each a ring narrower every two (a stepped quarry's sides). */
