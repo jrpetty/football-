@@ -1133,7 +1133,8 @@ public final class Market {
 
     /**
      * Every morning: a village with houses whose beds are not made up, and not the wool to make
-     * them, buys wool from the traders (dear: it pays what they would ask), a lot or two a day,
+     * them, buys wool from another town's stores ([organic] TownImports: only what a seller has; dear: it pays
+     * what the traders would ask), a lot or two a day,
      * before the wages. Short of the coin, it puts it by: the wages leave it in the treasury and
      * the traders buy enough of the village's goods to make it up. (It bought only on market day,
      * out of what was left after a full day's wages, which never happened: a town of fifty-two had
@@ -1159,14 +1160,13 @@ public final class Market {
         if (can < lots) saveFor(id, "wool", price, now);  // a lot put by for tomorrow
         lots = Math.min(lots, can);
         if (lots <= 0) return 0;
-        int paid = Ledger.takeCoins(id, lots * price);
-        CoinCensus.flow(id, CoinCensus.Flow.IMPORT, paid);             // [business-books] the wool's coin to the traders
-        Businesses.storesIn(id, new ItemStack(Items.WHITE_WOOL), (long) lots * g.bundle(), paid * 100L);   // [business-books] at what it cost
-        Economy.spent(id, paid);
-        if (lots * g.bundle() >= short_) bought(id, "wool");
-        ItemStack left = intoStores(level, id, new ItemStack(Items.WHITE_WOOL, lots * g.bundle()));
-        if (!left.isEmpty()) { /* the stores are full: the rest is left with the traders */ }
-        Villages.tell(id, day, "bought " + lots * g.bundle() + " wool from the traders for " + paid + " coin, for the beds");
+        // [organic] Bought of a town that has the wool in its stores (TownImports), never minted: nobody has it, nobody sells.
+        TownImports.Bought b = TownImports.buy(level, v, Items.WHITE_WOOL, g.bundle(), price, lots, true);
+        if (b.lots() <= 0) return 0;
+        int paid = b.coins();
+        Businesses.storesIn(id, new ItemStack(Items.WHITE_WOOL), (long) b.items(), paid * 100L);   // [business-books] at what it cost
+        if (b.items() >= short_) bought(id, "wool");
+        Villages.tell(id, day, "bought " + b.items() + " wool from " + b.from() + " for " + paid + " coin, for the beds");
         return paid;
     }
 
@@ -1192,17 +1192,15 @@ public final class Market {
         int can = Math.max(0, (Ledger.coins(id) - saved(id, now)) / 4) / Math.max(1, price);
         lots = Math.min(lots, can);
         if (lots <= 0) return 0;
-        int paid = Ledger.takeCoins(id, lots * price);
-        CoinCensus.flow(id, CoinCensus.Flow.IMPORT, paid);
-        Economy.spent(id, paid);
-        if (toStores) {
-            Businesses.storesIn(id, new ItemStack(item), (long) lots * g.bundle(), paid * 100L);
-            intoStores(level, id, new ItemStack(item, lots * g.bundle()));
-        }
-        Villages.tell(id, day, "bought " + lots * g.bundle() + " " + g.name().toLowerCase(java.util.Locale.ROOT) + " from the traders for "
+        // [organic] Out of another town's stores (TownImports), never minted.
+        TownImports.Bought b = TownImports.buy(level, v, item, g.bundle(), price, lots, toStores);
+        if (b.lots() <= 0) return 0;
+        int paid = b.coins();
+        if (toStores) Businesses.storesIn(id, new ItemStack(item), (long) b.items(), paid * 100L);
+        Villages.tell(id, day, "bought " + b.items() + " " + g.name().toLowerCase(java.util.Locale.ROOT) + " from " + b.from() + " for "
             + paid + " coin, for " + forWhat);
-        com.mojang.logging.LogUtils.getLogger().info("[MCA-WORKS] {}: bought {} {} from the traders for {} coin, for {}", Villages.name(id), lots * g.bundle(), g.name(), paid, forWhat);
-        return toStores ? paid : lots * g.bundle();
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-WORKS] {}: bought {} {} from {} for {} coin, for {}", Villages.name(id), b.items(), g.name(), b.from(), paid, forWhat);
+        return toStores ? paid : b.items();
     }
 
     // ------------------------------------------------------------------ folk at the market
@@ -1238,7 +1236,7 @@ public final class Market {
             // prices); cheap, and it has two.
             double each = Purchases.priceEach(level, v.id(), one, f);
             // [econ-1e] A firm of the town's folk with it on its shelf (a bakery's loaves on market day): the best of them, as at
-            // any counter (Sellers); the sale its own. The town's market sold the firm's loaves as its own before.
+            // any counter (TownImports); the sale its own. The town's market sold the firm's loaves as its own before.
             Sellers.Offer seller = Sellers.best(level, v, one, f, each, 1, false, true);   // [join21] players' shops too
             if (seller.firm() != null || seller.shop() != null) each = seller.price();
             int n = Math.min(have, Purchases.decide(level, f, one, each, Purchases.Need.TREAT, 1));

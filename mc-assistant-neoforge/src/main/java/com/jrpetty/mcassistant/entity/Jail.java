@@ -467,7 +467,8 @@ public final class Jail {
             if (!court && p.getFoodData().getFoodLevel() < 16 && now - t.getLong("meal") > Justice.pause(2400)) {
                 t.putLong("meal", now);
                 JCase c = Justice.get(t.getInt("case"));
-                if (!Arrests.meal(level, v, p, c == null ? 0 : c.id)) {
+                // [organic] Bread out of the town's stores, never out of nothing: a town with none has none to pass through.
+                if (!Arrests.meal(level, v, p, c == null ? 0 : c.id) && v != null && TownWork.take(level, v, st -> st.is(Items.BREAD), 2)) {
                     p.getInventory().add(new ItemStack(Items.BREAD, 2));
                     p.displayClientMessage(Component.literal("A meal was passed through the bars.").withStyle(ChatFormatting.GRAY), true);
                 }

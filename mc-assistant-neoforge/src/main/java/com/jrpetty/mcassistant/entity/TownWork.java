@@ -289,6 +289,13 @@ public final class TownWork {
         stack.setCount(left.getCount());
     }
 
+    /** [organic] The same, for code outside this package (a builder's goal): so many of a thing out of the town's stores,
+     *  all or nothing. */
+    public static boolean takeFromTown(ServerLevel level, UUID village, Predicate<ItemStack> what, int n) {
+        Villages.Village v = Villages.get(village);
+        return v != null && take(level, v, what, n);
+    }
+
     /** Take so many of a thing out of the village's stores; all or nothing. [shops-homes] A maker at its work takes
      *  out of its own workshop chest first (WorkStock), and only the rest out of the stores. */
     static boolean take(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, int n) {

@@ -590,12 +590,11 @@ public final class Stables {
         BOUGHT.put(v.id(), day);
         int spare = Ledger.coins(v.id()) - Market.saved(v.id(), level.getGameTime());
         if (spare < SADDLE_PRICE + 20) return;                               // the wages come first
-        int paid = Ledger.takeCoins(v.id(), SADDLE_PRICE);
-        CoinCensus.flow(v.id(), CoinCensus.Flow.IMPORT, paid);          // [econ-1a] the traders' saddle: coin out of town
-        Economy.spent(v.id(), paid);
-        ItemStack left = Market.intoStores(level, v.id(), new ItemStack(Items.SADDLE));
-        if (!left.isEmpty()) net.minecraft.world.level.block.Block.popResource(level, v.centre().above(), left);
-        Villages.tell(v.id(), day, "bought a saddle off the traders on market day for " + paid + " coin, for the stable");
+        // [organic] A saddle a town has to spare (TownImports; a saddle is found or traded, never made): none for sale, none bought.
+        TownImports.Bought b = TownImports.buy(level, v, Items.SADDLE, 1, SADDLE_PRICE, 1, true);
+        if (b.lots() <= 0) return;
+        int paid = b.coins();
+        Villages.tell(v.id(), day, "bought a saddle off " + b.from() + " on market day for " + paid + " coin, for the stable");
         HERDS.remove(v.id());
     }
 

@@ -244,7 +244,7 @@ public final class Fairground {
         List<Stalls.Stall> l = Stalls.of(town.id());
         for (Stalls.Stall s : new ArrayList<>(l)) {
             if (!s.seller.equals(f.getUUID())) continue;
-            Stalls.takeDown(level, s.at, s.front);
+            Stalls.takeDown(level, town, s.at, s.front);
             for (ItemStack w : s.wares) if (!w.isEmpty()) f.insertItem(w.copy());
             l.remove(s);
             Stalls.remember(town.id());

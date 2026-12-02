@@ -297,6 +297,15 @@ public final class WeddingDecor {
                 next = new Piece(next.at(), wildflower(level.random), null, false, "wildflowers");
             }
         }
+        if (next.from() == null && next.state().is(net.minecraft.tags.BlockTags.SMALL_FLOWERS)) {
+            // [organic] Wildflowers picked off the land round the town, as anybody picks them: none growing, none laid.
+            BlockPos wild = Crafts.wildFlower(level, v.centre(), 40, v.id());
+            if (wild == null) return;
+            BlockState flower = level.getBlockState(wild);
+            if (!flower.is(net.minecraft.tags.BlockTags.SMALL_FLOWERS)) return;
+            level.removeBlock(wild, false);
+            next = new Piece(next.at(), flower.getBlock().defaultBlockState(), null, false, "wildflowers");
+        }
         level.setBlock(next.at(), next.state(), 3);
         p.placed.add(next);
         if (d != null) {

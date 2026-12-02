@@ -571,12 +571,11 @@ public final class Leader {
         int can = Math.max(0, Ledger.coins(id) / 2) / price;
         lots = Math.min(lots, can);
         if (lots <= 0) return 0;
-        int paid = Ledger.takeCoins(id, lots * price);
-        CoinCensus.flow(id, CoinCensus.Flow.IMPORT, paid);               // [econ-1a] the traders' bread: coin out of town
-        Economy.spent(id, paid);
-        Market.intoStores(level, id, new ItemStack(Items.BREAD, lots * g.bundle()));
-        Villages.tell(id, day, "bought " + lots * g.bundle() + " bread from the traders for " + paid + " coin, against the famine");
-        return paid;
+        // [organic] Out of another town's larder (TownImports), never minted: a famine nobody can sell bread into stays a famine.
+        TownImports.Bought b = TownImports.buy(level, v, Items.BREAD, g.bundle(), price, lots, true);
+        if (b.lots() <= 0) return 0;
+        Villages.tell(id, day, "bought " + b.items() + " bread from " + b.from() + " for " + b.coins() + " coin, against the famine");
+        return b.coins();
     }
 
     /** "Reeve Bramble", "Elder Quill". */

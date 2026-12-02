@@ -485,12 +485,35 @@ public final class TownLod {
         int heads = Villages.headcount(v.id());
         // The town's own rates, less what the rest of the world still does to it asleep (a shipment, a tax, the war's
         // cost): that was in what it was measured to do watched, and it goes on happening, so it is not done twice.
+        Map<String, Double> step = new HashMap<>();
         for (Map.Entry<String, Double> e : r.items().entrySet()) {
             double rate = e.getValue() - others.items().getOrDefault(e.getKey(), 0.0);
-            t.pending.merge(e.getKey(), rate * heads * days, Double::sum);
+            step.merge(e.getKey(), rate * heads * days, Double::sum);
         }
         for (Map.Entry<String, Double> e : others.items().entrySet()) {
-            if (!r.items().containsKey(e.getKey())) t.pending.merge(e.getKey(), -e.getValue() * heads * days, Double::sum);
+            if (!r.items().containsKey(e.getKey())) step.merge(e.getKey(), -e.getValue() * heads * days, Double::sum);
+        }
+        // [organic] Asleep as awake, nothing is made of nothing: a thing used is used only as far as the stores hold it, and
+        // what the town makes (anything not gathered out of the world) is made only as far as what it uses is there. A town
+        // whose stores have run out of what it was using makes that much less till they fill again; what it gathers
+        // (its crops, its logs, its catch, its stone) comes in all the same.
+        double can = 1.0;
+        for (Map.Entry<String, Double> e : step.entrySet()) {
+            if (e.getValue() >= 0) continue;
+            double there = t.held.getOrDefault(e.getKey(), 0) + t.pending.getOrDefault(e.getKey(), 0.0);
+            can = Math.min(can, there <= 0 ? 0.0 : there / -e.getValue());
+        }
+        can = Math.max(0.0, Math.min(1.0, can));
+        for (Map.Entry<String, Double> e : step.entrySet()) {
+            double d = e.getValue();
+            if (d < 0) {
+                double there = Math.max(0.0, t.held.getOrDefault(e.getKey(), 0) + t.pending.getOrDefault(e.getKey(), 0.0));
+                d = -Math.min(-d, there);                                       // never more used than there is
+            } else if (!gathered(kind(e.getKey()))) {
+                d *= can;                                                        // made only of what was there to make it of
+                if (can < 1.0) unmade += e.getValue() - d;
+            }
+            if (d != 0) t.pending.merge(e.getKey(), d, Double::sum);
         }
         t.coinDue += (r.coin() - others.coin()) * heads * days;
         int coins = (int) t.coinDue;                       // whole coins only; the rest waits for the next step
@@ -618,6 +641,33 @@ public final class TownLod {
     }
 
     private static final Map<String, ItemStack> KINDS = new ConcurrentHashMap<>();
+
+    /** [organic] Goods a sleeping town did not make for want of what it makes them of (tests and the log). */
+    public static volatile double unmade;
+
+    /** [organic] Is this a thing gathered out of the world (dug, felled, reaped, caught, shorn, laid) rather than made of
+     *  other things? A sleeping town's gathering goes on whatever its stores hold; its making waits on them. */
+    static boolean gathered(ItemStack k) {
+        if (k.isEmpty()) return true;
+        if (k.is(net.minecraft.tags.ItemTags.LOGS) || k.is(net.minecraft.tags.ItemTags.SAPLINGS) || k.is(net.minecraft.tags.ItemTags.LEAVES)
+            || k.is(net.minecraft.tags.ItemTags.FLOWERS) || k.is(net.minecraft.tags.ItemTags.WOOL) || k.is(net.minecraft.tags.ItemTags.FISHES)
+            || k.is(net.minecraft.tags.ItemTags.SAND) || k.is(net.minecraft.tags.ItemTags.DIRT)
+            || k.is(net.minecraft.tags.ItemTags.STONE_CRAFTING_MATERIALS) || k.is(net.minecraft.tags.ItemTags.COAL_ORES)
+            || k.is(net.minecraft.tags.ItemTags.IRON_ORES) || k.is(net.minecraft.tags.ItemTags.GOLD_ORES)) return true;
+        Item i = k.getItem();
+        return i == Items.WHEAT || i == Items.WHEAT_SEEDS || i == Items.CARROT || i == Items.POTATO || i == Items.BEETROOT
+            || i == Items.BEETROOT_SEEDS || i == Items.MELON_SLICE || i == Items.PUMPKIN || i == Items.SUGAR_CANE || i == Items.COCOA_BEANS
+            || i == Items.SWEET_BERRIES || i == Items.GLOW_BERRIES || i == Items.APPLE || i == Items.EGG || i == Items.FEATHER
+            || i == Items.LEATHER || i == Items.BEEF || i == Items.PORKCHOP || i == Items.MUTTON || i == Items.CHICKEN || i == Items.RABBIT
+            || i == Items.RABBIT_HIDE || i == Items.STRING || i == Items.BONE || i == Items.GUNPOWDER || i == Items.SPIDER_EYE
+            || i == Items.ROTTEN_FLESH || i == Items.FLINT || i == Items.GRAVEL || i == Items.CLAY_BALL || i == Items.COAL
+            || i == Items.RAW_IRON || i == Items.RAW_GOLD || i == Items.RAW_COPPER || i == Items.LAPIS_LAZULI || i == Items.REDSTONE
+            || i == Items.DIAMOND || i == Items.EMERALD || i == Items.COBBLESTONE || i == Items.COBBLED_DEEPSLATE || i == Items.STONE
+            || i == Items.KELP || i == Items.HONEYCOMB || i == Items.BROWN_MUSHROOM || i == Items.RED_MUSHROOM || i == Items.SNOWBALL
+            || i == Items.ICE || i == Items.CACTUS || i == Items.BAMBOO || i == Items.VINE || i == Items.LILY_PAD || i == Items.INK_SAC
+            || i == Items.MILK_BUCKET || i == Items.SLIME_BALL || i == Items.NETHER_WART || i == Items.QUARTZ || i == Items.BLAZE_ROD
+            || i == Items.ENDER_PEARL || i == Items.SHORT_GRASS || i == Items.SEA_PICKLE || i == Items.TURTLE_SCUTE || i == Items.AMETHYST_SHARD;
+    }
 
     /** One of the item this key names (EMPTY for a key no item answers to). */
     static ItemStack kind(String key) {

@@ -1275,7 +1275,7 @@ public final class TownWonders extends SavedData {
         give(w, p.getName().getString(), n);
         CoinCensus.playerIn(v.id(), n, p, PlayerFinance.Cat.GIFTS, "the wonder fund");                              // [health] the wonder fund is counted
         for (VillageFolkEntity folk : Civics.grown(v.id())) folk.persona().feelFor(p.getUUID(), p.getName().getString(), Math.min(3, 1 + n / 10));
-        plaque(level, v, w, true);
+        plaque(level, v, w, false);                                         // [organic] a sign a hand made, not one out of nothing
         return "You gave " + n + (n == 1 ? " coin" : " coins") + " to " + w.getString("title") + ": the fund holds " + w.getInt("fund")
             + ". Your name goes on the plaque. Thank you!";
     }
@@ -1298,7 +1298,7 @@ public final class TownWonders extends SavedData {
         changed();
         for (VillageFolkEntity folk : Civics.grown(id)) folk.persona().feelFor(p.getUUID(), p.getName().getString(), Math.min(3, 1 + n / 32));
         Villages.tell(id, level.getDayTime() / 24000L, p.getName().getString() + " gave " + n + " " + matWords(w, match) + " for " + w.getString("title"));
-        plaque(level, v, w, true);
+        plaque(level, v, w, false);                                         // [organic] a sign a hand made, not one out of nothing
         return "You gave " + n + " " + matWords(w, match) + " for " + w.getString("title") + ". Into the stores they go — thank you!";
     }
 
@@ -1339,7 +1339,7 @@ public final class TownWonders extends SavedData {
         if (!Villages.sitesOf(id).containsKey(b.structure())) Villages.holdPrivateSite(id, b.structure(), new Villages.Site(b.anchor(), b.facing(), 0));
         Villages.noteProject(id, b.structure(), level.getGameTime());          // into the register; the opening gathered tonight
         Villages.rememberBuiltAt(id, b.structure(), b.anchor());
-        plaque(level, v, w, true);
+        plaque(level, v, w, false);                                         // [organic] a sign a hand made, not one out of nothing
         changed();
         Villages.tell(id, day, "the last stone of " + w.getString("title") + " was laid on day " + (day - w.getLong("started") + 1)
             + " of the work" + (struck > 0 ? ", and the scaffolding came down" : ""));
