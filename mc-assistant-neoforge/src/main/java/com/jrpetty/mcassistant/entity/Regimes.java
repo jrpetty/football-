@@ -48,7 +48,7 @@ public final class Regimes {
                 "Voted by the elected town council, by majority", "Slow, argued, steady: policy follows the winning party",
                 List.of("Peaceful handover of power", "Unrest is let out at the polls", "Folk feel heard"),
                 List.of("Slow to decide", "Policy swings with each election", "Campaigns take folk from work"),
-                List.of("Vote at the ballot box (citizens)", "Stand for mayor (a citizen the town counts a friend)", "Open a business", "Own a house"));
+                List.of("Vote at the ballot box (citizens)", "Stand for mayor (a citizen the town trusts: backers, service, a clean record)", "Open a business", "Own a house"));
             case REEVE -> new Rules("Private", "Anybody in good standing may open one", "Anybody in good standing (householders only, in a hierarchical town)",
                 "Every grown folk elects the leader every ten days", "Free", "An open market", "Set by the market", "Voted by the council each week",
                 "Decreed by the elected leader", "Quick and personal: one elected leader decides",

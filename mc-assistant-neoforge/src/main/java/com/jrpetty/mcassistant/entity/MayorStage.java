@@ -23,8 +23,11 @@ import java.util.UUID;
  * <ul>
  * <li>"citizen": on the town's book and a citizen;</li>
  * <li>"influence": the town warm to it, six days' work and a gift to the works put down, the influence page open;</li>
+ * <li>"trust": [mayortrust] the town's trust a candidate needs (a citizen long enough, a past post, backers who trust it, the
+ *     influence: MayorPath.stage), the campaign page open;</li>
  * <li>"council": a seat on the council, the chamber open;</li>
- * <li>"stand": an election called for tomorrow, the player standing with two promises, the campaign page open;</li>
+ * <li>"stand": the town's trust staged as "trust" does, an election called for tomorrow, the player standing with two promises,
+ *     the campaign page open;</li>
  * <li>"debate": a debate at the board (the player there);</li>
  * <li>"pollingday": the clock on to the morning of the vote;</li>
  * <li>"count": the count's gathering at the board now (the box opened, the ballots read, the winner);</li>
@@ -58,6 +61,11 @@ public final class MayorStage {
             case "citizen" -> {
                 if (!Citizens.is(id, me)) Ledger.addCitizen(id, me, name);
                 return "a citizen of " + Villages.name(id);
+            }
+            case "trust" -> {                                                   // [mayortrust] the town's trust, ready to stand
+                List<String> trust = MayorPath.stage(level, id, me, name);
+                PlayerLife.open(p, "campaign", null);
+                return String.join("; ", trust);
             }
             case "influence" -> {
                 if (!Citizens.is(id, me)) Ledger.addCitizen(id, me, name);
@@ -93,6 +101,7 @@ public final class MayorStage {
                     if (a instanceof VillageFolkEntity f && !f.isBaby() && f.persona().affinity(me) < 70) f.persona().feelFor(me, name, 70 - f.persona().affinity(me));
                 }
                 Standing.stir(id, me);
+                List<String> trust = MayorPath.stage(level, id, me, name);      // [mayortrust] days, a past post, backers, influence
                 Elections.Campaign c = Elections.campaign(id);
                 if (c == null || c.counted) Elections.callForTests(level, v, day + 1);
                 List<Pledges.Pledge> mine = new ArrayList<>();
@@ -101,7 +110,7 @@ public final class MayorStage {
                 c = Elections.campaign(id);
                 if (c != null) Hustings.enterNow(c, id, me);
                 PlayerLife.open(p, "campaign", null);
-                return "standing: " + String.join(", ", Elections.standingForTests(id));
+                return "standing: " + String.join(", ", Elections.standingForTests(id)) + " (" + String.join("; ", trust) + ")";
             }
             case "debate" -> {
                 BlockPos board = VillageBoards.lectern(id);
@@ -131,7 +140,7 @@ public final class MayorStage {
                 PlayerLeader.recall(level, v, day);
                 return "approval 25; " + Ledger.note(id, "civic.recall");
             }
-            default -> { return "scenes: citizen, influence, council, board, stand, debate, pollingday, count, oath, desk, recall"; }
+            default -> { return "scenes: citizen, influence, trust, council, board, stand, debate, pollingday, count, oath, desk, recall"; }
         }
     }
 }

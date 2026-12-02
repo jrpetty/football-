@@ -126,6 +126,7 @@ public final class CivicPosts {
         save(village, list);
         Villages.tell(village, day, name + " became " + Villages.name(village) + "'s " + post.words + " (" + how + ")");
         if (player) {
+            MayorPath.served(village, who, "the " + post.words);              // [mayortrust] served, and remembered after
             Player p = level.getPlayerByUUID(who);
             if (p instanceof ServerPlayer sp) {
                 Citizens.refresh(sp);
