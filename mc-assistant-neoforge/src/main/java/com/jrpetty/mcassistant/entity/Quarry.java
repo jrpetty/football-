@@ -1415,7 +1415,9 @@ public final class Quarry {
      *  never out of nothing. False (lay nothing) if the stores have none. */
     static boolean payStone(ServerLevel level) {
         Villages.Village v = payer;
-        boolean ok = v != null && TownWork.take(level, v, st -> (st.is(Items.COBBLESTONE) || st.is(Items.COBBLED_DEEPSLATE)) && st.isComponentsPatchEmpty(), 1);
+        // The quarry's own rough stone first (its yard's stock, or what its cart has at the sites), then the stores' cobble.
+        boolean ok = v != null && (StoneYard.takeOfRow(v.id(), StoneYard.ROUGH)
+            || TownWork.take(level, v, st -> (st.is(Items.COBBLESTONE) || st.is(Items.COBBLED_DEEPSLATE)) && st.isComponentsPatchEmpty(), 1));
         if (ok) Mint.placed("Quarry stone", true);
         return ok;
     }
