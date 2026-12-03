@@ -96,8 +96,9 @@ public class SupplyGameTests {
         Villages.Village v = Villages.get(village);
         f.setJob(StationTask.SMELT);
         f.awardXp(6000);                                                   // an old hand: three furnaces
-        // The founding stores' cobblestone is the builders' working stock; twelve more is the village's to spare.
-        stores(level, heart, 3, 1, new ItemStack(Items.COBBLESTONE, 12));
+        // The builders' working stock, and twelve more the village's to spare. ([organic3] The founding stores brought the
+        // working stock once; they hold the storehouse alone now, so it is put by here.)
+        stores(level, heart, 3, 1, new ItemStack(Items.COBBLESTONE, Masonry.BUILDERS_STONE), new ItemStack(Items.COBBLESTONE, 12));
         // A row of furnaces, the village's, and the smelter's ground round them.
         BlockPos forge = Kit.surface(level, heart.getX() - 4, heart.getZ());
         for (int i = -1; i <= 1; i++) {
