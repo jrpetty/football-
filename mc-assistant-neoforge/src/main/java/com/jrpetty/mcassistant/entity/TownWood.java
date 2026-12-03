@@ -34,7 +34,7 @@ public final class TownWood {
     private TownWood() {}
 
     /** The woods there are, longest name first (dark_oak before oak). */
-    static final String[] WOODS = { "dark_oak", "mangrove", "crimson", "warped", "spruce", "jungle", "acacia", "cherry",
+    public static final String[] WOODS = { "dark_oak", "mangrove", "crimson", "warped", "spruce", "jungle", "acacia", "cherry",
         "bamboo", "birch", "pale_oak", "oak" };
 
     /** The wood of a block or an item ("spruce" of spruce_fence, stripped_spruce_log), or null if it is not wood. */
