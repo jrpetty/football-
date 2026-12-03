@@ -5181,6 +5181,11 @@ public class VillageFolkEntity extends AssistantEntity {
         boolean stoneInHand = countCarried(stone) >= 3, noWood = countCarried(plank) < 1;
         returnTo(villageCentre, stone, stoneBefore, r);
         returnTo(villageCentre, plank, plankBefore, r);
+        // [fix4] No stone to be had and none of the tool at all (a watchman of a town whose founders brought no blade): a
+        // wooden one out of a log's worth of wood, as a player's first, till there is stone for better.
+        boolean none = countCarried(st -> !st.isEmpty() && net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem())
+            .getPath().endsWith(suffix)) == 0;
+        if (none && !stoneInHand && woodenTool(suffix, r)) return;
         // No wood came because there was no room for it, not because the stores have none: the pack
         // is banked first (the station brain does it, AssistantEntity.decideStation), and the next look
         // finds room. Off to the woods for a handle with a full pack, it came back with nothing.
@@ -5188,12 +5193,42 @@ public class VillageFolkEntity extends AssistantEntity {
         // The stone is there but not a stick of wood in the stores: it cuts its own handle. (Three
         // miners whose picks had worn through stood at the heart for half a day: the stores held
         // no timber, and nobody thought to fetch any.)
-        if (stoneInHand && noWood && peekJob() == null && tickCount - handleTick > 1200
+        if ((stoneInHand || none) && noWood && peekJob() == null && tickCount - handleTick > 1200
                 && countCarried(st -> st.getItem().getDescriptionId().endsWith(suffix)) == 0) {
             handleTick = tickCount;
             enqueue(Job.gather(com.jrpetty.mcassistant.entity.goal.GatherGoal.Kind.LOGS, 2));
-            brain("off to cut wood for a" + suffix.replace('_', ' ') + " handle: the stores have none");
+            brain(stoneInHand ? "off to cut wood for a" + suffix.replace('_', ' ') + " handle: the stores have none"
+                : "off to cut wood for a" + suffix.replace('_', ' ') + ": there is none to be had, and no stone");
         }
+    }
+
+    /**
+     * [fix4] The trade's tool in wood (a wooden sword, a wooden pickaxe...): a log, or three planks or sticks, out of its
+     * pack or the stores, at the bench every folk carries. Returns whether it made one.
+     */
+    private boolean woodenTool(String suffix, int r) {
+        net.minecraft.world.item.Item tool = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+            net.minecraft.resources.ResourceLocation.withDefaultNamespace("wooden" + suffix));
+        if (tool == net.minecraft.world.item.Items.AIR) return false;
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> log = st -> st.is(net.minecraft.tags.ItemTags.LOGS);
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> bits =
+            st -> st.is(net.minecraft.tags.ItemTags.PLANKS) || st.is(net.minecraft.world.item.Items.STICK);
+        int logsBefore = countCarried(log), bitsBefore = countCarried(bits);
+        if (logsBefore < 1 && bitsBefore < 3) {
+            drawFrom(villageCentre, log, 1, r);
+            if (countCarried(log) < 1) drawFrom(villageCentre, bits, 3 - bitsBefore, r);
+        }
+        String wood = TownWood.packWood(this);
+        if (countCarried(log) >= 1) removeMatching(log, 1);
+        else if (countCarried(bits) >= 3) removeMatching(bits, 3);
+        else {
+            returnTo(villageCentre, log, logsBefore, r);
+            returnTo(villageCentre, bits, bitsBefore, r);
+            return false;
+        }
+        insertItem(Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new net.minecraft.world.item.ItemStack(tool)));
+        brain("a wooden" + suffix.replace('_', ' ') + " made" + (wood == null ? "" : " of " + wood.replace('_', ' ')) + ", till there is stone");
+        return true;
     }
 
     private int handleTick = -100000;
@@ -5513,7 +5548,10 @@ public class VillageFolkEntity extends AssistantEntity {
         int keep = trade == StationTask.FARM ? FIELD_MOST : radius;
         if (outdoor && town != null) reach = Math.max(reach, LandUse.growthReach(town) + keep + 8);   // [econ51] past the growth line
         java.util.function.Predicate<BlockPos> clear = p -> !outdoor || town == null
-            || Villages.outsideTown(town, heart, p, keep) && !LandUse.inGrowthRoom(town, heart, p, keep)   // [econ51] the town's room to grow kept clear
+            || Villages.outsideTown(town, heart, p, keep)
+               // [econ51] the town's room to grow kept clear; [fix4] but not of its woodcutters: wild wood felled inside the line
+               // is ground cleared for the town, and a young town's nearest timber was all inside it (t10: no log cut in a day)
+               && (trade == StationTask.WOOD || !LandUse.inGrowthRoom(town, heart, p, keep))
                && (trade == StationTask.FARM || trade == StationTask.FISH || !Villages.onFarmland(town, heart, p, radius))
                && !Bonds.overBorder(town, heart, p, keep)                  // never over the line toward a neighbour
                && !VanillaVillages.within(level(), p.getX(), p.getZ(), keep + VanillaVillages.MARGIN)   // [emerald] nor the villagers' ground

@@ -90,9 +90,10 @@ public final class LandUse {
         return from > 0 && along - VillageFolkEntity.FIELD_MOST <= from;
     }
 
-    /** The out-of-doors trades whose ground the town keeps its growth room clear of. */
+    /** The out-of-doors trades whose ground the town keeps its growth room clear of. [fix4] Not a woodlot: felling wild wood
+     *  inside the line clears it for the town (and a woodlot keeps no lot off the plan: Villages.lotKeptOff). */
     static boolean outdoor(StationTask t) {
-        return t == StationTask.FARM || t == StationTask.RANCH || t == StationTask.BEEKEEP || t == StationTask.WOOD || t == StationTask.HUNT;
+        return t == StationTask.FARM || t == StationTask.RANCH || t == StationTask.BEEKEEP || t == StationTask.HUNT;
     }
 
     /** Is this folk's ground in the town's way: inside the growth line, and not a field on the farmland still farmed? */
