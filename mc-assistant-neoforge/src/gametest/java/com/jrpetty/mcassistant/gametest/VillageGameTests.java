@@ -4364,7 +4364,8 @@ public class VillageGameTests {
             int wheat = holding(level, store, Items.WHEAT), bread = holding(level, store, Items.BREAD);
             if (t % 600 == 0) {
                 Kit.log("t66 @" + t + " store: wheat " + wheat + ", bread " + bread + "; the production chest: wheat "
-                    + holding(level, chest, Items.WHEAT) + ", seeds " + holding(level, chest, Items.WHEAT_SEEDS) + " — " + courier.debugLine());
+                    + holding(level, chest, Items.WHEAT) + ", seeds " + holding(level, chest, Items.WHEAT_SEEDS) + " — " + courier.debugLine()
+                    + " | PROBE farmer: " + farmer.debugLine() + " chest " + farmer.productionChest() + " old " + farmer.oldProductionChest());
             }
             // [organic3] A courier with a founder's five loaves of its own tops its rations up to its upkeep (eight: depositReserve)
             // out of the bread it carries, as it would out of the stores: the rest of the bread, and all the wheat, go in.

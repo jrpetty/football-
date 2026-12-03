@@ -126,6 +126,14 @@ public class WagesGameTests {
         Villages.Village v = town(level, x);
         UUID id = v.id();
         larder(level, v);
+        // [organic4] Timber put by, as a town past its first days has: with next to none a town sends twice the hands to the
+        // woods (Villages: the woodcutters' share), and the mines' share wanted shrinks under the one miner's rise.
+        BlockPos logs = Kit.surface(level, v.centre().getX() - 2, v.centre().getZ() - 3);
+        level.setBlock(logs, Blocks.CHEST.defaultBlockState(), 3);
+        ZoneChests.mark(level, logs);
+        ((Container) level.getBlockEntity(logs)).setItem(0, new ItemStack(Items.OAK_LOG, 64));
+        ((Container) level.getBlockEntity(logs)).setItem(1, new ItemStack(Items.OAK_LOG, 64));
+        Villages.forgetStock();
         List<VillageFolkEntity> farmers = crew(level, v, x, 0, 11, StationTask.FARM, 5);
         VillageFolkEntity miner = folk(level, v, x + 8, Z - 8, StationTask.MINE, 15);
         helper.runAtTickTime(5, () -> {
@@ -135,10 +143,7 @@ public class WagesGameTests {
             for (int d = 1; d <= 8; d++) {
                 JobWorth.morningForTests(level, v, day0 + d, null);
                 String n = JobWorth.newsForTests(id, day0 + d);
-                // The first morning that tells of the miners (two rises a morning at most: the watch, as short, may be told
-                // of first, and was in r4: its share wanted is the same, the mines' a little less).
-                if (!news.toLowerCase(java.util.Locale.ROOT).contains("miners'") && !n.isEmpty()
-                        && (news.isEmpty() || n.toLowerCase(java.util.Locale.ROOT).contains("miners'"))) {
+                if (news.isEmpty() && !n.isEmpty()) {
                     news = n;
                     gazette = JobWorth.gazette(id, day0 + d);     // the morning's issue, as the gazette prints it
                 }

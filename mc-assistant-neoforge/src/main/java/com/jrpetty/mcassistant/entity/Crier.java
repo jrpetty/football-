@@ -87,7 +87,8 @@ public final class Crier {
         if (c != null) {
             if (c.done) return;
             VillageFolkEntity f = c.crier == null ? null : live(level, c.crier);
-            boolean lost = f == null || !fit(f, id) && !c.arrived || now - c.lastStep > LOST;
+            boolean lost = f == null || !fit(f, id) && !c.arrived || now - c.lastStep > LOST
+                || f.stationTask() == AssistantEntity.StationTask.GUARD;          // [fix4] put on the watch since: somebody else cries it
             if (lost) {
                 // Called away before it got there, or stuck: somebody else takes the news over.
                 VillageFolkEntity next = choose(level, v, c.crier);
@@ -308,7 +309,9 @@ public final class Crier {
     static boolean busy(VillageFolkEntity f) {
         UUID id = f.ownerId();
         Cry c = id == null ? null : CRIES.get(id);
-        return c != null && !c.done && f.getUUID().equals(c.crier);
+        // [fix4] Nor one picked before it was put on the watch (t27: a founder chosen at noon, made a guard the next moment, was
+        // held off its shift all night by the cry it no longer had the time for).
+        return c != null && !c.done && f.getUUID().equals(c.crier) && f.stationTask() != AssistantEntity.StationTask.GUARD;
     }
 
     // ------------------------------------------------------------------ what the player and the tests see
