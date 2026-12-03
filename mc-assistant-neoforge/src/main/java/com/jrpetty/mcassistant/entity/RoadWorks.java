@@ -377,8 +377,8 @@ public final class RoadWorks {
     /** A coin out of the treasury to the hand at the works, for its stretch. */
     private static void payGang(ServerLevel level, Villages.Village v, String works) {
         VillageFolkEntity hand = TownJobs.handAt(level, v.id(), works);
-        Road on = workingOn(v);
-        int fromWorks = hand == null || on == null ? 0 : Accords.payFromWorks(v.id(), on.other(v.id()), 1);   // [diplomacy] the joint works purse first
+        UUID on = works.startsWith("road/up/") ? WarBooks.id(works.substring("road/up/".length())) : null;
+        int fromWorks = hand == null || on == null ? 0 : Accords.payFromWorks(v.id(), on, 1);   // [diplomacy] the joint works purse first
         if (hand == null || fromWorks == 0 && Ledger.coins(v.id()) < 1) return;
         int paid = fromWorks > 0 ? fromWorks : Ledger.takeCoins(v.id(), 1);
         if (paid > 0) {
