@@ -176,7 +176,22 @@ public final class Wagons {
 
     /** The wagons (and, for a town with none, its carriers on foot) take the economy's shipments (Shipments.Carrier). */
     public static void registerCarrier() {
-        Shipments.register((level, s) -> Voyages.carry(level, s) || Wagons.carry(level, s));   // [harbour] by sea between ports first
+        Shipments.register(new Shipments.Carrier() {
+            @Override
+            public boolean carry(ServerLevel level, Shipments.Shipment s) {
+                return Wagons.carry(level, s);
+            }
+
+            @Override
+            public boolean carryFromStores(ServerLevel level, Shipments.Shipment s) {
+                return Voyages.carry(level, s);                                  // [harbour] by sea between ports first: [harbour5] loaded out of the stores
+            }
+
+            @Override
+            public boolean holds(UUID shipment) {
+                return Voyages.holds(shipment);
+            }
+        });
     }
 
     // ================================================================== the server's tick: the quiet ones, the upkeep

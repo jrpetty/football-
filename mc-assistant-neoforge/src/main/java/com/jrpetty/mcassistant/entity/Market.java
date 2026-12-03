@@ -321,7 +321,14 @@ public final class Market {
 
     /** How much of what matches the stores hold. */
     public static int stock(ServerLevel level, UUID village, Predicate<ItemStack> what) {
-        if (TownLod.away(village)) return TownLod.stock(village, what);       // [scale] a sleeping town's stores, kept
+        int kept = Voyages.reserved(village, what);                          // [harbour5] a deal's load kept for its ship: not the town's to use
+        if (TownLod.away(village)) return Math.max(0, TownLod.stock(village, what) - kept);   // [scale] a sleeping town's stores, kept
+        return Math.max(0, rawStock(level, village, what) - kept);
+    }
+
+    /** [harbour5] What the stores hold of this, all of it (a ship's deal's load kept in them too). */
+    static int rawStock(ServerLevel level, UUID village, Predicate<ItemStack> what) {
+        if (TownLod.away(village)) return TownLod.stock(village, what);
         int n = WorkStock.own(what);                                    // [shops-homes] a maker at work counts its own chest
         for (BlockPos p : Villages.storeChests(level, village)) {
             if (!(level.getBlockEntity(p) instanceof net.minecraft.world.Container c)) continue;

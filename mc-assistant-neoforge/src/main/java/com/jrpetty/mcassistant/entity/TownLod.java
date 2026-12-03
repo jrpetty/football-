@@ -523,6 +523,7 @@ public final class TownLod {
         t.coinsByStep += moved;
         if (r.growth() > 0) t.birthsDue += r.growth() * heads * days;
         Routes.slept(v.id(), days);                        // [links12] its road gang keeps at the road it was on
+        HarbourBooks.slept(v, days);                       // [harbour5] its council, its harbour works and its yard, in the books
         learnOthers(v.id(), t, time, heads);
         save(v.id(), t);
     }

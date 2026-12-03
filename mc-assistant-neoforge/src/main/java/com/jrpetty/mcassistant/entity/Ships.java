@@ -99,6 +99,12 @@ public final class Ships {
         /** Which of the dockers has it (-1 none); how many her manifest asked for; set down in the warehouse for her already. */
         public int gang = -1, want;
         public boolean staged;
+        /**
+         * [harbour5] A deal's lot still in its sender's stores, reserved for her (Shipments.dispatch by sea): it leaves the stores
+         * only when a docker or the crane lifts it (Docks.pickUp), and till then the town can neither spend nor sell it
+         * (Voyages.reserved). A lot of an older save has the goods in hand already (false).
+         */
+        public boolean reserved;
 
         CompoundTag save(HolderLookup.Provider reg) {
             CompoundTag t = new CompoundTag();
@@ -113,6 +119,7 @@ public final class Ships {
             t.putInt("g", gang);
             t.putInt("w", want);
             t.putBoolean("sg", staged);
+            if (reserved) t.putBoolean("rs", true);
             return t;
         }
 
@@ -129,6 +136,7 @@ public final class Ships {
             l.gang = t.contains("g") ? t.getInt("g") : -1;
             l.want = t.contains("w") ? t.getInt("w") : l.stack.getCount();
             l.staged = t.getBoolean("sg");
+            l.reserved = t.getBoolean("rs");
             return l;
         }
     }
@@ -161,6 +169,9 @@ public final class Ships {
         public final List<UUID> crew = new ArrayList<>();
         public final List<String> log = new ArrayList<>();
         public int yard, voyages, earned;
+        /** [harbour5] Her pieces paid for at the yard while her town slept (HarbourBooks): the slip's steps up to here are hers to set
+         *  up out of the works' account when its ground is back, a few at a time by the shipwright where anybody sees. */
+        public int booked;
         public boolean insured;
         /** A turn round the bay (her owner at the helm), home to the same berth. */
         public boolean cruise;
@@ -256,6 +267,7 @@ public final class Ships {
             for (String s : log) lg.add(StringTag.valueOf(s));
             t.put("log", lg);
             t.putInt("yard", yard);
+            if (booked > 0) t.putInt("booked", booked);
             t.putInt("voyages", voyages);
             t.putInt("earned", earned);
             t.putBoolean("insured", insured);
@@ -308,6 +320,7 @@ public final class Ships {
             }
             for (Tag x : t.getList("log", Tag.TAG_STRING)) s.log.add(x.getAsString());
             s.yard = t.getInt("yard");
+            s.booked = t.getInt("booked");
             s.voyages = t.getInt("voyages");
             s.earned = t.getInt("earned");
             s.insured = t.getBoolean("insured");
@@ -528,7 +541,7 @@ public final class Ships {
         if (s.port == null) return;
         Villages.Village v = Villages.get(s.port);
         if (v == null) return;
-        if (Voyages.FORCE_BOOKS || !level.isLoaded(s.origin)) {
+        if (Voyages.FORCE_BOOKS || TownLod.away(s.port) || !level.isLoaded(s.origin)) {
             Voyages.toBooks(level, s);                                           // her port asleep (nobody near): her calls go on in the books
             return;
         }
@@ -1062,7 +1075,7 @@ public final class Ships {
         for (Lot l : s.cargo) {
             if (l.stack.isEmpty()) continue;
             String stage = switch (l.stage) {
-                case Lot.PLANNED -> "in the stores";
+                case Lot.PLANNED -> l.reserved ? "in the sender's stores, kept for her" : "in the stores";
                 case Lot.CARRIED_ABOARD -> "being carried aboard";
                 case Lot.ON_WHARF_IN -> "on the wharf for the crane";
                 case Lot.ON_WHARF_OUT -> "landed on the wharf";

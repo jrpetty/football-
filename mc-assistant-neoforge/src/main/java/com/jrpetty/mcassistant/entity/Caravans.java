@@ -311,6 +311,7 @@ public final class Caravans {
     /** Take so many of a thing out of a village's stores, as stacks. */
     static List<ItemStack> takeOut(ServerLevel level, Villages.Village v, java.util.function.Predicate<ItemStack> what, int n) {
         List<ItemStack> out = new ArrayList<>();
+        if (Voyages.reserved(v.id(), what) > 0) n = Math.min(n, Market.stock(level, v.id(), what));   // [harbour5] a ship's deal's load is kept
         // [econ-1a] Bought of the market by whoever's account it is (the town's trade for a caravan's load: TradeDeals,
         // Caravans' own provisioning open its scope; a roadside keeper's or the trading post's their own).
         for (BlockPos p : Villages.storeChests(level, v.id())) {
