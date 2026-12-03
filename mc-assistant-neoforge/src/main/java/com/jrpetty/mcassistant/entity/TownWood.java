@@ -168,7 +168,8 @@ public final class TownWood {
     public static BlockState pay(ServerLevel level, @Nullable Villages.Village v, BlockState want, String where) {
         if (v == null) return null;
         if (wooden(want)) {
-            for (String w : held(level, v.id())) {
+            // The town's own woods first (most first), then whatever else of the kind it holds put by (bought, or given).
+            for (String w : order(level, v.id())) {
                 BlockState c = as(want, w);
                 if (c == null) continue;
                 Item it = c.getBlock().asItem();
@@ -208,7 +209,7 @@ public final class TownWood {
     public static boolean can(ServerLevel level, @Nullable Villages.Village v, BlockState want) {
         if (v == null) return false;
         if (wooden(want)) {
-            for (String w : held(level, v.id())) {
+            for (String w : order(level, v.id())) {
                 BlockState c = as(want, w);
                 if (c != null && c.getBlock().asItem() != Items.AIR && Masonry.can(level, v, c.getBlock().asItem(), 1)) return true;
             }

@@ -388,10 +388,11 @@ public class OrganicGameTests {
             }
             Kit.log("og07 " + folk + " founders, the biggest pack " + worst + " things; the founders brought " + Mint.founders(id));
             ok.that(folk >= 24, "the party came: " + folk);
-            for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[]{ Items.OAK_PLANKS, Items.COBBLESTONE, Items.OAK_SAPLING,
-                    Items.WHEAT_SEEDS, Items.TORCH, Items.BREAD }) {
-                int n = Market.stock(level, id, s -> s.is(it));
-                ok.that(n == 0, "the founding stores hold no " + it + " out of nothing: " + n);
+            // What the founders brought into the stores (the books' note of it): the storehouse in pieces and bedding, no
+            // building stuff, seed, saplings, light or food. (What is in the stores now may be the first morning's gathering.)
+            String brought = Mint.founders(id).toLowerCase(java.util.Locale.ROOT);
+            for (String no : new String[]{ "planks", "cobblestone", "sapling", "seeds", "torch", "bread", "string", "carrot", "potato" }) {
+                ok.that(!brought.contains(no), "the founding stores brought no " + no + " out of nothing: " + brought);
             }
             // A farmer's buckets: two, whatever it held before.
             farmer.setJob(StationTask.FARM);

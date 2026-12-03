@@ -4715,7 +4715,7 @@ public class VillageGameTests {
         helper.succeed();
     }
 
-    /** A farmer's ten buckets of water, bought for it out of the treasury once. */
+    /** A farmer's buckets of water (two: a pack holds two vessels), bought for it out of the treasury once. */
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "t64_buckets")
     public static void t64_buckets(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -4735,8 +4735,8 @@ public class VillageGameTests {
         int coins = com.jrpetty.mcassistant.village.Ledger.coins(id);
         boolean again = com.jrpetty.mcassistant.entity.Trades.buckets(farmer);
         Kit.log("t64 the buckets: got " + got + ", " + buckets + " of water; the treasury 30 -> " + coins + "; again " + again);
-        helper.assertTrue(got && buckets == 10 && coins == 30 - com.jrpetty.mcassistant.entity.Trades.BUCKETS && !again,
-            "a farmer's ten buckets of water, bought once out of the treasury");
+        helper.assertTrue(got && buckets == com.jrpetty.mcassistant.entity.Trades.BUCKETS && coins == 30 - com.jrpetty.mcassistant.entity.Trades.BUCKETS && !again,
+            "a farmer's two buckets of water, bought once out of the treasury");
         helper.succeed();
     }
 

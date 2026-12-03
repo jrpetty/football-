@@ -615,9 +615,21 @@ public final class StoneYard {
             if (!level.isLoaded(f.at())) continue;
             BlockState st = level.getBlockState(f.at());
             if (st.is(f.state().getBlock())) continue;
+            // [organic3] A wooden fitting of the town's own wood standing there is the fitting.
+            String fw = TownWood.of(f.state().getBlock()), sw = TownWood.of(st.getBlock());
+            if (fw != null && sw != null) {
+                BlockState same = TownWood.as(st, fw);
+                if (same != null && same.getBlock() == f.state().getBlock()) continue;
+            }
             if (!(st.isAir() || st.canBeReplaced()) || !st.getFluidState().isEmpty()) continue;
-            if (!free && !pay(level, v, f.item())) continue;
-            level.setBlock(f.at(), f.state(), 3);
+            BlockState put = f.state();
+            if (!free) {
+                if (fw != null) {
+                    put = TownWood.pay(level, v, f.state(), "StoneYard");          // [organic3] in the town's own wood
+                    if (put == null) continue;
+                } else if (!pay(level, v, f.item())) continue;
+            }
+            level.setBlock(f.at(), put, 3);
             if (f.item() == Items.SPRUCE_SIGN && level.getBlockEntity(f.at()) instanceof SignBlockEntity sign) {
                 TownLife.write(sign, new String[]{ "Stone yard", "of", Villages.name(v.id()), "" });
             }
