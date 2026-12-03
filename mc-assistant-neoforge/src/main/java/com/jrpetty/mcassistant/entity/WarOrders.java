@@ -768,9 +768,7 @@ public final class WarOrders {
             boolean martial = Ethos.lean(a.town, Ethos.Axis.WAR) > Ethos.POLE;
             WarBooks.Book book = WarBooks.book(a.town, a.enemy);
             boolean vengeful = book != null && book.goal == WarAndPeace.Goal.REVENGE;
-            cmd.conduct = t.kindly() ? Conduct.SPARE
-                : t == Envoys.Temper.PRICKLY && martial && vengeful && style == Companies.Style.RECKLESS ? Conduct.SLAUGHTER
-                : t == Envoys.Temper.PRICKLY || t == Envoys.Temper.SHREWD && martial ? Conduct.SACK : Conduct.CAPTAIN;
+            cmd.conduct = conductFor(t, martial, vengeful, style == Companies.Style.RECKLESS);
             cmd.by = "the Captain";
             save(a.town, cmd);
         }
@@ -799,6 +797,16 @@ public final class WarOrders {
             cmd.raidedCountry = day;
             Plunder.country(level, c, i);
         }
+    }
+
+    /**
+     * A Captain's conduct by its town's temper: a kindly town spares, a prickly one sacks (and, martial, out for revenge and
+     * under a reckless Captain, puts the townsfolk to the sword), a shrewd and martial one sacks; the rest as it sees fit.
+     */
+    public static Conduct conductFor(Envoys.Temper t, boolean martial, boolean vengeful, boolean reckless) {
+        return t.kindly() ? Conduct.SPARE
+            : t == Envoys.Temper.PRICKLY && martial && vengeful && reckless ? Conduct.SLAUGHTER
+            : t == Envoys.Temper.PRICKLY || t == Envoys.Temper.SHREWD && martial ? Conduct.SACK : Conduct.CAPTAIN;
     }
 
     // ------------------------------------------------------------------ the formation
@@ -1111,5 +1119,51 @@ public final class WarOrders {
 
     public static Set<UUID> sparedForTests() {
         return SPARED;
+    }
+
+    /** Tests: the campaign put at this stage (a siege camp, the assault) without the march. */
+    public static void stageForTests(Campaigns.Campaign c, Campaigns.Stage st) {
+        c.stage = st;
+    }
+
+    /** Tests: the besieger's works before this gate, the wall's outside that way. */
+    public static SiegeWorks.Siege gateForTests(UUID attacker, UUID defender, BlockPos gate, Direction out) {
+        SiegeWorks.Siege s = SiegeWorks.of(attacker);
+        if (s == null) s = SiegeWorks.begin(attacker, defender);
+        s.gate = gate;
+        s.gateOut = out;
+        return s;
+    }
+
+    /** Tests: the orders kept up now (the Captain's look). */
+    public static void beatForTests(ServerLevel level, UUID town) {
+        beat(level, town, Companies.of(town));
+    }
+
+    /** Tests: so many of an item into the army's carts; what the carts hold of it. */
+    public static void supplyForTests(Armies.Army a, net.minecraft.world.item.Item it, int n) {
+        a.supply.merge(it, n, Integer::sum);
+    }
+
+    public static int carriedForTests(Armies.Army a, net.minecraft.world.item.Item it) {
+        return a.supply.getOrDefault(it, 0);
+    }
+
+    /** Tests: the army home with what it carried: the beasts let go, the carts into the stores. */
+    public static void homeForTests(ServerLevel level, Armies.Army a) {
+        Plunder.home(level, a);
+        WarChest.home(level, a);
+        Armies.unload(level, a);
+    }
+
+    /** Tests: the town's gate taken, by the army's conduct; whether its stores are sacked. */
+    public static boolean takenForTests(ServerLevel level, Campaigns.Campaign c) {
+        return taken(level, c);
+    }
+
+    /** Tests: a fighter's man (in the clash, or under a slaughter order). */
+    @Nullable
+    public static UUID foeForTests(Armies.Fighter f) {
+        return f.foe;
     }
 }

@@ -172,6 +172,9 @@ public final class Armies {
         public int reload() { return reload; }
         public int loosed() { return loosed; }
         public int file() { return file; }
+        /** [warcommand] Its worth in the line, and the town it fights for. */
+        public int power() { return power; }
+        public UUID town() { return town; }
         /** [war-bows] Down on one knee, spanning its crossbow. */
         boolean kneels() { return crossbow() && reload > 0; }
 
@@ -502,9 +505,6 @@ public final class Armies {
         Map<UUID, Boolean> vet = new LinkedHashMap<>();
         for (VillageFolkEntity g : pool) vet.put(g.getUUID(), veteran(g.ownerId() == null ? id : g.ownerId(), g.getUUID()));
         Army a = new Army(id, enemy);
-        // [warcommand] Levies sent without blade or armour know what they are worth in the line, and so does everybody else.
-        int bare = (int) WarBooks.num(Ledger.note(id, "war.unarmed"), 0);
-        if (bare > 0) a.morale = Math.max(BattleModel.WAVER + 5, a.morale - 25 * Math.min(bare, pool.size()) / Math.max(1, pool.size() * 2));
         a.boldness = boldness(Envoys.temper(id));
         a.cunning = Envoys.temper(id) == Envoys.Temper.SHREWD || Envoys.temper(id) == Envoys.Temper.CURIOUS;
         a.surcoat = surcoat(level, id);
@@ -604,6 +604,9 @@ public final class Armies {
         }
         supply(level, v, a, siege);
         a.morale = BattleModel.startMorale(a.boldness, atTheGate, veterans(a), !WarAndPeace.garrisonAt(level, id).isEmpty());
+        // [warcommand] Levies sent without blade or armour know what they are worth in the line, and so does everybody else.
+        int bare = (int) WarBooks.num(Ledger.note(id, "war.unarmed"), 0);
+        if (bare > 0) a.morale = Math.max(BattleModel.WAVER + 5, a.morale - 25 * Math.min(bare, pool.size()) / Math.max(1, pool.size() * 2));
         return a;
     }
 

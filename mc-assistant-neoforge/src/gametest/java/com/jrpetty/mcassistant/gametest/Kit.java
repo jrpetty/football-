@@ -95,6 +95,9 @@ final class Kit {
         com.jrpetty.mcassistant.entity.FirmTrades.offForTests(false);     // [supply]
         com.jrpetty.mcassistant.entity.TownWake.liveForTests(false);      // [long6] towns kept awake with nobody near: LongGameTests only
         com.jrpetty.mcassistant.entity.MayorDuty.standDownForTests(true); com.jrpetty.mcassistant.entity.MayorDuty.resetForTests();   // [mayorduty] the job: MayorDutyGameTests only
+        com.jrpetty.mcassistant.entity.WarOrders.resetForTests();         // [warcommand] no army's orders, plunder or pay left over
+        com.jrpetty.mcassistant.entity.Plunder.resetForTests();
+        com.jrpetty.mcassistant.entity.WarChest.resetForTests();
     }
 
     /**

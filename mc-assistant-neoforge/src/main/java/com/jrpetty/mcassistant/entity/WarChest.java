@@ -68,6 +68,11 @@ public final class WarChest {
     public static final int RATIONS = 2;
     /** Days of bread an army carries out of the stores at the muster. */
     public static final int CARRY_DAYS = 2;
+    /** [Arming] The pieces the last muster's levy went without. */
+    public static int unarmed(UUID town) {
+        return (int) WarBooks.num(Ledger.note(town, "war.unarmed"), 0);
+    }
+
     /** Days owed before soldiers desert; before the army mutinies. */
     public static final int DESERT_DAYS = 2, MUTINY_DAYS = 4;
     /** Share of the grown folk a town can put in the field. */
@@ -86,6 +91,8 @@ public final class WarChest {
 
     public static void resetForTests() {
         autoForTests = null;
+        deserterForTests = false;
+        BILLS.clear();
     }
 
     // ------------------------------------------------------------------ the rates
@@ -662,9 +669,12 @@ public final class WarChest {
             wages += sg * Math.round(b * 1.75F) + (rest - sg) * b;
             for (VillageFolkEntity f : army) if (Armies.veteran(f.ownerId() == null ? v.id() : f.ownerId(), f.getUUID())) wages += Math.round(b * 0.25F);
         }
+        boolean medic = size > 0 && Armies.medicOf(level, v, army) != null;      // the healer goes with it, at a medic's pay
+        if (medic) wages += Math.round(b * 1.25F);
         Arming.Plan plan = Arming.plan(level, v, army, true);
-        int food = size * RATIONS * rationPrice();
-        int carried = Math.min(size * RATIONS * CARRY_DAYS, Market.stock(level, v.id(), FOOD));
+        int mouths = size + (medic ? 1 : 0);
+        int food = mouths * RATIONS * rationPrice();
+        int carried = Math.min(mouths * RATIONS * CARRY_DAYS, Market.stock(level, v.id(), FOOD));
         int labour = 0;
         for (VillageFolkEntity f : army) {
             if (f.stationTask() == AssistantEntity.StationTask.GUARD) continue;
@@ -676,7 +686,7 @@ public final class WarChest {
             plan.fromStores(), plan.coins(), food, carried, labour, chest(v.id()), Ledger.coins(v.id()), lines);
         lines.add(bill.line());
         lines.addAll(plan.words());
-        lines.add("Bread: " + carried + " rations carried out of the stores (" + (size == 0 ? 0 : carried / Math.max(1, size * RATIONS)) + " days); after that, "
+        lines.add("Bread: " + carried + " rations carried out of the stores (" + (size == 0 ? 0 : carried / Math.max(1, mouths * RATIONS)) + " days); after that, "
             + food + "c a day bought, or foraged in the enemy's country.");
         if (labour > 0) lines.add("The levy takes " + labour + "c of work a day off the town's trades while it is out.");
         if (pool.size() > most) lines.add("The town can field " + most + " (of " + pool.size() + " who would go): four in ten of its grown folk, and what it can pay three days for.");
