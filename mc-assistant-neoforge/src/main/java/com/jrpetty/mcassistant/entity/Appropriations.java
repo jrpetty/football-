@@ -78,23 +78,29 @@ public final class Appropriations {
     }
 
     /**
-     * The leader's policies: each with its cost estimate (coin a week to the treasury, from the town as it is), its actual
-     * cost (the last seven days), and its effect hook (where the town's systems ask it). One place each, for a policy
-     * registry to take them up whole.
+     * The leader's policies, each in one place for a policy registry to take up whole: {@link #estimate} (its cost to the
+     * treasury, coins a week, from the town as it is this morning), {@link #effects} (who gains, how the town and the
+     * council take it, what changes), {@link #approval} (what ordering it does to a leader's standing), {@link #budgetLine}
+     * (what it does to the week's balance, in tax), {@link #actual} against {@link #estimated} after, and its effect hook
+     * (where the town's systems ask it: named on each).
      */
     public enum Policy {
         /** Half a day's wage to anybody with a trade laid up ill; its hook: Health keeps the sick in bed ({@link #staysHome}). */
-        SICK_PAY("sickpay", "sick pay"),
+        SICK_PAY("sickpay", "sick pay", "Pay sick pay", "Stop sick pay", Items.WHITE_BED),
         /** The school shut while the sickness is about; its hook: {@link #noLessons} (School, SchoolDays, Grippe's classroom). */
-        SHUT_SCHOOL("school", "the school shut"),
+        SHUT_SCHOOL("school", "the school shut", "Shut the school", "Open the school", Items.BOOK),
         /** The tavern shut likewise; its hook: {@link #tavernShut} (Tavern.evening, Grippe's fireside). */
-        SHUT_TAVERN("tavern", "the tavern shut");
+        SHUT_TAVERN("tavern", "the tavern shut", "Shut the tavern", "Open the tavern", Items.BARREL);
 
-        public final String key, words;
+        public final String key, words, enact, repeal;
+        public final Item icon;
 
-        Policy(String key, String words) {
+        Policy(String key, String words, String enact, String repeal, Item icon) {
             this.key = key;
             this.words = words;
+            this.enact = enact;
+            this.repeal = repeal;
+            this.icon = icon;
         }
 
         String flag() {
@@ -103,6 +109,15 @@ public final class Appropriations {
 
         public boolean on(UUID village) {
             return book(village).getBoolean(flag());
+        }
+
+        /** Does the town have what it would act on (a schoolhouse, a tavern)? */
+        public boolean applies(UUID village) {
+            return switch (this) {
+                case SICK_PAY -> true;
+                case SHUT_SCHOOL -> School.stands(village);
+                case SHUT_TAVERN -> Tavern.of(village) != null;
+            };
         }
 
         /** Its estimated cost to the treasury, coins a week. */
@@ -126,6 +141,98 @@ public final class Appropriations {
                 case SHUT_TAVERN -> on(village) ? Math.max(0, estimated(village) - rolled(village, "tav")) : 0;
                 case SHUT_SCHOOL -> 0;
             };
+        }
+
+        /** The day it came in (while it is on). */
+        public long since(UUID village) {
+            return book(village).getLong("since." + key);
+        }
+
+        /** What ordering it ({@code on}) or ending it does to the standing of a player who leads: the town's mind decides. */
+        public int approval(UUID village, boolean on) {
+            boolean sickness = Grippe.active(village);
+            return switch (this) {
+                case SICK_PAY -> on ? (TownMind.lean(village, Ethos.Axis.RANK) >= 0 ? 2 : 1) : -2;
+                case SHUT_SCHOOL -> on ? (sickness ? 1 : -2) : 1;
+                case SHUT_TAVERN -> on ? (sickness && TownMind.lean(village, Ethos.Axis.FAITH) >= 0 ? 1 : -2) : 1;
+            };
+        }
+
+        /** The councillors for it and against it, by their parties' lines: {for, against}. */
+        public int[] council(UUID village) {
+            int yes = 0, no = 0;
+            for (VillageFolkEntity f : Council.members(village)) {
+                int lean = lean(Factions.partyOf(f));
+                if (lean > 0) yes++;
+                else if (lean < 0) no++;
+            }
+            return new int[]{ yes, no };
+        }
+
+        /** A party's line on it: the relief's friends for sick pay, the thrifty against; the closures by their care for health. */
+        int lean(@Nullable Factions.Party p) {
+            if (p == null) return 0;
+            return switch (this) {
+                case SICK_PAY -> Integer.signum(Factions.servicesLean(p, Dept.RELIEF));
+                case SHUT_SCHOOL -> Integer.signum(Factions.servicesLean(p, Dept.HEALTH) - Factions.servicesLean(p, Dept.SCHOOL));
+                case SHUT_TAVERN -> p == Factions.Party.LEDGER ? -1 : Integer.signum(Factions.servicesLean(p, Dept.HEALTH));
+            };
+        }
+
+        /** What it does to the week's balance, in words ("within what the treasury takes in", or the tax it would need). */
+        public String budgetLine(ServerLevel level, UUID village) {
+            if (on(village)) return "already in the week's accounts.";
+            int est = estimate(level, village);
+            if (est <= 0) return "no coin either way.";
+            int balance = week(village, votedAll(village))[3];
+            return balance - est < 0 ? taxLine(village, est - balance) + "." : "within what the treasury takes in (" + (balance - est) + " a week still to spare).";
+        }
+
+        /** Its cost, in words, with how it was reckoned. */
+        public String costLine(ServerLevel level, UUID village) {
+            int est = estimate(level, village);
+            return switch (this) {
+                case SICK_PAY -> "Estimated cost: about " + est + " a week (" + sickWorkers(village).size() + " ill now, the week's new cases at the recent "
+                    + "rate, half a day's wage a day each).";
+                case SHUT_SCHOOL -> "Estimated cost: no coin (the teacher is paid as before); " + pupils(village, Civics.day(level)) * 5
+                    + " pupil-mornings of lessons lost a week.";
+                case SHUT_TAVERN -> "Estimated cost: about " + est + " a week of the tavern's takings, which go to the treasury.";
+            };
+        }
+
+        /** Who gains, how the town and its council would take it, and what changes in the town. */
+        public List<String> effects(ServerLevel level, UUID village) {
+            List<String> out = new ArrayList<>();
+            long day = Civics.day(level);
+            int[] c = council(village);
+            int appr = approval(village, !on(village));
+            String standing = (appr > 0 ? "+" : "") + appr + " to the " + Government.title(village) + "'s standing";
+            String councilSays = Council.members(village).isEmpty() ? "" : "; the council: " + c[0] + " for, " + c[1] + " against";
+            switch (this) {
+                case SICK_PAY -> {
+                    int hands = 0;
+                    for (VillageFolkEntity f : Civics.grown(village)) if (f.stationTask() != StationTask.NONE) hands++;
+                    out.add("Who gains: the " + hands + " with a trade, half a day's wage for each day laid up; " + sickWorkers(village).size() + " would draw it today.");
+                    out.add("The town: the sick and the kindly glad of it, the thrifty sour at the bill; " + standing + councilSays + ".");
+                    out.add("What changes: the sick stay in bed till they are over it instead of coughing at the bench, so fewer catch it at "
+                        + "their work; the work waits meanwhile.");
+                }
+                case SHUT_SCHOOL -> {
+                    int pupils = pupils(village, day), ill = 0;
+                    for (AssistantEntity a : Villages.folkOf(village)) if (a instanceof VillageFolkEntity k && k.isBaby() && Grippe.has(k)) ill++;
+                    out.add("Who gains: the " + pupils + " pupils' families, while the sickness is about (" + ill + " of the children have it now).");
+                    out.add("The town: parents grumble if there is no sickness to excuse it; " + standing + councilSays + ".");
+                    out.add("What changes: no lessons, so the classroom stops passing it round; nothing saved, the teacher being paid all the same.");
+                }
+                case SHUT_TAVERN -> {
+                    int regulars = 0;
+                    for (VillageFolkEntity f : Civics.grown(village)) if (Habits.regular(f)) regulars++;
+                    out.add("Who gains: everybody who would have caught it round the fire; the " + regulars + " regulars lose their evenings and take it badly.");
+                    out.add("The town: the devout rather approve, the regulars do not forget; " + standing + councilSays + ".");
+                    out.add("What changes: no evenings shared round the fire, so less sickness passed; the takings stop.");
+                }
+            }
+            return out;
         }
 
         @Nullable
@@ -371,9 +478,55 @@ public final class Appropriations {
 
     /** Lamplighter: of so many posts, how many the streets' purse lights tonight. */
     public static int lampsPaid(UUID village, int posts) {
-        double l = level(village, Dept.STREETS);
+        return lampsAt(posts, level(village, Dept.STREETS));
+    }
+
+    /** Of so many lamp posts, how many a streets level lights (the rest dark; a fifth always, the high street's). */
+    static int lampsAt(int posts, double l) {
         if (l >= 0.9) return posts;
         return (int) Math.ceil(posts * Math.max(0.2, l / 0.9));
+    }
+
+    /**
+     * What a department would buy at so many coins a week, once its level had come round to it: the draft's effects in the
+     * town, from the same arithmetic the town's systems use. Nought need: nothing to buy.
+     */
+    public static String buys(UUID village, long day, Dept d, int coins) {
+        int need = need(village, d);
+        if (need <= 0) return "nothing to buy yet";
+        double l = ServicesMath.level(coins, need);
+        String s = switch (d) {
+            case WATCH -> {
+                int want = guardsWanted(village);
+                yield ServicesMath.posts(want, l) + " of " + want + " guards paid for; temptation to crime "
+                    + hundred(ServicesMath.crimeFactor(l, level(village, Dept.STREETS), level(village, Dept.RELIEF))) + " of the usual";
+            }
+            case HEALTH -> {
+                int want = Healers.ready(village) ? Healers.wantedAt(Villages.headcount(village)) : 0;
+                yield (want > 0 ? ServicesMath.posts(want, l) + " of " + want + " healer posts; " : "") + "an illness runs " + hundred(ServicesMath.illLength(l))
+                    + " of its length, and the grippe is " + hundred(ServicesMath.spreadFactor(l) / ServicesMath.spreadFactor(1.0)) + " as catching";
+            }
+            case SCHOOL -> morningsAt(l) + " of five mornings of lessons a week for " + pupils(village, day) + " pupils";
+            case STREETS -> {
+                int posts = Lamplighter.postsKnown(village), sw = Sweepers.wantedAt(village);
+                yield (posts > 0 ? lampsAt(posts, l) + " of " + posts + " lamps lit; " : "") + (sw > 0 ? ServicesMath.posts(sw, l) + " of " + sw + " sweepers; " : "")
+                    + "the wells " + (l >= 0.9 ? "kept clean" : "left to silt");
+            }
+            case UPKEEP -> {
+                int bs = buildings(village), mend = coins * WEAR_PER_COIN, wears = bs * 7, w = wear(village);
+                yield mend < wears ? "repairs fall behind by about " + (int) Math.ceil((wears - mend) / 7.0) + " building-weeks of wear a week"
+                    : w <= 0 ? "repairs keep up with the wear" : mend == wears ? "repairs keep up, but the backlog stands"
+                    : "repairs keep up, and the backlog clears in about " + Math.max(1, (int) Math.ceil(w / (double) (mend - wears))) + " weeks";
+            }
+            case RELIEF -> "the relief at " + Math.max(1, (int) Math.round(LabourMarket.livingWage(village) * LabourMarket.RELIEF_SHARE * Math.min(ServicesMath.MOST, l)))
+                + " a day (" + hundred(Math.min(ServicesMath.MOST, l)) + " of the usual rate)";
+        };
+        if (coins > need * 1.05) s += "; " + (coins - need) + " a week over need, paid out as bonuses (the thrifty grumble)";
+        return s;
+    }
+
+    static String hundred(double x) {
+        return Math.round(x * 100) + " in the hundred";
     }
 
     /** Lamplighter: so many posts left dark tonight (the night's key: the day it fell). */
@@ -402,8 +555,7 @@ public final class Appropriations {
         if (shut(village, "school", day)) return true;
         double l = level(village, Dept.SCHOOL);
         if (l >= 0.95 || need(village, Dept.SCHOOL) <= 0) return false;
-        int paid = Math.max(1, Math.min(5, (int) Math.round(5 * l)));
-        return schoolDayOfWeek(day) >= paid;
+        return schoolDayOfWeek(day) >= morningsAt(l);
     }
 
     /** Why there are no lessons today, in words (the school's books), or "". */
@@ -414,7 +566,11 @@ public final class Appropriations {
     }
 
     public static int paidMornings(UUID village) {
-        double l = level(village, Dept.SCHOOL);
+        return morningsAt(level(village, Dept.SCHOOL));
+    }
+
+    /** The teacher's mornings a week a schooling level pays for (one at the least). */
+    static int morningsAt(double l) {
         return l >= 0.95 ? 5 : Math.max(1, Math.min(5, (int) Math.round(5 * l)));
     }
 
@@ -804,21 +960,44 @@ public final class Appropriations {
             + taxLine(id, -r[3]) + ")." : "It balances, with " + r[3] + " to spare.");
     }
 
-    /** The council's parties take the leader's budget as their lines have it: approval up or down a point or two. */
-    static void councilTakesIt(ServerLevel level, UUID village, int[] voted) {
+    /** How a councillor's party takes a budget: above 0.15 pleased, below -0.15 put out, by its lines against the needs. */
+    static double councilScore(@Nullable Factions.Party party, UUID village, int[] voted) {
+        if (party == null) return 0;
+        double score = 0;
+        for (Dept d : Dept.values()) {
+            int need = Math.max(1, need(village, d));
+            score += Factions.servicesLean(party, d) * (voted[d.ordinal()] / (double) need - 1);
+        }
+        return score;
+    }
+
+    /** The councillors a budget would please and put out: {pleased, put out}. */
+    public static int[] councilView(UUID village, int[] voted) {
         int pleased = 0, put = 0;
         for (VillageFolkEntity f : Council.members(village)) {
-            Factions.Party party = Factions.partyOf(f);
-            double score = 0;
-            for (Dept d : Dept.values()) {
-                int need = Math.max(1, need(village, d));
-                score += Factions.servicesLean(party, d) * (voted[d.ordinal()] / (double) need - 1);
-            }
-            if (score > 0.15) { pleased++; DutyBook.feel(level, village, f.getUUID(), 2); }
-            else if (score < -0.15) { put++; DutyBook.feel(level, village, f.getUUID(), -2); }
+            double score = councilScore(Factions.partyOf(f), village, voted);
+            if (score > 0.15) pleased++;
+            else if (score < -0.15) put++;
         }
-        if (pleased > put) DutyBook.approval(level, village, 1, "the council liked the budget");
-        else if (put > pleased) DutyBook.approval(level, village, -1, "the council grumbled at the budget");
+        return new int[]{ pleased, put };
+    }
+
+    /** What setting a budget would do to a player leader's standing: a deficit costs two, the council's liking one either way. */
+    public static int budgetApproval(UUID village, int[] voted) {
+        int[] c = councilView(village, voted);
+        return (week(village, voted)[3] < 0 ? -2 : 0) + Integer.signum(c[0] - c[1]);
+    }
+
+    /** The council's parties take the leader's budget as their lines have it: approval up or down a point or two. */
+    static void councilTakesIt(ServerLevel level, UUID village, int[] voted) {
+        for (VillageFolkEntity f : Council.members(village)) {
+            double score = councilScore(Factions.partyOf(f), village, voted);
+            if (score > 0.15) DutyBook.feel(level, village, f.getUUID(), 2);
+            else if (score < -0.15) DutyBook.feel(level, village, f.getUUID(), -2);
+        }
+        int[] c = councilView(village, voted);
+        if (c[0] > c[1]) DutyBook.approval(level, village, 1, "the council liked the budget");
+        else if (c[1] > c[0]) DutyBook.approval(level, village, -1, "the council grumbled at the budget");
     }
 
     // ------------------------------------------------------------------ the council's vote (folk-led towns)
@@ -853,7 +1032,7 @@ public final class Appropriations {
         for (Dept d : Dept.values()) {
             List<Double> wishes = new ArrayList<>();
             for (VillageFolkEntity f : members) wishes.add(wish(Government.of(id) == Government.Form.DEMOCRACY ? Factions.partyOf(f) : null, id, d));
-            if (wishes.isEmpty()) wishes.add(wish(null, id, d));
+            if (wishes.isEmpty()) wishes.add(Math.max(0.5, Math.min(1.4, wish(null, id, d) + leaderWish(id, d))));
             Collections.sort(wishes);
             double m = wishes.get(wishes.size() / 2);
             out[d.ordinal()] = (int) Math.round(need[d.ordinal()] * m);
@@ -910,14 +1089,73 @@ public final class Appropriations {
         }
         score += 0.15 * (kind - mean);
         score += cost <= bear / 10 ? 0.3 : cost >= bear / 3 ? -0.6 : -0.1;
+        score += leaderOpenHanded(id);                                      // and the leader's own nature
         boolean want = score > 0.2;
         if (want != sickPay(id)) policy(level, id, "sickpay", want, DutyBook.styled(id));
         // The closures: while the sickness is about and a fifth of the town is down with it; open again when it is gone.
-        boolean bad = Grippe.active(id) && Grippe.sickShare(id) >= 0.15;
+        double wary = leaderWary(id);
+        boolean bad = Grippe.active(id) && Grippe.sickShare(id) >= 0.15 - wary;
         if (bad != shut(id, "school", day) && School.stands(id)) policy(level, id, "school", bad, DutyBook.styled(id));
         boolean devout = TownMind.lean(id, Ethos.Axis.FAITH) > 20;
         boolean tav = Grippe.active(id) && (Grippe.sickShare(id) >= 0.25 || devout && bad);
         if (tav != shut(id, "tavern", day) && Tavern.of(id) != null) policy(level, id, "tavern", tav, DutyBook.styled(id));
+    }
+
+    /** The folk who leads a folk-led town (its elder), if it is about. */
+    @Nullable
+    static VillageFolkEntity leaderFolk(UUID village) {
+        UUID e = Villages.elder(village);
+        if (e == null) return null;
+        for (AssistantEntity a : Villages.folkOf(village)) if (a instanceof VillageFolkEntity f && f.getUUID().equals(e)) return f;
+        return null;
+    }
+
+    /**
+     * How open-handed the leader is with the town's coin, by its nature: what it cares for most (the homes, the larder and
+     * safety soften it; good wages and trade, and the old ways, harden it) and its marks (thrifty and shrewd against;
+     * spendthrift and well liked for). About -0.6 to 0.5; nought for no leader.
+     */
+    static double leaderOpenHanded(UUID village) {
+        VillageFolkEntity f = leaderFolk(village);
+        if (f == null || !f.persona().rolled()) return 0;
+        double x = switch (Values.top(f)) {
+            case HOMES, FOOD, SAFETY -> 0.2;
+            case WEALTH -> -0.3;
+            case TRADITION -> -0.1;
+            default -> 0;
+        };
+        var marks = Temperament.marks(f);
+        if (marks.contains(Temperament.Mark.THRIFTY)) x -= 0.3;
+        if (marks.contains(Temperament.Mark.SHREWD)) x -= 0.1;
+        if (marks.contains(Temperament.Mark.SPENDTHRIFT)) x += 0.2;
+        if (marks.contains(Temperament.Mark.WELL_LIKED)) x += 0.1;
+        return x;
+    }
+
+    /** How soon the leader shuts things for the sickness: a leader for safety or the old ways sooner, a reckless one later. */
+    static double leaderWary(UUID village) {
+        VillageFolkEntity f = leaderFolk(village);
+        if (f == null || !f.persona().rolled()) return 0;
+        double x = Values.top(f) == Values.Value.SAFETY ? 0.05 : Values.top(f) == Values.Value.LEISURE ? -0.05 : 0;
+        if (Temperament.marks(f).contains(Temperament.Mark.RECKLESS)) x -= 0.05;
+        if (Temperament.marks(f).contains(Temperament.Mark.TIMID)) x += 0.05;
+        return x;
+    }
+
+    /** A leader with no council to vote it: its own care decides which department it gives a little more, or less. */
+    static double leaderWish(UUID village, Dept d) {
+        VillageFolkEntity f = leaderFolk(village);
+        if (f == null || !f.persona().rolled()) return 0;
+        Values.Value top = Values.top(f);
+        double x = switch (d) {
+            case WATCH -> top == Values.Value.SAFETY ? 0.15 : 0;
+            case SCHOOL -> top == Values.Value.PROGRESS ? 0.15 : 0;
+            case RELIEF -> top == Values.Value.HOMES || top == Values.Value.FOOD ? 0.15 : 0;
+            case UPKEEP -> top == Values.Value.TRADITION ? 0.15 : 0;
+            case STREETS -> top == Values.Value.WEALTH || top == Values.Value.LEISURE ? 0.1 : 0;
+            case HEALTH -> 0;
+        };
+        return x + (top == Values.Value.WEALTH ? -0.1 : 0) + Math.min(0, leaderOpenHanded(village)) * 0.2;
     }
 
     /**
@@ -954,24 +1192,19 @@ public final class Appropriations {
         if (!PlayerLeader.leads(id, p.getUUID())) return "!Only the " + Government.title(id) + " orders that.";
         String said = policy(level, id, what, on, DutyBook.leaderName(id));
         if (said.startsWith("!")) return said;
-        int appr = 0;
-        String why = "";
-        switch (what) {
-            case "sickpay" -> {
-                appr = on ? (TownMind.lean(id, Ethos.Axis.RANK) >= 0 ? 2 : 1) : -2;
-                why = on ? "sick pay for the laid-up" : "sick pay stopped";
-                for (VillageFolkEntity f : Council.members(id)) {
-                    int lean = Factions.servicesLean(Factions.partyOf(f), Dept.RELIEF);
-                    if (lean != 0) DutyBook.feel(level, id, f.getUUID(), on == lean > 0 ? 2 : -2);
-                }
-            }
-            case "school" -> { appr = on ? (Grippe.active(id) ? 1 : -2) : 1; why = on ? "the school shut" : "the school opened"; }
-            default -> {
-                appr = on ? (Grippe.active(id) && TownMind.lean(id, Ethos.Axis.FAITH) >= 0 ? 1 : -2) : 1;
-                why = on ? "the tavern shut" : "the tavern opened";
-                if (on) for (VillageFolkEntity f : Civics.grown(id)) if (Habits.regular(f)) DutyBook.feel(level, id, f.getUUID(), -3);
-            }
+        Policy pol = Policy.named(what);
+        int appr = pol.approval(id, on);                                    // as the page showed it before it was chosen
+        String why = on ? pol.words : switch (pol) {
+            case SICK_PAY -> "sick pay stopped";
+            case SHUT_SCHOOL -> "the school opened";
+            case SHUT_TAVERN -> "the tavern opened";
+        };
+        if (pol == Policy.SICK_PAY) why = on ? "sick pay for the laid-up" : why;
+        for (VillageFolkEntity f : Council.members(id)) {
+            int lean = pol.lean(Factions.partyOf(f));
+            if (lean != 0) DutyBook.feel(level, id, f.getUUID(), on == lean > 0 ? 2 : -2);
         }
+        if (pol == Policy.SHUT_TAVERN && on) for (VillageFolkEntity f : Civics.grown(id)) if (Habits.regular(f)) DutyBook.feel(level, id, f.getUUID(), -3);
         DutyBook.approval(level, id, appr, why);
         DutyBook.record(level, id, MayorDesk.capital(why), said, appr, DutyBook.leaderName(id), null);
         return said;
@@ -1094,6 +1327,19 @@ public final class Appropriations {
 
     public static int actualForTests(UUID village, String what) {
         return rolled(village, "act." + what);
+    }
+
+    @Nullable
+    public static VillageFolkEntity leaderForTests(UUID village) {
+        return leaderFolk(village);
+    }
+
+    public static double openHandedForTests(UUID village) {
+        return leaderOpenHanded(village);
+    }
+
+    public static void leaderPoliciesForTests(ServerLevel level, Villages.Village v) {
+        leaderPolicies(level, v, Civics.day(level));
     }
 
     public static String voteForTests(ServerLevel level, Villages.Village v) {

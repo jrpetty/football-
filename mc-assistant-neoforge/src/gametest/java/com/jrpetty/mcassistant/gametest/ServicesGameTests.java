@@ -16,6 +16,7 @@ import com.jrpetty.mcassistant.entity.Mishap;
 import com.jrpetty.mcassistant.entity.PlayerLeader;
 import com.jrpetty.mcassistant.entity.PlayerLife;
 import com.jrpetty.mcassistant.entity.Politics;
+import com.jrpetty.mcassistant.entity.Values;
 import com.jrpetty.mcassistant.entity.VillageBoards;
 import com.jrpetty.mcassistant.entity.VillageFolkEntity;
 import com.jrpetty.mcassistant.entity.Villages;
@@ -421,6 +422,53 @@ public class ServicesGameTests {
             int all = 0;
             for (Dept d : Dept.values()) all += Appropriations.voted(id, d);
             helper.assertTrue(all > 0, "something voted");
+            done(helper);
+        });
+    }
+
+    // ============================================================ sv10 every choice shown with its effects; the folk leader by its nature
+
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "sv10_services")
+    public static void sv10_effects_shown_and_the_leaders_nature(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level, 15 * 24000L + 1500L);
+        Villages.Village v = town(helper, X + 27000, 10);
+        Villages.Village w = town(helper, X + 30000, 10);
+        helper.runAtTickTime(10, () -> {
+            UUID id = v.id();
+            ServerPlayer p = mayor(helper, v, 300);
+            mornings(level, v, 2);
+            // A policy: its cost, who gains, the town's and the council's take, the standing it costs or buys, the budget.
+            String pg = page(p, "policies");
+            int shown = Appropriations.Policy.SICK_PAY.approval(id, true);
+            helper.assertTrue(pg.contains("Who gains:") && pg.contains("What changes:") && pg.contains("to the "), "the effects shown before it is chosen");
+            helper.assertTrue(pg.contains((shown > 0 ? "+" : "") + shown + " to the "), "the standing it would buy, shown: " + shown);
+            int before = PlayerLeader.approval(id);
+            press(p, "policy", LifePage.args("w", "sickpay", "on", true));
+            Kit.log("sv10 approval shown " + shown + "; " + before + " -> " + PlayerLeader.approval(id));
+            helper.assertTrue(PlayerLeader.approval(id) - before == shown || PlayerLeader.approval(id) == 100 || PlayerLeader.approval(id) == 0,
+                "the standing moved as shown: " + before + " -> " + PlayerLeader.approval(id) + " (shown " + shown + ")");
+            // A funding level: the draft's department shows what it would buy and what it would cost in tax.
+            press(p, "nudge", LifePage.args("d", "WATCH", "by", -8));
+            String dp = page(p, "depts");
+            helper.assertTrue(dp.contains("At the draft's") && dp.contains("guards paid for"), "a drafted department shows what it would buy");
+            helper.assertTrue(dp.contains("Your standing:"), "and the standing setting it would cost or buy");
+            String buysLow = Appropriations.buys(id, 15, Dept.WATCH, 1), buysHigh = Appropriations.buys(id, 15, Dept.WATCH, Appropriations.need(id, Dept.WATCH) * 2);
+            Kit.log("sv10 watch at 1: " + buysLow + " | at twice need: " + buysHigh);
+            helper.assertTrue(buysHigh.contains("over need"), "over need: the waste named");
+            // The folk leader's nature: one for the homes is readier to pay than one for wages and trade.
+            UUID wid = w.id();
+            Villages.chooseElder(wid, 15);
+            VillageFolkEntity lead = Appropriations.leaderForTests(wid);
+            if (lead == null) { Kit.log("sv10 no elder about in the second town; nature check skipped"); done(helper); return; }
+            for (Values.Value x : Values.Value.values()) Values.setForTests(lead, x, 10);
+            Values.setForTests(lead, Values.Value.HOMES, 90);
+            double kind = Appropriations.openHandedForTests(wid);
+            Values.setForTests(lead, Values.Value.HOMES, 10);
+            Values.setForTests(lead, Values.Value.WEALTH, 90);
+            double mean = Appropriations.openHandedForTests(wid);
+            Kit.log("sv10 " + lead.displayNameCap() + ": for the homes " + kind + ", for wages and trade " + mean);
+            helper.assertTrue(kind - mean >= 0.45, "the leader's nature moves its hand: " + kind + " vs " + mean);
             done(helper);
         });
     }
