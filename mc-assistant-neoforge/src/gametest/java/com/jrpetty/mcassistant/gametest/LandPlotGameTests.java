@@ -84,6 +84,9 @@ public class LandPlotGameTests {
             int[] lot = LandPlots.freeLotForTests(t.id(), "LOT");
             ok.that(lot != null, "a lot a player may buy");
             if (lot != null) {
+                // [organic3] The corner posts out of the town's stores (the test's setting up): four fences, four lanterns.
+                com.jrpetty.mcassistant.entity.Homes.storeForTests(level, com.jrpetty.mcassistant.entity.Villages.get(t.id()), new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_FENCE, 8));
+                com.jrpetty.mcassistant.entity.Homes.storeForTests(level, com.jrpetty.mcassistant.entity.Villages.get(t.id()), new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LANTERN, 8));
                 int before = PropertyKit.coins(p);
                 String said = LandPlots.buyForTests(p, "LOT", lot[0], lot[1]);
                 Kit.log("[VT] lp02 buy: " + said);
@@ -94,7 +97,7 @@ public class LandPlotGameTests {
                 if (!mine.isEmpty()) {
                     int[] b = mine.get(0).box();
                     BlockPos corner = new BlockPos(b[0], t.heart().getY(), b[1]);
-                    ok.that(level.getBlockState(corner).is(Blocks.OAK_FENCE) && level.getBlockState(corner.above()).is(Blocks.LANTERN), "a post with a lantern at its corner: "
+                    ok.that(level.getBlockState(corner).is(net.minecraft.tags.BlockTags.WOODEN_FENCES) && level.getBlockState(corner.above()).is(Blocks.LANTERN), "a post with a lantern at its corner: "
                         + level.getBlockState(corner));
                     ok.that(LandPlots.owns(t.id(), p.getUUID(), new BlockPos((b[0] + b[2]) / 2, 0, (b[1] + b[3]) / 2)), "the player owns the ground");
                     TownPlan.Lot l = null;

@@ -98,7 +98,7 @@ public final class MuseumFront {
                 TownLife.write(s, name[i]);
                 continue;
             }
-            BlockState sign = Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, out);
+            BlockState sign = TownWood.local(level, v, Blocks.OAK_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, out);
             if (!signs || !level.getBlockState(at).canBeReplaced() || !sign.canSurvive(level, at)) continue;
             if (!free) {
                 if (!TownJobs.atWork(level, v, "museum", at, "putting the museum's name up over its door")) return true;

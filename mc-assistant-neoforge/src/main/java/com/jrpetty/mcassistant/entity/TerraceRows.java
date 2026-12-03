@@ -1714,7 +1714,7 @@ public final class TerraceRows {
             }
             if (!there.isAir() || !level.getBlockState(wall).isSolid()) continue;
             if (!free && !take(level, v, Items.OAK_SIGN, "putting up the number by the door of " + address(id, s), at)) continue;
-            Block signBlock = t == Tier.GRAND ? Blocks.DARK_OAK_WALL_SIGN : t == Tier.BAY ? Blocks.SPRUCE_WALL_SIGN : Blocks.OAK_WALL_SIGN;
+            Block signBlock = TownWood.local(level, v, (t == Tier.GRAND ? Blocks.DARK_OAK_WALL_SIGN : t == Tier.BAY ? Blocks.SPRUCE_WALL_SIGN : Blocks.OAK_WALL_SIGN).defaultBlockState()).getBlock();   // [organic3] the town's own wood
             level.setBlock(at, signBlock.defaultBlockState().setValue(WallSignBlock.FACING, s.frame().facing().getOpposite()), 3);
             if (level.getBlockEntity(at) instanceof SignBlockEntity sign) TownLife.write(sign, lines);
             done++;

@@ -1359,8 +1359,8 @@ public final class MineWorks {
             else { left = c.relative(side.getOpposite(), 2); }
         }
         for (int h = 0; h < high; h++) {
-            setInRock(level, left.above(h), post.defaultBlockState());
-            setInRock(level, right.above(h), post.defaultBlockState());
+            setInRock(level, w, left.above(h), post.defaultBlockState());
+            setInRock(level, w, right.above(h), post.defaultBlockState());
         }
         Direction.Axis axis = side.getAxis();
         int span = (int) Math.round(Math.sqrt(left.distSqr(right)));
@@ -1368,27 +1368,34 @@ public final class MineWorks {
             BlockPos p = left.relative(side, s).above(high);
             BlockState st = cap.defaultBlockState();
             if (st.hasProperty(RotatedPillarBlock.AXIS)) st = st.setValue(RotatedPillarBlock.AXIS, axis);
-            setInRock(level, p, st);
+            setInRock(level, w, p, st);
         }
     }
 
-    private static void setInRock(ServerLevel level, BlockPos p, BlockState st) {
+    private static void setInRock(ServerLevel level, Works w, BlockPos p, BlockState st) {
         BlockState was = level.getBlockState(p);
         if (!was.isAir() && was.getFluidState().isEmpty() && !com.jrpetty.mcassistant.entity.goal.MineGoal.wild(level, p, was)) return;
         if (was.isAir() || !was.getFluidState().isEmpty()) return;     // into the rock, never hung in the open
         if (com.jrpetty.mcassistant.entity.OreSight.isOre(was)) return; // an ore left for the miner
-        level.setBlock(p, st, 3);
+        // [organic3] The set's timber out of the stores, in the town's own wood (a stripped log paid as its log); the rock cut
+        // for it into the stores. None to be had: no set there.
+        Villages.Village v = Villages.get(w.village);
+        BlockState lay = TownWood.pay(level, v, st, "MineWorks set");
+        if (lay == null) return;
+        net.minecraft.world.item.Item cut = was.getBlock().asItem();
+        if (cut != Items.AIR) TownWork.give(level, v, Mint.make(Mint.Reason.HARVEST, new net.minecraft.world.item.ItemStack(cut)));
+        level.setBlock(p, lay, 3);
     }
 
     private static final Map<UUID, String> WOOD = new ConcurrentHashMap<>();
 
     static String wood(ServerLevel level, Works w) {
+        // [organic3] The wood the stores hold most of now, not what they held (or "oak", holding none) the first time it was
+        // asked: a dark-oak wood's mine once stood in stripped oak for good.
+        java.util.List<String> held = TownWood.held(level, w.village);
+        if (!held.isEmpty()) return held.get(0);
         String s = WOOD.get(w.village);
-        if (s != null) return s;
-        Villages.Village v = Villages.get(w.village);
-        s = v == null ? "spruce" : Masonry.woodOf(level, v);
-        WOOD.put(w.village, s);
-        return s;
+        return s != null ? s : "spruce";
     }
 
     static Block log(String wood, boolean stripped) {

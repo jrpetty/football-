@@ -413,7 +413,7 @@ public final class BorderMarkers {
         if (!level.getBlockState(at).isAir()) return;
         Bench.Plan plan = Bench.plan(level, v, Items.OAK_SIGN, 1, Bench.handOf(level, v, null, null));
         if (!plan.ok() || !Bench.take(level, v, plan, null)) return;
-        BlockState st = Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, out.get2DDataValue() * 4);
+        BlockState st = TownWood.local(level, v, Blocks.OAK_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION, out.get2DDataValue() * 4);
         if (!st.canSurvive(level, at)) {
             Crafts.store(level, v, new ItemStack(Items.OAK_SIGN));
             return;

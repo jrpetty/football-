@@ -283,7 +283,7 @@ public final class Plaques {
         if (v != null && !TownBlocks.mayAll(level, v, TownBlocks.Why.SIGN, p.wall() ? new BlockPos[]{ spot.at() }
             : new BlockPos[]{ spot.at(), spot.at().above() })) return false;                                 // [integrity]
         if (p.wall()) {
-            BlockState s = Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, spot.facing());
+            BlockState s = TownWood.local(level, v, Blocks.OAK_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, spot.facing());
             if (!s.canSurvive(level, spot.at())) return false;
             if (!free && !Crafts.sign(level, v)) return false;
             level.setBlock(spot.at(), s, 3);

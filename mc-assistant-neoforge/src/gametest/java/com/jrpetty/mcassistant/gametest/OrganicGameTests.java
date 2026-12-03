@@ -471,18 +471,33 @@ public class OrganicGameTests {
             if (ran < 18000) return;
             began[0] = -2;
             com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
-            Map<String, Integer> woods = new java.util.TreeMap<>();
-            java.util.List<String> where = new java.util.ArrayList<>();
+            // What was built (planks, stairs, fences, signs, a post or a beam) apart from what grew (a trunk under leaves:
+            // the tree planting's, Grow and the woodcutters', counted and told but not this test's to judge).
+            Map<String, Integer> woods = new java.util.TreeMap<>(), trees = new java.util.TreeMap<>();
+            java.util.List<String> where = new java.util.ArrayList<>(), grew = new java.util.ArrayList<>();
             BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
             for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
                 for (int y = heart.getY() - 10; y <= heart.getY() + 24; y++) {
                     net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p.set(cx + dx, y, cz + dz));
                     String w = com.jrpetty.mcassistant.entity.TownWood.of(st.getBlock());
                     if (w == null) continue;
-                    woods.merge(w, 1, Integer::sum);
-                    if (!"birch".equals(w) && where.size() < 12) where.add(st.getBlock() + " at " + p.toShortString());
+                    boolean tree = false;
+                    if (st.is(net.minecraft.tags.BlockTags.LOGS)) {
+                        for (int up = 1; up <= 7 && !tree; up++) {
+                            BlockPos q = p.above(up);
+                            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                                if (level.getBlockState(q.relative(d)).getBlock() instanceof net.minecraft.world.level.block.LeavesBlock) { tree = true; break; }
+                            }
+                        }
+                    }
+                    (tree ? trees : woods).merge(w, 1, Integer::sum);
+                    if (!"birch".equals(w)) {
+                        java.util.List<String> to = tree ? grew : where;
+                        if (to.size() < 12) to.add(st.getBlock() + " at " + p.toShortString());
+                    }
                 }
             }
+            Kit.log("og08 trees standing by wood " + trees + (grew.isEmpty() ? "" : "; trees of another wood (the tree planting's): " + grew));
             Map<String, Integer> stores = new java.util.TreeMap<>();
             for (String w : com.jrpetty.mcassistant.entity.TownWood.WOODS) {
                 int n = Market.stock(level, id[0], s -> w.equals(com.jrpetty.mcassistant.entity.TownWood.of(s.getItem())));
@@ -491,7 +506,7 @@ public class OrganicGameTests {
             Kit.log("og08 after " + ran + " ticks, folk " + Villages.headcount(id[0]) + ": wooden blocks by wood " + woods + "; in the stores "
                 + stores + "; " + Mint.summary());
             Kit.Expect ok = new Kit.Expect();
-            ok.that(woods.keySet().stream().allMatch("birch"::equals), "only birch stands in a birch wood's town: " + woods + " " + where);
+            ok.that(woods.keySet().stream().allMatch("birch"::equals), "only birch built in a birch wood's town: " + woods + " " + where);
             ok.that(stores.keySet().stream().allMatch("birch"::equals), "only birch in its stores: " + stores);
             if (!ok.clean()) helper.fail(ok.summary());
             helper.succeed();

@@ -638,7 +638,7 @@ public final class Heraldry {
             return false;
         }
         if (!level.getBlockState(spot.at()).isAir()) return false;
-        BlockState sign = Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, spot.facing());
+        BlockState sign = TownWood.local(level, v, Blocks.OAK_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, spot.facing());
         if (!sign.canSurvive(level, spot.at())) return false;
         if (!free) {
             if (!signInStores(level, v)) return false;
@@ -701,7 +701,7 @@ public final class Heraldry {
             return false;
         }
         if (!level.getBlockState(spot.at()).isAir()) return false;
-        BlockState sign = Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, spot.facing());
+        BlockState sign = TownWood.local(level, v, Blocks.OAK_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, spot.facing());
         if (!sign.canSurvive(level, spot.at())) return false;
         if (!free) {
             if (!signInStores(level, v)) return false;

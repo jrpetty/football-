@@ -1238,7 +1238,7 @@ public final class PlayerStalls {
         else if (p != null && fromPack(p, s -> s.is(Items.BARREL), 1) != null) boxFrom = From.PLAYER;
         else if (p != null && fromPack(p, s -> s.is(Items.CHEST), 1) != null) { boxFrom = From.PLAYER; box = Blocks.CHEST; }
         else return "The stores can't spare a barrel for a stall just now" + (p != null ? ": bring one (or a chest) and a sign, and it's yours." : ".");
-        Block sign = Blocks.OAK_SIGN;
+        Block sign = TownWood.local(level, v, Blocks.OAK_SIGN.defaultBlockState()).getBlock();
         boolean signed = free || Crafts.take(level, v, s -> s.is(ItemTags.SIGNS), 1) || (timber && Crafts.usePlanks(level, v, 2));
         if (!signed && p != null) {
             ItemStack mine = fromPack(p, s -> s.is(ItemTags.SIGNS) && Block.byItem(s.getItem()) instanceof StandingSignBlock, 1);

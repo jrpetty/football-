@@ -2136,7 +2136,7 @@ public final class CastleWall {
                 }
             }
             case SIGN -> {
-                put = Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(net.minecraft.world.level.block.WallSignBlock.FACING, want.facing());
+                put = TownWood.local(level, v, Blocks.OAK_WALL_SIGN.defaultBlockState()).setValue(net.minecraft.world.level.block.WallSignBlock.FACING, want.facing());
                 if (!put.canSurvive(level, p)) return false;            // the wall over the doors first
                 if (!free && !Crafts.sign(level, v)) return false;
                 level.setBlock(p, put, 3);

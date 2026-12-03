@@ -1369,7 +1369,8 @@ public final class Railways {
                                    boolean free, int[] spare) {
         switch (p.part()) {
             case FENCE -> {
-                return free || Crafts.fence(level, v) ? Blocks.SPRUCE_FENCE.defaultBlockState() : null;
+                if (free) return Blocks.SPRUCE_FENCE.defaultBlockState();
+                return Crafts.fence(level, v) ? TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()) : null;   // [organic3] its wood
             }
             case LANTERN -> {
                 if (free) return Blocks.LANTERN.defaultBlockState();
@@ -1404,10 +1405,13 @@ public final class Railways {
             }
             case ROOF_SLAB, ROOF_SLAB_TOP -> {
                 if (free) return Blocks.SPRUCE_SLAB.defaultBlockState();
-                if (Crafts.take(level, v, s -> s.is(Items.SPRUCE_SLAB), 1)) return Blocks.SPRUCE_SLAB.defaultBlockState();
+                // [organic3] A wooden slab put by (of the town's own wood), else one plank cut in two, laid in its wood.
+                BlockState held = TownWood.pay(level, v, Blocks.SPRUCE_SLAB.defaultBlockState(), "Railways station");
+                if (held != null) return held;
                 if (!Crafts.usePlanks(level, v, 1)) return null;
-                Crafts.store(level, v, new ItemStack(Items.SPRUCE_SLAB));
-                return Blocks.SPRUCE_SLAB.defaultBlockState();
+                BlockState cut = TownWood.local(level, v, Blocks.SPRUCE_SLAB.defaultBlockState());
+                Crafts.store(level, v, Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(cut.getBlock().asItem())));
+                return cut;
             }
             case MASONRY -> {
                 if (free) return Blocks.STONE_BRICKS.defaultBlockState();
