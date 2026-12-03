@@ -296,7 +296,7 @@ public final class ShipCalls {
         int rep = reputation(village);
         if (rep >= 6) g--;
         if (rep >= 15) g--;
-        return Math.max(LEAST_GAP, g) + r.nextInt(2);
+        return Math.max(LEAST_GAP, g) + Policies.harbourShunned(village) + r.nextInt(2);   // [policylab] a dear port shunned
     }
 
     /** The land whose ship calls next: one that will come (thinks no ill of the town), the one longest away first. */
@@ -630,6 +630,15 @@ public final class ShipCalls {
         // The harbour dues, out of the ship's purse: three quarters into the treasury, a quarter to the harbourmaster.
         int dues = Math.min(ship.purse, DUES_BASE + ship.hold.size() / 2);
         ship.purse -= dues;
+        int holdWorth = 0;                                                   // [policylab] the harbour duty on what she brings
+        for (Lot l : ship.hold) holdWorth += l.lotsLeft() * l.price;
+        int duty = Policies.harbourDuty(id, holdWorth, ship.purse, day);
+        if (duty > 0) {
+            ship.purse -= duty;
+            Ledger.addCoins(id, duty);
+            CoinCensus.flow(id, CoinCensus.Flow.VISITOR_IN, duty);
+            Policies.dutyTaken(id, day, duty);
+        }
         ship.dues = dues;
         VillageFolkEntity master = Harbours.master(level, v);
         int share = master == null ? 0 : dues / 4;

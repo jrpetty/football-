@@ -100,14 +100,17 @@ public class GovScreen extends Screen {
         UiStyle.panel(g, left, top, w, h);
         UiStyle.headerBand(g, left, top, w, 26);
         String town = data.getString("town");
-        UiStyle.title(g, font, UiStyle.clip(font, "Town Hall · " + town, w - 150), left + 8, top + 5);
+        UiStyle.title(g, font, UiStyle.clip(font, "Town Hall · " + town, w - 216), left + 8, top + 5);
         String sub = data.getString("formWords") + (data.getString("leader").isEmpty() ? "" : " · " + data.getString("title") + " " + data.getString("leader"));
-        UiStyle.text(g, font, sub, left + 8, top + 15, w - 150, UiStyle.TEXT_MUTED);
+        UiStyle.text(g, font, sub, left + 8, top + 15, w - 216, UiStyle.TEXT_MUTED);
         int cx = left + w - 8 - (font.width("Close") + 10);
         button(g, "Close", cx, top + 5, font.width("Close") + 10, 16, mx, my, true, "Close the Town Hall", this::onClose);
         int bx = cx - 4 - (font.width("Board") + 10);
         button(g, "Board", bx, top + 5, font.width("Board") + 10, 16, mx, my, true, "The town's books, at the Government page",
             () -> GovNetwork.act("books", new CompoundTag()));
+        int lx = bx - 4 - (font.width("Treasury") + 10);                  // [policylab] the Policy Lab
+        button(g, "Treasury", lx, top + 5, font.width("Treasury") + 10, 16, mx, my, true, "The town's accounts, taxes and the Policy Lab",
+            () -> com.jrpetty.mcassistant.net.TreasuryNetwork.act("open", GovDraw.args("tab", "Accounts")));
         // The tabs.
         int tx = left + 6, ty = top + 30;
         for (String t : TABS) {

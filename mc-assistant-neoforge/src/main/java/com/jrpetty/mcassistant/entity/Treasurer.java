@@ -147,13 +147,13 @@ public final class Treasurer {
         CompoundTag w = new CompoundTag();
         w.putLong("d", day);
         CompoundTag in = new CompoundTag();
-        for (String k : new String[]{ "head", "levy", "wage", "toll", "profits", "rates", "sales", "land", "players" }) {
+        for (String k : new String[]{ "head", "levy", "wage", "toll", "profits", "rates", "sales", "land", "duty", "players" }) {
             int n = TaxBook.takenOver(id, day, 7, k);
             if (n != 0) in.putInt(k, n);
         }
         for (Map.Entry<String, Long> e : TownBudget.revenue7ByKind(id).entrySet()) {
             String k = e.getKey();
-            if (k.equals("taxes") || k.equals("profits") || k.equals("business rates") || k.equals("sales tax") || k.equals("land tax") || k.equals("luxury tax")) continue;
+            if (k.equals("taxes") || k.equals("profits") || k.equals("business rates") || k.equals("sales tax") || k.equals("land tax") || k.equals("luxury tax") || k.equals("harbour duty")) continue;
             in.putInt(k, (int) (e.getValue() / 100));
         }
         w.put("in", in);

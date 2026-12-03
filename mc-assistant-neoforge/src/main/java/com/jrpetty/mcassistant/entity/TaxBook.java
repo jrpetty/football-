@@ -563,7 +563,7 @@ public final class TaxBook {
             long d = e.getLong("d") - 1;
             if (d > day || day - d >= days) continue;
             if (key != null) n += e.getInt(key);
-            else for (String k : new String[]{ "head", "levy", "toll", "wage", "players", "profits", "rates", "sales", "land" }) n += e.getInt(k);
+            else for (String k : new String[]{ "head", "levy", "toll", "wage", "players", "profits", "rates", "sales", "land", "duty" }) n += e.getInt(k);
         }
         return n;
     }
@@ -1093,7 +1093,7 @@ public final class TaxBook {
         for (Tag x : CivicLand.list(tag, "hist")) {
             CompoundTag e = ((CompoundTag) x).copy();
             e.putLong("d", e.getLong("d") - 1);
-            int all = e.getInt("head") + e.getInt("levy") + e.getInt("toll") + e.getInt("wage") + e.getInt("players") + e.getInt("profits") + e.getInt("rates") + e.getInt("sales") + e.getInt("land");   // [policylab] the Lab's new taxes   // [econ-1d] (rates)   // [econ-1b] the profits tax
+            int all = e.getInt("head") + e.getInt("levy") + e.getInt("toll") + e.getInt("wage") + e.getInt("players") + e.getInt("profits") + e.getInt("rates") + e.getInt("sales") + e.getInt("land") + e.getInt("duty");   // [policylab] the Lab's new taxes   // [econ-1d] (rates)   // [econ-1b] the profits tax
             e.putInt("all", all);
             if (day - e.getLong("d") < 7) week += all;
             days.add(e);

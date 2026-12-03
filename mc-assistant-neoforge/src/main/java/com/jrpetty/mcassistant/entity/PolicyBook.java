@@ -261,6 +261,12 @@ public final class PolicyBook {
             .words(v -> v == 0 ? "the usual gate toll" : v + "% at the gate").outcome("duties").model((k, v, n) -> k.tariff = v)
             .paper((s, n, t) -> new Cost(0, -(int) Math.round(s.importsWeek * (t - n) / 100.0 * Math.max(0.3, 1 - t / 60.0)), "on about " + (int) s.importsWeek + " coins of imports a week, fewer as it rises"))
             .enact((level, v, val, by) -> { labSet(level, v, val, by); LawBook.set(level, v, LawBook.Law.TARIFF, val >= 5 ? 1 : 0, by); }));
+        register(lever("harbour", "Harbour duty", Group.TAXES, 0, 30, 1, 0).does("A share of what the foreign ships land, out of their purses; the dear port is called at less")
+            .words(v -> v == 0 ? "none" : v + "% of the cargo").outcome("duties").model((k, v, n) -> k.harbour = v)
+            .barred(v -> Harbours.pierDone(v) ? null : "no pier for the ships")
+            .paper((s, n, t) -> new Cost(0, -(int) Math.round(s.harbourWeek * (t * 7.0 / (7 + t / 10) - n * 7.0 / (7 + n / 10)) / 100.0),
+                "on about " + (int) s.harbourWeek + " coins landed a week, fewer ships as it rises"))
+            .enact(PolicyBook::labSet));
         register(lever("newfirms", "Tax break for new firms", Group.TAXES, 0, 8, 1, 0).does("No profits tax and no rates for a new firm's first weeks")
             .words(v -> v == 0 ? "none" : v + (v == 1 ? " week" : " weeks")).outcome("founded").model((k, v, n) -> k.newFirmBreakWeeks = v)
             .paper((s, n, t) -> new Cost(0, (int) Math.round(s.foundedWeek * Math.min(t, 8) * (s.now.rates + profitWeek(s) / Math.max(1, firms(s)) * s.now.profits / 100.0) / 2.0) - (int) Math.round(s.foundedWeek * Math.min(n, 8) * (s.now.rates + profitWeek(s) / Math.max(1, firms(s)) * s.now.profits / 100.0) / 2.0), "the rates and profits tax the young firms would have paid"))
@@ -357,11 +363,16 @@ public final class PolicyBook {
             .words(v -> v == 0 ? "none" : coins(v) + " a week").outcome("contentment").model((k, v, n) -> k.festival = v)
             .paper((s, n, t) -> new Cost(0, t - n, "spent with the town's own taverns and cooks"))
             .enact(PolicyBook::labSet));
+        register(lever("baths", "Public baths", Group.SOCIAL, 0, 3, 1, 0).steps("shut", "warm on market day", "warm most days", "hot every day")
+            .does("Coins a week for the baths' fuel and keepers (the healers, else the tavern): fewer colds caught").outcome("sick")
+            .model((k, v, n) -> k.sickMul *= (1 + 0.25 * n) / (1 + 0.25 * v))
+            .paper((s, n, t) -> new Cost(0, (t - n) * Policies.BATHS_STEP, Policies.BATHS_STEP + " coins a week a step; a chill a quarter rarer a step"))
+            .enact(PolicyBook::labSet));
         lawLever("law.CURFEW", "Curfew", Group.SOCIAL, LawBook.Law.CURFEW, "crime", (k, v, n) -> k.curfew = v);
         lawLever("law.DRINK", "Licensing hours", Group.SOCIAL, LawBook.Law.DRINK, "crime", (k, v, n) -> k.drink = v);
         lawLever("law.SABBATH", "The day of rest", Group.SOCIAL, LawBook.Law.SABBATH, "contentment", (k, v, n) -> { });
         // ---------------------------------------------------------------- security
-        budgetLever("budget.watch", "The watch's budget", 0, "crime", (k, v, n) -> k.watchLine = v);
+        budgetLever("budget.watch", "The watch's size (its budget)", 0, "crime", (k, v, n) -> k.watchLine = v);
         budgetLever("budget.works", "The works' budget", 1, "spending", (k, v, n) -> k.worksLine = v);
         budgetLever("budget.relief", "Poor relief", 2, "unrest", (k, v, n) -> k.reliefLine = v);
         register(lever("wall", "Wall upkeep", Group.SECURITY, 0, 10, 1, 0).does("Coins a week to the hands who mend the wall")
@@ -369,7 +380,7 @@ public final class PolicyBook {
             .barred(v -> Villages.hasBuilt(v, "fortify") ? null : "no wall to keep up")
             .paper((s, n, t) -> new Cost(0, t - n, "to the builders and haulers"))
             .enact(PolicyBook::labSet));
-        lawLever("law.CONSCRIPTION", "Conscription", Group.SECURITY, LawBook.Law.CONSCRIPTION, "crime", (k, v, n) -> k.conscription = v);
+        lawLever("law.CONSCRIPTION", "Militia levy", Group.SECURITY, LawBook.Law.CONSCRIPTION, "crime", (k, v, n) -> k.conscription = v);
         lawLever("law.WEAPONS", "Weapons in the streets", Group.SECURITY, LawBook.Law.WEAPONS, "crime", (k, v, n) -> k.crimeMul *= v == 1 ? 0.95 : 1);
         // ---------------------------------------------------------------- trade and abroad
         lawLever("law.BORDERS", "The borders", Group.TRADE, LawBook.Law.BORDERS, "arrivals", (k, v, n) -> k.borders = v);
@@ -818,6 +829,7 @@ public final class PolicyBook {
             case "tax.toll" -> "toll";
             case "tax.profits" -> "profits";
             case "tax.rates" -> "rates";
+            case "harbour" -> "duty";
             default -> id.startsWith("income.") ? "wage" : null;
         };
         if (key == null) return null;

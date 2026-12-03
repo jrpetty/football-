@@ -895,7 +895,7 @@ public final class TownModel {
         st.treasury += toll;
         st.add("toll", toll);
         double imports = s.importsWeek * (k.embargo == 1 ? 0.6 : 1) * (k.tradeDeal == 1 ? 1.15 : 1) * Math.max(0.3, 1 - k.tariff / 60.0);
-        double duties = imports * k.tariff / 100.0 * (1 - PolicyMath.evasion(k.tariff, s.watchLevel)) + s.harbourWeek * k.harbour / 100.0 * (1 - PolicyMath.evasion(k.harbour, s.watchLevel));
+        double duties = imports * k.tariff / 100.0 * (1 - PolicyMath.evasion(k.tariff, s.watchLevel)) + harbourLanded(s, k) * k.harbour / 100.0 * (1 - PolicyMath.evasion(k.harbour, s.watchLevel));
         st.treasury += duties;
         st.add("duties", duties);
         // ---- the firms' week: the rates, the licence, the profits tax, a subsidy; the new ones
@@ -1037,6 +1037,12 @@ public final class TownModel {
         // The approval: as it stood, moved by the contentment and the unrest (the screen's "approval").
         st.approval = Math.max(0, Math.min(100, st.s.approval + (st.content - s.contentment) * 0.6 - (st.unrest - s.unrest) * 0.3
             + PolicyLeanings.fitDelta(k, s.now)));
+    }
+
+    /** What the ships land a week under this duty: fewer of them as the port grows dear (ShipCalls.gap's day a tenth). */
+    static double harbourLanded(Snapshot s, Knobs k) {
+        double gap0 = 7 + s.now.harbour / 10, gap = 7 + k.harbour / 10;
+        return s.harbourWeek * gap0 / gap;
     }
 
     static double crimeLaw(Knobs k) {

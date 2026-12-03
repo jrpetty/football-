@@ -44,6 +44,9 @@ public final class Policies {
 
     private Policies() {}
 
+    /** Coins a week a step of the public baths cost to keep hot. */
+    public static final int BATHS_STEP = 5;
+
     static CompoundTag lab(UUID village) {
         return CivicLand.sub(CivicLand.town(village), "lab");
     }
@@ -197,6 +200,72 @@ public final class Policies {
         if (!rival && v(village, "tradedeal") == 1) return 0;
         int t = v(village, "tariff");
         return t > 0 ? Math.max(usual, t) : usual;
+    }
+
+    // ================================================================== the harbour
+
+    /**
+     * The harbour duty on what a foreign ship brings in (ShipCalls.moored): its share of her hold's worth, out of her purse,
+     * less what slips past the harbourmaster as the rate climbs. Coins; booked with the taxes as "duty", and the hold's worth
+     * kept so the Lab knows what the quay lands a week.
+     */
+    public static int harbourDuty(@Nullable UUID village, int holdWorth, int purse, long day) {
+        if (village == null || holdWorth <= 0) return 0;
+        noteLanded(village, day, holdWorth);
+        int pct = v(village, "harbour");
+        if (pct <= 0) return 0;
+        int duty = (int) Math.round(holdWorth * pct / 100.0 * (1 - PolicyMath.evasion(pct, watchLevel(village))));
+        return Math.max(0, Math.min(purse, duty));
+    }
+
+    /** The duty taken: into the treasury's books (the ship's coin itself is moved by the caller). */
+    public static void dutyTaken(UUID village, long day, int coins) {
+        if (coins <= 0) return;
+        TownBudget.in(village, "harbour duty", coins * 100L);
+        TaxBook.book(village, day, "duty", coins);
+        book(village, "harbour", 0, coins);
+    }
+
+    /** The duty on a town ship's landed cargo in another port (Voyages): the port's harbour duty on its worth, coins. */
+    public static int portDuty(@Nullable UUID port, int worth) {
+        if (port == null || worth <= 0) return 0;
+        int pct = v(port, "harbour");
+        return pct <= 0 ? 0 : (int) Math.round(worth * pct / 100.0);
+    }
+
+    /** Days more between the foreign ships' calls (ShipCalls.gap): a day for every tenth of duty, the dear port shunned. */
+    public static int harbourShunned(@Nullable UUID village) {
+        return village == null ? 0 : v(village, "harbour") / 10;
+    }
+
+    static void noteLanded(UUID village, long day, int worth) {
+        ListTag l = CivicLand.list(lab(village), "landed");
+        CompoundTag e = new CompoundTag();
+        e.putLong("d", day);
+        e.putInt("w", worth);
+        l.add(e);
+        while (l.size() > 24) l.remove(0);
+        CivicLand.changed();
+    }
+
+    /** What the foreign ships have landed a week, of late (the last four weeks), coins of worth. */
+    public static double landedWeek(UUID village, long day) {
+        if (!CivicLand.known(village)) return 0;
+        int n = 0;
+        for (Tag t : CivicLand.list(lab(village), "landed")) {
+            CompoundTag e = (CompoundTag) t;
+            if (day - e.getLong("d") < 28) n += e.getInt("w");
+        }
+        return n / 4.0;
+    }
+
+    // ================================================================== the public baths
+
+    /** The odds against a cold (Health.chill): the baths kept hot make a chill a quarter rarer a step. */
+    public static int coldOdds(@Nullable UUID village, int odds) {
+        if (village == null) return odds;
+        int b = v(village, "baths");
+        return b <= 0 ? odds : (int) Math.round(odds * (1 + 0.25 * b));
     }
 
     // ================================================================== the building code, the hours, the holidays, the markets
@@ -499,6 +568,23 @@ public final class Policies {
                 lab(id).putLong("festDay", day + 1);
                 book(id, "festival", got, 0);
                 Villages.tell(id, day, "the town's festival budget (" + got + " coins) was spent on a feast at " + (at.isEmpty() ? "the square" : at.get(0).name));
+            }
+        }
+        // The public baths: their fuel and their keepers, to the healers (else the tavern's till).
+        int baths = v(id, "baths");
+        if (baths > 0) {
+            List<VillageFolkEntity> keepers = new ArrayList<>();
+            for (VillageFolkEntity f : folk) if (f.stationTask() == AssistantEntity.StationTask.HEAL) keepers.add(f);
+            int due = baths * BATHS_STEP;
+            Business tavern = null;
+            if (keepers.isEmpty()) for (Business b : Businesses.all(id)) if (b.open && !b.town() && b.type == Business.Type.TAVERN) { tavern = b; break; }
+            if (!keepers.isEmpty() || tavern != null) {
+                int got = Ledger.takeCoins(id, due);
+                if (got > 0) {
+                    if (tavern != null) { tavern.till += got * 100L; Businesses.dirty(); }
+                    else for (int i = 0; i < got; i++) keepers.get(i % keepers.size()).earn(1);
+                    book(id, "baths", got, 0);
+                }
             }
         }
         // The wall: its upkeep to the builders and the haulers who mend it.

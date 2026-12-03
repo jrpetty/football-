@@ -25,7 +25,8 @@ public final class PolicyLeanings {
         double[] a = new double[AXES];
         // trade
         a[A_TRADE] += -k.tariff / 20.0 - k.embargo * 0.6 + k.tradeDeal * 0.5 - k.licence / 6.0 - (k.sales + k.profits) / 80.0 + k.marketDays * 0.15
-            - (k.breadCap > 0 ? 0.3 : 0) + (k.guildFloor == 1 ? -0.2 : 0) + (k.startupGrant > 0 ? 0.2 : 0) + (k.newFirmBreakWeeks > 0 ? 0.2 : 0);
+            - (k.breadCap > 0 ? 0.3 : 0) + (k.guildFloor == 1 ? -0.2 : 0) + (k.startupGrant > 0 ? 0.2 : 0) + (k.newFirmBreakWeeks > 0 ? 0.2 : 0)
+            - k.harbour / 40.0;
         // war
         a[A_WAR] += (k.watchPay - 100) / 40.0 + (k.watchLine - 1) * 0.25 + k.wallUpkeep / 10.0 + k.conscription * 0.5 + k.curfew * 0.3 + k.levy * 0.1;
         // faith
@@ -37,7 +38,7 @@ public final class PolicyLeanings {
         // rank: what is shared out, and how evenly the taxes fall
         double prog = k.wage.progressive() ? 0.4 : 0;
         a[A_RANK] += prog + (k.minWage > 0 ? 0.3 : 0) + Math.min(0.5, k.oldAge * 0.2) + (k.rentCap < 100 ? 0.3 : 0) + (k.publicHousing > 0 ? 0.3 : 0)
-            + k.reliefLine * 0.15 + k.luxury / 40.0 - k.curfew * 0.2 + (k.breadCap > 0 ? 0.2 : 0) + (k.maxHours > 0 ? 0.2 : 0) - k.head / 6.0;
+            + k.reliefLine * 0.15 + k.luxury / 40.0 + baths(k) * 0.1 - k.curfew * 0.2 + (k.breadCap > 0 ? 0.2 : 0) + (k.maxHours > 0 ? 0.2 : 0) - k.head / 6.0;
         return a;
     }
 
@@ -125,6 +126,7 @@ public final class PolicyLeanings {
         if ((k.licence > now.licence || k.profits > now.profits + 5) && f.owner) m -= 2;
         if (k.luxury > now.luxury && f.tier >= 3) m -= 1.5;
         if (k.breadCap > 0 && now.breadCap == 0 && top == TownModel.V_FOOD) m += 1.5;
+        if (baths(k) > baths(now)) m += f.elder || top == TownModel.V_HOMES ? 1.5 : top == TownModel.V_WEALTH ? -0.5 : 0.5;
         if (f.generous && (k.oldAge > now.oldAge || k.schoolMeals > now.schoolMeals)) m += 1;
         if (f.grumpy && m < 0) m *= 1.3;
         if (f.easygoing) m *= 0.7;
@@ -157,6 +159,10 @@ public final class PolicyLeanings {
         if (generous) w += (k.oldAge - now.oldAge) * 1.0 + (k.schoolMeals - now.schoolMeals) * 1.5 + (k.homestead - now.homestead) / 10.0;
         if (easygoing) w += (k.holidays - now.holidays) * 1.0 - (k.curfew - now.curfew) * 2;
         return w;
+    }
+
+    static int baths(TownModel.Knobs k) {
+        return k.values.getOrDefault("baths", 0);
     }
 
     /** A rough measure of how hard the taxes take (for the party lines): the rates added up, each by its weight. */

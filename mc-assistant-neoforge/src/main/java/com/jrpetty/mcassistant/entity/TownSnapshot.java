@@ -118,8 +118,8 @@ public final class TownSnapshot {
         s.budgetStep = Duties.STEP;
         int taxesWeek = TaxBook.takenOver(id, day, 7, null);
         s.extra.put("taxesWeek", (double) taxesWeek);
-        for (String k : new String[]{ "head", "toll", "profits", "rates", "wage", "sales", "land", "levy" }) {
-            s.extra.put("week." + metricOf(k), (double) TaxBook.takenOver(id, day, 7, k));
+        for (String k : new String[]{ "head", "toll", "profits", "rates", "wage", "sales", "land", "levy", "duty" }) {
+            s.extra.merge("week." + metricOf(k), (double) TaxBook.takenOver(id, day, 7, k), Double::sum);   // the head tax and the levy, together
         }
         // The rest of what comes in, off the treasury's own path (and the IOUs it ran up): what it did, with the wages, the
         // departments and the budget lines the model pays out taken back out, and the taxes it takes in itself taken off.
@@ -185,7 +185,7 @@ public final class TownSnapshot {
             trade[1] += t[1];
         }
         s.importsWeek = trade[0] / 100.0;
-        s.harbourWeek = 0;
+        s.harbourWeek = Policies.landedWeek(id, day);                      // what the foreign ships have landed a week of late
         s.watchLevel = Policies.watchLevel(id);
         s.livingWage = LabourMarket.livingWage(id);
         s.extra.put("clubRateBp", (double) FolkCredit.rateBp(id) * 52);
@@ -200,6 +200,7 @@ public final class TownSnapshot {
             case "profits" -> "profitsTax";
             case "sales" -> "salesTax";
             case "land" -> "landTax";
+            case "duty" -> "duties";
             default -> key;
         };
     }

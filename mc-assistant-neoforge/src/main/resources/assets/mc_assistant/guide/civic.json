@@ -426,6 +426,21 @@
       "covers": ["item:seal_of_office"]
     },
     {
+      "id": "civic_treasury",
+      "title": "The treasury and the Policy Lab",
+      "icon": "minecraft:gold_ingot",
+      "kind": "howto",
+      "q": ["policy lab", "treasury", "town accounts", "who is the treasurer", "forecast a policy", "what would a tax cut do", "simulate taxes", "laffer curve", "tax brackets", "progressive tax", "what does a policy cost", "invest in a bridge"],
+      "kw": ["treasury", "treasurer", "lab", "forecast", "scenario", "sweep", "brackets", "npv", "payback", "policy", "budget", "deficit"],
+      "answer": "The Town Hall's Treasury button (or Talk → Town → Council → Show me the treasury) opens the town's books and the Policy Lab: the accounts, every tax and who pays it, and forecasts of any mix of policies before the leader decides.",
+      "more": ["Anyone may read the accounts and the taxes. The leader and the treasurer run the Lab: three scenarios built from the levers (taxes, labour, business, housing, social, security, trade, fiscal), forecast 4, 12 or 52 weeks ahead on a copy of the town, side by side with as now: the treasury and debts, folk, posts, firms, prices, the out of work, approval, unrest, crime, sickness, fires and who comes and goes, each with its band.", "A sweep runs one tax over its range: the revenue it brings (it peaks and falls as folk hold back, slip away and leave), with the approval-safe range marked; the heat map runs two at once. Winners shows each wealth band and sort of folk better or worse off. Works appraises a road, a bridge, a schoolhouse or a quay: cost, build time, upkeep, returns, payback and value, paid in cash, bonds or a loan.", "The treasurer writes down its forecasts each tax day and sets what happened beside them; the Accuracy tab shows how near it came, and every forecast after is corrected by its bias. The Record tab shows each change's estimate when it was made, and what it has cost since."],
+      "steps": ["Builder: pick a scenario, move levers (each shows its cost on paper as it moves).", "Forecast: Compare shows it against as now, with the drivers in plain words.", "Enact (the leader): its estimated cost is on the foot; the council votes where the town's form asks it.", "A treasurer sends the scenario to the leader as advice instead."],
+      "controls": ["Town Hall → Treasury", "[Right-click] a folk → Town → Council → Show me the treasury · What does the treasurer advise?", "The Mayor's desk → Appointments → Treasurer"],
+      "tips": ["A folk leader takes its treasurer's advice once a week, from the same model, by what it and its party care for.", "Enacting pays any one-off cost out of the treasury there and then; the folk take the change by their nature."],
+      "related": ["civic_mayor_desk", "gov_forms"],
+      "covers": ["screen:TreasuryScreen"]
+    },
+    {
       "id": "civic_paths",
       "title": "The way to the top in every kind of town",
       "icon": "minecraft:bell",

@@ -134,13 +134,13 @@ public final class TreasuryPage {
         CompoundTag a = new CompoundTag();
         // The week's money in, by kind, and out, by line (the treasurer's last week, else worked out now).
         CompoundTag in = new CompoundTag(), out = new CompoundTag();
-        for (String k : new String[]{ "head", "levy", "wage", "toll", "profits", "rates", "sales", "land", "players" }) {
+        for (String k : new String[]{ "head", "levy", "wage", "toll", "profits", "rates", "sales", "land", "duty", "players" }) {
             int n = TaxBook.takenOver(id, day, 7, k);
             if (n != 0) in.putInt(taxName(k), n);
         }
         for (Map.Entry<String, Long> e : TownBudget.revenue7ByKind(id).entrySet()) {
             String k = e.getKey();
-            if (k.equals("taxes") || k.equals("profits") || k.equals("business rates") || k.equals("sales tax") || k.equals("land tax") || k.equals("luxury tax")) continue;
+            if (k.equals("taxes") || k.equals("profits") || k.equals("business rates") || k.equals("sales tax") || k.equals("land tax") || k.equals("luxury tax") || k.equals("harbour duty")) continue;
             int n = (int) (e.getValue() / 100);
             if (n != 0) in.putInt(capital(k), n);
         }
@@ -190,6 +190,7 @@ public final class TreasuryPage {
             case "rates" -> "Business rates";
             case "sales" -> "Sales and luxury tax";
             case "land" -> "Land tax";
+            case "duty" -> "Harbour duty";
             case "players" -> "Citizens' taxes";
             default -> capital(k);
         };
@@ -200,7 +201,7 @@ public final class TreasuryPage {
     /** Every tax: its rate, what it brought each week, who pays it (by band, by trade, firms against households). */
     static CompoundTag taxes(ServerLevel level, UUID id, long day, TownModel.Snapshot s) {
         CompoundTag t = new CompoundTag();
-        String[] keys = { "wage", "head", "toll", "profits", "rates", "sales", "land", "levy" };
+        String[] keys = { "wage", "head", "toll", "profits", "rates", "sales", "land", "duty", "levy" };
         ListTag list = new ListTag();
         for (String k : keys) {
             CompoundTag e = new CompoundTag();
@@ -217,6 +218,7 @@ public final class TreasuryPage {
                 case "rates" -> PolicyBook.lever("tax.rates").say(TaxBook.ratesCoins(id));
                 case "sales" -> Policies.v(id, "tax.sales") + "% on sales, " + Policies.v(id, "tax.luxury") + "% more on luxuries";
                 case "land" -> PolicyBook.lever("tax.land").say(Policies.v(id, "tax.land"));
+                case "duty" -> PolicyBook.lever("harbour").say(Policies.v(id, "harbour"));
                 default -> PolicyBook.lever("tax.levy").say(PolicyBook.lever("tax.levy").now(id));
             });
             int ratePct = switch (k) {
@@ -224,6 +226,7 @@ public final class TreasuryPage {
                 case "profits" -> TaxBook.profitsPercent(id);
                 case "sales" -> Policies.v(id, "tax.sales");
                 case "land" -> Policies.v(id, "tax.land") * 10;
+                case "duty" -> Policies.v(id, "harbour");
                 default -> 0;
             };
             e.putInt("evasion", (int) Math.round(100 * PolicyMath.evasion(ratePct, s.watchLevel)));
@@ -477,6 +480,7 @@ public final class TreasuryPage {
         TownModel.Forecast base = TownModel.forecast(s, s.now, weeks, runs, seed);
         CompoundTag r = new CompoundTag();
         r.putString("kind", "forecast");
+        r.putString("key", args.getString("key"));                          // the screen's drafts as they were asked
         r.putInt("weeks", weeks);
         ListTag sc = new ListTag();
         sc.add(scenario(id, "As now", s, s.now, Map.of(), base, base, weeks));
