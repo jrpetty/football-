@@ -555,6 +555,7 @@ public final class Market {
         if (CoinCensus.probing()) CoinCensus.probe("the morning, after JobWorth.morning");   // [econ-1a] the drift hunt (tests)
         LabourMarket.morning(level, v, day);             // [labour] the labour market: openings, offers, applications, hirings, lay-offs, relief
         if (CoinCensus.probing()) CoinCensus.probe("the morning, after LabourMarket.morning");   // [labour] the drift hunt (tests)
+        Careers.morning(level, v, day);                  // [careers] the ranks: the reviews, the posts filled, the teaching, the old retiring
         // [econ-1a] Each of the morning's jobs on the account of the department it is: the mint's gold, the market's trade
         // and its wool, the town's works for the rest of the morning.
         try (Accounts.Scope mint = Accounts.as(Accounts.Dept.MINT, Accounts.Purpose.WORK)) { mint(level, v); }

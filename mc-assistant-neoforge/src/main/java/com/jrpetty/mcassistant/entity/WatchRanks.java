@@ -54,7 +54,7 @@ public final class WatchRanks {
     static void draw(UUID village, CompoundTag t, List<VillageFolkEntity> watch, @Nullable VillageFolkEntity captain, long day) {
         Set<UUID> before = sergeants(village);
         List<VillageFolkEntity> pool = new ArrayList<>();
-        for (VillageFolkEntity g : watch) if (g != captain) pool.add(g);
+        for (VillageFolkEntity g : watch) if (g != captain && !Careers.barred(g)) pool.add(g);   // [careers] a slip at work keeps the stripes off
         pool.sort(Comparator.comparingInt((VillageFolkEntity g) -> before.contains(g.getUUID()) ? 0 : 1)
             .thenComparing(Comparator.comparingInt((VillageFolkEntity g) -> g.tradeLevel(StationTask.GUARD)).reversed())
             .thenComparing(Comparator.comparingInt((VillageFolkEntity g) -> Armies.battles(village, g.getUUID())).reversed())

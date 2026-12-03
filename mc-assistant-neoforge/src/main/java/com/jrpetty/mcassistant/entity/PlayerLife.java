@@ -104,6 +104,7 @@ public final class PlayerLife {
         PAGES.put("council", new CouncilChamber());                         // [mayor] the council chamber: seats, motions, confidence
         PAGES.put("desk", new MayorDesk());                                 // [mayor] the Mayor's desk
         PAGES.put("trade", new TradeDesk());                                // [citizen2] the trade desk: the town's contracts, orders, routes, prices
+        PAGES.put("career", new Careers.Page());                            // [careers] your career, your staff's ranks, the town's senior posts
         PAGES.put("say", new YourSay());                                    // [citizen2] your say: taxes urged, inventions, the wonder, a knight's, borders
     }
 
@@ -287,6 +288,13 @@ public final class PlayerLife {
         if (week != null) return week;
         String law = Justice.heard(f, p, t);                                // [wpe] an apology, the healer paid, my record, giving up, a lawyer
         if (law != null) return law;
+        if (t.contains("getting on at work")) return Careers.talk(f);       // [careers] its own rank and what it wants
+        if (t.contains("my career")) {                                      // [careers] the career page
+            open(p, "career", null);
+            return FolkTalk.pick(f.getRandom(), "Your career? Let's have a look at the ladder.", "Here's where you stand. Don't shoot the messenger.",
+                "Your prospects, such as they are. Have a look.", "Here. Rank, pay, and what they want of you next.",
+                "Ambitious? Good. Here's the ladder.", "Let's see how you're getting on.");
+        }
         if (t.contains("village of my own") || t.contains("town of my own")) {   // [found23] the founding screen
             FoundingEasy.open(p, "talk");
             return "A place of your own? Good. Here's what the land round about looks like.";

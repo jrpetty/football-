@@ -915,6 +915,11 @@ public class VillageFolkEntity extends AssistantEntity {
 
     public FolkLines lines() { return lines; }
 
+    /** [careers] Its place on its trade's ladder (Careers). */
+    private final Careers.Career career = new Careers.Career();
+
+    public Careers.Career career() { return career; }
+
     /** Its experience at a trade, nought for one it never worked (FolkSkills: how near its next knack point is). */
     public int xpInTrade(StationTask t) { return t == StationTask.NONE ? 0 : tradeXp.getOrDefault(t, 0); }
 
@@ -1565,6 +1570,7 @@ public class VillageFolkEntity extends AssistantEntity {
         m = Rota.mood(this, day, m, why);               // [rota] rostered far more (or fewer) hours than it likes
         m = Interviews.mood(this, day, m, why);          // [interviews] a post won at interview, or missed
         m = LabourMarket.mood(this, day, m, why);        // [labour] a new place, a rise, an apprenticeship done; laid off, out of work
+        m = Careers.mood(this, day, m, why);             // [careers] promoted; passed over, put back, a step up put off; retired
         m = Kitchen.mood(this, day, m, why);            // [kitchen] a slice of honey cake at the wedding, a mead at the tavern
         m = Dining.mood(this, day, m, why);             // [dining] a dinner out tonight; a waiter's tip
         m = TownWays.mood(this, day, m, why);           // [culture2] its town's dish, its own festival, a rite's blessing
@@ -1589,7 +1595,8 @@ public class VillageFolkEntity extends AssistantEntity {
     protected int villageWorkPercent() {
         // How the village is doing, and how the leader drives it (Leader.pace). (Old age was
         // counted in here too; it is its own part of the pace now, ageWorkPercent.)
-        return Contentment.workPercent(ownerId()) + Leader.pace(ownerId());
+        return Contentment.workPercent(ownerId()) + Leader.pace(ownerId())
+            + Careers.pace(this);                                          // [careers] a foreman, a head or a manager over it
     }
 
     /** [batchA] A cold halves the pace of its work (Health). */
@@ -6047,6 +6054,7 @@ public class VillageFolkEntity extends AssistantEntity {
             roleBadgeTick = tickCount;
             String b = stationTask() == StationTask.SHOP ? ShopRoles.badge(this)
                 : stationTask() == StationTask.COOK ? Hospitality.badge(this) : "";   // [dining] "[Waiter]", "[Barkeep]"
+            if (b.isEmpty()) b = Careers.badge(this);                     // [careers] a senior post: "[Foreman]", "[Master]"
             roleBadge = b.isEmpty() ? "" : "[" + b + "]";
             showPost(com.jrpetty.mcassistant.client.OutfitIndex.ofPost(Hospitality.role(this).name()));   // [roles-c] dressed for it
         }
@@ -9133,6 +9141,7 @@ public class VillageFolkEntity extends AssistantEntity {
         tag.put("TradeXp", trades);
         if (!knacks.isEmpty()) tag.put("Knacks", knacks.save());
         if (!lines.isEmpty()) tag.put("FolkLines", lines.save());       // [featfolk]
+        if (career.kept()) tag.put("Career", career.save());              // [careers]
         tag.putInt("Comforts", comforts);
         tag.putLong("ComfortDay", comfortDay);
         if (isBaby()) tag.putBoolean("Child", true);
@@ -9228,6 +9237,7 @@ public class VillageFolkEntity extends AssistantEntity {
         refreshLevelPerks();
         knacks.load(tag.getCompound("Knacks"));                 // none in an older save
         lines.load(tag.getCompound("FolkLines"));               // [featfolk] none in an older save
+        career.load(tag.getCompound("Career"));                 // [careers] none in an older save: the books start at the next morning
         this.comforts = tag.getInt("Comforts");
         this.comfortDay = tag.contains("ComfortDay") ? tag.getLong("ComfortDay") : -10;
         if (tag.getBoolean("Child")) setChild(true);

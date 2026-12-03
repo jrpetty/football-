@@ -89,7 +89,9 @@ public final class BoardPages {
         "Defences", "Parks", "Stone",
         // [battle] The war room: the army's companies and the enemy's on the field, the fight's news, and the town's past wars
         // with their after-action reports (WarRoomPage), last.
-        "War room" };
+        "War room",
+        // [careers] Who holds the senior posts, the ranks by track, the promotions lately (FolkLinesPages), last.
+        "Careers" };
 
     /** One of the board's sections: its name, its icon, what it holds, and its pages by name. */
     public record Section(String name, Item icon, String tip, String... pages) {}
@@ -98,7 +100,7 @@ public final class BoardPages {
         new Section("Overview", Items.COMPASS, "The town at a glance: its readings, what needs attention, today's news",
             "Overview", "News", "Why", "Board"),
         new Section("People", Items.PLAYER_HEAD, "Every folk, how they live together, their homes and schooling",
-            "Folk", "Society", "Families", "Apprentices", "Growth", "Homes", "School", "Interviews"),   // [featfolk]
+            "Folk", "Society", "Families", "Apprentices", "Careers", "Growth", "Homes", "School", "Interviews"),   // [featfolk] [careers]
         new Section("Economy", Items.EMERALD, "Money, what is made and sold, the prices, the jobs and the stores",
             "Dashboard", "Money", "Production", "Prices", "Shops", "Jobs", "Stock", "Stores", "Trade", "Auction", "Trading Post", "Earnings", "Harbour",
             "Businesses", "Market", "Capital", "Property"),   // [orders17]                                                                // [business-books] [econ-1a] [capital]

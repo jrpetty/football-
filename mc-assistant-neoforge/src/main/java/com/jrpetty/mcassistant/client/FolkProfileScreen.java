@@ -758,6 +758,7 @@ public class FolkProfileScreen extends Screen {
         p.fact("Wage", wk.getInt("wage") > 0 ? wk.getInt("wage") + "c a day" + (wk.getString("wage_why").isEmpty() ? "" : " — " + wk.getString("wage_why")) : "");
         p.fact("Made", wk.getInt("made_yesterday") + "c worth yesterday; " + wk.getInt("earned") + "c earned in all");
         p.fact("Pace", wk.getString("pace"));
+        career(p, wk.getCompound("career"));                                // [careers]
         p.heading("Now");
         p.fact("Doing", wk.getString("doing"));
         p.fact("Task in hand", wk.getString("task").isEmpty() ? "nothing queued" : wk.getString("task"));
@@ -772,6 +773,42 @@ public class FolkProfileScreen extends Screen {
         p.heading(nm() + "'s record");
         if (record.isEmpty()) p.note("Nothing to their name yet.");
         for (int i = 0; i < record.size(); i++) p.text("• " + record.getString(i), UiStyle.TEXT);
+    }
+
+    /** [careers] Its place on its trade's ladder: the rank, the time in it, who decides, the next step and its parts, the history. */
+    private void career(Page p, CompoundTag c) {
+        if (c.isEmpty() || !c.contains("title")) return;
+        p.heading(nm() + "'s career");
+        ListTag ladder = c.getList("ladder", Tag.TAG_STRING);
+        if (!ladder.isEmpty()) {
+            List<String> rungs = new ArrayList<>();
+            for (int i = 0; i < ladder.size(); i++) rungs.add(i == c.getInt("rank") ? "[" + ladder.getString(i) + "]" : ladder.getString(i));
+            p.fact("Rank", c.getString("title") + (c.getString("place").isEmpty() ? "" : " at " + c.getString("place")));
+            p.fact("Ladder", String.join(" › ", rungs), UiStyle.TEXT_MUTED);
+            p.fact("In post", c.getString("served") + (c.getString("started").isEmpty() ? "" : "; at the trade since " + c.getString("started")));
+            p.fact("Rank's pay", c.getString("pay"));
+            p.fact("Form", c.getInt("form") + " of 100; turns up " + c.getInt("turns_up") + " days in 100");
+            p.fact("Decides", c.getString("decides"));
+            if (!c.getString("mentor").isEmpty()) p.fact("Learning under", c.getString("mentor"));
+            if (c.getInt("taught") > 0) p.fact("Brought on", c.getInt("taught") + (c.getInt("taught") == 1 ? " hand" : " hands") + " to their next rank");
+        } else {
+            p.fact("Rank", c.getString("title"));
+        }
+        if (!c.getString("pension").isEmpty()) p.fact("Lives on", c.getString("pension"));
+        if (!c.getString("next").isEmpty()) p.fact("Next", c.getString("next"), c.getString("held").isEmpty() ? UiStyle.TEXT : UiStyle.WARNING);
+        ListTag needs = c.getList("needs", Tag.TAG_COMPOUND);
+        for (int i = 0; i < needs.size(); i++) {
+            CompoundTag n = needs.getCompound(i);
+            p.add(new Goal(font, n.getString("what") + (n.getBoolean("met") ? " ✔" : ""), n.getInt("of"), n.getString("words"), p.w));
+        }
+        ListTag hist = c.getList("history", Tag.TAG_COMPOUND);
+        if (!hist.isEmpty()) {
+            p.heading("Its working life");
+            for (int i = 0; i < Math.min(12, hist.size()); i++) {
+                CompoundTag h = hist.getCompound(i);
+                p.fact("Day " + h.getLong("day"), h.getString("text"), i == 0 ? UiStyle.TEXT : UiStyle.TEXT_MUTED);
+            }
+        }
     }
 
     private void day(Page p) {

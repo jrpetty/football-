@@ -382,6 +382,7 @@ public final class LabourMarket {
     /** Can this folk be had for work at all just now (not hired by a player, not away, not laid up, not a visitor)? */
     static boolean about(VillageFolkEntity f) {
         return f.isAlive() && !f.isBaby() && !f.isShowcase() && !f.isHired() && f.trip() == null && f.expedition() == null
+            && !f.lines().retired()                                                                 // [careers] retired: not looking
             && !JobSeekers.travelling(f) && !Visitors.is(f) && !Interviews.busy(f);
     }
 

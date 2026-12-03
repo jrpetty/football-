@@ -421,15 +421,17 @@ public final class Rota {
         r.lines.clear();
         List<Staff> people = new ArrayList<>();
         for (VillageFolkEntity f : staff) people.add(Staff.of(f, village, now));
-        EnumSet<LifeWeights.Mark> m = LifeWeights.marks(owner);
+        VillageFolkEntity manager = Careers.managerOf(village, b, staff);   // [careers] a manager (a foreman, a head) draws it up for the owner
+        VillageFolkEntity setter = manager != null ? manager : owner;
+        EnumSet<LifeWeights.Mark> m = LifeWeights.marks(setter);
         int[][] need = need(village, b, h, people.size(), now);
         if (m.contains(LifeWeights.Mark.EASYGOING)) for (int[] d : need) for (int i = 0; i < 24; i++) if (d[i] > 0 && people.size() >= 3) d[i] = Math.max(d[i], 2);
         if (m.contains(LifeWeights.Mark.AMBITIOUS) || m.contains(LifeWeights.Mark.THRIFTY)) for (int[] d : need) for (int i = 0; i < 24; i++) if (d[i] > 1) d[i] = 1;
         fill(r, h, people, need, owner.getUUID());
-        r.setBy = owner.displayNameCap() + " (" + (m.contains(LifeWeights.Mark.AMBITIOUS) ? "ambitious: a lean shop" : m.contains(LifeWeights.Mark.EASYGOING)
+        r.setBy = (manager != null ? manager.displayNameCap() + ", the manager" : owner.displayNameCap()) + " (" + (m.contains(LifeWeights.Mark.AMBITIOUS) ? "ambitious: a lean shop" : m.contains(LifeWeights.Mark.EASYGOING)
             ? "easygoing: a spare hand on" : m.contains(LifeWeights.Mark.HARDWORKING) ? "hardworking: every hour covered" : "the usual way") + ")";
         r.setDay = now;
-        decideRequests(village, b, r, owner, now);
+        decideRequests(village, b, r, setter, now);
         Businesses.dirty();
         return r;
     }
@@ -869,6 +871,7 @@ public final class Rota {
 
     /** Who may change a business's rota: the owner who decides (Partners.canDecide). "" if this player may, else why not. */
     public static String whyNotEdit(UUID village, Business b, UUID player) {
+        if (Careers.playerManages(village, b, player)) return "";          // [careers] a player its manager (or foreman, or head)
         if (!b.ownedBy(player)) return "Only the owner or manager sets the rota";
         if (!Partners.canDecide(village, b, player)) return "Only the owner or manager sets the rota (" + Partners.whyNot(village, b) + ")";
         return "";

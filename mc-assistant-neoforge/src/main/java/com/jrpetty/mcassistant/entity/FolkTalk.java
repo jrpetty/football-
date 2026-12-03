@@ -571,6 +571,7 @@ public final class FolkTalk {
         line(sb, "Nether", NetherRunners.cardLine(f));      // [nether] the run it is on or its last, and its kit
         line(sb, "Machines", Engineers.cardLine(f));        // [redstone] what it is building, what its machines have made
         line(sb, f.isBaby() ? "Apprenticed" : "Apprentices", PlayerTrades.cardLine(f));   // [player-civic] its apprentices, or its trade
+        line(sb, "Career", Careers.cardLine(f));                                     // [careers] its rank, its time in it, its next step
         line(sb, "The fleet", Fleet.cardLine(f));            // [fleet] out with the fishing fleet, and its catch
         line(sb, "Auction", Auctions.cardLine(f));           // [fleet] at the auction, or what it won there
         line(sb, "Tools", FieldTools.cardLine(f));            // [fields] its can, satchel, sickle or smoker; the box, the trough, the traps
@@ -889,6 +890,7 @@ public final class FolkTalk {
             case "ownhands", "barehome", "chillyhome", "nowater", "stocked" -> HomeLife.moodWords(f, why, r);   // [home-making]
             case "interviewed", "passedover" -> Interviews.moodWords(f, why);          // [interviews]
             case "laidoff", "newjob", "journeyman", "termsrise", "outofwork" -> LabourMarket.moodWords(f, why);   // [labour]
+            case "career_promoted", "career_retired", "career_delayed", "career_overlooked", "career_favoured", "career_demoted" -> Careers.moodWords(f, why);   // [careers]
             case "cake", "drink" -> Kitchen.moodWords(f, why);                         // [kitchen]
             case "dined", "tipped" -> Dining.moodWords(f, why);                        // [dining]
             case "homecooking", "delicacy", "townfeast", "ownfeast", "blessed" -> TownWays.moodWords(f, why);   // [culture2]

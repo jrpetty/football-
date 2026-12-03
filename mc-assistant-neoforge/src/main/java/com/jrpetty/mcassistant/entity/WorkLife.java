@@ -123,14 +123,28 @@ public final class WorkLife {
     }
 
     static int rank(CompoundTag j) {
-        return Math.max(0, Math.min(2, j.getInt("rank")));
+        return Math.max(0, Math.min(Careers.playerTop(Careers.playerTrack(j)), j.getInt("rank")));
     }
 
-    /** "Farm hand", "Farm foreman", "Head of the fields". */
+    /** "Farm hand", "Farmhand", "Head farmer": [careers] the job's own name at the bottom, its track's ranks above it. */
     public static String rankTitle(CompoundTag j) {
+        return titleFor(j, rank(j));
+    }
+
+    /** [careers] The title of a rank at this job: the card's own at the bottom; the track's ranks above (the card's own for the watch). */
+    static String titleFor(CompoundTag j, int r) {
         JobCards.Card c = card(j);
         if (c == null) return "Hand";
-        return switch (rank(j)) { case 1 -> c.senior(); case 2 -> c.head(); default -> c.title(); };
+        Careers.Track tr = Careers.playerTrack(j);
+        if (r <= 0) return c.title();
+        if (tr == null) return r == 1 ? c.senior() : c.head();
+        return Careers.title(tr, c.task(), r);
+    }
+
+    /** [careers] The pay of a rank, as a multiple of the job's wage: its track's, or a sixth a rank for the watch's. */
+    static double rankPay(CompoundTag j, int r) {
+        Careers.Track tr = Careers.playerTrack(j);
+        return tr == null ? 1 + RANK_PAY * r : tr.payAt(r);
     }
 
     /** Today's target for this worker, before the day's conditions. */
@@ -345,6 +359,7 @@ public final class WorkLife {
         UUID town = j.getUUID("town");
         CompoundTag past = new CompoundTag();
         past.putString("line", rankTitle(j) + " at " + j.getString("employerName") + ", let go day " + today(p) + ": " + reason);
+        Careers.playerLog(p, today(p), "Let go as " + rankTitle(j).toLowerCase(Locale.ROOT) + " at " + j.getString("employerName") + ": " + reason);   // [careers]
         ListTag hist = Earnings.data(p).getList("jobHistory", Tag.TAG_COMPOUND);
         hist.add(0, past);
         while (hist.size() > 8) hist.remove(hist.size() - 1);
@@ -406,7 +421,7 @@ public final class WorkLife {
             if (r.getLong("d") >= today || r.getBoolean("p")) continue;
             r.putBoolean("p", true);
             if (!worked(r)) continue;
-            int due = commission ? j.getInt("base") : (int) Math.round(j.getInt("wage") * (1 + RANK_PAY * rank(j)));
+            int due = commission ? j.getInt("base") : (int) Math.round(j.getInt("wage") * rankPay(j, rank(j)));   // [careers] its rank's pay
             if (due > 0) {
                 int got = payFrom(level, p, j, due, commission ? "base pay for day " + r.getLong("d") : "wages for day " + r.getLong("d"));
                 r.putInt("c", r.getInt("c") + got);
@@ -503,26 +518,41 @@ public final class WorkLife {
             j.putInt("stage", stage - 1);
             j.putLong("stageDay", today);
         }
-        // Promotion.
-        int good = 0;
-        for (CompoundTag r : days(j)) {
-            long d = r.getLong("d");
-            if (d >= today || d < today - 7) continue;
-            if (worked(r) && r.getInt("st") >= 4) good++;
-        }
-        int lv = c == null ? 0 : Shifts.level(p, c.shift());
-        if (rank(j) < 2 && workedDays >= GOOD_FOR_PROMOTION && good >= GOOD_FOR_PROMOTION - 1 && avg >= PROMOTE_STARS && lv >= rank(j) + 1
-                && today - Math.max(j.getLong("rankDay"), j.getLong("since")) >= PROMOTE_GAP) {
-            j.putInt("rank", rank(j) + 1);
-            j.putLong("rankDay", today);
-            String title = rankTitle(j);
-            say(p, j, pick(PROMOTE, seed).replace("{rank}", title.toLowerCase(Locale.ROOT)), ChatFormatting.AQUA);
-            save(p, j);
-            Villages.tell(j.getUUID("town"), today, p.getGameProfile().getName() + " was made " + title.toLowerCase(Locale.ROOT) + " at " + j.getString("employerName"));
-            return "Promoted to " + title + ": a sixth more pay, and a tenth more asked.";
-        }
+        // Promotion: [careers] by the same rules as a folk's (Careers.playerReview): skill, time, the week, conduct, a post.
         save(p, j);
-        return "";
+        String up = Careers.playerReview(level, p, today, false);
+        return up == null ? "" : up;
+    }
+
+    /** [careers] A step up: the rank, the boss's word, the chronicle, the career's history. What it says. */
+    static String promote(ServerLevel level, ServerPlayer p, CompoundTag j, long today, String how) {
+        int was = rank(j);
+        double before = rankPay(j, was);
+        j.putInt("rank", was + 1);
+        j.putLong("rankDay", today);
+        j.remove("postToldDay");
+        String title = rankTitle(j);
+        long seed = today + p.getUUID().getMostSignificantBits();
+        say(p, j, pick(PROMOTE, seed).replace("{rank}", title.toLowerCase(Locale.ROOT)), ChatFormatting.AQUA);
+        save(p, j);
+        Villages.tell(j.getUUID("town"), today, p.getGameProfile().getName() + " was made " + title.toLowerCase(Locale.ROOT) + " at " + j.getString("employerName"));
+        Careers.playerLog(p, today, "Made " + title.toLowerCase(Locale.ROOT) + " at " + j.getString("employerName") + " (" + how + ")");
+        int pct = (int) Math.round((rankPay(j, was + 1) / before - 1) * 100);
+        return "Promoted to " + title + ": " + (pct > 0 ? pct + " in the hundred more pay" : "the same pay") + ", and a tenth more asked.";
+    }
+
+    /** [careers] A step down. What it says. */
+    static String demote(ServerLevel level, ServerPlayer p, CompoundTag j, long today, String why) {
+        int was = rank(j);
+        if (was <= 0) return "!No rank to lose.";
+        String from = rankTitle(j);
+        j.putInt("rank", was - 1);
+        j.putLong("rankDay", today);
+        String title = rankTitle(j);
+        say(p, j, "I'm putting you back to " + title.toLowerCase(Locale.ROOT) + ": " + why + ".", ChatFormatting.YELLOW);
+        save(p, j);
+        Careers.playerLog(p, today, "Put back from " + from.toLowerCase(Locale.ROOT) + " to " + title.toLowerCase(Locale.ROOT) + " at " + j.getString("employerName") + ": " + why);
+        return "Put back to " + title + ", at the pay that goes with it.";
     }
 
     // ------------------------------------------------------------------ leaving, leave, switching
@@ -548,6 +578,7 @@ public final class WorkLife {
         boolean noticed = j.getLong("leaving") > 0 && today(p) >= j.getLong("leaving");
         CompoundTag past = new CompoundTag();
         past.putString("line", rankTitle(j) + " at " + j.getString("employerName") + ", left day " + today(p) + (noticed ? " after notice" : " without notice"));
+        Careers.playerLog(p, today(p), "Left " + j.getString("employerName") + " as " + rankTitle(j).toLowerCase(Locale.ROOT) + (noticed ? ", after notice" : ", without notice"));   // [careers]
         ListTag hist = Earnings.data(p).getList("jobHistory", Tag.TAG_COMPOUND);
         hist.add(0, past);
         while (hist.size() > 8) hist.remove(hist.size() - 1);
@@ -781,6 +812,7 @@ public final class WorkLife {
         Shifts.take(p, town, c.shift().id, true);
         WorkWay.refresh(p);
         Planner.add(p, d + 1, 6, "shift", rankTitle(j) + " at " + employerName + ": first full day", null);
+        Careers.playerLog(p, d, "Taken on at " + employerName + " as " + rankTitle(j).toLowerCase(Locale.ROOT));   // [careers]
     }
 
     /** Tests: a day's record put in as if worked (units, stars), and whether the worker was in town. */

@@ -664,7 +664,7 @@ public final class JobWorth {
         Worth w = s.worth.get(p.key);
         double k = skill(f, p, lv);
         double fac = LabourMarket.factor(f, w, w == null ? 1.0 : w.factor());   // [labour] its own terms, where the market is live
-        double raw = s.payLevel * UNIT * fac * k;
+        double raw = s.payLevel * UNIT * fac * k * Careers.payFactor(f);       // [careers] its rank's pay
         int r = (int) Math.round(raw);
         int part = Math.max(bound(s, raw), LabourMarket.minimumWage(f.ownerId()));   // [labour] the council's minimum wage
         int teaching = 0;

@@ -185,7 +185,7 @@ public final class Apprenticeship {
             int g = master != null && master.stationTask() == trade ? 6 + gain(master) * 2 : 4;   // with its master, else on its own
             l.skill = Math.min(100, l.skill + g);
             if (l.skill >= QUALIFY) qualify(level, f, day, true);
-        } else if (JOURNEYMAN.equals(l.rank) && f.veteranLevel() >= MASTER_LEVEL) {
+        } else if (JOURNEYMAN.equals(l.rank) && f.veteranLevel() >= MASTER_LEVEL && Careers.fitForMaster(f)) {   // [careers] a clean record too
             l.rank = MASTER;
             String t = trade.title.toLowerCase(Locale.ROOT);
             f.persona().remember(day, "I became a master " + t, 8);

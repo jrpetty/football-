@@ -20,6 +20,7 @@ public final class FolkLinesReport {
             ap.putString("education", SchoolDays.educationLine(level, v.id()));
             books.put("apprentices", ap);
             books.put("respect", TownOpinion.report(v.id(), player.getUUID(), level.getGameTime()));
+            books.put("careers", Careers.report(level, v.id()));             // [careers] who's who, the ranks, the news
         } catch (RuntimeException e) {
             com.mojang.logging.LogUtils.getLogger().warn("[featfolk] the town's lines for the board: {}", e.toString());
         }

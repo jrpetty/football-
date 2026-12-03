@@ -87,6 +87,16 @@ public final class FolkLinesPages {
                 }
                 list(lines, font, c, "lines", "Who taught whom", 'N', width);
             }
+            case "Careers" -> {                                                     // [careers] (Careers.report)
+                CompoundTag c = data.getCompound("careers");
+                if (c.isEmpty()) return empty(g, font, x, y, w);
+                y = header(g, font, c.getString("summary"), "Every trade has its ladder. The first step is earned at the weekly review; the senior posts"
+                    + " are few, given by the employer the morning one stands empty, and paid for out of its purse.", x, y, w);
+                if (c.getList("whoswho", Tag.TAG_STRING).isEmpty()) add(lines, font, 'M', 0, "No senior posts held yet: a workplace has a foreman from three hands, a head from two.", width);
+                list(lines, font, c, "whoswho", "Who's who", 'G', width);
+                list(lines, font, c, "ranks", "The ranks, by track", 'N', width);
+                list(lines, font, c, "news", "Lately", 'M', width);
+            }
             default -> {
                 CompoundTag c = data.getCompound("respect");
                 if (c.isEmpty()) return empty(g, font, x, y, w);
