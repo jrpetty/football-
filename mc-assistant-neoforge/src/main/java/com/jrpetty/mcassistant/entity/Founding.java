@@ -474,7 +474,9 @@ public final class Founding extends SavedData {
         int theirs = VanillaVillages.roomFrom(level, s.heart);       // [emerald] never into a village of villagers' ground
         if (theirs < s.outer) s.outer = Math.max(FoundingPlan.BARE + 8, theirs);
         if (s.outer < s.radius + 8) s.radius = Math.max(FoundingPlan.BARE, s.outer - 8);
-        // [ground3] Its camp stays where it stands: the plain is levelled round it by the town's own hands (TownPlain).
+        // [life28] Its own camp is no building of anybody's: packed up before its ground is read, pitched again on the level
+        // once [ground3] its folk have levelled the camp's ground (TownPlain).
+        s.camp = FoundingCamp.strike(level, v, s.heart, s.outer);
         f.sites.add(s);
         f.setDirty();
         LOG.info("[MCA-FOUND] the ground of {} at {} to be levelled {} round, worked to {}", Villages.name(v.id()),
@@ -840,7 +842,8 @@ public final class Founding extends SavedData {
         }
         if (s.existing) {
             if (s.village != null && Villages.get(s.village) != null && !TownPlain.has(s.village)) {
-                TownPlain.bind(level, s.village, s.heart, g, s.radius, s.level, s.surface, 0, false);
+                TownPlain.bind(level, s.village, s.heart, g, s.radius, s.level, s.surface, 0, false, s.camp);
+                s.camp = null;
             }
             finish(level, f, s);
             return;
@@ -975,6 +978,11 @@ public final class Founding extends SavedData {
     /** All done: the ground let go, the village told, and the founding forgotten. [ground3] Told truly: the ground is
      *  planned and its folk are levelling it by hand, and level ground is claimed only once it is. */
     private static void finish(ServerLevel level, Founding f, Site s) {
+        if (s.camp != null) {                                               // [life28] never left packed up
+            FoundingCamp.pitch(level, s.village, s.heart, s.camp);
+            FoundingCamp.relight(level, s.village, s.camp);
+            s.camp = null;
+        }
         release(level, s);
         SETTLING.put(s.heart.asLong(), level.getGameTime());                // [city26] the folk settle in before the works begin
         if (s.village != null && s.level != UNSET) SquareMend.levelled(s.village, s.level);   // [life28] the square's level kept

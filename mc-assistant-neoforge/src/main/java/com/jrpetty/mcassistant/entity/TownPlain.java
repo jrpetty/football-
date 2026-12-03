@@ -105,6 +105,8 @@ public final class TownPlain extends SavedData {
         BitSet done = new BitSet(), slope = new BitSet();
         int camp;
         boolean board, finished;
+        /** A standing town's camp, packed up till its ground is level (FoundingCamp), or null. */
+        @Nullable CompoundTag struck;
         long spoil;
         int turf;
         /** The turf lifted, by kind (grass, sand, snow...): each laid back as it came off, the land's own top. */
@@ -123,6 +125,8 @@ public final class TownPlain extends SavedData {
         long noCutUntil = -1;
         final BitSet heldSet = new BitSet();
         boolean retried;
+        int crewCap = MOST_HANDS;
+        long capUntil = -1;
         String why = "";
 
         private static int[] filled() {
@@ -178,6 +182,7 @@ public final class TownPlain extends SavedData {
             t.putLongArray("Done", done.toLongArray());
             t.putLongArray("Slope", slope.toLongArray());
             t.putInt("Camp", camp);
+            if (struck != null) t.put("Struck", struck);
             t.putBoolean("Board", board);
             t.putBoolean("Finished", finished);
             t.putLong("Spoil", spoil);
@@ -201,6 +206,7 @@ public final class TownPlain extends SavedData {
             p.done = BitSet.valueOf(t.getLongArray("Done"));
             p.slope = BitSet.valueOf(t.getLongArray("Slope"));
             p.camp = t.getInt("Camp");
+            if (t.contains("Struck")) p.struck = t.getCompound("Struck");
             p.board = t.getBoolean("Board");
             p.finished = t.getBoolean("Finished");
             p.spoil = t.getLong("Spoil");
@@ -284,6 +290,13 @@ public final class TownPlain extends SavedData {
      */
     public static Plan bind(ServerLevel level, UUID village, BlockPos heart, FoundingPlan.Ground g, int radius, int lv, Block surface,
                             int campFolk, boolean board) {
+        return bind(level, village, heart, g, radius, lv, surface, campFolk, board, null);
+    }
+
+    /** The same, a town already standing's camp ({@code struck}: FoundingCamp.strike, its bedding packed up) pitched again
+     *  once the camp's ground is levelled. */
+    public static Plan bind(ServerLevel level, UUID village, BlockPos heart, FoundingPlan.Ground g, int radius, int lv, Block surface,
+                            int campFolk, boolean board, @Nullable CompoundTag struck) {
         Plan p = new Plan();
         p.village = village;
         p.dim = level.dimension();
@@ -296,6 +309,7 @@ public final class TownPlain extends SavedData {
         p.want = new byte[g.side * g.side];
         p.camp = campFolk;
         p.board = board;
+        p.struck = struck;
         p.started = level.getGameTime();
         for (int i = 0; i < p.want.length; i++) {
             byte k = g.kind[i];
@@ -458,8 +472,21 @@ public final class TownPlain extends SavedData {
                     for (int h = 1; h < MOST_HANDS; h++) { p.at[h] = -1; p.cutFor[h] = -1; }   // one hand does it all, at once
                     for (int n = 0; n < AT_ONCE && !p.finished; n++) if (!step(level, v, p, 0, true)) break;
                 } else {
-                    int hands = hands(v);
-                    for (int k = 0; k < hands && !p.finished; k++) step(level, v, p, k, false);
+                    // The crew grown a hand at a time: a hand more called only while every one called has come; when the
+                    // town has none to spare, no more are asked for a while (the town's work is never left calling for
+                    // hands it cannot give).
+                    long now = level.getGameTime();
+                    int hands = Math.min(hands(v), now < p.capUntil ? p.crewCap : MOST_HANDS);
+                    for (int k = 0; k < hands && !p.finished; k++) {
+                        step(level, v, p, k, false);
+                        if (k > 0 && (p.at[k] >= 0 || p.cutFor[k] >= 0) && TownJobs.handAt(level, v.id(), WORKS + "/" + k) == null) {
+                            p.crewCap = k;
+                            p.capUntil = now + 2400;
+                            p.at[k] = -1;
+                            p.cutFor[k] = -1;
+                            break;
+                        }
+                    }
                 }
                 t.setDirty();
             }
@@ -581,7 +608,7 @@ public final class TownPlain extends SavedData {
             if (p.at[h] == i) p.at[h] = -1;
             if (p.cutFor[h] == i) p.cutFor[h] = -1;
         }
-        if (FoundingPlan.reach(p.dx(i), p.dz(i)) <= CAMP && --p.campLeft <= 0 && p.camp > 0) pitchCamp(level, p);
+        if (FoundingPlan.reach(p.dx(i), p.dz(i)) <= CAMP && --p.campLeft <= 0 && (p.camp > 0 || p.struck != null)) pitchCamp(level, p);
     }
 
     /** Turf: the top a column is dressed in (the land's own), lifted and laid again. */
@@ -849,6 +876,12 @@ public final class TownPlain extends SavedData {
 
     /** The camp's ground is level: the founders lay out their bedding, set their stores down and put their board up on it. */
     private static void pitchCamp(ServerLevel level, Plan p) {
+        if (p.struck != null) {                                               // a standing town's camp, pitched again on the level
+            CompoundTag c = p.struck;
+            p.struck = null;
+            FoundingCamp.pitch(level, p.village, new BlockPos(p.hx, p.level + 1, p.hz), c);
+            FoundingCamp.relight(level, p.village, c);
+        }
         int folk = p.camp;
         p.camp = 0;
         Villages.Village v = Villages.get(p.village);
@@ -871,7 +904,7 @@ public final class TownPlain extends SavedData {
     private static void finish(ServerLevel level, Villages.Village v, Plan p) {
         if (p.finished) return;
         p.finished = true;
-        if (p.camp > 0) pitchCamp(level, p);
+        if (p.camp > 0 || p.struck != null) pitchCamp(level, p);
         long left = p.spoil, stored = 0;
         while (p.spoil > 0) {
             ItemStack s = new ItemStack(Items.DIRT, (int) Math.min(64, p.spoil));

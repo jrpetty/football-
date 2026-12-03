@@ -49,8 +49,8 @@ import java.util.UUID;
  *     average, and none for more than a minute at a time. <b>lf00</b> (not required) counts the same town with the
  *     minutes between things left empty (Busywork off), as it was, for the comparison.</li>
  * <li><b>lf02</b>: a village founded at once on uneven ground ({@code /village spawnat}, its camp pitched and its ground
- *     levelled after): its own camp is not taken for anybody's building (no square column held off for it), the square is
- *     level (TerraformAudit: offLevel 0), and the camp is pitched again on the level ground with its stores.</li>
+ *     levelled after): its own camp packed up while [ground3] its folk level its plain (sped up here), the square level,
+ *     and the camp pitched again on the level ground with its stores.</li>
  * <li><b>lf03</b>: a town whose square came out a pit with its wall laid on the broken ground (Ironmouth's): made good
  *     once (SquareMend): the pit filled to the square's level, each column of the wall set back on the level ground with
  *     its courses as they were, the level kept for the town's levelling by hand.</li>
@@ -303,16 +303,24 @@ public class LifeFilmGameTests {
         helper.assertTrue(v != null && Founding.near(level, v.centre(), 16), "spawnat founds the village and levels its ground");
         BlockPos heart = v.centre();
         helper.onEachTick(() -> {
-            if (Founding.near(level, heart, 16)) return;
+            if (Founding.near(level, heart, 16) || !com.jrpetty.mcassistant.entity.TownPlain.finished(v.id())) return;
             VillageCommands.SPAWNAT_LEVELS = was;
-            TerraformAudit.Done d = TerraformAudit.near(heart, 40);
-            if (d == null) { helper.fail("the levelling left nothing to audit"); return; }
-            Map<String, Integer> c = TerraformAudit.scan(level, d);
-            Kit.log("[VT] lf02 AUDIT y=" + d.level() + " " + TerraformAudit.line(c) + (TerraformAudit.FIRST.isEmpty() ? "" : " | first: " + TerraformAudit.FIRST));
+            // [ground3] Its plain levelled by its folk (the works sped up), the camp packed up meanwhile and pitched on it.
+            int lvl = com.jrpetty.mcassistant.entity.TownPlain.level(v.id()), square = 0, off = 0;
+            for (int dx = -60; dx <= 60; dx++) for (int dz = -60; dz <= 60; dz++) {
+                int x = heart.getX() + dx, z = heart.getZ() + dz;
+                if (!com.jrpetty.mcassistant.entity.TownPlain.coreAt(v.id(), x, z)) continue;
+                int y = com.jrpetty.mcassistant.entity.Terraform.groundY(level, x, z);
+                if (GroundPlainGameTests.built(level, x, z, y)) continue;
+                square++;
+                if (Math.abs(y - com.jrpetty.mcassistant.entity.TownPlain.targetAt(v.id(), x, z)) > 1) off++;
+            }
+            Kit.log("[VT] lf02 the plain y=" + lvl + ": " + square + " columns, " + off + " off; " + com.jrpetty.mcassistant.entity.TownPlain.status(v.id()));
+            record D(int level) {}
+            D d = new D(lvl);
             Kit.Expect expect = new Kit.Expect();
-            expect.that(c.get("square") > 1500, "the square levelled: " + c.get("square") + " columns");
-            expect.that(c.get("heldOff") == 0, "no column of the square held off for the town's own camp: " + c.get("heldOff"));
-            expect.that(c.get("offLevel") == 0, "the square level: offLevel " + c.get("offLevel"));
+            expect.that(square > 1500, "the square levelled: " + square + " columns");
+            expect.that(off == 0, "the square level: " + off + " off");
             // The camp pitched again on the level ground, round the heart, with its stores.
             int beds = 0, onLevel = 0;
             int reach = com.jrpetty.mcassistant.VillageSpawner.CAMP_REACH + 1;

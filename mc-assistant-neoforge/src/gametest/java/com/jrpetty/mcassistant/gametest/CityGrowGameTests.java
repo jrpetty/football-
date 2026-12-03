@@ -46,9 +46,8 @@ import java.util.UUID;
  * <li><b>cg01</b>: a town that has filled the three rings of its plan lays out a fourth, and builds on it: on its
  *     streets (walked from the heart), its wall's line moved out round it, never on the farmland or the mine's ground;
  *     filled again, a fifth.</li>
- * <li><b>cg02</b>: a town founded on a hillside is terraced: the heart level, each lot flat at its street's height, the
- *     drops faced with walls; and the ground audited as any founding's (TerraformAudit): no holes, no sheer edges,
- *     nothing floating.</li>
+ * <li><b>cg02</b>: [ground3] a town founded on a hillside is one plain, levelled by its own folk: never terraced, no
+ *     retaining wall or stone stair on its ground, one level within a block.</li>
  * <li><b>cg03</b>: a spot on a flat world's meadow is not "below the sea", and scores as a flat meadow should.</li>
  * <li><b>cg04</b>: right-clicking the board a spawner put up (the way the game hands a player's click on to the
  *     block, an item in hand or not) opens the founding screen.</li>
@@ -196,7 +195,7 @@ public class CityGrowGameTests {
         return out;
     }
 
-    // ============================================================ cg02: a hill town on terraces
+    // ============================================================ cg02: a hill town on one plain
 
     @GameTest(template = EMPTY, timeoutTicks = 24000, batch = "cg02_terraces")
     public static void cg02_terraces(GameTestHelper helper) {
@@ -220,75 +219,31 @@ public class CityGrowGameTests {
                 if (t % 400 == 0) Kit.log("[VT] cg02 @" + t + " " + Founding.status(level.getServer()));
                 return;
             }
-            if (start[0] < 0) start[0] = t;
-            if (t - start[0] < 40) return;
-            TerraformAudit.Done d = TerraformAudit.near(heart, 40);
-            if (d == null) { helper.fail("the founding finished with no plan kept"); return; }
-            Map<String, Integer> c = TerraformAudit.scan(level, d);
-            for (String fk : new String[]{ "offLevel", "streetPillars" }) if (TerraformAudit.FIRST.containsKey(fk)) {
-                String[] q = TerraformAudit.FIRST.get(fk).split("[, ]");
-                BlockPos at = new BlockPos(Integer.parseInt(q[0]), Integer.parseInt(q[1]), Integer.parseInt(q[2]));
-                StringBuilder tr = new StringBuilder();
-                for (int dy = -2; dy <= 3; dy++) tr.append(" ").append(dy).append(":").append(level.getBlockState(at.above(dy)).getBlock().getDescriptionId().replace("block.minecraft.", ""))
-                    .append("/").append(com.jrpetty.mcassistant.entity.TownBlocks.setBy(at.above(dy)));
-                Kit.log("[VT] cg02 who touched the first " + fk + " column " + at.toShortString() + ":" + tr);
-            }
-            com.jrpetty.mcassistant.entity.TownBlocks.traceForTests(false);
-            Kit.log("[VT] cg02 AUDIT y=" + d.level() + " " + TerraformAudit.line(c) + (TerraformAudit.FIRST.isEmpty() ? "" : " | first: " + TerraformAudit.FIRST));
-            Kit.Expect expect = new Kit.Expect();
-            FoundingPlan.Ground g = d.ground();
-            expect.that(g.terrace != null && g.terraced > 2000, "the hillside is terraced: " + g.terraced + " columns");
-            expect.that(c.get("terraced") > 1000, "terraces off the heart's level: " + c.get("terraced"));
-            expect.that(c.get("walls") > 40, "retaining walls between them: " + c.get("walls"));
-            // The streets' steps: every riser a stair of dressed stone; no raw face of earth on a terrace or its street.
-            int risers = 0, stairs = 0;
-            for (int i = 0; i < g.side * g.side; i++) {
-                if (Terraces.riser(g, i) < 0 || com.jrpetty.mcassistant.entity.TerraceWalls.wantedForTests(g, i)) continue;
-                risers++;
-                BlockPos p = new BlockPos(heart.getX() + g.dx(i), g.target[i], heart.getZ() + g.dz(i));
-                if (com.jrpetty.mcassistant.entity.TerraceWalls.isStep(level.getBlockState(p))) stairs++;
-            }
-            Kit.log("[VT] cg02 street risers " + risers + ", laid as stairs " + stairs + "; audit steps " + c.get("steps") + ", pillars "
-                + c.get("pillars") + ", raw faces " + c.get("rawFaces"));
-            expect.that(risers > 20 && stairs * 100 >= risers * 95, "the streets' risers laid as stairs: " + stairs + " of " + risers);
-            expect.that(c.get("rawFaces") <= c.get("square") / 500, "no raw face of earth on a terrace or its street: " + c.get("rawFaces"));
-            // Every fault of the levelling nought, but for a handful of columns of the town's own early works: a founding of
-            // forty on a hillside takes minutes, the town lives and builds on it meanwhile (at most two in a thousand).
-            int square = Math.max(1, c.get("square"));
-            for (String key : TerraformGameTests.MUST_BE_NOUGHT) {
-                int most = key.equals("offLevel") || key.equals("sheer") || key.equals("pillars") ? square / 500 : 0;
-                if (c.getOrDefault(key, 0) > most) expect.that(false, key + "=" + c.get(key) + " (at most " + most + ")");
-            }
-            expect.that(c.get("streetPillars") == 0, "no pillar or stub on a street: " + c.get("streetPillars"));
-            // Each lot wholly on the terraces flat, at its street's height at the door; how many heights.
-            int lots = 0, flat = 0, door = 0;
-            java.util.Set<Integer> heights = new java.util.TreeSet<>();
-            for (TownPlan.Lot l : TownPlan.lots()) {
-                if (l.kind() != TownPlan.Kind.LOT) continue;
-                int[] b = TownPlan.box(l);
-                boolean whole = true;
-                java.util.Set<Integer> tops = new java.util.HashSet<>();
-                for (int dx = b[0] + 1; dx < b[2] && whole; dx++) {
-                    for (int dz = b[1] + 1; dz < b[3]; dz++) {
-                        if (Math.abs(dx) > g.outer || Math.abs(dz) > g.outer || g.terrace[g.index(dx, dz)] == Terraces.NONE) { whole = false; break; }
-                        tops.add(com.jrpetty.mcassistant.entity.Terraform.groundY(level, heart.getX() + dx, heart.getZ() + dz));
-                    }
-                }
-                if (!whole || tops.isEmpty()) continue;
-                lots++;
-                if (tops.size() == 1) flat++;
-                int h = tops.iterator().next();
-                heights.add(h);
-                int[] f = TownPlan.front(l);
-                int fy = com.jrpetty.mcassistant.entity.Terraform.groundY(level, heart.getX() + f[0], heart.getZ() + f[1]);
-                if (Math.abs(fy - h) <= 1) door++;
-            }
-            Kit.log("[VT] cg02 lots on the terraces " + lots + ", flat " + flat + ", door level with the street " + door + ", heights " + heights);
-            expect.that(lots >= 12 && flat * 10 >= lots * 9, "the lots flat: " + flat + " of " + lots);
-            expect.that(door * 10 >= lots * 8, "their doors level with their streets: " + door + " of " + lots);
-            expect.that(heights.size() >= 4, "on several terraces: " + heights);
             Villages.Village v = Villages.nearest(level, heart, 64);
-            expect.that(v != null, "a village stands there");
+            if (v == null) { helper.fail("no town was founded"); return; }
+            if (!com.jrpetty.mcassistant.entity.TownPlain.finished(v.id())) return;
+            com.jrpetty.mcassistant.entity.TownBlocks.traceForTests(false);
+            // [ground3] A hill town is one plain now, levelled by its folk: never terraced, never walled.
+            Kit.Expect expect = new Kit.Expect();
+            int lv = com.jrpetty.mcassistant.entity.TownPlain.level(v.id()), core = 0, off = 0, walls = 0;
+            for (int dx = -outer; dx <= outer; dx++) for (int dz = -outer; dz <= outer; dz++) {
+                int x = cx + dx, z = cz + dz;
+                if (com.jrpetty.mcassistant.entity.TownPlain.targetAt(v.id(), x, z) == Integer.MIN_VALUE) continue;
+                int y = com.jrpetty.mcassistant.entity.Terraform.groundY(level, x, z);
+                for (int q = y - 3; q <= y + 2; q++) {
+                    net.minecraft.world.level.block.state.BlockState s = level.getBlockState(new BlockPos(x, q, z));
+                    if (s.is(net.minecraft.world.level.block.Blocks.STONE_BRICKS) || s.is(net.minecraft.world.level.block.Blocks.STONE_BRICK_STAIRS)) walls++;
+                }
+                if (!com.jrpetty.mcassistant.entity.TownPlain.coreAt(v.id(), x, z) || GroundPlainGameTests.built(level, x, z, y)) continue;
+                core++;
+                if (Math.abs(y - com.jrpetty.mcassistant.entity.TownPlain.targetAt(v.id(), x, z)) > 1) off++;
+            }
+            Kit.log("[VT] cg02 the plain y=" + lv + ": " + core + " columns, " + off + " off; " + walls + " blocks of stone brick on its ground; "
+                + com.jrpetty.mcassistant.entity.TownPlain.status(v.id()));
+            expect.that(!com.jrpetty.mcassistant.entity.TerraceWalls.terraced(v.id()), "the hillside is not terraced");
+            expect.that(walls == 0, "no retaining wall nor stone stair on its ground: " + walls);
+            expect.that(core > 2000, "one plain: " + core + " columns");
+            expect.that(off <= core / 500, "one level within a block: " + off + " off");
             if (expect.clean()) helper.succeed();
             else helper.fail(expect.summary());
         });

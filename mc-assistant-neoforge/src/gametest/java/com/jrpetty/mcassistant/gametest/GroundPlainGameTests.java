@@ -221,7 +221,7 @@ public class GroundPlainGameTests {
                     // A slot in the land (a ravine's floor, walled by the land beside it) is the land's own: its walls are not
                     // the plain's faces.
                     int walls = 0;
-                    if (TownPlain.targetAt(id, nx, nz) == Integer.MIN_VALUE && gn < g) {
+                    if (gn < g) {
                         for (int[] m : nb) if (ground(level, nx + m[0], nz + m[1]) > gn + 1 && (nx + m[0] != x || nz + m[1] != z)) walls++;
                     }
                     if (walls >= 1 && g - gn > 3 && gn == before[(nz - cz + half) * side + (nx - cx + half)]) continue;
