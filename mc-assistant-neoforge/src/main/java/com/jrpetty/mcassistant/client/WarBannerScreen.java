@@ -120,6 +120,18 @@ public final class WarBannerScreen extends Screen {
             zone(tx, y + 2, tw, 18, () -> { tab = k; report = -1; });
             tx -= 2;
         }
+        {                                                                   // [commissions] the war's orders: engines, arms, shot
+            int ow = font.width("War orders") + 14;
+            tx -= ow + 6;
+            boolean over = in(mx, my, tx, y + 2, ow, 16);
+            UiStyle.button(g, font, "War orders", tx, y + 2, ow, 16, UiStyle.State.of(true, false, over));
+            if (over) hoverTip = "Commission siege engines, arms, armour, arrows and shot for the war, out of the treasury.";
+            zone(tx, y + 2, ow, 16, () -> {
+                net.minecraft.nbt.CompoundTag a = new net.minecraft.nbt.CompoundTag();
+                a.putString("tab", "war");
+                com.jrpetty.mcassistant.net.LifeNetwork.act("commission", "open", a);
+            });
+        }
         int bodyY = y + 24, bodyH = h - 24 - 16;
         if (tab == 0) field(g, x + UiStyle.S1, bodyY, w - 2 * UiStyle.S1, bodyH, mx, my);
         else if (tab == 2) rivals(g, x + UiStyle.S1, bodyY, w - 2 * UiStyle.S1, bodyH, mx, my);

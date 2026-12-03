@@ -114,7 +114,7 @@ public final class TownHall implements PlayerLife.Page {
             case "office" -> officeTab(p, c, v, page);
             default -> joinTab(p, c, v, page);
         }
-        page.buttons().button("Show me the Town Hall", "show", null).button("Your life in town", "life", null).button("The Guide", "guide", null);
+        page.buttons().button("Show me the Town Hall", "show", null).button("Your life in town", "life", null).button("Commissions", "commissions", null).button("The Guide", "guide", null);
         return page;
     }
 
@@ -492,6 +492,7 @@ public final class TownHall implements PlayerLife.Page {
             case "hint" -> { Belonging.dismissHint(me, args.getString("id")); return ""; }
             case "show" -> { return showMe(p, TownHallDesk.showMe(level, v), TownHallDesk.showMeLabel(level, v)); }
             case "life" -> { PlayerLife.open(p, "life", null); return "#open:"; }
+            case "commissions" -> { CommissionDesk.open(p, null, PlayerLeader.leads(id, me) ? "town" : "order"); return "#open:"; }   // [commissions]
             case "guide" -> { return "The Guide (its button at the top of this page) has the Town Hall, citizenship, the jury and the first week under Town government."; }
             case "say" -> { return LifeTown.sayToNearest(p, args.getString("t")); }
             case "card" -> { IdCard.openOwn(p); return "#open:"; }

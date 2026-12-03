@@ -1944,6 +1944,7 @@ public class VillageFolkEntity extends AssistantEntity {
                 : displayNameCap() + " died, aged " + age + ", " + how);
             Gatherings.mourn(village, displayNameCap(), day);
             Church.died(this, day);                                                     // [featlife] the funeral in the morning, and the wake
+            if (level() instanceof net.minecraft.server.level.ServerLevel cl) com.jrpetty.mcassistant.Guard.run("commissions: a coffin", () -> CommissionWants.died(cl, this));   // [commissions] the carpenter's, for the yard
             Homes.left(village, getUUID());
             Bank.left(village, this, true);              // its savings at the bank to its partner, a child, or the village
             Businesses.left(village, this, true);        // [business-books] its purse and its stake in a business to its heir

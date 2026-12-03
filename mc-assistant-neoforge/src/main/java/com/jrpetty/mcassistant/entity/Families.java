@@ -1909,6 +1909,7 @@ public final class Families {
     public static void wed(UUID village, UUID a, UUID b, long day) {
         Ledger.note(village, "wed/" + a, Long.toString(day));
         Ledger.note(village, "wed/" + b, Long.toString(day));
+        com.jrpetty.mcassistant.Guard.run("commissions: a ring", () -> CommissionWants.wed(village, a));   // [commissions] a ring from the smith
     }
 
     /** The day this folk was wed (to its partner now), or -1: the town's note, else its own memory of it. */

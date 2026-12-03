@@ -94,6 +94,7 @@ public final class Grow {
         if (!furnish(level, v)) shelve(level, v);
         work(level, v, Ethos.growBudget(id, 24));                    // [identity] and more at a time; less in a traditional one
         BuildOrders.tick(level, v);                                  // [orders17] the players' commissioned buildings going up
+        com.jrpetty.mcassistant.Guard.run("commissions", () -> Commissions.tick(level, v));   // [commissions] things made to order
     }
 
     /**

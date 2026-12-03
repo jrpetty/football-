@@ -406,7 +406,8 @@ public final class TalkMenu {
                 say("my_shop", Items.BARREL, "How's my shop doing?"),
                 say("trade_desk", Items.CHEST_MINECART, "Show me the trade desk"),   // [citizen2] contracts, orders, routes, prices
                 say("fence_cheap", Items.EMERALD, "Anything going cheap?", flag("fence")),          // [wpd] the fence, to a player it trusts
-                say("fence_take", Items.GOLD_NUGGET, "I'll take it", flag("fence"))),
+                say("fence_take", Items.GOLD_NUGGET, "I'll take it", flag("fence")),
+                say("made_to_order", Items.ANVIL, "I'd like something made to order")),   // [commissions] any maker, any thing
             group("services", Items.SCAFFOLDING,
                 ask("housing", Items.BRICKS, TalkTopic.HOUSING),
                 ask("commission", Items.OAK_PLANKS, TalkTopic.COMMISSION),

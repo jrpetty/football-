@@ -188,7 +188,8 @@ public final class SiegeWorks {
         for (Engine k : new Engine[]{ Engine.RAM, Engine.TREBUCHET, Engine.BALLISTA, Engine.MANGONEL, Engine.CANNON }) {
             if (!knows(town, k)) continue;
             Item it = SiegeRegistry.engineItem(k);
-            int have = SiegeTown.stock(level, town, s -> s.is(it)) + SiegeApi.engines(level, town, null).stream().filter(e -> e.kind() == k).toList().size();
+            int have = SiegeTown.stock(level, town, s -> s.is(it)) + SiegeApi.engines(level, town, null).stream().filter(e -> e.kind() == k).toList().size()
+                + com.jrpetty.mcassistant.entity.Commissions.onOrder(town, it);   // [commissions] one on order is coming
             if (have >= WANT.get(k)) continue;
             String name = k.title.toLowerCase(Locale.ROOT);
             Map<Part, Integer> wanting = wanting(level, town, k);

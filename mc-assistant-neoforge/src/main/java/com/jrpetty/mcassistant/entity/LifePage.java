@@ -158,6 +158,44 @@ public final class LifePage {
         return row(null, "", "", "");
     }
 
+    /** [commissions] A grid of item tiles (a catalogue to browse): each an icon, its tooltip, a word in its corner, chosen or not, its action. */
+    public Grid grid(String label) {
+        CompoundTag x = new CompoundTag();
+        x.putString("t", "grid");
+        x.putString("l", label);
+        ListTag p = new ListTag();
+        x.put("tiles", p);
+        blocks.add(x);
+        return new Grid(p, reg);
+    }
+
+    /** [commissions] A grid's tiles. */
+    public static final class Grid {
+        final ListTag tiles;
+        @Nullable final HolderLookup.Provider reg;
+
+        Grid(ListTag tiles, @Nullable HolderLookup.Provider reg) {
+            this.tiles = tiles;
+            this.reg = reg;
+        }
+
+        /** A tile: its icon, its tooltip, a short word drawn in its corner (a count, "x"), chosen, rested (greyed), its action. */
+        public Grid tile(ItemStack icon, String tip, String corner, boolean chosen, boolean rested, @Nullable String action, @Nullable CompoundTag args) {
+            CompoundTag c = new CompoundTag();
+            if (icon != null && !icon.isEmpty() && reg != null) c.put("icon", icon.save(reg));
+            c.putString("tip", tip);
+            c.putString("k", corner);
+            c.putBoolean("sel", chosen);
+            c.putBoolean("off", rested);
+            if (action != null) {
+                c.putString("a", action);
+                c.put("args", args == null ? new CompoundTag() : args);
+            }
+            tiles.add(c);
+            return this;
+        }
+    }
+
     /** A small map: the places in it, each a dot with its label, chosen or not, and its action when clicked. */
     public Map map(String label) {
         CompoundTag x = new CompoundTag();
