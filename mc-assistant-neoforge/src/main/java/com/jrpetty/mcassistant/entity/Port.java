@@ -468,6 +468,12 @@ public final class Port {
 
     /** The pieces of a tier, in the order they are laid. */
     static List<Piece> pieces(ServerLevel level, UUID village, Tier t) {
+        return pieces(level, village, t, false);
+    }
+
+    /** The same; [harbour5] {@code books}: as the books reckon them while the ground is asleep (nothing of the world read: the
+     *  dredging, which costs nothing and reads the bottom, is left for when the ground is back). */
+    static List<Piece> pieces(ServerLevel level, UUID village, Tier t, boolean books) {
         List<Piece> out = new ArrayList<>();
         Harbours.Shore s = Harbours.shore(village);
         Layout l = layout(level, village);
@@ -476,7 +482,7 @@ public final class Port {
         if (t == Tier.QUAY) {
             quay(level, village, s, l, q, out);
             wharf(s, l, q, l.wharfA(0), l.sg, WHARF_QUAY, out);
-            dredge(level, s, 4, WHARF_QUAY, l.lat(4), l.lat(11), ShipClass.BRIG.draught, out);
+            if (!books) dredge(level, s, 4, WHARF_QUAY, l.lat(4), l.lat(11), ShipClass.BRIG.draught, out);
             warehouse(s, l, q, out);
             out.add(new Piece(crane(level, village), HarbourItems.CARGO_CRANE.get().defaultBlockState()
                 .setValue(CargoCraneBlock.FACING, l.sg > 0 ? s.side() : s.side().getOpposite()), Cost.CRANE, false));
@@ -484,9 +490,9 @@ public final class Port {
             nets(s, l, q, out);
         } else if (t == Tier.PORT) {
             wharf(s, l, q, l.wharfA(0), l.sg, WHARF_PORT, out);
-            if (l.big) dredge(level, s, 4, WHARF_PORT, l.lat(4), l.lat(12), ShipClass.MERCHANTMAN.draught, out);
+            if (l.big && !books) dredge(level, s, 4, WHARF_PORT, l.lat(4), l.lat(12), ShipClass.MERCHANTMAN.draught, out);
             wharf(s, l, q, l.wharfB(0), l.sg, WHARF_QUAY, out);
-            dredge(level, s, 4, WHARF_QUAY, l.lat(30), l.lat(36), ShipClass.BRIG.draught, out);
+            if (!books) dredge(level, s, 4, WHARF_QUAY, l.lat(30), l.lat(36), ShipClass.BRIG.draught, out);
             if (l.slip) slipway(level, s, l, q, ShipClass.MERCHANTMAN, out);
             house(s, l, q, l.lat(9), -12, true, out);
             house(s, l, q, l.lat(-8), -12, false, out);
@@ -778,6 +784,8 @@ public final class Port {
     /** Pay for a piece: out of the stores, else out of the fund (a coin a piece). */
     /** Tests and the stage only: the scaffold set up at once, its pieces not paid for (never in play). */
     private static boolean scaffold;
+    /** [harbour5] Paying in the books (the town asleep): each piece's makings kept on the works' account (HarbourBooks), thing by thing. */
+    private static boolean books;
 
     static boolean pay(ServerLevel level, Villages.Village v, Piece p, int n) {
         if (scaffold) return true;
@@ -811,7 +819,21 @@ public final class Port {
         };
         int k = p.cost() == Cost.CRANE ? n * 8 : p.cost() == Cost.LAMP ? n * 4 : n;      // a crane's iron, a lamp's
         UUID id = v.id();
-        return Fleets.makings(level, v, what, shown, k, () -> fund(id), f -> Ledger.note(id, FUND, Integer.toString(Math.max(0, f))));
+        if (books) {
+            // [harbour5] Asleep: paid for as awake (the stores, else bought of another town's with the fund), and kept on the works'
+            // account by what it was, till the piece is laid when the ground is back.
+            Item got = Fleets.makingsKind(level, v, what, shown, k, () -> fund(id), f -> Ledger.note(id, FUND, Integer.toString(Math.max(0, f))));
+            if (got == null) return false;
+            HarbourBooks.add(id, HarbourBooks.PORT, got, k);
+            return true;
+        }
+        // [harbour5] What was paid for in the books goes first; the rest as ever.
+        Map<Item, Integer> drawn = HarbourBooks.draw(id, HarbourBooks.PORT, what, k);
+        int had = HarbourBooks.count(drawn);
+        if (had >= k) return true;
+        if (Fleets.makings(level, v, what, shown, k - had, () -> fund(id), f -> Ledger.note(id, FUND, Integer.toString(Math.max(0, f))))) return true;
+        HarbourBooks.giveBack(id, HarbourBooks.PORT, drawn);
+        return false;
     }
 
     /** Lay one piece (paid for). False if it could not be paid for. */
@@ -916,6 +938,7 @@ public final class Port {
     /** [Harbours.tick] The council's vote on the next tier, then the works: a few pieces a visit, a hand there first. */
     static void tick(ServerLevel level, Villages.Village v, Harbours.Shore s) {
         UUID id = v.id();
+        if (TownLod.away(id)) return;                                        // [harbour5] asleep: its works go on in the books (slept)
         Tier now = tier(id);
         Tier b = building(id);
         if (now.ordinal() >= Tier.PIER.ordinal()) {
@@ -923,6 +946,7 @@ public final class Port {
             long day = level.getDayTime() / 24000L;
             if (c == null || c.isEmpty() || day - Harbours.parse(c.substring(c.lastIndexOf(',') + 1)) >= 3) measure(level, id, s);
         }
+        if (catchUp(level, v, s)) return;                                   // [harbour5] what was built while it slept, put up first
         if (now.ordinal() >= Tier.QUAY.ordinal() && b == null) Fleets.council(level, v);     // [harbour] the council's ships
         if (b == null) {
             Tier n = next(now);
@@ -943,10 +967,16 @@ public final class Port {
         int laid = 0;
         boolean waiting = false, left = false;
         String short_ = "";
+        int passed = 0, at = -1;
         for (Piece p : plan) {
             if (!level.hasChunk(p.pos().getX() >> 4, p.pos().getZ() >> 4)) return laid;
+            if (p.cost() != Cost.DREDGE) passed++;
             if (!missing(level, p)) continue;
             if (!free(level, p)) continue;                          // something that is not the bank's: the works go round it
+            if (at < 0 && p.cost() != Cost.DREDGE) {
+                at = passed - 1;                                    // [harbour5] how far along the works are, as the books count the pieces
+                if (!Integer.toString(at).equals(Ledger.note(id, BK_AT))) Ledger.note(id, BK_AT, Integer.toString(at));
+            }
             left = true;
             if (laid >= budget) break;
             if (!TownJobs.atWork(level, v, WORKS, p.pos(), "building the harbour's " + b.label, AssistantEntity.StationTask.FISH)) return laid;
@@ -967,6 +997,185 @@ public final class Port {
         return laid;
     }
 
+    // ================================================================== [harbour5] the works asleep, and caught up
+
+    static final String BK_CUR = "hb.bk.cur", BK_AT = "hb.bk.at", BK_ACC = "hb.bk.acc", BK_TIERS = "hb.bk.tiers", BK_OWED = "hb.bk.owed.",
+        BK_OPEN = "hb.bk.open.";
+    /** Pieces put up at once, a visit, where nobody can see the works. */
+    static final int CATCH_UP_MOST = 6000;
+
+    private static double parseD(@Nullable String s) {
+        try { return s == null || s.isEmpty() ? 0 : Double.parseDouble(s); } catch (NumberFormatException e) { return 0; }
+    }
+
+    /** Where the books are in the tier under way: their own place, else as far as the works got awake, else the start. */
+    static int cursor(UUID id) {
+        long c = Harbours.parse(Ledger.note(id, BK_CUR));
+        if (c >= 0) return (int) c;
+        long a = Harbours.parse(Ledger.note(id, BK_AT));
+        return a >= 0 ? (int) a : 0;
+    }
+
+    /** A pile's blocks, as the books guess them (the bottom unread): its top on the bank, its height and two of water out over it. */
+    static int columnGuess(Harbours.Shore s, Piece p) {
+        int k = (p.pos().getX() - s.water.getX()) * s.out.getStepX() + (p.pos().getZ() - s.water.getZ()) * s.out.getStepZ();
+        return k > 0 ? Math.max(1, p.pos().getY() - s.surface) + 2 : 1;
+    }
+
+    private static void owe(UUID id, Tier t, int more, boolean opened) {
+        int was = (int) Math.max(0, Harbours.parse(Ledger.note(id, BK_OWED + t.name())));
+        Ledger.note(id, BK_OWED + t.name(), Integer.toString(was + more));
+        if (opened) Ledger.note(id, BK_OPEN + t.name(), "1");
+        String list = Ledger.note(id, BK_TIERS);
+        List<String> ts = new ArrayList<>(list == null || list.isEmpty() ? List.of() : List.of(list.split(",")));
+        if (!ts.contains(t.name())) ts.add(t.name());
+        Ledger.note(id, BK_TIERS, String.join(",", ts));
+    }
+
+    /**
+     * [HarbourBooks.slept] A sleeping town's harbour works for these days: the council's vote on the next tier (as awake: a town
+     * big enough, a treasury that can spare it, its plan found while it was awake), then the pieces paid for in their order at
+     * the hands' pace (HarbourBooks.PORT_A_DAY), each as awake (the stores, else bought with the fund), kept on the works'
+     * account; nothing laid in the world. The last piece paid for, the tier opens in the books.
+     */
+    static void slept(ServerLevel level, Villages.Village v, double days) {
+        UUID id = v.id();
+        Harbours.Shore s = Harbours.shore(id);
+        if (s == null || LAYOUTS.get(id) == null && Layout.decode(Ledger.note(id, PLAN)) == null) return;   // no plan found (awake) yet
+        Tier b = building(id);
+        if (b == null) {
+            Tier n = next(tier(id));
+            if (n != Tier.QUAY && n != Tier.PORT || !cannot(level, id, n).isEmpty() || Ledger.coins(id) < cost(n) + 150) return;
+            if (!fund(level, id, n, null, true).isEmpty()) return;               // the council votes it out of a treasury that can spare it
+            Ledger.note(id, BK_CUR, "0");
+            b = n;
+            LOG.info("[MCA-HARBOUR] {}: the council voted {} in the books (the town asleep)", Villages.name(id), n.name());
+        }
+        List<Piece> plan = pieces(level, id, b, true);
+        if (plan.isEmpty()) return;
+        int cur = cursor(id), laid = 0;
+        double acc = Math.min(HarbourBooks.PORT_A_DAY, parseD(Ledger.note(id, BK_ACC))) + days * HarbourBooks.PORT_A_DAY;
+        String short_ = "";
+        books = true;
+        try {
+            while (cur < plan.size()) {
+                Piece p = plan.get(cur);
+                if (p.cost() == Cost.NONE || p.cost() == Cost.DREDGE) { cur++; continue; }
+                if (acc < 1) break;
+                if (!pay(level, v, p, p.column() ? columnGuess(s, p) : 1)) {
+                    short_ = p.cost().name().toLowerCase(java.util.Locale.ROOT);
+                    break;
+                }
+                cur++;
+                laid++;
+                acc -= 1;
+            }
+        } finally {
+            books = false;
+        }
+        Ledger.note(id, BK_CUR, Integer.toString(cur));
+        Ledger.note(id, BK_ACC, String.format(java.util.Locale.ROOT, "%.2f", short_.isEmpty() ? acc : Math.min(acc, 1.0)));
+        boolean opened = cur >= plan.size();
+        if (laid > 0 || opened) owe(id, b, laid, opened);
+        if (!short_.isEmpty()) Ledger.note(id, DONE, "waiting on the stores for " + short_ + " (the town asleep)");
+        else Ledger.note(id, DONE, opened ? "" : "going on while the town sleeps");
+        if (opened) {
+            Ledger.forget(id, BK_CUR);
+            Ledger.forget(id, BK_AT);
+            open(level, v, b, true);
+        }
+    }
+
+    /**
+     * [Port.tick] Awake again, its ground loaded: what was built while the town slept put up, out of the works' account, in the
+     * works' order. Nobody to see it: at once. Somebody near the works: a few pieces a visit by the hand at the works, as the
+     * building goes. A tier opened in the books is put up whole; one under way, as far as the books had got. The account's rest
+     * goes back into the stores when it is done. True while there is still some of it to put up (the works wait for it).
+     */
+    static boolean catchUp(ServerLevel level, Villages.Village v, Harbours.Shore s) {
+        UUID id = v.id();
+        String list = Ledger.note(id, BK_TIERS);
+        if (list == null || list.isEmpty()) return false;
+        String first = list.split(",")[0];
+        Tier t;
+        try { t = Tier.valueOf(first); } catch (IllegalArgumentException e) { t = null; }
+        boolean opened = t != null && "1".equals(Ledger.note(id, BK_OPEN + t.name()));
+        int owed = t == null ? 0 : (int) Math.max(0, Harbours.parse(Ledger.note(id, BK_OWED + t.name())));
+        boolean done = t == null;
+        if (t != null && !TownLod.settled(id)) return true;                 // its stores still being brought up to the books
+        if (t != null) {
+            BlockPos c = crane(level, id);
+            if (c == null) c = s.at(15, 0, 0);
+            boolean seen = seenForCatchUp != null ? seenForCatchUp : Blink.seenAt(level, c.getX(), c.getZ(), 48);
+            int budget = seen ? STEPS : CATCH_UP_MOST, laid = 0;
+            boolean stopped = false;
+            for (Piece p : pieces(level, id, t)) {
+                if (!level.hasChunk(p.pos().getX() >> 4, p.pos().getZ() >> 4)) return true;     // its ground not all back yet
+                if (!missing(level, p) || !free(level, p)) continue;
+                boolean paid = p.cost() != Cost.NONE && p.cost() != Cost.DREDGE;
+                if (!opened && owed <= 0) break;                                  // past what the books had built: the works' own
+                if (laid >= budget) { stopped = true; break; }
+                if (seen && !TownJobs.atWork(level, v, WORKS, p.pos(), "building the harbour's " + t.label, AssistantEntity.StationTask.FISH)) {
+                    stopped = true;
+                    break;
+                }
+                if (!lay(level, v, p)) {
+                    Ledger.note(id, DONE, "putting up what was built while the town slept; waiting on the stores for " + p.cost().name().toLowerCase(java.util.Locale.ROOT));
+                    stopped = true;
+                    break;
+                }
+                laid++;
+                if (paid && owed > 0) owed--;
+            }
+            caughtUp += laid;
+            Ledger.note(id, BK_OWED + t.name(), Integer.toString(owed));
+            if (laid > 0) LOG.info("[MCA-HARBOUR] {}: {} pieces of the {} built while the town slept put up{}", Villages.name(id), laid, t.label,
+                seen ? " by its hands (watched)" : " (nobody near)");
+            done = !stopped;
+            if (!done) Ledger.note(id, DONE, "putting up what was built while the town slept" + (owed > 0 ? ": " + owed + " pieces still to put up" : ""));
+        }
+        if (!done) return true;
+        if (t != null) {
+            Ledger.forget(id, BK_OWED + t.name());
+            Ledger.forget(id, BK_OPEN + t.name());
+            if (opened) {
+                if (t == Tier.PORT) lens(level, v);
+                for (BlockPos wc : warehouseChests(level, id)) if (level.isLoaded(wc) && level.getBlockState(wc).is(Blocks.CHEST)) ZoneChests.mark(level, wc);
+                Villages.tell(id, level.getDayTime() / 24000L, "the harbour's " + t.label + ", built while the town was quiet, stands finished");
+            }
+        }
+        List<String> rest = new ArrayList<>(List.of(list.split(",")));
+        rest.remove(first);
+        if (rest.isEmpty()) {
+            Ledger.forget(id, BK_TIERS);
+            Ledger.forget(id, BK_CUR);
+            Ledger.forget(id, BK_ACC);
+            Ledger.note(id, DONE, "");
+            HarbourBooks.refund(level, id, HarbourBooks.PORT);
+        } else {
+            Ledger.note(id, BK_TIERS, String.join(",", rest));
+        }
+        return !rest.isEmpty();
+    }
+
+    /** Tests: pieces put up by the catching up so far; and the catching up's eye held seen (true), unseen (false), or Blink's (null). */
+    public static volatile int caughtUp;
+    @Nullable public static volatile Boolean seenForCatchUp;
+
+    /** Tests: the port's visit now (its vote, its catching up, its works), as the town's ten-second round. */
+    public static void tickForTests(ServerLevel level, Villages.Village v) {
+        Harbours.Shore s = Harbours.shore(v.id());
+        if (s != null) tick(level, v, s);
+    }
+
+    /** Tests: the tiers still to be put up from the books, and the pieces owed of the first. */
+    public static String owedForTests(UUID village) {
+        String list = Ledger.note(village, BK_TIERS);
+        if (list == null || list.isEmpty()) return "";
+        String first = list.split(",")[0];
+        return list + ":" + Ledger.note(village, BK_OWED + first) + ("1".equals(Ledger.note(village, BK_OPEN + first)) ? ":open" : "");
+    }
+
     private static boolean anyLeft(ServerLevel level, List<Piece> plan) {
         for (Piece p : plan) if (level.hasChunk(p.pos().getX() >> 4, p.pos().getZ() >> 4) && missing(level, p) && free(level, p)) return true;
         return false;
@@ -974,6 +1183,11 @@ public final class Port {
 
     /** The tier open: the books, the chronicle, the lens in the light at the top tier. */
     static void open(ServerLevel level, Villages.Village v, Tier t) {
+        open(level, v, t, false);
+    }
+
+    /** The same; [harbour5] {@code books}: opened in the books with its ground asleep (the lens and the chests seen to when it is put up). */
+    static void open(ServerLevel level, Villages.Village v, Tier t, boolean books) {
         UUID id = v.id();
         int left = fund(id);
         if (left > 0) Ledger.addCoins(id, left);                                // [harbour] what the works did not spend, back to the treasury
@@ -983,7 +1197,8 @@ public final class Port {
         Ledger.note(id, DONE, "");
         long day = level.getDayTime() / 24000L;
         Villages.tell(id, day, "the harbour became " + t.label + ": " + t.what);
-        LOG.info("[MCA-HARBOUR] {}: the harbour is now {}", Villages.name(id), t.name());
+        LOG.info("[MCA-HARBOUR] {}: the harbour is now {}{}", Villages.name(id), t.name(), books ? " (in the books: the town asleep)" : "");
+        if (books) return;
         if (t == Tier.PORT) lens(level, v);
         BlockPos c = crane(level, id);
         if (c != null) FeatHints.hint(level, id, c, "port_" + t.name().toLowerCase(java.util.Locale.ROOT), "The harbour is now " + t.label
@@ -1052,7 +1267,20 @@ public final class Port {
         out.add("H|The port");
         out.add("L|Tier " + t.ordinal() + " of 4: " + t.label + (t.what.isEmpty() ? "" : " (" + t.what + ")") + ".");
         Tier b = building(id);
-        if (b != null) {
+        // [harbour5] What the works did while the town slept: still to put up, and what is paid for and put by.
+        String bk = Ledger.note(id, BK_TIERS);
+        if (bk != null && !bk.isEmpty()) {
+            String first = bk.split(",")[0];
+            long owed = Harbours.parse(Ledger.note(id, BK_OWED + first));
+            out.add("L|Built while the town slept, to be put up: " + bk.toLowerCase(java.util.Locale.ROOT).replace(",", ", ")
+                + (owed > 0 ? " (" + owed + " pieces of the first)" : "") + ".");
+        }
+        String put = HarbourBooks.words(id, HarbourBooks.PORT);
+        if (!put.isEmpty()) out.add("M|Paid for and put by for the works: " + put + ".");
+        if (b != null && TownLod.away(id)) {
+            out.add("L|Building " + b.label + " (the town asleep: in the books): " + cursor(id) + " of " + pieces(level, id, b, true).size()
+                + " pieces done; fund " + fund(id) + " coin.");
+        } else if (b != null) {
             int left = leftForTests(level, id, b);
             String d = Ledger.note(id, DONE);
             out.add("L|Building " + b.label + ": " + left + " pieces still to lay" + (d == null || d.isEmpty() ? "" : " (" + d + ")")

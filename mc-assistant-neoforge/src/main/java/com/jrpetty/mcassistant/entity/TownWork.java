@@ -317,6 +317,8 @@ public final class TownWork {
      * night (a ship's safety before the smithy's work, and a single coal).
      */
     static boolean take(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, int n, boolean reserve) {
+        // [harbour5] What is kept in the stores for a ship's deal is not the town's to spend: only what is over it may be taken.
+        if (Voyages.reserved(v.id(), what) > 0 && Market.stock(level, v.id(), what) < n) return false;
         if (TownLod.away(v.id())) return TownLod.take(v.id(), what, n);      // [scale] out of a sleeping town's kept stores
         if (reserve && Fuel.drawsCoal(what) && Fuel.keptForSmelting(level, v.id())) return false;   // [growth24] the smelters' coal kept back
         List<ItemStack> own = WorkStock.takeOwn(what, n);

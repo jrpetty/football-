@@ -156,8 +156,8 @@ public final class Voyages {
      * [Shipments.Carrier] A deal's load by sea, when that is the better way: both towns ports of a stone quay or better, a ship
      * of the sender's with room in her hold and no load aboard for another port, a way by sea between them that she fits, and
      * her time (her wait in port or her passage home first, her loading, the passage) no longer than a laden cart's on the road.
-     * Otherwise false: the wagon (or the road) takes it. The goods (already out of the sender's stores) are set down in its
-     * warehouse on the quay, if it has room, for the dockers to carry aboard.
+     * Otherwise false: the wagon (or the road) takes it. [harbour5] The goods stay in the sender's stores, kept for her (her lots
+     * reserved: the town can neither spend nor sell them), till her dockers or the crane lift each lot aboard (Docks.pickUp).
      */
     static boolean carry(ServerLevel level, Shipments.Shipment sh) {
         if (Port.tier(sh.from()).ordinal() < Port.Tier.QUAY.ordinal() || Port.tier(sh.to()).ordinal() < Port.Tier.QUAY.ordinal()) {
@@ -194,6 +194,7 @@ public final class Voyages {
                 l.to = sh.to();
                 l.from = sh.from();
                 l.stage = Ships.Lot.PLANNED;
+                l.reserved = true;                                               // [harbour5] still in the stores, kept for her
                 best.cargo.add(l);
             }
         }
@@ -221,14 +222,60 @@ public final class Voyages {
         return CHOICE.getOrDefault(from + ">" + to, "");
     }
 
-    /** The first port a deal's load aboard her (or waiting for her) is bound for, if any. */
+    /** The first port a deal's load aboard her (or waiting for her) is bound for, if any. [harbour5] A load still kept for her in its
+     *  sender's stores is fetched first: she goes there to take it on before she carries it anywhere. */
     @Nullable
     static UUID pendingFor(Ships.Ship s) {
         for (Ships.Lot l : s.cargo) {
+            if (l.reserved && l.stage == Ships.Lot.PLANNED && l.from != null && !l.from.equals(s.port)) return l.from;
+        }
+        for (Ships.Lot l : s.cargo) {
             if (l.to == null || l.to.equals(s.port) || "own".equals(l.shipment) || "catch".equals(l.shipment)) continue;
+            if (l.reserved && l.stage == Ships.Lot.PLANNED && l.from != null && !l.from.equals(s.port)) continue;
             return l.to;
         }
         return null;
+    }
+
+    // ------------------------------------------------------------------ [harbour5] a deal's load kept in the stores for her
+
+    /** Is this lot a deal's load still in its sender's stores, kept for her (nothing taken out yet)? */
+    static boolean kept(Ships.Lot l) {
+        return l.reserved && l.stage == Ships.Lot.PLANNED;
+    }
+
+    /**
+     * What of this thing a town's stores hold kept for its ships' deals (the lots not yet lifted aboard): not the town's to
+     * spend or sell (Market.stock and TownWork.take leave it be). Only a docker or the crane lifting the lot takes it out.
+     */
+    public static int reserved(@Nullable UUID town, java.util.function.Predicate<ItemStack> what) {
+        if (town == null || !Shipments.anyReserved()) return 0;
+        int n = 0;
+        for (Ships.Ship s : Ships.all(null)) {
+            if (s.state == Ships.State.WRECKED) continue;
+            for (Ships.Lot l : s.cargo) if (kept(l) && town.equals(l.from) && what.test(l.stack)) n += l.stack.getCount();
+        }
+        return n;
+    }
+
+    /** [Shipments.Carrier] Has a ship still got this shipment in hand (a lot of it aboard, on the way, or kept in the stores for her)? */
+    static boolean holds(UUID shipment) {
+        String id = shipment.toString();
+        for (Ships.Ship s : Ships.all(null)) {
+            if (s.state == Ships.State.WRECKED) continue;
+            for (Ships.Lot l : s.cargo) if (id.equals(l.shipment)) return true;
+        }
+        return false;
+    }
+
+    /** A deal's lot struck off her manifest (none of it to be had): if nothing of its shipment is left on any ship and nothing of it
+     *  has come ashore, the shipment is settled as lost, with nothing (nothing left the stores, so nothing arrives). */
+    static void struck(ServerLevel level, Ships.Ship s, Ships.Lot l, String why) {
+        if (l.shipment.length() != 36) return;
+        try {
+            UUID id = UUID.fromString(l.shipment);
+            if (!holds(id) && !Docks.landedAny(l.shipment)) Shipments.lost(level, id, List.of(), why);
+        } catch (IllegalArgumentException ignored) { }
     }
 
     /** Has she cargo (aboard, or a deal's waiting) for a port other than this one? */
@@ -438,7 +485,7 @@ public final class Voyages {
         if (now < s.arriveAt || s.dest == null) return;
         long day = level.getDayTime() / 24000L;
         // Lost at sea (rarely)?
-        if (s.kind != ShipClass.SMACK && !cruising(s) && s.castStep != -1 && s.arriveAt > 0 && lost(level, s)) return;
+        if (s.kind != ShipClass.SMACK && !cruising(s) && s.castStep >= 0 && s.arriveAt > 0 && lost(level, s)) return;
         Villages.Village v = Villages.get(s.dest);
         if (v == null) {
             s.dest = s.home;
@@ -490,7 +537,7 @@ public final class Voyages {
         if (b == null) return;
         BlockPos o = Port.originFor(sh, l, b, s.kind);
         ShipDesign.Plan plan = s.plan();
-        if (FORCE_BOOKS || !ShipPlace.loaded(level, plan, o, b.bow())) {
+        if (FORCE_BOOKS || TownLod.away(port) || !ShipPlace.loaded(level, plan, o, b.bow())) {
             callInBooks(level, s, port, berth);                                  // [harbour] the port asleep: her call made in the books
             return;
         }
@@ -609,9 +656,9 @@ public final class Voyages {
         if (port == null) return;
         boolean cruise = cruising(s) && s.kind != ShipClass.SMACK;
         s.dest = null;
-        if (s.castStep == -1) {
+        if (s.castStep < 0) {
+            Ships.log(s, day, s.castStep == -1 ? "brought round to her berth after her launch" : "came in from the roads to her berth");
             s.castStep = 0;
-            Ships.log(s, day, "brought round to her berth after her launch");
             Ships.dirty();
             return;
         }
@@ -1167,11 +1214,23 @@ public final class Voyages {
                 Port.Berth b = null;
                 for (Port.Berth x : Port.berths(level, s.port)) if (x.index() == berth) b = x;
                 BlockPos o = b == null ? null : Port.originFor(sh, l, b, s.kind);
-                if (o != null && ShipPlace.loaded(level, s.plan(), o, b.bow()) && !Blink.seenAt(level, o.getX(), o.getZ(), 64)
-                    && Ships.moor(level, s, s.port, berth, false)) {
+                boolean back = o != null && ShipPlace.loaded(level, s.plan(), o, b.bow()) && !TownLod.away(s.port);
+                boolean seen = back && Blink.seenAt(level, o.getX(), o.getZ(), 64);
+                if (back && !seen && Ships.moor(level, s, s.port, berth, false)) {
                     s.calling = false;                                           // her ground is back: she lies at her berth as blocks again
                     ShipCrew.spawnAboard(level, s, null);
                     Ships.dirty();
+                    return;
+                }
+                if (back && seen && HarbourConfig.movement() && Ships.underSail(level) < HarbourConfig.maxUnderSail()) {
+                    // [harbour5] Her port's ground back, but watched: she never appears at her berth; she stands in from the roads under
+                    // sail instead (bringIn: first seen far out, out of anybody's sight), and makes fast as a ship coming in does.
+                    s.calling = false;
+                    s.castStep = -2;
+                    s.dest = s.port;
+                    s.arriveAt = now;
+                    Ships.dirty();
+                    LOG.info("[MCA-HARBOUR] {}: her port {} awake and watched: she comes in from the roads", s.name, Villages.name(s.port));
                     return;
                 }
             }

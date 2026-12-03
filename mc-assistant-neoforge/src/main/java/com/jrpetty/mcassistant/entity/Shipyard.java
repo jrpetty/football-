@@ -8,6 +8,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -131,14 +132,38 @@ public final class Shipyard {
     /** [Ships.tick] The yard's round: a few pieces, a shipwright there first; launched when the last is in. */
     static void tick(ServerLevel level, Ships.Ship s) {
         Villages.Village v = Villages.get(s.home);
-        if (v == null || !level.isLoaded(s.origin)) return;
+        if (v == null || TownLod.away(s.home) || !level.isLoaded(s.origin)) return;   // [harbour5] asleep: her yard goes on in the books
+        if (s.booked > s.yard && fastForStage <= 0) {
+            if (!TownLod.settled(s.home)) return;                               // [harbour5] its stores still being brought up to the books
+            // [harbour5] What was built of her while her town slept, set up on the slip out of the works' account: at once where nobody
+            // sees the slip, else a few pieces a round by the shipwright, as building reads.
+            boolean seen = Blink.seenAt(level, s.origin.getX(), s.origin.getZ(), 48);
+            int before = s.yard;
+            work(level, v, s, seen ? STEPS : s.booked - s.yard, !seen);
+            if (s.yard > before) LOG.info("[MCA-HARBOUR] {}: {} pieces of {} built while the town slept set up on the slip{}", Villages.name(s.home),
+                s.yard - before, s.name, seen ? " by the shipwright (watched)" : " (nobody near)");
+            if (s.yard >= s.booked) caughtUp(level, s);
+            return;
+        }
         work(level, v, s, fastForStage > 0 ? fastForStage : STEPS);
+    }
+
+    /** [harbour5] Her pieces paid for asleep are all on the slip: the account's rest (a piece that found its place taken) back to the stores. */
+    static void caughtUp(ServerLevel level, Ships.Ship s) {
+        s.booked = 0;
+        HarbourBooks.refund(level, s.home, HarbourBooks.yard(s));
+        Ships.dirty();
     }
 
     /** The stage's time-lapse: so many pieces a round instead of a shipwright's few (0: off). */
     public static volatile int fastForStage;
 
     public static int work(ServerLevel level, Villages.Village v, Ships.Ship s, int budget) {
+        return work(level, v, s, budget, false);
+    }
+
+    /** The same; [harbour5] {@code unseen}: what was paid for asleep set up where nobody sees the slip (no hand walked to each piece). */
+    static int work(ServerLevel level, Villages.Village v, Ships.Ship s, int budget, boolean unseen) {
         List<Step> all = steps(s);
         int laid = 0;
         while (laid < budget && s.yard < all.size()) {
@@ -154,7 +179,7 @@ public final class Shipyard {
                 s.yard++;                                                       // something of somebody's there: built round
                 continue;
             }
-            if (!TownJobs.atWork(level, v, WORKS, p, "building " + s.name + " on the slip", AssistantEntity.StationTask.WOOD)) break;
+            if (!unseen && !TownJobs.atWork(level, v, WORKS, p, "building " + s.name + " on the slip", AssistantEntity.StationTask.WOOD)) break;
             if (st.role != ShipDesign.Role.AIR && !pay(level, v, s, want)) {
                 Ledger.note(v.id(), "hb.yardwait", s.name);
                 break;
@@ -189,14 +214,29 @@ public final class Shipyard {
         else if (id.contains("glass")) what = st -> st.is(Items.GLASS) || st.is(Items.GLASS_PANE);
         else if (b.isAir()) return true;
         else what = st -> st.is(ItemTags.PLANKS);
+        String acct = HarbourBooks.yard(s);
+        if (books) {
+            // [harbour5] Asleep: paid for as awake, and kept on her account by what it was till it is set up on the slip.
+            Item kind = HarbourBooks.takeKind(level, v, what, 1);
+            if (kind == null) {
+                InputWants.want(v.id(), shownFor(id), 1);
+                int f = (int) Math.max(0, Harbours.parse(Ledger.note(v.id(), FUND + s.id)));
+                if (f > 0) kind = HarbourBooks.buyOneKind(level, v, what);
+                if (kind == null) return false;
+                Ledger.note(v.id(), FUND + s.id, Integer.toString(f - 1));
+                Mint.make(Mint.Reason.BOUGHT, new ItemStack(kind));
+            }
+            HarbourBooks.add(v.id(), acct, kind, 1);
+            return true;
+        }
+        if (s.yard < s.booked && HarbourBooks.count(HarbourBooks.draw(v.id(), acct, what, 1)) >= 1) return true;   // [harbour5] paid for asleep
         if (TownWork.take(level, v, what, 1)) return true;
         if (STAGED || fastForStage > 0) {
             Mint.make(Mint.Reason.TEST, new ItemStack(Items.OAK_PLANKS));
             return true;
         }
         // [harbour] The town says it is short of it (its producers hear), and buys it of a town that has it.
-        InputWants.want(v.id(), id.endsWith("_log") || id.endsWith("_wood") ? Items.SPRUCE_LOG : id.contains("wool") || id.contains("furled_sail") ? Items.WHITE_WOOL
-            : id.contains("glass") ? Items.GLASS : id.equals("anchor") || id.equals("chain") || id.contains("lantern") || id.equals("bell") ? Items.IRON_INGOT : Items.SPRUCE_PLANKS, 1);
+        InputWants.want(v.id(), shownFor(id), 1);
         String key = FUND + s.id;
         int f = (int) Math.max(0, Harbours.parse(Ledger.note(v.id(), key)));
         if (f > 0 && TownImports.buyOne(level, v, what, 1)) {
@@ -205,6 +245,84 @@ public final class Shipyard {
             return true;
         }
         return false;
+    }
+
+    /** What the town says it wants for a piece of this block (its producers hear). */
+    static Item shownFor(String id) {
+        return id.endsWith("_log") || id.endsWith("_wood") ? Items.SPRUCE_LOG : id.contains("wool") || id.contains("furled_sail") ? Items.WHITE_WOOL
+            : id.contains("glass") ? Items.GLASS : id.equals("anchor") || id.equals("chain") || id.contains("lantern") || id.equals("bell") ? Items.IRON_INGOT : Items.SPRUCE_PLANKS;
+    }
+
+    // ------------------------------------------------------------------ [harbour5] the yard asleep
+
+    /** Paying in the books (her town asleep). */
+    private static boolean books;
+
+    /**
+     * [HarbourBooks.slept] Her yard while her town sleeps: her pieces paid for in their order at the shipwright's pace
+     * (HarbourBooks.YARD_A_DAY), each as awake (the stores, else bought of another town's with her fund), kept on her account;
+     * nothing set on the slip. The last paid for: launched in the books if nothing of her is on the slip yet, else she waits for
+     * her ground to come back to be finished there.
+     */
+    static void slept(ServerLevel level, Villages.Village v, Ships.Ship s, double days) {
+        List<Step> all = steps(s);
+        String key = "hb.yardacc." + s.id;
+        double acc = Math.min(HarbourBooks.YARD_A_DAY, Harbours.parse(Ledger.note(v.id(), key)) / 100.0) + days * HarbourBooks.YARD_A_DAY;
+        int at = Math.max(s.booked, s.yard), paid = 0;
+        boolean waiting = false;
+        books = true;
+        try {
+            while (at < all.size()) {
+                Step st = all.get(at);
+                if (st.role == ShipDesign.Role.AIR) { at++; continue; }
+                if (acc < 1) break;
+                if (!pay(level, v, s, st.state.rotate(ShipPlace.rotation(s.bow)))) {
+                    waiting = true;
+                    break;
+                }
+                at++;
+                paid++;
+                acc -= 1;
+            }
+        } finally {
+            books = false;
+        }
+        Ledger.note(v.id(), key, Long.toString(Math.round((waiting ? Math.min(acc, 1.0) : acc) * 100)));
+        if (waiting) Ledger.note(v.id(), "hb.yardwait", s.name);
+        s.booked = at;
+        Ships.dirty();
+        if (at >= all.size() && s.yard == 0) {
+            Ledger.forget(v.id(), key);
+            launchInBooks(level, v, s);
+        }
+    }
+
+    /**
+     * [harbour5] Her last piece paid for while her town sleeps, nothing of her on the slip: launched in the books, as an unseen
+     * launch is (her fund's rest back to the treasury, the chronicle), her pieces become her (the account spent on her), and she is
+     * at sea off her own harbour: in port there in the books while it sleeps (Voyages.callInBooks), set down at her berth when its
+     * ground is back and nobody sees, or brought in from the sea under sail where somebody does.
+     */
+    static void launchInBooks(ServerLevel level, Villages.Village v, Ships.Ship s) {
+        long day = level.getDayTime() / 24000L;
+        int left = (int) Math.max(0, Harbours.parse(Ledger.note(v.id(), FUND + s.id)));
+        if (left > 0) Ledger.addCoins(v.id(), left);
+        Ledger.note(v.id(), FUND + s.id, "0");
+        Ledger.forget(v.id(), HarbourBooks.ACCOUNT + HarbourBooks.yard(s));     // her makings are her now
+        s.launchedDay = day;
+        s.booked = 0;
+        s.yard = steps(s).size();
+        Villages.tell(v.id(), day, s.title() + ", was launched from the slip" + (s.owner == null ? "" : " for " + s.ownerName)
+            + ", to cheers and the bell; " + FolkTalk.pick(level.getRandom(), "she floated", "she took the water well", "she sat true on her waterline"));
+        Ships.log(s, day, "launched");
+        LOG.info("[MCA-HARBOUR] {}: {} launched (in the books: the town asleep)", Villages.name(v.id()), s.name);
+        s.stowed.clear();
+        s.castStep = -1;
+        s.state = Ships.State.AT_SEA;
+        s.dest = v.id();
+        s.port = v.id();
+        s.arriveAt = level.getGameTime() + 20;
+        Ships.dirty();
     }
 
     /** Her launch: the ceremony, then down the ways stern first and round to a berth. */
