@@ -5878,6 +5878,8 @@ public class VillageGameTests {
         put.accept(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS, 50));
         put.accept(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COAL, 20));
         put.accept(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
+        // [organic3] The builders' stone and some to spare for the tools: the founding stores brought the spare once.
+        put.accept(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
         put.accept(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STRING, 6));
         put.accept(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.HONEYCOMB, 2));
         java.util.function.Function<net.minecraft.world.item.Item, Integer> n = it -> com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), st -> st.is(it));

@@ -593,7 +593,9 @@ public class TownMindGameTests {
             String[] rs = TownMind.rivalAndSubject(hawk.id());
             List<String> pool = MindLines.allFilled("WAR+", "wish", Government.title(hawk.id()), rs[0], rs[1]);
             Kit.log("tmd08 wish: " + wish);
-            e.that(pool.stream().anyMatch(wish::contains), "what a martial folk wants of a leader is martial: " + wish);
+            // The line as said, less its last stop: a cheerful folk may say it with a bang (FolkTalk.manner: "properly!"), and it is the same wish.
+            e.that(pool.stream().map(l -> l.replaceAll("[.!?]+$", "")).anyMatch(wish::contains),
+                "what a martial folk wants of a leader is martial: " + wish);
             finish(helper, e);
         });
     }
