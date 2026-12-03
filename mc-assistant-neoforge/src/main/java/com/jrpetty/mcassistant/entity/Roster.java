@@ -118,7 +118,7 @@ public final class Roster {
         if (cases) policing.add(Duty.CASES);
         if (prisoners) policing.add(Duty.ESCORT);
         if (event) policing.add(Duty.EVENT);
-        int rest = n >= 4 ? 1 : 0;
+        int rest = Math.max(n >= 4 ? 1 : 0, Appropriations.idleGuards(id, n));   // [services] a starved watch walks fewer beats
         int working = n - rest;
         int walls = Math.max(1, working / 3);
         // Policing fills what is left, the beats doubling up in a big watch.

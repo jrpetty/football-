@@ -52,7 +52,8 @@ public final class SchoolDays {
 
     /** No school today: the town's day of rest (the weekend, when the calendar has one). */
     public static boolean noSchool(UUID village, long day) {
-        return Calendar.isWeekend(day) || RestDay.today(village, day);   // [featlife] no school at weekends
+        return Calendar.isWeekend(day) || RestDay.today(village, day)   // [featlife] no school at weekends
+            || Appropriations.noLessons(village, day);                   // [services] shut by order, or a morning not paid for
     }
 
     // ------------------------------------------------------------------ in class

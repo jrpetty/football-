@@ -85,6 +85,29 @@ public final class LifePage {
         return this;
     }
 
+    /**
+     * [services] A gauge card: what is needed against what is paid for. An icon and a label, a figure on the right and a
+     * trend arrow (1 rising, -1 falling, 0 steady); a bar filled to {@code funded} with a mark at {@code need} (both as
+     * shares of the bar's full length); and the outcomes it buys in faint lines under it. Colour by how it stands: 1 good,
+     * 2 a warning, 3 bad, 4 more than needed.
+     */
+    public LifePage gauge(@Nullable ItemStack icon, String label, double need, double funded, int trend, String right, java.util.List<String> lines, int colour) {
+        CompoundTag x = new CompoundTag();
+        x.putString("t", "gauge");
+        if (icon != null && !icon.isEmpty() && reg != null) x.put("icon", icon.save(reg));
+        x.putString("l", label);
+        x.putFloat("n", (float) Math.max(0, Math.min(1, need)));
+        x.putFloat("f", (float) Math.max(0, Math.min(1, funded)));
+        x.putInt("tr", trend);
+        x.putString("r", right);
+        ListTag l = new ListTag();
+        for (String s : lines) l.add(net.minecraft.nbt.StringTag.valueOf(s));
+        x.put("lines", l);
+        x.putInt("c", colour);
+        blocks.add(x);
+        return this;
+    }
+
     /** A text box (a name): its id in "f", its label, what is in it, its longest. */
     public LifePage field(String id, String label, String value, int max) {
         CompoundTag x = new CompoundTag();

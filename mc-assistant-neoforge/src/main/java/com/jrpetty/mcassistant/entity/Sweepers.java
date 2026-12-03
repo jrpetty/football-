@@ -209,6 +209,11 @@ public final class Sweepers {
      * many (Villages.target), so a sweeper is an extra pair of hands, not a courier taken off the runs.
      */
     public static int wanted(@Nullable UUID village) {
+        return Appropriations.funded(village, Appropriations.Dept.STREETS, wantedAt(village));   // [services] the brooms paid for
+    }
+
+    /** [services] How many the town's size wants, before what the streets' purse pays for. */
+    public static int wantedAt(@Nullable UUID village) {
         if (village == null || !Villages.craftReady(village, StationTask.HAUL)) return 0;
         int folk = Villages.headcount(village);
         return folk < FROM ? 0 : Math.min(MOST, folk / PER);

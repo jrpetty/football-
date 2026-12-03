@@ -314,7 +314,8 @@ public final class TownHall implements PlayerLife.Page {
         // [citizen2] The town's posts filled by interview: the candidates, a good word for one, a seat on the panel.
         page.row(new ItemStack(Items.ENCHANTED_BOOK), "Interviews for the town's posts", "Who's up for the town's posts, and their particulars. A friend of the town "
             + "may put in a good word; an honoured one may sit on the panel.", "").button("The interviews", "interviews", null);
-        page.buttons().button("Your say: taxes, inventions, the wonder", "wpc", LifePage.args("p", "say"));
+        page.buttons().button("Your say: taxes, inventions, the wonder", "wpc", LifePage.args("p", "say"))
+            .button("Services: what the taxes buy", "wpc", LifePage.args("p", "services"));          // [services]
         // the militia and the army
         page.heading("The militia");
         boolean militia = Belonging.inMilitia(id, me);

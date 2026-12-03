@@ -68,6 +68,8 @@ final class Kit {
         com.jrpetty.mcassistant.entity.MineStairs.resetForTests(level);
         com.jrpetty.mcassistant.entity.DoorWays.resetForTests();
         com.jrpetty.mcassistant.entity.StuckSpots.resetForTests();          // [paths] the stuck spots forgotten
+        com.jrpetty.mcassistant.entity.Appropriations.resetForTests();      // [services] no level held from another test
+        com.jrpetty.mcassistant.entity.Grippe.resetForTests();              // [services] the winter sickness as the game has it
         com.jrpetty.mcassistant.entity.HouseSigns.resetForTests();          // [paths] no home signs waiting
         com.jrpetty.mcassistant.entity.Footways.liveForTests(true);         // [paths] the paths work on, as in a game
         com.jrpetty.mcassistant.entity.TownBlocks.resetForTests();          // [integrity]

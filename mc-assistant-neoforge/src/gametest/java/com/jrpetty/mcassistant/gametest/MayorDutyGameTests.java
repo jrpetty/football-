@@ -896,15 +896,18 @@ public class MayorDutyGameTests {
             }
             Kit.log("md21 surgery: " + queue + " -> " + MayorDuty.duty(level, id, Duties.Duty.SURGERY));
             helper.assertTrue(queue.size() >= 2 && Duties.DONE_FOR_TESTS.equals(MayorDuty.duty(level, id, Duties.Duty.SURGERY)), "surgery held");
-            // The budget: relief up, set, and paid out the next morning to the poorest.
-            press(p, "budget", args("line", 2, "by", 2));
+            // The budget: relief up, set, and paid out the next morning to the poorest. [services] six departments now.
+            int was = com.jrpetty.mcassistant.entity.Appropriations.voted(id, com.jrpetty.mcassistant.entity.Appropriations.Dept.RELIEF);
+            press(p, "budget", args("line", 5, "by", 10));
             String set = press(p, "setbudget", new CompoundTag());
-            helper.assertTrue(Duties.budget(id)[2] == 2, "relief at two: " + set);
+            helper.assertTrue(com.jrpetty.mcassistant.entity.Appropriations.voted(id, com.jrpetty.mcassistant.entity.Appropriations.Dept.RELIEF) > was,
+                "relief raised: " + set);
             helper.assertTrue(Duties.DONE_FOR_TESTS.equals(MayorDuty.duty(level, id, Duties.Duty.BUDGET)), "the budget set for the week");
             int coins = Ledger.coins(id), purses = 0;
             for (VillageFolkEntity f : folk(id)) purses += f.purse();
             at(level, 9, 2000);
             MayorDuty.morningForTests(level, v, 9);
+            com.jrpetty.mcassistant.entity.Appropriations.morningForTests(level, v, 9);   // [services] the departments paid after payday
             int purses2 = 0;
             for (VillageFolkEntity f : folk(id)) purses2 += f.purse();
             Kit.log("md21 budget: " + set + " treasury " + coins + " -> " + Ledger.coins(id) + " purses " + purses + " -> " + purses2);

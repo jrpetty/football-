@@ -805,6 +805,7 @@ public final class LabourMarket {
             if (open == 0 && n == 0 && (t.isCraft() || t == StationTask.FARM || t == StationTask.GUARD)) open = 1;
             boolean ess = essentialOpening(id, t, n);
             open = Math.min(open, MOST_OPENINGS + (ess ? 1 : 0));
+            open = fundedOpenings(id, t, n, open);
             if (open <= 0) continue;
             String key = employerFor(t) + "|" + t.name();
             want.put(key, open);
@@ -1430,7 +1431,7 @@ public final class LabourMarket {
     static void relief(ServerLevel level, Villages.Village v, LabourBook.Town tw, List<VillageFolkEntity> folk, long day) {
         UUID id = v.id();
         int living = livingWage(id);
-        int each = Math.max(1, (int) Math.round(living * RELIEF_SHARE));
+        int each = Math.max(1, (int) Math.round(living * reliefShare(id)));
         for (VillageFolkEntity f : folk) {
             if (!outOfWork(f) || f.isElder()) continue;
             if (f.purse() + Bank.balance(f) >= RELIEF_MEANS_DAYS * living) continue;
@@ -1441,6 +1442,18 @@ public final class LabourMarket {
             TownBudget.spent(id, Accounts.Dept.RELIEF, got * 100L, 0);
             f.brain("drew " + got + " of poor relief: out of work");
         }
+    }
+
+    // ------------------------------------------------------------------ [services] what the services pay for
+
+    /** A town trade's openings, cut to the posts its department pays for (Appropriations: the watch). */
+    static int fundedOpenings(UUID id, StationTask t, int have, int open) {
+        return Appropriations.cap(id, t, have, open);
+    }
+
+    /** The relief's share of the living wage, as the relief department is paid (Appropriations). */
+    static double reliefShare(UUID id) {
+        return Appropriations.reliefShare(id, RELIEF_SHARE);
     }
 
     // ------------------------------------------------------------------ the council's minimum wage

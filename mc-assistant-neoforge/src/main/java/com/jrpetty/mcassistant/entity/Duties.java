@@ -301,47 +301,21 @@ public final class Duties {
             + " coins a day). " + (r[3] < 0 ? "It runs " + (-r[3]) + " coins short by the week's end." : "It balances, with " + r[3] + " to spare.");
     }
 
-    /** Each morning: the budget's lines paid out of the treasury, to real folk (the guards, the works' hands, the poorest). */
+    /**
+     * Each morning: the treasury's coin noted for the desk's reckoning. [services] The budget's lines are the six departments
+     * now, paid each morning out of the treasury by Appropriations (after payday), for every town, led by a player or not;
+     * the old three steps (a bonus to the guards, the works, the poorest) went into them.
+     */
     static void payBudget(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
         ListTag h = DutyBook.list(id, "coins");
         h.add(StringTag.valueOf(day + "|" + Ledger.coins(id)));
         while (h.size() > 8) h.remove(0);
-        int[] b = budget(id);
-        int spent = 0;
-        List<VillageFolkEntity> folk = Civics.grown(id);
-        List<VillageFolkEntity> guards = new ArrayList<>(), hands = new ArrayList<>();
-        for (VillageFolkEntity f : folk) {
-            if (f.stationTask() == AssistantEntity.StationTask.GUARD) guards.add(f);
-            if (f.stationTask() == AssistantEntity.StationTask.HAUL || f.stationTask() == AssistantEntity.StationTask.NONE) hands.add(f);
-        }
-        if (hands.isEmpty() && !folk.isEmpty()) hands.add(folk.get(0));
-        folk.sort((x, y) -> Integer.compare(x.purse(), y.purse()));
-        boolean dry = false;
-        int[][] lines = { { b[0], 0 }, { b[1], 1 }, { b[2], 2 } };
-        for (int[] l : lines) {
-            int coins = l[0] * STEP;
-            if (coins <= 0) continue;
-            List<VillageFolkEntity> to = l[1] == 0 ? guards : l[1] == 1 ? hands : folk.subList(0, Math.min(3, folk.size()));
-            if (to.isEmpty()) continue;
-            if (Ledger.coins(id) < coins) { dry = true; continue; }
-            if (l[1] == 1 && PublicFund.open(id)) {
-                Ledger.takeCoins(id, coins);
-                PublicFund.give(level, v, "the town's budget", coins);
-            } else {
-                Ledger.takeCoins(id, coins);
-                for (int i = 0; i < coins; i++) to.get(i % to.size()).earn(1);
-            }
-            spent += coins;
-            if (l[1] == 0 && day % 3 == 0) Crime.deterred(id, day, "the watch is paid its due");
-            if (l[1] == 2) for (VillageFolkEntity f : to) DutyBook.feel(level, id, f.getUUID(), 1);
-        }
-        DutyBook.book(id).putInt("budgetSpent", DutyBook.book(id).getInt("budgetSpent") + spent);
-        if (h.size() <= 1) DutyBook.book(id).putInt("budgetSpent", 0);
+        boolean dry = Appropriations.book(id).getBoolean("short");
         DutyBook.book(id).putBoolean("dry", dry);
         if (dry && DutyBook.playerLed(id)) {
             DutyBook.approval(level, id, -1, "the budget ran dry");
-            DutyBook.away(level, id, "the budget ran dry: the treasury couldn't pay every line");
+            DutyBook.away(level, id, "the budget ran dry: the treasury couldn't pay every department its day");
         }
         DutyBook.changed();
     }

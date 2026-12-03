@@ -136,6 +136,7 @@ public final class LifeTown implements PlayerLife.Page {
         page.heading("Belonging");
         page.buttons().button("The town's council and elections", "council", null).button("Taxes", "say", LifePage.args("t", "What are the taxes here?"))
             .button("Your say", "wpc", LifePage.args("p", "say"))                         // [citizen2] taxes urged, inventions, the wonder
+            .button("Services", "wpc", LifePage.args("p", "services"))                    // [services] what the taxes buy
             .button("Feasts and festivals", "say", LifePage.args("t", "When are the next fireworks?"));
         // what next
         page.heading("What you could do next");
