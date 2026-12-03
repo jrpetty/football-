@@ -449,7 +449,7 @@ public final class Floods {
             com.jrpetty.mcassistant.village.Ledger.Building b = Rebuilding.buildingAt(id, p, 0);
             if (b == null || !Homes.isHome(b.structure()) || p.getY() > b.anchor().getY() + 1) continue;
             Homes.Home h = Homes.homeAt(id, p);
-            if (h != null) fl.homes.add(h.anchor.asLong());
+            if (h != null && fl.homes.add(h.anchor.asLong())) Insurance.flood(level, id, h.anchor, level.getDayTime() / 24000L);   // [wpc-risk] its history, and a claim
         }
         // The low fields' crops, back to seedlings.
         for (long k : fl.crops) {

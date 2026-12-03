@@ -168,6 +168,8 @@ public final class BaseWorth {
         // a newspaper half a sheet and a little ink (a copy is a coin at the press: the news is the most of it); a coach stop
         // three planks, two sticks and a dye; a ticket a quarter of a sheet and a drop of ink.
         "mc_assistant:printing_press 6.0 C", "mc_assistant:newspaper 0.2 C", "mc_assistant:coach_stop 0.6 C", "mc_assistant:coach_ticket 0.08 C",
+        // [wpc-risk] An insurance policy: its sheet of paper, a little ink, and the clerk's hand (the cover is in the books, not the paper).
+        "mc_assistant:insurance_policy 0.3 C",
         // [crime] A forged coin is worth its scrap of copper and no more, whatever it was cast to pass for (Mischief).
         "mc_assistant:forged_coin 0.1 C",
         // [interviews] A letter of application: its sheet of paper and its ink, and a little for the hand that wrote it.

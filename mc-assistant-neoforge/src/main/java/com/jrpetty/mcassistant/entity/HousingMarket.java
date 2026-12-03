@@ -398,6 +398,7 @@ public final class HousingMarket {
         double base = PLOT_BASE * (1.0 + 0.25 * Villages.ageOf(village).ordinal()) * Wealth.standing(village) / 10.0;
         int d = v == null ? 50 : Math.max(Math.abs(anchor.getX() - v.centre().getX()), Math.abs(anchor.getZ() - v.centre().getZ()));
         double near = d <= TownPlan.RING + TownPlan.PERIOD ? 1.25 : d <= TownPlan.RING + 2 * TownPlan.PERIOD ? 1.0 : 0.8;
+        if (v != null) near = LandValue.factor(village, anchor);           // [wpc-land] where it lies, all told (the heart, the water, what is about)
         return Math.max(2, (int) Math.round(base * near * Quarters.homePercent(village, anchor) / 100.0 * index(village)));
     }
 
@@ -800,6 +801,11 @@ public final class HousingMarket {
             score += 1;
             why.add("no home of its own yet");
         }
+        // [wpb/wpc] How sure it feels of the weeks ahead (Confidence): a wary household puts off building; a sure one is the readier.
+        int sure = 0;
+        for (VillageFolkEntity f : grown) sure = Math.max(sure, Confidence.of(f));
+        if (!grown.isEmpty() && sure < 45) { score -= 2; why.add("unsure of the times"); }
+        else if (sure >= 66) { score += 1; why.add("sure of the times"); }
         if (mine.isEmpty()) mine = "a house of our own, built for us";
         return new Interest(score, why, mine);
     }

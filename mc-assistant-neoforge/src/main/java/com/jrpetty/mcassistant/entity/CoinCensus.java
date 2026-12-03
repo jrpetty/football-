@@ -341,6 +341,7 @@ public final class CoinCensus {
         out.put("the statue fund", PublicFund.held(village) * 100L);
         out.put("held for a house going up", HousingMarket.escrowForTests(village) * 100L);
         out.put("held for players' building orders", BuildOrders.heldPence(village));   // [orders17] deposits and stages not yet spent
+        out.put("held for rebuilding owners' houses", Rebuilding.escrowPence(village));   // [wpc-risk] an owner's commission after a fire
         out.put("haul contracts' escrow", HaulContracts.escrowed(village) * 100L);
         out.put("players' contracts' escrow", Contracts.escrowed(village) * 100L);   // [wpb] held at the hall till delivery
         out.put("offers' escrow", BusinessOffers.escrowed(village) * 100L);   // [wpb] an offer for a business, held till its owners answer

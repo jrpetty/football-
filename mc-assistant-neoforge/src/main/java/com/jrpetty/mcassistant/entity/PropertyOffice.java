@@ -224,9 +224,11 @@ public final class PropertyOffice {
         CompoundTag t = new CompoundTag();
         ListTag l = new ListTag();
         Villages.Village v = Villages.get(village);
+        t.put("land", LandValue.report(level, village));                 // [wpc-land] the heat map, the quarters, the dear and cheap lots
         if (!Accounts.town(village).contains(BuildOrders.BOOK, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
             l.add(StringTag.valueOf("#The builders"));
             l.add(StringTag.valueOf("Nobody has commissioned a building here yet. Ask any folk for the property office: a quote, a time, and the builders at it."));
+            landlordLines(village, l);
             t.put("lines", l);
             return t;
         }
@@ -259,8 +261,15 @@ public final class PropertyOffice {
             l.add(StringTag.valueOf("#Sales"));
             for (String s : sales.subList(0, Math.min(6, sales.size()))) l.add(StringTag.valueOf(s));
         }
+        landlordLines(village, l);
         t.put("lines", l);
         return t;
+    }
+
+    /** [wpc-let] The private lets and the rent cap, and what land is worth where, on the page's list. */
+    static void landlordLines(UUID village, ListTag l) {
+        l.add(StringTag.valueOf("#Folk landlords"));
+        for (String s : Landlords.lines(village)) l.add(StringTag.valueOf(s));
     }
 
     // ------------------------------------------------------------------ the screen

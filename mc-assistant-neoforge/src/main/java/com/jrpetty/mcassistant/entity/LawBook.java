@@ -77,7 +77,8 @@ public final class LawBook {
         DRINK("drink", new String[]{ "the tavern open late", "the tavern shut at nightfall", "a dry town" }),
         SABBATH("the day of rest", new String[]{ "kept loosely", "kept", "kept strictly" }),
         HUNTING("hunting rights", new String[]{ "common to all", "reserved to the town's hunters" }),
-        HOUSES("who may own a house", new String[]{ "anyone in good standing", "citizens only", "nobody: the houses are the town's" });
+        HOUSES("who may own a house", new String[]{ "anyone in good standing", "citizens only", "nobody: the houses are the town's" }),
+        RENT("rents", new String[]{ "set by the landlord", "capped at the going rent" });   // [wpc-let] the rent cap (Landlords.rentCap)
 
         public final String name;
         public final String[] options;
@@ -99,7 +100,7 @@ public final class LawBook {
 
     /** The plain town's law-book: a tithe of one in ten, and nothing else out of the way. */
     static int[] defaults() {
-        return new int[]{ 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0 };
+        return new int[]{ 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0 };
     }
 
     /** When each visitor was last asked to put its weapon away (player|town to game time). */
@@ -259,13 +260,19 @@ public final class LawBook {
         want[Law.SABBATH.ordinal()] = f >= Ethos.POLE || g == Government.Form.CHAPLAIN ? 2 : f <= -Ethos.POLE || y <= -50 ? 0 : 1;
         want[Law.HUNTING.ordinal()] = g == Government.Form.LORD || k <= -40 ? 1 : 0;
         want[Law.HOUSES.ordinal()] = g == Government.Form.COMMUNE ? 2 : d <= -Ethos.POLE ? 1 : 0;
+        // [wpc-let] A rent cap: where folk let houses and the Hearth Party governs (a roof for every family), or an egalitarian
+        // town, or a commune; the Ledger League governing keeps rents free.
+        boolean lets = Landlords.letCount(village) >= 2;
+        java.util.List<Factions.Party> gov = Factions.governing(village);
+        want[Law.RENT.ordinal()] = g == Government.Form.COMMUNE || lets && !gov.contains(Factions.Party.LEDGER)
+            && (gov.contains(Factions.Party.HEARTH) || k >= Ethos.POLE) ? 1 : 0;
         Regimes.laws(g, r.axes, want);                                   // [featcivic] the planned state's, the general's
         return want;
     }
 
     /** The order the government looks at them in: what is pressing first. */
     private static final Law[] REVIEW = { Law.CURFEW, Law.CONSCRIPTION, Law.BORDERS, Law.WEAPONS, Law.TITHE, Law.DRINK, Law.SABBATH,
-        Law.TARIFF, Law.HOUSES, Law.HUNTING, Law.APPRENTICE };
+        Law.TARIFF, Law.HOUSES, Law.RENT, Law.HUNTING, Law.APPRENTICE };
 
     /** The founding's law-book: what the town's character and government would have. */
     static void found(UUID village, Identity.Rec r, long day) {
@@ -436,6 +443,7 @@ public final class LawBook {
             case SABBATH -> { s = 0.6 * trad - 0.3 * wealth - 0.2 * prog; yes = "the day of rest is the day of rest"; no = "there's work wants doing"; }
             case HUNTING -> { s = 0.3 * trad + 0.2 * wealth - 0.4 * food; yes = "the game is the town's, not every passer-by's"; no = "the woods are everybody's"; }
             case HOUSES -> { s = 0.4 * trad + 0.3 * safety - 0.4 * wealth - 0.2 * homes; yes = "our houses for our own"; no = "anybody should be able to buy a roof"; }
+            case RENT -> { s = 0.6 * homes + 0.3 * food - 0.6 * wealth - 0.1 * prog; yes = "a roof shouldn't cost a week's wages"; no = "cap the rents and nobody builds to let"; }
             default -> { s = 0; yes = "it seems right"; no = "I'd leave it be"; }
         }
         s = s * dir / 2.0;
@@ -590,6 +598,7 @@ public final class LawBook {
             case SABBATH -> v == 0 ? "a day of rest only every other week" : v == 2 ? "a longer morning service" : "a day of rest every week";
             case HUNTING -> v == 1 ? "fewer hunters; a visitor's kill inside the town is poaching" : "a few more hunters";
             case HOUSES -> v == 2 ? "no house sold, to anybody" : v == 1 ? "houses sold to citizens only" : "houses sold to any friend of the town";
+            case RENT -> v == 1 ? "no landlord asks over the going rent for a house; some sell up" : "landlords ask what the market bears";
         };
     }
 

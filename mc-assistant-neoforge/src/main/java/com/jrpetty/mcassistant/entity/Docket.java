@@ -423,6 +423,12 @@ public final class Docket {
             }
             case DISPUTE -> {
                 String about = c.getString("about");
+                if (about.equals("arrears")) {                                   // [wpc-let] a landlord and a tenant behind with the rent
+                    out.add(new Option("a", "For " + an, "The household is put out of the house. " + an + " is pleased; " + bn + " and its neighbours are not.", true, ""));
+                    out.add(new Option("b", "For " + bn, "The arrears are written off; " + bn + " stays. " + an + " sours, and landlords take note.", true, ""));
+                    out.add(new Option("split", "Split it", "Half of what is owed paid now, the rest forgiven; the household stays.", true, ""));
+                    break;
+                }
                 out.add(new Option("a", "For " + an, an + " is pleased; " + bn + " is not." + (about.equals("debt") ? " " + bn + " pays it back from its purse."
                     : about.equals("fence") ? " " + bn + " mends the fence (two planks from its share of the stores)." : ""), true, ""));
                 out.add(new Option("b", "For " + bn, bn + " is pleased; " + an + " is not." + (about.equals("debt") ? " The debt is written off." : ""), true, ""));
@@ -608,6 +614,7 @@ public final class Docket {
                         said = "You split it between " + an + " and " + bn + ". They may yet speak again.";
                     }
                 }
+                if (about.equals("arrears")) Landlords.ruled(level, v, c, opt);     // [wpc-let] the house: put out, written off, or split
             }
             case PLAN -> {
                 String next = c.getString("key");

@@ -60,7 +60,9 @@ public final class PlayerFinance {
         DIVIDENDS(Kind.INCOME, "Dividends & drawings"), INTEREST(Kind.INCOME, "Interest earned"), COUPONS(Kind.INCOME, "Bond coupons"),
         REWARDS(Kind.INCOME, "Rewards & bounties"), PRIZES(Kind.INCOME, "Prizes & winnings"), REFUNDS(Kind.INCOME, "Refunds"),
         OTHER_IN(Kind.INCOME, "Other income"),
+        CLAIMS(Kind.INCOME, "Insurance claims paid"),   // [wpc-risk]
         RENT_OUT(Kind.SPENDING, "Rent paid"), TAXES(Kind.SPENDING, "Taxes"), FEES(Kind.SPENDING, "Fees & services"),
+        PREMIUMS(Kind.SPENDING, "Insurance premiums"),   // [wpc-risk]
         HANDS(Kind.SPENDING, "Wages to your hands"), PURCHASES(Kind.SPENDING, "Goods bought"), FOOD(Kind.SPENDING, "Food, drink & leisure"),
         LOAN_PAY(Kind.SPENDING, "Loan repayments & interest"), FINES(Kind.SPENDING, "Fines & bail"), GIFTS(Kind.SPENDING, "Gifts & donations"),
         LOSSES(Kind.SPENDING, "Losses & forfeits"), OTHER_OUT(Kind.SPENDING, "Other spending"),
