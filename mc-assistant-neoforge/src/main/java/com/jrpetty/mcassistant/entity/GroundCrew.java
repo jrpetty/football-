@@ -8,6 +8,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -123,6 +124,11 @@ public final class GroundCrew {
     }
 
     private static final Map<String, Job> JOBS = new ConcurrentHashMap<>();
+
+    /** [trees3] Tests: a tree felled whole by the crew, as it fells one in its way. */
+    public static boolean fellForTests(ServerLevel level, @Nullable Villages.Village v, BlockPos foot) {
+        return fell(level, v, foot, false);
+    }
 
     public static void resetForTests() {
         JOBS.clear();
@@ -687,15 +693,11 @@ public final class GroundCrew {
             }
         }
         Block logBlock = level.getBlockState(foot).getBlock();
-        // [organic] What the leaves let fall as they come down, as they would rotting: a sapling now and then (one in
-        // twenty), a stick or two, and off an oak an apple. The sapling set again is one of these, never out of nothing.
-        int saplings = 0, sticks = 0, apples = 0;
-        boolean oak = logBlock == Blocks.OAK_LOG || logBlock == Blocks.DARK_OAK_LOG;
-        for (BlockPos l : leaves) {
-            if (level.random.nextInt(20) == 0) saplings++;
-            if (level.random.nextInt(50) == 0) sticks += 1 + level.random.nextInt(2);
-            if (oak && level.random.nextInt(200) == 0) apples++;
-        }
+        // [organic] What the leaves let fall as they come down, as they would rotting: [trees3] each leaf's own loot (the
+        // game's table: a sapling of its kind now and then, a stick or two, off an oak an apple). The sapling set again is
+        // one of these, never out of nothing.
+        List<ItemStack> fall = new ArrayList<>();
+        for (BlockPos l : leaves) fall.addAll(Block.getDrops(level.getBlockState(l), level, l, null));
         for (BlockPos l : leaves) level.setBlock(l, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         int i = 0;
         for (BlockPos l : logs) {
@@ -717,8 +719,12 @@ public final class GroundCrew {
             }
         }
         felled++;
-        Block sapling = saplingFor(logBlock);
-        if (sapling != null && saplings > 0) {
+        Block kind = saplingFor(logBlock);
+        ItemStack seedling = ItemStack.EMPTY;                                  // the sapling to set again: its own kind first
+        for (ItemStack d : fall) if (!d.isEmpty() && d.is(ItemTags.SAPLINGS) && (seedling.isEmpty() || kind != null && d.is(kind.asItem()))) seedling = d;
+        Block sapling = seedling.isEmpty() ? null : Block.byItem(seedling.getItem());
+        if (v != null) TownTrees.credit(v.id(), TownTrees.saplings(fall));
+        if (sapling != null && sapling != Blocks.AIR) {
             // Set again a few blocks off, where it has grass under it, room over it and nothing near it.
             outer:
             for (int r = 5; r <= 9; r++) {
@@ -740,16 +746,14 @@ public final class GroundCrew {
                         if (!clear) continue;
                         level.setBlock(at, sapling.defaultBlockState(), Block.UPDATE_ALL);
                         replanted++;
-                        saplings--;                                            // [organic] one the leaves let fall
+                        seedling.shrink(1);                                    // [organic] one the leaves let fall
                         break outer;
                     }
                 }
             }
         }
         if (v != null) {                                                      // [organic] the rest of the fall, to the stores
-            if (sapling != null && saplings > 0) TownWork.give(level, v, Mint.make(Mint.Reason.DROP, new ItemStack(sapling.asItem(), saplings)));
-            if (sticks > 0) TownWork.give(level, v, Mint.make(Mint.Reason.DROP, new ItemStack(net.minecraft.world.item.Items.STICK, sticks)));
-            if (apples > 0) TownWork.give(level, v, Mint.make(Mint.Reason.DROP, new ItemStack(net.minecraft.world.item.Items.APPLE, apples)));
+            for (ItemStack d : fall) if (!d.isEmpty()) TownWork.give(level, v, Mint.make(Mint.Reason.DROP, d));
         }
         return true;
     }

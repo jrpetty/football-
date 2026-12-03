@@ -184,11 +184,14 @@ public class TownLookGameTests {
             Villages.Village v = Villages.get(id);
             emptyStores(level, id);
             Container box = stores(level, heart, 6, -6, new ItemStack(Items.OAK_SAPLING, 64));
-            // The verges bare to begin with: the town may have planted one already from its founding stores
-            // in its first moments (the test counts what it plants itself, out of this chest).
+            // [trees3] The verges bare to begin with: the founders' saplings plant none (none gathered yet).
             for (BlockPos p : Avenues.spotsForTests(level, v)) {
-                if (level.getBlockState(p).getBlock() instanceof SaplingBlock) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+                helper.assertFalse(level.getBlockState(p).getBlock() instanceof SaplingBlock, "no tree on the verges out of the founders' stock: " + p.toShortString());
             }
+            Avenues.roundsForTests(level, v, 10);
+            helper.assertTrue(Avenues.spotsForTests(level, v).stream().noneMatch(p -> level.getBlockState(p).getBlock() instanceof SaplingBlock),
+                "nothing planted with no sapling gathered, though the stores hold 64");
+            com.jrpetty.mcassistant.entity.TownTrees.creditForTests(id, 64);    // the saplings as gathered off its own leaves
             List<BlockPos> spots = Avenues.spotsForTests(level, v);
             helper.assertTrue(spots.size() >= 8, "the verges have their spots: " + spots.size() + " (reach " + Villages.townReach(id) + ")");
             // A door by the first spot, a lamp post against the second: neither gets a tree.

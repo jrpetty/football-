@@ -110,7 +110,7 @@ public final class FolkSkills {
             "an eye for a seam", StationTask.MINE),
         GREEN_THUMB("green_thumb", "Green Thumb", Family.TRADE, "+5% pace in the fields", 5, null,
             "the fields come easy to it", StationTask.FARM),
-        CAREFUL_HARVEST("careful_harvest", "Careful Harvest", Family.TRADE, "one harvest in three gives a seed back", 0, null,
+        CAREFUL_HARVEST("careful_harvest", "Careful Harvest", Family.TRADE, "one harvest in three, the seed that rolled away gleaned", 0, null,
             "it wastes nothing at harvest", StationTask.FARM),
         CLEAN_CUT("clean_cut", "Clean Cut", Family.TRADE, "+5% pace felling trees", 5, null,
             "a clean swing of the axe", StationTask.WOOD),
@@ -194,7 +194,7 @@ public final class FolkSkills {
         // ---------------------------------------------------------------- [perks] the masters' (level thirty)
         MASTER_MINER("master_miner", "Master Miner", Family.MASTER, "+12% pace; one ore in five gives one more", 12, null,
             "a lifetime at the rock face", StationTask.MINE, StationTask.CAVE),
-        MASTER_GROWER("master_grower", "Master Grower", Family.MASTER, "+12% pace; a seed back from every harvest", 12, null,
+        MASTER_GROWER("master_grower", "Master Grower", Family.MASTER, "+12% pace; every harvest gleaned of its stray seed", 12, null,
             "the fields know its hand", StationTask.FARM),
         MASTER_FORESTER("master_forester", "Master Forester", Family.MASTER, "+12% pace felling trees", 12, null,
             "it reads a tree like a book", StationTask.WOOD),
@@ -868,13 +868,20 @@ public final class FolkSkills {
         Block.popResource(level, pos, drops.get(0).copyWithCount(more));
     }
 
-    /** Careful Harvest: one harvest in three gives a farmer at its trade a seed back, into its pack. [perks] A Master Grower every harvest. */
+    /** Careful Harvest: one harvest in three a farmer at its trade gleans a seed of it that rolled away out of the sweep, into
+     *  its pack. [perks] A Master Grower every harvest. [trees3] Only a seed lying there: a harvest's own drop, never one more. */
     public static void seedBack(VillageFolkEntity f, @Nullable Item seed) {
         if (seed == null) return;
         boolean master = active(f, Knack.MASTER_GROWER);
         if (!master && (!active(f, Knack.CAREFUL_HARVEST) || f.getRandom().nextInt(3) != 0)) return;
-        ItemStack left = f.insertItem(new ItemStack(seed));
-        if (!left.isEmpty() && f.level() instanceof ServerLevel level) Block.popResource(level, f.blockPosition(), left);
+        for (net.minecraft.world.entity.item.ItemEntity e : f.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                f.getBoundingBox().inflate(4.0), x -> x.isAlive() && x.getItem().is(seed))) {
+            ItemStack one = e.getItem().split(1);
+            if (e.getItem().isEmpty()) e.discard();
+            ItemStack left = f.insertItem(one);
+            if (!left.isEmpty() && f.level() instanceof ServerLevel level) Block.popResource(level, f.blockPosition(), left);
+            return;
+        }
     }
 
     /** Fire Tender: of a load of fuel put in a furnace (two or more), one piece in two loads comes back to it. */

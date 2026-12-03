@@ -24,7 +24,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * Tree-lined avenues [batchE]. The four avenues run out from the square's gates five blocks wide, and from
  * the Iron Age a lamp post stands on their edge every six blocks (TownWork). Midway between each pair of
  * posts, on the verge just off the avenue, the town plants a tree: a sapling out of the stores (the
- * woodcutters keep them coming: Woods), by a hand at the town's works, the woodcutter for choice. Never on
+ * woodcutters keep them coming: Woods), by a hand at the town's works, the woodcutter for choice, and only one its own
+ * leaves let fall [trees3] (TownTrees.spare: never the founders' stock, so never a tree on the first morning; none to
+ * spare and the spot waits, the want on the board). The species is whatever the stores hold. Never on
  * the avenue itself, nor where a street crosses it, nor within a block of a lamp post or a street sign, nor
  * within two of anybody's door, nor hard against a wall, nor out on the farmland, and only as far out as the
  * town has come.
@@ -52,6 +54,15 @@ public final class Avenues {
 
     static void resetForTests() {
         CURSOR.clear();
+    }
+
+    /** [trees3] Is this offset from the heart a tree's spot on an avenue's verge (or a block either side of it)? */
+    static boolean verge(int dx, int dz) {
+        int ax = Math.abs(dx), az = Math.abs(dz);
+        int along = Math.abs(ax - VERGE) <= 1 ? az : Math.abs(az - VERGE) <= 1 ? ax : -1;
+        if (along < TownPlan.RING + TownPlan.STREET) return false;
+        int m = Math.floorMod(along, EVERY);
+        return Math.abs(m - MIDWAY) <= 1;
     }
 
     /** Is this distance out on, or a block either side of, a street that crosses the avenue? */
@@ -118,7 +129,8 @@ public final class Avenues {
         List<int[]> spots = spots(Villages.townReach(id));
         if (spots.isEmpty()) return false;
         int cursor = CURSOR.getOrDefault(id, 0);
-        boolean saplings = Market.stock(level, id, TownLook::plantable) > SAPLINGS_KEPT;
+        boolean saplings = Market.stock(level, id, TownLook::plantable) > SAPLINGS_KEPT && TownTrees.mayShow(id);   // [trees3] gathered, not founders'
+        boolean wanted = false;
         for (int looked = 0; looked < 24; looked++) {
             int[] c = spots.get(Math.floorMod(cursor, spots.size()));
             cursor++;
@@ -131,7 +143,12 @@ public final class Avenues {
                 }
                 continue;
             }
-            if (!saplings || !fit(level, v, c, p)) continue;
+            if (!fit(level, v, c, p)) continue;
+            if (!saplings) {
+                if (!wanted) TownTrees.want(id);                             // [trees3] the spot waits; the want on the board
+                wanted = true;
+                continue;
+            }
             if (!TownJobs.atWork(level, v, "avenues", p, "planting a tree along the avenue", AssistantEntity.StationTask.WOOD)) {
                 CURSOR.put(id, cursor - 1);                                  // the hand is on its way: this spot next
                 return false;
@@ -168,6 +185,7 @@ public final class Avenues {
         }
         if (!level.getBlockState(p).isAir()) level.destroyBlock(p, false);
         level.setBlock(p, grows.defaultBlockState(), 3);
+        TownTrees.set(v.id(), p, true);                                                  // [trees3] booked, and spent off the gathered
         level.playSound(null, p, SoundEvents.GRASS_PLACE, SoundSource.BLOCKS, 0.8F, 1.0F);
         return true;
     }
@@ -184,7 +202,9 @@ public final class Avenues {
         for (BlockPos q : low) {
             BlockState st = level.getBlockState(q);
             if (!(st.getBlock() instanceof LeavesBlock)) continue;
-            for (ItemStack drop : Block.getDrops(st, level, q, null)) Crafts.store(level, v, drop);
+            List<ItemStack> drops = Block.getDrops(st, level, q, null);
+            TownTrees.credit(v.id(), TownTrees.saplings(drops));                        // [trees3] a leaf's sapling, gathered
+            for (ItemStack drop : drops) Crafts.store(level, v, drop);
             level.removeBlock(q, false);
             n++;
         }
@@ -225,7 +245,8 @@ public final class Avenues {
 
     static String line(ServerLevel level, Villages.Village v) {
         int spots = spots(Villages.townReach(v.id())).size(), trees = trees(level, v.id());
-        return trees + " of " + spots + " spots on the verges planted; " + Market.stock(level, v.id(), TownLook::plantable) + " saplings in the stores";
+        return trees + " of " + spots + " spots on the verges planted; " + Market.stock(level, v.id(), TownLook::plantable) + " saplings in the stores, "
+            + TownTrees.spare(v.id()) + " of them gathered off the town's own leaves to plant";
     }
 
     // ------------------------------------------------------------------ tests

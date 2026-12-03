@@ -124,10 +124,12 @@ public final class TownDigs {
 
     /**
      * May this hand cut this block (a gather of stone, earth, sand, gravel or ore)? A village's folk never in the
-     * town's ground, except in the town's mine; timber and cane anywhere, and the player's own helpers as ever.
+     * town's ground, except in the town's mine; cane anywhere, timber anywhere but off the town's own trees (TownTrees), and
+     * the player's own helpers as ever.
      */
     public static boolean mayCut(AssistantEntity a, GatherGoal.Kind kind, BlockPos p) {
-        if (kind == GatherGoal.Kind.LOGS || kind == GatherGoal.Kind.SUGAR_CANE) return true;
+        if (kind == GatherGoal.Kind.LOGS) return !TownTrees.ours(a.level(), p);   // [trees3] wild timber only: never a tree the town planted or keeps
+        if (kind == GatherGoal.Kind.SUGAR_CANE) return true;
         if (!(a instanceof VillageFolkEntity f) || !(a.level() instanceof ServerLevel level)) return true;
         UUID village = f.ownerId();
         BlockPos heart = f.villageCentre();

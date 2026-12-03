@@ -435,6 +435,7 @@ public class DistrictGameTests {
             // paths a visit at a time (the builder's water, if it had none, from the pond).
             stores(level, heart.offset(-3, 0, 3), new ItemStack(Items.OAK_SAPLING, 6), new ItemStack(Items.BIRCH_SAPLING, 2),
                 new ItemStack(Items.BUCKET, 2), new ItemStack(Items.DANDELION, 8), new ItemStack(Items.DIRT, 64));
+            com.jrpetty.mcassistant.entity.TownTrees.creditForTests(village, 8);   // [trees3] gathered off its own leaves
             Villages.forgetStores(village);
             Villages.forgetStock();
             List<String> done = new ArrayList<>();

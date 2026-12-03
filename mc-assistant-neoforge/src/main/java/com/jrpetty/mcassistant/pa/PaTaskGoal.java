@@ -333,8 +333,7 @@ public class PaTaskGoal extends Goal {
                 BlockState s = level.getBlockState(g);
                 for (ItemStack d : net.minecraft.world.level.block.Block.getDrops(s, level, g, null)) a.insertItem(d);
                 level.destroyBlock(g, false, a);                             // [pa35] a crop picked: a hand action (PaPace)
-                // grass gives a seed now and then, as it does a player
-                if (a.getRandom().nextInt(3) == 0) a.insertItem(new ItemStack(Items.WHEAT_SEEDS));
+                // [trees3] grass gives a seed now and then, as it does a player: the loot table's own drop above, never one more
                 a.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
                 idx++;
                 cool = PaPace.hand(a);

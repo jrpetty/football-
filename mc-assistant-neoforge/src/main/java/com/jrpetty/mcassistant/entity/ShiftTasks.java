@@ -978,14 +978,12 @@ public final class ShiftTasks {
             ItemStack st = ie.getItem().copy();
             if (!handed && st.is(seed)) {
                 handed = true;
-                if (!p.getInventory().add(st.split(1))) p.drop(new ItemStack(seed), false);
+                ItemStack one = st.split(1);
+                if (!p.getInventory().add(one)) p.drop(one, false);
             }
             if (!st.isEmpty()) Market.intoStores(level, s.village, st);
         }
-        if (!handed) {
-            ItemStack one = new ItemStack(seed);
-            if (!p.getInventory().add(one)) p.drop(one, false);
-        }
+        // [trees3] A harvest that dropped no seed of itself gives the hand none: the next plant waits on the stores'.
         e.getDrops().clear();
     }
 

@@ -527,6 +527,9 @@ public class GatherGoal extends Goal {
                     || n.getY() < root.getY() - 3 || n.getY() > root.getY() + 32) continue;
                 if (!seen.add(n)) continue;
                 if (!Kind.LOGS.matches(level.getBlockState(n))) continue;
+                // [trees3] Never on into the next trunk over if it is one the town planted (an avenue's, a park's).
+                if (level.getBlockState(n.below()).is(net.minecraft.tags.BlockTags.DIRT)
+                    && com.jrpetty.mcassistant.entity.TownTrees.ours(level, n)) continue;
                 tree.add(n);
                 todo.add(n);
             }

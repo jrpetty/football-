@@ -30,7 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * a spruce's skirts or a dark oak's thicket) and a flower from the stores at each corner of the bed. One thing a visit, one
  * corner after another, never where anything already stands (the courtyard before the board, a stall, a bench, the
  * founders' camp, a building), and only what the stores can spare: the saplings the households' gardens and the avenues
- * keep come first. Once a tree is grown, its leaves lower than three blocks over the square are trimmed (what they drop
+ * keep come first, and only a sapling the town's own leaves let fall [trees3] (TownTrees). Once a tree is grown, its leaves lower than three blocks over the square are trimmed (what they drop
  * into the stores), as the avenues' are. The streets' paving leaves the beds alone (TownWork).
  */
 public final class CityGreen {
@@ -115,6 +115,10 @@ public final class CityGreen {
             if (!TownLook.open(here)) return 0;
             if (Market.stock(level, v.id(), TownLook::plantable) <= Avenues.SAPLINGS_KEPT
                     || Market.stock(level, v.id(), CityGreen::fitTree) < 1) return 0;
+            if (!TownTrees.mayShow(v.id())) {                                // [trees3] only a sapling the town's leaves let fall
+                TownTrees.want(v.id());
+                return 0;
+            }
             if (!TownBlocks.mayPlace(level, v, seat, TownBlocks.Why.CIVIC)) return 0;
             if (!TownJobs.atWork(level, v, "greens", seat, "planting a tree on the square", AssistantEntity.StationTask.WOOD)) return -1;
             ItemStack one = Crafts.takeOne(level, v, CityGreen::fitTree);
@@ -126,6 +130,7 @@ public final class CityGreen {
             }
             if (!here.isAir()) level.destroyBlock(seat, false);
             level.setBlock(seat, grows.defaultBlockState(), 3);
+            TownTrees.set(v.id(), seat, true);                               // [trees3] booked, and spent off the gathered
             TownBlocks.traced(v, seat, TownBlocks.Why.CIVIC);
             level.playSound(null, seat, SoundEvents.GRASS_PLACE, SoundSource.BLOCKS, 0.8F, 1.0F);
             return 1;
@@ -166,7 +171,9 @@ public final class CityGreen {
         if (!TownJobs.atWork(level, v, "greens", low.get(0), "trimming the trees on the square", AssistantEntity.StationTask.WOOD)) return -1;
         for (BlockPos q : low) {
             BlockState st = level.getBlockState(q);
-            for (ItemStack drop : Block.getDrops(st, level, q, null)) Crafts.store(level, v, drop);
+            java.util.List<ItemStack> drops = Block.getDrops(st, level, q, null);
+            TownTrees.credit(v.id(), TownTrees.saplings(drops));                        // [trees3] a leaf's sapling, gathered
+            for (ItemStack drop : drops) Crafts.store(level, v, drop);
             level.removeBlock(q, false);
         }
         level.playSound(null, low.get(0), SoundEvents.SHEEP_SHEAR, SoundSource.BLOCKS, 0.6F, 1.0F);

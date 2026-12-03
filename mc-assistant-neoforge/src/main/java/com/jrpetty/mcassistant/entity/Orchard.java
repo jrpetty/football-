@@ -128,6 +128,7 @@ public final class Orchard {
         if (!Crafts.take(level, v, s -> s.is(Items.OAK_SAPLING), 1)) return false;
         if (!level.getBlockState(p).isAir()) level.destroyBlock(p, false);
         level.setBlock(p, Blocks.OAK_SAPLING.defaultBlockState(), 3);
+        TownTrees.set(v.id(), p, false);                             // [trees3] the orchard's: its pickers', not the woodcutters'
         level.playSound(null, p, SoundEvents.GRASS_PLACE, SoundSource.BLOCKS, 0.8F, 1.0F);
         return true;
     }
@@ -159,7 +160,9 @@ public final class Orchard {
         for (BlockPos q : BlockPos.betweenClosed(foot.offset(-CROWN, 0, -CROWN), foot.offset(CROWN, CROWN_HIGH, CROWN))) {
             BlockState st = level.getBlockState(q);
             if (!(st.getBlock() instanceof LeavesBlock) || st.getValue(LeavesBlock.PERSISTENT)) continue;
-            fell.addAll(Block.getDrops(st, level, q, null));
+            List<ItemStack> drops = Block.getDrops(st, level, q, null);
+            TownTrees.credit(v.id(), TownTrees.saplings(drops));        // [trees3] a leaf's sapling, gathered
+            fell.addAll(drops);
             level.removeBlock(q, false);
             leaves++;
         }
