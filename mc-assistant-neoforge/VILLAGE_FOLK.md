@@ -16253,6 +16253,16 @@ works' round, instead of only when a load will not go in (then the load went on 
   `sickMul`, `fireMul`, `pullMul`) and `.paper` (its cost against the snapshot), and call `PolicyBook.register` from the
   system's class load. The Lab, the forecasts, the vote and the AI pick it up with no other change; `Group.SERVICES` is
   kept for the departments.
+- **Plugged in (glue5).** The six departments ("svc.watch" and so on, in the hundred of each one's need), sick pay and the
+  two closures (Appropriations), and the militia levy and the war chest (WarChest) are levers of the book. One
+  appropriation: the Services page, the council's sitting and the book all set the same one, and the old three budget
+  steps are gone. The forecast reads the departments' levels as the town's systems do (ServicesMath: the fifth-a-day
+  drift, the crime, the length and the spread of an illness, the contentment, the watch's hold, the relief's rate) and its
+  households' nerve as Confidence does (ConfidenceMath). The treasury's accounts and the treasurer's weeks keep one book:
+  the town's hands' wages without the services' posts, the services as the Services page shows them spent, the rest of
+  the departments' spending book without the relief, the war's draws, the militia levy coming in. A commission's fee lines
+  stand at the book's sales tax and licence and are paid on the same accounts; a maker's hour is at its rank's pay; the
+  minimum wage is a floor under the final wage, after the rank, the leader's rate and the trade's pay.
 - **The model (TownModel, TownSnapshot).** A copy of the town (every folk's wage, employer, purse, values and spirits;
   every firm's takings, costs and till; the treasury, debts, prices, larder, beds and the town's habits from its books),
   stepped day by day with the live game's own sums (PolicyMath: the schedule, the burden and the unrest, holding back,
