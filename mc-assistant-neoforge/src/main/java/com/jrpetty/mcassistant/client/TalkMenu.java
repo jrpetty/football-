@@ -385,6 +385,7 @@ public final class TalkMenu {
                 STORES,
                 prompt("bulk", Items.CHEST_MINECART, TalkTopic.BULK, "I'd like to order 64 "),
                 prompt("make", Items.ANVIL, TalkTopic.ORDER, "Make me an iron sword"),
+                say("made_to_order", Items.ANVIL, "I'd like something made to order"),   // [commissions] any maker, any thing: [glue5] beside its quick cousin
                 REPAIR,
                 HAGGLE,
                 ROCKETS,
@@ -406,8 +407,7 @@ public final class TalkMenu {
                 say("my_shop", Items.BARREL, "How's my shop doing?"),
                 say("trade_desk", Items.CHEST_MINECART, "Show me the trade desk"),   // [citizen2] contracts, orders, routes, prices
                 say("fence_cheap", Items.EMERALD, "Anything going cheap?", flag("fence")),          // [wpd] the fence, to a player it trusts
-                say("fence_take", Items.GOLD_NUGGET, "I'll take it", flag("fence")),
-                say("made_to_order", Items.ANVIL, "I'd like something made to order")),   // [commissions] any maker, any thing
+                say("fence_take", Items.GOLD_NUGGET, "I'll take it", flag("fence"))),
             group("services", Items.SCAFFOLDING,
                 ask("housing", Items.BRICKS, TalkTopic.HOUSING),
                 ask("commission", Items.OAK_PLANKS, TalkTopic.COMMISSION),
@@ -431,48 +431,49 @@ public final class TalkMenu {
             group("people_group", Items.PLAYER_HEAD,                          // who lives here, and what they make of you
                 ask("census", Items.ARMOR_STAND, TalkTopic.CENSUS),
                 ask("repute", Items.PLAYER_HEAD, TalkTopic.REPUTE)),
-            group("council_group", Items.LECTERN,
+            group("council_group", Items.LECTERN,                             // [glue5] in its own rooms: it ran off the screen
                 say("governed", Items.BELL, "How is this town governed?"),          // [featcivic] the Town Hall screen
-                say("ballot", Items.WRITABLE_BOOK, "I'd like to vote in the election"),  // [featcivic] the ballot screen
+                say("town_hall", Items.WRITABLE_BOOK, "Where's the Town Hall?"),    // [wpa] the Town Hall: its page
                 ask("council", Items.BOOKSHELF, TalkTopic.COUNCIL),
                 prompt("build", Items.BRICK, TalkTopic.BUILD, "You should build a "),
                 ask("citizen", Items.BLUE_BANNER, TalkTopic.CITIZEN, c -> !c.has("citizen")),
                 INTERVIEWS,
-                say("nominate", Items.NAME_TAG, "Would you back me to lead the town?"),     // [mayortrust] a name on the nomination paper
-                say("stand", Items.TARGET, "I'd like to stand for election"),
-                say("vote", Items.PAPER, "Will you vote for me?"),
-                say("leader_wish", Items.GOLDEN_HELMET, "What do you want from a leader?"),   // [mayormind] the town's mind
-                // [mayor] Influence, the council, the campaign, an endorsement, a debate, the Mayor's desk, the oath.
-                say("influence", Items.GOLDEN_HELMET, "What's my influence here?"),
-                say("council_stand", Items.LECTERN, "I'd like to stand for the council"),
-                say("campaign", Items.FILLED_MAP, "Show me my campaign"),
-                say("endorse", Items.POPPY, "Will you endorse me?"),
-                say("debate", Items.BELL, "Let's hold a debate at the board"),
-                say("chamber", Items.BOOKSHELF, "Take me to the council chamber"),
-                say("mayor_desk", Items.WRITABLE_BOOK, "Open the mayor's desk"),
-                say("mayor_docket", Items.PAPER, "What's on my docket today?"),                 // [mayorduty] the order of the day
-                say("mayor_hear", Items.LECTERN, "What's troubling you?"),                     // [mayorduty] surgery, a striker, a feud, an aide
-                say("oath", Items.GOLD_INGOT, "Swear me in"),
+                say("your_say", Items.WRITABLE_BOOK, "I'd like to have my say"),   // [citizen2] taxes urged, inventions, the wonder, borders
                 LEADER,
                 PLANNER_NEXT,                                                // [roles-e] the town planner's plans
-                // [civic-land] The taxes (any folk), and a knight's own: its service, its vote, its retinue.
-                say("taxes", Items.GOLD_NUGGET, "What are the taxes here?"),
-                say("treasury", Items.GOLD_INGOT, "Show me the treasury"),                     // [policylab] the Policy Lab
-                say("treasurer_advice", Items.WRITABLE_BOOK, "What does the treasurer advise?"),   // [policylab]
-                say("property", Items.OAK_DOOR, "I'd like to see the property office"),   // [orders17] building orders, the register, the market
-                TAX_PAY,
-                say("tax_lower", Items.FEATHER, "The taxes should be lower"),
-                say("your_say", Items.WRITABLE_BOOK, "I'd like to have my say"),   // [citizen2] taxes urged, inventions, the wonder, borders
-                say("knight_service", Items.IRON_SWORD, "What's my standing in the town's service?"),
-                prompt("knight_vote", Items.WRITABLE_BOOK, TalkTopic.SAY, "My vote on the taxes: lower", flag("knight")),
-                say("retinue_call", Items.SHIELD, "Retinue, to me!", flag("knight")),
-                say("retinue_stand", Items.OAK_DOOR, "Retinue, stand down", flag("knight")),
-                // [wpa] The Town Hall: its page, your papers, a vote on what's put to the town, jury duty.
-                say("town_hall", Items.WRITABLE_BOOK, "Where's the Town Hall?"),
                 say("my_papers", Items.PAPER, "May I see my papers?", flag("registered")),
-                say("ref_aye", Items.LIME_DYE, "I vote aye", flag("referendum")),
-                say("ref_nay", Items.RED_DYE, "I vote nay", flag("referendum")),
-                say("jury_duty", Items.WRITTEN_BOOK, "I'm here for jury duty", flag("juror"))),
+                say("jury_duty", Items.WRITTEN_BOOK, "I'm here for jury duty", flag("juror")),
+                group("treasury_group", Items.GOLD_INGOT,                     // [civic-land] the taxes; [policylab] the Lab
+                    say("taxes", Items.GOLD_NUGGET, "What are the taxes here?"),
+                    say("treasury", Items.GOLD_INGOT, "Show me the treasury"),
+                    say("treasurer_advice", Items.WRITABLE_BOOK, "What does the treasurer advise?"),
+                    TAX_PAY,
+                    say("tax_lower", Items.FEATHER, "The taxes should be lower"),
+                    say("property", Items.OAK_DOOR, "I'd like to see the property office")),   // [orders17] building orders, the register
+                group("elections_group", Items.PAPER,                         // [featcivic][mayortrust][mayor] the ballot and the campaign
+                    say("ballot", Items.WRITABLE_BOOK, "I'd like to vote in the election"),
+                    say("ref_aye", Items.LIME_DYE, "I vote aye", flag("referendum")),
+                    say("ref_nay", Items.RED_DYE, "I vote nay", flag("referendum")),
+                    say("nominate", Items.NAME_TAG, "Would you back me to lead the town?"),
+                    say("stand", Items.TARGET, "I'd like to stand for election"),
+                    say("vote", Items.PAPER, "Will you vote for me?"),
+                    say("leader_wish", Items.GOLDEN_HELMET, "What do you want from a leader?"),   // [mayormind] the town's mind
+                    say("influence", Items.GOLDEN_HELMET, "What's my influence here?"),
+                    say("council_stand", Items.LECTERN, "I'd like to stand for the council"),
+                    say("campaign", Items.FILLED_MAP, "Show me my campaign"),
+                    say("endorse", Items.POPPY, "Will you endorse me?"),
+                    say("debate", Items.BELL, "Let's hold a debate at the board")),
+                group("office_group", Items.WRITABLE_BOOK,                    // [mayor][mayorduty] the leader's own: the desk, the docket, the oath
+                    say("chamber", Items.BOOKSHELF, "Take me to the council chamber"),
+                    say("mayor_desk", Items.WRITABLE_BOOK, "Open the mayor's desk"),
+                    say("mayor_docket", Items.PAPER, "What's on my docket today?"),
+                    say("mayor_hear", Items.LECTERN, "What's troubling you?"),
+                    say("oath", Items.GOLD_INGOT, "Swear me in")),
+                group("knight_group", Items.IRON_SWORD,                       // [civic-land] a knight's own: its service, its vote, its retinue
+                    say("knight_service", Items.IRON_SWORD, "What's my standing in the town's service?"),
+                    prompt("knight_vote", Items.WRITABLE_BOOK, TalkTopic.SAY, "My vote on the taxes: lower", flag("knight")),
+                    say("retinue_call", Items.SHIELD, "Retinue, to me!", flag("knight")),
+                    say("retinue_stand", Items.OAK_DOOR, "Retinue, stand down", flag("knight")))),
             group("law", Items.IRON_BARS,
                 // [detective] A case: light questions (the guilty give themselves away), pressing, accusing, a police search.
                 say("case_board", Items.PAPER, "Show me the crime board"),

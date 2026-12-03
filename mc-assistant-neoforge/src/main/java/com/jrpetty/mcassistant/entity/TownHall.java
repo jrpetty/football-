@@ -344,6 +344,7 @@ public final class TownHall implements PlayerLife.Page {
         page.row(new ItemStack(Items.GOLD_NUGGET), owed > 0 ? "You owe " + PlayerLife.coins(owed) + " in taxes" : "No taxes owed",
             owed > 0 ? "Three weeks unpaid and the town thinks less of you. You carry " + PlayerLife.coins(Market.coinsHeld(p)) + "." : "Next tax day: day " + next + ".", "")
             .button("Pay now", "tax", null, owed > 0 && Market.coinsHeld(p) > 0, owed <= 0 ? "Nothing owed" : "You carry no coin");
+        page.buttons().button("The treasury: accounts and the Lab", "treasury", null);         // [glue5] the hall keeps the treasury's books
         page.heading(FolkCredit.bank(id) ? "Savings: the bank" : "The savings club");
         if (FolkCredit.bank(id)) {
             page.text("The town has a bank: your savings, loans and mortgage are kept at its desk.", 0);
@@ -598,6 +599,7 @@ public final class TownHall implements PlayerLife.Page {
                 return PropertyDesk.open(p, "orders", "hall");
             }
             case "property" -> { return PropertyDesk.open(p, "orders", "hall"); }
+            case "treasury" -> { TreasuryPage.open(p, v, "Accounts"); return "#open:"; }   // [glue5] the Policy Lab's screen
             case "wpc" -> { PlayerLife.open(p, args.getString("p"), null); return "#open:"; }   // [wpc] land, debts, the will, home
             // ---------------------------------------------------------------- office
             case "referendum" -> {

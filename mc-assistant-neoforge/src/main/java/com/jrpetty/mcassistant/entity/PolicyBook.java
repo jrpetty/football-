@@ -272,7 +272,7 @@ public final class PolicyBook {
             .paper((s, n, t) -> new Cost(0, (int) Math.round(s.foundedWeek * Math.min(t, 8) * (s.now.rates + profitWeek(s) / Math.max(1, firms(s)) * s.now.profits / 100.0) / 2.0) - (int) Math.round(s.foundedWeek * Math.min(n, 8) * (s.now.rates + profitWeek(s) / Math.max(1, firms(s)) * s.now.profits / 100.0) / 2.0), "the rates and profits tax the young firms would have paid"))
             .enact(PolicyBook::labSet));
         // ---------------------------------------------------------------- labour
-        register(lever("minwage", "Minimum wage", Group.LABOUR, 0, 10, 1, 0).does("No hand paid under it; the firms and the treasury find the difference")
+        register(lever("minwage", "Minimum wage", Group.LABOUR, 0, 20, 1, 0)   // [glue5] as far as the Town Hall's office sets it.does("No hand paid under it; the firms and the treasury find the difference")
             .words(v -> v == 0 ? "the living wage only" : coins(v) + " a day").current(LabourMarket::minimumWage).outcome("takehome")
             .model((k, v, n) -> k.minWage = v)
             .paper((s, n, t) -> new Cost(0, floorCost(s, t, true) - floorCost(s, n, true), "the town's own hands paid up to it; the firms find " + (floorCost(s, t, false) - floorCost(s, n, false)) + " a week more"))

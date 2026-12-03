@@ -564,7 +564,6 @@ public final class MayorDesk implements PlayerLife.Page {
         VillageFolkEntity s = PlayerLeader.steward(id);
         page.row(new ItemStack(Items.PLAYER_HEAD), "Steward: " + (s == null ? "none yet" : s.displayNameCap()), "Speaks for you at the gatherings, runs the day when you're away.", "");
         TownMindPage.deskSummary(level, p, v, page);                        // [mayormind] the town's mind, your style, wages by trade
-        page.buttons().button("Services: the departments, sick pay, closures", "go", LifePage.args("p", "services"));   // [services]
         page.heading("Your promises");
         List<Pledges.Promise> list = PlayerLeader.promises(id);
         if (list.isEmpty()) page.text("None made. The town judges you on your record all the same.", 4);
@@ -669,6 +668,9 @@ public final class MayorDesk implements PlayerLife.Page {
         page.heading("The treasury");
         page.row(new ItemStack(Items.GOLD_INGOT), coins + " coins in the treasury", "A day's wages at the standard rate: about " + bill + ". Tithe "
             + PlayerLeader.titheRate(id) + " in the hundred; wages " + PlayerLeader.wageRate(id) + ".", bill > 0 ? (coins / Math.max(1, bill)) + " days" : "");
+        // [glue5] the purse's two books, side by side: what the taxes buy, and the treasury's accounts and its Lab
+        page.buttons().button("Services: the departments, sick pay, closures", "go", LifePage.args("p", "services"))   // [services]
+            .button("The treasury: accounts and the Lab", "treasury", null);
         page.heading("Spending");
         page.row(new ItemStack(Items.CAKE), "A festival tonight", "Fifteen coins from the treasury. The town loves a feast; it keeps a festival promise.", "15c")
             .button("Call a festival", "festival", null, coins >= 15, "The treasury can't run to it");
@@ -725,6 +727,7 @@ public final class MayorDesk implements PlayerLife.Page {
         if (duty != null) return duty;
         switch (action) {
             case "oath" -> { return swearIn(level, v, p); }
+            case "treasury" -> { TreasuryPage.open(p, v, "Accounts"); return "#open:"; }   // [glue5] the Policy Lab's screen
             case "plan" -> {
                 String plan = f.getString("plan").isEmpty() ? args.getString("plan") : f.getString("plan");
                 return PlayerLeader.plan(level, p, plan.isEmpty() ? "steward" : plan);
