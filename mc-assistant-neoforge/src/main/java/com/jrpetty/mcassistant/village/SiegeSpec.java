@@ -1,6 +1,11 @@
 package com.jrpetty.mcassistant.village;
 
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.IntUnaryOperator;
 
 /**
  * [siege] The siege engines and their shot, as numbers: how each is aimed (its two controls and their limits), what speed
@@ -155,6 +160,27 @@ public final class SiegeSpec {
             };
         }
 
+        /**
+         * [siegecraft] What it is put together from at the bench, row by row as its recipe lays them out: a trebuchet its
+         * sling, arm and counterweight over two frames and the axle, on two wheels and the windlass; a mangonel its arm, skein,
+         * frame and windlass on two wheels; a ballista its bow on a frame between two wheels and the windlass; a cannon its
+         * barrel on a frame, two wheels and the axle; a ram its roof over its head and frame on two wheels.
+         */
+        public List<Line<Part>> bill() {
+            return switch (this) {
+                case TREBUCHET -> List.of(new Line<>(Part.SLING, 1), new Line<>(Part.THROWING_ARM, 1), new Line<>(Part.COUNTERWEIGHT, 1),
+                    new Line<>(Part.TIMBER_FRAME, 2), new Line<>(Part.AXLE, 1), new Line<>(Part.WAGON_WHEEL, 2), new Line<>(Part.WINDLASS, 1));
+                case MANGONEL -> List.of(new Line<>(Part.THROWING_ARM, 1), new Line<>(Part.TORSION_SKEIN, 1), new Line<>(Part.TIMBER_FRAME, 1),
+                    new Line<>(Part.WINDLASS, 1), new Line<>(Part.WAGON_WHEEL, 2));
+                case BALLISTA -> List.of(new Line<>(Part.BOW_LIMBS, 1), new Line<>(Part.TIMBER_FRAME, 1), new Line<>(Part.WAGON_WHEEL, 2),
+                    new Line<>(Part.WINDLASS, 1));
+                case CANNON -> List.of(new Line<>(Part.GUN_BARREL, 1), new Line<>(Part.TIMBER_FRAME, 1), new Line<>(Part.WAGON_WHEEL, 2),
+                    new Line<>(Part.AXLE, 1));
+                case RAM -> List.of(new Line<>(Part.HIDE_ROOF, 1), new Line<>(Part.RAM_HEAD, 1), new Line<>(Part.TIMBER_FRAME, 1),
+                    new Line<>(Part.WAGON_WHEEL, 2));
+            };
+        }
+
         /** Does it throw (all but the ram)? */
         public boolean throwsShot() {
             return this != RAM;
@@ -265,6 +291,171 @@ public final class SiegeSpec {
                 }
             }
         }
+    }
+
+    // ------------------------------------------------------------------ the parts (siegecraft)
+
+    /** A raw making of a part, as the bench takes it (any wood's logs and planks, any wool). */
+    public enum Stuff {
+        LOGS("logs", 16, 0), PLANKS("planks", 4, 0), STICKS("sticks", 2, 0), IRON("iron", 0, 9), NUGGETS("iron nuggets", 0, 1),
+        IRON_BLOCK("iron block", 0, 81), STRING("string", 0, 0), LEATHER("leather", 0, 0), WOOL("wool", 0, 0), COBBLESTONE("cobblestone", 0, 0);
+
+        public final String word;
+        /** What one is as timber (in quarter planks: a log sixteen, a plank four, a stick two) and as iron (in nuggets). */
+        public final int wood, iron;
+
+        Stuff(String word, int wood, int iron) {
+            this.word = word;
+            this.wood = wood;
+            this.iron = iron;
+        }
+    }
+
+    /** One line of a bill: so many of a thing. */
+    public record Line<T>(T what, int n) {}
+
+    /**
+     * [siegecraft] The parts an engine is put together from, each made at the bench of plain makings (its recipe under
+     * data/mc_assistant/recipe, the same counts a town's hands take out of the stores) and shared between the engines that
+     * want it, so a player who has made a ballista has the frame, the wheels and the windlass of a mangonel already learnt.
+     * {@code made} is how many one making gives; {@code who} the trade a town sets to it.
+     */
+    public enum Part {
+        TIMBER_FRAME("Timber Frame", 1, "the carpenter", "the engine's bed: two logs a side, planked across",
+            new Line<>(Stuff.LOGS, 4), new Line<>(Stuff.PLANKS, 3)),
+        WAGON_WHEEL("Wagon Wheel", 2, "the carpenter", "spoked planks on an iron hub; two to a making",
+            new Line<>(Stuff.PLANKS, 4), new Line<>(Stuff.STICKS, 4), new Line<>(Stuff.NUGGETS, 1)),
+        AXLE("Axle", 1, "the smith", "a log shod with an iron pin, for the heavy wheels",
+            new Line<>(Stuff.LOGS, 2), new Line<>(Stuff.IRON, 1)),
+        WINDLASS("Windlass", 1, "the carpenter", "a drum and its handspikes on an iron pawl: what winds an arm down or a string back",
+            new Line<>(Stuff.STICKS, 2), new Line<>(Stuff.STRING, 1), new Line<>(Stuff.PLANKS, 2), new Line<>(Stuff.IRON, 1)),
+        THROWING_ARM("Throwing Arm", 1, "the carpenter", "a long beam on an iron pivot, lashed",
+            new Line<>(Stuff.LOGS, 2), new Line<>(Stuff.STRING, 1), new Line<>(Stuff.IRON, 1)),
+        COUNTERWEIGHT("Counterweight", 1, "the mason", "a plank box hooped with iron and filled with stone",
+            new Line<>(Stuff.PLANKS, 4), new Line<>(Stuff.COBBLESTONE, 4), new Line<>(Stuff.IRON, 1)),
+        SLING("Sling", 1, "the tailor", "a leather pouch on two cords",
+            new Line<>(Stuff.STRING, 2), new Line<>(Stuff.LEATHER, 1)),
+        TORSION_SKEIN("Torsion Skein", 1, "the tailor", "a twisted bundle of cord and wool that stores the throw",
+            new Line<>(Stuff.STRING, 4), new Line<>(Stuff.WOOL, 2)),
+        BOW_LIMBS("Bow Limbs", 1, "the fletcher", "two sprung arms on an iron boss, strung",
+            new Line<>(Stuff.PLANKS, 2), new Line<>(Stuff.IRON, 1), new Line<>(Stuff.STRING, 2)),
+        GUN_BARREL("Gun Barrel", 1, "the smith", "six bars rolled round a block of iron for the breech",
+            new Line<>(Stuff.IRON, 6), new Line<>(Stuff.IRON_BLOCK, 1)),
+        RAM_HEAD("Ram Head", 1, "the smith", "an iron cap on a log's end",
+            new Line<>(Stuff.IRON, 3), new Line<>(Stuff.LOGS, 2)),
+        HIDE_ROOF("Hide Roof", 1, "the tailor", "hides on a plank ridge, against what is thrown down from the wall",
+            new Line<>(Stuff.LEATHER, 3), new Line<>(Stuff.PLANKS, 2));
+
+        public final String title;
+        public final int made;
+        public final String who, what;
+        private final List<Line<Stuff>> makings;
+
+        @SafeVarargs
+        Part(String title, int made, String who, String what, Line<Stuff>... makings) {
+            this.title = title;
+            this.made = made;
+            this.who = who;
+            this.what = what;
+            this.makings = List.of(makings);
+        }
+
+        public String id() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+
+        /** "a sling", "an axle", "a set of bow limbs": one of it, in words. */
+        public String one() {
+            String t = title.toLowerCase(Locale.ROOT);
+            return t.endsWith("s") ? "a set of " + t : ("aeiou".indexOf(t.charAt(0)) >= 0 ? "an " : "a ") + t;
+        }
+
+        /** One making's makings (giving {@link #made}). */
+        public List<Line<Stuff>> makings() {
+            return makings;
+        }
+
+        /** One part's timber in quarter planks, its iron in nuggets, its string (rounded down: never more than went in). */
+        public int wood() {
+            int w = 0;
+            for (Line<Stuff> l : makings) w += l.what().wood * l.n();
+            return w / made;
+        }
+
+        public int iron() {
+            int w = 0;
+            for (Line<Stuff> l : makings) w += l.what().iron * l.n();
+            return w / made;
+        }
+
+        public int string() {
+            int w = 0;
+            for (Line<Stuff> l : makings) if (l.what() == Stuff.STRING) w += l.n();
+            return w / made;
+        }
+
+        /** Iron through and through: it comes through a fire whole. */
+        public boolean fireproof() {
+            return this == GUN_BARREL || this == RAM_HEAD;
+        }
+
+        /** The engines it goes into. */
+        public List<Engine> usedIn() {
+            List<Engine> out = new ArrayList<>();
+            for (Engine k : Engine.values()) for (Line<Part> l : k.bill()) if (l.what() == this) out.add(k);
+            return out;
+        }
+
+        /** "Part of a Trebuchet, a Mangonel and a Ballista" (of all five: "Part of every siege engine"). */
+        public String partOf() {
+            List<Engine> in = usedIn();
+            if (in.size() == Engine.values().length) return "Part of every siege engine";
+            StringBuilder b = new StringBuilder("Part of");
+            for (int i = 0; i < in.size(); i++) b.append(i == 0 ? " a " : i == in.size() - 1 ? " and a " : ", a ").append(in.get(i).title);
+            return b.toString();
+        }
+    }
+
+    /** All the raw makings of one engine, its parts' makings summed (a part made two at a time counted at its half). */
+    public static Map<Stuff, Double> raw(Engine k) {
+        Map<Stuff, Double> out = new EnumMap<>(Stuff.class);
+        for (Line<Part> l : k.bill()) {
+            for (Line<Stuff> m : l.what().makings()) out.merge(m.what(), (double) m.n() * l.n() / l.what().made, Double::sum);
+        }
+        return out;
+    }
+
+    /** What is left of a broken engine: the parts that came through whole, and of the rest some planks, nuggets and string. */
+    public record Salvage(Map<Part, Integer> parts, int planks, int nuggets, int string, int charcoal) {}
+
+    /**
+     * A wreck: each part a one in four chance of coming through whole (an iron barrel or ram head one in two, and through a
+     * fire), and what was smashed leaves between a quarter and a half of its timber as planks and of its iron as nuggets, and
+     * up to half its cord; burnt, half the timber again, none of the cord, and a little charcoal. Never more than went in.
+     * {@code roll(n)} is a draw from 0 to n-1.
+     */
+    public static Salvage salvage(Engine k, boolean burnt, IntUnaryOperator roll) {
+        Map<Part, Integer> whole = new EnumMap<>(Part.class);
+        int wood = 0, iron = 0, string = 0;
+        for (Line<Part> l : k.bill()) {
+            Part p = l.what();
+            for (int i = 0; i < l.n(); i++) {
+                boolean kept = (!burnt || p.fireproof()) && roll.applyAsInt(p.fireproof() ? 2 : 4) == 0;
+                if (kept) {
+                    whole.merge(p, 1, Integer::sum);
+                    continue;
+                }
+                wood += p.wood();
+                iron += p.iron();
+                string += p.string();
+            }
+        }
+        int planks = wood / 16 + roll.applyAsInt(wood / 16 + 1);       // a quarter to a half of the planks it was (4 quarters a plank)
+        if (burnt) planks /= 2;
+        int nuggets = iron / 4 + roll.applyAsInt(iron / 4 + 1);
+        int cord = burnt ? 0 : roll.applyAsInt(string / 2 + 1);
+        int charcoal = burnt && wood >= 64 ? 1 + roll.applyAsInt(2) : 0;
+        return new Salvage(whole, planks, nuggets, cord, charcoal);
     }
 
     // ------------------------------------------------------------------ the blocks

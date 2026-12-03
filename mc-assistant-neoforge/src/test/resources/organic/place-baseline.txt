@@ -142,7 +142,6 @@ PAID|com/jrpetty/mcassistant/entity/Clubs.java|level.setBlock(at, Blocks.WHITE_C
 PAID|com/jrpetty/mcassistant/entity/Crafts.java|level.setBlock(at, Blocks.BEEHIVE.defaultBlockState()
 PAID|com/jrpetty/mcassistant/entity/Crafts.java|level.setBlock(g, Blocks.SOUL_SAND.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/Crafts.java|level.setBlock(p.above(), Blocks.NETHER_WART.defaultBlockState(), 3);
-PAID|com/jrpetty/mcassistant/entity/Crafts.java|level.setBlock(p.above(), Blocks.NETHER_WART.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/DoorWays.java|level.setBlockAndUpdate(feet.above(), Blocks.TORCH.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/FieldEdge.java|if (torch != null && !gate) level.setBlockAndUpdate(at.above(), Blocks.TORCH.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/Fields.java|level.setBlockAndUpdate(spot, Blocks.COMPOSTER.defaultBlockState());

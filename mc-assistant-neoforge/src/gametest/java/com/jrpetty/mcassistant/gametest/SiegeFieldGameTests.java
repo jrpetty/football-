@@ -215,7 +215,12 @@ public class SiegeFieldGameTests {
             if (it.getItem().is(Items.DARK_OAK_PLANKS)) planks += it.getItem().getCount();
         }
         Kit.log("sf03 " + log + "; planks left about: " + planks);
-        helper.assertTrue(planks > 0 && planks <= 2 * (16 + 10 + 6 + 9 + 12) / 2, "some of their planks left, never more than half of what went in: " + planks);
+        // [siegecraft] The planks their parts were made of (a log four), two of each engine: never more than half come back.
+        int went = 0;
+        for (com.jrpetty.mcassistant.village.SiegeSpec.Engine k : com.jrpetty.mcassistant.village.SiegeSpec.Engine.values()) {
+            for (var l : k.bill()) went += 2 * l.what().wood() * l.n() / 4;
+        }
+        helper.assertTrue(planks > 0 && planks <= went / 2, "some of their planks left, never more than half of what went in: " + planks + " of " + went);
         helper.succeed();
     }
 

@@ -1,0 +1,16 @@
+{
+  "values": [
+    "mc_assistant:timber_frame",
+    "mc_assistant:wagon_wheel",
+    "mc_assistant:axle",
+    "mc_assistant:windlass",
+    "mc_assistant:throwing_arm",
+    "mc_assistant:counterweight",
+    "mc_assistant:sling",
+    "mc_assistant:torsion_skein",
+    "mc_assistant:bow_limbs",
+    "mc_assistant:gun_barrel",
+    "mc_assistant:ram_head",
+    "mc_assistant:hide_roof"
+  ]
+}
