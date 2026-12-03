@@ -291,9 +291,9 @@ final class Mischief {
                 if (mark == null) return false;
                 BlockPos chest = chestOf(level, mark);
                 if (chest == null || target != null && !target.equals(chest)) return false;
-                if (target == null) {                                   // [homes4] the box worth the most to it, in the same house
-                    BlockPos richest = Possessions.richestBox(level, mark);
-                    if (richest != null) chest = richest;
+                if (target == null) {                                   // [pack36] in by whichever box it comes to; it rummages from there
+                    BlockPos in = Possessions.firstBox(level, id, Homes.homeOf(id, mark.getUUID()), level.getRandom());
+                    if (in != null) chest = in;
                 }
                 p.victim = mark.getUUID();
                 p.target = chest;
@@ -645,15 +645,19 @@ final class Mischief {
                 int most = kind == Kind.SMUGGLING ? 16 : MOST;
                 Predicate<ItemStack> want = kind == Kind.STORES && f.meals().missedInRow() >= 2
                     ? s -> s.get(DataComponents.FOOD) != null : s -> true;
-                ItemStack took = lift(box, want, most, kind == Kind.SMUGGLING, caseId);
-                if (took.isEmpty() && kind == Kind.STORES) took = lift(box, s -> true, most, false, caseId);
-                // [homes4] Nothing worth the taking in that box: the house's others, the larder, the wardrobe, the toy box.
-                if (took.isEmpty() && kind == Kind.BURGLARY && Homes.homeAt(id, target) != null) {
-                    for (HomeStores.Box b : HomeStores.of(level, id, Homes.homeAt(id, target))) {
-                        if (b.pos().equals(target) || !(level.getBlockEntity(b.pos()) instanceof Container other)) continue;
-                        took = lift(other, want, most, false, caseId);
-                        if (!took.isEmpty()) { box = other; target = b.pos(); break; }
+                ItemStack took = ItemStack.EMPTY;
+                Homes.Home house = kind == Kind.BURGLARY ? Homes.homeAt(id, target) : null;
+                if (house != null) {
+                    // [pack36] It rummages: the box it came in by, then the rest as they come to hand, till it finds
+                    // something worth the taking or its nerve goes (Possessions.rummage). No beeline to the best box.
+                    for (BlockPos b : Possessions.rummage(level, id, house, target, r)) {
+                        if (!(level.getBlockEntity(b) instanceof Container c)) continue;
+                        took = lift(c, want, most, false, caseId);
+                        if (!took.isEmpty()) { box = c; target = b; break; }
                     }
+                } else {
+                    took = lift(box, want, most, kind == Kind.SMUGGLING, caseId);
+                    if (took.isEmpty() && kind == Kind.STORES) took = lift(box, s -> true, most, false, caseId);
                 }
                 if (took.isEmpty()) return null;
                 ItemStack left = f.insertItem(took.copy());
@@ -1119,20 +1123,31 @@ final class Mischief {
         return best;
     }
 
-    /** A better-off neighbour with a chest at home, not anybody it loves. */
+    /**
+     * [pack36] A house to go for, not anybody it loves: any it could get into, at random, the better-looking ones likelier
+     * (Possessions.looks: the house's size and fittings, its folk's standing and clothes, a merchant's trade). It cannot
+     * see into the boxes, so a poor house is robbed too, now and then, and a rich one's chest is sometimes bare.
+     */
     @Nullable
     static VillageFolkEntity neighbour(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
-        VillageFolkEntity best = null;
-        int richest = 20;
+        return neighbour(level, v, f, level.getRandom());
+    }
+
+    @Nullable
+    static VillageFolkEntity neighbour(ServerLevel level, Villages.Village v, VillageFolkEntity f, RandomSource r) {
+        List<VillageFolkEntity> marks = new ArrayList<>();
+        List<Double> looks = new ArrayList<>();
+        java.util.Set<BlockPos> seen = new java.util.HashSet<>();
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (!(a instanceof VillageFolkEntity o) || o == f || o.isBaby() || o.isShowcase()) continue;
             if (o.getUUID().equals(f.life().partner()) || f.life().affinity(o.getUUID()) >= Social.FRIEND) continue;
             Homes.Home h = Homes.homeOf(v.id(), o.getUUID());
-            if (h == null || h.members.contains(f.getUUID())) continue;
-            int w = Wealth.worth(o);
-            if (w > richest && chestOf(level, o) != null) { richest = w; best = o; }
+            if (h == null || h.members.contains(f.getUUID()) || !seen.add(h.anchor)) continue;   // a house once, however many live there
+            if (Possessions.boxesOf(level, v.id(), h).isEmpty()) continue;
+            marks.add(o);
+            looks.add(Possessions.looks(v.id(), h, o));
         }
-        return best;
+        return marks.isEmpty() ? null : marks.get(Possessions.weighted(looks, r));
     }
 
     /** A folk's household chest, if it has one standing. */

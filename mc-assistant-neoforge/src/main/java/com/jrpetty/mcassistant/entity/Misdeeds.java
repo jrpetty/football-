@@ -142,7 +142,9 @@ final class Misdeeds {
         if (victim == null && kind != Mystery.Kind.VANDALISM && kind != Mystery.Kind.SHOPLIFTING) return false;
         BlockPos target = null;
         if (kind == Mystery.Kind.BURGLARY) {
-            target = victim == null ? null : Possessions.richestBox(level, victim);   // [homes4] the box worth the most, the chest if as good
+            // [pack36] In by whichever of the house's boxes it comes to; it rummages from there (deed).
+            Homes.Home h = victim == null ? null : Homes.homeOf(v.id(), victim.getUUID());
+            target = h == null ? null : Possessions.firstBox(level, v.id(), h, r);
             if (target == null) return false;
         } else if (kind == Mystery.Kind.VANDALISM) {
             target = Mischief.toBreak(level, v, f, victim);
@@ -506,7 +508,17 @@ final class Misdeeds {
             }
             case SHOPLIFTING, BURGLARY -> {
                 ItemStack took = ItemStack.EMPTY;
-                if (level.getBlockEntity(where) instanceof Container c) took = lift(c, m.kind == Mystery.Kind.BURGLARY ? 16 : 8);
+                Homes.Home house = m.kind == Mystery.Kind.BURGLARY ? Homes.homeAt(v.id(), where) : null;
+                String fromBox = "";
+                if (house != null) {
+                    // [pack36] It rummages the house's boxes as they come to hand, from the one it came in by, till it finds
+                    // something or its nerve goes (Possessions.rummage): not straight to the best of them.
+                    for (BlockPos b : Possessions.rummage(level, v.id(), house, where, r)) {
+                        if (!(level.getBlockEntity(b) instanceof Container c)) continue;
+                        took = lift(c, 16);
+                        if (!took.isEmpty()) { fromBox = Possessions.boxName(level, v.id(), b); break; }
+                    }
+                } else if (level.getBlockEntity(where) instanceof Container c) took = lift(c, m.kind == Mystery.Kind.BURGLARY ? 16 : 8);
                 if (took.isEmpty() && victim != null && victim.purse() > 0) {
                     int coins = Math.min(victim.purse(), 2 + r.nextInt(4));
                     if (victim.spend(coins)) f.earn(coins);
@@ -530,7 +542,8 @@ final class Misdeeds {
                 String name = took.getHoverName().getString().toLowerCase(java.util.Locale.ROOT);
                 m.goods = (took.getCount() > 1 ? took.getCount() + " " : "a ") + name;
                 m.secret = "the " + name;
-                m.method = m.kind == Mystery.Kind.BURGLARY ? "forced the lock while the house was empty" : "slipped it off the stall while nobody looked";
+                m.method = m.kind == Mystery.Kind.BURGLARY ? "forced the lock while the house was empty" + (fromBox.isEmpty() ? "" : " and went through " + fromBox)
+                    : "slipped it off the stall while nobody looked";
                 mark(took, m.id, "");
                 if (m.kind == Mystery.Kind.SHOPLIFTING && victim == null) {
                     VillageFolkEntity keeper = null;

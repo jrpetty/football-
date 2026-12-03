@@ -168,11 +168,21 @@ public class PossessionsGameTests {
             Possessions.morningForTests(level, f);
             helper.assertTrue(f.countCarried(s -> s.is(Items.STONE_HOE)) == 1, "its hoe out again in the morning: " + pack(f));
 
-            // A burglar goes for the richest box: diamonds in the wardrobe.
+            // [pack36] A burglar does not know where the diamonds are: it opens the boxes as they come to hand.
             ((Container) level.getBlockEntity(wardrobe)).setItem(5, Possessions.ownForTests(new ItemStack(Items.DIAMOND, 6), f, "GIFT"));
             HomeStores.claimForTests(level, Villages.get(id));
-            BlockPos mark = Possessions.richestBoxForTests(level, f);
-            helper.assertTrue(wardrobe.equals(mark), "a burglar's eye on the wardrobe with the diamonds: " + mark + " (wardrobe " + wardrobe + ")");
+            net.minecraft.util.RandomSource die = net.minecraft.util.RandomSource.create(7L);
+            int wardrobeFirst = 0, tries = 60;
+            for (int i = 0; i < tries; i++) {
+                BlockPos found = null;
+                for (BlockPos b : Possessions.rummageForTests(level, f, die)) {
+                    if (level.getBlockEntity(b) instanceof Container c && !c.isEmpty()) { found = b; break; }
+                }
+                if (wardrobe.equals(found)) wardrobeFirst++;
+            }
+            Kit.log("po01 the wardrobe with the diamonds was the first box with something in it " + wardrobeFirst + " of " + tries);
+            helper.assertTrue(wardrobeFirst > 0 && wardrobeFirst < tries,
+                "a burglar finds the diamonds' box first only as luck has it: " + wardrobeFirst + " of " + tries);
             helper.succeed();
         });
     }
@@ -229,6 +239,46 @@ public class PossessionsGameTests {
             // Full of the town's working kit alone is not a reason to go home.
             for (int i = 0; i < pk.size(); i++) if (Homes.ownedBy(pk.get(i), f)) pk.set(i, new ItemStack(Items.WHEAT_SEEDS, 1 + i));
             helper.assertTrue(!Possessions.overCapForTests(f), "full of the town's seed: no errand home for that");
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ the burglar's eye
+
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "po05_burglars_eye")
+    public static void po05_burglars_eye(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity f = village(helper, 1894800, 2000L);
+        helper.runAtTickTime(5, () -> {
+            UUID id = f.ownerId();
+            BlockPos heart = Villages.get(id).centre();
+            VillageFolkEntity rich = VillageFolkSpawnerBlock.raise(level, heart.south(5), 0.0F);
+            VillageFolkEntity poor = VillageFolkSpawnerBlock.raise(level, heart.south(7), 0.0F);
+            VillageFolkEntity thief = VillageFolkSpawnerBlock.raise(level, heart.south(9), 0.0F);
+            helper.assertTrue(rich != null && poor != null && thief != null, "three more folk");
+            helper.assertTrue(home(level, rich, Kit.surface(level, heart.getX() - 40, heart.getZ() + 20)) != null, "a house for the rich one");
+            helper.assertTrue(home(level, poor, Kit.surface(level, heart.getX() + 40, heart.getZ() + 20)) != null, "a house for the poor one");
+            // What shows from the street: the rich one a merchant with money to show for it; the poor one with none.
+            rich.earn(600);
+            rich.setJob(StationTask.SHOP);
+            poor.spend(poor.purse());
+            poor.setJob(StationTask.FARM);
+            // The poor one's chest the fuller: the burglar cannot see that.
+            BlockPos poorChest = Families.homeChestForTests(level, poor);
+            if (poorChest != null) ((Container) level.getBlockEntity(poorChest)).setItem(0, new ItemStack(Items.DIAMOND, 8));
+            double lr = Possessions.looksForTests(rich), lp = Possessions.looksForTests(poor);
+            Kit.log("po05 looks: rich " + lr + " (" + Wealth.tier(rich).label + "), poor " + lp + " (" + Wealth.tier(poor).label + ")");
+            helper.assertTrue(lr > lp, "the merchant's house looks the better mark: " + lr + " vs " + lp);
+            net.minecraft.util.RandomSource die = net.minecraft.util.RandomSource.create(11L);
+            java.util.Map<UUID, Integer> hits = new java.util.HashMap<>();
+            for (int i = 0; i < 400; i++) {
+                VillageFolkEntity mark = Possessions.markForTests(level, thief, die);
+                if (mark != null) hits.merge(mark.getUUID(), 1, Integer::sum);
+            }
+            int hr = hits.getOrDefault(rich.getUUID(), 0), hp = hits.getOrDefault(poor.getUUID(), 0);
+            Kit.log("po05 marks over 400: rich " + hr + ", poor " + hp + ", all " + hits.values());
+            helper.assertTrue(hr > hp, "the better-looking house is hit more often: " + hr + " vs " + hp);
+            helper.assertTrue(hp > 0, "but a poor house is hit too: " + hp);
             helper.succeed();
         });
     }

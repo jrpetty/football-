@@ -5,6 +5,7 @@ import com.jrpetty.mcassistant.entity.AssistantEntity.StationTask;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.Nameable;
 import net.minecraft.world.item.Item;
@@ -50,7 +51,8 @@ import java.util.function.Predicate;
  *     them. Nothing here makes a chest: a house with none carries on carrying, and wants one (Needs).</li>
  * <li><b>What it owns</b>: at home and carried, worth counted once each (Wealth), each thing its owner's (a spouse's
  *     things are the spouse's). On a death its things at home pass to the partner, else a grown child (passOn); a
- *     burglar goes for the richest box in the house (Mischief).</li>
+ *     burglar goes for a house as it looks from the street
+ *     and rummages its boxes as they come to hand (looks, rummage: Mischief, Misdeeds).</li>
  * </ul>
  */
 public final class Possessions {
@@ -516,28 +518,65 @@ public final class Possessions {
         return out;
     }
 
-    // ------------------------------------------------------------------ the burglar's eye
+    // ------------------------------------------------------------------ the burglar's eye: what it sees from the street
 
-    /** The box in this folk's house worth the most to a thief (the household chest if it is as good), or null. */
-    @Nullable
-    static BlockPos richestBox(ServerLevel level, VillageFolkEntity o) {
-        UUID village = o.ownerId();
-        Homes.Home h = village == null ? null : Homes.homeOf(village, o.getUUID());
-        if (h == null) return null;
-        BlockPos best = Homes.chestOf(level, village, h);
-        double most = best == null ? -1 : worthIn(level, best);
-        for (HomeStores.Box b : HomeStores.of(level, village, h)) {
-            double w = worthIn(level, b.pos());
-            if (w > most) { most = w; best = b.pos(); }
-        }
-        return best;
+    /** A house's boxes: its household chest, then its larder, wardrobe and toy box (HomeStores), each once. */
+    static List<BlockPos> boxesOf(ServerLevel level, UUID village, Homes.Home h) {
+        List<BlockPos> out = new ArrayList<>();
+        BlockPos chest = Homes.chestOf(level, village, h);
+        if (chest != null) out.add(chest);
+        for (HomeStores.Box b : HomeStores.of(level, village, h)) if (!out.contains(b.pos())) out.add(b.pos());
+        return out;
     }
 
-    private static double worthIn(ServerLevel level, BlockPos p) {
-        if (!(level.getBlockEntity(p) instanceof Container c)) return -1;
-        double sum = 0;
-        for (int i = 0; i < c.getContainerSize(); i++) sum += Prices.of(c.getItem(i));
-        return sum;
+    /**
+     * [pack36] How worth the trouble a house looks from the street, 1 and up: its size and how well it is fitted (Decor),
+     * the standing its folk carry about the town (Wealth's tier, as the neighbours reckon it), fine clothes in the
+     * season's fashion, a merchant's trade. Never what is in its boxes: a burglar does not know that.
+     */
+    static double looks(UUID village, Homes.Home h, VillageFolkEntity o) {
+        double w = 1 + (Homes.size(village, h) - 1) + Math.max(0, Decor.pricePercent(village, h.anchor) - 100) / 30.0;
+        w += switch (Wealth.tier(o)) { case POOR -> 0; case GETTING_BY -> 0.5; case COMFORTABLE -> 1; case WELL_OFF -> 2; case WEALTHY -> 3; };
+        if (Fashion.inFashion(o)) w += 1;
+        StationTask t = o.stationTask();
+        if (t == StationTask.SHOP || t == StationTask.STORE || t == StationTask.SMITH) w += 1;
+        return w;
+    }
+
+    /** One of these at random, each as likely as its weight. */
+    static int weighted(List<Double> weights, RandomSource r) {
+        double total = 0;
+        for (double w : weights) total += Math.max(0, w);
+        double pick = r.nextDouble() * total;
+        for (int i = 0; i < weights.size(); i++) {
+            pick -= Math.max(0, weights.get(i));
+            if (pick < 0) return i;
+        }
+        return weights.size() - 1;
+    }
+
+    /** The box it goes in by: any of the house's, as it comes to it. */
+    @Nullable
+    static BlockPos firstBox(ServerLevel level, UUID village, Homes.Home h, RandomSource r) {
+        List<BlockPos> all = boxesOf(level, village, h);
+        return all.isEmpty() ? null : all.get(r.nextInt(all.size()));
+    }
+
+    /**
+     * The boxes a burglar gets through, in the order it opens them: the one it came in by first (any, if none), then the
+     * rest as they come to hand; after each a one-in-three chance its time is up or it thinks it heard somebody, and it
+     * goes. So the best of a house is found as often as luck finds it, not by looking.
+     */
+    static List<BlockPos> rummage(ServerLevel level, UUID village, Homes.Home h, @Nullable BlockPos first, RandomSource r) {
+        List<BlockPos> rest = boxesOf(level, village, h);
+        List<BlockPos> out = new ArrayList<>();
+        if (first != null) { out.add(first); rest.remove(first); }
+        java.util.Collections.shuffle(rest, new java.util.Random(r.nextLong()));
+        for (BlockPos p : rest) {
+            if (!out.isEmpty() && r.nextInt(3) == 0) break;
+            out.add(p);
+        }
+        return out;
     }
 
     /** What a box in a house is called ("the larder"), for the news; "" if it is no household box. */
@@ -611,10 +650,25 @@ public final class Possessions {
         return out;
     }
 
-    /** Tests: the box a burglar would go for in this folk's house. */
+    /** Tests: the boxes a burglar would open in this folk's house, in order, coming in by any. */
+    public static List<BlockPos> rummageForTests(ServerLevel level, VillageFolkEntity f, RandomSource r) {
+        UUID village = f.ownerId();
+        Homes.Home h = village == null ? null : Homes.homeOf(village, f.getUUID());
+        return h == null ? List.of() : rummage(level, village, h, firstBox(level, village, h, r), r);
+    }
+
+    /** Tests: the house a burglar would go for, with this die (Mischief.neighbour). */
     @Nullable
-    public static BlockPos richestBoxForTests(ServerLevel level, VillageFolkEntity f) {
-        return richestBox(level, f);
+    public static VillageFolkEntity markForTests(ServerLevel level, VillageFolkEntity thief, RandomSource r) {
+        Villages.Village v = thief.ownerId() == null ? null : Villages.get(thief.ownerId());
+        return v == null ? null : Mischief.neighbour(level, v, thief, r);
+    }
+
+    /** Tests: how worth the trouble its house looks from the street. */
+    public static double looksForTests(VillageFolkEntity f) {
+        UUID village = f.ownerId();
+        Homes.Home h = village == null ? null : Homes.homeOf(village, f.getUUID());
+        return h == null ? 0 : looks(village, h, f);
     }
 
     /** Tests: a death's things at home passed on now; how many. */
