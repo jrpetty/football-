@@ -894,13 +894,18 @@ public final class Ferries {
         p.stopRiding();
         BlockPos s = c.stand(end);
         p.teleportTo(s.getX() + 0.5, s.getY(), s.getZ() + 0.5);
+        int fare = Coaches.ferryFare(v.id());                                 // [wpd] the town's fare, to its ferryman
+        if (fare <= 0 && man != null) {                                     // free: the town pays its ferryman the crossing (a subsidy)
+            int got = (int) (Businesses.fromTreasury(v.id(), 100) / 100);
+            if (got > 0) { man.earn(got); TownBudget.spent(v.id(), Accounts.Dept.WORKS, 100, 0); c.fares += got; }
+        }
         if (p instanceof VillageFolkEntity f) {
             Passage passage = PASSAGES.remove(f.getUUID());
-            boolean paid = man != null && f.spend(FARE);
-            if (paid) {
-                man.earn(FARE);
-                c.fares += FARE;
-            } else {
+            boolean paid = man != null && (fare <= 0 || f.spend(fare));
+            if (paid && fare > 0) {
+                man.earn(fare);
+                c.fares += fare;
+            } else if (!paid) {
                 c.free++;
             }
             f.brain(paid ? "crossed on the ferry, a coin to the ferryman" : "crossed on the ferry: no coin, carried all the same");
@@ -911,17 +916,25 @@ public final class Ferries {
             if (passage != null && passage.toWork) f.brain("on the far bank: off to its work");
         } else if (p instanceof Player player) {
             c.players++;
-            boolean paid = man != null && payCoin(player);
-            if (paid) {
-                man.earn(FARE);
-                CoinCensus.playerIn(CoinCensus.purseTown(man), FARE, player, PlayerFinance.Cat.FEES, "a ferry fare");    // [health]
-                c.fares += FARE;
-            } else {
+            boolean paid = man != null && (fare <= 0 || payCoin(player, fare));
+            if (paid && fare > 0) {
+                man.earn(fare);
+                CoinCensus.playerIn(CoinCensus.purseTown(man), fare, player, PlayerFinance.Cat.FEES, "a ferry fare");    // [health]
+                c.fares += fare;
+            } else if (!paid) {
                 c.free++;
             }
             if (man != null) FolkTalk.speak(man, paid ? FolkTalk.pick(level.getRandom(), "Here we are. Thank you for the coin.",
                 "Mind the step. That's a coin, thank you.") : "Here we are. No coin? Next time, then.");
         }
+    }
+
+    /** [wpd] So many village coins out of a player's pockets, for the fare (all or none). */
+    static boolean payCoin(Player p, int n) {
+        if (n <= 1) return payCoin(p);
+        if (Market.coinsHeld(p) < n) return false;
+        Market.payOut(p, n);
+        return true;
     }
 
     /** A village coin out of a player's pockets, for the fare. */

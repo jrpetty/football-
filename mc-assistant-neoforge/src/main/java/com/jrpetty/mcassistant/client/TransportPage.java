@@ -31,7 +31,8 @@ public final class TransportPage {
     public static List<Component> draw(GuiGraphics g, Font font, CompoundTag m, int x, int y, int w, int h, int scroll, int mx, int my) {
         List<CompoundTag> lines = compounds(m, "lines");
         boolean ferry = m.contains("ferry");
-        if (lines.isEmpty() && !ferry) {
+        List<CompoundTag> coaches = compounds(m, "coaches");                 // [wpd] the coach lines
+        if (lines.isEmpty() && !ferry && coaches.isEmpty()) {
             Ui.section(g, font, "Getting about", x, y, w);
             int cy = y + 14;
             for (String s : strings(m, "lines_words")) {
@@ -73,6 +74,29 @@ public final class TransportPage {
                 rows.add(new Row('H', "The bridge"));
                 rows.add(new Row('M', f.getString("bridge_words")));
             }
+        }
+        // [wpd] The coach lines: their timetables and fares; the town's fares on its railway and ferry.
+        for (CompoundTag c : coaches) {
+            if (c == coaches.get(0)) rows.add(new Row('H', "The coach"));
+            rows.add(new Row('L', c.getString("name") + " to " + c.getString("to") + ": out " + c.getInt("out") + ":00, back " + c.getInt("back") + ":00, "
+                + c.getInt("fare") + "c a seat", 0, 0));
+            if (!c.getString("state").startsWith("running")) rows.add(new Row('W', c.getString("state") + "."));
+            rows.add(new Row('M', c.getInt("road") + " blocks of road; " + c.getInt("runs") + " runs, " + c.getInt("riders") + " fares, " + c.getLong("week")
+                + " seats this week" + (c.getString("driver").isEmpty() ? "" : "; driven by " + c.getString("driver")) + "."));
+            ListTag cs = c.getList("commuters", Tag.TAG_STRING);
+            if (!cs.isEmpty()) {
+                StringBuilder sb = new StringBuilder("Commuters: ");
+                for (int i = 0; i < cs.size(); i++) sb.append(i > 0 ? "; " : "").append(cs.getString(i));
+                rows.add(new Row('M', sb.toString()));
+            }
+            if (!c.getString("last").isEmpty()) rows.add(new Row('M', "Last run, " + c.getString("last") + "."));
+        }
+        if (m.contains("fares")) {
+            CompoundTag fr = m.getCompound("fares");
+            rows.add(new Row('H', "Fares"));
+            rows.add(new Row('M', "Railway " + (fr.getInt("rail") == 0 ? "free: the town pays (" + fr.getInt("subsidised") + " rides on it so far)" : fr.getInt("rail") + "c a ride")
+                + "; ferry " + fr.getInt("ferry") + "c a crossing, to its ferryman. " + fr.getInt("railRides") + " paid rides, " + fr.getInt("railCoins")
+                + "c to the town. Set by " + (fr.getBoolean("byLeader") ? "the leader." : "the council, by the treasury.")));
         }
         int perRow = 10;
         int fit = Math.max(1, (h - 2) / perRow);

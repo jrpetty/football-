@@ -549,6 +549,7 @@ public final class Enterprise {
     /** The week's wants met and not of a kind's wares, its costs, and what a new firm might make of it. */
     @Nullable
     static Opportunity weigh(ServerLevel level, Villages.Village v, BusinessType t, Map<String, Integer> lists) {
+        if (t.earnsFees()) return FeeFirms.weigh(level, v, t);             // [wpd] a service's want is its own
         UUID id = v.id();
         double demand = 0, supply = 0, priceSum = 0, costSum = 0, inputSum = 0, weightSum = 0, undercut = 0;
         String best = null;
@@ -888,6 +889,7 @@ public final class Enterprise {
      */
     public static void morning(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
+        Coaches.reckonFares(id);                                            // [wpd] the council's fares on its railway, by its treasury
         if (!MarketMaker.live(id) && !FOUND_IN_PLAIN_FOR_TESTS) return;
         index(id);
         rollRefused(id);
@@ -907,6 +909,7 @@ public final class Enterprise {
             sellOver(level, id, b, day);
             if (fortunes(level, v, b, r, day)) continue;
             BusinessCore.daily(level, id, b, r, day);                     // [wpb] a record day, its quality and advert on its name
+            FeeFirms.morning(level, v, b, r, day);                        // [wpd] a fee-earning firm's day: its issue printed, its coach run
             if (Deputy.morning(level, v, b, r, day, charge, wants)) {      // [wpb] its owner's routine; else the deputy's day, or the staff's
                 targets(level, id, b, r, wants);          // [econ-1c] what its shelf should hold of each ware
                 Deputy.ownerTargets(r);                   // [wpb] an owner's own stock targets, kept to exactly
@@ -1041,8 +1044,9 @@ public final class Enterprise {
         // [biz30] An owner opening another: it keeps to its first, and a hand of the branch's own keeps this one.
         int ownedBefore = founder == null ? 0 : FirmBranches.owned(id, founder.getUUID()).size();
         boolean branch = ownedBefore > 0;
-        double inputs = o != null ? o.inputCost() : makings(level, id, t, Stockroom.sampleOf(t.wares().get(0)));
-        long startup = startup(id, t, inputs, founder == null ? null : founder.getUUID(), o != null ? o.gap() * 0.5 / 7 : 1);
+        double inputs = o != null ? o.inputCost() : t.wares().isEmpty() ? 0 : makings(level, id, t, Stockroom.sampleOf(t.wares().get(0)));
+        long startup = t.earnsFees() ? FeeFirms.startup(id, t, founder == null ? null : founder.getUUID())   // [wpd] its premises and its kit
+            : startup(id, t, inputs, founder == null ? null : founder.getUUID(), o != null ? o.gap() * 0.5 / 7 : 1);
         // [econ-1c] A founder without the skill takes on one who has it, and puts up its first days' wages.
         VillageFolkEntity skilledHand = founder != null && !skilled(id, founder, t.work()) ? skilledHand(id, t, founder) : null;
         if (founder != null && !skilled(id, founder, t.work()) && skilledHand == null) return null;
@@ -1057,7 +1061,7 @@ public final class Enterprise {
         d.putInt("seq", seq);
         String fid = "ent-" + seq;
         String first = founder != null ? firstName(founder.displayNameCap()) : player != null ? player.getGameProfile().getName() : "The Town";
-        Business b = new Business(fid, Business.Type.ENTERPRISE, FirmBranches.nameFor(id, t.nameFor(first)));   // [biz30] "No. 2" for a second of the name
+        Business b = new Business(fid, Business.Type.ENTERPRISE, FirmBranches.nameFor(id, t.nameFor(first, Villages.name(id))));   // [biz30] "No. 2" for a second of the name
         b.opened = day;
         b.markup = 0.30;
         b.at = founder != null && !branch && founder.stationPos() != null ? founder.stationPos() : v.centre();
@@ -1170,6 +1174,7 @@ public final class Enterprise {
         for (int i = 0; i < t.startStaff(); i++) hire(level, v, b, r, t);
         targets(level, id, b, r, lists(level, id));                         // [econ-1c] its shelf from its first day
         restock(level, id, b, r);
+        FeeFirms.opened(level, v, b, r, day);                               // [wpd] a service's own set-up (a paper's editor, a coach's road)
         String how = founder != null ? Businesses.pence(raised) + " of " + founder.displayNameCap() + "'s own" + (lent > 0 ? " and " + Businesses.pence(lent) + " from the bank" : "")
             : "a player's charter";
         b.note(day, "opened by " + b.ownersWords() + " as a " + t.noun() + ", with " + how + (o == null ? "" : String.format(Locale.ROOT,
@@ -1300,6 +1305,7 @@ public final class Enterprise {
     public static double shareOf(ServerLevel level, UUID village, Business b) {
         BusinessType t = kindOf(village, b);
         if (t == null) return 0;
+        if (t.earnsFees()) return FeeFirms.shareOf(level, village, b);   // [wpd] its share of its kind's fees
         long day = Businesses.today(level);
         Business.Day w = b.last(day, 7);
         double mine = 0, all = 0;
@@ -1972,8 +1978,9 @@ public final class Enterprise {
             Accounts.dirty();
         }
         if (!(level.getBlockEntity(at) instanceof SignBlockEntity s)) return;
-        ItemStack one = Stockroom.sampleOf(t.wares().get(0));
-        String price = one.isEmpty() ? "" : Stockroom.nameOf(t.wares().get(0)) + " " + String.format(Locale.ROOT, "%.2fc", Sellers.priceOf(level, v.id(), b, one));
+        ItemStack one = t.wares().isEmpty() ? ItemStack.EMPTY : Stockroom.sampleOf(t.wares().get(0));
+        String price = t.earnsFees() ? FeeFirms.signLine(v.id(), b, r, t.service())   // [wpd] a service's fee
+            : one.isEmpty() ? "" : Stockroom.nameOf(t.wares().get(0)) + " " + String.format(Locale.ROOT, "%.2fc", Sellers.priceOf(level, v.id(), b, one));
         SignText text = new SignText().setMessage(0, Component.literal(fit(b.name))).setMessage(1, Component.literal(fit(t.title())))
             .setMessage(2, Component.literal(fit(price))).setMessage(3, Component.literal(fit(b.ownersWords())));
         s.setText(text, true);

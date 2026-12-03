@@ -562,6 +562,9 @@ public final class RailCarts {
             // coming in moves a rail or two and no more; one set off is well on its way by the next look.
             if (speed > 0.1 && c.rider == null && Math.abs(idx - c.standIdx) >= 3) {
                 int to = idx > c.standIdx ? 1 : 0;
+                for (Entity p : e.getPassengers()) {                                 // [wpd] a player aboard pays the town's fare
+                    if (p instanceof net.minecraft.server.level.ServerPlayer sp) Coaches.railRide(level, v.id(), sp);
+                }
                 c.going = to;
                 c.at = -1;
                 c.since = now;
@@ -886,6 +889,7 @@ public final class RailCarts {
         f.moveTo(p.getX() + 0.5, p.getY() + 0.6, p.getZ() + 0.5, f.getYRot(), 0.0F);
         c.rider = null;
         RIDES.remove(f.getUUID());
+        Coaches.railRide(level, r.keeper, f);                                // [wpd] its fare to the town (free: the town's subsidy)
         Stats s = stats(r.keeper, r.line);
         s.riders++;
         if (r.trip != null) s.goods += carried(f);

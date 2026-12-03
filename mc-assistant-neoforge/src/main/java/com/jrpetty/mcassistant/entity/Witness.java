@@ -131,6 +131,7 @@ public final class Witness {
             if (feel != 0) f.persona().feelFor(p.getUUID(), who, feel);
             out.add(f);
         }
+        Press.saw(out, who, k, clean(detail), v);                           // [wpd] a paper's reporter among them notes it
         return out;
     }
 
