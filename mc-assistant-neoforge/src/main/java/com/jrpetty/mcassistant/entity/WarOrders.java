@@ -249,6 +249,12 @@ public final class WarOrders {
         if (o.group == Group.BATTLE && armyWide) {
             cmd.battle = o;
             a.tactic = tacticFor(o, a.tactic);
+            // The army's order over every company's own: back under the battle's line and its Captain.
+            for (Companies.Company co : doing) {
+                cmd.duty.remove(co.id);
+                cmd.dutySection.remove(co.id);
+                if (co.orderedBy.startsWith("duty:")) { co.orderedBy = ""; co.commanded = false; }
+            }
         }
         if (o == Order.REGROUP && at != null) cmd.rally = at;                    // the rally point, the whole army's or one company's
         if (o.group == Group.SIEGE && armyWide) cmd.siege = o;
@@ -448,8 +454,7 @@ public final class WarOrders {
                 return "";
             }
             default -> {
-                if (doing.isEmpty() || cmd.duty.isEmpty()) return "";
-                for (Companies.Company co : doing) duty(level, c, i, co, o, cmd);
+                for (Companies.Company co : doing) if (cmd.duty.get(co.id) == o) duty(level, c, i, co, o, cmd);
                 return "";
             }
         }
