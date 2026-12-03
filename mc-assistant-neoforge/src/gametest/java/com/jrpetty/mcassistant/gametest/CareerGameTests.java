@@ -285,6 +285,8 @@ public class CareerGameTests {
         }
         dell.setJob(StationTask.SMELT);
         if (!Enterprise.hands(id, rival).contains(dell)) Enterprise.staffForTests(id, rival, dell);
+        for (VillageFolkEntity f : Enterprise.hands(id, rival)) if (f != dell && !rival.ownedBy(f.getUUID())) f.setJob(StationTask.FARM);   // its own one hand
+        for (VillageFolkEntity f : Enterprise.hands(id, first)) if (!List.of(ash, bram, fin, cole).contains(f) && !first.ownedBy(f.getUUID())) f.setJob(StationTask.FARM);
         level(ash, StationTask.SMELT, 16);
         level(bram, StationTask.SMELT, 9);
         level(fin, StationTask.SMELT, 9);
@@ -308,7 +310,10 @@ public class CareerGameTests {
         Kit.log("[VT] cr06 ash " + Careers.titleOf(ash) + "; bram mood " + bramBefore + " -> " + bramAfter + " " + bram.persona().moodWhy() + "; fin " + finBefore + " -> " + finAfter
             + "; hands first " + Enterprise.hands(id, first).size() + " rival " + Enterprise.hands(id, rival).size());
         helper.assertTrue(rank(ash) == 2, "the abler hand made foreman");
-        helper.assertTrue(bramAfter < bramBefore && finAfter < finBefore, "passed over, their spirits drop: " + bramBefore + " -> " + bramAfter + ", " + finBefore + " -> " + finAfter);
+        int bramCareer = Careers.moodForTests(bram), finCareer = Careers.moodForTests(fin);
+        Kit.log("[VT] cr06 the career's part of their spirits: bram " + bramCareer + " fin " + finCareer);
+        helper.assertTrue(bramCareer < 0 && finCareer < 0 && bram.persona().moodWhy().stream().anyMatch(k -> k.startsWith("career_")),
+            "passed over, their spirits drop: " + bramCareer + ", " + finCareer + " " + bram.persona().moodWhy());
         helper.assertTrue(LabourMarket.employerForTests(bram).equals("firm:" + first.id), "with no post free elsewhere, it stays: " + LabourMarket.employerForTests(bram));
         // The rival takes on a second hand: it has a foreman's post now, and one passed over twice goes for it.
         eve.setJob(StationTask.SMELT);

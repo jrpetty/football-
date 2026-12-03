@@ -1727,6 +1727,11 @@ public final class Careers {
         return f.levelXp();
     }
 
+    /** Tests: what its career does to its spirits today. */
+    public static int moodForTests(VillageFolkEntity f) {
+        return mood(f, today(f.level()), 0, new ArrayList<>());
+    }
+
     public static void passedForTests(VillageFolkEntity f, int times) {
         f.career().passed = times;
     }
