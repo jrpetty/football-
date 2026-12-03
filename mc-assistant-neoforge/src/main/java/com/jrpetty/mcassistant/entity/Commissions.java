@@ -580,8 +580,9 @@ public final class Commissions {
     /** Who pays: a player, a folk, a firm, the town (public works), the war (the treasury on a war footing). */
     public enum Payer { PLAYER, FOLK, FIRM, TOWN, WAR }
 
-    /** Where it goes: handed over (picked up), the chest by the customer, its home, the town's stores, into its own hands (a folk). */
-    public enum Delivery { PICKUP, CHEST, HOME, STORES, SELF }
+    /** Where it goes: handed over (picked up), the chest by the customer, its home, the town's stores, into its own hands (a folk),
+     *  into the ground with the dead it was made for (a coffin). */
+    public enum Delivery { PICKUP, CHEST, HOME, STORES, SELF, GRAVE }
 
     /** What the customer asks for. */
     public static final class Ask {
@@ -591,6 +592,8 @@ public final class Commissions {
         public boolean rush;
         public Delivery delivery = Delivery.PICKUP;
         @Nullable public BlockPos chest;
+        /** Whom it is for when that isn't the payer (a coffin's dead, a soldier's arms), in words; "" for the payer itself. */
+        public String forWhom = "";
         public Payer payer = Payer.PLAYER;
         public String payerId = "", payerName = "";
         /** What the customer carries toward the makings (counted, not yet taken). */
@@ -929,6 +932,62 @@ public final class Commissions {
             + "Expect it in about " + daysWords(q.days) + ".");
     }
 
+    // ------------------------------------------------------------------ for other systems
+
+    /**
+     * [war] One call to order, for another system (the war council arming its soldiers, a quartermaster, a firm's buyer):
+     * so many of this, paid by whom, delivered where. Every maker of the trade quotes; the one taken is the cheapest that can
+     * do it and the payer can put the deposit down for (on a war order or a rush, the soonest, the cheaper on a tie). The
+     * deposit is taken now and the balance on delivery, as any order: nothing is handed over unpaid. A player payer needs
+     * {@code who}; a folk payer is named by its uuid, a firm by its id, the town and the war by the town's id.
+     */
+    public static Result order(ServerLevel level, UUID village, Item it, int count, Payer payer, String payerId, String payerName,
+                               Delivery delivery, boolean rush, @Nullable ServerPlayer who) {
+        Ask a = new Ask();
+        a.item = it;
+        a.count = Math.max(1, Math.min(MOST, count));
+        a.payer = payer;
+        a.payerId = payerId == null || payerId.isEmpty() ? (payer == Payer.TOWN || payer == Payer.WAR ? village.toString() : "") : payerId;
+        a.payerName = payerName == null || payerName.isEmpty() ? (payer == Payer.WAR ? "the war council" : payer == Payer.TOWN ? "the council" : "a customer") : payerName;
+        a.delivery = delivery == null ? (payer == Payer.PLAYER ? Delivery.PICKUP : Delivery.STORES) : delivery;
+        a.rush = rush;
+        if (a.delivery == Delivery.CHEST && who != null) a.chest = chestNear(level, who.blockPosition(), 6);
+        if (a.delivery == Delivery.CHEST && a.chest == null) a.delivery = payer == Payer.PLAYER ? Delivery.PICKUP : Delivery.STORES;
+        Quote pick = pick(level, village, a, who);
+        if (pick == null) {
+            List<Quote> qs = quotes(level, village, a);
+            String why = qs.isEmpty() ? "nobody here works that trade" : !qs.get(0).ok ? qs.get(0).why : canPay(level, village, payer, a.payerId, who, qs.get(0).deposit);
+            return new Result(false, 0, "Not ordered: " + why + ".");
+        }
+        return place(level, pick, who);
+    }
+
+    /** [war] The war's order: so many of this for the army, out of the treasury on a war footing, to the stores, before the town's other work. */
+    public static Result orderForWar(ServerLevel level, UUID village, Item it, int count, boolean rush) {
+        return order(level, village, it, count, Payer.WAR, village.toString(), "the war council", Delivery.STORES, rush, null);
+    }
+
+    /** The quote another system's order takes (see {@link #order}), or null if none will do or the payer can't put the deposit down. */
+    @Nullable
+    public static Quote pick(ServerLevel level, UUID village, Ask a, @Nullable ServerPlayer who) {
+        boolean soonest = a.payer == Payer.WAR || a.rush;
+        Quote best = null;
+        for (Quote q : quotes(level, village, a)) {
+            if (!q.ok || !canPay(level, village, a.payer, a.payerId, who, q.deposit).isEmpty()) continue;
+            if (best == null) { best = q; continue; }
+            boolean better = soonest ? (q.days < best.days || (q.days == best.days && q.total < best.total))
+                : (q.total < best.total || (q.total == best.total && q.days < best.days));
+            if (better) best = q;
+        }
+        return best;
+    }
+
+    /** Is this job made and handed over? (For a caller of {@link #order} waiting on its goods.) */
+    public static boolean delivered(UUID village, int n) {
+        CompoundTag j = job(village, n);
+        return j != null && j.getString("status").equals("delivered");
+    }
+
     static String daysWords(double d) {
         if (d < 0.6) return "half a day";
         if (d < 1.4) return "a day";
@@ -957,6 +1016,7 @@ public final class Commissions {
         j.putBoolean("rush", a.rush);
         j.putString("deliver", a.delivery.name());
         if (a.chest != null) j.putLong("chest", a.chest.asLong());
+        if (!a.forWhom.isEmpty()) j.putString("forWhom", a.forWhom);
         j.putLong("placed", day);
         j.putLong("due", day + Math.max(1, (long) Math.ceil(q.days)));
         j.putDouble("days", q.days);
@@ -1597,6 +1657,10 @@ public final class Commissions {
                     left = rest;
                 }
                 where = "into " + j.getString("custName") + "'s hands";
+            }
+            case GRAVE -> {
+                left.clear();                                               // laid in the ground with the one it was made for
+                where = "to the graveyard" + (j.getString("forWhom").isEmpty() ? "" : ", for " + j.getString("forWhom"));
             }
             default -> where = "to the town's stores";
         }

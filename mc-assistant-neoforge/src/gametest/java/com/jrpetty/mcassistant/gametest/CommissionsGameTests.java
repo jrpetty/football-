@@ -482,4 +482,80 @@ public class CommissionsGameTests {
             helper.succeed();
         });
     }
+
+    // ------------------------------------------------------------------ the war council's own call, arrows in bulk
+
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "cm08_war")
+    public static void cm08_war(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 8_440_000;
+        Town t = town(helper, level, x, 6);
+        UUID id = t.id();
+        VillageFolkEntity fletcher = t.folk().get(2);
+        fletcher.setJob(StationTask.FLETCHER);
+        stores(level, t, 4, new ItemStack(Items.FLINT, 64), new ItemStack(Items.STICK, 64), new ItemStack(Items.FEATHER, 64));
+        Ledger.addCoins(id, 500);
+        helper.runAtTickTime(5, () -> {
+            Kit.Expect ok = new Kit.Expect();
+            long[] before = census(id);
+            long treasury = Businesses.treasuryPence(id);
+            int arrows = Market.stock(level, id, s -> s.is(Items.ARROW));
+            Commissions.Result r = Commissions.orderForWar(level, id, Items.ARROW, 64, true);
+            ok.that(r.ok(), "the war council ordered sixty-four arrows: " + r.message());
+            if (!r.ok()) { helper.fail(ok.summary()); return; }
+            CompoundTag j = Commissions.job(id, r.n());
+            ok.that(j.getString("payer").equals("WAR") && j.getInt("priority") == 2, "a war order, first in the queue: " + j.getString("payer") + " " + j.getInt("priority"));
+            ok.that(treasury - Businesses.treasuryPence(id) == j.getInt("deposit") * 100L, "the deposit out of the treasury: " + (treasury - Businesses.treasuryPence(id)));
+            ok.that(Commissions.onOrder(id, Items.ARROW) == 64, "sixty-four on order");
+            workOut(level, t, r.n(), 4);
+            j = Commissions.job(id, r.n());
+            ok.that(Commissions.delivered(id, r.n()), "delivered: " + j.getString("status") + " " + j.getString("waiting"));
+            ok.that(j.getInt("paid") == j.getInt("total") - j.getInt("discount"), "paid in full (less any lateness): " + j.getInt("paid") + " of " + j.getInt("total"));
+            ok.that(Market.stock(level, id, s -> s.is(Items.ARROW)) == arrows + 64, "the arrows in the stores for the army: " + Market.stock(level, id, s -> s.is(Items.ARROW)));
+            Commissions.Result none = Commissions.orderForWar(level, id, Items.BEDROCK, 1, false);
+            ok.that(!none.ok(), "nothing ordered that no trade makes: " + none.message());
+            long d = drift(before, census(id));
+            ok.that(d == 0, "the census drifts by nothing: " + d);
+            if (!ok.clean()) helper.fail(ok.summary());
+            helper.succeed();
+        });
+    }
+
+    // ------------------------------------------------------------------ a coffin for the dead, paid by the widow
+
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "cm09_coffin")
+    public static void cm09_coffin(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 8_445_000;
+        Town t = town(helper, level, x, 6);
+        UUID id = t.id();
+        VillageFolkEntity carpenter = t.folk().get(1), dead = t.folk().get(3), widow = t.folk().get(4);
+        carpenter.setJob(StationTask.SHOP);
+        dead.life().partnerWith(widow.getUUID(), widow.displayNameCap());
+        widow.life().partnerWith(dead.getUUID(), dead.displayNameCap());
+        widow.earn(200);
+        stores(level, t, 4, new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_LOG, 64));
+        helper.runAtTickTime(5, () -> {
+            Kit.Expect ok = new Kit.Expect();
+            long[] before = census(id);
+            int purse = widow.purse(), chests = Market.stock(level, id, s -> s.is(Items.CHEST));
+            CommissionWants.diedForTests(level, dead);
+            CompoundTag j = null;
+            for (CompoundTag x2 : Commissions.jobs(id)) if (x2.getString("deliver").equals("GRAVE")) j = x2;
+            ok.that(j != null, "a coffin ordered for the dead");
+            if (j == null) { helper.fail(ok.summary()); return; }
+            ok.that(j.getString("payerId").equals(widow.getUUID().toString()), "the widow pays: " + j.getString("custName"));
+            ok.that(j.getBoolean("rush"), "rushed for the funeral");
+            int n = j.getInt("n");
+            workOut(level, t, n, 4);
+            j = Commissions.job(id, n);
+            ok.that(j.getString("status").equals("delivered"), "made and laid in the ground: " + j.getString("status") + " " + j.getString("waiting"));
+            ok.that(purse - widow.purse() == j.getInt("paid"), "out of the widow's purse, what was paid: " + (purse - widow.purse()) + " of " + j.getInt("paid"));
+            ok.that(Market.stock(level, id, s -> s.is(Items.CHEST)) == chests, "no chest left over in the stores: it went into the ground");
+            long d = drift(before, census(id));
+            ok.that(d == 0, "the census drifts by nothing: " + d);
+            if (!ok.clean()) helper.fail(ok.summary());
+            helper.succeed();
+        });
+    }
 }

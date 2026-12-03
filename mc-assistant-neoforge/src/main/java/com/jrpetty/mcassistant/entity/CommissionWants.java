@@ -184,6 +184,48 @@ public final class CommissionWants {
         if (q != null && f.purse() >= q.total + 4) Commissions.place(level, q, null);
     }
 
+    // ------------------------------------------------------------------ the dead
+
+    /** A coffin: a chest of timber from the carpenter (the game has no coffin of its own; a chest is the shape of one). */
+    static final Item COFFIN = Items.CHEST;
+
+    /**
+     * [commissions] A death in the town (VillageFolkEntity.die), before its purse goes to its heir: a coffin from the carpenter
+     * for one the yard will take (not the sea's, not the cairn's), rushed for the funeral. Its partner or child pays out of
+     * its own purse; failing them, or if they can't run to it, the treasury (a pauper's coffin).
+     * The coffin goes into the ground with it.
+     */
+    public static void died(ServerLevel level, VillageFolkEntity dead) {
+        UUID id = dead.ownerId();
+        if (id == null || dead.isShowcase() || Beliefs.burial(id) != Beliefs.Burial.YARD) return;
+        Ask a = new Ask();
+        a.item = COFFIN;
+        a.rush = true;
+        a.delivery = Delivery.GRAVE;
+        a.forWhom = dead.displayNameCap();
+        VillageFolkEntity heir = Businesses.heirOf(id, dead);
+        Quote q = null;
+        if (heir != null) {
+            a.payer = Payer.FOLK;
+            a.payerId = heir.getUUID().toString();
+            a.payerName = heir.displayNameCap();
+            q = Commissions.pick(level, id, a, null);
+            if (q != null && heir.purse() < q.total + 2) q = null;      // the whole of it, and a little over, or the parish
+        }
+        if (q == null) {
+            a.payer = Payer.TOWN;
+            a.payerId = id.toString();
+            a.payerName = "the parish";
+            q = Commissions.pick(level, id, a, null);
+        }
+        if (q != null) Commissions.place(level, q, null);
+    }
+
+    /** Tests: a coffin for this one, as the death would order it. */
+    public static void diedForTests(ServerLevel level, VillageFolkEntity dead) {
+        died(level, dead);
+    }
+
     // ------------------------------------------------------------------ firms
 
     static void firms(ServerLevel level, Villages.Village v, long day) {
@@ -220,8 +262,9 @@ public final class CommissionWants {
 
     // ------------------------------------------------------------------ the council
 
-    static final Item[] WORKS = { Items.LANTERN, Items.OAK_STAIRS, Items.FLOWER_POT, Items.TORCH };
-    static final int[] WORK_COUNTS = { 8, 6, 6, 32 };
+    /** The council's round of public works: lanterns for the streets, benches (stairs, as the square has them), pots, torches, a statue's stone. */
+    static final Item[] WORKS = { Items.LANTERN, Items.OAK_STAIRS, Items.FLOWER_POT, Items.TORCH, Items.CHISELED_STONE_BRICKS };
+    static final int[] WORK_COUNTS = { 8, 6, 6, 32, 12 };
 
     static void council(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
@@ -252,6 +295,8 @@ public final class CommissionWants {
         List<Ask> asks = new ArrayList<>();
         if (Market.stock(level, id, s -> s.is(Items.ARROW)) < 64) asks.add(warAsk(id, Items.ARROW, 64));
         if (Market.stock(level, id, s -> s.is(Items.IRON_SWORD)) < 4) asks.add(warAsk(id, Items.IRON_SWORD, 4));
+        if (Market.stock(level, id, s -> s.is(Items.SHIELD)) < 2) asks.add(warAsk(id, Items.SHIELD, 4));
+        if (Market.stock(level, id, s -> s.is(Items.IRON_CHESTPLATE)) < 1 && Businesses.treasuryPence(id) >= 300 * 100L) asks.add(warAsk(id, Items.IRON_CHESTPLATE, 2));
         // An engine the town's own siege works can't run to (its stores short of the makings): ordered in, the makings bought.
         Item ram = com.jrpetty.mcassistant.entity.siege.SiegeRegistry.engineItem(com.jrpetty.mcassistant.village.SiegeSpec.Engine.RAM);
         if (Businesses.treasuryPence(id) >= 400 * 100L && Market.stock(level, id, s -> s.is(ram)) + Commissions.onOrder(id, ram) == 0
