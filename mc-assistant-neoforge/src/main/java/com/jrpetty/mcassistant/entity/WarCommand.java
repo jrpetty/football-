@@ -258,6 +258,8 @@ public final class WarCommand {
         Long last = LAST_LOOK.get(town);
         if (last != null && now - last < CAPTAIN_EVERY) return;
         LAST_LOOK.put(town, now);
+        UUID foeTown = WarBar.enemyOf(town);
+        if (foeTown != null && WarBar.ceasefire(town, foeTown, now)) return;     // [warcommand] a ceasefire: nobody ordered at anybody
         WarOrders.beat(level, town, cos);                                          // [warcommand] the commander's orders kept up first
         if (Boolean.FALSE.equals(captainsForTests)) return;
         Campaigns.Campaign cp = Campaigns.ofTown(town);

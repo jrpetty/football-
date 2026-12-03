@@ -1808,6 +1808,7 @@ public final class Battles {
 
     /** Taken: held by the winner's town (Spies), led on a lead by its captor if the army carried leads. */
     static void capture(ServerLevel level, Armies.Fighter f, @Nullable Armies.Fighter by, Armies.Army w, long day) {
+        if (WarBar.turnedAway(level, f, w)) return;                          // [warcommand] no prisoners: disarmed and sent off
         f.order = Armies.Order.CAPTIVE;
         f.foe = by == null ? null : by.id;
         Spies.takeInBattle(w.town, f.id, f.name, f.town, day);

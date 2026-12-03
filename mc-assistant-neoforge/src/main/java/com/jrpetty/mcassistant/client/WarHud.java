@@ -42,6 +42,8 @@ public final class WarHud {
     private WarHud() {}
 
     public static final KeyMapping TOGGLE = new KeyMapping("key.mc_assistant.war_hud", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, "key.categories.mc_assistant");
+    /** [warcommand] The war bar's quick options: the bar opened to click on. */
+    public static final KeyMapping BAR = new KeyMapping("key.mc_assistant.war_bar", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, "key.categories.mc_assistant");
 
     /** The bed, the ink, the faint ink. */
     static final int BED = 0xD0101418, BED_EDGE = 0xFF3A4048, INK = 0xFFF0F0F0, FAINT = 0xFFA8B0BA, GOLD = 0xFFE0B24A;
@@ -113,6 +115,7 @@ public final class WarHud {
         @SubscribeEvent
         public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
             event.register(TOGGLE);
+            event.register(BAR);
         }
     }
 
@@ -121,6 +124,13 @@ public final class WarHud {
         if (!slimLoaded) {
             slimLoaded = true;
             slim = UiConfig.warHudSlim();
+        }
+        while (BAR.consumeClick()) {                                             // [warcommand] the war bar, to click on
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen instanceof WarBarScreen) mc.setScreen(null);
+            else if (mc.screen == null && showing()) mc.setScreen(new WarBarScreen());
+            else if (mc.screen == null && mc.player != null)
+                mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("No battle or war near you: the war bar opens near the fighting."), true);
         }
         while (TOGGLE.consumeClick()) {
             slim = !slim;
@@ -157,7 +167,39 @@ public final class WarHud {
         g.pose().translate(0, -slide, 300);
         if (slim) slim(g, font, p, now);
         else full(g, font, p, now);
+        if (!(Minecraft.getInstance().screen instanceof WarBarScreen)) prompt(g, font, p, now);
         g.pose().popPose();
+    }
+
+    /** The latest state from the server (the war bar reads it). */
+    static CompoundTag data() {
+        return data;
+    }
+
+    static boolean slim() {
+        return slim;
+    }
+
+    /**
+     * [warcommand] Under the bar: an offer waiting on our answer, blinking, with its timer and the key to answer it; else, for
+     * a leader, the key for the quick options, faint.
+     */
+    static void prompt(GuiGraphics g, Font font, int[] p, long now) {
+        CompoundTag bar = data.getCompound("bar");
+        String key = BAR.getTranslatedKeyMessage().getString();
+        int y = p[1] + p[3] + 2;
+        if (bar.contains("offer")) {
+            CompoundTag o = bar.getCompound("offer");
+            String line = o.getString("words") + "  [" + key + "] to answer · " + o.getInt("left") + "s";
+            String shown = UiStyle.clip(font, line, p[2] - 8);
+            boolean on = (now / 500) % 2 == 0;
+            g.fill(p[0], y, p[0] + p[2], y + 12, on ? 0xE0503A10 : 0xE0302410);
+            g.fill(p[0], y, p[0] + 2, y + 12, GOLD);
+            g.drawString(font, shown, p[0] + 6, y + 2, GOLD, true);
+        } else if (bar.getBoolean("leader")) {
+            String hint = "[" + key + "] quick orders";
+            g.drawString(font, hint, p[0] + p[2] - font.width(hint) - 2, y, 0xA0A8B0BA, true);
+        }
     }
 
     /** The shown numbers eased toward the truth. */

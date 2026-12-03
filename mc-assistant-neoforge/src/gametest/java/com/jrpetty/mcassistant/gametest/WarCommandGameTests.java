@@ -13,6 +13,9 @@ import com.jrpetty.mcassistant.entity.SiegeWorks;
 import com.jrpetty.mcassistant.entity.VillageFolkEntity;
 import com.jrpetty.mcassistant.entity.Villages;
 import com.jrpetty.mcassistant.entity.WarAndPeace;
+import com.jrpetty.mcassistant.entity.WarBar;
+import com.jrpetty.mcassistant.entity.Treaties;
+import com.jrpetty.mcassistant.entity.PastWars;
 import com.jrpetty.mcassistant.entity.WarChest;
 import com.jrpetty.mcassistant.entity.WarCommand;
 import com.jrpetty.mcassistant.entity.WarCrimes;
@@ -702,6 +705,150 @@ public class WarCommandGameTests {
             String kept = WarChest.veteransDecided(level, a.id(), true);
             Kit.log("wcm11 home: " + vets + " veterans; " + kept);
             helper.assertTrue(vets > 0 && WarChest.standing(a.id()) == vets && WarChest.standingUpkeep(a.id()) > 0, "kept on as a standing army at a day's upkeep: " + kept);
+            helper.succeed();
+        });
+    }
+
+    // ------------------------------------------------------------------ wcm12
+
+    /**
+     * Surrender: a battle given up lays the line's arms down there and then (the battle over, the enemy's the field, the war
+     * going on); the war given up is signed on the victor's terms, every clause carried out: the reparations out of the loser's
+     * treasury into the victor's, the war closed in both towns' records, the loser marked as having yielded.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "wcm12_surrender")
+    public static void wcm12_surrender(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        WarBar.aiForTests(false);
+        Campaigns.watchForTests(true);
+        int x = 13744000;
+        Villages.Village a = town(level, x, 12), b = town(level, x + APART, 12);
+        helper.runAtTickTime(20, () -> {
+            for (int dx = 48; dx <= APART - 48; dx += 48) { Kit.hold(level, x + dx, Z, 48); Kit.prepare(level, x + dx, Z, 48); }
+            guards(a.id(), 6, true);
+            guards(b.id(), 9, true);
+            treasury(a.id(), 800);
+            treasury(b.id(), 800);
+            Campaigns.Campaign c = mustered(level, a, b, false);
+            Campaigns.holdForTests(c, false);
+            for (int k = 0; k < 6 && c.battle() == null && c.stage() != Campaigns.Stage.AFTER; k++) {
+                if (c.stage() == Campaigns.Stage.MARCH) Campaigns.arriveForTests(c);
+                Campaigns.nextForTests(level, c);
+            }
+            Campaigns.holdForTests(c, true);
+            Kit.log("wcm12 stage " + c.stage() + ", battle " + (c.battle() != null));
+            if (c.battle() != null && !c.battle().over()) {
+                String said = WarBar.act(level, a.id(), "surrender_battle", "", "the test");
+                Kit.log("wcm12 battle: " + said + "; over " + c.battle().over() + ", outcome " + c.battle().outcome() + ", winner " + c.battle().winner());
+                helper.assertTrue(c.battle().outcome() == BattleModel.Outcome.SURRENDER && c.battle().winner() == 1, "the battle given up: the field theirs");
+                helper.assertTrue(Wars.atWar(a.id(), b.id()), "the war goes on after a battle given up");
+            }
+            Treaties.Treaty terms = WarBar.TALKS.terms(level, b.id(), a.id(), false);
+            int rep = 0;
+            for (Treaties.Term t : terms.terms()) if (t.clause() == Treaties.Clause.REPARATIONS) rep += t.amount();
+            int a0 = Ledger.coins(a.id()), b0 = Ledger.coins(b.id());
+            String said = WarBar.act(level, a.id(), "surrender_war", "", "the test");
+            int a1 = Ledger.coins(a.id()), b1 = Ledger.coins(b.id());
+            Kit.log("wcm12 war: " + said + "; terms " + terms.words() + "; a " + a0 + " -> " + a1 + ", b " + b0 + " -> " + b1);
+            helper.assertTrue(!Wars.atWar(a.id(), b.id()), "the war over");
+            helper.assertTrue(rep > 0 && a0 - a1 >= rep && b1 - b0 >= rep, "the reparations paid over: " + rep + " (" + (a0 - a1) + " / " + (b1 - b0) + ")");
+            helper.assertTrue(Ledger.note(a.id(), "war.yielded") != null, "the loser marked as having yielded");
+            helper.assertTrue(PastWars.countForTests(a.id()) >= 1 && PastWars.countForTests(b.id()) >= 1, "the war closed in both records");
+            helper.succeed();
+        });
+    }
+
+    // ------------------------------------------------------------------ wcm13
+
+    /** A town nobody leads, beaten (its army a fraction of the other's), offers to yield, and the other takes it: peace. */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "wcm13_ai_yields")
+    public static void wcm13_ai_yields(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        WarBar.aiForTests(false);
+        int x = 13748000;
+        Villages.Village a = town(level, x, 16), b = town(level, x + APART, 8);
+        helper.runAtTickTime(20, () -> {
+            guards(a.id(), 14, true);
+            guards(b.id(), 2, false);
+            treasury(a.id(), 3000);
+            treasury(b.id(), 600);
+            Campaigns.Campaign c = mustered(level, a, b, false);
+            int pa = WarBar.strength(level, a.id()), pb = WarBar.strength(level, b.id());
+            boolean stillA = WarBar.beaten(level, c, 0);
+            boolean offered = WarBar.beaten(level, c, 1);
+            Kit.log("wcm13 strength " + pa + " vs " + pb + "; a offered " + stillA + ", b offered " + offered + "; at war " + Wars.atWar(a.id(), b.id()));
+            helper.assertTrue(!stillA, "the stronger side does not offer to yield");
+            helper.assertTrue(offered && !Wars.atWar(a.id(), b.id()), "beaten, it yields and the peace is made: " + pa + " vs " + pb);
+            helper.assertTrue(Ledger.note(b.id(), "war.yielded") != null, "chronicled as having yielded");
+            helper.succeed();
+        });
+    }
+
+    // ------------------------------------------------------------------ wcm14
+
+    /** A ceasefire agreed: the battle broken off, the campaign waiting, and a blow between the two armies lands on nobody. */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "wcm14_ceasefire")
+    public static void wcm14_ceasefire(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        WarBar.aiForTests(false);
+        int x = 13752000;
+        Villages.Village a = town(level, x, 12), b = town(level, x + APART, 12);
+        helper.runAtTickTime(20, () -> {
+            guards(a.id(), 8, true);
+            guards(b.id(), 6, true);
+            treasury(a.id(), 3000);
+            Campaigns.Campaign c = mustered(level, a, b, false);
+            String said = WarBar.act(level, a.id(), "ceasefire", "", "the test");
+            long now = level.getGameTime();
+            Kit.log("wcm14 " + said + "; ceasefire " + WarBar.ceasefire(a.id(), b.id(), now) + " " + WarBar.ceasefireLeft(a.id(), b.id(), now));
+            helper.assertTrue(WarBar.ceasefire(a.id(), b.id(), now), "the ceasefire agreed: " + said);
+            VillageFolkEntity hitter = null, target = null;
+            for (Armies.Fighter f : c.army(0).fighters()) if (level.getEntity(f.id()) instanceof VillageFolkEntity e && !f.down()) { hitter = e; break; }
+            for (Armies.Fighter f : c.army(1).fighters()) if (level.getEntity(f.id()) instanceof VillageFolkEntity e && !f.down()) { target = e; break; }
+            helper.assertTrue(hitter != null && target != null, "a fighter on each side");
+            float hp0 = target.getHealth();
+            target.hurt(level.damageSources().mobAttack(hitter), 4.0F);
+            Kit.log("wcm14 the blow: " + hp0 + " -> " + target.getHealth());
+            helper.assertTrue(target.getHealth() >= hp0, "no blow lands in a ceasefire: " + hp0 + " -> " + target.getHealth());
+            helper.assertTrue(Wars.atWar(a.id(), b.id()), "still at war: a ceasefire is not a peace");
+            WarBar.cease(level, a.id(), b.id(), 1, false, "the test");
+            helper.runAfterDelay(5, () -> {
+                helper.assertTrue(!WarBar.ceasefire(a.id(), b.id(), level.getGameTime()), "the ceasefire runs out");
+                helper.succeed();
+            });
+        });
+    }
+
+    // ------------------------------------------------------------------ wcm15
+
+    /** The ultimatum: it stands with its timer and nothing happens before it runs out; run out, the beaten town yields. */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "wcm15_ultimatum")
+    public static void wcm15_ultimatum(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        WarBar.aiForTests(false);
+        int x = 13756000;
+        Villages.Village a = town(level, x, 16), b = town(level, x + APART, 8);
+        helper.runAtTickTime(20, () -> {
+            guards(a.id(), 14, true);
+            guards(b.id(), 2, false);
+            treasury(a.id(), 3000);
+            treasury(b.id(), 600);
+            mustered(level, a, b, false);
+            String said = WarBar.act(level, a.id(), "ultimatum", "", "the test");
+            WarBar.Ultimatum u = WarBar.ultimatum(a.id(), b.id());
+            long now = level.getGameTime();
+            helper.assertTrue(u != null && u.until() - now >= WarBar.ULTIMATUM - 5, "the ultimatum stands with its timer: " + said);
+            WarBar.beat(level);
+            helper.assertTrue(Wars.atWar(a.id(), b.id()) && WarBar.ultimatum(a.id(), b.id()) != null, "nothing before it runs out");
+            WarBar.ultimatumForTests(a.id(), b.id(), now - 1);
+            WarBar.beat(level);
+            Kit.log("wcm15 " + said + "; after the timer: at war " + Wars.atWar(a.id(), b.id()) + ", ultimatum " + WarBar.ultimatum(a.id(), b.id()));
+            helper.assertTrue(WarBar.ultimatum(a.id(), b.id()) == null, "the ultimatum resolved when it ran out");
+            helper.assertTrue(!Wars.atWar(a.id(), b.id()) && Ledger.note(b.id(), "war.yielded") != null, "beaten, it yielded to the ultimatum");
             helper.succeed();
         });
     }

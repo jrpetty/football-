@@ -21,6 +21,12 @@ public final class WarBannerOrders {
     private WarBannerOrders() {}
 
     public static void ask(ServerPlayer p, BattleAskPayload a) {
+        if (a.action().equals("bar")) {                                        // [warcommand] the war bar's quick options: the answer on the hotbar
+            String w = WarBar.act(p, a.company(), a.arg());
+            if (!w.isEmpty()) p.displayClientMessage(Component.literal(w).withStyle(ChatFormatting.GOLD), true);
+            if (!w.isEmpty()) p.sendSystemMessage(Component.literal("[War] " + w).withStyle(ChatFormatting.GOLD));
+            return;
+        }
         String said = "";
         switch (a.action()) {
             case "order" -> {

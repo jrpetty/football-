@@ -125,7 +125,9 @@ public final class BattleHud {
                 for (ServerPlayer p : level.players()) {
                     Fight f = nearest(level, p, fs);
                     if (f == null) continue;
-                    PacketDistributor.sendToPlayer(p, new BattleHudPayload(state(level, f)));
+                    CompoundTag st = state(level, f);
+                    st.put("bar", WarBar.page(level, p));                // [warcommand] the war bar's options, for this player
+                    PacketDistributor.sendToPlayer(p, new BattleHudPayload(st));
                     now.add(p.getUUID());
                 }
             }

@@ -98,6 +98,7 @@ final class Kit {
         com.jrpetty.mcassistant.entity.WarOrders.resetForTests();         // [warcommand] no army's orders, plunder or pay left over
         com.jrpetty.mcassistant.entity.Plunder.resetForTests();
         com.jrpetty.mcassistant.entity.WarChest.resetForTests();
+        com.jrpetty.mcassistant.entity.WarBar.resetForTests();
     }
 
     /**

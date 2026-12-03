@@ -374,7 +374,7 @@ public final class Campaigns {
                 Campaign c = it.next();
                 ServerLevel level = levelOf(event.getServer(), c);
                 if (level == null) continue;
-                if (c.battle != null && (tick + c.stagger) % Battles.EVERY == 0) c.battle.tick(level);
+                if (c.battle != null && (tick + c.stagger) % Battles.EVERY == 0 && !WarBar.ceasefire(c.a, c.b, level.getGameTime())) c.battle.tick(level);
                 if ((tick + c.stagger) % 20 != 0) continue;
                 second(level, c);
             }
@@ -397,6 +397,7 @@ public final class Campaigns {
             it.remove();
         }
         if (c.staged >= 0) return;                                             // [war-polish] staged: it waits where it was set
+        if (WarBar.ceasefire(c.a, c.b, now) && Wars.atWar(c.a, c.b)) return;   // [warcommand] a ceasefire: both armies wait where they stand
         if (c.stage != Stage.DONE && c.stage != Stage.HOME && !Wars.atWar(c.a, c.b)) {
             // Peace made while the armies were out (a white flag, a player's word): everybody home.
             if (c.battle != null) c.battle.abandon(level);

@@ -1292,6 +1292,7 @@ public final class Armies {
     static boolean fair(@Nullable UUID attackerTown, LivingEntity victim) {
         if (attackerTown == null) return false;
         Fighter v = FIGHTERS.get(victim.getUUID());
+        if (v != null && v.army != null && WarBar.holds(attackerTown, v.army.town, victim.level().getGameTime())) return false;   // [warcommand] a ceasefire
         if (v != null) return v.army != null && !v.down() && v.role != BattleModel.Role.MEDIC && v.army.enemy.equals(attackerTown);
         if (WarOrders.slaughterOn(attackerTown, victim)) return true;            // [warcommand] under orders to put the townsfolk to the sword
         if (victim instanceof Player p) {

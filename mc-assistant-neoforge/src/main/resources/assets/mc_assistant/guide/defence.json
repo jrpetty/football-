@@ -439,6 +439,20 @@
       "tips": ["A militia levy (a coin or two a head a day while at war) fills the war chest from the townsfolk's purses."],
       "related": ["defence_command", "defence_war", "defence_war_hud"],
       "covers": []
+    },
+    {
+      "id": "defence_war_bar",
+      "title": "The war bar: surrender, terms, truces and quick orders",
+      "icon": "minecraft:white_banner",
+      "kind": "how",
+      "q": ["how do i surrender", "how do i make peace in a battle", "ask for a ceasefire", "truce to collect the dead", "demand their surrender", "sound the retreat", "the enemy offers to surrender", "war bar", "quick orders in battle"],
+      "kw": ["surrender", "peace", "ceasefire", "truce", "ultimatum", "retreat", "rally", "reinforcements", "allies", "quarter", "prisoners", "terms", "yield"],
+      "answer": "Near a battle or a siege, press the War bar key (B) to open quick options under the war HUD. A town's leader can surrender, talk terms, call a truce or rally from there.",
+      "more": ["The readout: our strength against theirs, the war chest's days left, the war score, the wall's breaches, the battle's clock, and the army's formation, order and quarter.", "Army: sound the retreat (an orderly retreat in battle, or the campaign given up), rally (once a minute or so, the Captain on his feet), send up the home guard (once a campaign), call allies under your pacts.", "Conduct: grant quarter, or take no prisoners (the yielded are disarmed and sent off; infamy for it, and the enemy fights on rather than yield). Step the formation left or right.", "Talks: a truce to carry off the dead, a ceasefire (nobody strikes, the armies wait), sue for peace (the stronger side names the terms), demand their surrender (an ultimatum with a timer), surrender the battle or the whole war (twice to confirm).", "A beaten enemy may offer to yield, name terms or ask a ceasefire: the offer shows in gold under the HUD, to accept or refuse in the bar. Surrendering costs the leader approval and the town some standing; terms move real coin, land and prisoners."],
+      "controls": ["[B] War bar: quick options (near a fight)", "War bar: click an option; surrender: click twice"],
+      "tips": ["The answer to every option comes over the hotbar and into the town's war record."],
+      "related": ["defence_command", "defence_war_chest", "defence_war_hud", "defence_war"],
+      "covers": ["key:war_bar", "screen:WarBarScreen"]
     }
   ]
 }
