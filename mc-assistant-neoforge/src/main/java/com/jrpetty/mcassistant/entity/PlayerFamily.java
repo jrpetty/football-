@@ -283,6 +283,72 @@ public final class PlayerFamily {
             + ", dressed for what the town can afford; be there.)";
     }
 
+    // ------------------------------------------------------------------ [citizen2] widowed: what the spouse leaves
+
+    /** The player this folk is married to here, or null (a folk's partner may be a player: PlayerFamily.wed). */
+    @Nullable
+    public static UUID playerSpouseOf(VillageFolkEntity f) {
+        UUID village = f.ownerId(), partner = f.life().partner();
+        if (village == null || partner == null) return null;
+        return f.getUUID().equals(spouse(village, partner)) ? partner : null;
+    }
+
+    /**
+     * A player's folk spouse has died (Lineage.died): the player inherits as a spouse would. The purse goes into the player's
+     * account at the treasury (Businesses.left), a house the spouse owned becomes the player's (tenure, deed), a rented one
+     * goes on being the player's home; the marriage ends, and the player is told what came to it. Returns what it inherited,
+     * in words, or "" if the dead folk had no player spouse.
+     */
+    public static String widowed(ServerLevel level, VillageFolkEntity f, int purse) {
+        UUID player = playerSpouseOf(f);
+        UUID village = f.ownerId();
+        if (player == null || village == null) return "";
+        long day = level.getDayTime() / 24000L;
+        List<String> got = new java.util.ArrayList<>();
+        purse = Math.min(purse, f.purse());
+        if (purse > 0 && f.spend(purse)) {                                  // out of the purse, into the treasury as the player's claim on it
+            Ledger.addCoins(village, purse);
+            Commerce.creditAccount(village, player, purse, day);
+            PlayerFinance.internal(player, village, purse * 100L, PlayerFinance.Cat.OTHER_IN, "inherited from " + f.displayNameCap());
+            got.add(purse + Homes.coins(purse) + " into your account at the treasury");
+        }
+        BlockPos home = Homes.homeOf(f);
+        Homes.Home h = home == null ? null : Homes.homeAt(village, home);
+        Villages.Village v = Villages.get(village);
+        String address = h == null || v == null ? "" : Homes.address(village, v, h);
+        if (h != null && h.tenure == Homes.Tenure.OWNED) {
+            h.tenure = Homes.Tenure.PLAYER;
+            h.landlord = player;
+            h.landlordName = f.life().partnerName();
+            h.price = Homes.price(village, h);
+            h.rent = 0;
+            h.toLet = false;
+            h.since = day;
+            Homes.save(village, h);
+            got.add(address + ", the house " + f.displayNameCap() + " owned");
+        } else if (h != null) {
+            got.add("the tenancy of " + address + ", on the same terms");
+        }
+        put(village, player, "spouse", "");
+        put(village, player, "widowed", Long.toString(day));
+        put(village, player, "late", f.displayNameCap());
+        Villages.tell(village, day, f.life().partnerName() + " was left " + (got.isEmpty() ? "nothing but memories" : String.join(" and ", got)) + " by " + f.displayNameCap());
+        ServerPlayer p = level.getServer().getPlayerList().getPlayer(player);
+        String words = got.isEmpty() ? "nothing but its memory" : String.join("; ", got);
+        if (p != null) {
+            if (h != null && h.tenure == Homes.Tenure.PLAYER && player.equals(h.landlord)) PropertyItems.deed(p, village, "house", Long.toString(h.anchor.asLong()), address);
+            Justice.notice(p, f.displayNameCap() + " has died", FolkTalk.pick(level.getRandom(),
+                    "The town is sorry. " + f.displayNameCap() + " left you " + words + ".",
+                    f.displayNameCap() + " is gone. What was theirs is yours now: " + words + ".",
+                    "A quiet day in town. " + f.displayNameCap() + " left you " + words + ".",
+                    "The clerk read it out plainly: to the spouse, " + words + ".",
+                    "Nobody says much. " + f.displayNameCap() + "'s things come to you: " + words + ".",
+                    "The bell rang once for " + f.displayNameCap() + ". To you: " + words + "."),
+                "Your Home page shows what's yours. The children, if any, stay with you.");
+        }
+        return words;
+    }
+
     // ------------------------------------------------------------------ the wedding, and a home together
 
     /** The wedding was held (Assemblies' close, the wedding of a folk and a player): wed, witnessed, and moving in. */

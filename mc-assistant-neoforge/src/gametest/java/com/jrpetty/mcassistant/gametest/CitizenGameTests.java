@@ -208,7 +208,8 @@ public class CitizenGameTests {
             helper.assertTrue(PlayerLife.pageForTests(p).getString("title").equals("Your say in town"), "your say opens");
             String urge = act(p, "say", "urge", com.jrpetty.mcassistant.entity.LifePage.args("way", "lower"));
             Kit.log("[VT] cz03 urge: " + urge);
-            helper.assertTrue(!urge.isEmpty() && !urge.startsWith("!"), "the town hears the taxes urged lower: " + urge);
+            helper.assertTrue(com.jrpetty.mcassistant.entity.CivicLand.live() ? !urge.startsWith("!") : urge.startsWith("!") && urge.contains("no taxes"),
+                "the taxes urged lower, or told plainly there are none: " + urge);
             String notices = act(p, "say", "notices", com.jrpetty.mcassistant.entity.LifePage.args("m", "off"));
             helper.assertTrue(Borders.notices(p).equals("off"), "border notices off by a button: " + notices);
             List<com.jrpetty.mcassistant.village.InventionTree.Invention> open = com.jrpetty.mcassistant.entity.Inventions.openNow(t.id());
@@ -217,13 +218,18 @@ public class CitizenGameTests {
                 Kit.log("[VT] cz03 suggest: " + sug);
                 helper.assertTrue(sug.contains("You put"), "an invention suggested: " + sug);
             }
-            int before = Market.coinsHeld(p);
-            String sp = act(p, "say", "sponsor", form("coins", "10"));
-            Kit.log("[VT] cz03 sponsor: " + sp + "; coins " + before + " -> " + Market.coinsHeld(p));
-            helper.assertTrue(Market.coinsHeld(p) < before, "the scholars sponsored: " + sp);
             String notLeader = act(p, "say", "set", com.jrpetty.mcassistant.entity.LifePage.args("lever", "HEAD", "rate", 3));
             helper.assertTrue(notLeader.startsWith("!"), "only the leader sets a lever: " + notLeader);
             MayorDuty.installForTests(level, t.v(), p);
+            if (!open.isEmpty()) {                                      // the leader picks; then there's something in hand to sponsor
+                String pick = act(p, "say", "pick", com.jrpetty.mcassistant.entity.LifePage.args("id", open.get(0).id()));
+                Kit.log("[VT] cz03 pick: " + pick);
+                helper.assertTrue(com.jrpetty.mcassistant.entity.Inventions.current(t.id()) == open.get(0), "the leader's pick taken up: " + pick);
+                int before = Market.coinsHeld(p);
+                String sp = act(p, "say", "sponsor", form("coins", "10"));
+                Kit.log("[VT] cz03 sponsor: " + sp + "; coins " + before + " -> " + Market.coinsHeld(p));
+                helper.assertTrue(Market.coinsHeld(p) < before, "the scholars sponsored: " + sp);
+            }
             String set = act(p, "say", "set", com.jrpetty.mcassistant.entity.LifePage.args("lever", "HEAD", "rate", 2));
             Kit.log("[VT] cz03 set: " + set);
             helper.assertTrue(TaxBook.rate(t.id(), TaxBook.Lever.HEAD) == 2, "the leader's head tax at 2: " + set);
@@ -337,6 +343,37 @@ public class CitizenGameTests {
             helper.assertTrue(!desk.isEmpty(), "a desk route answers: " + desk);
             InWorld.Route r = InWorld.route("village inventions suggest");
             helper.assertTrue(r != null && r.action().startsWith("life:say"), "suggesting an invention has its button: " + (r == null ? "none" : r.action()));
+            Kit.noLeftoverPlayers(level);
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ cz07: widowed: a folk spouse's estate to the player
+
+    /** A player's folk spouse dies: its purse goes into the player's account at the treasury (no coin from nothing: out of the
+     *  purse, through the treasury), the marriage ends, and the town is told. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "cz07_widowed")
+    public static void cz07_widowed(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, level, 23460000, 2);
+        Kit.noLeftoverPlayers(level);
+        ServerPlayer p = player(helper, t, 0, true);
+        VillageFolkEntity f = t.folk().get(0);
+        helper.runAtTickTime(10, () -> {
+            f.life().partnerWith(p.getUUID(), p.getGameProfile().getName());
+            com.jrpetty.mcassistant.entity.PlayerFamily.wed(level, t.id(), f.getUUID(), p.getUUID());
+            helper.assertTrue(com.jrpetty.mcassistant.entity.PlayerFamily.isSpouse(f, p), "wed");
+            helper.assertTrue(p.getUUID().equals(com.jrpetty.mcassistant.entity.PlayerFamily.playerSpouseOf(f)), "the folk's spouse is the player");
+            f.earn(25);
+            int purse = f.purse();
+            int saved = Commerce.savedForTests(t.id(), p.getUUID());
+            int treasury = Ledger.coins(t.id());
+            f.kill();
+            int after = Commerce.savedForTests(t.id(), p.getUUID());
+            Kit.log("[VT] cz07 purse " + purse + "; account " + saved + " -> " + after + "; treasury " + treasury + " -> " + Ledger.coins(t.id()));
+            helper.assertTrue(com.jrpetty.mcassistant.entity.PlayerFamily.spouse(t.id(), p.getUUID()) == null, "the marriage ends with a death");
+            helper.assertTrue(after - saved == purse, "the purse into the player's account: " + saved + " -> " + after + " of " + purse);
+            helper.assertTrue(Ledger.coins(t.id()) - treasury == purse, "the coin went through the treasury, none made");
             Kit.noLeftoverPlayers(level);
             helper.succeed();
         });

@@ -479,6 +479,17 @@ public final class Commerce {
         }
     }
 
+    /** Tests: what a player has put by at the treasury. */
+    public static int savedForTests(UUID village, UUID player) {
+        String[] b = fields(village, "bank/" + player);
+        return b == null ? 0 : (int) num(b[0]);
+    }
+
+    /** [citizen2] So many coins onto a player's account at the treasury (the coin already in the treasury: an inheritance). */
+    static void creditAccount(UUID village, UUID player, int n, long day) {
+        credit(village, "bank/" + player, n, day);
+    }
+
     /** So many coins onto a player's account at the treasury. */
     private static void credit(UUID village, String bankKey, int n, long day) {
         String[] b = fields(village, bankKey);

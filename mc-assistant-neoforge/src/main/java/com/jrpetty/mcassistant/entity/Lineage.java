@@ -173,6 +173,12 @@ public final class Lineage {
             VillageFolkEntity heir = heir(f, f.stationTask());
             if (heir != null) handOn(level, f, heir, day, true);
         }
+        // [citizen2] A player spouse inherits as a spouse: the house the folk owned, and its purse (Businesses.left, already
+        // paid into the player's account), told plainly.
+        if (PlayerFamily.playerSpouseOf(f) != null) {
+            PlayerFamily.widowed(level, f, f.purse());              // the purse to the player before Businesses.left
+            return;
+        }
         // The house: the household keeps it; with no partner left, the grown children at home have it.
         UUID partner = f.life().partner();
         boolean partnerLives = partner != null && level.getEntity(partner) instanceof VillageFolkEntity p && p.isAlive() && p != f;

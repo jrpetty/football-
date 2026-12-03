@@ -59,8 +59,10 @@ public final class YourSay implements PlayerLife.Page {
         }
         page.text(leads ? "Yours to set, 0 (none) to 3 (heavy). The town feels each change, and says so."
             : "The council sets them. You can tell the town what you think: it's heard, and passed on.", 4);
-        page.buttons().button("The taxes should be lower", "urge", LifePage.args("way", "lower"))
-            .button("The taxes should be higher", "urge", LifePage.args("way", "higher"));
+        boolean live = CivicLand.live();
+        String notYet = "The town levies no taxes yet: nothing to urge";
+        page.buttons().button("The taxes should be lower", "urge", LifePage.args("way", "lower"), live, notYet)
+            .button("The taxes should be higher", "urge", LifePage.args("way", "higher"), live, notYet);
         page.buttons().button("Pay what I owe", "pay", null);
     }
 
@@ -84,7 +86,7 @@ public final class YourSay implements PlayerLife.Page {
         page.choice("coins", "Sponsor", GIFTS, TradeDesk.labels(GIFTS, "c"), "10");
         ItemStack held = p.getMainHandItem();
         boolean book = held.is(Items.BOOK) || held.is(Items.WRITTEN_BOOK) || held.is(Items.ENCHANTED_BOOK) || held.is(Items.WRITABLE_BOOK);
-        page.buttons().button("Sponsor", "sponsor", null).primary()
+        page.buttons().button("Sponsor", "sponsor", null, now != null, "The scholars have nothing in hand to sponsor yet").primary()
             .button("Give the book in my hand", "give", null, book, "Hold a book (plain, written or enchanted)");
     }
 
@@ -130,6 +132,7 @@ public final class YourSay implements PlayerLife.Page {
         CompoundTag f = args.getCompound("f");
         switch (action) {
             case "urge" -> {
+                if (!CivicLand.live()) return "!The town levies no taxes yet: there's nothing to urge.";
                 VillageFolkEntity folk = null;
                 for (AssistantEntity a : Villages.folkOf(v.id())) if (a instanceof VillageFolkEntity x && !x.isBaby()) { folk = x; break; }
                 if (folk == null) return "!There's nobody of the town to tell.";
