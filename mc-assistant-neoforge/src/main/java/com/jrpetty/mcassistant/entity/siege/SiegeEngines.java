@@ -195,6 +195,10 @@ public final class SiegeEngines {
         for (Ammo a : Ammo.values()) if (e.pile[a.ordinal()] > 0) back.add(new ItemStack(SiegeRegistry.ammoItem(a), e.pile[a.ordinal()]));
         if (e.loaded() != null) back.add(new ItemStack(SiegeRegistry.ammoItem(e.loaded())));
         if (e.powder > 0) back.add(new ItemStack(Items.GUNPOWDER, e.powder));
+        if (e.isLeashed()) {
+            e.dropLeash(true, false);
+            back.add(new ItemStack(Items.LEAD));
+        }
         for (ItemStack s : back) if (!p.getInventory().add(s)) p.drop(s, false);
         level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.WOOD_BREAK, SoundSource.BLOCKS, 1.0F, 0.8F);
         gone(e);
@@ -209,9 +213,8 @@ public final class SiegeEngines {
         SiegeImpact.burst(level, ParticleTypes.LARGE_SMOKE, e.getX(), e.getY() + 1, e.getZ(), 30, 1, 1, 1, 0.05);
         level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.BLOCKS, 3.0F, 0.5F);
         level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.WOOD_BREAK, SoundSource.BLOCKS, 3.0F, 0.6F);
-        int planks = 3 + level.random.nextInt(4);
-        e.spawnAtLocation(new ItemStack(Items.DARK_OAK_PLANKS, planks));
-        e.spawnAtLocation(new ItemStack(Items.IRON_NUGGET, 2 + level.random.nextInt(4)));
+        for (ItemStack s : wreckage(e.kind(), source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE), level.random)) e.spawnAtLocation(s);
+        if (e.isLeashed()) e.dropLeash(true, true);
         if (e.town != null) SiegeTown.tell(level, e.town, "our " + e.kind().title.toLowerCase(Locale.ROOT) + " was broken in the field");
         String who = source.getEntity() == null ? "" : " by " + source.getEntity().getName().getString();
         e.status = "Broken" + who + ".";
@@ -219,7 +222,83 @@ public final class SiegeEngines {
         e.discard();
     }
 
+    /**
+     * What is left of a broken engine: part of what it was made of (its recipe: the logs and planks as planks, the iron as
+     * nuggets, the rope as string), never more than half the wood and the iron, and burnt timber leaves half again and a
+     * little charcoal.
+     */
+    static List<ItemStack> wreckage(Engine k, boolean burnt, net.minecraft.util.RandomSource r) {
+        int[] made = switch (k) {                                              // planks (a log four), iron, string
+            case TREBUCHET -> new int[]{ 16, 2, 2 };
+            case MANGONEL -> new int[]{ 10, 1, 2 };
+            case BALLISTA -> new int[]{ 6, 2, 3 };
+            case CANNON -> new int[]{ 9, 5, 0 };
+            case RAM -> new int[]{ 12, 1, 0 };
+        };
+        List<ItemStack> out = new ArrayList<>();
+        int planks = made[0] / 4 + r.nextInt(made[0] / 4 + 1);
+        if (burnt) planks /= 2;
+        if (planks > 0) out.add(new ItemStack(Items.DARK_OAK_PLANKS, planks));
+        if (burnt) out.add(new ItemStack(Items.CHARCOAL, 1 + r.nextInt(2)));
+        int nuggets = made[1] * 9 / 4 + r.nextInt(made[1] * 9 / 4 + 1);
+        if (nuggets > 0) out.add(new ItemStack(Items.IRON_NUGGET, nuggets));
+        int string = made[2] == 0 || burnt ? 0 : r.nextInt(made[2]);
+        if (string > 0) out.add(new ItemStack(Items.STRING, string));
+        return out;
+    }
+
+    /** The side it is on: its town's, or its maker's town. */
+    @Nullable
+    static UUID side(SiegeEngineEntity e) {
+        return e.town != null ? e.town : e.player != null ? SiegeTown.townOf(e.player) : null;
+    }
+
+    /** Who struck it lately and is near it still, to be driven off by its crew: never one of its own side. */
+    @Nullable
+    static net.minecraft.world.entity.LivingEntity foe(ServerLevel level, SiegeEngineEntity e) {
+        if (e.struckBy == null || level.getGameTime() - e.struckAt > 100) return null;
+        if (!(level.getEntity(e.struckBy) instanceof net.minecraft.world.entity.LivingEntity l) || !l.isAlive() || l.distanceTo(e) > 12) return null;
+        if (l instanceof ServerPlayer p && (mayTakeDown(p, e) || p.isCreative() || p.isSpectator())) return null;
+        UUID side = side(e);
+        if (l instanceof VillageFolkEntity f && (side == null || side.equals(f.ownerId()) || SiegeCrews.isCrew(f.getUUID()))) return null;
+        return l;
+    }
+
+    /**
+     * An enemy's men about it, every second: soldiers (an army's, or anybody of a town at war with its side with a blade in
+     * hand) who come up to it hack at it with what they hold, those near come on at it when they have nobody else to fight,
+     * and bowmen near enough loose at it.
+     */
+    static void beset(ServerLevel level, SiegeEngineEntity e) {
+        UUID side = side(e);
+        if (side == null) return;
+        AABB box = e.getBoundingBox();
+        for (VillageFolkEntity f : level.getEntitiesOfClass(VillageFolkEntity.class, box.inflate(24),
+                x -> !SiegeCrews.isCrew(x.getUUID()) && SiegeTown.enemyInArms(x, side))) {
+            double reach = Math.sqrt(box.distanceToSqr(f.position()));
+            if (f.getMainHandItem().getItem() instanceof net.minecraft.world.item.ProjectileWeaponItem) {
+                if (reach > 4 && f.getTarget() == null && f.hasLineOfSight(e) && level.random.nextInt(3) == 0) {
+                    SiegeTown.loose(level, f, new Vec3(e.getX(), e.getY() + e.getBbHeight() * 0.4, e.getZ()));
+                }
+                continue;
+            }
+            if (reach <= 2.2) {
+                f.getNavigation().stop();
+                float face = (float) (Mth.atan2(-(e.getX() - f.getX()), e.getZ() - f.getZ()) * Mth.RAD_TO_DEG);
+                f.setYRot(face);
+                f.setYHeadRot(face);
+                f.swing(InteractionHand.MAIN_HAND);
+                net.minecraft.world.entity.ai.attributes.AttributeInstance a = f.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+                e.hurt(f.damageSources().mobAttack(f), a == null ? 2.0F : (float) a.getValue());
+                if (e.isRemoved()) return;
+            } else if (reach < 12 && f.getTarget() == null) {
+                f.getNavigation().moveTo(e.getX(), e.getY(), e.getZ(), 1.0);
+            }
+        }
+    }
+
     static void gone(SiegeEngineEntity e) {
+        SiegeTow.letGo(e);
         SiegeCrews.releaseAll(e);
         LIVE.remove(e.getUUID());
     }
@@ -240,7 +319,13 @@ public final class SiegeEngines {
         if (e.stagedHands > 0 && now < e.stagedUntil) folk += e.stagedHands;    // operator staging: stand-in hands
         int hands = folk + e.players.size();
         if (e.hands() != hands) e.setHands(hands);
-        switch (e.state()) {
+        if (now % 20 == (e.getId() + 10) % 20) beset(level, e);
+        if (e.isRemoved()) return;
+        // [tow] Hitched, or being set up where it was set down: nothing wound, nothing shot (a shot already let go plays out).
+        boolean moved = SiegeTow.held(e, now) && e.state() != SiegeEngineEntity.State.FIRING && e.state() != SiegeEngineEntity.State.BUILDING;
+        if (moved) {
+            if (!SiegeTow.hitched(e) && e.haulTo == null && now % 20 == 0) e.status = capital(SiegeTow.whyHeld(e)) + ".";
+        } else switch (e.state()) {
             case BUILDING -> assemble(level, e, hands);
             case IDLE -> {
                 if (folk > 0 && e.order != SiegeEngineEntity.Order.CEASE) {
@@ -276,7 +361,7 @@ public final class SiegeEngines {
         if (level.getGameTime() % 13 == 0) level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.25F, 1.6F);
         if (e.build() >= 1.0F) {
             e.setState(SiegeEngineEntity.State.IDLE);
-            e.status = e.kind().title + " assembled and ready to " + (e.kind() == Engine.RAM ? "push." : "wind.");
+            e.status = e.kind().title + " assembled and ready to " + (e.kind() == Engine.RAM ? "push." : "wind.") + " Tie a lead to pull it; hitch horses to haul faster.";
             level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.6F, 0.9F);
         }
     }
@@ -372,6 +457,8 @@ public final class SiegeEngines {
 
     @Nullable
     static String whyNotWind(SiegeEngineEntity e) {
+        String held = SiegeTow.whyHeld(e);
+        if (held != null && e.state() != SiegeEngineEntity.State.BUILDING) return held;
         return switch (e.state()) {
             case BUILDING -> "it is still being put together";
             case FIRING -> "it is firing";
@@ -463,6 +550,8 @@ public final class SiegeEngines {
     @Nullable
     static String whyNotFire(SiegeEngineEntity e) {
         if (!e.kind().throwsShot()) return "a ram is swung, not fired: push it to a gate";
+        String held = SiegeTow.whyHeld(e);
+        if (held != null && e.state() != SiegeEngineEntity.State.BUILDING && e.state() != SiegeEngineEntity.State.FIRING) return held;
         return switch (e.state()) {
             case BUILDING -> "it is still being put together";
             case FIRING -> "it is firing";
@@ -822,6 +911,27 @@ public final class SiegeEngines {
         ItemStack held = p.getItemInHand(hand);
         Ammo a = SiegeEngineEntity.ammoOf(held);
         ServerLevel level = p.serverLevel();
+        // [hurt] Doused with a bucket of water while it burns; set alight with flint and steel or a fire charge (a cannon's
+        // own side lights its touch-hole with the flint, never its carriage).
+        if (e.isOnFire() && held.is(Items.WATER_BUCKET)) {
+            e.clearFire();
+            if (!p.hasInfiniteMaterials()) p.setItemInHand(hand, new ItemStack(Items.BUCKET));
+            level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.0F, 1.0F);
+            SiegeImpact.near(level, ParticleTypes.LARGE_SMOKE, e.getX(), e.getY() + 1, e.getZ(), 12, 0.8, 0.5, 0.8, 0.02);
+            e.status = "The fire put out.";
+            return true;
+        }
+        boolean flint = held.is(Items.FLINT_AND_STEEL), charge = held.is(Items.FIRE_CHARGE);
+        if ((flint || charge) && (e.kind() != Engine.CANNON || charge || !mayTakeDown(p, e))) {
+            e.igniteForSeconds(8.0F);
+            if (flint) held.hurtAndBreak(1, p, hand == InteractionHand.MAIN_HAND ? net.minecraft.world.entity.EquipmentSlot.MAINHAND : net.minecraft.world.entity.EquipmentSlot.OFFHAND);
+            else if (!p.hasInfiniteMaterials()) held.shrink(1);
+            level.playSound(null, e.getX(), e.getY(), e.getZ(), flint ? SoundEvents.FLINTANDSTEEL_USE : SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 1.0F, 1.0F);
+            e.struckBy = p.getUUID();
+            e.struckAt = level.getGameTime();
+            e.status = "Set alight by " + p.getName().getString() + "!";
+            return true;
+        }
         if (!p.isShiftKeyDown() && e.kind() == Engine.RAM && held.isEmpty() && hand == InteractionHand.MAIN_HAND && e.gate != null && !e.gateDown) {
             return rammedByHand(level, e, p);
         }
@@ -1010,7 +1120,7 @@ public final class SiegeEngines {
             case CANNON -> "Cannon: serve it step by step with a right-click each: a water bucket to swab, gunpowder, a wad, a ball, then an empty hand to ram, run out, prime and lay; fire with flint and steel. Sneak-use to stock its pile and keg or aim it.";
             default -> k.title + ": hold right-click on it to wind, then a right-click with its shot to load, step by step (the next step shows when you look at it). Sneak-use to stock its pile or aim it.";
         };
-        p.displayClientMessage(Component.literal(text).withStyle(ChatFormatting.YELLOW), false);
+        p.displayClientMessage(Component.literal(text + " Tie a lead to pull it; hitch horses to haul faster.").withStyle(ChatFormatting.YELLOW), false);
     }
 
     // ------------------------------------------------------------------ tests
@@ -1026,6 +1136,11 @@ public final class SiegeEngines {
         e.steadyForTests = true;
         e.setYRot(e.aimYaw());
         e.yRotO = e.aimYaw();
+    }
+
+    /** Tests: every hand on its crew as drilled as this many shots at it (a practised crew from the first). */
+    public static void drillForTests(SiegeEngineEntity e, int shots) {
+        for (UUID u : e.crew) e.drill.put(u, shots);
     }
 
     /** Tests: let it go now (as the screen's Fire). Why not, or null. */

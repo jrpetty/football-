@@ -55,9 +55,17 @@ import java.util.UUID;
  *
  * <h2>Hurt</h2>
  * It has a frame's worth of hit points ({@link Engine#health}): arrows, blows, fire and shot wear it down, fire most of all,
- * and at nothing it falls apart in a shower of planks. A ram's crew under its hide roof is covered.
+ * and at nothing it falls apart in a shower of planks. A ram's crew under its hide roof is covered. Its box is its frame's
+ * (turned with it), so whatever is struck at it strikes it: an axe bites as into any timber, a sword less, a fist hardly;
+ * once well alight it burns till it is doused. Each blow is shown its striker on the hotbar ("Trebuchet 152/200"). Its own
+ * crew turn on whoever strikes it; an enemy's soldiers who come up to it hack at it, its archers shoot at it.
+ *
+ * <h2>Moved</h2>
+ * A lead ties it to whoever hauls it (SiegeTow): a man on foot drags it slowly, a horse two or three times as fast, a
+ * trebuchet wants two. It rolls behind on its wheels or skids, over a step but not a wall, never through water deeper than
+ * its wheels; past ten blocks the rope parts. Hitched it can't shoot; set down, its crew set it up again first.
  */
-public class SiegeEngineEntity extends Entity {
+public class SiegeEngineEntity extends Entity implements net.minecraft.world.entity.Leashable {
 
     /** Where it is in its round. */
     public enum State { BUILDING, IDLE, WINDING, READY, FIRING, BROKEN }
@@ -98,8 +106,8 @@ public class SiegeEngineEntity extends Entity {
     /** Ticks its firing takes to play out (the arm settling, the smoke clearing) before the crew may wind again. */
     public static int settleTicks(Engine k) {
         return switch (k) {
-            case TREBUCHET -> 80;
-            case MANGONEL -> 26;
+            case TREBUCHET -> 55;
+            case MANGONEL -> 18;
             case BALLISTA -> 14;
             case CANNON -> 90;
             case RAM -> 20;
@@ -166,6 +174,27 @@ public class SiegeEngineEntity extends Entity {
     final Map<UUID, Long> cranks = new LinkedHashMap<>();
     /** [ram] The next blow a heave (a timed swing by all of them together: a great blow). */
     boolean heave;
+    /** [tow] Who hauls it (its lead's other end: a player, a horse, a fence post), as the game keeps a lead. */
+    @Nullable private net.minecraft.world.entity.Leashable.LeashData leash;
+    /** [tow] Set down from a haul: its crew set it up again till this game time (no winding, no shooting). Hauled last tick? */
+    long setUntil;
+    boolean hauled;
+    /** [tow] Its town's crew haul it here (SiegeApi.haul), or null; since when, and the nearest it has come (stuck, they give up). */
+    @Nullable Vec3 haulTo;
+    long haulSince;
+    double haulBest;
+    /** [tow] Its lead came off a player's hand onto a ridden horse (given back when it is unhitched). */
+    boolean hitchLead;
+    /** [tow] The horses in its traces (looked over every half second; -1: look now), and a town's horse on its way to be hitched. */
+    int towHorses = -1;
+    @Nullable UUID fetching;
+    /** [tow] Whoever is slowed by its weight now (the man on the lead, a ridden horse), to be let go when it is unhitched. */
+    final java.util.Set<UUID> slowed = new java.util.HashSet<>();
+    /** [hurt] Who last struck it and when: its crew turn on them. */
+    @Nullable UUID struckBy;
+    long struckAt;
+    /** The bearing its box was last made for (it turns with the frame). */
+    private float boxYaw = Float.NaN;
 
     /** A client's own: the wind eased between the server's words, and how far its wheels have rolled. */
     private float windO, windC;
@@ -332,6 +361,110 @@ public class SiegeEngineEntity extends Entity {
         if (KIND.equals(key)) refreshDimensions();
     }
 
+    /** Its frame's footprint as it stands facing south: {half across, behind its middle, before it, high}. */
+    public static double[] footprint(Engine k) {
+        return switch (k) {
+            case TREBUCHET -> new double[]{ 2.1, 3.5, 3.5, 7.5 };
+            case MANGONEL -> new double[]{ 1.3, 1.9, 1.6, 2.6 };
+            case BALLISTA -> new double[]{ 1.0, 1.3, 1.4, 2.0 };
+            case CANNON -> new double[]{ 1.0, 1.6, 1.5, 1.4 };
+            case RAM -> new double[]{ 1.3, 2.1, 1.6, 2.9 };                   // its roof's front eave short of the log's head, which meets the gate
+        };
+    }
+
+    /** Its box: the frame's footprint turned to its bearing (a long trebuchet is long whichever way it faces), its height. */
+    @Override
+    protected AABB makeBoundingBox() {
+        double[] f = footprint(kind());
+        double r = Math.toRadians(getYRot());
+        double fx = -Math.sin(r), fz = Math.cos(r), rx = -fz, rz = fx;
+        double minX = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
+        for (double a : new double[]{ -f[0], f[0] }) {
+            for (double b : new double[]{ -f[1], f[2] }) {
+                double x = rx * a + fx * b, z = rz * a + fz * b;
+                minX = Math.min(minX, x);
+                maxX = Math.max(maxX, x);
+                minZ = Math.min(minZ, z);
+                maxZ = Math.max(maxZ, z);
+            }
+        }
+        Vec3 p = position();
+        return new AABB(p.x + minX, p.y, p.z + minZ, p.x + maxX, p.y + f[3], p.z + maxZ);
+    }
+
+    /** Its box again when it has turned. */
+    void reboxIfTurned() {
+        if (getYRot() != boxYaw) {
+            boxYaw = getYRot();
+            setBoundingBox(makeBoundingBox());
+        }
+    }
+
+    /** A client sees it made: its box for its kind (a trebuchet's kind is the default, and no word of it comes). */
+    @Override
+    public void recreateFromPacket(net.minecraft.network.protocol.game.ClientboundAddEntityPacket packet) {
+        super.recreateFromPacket(packet);
+        refreshDimensions();
+        setBoundingBox(makeBoundingBox());
+    }
+
+    @Override
+    public float maxUpStep() {
+        return 1.0F;
+    }
+
+    /** Never shoved by a blow or a body (only a haul or its own crew move it). */
+    @Override
+    public void push(double x, double y, double z) {
+    }
+
+    @Override
+    public Vec3 getLeashOffset() {
+        double[] f = footprint(kind());
+        return new Vec3(0, Math.min(1.0, f[3] * 0.4), f[2]);
+    }
+
+    // ------------------------------------------------------------------ [tow] its lead
+
+    @Nullable
+    @Override
+    public net.minecraft.world.entity.Leashable.LeashData getLeashData() {
+        return leash;
+    }
+
+    @Override
+    public void setLeashData(@Nullable net.minecraft.world.entity.Leashable.LeashData d) {
+        leash = d;
+    }
+
+    /** Tied only once it stands assembled (not while it is going up, nor broken). */
+    @Override
+    public boolean canBeLeashed() {
+        return !isRemoved() && state() != State.BUILDING && state() != State.BROKEN;
+    }
+
+    /** It rolls behind whoever hauls it by its own rule (SiegeTow), not a mob's spring. */
+    @Override
+    public void closeRangeLeashBehaviour(Entity holder) {
+    }
+
+    @Override
+    public void elasticRangeLeashBehaviour(Entity holder, float d) {
+    }
+
+    @Override
+    public void leashTooFarBehaviour() {
+        dropLeash(true, true);
+        status = "The rope parted: it was hauled too far ahead of it.";
+        level().playSound(null, getX(), getY(), getZ(), SoundEvents.LEASH_KNOT_BREAK, SoundSource.NEUTRAL, 1.0F, 0.8F);
+    }
+
+    @Override
+    public void remove(RemovalReason why) {
+        if (!level().isClientSide) SiegeTow.letGo(this);
+        super.remove(why);
+    }
+
     @Override
     public EntityDimensions getDimensions(Pose pose) {
         return switch (kind()) {
@@ -425,7 +558,8 @@ public class SiegeEngineEntity extends Entity {
             lastX = getX();
             lastZ = getZ();
         }
-        if (!level().isClientSide && (!onGround() || getDeltaMovement().lengthSqr() > 1e-6)) {
+        boolean towed = level() instanceof ServerLevel tl && SiegeTow.tick(tl, this);
+        if (!towed && !level().isClientSide && (!onGround() || getDeltaMovement().lengthSqr() > 1e-6)) {
             Vec3 v = getDeltaMovement();
             setDeltaMovement(v.x * 0.6, onGround() ? 0 : v.y - 0.06, v.z * 0.6);
             move(MoverType.SELF, getDeltaMovement());
@@ -442,12 +576,31 @@ public class SiegeEngineEntity extends Entity {
             }
         }
         yRotO = now;
+        reboxIfTurned();
         if (level() instanceof ServerLevel sl) {
+            burn(sl);
             try {
                 SiegeEngines.tick(sl, this);
             } catch (RuntimeException e) {
                 com.jrpetty.mcassistant.Guard.struck("a siege engine's tick", kind().title, e);
             }
+        }
+    }
+
+    /**
+     * [hurt] Alight: seasoned timber, once well alight, burns on till it is doused (water, rain, a bucket); it feels the fire
+     * it stands in even when it does not move (the game only looks under a body that moves).
+     */
+    void burn(ServerLevel sl) {
+        if (isInWaterRainOrBubble()) {
+            if (getRemainingFireTicks() > 0) clearFire();
+            return;
+        }
+        if (tickCount % 10 == 0) checkInsideBlocks();
+        if (getRemainingFireTicks() > 0 && tickCount % 20 == 0) {
+            if (getRemainingFireTicks() < 60 && random.nextFloat() < 0.85F) setRemainingFireTicks(getRemainingFireTicks() + 40);
+            if (random.nextInt(3) == 0) sl.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + getBbHeight() * 0.6, getZ(), 3, 0.5, 0.3, 0.5, 0.02);
+            status = "It's alight! Douse it with water.";
         }
     }
 
@@ -466,6 +619,7 @@ public class SiegeEngineEntity extends Entity {
     @Override
     public InteractionResult interact(Player p, InteractionHand hand) {
         if (level().isClientSide) return InteractionResult.SUCCESS;
+        if (p instanceof ServerPlayer sp && SiegeTow.used(sp, this, hand)) return InteractionResult.CONSUME;
         if (p instanceof ServerPlayer sp) return SiegeEngines.used(sp, this, hand, null) ? InteractionResult.CONSUME : InteractionResult.PASS;
         return InteractionResult.PASS;
     }
@@ -474,6 +628,7 @@ public class SiegeEngineEntity extends Entity {
     @Override
     public InteractionResult interactAt(Player p, Vec3 at, InteractionHand hand) {
         if (level().isClientSide) return InteractionResult.SUCCESS;
+        if (p instanceof ServerPlayer sp && SiegeTow.used(sp, this, hand)) return InteractionResult.CONSUME;
         if (p instanceof ServerPlayer sp) return SiegeEngines.used(sp, this, hand, at) ? InteractionResult.CONSUME : InteractionResult.PASS;
         return InteractionResult.PASS;
     }
@@ -481,21 +636,57 @@ public class SiegeEngineEntity extends Entity {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (level().isClientSide || isRemoved() || isInvulnerableTo(source)) return false;
-        if (source.getEntity() instanceof ServerPlayer p && p.isShiftKeyDown() && SiegeEngines.mayTakeDown(p, this)) {
+        if (source.getEntity() instanceof ServerPlayer p && p.isShiftKeyDown() && source.getDirectEntity() == p && SiegeEngines.mayTakeDown(p, this)) {
             SiegeEngines.takeDown((ServerLevel) level(), this, p);
             return true;
         }
-        float hurt = amount;
-        if (source.is(DamageTypeTags.IS_FIRE)) hurt *= 2.5F;
-        else if (source.is(DamageTypeTags.IS_PROJECTILE)) hurt *= 0.4F;
-        else if (source.is(DamageTypeTags.IS_EXPLOSION)) hurt *= 1.5F;
-        if (kind() == Engine.RAM && source.is(DamageTypeTags.IS_PROJECTILE)) hurt *= 0.5F;     // the hide roof
+        float hurt = harm(source, amount);
+        if (hurt <= 0) return false;
         setHealth(health() - hurt);
-        ((ServerLevel) level()).sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SPRUCE_PLANKS.defaultBlockState()),
-            getX(), getY() + getBbHeight() * 0.5, getZ(), 8, 0.6, 0.6, 0.6, 0.1);
-        level().playSound(null, getX(), getY(), getZ(), SoundEvents.WOOD_HIT, SoundSource.BLOCKS, 1.0F, 0.7F);
-        if (health() <= 0) SiegeEngines.wrecked((ServerLevel) level(), this, source);
+        ServerLevel sl = (ServerLevel) level();
+        sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SPRUCE_PLANKS.defaultBlockState()),
+            getX(), getY() + getBbHeight() * 0.5, getZ(), 8 + (int) Math.min(16, hurt), 0.6, 0.6, 0.6, 0.1);
+        if (!source.is(DamageTypeTags.IS_FIRE) || tickCount % 20 == 0) {
+            level().playSound(null, getX(), getY(), getZ(), source.is(DamageTypeTags.IS_FIRE) ? SoundEvents.FIRE_AMBIENT : SoundEvents.WOOD_HIT,
+                SoundSource.BLOCKS, 1.0F, 0.6F + random.nextFloat() * 0.3F);
+        }
+        if (source.getEntity() instanceof net.minecraft.world.entity.LivingEntity by && by != null) {
+            struckBy = by.getUUID();
+            struckAt = sl.getGameTime();
+        }
+        String reading = kind().title + " " + Math.max(0, (int) Math.ceil(health())) + "/" + (int) kind().health;
+        if (source.getEntity() instanceof ServerPlayer p) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal(reading + "  " + bar(health() / kind().health))
+                .withStyle(health() < kind().health * 0.3F ? net.minecraft.ChatFormatting.RED : net.minecraft.ChatFormatting.GOLD), true);
+        }
+        if (!source.is(DamageTypeTags.IS_FIRE)) status = "Struck" + (source.getEntity() == null ? "" : " by " + source.getEntity().getName().getString()) + ": " + reading + ".";
+        if (health() <= 0) SiegeEngines.wrecked(sl, this, source);
         return true;
+    }
+
+    /**
+     * [hurt] What a blow does to its frame: fire most of all (it is timber), a blast a good deal, a shot or an arrow little
+     * (the hide roof of a ram less again); a blow struck by hand as to any timber, an axe best (it is made for wood), a fist
+     * or a blunt thing hardly at all; a player, who comes at it on purpose, a little harder than a soldier in the press.
+     */
+    float harm(DamageSource source, float amount) {
+        float hurt = amount;
+        if (source.is(DamageTypeTags.IS_FIRE)) hurt *= 4.0F;
+        else if (source.is(DamageTypeTags.IS_EXPLOSION)) hurt *= 1.5F;
+        else if (source.is(DamageTypeTags.IS_PROJECTILE)) hurt *= kind() == Engine.RAM ? 0.25F : 0.5F;
+        else if (source.getDirectEntity() instanceof net.minecraft.world.entity.LivingEntity by && source.getEntity() == by) {
+            ItemStack held = by.getMainHandItem();
+            boolean axe = held.getItem() instanceof net.minecraft.world.item.AxeItem || held.is(net.minecraft.tags.ItemTags.AXES);
+            boolean player = by instanceof Player;
+            hurt = Math.max(1.0F, amount) * (axe ? (player ? 2.5F : 2.0F) : (player ? 1.5F : 1.0F));
+        }
+        return hurt;
+    }
+
+    /** Its health as a bar of ten. */
+    static String bar(float share) {
+        int n = Math.max(0, Math.min(10, Math.round(share * 10)));
+        return "\u25A0".repeat(n) + "\u25A1".repeat(10 - n);
     }
 
     @Override
@@ -540,6 +731,10 @@ public class SiegeEngineEntity extends Entity {
         charged = t.getInt("Charged");
         loadingShot = t.contains("LoadingShot") ? Ammo.of(t.getInt("LoadingShot")) : null;
         setHeave(t.getBoolean("Heave"));
+        leash = readLeashData(t);
+        setUntil = t.contains("SetLeft") ? level().getGameTime() + t.getInt("SetLeft") : 0;
+        haulTo = t.contains("HaulX") ? new Vec3(t.getDouble("HaulX"), t.getDouble("HaulY"), t.getDouble("HaulZ")) : null;
+        hitchLead = t.getBoolean("HitchLead");
         syncPile();
     }
 
@@ -581,6 +776,15 @@ public class SiegeEngineEntity extends Entity {
         t.putInt("Charged", charged);
         if (loadingShot != null) t.putInt("LoadingShot", loadingShot.ordinal());
         t.putBoolean("Heave", heave);
+        writeLeashData(t, leash);
+        long left = setUntil - level().getGameTime();
+        if (left > 0) t.putInt("SetLeft", (int) left);
+        if (haulTo != null) {
+            t.putDouble("HaulX", haulTo.x);
+            t.putDouble("HaulY", haulTo.y);
+            t.putDouble("HaulZ", haulTo.z);
+        }
+        if (hitchLead) t.putBoolean("HitchLead", true);
     }
 
     /** The item it is put up from (and goes back to when taken down). */

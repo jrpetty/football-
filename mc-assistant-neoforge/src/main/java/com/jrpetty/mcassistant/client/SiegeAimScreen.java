@@ -323,6 +323,8 @@ public class SiegeAimScreen extends Screen {
         String st = s.getString("status");
         List<net.minecraft.util.FormattedCharSequence> lines = font.split(Component.literal(st.isEmpty() ? "Ready." : st), w - 8);
         for (int i = 0; i < Math.min(2, lines.size()); i++) g.drawString(font, lines.get(i), x + 4, y + 3 + i * 10, UiStyle.TEXT_MUTED, false);
+        // [tow] How it is moved, under a one-line status.
+        if (lines.size() < 2) UiStyle.text(g, font, "Tie a lead to pull it; hitch horses to haul faster.", x + 4, y + 13, w - 8, UiStyle.TEXT_FAINT);
     }
 
     private void tooltips(GuiGraphics g, int mx, int my) {

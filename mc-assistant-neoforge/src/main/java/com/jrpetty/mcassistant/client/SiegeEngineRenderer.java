@@ -178,7 +178,7 @@ public class SiegeEngineRenderer extends EntityRenderer<SiegeEngineEntity> {
     private void trebuchet(SiegeEngineEntity e, float pt, PoseStack ps, VertexConsumer vc, int L, float build) {
         boolean firing = firing(e);
         float t = e.sinceFired(pt);
-        if (!firing && t < 82 && e.wind() < 0.01F) firing = true;               // its swing plays out after the server is done
+        if (!firing && t < SiegeEngineEntity.settleTicks(Engine.TREBUCHET) + 2 && e.wind() < 0.01F) firing = true;               // its swing plays out after the server is done
         float wind = wind(e, pt);
         float arm = firing ? SiegeAnim.trebArmFired(t) : SiegeAnim.trebArmWound(wind);
         float armBefore = firing ? SiegeAnim.trebArmFired(t - 2.5F) : SiegeAnim.trebArmWound(Math.max(0, wind - 0.01F));

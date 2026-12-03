@@ -267,8 +267,7 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/item/KitchenDrinkItem.java|if (who ins
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/pa/PaErrand.java|fp.getInventory().add(new ItemStack(com.jrpetty.mcassistant.McAssistantMod.VILLAGE_COIN.get(), took));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/pa/PaMoves.java|ItemStack left = a.insertItem(new ItemStack(to));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/pa/PaStance.java|a.insertItem(new ItemStack(Items.GLASS_BOTTLE));
-DROP|com/jrpetty/mcassistant/entity/siege/SiegeEngines.java|e.spawnAtLocation(new ItemStack(Items.DARK_OAK_PLANKS, planks));
-DROP|com/jrpetty/mcassistant/entity/siege/SiegeEngines.java|e.spawnAtLocation(new ItemStack(Items.IRON_NUGGET, 2 + level.random.nextInt(4)));
+RETURN|com/jrpetty/mcassistant/entity/siege/SiegeEngines.java|if (!p.hasInfiniteMaterials()) p.setItemInHand(hand, new ItemStack(Items.BUCKET));
 HARVEST|com/jrpetty/mcassistant/entity/Apiary.java|ItemStack left = f.insertItem(new ItemStack(Items.CAMPFIRE));
 HARVEST|com/jrpetty/mcassistant/entity/BellFrame.java|TownWork.give(level, v, new ItemStack(Items.BELL));
 HARVEST|com/jrpetty/mcassistant/entity/BellFrame.java|TownWork.give(level, v, new ItemStack(plinth.getBlock().asItem()));

@@ -159,4 +159,41 @@ public final class SiegeTown {
         SiegeWorks.Siege s = SiegeWorks.against(town);
         return s == null ? null : s.attacker;
     }
+
+    /**
+     * [tow] A draught animal of the town's to haul an engine: a horse, a mule or a donkey it owns (bred or gentled at its
+     * stables), grown, well, near {@code at} and free (not ridden, not on a lead, not out with a rider, in a wagon's shafts
+     * or being handled): the strongest first, a horse before a mule before a donkey. Null if it has none to spare.
+     */
+    @Nullable
+    public static net.minecraft.world.entity.animal.horse.AbstractHorse draught(ServerLevel level, @Nullable UUID town, BlockPos at, double within) {
+        if (town == null) return null;
+        net.minecraft.world.entity.animal.horse.AbstractHorse best = null;
+        int bestRank = -1;
+        for (var h : level.getEntitiesOfClass(net.minecraft.world.entity.animal.horse.AbstractHorse.class, new net.minecraft.world.phys.AABB(at).inflate(within, 8, within),
+                x -> Stables.kind(x) && Stables.ours(x, town) && !x.isBaby() && !x.isVehicle() && !x.isLeashed() && !Riding.taken(x.getUUID())
+                    && !Stables.handled(x.getUUID()) && x.getHealth() > x.getMaxHealth() * 0.5F)) {
+            int rank = h instanceof net.minecraft.world.entity.animal.horse.Horse ? 2 : h instanceof net.minecraft.world.entity.animal.horse.Mule ? 1 : 0;
+            if (rank > bestRank) {
+                bestRank = rank;
+                best = h;
+            }
+        }
+        return best;
+    }
+
+    /** [siege] Is this folk an enemy of that town in arms: its own town at war with it, and in an army or with a weapon or a bow in hand? */
+    public static boolean enemyInArms(VillageFolkEntity f, @Nullable UUID town) {
+        UUID own = f.ownerId();
+        if (town == null || own == null || own.equals(town) || !f.isAlive() || f.isBaby() || !Wars.atWar(own, town)) return false;
+        if (Armies.yielded(f)) return false;
+        net.minecraft.world.item.Item held = f.getMainHandItem().getItem();
+        return inArmy(f) || held instanceof net.minecraft.world.item.SwordItem || held instanceof net.minecraft.world.item.AxeItem
+            || held instanceof net.minecraft.world.item.ProjectileWeaponItem || held instanceof net.minecraft.world.item.TridentItem;
+    }
+
+    /** [siege] A bowman's arrow loosed at this spot (out of its own quiver, as in a volley). Whether it shot. */
+    public static boolean loose(ServerLevel level, VillageFolkEntity archer, net.minecraft.world.phys.Vec3 at) {
+        return Armies.loose(level, archer, at.x, at.y, at.z, 2.0F);
+    }
 }

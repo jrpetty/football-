@@ -35,7 +35,7 @@ final class SiegeAnim {
             return 26.0F + 42.0F * (1 - (1 - s) * (1 - s));                   // on over the top, slowing
         }
         float c = t - TREB_RELEASE_AT - b;
-        return (float) (68.0 * Math.cos(Math.PI * c / 17.0) * Math.exp(-c / 19.0));   // back and forth to rest
+        return (float) (68.0 * Math.cos(Math.PI * c / 17.0) * Math.exp(-c / 12.0));   // back and forth to rest (still by the time its crew wind)
     }
 
     /** The sling's direction (degrees, as the arm's), its tip at the arm's end: trailing, opening, released, dangling. */

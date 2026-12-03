@@ -357,6 +357,42 @@ public final class SiegeApi {
         return e.gateDown();
     }
 
+    // ------------------------------------------------------------------ [tow] moving it
+
+    /**
+     * Its crew bring it to a new place (null: stay): a horse of its town's out of the stables hitched to haul it if one can
+     * be spared, else they drag it by hand, slowly; there (or stuck on the way), it is set up again before it shoots.
+     */
+    public static void haul(SiegeEngineEntity e, @Nullable Vec3 to) {
+        SiegeTow.haulTo(e, to);
+    }
+
+    /**
+     * Where it should stand to throw at this mark: on the line from the mark back to it, at the range it throws best at
+     * (two-fifths into its reach), on the ground there. Null for a ram.
+     */
+    @Nullable
+    public static Vec3 standFor(SiegeEngineEntity e, Vec3 mark) {
+        if (!e.kind().throwsShot() || !(e.level() instanceof ServerLevel level)) return null;
+        double[] r = reach(e);
+        double stand = Math.max(r[0] + 2, Math.min(r[1] - 6, r[0] + (r[1] - r[0]) * 0.4));
+        Vec3 back = new Vec3(e.getX() - mark.x, 0, e.getZ() - mark.z);
+        if (back.lengthSqr() < 1e-4) return null;
+        Vec3 at = mark.add(back.normalize().scale(stand));
+        BlockPos top = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, BlockPos.containing(at.x, mark.y, at.z));
+        return Vec3.atBottomCenterOf(top);
+    }
+
+    /** Is it on its way somewhere (a haul ordered, not there yet)? */
+    public static boolean hauling(SiegeEngineEntity e) {
+        return e.haulTo != null;
+    }
+
+    /** Is it hitched to something that moves it (a lead, a horse)? */
+    public static boolean hitched(SiegeEngineEntity e) {
+        return SiegeTow.hitched(e);
+    }
+
     // ------------------------------------------------------------------ hearing what happens
 
     /** Every shot's landing (any engine): where, whose, how many blocks broken and cracked, bodies struck, or why nothing broke. */
