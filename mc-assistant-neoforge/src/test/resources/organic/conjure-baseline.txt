@@ -66,7 +66,6 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Crafts.java|store(level, v, new
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Crafts.java|store(level, v, new ItemStack(Items.IRON_NUGGET, 8));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Crafts.java|store(level, v, new ItemStack(Items.IRON_NUGGET, 9));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Crafts.java|store(level, v, new ItemStack(Items.LANTERN));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Crafts.java|store(level, v, new ItemStack(Items.OAK_PLANKS, logs * 4));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Crafts.java|store(level, v, new ItemStack(Items.PAPER, 3));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Crafts.java|store(level, v, new ItemStack(item, k));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Cuisine.java|if (dishFor(s) != null && dishFor(s).bowl()) Crafts.store(level, v, new ItemStack(Items.BOWL));
