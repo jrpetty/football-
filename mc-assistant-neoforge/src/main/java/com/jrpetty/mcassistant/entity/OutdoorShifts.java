@@ -228,9 +228,9 @@ public final class OutdoorShifts {
             }
             t.leg = 1;
             t.since = now;
-            Item sapling = SAPLINGS.getOrDefault(t.item, Items.OAK_SAPLING);
+            Item sapling = SAPLINGS.get(t.item);                     // [organic4] the felled tree's own kind, or none to hand
             Villages.Village v = Villages.get(s.village);
-            ItemStack one = v == null ? ItemStack.EMPTY : Crafts.takeOne(level, v, st -> st.is(sapling));
+            ItemStack one = v == null || sapling == null ? ItemStack.EMPTY : Crafts.takeOne(level, v, st -> st.is(sapling));
             boolean handed = !one.isEmpty() && give(p, one);
             t.text = handed ? "Now plant the sapling you were handed where the tree stood."
                 : "Now plant a sapling where the tree stood (the stores have none to hand you: one of your own).";

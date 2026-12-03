@@ -441,9 +441,18 @@ public class OrganicGameTests {
         BuildAuditGameTests.shape(level, BuildAuditGameTests.Ground.MEADOW, cx, cz, r, 8808);
         // Only birch here: whatever else stands on the ground (a stray sapling of the shaping) taken away, and birches
         // planted in a ring round where the town will stand.
+        // [organic4] The shaping's own wild oaks (Kit.wildTree: the ~110 oak logs every run found) made birches where they stand.
+        int y0 = Kit.surface(level, cx, cz).getY();
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
             BlockPos top = Kit.surface(level, cx + dx, cz + dz);
             if (level.getBlockState(top).is(net.minecraft.tags.BlockTags.SAPLINGS)) level.setBlock(top, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (int y = y0 - 12; y <= y0 + 24; y++) {
+                net.minecraft.world.level.block.state.BlockState st = level.getBlockState(m.set(cx + dx, y, cz + dz));
+                if (st.is(Blocks.OAK_LOG)) level.setBlock(m, Blocks.BIRCH_LOG.defaultBlockState(), 2 | 16);
+                else if (st.is(Blocks.OAK_LEAVES)) level.setBlock(m, Blocks.BIRCH_LEAVES.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, false), 2 | 16);
+            }
         }
         java.util.Random rnd = new java.util.Random(8808);
         for (int dx = -r + 2; dx <= r - 2; dx += 7) for (int dz = -r + 2; dz <= r - 2; dz += 7) {
@@ -511,9 +520,9 @@ public class OrganicGameTests {
             // A wood the town could have felled here: birch, and any whose trees stand here now. A tree of another wood grown
             // in the town's ground is the tree planting's to answer for (Grow, the woodcutters' saplings), and what was felled
             // of it is the town's own; once no such tree grows, this is birch alone.
-            Set<String> here = new HashSet<>(trees.keySet());
-            here.add("birch");
-            if (here.size() > 1) Kit.log("og08 NOTE trees of another wood grew in a birch wood: " + trees);
+            // [organic4] Birch alone now: every planting sets only a sapling the town gathered, and a birch wood drops birch.
+            Set<String> here = Set.of("birch");
+            ok.that(here.containsAll(trees.keySet()), "no tree of another wood grown in a birch wood: " + trees + " " + grew);
             ok.that(here.containsAll(woods.keySet()), "nothing built of a wood that grows nowhere here: " + woods + " (here " + here + ") " + where);
             ok.that(here.containsAll(stores.keySet()), "nothing in its stores of a wood that grows nowhere here: " + stores);
             if (!ok.clean()) helper.fail(ok.summary());
