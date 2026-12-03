@@ -710,9 +710,13 @@ public final class Bench {
     public static boolean take(ServerLevel level, Villages.Village v, Plan p, @Nullable VillageFolkEntity f) {
         if (!p.ok()) return false;
         Map<Item, Integer> took = new LinkedHashMap<>();
+        // [fix4] The town's lights are what its last coal is kept for (Fuel.floor: "torches for the mines and the watch"): a torch's
+        // coal is never held back for the smelters (TownWork.take's reserve), or a young town made none at all, ever.
+        boolean lights = p.target == Items.TORCH;
         for (Map.Entry<Item, Integer> e : p.takes.entrySet()) {
             Item it = e.getKey();
-            if (!Crafts.take(level, v, s -> s.is(it) && s.getComponentsPatch().isEmpty(), e.getValue())) {
+            java.util.function.Predicate<ItemStack> plain = s -> s.is(it) && s.getComponentsPatch().isEmpty();
+            if (!(lights ? e.getValue() <= 0 || TownWork.take(level, v, plain, e.getValue(), false) : Crafts.take(level, v, plain, e.getValue()))) {
                 for (Map.Entry<Item, Integer> b : took.entrySet()) Crafts.giveBack(level, v, b.getKey(), b.getValue());
                 return false;
             }

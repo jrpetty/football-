@@ -138,8 +138,10 @@ public class VillageGameTests {
                 "placing the first spawner should found a village of " + party + ", found " + folk.size());
             helper.assertTrue(level.getBlockState(ground).is(Blocks.CHEST),
                 "the founding stores should stand where the block stood, found " + level.getBlockState(ground));
-            // It may have eaten a loaf by now (it heals by eating): what matters is that it carries a store.
-            helper.assertTrue(folk.get(0).countFood() >= 12, "a folk should carry its bread, has food=" + folk.get(0).countFood());
+            // It may have eaten a loaf by now (it heals by eating): what matters is that it carries a store. [organic3] The
+            // founder's kit is five loaves and a pocket of roots (VillageSpawner.starterKit), not a dozen loaves.
+            helper.assertTrue(folk.get(0).countCarried(s -> s.is(Items.BREAD)) >= 4,
+                "a folk should carry its bread, has food=" + folk.get(0).countFood());
             java.util.Set<java.util.UUID> villages = new java.util.HashSet<>();
             for (VillageFolkEntity f : folk) villages.add(f.ownerId());
             helper.assertTrue(villages.size() == 1, "the founding party should be one village, found " + villages.size());
@@ -624,8 +626,11 @@ public class VillageGameTests {
         for (int i = 0; i < motherChest.getContainerSize(); i++) {
             if (motherChest.getItem(i).is(com.jrpetty.mcassistant.McAssistantMod.STOREHOUSE_ITEM.get())) motherChest.setItem(i, ItemStack.EMPTY);
         }
+        // [organic3] The founding chest holds the storehouse alone now, so what it once brought (planks, cobble, bread)
+        // is stocked here too: the mother's spare is what a party is outfitted from (Colonies.canOutfit).
         for (ItemStack st : List.of(new ItemStack(Items.OAK_LOG, 64), new ItemStack(Items.COBBLESTONE, 64),
-                new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.BREAD, 64))) {
+                new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.BREAD, 64),
+                new ItemStack(Items.BREAD, 64), new ItemStack(Items.OAK_PLANKS, 48))) {
             for (int i = 0; i < motherChest.getContainerSize(); i++) {
                 if (motherChest.getItem(i).isEmpty()) { motherChest.setItem(i, st); break; }
             }
@@ -1865,6 +1870,8 @@ public class VillageGameTests {
         farmer.setJob(StationTask.FARM);
         guard.insertItem(new ItemStack(Items.BOW));
         guard.insertItem(new ItemStack(Items.ARROW, 48));
+        // [organic3] Its blade: the founders bring none now, and a town of the Stone Age has made its watch one of stone.
+        guard.insertItem(new ItemStack(Items.STONE_SWORD));
         // The wall, as a village's builder leaves it.
         BuildGoal.stamp(level, "fortify", heart, Direction.NORTH, com.jrpetty.mcassistant.village.TownPlan.PLAZA,
             com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
@@ -2220,6 +2227,10 @@ public class VillageGameTests {
         level.setBlock(masons, Blocks.CHEST.defaultBlockState(), 3);
         com.jrpetty.mcassistant.entity.ZoneChests.mark(level, masons);
         ((net.minecraft.world.Container) level.getBlockEntity(masons)).setItem(0, new ItemStack(Items.SMOOTH_STONE, 3));
+        // [organic3] And the planks for its stand's sticks and the cobble for its plinth, which the founding stores no longer
+        // bring (they hold the storehouse alone).
+        ((net.minecraft.world.Container) level.getBlockEntity(masons)).setItem(1, new ItemStack(Items.OAK_PLANKS, 8));
+        ((net.minecraft.world.Container) level.getBlockEntity(masons)).setItem(2, new ItemStack(Items.COBBLESTONE, 8));
         boolean raised = com.jrpetty.mcassistant.entity.Citizens.statue(level, v, p);
         BlockPos spot = v.centre().offset(5, 0, -5);
         int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spot.getX(), spot.getZ()) - 1;
@@ -2549,6 +2560,9 @@ public class VillageGameTests {
         BlockPos hallAt = Kit.surface(level, heart.getX(), heart.getZ() - 22);
         BuildGoal.stamp(level, "hall", hallAt, Direction.NORTH, 13, com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
         com.jrpetty.mcassistant.village.Ledger.built(village, "hall", hallAt, Direction.NORTH);
+        // [organic3] The board's signs out of the stores (a sign, or two planks): planks put by, as the founding stores
+        // no longer bring any.
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new ItemStack(Items.OAK_PLANKS, 32));
         com.jrpetty.mcassistant.entity.Quests.paint(level, v);
         var hall = com.jrpetty.mcassistant.village.Ledger.buildings(village).stream().filter(x -> x.structure().equals("hall")).findFirst().orElseThrow();
         var spots = com.jrpetty.mcassistant.entity.Quests.spots(level, hall);
@@ -2604,7 +2618,8 @@ public class VillageGameTests {
         int wart = brewer.countCarried(s -> s.is(Items.NETHER_WART)), soul = brewer.countCarried(s -> s.is(Items.SOUL_SAND));
         Kit.log("t40 the brewer's kit: " + first + " (again " + again + "): stand " + stands + ", blaze powder " + powder
             + ", nether wart " + wart + ", soul sand " + soul);
-        helper.assertTrue(first && !again && stands == 1 && powder == 8 && wart == 4 && soul == 4,
+        // [organic3] Six of anything to a pack (Mint.PACK_MOST): the blaze powder is six, not eight.
+        helper.assertTrue(first && !again && stands == 1 && powder == com.jrpetty.mcassistant.entity.Mint.PACK_MOST && wart == 4 && soul == 4,
             "the first brewer brings a brewing stand, blaze powder, nether wart and soul sand; the village gets one kit");
 
         // The brewery, put up without its stands.
@@ -4306,8 +4321,8 @@ public class VillageGameTests {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
         level.setDayTime(1000);
-        Kit.hold(level, 62000, 12000, 80);
-        Kit.prepare(level, 62000, 12000, 80);
+        Kit.hold(level, 62000, 12000, 96);
+        Kit.prepare(level, 62000, 12000, 96);
         BlockPos heart = Kit.surface(level, 62000, 12000);
         VillageFolkEntity farmer = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
         helper.assertTrue(farmer != null, "a village");
@@ -4316,7 +4331,10 @@ public class VillageGameTests {
         level.setBlockAndUpdate(store, Blocks.CHEST.defaultBlockState());
         com.jrpetty.mcassistant.entity.ZoneChests.mark(level, store);
         Villages.builtAtForTests(village, "storage", store);
-        BlockPos site = Kit.surface(level, heart.getX() + 56, heart.getZ() + 16);
+        // [econ51] Out past the town's growth line, where nobody buys a field out from under its keeper (LandUse: the field 56
+        // out was bought out on the first round, its chest emptied and carried to the new plot).
+        int out = Math.max(56, com.jrpetty.mcassistant.entity.LandUse.growthReach(village) + 4 + 6);
+        BlockPos site = Kit.surface(level, heart.getX() + out, heart.getZ() + 16);
         farmer.setJob(StationTask.FARM);
         farmer.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(site, 4, com.jrpetty.mcassistant.entity.WorkZone.DEFAULT_DEPTH), "Farm");
         farmer.moveTo(site.getX() + 0.5, site.getY(), site.getZ() + 0.5, 0.0F, 0.0F);
@@ -4351,8 +4369,11 @@ public class VillageGameTests {
                 Kit.log("t66 @" + t + " store: wheat " + wheat + ", bread " + bread + "; the production chest: wheat "
                     + holding(level, chest, Items.WHEAT) + ", seeds " + holding(level, chest, Items.WHEAT_SEEDS) + " — " + courier.debugLine());
             }
-            if (wheat >= 48 && bread >= 16) {
-                Kit.log("t66 the courier brought the harvest in by tick " + t + "; the chest keeps " + holding(level, chest, Items.WHEAT_SEEDS) + " seed");
+            // [organic3] A courier with a founder's five loaves of its own tops its rations up to its upkeep (eight: depositReserve)
+            // out of the bread it carries, as it would out of the stores: the rest of the bread, and all the wheat, go in.
+            int keeps = courier.countCarried(st -> st.is(Items.BREAD));
+            if (wheat >= 48 && bread >= 16 - 8 && keeps <= 8 && bread + keeps >= 16 - 2) {
+                Kit.log("t66 the courier brought the harvest in by tick " + t + " (keeping " + keeps + " loaves for itself)" + "; the chest keeps " + holding(level, chest, Items.WHEAT_SEEDS) + " seed");
                 helper.assertTrue(level.getBlockState(chest).is(Blocks.CHEST), "the production chest stays where it is");
                 helper.assertTrue(holding(level, chest, Items.WHEAT_SEEDS) >= 8, "and keeps the field's seed");
                 helper.succeed();
@@ -4809,7 +4830,9 @@ public class VillageGameTests {
         helper.assertTrue(farmer != null, "a village");
         farmer.setJob(StationTask.FARM);
         Villages.Village v = Villages.get(farmer.ownerId());
-        com.jrpetty.mcassistant.entity.Economy.produced(farmer, new ItemStack(Items.BREAD, 16));       // its kit, put back: not made
+        // Its kit, put back: not made. [organic3] The kit's loaves are five now (VillageSpawner.starterKit), not sixteen.
+        int kitLoaves = farmer.countCarried(s -> s.is(Items.BREAD));
+        com.jrpetty.mcassistant.entity.Economy.produced(farmer, new ItemStack(Items.BREAD, kitLoaves));
         com.jrpetty.mcassistant.entity.Economy.produced(farmer, new ItemStack(Items.BREAD, 40));
         com.jrpetty.mcassistant.entity.Economy.produced(farmer, new ItemStack(Items.COBBLESTONE, 64));   // not a farmer's work
         com.jrpetty.mcassistant.entity.Economy.closeTheDay(level, v, 1);
@@ -4821,7 +4844,7 @@ public class VillageGameTests {
         int forty = (int) Math.round(40 * loaf);
         Kit.log("t57 the books: made " + made + " (forty loaves at " + loaf + ": " + forty + "); " + line + " | page: " + page.replace("\n", " / "));
         helper.assertTrue(loaf > 0 && made == forty,
-            "forty loaves are " + forty + " coins' worth (the kit's sixteen put back are not made), and the stone is no farmer's: " + made);
+            "forty loaves are " + forty + " coins' worth (the kit's loaves put back are not made), and the stone is no farmer's: " + made);
         helper.assertTrue(page.contains("Best producers") && page.contains(farmer.displayNameCap()), "the page names the best producers");
         helper.assertTrue(com.jrpetty.mcassistant.entity.Economy.worth(v.id()) >= 0, "the village's worth is counted");
         helper.succeed();
@@ -5858,6 +5881,8 @@ public class VillageGameTests {
         put.accept(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS, 50));
         put.accept(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COAL, 20));
         put.accept(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
+        // [organic3] The builders' stone and some to spare for the tools: the founding stores brought the spare once.
+        put.accept(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
         put.accept(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STRING, 6));
         put.accept(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.HONEYCOMB, 2));
         java.util.function.Function<net.minecraft.world.item.Item, Integer> n = it -> com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), st -> st.is(it));
@@ -6031,8 +6056,11 @@ public class VillageGameTests {
         java.util.UUID id = f.ownerId();
         Villages.Village v = Villages.get(id);
         f.setJob(StationTask.FARM);
-        // The sixteen loaves of its kit, put in the stores, were baked by nobody; the five after them were.
-        com.jrpetty.mcassistant.entity.Economy.produced(f, new ItemStack(Items.BREAD, 16));
+        // The loaves of its kit, put in the stores, were baked by nobody; the five after them were. ([organic3] Its kit's
+        // five loaves now, not sixteen: VillageSpawner.starterKit.)
+        int kitLoaves = f.countCarried(s -> s.is(Items.BREAD));
+        helper.assertTrue(kitLoaves > 0, "the founder carries its kit's loaves");
+        com.jrpetty.mcassistant.entity.Economy.produced(f, new ItemStack(Items.BREAD, kitLoaves));
         helper.assertTrue(com.jrpetty.mcassistant.entity.Economy.todayForTests(id, "bread")[0] == 0, "a kit put back is not made");
         com.jrpetty.mcassistant.entity.Economy.produced(f, new ItemStack(Items.BREAD, 5));
         java.util.function.Consumer<ItemStack> put = st -> com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, st);

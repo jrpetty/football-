@@ -1319,6 +1319,12 @@ public final class Villages {
         SupplyLean.weigh(level, villageId, ironShort);                     // [econ32] fuel and timber lean the shares
     }
 
+    /** [fix4] Tests: the shares' look at the stores taken again on the next ask (stores stocked after the town was founded). */
+    public static void forgetGlutForTests(UUID villageId) {
+        GLUT.remove(villageId);
+        GLUT_AT.remove(villageId);
+    }
+
     /** The cut a trade's share takes for a glut (Villages.weighGluts). */
     static double glut(@Nullable UUID villageId, AssistantEntity.StationTask trade) {
         Map<AssistantEntity.StationTask, Double> cut = villageId == null ? null : GLUT.get(villageId);

@@ -807,7 +807,9 @@ public class DiverGameTests {
             level.addFreshEntity(tu);
             pair.add(tu);
         }
-        fill(t, new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.TORCH, 16), new ItemStack(Items.BREAD, 32));
+        // [fix4] Torches enough for the town's own lights as well (its homes' and its streets' now come out of the stores, not
+        // out of nothing), with the clutch's light among them.
+        fill(t, new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.TORCH, 48), new ItemStack(Items.BREAD, 32));
         Divers.ownWorkForTests(false);
         VillageFolkEntity f = diver(level, t, t.folk().get(1), new ItemStack(Items.SHEARS));
         helper.assertTrue(Divers.startForTests(f, level, Divers.Job.SEAGRASS), "down for the seagrass");
@@ -823,7 +825,8 @@ public class DiverGameTests {
                 for (Turtle tu : pair) ts.append(" [").append(tu.blockPosition().toShortString()).append(tu.isInLove() ? " in love" : "")
                     .append(tu.hasEgg() ? " with eggs" : "").append(']');
                 Kit.log("dv07 @" + tick + " phase " + phase[0] + ": " + Divers.stateForTests(f) + "; seagrass " + carried(f, Items.SEAGRASS)
-                    + "; turtles" + ts + "; bred " + w.bred + ", hatched " + w.hatched + ", scutes " + w.scutes);
+                    + "; turtles" + ts + "; bred " + w.bred + ", hatched " + w.hatched + ", scutes " + w.scutes
+                    + "; the stores' torches " + com.jrpetty.mcassistant.entity.Market.stock(level, t.v().id(), st -> st.is(Items.TORCH)));
             }
             if (tick > 8800) {
                 int p = phase[0];
@@ -881,7 +884,7 @@ public class DiverGameTests {
                     Kit.log("dv07 fenced at " + tick + ": " + fence + " fence, " + gates + " gate, lit " + lit + ", closed round " + round
                         + "; planks left " + stock(level, id, Items.OAK_PLANKS) + ", torches " + stock(level, id, Items.TORCH));
                     helper.assertTrue(round && fence >= 4 && gates <= 1 && lit, "the clutch fenced round, and a light on a post");
-                    helper.assertTrue(stock(level, id, Items.OAK_PLANKS) < 64 && stock(level, id, Items.TORCH) < 16, "out of the stores' planks and torches");
+                    helper.assertTrue(stock(level, id, Items.OAK_PLANKS) < 64 && stock(level, id, Items.TORCH) < 48, "out of the stores' planks and torches");
                     // The eggs hatch, by the game's random ticks.
                     for (int i = 0; i < 40000 && level.getBlockState(egg[0]).is(Blocks.TURTLE_EGG); i++) {
                         level.getBlockState(egg[0]).randomTick(level, egg[0], level.getRandom());

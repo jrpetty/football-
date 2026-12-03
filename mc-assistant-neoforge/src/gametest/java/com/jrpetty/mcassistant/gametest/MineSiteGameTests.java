@@ -376,7 +376,9 @@ public class MineSiteGameTests {
         BlockPos heart = f.villageCentre();
         BlockPos square = heart.offset(4, -2, 4), street = heart.offset(60, -2, 0), farOut = heart.offset(120, -2, 0);
         boolean sq = TownDigs.mayCut(f, GatherGoal.Kind.STONE, square), st = TownDigs.mayCut(f, GatherGoal.Kind.DIRT, street);
-        boolean sand = TownDigs.mayCut(f, GatherGoal.Kind.SAND, street), logs = TownDigs.mayCut(f, GatherGoal.Kind.LOGS, square);
+        // [trees3] Timber off the square is the town's own (TownTrees.ours); a wild tree out past the town is anybody's.
+        boolean sand = TownDigs.mayCut(f, GatherGoal.Kind.SAND, street), logs = TownDigs.mayCut(f, GatherGoal.Kind.LOGS, farOut)
+            && !TownDigs.mayCut(f, GatherGoal.Kind.LOGS, square);
         boolean out = TownDigs.mayCut(f, GatherGoal.Kind.STONE, farOut);
         // Its own plot on the square, earth under its feet: none of it to be had.
         f.assignPlot(WorkZone.around(heart, 6, heart.getY() - 8), "Bench");
@@ -386,7 +388,7 @@ public class MineSiteGameTests {
         Kit.log("[VT] ms03 may cut: stone under the square " + sq + ", earth in a street " + st + ", sand " + sand + ", timber " + logs
             + ", stone 120 out " + out + "; earth near its bench " + near + ", the gather's pick " + hit);
         helper.assertTrue(!sq && !st && !sand, "nothing cut in the town's ground");
-        helper.assertTrue(logs && out, "timber as ever, and stone out beyond the town");
+        helper.assertTrue(logs && out, "wild timber and stone out beyond the town, and never the square's trees");
         helper.assertTrue(!near && hit == null, "no earth to be had from its bench on the square: " + near + " " + hit);
         helper.succeed();
     }
@@ -408,6 +410,9 @@ public class MineSiteGameTests {
         UUID v = a.ownerId();
         BlockPos heart = a.villageCentre();
         Villages.Village vil = Villages.get(v);
+        // [organic3] The fill out of the stores (earth or rubble: TownDigs.fill), which the founding stores no longer bring.
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, vil, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT, 64));
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, vil, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
         Ledger.note(v, "mine.site", (heart.getX() + 60) + "," + heart.getZ());
         BlockPos oldPlot = heart.offset(-40, 0, 30);
         a.assignPlot(WorkZone.around(oldPlot, 8, heart.getY() - 3), "Old pit");

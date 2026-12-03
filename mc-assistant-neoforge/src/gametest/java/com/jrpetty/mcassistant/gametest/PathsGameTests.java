@@ -101,6 +101,11 @@ public class PathsGameTests {
             f.setStation(heart.offset(30, 0, 30), StationTask.FARM);
             Homes.tickForTests(level, v);
             helper.assertTrue(at.equals(Homes.homeOf(f)), "the farmer lives in the house: " + Homes.homeOf(f));
+            // [organic4] A sign goes up in the wood the stores hold (TownWood.local), so the stores hold the town's own wood.
+            net.minecraft.world.level.block.Block townSign = HouseSigns.signOf(id);
+            net.minecraft.world.item.Item townPlanks = com.jrpetty.mcassistant.entity.TownWood.planks(com.jrpetty.mcassistant.entity.TownWood.of(townSign));
+            com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(townPlanks, 16));
+            com.jrpetty.mcassistant.entity.TownWood.resetForTests();          // its look at the stores, a second old, taken again
             BlockPos door = TownLife.fittings(house).door();
             helper.assertTrue(door != null, "the house has a door");
             TownLife.dressNow(level, id, heart, List.of(house), List.of());

@@ -87,7 +87,8 @@ public final class Crier {
         if (c != null) {
             if (c.done) return;
             VillageFolkEntity f = c.crier == null ? null : live(level, c.crier);
-            boolean lost = f == null || !fit(f, id) && !c.arrived || now - c.lastStep > LOST;
+            boolean lost = f == null || !fit(f, id) && !c.arrived || now - c.lastStep > LOST
+                || f.stationTask() == AssistantEntity.StationTask.GUARD;          // [fix4] put on the watch since: somebody else cries it
             if (lost) {
                 // Called away before it got there, or stuck: somebody else takes the news over.
                 VillageFolkEntity next = choose(level, v, c.crier);
@@ -167,6 +168,9 @@ public final class Crier {
         double bestScore = -Double.MAX_VALUE;
         for (AssistantEntity a : Villages.folkOf(id)) {
             if (!(a instanceof VillageFolkEntity f) || f.isElder() || f.getUUID().equals(not) || !fit(f, id)) continue;
+            // [fix4] Never the watch: it has its own rounds, and a guard kept on the square at noon was off its watch for the
+            // night as well (TownCalendar.busy holds it off its shift; t27: one of two guards off at every hour).
+            if (f.stationTask() == AssistantEntity.StationTask.GUARD) continue;
             Social.Life life = f.life();
             double score = 0;
             if (elder != null && elder != f) score += elder.life().affinity(f.getUUID());
@@ -174,7 +178,6 @@ public final class Crier {
             if (life.has(Social.Trait.CHEERFUL)) score += 15;
             if (life.has(Social.Trait.SHY)) score -= 40;
             if (life.has(Social.Trait.GRUMPY)) score -= 15;
-            if (f.stationTask() == AssistantEntity.StationTask.GUARD) score -= 30;     // the watch has its own rounds
             score -= Math.sqrt(f.blockPosition().distSqr(square)) / 4.0;
             if (score > bestScore) { bestScore = score; best = f; }
         }
@@ -306,7 +309,9 @@ public final class Crier {
     static boolean busy(VillageFolkEntity f) {
         UUID id = f.ownerId();
         Cry c = id == null ? null : CRIES.get(id);
-        return c != null && !c.done && f.getUUID().equals(c.crier);
+        // [fix4] Nor one picked before it was put on the watch (t27: a founder chosen at noon, made a guard the next moment, was
+        // held off its shift all night by the cry it no longer had the time for).
+        return c != null && !c.done && f.getUUID().equals(c.crier) && f.stationTask() != AssistantEntity.StationTask.GUARD;
     }
 
     // ------------------------------------------------------------------ what the player and the tests see

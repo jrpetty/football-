@@ -126,6 +126,17 @@ public class WagesGameTests {
         Villages.Village v = town(level, x);
         UUID id = v.id();
         larder(level, v);
+        // [organic4] Timber put by, as a town past its first days has: with next to none a town sends twice the hands to the
+        // woods (Villages: the woodcutters' share), and the mines' share wanted shrinks under the one miner's rise.
+        BlockPos logs = Kit.surface(level, v.centre().getX() - 2, v.centre().getZ() - 3);
+        level.setBlock(logs, Blocks.CHEST.defaultBlockState(), 3);
+        ZoneChests.mark(level, logs);
+        ((Container) level.getBlockEntity(logs)).setItem(0, new ItemStack(Items.OAK_LOG, 64));
+        ((Container) level.getBlockEntity(logs)).setItem(1, new ItemStack(Items.OAK_LOG, 64));
+        ((Container) level.getBlockEntity(logs)).setItem(2, new ItemStack(Items.OAK_LOG, 64));
+        ((Container) level.getBlockEntity(logs)).setItem(3, new ItemStack(Items.OAK_LOG, 64));
+        Villages.forgetStock();
+        Villages.forgetGlutForTests(id);
         List<VillageFolkEntity> farmers = crew(level, v, x, 0, 11, StationTask.FARM, 5);
         VillageFolkEntity miner = folk(level, v, x + 8, Z - 8, StationTask.MINE, 15);
         helper.runAtTickTime(5, () -> {
