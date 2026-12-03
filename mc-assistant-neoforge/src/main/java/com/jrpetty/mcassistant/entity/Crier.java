@@ -167,6 +167,9 @@ public final class Crier {
         double bestScore = -Double.MAX_VALUE;
         for (AssistantEntity a : Villages.folkOf(id)) {
             if (!(a instanceof VillageFolkEntity f) || f.isElder() || f.getUUID().equals(not) || !fit(f, id)) continue;
+            // [fix4] Never the watch: it has its own rounds, and a guard kept on the square at noon was off its watch for the
+            // night as well (TownCalendar.busy holds it off its shift; t27: one of two guards off at every hour).
+            if (f.stationTask() == AssistantEntity.StationTask.GUARD) continue;
             Social.Life life = f.life();
             double score = 0;
             if (elder != null && elder != f) score += elder.life().affinity(f.getUUID());
@@ -174,7 +177,6 @@ public final class Crier {
             if (life.has(Social.Trait.CHEERFUL)) score += 15;
             if (life.has(Social.Trait.SHY)) score -= 40;
             if (life.has(Social.Trait.GRUMPY)) score -= 15;
-            if (f.stationTask() == AssistantEntity.StationTask.GUARD) score -= 30;     // the watch has its own rounds
             score -= Math.sqrt(f.blockPosition().distSqr(square)) / 4.0;
             if (score > bestScore) { bestScore = score; best = f; }
         }
