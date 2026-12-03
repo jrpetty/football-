@@ -247,6 +247,25 @@ public final class TownWood {
         return out == Items.AIR ? it : out;
     }
 
+    /** [organic3] The wood of the first planks or log this folk carries (what it is about to work), or null. */
+    @Nullable
+    public static String packWood(AssistantEntity a) {
+        for (ItemStack st : a.getInventoryItems()) {
+            if (st.isEmpty() || !(st.is(ItemTags.PLANKS) || st.is(ItemTags.LOGS))) continue;
+            String w = of(st.getItem());
+            if (w != null) return w;
+        }
+        return null;
+    }
+
+    /** The same item in this wood (an oak fence as a birch fence), or as it is. */
+    public static Item item(Item it, @Nullable String wood) {
+        if (wood == null || of(it) == null || !(it instanceof net.minecraft.world.item.BlockItem bi)) return it;
+        BlockState c = as(bi.getBlock().defaultBlockState(), wood);
+        Item out = c == null ? Items.AIR : c.getBlock().asItem();
+        return out == Items.AIR ? it : out;
+    }
+
     /** Planks sawn from so many logs out of the stores, each log into its own wood's planks (four a log). False (nothing
      *  taken) if the stores hold too few logs. */
     static boolean saw(ServerLevel level, Villages.Village v, int logs) {

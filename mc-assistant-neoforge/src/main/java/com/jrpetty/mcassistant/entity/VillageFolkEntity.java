@@ -8574,6 +8574,7 @@ public class VillageFolkEntity extends AssistantEntity {
                 returnTo(villageCentre, logs, logsBefore, r);
                 break;
             }
+            String woodHeld = TownWood.packWood(this);                     // [organic3] what it makes is of the wood it works
             if (needStone > 0) removeMatching(stone, needStone);
             if (needPlanks > 0) {
                 int fromPlanks = removeMatching(planks, needPlanks);
@@ -8582,10 +8583,10 @@ public class VillageFolkEntity extends AssistantEntity {
                     int logsUsed = (rest + 3) / 4;
                     removeMatching(logs, logsUsed);
                     int spare = logsUsed * 4 - rest;
-                    if (spare > 0) insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS, spare));
+                    if (spare > 0) insertItem(new net.minecraft.world.item.ItemStack(TownWood.item(net.minecraft.world.item.Items.OAK_PLANKS, woodHeld), spare));
                 }
             }
-            insertItem(new net.minecraft.world.item.ItemStack(product, perBatch));
+            insertItem(new net.minecraft.world.item.ItemStack(TownWood.item(product, woodHeld), perBatch));
             made += perBatch;
         }
         if (made > 0) brain("made " + made + " " + part.name().toLowerCase() + " from the stores");

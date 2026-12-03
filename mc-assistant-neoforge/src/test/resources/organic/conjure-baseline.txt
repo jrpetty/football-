@@ -449,8 +449,8 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|insertIt
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|net.minecraft.world.item.ItemStack left = insertItem(new net.minecraft.world.item.ItemStack(product));
 RETURN|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|net.minecraft.world.item.ItemStack left = insertItem(new net.minecraft.world.item.ItemStack(bed.asItem()));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|insertItem(new net.minecraft.world.item.ItemStack(bed));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|if (spare > 0) insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS, spare));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|insertItem(new net.minecraft.world.item.ItemStack(product, perBatch));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|if (spare > 0) insertItem(new net.minecraft.world.item.ItemStack(TownWood.item(net.minecraft.world.item.Items.OAK_PLANKS, woodHeld), spare));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|insertItem(new net.minecraft.world.item.ItemStack(TownWood.item(product, woodHeld), perBatch));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET)); // filled at the river on the way
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHEARS));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STRING, 4));
