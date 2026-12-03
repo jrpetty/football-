@@ -185,7 +185,7 @@ public class CareerGameTests {
         Careers.styleForTests(bram, Careers.Style.FAIR);
         cole.setJob(StationTask.SMITH);
         if (!Enterprise.hands(id, b).contains(cole)) Enterprise.staffForTests(id, b, cole);
-        level(cole, StationTask.SMITH, 30);
+        level(cole, StationTask.SMITH, 20);
         b.till = 2_000_000L;
         long d = day(level);
         Careers.setForTests(cole, 1, d - 20, 70);
@@ -264,7 +264,7 @@ public class CareerGameTests {
     public static void cr06_passedover(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         List<VillageFolkEntity> folk = town(helper, level, 9710000, 30, true, StationTask.SMELT, StationTask.SMELT, StationTask.NONE, StationTask.NONE,
-            StationTask.NONE, StationTask.NONE, StationTask.NONE, StationTask.NONE, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM);
+            StationTask.NONE, StationTask.NONE, StationTask.NONE, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM);
         VillageFolkEntity ox = folk.get(0), wren = folk.get(1), ash = folk.get(2), bram = folk.get(3), fin = folk.get(4), cole = folk.get(5),
             dell = folk.get(6), eve = folk.get(7);
         UUID id = ox.ownerId();
