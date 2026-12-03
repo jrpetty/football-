@@ -419,7 +419,7 @@ public final class TownModel {
             }
             weekly(st, run);
             record(st, run, w, false);
-            for (int i = 0; i < st.folk.size(); i++) takeAll[i] += st.folk.get(i).takeWeek;
+            for (int i = 0; i < takeAll.length; i++) takeAll[i] += st.folk.get(i).takeWeek;   // the folk there at the start (newcomers after)
             for (Folk f : st.folk) f.takeWeek = 0;
         }
         // How each band and each sort fared: the folk there at the start (and still there), their take-home and purse.
@@ -498,7 +498,7 @@ public final class TownModel {
             if (!m.open) { f.working = false; f.employer = NONE; continue; }
             int w = f.wage;
             m.cash -= w * 100L;
-            double tax = k.wageReach == 1 && f.tier > 0 ? taxOf(st, f, w) : 0;
+            double tax = k.wageReach == 1 && f.tier > 0 ? taxOf(st, f, w, PolicyMath.evasion((int) Math.round(PolicyMath.averagePct(k.wage, w)), watchNow(st))) : 0;
             st.treasury += tax;
             f.purse += (int) Math.round(w - tax);
             f.takeWeek += w - tax;
@@ -511,8 +511,8 @@ public final class TownModel {
         int holdArrears = PolicyMath.holdBackPct((int) Math.round(burdenNow), true);
         double confidence = confidence(st);
         double spentAll = 0, salesTax = 0, luxTax = 0, toTown = 0;
-        double salesEv = PolicyMath.evasion(k.sales, s.watchLevel * watchFactor(k));
-        double luxEv = PolicyMath.evasion(k.luxury, s.watchLevel * watchFactor(k));
+        double salesEv = PolicyMath.evasion(k.sales, watchNow(st));
+        double luxEv = PolicyMath.evasion(k.luxury, watchNow(st));
         double priceUp = (1 + k.sales / 100.0 * 0.6) * st.priceShift;   // what the shopper's coin buys less of
         for (Folk f : st.folk) {
             if (f.gone || f.child) continue;
@@ -636,7 +636,12 @@ public final class TownModel {
 
     /** The tax on a hand's day, in coins (its hundredths carried as Market.taxOn carries them). */
     static double taxOf(State st, Folk f, int wage) {
-        long h = PolicyMath.taxHundredths(st.k.wage, wage, f.elder, f.newcomer);
+        return taxOf(st, f, wage, 0);
+    }
+
+    /** The same, less the share a firm keeps off its books (Policies.withhold). */
+    static double taxOf(State st, Folk f, int wage, double evasion) {
+        long h = Math.round(PolicyMath.taxHundredths(st.k.wage, wage, f.elder, f.newcomer) * (1 - evasion));
         double owed = f.carry + h;
         int whole = (int) Math.min(wage, Math.floor(owed / 100.0));
         f.carry = owed - whole * 100.0;
@@ -651,6 +656,11 @@ public final class TownModel {
         if (st.k.holidays <= 0) return false;
         int every = Math.max(1, 28 / st.k.holidays);
         return st.dayNo % every == every - 1;
+    }
+
+    /** The watch's hold as the live code reckons it (Policies.watchLevel), moved by the scenario's watch line and pay. */
+    static double watchNow(State st) {
+        return Math.max(0.3, Math.min(1.25, st.s.watchLevel * watchFactor(st.k) / watchFactor(st.s.now)));
     }
 
     static double watchFactor(Knobs k) {
@@ -685,7 +695,7 @@ public final class TownModel {
         for (Folk f : st.folk) if (!f.gone && !f.child && f.ownsHouse) owners++;
         double landPerHead = k.land * owners / heads / 2.0;   // a household of two to a house
         int levy = st.s.atWar ? k.levy : 0;
-        return PolicyMath.burden(wagePct, st.treasury < 7 * bill, k.head, levy, weekWage, k.toll, k.sales, landPerHead, k.luxury);
+        return PolicyMath.burden(wagePct, st.treasury < 7 * bill || k.wageReach == 1, k.head, levy, weekWage, k.toll, k.sales, landPerHead, k.luxury);
     }
 
     /** The town's spirits about spending: a slump's caution, a high unrest's, the shortage; 1 as the town is now. */
@@ -769,7 +779,7 @@ public final class TownModel {
         double wagePct = working == 0 ? 0 : PolicyMath.averagePct(k.wage, (int) Math.max(1, Math.round(bill / working)));
         double owners = 0;
         for (Folk f : st.s.folk) if (!f.gone && !f.child && f.ownsHouse) owners++;
-        return PolicyMath.burden(wagePct, st.s.treasury < 7 * bill, k.head, st.s.atWar ? k.levy : 0, weekWage, k.toll, k.sales,
+        return PolicyMath.burden(wagePct, st.s.treasury < 7 * bill || k.wageReach == 1, k.head, st.s.atWar ? k.levy : 0, weekWage, k.toll, k.sales,
             k.land * owners / heads / 2.0, k.luxury);
     }
 
@@ -878,7 +888,7 @@ public final class TownModel {
         st.add("headTax", headTake);
         // ---- the land tax: so much a week from every household that owns its house
         if (k.land > 0) {
-            double ev = PolicyMath.evasion(k.land * 10, s.watchLevel * watchFactor(k));
+            double ev = PolicyMath.evasion(k.land * 10, watchNow(st));
             double take = 0;
             for (Folk f : st.folk) {
                 if (f.gone || f.child || !f.ownsHouse) continue;
@@ -890,12 +900,12 @@ public final class TownModel {
             st.add("landTax", take);
         }
         // ---- the toll on the folk's own sales; the duties on imports and on the harbour's trade
-        double tollEv = PolicyMath.evasion(k.toll, s.watchLevel * watchFactor(k));
+        double tollEv = 0;                                                     // the toll is taken at the counter: nothing slips (TaxBook)
         double toll = s.tollBaseWeek * outputIndex(st) * k.toll / 100.0 * (1 - tollEv);
         st.treasury += toll;
         st.add("toll", toll);
         double imports = s.importsWeek * (k.embargo == 1 ? 0.6 : 1) * (k.tradeDeal == 1 ? 1.15 : 1) * Math.max(0.3, 1 - k.tariff / 60.0);
-        double duties = imports * k.tariff / 100.0 * (1 - PolicyMath.evasion(k.tariff, s.watchLevel)) + harbourLanded(s, k) * k.harbour / 100.0 * (1 - PolicyMath.evasion(k.harbour, s.watchLevel));
+        double duties = imports * k.tariff / 100.0 + harbourLanded(s, k) * k.harbour / 100.0 * (1 - PolicyMath.evasion(k.harbour, watchNow(st)));   // the gate's toll whole; the quay's duty less what slips (Policies.harbourDuty)
         st.treasury += duties;
         st.add("duties", duties);
         // ---- the firms' week: the rates, the licence, the profits tax, a subsidy; the new ones
@@ -915,7 +925,7 @@ public final class TownModel {
             }
             long weekNet = (m.revDay - m.cogsDay - m.rentDay) * 7 - wagesOf(st, m) * 100L * 7;
             if (!breakOn && k.profits > 0 && weekNet > 0) {
-                double ev = PolicyMath.evasion(k.profits, s.watchLevel * watchFactor(k));
+                double ev = 0;                                                     // the profits tax is out of the books (TownBudget): nothing slips
                 long tax = Math.round(weekNet * k.profits / 100.0 * (1 - ev));
                 m.cash -= tax;
                 profits += tax / 100.0;
@@ -1115,6 +1125,10 @@ public final class TownModel {
             if (noBed && f.newcomer) pts += 14;
             if (st.payShare < 100 && f.employer == TOWN) pts += st.payShare < 50 ? 16 : 8;
             pts += PolicyMath.taxPush((int) Math.round(st.unrest));
+            if (f.working && f.tier > 0) {                                      // the bite out of its own wage (Policies.wageBite)
+                boolean taxed = f.employer == TOWN ? st.treasury < 7 * townBill(st) : f.employer >= 0 && st.k.wageReach == 1;
+                pts += PolicyMath.wageBite(st.k.wage, f.wage, f.elder, f.newcomer, taxed, f.top == V_WEALTH);
+            }
             int net = (int) Math.round((pts - f.ties) * st.moveJitter);
             if (net > bestNet) { bestNet = net; best = f; }
         }

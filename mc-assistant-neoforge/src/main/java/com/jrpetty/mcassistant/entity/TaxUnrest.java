@@ -124,7 +124,7 @@ public final class TaxUnrest {
         }
         double wagePct = PolicyMath.averagePct(Policies.schedule(village), Math.max(1, Math.round(bill / (float) Math.max(1, working))));
         double landPerHead = Policies.v(village, "tax.land") * owners / (double) heads / 2.0;
-        return PolicyMath.burden(wagePct, Market.taxing(village), TaxBook.head(village), TaxBook.levy(village), weekWage, TaxBook.tollPercent(village),
+        return PolicyMath.burden(wagePct, Market.taxing(village) || Policies.everyWage(village), TaxBook.head(village), TaxBook.levy(village), weekWage, TaxBook.tollPercent(village),
             Policies.v(village, "tax.sales"), landPerHead, Policies.v(village, "tax.luxury"));
     }
 

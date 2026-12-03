@@ -233,6 +233,19 @@ public final class PolicyMath {
     }
 
     /**
+     * How hard the income tax on its own wage pushes a working folk to go (Migration.push): nothing while it takes under
+     * fifteen in the hundred of the wage, then a point for every two over, half as much again for one who cares most for
+     * its wealth; twenty-five at most. {@code taxed}: whether the tax reaches this wage at all today.
+     */
+    public static int wageBite(Schedule s, int wageCoins, boolean elder, boolean newcomer, boolean taxed, boolean wealthMinded) {
+        if (!taxed || wageCoins <= 0) return 0;
+        double pct = 100.0 * taxHundredths(s, wageCoins, elder, newcomer) / (wageCoins * 100.0);
+        if (pct <= 15) return 0;
+        double p = (pct - 15) / 2.0 * (wealthMinded ? 1.5 : 1.0);
+        return (int) Math.min(25, Math.round(p));
+    }
+
+    /**
      * The chance in the hundred that a folk short of comfort keeps its coin today instead of spending it (TaxBook.holdsBack):
      * three in the hundred for each point of burden over eight, a quarter more for one in arrears, sixty at most.
      */

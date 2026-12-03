@@ -115,6 +115,22 @@ public final class Policies {
         return came >= 0 && day - came < 14 || Newcomers.is(f);
     }
 
+    /**
+     * What the income tax on its own wage pushes a working folk to go (Migration.push), by the model's own sum
+     * (PolicyMath.wageBite): the town's hands taxed while the treasury takes its share, a firm's hands where the firms withhold.
+     */
+    public static int wageBite(VillageFolkEntity f) {
+        UUID id = f.ownerId();
+        if (id == null || f.isBaby() || f.stationTask() == AssistantEntity.StationTask.NONE || Wealth.tier(f) == Wealth.Tier.POOR) return 0;
+        Business emp = Businesses.employer(id, f);
+        boolean town = emp == null || emp.town();
+        boolean taxed = town ? Market.taxing(id) : everyWage(id);
+        if (!taxed) return 0;
+        int w = JobWorth.atLeadersRate(id, Market.wage(f));
+        if (town) w = IndustryWages.payFor(id, f, w);
+        return PolicyMath.wageBite(schedule(id), w, f.isElder(), newcomer(f), true, Values.top(f) == Values.Value.WEALTH);
+    }
+
     /** Does the income tax reach every wage (the firms withholding it), or the town's own hands only? */
     public static boolean everyWage(@Nullable UUID village) {
         return village != null && v(village, "income.reach") == 1;
@@ -125,7 +141,11 @@ public final class Policies {
         if (!everyWage(village) || paid <= 0 || Wealth.tier(f) == Wealth.Tier.POOR) return 0;
         CompoundTag carry = CivicLand.sub(lab(village), "carry");
         String k = f.getUUID().toString();
-        long owed = carry.getLong(k) + wageTaxHundredths(f, paid);
+        // What the firm keeps back and declares: a firm short of scruple pays its hands a little in hand as the rate climbs
+        // (PolicyMath.evasion on the hand's average rate, held down by the watch), the same share the Lab's model loses.
+        long h = wageTaxHundredths(f, paid);
+        double ev = PolicyMath.evasion((int) Math.round(PolicyMath.averagePct(schedule(village), paid)), watchLevel(village));
+        long owed = carry.getLong(k) + Math.round(h * (1 - ev));
         int tax = (int) Math.min(paid, owed / 100);
         carry.putLong(k, owed - tax * 100L);
         if (carry.size() > 4096) carry.getAllKeys().clear();
