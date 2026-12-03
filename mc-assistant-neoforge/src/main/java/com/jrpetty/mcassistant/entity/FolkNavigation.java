@@ -392,6 +392,9 @@ public class FolkNavigation extends GroundPathNavigation {
             }
             // [tp47] A walk that cannot get there, by a folk keeping dry, ending down on a shore: as far as its first drop only.
             if (p != null && p != was && !p.canReach() && !targets.isEmpty() && this.mob instanceof VillageFolkEntity f && keepsDry(f, targets)) return shoreTrim(p);
+            // [minersdry] A miner off work (its break, a pastime, the evening) goes nowhere it has no dry way back from.
+            if (p != null && p != was && p.canReach() && !targets.isEmpty() && this.mob instanceof VillageFolkEntity f
+                    && f.stationTask() == AssistantEntity.StationTask.MINE && f.offWorkNow() && keepsDry(f, targets)) return pocketTrim(p);
             return p;
         } finally {
             planning = false;
@@ -481,6 +484,30 @@ public class FolkNavigation extends GroundPathNavigation {
         }
         return p;
     }
+
+    /**
+     * [minersdry] A spot with no dry way back: a walk that drops two or more down a bank (a drop it cannot climb again) and ends
+     * low by the water, on a strip of beach under the bank, a seat on the foot of a bridge's ramp over a pocket of the lake.
+     * The only way off such a spot is through the water, and a miner sent to sit there on its break swam back to work. Such a
+     * walk is taken only to the top of its drop (null: it is there already, and stays).
+     */
+    @Nullable
+    private Path pocketTrim(Path p) {
+        net.minecraft.world.level.pathfinder.Node end = p.getEndNode();
+        if (end == null || end.y > this.mob.getBlockY() - 2 || !nearWater(end.asBlockPos())) return p;
+        for (int i = Math.max(1, p.getNextNodeIndex()); i < p.getNodeCount(); i++) {
+            if (p.getNode(i - 1).y - p.getNode(i).y < 2) continue;
+            POCKETS++;
+            if (i <= 1) return null;
+            java.util.List<net.minecraft.world.level.pathfinder.Node> keep = new java.util.ArrayList<>();
+            for (int k = 0; k < i; k++) keep.add(p.getNode(k));
+            return new Path(keep, keep.get(keep.size() - 1).asBlockPos(), false);
+        }
+        return p;
+    }
+
+    /** [minersdry] Off-work walks of miners cut short at a drop to a pocket by the water (the tests, the soak). */
+    public static volatile long POCKETS;
 
     /** [tp47] Water within three blocks of this place, at its feet or a block under. */
     private boolean nearWater(BlockPos at) {
