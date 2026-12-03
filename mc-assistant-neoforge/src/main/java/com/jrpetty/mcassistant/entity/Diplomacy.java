@@ -440,6 +440,8 @@ public final class Diplomacy {
         }
         String lead = Envoys.leaderNote(village);
         if (!lead.isEmpty()) sb.append(lead).append(' ');
+        String treaties = Accords.about(village);                          // [diplomacy] the treaties in force
+        if (!treaties.isEmpty()) sb.append(treaties).append(' ');
         for (Villages.Village o : ns) {
             if (Envoys.allied(village, o.id())) sb.append("We're sworn allies with ").append(Villages.name(o.id())).append(". ");
             else if (Envoys.pact(village, o.id())) sb.append("Our caravans trade with ").append(Villages.name(o.id())).append(". ");
