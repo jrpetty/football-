@@ -750,7 +750,7 @@ public final class Commissions {
         q.total = (int) ((sum + toMaker + 99) / 100);
         q.rounding = q.total * 100L - sum;
         q.roundTown = q.rounding - toMaker;
-        long upFront = q.materials + q.tax + q.licence + q.carriage;
+        long upFront = q.materials + q.tax + q.licence + q.carriage + 100;   // and a coin on account of the maker's time
         q.deposit = (int) Math.min(q.total, Math.max((upFront + 99) / 100, (long) Math.ceil(q.total * DEPOSIT / 100.0)));
         q.balance = q.total - q.deposit;
         // When: the jobs ahead, its own hours, the makings the stores can't run to.
@@ -1115,10 +1115,10 @@ public final class Commissions {
         if (p <= 0) return;
         Payer payer = Payer.valueOf(j.getString("payer"));
         String id = j.getString("payerId");
-        long coins = p / 100, odd = p % 100;
         switch (payer) {
             case PLAYER -> {
                 ServerPlayer pl = player(level, id);
+                long coins = toCoins(village, p);
                 if (pl != null && coins > 0) {
                     Earnings.giveCoins(pl, (int) coins);
                     CoinCensus.playerOut(village, coins, pl, PlayerFinance.Cat.FEES, what);
@@ -1126,12 +1126,11 @@ public final class Commissions {
                     Businesses.toTreasury(village, coins * 100);                // away: the town keeps it (a player cancels in person)
                     note(j, Accounts.dayNow(), "refund of " + coins + "c kept at the hall: nobody to hand it to");
                 }
-                Businesses.toTreasury(village, odd);
             }
             case FOLK -> {
                 VillageFolkEntity f = findFolk(village, id);
+                long coins = toCoins(village, p);
                 if (f != null) f.earn((int) coins); else Businesses.toTreasury(village, coins * 100);
-                Businesses.toTreasury(village, odd);
             }
             case FIRM -> {
                 Business b = Businesses.of(village, id);
@@ -1172,12 +1171,14 @@ public final class Commissions {
         if (key.startsWith("town:") && !hand.isEmpty()) key = "folk:" + hand;
         int c = key.indexOf(':');
         String kind = key.substring(0, c), id = key.substring(c + 1);
-        long coins = p / 100, odd = p % 100;
         switch (kind) {
             case "folk" -> {
                 VillageFolkEntity f = findFolk(village, id);
-                if (f != null && coins > 0) { f.earn((int) coins); Businesses.toTreasury(village, odd); }
-                else Businesses.toTreasury(village, p);
+                if (f == null) Businesses.toTreasury(village, p);
+                else {
+                    long coins = toCoins(village, p);
+                    if (coins > 0) f.earn((int) coins);
+                }
             }
             case "firm" -> {
                 Business b = Businesses.of(village, id);
@@ -1189,11 +1190,14 @@ public final class Commissions {
             }
             case "player" -> {
                 ServerPlayer pl = player(level, id);
-                if (pl != null && coins > 0) {
-                    Earnings.giveCoins(pl, (int) coins);
-                    CoinCensus.playerOut(village, coins, pl, PlayerFinance.Cat.CONTRACTS, what);
-                    Businesses.toTreasury(village, odd);
-                } else Businesses.toTreasury(village, p);
+                if (pl == null) Businesses.toTreasury(village, p);
+                else {
+                    long coins = toCoins(village, p);
+                    if (coins > 0) {
+                        Earnings.giveCoins(pl, (int) coins);
+                        CoinCensus.playerOut(village, coins, pl, PlayerFinance.Cat.CONTRACTS, what);
+                    }
+                }
             }
             default -> Businesses.toTreasury(village, p);               // the town's hands: the council's crews
         }
@@ -1779,10 +1783,34 @@ public final class Commissions {
     /** What cancelling would hand back now: {coins back, the maker's pay for the hours done}. */
     public static long[] cancelTerms(UUID village, CompoundTag j) {
         long work = 0;
-        for (CompoundTag x : family(village, j)) work += Math.round(Math.min(x.getDouble("worked"), x.getDouble("hours")) * x.getDouble("rate"));
+        for (CompoundTag x : family(village, j)) {
+            if (x != j && !x.getString("status").equals("open")) continue;
+            work += workDone(x);
+        }
         long escrow = j.getLong("escrow");
         work = Math.min(work, escrow);
-        return new long[]{ (escrow - work) / 100, work };
+        return new long[]{ (escrow - work + 50) / 100, work };
+    }
+
+    /** What a maker is owed for the hours put in on a job called off: the hours at its rate, a coin at least once begun. */
+    static long workDone(CompoundTag x) {
+        double h = Math.min(x.getDouble("worked"), x.getDouble("hours"));
+        return h <= 0 ? 0 : Math.max(100, Math.round(h * x.getDouble("rate")));
+    }
+
+    /**
+     * Pennies into a purse that holds only coins: the whole coins, and the odd pennies to the treasury, or, from half a coin
+     * up, the treasury's change making them a coin (the hall keeps the town's small change). The coins to hand over.
+     */
+    static long toCoins(UUID village, long p) {
+        long coins = p / 100, odd = p % 100;
+        if (odd >= 50 && Businesses.treasuryPence(village) >= 100 - odd) {
+            long got = Businesses.fromTreasury(village, 100 - odd);
+            if (got == 100 - odd) return coins + 1;
+            Businesses.toTreasury(village, got);
+        }
+        Businesses.toTreasury(village, odd);
+        return coins;
     }
 
     /** A job and its parts. */
@@ -1809,7 +1837,7 @@ public final class Commissions {
         List<ItemStack> back = new ArrayList<>();
         for (CompoundTag x : family(village, j)) {
             if (x != j && !x.getString("status").equals("open")) continue;
-            long work = Math.round(Math.min(x.getDouble("worked"), x.getDouble("hours")) * x.getDouble("rate"));
+            long work = workDone(x);
             if (work > 0) {
                 long p0 = Math.min(work, j.getLong("escrow"));
                 j.putLong("escrow", j.getLong("escrow") - p0);
@@ -1888,7 +1916,7 @@ public final class Commissions {
     /** What a player would be paid for a board job on handing it over: everything but the town's fees and the carriage. */
     public static int pays(CompoundTag j) {
         long p = j.getInt("total") * 100L - j.getLong("tax") - j.getLong("licence") - j.getLong("carriage") - j.getLong("roundTown");
-        return (int) (p / 100);
+        return (int) ((Math.max(0, p) + 50) / 100);                        // to the nearest coin, the hall's change making it up
     }
 
     /** A player takes an order off the board: its maker now, to make and hand over by the day. */

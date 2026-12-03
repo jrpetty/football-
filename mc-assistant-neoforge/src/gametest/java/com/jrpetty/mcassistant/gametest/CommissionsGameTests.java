@@ -418,7 +418,8 @@ public class CommissionsGameTests {
             ok.that(p.getInventory().countItem(Items.IRON_INGOT) == 16, "the iron bought handed back: " + p.getInventory().countItem(Items.IRON_INGOT));
             ok.that(smith.purse() > smithBefore, "the smith paid for its hours");
             int back = Market.coinsHeld(p) - (coins - q.deposit);
-            ok.that(back > 0 && back <= q.deposit && Math.abs(back - terms[0]) <= 1, "the rest of the deposit back: " + back + " (said " + terms[0] + ")");
+            ok.that(back >= 0 && back < q.deposit && Math.abs(back - terms[0]) <= 1, "the rest of the deposit back, as the terms said: " + back + " (said " + terms[0] + ")");
+            ok.that(terms[1] >= 100, "the hours begun: a coin at least to the smith: " + terms[1]);
             ok.that(Commissions.cancel(level, id, r.n(), p).startsWith("!"), "not cancelled twice");
             // Never paid for: the smith keeps it and the deposit, and sells it on.
             Commissions.Ask b = ask(Items.IRON_SWORD, 1);
