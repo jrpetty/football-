@@ -494,7 +494,7 @@ public class FolkNavigation extends GroundPathNavigation {
     @Nullable
     private Path pocketTrim(Path p) {
         net.minecraft.world.level.pathfinder.Node end = p.getEndNode();
-        if (end == null || end.y > this.mob.getBlockY() - 2 || !nearWater(end.asBlockPos())) return p;
+        if (end == null || end.y > this.mob.getBlockY() - 2 || !MineWay.shore(this.level, end.asBlockPos())) return p;   // (open water: not a well)
         for (int i = Math.max(1, p.getNextNodeIndex()); i < p.getNodeCount(); i++) {
             if (p.getNode(i - 1).y - p.getNode(i).y < 2) continue;
             POCKETS++;

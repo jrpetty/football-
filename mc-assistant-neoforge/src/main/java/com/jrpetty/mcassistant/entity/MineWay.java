@@ -226,12 +226,17 @@ public final class MineWay {
         return null;
     }
 
-    /** [minersdry] A spot on the water's edge: water within two blocks of it, at its feet or a block under. */
+    /** [minersdry] A spot on the edge of open water (a lake, a river: not a well, a fountain's basin or a field's channel):
+     *  eight or more blocks of water within two blocks of it, at its feet or a block under. */
     public static boolean shore(net.minecraft.world.level.Level level, BlockPos at) {
+        int n = 0;
         for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = -1; dy <= 0; dy++)
-            if (level.getFluidState(at.offset(dx, dy, dz)).is(net.minecraft.tags.FluidTags.WATER)) return true;
+            if (level.getFluidState(at.offset(dx, dy, dz)).is(net.minecraft.tags.FluidTags.WATER) && ++n >= OPEN_WATER) return true;
         return false;
     }
+
+    /** [minersdry] Blocks of water near a spot that make it the edge of open water (a well is four, a fountain's basin a few more). */
+    static final int OPEN_WATER = 8;
 
     private static long sq(long dx, long dz) { return dx * dx + dz * dz; }
 
