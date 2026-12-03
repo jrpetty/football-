@@ -164,6 +164,10 @@ public final class BaseWorth {
         "mc_assistant:pit_prop 0.25 T", "mc_assistant:rope_coil 1.6 C", "mc_assistant:ore_sack 2.5 C", "mc_assistant:felling_saw 4.0 C",
         "mc_assistant:thatch 0.18 C", "mc_assistant:thatch_stairs 0.3 C", "mc_assistant:thatch_slab 0.1 C",
         "mc_assistant:milestone 0.8 S", "mc_assistant:shipping_crate 1.4 C", "mc_assistant:window_box 0.6 C",
+        // [wpd] Word and road (item/PressItems): a printing press its three iron, a piston and five planks, and the joiner's hand;
+        // a newspaper half a sheet and a little ink (a copy is a coin at the press: the news is the most of it); a coach stop
+        // three planks, two sticks and a dye; a ticket a quarter of a sheet and a drop of ink.
+        "mc_assistant:printing_press 6.0 C", "mc_assistant:newspaper 0.2 C", "mc_assistant:coach_stop 0.6 C", "mc_assistant:coach_ticket 0.08 C",
         // [crime] A forged coin is worth its scrap of copper and no more, whatever it was cast to pass for (Mischief).
         "mc_assistant:forged_coin 0.1 C",
         // [interviews] A letter of application: its sheet of paper and its ink, and a little for the hand that wrote it.

@@ -890,6 +890,8 @@ public final class Enterprise {
     public static void morning(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
         Coaches.reckonFares(id);                                            // [wpd] the council's fares on its railway, by its treasury
+        Fences.morning(level, v, day);                                      // [wpd] the fence buys in and sells on
+        Strain.morning(level, v, day);                                      // [wpd] the strain in the town's marriages
         if (!MarketMaker.live(id) && !FOUND_IN_PLAIN_FOR_TESTS) return;
         index(id);
         rollRefused(id);

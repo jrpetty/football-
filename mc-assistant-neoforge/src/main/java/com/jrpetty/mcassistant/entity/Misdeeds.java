@@ -175,6 +175,8 @@ final class Misdeeds {
         if (poor || m.has("hungry")) { w.merge(Mystery.Kind.SHOPLIFTING, 4, Integer::sum); w.merge(Mystery.Kind.PICKPOCKET, 3, Integer::sum); }
         if (m.has("in debt") || m.has("greedy")) { w.merge(Mystery.Kind.BURGLARY, 3, Integer::sum); w.merge(Mystery.Kind.FRAUD, 2, Integer::sum); }
         if (m.has("low") || m.has("the town's low")) w.merge(Mystery.Kind.VANDALISM, 2, Integer::sum);
+        // [wpd] A fence in town: goods turn into coin, and a greedy or a desperate hand looks at a house's things the harder.
+        if ((m.has("greedy") || poor) && f.ownerId() != null && Fences.fenceOf(f.ownerId()) != null && !Fences.isFence(f)) w.merge(Mystery.Kind.BURGLARY, 2, Integer::sum);
         if (m.grudge() != null) {
             w.merge(Mystery.Kind.VANDALISM, 3, Integer::sum);
             boolean hot = f.life().has(Social.Trait.GRUMPY) || Temperament.marks(f).contains(Temperament.Mark.QUARRELSOME);

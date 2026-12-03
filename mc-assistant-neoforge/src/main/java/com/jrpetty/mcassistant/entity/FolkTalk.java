@@ -122,6 +122,9 @@ public final class FolkTalk {
         f.startTalking(p);
         String manners = Manners.heard(f, p, topic, text, typed);       // [mayormind] a kind word or a nasty one, felt, seen and counted
         if (manners != null) return manner(f, manners);
+        // [wpd] Word and road: things at home with a spouse, the fence's offer, the paper and the coach (WordTalk).
+        String word = typed || topic == TalkTopic.SAY ? WordTalk.talk(f, p, text) : null;
+        if (word != null) return manner(f, word);
         // [featfolk] The courting buttons, the proposal, a baby, its name: said in words (PlayerFamily).
         String family = typed || topic == TalkTopic.SAY ? PlayerFamily.talk(f, p, text) : null;
         if (family != null) return manner(f, family);
@@ -405,6 +408,7 @@ public final class FolkTalk {
         sb.append(" colour=").append(Integer.toHexString(FolkIdentity.rgb(f)));   // [ui] its colour, for the talk screen's band
         if (Favourites.has(p.getUUID(), f.getUUID())) sb.append(" fav");     // [ui] on the player's favourites
         sb.append(PlayerFamily.contextFlags(f, p));                           // [featfolk] courtable, courting, proposable, spouse, naming
+        sb.append(WordTalk.contextFlags(f, p));                               // [wpd] fence, strained, reporter, editor, coachman
         if (Friends.asked(f.getUUID(), p.getUUID())) sb.append(" invite");   // [featlife] it has asked you to dinner: yes or no
         if (!f.isBaby() && !Clubs.clubsOf(f).isEmpty()) sb.append(" club");   // [featlife] it is in a club you could join
         sb.append(Justice.contextFlags(f, p));                                // [wpe] hurtme, wantedme, accusedme, jailedme

@@ -206,6 +206,14 @@ public final class Makers {
         // [roles-e] The carter's driving whip, of the stores' stick, string and leather (Carters.make).
         declare("driving_whip", "the town, at its bench, for its carter", "once for the carter of a town with a wagon, when it first takes the bench",
             "Carters.whip");
+        // [wpd] Word and road: a paper's press bought of its makings in the firm's name and set up (Press.pressReady), its copies
+        // printed each morning of the stores' paper and ink (Press.morning); a coach line's stops at each end of its road
+        // (Coaches.ready, Coaches.farStop), its tickets stamped at the stop for a player who buys one (Coaches.ticket).
+        declare("printing_press", "a newspaper firm, of its makings bought at the market", "once for a paper with no press by its premises", "Press.pressReady");
+        declare("newspaper", "a newspaper firm, at its press", "each morning: a copy for each subscriber and buyer, of the stores' paper and ink; one for a player who buys it",
+            "Press.morning / Press.buyCopy");
+        declare("coach_stop", "a coach line", "once at each end of its road, when it first runs and when the far town is about", "Coaches.ready / Coaches.farStop");
+        declare("coach_ticket", "a coach line, at its stop", "for a player who buys a seat", "Coaches.ticket");
         // [leisure] Home and play (entity/Pastimes: the trades' turns from Crafts.now, the shop's book through
         // Workshop.demand, and the town's own bench where the town has neither trade nor shop; the busker's own lute).
         declare("patchwork_quilt", "the tailor (the shop's workshop with no tailor)",

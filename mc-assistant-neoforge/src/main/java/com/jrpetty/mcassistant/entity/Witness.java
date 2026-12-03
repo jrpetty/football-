@@ -65,6 +65,7 @@ public final class Witness {
         THREATENED(-12, "threaten {v}", "threatened {v}"),
         SNAPPED(-3, "snap at {v}", "snapped at {v}"),
         KIND_WORD(2, "say a kind word to {v}", "said a kind word to {v}"),
+        HANDLED(-8, "buy {d} off {v}, no questions asked", "bought {d} off {v}, no questions asked"),   // [wpd] handling stolen goods (Fences)
         /** A word passed: contact, and nothing worth repeating. */
         TALKED(0, "stop for a word with {v}", "stopped for a word with {v}");
 
@@ -132,6 +133,7 @@ public final class Witness {
             out.add(f);
         }
         Press.saw(out, who, k, clean(detail), v);                           // [wpd] a paper's reporter among them notes it
+        if (k == Kind.GIFT && victim != null) Strain.playerSeen(level, p, victim, out);   // [wpd] a married player's gift to another, seen
         return out;
     }
 
