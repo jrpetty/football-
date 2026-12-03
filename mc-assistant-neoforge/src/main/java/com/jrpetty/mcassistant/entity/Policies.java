@@ -553,7 +553,8 @@ public final class Policies {
         // The trade licences: so much a week from every private firm, out of its till.
         int lic = v(id, "licence");
         int subInd = v(id, "subsidy.industry"), sub = v(id, "subsidy");
-        for (Business b : Enterprise.open(id)) {
+        for (Business b : Businesses.all(id)) {
+            if (!b.open || b.town() || b.mirror()) continue;                // every private counter, as the model counts them
             if (lic > 0) {
                 long paid = Businesses.payOut(level, id, b, lic * 100L, day);
                 Businesses.toTreasury(id, paid);
