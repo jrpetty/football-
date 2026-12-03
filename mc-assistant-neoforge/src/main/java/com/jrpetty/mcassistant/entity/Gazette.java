@@ -328,6 +328,7 @@ public final class Gazette {
         });
         section("prices", Desk.TRADE, e -> prices(e.level, e.v, e.day));
         section("store", Desk.TRADE, e -> StockKeeper.gazette(e.level, e.v, e.day));          // [econ-store] the store's yesterday
+        section("services", Desk.CIVIC, e -> { String t = Appropriations.gazette(e.id); return t == null || t.isEmpty() ? null : t; });   // [wpa] what the taxes bought
         section("pay", Desk.TRADE, e -> JobWorth.gazette(e.id, e.day));                         // [econ-wages] a trade's pay up while it is short of hands
         section("trade", Desk.TRADE, e -> TradeDeals.gazette(e.level, e.v, e.day));             // [econ-trade] the deals with the neighbours, and yesterday's caravans
         section("quay", Desk.TRADE, e -> Fleet.gazette(e.id, e.day));                           // [fleet] the fleet's catch and the fish market
