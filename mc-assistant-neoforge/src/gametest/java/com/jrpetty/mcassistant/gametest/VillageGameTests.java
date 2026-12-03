@@ -5905,6 +5905,14 @@ public class VillageGameTests {
         for (var e : t79book.entrySet()) t79sb.append(e.getKey()).append("=").append(e.getValue()[0]).append("/").append(e.getValue()[1]).append("(").append(t79why.get(e.getKey())).append(") ");
         Kit.log("t79 PROBE keep book: " + t79sb + "; shortages " + com.jrpetty.mcassistant.entity.Stockroom.shortages(level, v.id())
             + "; torch target " + com.jrpetty.mcassistant.entity.Stockroom.target(level, v.id(), new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TORCH)));
+        {
+            var hand = com.jrpetty.mcassistant.entity.Bench.handOf(level, v, null, "shop");
+            var tp = com.jrpetty.mcassistant.entity.Bench.plan(level, v, net.minecraft.world.item.Items.TORCH, 8, hand);
+            var sp = com.jrpetty.mcassistant.entity.Bench.plan(level, v, net.minecraft.world.item.Items.STICK, 4, hand);
+            Kit.log("t79 PROBE2 torch plan ok " + tp.ok() + " short " + tp.shortOf + " why " + tp.why + "; stick plan ok " + sp.ok() + " short " + sp.shortOf
+                + "; ways " + com.jrpetty.mcassistant.entity.RecipeBook.waysFor(level, net.minecraft.world.item.Items.TORCH)
+                + "; wares " + com.jrpetty.mcassistant.entity.Workshop.wares(level, v.id()).stream().map(w -> w.key()).toList());
+        }
         Kit.log("t79 the shop's bench: " + made + "; planks left " + planks + ", cobble left " + cobble + "; for sale: "
             + com.jrpetty.mcassistant.entity.Cafe.shopGoods(level, v.id()).size());
         helper.assertTrue(n.apply(net.minecraft.world.item.Items.TORCH) >= 8, "torches made");
