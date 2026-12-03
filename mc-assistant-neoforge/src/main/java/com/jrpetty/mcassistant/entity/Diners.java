@@ -153,6 +153,8 @@ public final class Diners {
         if (RestDay.now(f.ownerId(), level.getDayTime()) != null) chance += 15;     // the day of rest: the family's dinner
         if (f.life().partner() != null && f.persona().mood() >= 60) chance += 10;   // a couple out together
         if (f.persona().mood() < 30) chance /= 2;
+        if (Confidence.holdsBack(f, Confidence.Spend.DINE)) return false;           // [wpb] wary of the weeks ahead: it eats at home
+        chance += Confidence.more(f, Confidence.Spend.DINE);                        // [wpb] a good week: a meal out more often
         int roll = Math.floorMod((int) (day * 73L) ^ f.getUUID().hashCode() * 31, 100);
         return roll < chance;
     }

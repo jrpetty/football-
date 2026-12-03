@@ -16130,3 +16130,57 @@ works' round, instead of only when a load will not go in (then the load went on 
   ten days, with no baby in the house, the couple part: one moves out, the children stay at home, the purses split, and
   something is paid each week. They can make it up. A player's marriage feels the player's absence; a kind word, a gift,
   an apology and the priest mend it.
+## The times, felt: confidence, a cycle off the real figures, and the year in the town's trade (wpb)
+
+### The times are what happened (EconCycle, EconIndex)
+- **Read off the figures.** Each morning the statistics take what actually happened as well as the prices: the households'
+  spending at the counters yesterday, the counters' takings, the firms' profit, the hands laid off since the last morning,
+  and the households' confidence. The phase is read from them: which way things are going (hands at work over the last
+  three mornings against the week before, spending this week against last, output, the firms' margin, the lay-offs, a
+  change in confidence) and where they stand (hands at work and confidence against the usual). Up and high is a **boom**,
+  down and high **slowing**, down and low a **slump**, up and low **recovering**.
+- **Gentle.** The reading keeps three parts in five of yesterday's, and a turn must hold two mornings before the town calls
+  it: a quiet market day is not a slump.
+- **Always true.** The chronicle says what the turn was made of, with its numbers ("hard times in Ashby: 4 laid off this
+  week, spending at the counters down 18 in the hundred on the week before, 50 in the hundred out of work"). It names firms
+  cutting hands only when they did.
+- **The forecast.** The council's reckoners keep their model of the cycle (CycleModel) as a forecast: the rate follows it,
+  and the Dashboard shows it beside the real phase.
+
+### Households' confidence (Confidence)
+- **One number a folk**, nought to a hundred, a third of the way toward its reasons each morning. Its reasons: its own work
+  (out of work, laid off this week, hands let go where it works, its firm struggling); a partner, housemate or friend laid
+  off this week (seen, not heard); its purse and savings against its days of living; what it owes; the town's wages
+  against its prices over a fortnight; the times as the crier calls them and the week's lay-offs in the chronicle; its
+  nature (cheerful, grumpy) and means.
+- **What it does.** Under 52 a folk holds back, more often the warier it is: the market's treat, the café, the tavern, a
+  meal out, a luxury for the house, the season's fashion and the comforts on its shopping list. The larder, the tool of its
+  trade and the stove's fuel in the cold are never held back. It saves more of what it does not spend (the savings club or
+  the bank), and a wary firm owner borrows less. Over seventy it eats out more often.
+- **The loop.** What is held back the counters do not take; a firm short of takings lets its newest hand go; those who see
+  it grow warier. It turns the same way round: the lay-offs age, purses fill with what was not spent, the council cuts its
+  rate, its works borrow more to keep the builders at work, and a tax is eased.
+- **Where it shows.** The folk card's Spending line ("Putting off a new coat till things pick up, since it was laid off by
+  the fields."), its answer to "How are you?" now and then, and folk talking of the lay-offs and the prices among
+  themselves. HousingMarket and the press read a household's figure (`Confidence.of`).
+
+### The year in the town's trade (SeasonalTrade)
+- **Prices.** Where each price heads is weighed by the season's want of it, fifteen in the hundred at most, through the
+  same supply-and-demand rule: fuel (coal, charcoal, logs) dearer in autumn and winter, wool and leather against the cold,
+  fresh produce scarce in winter and cheap the week after the harvest, bread cheaper on the new grain, seed in spring. The
+  price's reason names the season ("winter: fuel for the stoves"). The stores keep half as much coal again in winter.
+- **Harvest hands.** From summer's fifth day to autumn's fourth the fields post seasonal openings over their usual (half as
+  many again as its farmers and one, three at most) and are not trimmed back to their share. Those taken on are harvest
+  hands, and on autumn's fifth morning every one still at it is let go ("the harvest is in: two harvest hands let go from
+  the fields till next year"). A player's farm shift pays a quarter more that week.
+- **Winter work.** In winter the fields post nothing but what a famine makes essential, and the town posts one opening at
+  the indoor trade it is shortest of.
+
+### The Dashboard (Town's books, Economy, Dashboard)
+- **The times**: the phase, the week in one plain line ("The town let four hands go this week; households are holding
+  back."), the households' confidence as a gauge with its move on the week, and the forecast.
+- **What the times are made of**: hands at work, households' spending, prices and confidence, drawn large over sixty
+  mornings with the phase strip under each and the lay-offs marked; the mouse reads a morning out.
+- **Why**, **the season** (its day, the year strip with the harvest week, what it does to prices, the harvest hands) and
+  **the council** (its rate, its works, its lean on taxes, the minimum wage); then all the figures as before.
+- Tests: TimesGameTests (et01 lay-offs to a slump, et02 the recovery, et03 the season in the prices, et04 harvest hands).

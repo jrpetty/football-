@@ -54,6 +54,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * usual worth nor over three times it, and it moves toward where it is heading a third of the way a day, never
  * more than fifteen in the hundred: bread does not double overnight because the cart was late.
  *
+ * <p>[wpb] <b>The season</b> moves the wants (SeasonalTrade.weight): where a price heads is weighed by the season's want of
+ * it, fuel and wool dearer in winter, fresh produce scarce in winter and cheap after the harvest, seed in spring; fifteen in
+ * the hundred at most, through the same steps and the same band.
+ *
  * <p>The market day's tenth off, a slow ware's markdown and the floor at what a thing cost to make go on top
  * (Market.sellPrice, Stockroom.asked, Purchases.priceEach). The prices are kept with the town (its ledger), and
  * shown on the board, in the gazette, on the shop's price signs, in the town's books (the Prices page) and by
@@ -179,6 +183,12 @@ public final class PriceIndex {
     public static int trend(UUID village, ItemStack one) {
         Line l = town(village).lines.get(keyOf(one));
         return l == null ? 0 : l.trend();
+    }
+
+    /** [wpb] Tests: the reason last given for this thing's price moving ("winter: fuel for the stoves"). */
+    public static String whyForTests(UUID village, ItemStack one) {
+        Line l = town(village).lines.get(keyOf(one));
+        return l == null ? "" : l.why;
     }
 
     /** [shops-homes] Why this thing is dear or cheap today, in a few words for a shop's list ("dear: it's short",
@@ -382,7 +392,11 @@ public final class PriceIndex {
             }
             int wanted = c[0] + c[1] + f[DRAWN] + m[1] + needed;
             double was = l.factor;
-            move(l, have, bundle, m[0], wanted, f[REFUSED], fresh);
+            double season = SeasonalTrade.weight(id, day, k);                    // [wpb] the season's want: fuel in winter, roots after the harvest
+            move(l, have, bundle, m[0], wanted, f[REFUSED], fresh, season);
+            double plain = l.target / season;                                    // where it would have headed without the season
+            if (season > 1 ? l.factor > was * 1.01 && plain <= was * 1.01 : season < 1 && l.factor < was * 0.99 && plain >= was * 0.99)
+                l.why = SeasonalTrade.why(id, day, k);
             if (needed > 0 && l.factor > was * 1.01) l.why = "wanted for " + purpose;          // [market] the town's own want
             l.dayWanted = c[0] + f[DRAWN] + m[1];
             l.dayMissed = c[1];
@@ -419,12 +433,17 @@ public final class PriceIndex {
      * worked out from them, and the price moved toward it (a third of the way, fifteen in the hundred at most).
      */
     static void move(Line l, int stock, int bundle, int madeYesterday, int wantedYesterday, int refusedYesterday, boolean fresh) {
+        move(l, stock, bundle, madeYesterday, wantedYesterday, refusedYesterday, fresh, 1.0);
+    }
+
+    /** [wpb] As move, with the season's weight on where it heads (SeasonalTrade.weight: 1.15, fuel in the winter). */
+    static void move(Line l, int stock, int bundle, int madeYesterday, int wantedYesterday, int refusedYesterday, boolean fresh, double season) {
         double oldDemand = l.demand, oldOutput = l.output;
         l.demand = l.demand < 0 ? wantedYesterday : KEEP * l.demand + (1 - KEEP) * wantedYesterday;
         l.output = l.output < 0 ? madeYesterday : KEEP * l.output + (1 - KEEP) * madeYesterday;
         l.refused = KEEP * l.refused + (1 - KEEP) * refusedYesterday;
         l.stock = stock;
-        double target = target(stock, bundle, l.output, l.demand, l.refused);
+        double target = target(stock, bundle, l.output, l.demand, l.refused) * season;
         l.target = target;
         System.arraycopy(l.past, 0, l.past, 1, HISTORY - 1);
         l.past[0] = fresh ? 0 : l.factor;

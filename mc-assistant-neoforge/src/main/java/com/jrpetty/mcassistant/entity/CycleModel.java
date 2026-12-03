@@ -4,6 +4,9 @@ package com.jrpetty.mcassistant.entity;
  * [econ4] The town's trade cycle as its council's reckoners understand it: the credit cycle of the economists (Goodwin's
  * growth cycle with Minsky's debt, as Keen wrote it down), a day a step, with the town's own numbers blended in.
  *
+ * <p>[wpb] A forecast, now: the town's phase is read off what actually happened (EconCycle.reading), and this is what the
+ * reckoners expect next, which the council's rate follows and the dashboard shows beside the real figures.
+ *
  * <p>Three things move one another, and nothing is rolled on a die:
  * <ul>
  * <li><b>Employment</b> (the share of the town's hands at work): it grows when output grows faster than the town's hands

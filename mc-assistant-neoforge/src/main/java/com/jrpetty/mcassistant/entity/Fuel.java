@@ -53,7 +53,7 @@ public final class Fuel {
     /** Are the stores under the floor? */
     public static boolean low(ServerLevel level, @Nullable UUID village) {
         if (village == null || Villages.get(village) == null) return false;
-        return inStores(level, village) < floor(Villages.headcount(village));
+        return inStores(level, village) < floor(Villages.headcount(village)) * SeasonalTrade.fuelFactor(village);   // [wpb] more laid in for the winter
     }
 
     /** Does the village's age ask for more coal than it has? */

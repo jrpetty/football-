@@ -462,6 +462,12 @@ public final class Economy {
         return d == null ? 0 : d.tax;
     }
 
+    /** [wpb] What the folk spent in town out of their own purses yesterday (the statistics' household spending). */
+    public static int spentInTownYesterday(UUID village) {
+        Day d = YESTERDAY.get(village);
+        return d == null ? 0 : d.town;
+    }
+
     /** The rent taken today so far, and yesterday's (the books' Homes and Money pages). */
     public static int rentToday(UUID village) {
         Day d = TODAY.get(village);
