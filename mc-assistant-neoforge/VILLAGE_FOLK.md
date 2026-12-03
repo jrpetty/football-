@@ -16074,3 +16074,24 @@ works' round, instead of only when a load will not go in (then the load went on 
 - **No terrace stub.** On a hillside town, no column of a terrace is left standing two or more blocks over three of the
   columns beside it (a lot's corner at the square's edge was sometimes left as a stub a block across); it comes down to
   the highest of them.
+
+## Miners kept dry (minersdry)
+
+- **Old bridge ramps walled.** A stone bridge's ramps (the great works' and the ferry's) came down three wide with nothing
+  either side. Once the bridge is open, the town walls each open side of each ramp step that has a drop or water under it:
+  a cheek of the bridge's own stone down to the ground and a length of its wall on top. Each block costs a block of that
+  stone from the stores and is laid by a hand at the works, a few blocks per visit. A side where the bank comes up level
+  with the step is left open, since that bank is a way on and off the ramp (RampWalls).
+- **Miners never wade.** Water a block deep over firm ground still counts as a walk through the water for a miner, so it
+  walks round a beach pocket or a puddle and does not cross it. Farmers still wade the channels in their fields.
+- **No swim that gets nowhere.** If neither the wet way nor the dry way reaches the place, the folk takes the dry way as
+  far as it goes. Off work, a spot the dry way comes within a few blocks of is gone to only that near.
+- **A dry way back.** A miner off work (on its break, at a pastime, out in the evening) never takes a walk that drops two
+  or more blocks down a bank to a spot by the water. With no way back up, the only way off that spot is to swim.
+- **Back to the mine.** A miner who was put on town work while its mine was cut off, and took up a building's lead, hands
+  the building back once the way opens. Its load goes back to the stores and the lead passes to the next hand. For a day
+  after the way opens, a miner on shift is not put on other town works.
+- **Never put beside in sight.** A folk put beside a place it could not walk to is checked against the spot it is set
+  down on as well as the place itself: that spot can be up to two blocks nearer a player.
+- **What put a folk in the wall.** `/folkblink walls` lists the folk who stepped out of a wall and what put each one
+  there: the call that set it in place, a block set at its head, or the game's own movement.
