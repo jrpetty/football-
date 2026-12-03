@@ -2402,6 +2402,41 @@ public final class Homes {
         return rent(village, new Home(BlockPos.ZERO, structure));
     }
 
+    /** [wpc] Tests: these folk live in the house on this ground, on these terms (OWNED, RENTED; a landlord for a folk-let house). */
+    public static void liveForTests(UUID village, BlockPos anchor, List<VillageFolkEntity> who, Tenure tenure, @Nullable UUID landlord, String landlordName) {
+        enrol(village);
+        Home h = homes(village).get(anchor.asLong());
+        if (h == null) return;
+        for (Home o : homes(village).values()) for (VillageFolkEntity f : who) o.members.remove(f.getUUID());
+        h.members.clear();
+        for (VillageFolkEntity f : who) h.members.add(f.getUUID());
+        h.tenure = tenure;
+        h.landlord = landlord;
+        h.landlordName = landlordName;
+        h.price = price(village, h);
+        h.rent = tenure == Tenure.OWNED ? 0 : rent(village, h);
+        h.owed = 0;
+        h.since = -1;
+        save(village, h);
+    }
+
+    /** [wpc] Tests: every house built for living in on the books. */
+    public static void enrolForTests(UUID village) {
+        enrol(village);
+    }
+
+    /** [wpc] Tests: what the house on this ground would sell for now (its place in the town counted). */
+    public static int priceAtForTests(UUID village, BlockPos anchor) {
+        Home h = homes(village).get(anchor.asLong());
+        return h == null ? -1 : price(village, h);
+    }
+
+    /** [wpc] Tests: the house's rent and arrears {rent, owed, since}. */
+    public static int[] letForTests(UUID village, BlockPos anchor) {
+        Home h = homes(village).get(anchor.asLong());
+        return h == null ? new int[3] : new int[]{ h.rent, h.owed, (int) h.since };
+    }
+
     /** Tests: what the village would sell a house of this kind for now. */
     public static int priceForTests(UUID village, String structure) {
         return price(village, new Home(BlockPos.ZERO, structure));

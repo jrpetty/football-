@@ -730,6 +730,18 @@ public final class Rebuilding {
         return n;
     }
 
+    /** [wpc-risk] Tests: an owner's commission's state ("waiting", "funded", "ruin"), or "" for the town's own (or none). */
+    public static String stateForTests(UUID village, BlockPos anchor) {
+        CompoundTag c = commissionOf(village, anchor);
+        return c == null ? "" : c.getString("state");
+    }
+
+    /** [wpc-risk] Tests: an owner's commission's quote, pennies (0 for none). */
+    public static long quoteForTests(UUID village, BlockPos anchor) {
+        CompoundTag c = commissionOf(village, anchor);
+        return c == null ? 0 : c.getLong("quote");
+    }
+
     /** Tests: what the first rebuilding waits for ("" if nothing). */
     public static String waitsForTests(UUID village) {
         Disasters.Town t = Disasters.known(village);

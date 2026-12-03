@@ -115,6 +115,7 @@ public final class Landlords {
         int[] m = HousingMarket.market(village);
         if (m[0] > m[3]) by += 0.1;                                      // more households waiting than houses empty
         int asked = Math.max(1, (int) Math.round(going * by));
+        if (landlord != null && nature(landlord) > 0) asked = Math.max(asked, going + 1);   // a grasping one a coin over at the least
         return capped(village, h, asked);
     }
 
@@ -350,13 +351,15 @@ public final class Landlords {
 
     // ------------------------------------------------------------------ buying, and selling up
 
-    /** The week's buyers: the well-off who would rather have a house than the bank's rate, the most eager first. */
+    /** The week's buyers: the well-off who would rather have a house than the bank's rate, the most eager first; only a house the council has to spare. */
     static void consider(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
         if (!Homes.forSale(id) && !Boolean.TRUE.equals(FORCE_FOR_TESTS)) return;
         int houses = 0;
         for (Homes.Home h : Homes.homes(id).values()) if (!Homes.seat(h) && !Flats.isFlat(h)) houses++;
         if (letCount(id) + 1 > Math.max(1, houses / ONE_IN)) return;
+        int[] m = HousingMarket.market(id);
+        if (m[3] - m[0] < 1 && !Boolean.TRUE.equals(FORCE_FOR_TESTS)) return;   // the council's empty houses are wanted by its own waiting list first
         Homes.Home pick = forSale(level, id);
         if (pick == null) return;
         int price = Homes.price(id, pick);
@@ -447,7 +450,7 @@ public final class Landlords {
         for (Homes.Home h : lets(id)) {
             VillageFolkEntity lord = h.landlord == null ? null : Homes.loaded(id, h.landlord);
             if (lord == null || nature(lord) <= 0) continue;
-            int going = going(id, h), wanted = (int) Math.round(going * 1.25);
+            int going = going(id, h), wanted = Math.max(going + 1, (int) Math.round(going * 1.25));
             if (wanted <= rentCap(id, h)) continue;
             int back = HousingMarket.saleFloor(id, h);
             if (back <= 0 || Ledger.coins(id) < back) continue;
@@ -468,6 +471,31 @@ public final class Landlords {
                 "I've sold the house. Blame the hall.", "Out of property. The bank never told me what to charge.",
                 "There goes the rented house. Watch how many more follow."));
             return;
+        }
+    }
+
+    /** A landlord dead (Lineage.died): the houses it let to its partner, else its eldest grown child, else back to the council. */
+    static void died(ServerLevel level, VillageFolkEntity f) {
+        UUID id = f.ownerId();
+        if (id == null) return;
+        List<Homes.Home> held = heldBy(id, f.getUUID());
+        if (held.isEmpty()) return;
+        long day = level.getDayTime() / 24000L;
+        VillageFolkEntity heir = null;
+        UUID partner = f.life().partner();
+        if (partner != null && level.getEntity(partner) instanceof VillageFolkEntity p && p.isAlive() && p != f) heir = p;
+        if (heir == null) for (VillageFolkEntity c : Lineage.children(f)) if (!c.isBaby() && c.isAlive()) { heir = c; break; }
+        Villages.Village v = Villages.get(id);
+        for (Homes.Home h : held) {
+            if (heir == null) {
+                if (v != null) lapse(level, v, h, day, f.displayNameCap() + " died with nobody to have it");
+                continue;
+            }
+            h.landlord = heir.getUUID();
+            h.landlordName = heir.displayNameCap();
+            Homes.save(id, h);
+            heir.persona().remember(day, "I have " + f.displayNameCap() + "'s house to let now", 5);
+            if (v != null) Villages.tell(id, day, heir.displayNameCap() + " has " + f.displayNameCap() + "'s let house, " + Homes.address(id, v, h) + ", now");
         }
     }
 

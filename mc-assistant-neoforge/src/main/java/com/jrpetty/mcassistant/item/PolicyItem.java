@@ -68,8 +68,8 @@ public class PolicyItem extends Item {
             CompoundTag t = termsOf(held);
             player.displayClientMessage(Component.literal(t.isEmpty() ? "A blank policy form. Nobody's name on it, and nothing covered."
                 : "Policy no. " + t.getInt("id") + " with " + t.getString("insurer") + ", " + t.getString("town") + ": " + cover(t.getString("cover")).toLowerCase(java.util.Locale.ROOT)
-                    + " on " + t.getString("what") + ". " + t.getInt("sum") + "c of cover, " + t.getInt("premium") + "c a week, excess " + t.getInt("excess")
-                    + "c. Claims are seen by the office's adjuster. Your policies: the Insurance page, or the bank's counter."), false);
+                    + " on " + t.getString("what") + ". " + t.getInt("sum") + "c of cover, " + t.getInt("premium") + "c a week, excess a tenth of a claim (" + t.getInt("excess")
+                    + "c at most). Claims are seen by the office's adjuster. Your policies: the Insurance page, or the bank's counter."), false);
         }
         return InteractionResultHolder.sidedSuccess(held, level.isClientSide);
     }
@@ -84,6 +84,6 @@ public class PolicyItem extends Item {
         lines.add(Component.literal(t.getString("insurer") + ", no. " + t.getInt("id")).withColor(0xA89A7A));
         lines.add(Component.literal(cover(t.getString("cover"))).withColor(0x8C8C8C));
         lines.add(Component.literal(t.getString("what")).withColor(0x8C8C8C));
-        lines.add(Component.literal(t.getInt("sum") + "c cover · " + t.getInt("premium") + "c/week · excess " + t.getInt("excess") + "c").withColor(0x8C8C8C));
+        lines.add(Component.literal(t.getInt("sum") + "c cover · " + t.getInt("premium") + "c/week · excess ≤" + t.getInt("excess") + "c").withColor(0x8C8C8C));
     }
 }

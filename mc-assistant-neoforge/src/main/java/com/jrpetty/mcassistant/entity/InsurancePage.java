@@ -68,7 +68,7 @@ public final class InsurancePage implements PlayerLife.Page {
             Insurance.Cover cv = Insurance.Cover.named(pol.getString("cover"));
             week += pol.getInt("premium");
             page.row(new ItemStack(cv == Insurance.Cover.CONTENTS ? Items.CHEST : Items.BRICKS), Insurance.capital(cv == null ? "cover" : cv.word) + ": " + pol.getString("what"),
-                    (cv == null ? "" : "Against " + cv.perils + ". ") + pol.getInt("sum") + "c of cover; excess " + pol.getInt("excess") + "c; with " + pol.getString("insurerName")
+                    (cv == null ? "" : "Against " + cv.perils + ". ") + pol.getInt("sum") + "c of cover; excess a tenth of a claim (" + pol.getInt("excess") + "c at most); with " + pol.getString("insurerName")
                         + "; next premium day " + (pol.getLong("due") + 1) + "; " + pol.getInt("claims") + " claims, " + pol.getInt("paidOut") + "c paid"
                         + (pol.getString("why").isEmpty() ? "" : ". Priced on: " + pol.getString("why")), pol.getInt("premium") + "c/wk")
                 .button("Give it up", "cancel", LifePage.args("policy", pol.getInt("id")));
@@ -96,7 +96,7 @@ public final class InsurancePage implements PlayerLife.Page {
                 List<String> lines = new ArrayList<>(q.risk().why());
                 if (lines.isEmpty()) lines.add("nothing out of the way");
                 page.row(new ItemStack(cv == Insurance.Cover.CONTENTS ? Items.CHEST : Items.BRICKS), Insurance.capital(cv.word) + ": " + q.what(),
-                        "Against " + cv.perils + ". " + q.sum() + "c of cover, excess " + q.excess() + "c. Priced on: " + String.join(", ", lines), q.premium() + "c/wk")
+                        "Against " + cv.perils + ". " + q.sum() + "c of cover, excess a tenth of a claim. Priced on: " + String.join(", ", lines), q.premium() + "c/wk")
                     .button("Insure it", "buy", LifePage.args("at", h.anchor.asLong(), "cover", cv.name()), !have, "Insured already");
             }
         }
@@ -143,7 +143,7 @@ public final class InsurancePage implements PlayerLife.Page {
                 Insurance.Quote q = Insurance.quote(level, id, h, cv);
                 if (!args.getBoolean("sure")) {
                     return PropertyBook.ask(c, "buy", LifePage.args("at", args.getLong("at"), "cover", cv.name()), "Insure " + q.what() + " (" + cv.word + ") for "
-                        + q.sum() + "c at " + q.premium() + "c a week, the first week now, an excess of " + q.excess() + "c on any claim?", "Insure it");
+                        + q.sum() + "c at " + q.premium() + "c a week, the first week now, an excess of a tenth of any claim (" + q.excess() + "c at most)?", "Insure it");
                 }
                 String said = Insurance.playerBuys(level, p, id, args.getLong("at"), cv);
                 if (!said.startsWith("!")) c.tab = "cover";

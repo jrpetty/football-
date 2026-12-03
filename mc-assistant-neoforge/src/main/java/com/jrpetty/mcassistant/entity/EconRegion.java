@@ -391,6 +391,24 @@ public final class EconRegion {
         Accounts.dirty();
     }
 
+    /** [wpc-risk] Tests: a load bought of {@code seller} under way to {@code buyer}, as strike leaves it (its cover taken out if an insurer will). */
+    public static int pendForTests(ServerLevel level, UUID buyer, UUID seller, UUID shipment, long goods, long carriage) {
+        CompoundTag pd = new CompoundTag();
+        pd.putString("from", seller.toString());
+        pd.putLong("goods", goods);
+        pd.putLong("carriage", carriage);
+        pd.putInt("n", 16);
+        int premium = Insurance.insureLoad(level, buyer, shipment, goods + carriage, 1500, "sixteen wheat from " + Villages.name(seller));
+        if (premium > 0) pd.putInt("insured", premium);
+        Accounts.sub(data(buyer), "pending").put(shipment.toString(), pd);
+        return premium;
+    }
+
+    /** [wpc-risk] Tests: the load lost on the road, as the carrier reports it. */
+    public static void lostForTests(ServerLevel level, Shipments.Shipment s, String why) {
+        lost(level, s, why);
+    }
+
     // ------------------------------------------------------------------ the trade book
 
     /** A trade in the town's book: in (bought of another town) or out (sold to one), by ware and by partner, today's and all. */

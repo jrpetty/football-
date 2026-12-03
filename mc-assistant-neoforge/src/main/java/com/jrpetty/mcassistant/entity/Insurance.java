@@ -28,10 +28,10 @@ import java.util.UUID;
  * <li><b>Who insures.</b> An insurer is a firm like any other (Enterprise, FeeFirms): a folk who sees the town's want of
  *     cover founds one, or a player charters one; its premiums are its takings, its claims its costs, its till its
  *     reserves. Where the bank stands and no firm will, the town runs a mutual: premiums into the treasury on its own
- *     tally, claims out of it as far as the tally goes.</li>
+ *     tally, claims out of it as far as the tally goes (a town of twenty, the bank standing).</li>
  * <li><b>The policies.</b> <i>Buildings</i> (fire, flood, storm and siege damage) on a house; <i>contents</i> (burglary, fire
  *     and flood) on what a household keeps at home; <i>goods in transit</i>, a load on the road between towns or a ship's
- *     cargo, by the voyage. Each has a sum insured, a weekly premium and a flat excess of a tenth.</li>
+ *     cargo, by the voyage. Each has a sum insured, a weekly premium and a flat excess of a tenth of any claim.</li>
  * <li><b>The premium</b> is what the office expects to pay out, a quarter over (its costs and profit), from what it can see:
  *     the house's walls (timber, thatch and wool against stone), a lit forge or a fire with timber right beside it (and
  *     whether a cauldron stands by it), a fire station in the town, the fires and floods this ground has had, the
@@ -60,7 +60,7 @@ public final class Insurance {
     static final double LOADING = 1.25;
     static final int EXCESS_PART = 10, ADJUST_DAYS = 1, SHUT_DAYS = 28, CLAIMS_KEPT = 40, GRACE_DAYS = 3;
     /** What the office expects to pay a week, in the hundred of the sum, before the risk: on a building, on contents, on a load. */
-    static final double BUILDING_RATE = 0.3, CONTENTS_RATE = 0.4, TRANSIT_RATE = 0.5;
+    static final double BUILDING_RATE = 0.6, CONTENTS_RATE = 0.8, TRANSIT_RATE = 0.5;
 
     public enum Cover {
         BUILDING("buildings", "fire, flood, storm and siege damage"),
@@ -114,10 +114,13 @@ public final class Insurance {
         String key() { return firm == null ? MUTUAL : firm.id; }
     }
 
-    /** The town's mutual: open with the bank, unless it is shut after a catastrophe. */
+    /** The town's mutual: open with the bank in a town of twenty, unless it is shut after a catastrophe. */
     static boolean mutualOpen(UUID village, long day) {
-        return Bank.open(village) && Accounts.sub(book(village), "mutual").getLong("shutUntil") <= day;
+        return Bank.open(village) && Villages.headcount(village) >= MUTUAL_FROM && Accounts.sub(book(village), "mutual").getLong("shutUntil") <= day;
     }
+
+    /** The folk a town wants before the council will run a mutual beside its bank. */
+    static final int MUTUAL_FROM = 20;
 
     /** The office a new policy goes to: the firm with the deepest till, else the mutual, else nobody. */
     @Nullable
@@ -380,7 +383,7 @@ public final class Insurance {
         Advancements.grant(p, Advancements.COVERED);
         Villages.tell(village, day, p.getGameProfile().getName() + " insured " + q.what() + " (" + cover.word + ") with " + ins.name());
         return "Insured with " + ins.name() + ": " + q.sum() + "c of cover on " + q.what() + " (" + cover.perils + "), " + q.premium()
-            + "c a week, the first paid; an excess of " + q.excess() + "c on any claim.";
+            + "c a week, the first paid; an excess of a tenth of any claim (" + q.excess() + "c at most).";
     }
 
     /** Is this house the player's to insure for this cover: its own (buildings or contents), or its home as a tenant (contents)? */
@@ -512,11 +515,20 @@ public final class Insurance {
         Accounts.dirty();
     }
 
-    /** What a claim is owed, coin: the loss as the adjuster puts it (a padded one at the watch's figure), over the excess, within the sum. */
+    /**
+     * What a claim is owed, coin: the loss as the adjuster puts it (a padded one at the watch's figure), within the sum, less
+     * the excess: a tenth of it, a coin at the least, and never more than the policy's own (a tenth of its sum).
+     */
     static int owed(CompoundTag pol, CompoundTag c) {
         int loss = c.getInt("loss");
         if (c.contains("watch")) loss = Math.min(loss, c.getInt("watch"));
-        return Math.max(0, Math.min(pol.getInt("sum"), loss) - pol.getInt("excess"));
+        int covered = Math.min(pol.getInt("sum"), loss);
+        return Math.max(0, covered - excessOn(pol, covered));
+    }
+
+    /** The excess on a claim of so much: a tenth of it, a coin at the least, the policy's tenth of its sum at the most. */
+    public static int excessOn(CompoundTag pol, int covered) {
+        return Math.max(1, Math.min(pol.getInt("excess"), covered / EXCESS_PART));
     }
 
     /** Is a claim on a policy on this building still waiting for the adjuster? */
@@ -872,8 +884,8 @@ public final class Insurance {
         if (t.ordinal() >= Wealth.Tier.COMFORTABLE.ordinal()) n++;
         if (t == Wealth.Tier.POOR) n -= 2;
         int c = Confidence.of(f);
-        if (c < 40) n--;
-        else if (c <= 60) n++;
+        if (c < 40) n--;                                                   // too pinched to spare it
+        else if (c <= 52) n++;                                             // wary: it buys the security
         return n;
     }
 
@@ -940,7 +952,7 @@ public final class Insurance {
         for (CompoundTag pol : playerPolicies(id, p.getUUID())) {
             if (pol.getBoolean("lapsed")) continue;
             CompoundTag r = d.row("insureCancel", "Give up", capital(Cover.named(pol.getString("cover")).word) + " on " + pol.getString("what"),
-                pol.getInt("sum") + "c of cover, " + pol.getInt("premium") + "c a week, excess " + pol.getInt("excess") + "c; " + pol.getInt("claims")
+                pol.getInt("sum") + "c of cover, " + pol.getInt("premium") + "c a week, excess a tenth (" + pol.getInt("excess") + "c at most); " + pol.getInt("claims")
                     + " claims, " + pol.getInt("paidOut") + "c paid. With " + pol.getString("insurerName") + ".",
                 new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.PAPER), "");
             r.getCompound("args").putInt("policy", pol.getInt("id"));
@@ -951,7 +963,7 @@ public final class Insurance {
                     if (!insurable(id, h, p.getUUID(), c) || policyOn(id, h.anchor, c) != null) continue;
                     Quote q = quote(level, id, h, c);
                     CompoundTag r = d.row("insureBuy", "Insure", capital(c.word) + ": " + q.what(), q.premium() + "c a week for " + q.sum() + "c of cover ("
-                        + c.perils + "), excess " + q.excess() + "c" + (q.risk().why().isEmpty() ? "" : ". Priced on: " + String.join(", ", q.risk().why())),
+                        + c.perils + "), excess a tenth of a claim" + (q.risk().why().isEmpty() ? "" : ". Priced on: " + String.join(", ", q.risk().why())),
                         new net.minecraft.world.item.ItemStack(c == Cover.BUILDING ? net.minecraft.world.item.Items.BRICKS : net.minecraft.world.item.Items.CHEST),
                         Market.coinsHeld(p) + PropertyBook.account(id, p.getUUID()) < q.premium() ? "You need " + q.premium() + "c for the first week." : "");
                     r.getCompound("args").putLong("anchor", h.anchor.asLong());
