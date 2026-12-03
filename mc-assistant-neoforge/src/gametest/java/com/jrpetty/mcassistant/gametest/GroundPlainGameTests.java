@@ -223,6 +223,15 @@ public class GroundPlainGameTests {
                     int walls = 0;
                     if (gn < g) {
                         for (int[] m : nb) if (ground(level, nx + m[0], nz + m[1]) > gn + 1 && (nx + m[0] != x || nz + m[1] != z)) walls++;
+                        // or walled both sides across it, within two (a ravine three wide)
+                        for (int[][] ax : new int[][][]{ { {1, 0}, {-1, 0} }, { {0, 1}, {0, -1} } }) {
+                            boolean a = false, b = false;
+                            for (int r = 1; r <= 2; r++) {
+                                a |= ground(level, nx + ax[0][0] * r, nz + ax[0][1] * r) > gn + 3;
+                                b |= ground(level, nx + ax[1][0] * r, nz + ax[1][1] * r) > gn + 3;
+                            }
+                            if (a && b && ax[0][0] * (x - nx) + ax[0][1] * (z - nz) == 0) walls++;
+                        }
                     }
                     if (walls >= 1 && g - gn > 3 && gn == before[(nz - cz + half) * side + (nx - cx + half)]) continue;
                     if (d > 1) { faces++; if (faceAt.isEmpty()) faceAt = x + "," + g + "," + z + " against " + nx + "," + gn + "," + nz; }

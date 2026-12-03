@@ -670,8 +670,13 @@ public final class TownPlain extends SavedData {
             BlockState s = level.getBlockState(m.set(x, y, z));
             if (s.isAir() || !s.getFluidState().isEmpty() && Terraform.wet(s)) continue;
             if (y > g && GroundCrew.tree(level, m, s)) continue;
-            if (PlayerBlocks.placed(level, m)) return HELD;                    // somebody's: left exactly as it is
-            if (!Terraform.natural(s) && Terraform.madeBy(chunk, m.immutable(), s) != FoundingPlan.MADE_WORLD) return HELD;
+            // A torch stuck in the ground (the camp's, the town's night lights): picked up into the stores, set again after.
+            if (y > g && (s.is(Blocks.TORCH) || s.is(Blocks.SOUL_TORCH))) return new Op('T', m.immutable());
+            if (PlayerBlocks.placed(level, m) || !Terraform.natural(s) && Terraform.madeBy(chunk, m.immutable(), s) != FoundingPlan.MADE_WORLD) {
+                if (p.heldSet.cardinality() < 3) LOG.info("[MCA-PLAIN] {}: {},{},{} left for somebody's: {}", Villages.name(p.village), x, y, z,
+                    net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath());
+                return HELD;                                                  // somebody's: left exactly as it is
+            }
         }
         // The world's own solid on the top (raw ore, cobble of lava and water): the ground, dug or built over as it is.
         for (int up = 0; up < 40; up++) {
@@ -693,7 +698,9 @@ public final class TownPlain extends SavedData {
         boolean plant = !on.isAir() && on.getFluidState().isEmpty() && Terraform.growth(on) && !on.is(BlockTags.LOGS) && !on.is(BlockTags.LEAVES);
         if (g > t) {
             if (plant) return new Op('C', over);
-            for (Direction d : Direction.Plane.HORIZONTAL) if (!level.getFluidState(top.relative(d)).isEmpty()) return HELD;   // never opened to water
+            for (Direction d : Direction.Plane.HORIZONTAL) {                  // never opened to water standing over its new top
+                for (int y = t + 1; y <= g; y++) if (!level.getFluidState(top.relative(d).atY(y)).isEmpty()) return HELD;
+            }
             return new Op(turfy(p, at) && !p.lifted.containsKey(i) ? 'L' : 'D', top);
         }
         if (g < t) {
@@ -776,6 +783,11 @@ public final class TownPlain extends SavedData {
                 level.setBlock(pos, turf.defaultBlockState(), all);
                 spoil(level, v, p, was);
                 if (seen) level.playSound(null, pos, turf.defaultBlockState().getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.6F, 1.0F);
+            }
+            case 'T' -> {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), all);
+                ItemStack left = TownLod.away(v.id()) ? new ItemStack(was.getBlock().asItem()) : Market.intoStores(level, v.id(), new ItemStack(was.getBlock().asItem()));
+                if (!left.isEmpty()) level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, left));
             }
             default -> { return false; }
         }

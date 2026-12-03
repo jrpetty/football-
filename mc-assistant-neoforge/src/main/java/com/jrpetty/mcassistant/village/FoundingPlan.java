@@ -677,8 +677,11 @@ public final class FoundingPlan {
             // built and the bank right beside water hold it; out past it, the slopes to them too,
             // and the beach down to water.
             int sql = Math.min(sqLow[i], high[i]);                          // [terra10] never over what holds round a building
-            int holdLow = Math.max(low[i], square ? bank[i] : Math.max(wet[i], sql));
-            int holdHigh = square ? high[i] : Math.min(high[i], Math.max(shore[i], sql));
+            // [ground3] A plain is held off by water as its edge is, a block a block (a bank graded down to a pond kept, never
+            // a wall of earth one block thick between the water and the cut).
+            boolean held = square && !g.plain;
+            int holdLow = Math.max(low[i], held ? bank[i] : Math.max(wet[i], sql));
+            int holdHigh = held ? high[i] : Math.min(high[i], Math.max(shore[i], sql));
             double lower = Math.min(was, holdLow / 10.0);
             double upper = Math.max(was, holdHigh / 10.0);
             want = Math.max(lower, Math.min(upper, want));

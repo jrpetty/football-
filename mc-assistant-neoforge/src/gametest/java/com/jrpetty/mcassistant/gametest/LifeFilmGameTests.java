@@ -313,7 +313,9 @@ public class LifeFilmGameTests {
                 int y = com.jrpetty.mcassistant.entity.Terraform.groundY(level, x, z);
                 if (GroundPlainGameTests.built(level, x, z, y)) continue;
                 square++;
-                if (Math.abs(y - com.jrpetty.mcassistant.entity.TownPlain.targetAt(v.id(), x, z)) > 1) off++;
+                if (Math.abs(y - com.jrpetty.mcassistant.entity.TownPlain.targetAt(v.id(), x, z)) > 1 && off++ < 3)
+                    Kit.log("[VT] lf02 off: " + x + "," + y + "," + z + " (want " + com.jrpetty.mcassistant.entity.TownPlain.targetAt(v.id(), x, z) + ") "
+                        + level.getBlockState(new BlockPos(x, y, z)).getBlock() + " under " + level.getBlockState(new BlockPos(x, y + 1, z)).getBlock());
             }
             Kit.log("[VT] lf02 the plain y=" + lvl + ": " + square + " columns, " + off + " off; " + com.jrpetty.mcassistant.entity.TownPlain.status(v.id()));
             record D(int level) {}
