@@ -323,7 +323,7 @@ public final class Parley {
                     double ratio = sg / (double) sh;
                     int fear = (int) Math.round((ratio - 1) * 30);
                     if (ch == Character.TIMID) fear += 12;
-                    if (ch == Character.PROUD) fear = ratio > 4 ? fear / 3 : -20;   // a proud leader is not to be frightened, short of ruin
+                    if (ch == Character.PROUD) fear = ratio > 6 && Wars.enemies(host).isEmpty() ? fear / 4 - 10 : -20;   // a proud leader is not to be frightened, short of ruin
                     if (ch == Character.HONOURABLE) fear -= 8;
                     rs.add(new Reason(fear, ratio > 1.2 ? gn + "'s army is the bigger" : "we can hold " + gn + " off", fear < 0 ? Beat.OBJ_PRIDE : null));
                     rs.add(new Reason((int) (-money(c.amount(), host) / 2 * coinW) - 8, "meeting demands made under threat", Beat.OBJ_PRIDE));
