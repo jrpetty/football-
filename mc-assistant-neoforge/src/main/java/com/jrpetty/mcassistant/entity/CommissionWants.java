@@ -217,6 +217,7 @@ public final class CommissionWants {
             a.payerId = id.toString();
             a.payerName = "the parish";
             q = Commissions.pick(level, id, a, null);
+            if (q != null && Businesses.treasuryPence(id) < q.total * 300L) q = null;   // a treasury that can spare it, else a shroud
         }
         if (q != null) Commissions.place(level, q, null);
     }
