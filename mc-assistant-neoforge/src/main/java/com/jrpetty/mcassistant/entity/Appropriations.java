@@ -720,9 +720,17 @@ public final class Appropriations {
         return (last - first + spent) / Math.max(1, h.size() - 1);
     }
 
-    /** The week as voted: {in after wages, the services, sick pay, balance}. */
+    /** Are a few mornings of the treasury's books kept, so what comes in is known? */
+    public static boolean inKnown(UUID village) {
+        return Civics.list(book(village), "coins").size() >= 2;
+    }
+
+    /**
+     * The week as voted: {in after wages, the services, sick pay, balance}. Before a few mornings' books are kept, what
+     * comes in is taken as a quarter of what the treasury holds over a fortnight's wages (what it could spare).
+     */
     public static int[] week(UUID village, int[] voted) {
-        int in = dailyIn(village) * 7, out = 0;
+        int in = inKnown(village) ? dailyIn(village) * 7 : Math.max(0, Ledger.coins(village) - Market.wageBill(village) * 14) / 4, out = 0;
         for (int x : voted) out += x;
         int sick = rolled(village, "act.sickpay");
         return new int[]{ in, out, sick, in - out - sick };

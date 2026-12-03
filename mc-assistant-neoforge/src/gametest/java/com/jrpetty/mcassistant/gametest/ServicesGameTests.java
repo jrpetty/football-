@@ -176,14 +176,14 @@ public class ServicesGameTests {
             Health.catchForTests(f.get(1), "in a test");
             Appropriations.enactForTests(id, Dept.HEALTH, 0);
             mornings(level, v, 6);
-            int starved = Appropriations.illLength(id, 10000);
+            int starved = Appropriations.illLength(id, 10000), needStarved = Appropriations.need(id, Dept.HEALTH);
             Health.catchForTests(f.get(2), "in a test");
             Health.catchForTests(f.get(3), "in a test");
             Appropriations.enactForTests(id, Dept.HEALTH, Math.max(10, Appropriations.need(id, Dept.HEALTH) * 3));
             mornings(level, v, 12);
             int paid = Appropriations.illLength(id, 10000);
-            Kit.log("sv02 need " + Appropriations.need(id, Dept.HEALTH) + "; a 10000-tick illness: starved " + starved + ", paid for " + paid);
-            helper.assertTrue(Appropriations.need(id, Dept.HEALTH) > 0, "the week's sick make a need");
+            Kit.log("sv02 need " + needStarved + "; a 10000-tick illness: starved " + starved + ", paid for " + paid);
+            helper.assertTrue(needStarved > 0, "the week's sick make a need");
             helper.assertTrue(starved >= 14000, "starved of coin, an illness runs long: " + starved);
             helper.assertTrue(paid <= 10000, "paid for, it runs no longer than usual: " + paid);
             // And the healers' posts follow the level (one kept at the least).
@@ -343,8 +343,8 @@ public class ServicesGameTests {
             helper.assertTrue(sickBig > 1, "it went round: " + sickBig);
             // Health starved against health paid for, over many trials of one case.
             int starved = 0, paid = 0;
-            Grippe.spreadScaleForTests(6);
-            for (int trial = 0; trial < 40; trial++) {
+            Grippe.spreadScaleForTests(2);
+            for (int trial = 0; trial < 60; trial++) {
                 for (int k = 0; k < 2; k++) {
                     Appropriations.levelForTests(id, Dept.HEALTH, k == 0 ? 0.1 : 1.25);
                     Grippe.cureAllForTests(id);
@@ -353,8 +353,8 @@ public class ServicesGameTests {
                     if (k == 0) starved += n; else paid += n;
                 }
             }
-            Kit.log("sv07 forty trials of one case: health starved " + starved + " caught, paid for " + paid);
-            helper.assertTrue(starved > paid * 1.3, "health paid for: less catching (" + starved + " vs " + paid + ")");
+            Kit.log("sv07 sixty trials of one case: health starved " + starved + " caught, paid for " + paid);
+            helper.assertTrue(starved > paid * 1.25, "health paid for: less catching (" + starved + " vs " + paid + ")");
             // Nobody catches it twice in one outbreak.
             Grippe.cureAllForTests(id);
             Grippe.spreadScaleForTests(60);

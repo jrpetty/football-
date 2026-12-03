@@ -64,7 +64,8 @@ public final class ServicesPage implements PlayerLife.Page {
         int[] voted = Appropriations.votedAll(id), draft = mine ? Appropriations.draft(id) : voted;
         int[] r = Appropriations.week(id, voted);
         List<String> week = new ArrayList<>();
-        week.add("Coming in: about " + r[0] + " a week, after wages.");
+        week.add(Appropriations.inKnown(id) ? "Coming in: about " + r[0] + " a week, after wages."
+            : "Coming in: not known yet (a few mornings' books needed); the treasury could spare about " + r[0] + " a week.");
         week.add("The services: " + r[1] + " a week" + (r[2] > 0 ? "; sick pay " + r[2] + " last week" : "") + ".");
         week.add(r[3] < 0 ? "Short by " + (-r[3]) + " a week: " + Appropriations.taxLine(id, -r[3]) + "." : "It balances, with " + r[3] + " a week to spare.");
         week.add("The treasury holds " + Ledger.coins(id) + ".");
