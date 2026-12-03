@@ -150,6 +150,7 @@ public class SiegecraftGameTests {
         int x0 = X + 2000;
         SiegeFieldGameTests.arena(level, x0, 20, 8);
         ServerPlayer p = SiegeFieldGameTests.player(helper, x0 - 3.5, Y, Z + 0.5);
+        p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);        // the mock player is made creative: a survival hand spends the item
         p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(SiegeRegistry.BALLISTA.get()));
         BlockPos ground = new BlockPos(x0, Y - 1, Z);
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(ground).add(0, 0.5, 0), Direction.UP, ground, false);

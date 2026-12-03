@@ -205,13 +205,13 @@ public final class SiegeWorks {
             }
             if (!runsTo(level, town, cut(level, town, makings(wanting), null), 1)) continue;
             Part p = wanting.keySet().iterator().next();
-            String part = p.title.toLowerCase(Locale.ROOT);
-            if (!SiegeTown.atWork(level, town, "siege works", bench, "making a " + part + " for a " + name)) return "a hand on the way to the bench";
+            String part = p.made == 1 ? p.one() : p.made + " " + p.title.toLowerCase(Locale.ROOT) + "s";
+            if (!SiegeTown.atWork(level, town, "siege works", bench, "making " + part + " for a " + name)) return "a hand on the way to the bench";
             List<ItemStack> over = new ArrayList<>();
             for (Making m : cut(level, town, makings(p), over)) SiegeTown.takeMakings(level, town, m.is(), m.n());
             for (ItemStack o : over) SiegeTown.store(level, town, o);
             SiegeTown.store(level, town, new ItemStack(SiegeRegistry.partItem(p), p.made));
-            return "made " + (p.made == 1 ? "a " + part : p.made + " " + part + "s") + " for a " + name;
+            return "made " + part + " for a " + name;
         }
         for (Ammo a : Ammo.values()) {
             if (!wanted(town, a)) continue;

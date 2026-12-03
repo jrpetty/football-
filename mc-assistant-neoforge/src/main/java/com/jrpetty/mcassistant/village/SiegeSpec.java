@@ -364,6 +364,12 @@ public final class SiegeSpec {
             return name().toLowerCase(Locale.ROOT);
         }
 
+        /** "a sling", "an axle", "a set of bow limbs": one of it, in words. */
+        public String one() {
+            String t = title.toLowerCase(Locale.ROOT);
+            return t.endsWith("s") ? "a set of " + t : ("aeiou".indexOf(t.charAt(0)) >= 0 ? "an " : "a ") + t;
+        }
+
         /** One making's makings (giving {@link #made}). */
         public List<Line<Stuff>> makings() {
             return makings;
