@@ -84,6 +84,12 @@ public final class Needs {
         new Rule("food", 100, Wealth.Tier.POOR,
             c -> c.home() != null && !c.folk().isBaby() && provider(c) && c.held(FOOD) < c.members() * LARDER_MEALS / 2,
             c -> want(Items.BREAD, c.members() * LARDER_MEALS - c.held(FOOD), 100, "for the larder")),
+        // [homes4] Market day: the larder looked over and topped up to its two days a head (the rule above only buys when
+        // it is half empty), out of its own purse, from the counter like any other day.
+        new Rule("market", 75, Wealth.Tier.GETTING_BY,
+            c -> c.home() != null && !c.folk().isBaby() && provider(c) && Market.marketDay(c.village(), c.day())
+                && c.held(FOOD) >= c.members() * LARDER_MEALS / 2 && c.held(FOOD) < c.members() * LARDER_MEALS,
+            c -> want(Items.BREAD, c.members() * LARDER_MEALS - c.held(FOOD), 75, "the larder topped up on market day")),
         // The tool of its trade, when it has none on it or at home.
         new Rule("tool", 90, Wealth.Tier.POOR,
             c -> { Predicate<ItemStack> t = Cafe.toolFor(c.folk().stationTask()); return t != null && c.folk().stationTask() != AssistantEntity.StationTask.GUARD
