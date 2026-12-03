@@ -977,7 +977,8 @@ public final class PolicyBook {
         String[] ids = caretaker
             ? new String[]{ "festival", "oldage", "startup", "homestead", "subsidy", "housing", "tax.sales", "licence", "tax.land", "income.flat", "minwage", "meals" }
             : new String[]{ "tax.sales", "tax.land", "tax.luxury", "licence", "tariff", "newfirms", "startup", "homestead", "oldage", "meals", "festival",
-                "holidays", "hours", "code", "housing", "rentcap", "apprentices", "marketdays", "reserve", "minwage", "income.flat", "breadcap", "tradedeal" };
+                "holidays", "hours", "code", "housing", "rentcap", "apprentices", "marketdays", "reserve", "minwage", "income.flat", "breadcap", "tradedeal",
+                "harbour", "baths", "wall", "embargo" };
         for (String id : ids) {
             Lever l = LEVERS.get(id);
             if (l == null || l.why(village) != null) continue;

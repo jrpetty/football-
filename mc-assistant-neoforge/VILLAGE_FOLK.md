@@ -16100,3 +16100,42 @@ works' round, instead of only when a load will not go in (then the load went on 
   down on as well as the place itself: that spot can be up to two blocks nearer a player.
 - **What put a folk in the wall.** `/folkblink walls` lists the folk who stepped out of a wall and what put each one
   there: the call that set it in place, a block set at its head, or the game's own movement.
+
+## The treasury and the Policy Lab (policylab)
+
+- **The book of policies (PolicyBook).** Every lever the hall may move, in one registry: its range, what it stands at, its
+  cost on paper against the town as it stands, how the treasurer's model reads it, what it does live when enacted, and
+  who wants it. The town's own levers are wrapped as they are (the council's taxes at a finer rate, the law-book's laws,
+  each trade's pay and the stipends, the minimum wage, the week's budget lines); the Lab's own policies (Policies) are
+  kept with the civic books and asked by the live code where it decides: the income tax schedule in bands, with its
+  allowance, exemptions and reach (the firms withholding it); the sales, land and luxury taxes, the tariff, the harbour
+  duty, the new firms' tax break; the longest day, holidays, the apprentices' subsidy; the licence, the bread cap (fewer
+  loaves baked, a queue), extra market days, the guilds' floor, an industry's subsidy, the start-up grant; the rent cap,
+  the building code (fewer fires, dearer building), public houses, homestead grants; the old-age allowance, school meals,
+  the public baths (fewer colds), the festival budget; the wall's upkeep; trade agreements and embargoes; the borrowing
+  limit, the balanced-budget rule, the reserve and bond issues. Every coin each moves goes between real purses, tills and
+  the treasury, and is booked against it.
+- **Plugging a lever in (WP-A's departments and sick pay).** Build a `PolicyBook.Lever` with `lever(id, name, group,
+  min, max, step, default)`, give it `.current` (where the system keeps its value), `.enact` (its own setter), `.model`
+  (the Knobs it means, or the generic seam: `extraOutWeek`, `extraInWeek`, `contentAdd`, `moodAdd`, `crimeMul`,
+  `sickMul`, `fireMul`, `pullMul`) and `.paper` (its cost against the snapshot), and call `PolicyBook.register` from the
+  system's class load. The Lab, the forecasts, the vote and the AI pick it up with no other change; `Group.SERVICES` is
+  kept for the departments.
+- **The model (TownModel, TownSnapshot).** A copy of the town (every folk's wage, employer, purse, values and spirits;
+  every firm's takings, costs and till; the treasury, debts, prices, larder, beds and the town's habits from its books),
+  stepped day by day with the live game's own sums (PolicyMath: the schedule, the burden and the unrest, holding back,
+  evasion, the bite out of a wage that pushes a folk to go, the price cap, the fire odds). Chance is a seeded die; several
+  runs make the band. It never touches the world.
+- **The treasurer (Treasurer).** Appointed by the leader (the Mayor's desk; a folk leader picks the likeliest of its
+  bankers and shopkeepers); a player leader's steward doubles as one while nobody holds the post. It keeps a line of
+  figures each morning and the week's accounts each tax day, writes down its forecasts and checks them when they come due,
+  and corrects every forecast after by its bias. A folk leader takes its advice on the council's day (PolicyBook.choose,
+  by what it and its party care for); a steward minding an absent player's town only mends a deficit or a revolt.
+- **Enacting.** The estimate on paper and all told is shown first (a forecast of exactly that scenario); a one-off cost is
+  paid then and there; the town's form decides (decreed, the council's vote member by member, or the commune's show of
+  hands); the change goes into the chronicle and the Record tab, which shows what it has actually cost since.
+- **Behaviour, live first.** A firm short of scruple keeps a little of its hands' income tax off the books as the rate
+  climbs; a withheld wage tax counts in full in the burden; the bite out of a folk's own wage pushes it toward the gate.
+  These bend the income tax's revenue curve over, in the game and in the Lab's sweep alike.
+- **The screen (TreasuryScreen).** Town Hall → Treasury, or a folk: "Show me the treasury". Accounts, Taxes (collected,
+  who pays, the brackets drawn and edited), Builder, Compare, Sweep, Heat map, Winners, Works, Growth, Accuracy, Record.

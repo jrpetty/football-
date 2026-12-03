@@ -55,9 +55,12 @@ public final class Treasurer {
         return CivicPosts.holder(village, CivicPosts.Post.TREASURER);
     }
 
+    /** Who keeps the books, by name: the treasurer, else a player leader's steward doubling as one, else nobody (""). */
     public static String name(UUID village) {
         CivicPosts.Holder h = holder(village);
-        return h == null ? "" : h.name();
+        if (h != null) return h.name();
+        VillageFolkEntity st = PlayerLeader.leaderId(village) != null ? PlayerLeader.steward(village) : null;
+        return st == null ? "" : st.displayNameCap() + " (the steward)";
     }
 
     /** May this player work the Policy Lab here (its leader, or its treasurer)? */
@@ -379,7 +382,8 @@ public final class Treasurer {
         if (has(low, "what does the treasurer advise", "treasurer's advice", "what would the treasurer do")) {
             String a = advice(level, v);
             String who = name(id);
-            boolean me = holder(id) != null && holder(id).id().equals(f.getUUID());
+            VillageFolkEntity steward = holder(id) == null && PlayerLeader.leaderId(id) != null ? PlayerLeader.steward(id) : null;
+            boolean me = holder(id) != null && holder(id).id().equals(f.getUUID()) || steward != null && steward.getUUID().equals(f.getUUID());
             return (me ? "My advice? " : who.isEmpty() ? "Nobody keeps the books, but the sums say: " : who + " says: ") + a;
         }
         return null;

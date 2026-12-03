@@ -77,7 +77,7 @@ public final class Policies {
         CivicLand.changed();
     }
 
-    static int v(@Nullable UUID village, String id) {
+    public static int v(@Nullable UUID village, String id) {
         PolicyBook.Lever l = PolicyBook.lever(id);
         return value(village, id, l == null ? 0 : l.dflt());
     }
@@ -103,7 +103,12 @@ public final class Policies {
     public static long wageTaxHundredths(VillageFolkEntity f, int wage) {
         UUID id = f.ownerId();
         PolicyMath.Schedule s = schedule(id);
-        return PolicyMath.taxHundredths(s, wage, f.isElder(), newcomer(f));
+        return PolicyMath.taxHundredths(s, wage, old(f), newcomer(f));
+    }
+
+    /** Past its working years (the old-age allowance's, and the income tax's exemption): sixty-six and over (Lineage.RETIRE_AT). */
+    public static boolean old(VillageFolkEntity f) {
+        return !f.isBaby() && f.ageYears() >= Lineage.RETIRE_AT;
     }
 
     /** A folk come to the town in the last fortnight (its first two weeks free, where the schedule says so). */
@@ -128,7 +133,7 @@ public final class Policies {
         if (!taxed) return 0;
         int w = JobWorth.atLeadersRate(id, Market.wage(f));
         if (town) w = IndustryWages.payFor(id, f, w);
-        return PolicyMath.wageBite(schedule(id), w, f.isElder(), newcomer(f), true, Values.top(f) == Values.Value.WEALTH);
+        return PolicyMath.wageBite(schedule(id), w, old(f), newcomer(f), true, Values.top(f) == Values.Value.WEALTH);
     }
 
     /** Does the income tax reach every wage (the firms withholding it), or the town's own hands only? */
@@ -401,7 +406,7 @@ public final class Policies {
         int old = v(id, "oldage");
         if (old > 0) {
             for (VillageFolkEntity f : folk) {
-                if (!f.isElder()) continue;
+                if (!old(f)) continue;
                 int got = Ledger.takeCoins(id, old);
                 if (got <= 0) break;
                 f.earn(got);
@@ -687,6 +692,11 @@ public final class Policies {
     }
 
     // ================================================================== tests
+
+    /** Tests: the town's policy settings and the policies' accounts, as text. */
+    public static String labForTests(UUID village) {
+        return values(village).toString() + CivicLand.sub(lab(village), "acct");
+    }
 
     public static void setForTests(UUID village, String id, int value) {
         put(village, id, value);

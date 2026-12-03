@@ -233,7 +233,7 @@ public final class TownSnapshot {
     static TownModel.Folk folk(VillageFolkEntity f, UUID village, @Nullable TownModel.Snapshot s) {
         TownModel.Folk x = new TownModel.Folk();
         x.child = f.isBaby();
-        x.elder = f.isElder();
+        x.elder = !x.child && Policies.old(f);                               // past its working years (not the village elder)
         x.working = !x.child && f.stationTask() != AssistantEntity.StationTask.NONE;
         IndustryWages.Industry ind = IndustryWages.of(f.stationTask());
         x.industry = ind == null ? -1 : ind.ordinal();
