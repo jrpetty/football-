@@ -224,6 +224,9 @@ public class WeatherFuelGameTests {
         helper.assertTrue(smelter.savingCoal(), "the smelter sees the village putting coal by for its age");
         helper.assertTrue(!SmeltGoal.burns(new ItemStack(Items.COAL), true) && !SmeltGoal.burns(new ItemStack(Items.CHARCOAL), true)
             && SmeltGoal.burns(new ItemStack(Items.OAK_LOG), true), "no coal on the fire while the age wants it; logs, yes");
+        Kit.log("wf01 PROBE short " + com.jrpetty.mcassistant.entity.Masonry.shortOfForTests(level, Villages.get(id), Items.TORCH)
+            + " saving " + smelter.savingCoal() + " low " + smelter.coalLow() + " planks " + Market.stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.PLANKS))
+            + " charcoal " + Market.stock(level, id, s -> s.is(Items.CHARCOAL)) + " torches " + Market.stock(level, id, s -> s.is(Items.TORCH)));
         String torches = Links.torches(smelter, level);
         int coalLeft = Market.stock(level, id, s -> s.is(Items.COAL)), charcoalLeft = Market.stock(level, id, s -> s.is(Items.CHARCOAL));
         int torchesMade = Market.stock(level, id, s -> s.is(Items.TORCH));
