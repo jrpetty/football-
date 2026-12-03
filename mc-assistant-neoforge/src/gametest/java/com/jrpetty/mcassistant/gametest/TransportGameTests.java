@@ -201,7 +201,7 @@ public class TransportGameTests {
             lowest = Math.min(lowest, r.getY());
             if (i > 0 && r.getY() != l.rail(i - 1).getY()) ups++;
             if (r.getX() >= x + 58 && r.getX() <= x + 64) overRidge++;
-            if (r.getX() >= x + 76 && r.getX() <= x + 80 && level.getBlockState(r.below()).is(Blocks.SPRUCE_PLANKS)) overWater++;
+            if (r.getX() >= x + 76 && r.getX() <= x + 80 && level.getBlockState(r.below()).is(net.minecraft.tags.BlockTags.PLANKS)) overWater++;   // [organic3] the town's own wood
         }
         BlockPos lever0 = Railways.bufferForTests(l, 0).above(), lever1 = Railways.bufferForTests(l, 1).above();
         Kit.log("tr01 the smith made: " + String.join("; ", made));

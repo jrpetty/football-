@@ -531,7 +531,7 @@ public final class Ferries {
         List<BlockPos> planks = new ArrayList<>();
         for (int k = 0; k < c.jetty; k++) planks.add(c.root(end).relative(out, k));
         boolean missing = false;
-        for (BlockPos p : planks) if (!level.getBlockState(p).is(Blocks.SPRUCE_PLANKS)) missing = true;
+        for (BlockPos p : planks) if (!level.getBlockState(p).is(net.minecraft.tags.BlockTags.PLANKS)) missing = true;
         BlockPos lampPost = c.lamp(end), bellAt = c.bell(end);
         boolean lampUp = level.getBlockState(lampPost.above()).getBlock() instanceof net.minecraft.world.level.block.LanternBlock;
         boolean bellUp = level.getBlockState(bellAt).is(McAssistantMod.FERRY_BELL.get());
@@ -541,7 +541,7 @@ public final class Ferries {
         for (int k = 0; k < planks.size(); k++) {
             BlockPos at = planks.get(k);
             BlockState here = level.getBlockState(at);
-            if (!here.is(Blocks.SPRUCE_PLANKS)) {
+            if (!here.is(net.minecraft.tags.BlockTags.PLANKS)) {
                 if (!here.isAir() && here.getFluidState().isEmpty() && !here.canBeReplaced()) return false;   // something there now
                 if (!free && !Crafts.usePlanks(level, v, 1)) return false;
                 level.setBlock(at, TownWood.local(level, v, Blocks.SPRUCE_PLANKS.defaultBlockState()), 3);
@@ -552,7 +552,7 @@ public final class Ferries {
                     for (int dy = 0; dy < 6; dy++) {
                         BlockPos q = post.below(dy);
                         BlockState st = level.getBlockState(q);
-                        if (st.is(Blocks.SPRUCE_FENCE)) continue;
+                        if (st.is(net.minecraft.tags.BlockTags.WOODEN_FENCES)) continue;
                         if (!st.is(Blocks.WATER)) break;
                         if (!free && !Crafts.fence(level, v)) return false;
                         level.setBlock(q, TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()).setValue(BlockStateProperties.WATERLOGGED, true), 3);
@@ -579,7 +579,7 @@ public final class Ferries {
                     .setValue(com.jrpetty.mcassistant.block.FerryBellBlock.FACING, c.way.getClockWise()), 3);
             }
         }
-        for (BlockPos p : planks) if (!level.getBlockState(p).is(Blocks.SPRUCE_PLANKS)) return false;
+        for (BlockPos p : planks) if (!level.getBlockState(p).is(net.minecraft.tags.BlockTags.PLANKS)) return false;
         // The lamp and the bell come when the stores have them; the landing serves without.
         return true;
     }

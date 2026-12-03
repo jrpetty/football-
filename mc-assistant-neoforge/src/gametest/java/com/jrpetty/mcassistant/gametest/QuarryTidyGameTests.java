@@ -224,7 +224,7 @@ public class QuarryTidyGameTests {
                     BlockState st = level.getBlockState(p.set(x, y, z));
                     if (st.isAir()) continue;
                     if (level.getBlockEntity(p) instanceof SignBlockEntity) signs++;
-                    if ((st.is(Blocks.OAK_FENCE) || st.is(Blocks.OAK_FENCE_GATE)) && !ring.contains(p)) {
+                    if ((st.is(net.minecraft.tags.BlockTags.WOODEN_FENCES) || st.is(net.minecraft.tags.BlockTags.FENCE_GATES)) && !ring.contains(p)) {
                         strayFence++;
                         if (at.size() < 8) at.add("fence " + p.toShortString());
                     }

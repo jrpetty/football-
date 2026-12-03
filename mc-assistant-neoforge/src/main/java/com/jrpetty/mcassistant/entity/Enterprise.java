@@ -2007,7 +2007,7 @@ public final class Enterprise {
         BlockPos at = BlockPos.of(r.getLong("sign"));
         if (level.getBlockEntity(at) instanceof SignBlockEntity) {
             level.setBlock(at, Blocks.AIR.defaultBlockState(), 3);
-            if (level.getBlockState(at.below()).is(Blocks.OAK_FENCE)) level.setBlock(at.below(), Blocks.AIR.defaultBlockState(), 3);
+            if (level.getBlockState(at.below()).is(net.minecraft.tags.BlockTags.WOODEN_FENCES)) level.setBlock(at.below(), Blocks.AIR.defaultBlockState(), 3);
         }
         r.remove("sign");
     }

@@ -216,7 +216,7 @@ public final class CastleWall {
     /** The wall's fittings: what it hangs and sets on itself besides stone. */
     static boolean fitting(BlockState st) {
         return st.is(Blocks.LADDER) || st.is(Blocks.LANTERN) || st.is(Blocks.TORCH) || st.is(Blocks.WALL_TORCH) || st.is(Blocks.IRON_BARS)
-            || st.is(Blocks.OAK_WALL_SIGN)
+            || st.is(net.minecraft.tags.BlockTags.WALL_SIGNS)
             || st.getBlock() instanceof DoorBlock && st.is(BlockTags.WOODEN_DOORS) || stepsTier(st) >= 0;
     }
 

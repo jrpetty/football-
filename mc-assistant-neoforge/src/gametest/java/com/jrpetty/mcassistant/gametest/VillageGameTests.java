@@ -2448,7 +2448,7 @@ public class VillageGameTests {
             if (st.is(Blocks.BRICKS)) bricks++;
             if (q.getY() == houseAt.getY() + 4 && !st.isAir()) upstairs++;
             if (st.getBlock() instanceof net.minecraft.world.level.block.BedBlock) beds++;
-            if (st.is(Blocks.OAK_FENCE) || st.is(Blocks.OAK_FENCE_GATE) || st.is(net.minecraft.tags.BlockTags.WALLS)) fences++;   // [city9] a fence or a low wall
+            if (st.is(net.minecraft.tags.BlockTags.WOODEN_FENCES) || st.is(net.minecraft.tags.BlockTags.FENCE_GATES) || st.is(net.minecraft.tags.BlockTags.WALLS)) fences++;   // [city9] a fence or a low wall
         }
         Kit.log("t38 the house: grown " + com.jrpetty.mcassistant.village.Ledger.grown(village, houseAt) + ", " + bricks + " bricks, "
             + upstairs + " blocks on the new floor, " + beds + " bed blocks, " + fences + " fence posts; room " + roomBefore
@@ -3094,7 +3094,7 @@ public class VillageGameTests {
             + ", its rail " + level.getBlockState(deck.above().relative(Direction.SOUTH, 2)));
         helper.assertTrue(state != null && state[2] == 1, "the road is finished");
         helper.assertTrue(level.getBlockState(mid).is(Blocks.DIRT_PATH), "a worn road out in the country");
-        helper.assertTrue(level.getBlockState(deck).is(Blocks.SPRUCE_PLANKS)
+        helper.assertTrue(level.getBlockState(deck).is(net.minecraft.tags.BlockTags.PLANKS)
             && level.getBlockState(deck.above().relative(Direction.SOUTH, 2)).getBlock() instanceof net.minecraft.world.level.block.FenceBlock,
             "a bridge with rails over the water");
         java.util.List<String> posts = new java.util.ArrayList<>();

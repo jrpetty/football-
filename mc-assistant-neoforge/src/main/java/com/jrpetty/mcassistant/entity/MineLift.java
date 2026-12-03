@@ -198,7 +198,7 @@ public final class MineLift {
             BlockState now = level.getBlockState(p);
             if (now.is(Blocks.BEDROCK)) return false;
             boolean ok = y == w.top - 1 ? now.getBlock() instanceof TrapDoorBlock : y == sump ? now.is(Blocks.WATER) : now.isAir();
-            if (!ok && (!want.is(Blocks.SPRUCE_TRAPDOOR) || (want = paid(level, w, want)) != null)) { level.setBlock(p, want, 2); put++; }
+            if (!ok && (!want.is(net.minecraft.tags.BlockTags.WOODEN_TRAPDOORS) || (want = paid(level, w, want)) != null)) { level.setBlock(p, want, 2); put++; }
             if (y >= w.top - 1) continue;
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos side = p.relative(d);

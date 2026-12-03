@@ -402,7 +402,7 @@ public class BordersMapGameTests {
             int onLine = 0;
             for (BlockPos p : markers) {
                 helper.assertTrue(level.getBlockEntity(p) instanceof BannerBlockEntity be && be.getBaseColor() == c, "the town's banner at " + p.toShortString());
-                helper.assertTrue(level.getBlockState(p.below()).is(Blocks.SPRUCE_LOG), "on a post at " + p.toShortString());
+                helper.assertTrue(level.getBlockState(p.below()).is(net.minecraft.tags.BlockTags.LOGS), "on a post at " + p.toShortString());
                 helper.assertTrue(v.id().equals(Borders.owner(level, p)), "on its own land at " + p.toShortString());
                 for (int dx = -16; dx <= 16; dx += 16) {
                     for (int dz = -16; dz <= 16; dz += 16) if (o.id().equals(Borders.owner(level, p.offset(dx, 0, dz)))) { onLine++; dx = 99; break; }
