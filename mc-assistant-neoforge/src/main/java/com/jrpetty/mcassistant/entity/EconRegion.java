@@ -255,7 +255,9 @@ public final class EconRegion {
             if (mine == null) mine = stock(level, id);
             Map<Item, Integer> theirs = null;
             double road = roadBlocks(id, p.id());
-            int toll = Ledger.relation(id, p.id()) <= Diplomacy.UNEASY ? TOLL_RIVALS : TOLL;
+            boolean rival = Ledger.relation(id, p.id()) <= Diplomacy.UNEASY;
+            int toll = Policies.gateToll(id, rival, rival ? TOLL_RIVALS : TOLL);   // [policylab] the tariff, a trade agreement, an embargo
+            if (toll < 0) continue;
             // The best buys first: by how far under its worth here it comes.
             List<Object[]> buys = new ArrayList<>();
             for (Item it : GOODS) {

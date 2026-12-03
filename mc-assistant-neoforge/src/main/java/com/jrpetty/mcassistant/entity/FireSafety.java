@@ -180,7 +180,7 @@ public final class FireSafety {
             double weather = t.drought ? 3.0 : t.dryDays >= 3 ? 2.0 : Disasters.raining(level, v) ? 0.5 : 1.0;
             double much = Math.min(2.0, Math.max(0.5, burn.size() / 3.0));
             double water = cauldronNear(level, forge) ? 0.5 : 1.0;
-            double p = weather * much * water / (AssistantConfig.villageSparkDays() * (24000.0 / SPARK_LOOK));
+            double p = weather * much * water * Policies.fireFactor(id) / (AssistantConfig.villageSparkDays() * (24000.0 / SPARK_LOOK));   // [policylab] the building code
             if (level.getRandom().nextDouble() >= p) return null;
         }
         BlockPos at = sparkSpot(level, forge, burn);

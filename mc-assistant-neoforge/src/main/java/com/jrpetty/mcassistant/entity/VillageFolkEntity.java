@@ -1572,6 +1572,7 @@ public class VillageFolkEntity extends AssistantEntity {
         m = Perks.mood(this, day, m, why);              // [perks] Vespers, Remembrance, the almshouse, the Cathedral, its quirks
         m = Stagecraft.mood(this, day, m, why);         // [culture-wonders] a night at the play, played on the stage, the town's wonder
         m = IndustryWages.mood(this, day, m, why);      // [mayormind] its trade's pay: well paid or poorly, a rise or a cut, a strike
+        m = PolicyBook.mood(this, day, m, why);         // [policylab] what it makes of the town's policies, by its nature and its lot
         why.sort((a, b) -> Integer.compare((Integer) b[1], (Integer) a[1]));
         java.util.List<String> keys = new java.util.ArrayList<>();
         for (Object[] w : why) keys.add((String) w[0]);
@@ -1589,7 +1590,7 @@ public class VillageFolkEntity extends AssistantEntity {
     protected int villageWorkPercent() {
         // How the village is doing, and how the leader drives it (Leader.pace). (Old age was
         // counted in here too; it is its own part of the pace now, ageWorkPercent.)
-        return Contentment.workPercent(ownerId()) + Leader.pace(ownerId());
+        return Contentment.workPercent(ownerId()) + Leader.pace(ownerId()) + Policies.workPercent(ownerId());   // [policylab] a steep rate's drag
     }
 
     /** [batchA] A cold halves the pace of its work (Health). */

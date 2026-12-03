@@ -53,6 +53,11 @@ public final class PlayerCivic {
             GovActions.openHall(sp, ballot ? "Ballot" : "Overview");
             return GovTalk.answer(f, ballot);
         }
+        // [policylab] The treasury's books (the Policy Lab), and the treasurer's advice.
+        if (p != null) {
+            String said = Treasurer.talk(f, p, t);
+            if (said != null) return said;
+        }
         // [mayor] Influence, the council, the campaign's pages, endorsements, a debate, the Mayor's desk.
         if (f.ownerId() != null && f.level() instanceof ServerLevel lv) {
             UUID town = f.ownerId();

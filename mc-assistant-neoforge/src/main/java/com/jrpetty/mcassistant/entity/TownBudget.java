@@ -149,8 +149,8 @@ public final class TownBudget {
     /** What the town may owe its market before it puts off its works: half a week's revenue; ten coins at least, [econ-1d] and
      *  two coins a grown folk (a young town of twenty, its revenue still to come in, put its houses off at ten coins owed). */
     public static long limit(UUID village) {
-        return Math.round(Math.max(Math.max(LEAST_LIMIT, LEAST_A_HEAD * grown(village)), Math.round(week(village) * WEEK_SHARE))
-            * EconCycle.spendFactor(village));                              // [econ4] more in a slump, less in a boom
+        return Policies.borrowLimit(village, Math.round(Math.max(Math.max(LEAST_LIMIT, LEAST_A_HEAD * grown(village)), Math.round(week(village) * WEEK_SHARE))
+            * EconCycle.spendFactor(village)));                             // [econ4] more in a slump, less in a boom; [policylab] the borrowing limit
     }
 
     /**
@@ -452,7 +452,7 @@ public final class TownBudget {
      * council's books and the town's budget; the town's IOUs to its market paid first out of it. Returns the pennies taxed.
      */
     static long profitsTax(ServerLevel level, UUID village, Business b, long weekNet, long day) {
-        if (b.town() || b.mirror() || !MarketMaker.live(village)) return 0;
+        if (b.town() || b.mirror() || !MarketMaker.live(village) || Policies.taxBreak(village, b, day)) return 0;   // [policylab] a new firm's break
         int pct = TaxBook.profitsPercent(village);
         long already = instalments(village).getLong(b.id);                  // [econ-1d] what it paid on account this week
         instalments(village).remove(b.id);
@@ -498,7 +498,7 @@ public final class TownBudget {
      * harvest money sat a week in its till untaxed while the town wrote IOUs. Returns the pennies paid.
      */
     static long instalment(ServerLevel level, UUID village, Business b, long day) {
-        if (b.town() || b.mirror() || !MarketMaker.live(village) || "storehouse".equals(b.id)) return 0;
+        if (b.town() || b.mirror() || !MarketMaker.live(village) || "storehouse".equals(b.id) || Policies.taxBreak(village, b, day)) return 0;
         int pct = TaxBook.profitsPercent(village);
         if (pct <= 0) return 0;
         int days = (int) Math.floorMod(day - b.opened - 6, 7L);
@@ -532,7 +532,7 @@ public final class TownBudget {
      * town's IOUs paid first out of it. Returns the pennies charged.
      */
     static long rates(ServerLevel level, UUID village, Business b, long day) {
-        if (b.town() || b.mirror() || !MarketMaker.live(village) || "storehouse".equals(b.id)) return 0;
+        if (b.town() || b.mirror() || !MarketMaker.live(village) || "storehouse".equals(b.id) || Policies.taxBreak(village, b, day)) return 0;
         int coins = TaxBook.ratesCoins(village);
         if (coins <= 0) return 0;
         CompoundTag r = Enterprise.rec(village, b.id);

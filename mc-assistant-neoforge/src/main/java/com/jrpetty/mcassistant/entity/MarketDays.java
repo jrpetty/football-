@@ -24,7 +24,7 @@ public final class MarketDays {
         if (village != null && declared(village, day) && kind.name().equals(book(village).getString(Long.toString(day)))) return true;
         return switch (kind) {
             case WEEKLY -> Calendar.isMarketDay(day);
-            case EXTRA -> village != null && (Ethos.extraMarket(village, day) || AdminTools.marketDecreed(village, day));
+            case EXTRA -> village != null && (Ethos.extraMarket(village, day) || AdminTools.marketDecreed(village, day) || Policies.extraMarket(village, day));   // [policylab]
             case WEEKEND -> Calendar.isWeekend(day);
         };
     }

@@ -687,6 +687,7 @@ public final class Businesses {
                 d.taxes += toll;
                 b.allTime.taxes += toll;
             }
+            if (CivicLand.live()) Policies.salesTax(level, village, b, what, p, day);   // [policylab] the sales and luxury taxes
         }
         d.revenue += p;
         d.cogs += cogs;

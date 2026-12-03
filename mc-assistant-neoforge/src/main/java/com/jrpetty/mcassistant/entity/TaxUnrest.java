@@ -111,12 +111,21 @@ public final class TaxUnrest {
     private static final Map<UUID, long[]> BURDEN = new ConcurrentHashMap<>();
 
     static int burdenNow(UUID village) {
-        int heads = Math.max(1, CivicLand.grown(village).size());
-        double weekWage = 7.0 * Math.max(1, Market.wageBill(village)) / heads;
-        double b = LawBook.taxPercent(village) * (Market.taxing(village) ? 1.0 : 0.3)
-            + 100.0 * (TaxBook.head(village) + TaxBook.levy(village)) / Math.max(1.0, weekWage)
-            + TaxBook.tollPercent(village) / 3.0;
-        return (int) Math.round(b);
+        List<VillageFolkEntity> grown = CivicLand.grown(village);
+        int heads = Math.max(1, grown.size());
+        int bill = Math.max(1, Market.wageBill(village));
+        double weekWage = 7.0 * bill / heads;
+        // [policylab] The same sum the Policy Lab's model reckons with (PolicyMath.burden): the income tax's schedule on a
+        // middling wage, and the Lab's new taxes (the sales tax, the land tax on the households that own, the luxury tax).
+        int working = 0, owners = 0;
+        for (VillageFolkEntity f : grown) {
+            if (f.stationTask() != AssistantEntity.StationTask.NONE) working++;
+            if (Policies.v(village, "tax.land") > 0 && Homes.ownsItsHouse(f)) owners++;
+        }
+        double wagePct = PolicyMath.averagePct(Policies.schedule(village), Math.max(1, Math.round(bill / (float) Math.max(1, working))));
+        double landPerHead = Policies.v(village, "tax.land") * owners / (double) heads / 2.0;
+        return PolicyMath.burden(wagePct, Market.taxing(village), TaxBook.head(village), TaxBook.levy(village), weekWage, TaxBook.tollPercent(village),
+            Policies.v(village, "tax.sales"), landPerHead, Policies.v(village, "tax.luxury"));
     }
 
     // ------------------------------------------------------------------ the round of the town
@@ -157,40 +166,26 @@ public final class TaxUnrest {
         UUID id = v.id();
         CompoundTag tag = CivicLand.town(id);
         List<String> why = new ArrayList<>();
-        int target = 0;
         int burden = burden(id);
-        double heavy = Math.max(0, Math.min(45, (burden - 10) * 2.5));
-        if (heavy > 0) {
-            List<VillageFolkEntity> grown = CivicLand.grown(id);
-            int caring = 0;
-            for (VillageFolkEntity f : grown) {
-                Values.Value top = Values.top(f);
-                if (top == Values.Value.WEALTH || top == Values.Value.LEISURE) caring++;
-            }
-            double share = grown.isEmpty() ? 0 : caring / (double) grown.size();
-            heavy *= 0.8 + 0.6 * share;
-            if (Government.of(id) == Government.Form.LORD) heavy *= 0.85;      // a lordship's people are used to its dues
-            target += (int) Math.round(heavy);
-            why.add("the taxes take " + burden + " in a hundred of a wage");
+        // [policylab] The target and the morning's step are PolicyMath's, the Policy Lab's model's own sums.
+        List<VillageFolkEntity> grown = CivicLand.grown(id);
+        int caring = 0;
+        for (VillageFolkEntity f : grown) {
+            Values.Value top = Values.top(f);
+            if (top == Values.Value.WEALTH || top == Values.Value.LEISURE) caring++;
         }
+        double caringShare = grown.isEmpty() ? 0 : caring / (double) grown.size();
+        boolean lord = Government.of(id) == Government.Form.LORD;          // a lordship's people are used to its dues
+        if (burden > 10) why.add("the taxes take " + burden + " in a hundred of a wage");
         int[] arrears = TaxBook.arrearsTotal(id);
-        if (arrears[0] > 0) {
-            target += Math.min(15, arrears[0] * 3);
-            why.add(arrears[0] + (arrears[0] == 1 ? " folk owes" : " folk owe") + " back taxes");
-        }
+        if (arrears[0] > 0) why.add(arrears[0] + (arrears[0] == 1 ? " folk owes" : " folk owe") + " back taxes");
         int share = Market.lastShare(id);
-        if (share >= 0 && share < 100) {
-            target += (100 - share) / 4;
-            why.add("the wages were paid short (" + share + " in a hundred)");
-        }
-        if (TaxBook.rate(id, TaxBook.Lever.LEVY) > 0 && Wars.enemies(id).isEmpty()) {
-            target += 6;
-            why.add("a war levy with no war");
-        }
+        if (share >= 0 && share < 100) why.add("the wages were paid short (" + share + " in a hundred)");
+        boolean levyNoWar = TaxBook.rate(id, TaxBook.Lever.LEVY) > 0 && Wars.enemies(id).isEmpty();
+        if (levyNoWar) why.add("a war levy with no war");
         int before = level(id);
-        if (tag.getBoolean("revolt")) target += 8;                          // a revolt feeds on itself
-        int u = before + Math.max(-FALL, Math.min(RISE, target - before));
-        u = Math.max(0, Math.min(100, u));
+        int target = PolicyMath.unrestTarget(burden, caringShare, lord, arrears[0], share, levyNoWar, tag.getBoolean("revolt"));   // a revolt feeds on itself
+        int u = PolicyMath.unrestStep(before, target);
         tag.putInt("unrest", u);
         tag.putInt("target", target);
         tag.put("why", CivicLand.strings(why));
@@ -596,13 +591,10 @@ public final class TaxUnrest {
     public static int contentment(UUID village, List<String> good, List<String> bad) {
         if (!CivicLand.live() || !CivicLand.known(village)) return 0;
         int u = level(village);
-        int n = -Math.min(10, u / 8);
+        int n = PolicyMath.unrestContentment(u, burden(village));            // [policylab] the Lab's model's own sum
         if (revolt(village)) bad.add("a tax revolt");
         else if (u >= GRUMBLE) bad.add("the taxes are heavy");
-        if (u < 15 && burden(village) <= 12) {
-            n += 2;
-            good.add("light taxes");
-        }
+        if (u < 15 && burden(village) <= 12) good.add("light taxes");
         return n;
     }
 
