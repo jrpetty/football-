@@ -129,6 +129,7 @@ public final class TownLife {
         // gifts kept on show, and its players' advancements (Visitors.tick).
         Visitors.tick(level, v);
         TradeWorld.tick(level, v);                  // [trade-world] the harbour and its ships, the roads and their inns, folk on the move
+        com.jrpetty.mcassistant.Guard.run("ramp walls", () -> RampWalls.tick(level, v));   // [minersdry] the open sides of an old bridge's ramps walled
         Fashion.tick(level, v);                     // [fashion] the season's look, its going round, the tailor's dyes
         // The café's and the shop's counters.
         if (turn % 6 == 3) {
