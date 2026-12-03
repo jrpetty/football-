@@ -256,3 +256,4 @@ PAID|com/jrpetty/mcassistant/entity/goal/CraftGoal.java|assistant.level().setBlo
 PAID|com/jrpetty/mcassistant/entity/goal/MineGoal.java|assistant.level().setBlockAndUpdate(cursor, Blocks.TORCH.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/goal/TorchAreaGoal.java|assistant.level().setBlockAndUpdate(current, Blocks.TORCH.defaultBlockState());
 PAID|com/jrpetty/mcassistant/pa/PaEnchantGoal.java|a.level().setBlockAndUpdate(at, Blocks.BOOKSHELF.defaultBlockState());
+EARTH|com/jrpetty/mcassistant/entity/TownPlain.java|level.setBlock(pos, Blocks.DIRT.defaultBlockState(), all);
