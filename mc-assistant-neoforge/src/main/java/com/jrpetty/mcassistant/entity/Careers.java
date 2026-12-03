@@ -896,7 +896,7 @@ public final class Careers {
             List<VillageFolkEntity> there = Enterprise.hands(id, b);
             int holders = 0, ofTrade = 0;                               // its size at the trade, as its own review counts it
             for (VillageFolkEntity o : there) {
-                if (o.stationTask() != t) continue;
+                if (o.stationTask() != t || b.ownedBy(o.getUUID())) continue;   // the owner holds no post in its own firm
                 ofTrade++;
                 if (o.career().kept() && o.career().rank == r) holders++;
             }

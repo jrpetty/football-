@@ -311,8 +311,10 @@ public class CareerGameTests {
             + "; hands first " + Enterprise.hands(id, first).size() + " rival " + Enterprise.hands(id, rival).size());
         helper.assertTrue(rank(ash) == 2, "the abler hand made foreman");
         int bramCareer = Careers.moodForTests(bram), finCareer = Careers.moodForTests(fin);
-        Kit.log("[VT] cr06 the career's part of their spirits: bram " + bramCareer + " fin " + finCareer);
-        helper.assertTrue(bramCareer < 0 && finCareer < 0 && bram.persona().moodWhy().stream().anyMatch(k -> k.startsWith("career_")),
+        Kit.log("[VT] cr06 the career's part of their spirits: bram " + bramCareer + " fin " + finCareer + "; bram at " + LabourMarket.employerForTests(bram)
+            + " " + Careers.careerForTests(bram).history());
+        // The career's own part of their spirits (the reasons named are only the three heaviest, and a town has its own).
+        helper.assertTrue(bramCareer < 0 && finCareer < 0,
             "passed over, their spirits drop: " + bramCareer + ", " + finCareer + " " + bram.persona().moodWhy());
         helper.assertTrue(LabourMarket.employerForTests(bram).equals("firm:" + first.id), "with no post free elsewhere, it stays: " + LabourMarket.employerForTests(bram));
         // The rival takes on a second hand: it has a foreman's post now, and one passed over twice goes for it.
