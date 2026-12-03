@@ -354,6 +354,9 @@ public class FoundingGameTests {
                         continue;
                     }
                     int y = ground(level, x, z);
+                    // [ground3] A column the plan holds off the level as the bank graded down to the kept tarn: its own height.
+                    int want = com.jrpetty.mcassistant.entity.TownPlain.targetAt(v.id(), x, z);
+                    if (want != Integer.MIN_VALUE && want != level0 && y == want) continue;
                     columns++;
                     if (y != level0) {
                         if (off++ < 8) first.append(' ').append(dx).append(',').append(dz).append(" y=").append(y).append(' ')

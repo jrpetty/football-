@@ -531,7 +531,7 @@ public final class FoundingPlan {
             int id = next++;
             comp[start] = id;
             queue.add(start);
-            int size = 0, deepest = 0;
+            int size = 0, deepest = 0, surface = Integer.MIN_VALUE;
             boolean edge = false, inside = false;
             java.util.List<Integer> cells = new java.util.ArrayList<>();
             while (!queue.isEmpty()) {
@@ -539,6 +539,7 @@ public final class FoundingPlan {
                 cells.add(i);
                 size++;
                 deepest = Math.max(deepest, g.fluid[i] - g.ground[i]);
+                surface = Math.max(surface, g.fluid[i]);
                 int x = i % side, z = i / side;
                 double r = reach(x - g.outer, z - g.outer);
                 if (r > g.outer - 2) edge = true;
@@ -551,6 +552,7 @@ public final class FoundingPlan {
                 }
             }
             boolean pond = inside && !edge && size <= POND_COLUMNS && deepest <= POND_DEPTH;
+            if (g.plain && k == WATER && surface > level) pond = false;      // [ground3] over the plain's level: kept, never drained by hand
             if (k == LAVA) pond = true;                                       // [terra10] lava is never left in a town's ground
             if (k == LAVA) g.lava += size;
             for (int i : cells) g.kind[i] = pond ? FILL : KEEP;
