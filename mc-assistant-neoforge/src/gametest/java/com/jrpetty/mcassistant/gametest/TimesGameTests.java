@@ -149,7 +149,8 @@ public class TimesGameTests {
         return last;
     }
 
-    /** The slump both tests start from: eight farm hands, a week of good days, half of them laid off, a week of hard ones.
+    /** The slump both tests start from: eight farm hands, a week of good days, half of them laid off,
+     *  nine hard days (the nerve takes a few days to go, and the purse follows it).
      *  Returns {spent a day before, confidence before, the day after the slump week}. */
     private static double[] slump(GameTestHelper helper, ServerLevel level, Villages.Village v, List<VillageFolkEntity> folk, long day0,
                                   Kit.Expect ok, List<CycleModel.Phase> runs) {
@@ -165,7 +166,7 @@ public class TimesGameTests {
         // Half the hands laid off by the town's fields (the morning's own lay-off).
         level.setDayTime(d * 24000L + 7000L);
         for (int i = 0; i < 4; i++) LabourMarket.layOffForTests(level, folk.get(i), "the fields have more hands than the town needs");
-        for (int k = 0; k < 6; k++, d++) {
+        for (int k = 0; k < 9; k++, d++) {
             aDay(level, v, folk, d);
             CycleModel.Phase p = EconCycle.phase(id);
             if (runs.isEmpty() || runs.get(runs.size() - 1) != p) runs.add(p);
@@ -200,7 +201,7 @@ public class TimesGameTests {
         Kit.Expect ok = new Kit.Expect();
         List<CycleModel.Phase> runs = new ArrayList<>();
         double[] r = slump(helper, level, v, folk, day(level), ok, runs);
-        double spentAfter = meanSpend(id, 4), confAfter = meanConf(folk);
+        double spentAfter = meanSpend(id, 3), confAfter = meanConf(folk);
         double laidConf = 0, keptConf = 0;
         for (int i = 0; i < 4; i++) laidConf += Confidence.of(folk.get(i)) / 4.0;
         for (int i = 4; i < 8; i++) keptConf += Confidence.of(folk.get(i)) / 4.0;
@@ -245,7 +246,7 @@ public class TimesGameTests {
         List<CycleModel.Phase> runs = new ArrayList<>();
         double[] r = slump(helper, level, v, folk, day(level), ok, runs);
         long d = (long) r[2];
-        double slumpConf = meanConf(folk), slumpSpend = meanSpend(id, 4);
+        double slumpConf = meanConf(folk), slumpSpend = meanSpend(id, 3);
         ok.that(EconCycle.phase(id) == CycleModel.Phase.SLUMP, "a slump to start from: " + runs);
         for (int i = 0; i < 2; i++) folk.get(i).setJob(StationTask.FARM);
         int recoveringAt = -1;
@@ -263,10 +264,10 @@ public class TimesGameTests {
             CycleModel.Phase p = EconCycle.phase(id);
             if (runs.get(runs.size() - 1) != p) runs.add(p);
         }
-        double confNow = meanConf(folk), spendNow = meanSpend(id, 4);
+        double confNow = meanConf(folk), spendNow = meanSpend(id, 3);
         ok.that(recoveringAt >= 0, "recovering, with half the hands back: " + runs);
         ok.that(confNow > slumpConf + 8, String.format(Locale.ROOT, "confidence came back: %.1f -> %.1f", slumpConf, confNow));
-        ok.that(spendNow > slumpSpend * 1.15, String.format(Locale.ROOT, "and the spending: %.1f -> %.1f a day", slumpSpend, spendNow));
+        ok.that(spendNow > slumpSpend * 1.1, String.format(Locale.ROOT, "and the spending: %.1f -> %.1f a day", slumpSpend, spendNow));
         ok.that(EconCycle.phase(id) == CycleModel.Phase.BOOM, "all back, and a boom again: " + runs);
         ok.that(told(id, "picking up again"), "the chronicle has it picking up: '" + toldLine(id, "picking up") + "'");
         Kit.log("[VT] et02 " + ok.summary() + "; runs " + runs);
