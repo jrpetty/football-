@@ -274,7 +274,7 @@ public final class WarOrders {
             + (refused.isEmpty() ? "" : ". Refused: " + String.join("; ", refused));
         WarCommand.note(town, "order", by + ": " + o.words.toLowerCase(Locale.ROOT) + (refused.isEmpty() ? "" : " (" + refused.size() + " refused)"));
         if (o.abhorrent > 0) deserters(level, a, doing, o);
-        return new Given(true, obeyed, refused, w + ".");
+        return new Given(true, obeyed, refused, w.endsWith(".") ? w : w + ".");
     }
 
     /** Why this army cannot be given that order where it stands (null: it can). */

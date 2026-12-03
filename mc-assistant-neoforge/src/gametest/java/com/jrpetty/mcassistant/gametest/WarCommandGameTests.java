@@ -633,7 +633,12 @@ public class WarCommandGameTests {
         int x = 13736000;
         Villages.Village a = town(level, x, 16), b = town(level, x + APART, 10);
         helper.runAtTickTime(20, () -> {
-            guards(a.id(), 14, true);
+            List<VillageFolkEntity> ga = guards(a.id(), 14, true);
+            for (int k = 0; k < ga.size(); k += 3) {                          // every third an archer: a company of bows beside the shields
+                ga.get(k).setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+                ga.get(k).insertGiven(new ItemStack(Items.BOW));
+                ga.get(k).insertGiven(new ItemStack(Items.ARROW, 48));
+            }
             guards(b.id(), 8, true);
             treasury(a.id(), 5000);
             Campaigns.Campaign c = mustered(level, a, b, false);
@@ -761,7 +766,7 @@ public class WarCommandGameTests {
 
     // ------------------------------------------------------------------ wcm13
 
-    /** A town nobody leads, beaten (its army a fraction of the other's), offers to yield, and the other takes it: peace. */
+    /** A town nobody leads, weak but unbeaten, fights on; beaten in the war's tally with a fraction of the other's army, it offers to yield, and the other takes it. */
     @GameTest(template = EMPTY, timeoutTicks = 600, batch = "wcm13_ai_yields")
     public static void wcm13_ai_yields(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -776,6 +781,10 @@ public class WarCommandGameTests {
             treasury(b.id(), 600);
             Campaigns.Campaign c = mustered(level, a, b, false);
             int pa = WarBar.strength(level, a.id()), pb = WarBar.strength(level, b.id());
+            helper.assertTrue(!WarBar.beaten(level, c, 1), "weak, but not beaten before a blow is struck");
+            Ledger.note(b.id(), "war.offered/" + a.id(), "");                  // the day's offer not spent by the look above
+            Ledger.note(b.id(), "wp.score/" + a.id(), "-3");                     // two battles lost and more
+            Ledger.note(a.id(), "wp.score/" + b.id(), "3");
             boolean stillA = WarBar.beaten(level, c, 0);
             boolean offered = WarBar.beaten(level, c, 1);
             Kit.log("wcm13 strength " + pa + " vs " + pb + "; a offered " + stillA + ", b offered " + offered + "; at war " + Wars.atWar(a.id(), b.id()));

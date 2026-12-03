@@ -43,8 +43,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * knows it gets no quarter fights on rather than offer to yield), the home guard sent up as reinforcements (once a campaign,
  * paid as the rest), the allies called under their pacts (their envoys go), and the formation changed.
  *
- * <p><b>The enemy.</b> A town no player leads that is losing badly (its army a third of ours, routed, or the wall breached
- * and its strength halved) offers to yield the war, once a day: to a player, as a prompt in the bar to accept or refuse; to
+ * <p><b>The enemy.</b> A town no player leads that is beaten in earnest (its army a third of ours in a battle going on, routed,
+ * its wall breached, or the war's tally against it, with half our strength or less) offers to yield the war, once a day: to a player, as a prompt in the bar to accept or refuse; to
  * another such town, which takes it unless it holds blood against it. Everything is chronicled.
  *
  * <p>The peace itself goes through {@link #TALKS}, which the diplomacy desk replaces at the merge with its own (its offers,
@@ -566,8 +566,8 @@ public final class WarBar {
     }
 
     /**
-     * Side i, led by nobody, losing badly: its army a third of the other's or less, routed on the field, or its wall breached
-     * with half the other's strength: it offers to yield the war, once a day. A player gets it on the bar; a town led by
+     * Side i, led by nobody, beaten in earnest: a third of the other's strength in a battle going on, routed on the field, its
+     * wall breached or two battles down with half the other's strength: it offers to yield the war, once a day. A player gets it on the bar; a town led by
      * nobody takes it unless it holds blood against it. Whether it offered.
      */
     public static boolean beaten(ServerLevel level, Campaigns.Campaign c, int i) {
@@ -581,7 +581,10 @@ public final class WarBar {
         SiegeWorks.Siege s = i == 1 ? SiegeWorks.of(them) : null;
         boolean breached = s != null && (!s.breaches().isEmpty() || s.breachPercent > 0) && mine * 2 < other;
         double need = WarAndPeace.great(us) ? 5 : 3;
-        if (!(mine * need <= other || routed || breached)) return false;
+        // Only once it has been beaten in earnest: on the field, at the wall, or in the war's tally; never before a blow.
+        boolean fighting = c.battle != null && !c.battle.over() && mine * need <= other;
+        boolean losing = Campaigns.score(us, them) <= -2 && mine * 2 < other;
+        if (!(fighting || routed || breached || losing)) return false;
         Ledger.note(us, "war.offered/" + them, Long.toString(day));
         Treaties.Treaty t = TALKS.terms(level, them, us, false);
         String un = Villages.name(us);
