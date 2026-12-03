@@ -608,7 +608,7 @@ public final class WarAndPeace {
         WarBooks.Treaty tr = WarBooks.treaty(x, y);
         if (WarBooks.inForce(x, y, day) && !broken) return no("the treaty with " + n + " keeps the peace until day " + (tr == null ? day : tr.until()));
         if (Bonds.truce(x, y, day) && !broken) return no("a truce with " + n);
-        if (Accords.nonAggression(x, y)) return no("a pact with " + n + " binds us not to make war on it");   // [diplomacy]
+        if (Accords.nonAggression(x, y) && !broken) return no("a pact with " + n + " binds us not to make war on it");   // [diplomacy]
         if (WarBooks.num(Ledger.note(x, "wp.cool/" + y), -1) >= day) return no("the matter was settled, or the council said no, lately");
         if (day - WarBooks.num(Ledger.note(x, "wp.lastwar"), -1000) < AFTER_WAR) return no("a war only lately over");
         Stance st = stance(x, y, day);

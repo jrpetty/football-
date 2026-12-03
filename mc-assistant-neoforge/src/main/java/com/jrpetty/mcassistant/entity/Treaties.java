@@ -157,6 +157,9 @@ public final class Treaties {
             PastWars.set(l, w, "terms", "the treaty: " + text);
         }
         if (!t.drawn && (t.has(Clause.TRIBUTE) || t.has(Clause.VASSAL))) Dissent.stir(l, day, 6, "the treaty's tribute");
+        if (!Accords.has(w, l, Accords.Kind.PEACE)) {                       // [diplomacy] on the Treaties page; a war over it is a breach
+            Accords.record(new Accords.Clause(Accords.Kind.PEACE, l, w, 0, 16, "-", null), day, day + 16 * 7L);
+        }
         return text;
     }
 
@@ -222,7 +225,6 @@ public final class Treaties {
         WarAndPeace.Goal goal = base != null && base.aggressor().equals(winner) ? base.goal() : WarAndPeace.Goal.REVENGE;
         Treaty t = draft(winner, loser, balance, goal, false);
         sign(level, t, day, "by surrender");
-        Accords.record(new Accords.Clause(Accords.Kind.PEACE, loser, winner, 0, 16, "-", null), day, day + 16 * 7L);
         return t;
     }
 
@@ -242,7 +244,6 @@ public final class Treaties {
             String done;
             if (terms != null) {
                 done = sign(level, terms, day, how);
-                Accords.record(cs.get(0), day, day + 16 * 7L);
             } else {
                 done = Accords.sign(level, from, to, cs, day, null, false);
             }

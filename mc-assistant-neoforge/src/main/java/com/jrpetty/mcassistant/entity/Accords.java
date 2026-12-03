@@ -280,6 +280,13 @@ public final class Accords {
     private static volatile long cachedAt = 0;
     private static int nextId = 0;
 
+    /** The forays and the folk leaders' own talks at work (off in other features' tests: Kit.reset; on in a game). */
+    private static volatile boolean live = true;
+
+    public static void liveForTests(boolean on) {
+        live = on;
+    }
+
     public static void resetForTests() {
         CACHE.clear();
         FORAY_DAY.clear();
@@ -795,6 +802,7 @@ public final class Accords {
         for (Accord acc : between(x, y)) delta += keep(level, acc, day);
         if (has(x, y, Kind.MARRIAGE)) delta += 1;                      // kin by marriage, as kin by founding
         if (has(x, y, Kind.DEFENSIVE_PACT) || has(x, y, Kind.ALLIANCE)) delta += 1;
+        if (!live) return delta;
         String key = Ledger.pair(x, y);
         if (FORAY_DAY.getOrDefault(key, -1L) < day) {
             FORAY_DAY.put(key, day);

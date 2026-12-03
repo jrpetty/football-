@@ -64,6 +64,8 @@ final class Kit {
         }
         for (Entity e : doomed) e.discard();
         Villages.resetForTests();
+        com.jrpetty.mcassistant.entity.Accords.resetForTests();             // [diplomacy] no treaties remembered,
+        com.jrpetty.mcassistant.entity.Accords.liveForTests(false);         // nor forays or folk leaders' talks under other features' tests
         AssistantEntity.resetRegistryForTests();
         com.jrpetty.mcassistant.entity.MineStairs.resetForTests(level);
         com.jrpetty.mcassistant.entity.DoorWays.resetForTests();

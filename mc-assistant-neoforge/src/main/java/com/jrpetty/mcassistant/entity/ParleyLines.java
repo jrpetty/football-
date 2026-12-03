@@ -615,7 +615,9 @@ public final class ParleyLines {
             "I can't put my name to that. {why}.",
             "No. {why}.",
             "The answer is no. {why}.",
-            "Not today, and not like this. {why}.");
+            "Not today, and not like this. {why}.",
+            "I've thought about it, and no. {why}.",
+            "You'll have my answer in one word, and then the reason. No. {why}.");
         by(Beat.REFUSE, BL, "No. {why}.", "Not a chance. {why}.");
         by(Beat.REFUSE, TI, "I'm sorry. I really am. But no. {why}.", "I don't think I can. {why}.");
         by(Beat.REFUSE, PR, "{me} refuses. {why}.", "No. And I'm surprised you asked. {why}.");
