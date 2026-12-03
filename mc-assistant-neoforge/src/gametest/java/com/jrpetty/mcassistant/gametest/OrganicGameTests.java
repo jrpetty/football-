@@ -560,18 +560,22 @@ public class OrganicGameTests {
         com.jrpetty.mcassistant.entity.Founding.resetForTests(level.getServer());
         Mint.resetForTests();
         com.jrpetty.mcassistant.entity.TownWood.resetForTests();
+        VillageFolkEntity.STONE_TOOLS_MADE.set(0);
         level.setDayTime(1000L);
         int cx = 9_644_000, cz = 52_000;
         int reach = com.jrpetty.mcassistant.village.TownPlan.reach();
         int r = reach + 24;
-        BuildAuditGameTests.shape(level, BuildAuditGameTests.Ground.MEADOW, cx, cz, r, 9909);
-        // A wood to the east, wild (its leaves fall when felled), and a hill of stone with a little coal to the north.
+        // Ordinary rolling ground (stone under the turf of its rises), a wild wood (its leaves fall when felled) out past the
+        // town's growth to the east and south, as a forest runs on past a clearing, and a stone hill with coal to the north.
+        BuildAuditGameTests.shape(level, BuildAuditGameTests.Ground.HILLS, cx, cz, r, 9909);
         java.util.Random rnd = new java.util.Random(9909);
-        for (int i = 0; i < 40; i++) {
-            int x = cx + 44 + rnd.nextInt(30), z = cz - 30 + rnd.nextInt(60);
+        for (int i = 0; i < 140; i++) {
+            int x, z;
+            if (i % 2 == 0) { x = cx + 50 + rnd.nextInt(Math.max(1, r - 54)); z = cz - r + 4 + rnd.nextInt(2 * r - 8); }
+            else { x = cx - r + 4 + rnd.nextInt(2 * r - 8); z = cz + 50 + rnd.nextInt(Math.max(1, r - 54)); }
             if (level.getBlockState(Kit.surface(level, x, z).below()).is(Blocks.GRASS_BLOCK)) Kit.wildTree(level, x, z);
         }
-        Kit.hill(level, cx, cz - 60, 9, 6, 9909);
+        Kit.hill(level, cx - 10, cz - r + 18, 14, 10, 9909);
         BlockPos heart = Kit.surface(level, cx, cz);
         Kit.log("og09 found: " + Kit.command(level, "village found 12 " + cx + " " + cz));
         final long RUN = 54000;
@@ -594,11 +598,13 @@ public class OrganicGameTests {
             }
             long ran = level.getGameTime() - began[0];
             if (ran > 0 && ran % 3000 == 0) level.setDayTime(level.getDayTime() + 6000L);
+            randomTicks(level, heart, r, rnd);                               // the game's own growth, as a player near would give it
             if (ran % 1000 != 0 && ran < RUN) return;
             Map<String, Integer> now = progress(level, id[0], heart, r, start[1]);
             for (Map.Entry<String, Integer> e : now.entrySet()) if (e.getValue() > 0) first.putIfAbsent(e.getKey(), ran);
-            if (ran % 6000 == 0) Kit.log("og09 at " + ran + " ticks (day " + level.getDayTime() / 24000L + "), folk " + Villages.headcount(id[0]) + ": " + now
-                + "; plain " + com.jrpetty.mcassistant.entity.TownPlain.percent(id[0]) + "%; wants " + com.jrpetty.mcassistant.entity.InputWants.line(id[0]));
+            if (ran % 6000 == 0) Kit.log("og09 at " + ran + " ticks (day " + level.getDayTime() / 24000L + "), folk " + Villages.headcount(id[0]) + " " + jobs(id[0]) + ": " + now
+                + "; plain " + com.jrpetty.mcassistant.entity.TownPlain.percent(id[0]) + "%; wants " + com.jrpetty.mcassistant.entity.InputWants.line(id[0])
+                + "; mine " + com.jrpetty.mcassistant.entity.MineWorks.line(level, id[0]) + "; minds " + minds(id[0]));
             if (ran < RUN) return;
             began[0] = -2;
             com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
@@ -615,6 +621,44 @@ public class OrganicGameTests {
             if (!ok.clean()) helper.fail(ok.summary());
             helper.succeed();
         });
+    }
+
+    /**
+     * The random ticks a player standing in the town would bring (a game test has nobody near, and the game gives none):
+     * three a section a tick, the game's own rate, over the town's ground and its wood, in the sections round the surface.
+     */
+    private static void randomTicks(ServerLevel level, BlockPos heart, int r, java.util.Random rnd) {
+        int c0x = (heart.getX() - r) >> 4, c1x = (heart.getX() + r) >> 4, c0z = (heart.getZ() - r) >> 4, c1z = (heart.getZ() + r) >> 4;
+        int s0 = (heart.getY() - 8) >> 4, s1 = (heart.getY() + 16) >> 4;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int cx = c0x; cx <= c1x; cx++) for (int cz = c0z; cz <= c1z; cz++) {
+            if (!level.hasChunk(cx, cz)) continue;
+            for (int sy = s0; sy <= s1; sy++) for (int k = 0; k < 3; k++) {
+                p.set((cx << 4) + rnd.nextInt(16), (sy << 4) + rnd.nextInt(16), (cz << 4) + rnd.nextInt(16));
+                net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p);
+                if (st.isRandomlyTicking()) st.randomTick(level, p.immutable(), level.getRandom());
+            }
+        }
+    }
+
+    /** What each of the town's folk was last about, by trade, for the log. */
+    private static String minds(UUID town) {
+        StringBuilder sb = new StringBuilder();
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(town)) {
+            if (!(a instanceof VillageFolkEntity f)) continue;
+            sb.append(f.stationTask()).append(": ").append(f.brainNoteForBooks()).append(" | ");
+        }
+        return sb.toString();
+    }
+
+    /** The town's folk by trade, for the log. */
+    private static Map<String, Integer> jobs(UUID town) {
+        Map<String, Integer> out = new java.util.TreeMap<>();
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(town)) {
+            String j = a instanceof VillageFolkEntity f ? String.valueOf(f.stationTask()) : "?";
+            out.merge(j, 1, Integer::sum);
+        }
+        return out;
     }
 
     /** Stone tools held by the town's folk and in its stores. */
@@ -660,7 +704,16 @@ public class OrganicGameTests {
         m.put("saplings standing", saplings);
         m.put("trees felled", felled);
         m.put("planks sawn", Market.stock(level, town, s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) + (int) Mint.count(Mint.Reason.CRAFT_FROM_INPUTS));
-        m.put("stone tools made", Math.max(0, stoneTools(level, town) - toolsAtStart));
+        m.put("stone tools made", (int) VillageFolkEntity.STONE_TOOLS_MADE.get() + Math.max(0, stoneTools(level, town) - toolsAtStart));
+        m.put("cobble in stores", Market.stock(level, town, s -> s.is(Items.COBBLESTONE)));
+        int cobble = 0;
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(town)) cobble += a.countCarried(s -> s.is(Items.COBBLESTONE));
+        m.put("cobble in packs", cobble);
+        m.put("logs in stores", Market.stock(level, town, s -> s.is(net.minecraft.tags.ItemTags.LOGS)));
+        m.put("saplings in stores", Market.stock(level, town, s -> s.is(net.minecraft.tags.ItemTags.SAPLINGS)));
+        int packs = 0;
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(town)) packs += a.countCarried(s -> s.is(net.minecraft.tags.ItemTags.SAPLINGS));
+        m.put("saplings in packs", packs);
         m.put("things made", made);
         m.put("plain levelled", com.jrpetty.mcassistant.entity.TownPlain.percent(town));
         m.put("building begun", built + (int) Mint.placedPaid());

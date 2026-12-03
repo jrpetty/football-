@@ -5102,6 +5102,9 @@ public class VillageFolkEntity extends AssistantEntity {
         Storekeeping.handedOut(this, lots);
     }
 
+    /** [organic4] Stone tools made from the stores' cobble and wood, all told (the tests' bootstrap milestone). */
+    public static final java.util.concurrent.atomic.AtomicLong STONE_TOOLS_MADE = new java.util.concurrent.atomic.AtomicLong();
+
     private void stoneToolFromTheStores() {
         if (villageCentre == null || ownerId() == null) return;
         net.minecraft.world.item.Item tool;
@@ -5147,7 +5150,8 @@ public class VillageFolkEntity extends AssistantEntity {
             // The wooden one goes; a pack is not a museum.
             removeMatching(st -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem())
                 .getPath().equals("wooden" + suffix), 1);
-            insertItem(new net.minecraft.world.item.ItemStack(tool));
+            insertItem(Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new net.minecraft.world.item.ItemStack(tool)));
+            STONE_TOOLS_MADE.incrementAndGet();                          // [organic4] counted (the bootstrap's milestone)
             brain("a stone" + suffix.replace('_', ' ') + " made from the stores");
             return;
         }
