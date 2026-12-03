@@ -373,47 +373,38 @@ public final class VillageSpawner {
      * what do I put in the ground.
      */
     public static void starterKit(VillageFolkEntity folk) {
-        // [shops-homes] Four loaves of it its own, brought with it (what its household keeps at home from the first day);
+        // [organic3] A survival party's first morning, no more: a few loaves, the two stone tools a starter would have
+        // made by noon, a bench, a chest for the stores, and a pocket of seed and roots. No blade (the watch and the
+        // hunter get theirs with their trade), no saplings of a wood from somewhere else (the woodcutters take theirs
+        // from the leaves of what grows here), no stacks of anything. Every piece through Mint.kit, which caps a pack.
+        // [shops-homes] Two loaves of it its own, brought with it (what its household keeps at home from the first day);
         // the rest its rations for the work.
-        ItemStack own = new ItemStack(Items.BREAD, 4);
+        ItemStack own = new ItemStack(Items.BREAD, 2);
         com.jrpetty.mcassistant.entity.Homes.keepsake(own, folk, com.jrpetty.mcassistant.entity.Homes.Source.KIT);
-        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.BREAD, 12)));
-        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, own));
-        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.STONE_AXE)));
-        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.STONE_PICKAXE)));
-        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.STONE_SWORD)));
+        com.jrpetty.mcassistant.entity.Mint.kit(folk, new ItemStack(Items.BREAD, 3));
+        com.jrpetty.mcassistant.entity.Mint.kit(folk, own);
+        com.jrpetty.mcassistant.entity.Mint.kit(folk, new ItemStack(Items.STONE_AXE));
+        com.jrpetty.mcassistant.entity.Mint.kit(folk, new ItemStack(Items.STONE_PICKAXE));
         // A bench to carry. Half of what a village lives on is a three-by-three
         // recipe — bread off the wheat, a chest, a furnace, ladders — and a
         // farmer on a plot with no trees has nothing to make a bench FROM, so
         // wheat piled up in the chest and nobody ever ate any of it.
-        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.CRAFTING_TABLE)));
+        com.jrpetty.mcassistant.entity.Mint.kit(folk, new ItemStack(Items.CRAFTING_TABLE));
         // A chest — not for its own plot: what it makes goes to the village's stores (the
         // founding chest at the heart, then the Village Storehouse). A village founded with
         // no stores at all has its first chest carried to its heart as its stores; anywhere
         // else it goes into the stores with everything else.
-        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.CHEST)));
-        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.WHEAT_SEEDS, 6)));
+        com.jrpetty.mcassistant.entity.Mint.kit(folk, new ItemStack(Items.CHEST));
+        com.jrpetty.mcassistant.entity.Mint.kit(folk, new ItemStack(Items.WHEAT_SEEDS, 4));
         // Roots are what a field is FOR: a wheat plant gives one ear and a few
         // seeds, a carrot or a potato plant gives three or so to eat, and each of
-        // those is a plant again. A village that started with wheat alone was
-        // out of bread on its third day, waiting on the first harvest.
-        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.CARROT, 3)));
-        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.POTATO, 3)));
-        folk.insertGiven(com.jrpetty.mcassistant.entity.Mint.make(com.jrpetty.mcassistant.entity.Mint.Reason.STARTING_GEAR, new ItemStack(Items.OAK_SAPLING, 4)));
+        // those is a plant again.
+        com.jrpetty.mcassistant.entity.Mint.kit(folk, new ItemStack(Items.CARROT, 2));
+        com.jrpetty.mcassistant.entity.Mint.kit(folk, new ItemStack(Items.POTATO, 2));
     }
 
-    /**
-     * The village's founding stores. Everything here is a thing you cannot
-     * bootstrap out of bare ground in reasonable time — seed for the first
-     * field, saplings so the wood does not run out, light, and the bench that
-     * every other tool comes off. Deliberately not generous: no iron, no
-     * furnace, no food beyond what they carry.
-     */
-    /** The founding stores. Left by a world-generated settlement, and now by a
-     *  chartered one too — a village founded by hand was starting with no
-     *  planks, no torches, no bench and no string, which made it materially
-     *  poorer than one the world grew and left its fisher unable to ever build
-     *  a rod. */
+    /** The founding stores: the stores' first chest at the heart, holding the Village Storehouse in pieces and nothing
+     *  else ([organic3]: a town starts with what its founders carry and gathers the rest). */
     public static void supplyChest(ServerLevel level, BlockPos ground) {
         // groundAt() returns the first free block ABOVE the surface, so the
         // chest belongs exactly there — putting it one higher again left every
@@ -424,29 +415,12 @@ public final class VillageSpawner {
         // chests its folk will ever touch (see ZoneChests.MARK).
         com.jrpetty.mcassistant.entity.ZoneChests.mark(level, at);
         if (!(level.getBlockEntity(at) instanceof Container chest)) return;
-        List<ItemStack> stores = List.of(
-            new ItemStack(Items.WHEAT_SEEDS, 32),
-            new ItemStack(Items.CARROT, 16),
-            new ItemStack(Items.POTATO, 16),
-            new ItemStack(Items.OAK_SAPLING, 16),
-            new ItemStack(Items.TORCH, 32),
-            new ItemStack(Items.CRAFTING_TABLE, 1),
-            // The Village Storehouse, carried in pieces: its twenty-seven units, which the
-            // builders lay one by one in the storehouse shed — the first building — and
-            // which join into the one store the whole village keeps its goods in.
-            new ItemStack(McAssistantMod.STOREHOUSE_ITEM.get(), 27),
-            new ItemStack(Items.OAK_PLANKS, 48),
-            // A storehouse is seventy-odd blocks. With planks alone the first
-            // building waited on the woodcutters — a day or more on a map with few
-            // trees, and on a plains map for ever. A stack of cobblestone to start
-            // the walls means the first thing goes up in the first minutes.
-            new ItemStack(Items.COBBLESTONE, 64),
-            new ItemStack(Items.BREAD, 32),
-            // Two lengths of string. Nothing a village does produces any, and
-            // a rod is three sticks and two string — so without this the one
-            // trade that feeds a settlement from water it already has could
-            // never make the only tool it needs.
-            new ItemStack(Items.STRING, 4));
+        // [organic3] Only the stores themselves: the Village Storehouse, carried in pieces (its twenty-seven units, which
+        // the builders lay one by one in the storehouse shed, the first building, and which join into the one store the
+        // whole village keeps its goods in). No seed, saplings, torches, planks, cobble, bread or string out of nothing:
+        // what goes in here the founders gather, as a survival party would on its first day (the fisher's rod, if there
+        // is no string, comes with its trade: Trades.kitFor).
+        List<ItemStack> stores = List.of(new ItemStack(McAssistantMod.STOREHOUSE_ITEM.get(), 27));
         for (int i = 0; i < stores.size() && i < chest.getContainerSize(); i++) {
             chest.setItem(i, brought(stores.get(i).copy()));                   // [organic] the founders' stock, once
         }
@@ -491,13 +465,8 @@ public final class VillageSpawner {
             if (!(level.getBlockEntity(spot) instanceof Container chest)) continue;
             List<ItemStack> goods = new java.util.ArrayList<>();
             if (set < supplies) {
-                goods.addAll(List.of(new ItemStack(Items.BREAD, 32), new ItemStack(Items.WHEAT_SEEDS, 32),
-                    new ItemStack(Items.CARROT, 16), new ItemStack(Items.POTATO, 16), new ItemStack(Items.OAK_SAPLING, 16),
-                    new ItemStack(Items.TORCH, 32), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.COBBLESTONE, 64),
-                    // [grow54] And a house's worth more: thirty-five founders on real ground had their stone and logs out at
-                    // the mine and the woods, and stood "cannot afford the house" through the first day, every bed taken.
-                    new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.COBBLESTONE, 64),
-                    new ItemStack(Items.STRING, 2)));
+                // [organic3] A supply chest, empty: a big party's stores have room for what it gathers, and nothing more.
+                // (It once came with bread, seed, saplings, torches and two hundred planks and cobble out of nothing.)
             } else {
                 for (int i = 0; i < chest.getContainerSize() && beds < unbedded; i++, beds++) {
                     goods.add(new ItemStack(BEDDING[beds % BEDDING.length].asItem()));

@@ -121,6 +121,48 @@ public final class Mint {
         if (k <= LOG_FIRST) LOG.warn("[MCA-ORGANIC] a block laid unpaid at {}", where);
     }
 
+    // ------------------------------------------------------------------ the starting pack, capped
+
+    /** [organic3] The most of any one tool a pack holds, of vessels (buckets, bottles) all told, and of anything else. */
+    public static final int PACK_TOOLS = 1, PACK_VESSELS = 2, PACK_MOST = 6;
+
+    /** A bucket, full or empty, or a bottle: the vessels a pack holds two of at most, all kinds together. */
+    public static boolean vessel(ItemStack s) {
+        return s.getItem() instanceof net.minecraft.world.item.BucketItem || s.getItem() instanceof net.minecraft.world.item.MilkBucketItem
+            || s.is(net.minecraft.world.item.Items.BUCKET) || s.is(net.minecraft.world.item.Items.GLASS_BOTTLE)
+            || s.is(net.minecraft.world.item.Items.POTION) || s.is(net.minecraft.world.item.Items.HONEY_BOTTLE);
+    }
+
+    /** A tool, a weapon, a vessel's like: anything that wears (one of each to a pack). */
+    public static boolean tool(ItemStack s) {
+        return s.isDamageableItem();
+    }
+
+    /** How many of this a pack may hold. */
+    public static int packCap(ItemStack s) {
+        return vessel(s) ? PACK_VESSELS : tool(s) ? PACK_TOOLS : PACK_MOST;
+    }
+
+    /**
+     * [organic3] A starting pack's piece, cut to what a pack may hold, counting what this folk carries already: one of
+     * each tool, two vessels all told, six of anything else. The one door every starting kit goes through (the
+     * founder's kit, a trade's kit, a farmer's buckets), so no pack can grow back past a survival party's first day.
+     * Counted as STARTING_GEAR; empty if the folk has its share already.
+     */
+    public static ItemStack pack(VillageFolkEntity f, ItemStack s) {
+        if (s.isEmpty()) return ItemStack.EMPTY;
+        boolean vessel = vessel(s);
+        int held = f.countCarried(x -> vessel ? vessel(x) : ItemStack.isSameItem(x, s));
+        int n = Math.min(s.getCount(), Math.max(0, packCap(s) - held));
+        return n <= 0 ? ItemStack.EMPTY : make(Reason.STARTING_GEAR, s.copyWithCount(n));
+    }
+
+    /** As pack, and put into its pack (what does not fit is dropped from the kit, never stored). */
+    public static void kit(VillageFolkEntity f, ItemStack s) {
+        ItemStack p = pack(f, s);
+        if (!p.isEmpty()) f.insertGiven(p);
+    }
+
     // ------------------------------------------------------------------ the founders' stock
 
     /** The ledger's note of what the founders brought (shown on the board's news and the town's books). */
