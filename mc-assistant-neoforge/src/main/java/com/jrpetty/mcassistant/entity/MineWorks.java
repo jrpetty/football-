@@ -197,10 +197,7 @@ public final class MineWorks {
         w = new Works(village);
         w.sx = site.getX();
         w.sz = site.getZ();
-        // The first landing at the lowest of the ground under it: a landing is never left hanging over a slope.
-        w.top = Integer.MAX_VALUE;
-        for (int dx = 2; dx <= 3; dx++) for (int dz = 2; dz <= 3; dz++)
-            w.top = Math.min(w.top, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, w.sx - dx, w.sz - dz));
+        w.top = worksTop(level, w.sx, w.sz);
         groundAtTheWayIn(level, w);
         save(w);
         Villages.tell(village, level.getDayTime() / 24000L, "the town's miners began the main shaft of the mine, at " + w.sx + ", " + w.sz);
@@ -404,6 +401,15 @@ public final class MineWorks {
     /** [glue5] A landing three high with its floor at y is cut below the surface skin of ground whose top is this. */
     static boolean clearOfSkin(int top, int y) {
         return y + 2 < top - 1;
+    }
+
+    /** The first landing at the lowest of the ground under it: a landing is never left hanging over a slope. [glue5] The
+     *  works' top for a site there (TownMine weighs a site by it). */
+    public static int worksTop(ServerLevel level, int sx, int sz) {
+        int top = Integer.MAX_VALUE;
+        for (int dx = 2; dx <= 3; dx++) for (int dz = 2; dz <= 3; dz++)
+            top = Math.min(top, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sx - dx, sz - dz));
+        return top;
     }
 
     /** [glue5] Has ground whose top is this the depth for a level clear of the skin, with rock under its floor? */
