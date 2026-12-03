@@ -215,7 +215,7 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/StoryCursedMine.java|QuestItems
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/StreetFurniture.java|Crafts.store(level, v, new ItemStack(Items.FLOWER_POT));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Tailoring.java|Crafts.store(level, v, new ItemStack(Items.BONE_MEAL, 3));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Tavern.java|Crafts.store(level, v, new ItemStack(Items.GLASS_BOTTLE, bottles));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TaxUnrest.java|TownWork.give(level, v, new ItemStack(Items.OAK_SIGN, 3));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TaxUnrest.java|TownWork.give(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_SIGN), 3)); // [organic3] of the planks' wood
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TaxUnrest.java|f.setItemInHand(off ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND, new ItemStack(Items.OAK_SIGN));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Tidy.java|TidyFixes.store(level, v, post, new ItemStack(TownWood.item(level, v, Items.OAK_FENCE)));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TidyFixes.java|store(level, v, head, new ItemStack(st.getBlock().asItem()));
