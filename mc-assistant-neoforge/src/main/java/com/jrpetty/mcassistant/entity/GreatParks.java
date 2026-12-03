@@ -59,10 +59,15 @@ public final class GreatParks {
     public static final int MID_FOLK = 40, MID_MORE = 70, LATE_FOLK = 90;
     /** Lots of the plan kept free for homes when a park takes a block. */
     static final int KEEP_FREE = 12;
-    /** Blocks laid a round (each round a second or so). */
-    static final int A_ROUND = 48;
+    /** Blocks laid a round (each round a second or so) by the hand at it. [organic3] A few, not four dozen: a gardener's
+     *  work, out of the stores. */
+    static final int A_ROUND = 4;
+    /** [organic3] The works' key (TownJobs): the hand that lays a green. */
+    static final String WORKS = "greatpark";
 
     private static volatile boolean standDown;
+    /** [organic3] Tests of the design (not of who pays for it): laid at once, the test's own staging. */
+    private static volatile boolean freeForTests;
     private static final Map<UUID, Integer> FOLK_FOR_TESTS = new ConcurrentHashMap<>();
 
     public static void standDownForTests(boolean down) {
@@ -707,16 +712,27 @@ public final class GreatParks {
         if (now % 100L < 20L) for (Green g : gs) contain(level, id, g);
     }
 
-    /** So many more of a green's blocks laid; returns how many were. */
+    /**
+     * So many more of a green's blocks laid; returns how many were. [organic3] By a hand of the town at its works
+     * (TownJobs), every block out of the stores (TownWood.pay: in the town's own wood, its stone, its flowers, its lily pads,
+     * its water a bucket at a time), the earth cut from the ground into the stores and the fill out of them. What the
+     * stores cannot give is wanted and the green waits there: a park of forty founders on their first morning once stood
+     * laid out whole, its spruce boardwalk over a pond in an oak wood, out of nothing.
+     */
     static int lay(ServerLevel level, UUID town, Green g, int budget) {
+        Villages.Village v = Villages.get(town);
+        if (v == null) return 0;
         Design d = design(g);
         int at = done(town, g), n = 0;
         while (at < d.puts().size() && n < budget) {
-            Put p = d.puts().get(at++);
+            Put p = d.puts().get(at);
+            if (!freeForTests && !TownJobs.atWork(level, v, WORKS, p.pos(), "laying out the park")) break;
+            boolean ok = p.ground() ? levelColumn(level, v, g, p.pos()) : place(level, v, p.pos(), p.st());
+            if (!ok) break;                                                  // the stores short of it: wanted, and the green waits
+            at++;
             n++;
-            if (p.ground()) levelColumn(level, g, p.pos());
-            else place(level, p.pos(), p.st());
         }
+        if (n == 0) return 0;
         Ledger.note(town, doneKey(g), Integer.toString(at));
         if (at >= d.puts().size()) {
             Villages.tell(town, level.getDayTime() / 24000L, (LATE.equals(g.kind()) ? "the central park" : "a new park") + " was opened, " + g.w() + " by " + g.d());
@@ -724,14 +740,41 @@ public final class GreatParks {
         return n;
     }
 
-    private static void place(ServerLevel level, BlockPos p, BlockState st) {
+    /** One block of the design laid, paid for; false (nothing done) if the stores cannot give it. */
+    private static boolean place(ServerLevel level, Villages.Village v, BlockPos p, BlockState st) {
         BlockState was = level.getBlockState(p);
         if (st.is(Blocks.WATER)) {
             // Water only where it will stand: a floor under it, and every side water, ground or another of its cells.
-            if (!holds(level, p)) return;
+            if (!holds(level, p)) return true;
         }
-        if (was.equals(st)) return;
-        level.setBlock(p, st, 2 | 16);
+        if (was.equals(st)) return true;
+        BlockState lay = st;
+        if (freeForTests) Mint.placed("GreatParks (test)", true);
+        else if (st.is(Blocks.WATER)) {
+            // [organic3] A bucket of the stores' water poured, the bucket back in the stores.
+            if (!Crafts.take(level, v, x -> x.is(net.minecraft.world.item.Items.WATER_BUCKET), 1)) {
+                InputWants.want(v.id(), net.minecraft.world.item.Items.WATER_BUCKET, 1);
+                return false;
+            }
+            Crafts.store(level, v, Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BUCKET)));
+        } else if (st.is(BlockTags.LOGS) || st.getBlock() instanceof LeavesBlock || st.is(BlockTags.SAPLINGS)) {
+            // The green's trees: the tree planting's own (Grow, the woodcutters' saplings), not laid here.
+            lay = st;
+        } else if (st.is(Blocks.DIRT_PATH)) {
+            if (!(was.is(Blocks.GRASS_BLOCK) || was.is(Blocks.DIRT) || was.is(Blocks.DIRT_PATH))) return true;   // a path trodden in the turf
+        } else if (st.is(Blocks.SHORT_GRASS) || st.is(Blocks.TALL_GRASS)) {
+            return true;                                                     // the meadow's grass grows of itself
+        } else {
+            lay = TownWood.pay(level, v, st, "GreatParks");
+            if (lay == null) return false;
+        }
+        // What stood there (the ground's own stone or earth) into the stores.
+        if (!freeForTests && !was.isAir() && was.getFluidState().isEmpty() && CastleWall.natural(was)) {
+            net.minecraft.world.item.Item it = was.getBlock().asItem();
+            if (it != net.minecraft.world.item.Items.AIR) TownWork.give(level, v, Mint.make(Mint.Reason.HARVEST, new net.minecraft.world.item.ItemStack(it)));
+        }
+        level.setBlock(p, lay, 2 | 16);
+        return true;
     }
 
     /** Would water here stay put: solid or water under it, and solid or water on every side? */
@@ -747,7 +790,7 @@ public final class GreatParks {
 
     /** A column of the green levelled: everything wild over it cleared, its ground made up or cut down to the level (the
      *  outer ring only a step from the land round it), turf on top. */
-    static void levelColumn(ServerLevel level, Green g, BlockPos at) {
+    static boolean levelColumn(ServerLevel level, Villages.Village v, Green g, BlockPos at) {
         int x = at.getX(), z = at.getZ(), y = g.y();
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
         int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
@@ -758,18 +801,44 @@ public final class GreatParks {
         }
         boolean edge = x == g.x0() || x == g.x1() || z == g.z0() || z == g.z1();
         int want = edge ? Math.max(y - 1, Math.min(y + 1, ground)) : y;
+        // [organic3] The fill out of the stores' earth (a block of it for each, the turf on top of earth that was there
+        // or brought), paid before a block is moved; the cut's earth and stone into the stores.
+        BlockState topNow = level.getBlockState(p.set(x, want, z));
+        int fill = Math.max(0, want - ground - 1) + (want > ground ? 1 : 0);
+        if (fill > 0 && !freeForTests && !TownWork.take(level, v, GroundCrew.FILL_STUFF, fill)) {
+            InputWants.want(v.id(), net.minecraft.world.item.Items.DIRT, fill);
+            return false;
+        }
+        if (fill > 0) Mint.placed("GreatParks fill", true, fill);
         for (int yy = Math.max(ground, want) + 1; yy <= Math.max(top, want) + 8; yy++) {
             BlockState st = level.getBlockState(p.set(x, yy, z));
-            if (!st.isAir() && (CastleWall.wild(level, p, st) || CastleWall.natural(st) || CastleWall.road(st))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+            if (!st.isAir() && (CastleWall.wild(level, p, st) || CastleWall.natural(st) || CastleWall.road(st))) {
+                cut(level, v, st);
+                level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+            }
         }
-        for (int yy = want + 1; yy <= ground; yy++) level.setBlock(p.set(x, yy, z), Blocks.AIR.defaultBlockState(), 2 | 16);
+        for (int yy = want + 1; yy <= ground; yy++) {
+            cut(level, v, level.getBlockState(p.set(x, yy, z)));
+            level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+        }
         for (int yy = ground + 1; yy < want; yy++) level.setBlock(p.set(x, yy, z), Blocks.DIRT.defaultBlockState(), 2 | 16);
-        level.setBlock(p.set(x, want, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
+        // The turf: the earth there turned (grass spreads to it), or the fill's top.
+        if (!(topNow.is(Blocks.GRASS_BLOCK) && want <= ground)) level.setBlock(p.set(x, want, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
+        return true;
+    }
+
+    /** [organic3] A block cut out of a green's ground: its earth, stone or wood into the stores (leaves and grass are let go). */
+    private static void cut(ServerLevel level, Villages.Village v, BlockState st) {
+        if (freeForTests || st.isAir() || !st.getFluidState().isEmpty()) return;
+        if (!(CastleWall.natural(st) || st.is(BlockTags.LOGS))) return;
+        net.minecraft.world.item.Item it = st.getBlock().asItem();
+        if (it != net.minecraft.world.item.Items.AIR) TownWork.give(level, v, Mint.make(Mint.Reason.HARVEST, new net.minecraft.world.item.ItemStack(it)));
     }
 
     /** Every water cell of a green whose rim or floor has a gap: the gap stopped with stone (mossy cobble), so it never runs. */
     static int contain(ServerLevel level, UUID town, Green g) {
         int fixed = 0;
+        Villages.Village v = Villages.get(town);
         Design d = design(g);
         Set<BlockPos> cells = new HashSet<>(d.water());
         for (BlockPos w : d.water()) {
@@ -779,12 +848,16 @@ public final class GreatParks {
                 if (cells.contains(n)) continue;
                 BlockState s = level.getBlockState(n);
                 if (s.isSolid() || s.is(Blocks.LILY_PAD) && dir != Direction.DOWN) continue;
-                if (!s.getFluidState().isEmpty() && !cells.contains(n)) {
-                    // Water that got out: taken up, the gap stopped.
-                    level.setBlock(n, Blocks.MOSSY_COBBLESTONE.defaultBlockState(), 3);
-                } else {
-                    level.setBlock(n, Blocks.MOSSY_COBBLESTONE.defaultBlockState(), 3);
+                // [organic3] The gap stopped with the stores' cobble; with none, the cell's water taken up so it cannot run
+                // (laid again once the rim holds).
+                BlockState stop = freeForTests ? Blocks.MOSSY_COBBLESTONE.defaultBlockState()
+                    : TownWood.pay(level, v, Blocks.COBBLESTONE.defaultBlockState(), "GreatParks rim");
+                if (stop == null) {
+                    level.setBlock(w, Blocks.AIR.defaultBlockState(), 3);
+                    if (!level.getFluidState(n).isEmpty() && !cells.contains(n)) level.setBlock(n, Blocks.AIR.defaultBlockState(), 3);
+                    break;
                 }
+                level.setBlock(n, stop, 3);
                 fixed++;
             }
         }
@@ -887,7 +960,17 @@ public final class GreatParks {
     }
 
     public static void layAllForTests(ServerLevel level, UUID town) {
-        for (Green g : greens(town)) while (!finished(town, g)) lay(level, town, g, 4000);
+        freeForTests = true;
+        try {
+            for (Green g : greens(town)) while (!finished(town, g)) if (lay(level, town, g, 4000) == 0) break;
+        } finally {
+            freeForTests = false;
+        }
+    }
+
+    /** [organic3] Tests: so many of a green's blocks laid as the town lays them (by hand, out of the stores). */
+    public static int layForTests(ServerLevel level, UUID town, Green g, int budget) {
+        return lay(level, town, g, budget);
     }
 
     public static void tickForTests(ServerLevel level, Villages.Village v) {

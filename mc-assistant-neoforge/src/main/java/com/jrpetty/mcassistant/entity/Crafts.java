@@ -249,8 +249,7 @@ public final class Crafts {
         int have = stock(level, v, s -> s.is(ItemTags.PLANKS));
         if (have >= n) return true;
         int logs = (n - have + 3) / 4;
-        if (stock(level, v, s -> s.is(ItemTags.LOGS)) < logs || !take(level, v, s -> s.is(ItemTags.LOGS), logs)) return false;
-        store(level, v, new ItemStack(Items.OAK_PLANKS, logs * 4));
+        if (!TownWood.saw(level, v, logs)) return false;                      // [organic3] each log into its own wood's planks, never oak
         return true;
     }
 
