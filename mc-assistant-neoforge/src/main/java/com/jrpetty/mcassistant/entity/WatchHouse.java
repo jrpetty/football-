@@ -259,8 +259,12 @@ final class WatchHouse {
         String where = cell != null ? "to the cells at the watch house" : "to the hall, to wait for the council";
         Police.log(v.id(), now, "arrest", guard.displayNameCap() + " arrested " + f.displayNameCap() + " for " + why + " and took them " + where, guard, 0);
         FolkTalk.speak(guard, FolkTalk.pick(guard.getRandom(), "You're coming with me, " + f.displayNameCap() + ".",
-            f.displayNameCap() + ", I'm taking you in. Come quietly.", "Hands where I can see them. You're under arrest."));
-        f.sayLater(FolkTalk.pick(f.getRandom(), "All right, all right. I'm coming.", "You've got the wrong end of it, I tell you!", "...I'll come quietly."), 30);
+            f.displayNameCap() + ", I'm taking you in. Come quietly.", "Hands where I can see them. You're under arrest.",
+            f.displayNameCap() + ". You're under arrest.", "That's it, " + f.displayNameCap() + ". With me.",
+            "Come on, " + f.displayNameCap() + ". The cells are waiting."));
+        f.sayLater(FolkTalk.pick(f.getRandom(), "All right, all right. I'm coming.", "You've got the wrong end of it, I tell you!", "...I'll come quietly.",
+            "Fine. Fine. Lead on.", "It wasn't me! But fine.",
+            "No need to pull."), 30);
         Police.changed();
         return true;
     }
@@ -431,7 +435,9 @@ final class WatchHouse {
                 t.putUUID("escort", g.getUUID());
                 ESCORTS.put(g.getUUID(), f.getUUID());
                 t.putString("state", "COURT_WALK");
-                FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Up you get, " + f.displayNameCap() + ". The council's sitting.", "Time to face the council. Come on."));
+                FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Up you get, " + f.displayNameCap() + ". The council's sitting.", "Time to face the council. Come on.",
+                    "Council's waiting, " + f.displayNameCap() + ".", "Up. You're wanted at the hall.",
+                    "Time, " + f.displayNameCap() + ". The council's in.", "On your feet. Court."));
             } else {
                 t.putString("state", "COURT");
             }
@@ -475,8 +481,12 @@ final class WatchHouse {
         }
         if (f.isSleeping()) f.stopSleeping();
         if (f.getRandom().nextInt(400) == 0) {
-            FolkTalk.speak(f, until > 0 ? FolkTalk.pick(f.getRandom(), "How long's left? It feels like a week.", "I'll not do it again, I swear.")
-                : FolkTalk.pick(f.getRandom(), "When does the council sit? I want this over.", "Is anybody coming for me?"));
+            FolkTalk.speak(f, until > 0 ? FolkTalk.pick(f.getRandom(), "How long's left? It feels like a week.", "I'll not do it again, I swear.",
+                "These walls are getting closer. I'm sure of it.", "I've learnt my lesson. Somebody write that down.",
+                "The bed's like a plank. It might be a plank.", "I'll be good. Let me out and I'll be good.")
+                : FolkTalk.pick(f.getRandom(), "When does the council sit? I want this over.", "Is anybody coming for me?",
+                    "Will somebody tell me what happens now?", "I've been forgotten. I know it.",
+                    "Does anybody even know I'm here?", "When's the council? Somebody must know."));
         }
         if (f.getRandom().nextInt(20) == 0) {
             BlockPos door = cell.door();
@@ -576,8 +586,12 @@ final class WatchHouse {
                 long since = STEP.computeIfAbsent(pid, k -> gt);
                 if (gt == since) {
                     setDoor(level, cell.door(), true);
-                    FolkTalk.speak(g, state.equals("BACK") ? FolkTalk.pick(g.getRandom(), "Back in you go.", "Home sweet home, " + f.displayNameCap() + ".")
-                        : FolkTalk.pick(g.getRandom(), "In you go. The council will hear you soon enough.", "In. There's a bed and you'll be fed."));
+                    FolkTalk.speak(g, state.equals("BACK") ? FolkTalk.pick(g.getRandom(), "Back in you go.", "Home sweet home, " + f.displayNameCap() + ".",
+                        "In you get.", "Back to your room, " + f.displayNameCap() + ".",
+                        "Inside. Mind your head.", "There. Nice and secure.")
+                        : FolkTalk.pick(g.getRandom(), "In you go. The council will hear you soon enough.", "In. There's a bed and you'll be fed.",
+                            "In. You'll get your hearing.", "Inside. The council sits soon.",
+                            "In you go. There's worse places.", "Get comfortable. You'll be here a bit."));
                 }
                 unlead(level, f, g, t);
                 walk(f, cell.inside(), 0.8D);
@@ -633,7 +647,9 @@ final class WatchHouse {
                 }
                 // No cell to hold it: on its word, it waits at home for the council.
                 FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "No cells to put you in. Stay where we can find you — the council sits soon.",
-                    "On your word, then. Don't make me come looking for you."));
+                    "On your word, then. Don't make me come looking for you.",
+                    "We've nowhere to hold you. Be there when the council sits.", "No cells. Don't make this harder than it has to be.",
+                    "You're free to go, for now. The council will want you.", "I'll trust you to turn up. Don't prove me wrong."));
                 Police.log(village, level.getDayTime(), "word", f.displayNameCap() + " was let go on their word to wait for the council", g, 0);
                 free(level, f, g);
                 return null;
@@ -665,7 +681,9 @@ final class WatchHouse {
         g.getNavigation().stop();
         BlockPos door = at(b, INSIDE);
         if (g.getRandom().nextInt(4) == 0) g.getLookControl().setLookAt(door.getX() + 0.5, door.getY() + 1.5, door.getZ() + 0.5);
-        if (g.getRandom().nextInt(300) == 0) FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Quiet day on the desk.", "Casebook's up to date, cells are swept."));
+        if (g.getRandom().nextInt(300) == 0) FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Quiet day on the desk.", "Casebook's up to date, cells are swept.",
+            "Not a thing reported. I'll have another cup.", "Nothing in the book today.",
+            "Quiet. I've tidied the desk twice.", "All in order here."));
         g.brain("on the desk at the watch house");
         return true;
     }
@@ -750,7 +768,9 @@ final class WatchHouse {
         ItemStack left = f.insertItem(food);
         if (!left.isEmpty()) Crafts.store(level, v, left);
         VillageFolkEntity g = nearestGuard(level, v, f.blockPosition(), 16.0, null);
-        if (g != null) FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Your dinner, " + f.displayNameCap() + ". Courtesy of the town.", "Here. Eat up."));
+        if (g != null) FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Your dinner, " + f.displayNameCap() + ". Courtesy of the town.", "Here. Eat up.",
+            "Here's your dinner, " + f.displayNameCap() + ".", "Eat. It's not bad, honestly.",
+            "Food. Don't complain, it's free.", "Dinner's up, " + f.displayNameCap() + "."));
         Police.log(v.id(), level.getDayTime(), "fed", f.displayNameCap() + " in the cells was given " + what + " out of the stores", g, 0);
     }
 
@@ -872,7 +892,9 @@ final class WatchHouse {
         Police.log(v.id(), now, "break", f.displayNameCap() + " broke out of the cells at the watch house" + (iron ? ", the lock picked" : ", the door forced"), null, 0);
         Villages.tell(v.id(), now / 24000L, f.displayNameCap() + " broke out of the cells at the watch house; the watch is after them");
         Police.trust(v.id(), -2);
-        FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Now's my chance...", "They'll not hold me!"));
+        FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Now's my chance...", "They'll not hold me!",
+            "Now. While nobody's looking.", "The door's open. Go.",
+            "I'm off.", "Not another night in there."));
         Incidents.escaped(level, v, f, caseId, why);
     }
 

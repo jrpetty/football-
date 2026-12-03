@@ -266,7 +266,7 @@ public final class Store {
      */
     static List<ItemStack> fromStores(ServerLevel level, UUID village, Predicate<ItemStack> what, int n) {
         List<ItemStack> out = new ArrayList<>();
-        int left = n;
+        int left = Voyages.reserved(village, what) > 0 ? Math.min(n, Market.stock(level, village, what)) : n;   // [harbour5] a ship's deal's load is kept
         for (BlockPos p : Villages.storeChests(level, village)) {
             if (left <= 0) break;
             if (!(level.getBlockEntity(p) instanceof Container c)) continue;

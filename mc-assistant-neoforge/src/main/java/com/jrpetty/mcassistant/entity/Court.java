@@ -67,7 +67,9 @@ public final class Court {
             m = new long[]{ day, -1 };
             MORNING.put(f.getUUID(), m);
             FolkTalk.speak(f, FolkTalk.pick(level.getRandom(), "To the hall. The village's business won't wait.",
-                "Off to the hall — come and find me there if you need me.", "Court this morning. Who's first?"));
+                "Off to the hall — come and find me there if you need me.", "Court this morning. Who's first?",
+                "The hall, then. The village doesn't run itself, more's the pity.", "Court day. I'll want my good chair.",
+                "To the hall. Whatever it is, it'll be in the ledger by noon."));
         }
         BlockPos at = seat(hall);
         if (m[1] == -1) {
@@ -87,7 +89,9 @@ public final class Court {
         if (level.getGameTime() - m[1] > SITTING) {
             m[1] = -2;
             FolkTalk.speak(f, FolkTalk.pick(level.getRandom(), "That's the morning's business done.", "Back to work, all of us.",
-                "Enough talk — there's work to do."));
+                "Enough talk — there's work to do.",
+                "Court's up. Everybody out, before somebody thinks of something else.", "That's the hall shut till next time.",
+                "Done. Nobody shouted, which I'll count as a good morning."));
             return false;
         }
         // At the head of the hall, looking down it to the door.
@@ -98,7 +102,8 @@ public final class Court {
         if (level.getRandom().nextInt(400) == 0) {
             FolkTalk.speak(f, FolkTalk.pick(level.getRandom(), "Next! Who has business with the hall?",
                 "Mandate first: " + (Elections.mandate(village) == null ? "the village's good" : Elections.mandate(village).cares) + ".",
-                "Write it in the ledger. We'll see to it.", "Short of anything? Tell me now, not at the board."));
+                "Write it in the ledger. We'll see to it.", "Short of anything? Tell me now, not at the board.",
+                "Speak up at the back. The hall's listening.", "One at a time. The ledger can only take so much."));
         }
         return true;
     }

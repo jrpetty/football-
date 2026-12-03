@@ -227,6 +227,13 @@ public final class TownLod {
         return t == null ? Map.of() : Map.copyOf(t.pending);
     }
 
+    /** [harbour5] Are a woken town's goods made and used asleep all in (and out of) its real chests? (Its works that catch up
+     *  out of the stores wait for it, so nothing taken in the books is taken from the chests again.) */
+    public static boolean settled(UUID village) {
+        Town t = TOWNS.get(village);
+        return t == null || !t.applying;
+    }
+
     /** Tests: are a woken town's goods and children all in the world? */
     public static boolean settledForTests(UUID village) {
         Town t = TOWNS.get(village);
@@ -523,6 +530,7 @@ public final class TownLod {
         t.coinsByStep += moved;
         if (r.growth() > 0) t.birthsDue += r.growth() * heads * days;
         Routes.slept(v.id(), days);                        // [links12] its road gang keeps at the road it was on
+        HarbourBooks.slept(v, days);                       // [harbour5] its council, its harbour works and its yard, in the books
         learnOthers(v.id(), t, time, heads);
         save(v.id(), t);
     }

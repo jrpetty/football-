@@ -207,7 +207,9 @@ public final class PlayerLaw {
                     Map<Item, Integer> stock = new HashMap<>();
                     for (Item it : took.keySet()) stock.put(it, Market.stock(level, id, s -> s.is(it)));
                     PUT_BACKS.put(p.getUUID(), new PutBack(id, took, stock, gt + PUT_BACK, null));
-                    words = FolkTalk.pick(seen.getRandom(), "Put that back, " + you + ".", "Oi! That's the town's. Put it back, " + you + ".");
+                    words = FolkTalk.pick(seen.getRandom(), "Put that back, " + you + ".", "Oi! That's the town's. Put it back, " + you + ".",
+                        "That's the town's, " + you + ". It goes back where it was.", "I saw that, " + you + ". That belongs in the stores.",
+                        you + ". The stores were counting on that.", "Those are the town's, " + you + ". Everybody's, not yours.");
                     chat = "A warning from the watch of " + town + ": put back what you took from the stores within thirty seconds, or it will be taken back.";
                 } else {
                     words = kind == Offence.DAMAGE ? "Leave that be, " + you + " — that's the town's." : kind == Offence.POACHING
@@ -254,7 +256,9 @@ public final class PlayerLaw {
         if (g == null) {
             FolkTalk.speak(seen, words);
         } else {
-            FolkTalk.speak(seen, FolkTalk.pick(seen.getRandom(), "Watch! Over here!", "Guard! Did you see that?"));
+            FolkTalk.speak(seen, FolkTalk.pick(seen.getRandom(), "Watch! Over here!", "Guard! Did you see that?",
+                "Watch! A thief!", "Guard! That one there!",
+                "Somebody fetch the watch!", "Watch! I saw it all!"));
             Incidents.Task t = Incidents.newTask(drive ? Incidents.Kind.DRIVE : Incidents.Kind.PLAYER, id, gt);
             t.player = p.getUUID();
             t.words = words;
@@ -419,7 +423,9 @@ public final class PlayerLaw {
         int reach = Villages.townReach(v.id());
         double out = Math.max(Math.abs(p.getX() - v.centre().getX()), Math.abs(p.getZ() - v.centre().getZ()));
         if (out > reach + 8 || r.getLong("outUntil") <= gt) {
-            if (out > reach + 8) FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "And stay out!", "Don't come back till you've paid your fine!"));
+            if (out > reach + 8) FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "And stay out!", "Don't come back till you've paid your fine!",
+                "That's the edge of town. It's where you stop.", "The town's open to you again once the fine's paid.",
+                "Out it is. The watch house takes coin, when you're ready.", "We'll see you when the fine's settled."));
             Incidents.endTask(g);
             return null;
         }
@@ -434,7 +440,9 @@ public final class PlayerLaw {
                 p.knockback(0.6, -ax, -az);
                 p.hurtMarked = true;
                 g.swing(net.minecraft.world.InteractionHand.OFF_HAND);
-                FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), t.words, "Keep moving!", "Out. Go on."));
+                FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), t.words, "Keep moving!", "Out. Go on.",
+                    "Out of town.", "No stopping.",
+                    "The road's that way."));
             }
         }
         g.getLookControl().setLookAt(p, 30.0F, 30.0F);
@@ -590,7 +598,9 @@ public final class PlayerLaw {
             if (onPatrol(v.id(), p.getUUID())) {
                 TOLD.put(p.getUUID(), gt);
                 FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Evening, constable. Anything on your side of town?", "Walk with me a while, constable.",
-                    "Good to have you on the beat, constable."));
+                    "Good to have you on the beat, constable.",
+                    "Constable. Quiet one so far.", "Glad of the company, constable.",
+                    "Evening, constable. Two pairs of eyes are better than one."));
                 return;
             }
         }

@@ -423,11 +423,11 @@ public final class Reporting {
         f.getLookControl().setLookAt(who, 30.0F, 30.0F);
     }
 
-    /** A child at its parent's side: it says only that something is wrong; the parent takes it to the watch. */
+    /** A child at its parent's side: it says what it saw done (never who); the parent takes it to the watch. */
     private static String toParent(ServerLevel level, Villages.Village v, VillageFolkEntity f, VillageFolkEntity parent, Incidents.Task t, Random r) {
         FolkTalk.speak(f, report(level, f, t, r));
         FolkTalk.speak(parent, ReportLines.pick(r, ReportLines.PARENT_TAKES));
-        note(level, t, f.displayNameCap() + " (a child) ran to " + parent.displayNameCap() + " and said only that something was wrong at " + place(t) + ".");
+        note(level, t, f.displayNameCap() + " (a child) ran to " + parent.displayNameCap() + " and told them what it saw at " + place(t) + ".");
         Incidents.endTask(f);
         BlockPos home = f.getHome();
         if (home != null) f.walkTo(home, 0.8D);
@@ -600,7 +600,9 @@ public final class Reporting {
             String what = Casework.cap(m.what());
             return switch (t.role) {
                 case "finder" -> Lines.fill(ReportLines.pick(r, ReportLines.FINDER), "victim", m.victimName, "place", place);
-                case "child" -> Lines.fill(ReportLines.pick(r, ReportLines.childPool(m.kind.name())), "place", place);
+                // [crimelines] What it saw done, by the kind: a lifted purse is not somebody lying down.
+                case "child" -> Lines.fill(ReportLines.pick(r, ReportLines.childPool(m.kind.name())), "place", place,
+                    "thing", ReportLines.childThing(m.kind.name(), m.goods));
                 case "parent" -> Lines.fill(ReportLines.pick(r, ReportLines.PARENT_REPORT), "place", place, "what", m.kind == Mystery.Kind.MURDER
                     ? "Somebody's been hurt, badly" : what);
                 // [crimefix] In its own words: "my window", "3 coins", never "Bree's" of itself.
@@ -613,7 +615,8 @@ public final class Reporting {
         if (c == null) return "Something's happened.";
         String what = Mischief.capital(c.what());
         return switch (t.role) {
-            case "child" -> Lines.fill(ReportLines.pick(r, ReportLines.CHILD), "place", place);
+            case "child" -> Lines.fill(ReportLines.pick(r, ReportLines.childPool(c.kind.name())), "place", place,
+                "thing", ReportLines.childThing(c.kind.name(), c.kind == Crime.Kind.VANDALISM ? c.brokeWhat : c.goods));
             case "parent" -> Lines.fill(ReportLines.pick(r, ReportLines.PARENT_REPORT), "place", place, "what", what);
             case "victim" -> Lines.fill(ReportLines.pick(r, ReportLines.victimPool(c.kind.name())), "thing",
                 ReportLines.thing(c.kind.name(), c.kind == Crime.Kind.VANDALISM ? c.brokeWhat : c.goods, c.coins), "place", place);
@@ -624,8 +627,15 @@ public final class Reporting {
     /** "Ask what they saw": what it saw itself, and nothing it heard (the gossip is witness-only). */
     static String account(ServerLevel level, VillageFolkEntity f, Incidents.Task t) {
         Random r = new Random(f.getUUID().getLeastSignificantBits() ^ t.caseId);
-        if (t.role.equals("child")) return ReportLines.pick(r, ReportLines.CHILD_SAW);
+        if (t.role.equals("child")) {
+            // [crimelines] How it was done, by the kind; of a body, nothing it should have to say.
+            Mystery cm = t.mystery ? Detective.get(t.caseId) : null;
+            Crime.Case cc = t.mystery ? null : Crime.get(t.caseId);
+            String kind = cm != null ? cm.kind.name() : cc != null ? cc.kind.name() : "";
+            return ReportLines.pick(r, ReportLines.childSawPool(kind));
+        }
         String place = place(t);
+        boolean victim = t.role.equals("victim");
         if (t.mystery) {
             Mystery m = Detective.get(t.caseId);
             if (m == null) return ReportLines.pick(r, ReportLines.SAW_NOTHING);
@@ -634,13 +644,14 @@ public final class Reporting {
                     "hour", Crime.hour(m.reportedAt > 0 ? m.reportedAt : level.getDayTime()));
             }
             Mystery.Sighting s = m.sighting(f.getUUID());
-            if (s == null) return ReportLines.pick(r, ReportLines.SAW_NOTHING) + " " + Casework.cap(m.what()) + ".";
+            // [crimelines] The victim has said what it lost in its own words already: not again, and never by its own name.
+            if (s == null) return ReportLines.pick(r, ReportLines.SAW_NOTHING) + (victim ? "" : " " + Casework.cap(m.what()) + ".");
             return "At " + place + ", " + Crime.hour(m.time) + ". " + s.recall.describe(new Random(m.id * 31L + f.getUUID().hashCode()));
         }
         Crime.Case c = Crime.get(t.caseId);
         if (c == null) return ReportLines.pick(r, ReportLines.SAW_NOTHING);
         Crime.Witness w = c.witness(f.getUUID());
-        if (w == null) return ReportLines.pick(r, ReportLines.SAW_NOTHING) + " " + Mischief.capital(c.what()) + ".";
+        if (w == null) return ReportLines.pick(r, ReportLines.SAW_NOTHING) + (victim ? "" : " " + Mischief.capital(c.what()) + ".");
         String who = w.thinks != null && w.certainty >= 60 ? " Looked like " + w.thinksName + " to me, and I had a good look."
             : w.thinks != null ? " I think it was " + w.thinksName + ", but I wouldn't swear to it."
             : !w.outfit.isEmpty() ? " Somebody in " + w.outfit.toLowerCase(Locale.ROOT).replace('_', ' ') + "'s clothes. That's all I got."

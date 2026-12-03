@@ -389,21 +389,31 @@ public final class Patrols {
         String line;
         if (f.isBaby()) {
             line = level.isNight() ? FolkTalk.pick(rnd, "Off home with you, " + you + " — it's no hour to be playing out.",
-                    "Bed, young " + you + ". The street's mine till morning.")
-                : FolkTalk.pick(rnd, "Mind how you go, little one.", "Stay where folk can see you, " + you + ".");
+                    "Bed, young " + you + ". The street's mine till morning.",
+                "Late, isn't it, " + you + "? Home you go.", you + ", your mum will be wondering. Off you go.",
+                "Dark's for grown-ups and owls, " + you + ". Bed.", "Home, " + you + ". I'll watch you to the door.")
+                : FolkTalk.pick(rnd, "Mind how you go, little one.", "Stay where folk can see you, " + you + ".",
+                    "Not too far, " + you + ".", "Careful near the water, " + you + ".",
+                    "Stay out of trouble, " + you + ". I'll know.", "Behaving yourself, " + you + "?");
         } else if (level.isNight()) {
             line = FolkTalk.pick(rnd, "Evening, " + you + ". Sleep easy — I'm about.", "Get yourself home, " + you + "; I'll see the street's safe.",
-                "All's well, " + you + ". Go on in.");
+                "All's well, " + you + ". Go on in.",
+                "Late one, " + you + ". I've the street.", "Night, " + you + ". Bolt the door.",
+                "Quiet night so far, " + you + ". Let's keep it that way.");
         } else {
             String hello = level.getDayTime() % 24000L < 6000L ? "Morning" : "Afternoon";
             line = FolkTalk.pick(rnd, hello + ", " + you + ". All quiet on my beat.", "Don't you fret, " + you + " — I've an eye on the street.",
-                "All's well, " + you + ". Nothing's getting past me today.");
+                "All's well, " + you + ". Nothing's getting past me today.",
+                hello + ", " + you + ". Nothing doing.", hello + ", " + you + ". Quiet as a Sunday.",
+                "All in order, " + you + ". Carry on.");
         }
         g.getLookControl().setLookAt(f, 30.0F, 30.0F);
         FolkTalk.speak(g, FolkTalk.manner(g, line));
         SAID.put(g.getUUID(), now);
         if (rnd.nextInt(3) == 0) {
-            f.sayLater(FolkTalk.pick(rnd, "Thank you, " + me + ".", "Good to see you about, " + me + ".", "Bless you, " + me + "."), 40);
+            f.sayLater(FolkTalk.pick(rnd, "Thank you, " + me + ".", "Good to see you about, " + me + ".", "Bless you, " + me + ".",
+                "Night, " + me + ".", "Good to know, " + me + ".",
+                "Ta, " + me + "."), 40);
         }
     }
 
@@ -518,8 +528,12 @@ public final class Patrols {
         String who = forWhom instanceof VillageFolkEntity f ? f.displayNameCap() : forWhom.getName().getString();
         var r = g.getRandom();
         say(g, now, 60, called
-            ? FolkTalk.pick(r, "Coming, " + who + "!", "Hold on, " + who + " — I'm coming!", "I hear you, " + who + "!")
-            : FolkTalk.pick(r, "Stand back, " + who + " — I've got it!", "Leave it to me, " + who + ".", "I see it. Get behind me, " + who + "!"));
+            ? FolkTalk.pick(r, "Coming, " + who + "!", "Hold on, " + who + " — I'm coming!", "I hear you, " + who + "!",
+                "On my way, " + who + "!", "Stay there, " + who + "!",
+                "Right behind you, " + who + "!")
+            : FolkTalk.pick(r, "Stand back, " + who + " — I've got it!", "Leave it to me, " + who + ".", "I see it. Get behind me, " + who + "!",
+                "Back, " + who + ". This is mine.", "I've got this one, " + who + ".",
+                "Out of the way, " + who + "!"));
     }
 
     /** A line of the watch's, not more than once in so many ticks from the same folk. */
@@ -560,7 +574,8 @@ public final class Patrols {
         if (last == null || now - last >= 100L || now < last) {
             CRIED.put(f.getUUID(), now);
             var r = f.getRandom();
-            FolkTalk.speak(f, FolkTalk.pick(r, "Guard! Help!", "Help! Guard!", "Guard — over here!", coming.displayNameCap() + "! Help me!"));
+            FolkTalk.speak(f, FolkTalk.pick(r, "Guard! Help!", "Help! Guard!", "Guard — over here!", coming.displayNameCap() + "! Help me!",
+                "Watch! Help!", "Somebody! Guard!"));
         }
         return true;
     }
@@ -582,7 +597,9 @@ public final class Patrols {
         ANSWERED.remove(t.getUUID());
         g.brain("let a monster go at the village's edge");
         var r = g.getRandom();
-        say(g, now, 200, FolkTalk.pick(r, "Let it go — it's out of the village.", "And stay out!", "Off with you, then."));
+        say(g, now, 200, FolkTalk.pick(r, "Let it go — it's out of the village.", "And stay out!", "Off with you, then.",
+            "That's seen it off.", "Gone. Good riddance.",
+            "Not worth the chase. It knows the way out."));
     }
 
     // ------------------------------------------------------------------ the leader's escort
@@ -681,11 +698,15 @@ public final class Patrols {
             g.brain("walking with the leader");
             String title = capital(Homeland.leaderTitle(village));
             say(g, now, 1200, FolkTalk.pick(g.getRandom(), "I'll walk with you, " + title + ".",
-                "After you, " + title + " " + elder.displayNameCap() + ".", "I'm at your shoulder, " + title + "."));
+                "After you, " + title + " " + elder.displayNameCap() + ".", "I'm at your shoulder, " + title + ".",
+                "With you, " + title + ".", "Lead on, " + title + ".",
+                "I'll keep a step behind, " + title + "."));
         } else if (!on && was) {
             ESCORTING.remove(g.getUUID());
             g.getNavigation().stop();
-            if (g.getRandom().nextInt(3) == 0) say(g, now, 1200, FolkTalk.pick(g.getRandom(), "Back to my rounds.", "I'll leave you to it, then."));
+            if (g.getRandom().nextInt(3) == 0) say(g, now, 1200, FolkTalk.pick(g.getRandom(), "Back to my rounds.", "I'll leave you to it, then.",
+                "Right. Back to the beat.", "Safe home, then. I'm off.",
+                "That'll do. The streets want me.", "I'll be about if you need me."));
         }
         if (on) walkWith(g, level, elder, now);
         return on;
@@ -725,7 +746,9 @@ public final class Patrols {
             g.getNavigation().moveTo(threat, 1.2D);
             ANSWERED.put(threat.getUUID(), new Answer(g.getUUID(), elder.getUUID(), now));
             say(g, now, 100, FolkTalk.pick(g.getRandom(), "Stay behind me, " + capital(Homeland.leaderTitle(elder.ownerId())) + "!",
-                "Not while I'm here!", "Back, you!"));
+                "Not while I'm here!", "Back, you!",
+                "Get behind me!", "Keep back!",
+                "Not one step closer!"));
             return;
         }
         Round r = ROUNDS.computeIfAbsent(g.getUUID(), k -> new Round());
@@ -813,7 +836,9 @@ public final class Patrols {
         var r = g.getRandom();
         if (escorting(g)) {
             String title = Homeland.leaderTitle(g.ownerId());
-            return FolkTalk.pick(r, "Walking with the " + title + ". Somebody has to.", "Seeing the " + title + " safe about the town.");
+            return FolkTalk.pick(r, "Walking with the " + title + ". Somebody has to.", "Seeing the " + title + " safe about the town.",
+                "Keeping the " + title + " company. And safe.", "The " + title + "'s shadow, today. That's me.",
+                "Wherever the " + title + " goes, I go.", "Guarding the " + title + ". They pretend not to mind.");
         }
         String beat = "";
         if (g.level() instanceof ServerLevel level && g.ownerId() != null) {

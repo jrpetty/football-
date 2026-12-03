@@ -38,6 +38,15 @@ public final class Fleets {
     /** [Port.tick] The council looks at its fleet (about once a minute; an order at most every other day). */
     static void council(ServerLevel level, Villages.Village v) {
         if (level.getGameTime() % 1200L >= 200L) return;
+        sits(level, v);
+    }
+
+    /** [harbour5, HarbourBooks.slept] The council sits while the town sleeps too: an order at most every other day, as awake. */
+    static void councilInBooks(ServerLevel level, Villages.Village v) {
+        sits(level, v);
+    }
+
+    private static void sits(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         long day = level.getDayTime() / 24000L;
         String last = Ledger.note(id, LAST);
@@ -101,6 +110,22 @@ public final class Fleets {
      */
     static boolean makings(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, Item shown, int n, IntSupplier fund, IntConsumer setFund) {
         if (TownWork.take(level, v, what, n)) return true;
+        return buy(level, v, shown, n, fund, setFund);
+    }
+
+    /**
+     * [harbour5] The same, in the books (the town asleep): so many of one thing out of the stores (all of one kind, so the works'
+     * account knows what it holds), else bought out of another town's with the fund. The thing it was, or null (the want said).
+     */
+    @Nullable
+    static Item makingsKind(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, Item shown, int n, IntSupplier fund, IntConsumer setFund) {
+        Item k = HarbourBooks.takeKind(level, v, what, n);
+        if (k != null) return k;
+        return buy(level, v, shown, n, fund, setFund) ? shown : null;
+    }
+
+    /** So many of a thing bought out of another town's stores for the works, paid out of the fund (the want said first). */
+    private static boolean buy(ServerLevel level, Villages.Village v, Item shown, int n, IntSupplier fund, IntConsumer setFund) {
         InputWants.want(v.id(), shown, n);
         int f = fund.getAsInt();
         if (f <= 0) return false;

@@ -264,7 +264,9 @@ public final class Roster {
         Duty mine = drawn.get(captain.getUUID());
         FolkTalk.speak(captain, FolkTalk.pick(captain.getRandom(), "The roster's up. Read it and get to it.",
             "Today's roster is on the board. " + (mine == null ? "" : "I'm on " + mine.words + "."),
-            "Right, the watch: the roster's posted. Walls first, then the streets."));
+            "Right, the watch: the roster's posted. Walls first, then the streets.",
+            "Roster's posted. No swapping without asking.", "The day's duties are up. Check your name.",
+            "Board's up, watch. Off you go."));
     }
 
     /** A guard's duty today: the override first (the bell, a fire, a flood), else the roster's. Null for no guard of the watch. */

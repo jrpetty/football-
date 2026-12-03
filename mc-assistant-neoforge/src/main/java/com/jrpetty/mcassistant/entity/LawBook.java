@@ -488,7 +488,9 @@ public final class LawBook {
             WARNED.put(key, now);
             VillageFolkEntity by = Treatment.nearestWatch(level, p, village);
             if (by != null) FolkTalk.speak(by, FolkTalk.pick(by.getRandom(), "Only the watch goes armed in " + Villages.name(village)
-                + ". Put that away, if you please.", "Sheathe that, friend — it's the law here.", "Weapons away inside the town. The watch keeps the peace."));
+                + ". Put that away, if you please.", "Sheathe that, friend — it's the law here.", "Weapons away inside the town. The watch keeps the peace.",
+                "Blades away in " + Villages.name(village) + ". The watch carries for all of us.", "That's against the law here. The watch is the only one armed.",
+                "Not in town, friend. It's the law, not me."));
             p.displayClientMessage(net.minecraft.network.chat.Component.literal("The watch alone goes armed in " + Villages.name(village)
                 + ": put your weapon away.").withStyle(net.minecraft.ChatFormatting.YELLOW), true);
             return;
