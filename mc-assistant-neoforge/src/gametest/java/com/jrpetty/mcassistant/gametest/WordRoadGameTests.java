@@ -634,7 +634,11 @@ public class WordRoadGameTests {
         helper.runAtTickTime(5, () -> {
             try {
                 Kit.Expect ok = new Kit.Expect();
-                VillageFolkEntity a = t.folk().get(0), b = t.folk().get(1), c = t.folk().get(2), d = t.folk().get(3);
+                // Grown folk of working age, not the elder (an elder without a post is not out of work).
+                List<VillageFolkEntity> grown = new ArrayList<>();
+                for (VillageFolkEntity f : t.folk()) if (!f.isElder() && f.ageYears() >= 16 && f.ageYears() < 66) grown.add(f);
+                helper.assertTrue(grown.size() >= 4, "four grown folk: " + grown.size());
+                VillageFolkEntity a = grown.get(0), b = grown.get(1), c = grown.get(2), d = grown.get(3);
                 a.life().partnerWith(b.getUUID(), b.displayNameCap());
                 b.life().partnerWith(a.getUUID(), a.displayNameCap());
                 c.life().partnerWith(d.getUUID(), d.displayNameCap());
