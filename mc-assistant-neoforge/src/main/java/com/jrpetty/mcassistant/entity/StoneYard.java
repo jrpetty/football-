@@ -642,7 +642,7 @@ public final class StoneYard {
         UUID id = v.id();
         if (Crafts.take(level, v, x -> x.is(it), 1)) {
             String w = TownWood.of(it);
-            if (w != null) TownWood.used(level, w);                             // [organic3] laid as the one put by
+            if (w != null) TownWood.used(level, v, w);                             // [organic3] laid as the one put by
             return true;
         }
         if (it == Items.SPRUCE_FENCE) return Crafts.fence(level, v);

@@ -271,13 +271,13 @@ public final class Crafts {
         // made of them is laid in it (TownWood.local), never in a wood the town has none of.
         for (String w : TownWood.order(level, v.id())) {
             if (take(level, v, s -> s.is(ItemTags.PLANKS) && w.equals(TownWood.of(s.getItem())), n)) {
-                TownWood.used(level, w);
+                TownWood.used(level, v, w);
                 return true;
             }
         }
         if (!take(level, v, s -> s.is(ItemTags.PLANKS), n)) return false;
         java.util.List<String> held = TownWood.held(level, v.id());
-        if (!held.isEmpty()) TownWood.used(level, held.get(0));
+        if (!held.isEmpty()) TownWood.used(level, v, held.get(0));
         return true;
     }
 
@@ -285,7 +285,7 @@ public final class Crafts {
     static boolean wooden(ServerLevel level, Villages.Village v, Predicate<ItemStack> thing, int planks) {
         for (String w : TownWood.order(level, v.id())) {
             if (take(level, v, s -> thing.test(s) && w.equals(TownWood.of(s.getItem())), 1)) {
-                TownWood.used(level, w);
+                TownWood.used(level, v, w);
                 return true;
             }
         }

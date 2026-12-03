@@ -121,6 +121,7 @@ public final class TownWood {
 
     public static void resetForTests() {
         HELD.clear();
+        LAST.clear();
         last = null;
     }
 
@@ -137,9 +138,17 @@ public final class TownWood {
     @Nullable
     private static volatile Used last;
 
+    /** Each town's wood last paid with (for a wooden thing laid or handed back when its stores hold no wood just then). */
+    private static final Map<UUID, String> LAST = new ConcurrentHashMap<>();
+
     /** A wooden thing or planks of this wood just taken out of the stores, to be laid. */
     static void used(ServerLevel level, String wood) {
         last = new Used(wood, level.getGameTime());
+    }
+
+    static void used(ServerLevel level, @Nullable Villages.Village v, String wood) {
+        used(level, wood);
+        if (v != null) LAST.put(v.id(), wood);
     }
 
     /**
@@ -153,7 +162,7 @@ public final class TownWood {
         String w = u != null && u.at() == level.getGameTime() ? u.wood() : null;
         if (w == null && v != null) {
             List<String> held = held(level, v.id());
-            if (!held.isEmpty()) w = held.get(0);
+            w = !held.isEmpty() ? held.get(0) : LAST.get(v.id());
         }
         if (w == null) return want;
         BlockState c = as(want, w);
@@ -175,7 +184,7 @@ public final class TownWood {
                 Item it = c.getBlock().asItem();
                 if (it != Items.AIR && (Masonry.take(level, v, it, 1) || takeUnstripped(level, v, c))) {
                     HELD.remove(v.id());
-                    used(level, w);
+                    used(level, v, w);
                     Mint.placed(where, true);
                     return c;
                 }
