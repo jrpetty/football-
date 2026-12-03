@@ -611,6 +611,8 @@ public final class Commissions {
         public List<Making> makings = new ArrayList<>();
         public Map<Item, Integer> supplied = new LinkedHashMap<>();
         public long materials, labour, margin, overhead, rush, carriage, tax, licence, rounding;
+        /** Of the rounding, the pennies that go to the town (the rest bring the maker's share to the coin). */
+        public long roundTown;
         public int marginPct, taxPct, grade;
         public double hours, rate, queueHours, waitDays, days;
         public int total, deposit, balance, priority, reputation;
@@ -741,8 +743,13 @@ public final class Commissions {
         q.tax = Math.round((q.materials + q.labour + q.margin + q.overhead + q.rush) * q.taxPct / 100.0);
         q.licence = FEES.licencePence(village);
         long sum = q.materials + q.labour + q.margin + q.overhead + q.rush + q.carriage + q.tax + q.licence;
-        q.total = (int) ((sum + 99) / 100);
+        // To the coin: a folk's purse (a player's pack) holds no pennies, so the maker's share goes up to the coin first, and
+        // whatever then brings the total to the coin goes to the town with its fees (a firm's till takes pennies as they come).
+        long share = q.labour + q.margin + q.overhead + q.rush;
+        long toMaker = m.firm() == null ? Math.floorMod(-share, 100L) : 0;
+        q.total = (int) ((sum + toMaker + 99) / 100);
         q.rounding = q.total * 100L - sum;
+        q.roundTown = q.rounding - toMaker;
         long upFront = q.materials + q.tax + q.licence + q.carriage;
         q.deposit = (int) Math.min(q.total, Math.max((upFront + 99) / 100, (long) Math.ceil(q.total * DEPOSIT / 100.0)));
         q.balance = q.total - q.deposit;
@@ -1033,6 +1040,7 @@ public final class Commissions {
         j.putLong("tax", q.tax);
         j.putLong("licence", q.licence);
         j.putLong("rounding", q.rounding);
+        j.putLong("roundTown", q.roundTown);
         j.putInt("total", q.total);
         j.putInt("deposit", q.deposit);
         j.putInt("balance", q.balance);
@@ -1535,7 +1543,7 @@ public final class Commissions {
         Item it = item(j.getString("item"));
         int count = j.getInt("count");
         // The money: the fees to the town, the carriage to the carter, the rest (the work, its margin, any odd pennies) to the maker.
-        payTown(id, j, j.getLong("tax") + j.getLong("licence"));
+        payTown(id, j, j.getLong("tax") + j.getLong("licence") + j.getLong("roundTown"));
         payCarriage(level, id, j, j.getLong("carriage"));
         for (CompoundTag x : family(id, j)) {                             // a part's maker still owed for its work, first
             if (x == j || x.getLong("owed") <= 0) continue;
