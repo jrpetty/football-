@@ -16135,8 +16135,14 @@ works' round, instead of only when a load will not go in (then the load went on 
 - **Policies, priced first.** Sick pay (half a day's wage to anyone with a trade laid up ill, so the sick stay in bed
   instead of coughing at work), and shutting the school or the tavern while the sickness is about. Each shows its
   estimated weekly cost, worked out from the town as it is, along with what it does and what it does to the budget. The
-  week's accounts set the actual cost beside the estimate. A folk-led town's leader decides by the town's mind, its
-  parties and its treasury. A player decides on the page, and the council's parties approve or grumble.
+  week's accounts set the actual cost beside the estimate. Each also names who gains, how the town and the council
+  (for and against, by party) would take it, and the standing it would buy or cost the leader; the standing then moves
+  exactly as shown. A drafted department likewise shows what it would buy (guards paid for, healer posts and how catching
+  the grippe would be, mornings of lessons, lamps lit, whether repairs keep up, the relief's rate) and its tax on its own,
+  and the whole draft shows the council's take and the leader's standing. A folk-led town's leader decides by the town's
+  mind, its parties, its treasury and its own nature: one who cares for the homes, the larder or safety pays sick pay more
+  readily than one for wages and trade, a thrifty or shrewd one less, a wary one shuts things sooner; with no council, its
+  cares tilt the budget too. A player decides on the page, and the council's parties approve or grumble.
 - **The winter grippe.** It comes once or twice a winter, carried in by somebody back from a neighbour's market. It lasts
   two to four days at half pace, with the first half-day in bed. It spreads by contact, worked out each morning: at home,
   in the classroom, round the tavern's fire, among the sick still at work at the same trade, at a shared well, a little
