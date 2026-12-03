@@ -84,9 +84,10 @@ public final class Landlords {
     static int nature(VillageFolkEntity f) {
         java.util.EnumSet<Temperament.Mark> m = Temperament.marks(f);
         Values.Value top = Values.top(f);
-        int n = 0;
-        if (top == Values.Value.WEALTH || m.contains(Temperament.Mark.AMBITIOUS) || m.contains(Temperament.Mark.SHREWD)) n++;
-        if (top == Values.Value.HOMES || m.contains(Temperament.Mark.WELL_LIKED)) n--;
+        // The heart first (a Merchant's or a Homemaker's counts double), its manner after.
+        int n = (top == Values.Value.WEALTH ? 2 : 0) - (top == Values.Value.HOMES ? 2 : 0);
+        if (m.contains(Temperament.Mark.AMBITIOUS) || m.contains(Temperament.Mark.SHREWD)) n++;
+        if (m.contains(Temperament.Mark.WELL_LIKED)) n--;
         return Integer.signum(n);
     }
 
