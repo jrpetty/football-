@@ -227,6 +227,17 @@ public final class TownWood {
         return true;
     }
 
+    /**
+     * [organic3] A wooden thing handed back or left over (a sign or a fence paid for and not put up, the planks over a cut,
+     * the logs of a fire not lit) as the wood it was paid in (this tick), else the wood the town holds most of: never turned
+     * into oak or spruce by being given back. As it is if it is not wood, or the town holds no wood.
+     */
+    public static Item item(ServerLevel level, @Nullable Villages.Village v, Item it) {
+        if (of(it) == null || !(it instanceof net.minecraft.world.item.BlockItem bi)) return it;
+        Item out = local(level, v, bi.getBlock().defaultBlockState()).getBlock().asItem();
+        return out == Items.AIR ? it : out;
+    }
+
     /** Planks sawn from so many logs out of the stores, each log into its own wood's planks (four a log). False (nothing
      *  taken) if the stores hold too few logs. */
     static boolean saw(ServerLevel level, Villages.Village v, int logs) {

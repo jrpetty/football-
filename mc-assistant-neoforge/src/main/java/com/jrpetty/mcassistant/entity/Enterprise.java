@@ -1962,7 +1962,7 @@ public final class Enterprise {
             // [organic] The post and its sign out of the town's stores (made there if need be), or no sign yet.
             if (!Crafts.sign(level, v)) return;
             if (!Crafts.fence(level, v)) {
-                Crafts.store(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_SIGN));
+                Crafts.store(level, v, new net.minecraft.world.item.ItemStack(TownWood.item(level, v, net.minecraft.world.item.Items.OAK_SIGN)));
                 return;
             }
             level.setBlock(at.below(), TownWood.local(level, v, Blocks.OAK_FENCE.defaultBlockState()), 3);

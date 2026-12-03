@@ -655,7 +655,7 @@ public final class RoadWorks {
         if (!level.getBlockState(post).isAir() || !level.getBlockState(post.above()).isAir()) return;
         if (!Crafts.sign(level, v)) return;
         if (!Crafts.fence(level, v)) {
-            Crafts.store(level, v, new net.minecraft.world.item.ItemStack(Items.OAK_SIGN));
+            Crafts.store(level, v, new net.minecraft.world.item.ItemStack(TownWood.item(level, v, Items.OAK_SIGN)));
             return;
         }
         level.setBlock(post, TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()), Block.UPDATE_ALL);

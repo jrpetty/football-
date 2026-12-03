@@ -1250,7 +1250,7 @@ public final class PlayerStalls {
         if (!signed) {
             switch (boxFrom) {
                 case STORES -> Crafts.store(level, v, new ItemStack(Items.BARREL));
-                case PLANKS -> Crafts.giveBack(level, v, Items.OAK_PLANKS, 7);
+                case PLANKS -> Crafts.giveBack(level, v, TownWood.item(level, v, Items.OAK_PLANKS), 7);
                 case PLAYER -> { if (p != null) Dealings.give(p, new ItemStack(box == Blocks.CHEST ? Items.CHEST : Items.BARREL)); }
                 default -> { }
             }
@@ -1299,7 +1299,7 @@ public final class PlayerStalls {
             int fences = 0;
             while (fences < 4 && Crafts.fence(level, v)) fences++;
             if (fences < 4) {
-                Crafts.giveBack(level, v, Items.OAK_FENCE, fences);
+                Crafts.giveBack(level, v, TownWood.item(level, v, Items.OAK_FENCE), fences);
                 return false;
             }
             for (int i = 0; i < 3; i++) {
@@ -1308,7 +1308,7 @@ public final class PlayerStalls {
                 wool.add(Block.byItem(w.getItem()));
             }
             if (wool.size() < 3) {
-                Crafts.giveBack(level, v, Items.OAK_FENCE, 4);
+                Crafts.giveBack(level, v, TownWood.item(level, v, Items.OAK_FENCE), 4);
                 for (Block w : wool) Crafts.store(level, v, new ItemStack(w));
                 return false;
             }

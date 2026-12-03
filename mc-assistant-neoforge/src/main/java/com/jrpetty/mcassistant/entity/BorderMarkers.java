@@ -401,7 +401,7 @@ public final class BorderMarkers {
         BlockState below = level.getBlockState(p.below());
         if (below.is(BlockTags.LOGS)) {
             level.setBlock(p.below(), Blocks.AIR.defaultBlockState(), 3);
-            Crafts.store(level, v, new ItemStack(Items.SPRUCE_LOG));
+            Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.SPRUCE_LOG)));
         } else if (below.is(Blocks.COBBLESTONE_WALL)) {
             level.setBlock(p.below(), Blocks.AIR.defaultBlockState(), 3);
             Crafts.store(level, v, new ItemStack(Items.COBBLESTONE_WALL));
@@ -415,7 +415,7 @@ public final class BorderMarkers {
         if (!plan.ok() || !Bench.take(level, v, plan, null)) return;
         BlockState st = TownWood.local(level, v, Blocks.OAK_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION, out.get2DDataValue() * 4);
         if (!st.canSurvive(level, at)) {
-            Crafts.store(level, v, new ItemStack(Items.OAK_SIGN));
+            Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_SIGN)));
             return;
         }
         level.setBlock(at, st, 3);

@@ -1428,7 +1428,7 @@ public final class Fletchers {
         // The makings, for the pictures: put by in the stores as a showcase's (from nothing, and said so).
         Crafts.store(level, v, new ItemStack(Items.GRAVEL, 24));
         Crafts.store(level, v, new ItemStack(Items.FEATHER, 12));
-        Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS, 16));
+        Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), 16));
         Crafts.store(level, v, new ItemStack(Items.FLINT, 4));
         Crafts.store(level, v, new ItemStack(Items.STRING, 6));
         out.add("the stage's makings put in the stores (a showcase's): 24 gravel, 12 feathers, 16 planks, 4 flint, 6 string");

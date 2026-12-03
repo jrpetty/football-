@@ -689,7 +689,7 @@ public final class Festivals extends SavedData {
     static boolean campfire(ServerLevel level, Villages.Village v) {
         if (!TownWork.take(level, v, s -> s.is(ItemTags.LOGS), 3)) return false;
         if (!TownWork.take(level, v, s -> s.is(Items.COAL) || s.is(Items.CHARCOAL), 1)) {
-            Crafts.store(level, v, new ItemStack(Items.OAK_LOG, 3));
+            Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_LOG), 3));
             return false;
         }
         if (TownWork.take(level, v, s -> s.is(Items.STICK), 3)) return true;
@@ -698,7 +698,7 @@ public final class Festivals extends SavedData {
             Crafts.store(level, v, new ItemStack(Items.STICK));
             return true;
         }
-        Crafts.store(level, v, new ItemStack(Items.OAK_LOG, 3));
+        Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_LOG), 3));
         Crafts.store(level, v, new ItemStack(Items.COAL));
         return false;
     }

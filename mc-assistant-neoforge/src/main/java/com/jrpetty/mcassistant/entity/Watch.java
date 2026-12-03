@@ -407,7 +407,7 @@ public final class Watch {
                 paid = true;
             }
             if (!paid) {
-                TownWork.give(level, v, new net.minecraft.world.item.ItemStack(Items.OAK_PLANKS, 6));
+                TownWork.give(level, v, new net.minecraft.world.item.ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), 6));
                 return null;
             }
         }

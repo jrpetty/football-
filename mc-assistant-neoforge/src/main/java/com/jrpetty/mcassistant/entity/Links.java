@@ -413,7 +413,7 @@ public final class Links {
         int planks = (lumps + 1) / 2;
         if (!Crafts.usePlanks(level, v, planks)) return null;
         if (!Crafts.take(level, v, fuel, lumps)) {
-            Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS, planks));
+            Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), planks));
             return null;
         }
         Crafts.store(level, v, new ItemStack(Items.TORCH, lumps * 4));

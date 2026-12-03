@@ -353,7 +353,7 @@ public final class TownLife {
         if (Crafts.stock(level, v, coal) < 1 || Crafts.stock(level, v, logs) < 3) return false;
         if (!Crafts.take(level, v, logs, 3)) return false;
         if (Crafts.take(level, v, coal, 1)) return true;
-        Crafts.giveBack(level, v, Items.OAK_LOG, 3);
+        Crafts.giveBack(level, v, TownWood.item(level, v, Items.OAK_LOG), 3);
         return false;
     }
 
@@ -1038,7 +1038,7 @@ public final class TownLife {
         }
         if (!Crafts.take(level, v, s -> s.is(net.minecraft.tags.ItemTags.SIGNS), 2) && !Crafts.usePlanks(level, v, 4)) {
             Masonry.unlight(level, v, light);
-            Crafts.store(level, v, new ItemStack(Items.SPRUCE_FENCE, 2));
+            Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.SPRUCE_FENCE), 2));
             return null;
         }
         return light;

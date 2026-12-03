@@ -259,7 +259,7 @@ public final class Monuments {
             if (!stand) {
                 if (!Masonry.can(level, v, Items.SMOOTH_STONE_SLAB, 1) || !Crafts.usePlanks(level, v, 3)) return false;
                 if (!Masonry.take(level, v, Items.SMOOTH_STONE_SLAB, 1)) {
-                    Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS, 3));
+                    Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), 3));
                     return false;
                 }
             }

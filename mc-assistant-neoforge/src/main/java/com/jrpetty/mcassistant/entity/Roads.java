@@ -401,7 +401,7 @@ public final class Roads {
         // The post and its sign out of the mother's stores (the road is her people's work), or none.
         if (!Crafts.sign(level, mother)) return;
         if (!Crafts.fence(level, mother)) {
-            Crafts.store(level, mother, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_SIGN));
+            Crafts.store(level, mother, new net.minecraft.world.item.ItemStack(TownWood.item(level, mother, net.minecraft.world.item.Items.OAK_SIGN)));
             return;
         }
         level.setBlock(post, TownWood.local(level, mother, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);

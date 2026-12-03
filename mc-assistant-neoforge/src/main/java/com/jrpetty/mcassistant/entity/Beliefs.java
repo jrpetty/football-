@@ -499,7 +499,7 @@ public final class Beliefs {
         if (!free) {
             if (!Crafts.take(level, v, s -> s.is(ItemTags.WOODEN_FENCES), 1) && !Crafts.planks(level, v, 2)) return false;
             if (!Crafts.sign(level, v)) {
-                Crafts.store(level, v, new ItemStack(Items.SPRUCE_FENCE));
+                Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.SPRUCE_FENCE)));
                 return false;
             }
         }

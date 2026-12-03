@@ -566,7 +566,7 @@ public final class MapSurveys {
             if (Crafts.stock(level, v, s -> s.is(wool)) < 6) continue;
             if (!Crafts.usePlanks(level, v, 1)) return null;
             if (!Crafts.take(level, v, s -> s.is(wool), 6)) {
-                Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS));
+                Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS)));
                 return null;
             }
             return c;

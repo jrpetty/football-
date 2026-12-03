@@ -243,7 +243,7 @@ public final class KeptGifts {
             if (Crafts.stock(level, v, s -> s.is(Items.LEATHER)) < 1) return null;
             if (!Crafts.usePlanks(level, v, 4)) return null;            // eight sticks
             if (!Crafts.take(level, v, s -> s.is(Items.LEATHER), 1)) {
-                Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS, 4));
+                Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), 4));
                 return null;
             }
         }

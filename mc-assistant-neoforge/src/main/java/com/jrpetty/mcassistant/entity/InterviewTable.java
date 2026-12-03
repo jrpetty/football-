@@ -367,16 +367,16 @@ final class InterviewTable {
         }
         if (!Crafts.take(level, v, s -> s.is(ItemTags.WOODEN_STAIRS), stairs)) return false;
         if (!Crafts.take(level, v, s -> s.is(ItemTags.WOODEN_SLABS), slabs)) {
-            Crafts.giveBack(level, v, Items.OAK_STAIRS, stairs);
+            Crafts.giveBack(level, v, TownWood.item(level, v, Items.OAK_STAIRS), stairs);
             return false;
         }
         if (!Crafts.usePlanks(level, v, planks)) {
-            Crafts.giveBack(level, v, Items.OAK_STAIRS, stairs);
-            Crafts.giveBack(level, v, Items.OAK_SLAB, slabs);
+            Crafts.giveBack(level, v, TownWood.item(level, v, Items.OAK_STAIRS), stairs);
+            Crafts.giveBack(level, v, TownWood.item(level, v, Items.OAK_SLAB), slabs);
             return false;
         }
-        Crafts.giveBack(level, v, Items.OAK_STAIRS, stairBatches * 4 - (7 - stairs));
-        Crafts.giveBack(level, v, Items.OAK_SLAB, slabBatches * 6 - (3 - slabs));
+        Crafts.giveBack(level, v, TownWood.item(level, v, Items.OAK_STAIRS), stairBatches * 4 - (7 - stairs));
+        Crafts.giveBack(level, v, TownWood.item(level, v, Items.OAK_SLAB), slabBatches * 6 - (3 - slabs));
         return true;
     }
 

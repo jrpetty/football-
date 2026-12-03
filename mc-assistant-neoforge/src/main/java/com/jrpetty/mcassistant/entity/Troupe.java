@@ -222,7 +222,7 @@ public final class Troupe {
         if (Market.stock(level, v.id(), s -> s.is(ItemTags.PLANKS)) < 2 || Market.stock(level, v.id(), s -> s.is(Items.STICK)) < 1) return false;
         if (!TownWork.take(level, v, s -> s.is(ItemTags.PLANKS), 2)) return false;
         if (!TownWork.take(level, v, s -> s.is(Items.STICK), 1)) {
-            TownWork.give(level, v, new ItemStack(Items.OAK_PLANKS, 2));
+            TownWork.give(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), 2));
             return false;
         }
         return true;

@@ -1442,7 +1442,7 @@ public final class Railways {
         if (!free) {
             if (!Crafts.sign(level, v)) return;
             if (!Crafts.fence(level, v)) {
-                Crafts.store(level, v, new ItemStack(Items.OAK_SIGN));
+                Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_SIGN)));
                 return;
             }
         }

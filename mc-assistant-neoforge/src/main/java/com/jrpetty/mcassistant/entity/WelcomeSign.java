@@ -171,7 +171,7 @@ public final class WelcomeSign {
             if (!TownJobs.atWork(level, v, TownJobs.LEAST, post, "putting up the welcome sign")) return null;
             if (!posted && !Crafts.fence(level, v)) return null;
             if (!Crafts.sign(level, v)) {
-                if (!posted) Crafts.store(level, v, new ItemStack(Items.SPRUCE_FENCE));
+                if (!posted) Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.SPRUCE_FENCE)));
                 return null;
             }
             BlockPos old = remembered(id);

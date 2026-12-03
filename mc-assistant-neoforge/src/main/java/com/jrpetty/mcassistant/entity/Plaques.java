@@ -293,7 +293,7 @@ public final class Plaques {
         if (!free) {
             if (!Crafts.fence(level, v)) return false;
             if (!Crafts.sign(level, v)) {
-                Crafts.giveBack(level, v, net.minecraft.world.item.Items.OAK_FENCE, 1);
+                Crafts.giveBack(level, v, TownWood.item(level, v, net.minecraft.world.item.Items.OAK_FENCE), 1);
                 return false;
             }
         }

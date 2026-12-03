@@ -359,7 +359,7 @@ public final class StreetFurniture {
         if (!up) {
             if (!TownLook.sign(level, v)) return false;
             if (!TownLook.sign(level, v)) {
-                Crafts.store(level, v, new ItemStack(Items.SPRUCE_SIGN));
+                Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.SPRUCE_SIGN)));
                 return false;
             }
             int toward = Integer.signum(v.centre().getZ() - at[0].getZ());       // facing the ring street, and the square
