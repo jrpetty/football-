@@ -101,6 +101,7 @@ public final class SquareMend {
                     && Land.areaLoaded(level, v.centre(), WALL)) SquareDress.sweep(level, v, level(v));
             return;
         }
+        if (TownPlain.has(id)) return;                     // [ground3] its square is the plain's, levelled by hand (TownPlain)
         // (A terraced town's square is level at its heart's terrace like any other: inside the wall it is mended too.)
         if (Founding.near(level, v.centre(), 64) || Founding.settling(level, v.centre(), 64)) return;
         Job job = JOBS.get(id);

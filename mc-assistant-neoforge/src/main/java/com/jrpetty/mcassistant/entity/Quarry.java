@@ -250,6 +250,10 @@ public final class Quarry {
         int mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
         if (Villages.onFarmland(town, mx - hx, mz - hz, (x1 - x0) / 2 + 1, (z1 - z0) / 2 + 1)) return "on the farmland";
         if (MineGround.meets(town, x0 - 2, z0 - 2, x1 + 2, z1 + 2)) return "on the mine's ground";
+        // [ground3] Nor on the town's plain or its graded edge, nor on another of its sites (the mine way's stairs, a borrow pit).
+        if (TownPlain.onEdge(town, x0, z0, x1, z1) || TownPlain.targetAt(town, mx, mz) != Integer.MIN_VALUE) return "on the town's plain";
+        String hit = SiteClaims.meets(town, x0, z0, x1, z1, 2, "quarry", "stone yard", "mine");
+        if (hit != null) return "on the town's " + hit;
         if (yard != null) {
             int[] b = StoneYard.box(yard);
             if (x1 + 2 >= b[0] && x0 - 2 <= b[2] && z1 + 2 >= b[1] && z0 - 2 <= b[3]) return "on the yard";

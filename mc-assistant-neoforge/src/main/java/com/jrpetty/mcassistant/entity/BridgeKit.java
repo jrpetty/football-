@@ -569,8 +569,8 @@ public final class BridgeKit {
             }
             if (!free && v != null) {
                 Item up = back(was);
-                // [tp46] A stair's cutting gives its stone back; its earth is spread (a hillside's worth of dirt in the stores).
-                if (up != Items.AIR && !(p.kind() == 'C' && up != Items.COBBLESTONE && plan.key.contains("/stair"))) Crafts.giveBack(level, v, up, 1);
+                // [tp46] A stair's cutting gives its stone back; [ground3] and its earth, into the stores as dug earth (never spread out of being).
+                if (up != Items.AIR) Crafts.giveBack(level, v, up, 1);
             }
             if (!was.getFluidState().isEmpty() && put.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)) {
                 put = put.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true);
@@ -671,13 +671,20 @@ public final class BridgeKit {
 
     /** [tp46] The longest stair cut up a bank, and the most cut out over a tread. */
     static final int MOST_STAIR = 40, MOST_CUT = 24;
+    /** [ground3] Over this much ground above a tread's headroom the stair goes into the bank as a roofed tunnel, not a
+     *  cutting; under it the cutting's sides are benched back a block a block (no sheer side ever more than a block). */
+    static final int TUNNEL_OVER = 3;
 
     /**
      * [tp46] A stair up a bank too steep to walk (a cliff at the end of a bridge, the bank over a river): from the foot of it
-     * at {@code low}, going {@code up} the bank, a tread a block forward and a block up at a time, cut into the bank (all that
-     * stands over the tread taken out, so it is a cutting open to the sky, not a hole in the hill) and filled under where the
+     * at {@code low}, going {@code up} the bank, a tread a block forward and a block up at a time, filled under where the
      * ground falls away, as wide as the road, until the tread meets the ground. Null if it would never meet it within
      * {@link #MOST_STAIR} steps, or there is nothing to climb.
+     *
+     * <p>[ground3] Never a slot with sheer sides: where little stands over a tread it is a cutting, its sides benched back a
+     * block for every block of height (the bench's earth and stone back to the stores); where the bank stands high over it,
+     * a roofed tunnel of headroom three, the bank left whole over it, its mouth framed in the stair's own stone (a post each
+     * side and a lintel). A tree is never cut into: a bench stops short of a trunk.
      */
     @Nullable
     static Plan bankStair(ServerLevel level, String key, BlockPos low, Direction up, int half, Family f) {
@@ -685,31 +692,64 @@ public final class BridgeKit {
         if (foot == null || foot.water()) return null;
         int walk = foot.y() + 1;
         Direction side = up.getClockWise();
-        List<Piece> out = new ArrayList<>();
-        boolean met = false;
+        List<Piece> out = new ArrayList<>(), portal = new ArrayList<>();
+        boolean met = false, tunnel = false;
         for (int k = 1; k <= MOST_STAIR; k++) {
             BlockPos cell = low.relative(up, k);
             Column g = column(level, cell.getX(), cell.getZ());
             if (g == null || g.water()) break;
             if (g.y() + 1 <= walk) { met = true; break; }
             int y = walk;
+            int highest = Integer.MIN_VALUE;
+            for (int c = -half; c <= half; c++) {
+                Column u = column(level, cell.relative(side, c).getX(), cell.relative(side, c).getZ());
+                if (u != null && !u.water()) highest = Math.max(highest, u.y());
+            }
+            boolean under = highest - (y + 3) > TUNNEL_OVER;                     // deep in the bank: a tunnel here
+            if (under && !tunnel) {
+                // The mouth: a post each side and a lintel over, in the stair's own stone.
+                for (int q = y; q <= y + 3; q++) {
+                    portal.add(new Piece(cell.relative(side, -half - 1).atY(q), f.deck().defaultBlockState(), 'A'));
+                    portal.add(new Piece(cell.relative(side, half + 1).atY(q), f.deck().defaultBlockState(), 'A'));
+                }
+                for (int c = -half - 1; c <= half + 1; c++) portal.add(new Piece(cell.relative(side, c).atY(y + 4), f.deck().defaultBlockState(), 'A'));
+            }
+            tunnel = under;
             for (int c = -half; c <= half; c++) {
                 BlockPos at = cell.relative(side, c).atY(y);
-                Column under = column(level, at.getX(), at.getZ());
-                int base = under == null || under.water() ? g.y() : under.y();
+                Column uc = column(level, at.getX(), at.getZ());
+                int base = uc == null || uc.water() ? g.y() : uc.y();
                 for (int q = base + 1; q < y; q++) out.add(new Piece(at.atY(q), f.deck().defaultBlockState(), 'A'));
                 out.add(new Piece(at, stair(f.stairs(), up, false), 'S'));
-                int over = under == null ? y + 3 : Math.max(y + 3, Math.min(under.y(), y + MOST_CUT));
+                int over = under ? y + 3 : uc == null ? y + 3 : Math.max(y + 3, Math.min(uc.y(), y + 3 + TUNNEL_OVER));
                 for (int q = y + 1; q <= over; q++) out.add(new Piece(at.atY(q), Blocks.AIR.defaultBlockState(), 'C'));
+            }
+            if (!under) {
+                // The cutting's sides benched back: the column a block out stands no more than a block over the tread's
+                // headroom... a block more each block out, till it meets the bank.
+                for (int sgn = -1; sgn <= 1; sgn += 2) {
+                    for (int j = 1; j <= TUNNEL_OVER + 3; j++) {
+                        BlockPos at = cell.relative(side, sgn * (half + j));
+                        Column sc = column(level, at.getX(), at.getZ());
+                        int allowed = y + 2 + j;
+                        if (sc == null || sc.water() || sc.y() <= allowed) break;
+                        boolean trunk = false;
+                        for (int q = allowed + 1; q <= sc.y() + 1 && !trunk; q++) trunk = level.getBlockState(at.atY(q)).is(BlockTags.LOGS);
+                        if (trunk) break;                                     // a tree's foot: the bench stops short of it
+                        for (int q = sc.y(); q > allowed; q--) out.add(new Piece(at.atY(q), Blocks.AIR.defaultBlockState(), 'C'));
+                    }
+                }
             }
             walk++;
         }
         if (!met || out.isEmpty()) return null;
+        out.addAll(portal);
         boolean alongX = up.getAxis() == Direction.Axis.X;
         Shape sh = new Shape(alongX, alongX ? low.getZ() : low.getX(), alongX ? low.getX() : low.getZ(), alongX ? low.getX() : low.getZ(),
             foot.y(), foot.y(), half);
         Plan p = new Plan(key, sh, f, out);
-        LOG.info("[MCA-BRIDGE] {}: a stair up the bank from {} going {}, {} blocks", key, low.toShortString(), up.getName(), out.size());
+        LOG.info("[MCA-BRIDGE] {}: a stair up the bank from {} going {}, {} blocks{}", key, low.toShortString(), up.getName(), out.size(),
+            portal.isEmpty() ? "" : ", into the bank as a tunnel");
         return p;
     }
 

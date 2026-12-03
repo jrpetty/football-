@@ -515,6 +515,8 @@ public final class MineWay {
                     String key = ROAD + "/stair/" + low.getX() + "," + low.getZ();
                     BridgeKit.Plan st = BridgeKit.bankStair(level, key, low, up, 1, BridgeKit.COBBLE);
                     if (st == null) continue;
+                    if (inTheWay(id, w.site, st)) continue;                    // [ground3] never through the pithead, nor another site
+                    claim(id, st);
                     for (BridgeKit.Piece pc : st.pieces) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
                         cut.add(BlockPos.asLong(pc.pos().getX() + dx, 0, pc.pos().getZ() + dz));
                     stairs.add(st);
@@ -822,6 +824,8 @@ public final class MineWay {
                 if (st.getFluidState().is(net.minecraft.tags.FluidTags.WATER)) kind[i * h + k] = 1;
                 else if (!st.getFluidState().isEmpty() || st.is(net.minecraft.tags.BlockTags.FENCES) || st.is(net.minecraft.tags.BlockTags.WALLS)) kind[i * h + k] = 2;
                 else earth[i * h + k] = BridgeKit.earth(st);
+                // [ground3] A way to be built keeps off the pithead (it leads to its edge) and round a tree's trunk.
+                if (build && (Math.max(Math.abs(x - to.getX()), Math.abs(z - to.getZ())) <= PITHEAD_KEEP || st.is(net.minecraft.tags.BlockTags.LOGS))) kind[i * h + k] = 2;
             }
         }
         boolean[] ok = new boolean[n];
@@ -842,7 +846,8 @@ public final class MineWay {
             int c = (int) e[1];
             if (e[0] > dist[c]) continue;
             int ci = c / h, ck = c % h;
-            if (kind[c] == 0 && Math.abs(ci - tx) <= AT_PITHEAD && Math.abs(ck - tz) <= AT_PITHEAD) { end = c; break; }
+            int at = build ? PITHEAD_KEEP + 3 : AT_PITHEAD;                    // [ground3] the entrance: the pithead's edge
+            if (kind[c] == 0 && Math.abs(ci - tx) <= at && Math.abs(ck - tz) <= at) { end = c; break; }
             for (int[] d : dirs) {
                 int ni = ci + d[0], nk = ck + d[1];
                 if (ni < 0 || nk < 0 || ni >= w || nk >= h) continue;
@@ -866,6 +871,38 @@ public final class MineWay {
         for (int c = end; c >= 0; c = prev[c]) out.add(new int[]{ x0 + c / h, z0 + c % h });
         java.util.Collections.reverse(out);
         return out;
+    }
+
+    /** [ground3] The pithead kept clear of the way: the mine's first face (its shaft and headframe), and a block round it.
+     *  The way leads to its edge, the mine's entrance, never across it. */
+    static final int PITHEAD_KEEP = TownMine.PITCH / 2 + 1;
+
+    /** [ground3] Would this stair run into the pithead, or onto another of the town's sites (SiteClaims)? */
+    static boolean inTheWay(UUID id, BlockPos site, BridgeKit.Plan st) {
+        int[] b = bounds(st);
+        if (b[2] >= site.getX() - PITHEAD_KEEP && b[0] <= site.getX() + PITHEAD_KEEP && b[3] >= site.getZ() - PITHEAD_KEEP
+            && b[1] <= site.getZ() + PITHEAD_KEEP) {
+            LOG.info("[MCA-MINEWAY] a stair at {},{} would run into the pithead at {}: not cut", b[0], b[1], site.toShortString());
+            return true;
+        }
+        String hit = SiteClaims.meets(id, b[0], b[1], b[2], b[3], 1, "mine", "mineway stair");
+        if (hit != null) LOG.info("[MCA-MINEWAY] a stair at {},{} would run onto the town's {}: not cut", b[0], b[1], hit);
+        return hit != null;
+    }
+
+    private static int[] bounds(BridgeKit.Plan st) {
+        int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
+        for (BridgeKit.Piece pc : st.pieces) {
+            x0 = Math.min(x0, pc.pos().getX()); x1 = Math.max(x1, pc.pos().getX());
+            z0 = Math.min(z0, pc.pos().getZ()); z1 = Math.max(z1, pc.pos().getZ());
+        }
+        return new int[]{ x0, z0, x1, z1 };
+    }
+
+    /** [ground3] The stair's ground claimed the moment it is planned. */
+    private static void claim(UUID id, BridgeKit.Plan st) {
+        int[] b = bounds(st);
+        SiteClaims.claim(id, "mineway stair", b[0], b[1], b[2], b[3]);
     }
 
     private static int nearestOk(boolean[] ok, int w, int h, int i0, int k0) {

@@ -39,8 +39,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>The work is planned once (what each column is to come to) and done by a folk the town can spare (TownJobs, the
  * "groundworks"): it walks to the plot and digs or lays a block a swing, with the sound and the dust of it. The piece goes
- * up when the plot is ready. Where nobody could see it (no player near: Blink.seenAt) the whole of it is done at once, and
- * where no hand has come to it in two minutes it is done quickly all the same: a plot is never left half worked.
+ * up when the plot is ready. [ground3] Nothing of it is done at once, seen or unseen, however long a hand is in coming
+ * (only the tests' works are instant): a plot waits for its hand, as the builder waits for it.
  *
  * <p>Only what the world put there is ever moved: earth, rock, sand, what grows, water in a shallow hole. A column with
  * anything built in or beside it (a house, a fence, a field, a path, a street, a player's block, the villagers' own) is
@@ -178,9 +178,9 @@ public final class GroundCrew {
             finish(level, j);
             return j;
         }
-        boolean seen = Blink.seenAt(level, j.centre.getX(), j.centre.getZ(), 16);
-        if (!seen || TownJobs.instantNow() || v == null) {
-            allAtOnce(level, j, !seen ? "nobody near to see it" : "at once");
+        // [ground3] Never done at once because nobody is there to see it, nor because no hand came: a hand does it, or it waits.
+        if (TownJobs.instantNow() || v == null) {
+            allAtOnce(level, j, "at once");
         } else {
             LOG.info("[MCA-GROUND] {}: {} blocks of groundwork for {} at {}, waiting for a hand", v == null ? "-" : Villages.name(v.id()),
                 j.ops.size(), what, j.centre.toShortString());
@@ -385,7 +385,7 @@ public final class GroundCrew {
     }
 
     /** The lowest log of the trunk this log is part of. */
-    private static BlockPos treeFoot(ServerLevel level, BlockPos log) {
+    static BlockPos treeFoot(ServerLevel level, BlockPos log) {
         BlockPos p = log;
         while (level.getBlockState(p.below()).is(BlockTags.LOGS)) p = p.below();
         return p.immutable();
@@ -443,9 +443,7 @@ public final class GroundCrew {
         Villages.Village v = j.village == null ? null : Villages.get(j.village);
         if (v == null) { JOBS.remove(j.key); return; }
         if (!level.isLoaded(j.centre)) return;
-        boolean seen = Blink.seenAt(level, j.centre.getX(), j.centre.getZ(), 16);
-        if (!seen) { allAtOnce(level, j, "nobody near to see it"); return; }
-        if (now - j.lastWork > WAIT) { allAtOnce(level, j, "no hand came to it"); return; }
+        if (TownJobs.instantNow()) { allAtOnce(level, j, "at once"); return; }   // the tests' works done at once
         if (now % SWING != 0) return;
         // Skip what needs no doing (somebody laid it since), so a hand is never sent to stand at nothing.
         while (j.next < j.ops.size() && !wanted(level, j.ops.get(j.next))) j.next++;
@@ -813,6 +811,10 @@ public final class GroundCrew {
      */
     public static boolean lotReady(ServerLevel level, Villages.Village v, String project, Villages.Site site) {
         if (site.radius() > 0 || project.equals("fortify") || TerraceWalls.terraced(v.id())) return true;
+        {   // [ground3] On the town's plain: its patch levelled first, by the plain's hands (and asked for next).
+            int[] b = com.jrpetty.mcassistant.entity.goal.BuildGoal.box(project, site.anchor(), site.facing(), false);
+            if (TownPlain.waits(v.id(), b[0] - 1, b[2] - 1, b[1] + 1, b[3] + 1)) return false;
+        }
         String key = "lot:" + v.id() + ":" + project + ":" + site.anchor().asLong();
         Job j = JOBS.get(key);
         if (j != null) return j.done;

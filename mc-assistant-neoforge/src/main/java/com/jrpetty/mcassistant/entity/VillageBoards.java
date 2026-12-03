@@ -103,6 +103,7 @@ public final class VillageBoards {
      */
     @Nullable
     public static BlockPos raiseAtFounding(ServerLevel level, Villages.Village v) {
+        if (TownPlain.holdingBoard()) return null;                     // [ground3] up once the camp's ground is levelled (TownPlain)
         return raiseFor(level, v, true);
     }
 

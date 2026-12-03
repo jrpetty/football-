@@ -312,6 +312,9 @@ public final class TownBlocks {
         // [mine7] The mine's ground: the mine's own work, the way to it, the ground work and nature; a building already there
         // mended and furnished as it stands; nothing new (MineGround).
         if (MineGround.reserved(v.id(), pos.getX(), pos.getZ()) && !MineGround.allows(why, h.owner != null)) return false;
+        // [ground3] The plain's ground still to be levelled: nothing set on it till it is (it would stand on a pillar of earth
+        // or in a pit once the rest is cut and filled round it), but the ground work, nature, and a building's own mending.
+        if (why != Why.TERRAFORM && why != Why.NATURE && why != Why.REPAIR && TownPlain.waits(v.id(), pos.getX(), pos.getZ(), pos.getX(), pos.getZ(), false)) return false;
         Zone z = h.zone;
         switch (z) {
             case OPEN -> { return !onWallRing(v, pos, why); }

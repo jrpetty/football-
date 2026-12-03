@@ -404,7 +404,8 @@ public final class FoundingEasy {
         if (founder == null) return;
         ServerPlayer p = level.getServer().getPlayerList().getPlayer(founder);
         if (p == null) return;
-        toast(p, Villages.name(village) + " is founded", Villages.headcount(village) + " folk on level ground. Press U for your life in town.");
+        toast(p, Villages.name(village) + " is founded", Villages.headcount(village) + " folk, "      // [ground3] level ground only once it is
+            + (TownPlain.finished(village) ? "on level ground" : TownPlain.line(village)) + ". Press U for your life in town.");
     }
 
     /** The life page out in the wild: start a village of your own, with what it takes. */

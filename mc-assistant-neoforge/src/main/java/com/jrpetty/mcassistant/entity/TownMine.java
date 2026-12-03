@@ -3,6 +3,8 @@ package com.jrpetty.mcassistant.entity;
 import com.jrpetty.mcassistant.village.Ledger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import javax.annotation.Nullable;
@@ -75,8 +77,7 @@ public final class TownMine {
                 if (!level.hasChunk(x >> 4, z >> 4)) continue;
                 BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
                 if (!fit(level, village, heart, top)) continue;
-                double score = (stony.test(top) ? 100.0 : 0.0) + (top.getY() - heart.getY()) * 2.0 - (d - near) * 0.25
-                    - MineWay.waterOnTheWay(level, heart, top) * 3.0;                // [tp43] a bridge to build counts against it
+                double score = placeScore(level, village, heart, top, stony.test(top), d, near);   // [ground3]
                 if (score > bestScore) {
                     bestScore = score;
                     best = top;
@@ -90,6 +91,33 @@ public final class TownMine {
         return best;
     }
 
+    /**
+     * [ground3] How well the mine's first face sits here: on rock; at the foot of the hill where the stone is (the ground
+     * rising behind it, away from the town, and rock in that rise), not on a hilltop; its entrance at the town plain's level
+     * or a short ramp off it; near; and with no water to bridge on the way (tp43). A mine was put up on a wooded hilltop and
+     * its way cut a slot ten deep up to it.
+     */
+    static double placeScore(ServerLevel level, UUID village, BlockPos heart, BlockPos top, boolean stony, int d, int near) {
+        double score = (stony ? 100.0 : 0.0) - (d - near) * 0.25 - MineWay.waterOnTheWay(level, heart, top) * 3.0;
+        double far = Math.max(1.0, Math.hypot(top.getX() - heart.getX(), top.getZ() - heart.getZ()));
+        double ux = (top.getX() - heart.getX()) / far, uz = (top.getZ() - heart.getZ()) / far;
+        int behind = Integer.MIN_VALUE;
+        boolean rock = false;
+        for (int s = PITCH / 2 + 2; s <= PITCH / 2 + 16; s += 4) {
+            int x = top.getX() + (int) Math.round(ux * s), z = top.getZ() + (int) Math.round(uz * s);
+            if (!level.hasChunk(x >> 4, z >> 4)) continue;
+            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+            if (y > behind) behind = y;
+            BlockState under = level.getBlockState(new BlockPos(x, y - 2, z));
+            if (under.is(BlockTags.BASE_STONE_OVERWORLD) || under.is(net.neoforged.neoforge.common.Tags.Blocks.ORES)) rock = true;
+        }
+        int rise = behind == Integer.MIN_VALUE ? 0 : behind - top.getY();
+        score += Math.max(0, Math.min(rise, 24)) * 4.0 + (rock && rise >= 4 ? 60.0 : 0.0);
+        int lv = TownPlain.has(village) ? TownPlain.level(village) : heart.getY() - 1;
+        score -= Math.max(0, Math.abs(top.getY() - 1 - lv) - 3) * 6.0;
+        return score;
+    }
+
     /** May a face of the mine be here: outside the town, off the farmland, short of a border, not water. */
     static boolean fit(ServerLevel level, UUID village, BlockPos heart, BlockPos top) {
         int r = PITCH / 2;
@@ -98,6 +126,11 @@ public final class TownMine {
         if (TownDigs.inTownGroundRaw(level, village, heart, top, r)) return false;   // [mine7] the town's ground as it will grow
         if (MineGround.otherMeets(village, top.getX() - r, top.getZ() - r, top.getX() + r, top.getZ() + r)) return false;   // [mine7]
         if (Bonds.overBorder(village, heart, top, r)) return false;
+        // [ground3] Never on the town's plain or its graded edge, nor on another of its sites (SiteClaims).
+        for (int[] c : new int[][]{ {0, 0}, {-r, -r}, {r, -r}, {-r, r}, {r, r} }) {
+            if (TownPlain.targetAt(village, top.getX() + c[0], top.getZ() + c[1]) != Integer.MIN_VALUE) return false;
+        }
+        if (SiteClaims.meets(village, top.getX() - r, top.getZ() - r, top.getX() + r, top.getZ() + r, 2, "mine") != null) return false;
         return level.getFluidState(top.below()).isEmpty() && level.getFluidState(top).isEmpty();
     }
 

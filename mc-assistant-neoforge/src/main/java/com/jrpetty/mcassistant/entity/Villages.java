@@ -3264,6 +3264,9 @@ public final class Villages {
                     : groundFor(level, x, z, hx, hz, true, walked ? Integer.MIN_VALUE : heartGround, laps,
                     great || homesClimb(villageId, project) ? 4 : 2, whyNot(villageId));
                 if (ground == null) { SiteWhy.count("ground (wet, cliff, height, built)"); continue; }
+                // [ground3] Never on the plain's graded edge; on the plain itself, not till its patch is levelled (asked for next).
+                if (TownPlain.onEdge(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)) { SiteWhy.count("the plain's graded edge"); continue; }
+                if (TownPlain.waits(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1, false)) { waiting = true; SiteWhy.count("its ground still being levelled"); continue; }
                 // [convert] In a village taken over from the villagers: never on their houses, paths or fields, nor against them.
                 if (takenOver && CivicSites.lotOnTheirGround(level, x, z, hx + 1, hz + 1) != null) { SiteWhy.count("the villagers' houses or fields"); continue; }
                 if (Floods.lowGround(villageId, ground)) { SiteWhy.count("flood ground"); continue; }     // [disasters] not on the low ground the river came over

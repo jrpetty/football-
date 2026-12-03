@@ -484,6 +484,9 @@ public final class TownJobs {
         if (paid(works) && busy < Math.max(cap + 2, adults / 2)) extra = true;
         // [tp43] Nor the bridge on the way to the mine: the mine waits on it, its miners kept off it meanwhile.
         if (MINEWAY.equals(works) && busy < cap + 2) extra = true;
+        // [ground3] Nor the town's plain: a party of settlers all set to levelling their ground before they build (a third
+        // of the grown folk, TownPlain.hands).
+        if (works.startsWith(TownPlain.WORKS + "/") && busy < Math.max(cap + 2, adults / 3 + 1)) extra = true;
         if (busy < cap || extra) return ANY;
         return busy >= Math.max(1, adults / 4) ? NONE_TO_SPARE : IDLE_ONLY;
     }
@@ -495,6 +498,7 @@ public final class TownJobs {
 
     static boolean essential(String works) {
         return works.equals("beds") || works.equals("stores") || works.equals(GroundCrew.WORKS)   // [convert] a plot waits on it
+            || works.startsWith(TownPlain.WORKS + "/")                   // [ground3] the town's plain: everything waits on it
             || works.equals("rebuild");                                  // [disasters] what a fire burnt put back
     }
 

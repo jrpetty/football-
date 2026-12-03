@@ -290,6 +290,40 @@ public final class Roads {
                 level.setBlock(top, Blocks.DIRT_PATH.defaultBlockState(), 2);
                 clearAbove(level, mother, top, 3);
             }
+            // [ground3] A cutting's sides benched back a block for every block up (never a sheer side over a block high), the
+            // turf off each bench laid back on its new top; a tree's trunk, or anything built, and the bench stops short.
+            if (g.y > want + 1) {
+                for (int sgn = -1; sgn <= 1; sgn += 2) {
+                    for (int s = 2; s <= 6; s++) {
+                        int bx = alongX ? x : x + sgn * s, bz = alongX ? z + sgn * s : z;
+                        Ground bg = ground(level, bx, bz);
+                        int allowed = want + s - 1;
+                        if (bg == null || bg.water || bg.y <= allowed) break;
+                        BlockState turf = level.getBlockState(new BlockPos(bx, bg.y, bz));
+                        boolean clear = true;
+                        for (int y = allowed + 1; y <= bg.y + 1 && clear; y++) {
+                            BlockState st = level.getBlockState(new BlockPos(bx, y, bz));
+                            if (st.is(net.minecraft.tags.BlockTags.LOGS) || !st.isAir() && !Terraform.natural(st)) clear = false;
+                        }
+                        if (!clear) break;
+                        level.setBlock(new BlockPos(bx, bg.y + 1, bz), Blocks.AIR.defaultBlockState(), 2);   // what grew on it
+                        for (int y = allowed + 1; y <= bg.y; y++) {
+                            BlockPos f = new BlockPos(bx, y, bz);
+                            BlockState cut = level.getBlockState(f);
+                            if (y < bg.y || !turf.is(Blocks.GRASS_BLOCK)) {
+                                if (dug(cut)) dirt++;
+                                else if (cut.is(Blocks.STONE) || cut.is(Blocks.COBBLESTONE)) cobble++;
+                            }
+                            level.setBlock(f, Blocks.AIR.defaultBlockState(), 2);
+                        }
+                        BlockPos newTop = new BlockPos(bx, allowed, bz);
+                        if (turf.is(Blocks.GRASS_BLOCK) && level.getBlockState(newTop).is(Blocks.DIRT)) {
+                            dirt++;                                                // the dirt it covers to the stores; the turf laid on
+                            level.setBlock(newTop, turf, 2);
+                        }
+                    }
+                }
+            }
         } finally {
             Crafts.giveBack(level, mother, net.minecraft.world.item.Items.DIRT, dirt);
             Crafts.giveBack(level, mother, net.minecraft.world.item.Items.COBBLESTONE, cobble);

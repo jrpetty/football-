@@ -158,7 +158,9 @@ public final class Land {
                     long t0 = System.nanoTime();
                     // [city26] Not a terraced town's ground (the founding made it to its terraces: levelling it to the square's
                     // height took the terraces' edges and steps down a block at a time), nor while a founding works it.
-                    if (com.jrpetty.mcassistant.AssistantConfig.villageReshapeLand() && !TerraceWalls.terraced(v.id())
+                    // [ground3] Nor a town with its plain (TownPlain levels it, its edge graded: levelling it flat to six off
+                    // the square cut the grade back into a bank).
+                    if (com.jrpetty.mcassistant.AssistantConfig.villageReshapeLand() && !TerraceWalls.terraced(v.id()) && !TownPlain.has(v.id())
                             && !Founding.settling(level, v.centre(), 16)) level(level, v, LOOK, CHANGES);
                     SquareMend.tick(level, v);              // [life28] once, its square made good after its founding
                     BuildingMend.tick(level, v);            // [biz30] once, its buildings made good inside

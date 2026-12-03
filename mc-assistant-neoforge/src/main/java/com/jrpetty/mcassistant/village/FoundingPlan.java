@@ -238,6 +238,87 @@ public final class FoundingPlan {
         return level + (kept - level) * blend(u);
     }
 
+    /** [ground3] The run of a plain's edge for every block it rises or falls: two and a half (a slope anybody walks, mows
+     *  and builds a path down, never a bank of bare earth). */
+    public static final double RUN = 2.5;
+
+    /** [ground3] The height wanted for ground {@code was} high, {@code u} out past a plain at {@code level}: the land as it
+     *  is wherever it stands within a block in RUN of the plain, else graded to that. */
+    public static double gentle(double was, double level, double u) {
+        if (u <= 0) return level;
+        if (u >= BAND_MAX) return was;
+        double a = u / RUN;
+        return Math.max(level - a, Math.min(level + a, was));
+    }
+
+    /**
+     * [ground3] The widest plain, from {@code radius} down to {@code least}, whose gentle edge meets the land before the
+     * ground read runs out: on a hillside the plain is made smaller (it grows with the town, lot by lot, later) rather
+     * than left standing in a pit under a cliff at its edge. Each width is met at its own level ({@link #level}).
+     */
+    public static int plainRadius(Ground g, int radius, int least, int seaLevel) {
+        g.plain = true;
+        g.hill = Boolean.FALSE;
+        for (int r = radius; r > least; r -= 3) {
+            if (meets(g, r, level(g, r, seaLevel))) return r;
+        }
+        return least;
+    }
+
+    /** [ground3] Does a plain this wide at this level meet the land within its edge (all but a few columns of it)? */
+    static boolean meets(Ground g, int r, int lv) {
+        int end = Math.min(r + (int) BAND_MAX, g.outer) - 1, n = 0, off = 0;
+        for (int i = 0; i < g.side * g.side; i++) {
+            if (g.kind[i] != LAND) continue;
+            double d = reach(g.dx(i), g.dz(i));
+            if (d < end - 3 || d > end) continue;
+            n++;
+            if (Math.abs(g.ground[i] - lv) > (d - r - WOBBLE) / RUN) off++;
+        }
+        return off * 50 <= n;
+    }
+
+    /**
+     * [ground3] The plain's edge merged with the land, every column of it a block at most off each of its neighbours: where
+     * the land beyond rises (or falls) faster than the gentle grade reaches, the grade is let steepen, a block a block at
+     * the most, to meet the land rather than leave a cut face or a bank (a mountain is ramped into as far as the edge runs
+     * and then followed as it lies). Worked from the land inward: a cut column is cut no lower than a block under its
+     * highest neighbour, a built-up one built no higher than a block over its lowest, and never past the land as it was
+     * (a cut never turns to a fill). The plain itself is left level.
+     */
+    static void mergeEdge(Ground g, int radius, long seed, boolean[] let) {
+        int side = g.side, n = side * side;
+        boolean[] edge = new boolean[n];
+        int[] was = new int[n];
+        for (int i = 0; i < n; i++) {
+            byte k = g.kind[i];
+            if (k != LAND && k != FILL && k != BOARD) continue;
+            int dx = g.dx(i), dz = g.dz(i);
+            double r = reach(dx, dz);
+            if (r > g.outer || r - radius + WOBBLE * noise(seed, dx, dz) <= 0) continue;
+            edge[i] = true;
+            was[i] = k == FILL || let[i] ? g.fluid[i] : g.ground[i];
+        }
+        int[] nb = new int[4];
+        for (int pass = 0; pass < 4 * BAND_MAX; pass++) {
+            boolean moved = false;
+            for (int i = 0; i < n; i++) {
+                if (!edge[i]) continue;
+                int t = g.target[i], hi = Integer.MIN_VALUE, lo = Integer.MAX_VALUE;
+                int c = Terraces.neighbours(i, side, nb);
+                for (int q = 0; q < c; q++) {
+                    int j = nb[q], h = (g.kind[j] == KEEP || g.kind[j] == WATER) && g.fluid[j] != Integer.MIN_VALUE ? g.fluid[j] : g.target[j];   // water: its top
+                    hi = Math.max(hi, h);
+                    lo = Math.min(lo, h);
+                }
+                if (t < was[i] && hi - t > 1) t = Math.min(was[i], hi - 1);
+                else if (t > was[i] && t - lo > 1) t = Math.max(was[i], lo + 1);
+                if (t != g.target[i]) { g.target[i] = t; moved = true; }
+            }
+            if (!moved) break;
+        }
+    }
+
     /** Smooth noise in -1..1, the same for the same seed and place. */
     public static double noise(long seed, int x, int z) {
         double fx = x / SWELL, fz = z / SWELL;
@@ -330,8 +411,13 @@ public final class FoundingPlan {
         /** [city26] Whether this ground is terraced, decided once from the land as read (Terraces.wanted). */
         public Boolean hill;
 
+        /** [ground3] One level plain, its edge graded gently back into the land (never terraced, never walled): every
+         *  founding's ground now, worked by hand (TownPlain). */
+        public boolean plain;
+
         /** [city26] Is this ground terraced under a levelled square this wide (decided the first time it is asked)? */
         public boolean hill(int radius) {
+            if (plain) return false;                                          // [ground3] a plain is never terraced
             if (hill == null) hill = Terraces.wanted(this, radius);
             return hill;
         }
@@ -563,7 +649,8 @@ public final class FoundingPlan {
             double was = k == FILL || let[i] ? g.fluid[i] : g.ground[i];      // [terra10] water let out: as land at its top
             double u = r - radius + WOBBLE * noise(seed, dx, dz);
             boolean square = u <= 0;
-            double want = target(was, level, u, steepAt(steep, dx, dz));      // [terra10] as steep as that way wants
+            double want = g.plain ? gentle(was, level, u)                     // [ground3] a gentle grade, a block in RUN
+                : target(was, level, u, steepAt(steep, dx, dz));              // [terra10] as steep as that way wants
             if (g.terrace != null) {                                          // [city26] the terrace's height; the edge met from it
                 if (square && g.terrace[i] != Terraces.NONE) want = g.terrace[i];
                 else if (square && g.trimmed != null && g.trimmed[i]) want = target(was, base[i], 0.5, steepAt(steep, dx, dz));
@@ -587,6 +674,7 @@ public final class FoundingPlan {
                 if (g.heldFirst.isEmpty()) g.heldFirst = why + " at " + dx + "," + dz + " (y=" + (int) Math.round(was) + " kept at " + g.target[i] + ")";
             }
         }
+        if (g.plain) mergeEdge(g, radius, seed, let);                    // [ground3] no face on the edge, met with the land
         // [econ32d] ---- no terrace column left a pillar: one standing two or more over three or four of the columns beside it
         // (the next terraces, or the edge where it meets the land) comes down to the highest of them. A lot's corner or a
         // street's end at the square's edge with lower ground on three sides was left a stub a block across and three to ten

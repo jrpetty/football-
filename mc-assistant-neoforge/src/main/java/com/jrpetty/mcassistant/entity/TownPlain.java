@@ -1,0 +1,823 @@
+package com.jrpetty.mcassistant.entity;
+
+import com.jrpetty.mcassistant.McAssistantMod;
+import com.jrpetty.mcassistant.VillageSpawner;
+import com.jrpetty.mcassistant.village.FoundingPlan;
+import com.mojang.logging.LogUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.slf4j.Logger;
+
+import javax.annotation.Nullable;
+import java.util.ArrayDeque;
+import java.util.BitSet;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * [ground3] The town's plain: its ground brought to one level by its own folk, a block at a time, as a party of settlers
+ * on a fresh world would do it.
+ *
+ * <p>A founding used to shape its whole ground in the first minute, four thousand blocks a tick, nobody's hand on any of
+ * it: a hillside came out as stepped terraces behind stone retaining walls, the square on a pad with bare cliffs of earth
+ * round it, and wherever the fill ran short a grid of borrow pits stamped into the plain round the town. Now the founding
+ * only walks the ground and plans it (FoundingPlan, as one plain: no terraces, its edge graded back into the land a block
+ * in two and a half, never a wall or a cliff), and the founders come and do the work:
+ * <ul>
+ * <li><b>Heart first.</b> The columns are worked from the heart outward. The camp's ground first: the founders' bedding,
+ *     their stores and their board are set down on it once it is level (not on the raw hillside, to stand on pillars of
+ *     earth or in pits once the rest is cut round them).</li>
+ * <li><b>By hand.</b> Hands the town can spare (TownJobs, "plain/0".."plain/11", up to a third of the grown folk while it is
+ *     young) walk to a column and cut or lay one block a swing. A tree on the plain is felled whole (GroundCrew.fell: its
+ *     logs into the stores, a sapling of it set again). Nothing is done where nobody stands, nor at night.</li>
+ * <li><b>Nothing out of nothing.</b> The turf is lifted off each column first and laid back on its new top, so the plain
+ *     and its graded edge come out green, never bare earth. Stone cut out goes into the stores as cobble; earth cut out
+ *     into the stores as dirt (once they stand; the spoil heap beside the work meanwhile). Every block of fill is a block
+ *     of that heap or of the stores' earth; with neither, the hand goes and cuts high ground elsewhere on the plain first,
+ *     and only when none is left digs one borrow pit outside the town (a shallow scrape stepped in a block a layer, its
+ *     ground claimed: SiteClaims).</li>
+ * <li><b>Building waits.</b> A lot on the plain waits for its patch to be level, and asks for it next; a lot on the graded
+ *     edge is never taken (Villages, GroundCrew.lotReady).</li>
+ * </ul>
+ * Kept with the world (the plan as each column's height, the columns done, the heap and the pit), so the work carries on
+ * after a restart from where it was.
+ */
+@EventBusSubscriber(modid = McAssistantMod.MODID)
+public final class TownPlain extends SavedData {
+
+    private static final Logger LOG = LogUtils.getLogger();
+    private static final String ID = "mc_assistant_town_plains";
+
+    /** The town's works names (TownJobs): one crew of one each, "plain/0" up. */
+    public static final String WORKS = "plain";
+    /** A block a swing, this many ticks apart. */
+    static final int SWING = 8;
+    /** The most hands at the plain at once. */
+    public static final int MOST_HANDS = 12;
+    /** A column not worked (outside, kept water, somebody's). */
+    static final byte NONE = Byte.MIN_VALUE;
+    /** How far round the heart the camp's ground reaches (its beds, its stores, its board on the square's edge). */
+    public static final int CAMP = VillageSpawner.CAMP_REACH + 2;
+    /** The earth kept on the spoil heap for fill before the rest goes into the stores. */
+    static final int KEEP_SPOIL = 256;
+    /** The borrow pit: how deep (a block in each layer), the widest it is let out (half), and how many are opened. */
+    static final int PIT_DEEP = 3, PIT_MOST = 10, MOST_PITS = 3;
+    /** Blocks worked a tick with the works done at once (TownJobs.instantForTests): the tests. */
+    static final int AT_ONCE = 4096;
+
+    /** Blocks worked since the start (the tests and the log): by a hand, and at once with the works instant (tests). */
+    public static volatile long byHand, atOnce;
+
+    // ------------------------------------------------------------------ one town's plain
+
+    public static final class Plan {
+        UUID village;
+        ResourceKey<Level> dim;
+        int hx, hz, outer, radius, level;
+        Block surface = Blocks.GRASS_BLOCK;
+        /** Each column's height to be, as an offset from the level ({@link #NONE}: not worked). */
+        byte[] want;
+        /** The columns met (or left for somebody's building); the columns of the graded edge the plan changes. */
+        BitSet done = new BitSet(), slope = new BitSet();
+        int camp;
+        boolean board, finished;
+        long spoil;
+        int turf;
+        int pitX, pitZ, pitY = Integer.MIN_VALUE, pitHalf = 2, pits;
+        long cut, laid, borrowed, held, felled;
+        long started;
+        // Not kept: the order, how far along it, the hands' columns, what lots asked for.
+        int[] order;
+        int cursor, workable, doneCount, campLeft;
+        final int[] at = filled(), cutFor = filled();
+        final ArrayDeque<Integer> wanted = new ArrayDeque<>();
+        final BitSet asked = new BitSet();
+        long noCutUntil = -1;
+
+        private static int[] filled() {
+            int[] a = new int[MOST_HANDS];
+            java.util.Arrays.fill(a, -1);
+            return a;
+        }
+
+        int side() { return 2 * outer + 1; }
+        int dx(int i) { return i % side() - outer; }
+        int dz(int i) { return i / side() - outer; }
+        int x(int i) { return hx + dx(i); }
+        int z(int i) { return hz + dz(i); }
+        int target(int i) { return level + want[i]; }
+        int index(int x, int z) {
+            int dx = x - hx, dz = z - hz;
+            if (Math.abs(dx) > outer || Math.abs(dz) > outer) return -1;
+            return (dz + outer) * side() + dx + outer;
+        }
+        /** Well inside the plain (a lot may stand here once it is level). */
+        boolean core(int i) { return FoundingPlan.reach(dx(i), dz(i)) <= radius - 2; }
+
+        /** The order (heart first), the counts: worked out from the plan as kept. */
+        void index() {
+            int n = want.length;
+            long[] keys = new long[n];
+            int m = 0;
+            workable = 0;
+            doneCount = 0;
+            campLeft = 0;
+            for (int i = 0; i < n; i++) {
+                if (want[i] == NONE) continue;
+                workable++;
+                double r = FoundingPlan.reach(dx(i), dz(i));
+                if (done.get(i)) doneCount++;
+                else if (r <= CAMP) campLeft++;
+                keys[m++] = ((long) (r * 1024.0) << 24) | i;
+            }
+            keys = java.util.Arrays.copyOf(keys, m);
+            java.util.Arrays.sort(keys);
+            order = new int[m];
+            for (int j = 0; j < m; j++) order[j] = (int) (keys[j] & 0xFFFFFF);
+            cursor = 0;
+        }
+
+        CompoundTag save() {
+            CompoundTag t = new CompoundTag();
+            t.putUUID("Village", village);
+            t.putString("Dim", dim.location().toString());
+            t.putInt("Hx", hx); t.putInt("Hz", hz); t.putInt("Outer", outer); t.putInt("Radius", radius); t.putInt("Level", level);
+            t.putString("Surface", Terraform.name(surface));
+            t.putByteArray("Want", want);
+            t.putLongArray("Done", done.toLongArray());
+            t.putLongArray("Slope", slope.toLongArray());
+            t.putInt("Camp", camp);
+            t.putBoolean("Board", board);
+            t.putBoolean("Finished", finished);
+            t.putLong("Spoil", spoil);
+            t.putInt("Turf", turf);
+            t.putInt("PitX", pitX); t.putInt("PitZ", pitZ); t.putInt("PitY", pitY); t.putInt("PitHalf", pitHalf); t.putInt("Pits", pits);
+            t.putLong("Cut", cut); t.putLong("Laid", laid); t.putLong("Borrowed", borrowed); t.putLong("Held", held); t.putLong("Felled", felled);
+            t.putLong("Started", started);
+            return t;
+        }
+
+        static Plan load(CompoundTag t) {
+            Plan p = new Plan();
+            p.village = t.getUUID("Village");
+            p.dim = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(t.getString("Dim")));
+            p.hx = t.getInt("Hx"); p.hz = t.getInt("Hz"); p.outer = t.getInt("Outer"); p.radius = t.getInt("Radius"); p.level = t.getInt("Level");
+            p.surface = Terraform.byName(t.getString("Surface"), Blocks.GRASS_BLOCK);
+            p.want = t.getByteArray("Want");
+            p.done = BitSet.valueOf(t.getLongArray("Done"));
+            p.slope = BitSet.valueOf(t.getLongArray("Slope"));
+            p.camp = t.getInt("Camp");
+            p.board = t.getBoolean("Board");
+            p.finished = t.getBoolean("Finished");
+            p.spoil = t.getLong("Spoil");
+            p.turf = t.getInt("Turf");
+            p.pitX = t.getInt("PitX"); p.pitZ = t.getInt("PitZ"); p.pitY = t.getInt("PitY"); p.pitHalf = t.getInt("PitHalf"); p.pits = t.getInt("Pits");
+            p.cut = t.getLong("Cut"); p.laid = t.getLong("Laid"); p.borrowed = t.getLong("Borrowed"); p.held = t.getLong("Held"); p.felled = t.getLong("Felled");
+            p.started = t.getLong("Started");
+            if (p.want.length != p.side() * p.side()) p.want = new byte[0];
+            p.index();
+            return p;
+        }
+    }
+
+    // ------------------------------------------------------------------ kept with the world
+
+    final Map<UUID, Plan> plans = new ConcurrentHashMap<>();
+    @Nullable private static volatile TownPlain current;
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        ListTag list = new ListTag();
+        for (Plan p : plans.values()) list.add(p.save());
+        tag.put("Plains", list);
+        return tag;
+    }
+
+    private static TownPlain load(CompoundTag tag, HolderLookup.Provider registries) {
+        TownPlain f = new TownPlain();
+        ListTag list = tag.getList("Plains", Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) {
+            try {
+                Plan p = Plan.load(list.getCompound(i));
+                if (p.want.length > 0) f.plans.put(p.village, p);
+            } catch (RuntimeException e) {
+                LOG.warn("[MCA-PLAIN] a plain could not be read back: {}", e.toString());
+            }
+        }
+        return f;
+    }
+
+    @Nullable
+    private static TownPlain of(@Nullable MinecraftServer server) {
+        if (server == null) return current;
+        TownPlain t = server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(TownPlain::new, TownPlain::load, null), ID);
+        current = t;
+        return t;
+    }
+
+    @Nullable
+    static Plan plan(@Nullable UUID village) {
+        TownPlain t = current;
+        return t == null || village == null ? null : t.plans.get(village);
+    }
+
+    /** Forget every plain (the tests, each on ground of its own). */
+    public static void resetForTests(MinecraftServer server) {
+        TownPlain t = of(server);
+        if (t != null) { t.plans.clear(); t.setDirty(); }
+        HOLD_BOARD = false;
+        byHand = 0;
+        atOnce = 0;
+    }
+
+    // ------------------------------------------------------------------ the founding's part
+
+    /** [ground3] While the founding stands its first folk up: the board waits for its ground (VillageBoards.raiseAtFounding). */
+    static volatile boolean HOLD_BOARD;
+
+    public static boolean holdingBoard() {
+        return HOLD_BOARD;
+    }
+
+    /**
+     * The plan of a founding's ground, made the town's plain to be worked by its folk: {@code g} as FoundingPlan made it
+     * (one level, its edge graded), the plain {@code radius} round the heart at {@code level}. {@code campFolk} founders
+     * whose camp and stores are set down once the camp's ground is level (none: a town already standing); {@code board}
+     * whether the town's board waits for it too.
+     */
+    public static Plan bind(ServerLevel level, UUID village, BlockPos heart, FoundingPlan.Ground g, int radius, int lv, Block surface,
+                            int campFolk, boolean board) {
+        Plan p = new Plan();
+        p.village = village;
+        p.dim = level.dimension();
+        p.hx = heart.getX();
+        p.hz = heart.getZ();
+        p.outer = g.outer;
+        p.radius = radius;
+        p.level = lv;
+        p.surface = surface;
+        p.want = new byte[g.side * g.side];
+        p.camp = campFolk;
+        p.board = board;
+        p.started = level.getGameTime();
+        for (int i = 0; i < p.want.length; i++) {
+            byte k = g.kind[i];
+            p.want[i] = NONE;
+            if (k != FoundingPlan.LAND && k != FoundingPlan.FILL && k != FoundingPlan.BOARD) continue;
+            double r = FoundingPlan.reach(g.dx(i), g.dz(i));
+            if (r > g.outer || g.target == null) continue;
+            int was = k == FoundingPlan.FILL ? g.fluid[i] : g.ground[i];
+            boolean square = r <= radius + 2;
+            if (!square && g.target[i] == was) continue;                       // the land as it is, past the edge's grade
+            p.want[i] = (byte) Math.max(-127, Math.min(127, g.target[i] - lv));
+            if (r > radius - 2 && g.target[i] != was) p.slope.set(i);
+        }
+        p.index();
+        TownPlain t = of(level.getServer());
+        if (t != null) {
+            t.plans.put(village, p);
+            t.setDirty();
+        }
+        LOG.info("[MCA-PLAIN] {}: the plain planned at y={}, {} across ({} worked out to {}), {} columns to work, {} of them the camp's",
+            Villages.name(village), lv, 2 * radius + 1, p.workable, p.outer, p.workable, p.campLeft);
+        if (p.campLeft == 0) pitchCamp(level, p);
+        return p;
+    }
+
+    // ------------------------------------------------------------------ what the town asks
+
+    /** Has this town a plain (being levelled or done)? */
+    public static boolean has(@Nullable UUID village) {
+        return plan(village) != null;
+    }
+
+    /** Is this town's plain done (or has it none)? */
+    public static boolean finished(@Nullable UUID village) {
+        Plan p = plan(village);
+        return p == null || p.finished;
+    }
+
+    /** How much of the plain is level, a percentage (100 with none). */
+    public static int percent(@Nullable UUID village) {
+        Plan p = plan(village);
+        if (p == null || p.finished || p.workable == 0) return 100;
+        return (int) Math.min(99, 100L * p.doneCount / p.workable);
+    }
+
+    /** The plain's level (its top block's y), or MIN_VALUE with none. */
+    public static int level(@Nullable UUID village) {
+        Plan p = plan(village);
+        return p == null ? Integer.MIN_VALUE : p.level;
+    }
+
+    /** How wide the plain is. */
+    public static int across(@Nullable UUID village) {
+        Plan p = plan(village);
+        return p == null ? 0 : 2 * p.radius + 1;
+    }
+
+    /** Is the founders' camp still waiting for its ground? */
+    public static boolean campWaits(@Nullable UUID village) {
+        Plan p = plan(village);
+        return p != null && p.camp > 0;
+    }
+
+    /** The plain as words: "on level ground 61 blocks across", or "levelling the ground by hand: 40%". */
+    public static String line(@Nullable UUID village) {
+        Plan p = plan(village);
+        if (p == null) return "";
+        return p.finished ? "on level ground " + (2 * p.radius + 1) + " blocks across" : "levelling the ground by hand: " + percent(village) + "%";
+    }
+
+    /** Does this box (inclusive) lie on the plain's graded edge (no building goes there)? */
+    public static boolean onEdge(@Nullable UUID village, int x0, int z0, int x1, int z1) {
+        Plan p = plan(village);
+        if (p == null) return false;
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+            int i = p.index(x, z);
+            if (i >= 0 && p.slope.get(i)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Must a building on this box (inclusive) wait for the plain: any column of it still to be levelled? Those columns are
+     * asked for next. False once they are level, or where the plain does not reach.
+     */
+    public static boolean waits(@Nullable UUID village, int x0, int z0, int x1, int z1) {
+        return waits(village, x0, z0, x1, z1, true);
+    }
+
+    /** The same, {@code ask} false only looking (a lot weighed, not chosen: the plain goes on from the heart out). */
+    public static boolean waits(@Nullable UUID village, int x0, int z0, int x1, int z1, boolean ask) {
+        Plan p = plan(village);
+        if (p == null || p.finished) return false;
+        boolean wait = false;
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+            int i = p.index(x, z);
+            if (i < 0 || p.want[i] == NONE || p.done.get(i)) continue;
+            wait = true;
+            if (!ask) return true;
+            if (!p.asked.get(i)) { p.asked.set(i); p.wanted.add(i); }
+        }
+        return wait;
+    }
+
+    /** For the log, the tests and the operators: how the plain stands. */
+    public static String status(@Nullable UUID village) {
+        Plan p = plan(village);
+        if (p == null) return "no plain";
+        return "plain y=" + p.level + " " + (2 * p.radius + 1) + " across: " + p.doneCount + "/" + p.workable + " columns ("
+            + percent(village) + "%)" + (p.finished ? " done" : "") + (p.camp > 0 ? ", the camp waiting (" + p.campLeft + " columns)" : "")
+            + "; cut " + p.cut + ", laid " + p.laid + ", " + p.borrowed + " from " + p.pits + " borrow pit(s), " + p.felled
+            + " trees felled, " + p.held + " columns left for somebody's; heap " + p.spoil + ", turf " + p.turf;
+    }
+
+    /** The plain's target height at a column, or MIN_VALUE where it does not work the ground (the tests). */
+    public static int targetAt(@Nullable UUID village, int x, int z) {
+        Plan p = plan(village);
+        if (p == null) return Integer.MIN_VALUE;
+        int i = p.index(x, z);
+        return i < 0 || p.want[i] == NONE ? Integer.MIN_VALUE : p.target(i);
+    }
+
+    /** Is this column one of the plain's graded edge, and well inside it (the tests)? */
+    public static boolean slopeAt(@Nullable UUID village, int x, int z) {
+        Plan p = plan(village);
+        int i = p == null ? -1 : p.index(x, z);
+        return i >= 0 && p.slope.get(i);
+    }
+
+    public static boolean coreAt(@Nullable UUID village, int x, int z) {
+        Plan p = plan(village);
+        int i = p == null ? -1 : p.index(x, z);
+        return i >= 0 && p.want[i] != NONE && p.core(i);
+    }
+
+    // ------------------------------------------------------------------ the work
+
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
+        TownPlain t = of(server);
+        if (t == null || t.plans.isEmpty()) return;
+        com.jrpetty.mcassistant.Guard.run("town plain", () -> {
+            boolean instant = TownJobs.instantNow();
+            if (!instant && server.getTickCount() % SWING != 0) return;
+            for (Plan p : t.plans.values()) {
+                if (p.finished || p.want.length == 0) continue;
+                ServerLevel level = server.getLevel(p.dim);
+                if (level == null || !level.isLoaded(new BlockPos(p.hx, p.level, p.hz))) continue;
+                Villages.Village v = Villages.get(p.village);
+                if (v == null) continue;                                        // not back on the map yet
+                if (instant) {
+                    for (int n = 0; n < AT_ONCE && !p.finished; n++) if (!step(level, v, p, 0, true)) break;
+                } else {
+                    int hands = hands(v);
+                    for (int k = 0; k < hands && !p.finished; k++) step(level, v, p, k, false);
+                }
+                t.setDirty();
+            }
+        });
+    }
+
+    /** Hands at the plain: a third of the grown folk, a dozen at most (the town's other works and trades keep the rest). */
+    static int hands(Villages.Village v) {
+        int adults = 0;
+        for (AssistantEntity a : Villages.folkOf(v.id())) if (!a.isBaby()) adults++;
+        return Math.max(1, Math.min(MOST_HANDS, adults / 3));
+    }
+
+    private record Op(char kind, BlockPos pos) {}
+
+    private static final Op DONE = new Op('.', BlockPos.ZERO), HELD = new Op('h', BlockPos.ZERO), WAIT = new Op('w', BlockPos.ZERO);
+
+    /** One swing of hand {@code k}: its column's next block, by its hand (the columns found met on the way counted, at no
+     *  swing). False if nothing was done or found. */
+    static boolean step(ServerLevel level, Villages.Village v, Plan p, int k, boolean instant) {
+        boolean any = false;
+        for (int checks = 0; checks < 64 && !p.finished; checks++) {
+            int i = p.cutFor[k] >= 0 ? p.cutFor[k] : p.at[k];
+            if (i >= 0 && p.done.get(i)) {
+                if (p.cutFor[k] == i) p.cutFor[k] = -1; else p.at[k] = -1;
+                continue;
+            }
+            if (i < 0) {
+                i = next(p, k);
+                if (i < 0) {
+                    boolean idle = true;
+                    for (int h = 0; h < MOST_HANDS; h++) if (p.at[h] >= 0 || p.cutFor[h] >= 0) idle = false;
+                    if (idle && p.doneCount >= p.workable) finish(level, v, p);
+                    return any;
+                }
+                p.at[k] = i;
+            }
+            Op op = opFor(level, p, i);
+            if (op == WAIT) return any;
+            if (op == DONE || op == HELD) {
+                if (op == HELD) p.held++;
+                met(level, v, p, i);
+                any = true;
+                continue;
+            }
+            if (op.kind() == 'P' && !(op.pos().getY() == p.target(i) && p.turf > 0) && !payable(level, v, p)) {
+                // No earth to lay: cut high ground elsewhere on the plain first, or dig the borrow pit.
+                if (p.cutFor[k] < 0) {
+                    int c = findCut(level, p, k);
+                    if (c >= 0) { p.cutFor[k] = c; continue; }
+                }
+                BlockPos pit = pitCell(level, v, p);
+                if (pit == null) return any;                                    // nowhere left to dig: the fill waits
+                op = new Op('B', pit);
+            }
+            if (!instant && !TownJobs.atWork(level, v, WORKS + "/" + k, op.pos(), "levelling the town's ground")) return any;
+            boolean did = apply(level, v, p, i, op, !instant);
+            if (did) { if (instant) atOnce++; else byHand++; }
+            if (!instant) {
+                VillageFolkEntity hand = TownJobs.handAt(level, v.id(), WORKS + "/" + k);
+                if (hand != null) hand.brain(op.kind() == 'B' ? "digging the borrow pit for the town's ground" : "levelling the town's ground");
+            }
+            return did || any;
+        }
+        return any;
+    }
+
+    /** The next column for hand {@code k}: one a lot is waiting on, else the nearest the heart not yet met. -1 for none. */
+    private static int next(Plan p, int k) {
+        while (!p.wanted.isEmpty()) {
+            int i = p.wanted.poll();
+            if (!p.done.get(i) && !claimed(p, i, k)) return i;
+        }
+        while (p.cursor < p.order.length && p.done.get(p.order[p.cursor])) p.cursor++;
+        for (int j = p.cursor, n = 0; j < p.order.length && n < 512; j++, n++) {
+            int i = p.order[j];
+            if (!p.done.get(i) && !claimed(p, i, k)) return i;
+        }
+        return -1;
+    }
+
+    private static boolean claimed(Plan p, int i, int k) {
+        for (int h = 0; h < MOST_HANDS; h++) if (h != k && (p.at[h] == i || p.cutFor[h] == i)) return true;
+        return false;
+    }
+
+    /** A column still standing over its height, for earth to fill with: -1 if none is left near enough the work. */
+    private static int findCut(ServerLevel level, Plan p, int k) {
+        long now = level.getGameTime();
+        if (now < p.noCutUntil) return -1;
+        for (int j = p.cursor, n = 0; j < p.order.length && n < 6000; j++, n++) {
+            int i = p.order[j];
+            if (p.done.get(i) || claimed(p, i, k)) continue;
+            int x = p.x(i), z = p.z(i);
+            if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) continue;
+            if (Terraform.groundY(level, x, z) > p.target(i)) return i;
+        }
+        p.noCutUntil = now + 600;
+        return -1;
+    }
+
+    /** The column is met (or left as somebody's): counted, and the camp pitched once its ground is all level. */
+    private static void met(ServerLevel level, Villages.Village v, Plan p, int i) {
+        if (p.done.get(i)) return;
+        p.done.set(i);
+        p.doneCount++;
+        for (int h = 0; h < MOST_HANDS; h++) {
+            if (p.at[h] == i) p.at[h] = -1;
+            if (p.cutFor[h] == i) p.cutFor[h] = -1;
+        }
+        if (FoundingPlan.reach(p.dx(i), p.dz(i)) <= CAMP && --p.campLeft <= 0 && p.camp > 0) pitchCamp(level, p);
+    }
+
+    /** Turf: the top a column is dressed in (the land's own), lifted and laid again. */
+    private static boolean turfy(Plan p, BlockState s) {
+        return s.is(p.surface) || s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.PODZOL) || s.is(Blocks.MYCELIUM);
+    }
+
+    /** A top that shows bare: earth or rock where the turf was taken off. */
+    private static boolean bare(BlockState s) {
+        return s.is(Blocks.DIRT) || s.is(Blocks.COARSE_DIRT) || s.is(Blocks.ROOTED_DIRT) || s.is(BlockTags.BASE_STONE_OVERWORLD)
+            || s.is(Blocks.GRAVEL);
+    }
+
+    /** What a column wants done next: a block to work, or DONE (met), HELD (somebody's, left), WAIT (not loaded). */
+    private static Op opFor(ServerLevel level, Plan p, int i) {
+        int x = p.x(i), z = p.z(i), t = p.target(i);
+        if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) return WAIT;
+        int g = Terraform.groundY(level, x, z);
+        if (g == Integer.MIN_VALUE || Math.abs(g - t) > 40) return HELD;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        BlockState at = level.getBlockState(m.set(x, g, z));
+        if (!at.getFluidState().isEmpty()) {
+            // A pond to fill: from its floor (deep water, or water standing over the level, is left).
+            int f = g;
+            while (f > g - 6 && !level.getBlockState(m.set(x, f, z)).getFluidState().isEmpty()) f--;
+            if (!level.getBlockState(m.set(x, f, z)).getFluidState().isEmpty() || g > t) return HELD;
+            g = f;
+            at = level.getBlockState(m.set(x, g, z));
+        }
+        for (int y = Math.min(g, t) - 1; y <= Math.max(g, t) + 4; y++) {
+            BlockState s = level.getBlockState(m.set(x, y, z));
+            if (s.isAir() || !s.getFluidState().isEmpty() && Terraform.wet(s)) continue;
+            if (y > g && GroundCrew.tree(level, m, s)) continue;
+            if (!Terraform.natural(s) || PlayerBlocks.placed(level, m)) return HELD;   // somebody's: left exactly as it is
+        }
+        if (p.core(i) || g != t) {                                            // a tree on it, felled whole
+            for (int y = g + 1; y <= g + 16; y++) {
+                BlockPos q = new BlockPos(x, y, z);
+                BlockState s = level.getBlockState(q);
+                if (s.is(BlockTags.LOGS) && GroundCrew.tree(level, q, s)) return new Op('F', GroundCrew.treeFoot(level, q));
+                if (!s.isAir() && !s.is(BlockTags.LEAVES) && !Terraform.growth(s)) break;
+            }
+        }
+        BlockPos top = new BlockPos(x, g, z), over = top.above();
+        BlockState on = level.getBlockState(over);
+        boolean plant = !on.isAir() && on.getFluidState().isEmpty() && Terraform.growth(on) && !on.is(BlockTags.LOGS) && !on.is(BlockTags.LEAVES);
+        if (g > t) {
+            if (plant) return new Op('C', over);
+            for (Direction d : Direction.Plane.HORIZONTAL) if (!level.getFluidState(top.relative(d)).isEmpty()) return HELD;   // never opened to water
+            return new Op(turfy(p, at) ? 'L' : 'D', top);
+        }
+        if (g < t) {
+            if (plant) return new Op('C', over);
+            if (turfy(p, at) && at.getFluidState().isEmpty()) return new Op('S', top);
+            return new Op('P', over);
+        }
+        // The turf laid back on a top left bare (earth anywhere; rock or gravel on the graded edge only, its own top not turf).
+        boolean bared = at.is(Blocks.DIRT) || at.is(Blocks.ROOTED_DIRT) || p.slope.get(i) && bare(at);
+        if (p.turf > 0 && bared && !plant) return new Op('R', top);
+        return DONE;
+    }
+
+    /** Is there a block of earth to lay: the heap, or the stores' earth? */
+    private static boolean payable(ServerLevel level, Villages.Village v, Plan p) {
+        return p.spoil > 0 || Market.stock(level, v.id(), EARTH) > 0;
+    }
+
+    private static final java.util.function.Predicate<ItemStack> EARTH = s -> s.isComponentsPatchEmpty()
+        && (s.is(Items.DIRT) || s.is(Items.COARSE_DIRT));
+
+    /** One block of the work. True if anything changed. */
+    private static boolean apply(ServerLevel level, Villages.Village v, Plan p, int i, Op op, boolean seen) {
+        BlockPos pos = op.pos();
+        BlockState was = level.getBlockState(pos);
+        int all = Block.UPDATE_ALL;
+        switch (op.kind()) {
+            case 'F' -> {
+                if (!GroundCrew.fell(level, v, pos, seen)) return false;
+                p.felled++;
+            }
+            case 'C' -> {
+                if (was.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
+                    BlockPos o = was.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER ? pos.above() : pos.below();
+                    if (level.getBlockState(o).is(was.getBlock())) level.setBlock(o, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), all);
+                if (seen) level.levelEvent(2001, pos, Block.getId(was));
+            }
+            case 'L' -> {                                                     // the turf lifted, to be laid again
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), all);
+                p.turf++;
+                p.cut++;
+                if (seen) level.levelEvent(2001, pos, Block.getId(was));
+            }
+            case 'S' -> {                                                     // the turf lifted off ground to be built up
+                level.setBlock(pos, Blocks.DIRT.defaultBlockState(), all);
+                p.turf++;
+                if (seen) level.levelEvent(2001, pos, Block.getId(was));
+            }
+            case 'D', 'B' -> {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), all);
+                if (seen) level.levelEvent(2001, pos, Block.getId(was));
+                if (op.kind() == 'B') { p.borrowed++; p.spoil++; }            // the pit's earth is the fill's
+                else { p.cut++; spoil(level, v, p, was); }
+            }
+            case 'P' -> {
+                BlockState put;
+                if (pos.getY() == p.target(i) && p.turf > 0) {
+                    p.turf--;
+                    put = p.surface.defaultBlockState();
+                } else {
+                    if (p.spoil > 0) p.spoil--;
+                    else if (!TownWork.take(level, v, EARTH, 1)) return false;
+                    put = Blocks.DIRT.defaultBlockState();
+                }
+                Mint.placed("TownPlain fill", true);                          // paid: the heap, the stores, or the turf lifted
+                level.setBlock(pos, put, all);
+                p.laid++;
+                if (seen) level.playSound(null, pos, put.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8F, 0.9F);
+            }
+            case 'R' -> {                                                     // the turf laid back on the bare top
+                p.turf--;
+                level.setBlock(pos, p.surface.defaultBlockState(), all);
+                spoil(level, v, p, was);
+                if (seen) level.playSound(null, pos, p.surface.defaultBlockState().getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.6F, 1.0F);
+            }
+            default -> { return false; }
+        }
+        return true;
+    }
+
+    /** What a block cut gives: stone into the stores as cobble (the heap if they are full); earth onto the heap, past a few
+     *  stacks into the stores as dirt. */
+    private static void spoil(ServerLevel level, Villages.Village v, Plan p, BlockState was) {
+        Item it = dug(was);
+        if (it == Items.AIR) return;
+        boolean earth = it == Items.DIRT || it == Items.SAND || it == Items.RED_SAND || it == Items.GRAVEL || it == Items.CLAY_BALL;
+        if (earth && p.spoil < KEEP_SPOIL) { p.spoil++; return; }
+        if (TownLod.away(v.id()) || p.camp > 0) { p.spoil++; return; }        // no stores set down yet: on the heap
+        ItemStack left = Market.intoStores(level, v.id(), Mint.make(Mint.Reason.HARVEST, new ItemStack(it)));
+        if (!left.isEmpty()) p.spoil++;
+    }
+
+    private static Item dug(BlockState was) {
+        if (was.is(Blocks.STONE)) return Items.COBBLESTONE;
+        if (was.is(Blocks.DEEPSLATE)) return Items.COBBLED_DEEPSLATE;
+        if (was.is(Blocks.GRASS_BLOCK) || was.is(Blocks.MYCELIUM) || was.is(Blocks.PODZOL) || was.is(Blocks.ROOTED_DIRT)
+            || was.is(Blocks.COARSE_DIRT) || was.is(Blocks.FARMLAND) || was.is(Blocks.DIRT_PATH)) return Items.DIRT;
+        if (was.is(Blocks.CLAY)) return Items.CLAY_BALL;
+        return was.getBlock().asItem();
+    }
+
+    // ------------------------------------------------------------------ the borrow pit
+
+    /** The next block of the borrow pit to dig (a pit opened outside the town if there is none): null if nowhere. */
+    @Nullable
+    private static BlockPos pitCell(ServerLevel level, Villages.Village v, Plan p) {
+        for (int tries = 0; tries < PIT_MOST + 2; tries++) {
+            if (p.pitY == Integer.MIN_VALUE && !openPit(level, v, p)) return null;
+            for (int d = 1; d <= PIT_DEEP; d++) {
+                int h = p.pitHalf - (d - 1), y = p.pitY - d + 1;
+                for (int dx = -h; dx <= h; dx++) for (int dz = -h; dz <= h; dz++) {
+                    BlockPos q = new BlockPos(p.pitX + dx, y, p.pitZ + dz);
+                    if (!level.isLoaded(q)) return null;
+                    if (pitDiggable(level, q)) return q;
+                }
+            }
+            if (p.pitHalf < PIT_MOST) { p.pitHalf++; continue; }
+            p.pitY = Integer.MIN_VALUE;                                       // spent: another, if the town may have one
+            if (p.pits >= MOST_PITS) return null;
+        }
+        return null;
+    }
+
+    private static boolean pitDiggable(ServerLevel level, BlockPos q) {
+        BlockState s = level.getBlockState(q);
+        if (!Terraform.earth(s) || !Terraform.natural(s) || s.is(Blocks.BEDROCK) || PlayerBlocks.placed(level, q)) return false;
+        BlockState up = level.getBlockState(q.above());
+        if (!up.isAir() && !(Terraform.growth(up) && !up.is(BlockTags.LOGS) && !up.is(BlockTags.LEAVES))) return false;
+        for (Direction d : Direction.values()) if (!level.getFluidState(q.relative(d)).isEmpty()) return false;
+        return true;
+    }
+
+    /** A borrow pit opened on high, dry, open ground just outside the town's worked ground, its ground claimed. */
+    private static boolean openPit(ServerLevel level, Villages.Village v, Plan p) {
+        int dist = p.outer + PIT_MOST + 6;
+        BlockPos best = null;
+        int bestY = Integer.MIN_VALUE;
+        for (int ring = dist; ring <= dist + 24 && best == null; ring += 8) {
+            for (int b = 0; b < 24; b++) {
+                double a = b * Math.PI / 12.0 + p.pits;
+                int x = p.hx + (int) Math.round(Math.cos(a) * ring), z = p.hz + (int) Math.round(Math.sin(a) * ring);
+                if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) continue;
+                if (SiteClaims.meets(null, x - PIT_MOST, z - PIT_MOST, x + PIT_MOST, z + PIT_MOST, 3) != null) continue;
+                if (VanillaVillages.within(level, x, z, VanillaVillages.MARGIN + PIT_MOST)) continue;
+                int g = Terraform.groundY(level, x, z);
+                if (g == Integer.MIN_VALUE) continue;
+                BlockState top = level.getBlockState(new BlockPos(x, g, z));
+                if (!Terraform.earth(top) || !top.getFluidState().isEmpty()) continue;
+                boolean wet = false;
+                for (int[] c : new int[][]{ {-PIT_MOST, -PIT_MOST}, {PIT_MOST, -PIT_MOST}, {-PIT_MOST, PIT_MOST}, {PIT_MOST, PIT_MOST}, {0, 0} }) {
+                    int gy = Terraform.groundY(level, x + c[0], z + c[1]);
+                    if (gy == Integer.MIN_VALUE || !level.getFluidState(new BlockPos(x + c[0], gy, z + c[1])).isEmpty() || Math.abs(gy - g) > 4) wet = true;
+                }
+                if (wet) continue;
+                if (g > bestY) { bestY = g; best = new BlockPos(x, g, z); }
+            }
+        }
+        if (best == null) return false;
+        p.pitX = best.getX();
+        p.pitZ = best.getZ();
+        p.pitY = best.getY();
+        p.pitHalf = 2;
+        p.pits++;
+        SiteClaims.claim(v.id(), "borrow pit", p.pitX - PIT_MOST, p.pitZ - PIT_MOST, p.pitX + PIT_MOST, p.pitZ + PIT_MOST);
+        Terraform.PITS.add(best);
+        Villages.tell(v.id(), level.getDayTime() / 24000L, "a borrow pit was opened outside the town for earth to make up its ground");
+        LOG.info("[MCA-PLAIN] {}: a borrow pit opened at {} (the plain's cut all used)", Villages.name(v.id()), best.toShortString());
+        return true;
+    }
+
+    // ------------------------------------------------------------------ the camp, and the end
+
+    /** The camp's ground is level: the founders lay out their bedding, set their stores down and put their board up on it. */
+    private static void pitchCamp(ServerLevel level, Plan p) {
+        int folk = p.camp;
+        p.camp = 0;
+        Villages.Village v = Villages.get(p.village);
+        if (v == null || folk <= 0) return;
+        BlockPos centre = new BlockPos(p.hx, p.level + 1, p.hz);
+        VillageSpawner.supplyChest(level, centre);
+        int camped = VillageSpawner.pitchCamp(level, centre, folk + VillageSpawner.spareBedding(folk));
+        VillageSpawner.foundingStores(level, centre, folk, camped);
+        Mint.founders(level, p.village, VillageSpawner.brought());           // [organic] once, in the books
+        if (p.board) {
+            p.board = false;
+            VillageBoards.raiseAtFounding(level, v);
+        }
+        // What lay on the heap waiting for the stores goes into them.
+        Villages.tell(p.village, level.getDayTime() / 24000L, "the camp's ground was levelled by hand, and the founders' bedding and stores were set down on it");
+        LOG.info("[MCA-PLAIN] {}: the camp's ground is level; {} beds laid and the stores set down at {}", Villages.name(p.village), camped, centre.toShortString());
+    }
+
+    /** All of it met: the heap into the stores, the town told. */
+    private static void finish(ServerLevel level, Villages.Village v, Plan p) {
+        if (p.finished) return;
+        p.finished = true;
+        if (p.camp > 0) pitchCamp(level, p);
+        long left = p.spoil, stored = 0;
+        while (p.spoil > 0) {
+            ItemStack s = new ItemStack(Items.DIRT, (int) Math.min(64, p.spoil));
+            ItemStack back = Market.intoStores(level, v.id(), Mint.make(Mint.Reason.HARVEST, s));
+            int in = s.getCount() - back.getCount();
+            stored += in;
+            p.spoil -= in;
+            if (in == 0) break;
+        }
+        p.spoil = 0;                                                          // past the stores' room: spread over the land
+        long day = level.getDayTime() / 24000L;
+        Villages.tell(v.id(), day, "the ground of " + Villages.name(v.id()) + " was levelled by hand, " + (2 * p.radius + 1)
+            + " blocks across: " + p.cut + " blocks cut and " + p.laid + " laid" + (p.borrowed > 0 ? ", " + p.borrowed + " dug from a borrow pit" : ""));
+        LOG.info("[MCA-PLAIN] {}: the plain is level after {} ticks; {}; {} of the heap into the stores (of {})", Villages.name(v.id()),
+            level.getGameTime() - p.started, status(v.id()), stored, left);
+        for (net.minecraft.server.level.ServerPlayer pl : level.players()) {
+            if (pl.blockPosition().distSqr(new BlockPos(p.hx, pl.getBlockY(), p.hz)) <= 160.0 * 160.0) {
+                pl.displayClientMessage(net.minecraft.network.chat.Component.literal(Villages.name(v.id()) + " stands on level ground now, "
+                    + (2 * p.radius + 1) + " blocks across, levelled by its own folk."), true);
+            }
+        }
+    }
+}

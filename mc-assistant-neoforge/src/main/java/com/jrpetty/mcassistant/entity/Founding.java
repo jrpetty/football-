@@ -44,10 +44,11 @@ import java.util.UUID;
  * <p>A Village Folk Spawner set down where there is no village puts the village board up on
  * the spot and waits: nobody comes until somebody goes to the board, says how many are to
  * start the village (two to five hundred, client/FoundingScreen) and presses Confirm and
- * spawn. Then the ground is made ready for them — walked, planned (village/FoundingPlan) and
- * cut, filled and cleared a few thousand blocks a tick (Terraform), the heart first and then
- * outwards — and the moment the camp ground is level the first of them founds the village
- * there and the rest come after, a few a tick, while the outer ground is still being shaped.
+ * spawn. Then the ground is walked and planned (village/FoundingPlan: one level plain, its edge
+ * graded gently back into the land) and the folk come at once, a few a tick, onto the ground as it
+ * is. [ground3] Nothing is shaped here: the plan is the town's plain, and its own folk level it by
+ * hand, a block a swing, the camp's ground first (TownPlain); their bedding, stores and board are
+ * set down on it once it is level.
  *
  * <p>All of it is kept with the world: this is the saved data the foundings live in. It goes
  * on with nobody there, holding loaded the ground it is working for as long as it works it,
@@ -211,6 +212,8 @@ public final class Founding extends SavedData {
     /** Forget every founding (the tests, each on ground of its own). */
     public static void resetForTests(MinecraftServer server) {
         SETTLING.clear();                                                  // [city26]
+        TownPlain.resetForTests(server);                                   // [ground3] the plains, and the sites' claims read afresh
+        SiteClaims.forgetCache();
         Founding f = of(server);
         if (f == null) return;
         for (Site s : new ArrayList<>(f.sites)) {
@@ -417,7 +420,7 @@ public final class Founding extends SavedData {
         LOG.info("[MCA-FOUND] founding at {}: {} folk (asked {}), the ground levelled {} round, worked to {}",
             s.heart.toShortString(), folk, count, s.radius, s.outer);
         String said = (folk < count ? "This server lets a village be founded with " + folk + " at most, so " + folk + " are coming. " : "")
-            + "The ground is being made ready for " + folk + " folk. They will come as soon as the heart of it is level.";
+            + "The ground is being walked for " + folk + " folk. They come as soon as it is planned, and level it themselves, by hand.";
         return new Outcome(true, said, board);
     }
 
@@ -471,14 +474,13 @@ public final class Founding extends SavedData {
         int theirs = VanillaVillages.roomFrom(level, s.heart);       // [emerald] never into a village of villagers' ground
         if (theirs < s.outer) s.outer = Math.max(FoundingPlan.BARE + 8, theirs);
         if (s.outer < s.radius + 8) s.radius = Math.max(FoundingPlan.BARE, s.outer - 8);
-        // [life28] Its own camp is no building of anybody's: taken up before its ground is read, pitched again on the level.
-        s.camp = FoundingCamp.strike(level, v, s.heart, s.outer);
+        // [ground3] Its camp stays where it stands: the plain is levelled round it by the town's own hands (TownPlain).
         f.sites.add(s);
         f.setDirty();
         LOG.info("[MCA-FOUND] the ground of {} at {} to be levelled {} round, worked to {}", Villages.name(v.id()),
             s.heart.toShortString(), s.radius, s.outer);
-        return new Outcome(true, "The ground of " + Villages.name(v.id()) + " is being levelled, about "
-            + (2 * s.radius + 1) + " blocks across. Its folk carry on meanwhile.", null);
+        return new Outcome(true, "The ground of " + Villages.name(v.id()) + " is being walked and planned, to be levelled by"
+            + " its own folk, by hand. They carry on meanwhile.", null);
     }
 
     /** [found23] The name and look chosen on the founding screen, for the founding at this board (given when it is founded). */
@@ -570,12 +572,13 @@ public final class Founding extends SavedData {
                 + FoundingPlan.MIN_FOLK + " to " + most() + ".");
             out.add("LH|What happens");
             out.add("LN|You choose how many folk come to found the village, and press Confirm and spawn.");
-            out.add("LN|The ground round about is made level for them first: hills cut down, hollows filled, trees"
-                + " cleared, with the edges sloped into the land round it.");
-            out.add("LN|They come as soon as the heart of it is level, and run the village themselves from then on.");
+            out.add("LN|The ground round about is walked and planned as one level plain, its edges graded gently into"
+                + " the land round it.");
+            out.add("LN|They come as soon as it is planned, level it themselves by hand (the camp's ground first), and run"
+                + " the village from then on.");
             out.add("RH|Before you choose");
-            out.add("RN|A few folk level a little ground; five hundred level the whole of a town's plan, nearly two hundred"
-                + " blocks across.");
+            out.add("RN|A few folk level a little ground; five hundred plan the whole of a town's plan, nearly two hundred"
+                + " blocks across, and take days to level it.");
             out.add("RW|Hundreds of folk are heavy for a server: every one of them is a ticking creature.");
             out.add("RM|Nothing anybody built is touched.");
             out.add("FH|To call it off");
@@ -589,19 +592,18 @@ public final class Founding extends SavedData {
             case LOAD -> "LN|Waiting for the ground round about to load.";
             case SURVEY -> "LN|Walking the ground: " + (s.ground == null ? 0
                 : (int) (100L * s.surveyed / Math.max(1, s.ground.side * s.ground.side))) + "%.";
-            default -> "LG|Levelling: " + percent(s) + "% done, " + (2 * s.radius + 1) + " blocks across.";
+            default -> "LG|Planned: " + (2 * s.radius + 1) + " blocks across, to be levelled by hand.";
         });
         if (s.level != UNSET) out.add("LN|Level with y=" + s.level + ", the middle height of the land here.");
         out.add("RH|The folk");
-        out.add("RN|They come as soon as the heart of it is level.");
+        out.add("RN|They come as soon as it is planned, and level it by hand.");
         out.add("FH|Nothing anybody built is touched.");
         return out;
     }
 
-    /** How far along the ground is, as a percentage. */
+    /** How far along the ground is, as a percentage: [ground3] the plain's, levelled by hand (nought till it is planned). */
     private static int percent(Site s) {
-        if (s.phase != SHAPE || s.ground == null || s.ground.order == null) return 0;
-        return (int) (100L * s.cursor / Math.max(1, s.ground.order.length));
+        return s.village != null && TownPlain.has(s.village) ? TownPlain.percent(s.village) : 0;
     }
 
     /** A line for a founded village's board while its founding is still going on, or null. */
@@ -611,7 +613,7 @@ public final class Founding extends SavedData {
         if (f == null) return null;
         for (Site s : f.sites) {
             if (village.equals(s.village)) {
-                return "Founding: " + s.spawned + " of " + s.count + " folk have come; the ground is " + percent(s) + "% level.";
+                return "Founding: " + s.spawned + " of " + s.count + " folk have come; " + TownPlain.line(village) + ".";
             }
         }
         return null;
@@ -760,7 +762,10 @@ public final class Founding extends SavedData {
             done++;
         }
         if (s.surveyed < n) return;
+        g.plain = true;                                                    // [ground3] one plain, never terraced
         if (s.level == UNSET) {
+            // [ground3] As wide as its gentle edge meets the land within the ground walked; at its own middle height.
+            s.radius = FoundingPlan.plainRadius(g, s.radius, Math.max(TownPlain.CAMP + 4, FoundingPlan.BARE), SiteFinder.seaLevel(level));
             s.level = FoundingPlan.level(g, s.radius, SiteFinder.seaLevel(level));   // [city26] the world's own sea level
             s.soil = Terraform.name(Terraform.dominant(level, g, s.tops, s.radius));
             LOG.info("[MCA-FOUND] the ground at {} is levelled to y={} in {}", s.heart.toShortString(), s.level, s.soil);
@@ -822,155 +827,27 @@ public final class Founding extends SavedData {
         return out;
     }
 
-    /** Shape the ground, the heart first; found the village when the camp is level; bring the folk. [organic] Every block
-     *  cut and laid kept in the founding's earthworks book (Terraform.Earthworks): the fill comes out of the cut. */
+    /**
+     * [ground3] The ground planned: nothing is shaped here. The plan is made the town's plain (TownPlain), to be levelled by
+     * its own folk by hand; the village is founded at once on the ground as it stands and the rest of the founders come a
+     * few a tick. A town already standing (/village level) is given its plain and carries on.
+     */
     private static void shape(ServerLevel level, Founding f, Site s, long deadline) {
-        s.earth.at(s.heart, Math.max(s.radius, s.outer) + 4, s.village, "the founding's earthworks");   // [organic] its pit outside its ground
-        Terraform.Earthworks was = Terraform.open(s.earth);
-        try {
-            shapeWorks(level, f, s, deadline);
-        } finally {
-            Terraform.close(was);
-        }
-    }
-
-    private static void shapeWorks(ServerLevel level, Founding f, Site s, long deadline) {
         FoundingPlan.Ground g = s.ground;
         if (g == null || g.order == null) {
             s.phase = LOAD;
             return;
         }
-        if (!s.founded() && s.cursor >= g.campIndex) {
-            if (!found(level, f, s)) return;
-        }
-        if (s.founded() && s.spawned < s.count) come(level, s, deadline);
-        if (s.existing && s.camp != null && !s.camp.getBoolean("Pitched") && s.cursor >= g.campIndex) {   // [life28] the camp's ground level
-            FoundingCamp.pitch(level, s.village, s.heart, s.camp);
-            s.camp.putBoolean("Pitched", true);
-            f.setDirty();
-        }
-        int moved = 0;
-        while (s.cursor < g.order.length && moved < BLOCKS_PER_TICK && System.nanoTime() < deadline) {
-            int i = g.order[s.cursor];
-            byte k = g.kind[i];
-            if (k == FoundingPlan.LAND || k == FoundingPlan.FILL) {
-                int dx = g.dx(i), dz = g.dz(i);
-                boolean levelled = FoundingPlan.levelled(dx, dz, s.radius, s.seed);
-                if (levelled || k == FoundingPlan.FILL || g.target[i] != g.ground[i]) {
-                    int x = s.heart.getX() + dx, z = s.heart.getZ() + dz;
-                    LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-                    if (chunk == null) return;                 // held, but not back yet: next tick
-                    // The square in the town's soil; the edge in whatever each column was (rock left rock).
-                    boolean own = !levelled && k == FoundingPlan.LAND && s.tops != null && s.tops[i] > 0;
-                    Block top = own ? Terraform.top(s.tops[i]) : s.surface;
-                    if (own) top = Terraform.edgeTop(top, s.surface);   // [build5] a cut edge turfed; [terra10] and a built-up one
-                    int c = Terraform.shape(level, chunk, x, z, g.ground[i], g.target[i], levelled, top, s.felling);
-                    if (c >= 0) c += quayBeside(level, g, i, x, z, top);                // [terra10] a stone quay over kept water (its bank faced in place)
-                    if (c >= 0 && g.terrace != null) c += TerraceWalls.build(level, g, i, x, z, s.surface);   // [city26] a terrace's wall ([organic] paid for)
-                    if (c >= 0 && g.terrace != null) c += TerraceWalls.step(level, g, i, x, z, s.surface);    // [city26] a street's step (its top worked)
-                    if (c < 0 && levelled && s.blocked++ == 0) {
-                        s.blockedFirst = Terraform.inTheWay(chunk, x, z, g.ground[i], g.target[i]) + " at " + x + "," + z;
-                    }
-                    moved += Math.max(1, c);
-                } else if (g.terrace != null && TerraceWalls.wanted(g, i)) {
-                    // [city26] The land left as it was beside a terrace, two or more over it: walled down to it.
-                    int x = s.heart.getX() + dx, z = s.heart.getZ() + dz;
-                    if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) return;
-                    moved += Math.max(1, TerraceWalls.build(level, g, i, x, z, s.surface));
-                }
+        if (s.existing) {
+            if (s.village != null && Villages.get(s.village) != null && !TownPlain.has(s.village)) {
+                TownPlain.bind(level, s.village, s.heart, g, s.radius, s.level, s.surface, 0, false);
             }
-            s.cursor++;
+            finish(level, f, s);
+            return;
         }
-        if (!s.felling.settle(level, deadline)) return;                    // [terra10] the trees cut into, felled whole
-        if (s.cursor >= g.order.length && s.founded() && s.spawned >= s.count && makeGood(level, s, deadline)
-                && s.felling.settle(level, deadline)) finish(level, f, s);
-    }
-
-    /** [terra10] A column over kept water beside it by two or more faced in stone (GroundWork.quay). */
-    private static int quayBeside(ServerLevel level, FoundingPlan.Ground g, int i, int x, int z, Block top) {
-        int side = g.side, xi = i % side, zi = i / side, water = Integer.MAX_VALUE;
-        for (int[] n : new int[][]{ {1, 0}, {-1, 0}, {0, 1}, {0, -1} }) {
-            int xx = xi + n[0], zz = zi + n[1];
-            if (xx < 0 || zz < 0 || xx >= side || zz >= side) continue;
-            int j = zz * side + xx;
-            if (g.kind[j] == FoundingPlan.KEEP && g.fluid[j] != Integer.MIN_VALUE) water = Math.min(water, g.fluid[j]);
-        }
-        return water == Integer.MAX_VALUE ? 0 : GroundWork.quay(level, x, z, g.target[i], water, top);
-    }
-
-    /** [city26] Tests: log each column the looking-over finds wrong, and who was about it. */
-    public static boolean DEBUG_MEND = Boolean.getBoolean("c26.mend");
-
-    /** The most times the square is looked over again for anything the levelling left wrong. */
-    private static final int GOOD_PASSES = 3;
-
-    /**
-     * The last of the work: every column of the square looked at again, and any the levelling left
-     * off the level, hollow within five of its top, or with something growing on it, worked again
-     * (sand that slid into a cut, water that ran onto it, a column a falling tree or a passing folk
-     * knocked, ground read wrong). Over again while anything was mended, three times at most. Only
-     * columns the plan meant to be level: the bank kept beside water, and the ground round anything
-     * built, are left as they are. True when it is done.
-     */
-    private static boolean makeGood(ServerLevel level, Site s, long deadline) {
-        FoundingPlan.Ground g = s.ground;
-        if (g == null || g.target == null || s.level == UNSET) return true;
-        while (s.goodPass < GOOD_PASSES) {
-            while (s.goodCursor < g.order.length) {
-                if (System.nanoTime() >= deadline) return false;
-                int i = g.order[s.goodCursor];
-                byte k = g.kind[i];
-                int dx = g.dx(i), dz = g.dz(i);
-                // The square, and every column of the edge the plan worked (cut or built up).
-                boolean square = FoundingPlan.levelled(dx, dz, s.radius, s.seed);
-                boolean terraced = g.terrace != null && g.terrace[i] != com.jrpetty.mcassistant.village.Terraces.NONE;   // [city26]
-                boolean worked = square ? g.target[i] == s.level || terraced && g.target[i] == g.terrace[i] : g.target[i] != g.ground[i];
-                if (!worked || (k != FoundingPlan.LAND && k != FoundingPlan.FILL && k != FoundingPlan.OUTSIDE)) {
-                    s.goodCursor++;
-                    continue;
-                }
-                int x = s.heart.getX() + dx, z = s.heart.getZ() + dz;
-                LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-                if (chunk == null) return false;                   // held, but not back yet: next tick
-                s.goodCursor++;
-                int y = Terraform.groundY(level, x, z), want = g.target[i];
-                // [city26] A terrace's wall standing to the terrace's height: done (the earth's top reads through it).
-                if (g.terrace != null && TerraceWalls.wanted(g, i) && TerraceWalls.isWall(level.getBlockState(new BlockPos(x, want, z)))) continue;
-                if (g.terrace != null && TerraceWalls.isStep(level.getBlockState(new BlockPos(x, want, z)))) continue;
-                // (A shaft to nowhere is not filled from the bottom of the world.)
-                if (y == Integer.MIN_VALUE || Math.abs(y - want) > 48) continue;
-                // The edge in whatever each column was, as the levelling dressed it; the square in the town's soil.
-                Block top = !square && s.tops != null && s.tops[i] > 0 ? Terraform.edgeTop(Terraform.top(s.tops[i]), s.surface) : s.surface;
-                if (!Terraform.wantsWork(level, chunk, x, z, y, want, top, square)) continue;
-                if (DEBUG_MEND) {                                                       // [city26] who knocks the ground about
-                    StringBuilder who = new StringBuilder();
-                    for (net.minecraft.world.entity.Entity e : level.getEntities((net.minecraft.world.entity.Entity) null,
-                            new net.minecraft.world.phys.AABB(x - 6, y - 4, z - 6, x + 7, y + 6, z + 7), e -> !(e instanceof net.minecraft.world.entity.item.ItemEntity))) {
-                        who.append(' ').append(e.getType().toShortString()).append('@').append(e.blockPosition().toShortString());
-                        if (e instanceof net.minecraft.world.entity.Mob mob) {
-                            mob.goalSelector.getAvailableGoals().stream().filter(net.minecraft.world.entity.ai.goal.WrappedGoal::isRunning)
-                                .forEach(gl -> who.append('[').append(gl.getGoal().getClass().getSimpleName()).append(']'));
-                        }
-                        if (e instanceof AssistantEntity a) who.append('{').append(a.stationTask()).append('}');
-                    }
-                    Villages.Village tv = TownBlocks.townAt(level, new BlockPos(x, want, z));
-                    LOG.info("[MCA-MEND] pass {} {}, {}: ground y={} want {} (top {}; zone {}); about: {}", s.goodPass, x, z, y, want,
-                        level.getBlockState(new BlockPos(x, y, z)).getBlock(), tv == null ? "-" : TownBlocks.zone(level, tv, new BlockPos(x, want, z)), who);
-                }
-                if (Terraform.shape(level, chunk, x, z, y, want, square, top, s.felling) > 0) s.goodMended++;
-                if (g.terrace != null) TerraceWalls.build(level, g, i, x, z, s.surface);           // [city26] its wall again
-                if (g.terrace != null) TerraceWalls.step(level, g, i, x, z, s.surface);            // [city26] its step again
-            }
-            s.goodMendedAll += s.goodMended;
-            LOG.info("[MCA-FOUND] looked the square over again ({} of {}): {} columns mended", s.goodPass + 1, GOOD_PASSES, s.goodMended);
-            boolean again = s.goodMended > 0;
-            s.goodPass++;
-            s.goodMended = 0;
-            s.goodCursor = 0;
-            if (!again) break;
-        }
-        s.goodPass = GOOD_PASSES;
-        return true;
+        if (!s.founded() && !found(level, f, s)) return;
+        if (s.spawned < s.count) come(level, s, deadline);
+        if (s.spawned >= s.count) finish(level, f, s);
     }
 
     /**
@@ -985,38 +862,37 @@ public final class Founding extends SavedData {
             return false;
         }
         takeDownBoard(level, s);
-        if (g != null) {
-            for (int i = 0; i < g.kind.length; i++) {
-                if (g.kind[i] != FoundingPlan.BOARD) continue;
-                int x = s.heart.getX() + g.dx(i), z = s.heart.getZ() + g.dz(i);
-                LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-                if (chunk != null) Terraform.shape(level, chunk, x, z, g.ground[i], g.target[i], true, s.surface, s.felling);
-                g.kind[i] = FoundingPlan.OUTSIDE;                  // done: the cursor passes it by
-            }
+        // [ground3] The town's heart at its plain's level (as it will stand); its first folk on the ground as it is. Its board,
+        // camp and stores wait for the camp's ground to be levelled by hand (TownPlain), not set on the raw hillside.
+        BlockPos stand = standing(level, s.heart.getX(), s.heart.getZ());
+        BlockPos centre = new BlockPos(s.heart.getX(), s.level + 1, s.heart.getZ());
+        VillageBoards.preferSide(centre, s.facing.getOpposite());
+        Villages.Village v;
+        TownPlain.HOLD_BOARD = true;
+        try {
+            v = Villages.found(level, centre);
+        } finally {
+            TownPlain.HOLD_BOARD = false;
         }
-        BlockPos heart = standing(level, s.heart.getX(), s.heart.getZ());
-        VillageBoards.preferSide(heart, s.facing.getOpposite());
-        VillageFolkEntity first = VillageFolkSpawnerBlock.raise(level, heart, s.yaw, most());
+        s.village = v.id();
+        if (g != null) TownPlain.bind(level, v.id(), s.heart, g, s.radius, s.level, s.surface, s.count, true);
+        VillageFolkEntity first = VillageFolkSpawnerBlock.raise(level, stand, s.yaw, most());
         if (first == null || first.ownerId() == null) {
+            Villages.forget(v.id());
+            s.village = null;
             abandon(level, f, s, "Nobody could be settled there.");
             return false;
         }
-        s.village = first.ownerId();
-        if (s.ground != null && s.ground.terrace != null) TerraceWalls.markTerraced(s.village);   // [city26] its ground is its terraces
         s.spawned = 1;
         s.nextSpot = 1;
-        Villages.Village v = Villages.get(s.village);
-        BlockPos centre = v == null ? heart : v.centre();
-        // The founders' camp (a bed each, as many as it has room for) and the stores for a party this size,
-        // and the treasury opened with the savings the whole party brings (Market.foundingPurse): its first
-        // morning's wages are paid when only some of them have come.
-        int camped = VillageSpawner.pitchCamp(level, centre, s.count + VillageSpawner.spareBedding(s.count));   // [grow54] a few to spare
-        VillageSpawner.foundingStores(level, centre, s.count, camped);
-        Mint.founders(level, s.village, VillageSpawner.brought());          // [organic] what the founders brought, once, in the books
+        // The treasury opened with the savings the whole party brings (Market.foundingPurse): its first morning's wages are
+        // paid when only some of them have come.
         Market.openTreasury(s.village, s.count);
         FoundingEasy.founded(s.village, s.name, s.theme);               // [found23] the name and look chosen
         f.setDirty();
-        LOG.info("[MCA-FOUND] {} is founded at {}; {} more to come", Villages.name(s.village), centre.toShortString(), s.count - 1);
+        BlockPos centreNow = v.centre();
+        LOG.info("[MCA-FOUND] {} is founded at {}; {} more to come; {}", Villages.name(s.village), centreNow.toShortString(), s.count - 1,
+            TownPlain.status(s.village));
         return true;
     }
 
@@ -1088,25 +964,12 @@ public final class Founding extends SavedData {
         return at;
     }
 
-    /** All done: the ground let go, the village told, and the founding forgotten. */
+    /** All done: the ground let go, the village told, and the founding forgotten. [ground3] Told truly: the ground is
+     *  planned and its folk are levelling it by hand, and level ground is claimed only once it is. */
     private static void finish(ServerLevel level, Founding f, Site s) {
-        if (s.camp != null) {                                               // [life28] never left taken up; its torches stood again
-            if (!s.camp.getBoolean("Pitched")) FoundingCamp.pitch(level, s.village, s.heart, s.camp);
-            FoundingCamp.relight(level, s.village, s.camp);
-            s.camp = null;
-        }
         release(level, s);
-        if (s.village != null) Terraform.settle(level, Villages.get(s.village), s.earth, "the founding's earthworks");   // [organic]
         SETTLING.put(s.heart.asLong(), level.getGameTime());                // [city26] the folk settle in before the works begin
-        if (s.village != null && s.ground != null && s.ground.terrace != null) TerraceWalls.markTerraced(s.village);
-        if (s.village != null && s.level != UNSET) {                        // [terra10] nothing left lying about
-            int swept = GroundWork.sweep(level, s.village, s.heart, s.outer, s.level);
-            if (swept > 0) LOG.info("[MCA-FOUND] {} things left lying on the ground swept into the stores", swept);
-        }
         if (s.village != null && s.level != UNSET) SquareMend.levelled(s.village, s.level);   // [life28] the square's level kept
-        if (s.ground != null && s.level != UNSET) {                       // [terra10] for the ground's audit
-            TerraformAudit.remember(new TerraformAudit.Done(s.heart, s.level, s.radius, s.outer, s.seed, s.surface, s.ground));
-        }
         f.sites.remove(s);
         f.setDirty();
         UUID id = s.village;
@@ -1114,11 +977,13 @@ public final class Founding extends SavedData {
         int folk = Villages.headcount(id);
         int across = 2 * s.radius + 1;
         long day = level.getDayTime() / 24000L;
+        boolean level0 = TownPlain.finished(id);
+        String ground = level0 ? "on level ground " + across + " blocks across"
+            : "the ground (" + across + " blocks across) being levelled by hand: " + TownPlain.percent(id) + "%";
         if (s.existing) {
-            Villages.tell(id, day, "the ground of " + Villages.name(id) + " was levelled, " + across + " blocks across");
-            LOG.info("[MCA-FOUND] the ground of {} is levelled {} across", Villages.name(id), across);
-            if (s.ground != null && s.level != UNSET) LOG.info("[MCA-FOUND] {}: {}", Villages.name(id), flatness(level, s));
-            String said = "The ground of " + Villages.name(id) + " is level, " + across + " blocks across.";
+            Villages.tell(id, day, "the ground of " + Villages.name(id) + " was planned as one plain, " + across + " blocks across, to be levelled by its own folk");
+            LOG.info("[MCA-FOUND] the ground of {} is planned {} across: {}", Villages.name(id), across, TownPlain.status(id));
+            String said = "The ground of " + Villages.name(id) + ": " + ground + ".";
             for (ServerPlayer p : level.players()) {
                 if (p.blockPosition().distSqr(s.heart) <= (double) TELL * TELL) p.displayClientMessage(Component.literal(said), true);
             }
@@ -1126,12 +991,11 @@ public final class Founding extends SavedData {
             if (by != null) by.sendSystemMessage(Component.literal("<Village> " + said));
             return;
         }
-        Villages.tell(id, day, folk + " founders came to " + Villages.name(id) + ", and the ground was levelled for them, "
-            + across + " blocks across");
+        Villages.tell(id, day, folk + " founders came to " + Villages.name(id) + (level0 ? ", on level ground " + across + " blocks across"
+            : "; their ground, " + across + " blocks across, is to be levelled by their own hands"));
         Advancements.founded(level, s.founder, id);          // [batchG] its founder written down, and the founder's toast
         FoundingEasy.finished(level, s.founder, id);         // [found23] the founder's notice
-        LOG.info("[MCA-FOUND] {} is founded: {} folk, the ground levelled {} across", Villages.name(id), folk, across);
-        if (s.ground != null && s.level != UNSET) LOG.info("[MCA-FOUND] {}: {}", Villages.name(id), flatness(level, s));
+        LOG.info("[MCA-FOUND] {} is founded: {} folk; {}", Villages.name(id), folk, TownPlain.status(id));
         Villages.Village v = Villages.get(id);
         if (v != null) {
             // The first of them says so, to whoever is there to hear it.
@@ -1143,11 +1007,11 @@ public final class Founding extends SavedData {
                 if (d < best) { best = d; first = vf; }
             }
             if (first != null) {
-                FolkTalk.speak(first, folk > 50 ? "Level ground, and room for all " + folk + " of us. We'll make a town of this."
-                    : "Level ground and good company. We'll make something of this.");
+                FolkTalk.speak(first, level0 ? (folk > 50 ? "Level ground, and room for all " + folk + " of us. We'll make a town of this."
+                    : "Level ground and good company. We'll make something of this.")
+                    : "Spades out, all of us: we level this ground ourselves, then we build.");
             }
-            String said = Villages.name(id) + " is founded: " + folk + " folk, on level ground " + across
-                + " blocks across. They will run it themselves.";
+            String said = Villages.name(id) + " is founded: " + folk + " folk, " + ground + ". They will run it themselves.";
             for (ServerPlayer p : level.players()) {
                 if (p.blockPosition().distSqr(v.centre()) <= (double) TELL * TELL) {
                     p.displayClientMessage(Component.literal(said), true);
@@ -1156,47 +1020,6 @@ public final class Founding extends SavedData {
             ServerPlayer founder = s.founder == null ? null : level.getServer().getPlayerList().getPlayer(s.founder);
             if (founder != null) founder.sendSystemMessage(Component.literal("<Village> " + said));
         }
-    }
-
-    /**
-     * How flat the square came out, measured: of its columns (those the plan levelled, less any
-     * round something built), how many stand at the level and how many above or below it, and
-     * why the plan or the work left any off it. For the log, and the founding's own test.
-     */
-    static String flatness(ServerLevel level, Site s) {
-        FoundingPlan.Ground g = s.ground;
-        int at = 0, up = 0, down = 0, most = 0, worked = 0;
-        String first = "";
-        for (int i = 0; i < g.kind.length; i++) {
-            byte k = g.kind[i];
-            if (k != FoundingPlan.LAND && k != FoundingPlan.FILL && k != FoundingPlan.OUTSIDE) continue;
-            int dx = g.dx(i), dz = g.dz(i);
-            if (!FoundingPlan.levelled(dx, dz, s.radius, s.seed)) continue;
-            int x = s.heart.getX() + dx, z = s.heart.getZ() + dz;
-            int y = Terraform.groundY(level, x, z);
-            if (y == Integer.MIN_VALUE) continue;
-            // [city26] A terraced column is measured against its terrace (its wall's coping is its top).
-            int want = g.terrace != null && g.terrace[i] != com.jrpetty.mcassistant.village.Terraces.NONE && g.target != null ? g.target[i] : s.level;
-            if (want != s.level && y < want && (TerraceWalls.isWall(level.getBlockState(new BlockPos(x, want, z)))
-                    || TerraceWalls.isStep(level.getBlockState(new BlockPos(x, want, z))))) y = want;   // a wall's coping, a street's step
-            worked++;
-            if (y == want) at++;
-            else {
-                if (y > want) up++; else down++;
-                if (Math.abs(y - want) > most) {
-                    most = Math.abs(y - want);
-                    first = x + "," + z + " at y=" + y;
-                }
-            }
-        }
-        return "the square measured: " + worked + " columns, " + at + (g.terrace != null ? " at their terraces' heights (" + g.terraced
-            + " terraced, the heart at y=" + s.level + ")" : " at y=" + s.level) + ", " + up + " above and "
-            + down + " below" + (most > 0 ? " (the farthest off " + first + ")" : "")
-            + "; held off by the plan " + (g.heldBank + g.heldBuilt)
-            + " (" + g.heldBank + " for the bank of water, " + g.heldBuilt + " beside something built"
-            + (g.heldFirst.isEmpty() ? "" : "; first, " + g.heldFirst) + ")"
-            + "; left for something in the way " + s.blocked + (s.blocked > 0 ? " (first " + s.blockedFirst + ")" : "")
-            + "; mended on the last look over " + s.goodMendedAll;
     }
 
     /** It cannot go on: the ground let go, and whoever began it told why. */
@@ -1217,10 +1040,10 @@ public final class Founding extends SavedData {
             case LOAD -> name + ": the ground is coming in — " + loaded[0] + " of " + loaded[1] + " chunks";
             case SURVEY -> name + ": walking the ground — " + (s.ground == null ? 0
                 : (int) (100L * s.surveyed / Math.max(1, s.ground.side * s.ground.side))) + "%";
-            default -> s.existing ? name + ": levelling the ground — " + percent(s) + "%"
+            default -> s.existing ? name + ": the ground planned, to be levelled by hand"
                 : s.founded()
-                ? name + ": " + s.spawned + " of " + s.count + " folk have come — the ground " + percent(s) + "% level"
-                : name + ": levelling the heart of it — " + percent(s) + "%";
+                ? name + ": " + s.spawned + " of " + s.count + " folk have come — the ground to be levelled by hand"
+                : name + ": the ground planned";
         };
         for (ServerPlayer p : level.players()) {
             double dx = p.getX() - s.heart.getX(), dz = p.getZ() - s.heart.getZ();
