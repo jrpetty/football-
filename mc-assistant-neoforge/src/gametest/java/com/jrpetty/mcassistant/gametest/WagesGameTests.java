@@ -133,7 +133,10 @@ public class WagesGameTests {
         ZoneChests.mark(level, logs);
         ((Container) level.getBlockEntity(logs)).setItem(0, new ItemStack(Items.OAK_LOG, 64));
         ((Container) level.getBlockEntity(logs)).setItem(1, new ItemStack(Items.OAK_LOG, 64));
+        ((Container) level.getBlockEntity(logs)).setItem(2, new ItemStack(Items.OAK_LOG, 64));
+        ((Container) level.getBlockEntity(logs)).setItem(3, new ItemStack(Items.OAK_LOG, 64));
         Villages.forgetStock();
+        Villages.forgetGlutForTests(id);
         List<VillageFolkEntity> farmers = crew(level, v, x, 0, 11, StationTask.FARM, 5);
         VillageFolkEntity miner = folk(level, v, x + 8, Z - 8, StationTask.MINE, 15);
         helper.runAtTickTime(5, () -> {

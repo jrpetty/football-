@@ -412,7 +412,9 @@ public final class Links {
         if (lumps <= 0) return null;
         int planks = (lumps + 1) / 2;
         if (!Crafts.usePlanks(level, v, planks)) return null;
-        if (!Crafts.take(level, v, fuel, lumps)) {
+        // [fix4] Never held back for the smelters: the floor of coal is kept for the lights (Fuel.floor), and while the age puts
+        // its coal by, the charcoal is the torches' (wf01).
+        if (!TownWork.take(level, v, fuel, lumps, false)) {
             Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), planks));
             return null;
         }

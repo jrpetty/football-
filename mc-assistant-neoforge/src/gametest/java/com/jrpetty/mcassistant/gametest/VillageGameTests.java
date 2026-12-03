@@ -4321,8 +4321,8 @@ public class VillageGameTests {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
         level.setDayTime(1000);
-        Kit.hold(level, 62000, 12000, 80);
-        Kit.prepare(level, 62000, 12000, 80);
+        Kit.hold(level, 62000, 12000, 96);
+        Kit.prepare(level, 62000, 12000, 96);
         BlockPos heart = Kit.surface(level, 62000, 12000);
         VillageFolkEntity farmer = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
         helper.assertTrue(farmer != null, "a village");
@@ -4331,7 +4331,10 @@ public class VillageGameTests {
         level.setBlockAndUpdate(store, Blocks.CHEST.defaultBlockState());
         com.jrpetty.mcassistant.entity.ZoneChests.mark(level, store);
         Villages.builtAtForTests(village, "storage", store);
-        BlockPos site = Kit.surface(level, heart.getX() + 56, heart.getZ() + 16);
+        // [econ51] Out past the town's growth line, where nobody buys a field out from under its keeper (LandUse: the field 56
+        // out was bought out on the first round, its chest emptied and carried to the new plot).
+        int out = Math.max(56, com.jrpetty.mcassistant.entity.LandUse.growthReach(village) + 4 + 6);
+        BlockPos site = Kit.surface(level, heart.getX() + out, heart.getZ() + 16);
         farmer.setJob(StationTask.FARM);
         farmer.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(site, 4, com.jrpetty.mcassistant.entity.WorkZone.DEFAULT_DEPTH), "Farm");
         farmer.moveTo(site.getX() + 0.5, site.getY(), site.getZ() + 0.5, 0.0F, 0.0F);
@@ -5913,6 +5916,12 @@ public class VillageGameTests {
             Kit.log("t79 PROBE2 torch plan ok " + tp.ok() + " short " + tp.shortOf + " why " + tp.why + "; stick plan ok " + sp.ok() + " short " + sp.shortOf
                 + "; ways " + com.jrpetty.mcassistant.entity.RecipeBook.waysFor(level, net.minecraft.world.item.Items.TORCH)
                 + "; wares " + com.jrpetty.mcassistant.entity.Workshop.wares(level, v.id()).stream().map(w -> w.key()).toList());
+            var tw = com.jrpetty.mcassistant.entity.Workshop.wares(level, v.id()).get(0);
+            Kit.log("t79 PROBE3 firms " + com.jrpetty.mcassistant.entity.FirmTrades.linesForTests(level, v.id()) + "; allows "
+                + com.jrpetty.mcassistant.entity.Workshop.allows(level, v.id(), tw) + "; shop target "
+                + com.jrpetty.mcassistant.entity.Stockroom.target(level, v.id(), com.jrpetty.mcassistant.entity.Stockroom.Seller.SHOP, tw)
+                + "; made() " + tw.made() + " make " + tw.make() + " own " + tw.own() + "; one more: " + com.jrpetty.mcassistant.entity.Cafe.keepShop(level, v)
+                + "; torches now " + n.apply(net.minecraft.world.item.Items.TORCH));
         }
         Kit.log("t79 the shop's bench: " + made + "; planks left " + planks + ", cobble left " + cobble + "; for sale: "
             + com.jrpetty.mcassistant.entity.Cafe.shopGoods(level, v.id()).size());
