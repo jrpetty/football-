@@ -231,7 +231,7 @@ public final class School {
         if (forced != null && level.getGameTime() < forced) return true;
         long t = level.getDayTime() % 24000L, day = level.getDayTime() / 24000L;
         if (t < LESSON_FROM || t >= LESSON_TO) return false;
-        return !RestDay.today(village, day);
+        return !RestDay.today(village, day) && !Appropriations.noLessons(village, day);   // [services] shut, or a morning not paid for
     }
 
     /** Too late to set out for school this morning (the last hour of it; never in a lesson called for). */
@@ -1134,6 +1134,7 @@ public final class School {
         String today;
         if (b == null) today = "No schoolhouse yet: the children play, and start their trades at level 0.";
         else if (RestDay.today(id, day)) today = "The day of rest: no lessons today.";
+        else if (Appropriations.noLessons(id, day)) today = Appropriations.noLessonsWhy(id, day);   // [services]
         else if (lessonTime(level, id)) today = "Lessons now: the " + topic(level, id, day).title.toLowerCase(Locale.ROOT) + "'s trade.";
         else if (time < LESSON_FROM) today = "Lessons this morning, from half past seven.";
         else today = "Lessons are over for the day; the teacher is back at its trade.";

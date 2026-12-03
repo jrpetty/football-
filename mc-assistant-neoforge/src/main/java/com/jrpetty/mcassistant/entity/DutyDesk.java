@@ -158,21 +158,24 @@ final class DutyDesk {
         };
     }
 
+    /** [services] The week's budget: the six departments in brief, and the Services page for the rest. */
     static void budget(ServerLevel level, ServerPlayer p, Villages.Village v, LifePage page) {
         UUID id = v.id();
-        int[] set = Duties.budget(id), d = Duties.draft(id);
-        int[] r = Duties.reckon(id, d);
+        int[] d = Appropriations.draft(id);
+        int[] r = Appropriations.week(id, d);
         page.heading("The week's budget");
-        page.text("Coming in about " + r[0] + " a week (after wages of about " + r[1] + "); the budget's lines " + r[2] + ". The treasury holds " + Ledger.coins(id)
-            + ". By the week's end: " + r[3] + (r[3] < 0 ? " (a deficit)." : "."), r[3] < 0 ? 3 : 0);
-        String[] names = { "The watch: a bonus to the guards", "The works: the public fund, or the hands' pay", "Relief: coin to the poorest" };
-        for (int i = 0; i < 3; i++) {
-            page.bar(names[i], d[i] / 3.0, d[i] * Duties.STEP + " a day" + (d[i] != set[i] ? " (was " + set[i] * Duties.STEP + ")" : ""));
-            page.buttons().button("Less", "budget", LifePage.args("line", i, "by", -1), d[i] > 0, "Nothing to cut")
-                .button("More", "budget", LifePage.args("line", i, "by", 1), d[i] < 3, "As much as it goes");
+        page.text("Coming in about " + r[0] + " a week after wages; the services " + r[1] + (r[2] > 0 ? ", sick pay " + r[2] : "") + ". The treasury holds "
+            + Ledger.coins(id) + ". " + (r[3] < 0 ? "Short by " + (-r[3]) + " a week: " + Appropriations.taxLine(id, -r[3]) + "." : "It balances, with " + r[3] + " to spare."),
+            r[3] < 0 ? 3 : 0);
+        for (Appropriations.Dept x : Appropriations.Dept.values()) {
+            int need = Appropriations.need(id, x);
+            if (need <= 0 && d[x.ordinal()] <= 0) continue;
+            double lvl = Appropriations.level(id, x);
+            page.bar(x.cap, Math.min(1.0, lvl / ServicesMath.MOST), d[x.ordinal()] + " of " + need + " a week · " + Math.round(lvl * 100) + "%");
         }
-        page.buttons().button("Set the budget", "setbudget", null).primary();
-        if (DutyBook.book(id).getBoolean("dry")) page.text("This morning the treasury couldn't pay every line.", 3);
+        page.buttons().button("The Services page: set each department", "go", LifePage.args("p", "services")).primary()
+            .button("Set the budget as drafted", "setbudget", null);
+        if (DutyBook.book(id).getBoolean("dry")) page.text("This morning the treasury couldn't pay every department its day.", 3);
     }
 
     // ------------------------------------------------------------------ Problems
@@ -251,8 +254,10 @@ final class DutyDesk {
             case "dk" -> { return Docket.decide(level, p, v, MayorDesk.num(args, "id"), args.getString("o")); }
             case "tr" -> { return Troubles.act(level, p, v, MayorDesk.num(args, "id"), args.getString("k")); }
             case "chair" -> { return Duties.chair(level, p, v); }
-            case "budget" -> { return Duties.nudge(id, Math.max(0, Math.min(2, MayorDesk.num(args, "line"))), MayorDesk.num(args, "by")); }
-            case "setbudget" -> { return Duties.setBudget(level, p, v); }
+            case "budget" -> { return Appropriations.nudge(id, Appropriations.Dept.values()[Math.max(0, Math.min(Appropriations.N - 1,
+                MayorDesk.num(args, "line")))], MayorDesk.num(args, "by")); }
+            case "setbudget" -> { return Appropriations.setBudget(level, p, v); }
+            case "go" -> { PlayerLife.open(p, args.getString("p"), null); return "#open:"; }
             case "hear" -> {
                 try { return Duties.hear(level, p, v, UUID.fromString(args.getString("who")), args.getString("how")); }
                 catch (IllegalArgumentException e) { return "!Choose someone."; }

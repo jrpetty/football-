@@ -154,6 +154,7 @@ public final class Contentment {
         score = Math.max(0, Math.min(100, score + Identity.contentment(id, day, good, bad)));   // [identity] its ways, laws, rulers, traits
         score = Math.max(0, Math.min(100, score + TaxUnrest.contentment(id, good, bad)));      // [civic-land] heavy taxes, a revolt; light ones
         score = Math.max(0, Math.min(100, score + TownMind.contentment(id, good, bad)));       // [mayormind] a leader of the town's own sort, or not
+        score = Math.max(0, Math.min(100, score + Appropriations.contentment(id, good, bad)));   // [services] what the taxes buy, or don't
         return new View(score, word(score), foodPts, homesPts, moodPts, safety, amenities, wages, good, bad);
     }
 

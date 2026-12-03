@@ -96,7 +96,7 @@ public final class Healers {
 
     /** How many healers the town wants: none before it is ready, one, and one more to every forty folk, three at most. */
     public static int wanted(@Nullable UUID id) {
-        return id == null || !ready(id) ? 0 : wantedAt(Villages.headcount(id));
+        return id == null || !ready(id) ? 0 : Appropriations.funded(id, Appropriations.Dept.HEALTH, wantedAt(Villages.headcount(id)));   // [services] as paid for
     }
 
     /** How many healers a ready town of this many wants. */

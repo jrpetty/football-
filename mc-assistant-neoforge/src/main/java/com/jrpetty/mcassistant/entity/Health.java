@@ -118,6 +118,8 @@ public final class Health {
         /** Who last saw to it, and with what. */
         String tendedBy = "", tendedWith = "";
         int tendedTimes;
+        /** [services] It is the winter grippe, not a cold (Grippe); and the frail one it will be too much for. */
+        boolean grippe, grave;
         // Not saved: how its day has gone, and where it is lying.
         int wet;
         long wetDay = -1;
@@ -149,6 +151,8 @@ public final class Health {
                 t.putString("TendedWith", tendedWith);
             }
             if (tendedTimes > 0) t.putInt("Tended", tendedTimes);
+            if (grippe && cold > 0) t.putBoolean("Grippe", true);
+            if (grave && cold > 0) t.putBoolean("Grave", true);
             return t;
         }
 
@@ -164,6 +168,8 @@ public final class Health {
             tendedBy = t.getString("TendedBy");
             tendedWith = t.getString("TendedWith");
             tendedTimes = t.getInt("Tended");
+            grippe = t.getBoolean("Grippe");
+            grave = t.getBoolean("Grave");
         }
     }
 
@@ -348,6 +354,11 @@ public final class Health {
                 recovered(level, f, s, day);
             } else {
                 if (!f.isSleeping() && f.getRandom().nextInt(45) == 0) sneeze(level, f);
+                // [services] On sick pay it stays in bed till it is over, rather than coughing at its work.
+                if (s.laidUntil <= now && Appropriations.staysHome(f) && !(f.stationTask() == StationTask.GUARD && f.onWatch())) {
+                    s.laidUntil = now + 1200L;
+                    s.laidFor = "cold";
+                }
                 // Of an evening, early to bed and there till the morning.
                 if (t >= EVENING && s.laidUntil <= now && !(f.stationTask() == StationTask.GUARD && f.onWatch())) {
                     s.laidUntil = now + (24000L - t) + MORNING;
@@ -434,7 +445,10 @@ public final class Health {
         State s = f.health();
         RandomSource r = f.getRandom();
         s.cold = COLD_LEAST + r.nextInt(COLD_MOST - COLD_LEAST + 1);
-        s.cold = Math.max(1, Perks.coldLength(f, s.cold));                  // [perks] a Hardy folk shakes it off, a Traditionalist leader's remedies
+        s.cold = Math.max(1, Perks.coldLength(f, s.cold));
+        s.cold = Appropriations.illLength(f.ownerId(), s.cold);             // [services] the health department's level
+        s.grippe = false;
+        s.grave = false;                  // [perks] a Hardy folk shakes it off, a Traditionalist leader's remedies
         s.caughtDay = day;
         s.how = how;
         s.tended = 0L;
@@ -458,11 +472,14 @@ public final class Health {
     /** Over it. */
     static void recovered(ServerLevel level, VillageFolkEntity f, State s, long day) {
         s.cold = 0;
+        boolean grippe = s.grippe;
+        s.grippe = false;
+        s.grave = false;
         if (s.laidFor.equals("cold") || s.laidFor.equals("night")) {
             s.laidUntil = 0L;
             s.laidFor = "";
         }
-        f.persona().remember(day, "I got over my cold" + (s.tendedBy.isEmpty() ? "" : ", with " + s.tendedBy + " looking after me"), 1);
+        f.persona().remember(day, "I got over " + (grippe ? "the grippe" : "my cold") + (s.tendedBy.isEmpty() ? "" : ", with " + s.tendedBy + " looking after me"), 1);
         if (!f.isSleeping()) say(f, FolkTalk.pick(f.getRandom(), "That's better. I can breathe again!", "Cold's gone. Back to my old self.",
             "Feeling much better, thank you."));
         if (f.ownerId() != null) book(f.ownerId(), day).recovered++;
@@ -627,6 +644,7 @@ public final class Health {
         if (t >= MORNING && SPREAD_LOOKED.getOrDefault(id, Long.MIN_VALUE) != day) {
             SPREAD_LOOKED.put(id, day);
             spread(level, v, day, SPREAD_ODDS);
+            Grippe.daily(level, v, day);                                    // [services] the winter sickness
         }
         outbreak(level, v, day);
         if (!Raids.underAlarm(id) && !roundsOffForTests) care(level, v, now, day);
@@ -842,7 +860,7 @@ public final class Health {
         StringBuilder sb = new StringBuilder();
         if (s.cold > 0) {
             int hours = Math.max(1, Math.round(s.cold / 1000.0F));
-            sb.append("Down with a cold since day ").append(s.caughtDay + 1).append(" (").append(s.how.replace("its work", "work"))
+            sb.append(s.grippe ? "Down with the winter grippe since day " : "Down with a cold since day ").append(s.caughtDay + 1).append(" (").append(s.how.replace("its work", "work"))
                 .append(")").append(f.isBaby() ? "" : ": working at half pace").append("; better in about ")
                 .append(hours >= 24 ? (hours + 12) / 24 + (hours >= 36 ? " days" : " day") : hours + (hours == 1 ? " hour" : " hours"));
         } else if (s.wounded || s.lying && laidUp(f)) {
@@ -858,7 +876,7 @@ public final class Health {
     /** One word for the books' Folk page: "a cold", "mending", or "". */
     public static String illWord(VillageFolkEntity f) {
         State s = f.health();
-        if (s.cold > 0) return laidUp(f) && s.lying ? "a cold, in bed" : "a cold";
+        if (s.cold > 0) return (s.grippe ? "the grippe" : "a cold") + (laidUp(f) && s.lying ? ", in bed" : "");
         if (s.wounded) return "mending";
         return "";
     }

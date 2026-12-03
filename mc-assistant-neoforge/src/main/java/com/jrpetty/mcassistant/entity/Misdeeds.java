@@ -117,6 +117,7 @@ final class Misdeeds {
         if (content < 30) chance *= 1.8;                            // unrest
         else if (content < 50) chance *= 1.3;
         if (Patrols.watch(v.id()).isEmpty()) chance *= 1.3;         // nobody to catch them
+        chance *= Appropriations.crimeFactor(v.id());               // [services] the watch, the lamps and the relief as paid for
         if (r.nextDouble() >= chance) return;
         VillageFolkEntity best = null;
         int bestT = Mischief.TEMPTED - 1;

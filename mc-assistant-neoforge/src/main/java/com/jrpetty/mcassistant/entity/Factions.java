@@ -74,6 +74,23 @@ public final class Factions {
 
     public static void resetForTests() { }
 
+    /**
+     * [services] A party's line on a department of the town's services (Appropriations): -2 to 2, how much more (or less)
+     * than its need it would vote it. The Hearth for relief and the infirmary, the Ledger for less of everything but the
+     * streets its market stands on, the Lantern for the school, the Watch for the watch, the Old Road for keeping the
+     * buildings mended, the Greenwood for the commons and against the watch.
+     */
+    public static int servicesLean(Party p, Appropriations.Dept d) {
+        return switch (p) {
+            case HEARTH -> switch (d) { case RELIEF -> 2; case HEALTH, SCHOOL -> 1; default -> 0; };
+            case LEDGER -> switch (d) { case STREETS -> 1; case UPKEEP -> 0; default -> -1; };
+            case LANTERN -> switch (d) { case SCHOOL -> 2; case HEALTH, STREETS -> 1; default -> 0; };
+            case WATCH -> switch (d) { case WATCH -> 2; case STREETS -> 1; case RELIEF -> -1; default -> 0; };
+            case OLD_ROAD -> switch (d) { case UPKEEP -> 2; case WATCH -> 1; case SCHOOL -> -1; default -> 0; };
+            case GREENWOOD -> switch (d) { case STREETS, RELIEF -> 1; case WATCH -> -1; default -> 0; };
+        };
+    }
+
     // ------------------------------------------------------------------ who belongs where
 
     /** The party a folk's cares and nature draw it to. */

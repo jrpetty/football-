@@ -1922,15 +1922,16 @@ public class VillageFolkEntity extends AssistantEntity {
             int age = ageYears();
             // [economy] What took it, in words (Mishap): "by misfortune" said nothing about what kills folk.
             // [watch-clears] Under the bell, what took it and the raid after it, not "when the raiders came" for a fall (WatchClears.how).
-            String how = passing ? "of old age" : WatchClears.how(village, cause);
+            String how = passing ? (passingOf.isEmpty() ? "of old age" : passingOf) : WatchClears.how(village, cause);
             Mishap.record(village, day, level().getGameTime(), how);                    // [economy] for the books' daily line and the watch
             WatchClears.fell(this, how, day);                                           // [watch-clears] where it fell, doing what
             if (!passing) Plaques.fell(this, how, day);                                 // [batchD] a plaque where a hero fell (Plaques)
             com.jrpetty.mcassistant.village.Ledger.buried(village, new com.jrpetty.mcassistant.village.Ledger.Grave(
                 displayNameCap(), bornDay, day, how, life.parents(), life.partnerName(), stationTask().title));
             Beliefs.died(this, day);                                                    // [culture2] to the sea, a cairn, or the yard
-            Villages.tell(village, day, passing
+            Villages.tell(village, day, passing && passingOf.isEmpty()
                 ? displayNameCap() + " died peacefully in their sleep, aged " + age
+                : passing ? displayNameCap() + " died, aged " + age + ", " + how + ": it was too much for them at their age"
                 : displayNameCap() + " died, aged " + age + ", " + how);
             Gatherings.mourn(village, displayNameCap(), day);
             Church.died(this, day);                                                     // [featlife] the funeral in the morning, and the wake
@@ -2609,6 +2610,16 @@ public class VillageFolkEntity extends AssistantEntity {
     private boolean frailTold;
     /** It is dying of old age, in its sleep. */
     private boolean passing;
+    /** [services] What it is passing of, when not old age ("of the winter grippe"), or "". */
+    private String passingOf = "";
+
+    /** [services] It dies quietly of an illness, not a wound (Grippe): in the books by what took it, and no plaque. */
+    public void passAway(String how) {
+        if (level().isClientSide || !isAlive()) return;
+        passing = true;
+        passingOf = how == null ? "" : how;
+        kill();
+    }
 
     /** How old it is, in years as folk count them. The founders were grown when the village began. */
     public int ageYears() {

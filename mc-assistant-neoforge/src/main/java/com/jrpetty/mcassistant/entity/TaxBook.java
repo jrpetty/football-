@@ -882,6 +882,7 @@ public final class TaxBook {
         Villages.Village v = Villages.get(village);
         if (v == null) return;
         long day = CivicLand.day(level);
+        servicesVote(level, v, s);                                          // [services] the week's appropriations, voted at the same sitting
         Motion m = motion(level, v, false);
         if (m == null) {
             s.add(new Assemblies.Line(null, "The taxes stand as they are: " + summary(village) + ".", ' ',
@@ -901,8 +902,17 @@ public final class TaxBook {
         s.add(new Assemblies.Line(null, said, t.carried() ? (m.dir() < 0 ? '!' : '?') : '?', () -> enact(level, v, t, day, "the council")));
     }
 
+    /** [services] The services voted at the meeting: the count read out, and a councillor or two on their party's line. */
+    static void servicesVote(ServerLevel level, Villages.Village v, List<Assemblies.Line> s) {
+        List<String> said = new ArrayList<>();
+        String done = Appropriations.vote(level, v, CivicLand.day(level), "the council", said);
+        if (done.isEmpty()) return;
+        for (String l : said) s.add(new Assemblies.Line(null, l, ' ', null));
+    }
+
     /** The council sits on the taxes now, quietly (or as an operator asks): what it decided, in words. */
     public static String sit(ServerLevel level, Villages.Village v, long day, String how) {
+        Appropriations.vote(level, v, day, how, null);                     // [services] the week's appropriations too
         Motion m = motion(level, v, false);
         CompoundTag tag = CivicLand.town(v.id());
         if (m == null) {

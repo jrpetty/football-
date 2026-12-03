@@ -250,6 +250,7 @@ public class LifeScreen extends Screen {
             }
             case "map" -> { return map(g, b, x, y, iw, mx, my); }
             case "box" -> { return box(g, b, x, y, iw, y0, y1); }        // [wpb] a framed box
+            case "gauge" -> { return gauge(g, b, x, y, iw, mx, my, y0, y1); }   // [services] need against what is paid for
             case "pic" -> {
                 int ph = 104, pw = Math.min(iw, 240);
                 if (y + ph >= y0 && y <= y1) {
@@ -343,6 +344,56 @@ public class LifeScreen extends Screen {
             }
         }
         return y + bh + 4;
+    }
+
+    /**
+     * [services] A gauge card: icon, label, trend arrow and figure on the top line; a bar filled to what is paid for, coloured
+     * by how it stands, with a dark mark where the need is; the outcomes under it in faint lines.
+     */
+    private int gauge(GuiGraphics g, CompoundTag b, int x, int y, int iw, int mx, int my, int y0, int y1) {
+        int fill = switch (b.getInt("c")) {
+            case 1 -> UiStyle.SUCCESS_FILL;
+            case 2 -> UiStyle.WARNING_FILL;
+            case 3 -> UiStyle.DANGER_FILL;
+            case 4 -> UiStyle.INFO_FILL;
+            default -> UiStyle.ACCENT_FILL;
+        };
+        List<FormattedCharSequence> lines = new ArrayList<>();
+        ListTag l = b.getList("lines", Tag.TAG_STRING);
+        for (int i = 0; i < l.size(); i++) lines.addAll(font.split(Component.literal(l.getString(i)), iw - 30));
+        int ch = 6 + 16 + 4 + 8 + 4 + lines.size() * 10 + 4;
+        y += 2;
+        if (y + ch >= y0 && y <= y1) {
+            UiStyle.well(g, x, y, iw, ch, UiStyle.CARD);
+            g.fill(x, y, x + 3, y + ch, fill);
+            int tx = x + 8;
+            if (b.contains("icon")) {
+                ItemStack icon = ItemStack.parseOptional(Minecraft.getInstance().level.registryAccess(), b.getCompound("icon"));
+                g.renderItem(icon, tx, y + 4);
+                tx += 20;
+            }
+            String right = b.getString("r");
+            int rw = font.width(right);
+            int ax = x + iw - 12;                                          // the trend arrow, at the right edge
+            int tr = b.getInt("tr"), ay = y + 8;
+            if (tr > 0) for (int k = 0; k < 5; k++) g.fill(ax - k, ay + k, ax + k + 1, ay + k + 1, UiStyle.SUCCESS);
+            else if (tr < 0) for (int k = 0; k < 5; k++) g.fill(ax - (4 - k), ay + k, ax + (4 - k) + 1, ay + k + 1, UiStyle.DANGER);
+            else g.fill(ax - 4, ay + 2, ax + 5, ay + 4, UiStyle.TEXT_FAINT);
+            if (in(mx, my, ax - 6, ay - 2, 13, 10)) tips.add(tr > 0 ? "Rising this week" : tr < 0 ? "Falling this week" : "Steady this week");
+            UiStyle.text(g, font, right, ax - 10 - rw, y + 8, rw + 2, UiStyle.TEXT_MUTED);
+            UiStyle.text(g, font, b.getString("l"), tx, y + 8, Math.max(20, ax - 14 - rw - tx), UiStyle.TEXT);
+            int by = y + 6 + 16 + 4, bx = x + 8, bw = iw - 16;
+            UiStyle.bar(g, bx, by, bw, 8, b.getFloat("f"), fill);
+            int nx = bx + Math.round(bw * b.getFloat("n"));
+            g.fill(nx - 1, by - 3, nx + 1, by + 11, UiStyle.EDGE);         // the need, a mark across the bar
+            if (in(mx, my, bx, by - 3, bw, 14)) tips.add("The bar is what is paid for; the dark mark is what the town needs.");
+            int ly = by + 12;
+            for (FormattedCharSequence s : lines) {
+                g.drawString(font, s, x + 8, ly, UiStyle.TEXT_FAINT, false);
+                ly += 10;
+            }
+        }
+        return y + ch + 4;
     }
 
     /** A small map of places: the town's heart, you, and the places to choose (the chosen ringed). */

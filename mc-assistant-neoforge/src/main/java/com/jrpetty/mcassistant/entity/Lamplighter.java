@@ -64,6 +64,14 @@ public final class Lamplighter {
     /** Each town's lit posts found this morning, and the morning they were found on. */
     private static final Map<UUID, List<BlockPos>> FOUND = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> FOUND_DAY = new ConcurrentHashMap<>();
+    /** [services] How many posts the round has, as this morning found them. */
+    private static final Map<UUID, Integer> POSTS = new ConcurrentHashMap<>();
+
+    /** [services] The town's street posts, as the round last counted them (0 before it has). */
+    public static int postsKnown(UUID id) {
+        return POSTS.getOrDefault(id, 0);
+    }
+
     /** Who last went round, and when ("Wren, this morning"). */
     private static final Map<UUID, String> LAST = new ConcurrentHashMap<>();
 
@@ -72,6 +80,7 @@ public final class Lamplighter {
         FOUND.clear();
         FOUND_DAY.clear();
         LAST.clear();
+        POSTS.clear();
     }
 
     /** Does this town keep a lamplighter's round: before the Iron Age, a settled town? */
@@ -159,15 +168,32 @@ public final class Lamplighter {
         boolean keeps = keeps(id);
         boolean night = t >= LIGHT_TILL || t < DOUSE_FROM;
         if (!d.isEmpty() && (night || !keeps)) {
-            int lit = 0;
-            for (BlockPos p : new ArrayList<>(d)) if (relight(level, v, p)) lit++;
-            d.clear();
+            // [services] The watch lights what the round did not reach, as far as the streets' purse pays for; the rest
+            // stay dark till the round comes again tomorrow evening.
+            long nightKey = t >= LIGHT_TILL ? day : day - 1;
+            if (keeps && Appropriations.darkReckoned(id, nightKey)) return false;
+            int total = Math.max(d.size(), POSTS.getOrDefault(id, d.size()));
+            int toLight = keeps ? Math.max(0, Appropriations.lampsPaid(id, total) - (total - d.size())) : d.size();
+            List<BlockPos> order = new ArrayList<>(d);
+            BlockPos c = v.centre();
+            order.sort((x, y) -> Double.compare(x.distSqr(c), y.distSqr(c)));
+            int lit = 0, tried = 0;
+            for (BlockPos p : order) {
+                if (tried >= toLight) break;
+                tried++;
+                d.remove(p);
+                if (relight(level, v, p)) lit++;
+            }
+            if (keeps) Appropriations.darkTonight(id, nightKey, d.size());
+            else d.clear();
             save(id);
             if (lit > 0) LOG.info("[MCA-LAMPS] {}: the watch lit the {} street lamps the round had not reached", Villages.name(id), lit);
             return lit > 0;
         }
         if (!keeps) return false;
         if (t >= LIGHT_FROM && t < LIGHT_TILL && !d.isEmpty()) {
+            int total = Math.max(d.size(), POSTS.getOrDefault(id, d.size()));
+            if (total - d.size() >= Appropriations.lampsPaid(id, total)) return false;   // [services] the oil paid for is lit
             BlockPos next = nearestTo(d, v.centre());
             if (!level.isLoaded(next)) { d.remove(next); save(id); return false; }
             if (!TownJobs.atWork(level, v, WORKS, next.above(), "lighting the street lamps")) return false;
@@ -181,6 +207,7 @@ public final class Lamplighter {
             if (FOUND_DAY.getOrDefault(id, Long.MIN_VALUE) != day) {
                 FOUND_DAY.put(id, day);
                 FOUND.put(id, find(level, v));
+                POSTS.put(id, FOUND.get(id).size() + doused(id).size());       // [services] the posts, lit and dark
             }
             List<BlockPos> lit = FOUND.getOrDefault(id, List.of());
             while (!lit.isEmpty() && litPost(level, lit.get(0).getX(), lit.get(0).getZ()) == null) lit.remove(0);

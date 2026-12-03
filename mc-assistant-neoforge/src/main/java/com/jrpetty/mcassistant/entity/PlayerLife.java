@@ -104,6 +104,7 @@ public final class PlayerLife {
         PAGES.put("council", new CouncilChamber());                         // [mayor] the council chamber: seats, motions, confidence
         PAGES.put("desk", new MayorDesk());                                 // [mayor] the Mayor's desk
         PAGES.put("trade", new TradeDesk());                                // [citizen2] the trade desk: the town's contracts, orders, routes, prices
+        PAGES.put("services", new ServicesPage());                          // [services] what the taxes buy: the departments, the policies, the accounts
         PAGES.put("say", new YourSay());                                    // [citizen2] your say: taxes urged, inventions, the wonder, a knight's, borders
     }
 

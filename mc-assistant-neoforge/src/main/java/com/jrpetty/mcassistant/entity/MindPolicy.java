@@ -232,6 +232,8 @@ public final class MindPolicy {
         int bedless = Pledges.bedless(village);
         if (bedless > 0) lever(out, village, Ethos.Axis.RANK, -0.4, 4, bedless + (bedless == 1 ? " folk" : " folk") + " without a bed", false);
 
+        Appropriations.mindFactors(out, village);                           // [services] the budget against the town's mind
+
         // ---- whatever the town
         UUID leader = PlayerLeader.leaderId(village);
         if (leader != null) {

@@ -17,6 +17,9 @@ public final class Mishap {
 
     private Mishap() {}
 
+    /** [services] The winter sickness, for the very frail it was too much for (Grippe). */
+    public static final String GRIPPE = "of the winter grippe";
+
     /** "by drowning", "in a fall", "fighting a zombie"...; "by misfortune" for anything else. Read after "died". */
     public static String how(DamageSource cause) {
         if (cause == null) return "by misfortune";

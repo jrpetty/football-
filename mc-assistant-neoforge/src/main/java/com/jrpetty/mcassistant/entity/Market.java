@@ -574,6 +574,7 @@ public final class Market {
         EconCycle.morning(level, v, day);                // [econ4] the statistics, the treasury's reserve, the merchants between towns, the cycle
         CapitalBook.beforeWages(level, v, day);          // [capital] the bonds the town needs sold: its IOUs funded, its essential wages found
         payWages(level, v);
+        Appropriations.morning(level, v, day);           // [services] what the taxes buy: the departments paid, their levels, the week's need
         Bank.beforeRent(level, v, day);                  // the bank: a saver short of the rent draws it out first (Bank)
         Homes.payday(level, v, day);                     // the rent in, and what the households put by to buy their houses
         HousingMarket.payday(level, v, day);             // [econ-housing] the housing market weighed; a house of its own commissioned
