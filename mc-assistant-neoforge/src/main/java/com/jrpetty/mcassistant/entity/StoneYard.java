@@ -614,13 +614,8 @@ public final class StoneYard {
         for (Fitting f : fittings(s)) {
             if (!level.isLoaded(f.at())) continue;
             BlockState st = level.getBlockState(f.at());
-            if (st.is(f.state().getBlock())) continue;
-            // [organic3] A wooden fitting of the town's own wood standing there is the fitting.
-            String fw = TownWood.of(f.state().getBlock()), sw = TownWood.of(st.getBlock());
-            if (fw != null && sw != null) {
-                BlockState same = TownWood.as(st, fw);
-                if (same != null && same.getBlock() == f.state().getBlock()) continue;
-            }
+            if (stands(st, f)) continue;
+            String fw = TownWood.of(f.state().getBlock());
             if (!(st.isAir() || st.canBeReplaced()) || !st.getFluidState().isEmpty()) continue;
             BlockState put = f.state();
             if (!free) {
@@ -636,6 +631,15 @@ public final class StoneYard {
             n++;
         }
         return n;
+    }
+
+    /** [organic3] Is this fitting standing here: its block, or a wooden one of its shape in another wood (the town's own)? */
+    static boolean stands(BlockState st, Fitting f) {
+        if (st.is(f.state().getBlock())) return true;
+        String fw = TownWood.of(f.state().getBlock());
+        if (fw == null || TownWood.of(st.getBlock()) == null) return false;
+        BlockState same = TownWood.as(st, fw);
+        return same != null && same.getBlock() == f.state().getBlock();
     }
 
     /** One fitting paid for out of the stores: one put by, else its makings (the yard's own stone for the stonework). */
@@ -684,7 +688,7 @@ public final class StoneYard {
             for (int i = fs.size() - 1; i >= 0; i--) {                      // the lanterns before their posts
                 Fitting f = fs.get(i);
                 BlockState at = level.getBlockState(f.at());
-                if (!at.is(f.state().getBlock())) continue;
+                if (!stands(at, f)) continue;
                 if (level.getBlockEntity(f.at()) instanceof net.minecraft.world.Container box) {
                     for (int k = 0; k < box.getContainerSize(); k++) {
                         if (!box.getItem(k).isEmpty()) Crafts.store(level, v, box.getItem(k).copy());
@@ -692,7 +696,8 @@ public final class StoneYard {
                     box.clearContent();
                 }
                 level.setBlock(f.at(), Blocks.AIR.defaultBlockState(), 2);
-                Crafts.giveBack(level, v, f.item(), 1);
+                Item back = at.getBlock().asItem();                             // [organic3] what stood there, its own wood
+                Crafts.giveBack(level, v, back == Items.AIR ? f.item() : back, 1);
             }
         }
         Ledger.forget(id, SITE);
@@ -703,7 +708,7 @@ public final class StoneYard {
     public static boolean fittedForTests(ServerLevel level, Villages.Village v) {
         Site s = site(v.id());
         if (s == null) return false;
-        for (Fitting f : fittings(s)) if (!level.getBlockState(f.at()).is(f.state().getBlock())) return false;
+        for (Fitting f : fittings(s)) if (!stands(level.getBlockState(f.at()), f)) return false;
         return true;
     }
 
