@@ -390,12 +390,26 @@ public final class MineWorks {
         }
         // Ground too low for any level over the deepest a mine goes (a flat world's few blocks of rock): one level as deep as
         // the rock goes, a few blocks over the bottom of the world.
+        // [glue5] Never a landing whose top row is in the surface skin (mayCut: y >= top - 1): it is refused cell by cell and
+        // the level never opens. Two sides down at the least, if the rock goes that far; else one (the site is too shallow).
         if (out.isEmpty()) {
             int n = Math.max(1, (w.top - Math.max(w.top - 12, level.getMinBuildHeight() + 4)) / 3);
+            while (!clearOfSkin(w.top, w.top - 3 * n) && w.top - 3 * (n + 1) > level.getMinBuildHeight()) n++;
             out.add(new Lvl(COAL, NAMES[COAL], n, w.top - 3 * n));
         }
         MineLevels.extend(level, w, out, floor);           // [growth24] the next level of an ore whose level is worked out
         return out;
+    }
+
+    /** [glue5] A landing three high with its floor at y is cut below the surface skin of ground whose top is this. */
+    static boolean clearOfSkin(int top, int y) {
+        return y + 2 < top - 1;
+    }
+
+    /** [glue5] Has ground whose top is this the depth for a level clear of the skin, with rock under its floor? */
+    public static boolean deepEnough(ServerLevel level, int top) {
+        for (int n = 1; top - 3 * n > level.getMinBuildHeight(); n++) if (clearOfSkin(top, top - 3 * n)) return true;
+        return false;
     }
 
     @Nullable

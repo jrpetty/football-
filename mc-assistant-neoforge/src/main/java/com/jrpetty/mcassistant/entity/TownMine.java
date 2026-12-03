@@ -115,6 +115,8 @@ public final class TownMine {
         score += Math.max(0, Math.min(rise, 24)) * 4.0 + (rock && rise >= 4 ? 60.0 : 0.0);
         int lv = TownPlain.has(village) ? TownPlain.level(village) : heart.getY() - 1;
         score -= Math.max(0, Math.abs(top.getY() - 1 - lv) - 3) * 6.0;
+        // [glue5] Ground too shallow for a landing under its skin (a flat world's few blocks over bedrock) only if nowhere else.
+        if (!MineWorks.deepEnough(level, top.getY())) score -= 1000.0;
         return score;
     }
 
