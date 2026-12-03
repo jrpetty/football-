@@ -442,6 +442,10 @@ public class FolkNavigation extends GroundPathNavigation {
         if (t == AssistantEntity.StationTask.DIVER || t == AssistantEntity.StationTask.FERRY) return false;
         // [tp47] Bound for the water itself: its top (a fisher's spot, a jetty's next plank off the bank), not deep under it (a
         // town job's stand worked out on a lake's bed, thirty blocks down: the hand called to it swam out over the lake).
+        // [minersdry] But never off work (a break, a pastime, the evening): miners on their breaks walked out to the end of a
+        // fisher's pier and stood in the water beside it, and swam back to work from there (the most wet ticks of any one spot
+        // in a soak, after the old bridge's ends). Off work a miner keeps out of the water's top as out of any water.
+        if (t == AssistantEntity.StationTask.MINE && f.offWorkNow()) return true;
         for (BlockPos q : targets) if (!this.level.getFluidState(q).isEmpty() && (t == AssistantEntity.StationTask.FISH || this.level.getFluidState(q.above()).isEmpty())) return false;
         return true;
     }
