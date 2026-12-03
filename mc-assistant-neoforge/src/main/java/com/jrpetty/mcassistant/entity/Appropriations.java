@@ -311,7 +311,7 @@ public final class Appropriations {
                         "the tavern's takings given up, at the last week's rate");
                     case SHUT_SCHOOL -> new PolicyBook.Cost(0, 0, "no coin: the teacher is paid as before");
                 })
-                .enact((level, v, val, by) -> policy(level, v.id(), pol.key, val == 1, by)));
+                .enact((level, v, val, by) -> policy(level, v.id(), pol.key, val == 1, by, false)));
         }
     }
     /** A coin of upkeep mends this many building-days of wear. */
@@ -1254,6 +1254,11 @@ public final class Appropriations {
      * accounts can set what it actually cost beside it. Returns what was done, in words.
      */
     public static String policy(ServerLevel level, UUID village, String what, boolean on, String by) {
+        return policy(level, village, what, on, by, true);
+    }
+
+    /** [glue5] The same, the chronicle told or not (the book of policies tells it once itself, with the vote). */
+    static String policy(ServerLevel level, UUID village, String what, boolean on, String by, boolean tell) {
         CompoundTag b = book(village);
         long day = Civics.day(level);
         Policy pol = Policy.named(what);
@@ -1271,7 +1276,7 @@ public final class Appropriations {
             case "school" -> on ? "the school shut while the sickness is about" : "the school open again";
             default -> on ? "the tavern shut while the sickness is about" : "the tavern open again";
         };
-        Villages.tell(village, day, MayorDesk.capital(by) + " ordered " + words + (on && est > 0 ? " (about " + est + " a week)" : ""));
+        if (tell) Villages.tell(village, day, MayorDesk.capital(by) + " ordered " + words + (on && est > 0 ? " (about " + est + " a week)" : ""));
         log(village, day, "Policy: " + by + " ordered " + words);
         changed();
         return MayorDesk.capital(words) + (on && est > 0 ? ": about " + est + " a week, by the estimate." : ".");
