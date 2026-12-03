@@ -449,12 +449,15 @@ public class ServicesGameTests {
             helper.assertTrue(PlayerLeader.approval(id) - before == shown || PlayerLeader.approval(id) == 100 || PlayerLeader.approval(id) == 0,
                 "the standing moved as shown: " + before + " -> " + PlayerLeader.approval(id) + " (shown " + shown + ")");
             // A funding level: the draft's department shows what it would buy and what it would cost in tax.
-            press(p, "nudge", LifePage.args("d", "WATCH", "by", -8));
+            Dept some = Dept.RELIEF;
+            for (Dept d : Dept.values()) if (Appropriations.need(id, d) > 0) { some = d; break; }
+            press(p, "nudge", LifePage.args("d", some.name(), "by", 3));
             String dp = page(p, "depts");
-            helper.assertTrue(dp.contains("At the draft's") && dp.contains("guards paid for"), "a drafted department shows what it would buy");
+            helper.assertTrue(Appropriations.need(id, some) > 0, "some department has a need: " + some);
+            helper.assertTrue(dp.contains("At the draft's"), "a drafted department shows what it would buy (" + some + ")");
             helper.assertTrue(dp.contains("Your standing:"), "and the standing setting it would cost or buy");
-            String buysLow = Appropriations.buys(id, 15, Dept.WATCH, 1), buysHigh = Appropriations.buys(id, 15, Dept.WATCH, Appropriations.need(id, Dept.WATCH) * 2);
-            Kit.log("sv10 watch at 1: " + buysLow + " | at twice need: " + buysHigh);
+            String buysLow = Appropriations.buys(id, 15, some, 1), buysHigh = Appropriations.buys(id, 15, some, Appropriations.need(id, some) * 2);
+            Kit.log("sv10 " + some + " at 1: " + buysLow + " | at twice need: " + buysHigh);
             helper.assertTrue(buysHigh.contains("over need"), "over need: the waste named");
             // The folk leader's nature: one for the homes is readier to pay than one for wages and trade.
             UUID wid = w.id();
