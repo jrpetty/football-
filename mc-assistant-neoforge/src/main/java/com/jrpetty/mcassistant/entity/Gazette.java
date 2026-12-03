@@ -236,6 +236,143 @@ public final class Gazette {
         return tag.contains(MARK) ? tag.getLong(MARK) : -1L;
     }
 
+    // ------------------------------------------------------------------ [wpd] the sections
+
+    /** [wpd] Which desk a section is written at: a paper's editor leads with the desk its leaning cares for. */
+    public enum Desk { TOWN, CIVIC, TRADE, CRIME, WAR, CULTURE }
+
+    /** [wpd] One section's writer: its text for the day ("§lTitle§r" and its lines), or null with nothing to say. */
+    @FunctionalInterface
+    public interface Writer {
+        @Nullable
+        String write(Edition e);
+    }
+
+    /** [wpd] A section of the day's news: its key, its desk and its writer. */
+    public record Section(String key, Desk desk, Writer writer) {}
+
+    /** [wpd] One section as written for a day: its key, its desk, its text. */
+    public record Story(String key, Desk desk, String text) {}
+
+    /** [wpd] The day being written up: the town, the day, and yesterday's chronicle sorted once into born, died, built and the rest. */
+    public static final class Edition {
+        public final ServerLevel level;
+        public final Villages.Village v;
+        public final UUID id;
+        public final long day;
+        private List<String> born, died, built, other;
+
+        Edition(ServerLevel level, Villages.Village v, long day) {
+            this.level = level;
+            this.v = v;
+            this.id = v.id();
+            this.day = day;
+        }
+
+        public ServerLevel level() { return level; }
+        public Villages.Village v() { return v; }
+        public UUID id() { return id; }
+        public long day() { return day; }
+
+        /** Yesterday's chronicle: born, died, built, and the rest, each in the chronicle's order. */
+        public List<String> yesterday(int which) {
+            if (born == null) {
+                born = new ArrayList<>();
+                died = new ArrayList<>();
+                built = new ArrayList<>();
+                other = new ArrayList<>();
+                for (Chronicle.Entry e : Chronicle.of(id)) {
+                    if (e.day() != day - 1) continue;
+                    String s = capital(e.text());
+                    String low = e.text().toLowerCase(java.util.Locale.ROOT);
+                    if (low.contains("had a child") || low.contains(" had twins") || low.contains(" had triplets") || low.contains(" had quadruplets")
+                            || low.contains(" was born")) born.add(s);
+                    else if (low.contains(" died") || low.contains(" was lost")) died.add(s);
+                    else if ((low.endsWith("went up") || low.contains(" was raised") || low.contains(" was finished") || low.contains(" was hung")
+                            || low.contains("built ")) && !low.contains("notice")) built.add(s);
+                    else other.add(s);
+                }
+            }
+            return which == 0 ? born : which == 1 ? died : which == 2 ? built : other;
+        }
+    }
+
+    /** [wpd] The sections in the order they are printed ("Also", the chronicle's rest, always last). */
+    private static final List<Section> SECTIONS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /**
+     * [wpd] A section added to the day's news, after those already there (the same key again replaces it where it stands).
+     * One line from a system that has news: {@code Gazette.section("services", Gazette.Desk.CIVIC, e -> Appropriations.gazette(e.level, e.id, e.day));}
+     */
+    public static void section(String key, Desk desk, Writer w) {
+        Section s = new Section(key, desk, w);
+        for (int i = 0; i < SECTIONS.size(); i++) {
+            if (SECTIONS.get(i).key().equals(key)) { SECTIONS.set(i, s); return; }
+        }
+        SECTIONS.add(s);
+    }
+
+    /** [wpd] The sections, in order (the press reads them). */
+    public static List<Section> sections() {
+        return List.copyOf(SECTIONS);
+    }
+
+    static {
+        section("born", Desk.TOWN, e -> section("Born", e.yesterday(0), "Nobody."));
+        section("died", Desk.TOWN, e -> section("Died", e.yesterday(1), "Nobody, thank goodness."));
+        section("built", Desk.TOWN, e -> section("Built", e.yesterday(2), "Nothing new went up."));
+        section("order", Desk.CIVIC, e -> {
+            Orders.Given g = Orders.given(e.id);
+            return "§lThe elder's order§r\n" + (g == null ? "None given."
+                : g.order().title + ". " + g.order().words + (g.by().isEmpty() ? "" : " — " + g.by()) + ", day " + g.day());
+        });
+        section("prices", Desk.TRADE, e -> prices(e.level, e.v, e.day));
+        section("store", Desk.TRADE, e -> StockKeeper.gazette(e.level, e.v, e.day));          // [econ-store] the store's yesterday
+        section("pay", Desk.TRADE, e -> JobWorth.gazette(e.id, e.day));                         // [econ-wages] a trade's pay up while it is short of hands
+        section("trade", Desk.TRADE, e -> TradeDeals.gazette(e.level, e.v, e.day));             // [econ-trade] the deals with the neighbours, and yesterday's caravans
+        section("quay", Desk.TRADE, e -> Fleet.gazette(e.id, e.day));                           // [fleet] the fleet's catch and the fish market
+        section("waterside", Desk.TRADE, e -> Divers.gazette(e.id, e.day));                     // [diver] the kelp blocks, the clay, a rescue
+        section("auction", Desk.TRADE, e -> Auctions.gazette(e.id, e.day));                     // [fleet] what sold at the auction, and to whom
+        section("books", Desk.CULTURE, e -> Library.gazette(e.id, e.day));                      // [library] yesterday's new books and editions
+        section("maps", Desk.CULTURE, e -> Cartographers.gazette(e.id, e.day));                 // [cartographer] from the map room
+        section("war", Desk.WAR, e -> WarAndPeace.gazette(e.level, e.id, e.day));               // [war-peace] the war, the ultimatum, the treaty
+        section("street", Desk.CULTURE, e -> Buskers.gazette(e.level, e.id, e.day));            // [arms] yesterday's buskers and their hats
+        section("fashion", Desk.CULTURE, e -> Fashion.gazette(e.level, e.v, e.day));            // [fashion] the season's look, who set it, the show
+        section("interviews", Desk.CIVIC, e -> Interviews.gazette(e.id, e.day));                // [interviews] who got which post at interview
+        section("kitchen", Desk.CULTURE, e -> Kitchen.gazette(e.id, e.day));                    // [kitchen] the lunches eaten out, the pies, the cheese
+        section("crime", Desk.CRIME, e -> Crime.gazette(e.level, e.id, e.day));                 // [crime] the watch and the court
+        section("police", Desk.CRIME, e -> Police.gazette(e.level, e.id, e.day));               // [police] the chase, the arrests, the cells, the curfew
+        section("afterwar", Desk.WAR, e -> AfterWar.gazette(e.level, e.id, e.day));             // [war-after] prisoners of war, the outlaws, the ruins
+        section("disasters", Desk.TOWN, e -> Disasters.gazette(e.level, e.v, e.day));           // [disasters] the weather's danger, yesterday's fire or flood
+        section("word", Desk.CIVIC, e -> PlayerLeader.gazette(e.level, e.id, e.day));           // [player-civic] the leader's promises, kept and broken
+        section("quests", Desk.TOWN, e -> QuestRun.gazette(e.id, e.day));                       // [quests] help wanted, and the week's deeds
+        section("fireworks", Desk.CULTURE, e -> FireworkShows.gazette(e.id, e.day));            // [fireworks] last night's display, reviewed
+        section("ways", Desk.CIVIC, e -> Identity.gazette(e.id, e.day));                        // [identity] its laws, its rulers, its names and fame
+        section("play", Desk.CULTURE, e -> Pastimes.gazette(e.level, e.id, e.day));             // [leisure] the football and its goals, draughts, kites
+        section("theatre", Desk.CULTURE, e -> Playbill.gazette(e.id, e.day));                   // [culture-wonders] last night's play, reviewed
+        section("wonder", Desk.CULTURE, e -> TownWonders.gazette(e.level, e.id));               // [culture-wonders] the town's wonder rising
+        section("coaches", Desk.TRADE, e -> Coaches.gazette(e.level, e.id, e.day));             // [wpd] the coach between the towns: its runs and riders
+    }
+
+    /** [wpd] The day's news, section by section (each writer's failure its own: the rest still printed). */
+    public static List<Story> stories(ServerLevel level, Villages.Village v, long day) {
+        Edition e = new Edition(level, v, day);
+        List<Story> out = new ArrayList<>();
+        for (Section s : SECTIONS) {
+            String text;
+            try {
+                text = s.writer().write(e);
+            } catch (RuntimeException ex) {
+                LOG.warn("[MCA-GAZETTE] {}: the {} section failed", Villages.name(v.id()), s.key(), ex);
+                continue;
+            }
+            if (text != null && !text.isEmpty()) out.add(new Story(s.key(), s.desk(), text));
+        }
+        List<String> other = e.yesterday(3);
+        if (!other.isEmpty()) out.add(new Story("also", Desk.TOWN, section("Also", other, "")));
+        return out;
+    }
+
     /** The day's issue: yesterday in the town, the elder's order and the market's prices. */
     static ItemStack issueOf(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
@@ -244,74 +381,8 @@ public final class Gazette {
         String front = "§lThe " + town + " Gazette§r\nDay " + day + "\n" + Seasons.dateLine(id, day)     // [batchB] the season
             + "\n\n" + Villages.headcount(id) + " folk, "
             + Villages.ageOf(id).label + (founded >= 0 ? "\nFounded day " + founded : "") + "\n\nYesterday in " + town + ", day " + (day - 1) + ".";
-        List<String> born = new ArrayList<>(), died = new ArrayList<>(), built = new ArrayList<>(), other = new ArrayList<>();
-        for (Chronicle.Entry e : Chronicle.of(id)) {
-            if (e.day() != day - 1) continue;
-            String s = capital(e.text());
-            String low = e.text().toLowerCase(java.util.Locale.ROOT);
-            if (low.contains("had a child") || low.contains(" had twins") || low.contains(" had triplets") || low.contains(" had quadruplets")
-                    || low.contains(" was born")) born.add(s);
-            else if (low.contains(" died") || low.contains(" was lost")) died.add(s);
-            else if ((low.endsWith("went up") || low.contains(" was raised") || low.contains(" was finished") || low.contains(" was hung")
-                    || low.contains("built ")) && !low.contains("notice")) built.add(s);
-            else other.add(s);
-        }
         List<String> entries = new ArrayList<>();
-        entries.add(section("Born", born, "Nobody."));
-        entries.add(section("Died", died, "Nobody, thank goodness."));
-        entries.add(section("Built", built, "Nothing new went up."));
-        Orders.Given g = Orders.given(id);
-        entries.add("§lThe elder's order§r\n" + (g == null ? "None given."
-            : g.order().title + ". " + g.order().words + (g.by().isEmpty() ? "" : " — " + g.by()) + ", day " + g.day()));
-        entries.add(prices(level, v, day));
-        String store = StockKeeper.gazette(level, v, day);          // [econ-store] the store's yesterday
-        if (store != null) entries.add(store);
-        String pay = JobWorth.gazette(id, day);                 // [econ-wages] a trade's pay up while it is short of hands
-        if (pay != null) entries.add(pay);
-        entries.add(TradeDeals.gazette(level, v, day));          // [econ-trade] the deals with the neighbours, and yesterday's caravans
-        String quay = Fleet.gazette(id, day);                     // [fleet] the fleet's catch and the fish market
-        if (quay != null) entries.add(quay);
-        String waterside = Divers.gazette(id, day);               // [diver] the kelp blocks, the clay, a rescue
-        if (waterside != null) entries.add(waterside);
-        String auction = Auctions.gazette(id, day);               // [fleet] what sold at the auction, and to whom
-        if (auction != null) entries.add(auction);
-        String books = Library.gazette(id, day);                    // [library] yesterday's new books and editions
-        if (books != null) entries.add(books);
-        String maps = Cartographers.gazette(id, day);               // [cartographer] from the map room: maps drawn, places found, maps sold
-        if (maps != null) entries.add(maps);
-        String war = WarAndPeace.gazette(level, id, day);           // [war-peace] the war, the ultimatum, the treaty
-        if (war != null) entries.add(war);
-        String street = Buskers.gazette(level, id, day);            // [arms] yesterday's buskers and their hats
-        if (street != null) entries.add(street);
-        String fashion = Fashion.gazette(level, v, day);            // [fashion] the season's look, who set it, the show
-        if (fashion != null) entries.add(fashion);
-        String interviews = Interviews.gazette(id, day);           // [interviews] who got which post at interview, and who stands next
-        if (interviews != null) entries.add(interviews);
-        String kitchen = Kitchen.gazette(id, day);                  // [kitchen] the lunches eaten out, the pies of the catch, the cheese cut
-        if (kitchen != null) entries.add(kitchen);
-        String crime = Crime.gazette(level, id, day);              // [crime] the watch and the court
-        if (crime != null) entries.add(crime);
-        String police = Police.gazette(level, id, day);            // [police] the chase, the arrests, the cells, the curfew
-        if (police != null) entries.add(police);
-        String afterWar = AfterWar.gazette(level, id, day);        // [war-after] prisoners of war, the outlaws, the ruins round about
-        if (afterWar != null) entries.add(afterWar);
-        String disasters = Disasters.gazette(level, v, day);        // [disasters] the weather's danger, yesterday's fire or flood
-        if (disasters != null) entries.add(disasters);
-        String word = PlayerLeader.gazette(level, id, day);         // [player-civic] the leader's promises, kept and broken
-        if (word != null) entries.add(word);
-        String quests = QuestRun.gazette(id, day);                  // [quests] help wanted, and the week's deeds
-        if (quests != null) entries.add(quests);
-        String fireworks = FireworkShows.gazette(id, day);          // [fireworks] last night's display, reviewed
-        if (fireworks != null) entries.add(fireworks);
-        String ways = Identity.gazette(id, day);                    // [identity] its laws, its rulers, its names and fame, changed
-        if (ways != null) entries.add(ways);
-        String play = Pastimes.gazette(level, id, day);              // [leisure] the football and its goals, draughts, kites, lanterns
-        if (play != null) entries.add(play);
-        String theatre = Playbill.gazette(id, day);                  // [culture-wonders] last night's play, reviewed
-        if (theatre != null) entries.add(theatre);
-        String wonder = TownWonders.gazette(level, id);              // [culture-wonders] the town's wonder rising
-        if (wonder != null) entries.add(wonder);
-        if (!other.isEmpty()) entries.add(section("Also", other, ""));
+        for (Story st : stories(level, v, day)) entries.add(st.text());   // [wpd] the sections, in order
         entries = Weave.frontPage(entries);                         // [weave] the biggest story leads
         front += Weave.headline(entries);                           // [weave] and has the front page's headline
         ItemStack book = Services.book("The " + town + " Gazette", town, front, entries);
@@ -321,7 +392,7 @@ public final class Gazette {
         return book;
     }
 
-    private static String section(String title, List<String> items, String none) {
+    static String section(String title, List<String> items, String none) {
         StringBuilder sb = new StringBuilder("§l").append(title).append("§r");
         if (items.isEmpty()) return sb.append('\n').append(none).toString();
         for (int i = 0; i < Math.min(EACH, items.size()); i++) sb.append('\n').append(items.get(i));
@@ -370,7 +441,7 @@ public final class Gazette {
         return sb.toString();
     }
 
-    private static String capital(String s) {
+    static String capital(String s) {
         if (s == null || s.isEmpty()) return "";
         return Character.toUpperCase(s.charAt(0)) + s.substring(1) + (s.endsWith(".") || s.endsWith("!") ? "" : ".");
     }

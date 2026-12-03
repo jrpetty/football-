@@ -230,6 +230,7 @@ public final class PlayerFamily {
 
     /** A gift given while courting (FolkTalk.gift): counted. */
     public static void gifted(VillageFolkEntity f, Player p) {
+        Strain.attention(f, p, 8, "a gift");                                // [wpd] a spouse's gift eases things at home
         if (!isCourting(f, p)) return;
         UUID village = f.ownerId();
         put(village, p.getUUID(), "gifts", Integer.toString(num(village, p.getUUID(), "gifts") + 1));
@@ -668,6 +669,7 @@ public final class PlayerFamily {
             if (exp >= 0) page.text("Expecting: the baby is due on day " + (exp + CARRY_DAYS + 1)
                 + (get(village, p.getUUID(), "crib").isEmpty() ? "" : "; the crib is up") + ".", 4);
             else if (trying(village, p.getUUID())) page.text("Trying for a baby.", 4);
+            page.text(Strain.homeLine(village, sid, p.getUUID()), 4);       // [wpd] how things are at home, and why
         } else if (!engaged.isEmpty()) {
             page.text("Engaged: the wedding is the next evening, in " + (Villages.builtAt(village, "chapel") != null ? "the chapel" : "the square") + ".", 4);
         } else if (cid != null) {

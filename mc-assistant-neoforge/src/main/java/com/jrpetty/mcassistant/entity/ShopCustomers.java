@@ -138,7 +138,8 @@ public final class ShopCustomers {
 
     /** A shop's name brings custom: four a day at the worst, two dozen at the best. */
     static int visitsADay(PlayerShops.Shop s) {
-        return (int) Math.round((4 + s.rep * 20) * Fittings.footfall(s.village, "pshop:" + s.key()));   // [till] its fit-out brings custom
+        return (int) Math.round((4 + s.rep * 20) * Fittings.footfall(s.village, "pshop:" + s.key())   // [till] its fit-out brings custom
+            * Press.footfall(s.village, "pshop:" + s.key(), s.owner));                                     // [wpd] and its advert in the paper
     }
 
     static boolean hasWanted(ServerLevel level, VillageFolkEntity f, PlayerShops.Shop s) {

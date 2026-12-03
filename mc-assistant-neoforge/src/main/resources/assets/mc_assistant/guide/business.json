@@ -159,6 +159,36 @@
       "covers": ["business:greengrocer", "business:generalstore", "business:stationer"]
     },
     {
+      "id": "biz_kind_press",
+      "title": "The newspaper: a paper of the town's own",
+      "icon": "mc_assistant:newspaper",
+      "kind": "what",
+      "q": ["newspaper business", "how do i start a newspaper", "the courier", "who prints the paper", "advertise in the paper", "letter to the editor", "classified advert"],
+      "kw": ["newspaper", "courier", "press", "editor", "reporter", "letters", "advert", "classified", "subscribers"],
+      "answer": "A newspaper is a firm that earns its keep from copies, adverts and classifieds rather than wares: an editor with a party line, a reporter who prints only the record and what it saw, and readers who pay a coin a copy.",
+      "more": ["A town of twenty in the Stone Age or later, with paper to be had, gets a paper when a folk opens one; a player may charter one at the hall. It wants a printing press (four planks, three iron and a piston), set up by its premises.",
+        "Its editor leans to a party and leads with the stories that party cares for. Readers are drawn a little toward its line each day they read it; two papers with opposite lines cancel out. Gossip stays with those who saw it: the paper prints only the Gazette's record and what its reporter witnessed.",
+        "Right-click the printing press for the desk: read today's issue, buy a copy, write a letter to the editor (a topic, for or against), place a classified for three days, or advertise a shop you own for a week (it brings more callers to your door). A printed letter counts toward your influence in the town."],
+      "items": ["mc_assistant:printing_press", "mc_assistant:newspaper"],
+      "related": ["biz_kinds", "civic_influence"],
+      "covers": ["business:newspaper", "item:printing_press", "item:newspaper", "screen:NewspaperScreen", "screen:PressDeskScreen"]
+    },
+    {
+      "id": "biz_kind_coach",
+      "title": "The coach line: between two towns",
+      "icon": "mc_assistant:coach_ticket",
+      "kind": "what",
+      "q": ["coach line", "coach between towns", "how do i get to the next town", "coach ticket", "commute to another town", "railway fare", "ferry fare"],
+      "kw": ["coach", "coachline", "ticket", "stop", "commute", "commuter", "fare", "timetable"],
+      "answer": "A coach line runs between two towns joined by road and at peace: out at eight, back at five, a fare a seat to the line's till.",
+      "more": ["It is a firm whose takings are fares. Its coach is built of real makings and its two horses are bought of the town's stables; unfed, at war or without a driver, it does not run.",
+        "Folk ride it to see friends over the road, and folk without work at home take an open post in the next town and ride both ways each day: commuters, paid by their employer there.",
+        "Right-click a coach stop for the timetable and fares; buy a ticket and take a seat to be carried to the other end. The town's railway and ferry fares are shown there too: the town's leader sets them, otherwise the council does by its treasury."],
+      "items": ["mc_assistant:coach_stop", "mc_assistant:coach_ticket"],
+      "related": ["biz_kinds", "progress_transport"],
+      "covers": ["business:coachline", "item:coach_stop", "item:coach_ticket", "screen:CoachScreen"]
+    },
+    {
       "id": "biz_premises",
       "title": "Premises: a stall, a room, or a building",
       "icon": "minecraft:oak_fence",

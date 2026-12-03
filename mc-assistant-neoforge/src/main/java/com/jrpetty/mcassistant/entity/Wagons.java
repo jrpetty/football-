@@ -559,7 +559,7 @@ public final class Wagons {
         for (AbstractHorse h : level.getEntitiesOfClass(AbstractHorse.class, new AABB(around).inflate(24, 6, 24),
                 x -> (Stables.kind(x) || x instanceof Llama && !(x instanceof TraderLlama)) && Stables.ours(x, v.id()) && !x.isBaby()
                     && !x.isVehicle() && !x.isLeashed() && !Riding.taken(x.getUUID()) && !Stables.handled(x.getUUID())
-                    && !HARNESSED.containsKey(x.getUUID()) && x.getHealth() > x.getMaxHealth() * 0.5F)) {
+                    && !HARNESSED.containsKey(x.getUUID()) && x.getHealth() > x.getMaxHealth() * 0.5F && !Coaches.owns(x))) {   // [wpd] not a coach line's
             int rank = h instanceof net.minecraft.world.entity.animal.horse.Horse ? 3
                 : h instanceof net.minecraft.world.entity.animal.horse.Mule ? 2 : h instanceof Llama ? 0 : 1;
             if (rank > bestRank) { bestRank = rank; best = h; }

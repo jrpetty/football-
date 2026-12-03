@@ -505,6 +505,15 @@ final class Inquiry {
             String text = Mischief.capital(what) + " found in " + name + "'s " + (inChest > 0 ? "chest at home" : "pack") + ".";
             c.clues.add(new Clue("goods", text, forged ? 5.0 : 6.0, day).at(o.getUUID(), name));
             found.add(forged ? "forged coins" : "the stolen goods");
+            // [wpd] Goods on one who may only have bought them: the fence's ledger says how they came there, and who sold them.
+            List<String> trail = Fences.trace(v.id(), c.id, o.getUUID());
+            if (!trail.isEmpty()) {
+                Clue cl = new Clue("fence", Mischief.capital(String.join("; ", trail)) + ".", 6.5, day);
+                UUID thief = Fences.tracedThief(v.id(), c.id);
+                if (thief != null && !thief.equals(o.getUUID())) cl.at(thief, Fences.tracedThiefName(v.id(), c.id));
+                c.clues.add(cl);
+                found.add("a trail through the fence");
+            }
             FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Well, well. What's this, then?", "And where did this come from, " + name + "?",
                 "That's interesting, " + name + ". Very interesting.", "Care to tell me about this, " + name + "?",
                 "Now, how did that get here?", "Hm. That's not yours, is it, " + name + "?"));

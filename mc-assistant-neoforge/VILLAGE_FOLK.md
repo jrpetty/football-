@@ -16100,3 +16100,33 @@ works' round, instead of only when a load will not go in (then the load went on 
   down on as well as the place itself: that spot can be up to two blocks nearer a player.
 - **What put a folk in the wall.** `/folkblink walls` lists the folk who stepped out of a wall and what put each one
   there: the call that set it in place, a block set at its head, or the game's own movement.
+
+## Word and road: the press, the coach, the fence, and strain at home (wpd)
+
+- **Firms that earn fees.** A kind of business may sell a service instead of wares (FeeFirms): the newspaper's copies,
+  the coach line's seats, an insurer's premiums when it comes. Its want is read from what is so (readers who can spare
+  a coin, folk with friends over the road, posts open in the next town); its fees come out of real purses into its till
+  and are booked on its day as revenue; its running costs are goods bought at the market and used up.
+- **The paper.** A town of twenty with paper to be had gets *The [Town] Courier* when a folk opens it (or a player
+  charters one). It buys a printing press of the stores' makings and sets it by its premises. Its editor leans to a
+  party and leads with that party's desk; its reporter prints only the Gazette's public record and what it saw itself.
+  Households that read and can spare a coin subscribe; a few buy on the street. Readers are drawn a little toward the
+  paper's party each day they read it (two opposite papers cancel). Firms making money advertise; a player writes
+  letters, places classifieds and advertises a shop at the press's desk (right-click the press). The paper reads as a
+  paper: masthead, headline, columns, letters, adverts.
+- **The Gazette in sections.** The council's Gazette is now built from named sections (Gazette.section): the paper reads
+  the same sections and leads with the one its line cares for. A system with news adds one line.
+- **The coach.** A coach line runs to the nearest town joined by road and at peace: out at eight, back at five. Its coach
+  is built of planks, iron and leather, its two horses bought of the town's stables, fed each day. Folk ride to see
+  friends; folk without work at home take an open post over the road and commute, paid there, two fares a day. A player
+  buys a ticket at the coach stop and takes a seat. The railway's fare goes to the town and the ferry's to its ferryman;
+  the leader sets them, else the council by its treasury (free is a subsidy).
+- **The fence.** In a town of thirty, a folk who cares for money and little for honesty buys stolen goods at a third of
+  their worth and sells them on quietly at three fifths of the market, more when things are scarce or at war. The goods
+  stay marked; when the watch finds them on a buyer, the fence's ledger leads back to the thief. Buying is a crime if an
+  honest folk sees. A player is offered goods only after seeing a deal, or on a close friend's word.
+- **Strain at home.** Money short, debts, no work, short tempers and talk of another (only if seen) strain a marriage;
+  time, an anniversary and the priest's word after the service ease it. Rows are heard only next door. Past breaking for
+  ten days, with no baby in the house, the couple part: one moves out, the children stay at home, the purses split, and
+  something is paid each week. They can make it up. A player's marriage feels the player's absence; a kind word, a gift,
+  an apology and the priest mend it.

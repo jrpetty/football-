@@ -173,6 +173,7 @@ public final class Transport {
             out.put("ferry", f);
         }
         out.put("lines_words", strings(page(level, v)));
+        Coaches.report(level, id, out);                                     // [wpd] the coach lines, their timetables, and the fares
         return out;
     }
 

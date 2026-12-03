@@ -343,6 +343,9 @@ public final class TalkMenu {
                 say("court_propose", Items.DIAMOND, "Will you marry me?", flag("pcourting")),   // not ready: it says what is still to do
                 say("spouse_day", Items.CAMPFIRE, "How was your day, love?", flag("spouse")),
                 say("spouse_baby", Items.WHITE_WOOL, "Shall we try for a baby?", flag("spouse")),
+                say("home_how", Items.FLOWER_POT, "How are things at home?", flag("spouse")),          // [wpd] the strain at home, and why
+                say("home_sorry", Items.POPPY, "I'm sorry. Let's mend this.", flag("strained")),
+                say("home_priest", Items.BELL, "Let's see the priest together", flag("strained")),
                 prompt("spouse_name_baby", Items.NAME_TAG, TalkTopic.SAY, "Let's call the baby ", flag("naming"))),
             group("work", Items.IRON_PICKAXE,
                 ask("workings", Items.CRAFTING_TABLE, TalkTopic.WORKINGS),
@@ -399,7 +402,9 @@ public final class TalkMenu {
                 say("start_business", Items.WRITABLE_BOOK, "I'd like to start a business"),   // [player15] the three-step charter
                 say("my_businesses", Items.BOOK, "Show me my businesses"),
                 say("my_shop", Items.BARREL, "How's my shop doing?"),
-                say("trade_desk", Items.CHEST_MINECART, "Show me the trade desk")),   // [citizen2] contracts, orders, routes, prices
+                say("trade_desk", Items.CHEST_MINECART, "Show me the trade desk"),   // [citizen2] contracts, orders, routes, prices
+                say("fence_cheap", Items.EMERALD, "Anything going cheap?", flag("fence")),          // [wpd] the fence, to a player it trusts
+                say("fence_take", Items.GOLD_NUGGET, "I'll take it", flag("fence"))),
             group("services", Items.SCAFFOLDING,
                 ask("housing", Items.BRICKS, TalkTopic.HOUSING),
                 ask("commission", Items.OAK_PLANKS, TalkTopic.COMMISSION),
@@ -408,10 +413,12 @@ public final class TalkMenu {
                 ask("charter", Items.MINECART, TalkTopic.CHARTER),
                 SEE_TO,                                                      // [roles-a] the healer sees to you
                 BOAT, HUNTING, ACROSS, GOLEM, LAMPS,                         // [roles-d] out with them, across, a golem, a lamp
-                CARTER_ROAD)),                                               // [roles-e] the carter's road
+                CARTER_ROAD,                                                 // [roles-e] the carter's road
+                say("coach_when", Items.SADDLE, "When's the next coach?", flag("coach")))),   // [wpd] the coach line
         // Town: its ways, its people, its government, its law, its records.
         List.of(
             say("ways", Items.WHITE_BANNER, "What's this town like?"),
+            say("paper_news", Items.PAPER, "What's in the paper?", flag("paper")),     // [wpd] the paper, as this folk read it
             group("week_group", Items.CLOCK,                                  // [featlife] the week page: what's on, clubs, friends, a dinner
                 WHATS_ON,
                 say("join_club", Items.FISHING_ROD, "Can I join your club?", flag("club")),

@@ -36,10 +36,26 @@ public final class BusinessTypes {
     /** One kind of business. {@code goods}: its wares by their names in the books (Stockroom.key); "drink/*" every café drink. */
     public record BusinessType(String key, String title, String pattern, String noun, StationTask work, @Nullable ShopRoles.Role role,
                                String premises, Villages.Age from, int minFolk, List<String> goods, int startStaff, boolean resells,
-                               double perDay) {
+                               double perDay, @Nullable FeeFirms.Service service) {
+        /** [wpd] A firm that sells wares (no fee-earning service). */
+        public BusinessType(String key, String title, String pattern, String noun, StationTask work, @Nullable ShopRoles.Role role,
+                            String premises, Villages.Age from, int minFolk, List<String> goods, int startStaff, boolean resells, double perDay) {
+            this(key, title, pattern, noun, work, role, premises, from, minFolk, goods, startStaff, resells, perDay, null);
+        }
+
+        /** [wpd] Does it earn fees for a service (a paper's copies, a coach's seats, an insurer's premiums) rather than sell wares? */
+        public boolean earnsFees() {
+            return service != null;
+        }
+
         /** "Wren's Tools", for a founder's first name. */
         public String nameFor(String first) {
-            return String.format(Locale.ROOT, pattern, first + (first.endsWith("s") ? "'" : "'s"));
+            return String.format(Locale.ROOT, pattern, first + (first.endsWith("s") ? "'" : "'s"), first);
+        }
+
+        /** [wpd] Its name in a town ("The Aldertor Courier" for a paper's "%2$s" read as the town). */
+        public String nameFor(String first, String town) {
+            return pattern.contains("%2$s") ? String.format(Locale.ROOT, pattern, first, town) : nameFor(first);
         }
 
         /** Its wares, the café's drinks among them for a tavern. */
@@ -109,7 +125,12 @@ public final class BusinessTypes {
         new BusinessType("generalstore", "General store", "%s Store", "general store", StationTask.SHOP, ShopRoles.Role.ASSISTANT, "room",
             Villages.Age.STONE, 16, keys(Items.TORCH, Items.LANTERN, Items.BUCKET, Items.SHEARS, Items.FLINT_AND_STEEL, Items.FISHING_ROD), 1, true, 64),
         new BusinessType("stationer", "Stationer", "%s Stationery", "stationer's", StationTask.CARTOGRAPHER, null, "stall", Villages.Age.IRON, 20,
-            keys(Items.PAPER, Items.BOOK, Items.WRITABLE_BOOK, Items.MAP), 0, false, CostBook.CRAFTS_A_DAY / 8)
+            keys(Items.PAPER, Items.BOOK, Items.WRITABLE_BOOK, Items.MAP), 0, false, CostBook.CRAFTS_A_DAY / 8),
+        // ---------------------------------------------------------------- [wpd] fee-earning firms: no wares, a service sold
+        new BusinessType("newspaper", "Newspaper", "The %2$s Courier", "newspaper", StationTask.CARTOGRAPHER, null, "room", Villages.Age.STONE, 20,
+            List.of(), 1, false, 0, Press.SERVICE),
+        new BusinessType("coachline", "Coach line", "%s Coaches", "coach line", StationTask.RANCH, null, "stall", Villages.Age.STONE, 16,
+            List.of(), 0, false, 0, Coaches.SERVICE)
     );
 
     /** A kind by its key, or null. */
@@ -126,6 +147,13 @@ public final class BusinessTypes {
         int folk = Villages.headcount(village);
         List<BusinessType> out = new ArrayList<>();
         for (BusinessType t : ALL) if (age.ordinal() >= t.from().ordinal() && folk >= t.minFolk()) out.add(t);
+        return out;
+    }
+
+    /** [wpd] The kinds that earn fees for a service. */
+    public static List<BusinessType> feeEarning() {
+        List<BusinessType> out = new ArrayList<>();
+        for (BusinessType t : ALL) if (t.earnsFees()) out.add(t);
         return out;
     }
 

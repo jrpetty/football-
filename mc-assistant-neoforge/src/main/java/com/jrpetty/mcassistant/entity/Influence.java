@@ -166,7 +166,7 @@ public final class Influence {
         long seen = m.getOrDefault("seen", -1.0).longValue();
         long dec = m.getOrDefault("dec", (double) day).longValue();
         if (seen >= 0 && day > dec) {
-            for (String k : new String[]{ "workdays", "giving", "goods", "deeds" }) {
+            for (String k : new String[]{ "workdays", "giving", "goods", "deeds", "letters" }) {   // [wpd] letters printed
                 if (m.containsKey(k)) m.put(k, InfluenceMath.decayed(m.get(k), seen, dec, day));
             }
         }
@@ -210,6 +210,11 @@ public final class Influence {
     /** Coin given to the town (PublicFund.donate, the influence page's own "give"): half a point a coin. */
     public static void gave(ServerLevel level, UUID village, UUID player, int coins) {
         if (coins > 0) add(village, player, "giving", coins / 2.0, Civics.day(level));
+    }
+
+    /** [wpd] A letter of the player's printed in a town's paper (Press): two points, faded like giving while away. */
+    public static void published(ServerLevel level, UUID village, UUID player) {
+        add(village, player, "letters", 2, Civics.day(level));
     }
 
     /** A scandal: so many points off, forgotten at a point a day. */
@@ -350,9 +355,9 @@ public final class Influence {
         parts.add(new Part(Source.TAXES, InfluenceMath.clamp(paid / 3.0 + (paid > 0 ? 2 : 0), 0, 10), paid > 0 ? paid + " coins paid in taxes" : "no taxes paid here yet"));
 
         // Giving.
-        double given = m.getOrDefault("giving", 0.0), goods = m.getOrDefault("goods", 0.0);
-        parts.add(new Part(Source.GIVING, InfluenceMath.clamp(given + goods, 0, 18), (given > 0 ? "coin to the town's works" : "nothing given yet")
-            + (goods > 0 ? "; goods brought for its orders" : "")));
+        double given = m.getOrDefault("giving", 0.0), goods = m.getOrDefault("goods", 0.0), letters = m.getOrDefault("letters", 0.0);   // [wpd]
+        parts.add(new Part(Source.GIVING, InfluenceMath.clamp(given + goods + Math.min(6, letters), 0, 18), (given > 0 ? "coin to the town's works" : "nothing given yet")
+            + (goods > 0 ? "; goods brought for its orders" : "") + (letters > 0 ? "; published in the paper" : "")));
 
         // Deeds the folk saw, and bounties.
         int seenDeeds = 0;

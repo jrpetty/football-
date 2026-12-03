@@ -82,7 +82,8 @@ public final class Factions {
         Party best = Party.HEARTH;
         double top = Double.NEGATIVE_INFINITY;
         for (Party p : Party.values()) {
-            double s = w[p.cares.ordinal()] + 0.5 * w[p.second.ordinal()] + bonus(p, f.life()) + Math.floorMod(Objects.hash(f.getUUID(), p), 5);
+            double s = w[p.cares.ordinal()] + 0.5 * w[p.second.ordinal()] + bonus(p, f.life()) + Math.floorMod(Objects.hash(f.getUUID(), p), 5)
+                + Press.pull(f, p);                                     // [wpd] the paper it reads, a little
             if (s > top) { top = s; best = p; }
         }
         return best;
