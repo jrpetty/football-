@@ -584,6 +584,7 @@ public final class WarBar {
         // Only once it has been beaten in earnest: on the field, at the wall, or in the war's tally; never before a blow.
         boolean fighting = c.battle != null && !c.battle.over() && mine * need <= other;
         boolean losing = Campaigns.score(us, them) <= -2 && mine * 2 < other;
+        if (c.stage == Campaigns.Stage.ASSAULT) return false;                    // the storm going in: no herald crosses it; it ends at the gate
         if (!(fighting || routed || breached || losing)) return false;
         Ledger.note(us, "war.offered/" + them, Long.toString(day));
         Treaties.Treaty t = TALKS.terms(level, them, us, false);
