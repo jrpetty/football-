@@ -1362,6 +1362,10 @@ public final class Commissions {
             if (got >= need) continue;
             List<Item> kinds = new ArrayList<>();
             for (Tag t : l.getList("kinds", Tag.TAG_STRING)) kinds.add(item(t.getAsString()));
+            // [organic3] Any planks will do: the town's own wood first, so what it asks for and buys in is that, not oak.
+            if (kinds.isEmpty()) continue;
+            Item local = TownWood.item(level, v, kinds.get(0));
+            if (local != kinds.get(0) && kinds.remove(local)) kinds.add(0, local);
             // What the customer brought (or the parts' jobs delivered), first.
             for (Item k : kinds) {
                 int have = kept.getInt(key(k));
