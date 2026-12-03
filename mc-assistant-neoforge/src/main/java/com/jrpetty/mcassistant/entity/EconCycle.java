@@ -215,7 +215,14 @@ public final class EconCycle {
     static double change(long[] v, double floor) {
         if (v.length < 2) return 0;
         int w = v.length >= 14 ? 7 : Math.max(1, v.length / 2);
-        double now = mean(v, 0, w), then = mean(v, w, w);
+        return change(v, floor, w, w);
+    }
+
+    /** As change, over the last {@code now} days against the {@code then} before them (as many as there are). */
+    static double change(long[] v, double floor, int nowDays, int thenDays) {
+        if (v.length < 2) return 0;
+        int w = Math.min(nowDays, Math.max(1, v.length / 2));
+        double now = mean(v, 0, w), then = mean(v, w, thenDays);
         if (Double.isNaN(now) || Double.isNaN(then)) return 0;
         return Math.max(-0.6, Math.min(0.6, (now - then) / Math.max(floor, Math.abs(then))));
     }
@@ -224,7 +231,7 @@ public final class EconCycle {
         long[] unemp = EconIndex.series(id, "unemp");
         long[] empS = new long[unemp.length];
         for (int i = 0; i < unemp.length; i++) empS[i] = 1000 - unemp[i];
-        double emp = change(empS, 1000) * 6;                         // a hand in ten more at work counts as much as spending up a half
+        double emp = change(empS, 1000, 3, 7) * 6;                   // a hand in ten more at work counts as much as spending up a half
         double spend = change(EconIndex.series(id, "spend"), 5);
         double output = change(EconIndex.series(id, "output"), 10);
         long[] prof = EconIndex.series(id, "profit"), take = EconIndex.series(id, "takings");

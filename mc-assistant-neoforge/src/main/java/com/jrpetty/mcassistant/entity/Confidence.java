@@ -279,7 +279,10 @@ public final class Confidence {
         // Its work.
         double work = 0;
         String workWhy = "";
-        if (laid.contains(f.getUUID())) {
+        if (laid.contains(f.getUUID()) && !out) {
+            work = -8;                                                 // let go this week, and found work again
+            workWhy = "lately let go";
+        } else if (laid.contains(f.getUUID())) {
             work = -30;
             String by = "";
             for (CompoundTag e : week) if (e.getUUID("who").equals(f.getUUID())) by = e.getString("by");
@@ -378,8 +381,8 @@ public final class Confidence {
         int townCut = 0;
         for (CompoundTag e : week) if (!e.getString("emp").startsWith("firm:")) townCut++;
         if (!firms.isEmpty()) out.add("-" + count(firms.size(), "firm") + " cut hands this week (" + String.join(", ", firms) + ")"
-            + (townCut > 0 ? ", and the town let " + townCut + " go" : ""));
-        else if (townCut > 0) out.add("-The town let " + count(townCut, "hand") + " go this week");
+            + (townCut > 0 ? ", and the town let " + count(townCut, "hand").toLowerCase(Locale.ROOT) + " go" : ""));
+        else if (townCut > 0) out.add("-The town let " + count(townCut, "hand").toLowerCase(Locale.ROOT) + " go this week");
         double mean = town(village);
         long[] conf = EconIndex.series(village, "conf");
         double weekAgo = conf.length > 7 ? conf[conf.length - 8] / 10.0 : mean;

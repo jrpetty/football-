@@ -185,6 +185,12 @@ public final class PriceIndex {
         return l == null ? 0 : l.trend();
     }
 
+    /** [wpb] Tests: the reason last given for this thing's price moving ("winter: fuel for the stoves"). */
+    public static String whyForTests(UUID village, ItemStack one) {
+        Line l = town(village).lines.get(keyOf(one));
+        return l == null ? "" : l.why;
+    }
+
     /** [shops-homes] Why this thing is dear or cheap today, in a few words for a shop's list ("dear: it's short",
      *  "cheap: a glut", or the town's own reason), or "" at its usual price. */
     public static String hint(UUID village, ItemStack one) {
