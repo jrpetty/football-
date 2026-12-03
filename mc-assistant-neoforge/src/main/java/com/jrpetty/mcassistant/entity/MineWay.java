@@ -873,6 +873,12 @@ public final class MineWay {
         return out;
     }
 
+    /** [ground3] Tests: the way a town would build to its mine (null if none), heart first. */
+    @Nullable
+    public static List<int[]> routeForTests(ServerLevel level, BlockPos from, BlockPos to) {
+        return route(level, from, to, true);
+    }
+
     /** [ground3] The pithead kept clear of the way: the mine's first face (its shaft and headframe), and a block round it.
      *  The way leads to its edge, the mine's entrance, never across it. */
     static final int PITHEAD_KEEP = TownMine.PITCH / 2 + 1;

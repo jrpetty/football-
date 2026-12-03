@@ -296,7 +296,7 @@ public class FoundingScreen extends Screen {
         String why = blocked();
         Button go = UiButton.primary(Button.builder(Component.literal("Confirm and found"), b -> confirm()).bounds(left + W - PAD - 130, by, 130, 20));
         go.active = why.isEmpty();
-        go.setTooltip(Tooltip.create(Component.literal(why.isEmpty() ? "The ground is made level first; the folk come as soon as the heart of it is." : why)));
+        go.setTooltip(Tooltip.create(Component.literal(why.isEmpty() ? "The ground is walked and planned; the folk come and level it by hand, the camp's ground first." : why)));
         this.addRenderableWidget(go);
     }
 
@@ -581,7 +581,7 @@ public class FoundingScreen extends Screen {
             y = line(g, "Where", (board ? "at the board: " : p.here() ? "here: " : p.dist() + " blocks " + p.bearing() + ": ") + p.words() + ".", x, y, inner, UiStyle.TEXT, 2);
         }
         int across = 2 * FoundingPlan.coreRadius(count) + 1;
-        y = line(g, "Ground", "about " + across + " by " + across + " blocks made level, the edges sloped into the land.", x, y, inner, UiStyle.TEXT, 1);
+        y = line(g, "Ground", "about " + across + " by " + across + " blocks to be levelled by the founders, by hand, the edges graded into the land.", x, y, inner, UiStyle.TEXT, 1);
         int kinds = FoundingPlan.tradeKinds(count);
         y = line(g, "Trades", kinds + (kinds == 1 ? " kind" : " kinds") + " of work: " + FoundingPlan.trades(count, 3) + ".", x, y, inner, UiStyle.TEXT, 1);
         int homes = VillageMath.housesWanted(count, true);

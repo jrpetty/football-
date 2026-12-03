@@ -964,6 +964,14 @@ public final class Founding extends SavedData {
         return at;
     }
 
+    /** [ground3] What each founding said when its founders had all come (the tests: never level ground before it is). */
+    private static final java.util.Map<UUID, String> SAID = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @Nullable
+    public static String saidForTests(UUID village) {
+        return SAID.get(village);
+    }
+
     /** All done: the ground let go, the village told, and the founding forgotten. [ground3] Told truly: the ground is
      *  planned and its folk are levelling it by hand, and level ground is claimed only once it is. */
     private static void finish(ServerLevel level, Founding f, Site s) {
@@ -1012,6 +1020,7 @@ public final class Founding extends SavedData {
                     : "Spades out, all of us: we level this ground ourselves, then we build.");
             }
             String said = Villages.name(id) + " is founded: " + folk + " folk, " + ground + ". They will run it themselves.";
+            SAID.put(id, said);
             for (ServerPlayer p : level.players()) {
                 if (p.blockPosition().distSqr(v.centre()) <= (double) TELL * TELL) {
                     p.displayClientMessage(Component.literal(said), true);

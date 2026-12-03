@@ -107,6 +107,10 @@ public final class TownPlain extends SavedData {
         boolean board, finished;
         long spoil;
         int turf;
+        /** The turf lifted, by kind (grass, sand, snow...): each laid back as it came off, the land's own top. */
+        final Map<Block, Integer> turfs = new java.util.LinkedHashMap<>();
+        /** Not kept: what each column being worked had lifted off it, to be laid back on it. */
+        final Map<Integer, Block> lifted = new java.util.HashMap<>();
         int pitX, pitZ, pitY = Integer.MIN_VALUE, pitHalf = 2, pits;
         long cut, laid, borrowed, held, felled;
         long started;
@@ -117,6 +121,9 @@ public final class TownPlain extends SavedData {
         final ArrayDeque<Integer> wanted = new ArrayDeque<>();
         final BitSet asked = new BitSet();
         long noCutUntil = -1;
+        final BitSet heldSet = new BitSet();
+        boolean retried;
+        String why = "";
 
         private static int[] filled() {
             int[] a = new int[MOST_HANDS];
@@ -175,6 +182,9 @@ public final class TownPlain extends SavedData {
             t.putBoolean("Finished", finished);
             t.putLong("Spoil", spoil);
             t.putInt("Turf", turf);
+            CompoundTag tk = new CompoundTag();
+            for (Map.Entry<Block, Integer> e : turfs.entrySet()) if (e.getValue() > 0) tk.putInt(Terraform.name(e.getKey()), e.getValue());
+            t.put("Turfs", tk);
             t.putInt("PitX", pitX); t.putInt("PitZ", pitZ); t.putInt("PitY", pitY); t.putInt("PitHalf", pitHalf); t.putInt("Pits", pits);
             t.putLong("Cut", cut); t.putLong("Laid", laid); t.putLong("Borrowed", borrowed); t.putLong("Held", held); t.putLong("Felled", felled);
             t.putLong("Started", started);
@@ -195,6 +205,9 @@ public final class TownPlain extends SavedData {
             p.finished = t.getBoolean("Finished");
             p.spoil = t.getLong("Spoil");
             p.turf = t.getInt("Turf");
+            CompoundTag tk = t.getCompound("Turfs");
+            for (String k : tk.getAllKeys()) p.turfs.put(Terraform.byName(k, Blocks.GRASS_BLOCK), tk.getInt(k));
+            if (tk.isEmpty() && p.turf > 0) p.turfs.put(p.surface, p.turf);
             p.pitX = t.getInt("PitX"); p.pitZ = t.getInt("PitZ"); p.pitY = t.getInt("PitY"); p.pitHalf = t.getInt("PitHalf"); p.pits = t.getInt("Pits");
             p.cut = t.getLong("Cut"); p.laid = t.getLong("Laid"); p.borrowed = t.getLong("Borrowed"); p.held = t.getLong("Held"); p.felled = t.getLong("Felled");
             p.started = t.getLong("Started");
@@ -305,6 +318,12 @@ public final class TownPlain extends SavedData {
         LOG.info("[MCA-PLAIN] {}: the plain planned at y={}, {} across ({} worked out to {}), {} columns to work, {} of them the camp's",
             Villages.name(village), lv, 2 * radius + 1, p.workable, p.outer, p.workable, p.campLeft);
         if (p.campLeft == 0) pitchCamp(level, p);
+        // The tests' works done at once (TownJobs.instantForTests): the whole plain worked through now, still a column and
+        // a block at a time through the same work, so a founding under test stands on its plain as it finishes.
+        Villages.Village v = Villages.get(village);
+        if (TownJobs.instantNow() && v != null) {
+            for (int n = 0; n < 4_000_000 && !p.finished; n++) if (!step(level, v, p, 0, true)) break;
+        }
         return p;
     }
 
@@ -394,7 +413,8 @@ public final class TownPlain extends SavedData {
         return "plain y=" + p.level + " " + (2 * p.radius + 1) + " across: " + p.doneCount + "/" + p.workable + " columns ("
             + percent(village) + "%)" + (p.finished ? " done" : "") + (p.camp > 0 ? ", the camp waiting (" + p.campLeft + " columns)" : "")
             + "; cut " + p.cut + ", laid " + p.laid + ", " + p.borrowed + " from " + p.pits + " borrow pit(s), " + p.felled
-            + " trees felled, " + p.held + " columns left for somebody's; heap " + p.spoil + ", turf " + p.turf;
+            + " trees felled, " + p.held + " columns left for somebody's; heap " + p.spoil + ", turf " + p.turf
+            + (p.why.isEmpty() || p.finished ? "" : "; last held up: " + p.why);
     }
 
     /** The plain's target height at a column, or MIN_VALUE where it does not work the ground (the tests). */
@@ -435,6 +455,7 @@ public final class TownPlain extends SavedData {
                 Villages.Village v = Villages.get(p.village);
                 if (v == null) continue;                                        // not back on the map yet
                 if (instant) {
+                    for (int h = 1; h < MOST_HANDS; h++) { p.at[h] = -1; p.cutFor[h] = -1; }   // one hand does it all, at once
                     for (int n = 0; n < AT_ONCE && !p.finished; n++) if (!step(level, v, p, 0, true)) break;
                 } else {
                     int hands = hands(v);
@@ -471,15 +492,24 @@ public final class TownPlain extends SavedData {
                 if (i < 0) {
                     boolean idle = true;
                     for (int h = 0; h < MOST_HANDS; h++) if (p.at[h] >= 0 || p.cutFor[h] >= 0) idle = false;
+                    if (idle && p.doneCount >= p.workable && !p.heldSet.isEmpty() && !p.retried) {
+                        // Those left for somebody's looked at once more (a bed or a chest since carried off).
+                        p.retried = true;
+                        for (int h = p.heldSet.nextSetBit(0); h >= 0; h = p.heldSet.nextSetBit(h + 1)) { p.done.clear(h); p.doneCount--; }
+                        p.heldSet.clear();
+                        p.cursor = 0;
+                        continue;
+                    }
                     if (idle && p.doneCount >= p.workable) finish(level, v, p);
+                    p.why = "no column to take (" + p.doneCount + "/" + p.workable + ", cursor " + p.cursor + ")";
                     return any;
                 }
                 p.at[k] = i;
             }
             Op op = opFor(level, p, i);
-            if (op == WAIT) return any;
+            if (op == WAIT) { p.why = "waiting for the ground at " + p.x(i) + "," + p.z(i) + " to load"; return any; }
             if (op == DONE || op == HELD) {
-                if (op == HELD) p.held++;
+                if (op == HELD) { p.held++; p.heldSet.set(i); }
                 met(level, v, p, i);
                 any = true;
                 continue;
@@ -491,11 +521,12 @@ public final class TownPlain extends SavedData {
                     if (c >= 0) { p.cutFor[k] = c; continue; }
                 }
                 BlockPos pit = pitCell(level, v, p);
-                if (pit == null) return any;                                    // nowhere left to dig: the fill waits
+                if (pit == null) { p.why = "no earth to fill with, and no borrow pit"; return any; }   // nowhere left to dig: the fill waits
                 op = new Op('B', pit);
             }
             if (!instant && !TownJobs.atWork(level, v, WORKS + "/" + k, op.pos(), "levelling the town's ground")) return any;
             boolean did = apply(level, v, p, i, op, !instant);
+            if (!did) p.why = "could not " + op.kind() + " at " + op.pos().toShortString() + " (" + level.getBlockState(op.pos()).getBlock() + ")";
             if (did) { if (instant) atOnce++; else byHand++; }
             if (!instant) {
                 VillageFolkEntity hand = TownJobs.handAt(level, v.id(), WORKS + "/" + k);
@@ -513,7 +544,7 @@ public final class TownPlain extends SavedData {
             if (!p.done.get(i) && !claimed(p, i, k)) return i;
         }
         while (p.cursor < p.order.length && p.done.get(p.order[p.cursor])) p.cursor++;
-        for (int j = p.cursor, n = 0; j < p.order.length && n < 512; j++, n++) {
+        for (int j = p.cursor; j < p.order.length; j++) {
             int i = p.order[j];
             if (!p.done.get(i) && !claimed(p, i, k)) return i;
         }
@@ -545,6 +576,7 @@ public final class TownPlain extends SavedData {
         if (p.done.get(i)) return;
         p.done.set(i);
         p.doneCount++;
+        p.lifted.remove(i);
         for (int h = 0; h < MOST_HANDS; h++) {
             if (p.at[h] == i) p.at[h] = -1;
             if (p.cutFor[h] == i) p.cutFor[h] = -1;
@@ -554,7 +586,34 @@ public final class TownPlain extends SavedData {
 
     /** Turf: the top a column is dressed in (the land's own), lifted and laid again. */
     private static boolean turfy(Plan p, BlockState s) {
-        return s.is(p.surface) || s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.PODZOL) || s.is(Blocks.MYCELIUM);
+        return s.is(p.surface) || sod(s) || s.is(Blocks.SAND) || s.is(Blocks.RED_SAND) || s.is(Blocks.SNOW_BLOCK) || s.is(Blocks.MUD)
+            || s.is(Blocks.MOSS_BLOCK);
+    }
+
+    /** Sod: a top that is earth with its turf on it (lifted, the earth under it shows). */
+    private static boolean sod(BlockState s) {
+        return s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.PODZOL) || s.is(Blocks.MYCELIUM);
+    }
+
+    /** A column's top lifted, kept to lay back. */
+    private static void lift(Plan p, int i, Block b) {
+        p.turfs.merge(b, 1, Integer::sum);
+        p.turf++;
+        p.lifted.put(i, b);
+    }
+
+    /** The turf to lay on a column: what came off it, else the most there is of (the land's own first); null if none. */
+    @Nullable
+    private static Block layTurf(Plan p, int i) {
+        Block b = p.lifted.remove(i);
+        if (b == null || p.turfs.getOrDefault(b, 0) <= 0) {
+            b = p.turfs.getOrDefault(p.surface, 0) > 0 ? p.surface : null;
+            for (Map.Entry<Block, Integer> e : p.turfs.entrySet()) if (b == null && e.getValue() > 0) b = e.getKey();
+        }
+        if (b == null) return null;
+        p.turfs.merge(b, -1, Integer::sum);
+        p.turf--;
+        return b;
     }
 
     /** A top that shows bare: earth or rock where the turf was taken off. */
@@ -566,7 +625,8 @@ public final class TownPlain extends SavedData {
     /** What a column wants done next: a block to work, or DONE (met), HELD (somebody's, left), WAIT (not loaded). */
     private static Op opFor(ServerLevel level, Plan p, int i) {
         int x = p.x(i), z = p.z(i), t = p.target(i);
-        if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) return WAIT;
+        net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+        if (chunk == null) return WAIT;
         int g = Terraform.groundY(level, x, z);
         if (g == Integer.MIN_VALUE || Math.abs(g - t) > 40) return HELD;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
@@ -583,7 +643,15 @@ public final class TownPlain extends SavedData {
             BlockState s = level.getBlockState(m.set(x, y, z));
             if (s.isAir() || !s.getFluidState().isEmpty() && Terraform.wet(s)) continue;
             if (y > g && GroundCrew.tree(level, m, s)) continue;
-            if (!Terraform.natural(s) || PlayerBlocks.placed(level, m)) return HELD;   // somebody's: left exactly as it is
+            if (PlayerBlocks.placed(level, m)) return HELD;                    // somebody's: left exactly as it is
+            if (!Terraform.natural(s) && Terraform.madeBy(chunk, m.immutable(), s) != FoundingPlan.MADE_WORLD) return HELD;
+        }
+        // The world's own solid on the top (raw ore, cobble of lava and water): the ground, dug or built over as it is.
+        for (int up = 0; up < 40; up++) {
+            BlockState s = level.getBlockState(m.set(x, g + 1, z));
+            if (s.isAir() || !s.getFluidState().isEmpty() || Terraform.growth(s) || s.is(BlockTags.LOGS) || s.is(BlockTags.LEAVES)) break;
+            g++;
+            at = s;
         }
         if (p.core(i) || g != t) {                                            // a tree on it, felled whole
             for (int y = g + 1; y <= g + 16; y++) {
@@ -599,11 +667,12 @@ public final class TownPlain extends SavedData {
         if (g > t) {
             if (plant) return new Op('C', over);
             for (Direction d : Direction.Plane.HORIZONTAL) if (!level.getFluidState(top.relative(d)).isEmpty()) return HELD;   // never opened to water
-            return new Op(turfy(p, at) ? 'L' : 'D', top);
+            return new Op(turfy(p, at) && !p.lifted.containsKey(i) ? 'L' : 'D', top);
         }
         if (g < t) {
             if (plant) return new Op('C', over);
-            if (turfy(p, at) && at.getFluidState().isEmpty()) return new Op('S', top);
+            // Its top lifted first, to be laid back on it: sod in place (the earth under it shows), sand or snow taken up.
+            if (turfy(p, at) && !p.lifted.containsKey(i) && at.getFluidState().isEmpty()) return new Op(sod(at) ? 'S' : 'L', top);
             return new Op('P', over);
         }
         // The turf laid back on a top left bare (earth anywhere; rock or gravel on the graded edge only, its own top not turf).
@@ -640,13 +709,13 @@ public final class TownPlain extends SavedData {
             }
             case 'L' -> {                                                     // the turf lifted, to be laid again
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), all);
-                p.turf++;
+                lift(p, i, was.getBlock());
                 p.cut++;
                 if (seen) level.levelEvent(2001, pos, Block.getId(was));
             }
             case 'S' -> {                                                     // the turf lifted off ground to be built up
                 level.setBlock(pos, Blocks.DIRT.defaultBlockState(), all);
-                p.turf++;
+                lift(p, i, was.getBlock());
                 if (seen) level.levelEvent(2001, pos, Block.getId(was));
             }
             case 'D', 'B' -> {
@@ -657,12 +726,16 @@ public final class TownPlain extends SavedData {
             }
             case 'P' -> {
                 BlockState put;
-                if (pos.getY() == p.target(i) && p.turf > 0) {
-                    p.turf--;
-                    put = p.surface.defaultBlockState();
+                Block turf = pos.getY() == p.target(i) && p.turf > 0 ? layTurf(p, i) : null;
+                if (turf != null) {
+                    put = turf.defaultBlockState();
+                } else if (p.spoil > 0) {
+                    p.spoil--;
+                    // The heap's earth: on sand (a desert, a beach) its own sand; else earth, the turf to come over it.
+                    boolean sandy = p.surface == Blocks.SAND || p.surface == Blocks.RED_SAND;
+                    put = (sandy && pos.getY() == p.target(i) ? p.surface : Blocks.DIRT).defaultBlockState();
                 } else {
-                    if (p.spoil > 0) p.spoil--;
-                    else if (!TownWork.take(level, v, EARTH, 1)) return false;
+                    if (!TownWork.take(level, v, EARTH, 1)) return false;
                     put = Blocks.DIRT.defaultBlockState();
                 }
                 Mint.placed("TownPlain fill", true);                          // paid: the heap, the stores, or the turf lifted
@@ -671,10 +744,11 @@ public final class TownPlain extends SavedData {
                 if (seen) level.playSound(null, pos, put.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8F, 0.9F);
             }
             case 'R' -> {                                                     // the turf laid back on the bare top
-                p.turf--;
-                level.setBlock(pos, p.surface.defaultBlockState(), all);
+                Block turf = layTurf(p, i);
+                if (turf == null) return false;
+                level.setBlock(pos, turf.defaultBlockState(), all);
                 spoil(level, v, p, was);
-                if (seen) level.playSound(null, pos, p.surface.defaultBlockState().getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.6F, 1.0F);
+                if (seen) level.playSound(null, pos, turf.defaultBlockState().getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.6F, 1.0F);
             }
             default -> { return false; }
         }

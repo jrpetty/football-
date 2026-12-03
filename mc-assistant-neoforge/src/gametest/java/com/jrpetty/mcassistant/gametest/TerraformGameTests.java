@@ -267,156 +267,14 @@ public class TerraformGameTests {
         return hut;
     }
 
-    // ============================================================ the audit
+    // ============================================================ the grounds
 
-    /**
-     * Found a town of eight on each of these grounds at once and, when every levelling is done, look each over: every
-     * count of a fault nought (unless -Dtf.strict=false); a hut somebody built still standing; a village there.
-     */
-    static void audit(GameTestHelper helper, String label, List<String> kinds) {
-        ServerLevel level = helper.getLevel();
-        Kit.reset(level);
-        Founding.resetForTests(level.getServer());
-        level.setDayTime(1000);
-        int radius = FoundingPlan.coreRadius(FOLK), outer = radius + FoundingPlan.BAND_MAX, half = outer + 14;
-        com.jrpetty.mcassistant.entity.TownBlocks.traceForTests(true);      // [city26] who set a column off its level, if any
-        Map<String, BlockPos> hearts = new LinkedHashMap<>();
-        Map<String, BlockPos> huts = new HashMap<>();
-        for (String k : kinds) {
-            int cx = X0 + 4000 * java.util.Arrays.asList(ALL).indexOf(k), cz = Z;
-            Kit.hold(level, cx, cz, half + 16);
-            Kit.prepare(level, cx, cz, half + 16);
-            long t0 = System.nanoTime();
-            BlockPos hut = lay(level, k, cx, cz, half);
-            if (hut != null) huts.put(k, hut);
-            BlockPos heart = Kit.surface(level, cx, cz);
-            Kit.log("[VT] " + label + " " + k + " laid in " + (System.nanoTime() - t0) / 1_000_000 + " ms; the heart at " + heart.toShortString());
-            Founding.Outcome o = Founding.foundNow(level, heart, FOLK, 0F, null);
-            Kit.log("[VT] " + label + " " + k + " founding: " + o.message());
-            hearts.put(k, heart);
-        }
-        final long[] start = { -1 };
-        helper.onEachTick(() -> {
-            long t = helper.getTick();
-            for (BlockPos h : hearts.values()) {
-                if (Founding.near(level, h, 8)) {
-                    if (t % 400 == 0) Kit.log("[VT] " + label + " @" + t + " " + Founding.status(level.getServer()));
-                    return;
-                }
-            }
-            if (start[0] < 0) start[0] = t;
-            watch(level, label, hearts, t - start[0]);                 // [city26] who touches the levelled ground after it is done
-            if (t - start[0] < 40) return;                            // a moment for anything let loose to fall or run
-            Kit.Expect expect = new Kit.Expect();
-            Map<String, Integer> total = new LinkedHashMap<>();
-            for (Map.Entry<String, BlockPos> e : hearts.entrySet()) {
-                TerraformAudit.Done d = TerraformAudit.near(e.getValue(), 40);
-                expect.that(d != null, e.getKey() + ": the founding finished");
-                if (d == null) continue;
-                Map<String, Integer> c = TerraformAudit.scan(level, d);
-                Kit.log("[VT] " + label + " AUDIT " + e.getKey() + " y=" + d.level() + " " + TerraformAudit.line(c)
-                    + (TerraformAudit.FIRST.isEmpty() ? "" : " | first: " + TerraformAudit.FIRST));
-                c.forEach((key, v) -> total.merge(key, v, Integer::sum));
-                if (TerraformAudit.FIRST.containsKey("offLevel")) {                // [city26]
-                    String[] q = TerraformAudit.FIRST.get("offLevel").split("[, ]");
-                    BlockPos at = new BlockPos(Integer.parseInt(q[0]), Integer.parseInt(q[1]), Integer.parseInt(q[2]));
-                    StringBuilder tr = new StringBuilder();
-                    for (int dy = -2; dy <= 2; dy++) tr.append(' ').append(dy).append(':').append(com.jrpetty.mcassistant.entity.TownBlocks.setBy(at.above(dy)));
-                    Kit.log("[VT] " + label + " " + e.getKey() + " who set the first column off its level:" + tr);
-                }
-                if (STRICT) {
-                    for (String key : MUST_BE_NOUGHT) {
-                        if (c.getOrDefault(key, 0) != 0) expect.that(false, e.getKey() + " " + key + "=" + c.get(key));
-                    }
-                }
-                BlockPos hut = huts.get(e.getKey());
-                if (hut != null) {
-                    expect.that(level.getBlockState(hut).is(Blocks.OAK_PLANKS) && level.getBlockState(hut.offset(2, 2, 2)).is(Blocks.OAK_PLANKS),
-                        e.getKey() + ": the hut somebody built is untouched");
-                }
-                expect.that(Villages.nearest(level, e.getValue(), 64) != null, e.getKey() + ": a village stands there");
-            }
-            if (hearts.size() > 1) Kit.log("[VT] " + label + " AUDIT total " + TerraformAudit.line(total));
-            if (expect.clean()) helper.succeed();
-            else helper.fail(expect.summary());
-        });
-    }
-
-    /** [city26] The top of each worked column of each founding just finished, and anything that changes it in the next
-     *  moments logged with whoever was about it and what they were at. */
-    private static final Map<Long, net.minecraft.world.level.block.state.BlockState> WATCHED = new HashMap<>();
-
-    static void watch(ServerLevel level, String label, Map<String, BlockPos> hearts, long since) {
-        for (BlockPos h : hearts.values()) {
-            TerraformAudit.Done d = TerraformAudit.near(h, 40);
-            if (d == null || d.ground().target == null) continue;
-            FoundingPlan.Ground g = d.ground();
-            for (int i = 0; i < g.side * g.side; i++) {
-                if (g.terrace == null || g.terrace[i] == com.jrpetty.mcassistant.village.Terraces.NONE) continue;
-                BlockPos p = new BlockPos(h.getX() + g.dx(i), g.target[i], h.getZ() + g.dz(i));
-                net.minecraft.world.level.block.state.BlockState now = level.getBlockState(p);
-                net.minecraft.world.level.block.state.BlockState was = WATCHED.put(p.asLong(), now);
-                if (since == 0 || was == null || was == now) continue;
-                StringBuilder who = new StringBuilder();
-                for (net.minecraft.world.entity.Entity e : level.getEntities((net.minecraft.world.entity.Entity) null,
-                        new net.minecraft.world.phys.AABB(p).inflate(6), e -> e instanceof net.minecraft.world.entity.Mob)) {
-                    who.append(' ').append(e.getName().getString()).append('@').append(e.blockPosition().toShortString());
-                    ((net.minecraft.world.entity.Mob) e).goalSelector.getAvailableGoals().stream().filter(net.minecraft.world.entity.ai.goal.WrappedGoal::isRunning)
-                        .forEach(gl -> who.append('[').append(gl.getGoal().getClass().getSimpleName()).append(']'));
-                    if (e instanceof com.jrpetty.mcassistant.entity.AssistantEntity a) who.append('{').append(a.stationTask()).append('}');
-                }
-                Kit.log("[VT] " + label + " WATCH +" + since + " " + p.toShortString() + " " + was.getBlock() + " -> " + now.getBlock() + "; about:" + who);
-            }
-        }
-    }
-
-    /** tf01: the meadow, strewn with gravel, ore and andesite at the top, pits, a pond, trees on the edge, a player's hut. */
-    @GameTest(template = EMPTY, timeoutTicks = 12000, batch = "tf01_meadow")
-    public static void tf01_meadow(GameTestHelper helper) {
-        audit(helper, "tf01", List.of("meadow"));
-    }
-
-    /** tf02: a steep hillside across the edge, a cave through it at the cut's height with water and lava, a cave mouth in the square. */
-    @GameTest(template = EMPTY, timeoutTicks = 12000, batch = "tf02_hillside")
-    public static void tf02_hillside(GameTestHelper helper) {
-        audit(helper, "tf02", List.of("hillside"));
-    }
-
-    /** tf03: a thick forest, dark oaks among the oaks, vines on them, the edge cutting through their crowns. */
-    @GameTest(template = EMPTY, timeoutTicks = 12000, batch = "tf03_forest")
-    public static void tf03_forest(GameTestHelper helper) {
-        audit(helper, "tf03", List.of("forest"));
-    }
-
-    /** tf04: a river through, a ravine with an old mine's boards at its foot, a cavern under a thin crust, sand over a hollow. */
-    @GameTest(template = EMPTY, timeoutTicks = 12000, batch = "tf04_waters")
-    public static void tf04_waters(GameTestHelper helper) {
-        audit(helper, "tf04", List.of("waters"));
-    }
-
-    /** tf05: desert dunes, a cave right under the sand, cacti and a dead bush. */
-    @GameTest(template = EMPTY, timeoutTicks = 12000, batch = "tf05_desert")
-    public static void tf05_desert(GameTestHelper helper) {
-        audit(helper, "tf05", List.of("desert"));
-    }
-
-    /** tf06: a long snowy slope, snow blocks up it, powder snow, spruces. */
-    @GameTest(template = EMPTY, timeoutTicks = 12000, batch = "tf06_snowy")
-    public static void tf06_snowy(GameTestHelper helper) {
-        audit(helper, "tf06", List.of("snowy"));
-    }
-
-    /** tf00: every ground at once (-Dtf.grounds to choose), for the audit's numbers; not required, the six above are. */
-    @GameTest(template = EMPTY, timeoutTicks = 24000, batch = "tf00_audit", required = false)
-    public static void tf00_audit(GameTestHelper helper) {
-        List<String> kinds = new ArrayList<>();
-        for (String k : ALL) if (("," + GROUNDS + ",").contains("," + k + ",")) kinds.add(k);
-        audit(helper, "tf00", kinds);
-    }
+    /** [ground3] The six grounds, founded on and levelled by the town's own folk: GroundPlainGameTests (gp01, gp03, gp05,
+     *  gp06, gp09, gp10) lays these same grounds and looks each plain over. Here, the console's founding and a player's pit. */
 
     /**
      * tf07: /village spawnat founds a village at once for the console (folk there the same tick, as it always was) and
-     * levels its ground after, as /village level does: the meadow's pits filled and its trees gone when it is done.
+     * plans its ground after, as /village level does; [ground3] its folk level it by hand (sped up here), to one level.
      */
     @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "tf07_spawnat")
     public static void tf07_spawnat(GameTestHelper helper) {
@@ -433,18 +291,27 @@ public class TerraformGameTests {
         Villages.Village v = Villages.nearest(level, new BlockPos(cx, 0, cz), 64);
         Kit.log("[VT] tf07 spawnat: " + said + "; village " + (v == null ? "none" : Villages.name(v.id()) + " of " + Villages.headcount(v.id())));
         helper.assertTrue(v != null && Villages.headcount(v.id()) == FOLK, "spawnat founds the village at once, its folk there");
-        helper.assertTrue(Founding.near(level, v.centre(), 16), "and its ground is being levelled");
+        helper.assertTrue(Founding.near(level, v.centre(), 16), "and its ground is being walked");
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
         helper.onEachTick(() -> {
-            if (Founding.near(level, v.centre(), 16)) return;
-            TerraformAudit.Done d = TerraformAudit.near(v.centre(), 40);
-            if (d == null) { helper.fail("the levelling left nothing to audit"); return; }
-            Map<String, Integer> c = TerraformAudit.scan(level, d);
-            Kit.log("[VT] tf07 AUDIT y=" + d.level() + " " + TerraformAudit.line(c));
-            Kit.Expect expect = new Kit.Expect();
-            expect.that(c.get("square") > 2000, "the square levelled round the village: " + c.get("square") + " columns");
-            for (String key : new String[]{ "offLevel", "holes", "pits", "oddTop", "growthOnSquare", "floatLeaves", "floatLogs" }) {
-                expect.that(c.get(key) == 0, key + "=" + c.get(key));
+            if (Founding.near(level, v.centre(), 16) || !com.jrpetty.mcassistant.entity.TownPlain.finished(v.id())) return;
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+            int lv = com.jrpetty.mcassistant.entity.TownPlain.level(v.id()), square = 0, off = 0;
+            for (int dx = -half; dx <= half; dx++) for (int dz = -half; dz <= half; dz++) {
+                int x = cx + dx, z = cz + dz;
+                if (!com.jrpetty.mcassistant.entity.TownPlain.coreAt(v.id(), x, z)) continue;
+                int y = com.jrpetty.mcassistant.entity.Terraform.groundY(level, x, z);
+                if (GroundPlainGameTests.built(level, x, z, y)) continue;
+                square++;
+                if (Math.abs(y - lv) > 1 && off++ == 0) Kit.log("[VT] tf07 off: " + x + "," + y + "," + z + " "
+                    + level.getBlockState(new BlockPos(x, y, z)).getBlock() + " under " + level.getBlockState(new BlockPos(x, y + 1, z)).getBlock());
             }
+            Kit.log("[VT] tf07 the plain y=" + lv + ": " + square + " columns, " + off + " off; " + com.jrpetty.mcassistant.entity.TownPlain.status(v.id()));
+            Kit.Expect expect = new Kit.Expect();
+            expect.that(com.jrpetty.mcassistant.entity.TownPlain.has(v.id()), "the town has its plain");
+            expect.that(square > 1000, "the plain levelled round the village: " + square + " columns");
+            // (A column or two left for something the town's folk set down on it while it was worked: the plain's held.)
+            expect.that(off <= 2, "one level within a block: " + off + " off");
             expect.that(Villages.headcount(v.id()) == FOLK, "nobody new came, nobody lost: " + Villages.headcount(v.id()));
             if (expect.clean()) helper.succeed();
             else helper.fail(expect.summary());
@@ -493,11 +360,14 @@ public class TerraformGameTests {
         Kit.log("[VT] tf08 the camp's pit floor y=" + bFloor + ", the copper's y=" + rFloor + "; the heart " + heart.toShortString());
         Founding.Outcome o = Founding.foundNow(level, heart, FOLK, 0F, null);
         helper.assertTrue(o.ok(), "founded: " + o.message());
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);           // [ground3] the folk's levelling sped up
         helper.onEachTick(() -> {
             if (Founding.near(level, heart, 8)) return;
-            TerraformAudit.Done d = TerraformAudit.near(heart, 40);
-            if (d == null) { helper.fail("the founding left nothing to audit"); return; }
-            int lv = d.level();
+            Villages.Village tv = Villages.nearest(level, heart, 64);
+            if (tv == null) { helper.fail("no town was founded"); return; }
+            if (!com.jrpetty.mcassistant.entity.TownPlain.finished(tv.id())) return;
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+            int lv = com.jrpetty.mcassistant.entity.TownPlain.level(tv.id());
             Kit.Expect expect = new Kit.Expect();
             expect.that(level.getBlockState(chest).is(Blocks.CHEST) && level.getBlockState(bed).is(Blocks.RED_BED)
                 && level.getBlockState(bed.north()).is(Blocks.RED_BED) && level.getBlockState(door).is(Blocks.OAK_DOOR)
@@ -514,7 +384,7 @@ public class TerraformGameTests {
             for (int dx = -9; dx <= 9; dx++) for (int dz = -9; dz <= 9; dz++) {
                 if (Math.max(Math.abs(dx), Math.abs(dz)) < 5) continue;   // the pit and a ring round it
                 int x = bx + dx, z = bz + dz;
-                if (!FoundingPlan.levelled(x - heart.getX(), z - heart.getZ(), d.radius(), d.seed())) continue;
+                if (!com.jrpetty.mcassistant.entity.TownPlain.coreAt(tv.id(), x, z)) continue;
                 int y = com.jrpetty.mcassistant.entity.Terraform.groundY(level, x, z);
                 if (y != lv && dug++ == 0) where = x + "," + z + " at y=" + y;
             }

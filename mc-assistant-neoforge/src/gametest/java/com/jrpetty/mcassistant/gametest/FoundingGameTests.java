@@ -395,8 +395,9 @@ public class FoundingGameTests {
                 if (!fs.isEmpty() && !fs.isSource()) running = true;
             }
             Kit.log("f04 the tarn's column now at y=" + tarnNow + " (the level y=" + level0 + ", its water was at y=" + tarnY + ")");
-            expect.that(level.getFluidState(new BlockPos(tarnX, tarnY, tarnZ)).isEmpty() && tarnNow - level0 <= 2 && !running,
-                "the tarn too high and near for a walkable bank is let out, its hill cut to the slope, and nothing runs: at y=" + tarnNow);
+            // [ground3] Water is never let out over the plain: the tarn kept, its bank with it, and nothing runs.
+            expect.that(!level.getFluidState(new BlockPos(tarnX, tarnY, tarnZ)).isEmpty() && !running,
+                "the tarn above the level is kept, its bank held, and nothing runs: at y=" + tarnNow);
             expect.that(!level.getFluidState(new BlockPos(lakeX, base - 1, cz)).isEmpty(), "the lake is still there");
             if (expect.clean()) helper.succeed();
             else helper.fail(expect.summary());

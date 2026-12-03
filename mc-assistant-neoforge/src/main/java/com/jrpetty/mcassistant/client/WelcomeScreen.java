@@ -68,8 +68,8 @@ public class WelcomeScreen extends Screen {
         int y = top + 26;
         UiStyle.heading(g, this.font, "What happens next", x, y, inner);
         y += 12;
-        y = para(g, "1. The ground is made level round the spot, about " + across + " by " + across + " blocks: hills cut, hollows filled, trees cleared.", x, y, inner);
-        y = para(g, "2. When the heart is level the first of the " + folk + " founders comes with the stores and puts the village board up; the rest follow a few at a time.", x, y, inner);
+        y = para(g, "1. The ground round the spot is planned as one level plain, about " + across + " by " + across + " blocks, its edges graded gently into the land.", x, y, inner);
+        y = para(g, "2. The " + folk + " founders come at once and level it themselves, a block at a time, the camp's ground first; their bedding, stores and board go down on it once it is level.", x, y, inner);
         y = para(g, "3. They choose their trades, pitch camp and start on the first buildings: the well, houses, fields. You need do nothing.", x, y, inner);
         String where = data.getBoolean("carried") ? "You are at the edge of its ground." : dist <= 16 ? "You are standing at it."
             : "It is " + dist + " blocks " + data.getString("bearing") + ": the outline on the ground shows where.";

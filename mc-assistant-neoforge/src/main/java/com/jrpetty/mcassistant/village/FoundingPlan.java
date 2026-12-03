@@ -317,6 +317,21 @@ public final class FoundingPlan {
             }
             if (!moved) break;
         }
+        // A column of the edge that still stands more than a block off a neighbour (a slot too narrow to grade: a ravine's
+        // floor beside its wall) is left as the land had it: the face is the land's own, never one the work made.
+        for (int pass = 0; pass < BAND_MAX; pass++) {
+            boolean moved = false;
+            for (int i = 0; i < n; i++) {
+                if (!edge[i] || g.target[i] == was[i]) continue;
+                int c = Terraces.neighbours(i, side, nb);
+                for (int q = 0; q < c; q++) {
+                    int j = nb[q], h = (g.kind[j] == KEEP || g.kind[j] == WATER) && g.fluid[j] != Integer.MIN_VALUE ? g.fluid[j] : g.target[j];
+                    if (g.kind[j] == KEEP || g.kind[j] == WATER) continue;
+                    if (Math.abs(h - g.target[i]) > 1) { g.target[i] = was[i]; moved = true; break; }
+                }
+            }
+            if (!moved) break;
+        }
     }
 
     /** Smooth noise in -1..1, the same for the same seed and place. */
@@ -573,6 +588,7 @@ public final class FoundingPlan {
         boolean[] let = new boolean[n];
         for (int i = 0; i < n; i++) {
             if (g.kind[i] != KEEP || g.fluid[i] <= level) continue;
+            if (g.plain) continue;                                            // [ground3] water is never let out over the plain: its bank kept
             int dx = g.dx(i), dz = g.dz(i);
             double u = reach(dx, dz) - radius + WOBBLE * noise(seed, dx, dz);
             int need = g.fluid[i] - level;
