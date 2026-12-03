@@ -1887,7 +1887,7 @@ public final class Commissions {
 
     /** What a player would be paid for a board job on handing it over: everything but the town's fees and the carriage. */
     public static int pays(CompoundTag j) {
-        long p = j.getInt("total") * 100L - j.getLong("tax") - j.getLong("licence") - j.getLong("carriage");
+        long p = j.getInt("total") * 100L - j.getLong("tax") - j.getLong("licence") - j.getLong("carriage") - j.getLong("roundTown");
         return (int) (p / 100);
     }
 

@@ -390,7 +390,7 @@ public class CommissionsGameTests {
         UUID id = t.id();
         VillageFolkEntity smith = t.folk().get(1);
         smith.setJob(StationTask.SMITH);
-        smith.awardXp(2000);                                              // a hand that can work a breastplate (level ten work)
+        smith.awardXp(20000);                                             // a hand that can work a breastplate (level ten work)
         stores(level, t, 4, new ItemStack(Items.IRON_INGOT, 64), new ItemStack(Items.STICK, 64));
         Ledger.addCoins(id, 100);
         helper.runAtTickTime(5, () -> {
