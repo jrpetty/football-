@@ -2576,6 +2576,12 @@ public final class Villages {
         return c != null && now - c.since < LEAD_TERM;
     }
 
+    /** [minersdry] This hand gives its post as a lead up (called back to its own work): the building passes to the next hand. */
+    public static void leaveTheLead(UUID villageId, UUID me) {
+        Map<UUID, Crew> m = CREWS.get(villageId);
+        if (m != null) m.remove(me);
+    }
+
     /** The lead got somewhere — a load drawn, a fixture crafted: the term restarts. */
     public static void leadProgress(UUID villageId, UUID me, long now) {
         Map<UUID, Crew> m = CREWS.get(villageId);

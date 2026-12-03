@@ -315,6 +315,17 @@ public final class MineWay {
         return new int[]{ nf, nt, (int) Math.min(Integer.MAX_VALUE, bf) };
     }
 
+    /** [minersdry] A day after its town's way to the mine opened (the bridge down), its miners drawn onto the town's work while
+     *  the mine was cut off are back at the mine: no building lead kept, no other works taken (VillageFolkEntity, TownJobs). */
+    static final long BACK_WITHIN = 24000L;
+
+    /** [minersdry] Is this a miner whose town's way to its mine opened within the day, and is open? */
+    public static boolean justOpened(AssistantEntity f) {
+        if (f.stationTask() != AssistantEntity.StationTask.MINE || f.ownerId() == null) return false;
+        Way w = WAYS.get(f.ownerId());
+        return w != null && w.wasCut && w.open && w.openedAt >= 0 && f.level().getGameTime() - w.openedAt < BACK_WITHIN && !cutOff(f.ownerId());
+    }
+
     /** Is this folk over the water at its town's mine while the mine is cut off (it works there; it cannot come over to help)? */
     public static boolean farSide(AssistantEntity f) {
         UUID id = f.ownerId();

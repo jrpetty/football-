@@ -278,6 +278,24 @@ public class VillageFolkEntity extends AssistantEntity {
         if (back > 0) buildNote("build: handed " + back + " back to the stores");
     }
 
+    /**
+     * [minersdry] Its mine cut off by water, a miner was the town's to use meanwhile, and a building's lead it took up was its
+     * own to finish: in a test of a mine over a river, a miner went on raising a house for two thousand ticks after the bridge
+     * opened, then walked out to the pithead last of the six. The way open again (within the day), on its shift, it hands the
+     * building back (its load to the stores, the post to the next hand) and goes back to the mine.
+     */
+    private void backToTheMine() {
+        UUID village = ownerId();
+        if (village == null || !onShift() || onBreak() || !MineWay.justOpened(this)) return;
+        Job j = peekJob();
+        boolean lead = Villages.holdsTheLead(village, getUUID(), level().getGameTime());
+        if (!lead && (j == null || j.type() != Job.Type.BUILD)) return;
+        if (j != null && j.type() == Job.Type.BUILD) clearQueue();
+        if (drewForBuild) handBackTheBuild();
+        Villages.leaveTheLead(village, getUUID());
+        brain("the way to the mine is open: the building handed back, back to the mine");
+    }
+
     /** The building is going up: the lead's term starts over with every block. */
     @Override
     public void noteBuildProgress() {
@@ -503,6 +521,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (level() instanceof net.minecraft.server.level.ServerLevel field && Armies.hold(this, field)) return;   // [war] in an army: its place in the ranks
         if (tickCount % 20 == 17) Aboard.step(this);           // [mine-safety] out of a boat it never meant to board
         if (tickCount % 20 == 11) MineWay.keepOff(this);       // [tp43] not over the water to a mine cut off by it
+        if (tickCount % 20 == 11) backToTheMine();             // [minersdry] the way open: off the town's building, back to the mine
         if (tickCount % 20 == 3) persona.town = ownerId();      // [identity] how fast it trusts a player is its town's (Treatment)
         // [transport] Sat in a cart or the ferry: the ride (or the rowing) is its day till it is off again.
         if (level() instanceof net.minecraft.server.level.ServerLevel riding && Transport.aboard(this)) {
@@ -7642,6 +7661,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // bakery's owner led the town's house from first load to last block while its shelf stood bare). Not while it holds
         // a lead already: that it finishes or hands back as before.
         if (Enterprise.employerOf(village, this) != null && !Villages.holdsTheLead(village, getUUID(), now)) { buildNote("build: at its firm's work"); return; }
+        if (MineWay.justOpened(this) && onShift()) { buildNote("build: back to the mine, its way open"); return; }   // [minersdry]
         if (!Villages.projectDue(village, now) && !Villages.resuming(village, getUUID(), now)) { buildNote("build: not due yet"); return; }   // [growth22] back at its own: no gap
         // The first building no other crew is raising (a thriving town has two or three going up at once:
         // Villages.crewsAllowed), or the one this hand's crew is already on.
