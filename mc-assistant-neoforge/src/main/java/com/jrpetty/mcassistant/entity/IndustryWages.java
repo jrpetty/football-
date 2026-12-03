@@ -213,7 +213,7 @@ public final class IndustryWages implements PlayerLife.Page {
         int pct = pay(village, ind);
         if (pct == IndustryMath.USUAL) return wage;
         if (onStrike(village, ind, f.level().getDayTime() / 24000L)) return wage / 2;     // a striker draws half: the strike fund, as it were
-        return IndustryMath.pay(wage, pct);
+        return Math.max(IndustryMath.pay(wage, pct), LabourMarket.minimumWage(village));   // [glue5] a cut never under the minimum wage
     }
 
     /** Its spirits, by its pay (VillageFolkEntity.refreshMood): paid well or poorly, a rise or a cut lately, a strike. */

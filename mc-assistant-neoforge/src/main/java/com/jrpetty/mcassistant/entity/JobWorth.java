@@ -612,7 +612,7 @@ public final class JobWorth {
     /** A wage at the leader's rate (Leader.payRate), never under the living wage. */
     static int paidAt(Scale s, @Nullable UUID id, int wage) {
         if (wage <= 0) return 0;
-        return Math.max(s.floor, (int) Math.round(wage * Leader.payRate(id) / 100.0));
+        return Math.max(Math.max(s.floor, LabourMarket.minimumWage(id)), (int) Math.round(wage * Leader.payRate(id) / 100.0));   // [glue5] and the minimum wage
     }
 
     /** [econ-wages] A wage as payday pays it: at the leader's rate, never under the living wage (Market.payWages). */
@@ -666,9 +666,11 @@ public final class JobWorth {
         double fac = LabourMarket.factor(f, w, w == null ? 1.0 : w.factor());   // [labour] its own terms, where the market is live
         double raw = s.payLevel * UNIT * fac * k;
         int r = (int) Math.round(raw);
-        int part = Math.max(bound(s, raw), LabourMarket.minimumWage(f.ownerId()));   // [labour] the council's minimum wage
+        int part = bound(s, raw);
         double rank = Careers.payFactor(f);                                     // [careers] its rank's pay, on what it would be paid
         if (rank != 1.0) part = Math.max(1, (int) Math.round(part * rank));     // without it (the living wage too: a foreman earns over it)
+        part = Math.max(part, LabourMarket.minimumWage(f.ownerId()));           // [glue5] the minimum wage a floor under the final wage,
+                                                                                // the apprentice's too
         int teaching = 0;
         if (School.pay(f) > 0) {
             Worth tw = s.worth.get(TEACH);
