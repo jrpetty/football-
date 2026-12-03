@@ -275,7 +275,7 @@ public final class CommissionWants {
         did(id, "council", day);
         int k = (int) Math.floorMod(day / TOWN_EVERY, WORKS.length);
         Ask a = new Ask();
-        a.item = WORKS[k];
+        a.item = TownWood.item(level, v, WORKS[k]);                       // [organic3] benches of the wood the town has, not oak bought in
         a.count = WORK_COUNTS[k];
         a.payer = Payer.TOWN;
         a.payerId = id.toString();
