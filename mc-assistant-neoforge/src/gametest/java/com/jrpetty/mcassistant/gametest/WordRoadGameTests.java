@@ -19,6 +19,7 @@ import com.jrpetty.mcassistant.entity.MarketMaker;
 import com.jrpetty.mcassistant.entity.PlayerFamily;
 import com.jrpetty.mcassistant.entity.Press;
 import com.jrpetty.mcassistant.entity.PressDesk;
+import com.jrpetty.mcassistant.entity.PressLines;
 import com.jrpetty.mcassistant.entity.PropertyBook;
 import com.jrpetty.mcassistant.entity.Strain;
 import com.jrpetty.mcassistant.entity.VillageFolkEntity;
@@ -45,7 +46,10 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -749,5 +753,48 @@ public class WordRoadGameTests {
                 done();
             }
         });
+    }
+
+    /**
+     * The paper's words (here, not a unit test: a party is a dye colour, and the unit tests have no game): six ways or more
+     * to say each thing, every desk and every party framed; a headline cut at a word and never left with its full stop; a
+     * name at the head of a fact keeps its capital; a party's paper warms to its own desk and reports the others plainly;
+     * letters for and against each topic, pulling to the party the topic names.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "wd13_press_lines")
+    public static void wd13_press_lines(GameTestHelper helper) {
+        Kit.Expect ok = new Kit.Expect();
+        ok.that(PressLines.FRAMES.length == Gazette.Desk.values().length, "a frame set for every desk");
+        ok.that(PressLines.WARM.length == Factions.Party.values().length, "a warm set for every party");
+        for (String[][] set : new String[][][]{PressLines.FRAMES, PressLines.WARM, PressLines.LEADERS, PressLines.MOTTOES})
+            for (String[] f : set) ok.that(f.length >= 6, "six ways at least: " + f[0]);
+        for (PressLines.Topic t : PressLines.Topic.values()) {
+            Set<String> pro = new HashSet<>(), con = new HashSet<>();
+            for (int i = 0; i < 200; i++) {
+                pro.add(PressLines.folkLetter(t, true, new Random(i)));
+                con.add(PressLines.folkLetter(t, false, new Random(i)));
+            }
+            ok.that(pro.size() >= 6 && con.size() >= 6, t + " letters: " + pro.size() + "/" + con.size());
+            ok.that(t.helps(true) != t.helps(false), t + " pulls two ways");
+        }
+        String fact = "Wren Ashby opened Wren's Bakery on the square, a bakery of their own, and the whole town came to see it.";
+        for (Factions.Party p : Factions.Party.values()) {
+            for (int i = 0; i < 20; i++) {
+                String h = PressLines.headline(p, Gazette.Desk.TRADE, fact, new Random(i));
+                if (h.endsWith(".") || !h.contains("Wren") || h.length() >= 110) ok.that(false, "headline: " + h);
+            }
+        }
+        Set<String> ledger = new HashSet<>(), watch = new HashSet<>();
+        for (int i = 0; i < 50; i++) {
+            ledger.add(PressLines.headline(Factions.Party.LEDGER, Gazette.Desk.TRADE, "Prices fell", new Random(i)));
+            watch.add(PressLines.headline(Factions.Party.WATCH, Gazette.Desk.TRADE, "Prices fell", new Random(i)));
+        }
+        ok.that(!ledger.equals(watch), "the Ledger's paper and the Watch's frame trade differently");
+        ok.that(PressLines.caresFor(Factions.Party.LEDGER) == Gazette.Desk.TRADE, "the Ledger cares for trade: " + PressLines.caresFor(Factions.Party.LEDGER));
+        ok.that("Nothing".equals(PressLines.shorten("Nothing.", 40)), "a full stop cut");
+        ok.that(PressLines.shorten("one two three four five six seven eight nine ten eleven twelve", 30).endsWith("\u2026"), "cut at a word");
+        Kit.log("[VT] wd13 " + ok.summary());
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
     }
 }

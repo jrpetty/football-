@@ -18,7 +18,7 @@ public final class PressLines {
     // ------------------------------------------------------------------ headlines
 
     /** Plain frames by desk: "{F}" the fact capitalised, "{f}" as it stands. */
-    static final String[][] FRAMES = {
+    public static final String[][] FRAMES = {
         // TOWN
         { "{F}", "In town: {f}", "{F}, and the town took note", "News from the square: {f}", "{F}. Neighbours confirm it", "Yesterday, in brief: {f}" },
         // CIVIC
@@ -34,7 +34,7 @@ public final class PressLines {
     };
 
     /** An editor's warm frame for a story on the desk its party cares for. */
-    static final String[][] WARM = {
+    public static final String[][] WARM = {
         // HEARTH
         { "Good news for every hearth: {f}", "{F}. Families will be glad", "At last, a kindness: {f}", "{F}, as the Courier always said it would",
             "A fuller larder: {f}", "{F}. The kettle can go on" },
@@ -100,7 +100,7 @@ public final class PressLines {
     // ------------------------------------------------------------------ the editor
 
     /** The editor's leader, a few dry lines in its party's voice. */
-    static final String[][] LEADERS = {
+    public static final String[][] LEADERS = {
         // HEARTH
         { "A town is judged by its suppers. Ours, this week, were adequate. We ask for better.",
             "The Courier holds that every family needs a roof and a full pot. Neither is a luxury, whatever the Ledger says.",
@@ -151,7 +151,7 @@ public final class PressLines {
     }
 
     /** The motto under the masthead, one a paper (by its name). */
-    static final String[][] MOTTOES = {
+    public static final String[][] MOTTOES = {
         { "For every hearth", "A roof, a pot, a paper", "Fed, housed and informed", "Printed by the fire", "Kind, mostly", "News you can eat by" },
         { "Sound money, sound news", "The till does not lie", "Read it, then trade on it", "Brisk since we opened", "Figures first", "Worth every penny, and only a penny" },
         { "Light for the next age", "Read more", "Facts, carefully", "Ahead of its time, slightly", "The schoolroom's paper", "Lit by a better lamp" },
