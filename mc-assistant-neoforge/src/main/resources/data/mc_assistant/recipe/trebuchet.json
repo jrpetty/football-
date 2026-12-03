@@ -2,22 +2,31 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    "LIL",
-    "SCS",
-    "LIL"
+    "SAC",
+    "FXF",
+    "WNW"
   ],
   "key": {
-    "L": {
-      "tag": "minecraft:logs"
-    },
-    "I": {
-      "item": "minecraft:iron_ingot"
-    },
     "S": {
-      "item": "minecraft:string"
+      "item": "mc_assistant:sling"
+    },
+    "A": {
+      "item": "mc_assistant:throwing_arm"
     },
     "C": {
-      "item": "minecraft:cobblestone"
+      "item": "mc_assistant:counterweight"
+    },
+    "F": {
+      "item": "mc_assistant:timber_frame"
+    },
+    "X": {
+      "item": "mc_assistant:axle"
+    },
+    "W": {
+      "item": "mc_assistant:wagon_wheel"
+    },
+    "N": {
+      "item": "mc_assistant:windlass"
     }
   },
   "result": {

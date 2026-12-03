@@ -870,7 +870,7 @@ public class DiverGameTests {
                     int fence = 0, gates = 0;
                     for (BlockPos p : BlockPos.betweenClosed(egg[0].offset(-2, 0, -2), egg[0].offset(2, 0, 2))) {
                         BlockState st = level.getBlockState(p);
-                        if (st.is(Blocks.SPRUCE_FENCE)) fence++;
+                        if (st.is(net.minecraft.tags.BlockTags.WOODEN_FENCES)) fence++;   // [organic4] in the town's own wood
                         if (st.getBlock() instanceof FenceGateBlock) gates++;
                     }
                     boolean lit = false;

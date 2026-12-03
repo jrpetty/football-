@@ -335,8 +335,8 @@ public final class BorderMarkers {
         // The post: a log, else a cobblestone, else the banner straight on the ground (or the post still standing).
         BlockState postBlock = null;
         if (post) postBlock = level.getBlockState(at);
-        else if (TownWork.take(level, v, st -> st.is(ItemTags.LOGS), 1)) postBlock = Blocks.SPRUCE_LOG.defaultBlockState();
-        else if (TownWork.take(level, v, st -> st.is(Items.COBBLESTONE), 1)) postBlock = Blocks.COBBLESTONE_WALL.defaultBlockState();
+        else postBlock = TownWood.pay(level, v, Blocks.OAK_LOG.defaultBlockState(), "a border post");   // [organic4] a log of its own wood
+        if (!post && postBlock == null && TownWork.take(level, v, st -> st.is(Items.COBBLESTONE), 1)) postBlock = Blocks.COBBLESTONE_WALL.defaultBlockState();
         BlockPos flag = at;
         if (postBlock != null) {
             if (!post) level.setBlock(at, postBlock, 3);
@@ -401,7 +401,7 @@ public final class BorderMarkers {
         BlockState below = level.getBlockState(p.below());
         if (below.is(BlockTags.LOGS)) {
             level.setBlock(p.below(), Blocks.AIR.defaultBlockState(), 3);
-            Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.SPRUCE_LOG)));
+            Crafts.store(level, v, new ItemStack(below.getBlock().asItem()));   // [organic4] the post's own log
         } else if (below.is(Blocks.COBBLESTONE_WALL)) {
             level.setBlock(p.below(), Blocks.AIR.defaultBlockState(), 3);
             Crafts.store(level, v, new ItemStack(Items.COBBLESTONE_WALL));

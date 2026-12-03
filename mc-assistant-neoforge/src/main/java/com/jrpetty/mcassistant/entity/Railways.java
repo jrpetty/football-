@@ -1072,6 +1072,7 @@ public final class Railways {
             if (h > 2 && !natural(st)) break;                 // over the cart's head: a station's roof, a bridge, left be
             if (!clear(level, v, p, st, free)) return Laid.BLOCKED;
         }
+        if (g != null && !g.water() && g.y() - at.getY() > 1) bench(level, v, l, i, free);
         // Something to lie on.
         if (!supported(level, at)) {
             Laid s = support(level, v, l, i, free);
@@ -1124,6 +1125,47 @@ public final class Railways {
     static boolean supported(ServerLevel level, BlockPos rail) {
         BlockPos below = rail.below();
         return level.getBlockState(below).isFaceSturdy(level, below, Direction.UP);
+    }
+
+    /**
+     * [organic4] A cutting's sides stepped back, as the roads' are (Roads, BridgeKit.bankStair): beside the rail a block
+     * higher for every block out (never a sheer side over a block high), up to the ground; the earth and stone dug into
+     * the stores, and the turf off each step laid back on its new top. A tree's trunk, or anything built, and that side
+     * stops short.
+     */
+    static void bench(ServerLevel level, Villages.Village v, Line l, int i, boolean free) {
+        BlockPos at = l.rails.get(i);
+        BlockPos a = l.rails.get(Math.max(0, i - 1)), b = l.rails.get(Math.min(l.rails.size() - 1, i + 1));
+        boolean alongX = Math.abs(b.getX() - a.getX()) >= Math.abs(b.getZ() - a.getZ());
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            for (int s = 1; s <= MOST_CUT + 1; s++) {
+                int bx = alongX ? at.getX() : at.getX() + sgn * s, bz = alongX ? at.getZ() + sgn * s : at.getZ();
+                if (!level.hasChunk(bx >> 4, bz >> 4)) break;
+                Roads.Ground bg = Roads.ground(level, bx, bz);
+                int allowed = at.getY() - 1 + s;
+                if (bg == null || bg.water() || bg.y() <= allowed) break;
+                BlockState turf = level.getBlockState(new BlockPos(bx, bg.y(), bz));
+                boolean ok = true;
+                for (int y = allowed + 1; y <= bg.y() + 1 && ok; y++) {
+                    BlockPos q = new BlockPos(bx, y, bz);
+                    BlockState st = level.getBlockState(q);
+                    if (st.is(BlockTags.LOGS) || !natural(st) || !TownBlocks.mayPlace(level, q, TownBlocks.Why.ROAD)) ok = false;
+                }
+                if (!ok) break;
+                for (int y = bg.y() + 1; y > allowed; y--) {
+                    BlockPos q = new BlockPos(bx, y, bz);
+                    BlockState st = level.getBlockState(q);
+                    if (st.isAir()) continue;
+                    if (y == bg.y() && turf.is(Blocks.GRASS_BLOCK)) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);   // the turf, kept
+                    else clear(level, v, q, st, free);
+                }
+                BlockPos top = new BlockPos(bx, allowed, bz);
+                if (turf.is(Blocks.GRASS_BLOCK) && level.getBlockState(top).is(Blocks.DIRT)) {
+                    if (!free) Crafts.giveBack(level, v, Items.DIRT, 1);              // the dirt it covers to the stores; the turf laid on
+                    level.setBlock(top, turf, 2);
+                }
+            }
+        }
     }
 
     /** Ground that may be dug out of a cutting (and home it goes): earth, sand, gravel, rock, snow, and what grows. */

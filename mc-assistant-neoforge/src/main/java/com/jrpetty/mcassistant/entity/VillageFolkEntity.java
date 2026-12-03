@@ -4607,6 +4607,8 @@ public class VillageFolkEntity extends AssistantEntity {
         if (Math.max(Math.abs(fx), Math.abs(fz)) - grown <= Villages.FIRST_BLOCK) return;
         if (Villages.builtOver(id, fx, fz, grown, grown)) return;
         if (CastleWall.fieldKeptOff(id, fx, fz, grown)) return;              // [defence] off the town wall's ring
+        if (SiteClaims.meets(id, c.getX() - grown, c.getZ() - grown, c.getX() + grown, c.getZ() + grown, 1,
+            "plot", "plaza", "wall", "field") != null) return;               // [organic4] nobody else's site
         for (com.jrpetty.mcassistant.village.Ledger.Building b : com.jrpetty.mcassistant.village.Ledger.buildings(id)) {
             BlockPos a = b.anchor();
             if (Math.max(Math.abs(a.getX() - c.getX()), Math.abs(a.getZ() - c.getZ())) <= grown + 8) return;
@@ -5128,6 +5130,9 @@ public class VillageFolkEntity extends AssistantEntity {
         Storekeeping.handedOut(this, lots);
     }
 
+    /** [organic4] Stone tools made from the stores' cobble and wood, all told (the tests' bootstrap milestone). */
+    public static final java.util.concurrent.atomic.AtomicLong STONE_TOOLS_MADE = new java.util.concurrent.atomic.AtomicLong();
+
     private void stoneToolFromTheStores() {
         if (villageCentre == null || ownerId() == null) return;
         net.minecraft.world.item.Item tool;
@@ -5173,7 +5178,8 @@ public class VillageFolkEntity extends AssistantEntity {
             // The wooden one goes; a pack is not a museum.
             removeMatching(st -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem())
                 .getPath().equals("wooden" + suffix), 1);
-            insertItem(new net.minecraft.world.item.ItemStack(tool));
+            insertItem(Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new net.minecraft.world.item.ItemStack(tool)));
+            STONE_TOOLS_MADE.incrementAndGet();                          // [organic4] counted (the bootstrap's milestone)
             brain("a stone" + suffix.replace('_', ' ') + " made from the stores");
             return;
         }
@@ -5348,7 +5354,13 @@ public class VillageFolkEntity extends AssistantEntity {
                 if (Villages.builtOver(town, f[0], f[1], FIELD_MOST, FIELD_MOST) || buildingNear(town, p, FIELD_MOST + 4)) continue;
                 if (CastleWall.fieldKeptOff(town, f[0], f[1], FIELD_MOST)) continue;   // [defence] off the town wall's ring
                 if (MineGround.anyMeets(p.getX() - FIELD_MOST - 1, p.getZ() - FIELD_MOST - 1, p.getX() + FIELD_MOST + 1, p.getZ() + FIELD_MOST + 1)) continue;   // [mine7] the mine's ground
-                if (soilField(p) || farmable(p)) return p;
+                // [organic4] Nobody else's site (a pit, a park, a harbour, the quarry: SiteClaims), and its own ground claimed.
+                if (SiteClaims.meets(town, p.getX() - FIELD_MOST, p.getZ() - FIELD_MOST, p.getX() + FIELD_MOST, p.getZ() + FIELD_MOST, 1,
+                    "plot", "plaza", "wall", "field") != null) continue;
+                if (soilField(p) || farmable(p)) {
+                    SiteClaims.claim(town, "field", p.getX() - FIELD_MOST, p.getZ() - FIELD_MOST, p.getX() + FIELD_MOST, p.getZ() + FIELD_MOST);
+                    return p;
+                }
             }
             return null;
         } finally {

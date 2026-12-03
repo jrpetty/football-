@@ -1136,9 +1136,10 @@ public class PoliceGameTests {
         start(level, x, 48);
         BlockPos heart = flat(level, x, Z, 40);
         morning(level, 3000L);
-        // Every trade at its share and none over it: seven farmers, two miners, a woodcutter, a smelter and a fisher.
+        // Every trade at its share and none over it: six farmers, two miners, two woodcutters (a town with no timber put by
+        // wants more hands in the woods: [organic4]), a smelter and a fisher.
         StationTask[] jobs = { StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.MINE, StationTask.MINE,
-            StationTask.WOOD, StationTask.SMELT, StationTask.FARM, StationTask.FARM, StationTask.FARM, StationTask.FISH };
+            StationTask.WOOD, StationTask.SMELT, StationTask.FARM, StationTask.FARM, StationTask.WOOD, StationTask.FISH };
         List<VillageFolkEntity> town = new ArrayList<>();
         for (int i = 0; i < 8; i++) {
             VillageFolkEntity f = folk(helper, level, heart.offset(-7 + 2 * i, 0, i == 0 ? 0 : -4), jobs[i] + " " + (i + 1));

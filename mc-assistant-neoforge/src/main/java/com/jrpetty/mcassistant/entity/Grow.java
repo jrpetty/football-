@@ -284,12 +284,12 @@ public final class Grow {
                 }
                 if (c == -5 && a == 0) {
                     if (!free && !Crafts.wooden(level, v, Grow::isGate, 4)) { unpaid = true; break ring; }
-                    level.setBlock(at, Blocks.OAK_FENCE_GATE.defaultBlockState().setValue(FenceGateBlock.FACING, front), 3);
+                    level.setBlock(at, TownWood.local(level, v, Blocks.OAK_FENCE_GATE.defaultBlockState().setValue(FenceGateBlock.FACING, front)), 3);   // [organic4] in the wood paid
                 } else if (c == -5 && Math.abs(a) == 1) {
                     continue;                                               // the path to the gate
                 } else {
                     if (!free && !Crafts.fence(level, v)) { unpaid = true; break ring; }
-                    level.setBlock(at, Blocks.OAK_FENCE.defaultBlockState(), 3);
+                    level.setBlock(at, TownWood.local(level, v, Blocks.OAK_FENCE.defaultBlockState()), 3);
                     fences.add(at);
                 }
                 n++;

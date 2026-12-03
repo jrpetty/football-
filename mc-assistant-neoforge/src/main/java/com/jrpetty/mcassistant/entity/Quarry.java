@@ -755,10 +755,22 @@ public final class Quarry {
      *  plugged first; in the shaft, its walls and floor made sound (a cave walled off, sand and gravel made firm). */
     static List<ItemStack> cut(ServerLevel level, BlockPos p, @Nullable VillageFolkEntity by, @Nullable Site s) {
         boolean core = s != null && stairStep(level, s, p) >= 0;
-        seal(level, p, core, s);
+        List<BlockPos> owed = new ArrayList<>();
+        seal(level, p, core, s, owed);
         BlockState st = level.getBlockState(p);
         ItemStack pick = by != null && by.getMainHandItem().getItem() instanceof PickaxeItem ? by.getMainHandItem() : new ItemStack(Items.STONE_PICKAXE);
         List<ItemStack> drops = new ArrayList<>(Block.getDrops(st, level, p, null, by, pick));
+        // [organic4] Water the yard and the stores had no stone to stop yet: stopped with the stone this very cut gives (the
+        // first cuts of a new pit, with nothing put by, never leave a pool to run into it).
+        for (BlockPos n : owed) {
+            for (ItemStack d : drops) {
+                if (d.isEmpty() || !(d.is(Items.COBBLESTONE) || d.is(Items.COBBLED_DEEPSLATE))) continue;
+                d.shrink(1);
+                level.setBlock(n, Blocks.COBBLESTONE.defaultBlockState(), 3);
+                Mint.placed("Quarry stone", true);
+                break;
+            }
+        }
         // [quarrytidy] A tree's log cut: the whole tree felled, its logs with the load, never its crown left hanging in the air to
         // rot into saplings lying round the pit, nor its trunk left standing as a bare post.
         if (st.is(BlockTags.LOGS)) fell(level, p, drops);
@@ -817,12 +829,18 @@ public final class Quarry {
 
     /** Water and lava next to a cut stopped with stone before it is opened; in the shaft, its walls and floor made sound. */
     static void seal(ServerLevel level, BlockPos p, boolean core, @Nullable Site s) {
+        seal(level, p, core, s, null);
+    }
+
+    /** As seal; water it had no stone for noted in {@code owed} (null: left). */
+    static void seal(ServerLevel level, BlockPos p, boolean core, @Nullable Site s, @Nullable List<BlockPos> owed) {
         for (Direction d : Direction.values()) {
             BlockPos n = p.relative(d);
             BlockState st = level.getBlockState(n);
             if (st.is(Blocks.BEDROCK)) continue;
             if (!st.getFluidState().isEmpty() && !st.is(Blocks.LADDER)) {
                 if (payStone(level)) level.setBlock(n, Blocks.COBBLESTONE.defaultBlockState(), 3);   // [organic] the stores' cobble
+                else if (owed != null) owed.add(n.immutable());
                 continue;
             }
             if (core && s != null) {
@@ -1451,8 +1469,8 @@ public final class Quarry {
     }
 
     /**
-     * The look of a worked quarry: rubble and spoil heaps outside the fence, the odd boulder, and grass and moss creeping
-     * back over the old upper terraces (a few blocks a round, so it comes on slowly). Nothing in the way of the work: heaps
+     * The look of a worked quarry: rubble and spoil heaps outside the fence, the odd boulder, and grass creeping
+     * back over the old upper terraces' earth (a few blocks a round, so it comes on slowly). Nothing in the way of the work: heaps
      * and boulders only outside the fence, the terraces' greening on their floors.
      */
     static void weather(ServerLevel level, Site s, int budget) {
@@ -1470,10 +1488,10 @@ public final class Quarry {
             if (y != rim - depth) continue;
             BlockPos floor = new BlockPos(x, y, z);
             BlockState st = level.getBlockState(floor);
-            if (!rock(st) && !st.is(Blocks.DIRT)) continue;
+            // [organic4] Only earth greens, as the game's grass creeps over earth: no moss conjured out of bare rock.
+            if (!st.is(Blocks.DIRT)) continue;
             if (!level.getBlockState(floor.above()).isAir()) continue;
-            level.setBlock(floor, (n & 1) == 0 ? Blocks.MOSS_BLOCK.defaultBlockState() : Blocks.GRASS_BLOCK.defaultBlockState(), 3);
-            if ((n & 6) == 0) level.setBlock(floor.above(), (n & 8) == 0 ? Blocks.SHORT_GRASS.defaultBlockState() : Blocks.MOSS_CARPET.defaultBlockState(), 3);
+            level.setBlock(floor, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
         }
     }
 
@@ -1542,6 +1560,9 @@ public final class Quarry {
             if (no == null && !wetNear(level, c.getX() - h, c.getZ() - h, c.getX() + h, c.getZ() + h, rim)) {
                 next = s.with(wider, s.stage() + 1, 0, s.ext());
                 news = "the quarry was opened wider: " + next.words() + ", " + terraceDepth(next) + " deep";
+            } else {
+                com.mojang.logging.LogUtils.getLogger().info("[MCA-QUARRY] {}: not opened wider to {}: {}", Villages.name(id), wider,
+                    no != null ? no : "water within " + DRY);
             }
         }
         if (next == null && SHAFTS && !atBedrock(level, s) && rim - bottom(level, s) + 1 > terraceDepth(s) + 1) {

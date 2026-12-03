@@ -557,12 +557,12 @@ public class MayorDutyGameTests {
             int n = MayorDuty.fireForTests(level, v, anchor, burnt);
             helper.assertTrue(n == 4, "four blocks burnt: " + n);
             helper.assertTrue(MayorDuty.triggerRealForTests(level, v, Troubles.Kind.FIRE), "fire damage is trouble");
-            int planks = Market.stock(level, id, s -> s.is(Items.OAK_PLANKS));
+            int planks = Market.stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.PLANKS));
             String w = press(p, "tr", args("id", Troubles.idForTests(id, Troubles.Kind.FIRE), "k", "works"));
             if (!"solved".equals(Troubles.stateForTests(id, Troubles.Kind.FIRE))) MayorDuty.roundForTests(level, v);
             Kit.log("md11: " + w + " -> " + Troubles.stateForTests(id, Troubles.Kind.FIRE) + " planks " + planks + " -> " + Market.stock(level, id, s -> s.is(Items.OAK_PLANKS)));
-            helper.assertTrue(level.getBlockState(burnt.get(0)).is(Blocks.OAK_PLANKS), "put back");
-            helper.assertTrue(Market.stock(level, id, s -> s.is(Items.OAK_PLANKS)) < planks, "out of the stores");
+            helper.assertTrue(level.getBlockState(burnt.get(0)).is(net.minecraft.tags.BlockTags.PLANKS), "put back");   // [organic4] in the wood the stores paid
+            helper.assertTrue(Market.stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) < planks, "out of the stores");
             helper.assertTrue("solved".equals(Troubles.stateForTests(id, Troubles.Kind.FIRE)), "rebuilt");
             done(helper, p);
         });

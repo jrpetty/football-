@@ -3,6 +3,7 @@ package com.jrpetty.mcassistant.entity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
@@ -75,6 +76,9 @@ public final class MineWay {
         boolean ferryClear;
         String status = "";
         Way(BlockPos site) { this.site = site; }
+        /** [organic4] How far along the paved path from the plain to the pithead is laid (cells of its line), and when last. */
+        int paved;
+        long pavedAt = -100000L;
     }
 
     /** [tp46] A water run with no more land than this between it and the next is one crossing over both (a lake's islands). */
@@ -432,6 +436,58 @@ public final class MineWay {
             if (!w.ferryClear) { w.status = "waiting for the ferry's last crossing"; return; }
             build(level, v, w);
         }
+        if (w.plans.isEmpty() && w.known && w.walkable && (now - w.pavedAt >= BUILD_EVERY * 3 || now < w.pavedAt)) {
+            w.pavedAt = now;
+            pave(level, v, w, PAVE_A_VISIT);
+        }
+    }
+
+    /** [organic4] Cells of the path to the mine paved at a visit. */
+    static final int PAVE_A_VISIT = 4;
+
+    /**
+     * [organic4] The path from the plain to the pithead paved: along the straight walk out, from the plain's edge to a few
+     * blocks short of the pithead, each cell of open turf or earth dug out (the earth to the stores) and laid with the
+     * stores' gravel, else their cobblestone, by a hand at the town's works, a few a visit. A cell that is not the world's
+     * own ground (a road, a field, a building's, water) is stepped over; the stores short, it waits. Cells paved now.
+     */
+    static int pave(ServerLevel level, Villages.Village v, Way w, int most) {
+        UUID id = v.id();
+        BlockPos c = v.centre();
+        List<int[]> line = Roads.bresenham(c.getX(), c.getZ(), w.site.getX(), w.site.getZ());
+        int laid = 0;
+        boolean atWork = false;
+        while (w.paved < line.size() && laid < most) {
+            int[] q = line.get(w.paved);
+            if (Math.max(Math.abs(q[0] - w.site.getX()), Math.abs(q[1] - w.site.getZ())) <= 3) { w.paved = line.size(); break; }
+            if (TownPlain.coreAt(id, q[0], q[1]) || !level.hasChunk(q[0] >> 4, q[1] >> 4)) { w.paved++; continue; }
+            BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(q[0], 0, q[1])).below();
+            BlockState st = level.getBlockState(top);
+            boolean earth = st.is(Blocks.GRASS_BLOCK) || st.is(Blocks.DIRT) || st.is(Blocks.COARSE_DIRT) || st.is(Blocks.PODZOL);
+            BlockState over = level.getBlockState(top.above());
+            if (!earth || !over.canBeReplaced() || !over.getFluidState().isEmpty()
+                || !TownBlocks.mayPlace(level, v, top, TownBlocks.Why.ROAD)) { w.paved++; continue; }
+            if (!atWork && !TownJobs.atWork(level, v, "mine path", top.above(), "paving the path to the mine")) break;
+            atWork = true;
+            if (!TownWood.can(level, v, Blocks.GRAVEL.defaultBlockState()) && !TownWood.can(level, v, Blocks.COBBLESTONE.defaultBlockState())) {
+                w.status = "the path to the mine waits on gravel or cobblestone";
+                InputWants.want(id, net.minecraft.world.item.Items.COBBLESTONE, most - laid);
+                break;
+            }
+            if (!over.isAir()) level.setBlock(top.above(), Blocks.AIR.defaultBlockState(), 3);   // the grass on it
+            Crafts.giveBack(level, v, net.minecraft.world.item.Items.DIRT, 1);                  // the earth dug out
+            if (!TownWood.lay(level, v, top, Blocks.GRAVEL.defaultBlockState(), "the mine path"))
+                TownWood.lay(level, v, top, Blocks.COBBLESTONE.defaultBlockState(), "the mine path");
+            w.paved++;
+            laid++;
+        }
+        return laid;
+    }
+
+    /** [organic4] Tests: the path to the mine paved as far as the stores and hands allow, so many cells at a go. */
+    public static int paveForTests(ServerLevel level, Villages.Village v, int most) {
+        Way w = WAYS.get(v.id());
+        return w == null ? 0 : pave(level, v, w, most);
     }
 
     private static void look(ServerLevel level, Villages.Village v, Way w) {

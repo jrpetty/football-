@@ -291,7 +291,7 @@ public final class Dealings {
         ItemStack charm = new ItemStack(switch (f.stationTask()) {
             case FARM -> Items.SUNFLOWER;
             case MINE -> Items.AMETHYST_SHARD;
-            case WOOD -> Items.OAK_SAPLING;
+            case WOOD -> carriedSapling(f);                           // [organic4] one of its own wood's, from its pack
             case FISH -> Items.NAUTILUS_SHELL;
             case GUARD -> Items.IRON_NUGGET;
             case BEEKEEP -> Items.HONEYCOMB;
@@ -304,6 +304,17 @@ public final class Dealings {
         give(p, charm);
         f.persona().remember(day(f), "I gave " + name + " a keepsake", 6);
         return "Here — I've had this since I was small. I'd like you to have it. Don't lose it!";
+    }
+
+    /** [organic4] A woodcutter's keepsake: a sapling out of its own pack (of whatever wood it has been gathering), else a stick. */
+    private static net.minecraft.world.item.Item carriedSapling(VillageFolkEntity f) {
+        for (ItemStack s : f.getInventoryItems()) {
+            if (s.isEmpty() || !s.is(net.minecraft.tags.ItemTags.SAPLINGS)) continue;
+            net.minecraft.world.item.Item it = s.getItem();
+            s.shrink(1);
+            return it;
+        }
+        return Items.STICK;
     }
 
     // ------------------------------------------------------------------ 8. letters from friends

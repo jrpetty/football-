@@ -2,22 +2,22 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    "PWP",
-    "LLI",
-    "P P"
+    " O ",
+    "HF ",
+    "W W"
   ],
   "key": {
-    "P": {
-      "tag": "minecraft:planks"
+    "O": {
+      "item": "mc_assistant:hide_roof"
+    },
+    "H": {
+      "item": "mc_assistant:ram_head"
+    },
+    "F": {
+      "item": "mc_assistant:timber_frame"
     },
     "W": {
-      "item": "minecraft:leather"
-    },
-    "L": {
-      "tag": "minecraft:logs"
-    },
-    "I": {
-      "item": "minecraft:iron_ingot"
+      "item": "mc_assistant:wagon_wheel"
     }
   },
   "result": {

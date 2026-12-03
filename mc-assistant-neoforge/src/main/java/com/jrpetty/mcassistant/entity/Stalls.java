@@ -267,14 +267,14 @@ public final class Stalls {
         Item cloth = awning == null ? null : takeFirst(level, v, 1, Items.WHITE_WOOL, awning);
         if (cloth == null) {
             if (awning != null) TownWork.give(level, v, new ItemStack(awning, 2));
-            Item boards = takeFirst(level, v, 3, Items.OAK_SLAB, Items.SPRUCE_SLAB, Items.BIRCH_SLAB, Items.DARK_OAK_SLAB);
-            if (boards == null && Crafts.usePlanks(level, v, 2)) boards = Items.OAK_SLAB;
+            Item boards = takeFirst(level, v, 3, TownWood.item(level, v, Items.OAK_SLAB), Items.OAK_SLAB, Items.SPRUCE_SLAB, Items.BIRCH_SLAB, Items.DARK_OAK_SLAB);
+            if (boards == null && Crafts.usePlanks(level, v, 2)) boards = TownWood.item(level, v, Items.OAK_SLAB);   // [organic4] of the planks' wood
             awning = cloth = boards;
         }
         Item barrel = cloth == null ? null : takeFirst(level, v, 1, Items.BARREL);
         if (barrel == null && cloth != null && Crafts.usePlanks(level, v, 7)) barrel = Items.BARREL;
         Item fence = barrel == null ? null : takeFirst(level, v, 4, Items.SPRUCE_FENCE, Items.OAK_FENCE, Items.BIRCH_FENCE, Items.DARK_OAK_FENCE);
-        if (fence == null && barrel != null && Crafts.usePlanks(level, v, 8)) fence = Items.OAK_FENCE;
+        if (fence == null && barrel != null && Crafts.usePlanks(level, v, 8)) fence = TownWood.item(level, v, Items.OAK_FENCE);
         if (fence == null) {                                                    // something short: what was taken, back
             if (awning != null) TownWork.give(level, v, new ItemStack(awning, 2));
             if (cloth != null) TownWork.give(level, v, new ItemStack(cloth));

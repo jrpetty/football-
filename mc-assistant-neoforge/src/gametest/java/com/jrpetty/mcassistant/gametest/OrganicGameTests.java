@@ -409,6 +409,17 @@ public class OrganicGameTests {
     }
 
     /** A birch: a trunk of five and a crown of leaves. */
+    /** The town's building nearest this spot, for the log: its drawing and how far. */
+    private static String nearest(UUID town, BlockPos p) {
+        String best = "nothing built near";
+        double d = 1e9;
+        for (Ledger.Building b : Ledger.buildings(town)) {
+            double dd = Math.sqrt(b.anchor().distSqr(p));
+            if (dd < d) { d = dd; best = b.structure() + " " + (int) dd + " off"; }
+        }
+        return best;
+    }
+
     private static void birch(ServerLevel level, BlockPos foot) {
         for (int h = 0; h < 5; h++) level.setBlock(foot.above(h), Blocks.BIRCH_LOG.defaultBlockState(), 2 | 16);
         net.minecraft.world.level.block.state.BlockState leaf = Blocks.BIRCH_LEAVES.defaultBlockState()
@@ -441,9 +452,18 @@ public class OrganicGameTests {
         BuildAuditGameTests.shape(level, BuildAuditGameTests.Ground.MEADOW, cx, cz, r, 8808);
         // Only birch here: whatever else stands on the ground (a stray sapling of the shaping) taken away, and birches
         // planted in a ring round where the town will stand.
+        // [organic4] The shaping's own wild oaks (Kit.wildTree: the ~110 oak logs every run found) made birches where they stand.
+        int y0 = Kit.surface(level, cx, cz).getY();
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
             BlockPos top = Kit.surface(level, cx + dx, cz + dz);
             if (level.getBlockState(top).is(net.minecraft.tags.BlockTags.SAPLINGS)) level.setBlock(top, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (int y = y0 - 12; y <= y0 + 24; y++) {
+                net.minecraft.world.level.block.state.BlockState st = level.getBlockState(m.set(cx + dx, y, cz + dz));
+                if (st.is(Blocks.OAK_LOG)) level.setBlock(m, Blocks.BIRCH_LOG.defaultBlockState(), 2 | 16);
+                else if (st.is(Blocks.OAK_LEAVES)) level.setBlock(m, Blocks.BIRCH_LEAVES.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, false), 2 | 16);
+            }
         }
         java.util.Random rnd = new java.util.Random(8808);
         for (int dx = -r + 2; dx <= r - 2; dx += 7) for (int dz = -r + 2; dz <= r - 2; dz += 7) {
@@ -495,7 +515,7 @@ public class OrganicGameTests {
                     (tree ? trees : woods).merge(w, 1, Integer::sum);
                     if (!"birch".equals(w)) {
                         java.util.List<String> to = tree ? grew : where;
-                        if (to.size() < 12) to.add(st.getBlock() + " at " + p.toShortString());
+                        if (to.size() < 12) to.add(st.getBlock() + " at " + p.toShortString() + " (" + nearest(id[0], p) + ")");
                     }
                 }
             }
@@ -504,6 +524,11 @@ public class OrganicGameTests {
             for (String w : com.jrpetty.mcassistant.entity.TownWood.WOODS) {
                 int n = Market.stock(level, id[0], s -> w.equals(com.jrpetty.mcassistant.entity.TownWood.of(s.getItem())));
                 if (n > 0) stores.put(w, n);
+                if (n > 0 && !"birch".equals(w)) for (net.minecraft.world.item.Item it : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+                    if (!w.equals(com.jrpetty.mcassistant.entity.TownWood.of(it))) continue;
+                    int k = Market.stock(level, id[0], s -> s.is(it));
+                    if (k > 0) Kit.log("og08 in the stores: " + k + " " + it);
+                }
             }
             Kit.log("og08 after " + ran + " ticks, folk " + Villages.headcount(id[0]) + ": wooden blocks by wood " + woods + "; in the stores "
                 + stores + "; " + Mint.summary());
@@ -511,13 +536,188 @@ public class OrganicGameTests {
             // A wood the town could have felled here: birch, and any whose trees stand here now. A tree of another wood grown
             // in the town's ground is the tree planting's to answer for (Grow, the woodcutters' saplings), and what was felled
             // of it is the town's own; once no such tree grows, this is birch alone.
-            Set<String> here = new HashSet<>(trees.keySet());
-            here.add("birch");
-            if (here.size() > 1) Kit.log("og08 NOTE trees of another wood grew in a birch wood: " + trees);
+            // [organic4] Birch alone now: every planting sets only a sapling the town gathered, and a birch wood drops birch.
+            Set<String> here = Set.of("birch");
+            ok.that(here.containsAll(trees.keySet()), "no tree of another wood grown in a birch wood: " + trees + " " + grew);
             ok.that(here.containsAll(woods.keySet()), "nothing built of a wood that grows nowhere here: " + woods + " (here " + here + ") " + where);
             ok.that(here.containsAll(stores.keySet()), "nothing in its stores of a wood that grows nowhere here: " + stores);
             if (!ok.clean()) helper.fail(ok.summary());
             helper.succeed();
         });
+    }
+
+    /**
+     * [organic4] A town gets going from nothing, as a survival party does: founded with only the trimmed packs on plain
+     * ground and a wood beside it, after days of its works (done at once, the test's speed; the clock jumped on) it has
+     * cut grass for seed and sown fields that grow, shaken saplings out of the leaves and set some, sawn planks and made
+     * stone tools of its own, levelled its plain, begun a building of gathered blocks, and kept its folk fed. Each
+     * milestone's first tick is logged: the timeline.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 70000, batch = "organic_og09_bootstrap")
+    public static void og09_bootstrap(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        com.jrpetty.mcassistant.entity.Founding.resetForTests(level.getServer());
+        Mint.resetForTests();
+        com.jrpetty.mcassistant.entity.TownWood.resetForTests();
+        VillageFolkEntity.STONE_TOOLS_MADE.set(0);
+        level.setDayTime(1000L);
+        int cx = 9_644_000, cz = 52_000;
+        int reach = com.jrpetty.mcassistant.village.TownPlan.reach();
+        int r = reach + 24;
+        // Ordinary rolling ground (stone under the turf of its rises), a wild wood (its leaves fall when felled) out past the
+        // town's growth to the east and south, as a forest runs on past a clearing, and a stone hill with coal to the north.
+        BuildAuditGameTests.shape(level, BuildAuditGameTests.Ground.HILLS, cx, cz, r, 9909);
+        java.util.Random rnd = new java.util.Random(9909);
+        for (int i = 0; i < 140; i++) {
+            int x, z;
+            if (i % 2 == 0) { x = cx + 50 + rnd.nextInt(Math.max(1, r - 54)); z = cz - r + 4 + rnd.nextInt(2 * r - 8); }
+            else { x = cx - r + 4 + rnd.nextInt(2 * r - 8); z = cz + 50 + rnd.nextInt(Math.max(1, r - 54)); }
+            if (level.getBlockState(Kit.surface(level, x, z).below()).is(Blocks.GRASS_BLOCK)) Kit.wildTree(level, x, z);
+        }
+        Kit.hill(level, cx - 10, cz - r + 18, 14, 10, 9909);
+        BlockPos heart = Kit.surface(level, cx, cz);
+        Kit.log("og09 found: " + Kit.command(level, "village found 12 " + cx + " " + cz));
+        final long RUN = 54000;
+        UUID[] id = { null };
+        long[] began = { -1 };
+        int[] start = { 0, 0 };
+        Map<String, Long> first = new java.util.LinkedHashMap<>();
+        helper.onEachTick(() -> {
+            if (began[0] == -2) return;
+            if (id[0] == null) {
+                if (com.jrpetty.mcassistant.entity.Founding.near(level, heart, 8)) return;
+                Villages.Village v = Villages.nearest(level, heart, 96);
+                if (v == null) { began[0] = -2; helper.fail("no town at " + heart); return; }
+                id[0] = v.id();
+                began[0] = level.getGameTime();
+                start[0] = Villages.headcount(id[0]);
+                start[1] = stoneTools(level, id[0]);
+                com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+                return;
+            }
+            long ran = level.getGameTime() - began[0];
+            if (ran > 0 && ran % 3000 == 0) level.setDayTime(level.getDayTime() + 6000L);
+            randomTicks(level, heart, r, rnd);                               // the game's own growth, as a player near would give it
+            if (ran % 1000 != 0 && ran < RUN) return;
+            Map<String, Integer> now = progress(level, id[0], heart, r, start[1]);
+            for (Map.Entry<String, Integer> e : now.entrySet()) if (e.getValue() > 0) first.putIfAbsent(e.getKey(), ran);
+            if (ran % 6000 == 0) Kit.log("og09 at " + ran + " ticks (day " + level.getDayTime() / 24000L + "), folk " + Villages.headcount(id[0]) + " " + jobs(id[0]) + ": " + now
+                + "; plain " + com.jrpetty.mcassistant.entity.TownPlain.percent(id[0]) + "%; wants " + com.jrpetty.mcassistant.entity.InputWants.line(id[0])
+                + "; mine " + com.jrpetty.mcassistant.entity.MineWorks.line(level, id[0]) + "; minds " + minds(id[0]));
+            if (ran < RUN) return;
+            began[0] = -2;
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+            Kit.log("og09 timeline (ticks of the first sign of each): " + first);
+            Kit.log("og09 " + Mint.summary());
+            Kit.Expect ok = new Kit.Expect();
+            for (String m : new String[]{ "seed gathered", "crops sown", "crops growing", "saplings gathered", "saplings set", "planks sawn",
+                    "stone tools made", "plain levelled", "building begun" }) {
+                ok.that(now.getOrDefault(m, 0) > 0, "milestone reached: " + m + " " + now);
+            }
+            ok.that(Villages.headcount(id[0]) >= start[0], "nobody lost (no starving spiral): " + start[0] + " to " + Villages.headcount(id[0]));
+            ok.that(now.getOrDefault("hungry", 0) * 2 <= Villages.headcount(id[0]), "most folk fed: " + now.get("hungry") + " of "
+                + Villages.headcount(id[0]) + " with no food and low");
+            if (!ok.clean()) helper.fail(ok.summary());
+            helper.succeed();
+        });
+    }
+
+    /**
+     * The random ticks a player standing in the town would bring (a game test has nobody near, and the game gives none):
+     * three a section a tick, the game's own rate, over the town's ground and its wood, in the sections round the surface.
+     */
+    private static void randomTicks(ServerLevel level, BlockPos heart, int r, java.util.Random rnd) {
+        int c0x = (heart.getX() - r) >> 4, c1x = (heart.getX() + r) >> 4, c0z = (heart.getZ() - r) >> 4, c1z = (heart.getZ() + r) >> 4;
+        int s0 = (heart.getY() - 8) >> 4, s1 = (heart.getY() + 16) >> 4;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int cx = c0x; cx <= c1x; cx++) for (int cz = c0z; cz <= c1z; cz++) {
+            if (!level.hasChunk(cx, cz)) continue;
+            for (int sy = s0; sy <= s1; sy++) for (int k = 0; k < 3; k++) {
+                p.set((cx << 4) + rnd.nextInt(16), (sy << 4) + rnd.nextInt(16), (cz << 4) + rnd.nextInt(16));
+                net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p);
+                if (st.isRandomlyTicking()) st.randomTick(level, p.immutable(), level.getRandom());
+            }
+        }
+    }
+
+    /** What each of the town's folk was last about, by trade, for the log. */
+    private static String minds(UUID town) {
+        StringBuilder sb = new StringBuilder();
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(town)) {
+            if (!(a instanceof VillageFolkEntity f)) continue;
+            sb.append(f.stationTask()).append(": ").append(f.brainNoteForBooks()).append(" | ");
+        }
+        return sb.toString();
+    }
+
+    /** The town's folk by trade, for the log. */
+    private static Map<String, Integer> jobs(UUID town) {
+        Map<String, Integer> out = new java.util.TreeMap<>();
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(town)) {
+            String j = a instanceof VillageFolkEntity f ? String.valueOf(f.stationTask()) : "?";
+            out.merge(j, 1, Integer::sum);
+        }
+        return out;
+    }
+
+    /** Stone tools held by the town's folk and in its stores. */
+    private static int stoneTools(ServerLevel level, UUID town) {
+        java.util.function.Predicate<ItemStack> stone = s -> s.is(Items.STONE_AXE) || s.is(Items.STONE_PICKAXE) || s.is(Items.STONE_SHOVEL)
+            || s.is(Items.STONE_HOE) || s.is(Items.STONE_SWORD);
+        int n = Market.stock(level, town, stone);
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(town)) n += a.countCarried(stone);
+        return n;
+    }
+
+    /** og09's milestones as they stand: each a count (nought: not yet). */
+    private static Map<String, Integer> progress(ServerLevel level, UUID town, BlockPos heart, int r, int toolsAtStart) {
+        Map<String, Integer> m = new java.util.LinkedHashMap<>();
+        int sown = 0, planted = 0, felled = 0, made = 0, built = 0, hungry = 0;
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(town)) {
+            sown += a.deedCount(com.jrpetty.mcassistant.entity.AssistantEntity.Deed.CROPS_PLANTED);
+            planted += a.deedCount(com.jrpetty.mcassistant.entity.AssistantEntity.Deed.SAPLINGS_PLANTED);
+            felled += a.deedCount(com.jrpetty.mcassistant.entity.AssistantEntity.Deed.TREES_FELLED);
+            made += a.deedCount(com.jrpetty.mcassistant.entity.AssistantEntity.Deed.THINGS_MADE);
+            built += a.deedCount(com.jrpetty.mcassistant.entity.AssistantEntity.Deed.BLOCKS_BUILT);
+            if (a.countFood() == 0 && a.getHealth() < a.getMaxHealth() * 0.6F) hungry++;
+        }
+        int seeds = Market.stock(level, town, s -> s.is(Items.WHEAT_SEEDS) || s.is(Items.BEETROOT_SEEDS));
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(town)) seeds += a.countCarried(s -> s.is(Items.WHEAT_SEEDS));
+        int crops = 0, growing = 0, saplings = 0;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int dx = -r; dx <= r; dx += 1) for (int dz = -r; dz <= r; dz += 1) {
+            for (int y = heart.getY() - 6; y <= heart.getY() + 6; y++) {
+                net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p.set(heart.getX() + dx, y, heart.getZ() + dz));
+                if (st.getBlock() instanceof net.minecraft.world.level.block.CropBlock c) {
+                    crops++;
+                    if (c.getAge(st) > 0) growing++;
+                } else if (st.is(net.minecraft.tags.BlockTags.SAPLINGS)) saplings++;
+            }
+        }
+        m.put("seed gathered", seeds + sown);
+        m.put("crops sown", Math.max(sown, crops));
+        m.put("crops growing", growing);
+        m.put("saplings gathered", com.jrpetty.mcassistant.entity.TownTrees.gathered(town)
+            + Market.stock(level, town, s -> s.is(net.minecraft.tags.ItemTags.SAPLINGS)) + planted);
+        m.put("saplings set", planted);
+        m.put("saplings standing", saplings);
+        m.put("trees felled", felled);
+        m.put("planks sawn", Market.stock(level, town, s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) + (int) Mint.count(Mint.Reason.CRAFT_FROM_INPUTS));
+        m.put("stone tools made", (int) VillageFolkEntity.STONE_TOOLS_MADE.get() + Math.max(0, stoneTools(level, town) - toolsAtStart));
+        m.put("cobble in stores", Market.stock(level, town, s -> s.is(Items.COBBLESTONE)));
+        int cobble = 0;
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(town)) cobble += a.countCarried(s -> s.is(Items.COBBLESTONE));
+        m.put("cobble in packs", cobble);
+        m.put("logs in stores", Market.stock(level, town, s -> s.is(net.minecraft.tags.ItemTags.LOGS)));
+        m.put("saplings in stores", Market.stock(level, town, s -> s.is(net.minecraft.tags.ItemTags.SAPLINGS)));
+        int packs = 0;
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(town)) packs += a.countCarried(s -> s.is(net.minecraft.tags.ItemTags.SAPLINGS));
+        m.put("saplings in packs", packs);
+        m.put("things made", made);
+        m.put("plain levelled", com.jrpetty.mcassistant.entity.TownPlain.percent(town));
+        m.put("building begun", built + (int) Mint.placedPaid());
+        m.put("hungry", hungry);
+        return m;
     }
 }

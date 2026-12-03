@@ -206,6 +206,9 @@ public final class GreatParks {
                         if (near >= bestNear) continue;
                         int lots = lotsFree(level, id, heart, x0, z0, x1, z1);
                         if (lots <= 0 || free - lots < KEEP_FREE) continue;
+                        // [organic4] Nobody else's site in it (the mine, the quarry, a harbour, a pit, a field: SiteClaims).
+                        if (SiteClaims.meets(id, heart.getX() + x0, heart.getZ() + z0, heart.getX() + x1, heart.getZ() + z1, 0,
+                            "plot", "plaza", "park") != null) continue;
                         int y = levelGround(level, heart.getX() + x0, heart.getZ() + z0, heart.getX() + x1, heart.getZ() + z1);
                         if (y == Integer.MIN_VALUE) continue;
                         Direction facing = Math.abs(x0 + x1) >= Math.abs(z0 + z1) ? (x0 + x1 > 0 ? Direction.WEST : Direction.EAST)
@@ -685,6 +688,7 @@ public final class GreatParks {
             if (g != null) {
                 gs.add(g);
                 save(id, gs);
+                SiteClaims.claim(id, "park", g.x0(), g.z0(), g.x1(), g.z1());   // [organic4] its ground in the one register
                 long day = level.getDayTime() / 24000L;
                 Villages.tell(id, day, LATE.equals(want) ? "the council set four blocks of the plan aside for a central park, " + g.w() + " by " + g.d()
                     : "the council set a block of the plan aside for a park, " + g.w() + " by " + g.d());

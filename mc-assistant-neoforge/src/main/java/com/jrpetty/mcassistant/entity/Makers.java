@@ -295,12 +295,19 @@ public final class Makers {
             "once the town wants a war room (a Stone Age town of twelve, a scout's atlas, an enemy or a land dispute): one, under the hall's roof",
             "WarRoom.keepTable");
         // [siege] The engines and their shot: the town's carpenters at the bench out of the stores, at war (SiegeWorks.keep).
+        // [siegecraft] An engine put together of its parts once its whole bill is in the stores, as a player's bench does.
         for (String t : List.of("trebuchet", "mangonel", "ballista", "battering_ram")) {
-            declare(t, "the carpenter (the town's hands at the bench)", "at war, once the town knows Siege Engines (a ram at any age), "
-                + "up to the engines its army wants", "SiegeWorks.keep");
+            declare(t, "the carpenter (the town's hands at the bench, of the parts in the stores)", "at war, once the town knows Siege "
+                + "Engines (a ram at any age), up to the engines its army wants", "SiegeWorks.keep");
         }
-        declare("cannon", "the smith (the town's hands at the bench)", "at war, once the town knows Black Powder: two for its army",
-            "SiegeWorks.keep");
+        declare("cannon", "the smith (the town's hands at the bench, of the parts in the stores)", "at war, once the town knows Black "
+            + "Powder: two for its army", "SiegeWorks.keep");
+        // [siegecraft] The parts, each by its trade: made one at a visit while an engine the town wants is short of one, and only
+        // once the stores run to every part that engine still wants.
+        for (com.jrpetty.mcassistant.village.SiegeSpec.Part p : com.jrpetty.mcassistant.village.SiegeSpec.Part.values()) {
+            declare(p.id(), p.who + " (the town's hands at the bench)", "at war, while an engine its army wants is short of one ("
+                + p.partOf().toLowerCase(java.util.Locale.ROOT) + ")", "SiegeWorks.keep");
+        }
         declare("siege_stone", "the mason (the town's hands)", "at war, while the stores keep fewer than sixteen for its engines", "SiegeWorks.keep");
         declare("ballista_bolt", "the fletcher (the smith with no fletcher)", "at war, while the stores keep fewer than sixteen for its ballistas",
             "SiegeWorks.keep");

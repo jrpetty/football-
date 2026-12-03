@@ -238,6 +238,9 @@ public final class Harbours {
         boolean fresh = shore(id) == null;
         SHORES.put(id, best);
         Ledger.note(id, SHORE, best.encode());
+        int[] hb = box(best);
+        SiteClaims.release(id, "harbour");
+        SiteClaims.claim(id, "harbour", hb[0], hb[1], hb[2], hb[3]);           // [organic4] its bank in the one register
         if (fresh) {
             LOG.info("[MCA-HARBOUR] {}: a harbour on the {} shore at {} (the water at {}, the office at {}, the light at {})",
                 Villages.name(id), best.out.getName(), best.water.toShortString(), best.surface, best.office.toShortString(),
@@ -306,6 +309,13 @@ public final class Harbours {
             whyNot[0] = "the water is not wide enough for ships from over the sea";
             return null;
         }
+        // [organic4] The bank and the pier clear of every other site the town has chosen (SiteClaims).
+        int[] pb = box(s);
+        String hit = SiteClaims.meets(village, pb[0], pb[1], pb[2], pb[3], 1, "harbour", "plot");
+        if (hit != null) {
+            whyNot[0] = "the bank there is the " + hit + "'s";
+            return null;
+        }
         // The office on the bank, its door to the water: its front step on the bank, its walls behind.
         int[] oh = BuildGoal.footprint(OFFICE);
         BlockPos office = place(level, village, s, -(oh[1] + 1), 0, oh[0], oh[1]);
@@ -327,6 +337,12 @@ public final class Harbours {
             }
         }
         return s;
+    }
+
+    /** [organic4] The bank and the pier's ground, x0 z0 x1 z1: from four back on the bank to the pier's end, two either side. */
+    static int[] box(Shore s) {
+        BlockPos a = s.at(-4, -2, 0), b = s.at(PIER, 2, 0);
+        return new int[]{ Math.min(a.getX(), b.getX()), Math.min(a.getZ(), b.getZ()), Math.max(a.getX(), b.getX()), Math.max(a.getZ(), b.getZ()) };
     }
 
     /** Open water at the surface here (and nothing growing in it)? */
