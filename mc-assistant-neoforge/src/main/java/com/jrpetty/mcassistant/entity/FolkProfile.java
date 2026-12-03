@@ -65,7 +65,8 @@ public final class FolkProfile {
         Map.entry("Comforts", "things"));
 
     /** The labels already drawn as widgets of their own: not repeated as card lines. */
-    private static final Set<String> SHOWN = Set.of("Trade", "Friends", "Family", "Feeling", "Loves", "Remembers", "Needs", "Comforts");
+    private static final Set<String> SHOWN = Set.of("Trade", "Friends", "Family", "Feeling", "Loves", "Remembers", "Needs", "Comforts",
+        "Career");                                                         // [careers] drawn on the work tab as its own
 
     /** The most memories sent (newest first), and the most things carried listed. */
     private static final int MEMORIES = 12, ITEMS = 36;
@@ -309,6 +310,7 @@ public final class FolkProfile {
         ListTag record = new ListTag();
         for (String r : f.workRecord(8)) record.add(StringTag.valueOf(r));
         w.put("record", record);
+        w.put("career", Careers.profile(f));                              // [careers] its rank, its time in it, its next step, its history
         Job now = f.peekJob();
         w.putString("task", now == null ? "" : FolkTalk.cap(now.label()));
         w.putString("doing", FolkTalk.nowDoing(f));

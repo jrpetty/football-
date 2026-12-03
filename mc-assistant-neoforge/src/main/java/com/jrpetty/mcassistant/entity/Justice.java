@@ -512,6 +512,11 @@ public final class Justice extends SavedData {
         return s;
     }
 
+    /** [careers] The weight of a record, without writing an empty one for a folk who has none (Careers asks of every hand). */
+    public static int scoreIfAny(UUID who) {
+        return of().records.contains(who.toString()) ? recordScore(who) : 0;
+    }
+
     /** Is the record serious enough that an employer of good standing would turn the player away? */
     public static boolean seriousRecord(UUID who) {
         return recordScore(who) > 6;

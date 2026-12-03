@@ -59,7 +59,7 @@ public final class LifeTown implements PlayerLife.Page {
         page.heading("Work");
         String job = PlayerJobs.line(p);
         page.row(new ItemStack(Items.CLOCK), job.isEmpty() ? "No job yet" : job, Shifts.onShift(p) ? "On a shift now" : "Openings and day shifts are on the jobs board", "")
-            .button("The jobs board", "jobs", null).primary();
+            .button("The jobs board", "jobs", null).primary().button("Your career", "career", null);   // [careers] rank, the next step, history
         // the shop
         page.heading("Your shop");
         PlayerShops.Shop s = PlayerShops.of(id, p.getUUID());
@@ -163,6 +163,7 @@ public final class LifeTown implements PlayerLife.Page {
         ServerLevel level = p.serverLevel();
         Villages.Village v = PlayerLife.here(p);
         switch (action) {
+            case "career" -> { PlayerLife.open(p, "career", null); return "#open:"; }   // [careers]
             case "jobs", "shop", "start", "all" -> { PlayerLife.open(p, action, args.contains("kind") ? LifePage.args("kind", args.getString("kind")) : null); return "#open:"; }   // [biz25] the start's kind
             case "shopstep" -> { PlayerLife.open(p, "shop", LifePage.args("tab", args.getString("tab"))); return "#open:"; }   // [biz25]
             case "found" -> { FoundingEasy.open(p, "life"); return "#open:"; }   // [found23]

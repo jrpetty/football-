@@ -354,6 +354,8 @@ public final class TalkMenu {
                 ask("teach", Items.STONE_PICKAXE, TalkTopic.TEACH, c -> !c.has("child")),
                 say("apprentice", Items.SMITHING_TABLE, "Will you take me as your apprentice?",
                     c -> !c.known() || c.has("master") && !c.has("apprentice")),
+                say("career_folk", Items.LADDER, "How are you getting on at work?", c -> !c.has("child")),   // [careers] its rank and next step
+                say("my_career", Items.WRITABLE_BOOK, "How's my career going?"),                            // [careers] the career page
                 LESSON)),
         // Ask: favours, errands and quests; its company.
         List.of(
