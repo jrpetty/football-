@@ -1006,9 +1006,9 @@ public final class Enterprise {
         in.putLong("day", day);
         data(id).put("intent", in);
         Accounts.dirty();
-        String ware = Stockroom.plural(o.good()).toLowerCase(Locale.ROOT);
-        int[] w = Stockroom.week7(level, id, o.good());
-        String why = w[1] > 0 ? "there's no " + ware + " to be had" : "folk are crying out for " + ware;
+        String ware = o.type().earnsFees() ? o.type().service().units() : Stockroom.plural(o.good()).toLowerCase(Locale.ROOT);   // [wpd] a service's units
+        int[] w = o.type().earnsFees() ? new int[2] : Stockroom.week7(level, id, o.good());
+        String why = o.type().earnsFees() ? "folk would pay for " + ware + " and nobody sells them" : w[1] > 0 ? "there's no " + ware + " to be had" : "folk are crying out for " + ware;
         FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "I've a mind to open a " + o.type().noun() + ": " + why + ".",
             "A " + o.type().noun() + " of my own, that's what this town wants. " + cap(why) + ".",
             "I've been doing my sums. A " + o.type().noun() + " would pay: " + why + "."));
@@ -1180,7 +1180,7 @@ public final class Enterprise {
         String how = founder != null ? Businesses.pence(raised) + " of " + founder.displayNameCap() + "'s own" + (lent > 0 ? " and " + Businesses.pence(lent) + " from the bank" : "")
             : "a player's charter";
         b.note(day, "opened by " + b.ownersWords() + " as a " + t.noun() + ", with " + how + (o == null ? "" : String.format(Locale.ROOT,
-            ": the town wanted %.0f %s a week and had %.0f", o.demand(), Stockroom.plural(o.good()).toLowerCase(Locale.ROOT), o.supply())));
+            ": the town wanted %.0f %s a week and had %.0f", o.demand(), t.earnsFees() ? t.service().units() : Stockroom.plural(o.good()).toLowerCase(Locale.ROOT), o.supply())));
         if (founder != null) {                                              // [econ51] who, and the character that did it
             r.putString("character", Temperament.words(founder));
             Accounts.sub(d, "unmet").remove(t.key());

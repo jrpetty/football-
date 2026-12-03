@@ -17,6 +17,45 @@
       "controls": ["[Right-click] a folk → About → Home → Walk out with me? · Take a walk · Supper tonight? · Will you marry me?"]
     },
     {
+      "id": "life_strain",
+      "title": "When a marriage is strained",
+      "icon": "minecraft:poppy",
+      "kind": "howto",
+      "q": [
+        "can folk separate",
+        "do marriages break up",
+        "my spouse is unhappy",
+        "how do i fix my marriage",
+        "why is my spouse upset",
+        "folk arguing at home",
+        "divorce",
+        "separation"
+      ],
+      "kw": [
+        "strain",
+        "separate",
+        "separation",
+        "parted",
+        "row",
+        "rows",
+        "mend",
+        "apology",
+        "priest"
+      ],
+      "answer": "A marriage can come under strain from money troubles, a partner out of work, short tempers or, for a player, days away without a word. It mends with time, kindness and the priest; left to go on, the couple part.",
+      "more": [
+        "What strains it is what is so: purses near empty, debts owed, no work, and talk of another, but only if somebody actually saw it and told the other.",
+        "Past a point the couple have words now and then. Only those living with them and the neighbours within earshot hear it.",
+        "If it stays very bad for days, and there is no baby in the house, they part: one moves out to an empty house or lodgings, the children stay at home, their coin is split evenly, and the one who left pays something each week toward the children. Parted couples can make it up again.",
+        "Your own spouse: ask 'How are things at home?' to hear how it is and why. A kind word each day, a gift, 'I'm sorry. Let's mend this.' and 'Let's see the priest together' (with a chapel) all ease it. Your Home page shows it."
+      ],
+      "related": [
+        "life_marriage",
+        "life_church"
+      ],
+      "covers": []
+    },
+    {
       "id": "life_children",
       "title": "Children and godparents",
       "icon": "minecraft:cake",

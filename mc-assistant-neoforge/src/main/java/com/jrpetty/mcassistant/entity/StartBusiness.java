@@ -66,9 +66,9 @@ public final class StartBusiness implements PlayerLife.Page {
                 if (o.gap() > 0.5) {                                         // [biz25] what the town is short of, first; and said for one too
                     score += 4;
                     why.add(String.format(Locale.ROOT, "the town is short of %s: it wants %.0f a week and has %.0f",
-                        Stockroom.plural(o.good()).toLowerCase(Locale.ROOT), o.demand(), o.supply()));
+                        units(t, o), o.demand(), o.supply()));
                 }
-                else why.add("the town has enough " + Stockroom.plural(o.good()).toLowerCase(Locale.ROOT) + " for now");
+                else why.add("the town has enough " + units(t, o) + " for now");
             }
             ShiftRole role = PlayerJobs.roleFor(t.work());
             int lv = role == null ? 0 : EarnMath.level(Shifts.xp(p, role));
@@ -83,6 +83,11 @@ public final class StartBusiness implements PlayerLife.Page {
         }
         out.sort(Comparator.comparingDouble(Pick::score).reversed());
         return out;
+    }
+
+    /** [wpd] What a kind's want is counted in: a service's units ("copies", "seats"), else its ware's plural. */
+    static String units(BusinessTypes.BusinessType t, Enterprise.Opportunity o) {
+        return t.earnsFees() ? t.service().units() : Stockroom.plural(o.good()).toLowerCase(Locale.ROOT);
     }
 
     @Override

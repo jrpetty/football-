@@ -152,6 +152,38 @@
       "covers": []
     },
     {
+      "id": "trouble_fence",
+      "title": "Stolen goods and the fence",
+      "icon": "minecraft:emerald",
+      "kind": "what",
+      "q": [
+        "where do stolen goods go",
+        "who buys stolen goods",
+        "is there a black market",
+        "fence stolen goods",
+        "buy cheap goods no questions asked",
+        "handling stolen goods"
+      ],
+      "kw": [
+        "fence",
+        "stolen",
+        "black market",
+        "no questions",
+        "handling",
+        "cheap"
+      ],
+      "answer": "In a town of thirty or more, a folk who cares for money and little for honesty may act as a fence: it buys stolen goods for a third of their worth and sells them on quietly to folk who don't ask questions.",
+      "more": [
+        "Goods taken stay marked as stolen wherever they go. When the watch finds them on somebody, the fence's dealings lead back from the buyer to the thief, and the fence is known to the watch.",
+        "Buying from a fence is a crime. An honest folk who sees it remembers, and tells the watch.",
+        "The fence will only offer you something once you have seen it deal with your own eyes, or a close friend of yours who buys there has put in a word. Then ask it 'Anything going cheap?'"
+      ],
+      "related": [
+        "trouble_unfriendly"
+      ],
+      "covers": []
+    },
+    {
       "id": "trouble_books_empty",
       "title": "The town's books are empty",
       "icon": "minecraft:book",
