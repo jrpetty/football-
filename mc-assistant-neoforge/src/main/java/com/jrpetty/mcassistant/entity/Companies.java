@@ -268,6 +268,15 @@ public final class Companies {
         return man == null ? null : OF.get(man);
     }
 
+    /** [warcommand] A man gone from the army (a deserter): out of his company for good. */
+    static void dropMan(UUID man) {
+        Company c = OF.remove(man);
+        if (c == null) return;
+        c.men.remove(man);
+        if (man.equals(c.leader)) c.leader = null;
+        if (man.equals(c.bearer)) c.bearer = null;
+    }
+
     /** Has this fighter's company orders of its own (the battle's conductor leaves it be)? */
     public static boolean commanded(UUID man) {
         if (OF.isEmpty()) return false;

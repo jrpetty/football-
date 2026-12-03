@@ -374,7 +374,7 @@ public final class Campaigns {
                 Campaign c = it.next();
                 ServerLevel level = levelOf(event.getServer(), c);
                 if (level == null) continue;
-                if (c.battle != null && (tick + c.stagger) % Battles.EVERY == 0) c.battle.tick(level);
+                if (c.battle != null && (tick + c.stagger) % Battles.EVERY == 0 && !WarBar.ceasefire(c.a, c.b, level.getGameTime())) c.battle.tick(level);
                 if ((tick + c.stagger) % 20 != 0) continue;
                 second(level, c);
             }
@@ -397,6 +397,7 @@ public final class Campaigns {
             it.remove();
         }
         if (c.staged >= 0) return;                                             // [war-polish] staged: it waits where it was set
+        if (WarBar.ceasefire(c.a, c.b, now) && Wars.atWar(c.a, c.b)) return;   // [warcommand] a ceasefire: both armies wait where they stand
         if (c.stage != Stage.DONE && c.stage != Stage.HOME && !Wars.atWar(c.a, c.b)) {
             // Peace made while the armies were out (a white flag, a player's word): everybody home.
             if (c.battle != null) c.battle.abandon(level);
@@ -450,6 +451,7 @@ public final class Campaigns {
             Villages.Village v = c.town(i);
             if (v == null) continue;
             if (i == 1 && c.holdWalls) continue;                       // it raises its army when the enemy is at the gate
+            for (String head : new String[]{ "wages", "kit", "rations", "mercs", "plunder" }) Ledger.forget(v.id(), "war.spent." + head);   // [warcommand] the campaign's tally
             Armies.Army army = Armies.raise(level, v, i == 0 ? c.b : c.a, false, i == 0 && c.siegeAim, detail);
             if (army == null) continue;
             c.armies[i] = army;
@@ -457,6 +459,9 @@ public final class Campaigns {
             raised++;
             choose(level, c, i);
             arm(level, army);
+            WarOrders.forget(v.id());                                          // [warcommand] the last campaign's orders gone
+            int bread = WarChest.provision(level, v, army);                    // [warcommand] two days' bread out of the stores
+            Villages.tell(v.id(), day, "the army carries " + bread + " rations out of the stores and draws " + WarChest.dailyWages(army) + " coin a day in pay");
             Battles.array(level, army, squareFacing(v, c.town(1 - i)), 0.0);
             Armies.Fighter cap = army.officer(Armies.Rank.CAPTAIN);
             Villages.tell(v.id(), day, "the army mustered on the square: " + army.size() + " strong" + (cap != null ? ", " + cap.what() + " in command" : "")
@@ -551,6 +556,10 @@ public final class Campaigns {
         Armies.Fighter cap = a.officer(Armies.Rank.CAPTAIN);
         boolean guardian = cap != null && level.getEntity(cap.id) instanceof VillageFolkEntity e && Values.top(e) == Values.Value.SAFETY;
         int battles = cap == null ? 0 : Armies.battles(a.town, cap.id);
+        String chosen = Ledger.note(a.town, "war.prefers");                 // [warcommand] the shape its commander chose
+        if (chosen != null && !chosen.isEmpty()) {
+            try { return BattleModel.Formation.valueOf(chosen); } catch (IllegalArgumentException ignored) { }
+        }
         BattleModel.Formation seen = null;
         String last = Ledger.note(a.town, "war.formation/" + a.enemy);
         if (last != null && !last.isEmpty()) {
@@ -735,7 +744,7 @@ public final class Campaigns {
             if (c.along[i] < len) {
                 all = false;
                 boolean seen = watched(level, c.head(i));
-                if (!seen || closedUp(level, a)) c.along[i] = Math.min(len, c.along[i] + PACE * 20 * (hurry ? 4 : 1));
+                if (!seen || closedUp(level, a)) c.along[i] = Math.min(len, c.along[i] + PACE * 20 * WarChest.paceOf(a) * (hurry ? 4 : 1));   // [warcommand] a big or hungry army slower
                 if (seen && (now / 20) % 3 == 0) Armies.drum(level, c.head(i), (now / 20) % 6 == 0);
                 if (seen && pull(level, c, a, c.head(i))) LOG.debug("[MCA-WAR] called up the stragglers of {}", Villages.name(a.town));
             }
@@ -856,6 +865,12 @@ public final class Campaigns {
         if (c.stage == Stage.SIEGE_CAMP) {                                   // [battle] the siege works, and the town shut in
             SiegeWorks.camp(level, c);
             Blockades.start(level, c.a, c.b);
+        }
+        // [warcommand] A blockade ordered: no assault while the town still has bread; the besiegers wait (and pay) for it to talk.
+        if (now >= c.nextAt && c.stage == Stage.SIEGE_CAMP && WarOrders.of(c.a).siege() == WarOrders.Order.BLOCKADE
+            && Blockades.foodDays(level, c.b) > Blockades.TALK_AT && Wars.atWar(c.a, c.b)) {
+            c.nextAt = now + soon(1200L);
+            return;
         }
         if (now < c.nextAt) return;
         for (int i = 0; i < 2; i++) strike(level, c, i);
@@ -1018,7 +1033,8 @@ public final class Campaigns {
             && (t2 == Envoys.Temper.PRICKLY || t2 == Envoys.Temper.SHREWD)) Vassals.make(level, c.a, c.b, day, "its gate taken");
         Villages.Village v = c.town(1);
         if (v != null) Raids.allClear(level, v);
-        String sacked = Ruins.sack(level, c);                                // [war-after] the town sacked; too few left, a ruin
+        boolean sack = WarOrders.taken(level, c);                            // [warcommand] spared, sacked or worse, by the army's conduct
+        String sacked = sack ? Ruins.sack(level, c) : "";                    // [war-after] the town sacked; too few left, a ruin
         if (!sacked.isEmpty()) WarBooks.course(c.a, c.b, day, "we sacked " + Villages.name(c.b) + ": " + sacked);
         goHome(level, c, "the town was taken");
     }
@@ -1114,6 +1130,9 @@ public final class Campaigns {
         ArmyInns.home(level, c, i);                                          // [realm-polish] the inn's rent it carried, its halts
         Battles.homecoming(level, c, a);
         Ruins.unload(level, a);                                               // [war-after] what the victors carried off, into their stores
+        Plunder.home(level, a);                                               // [warcommand] the beasts driven off let go at home, the leads back
+        WarChest.home(level, a);                                              // [warcommand] the held pay paid over, the veterans counted
+        WarOrders.forget(a.town);
         Armies.unload(level, a);
         Armies.discharge(level, a);
         c.armies[i] = null;

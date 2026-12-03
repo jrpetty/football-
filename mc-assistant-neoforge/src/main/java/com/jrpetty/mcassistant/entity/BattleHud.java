@@ -125,7 +125,9 @@ public final class BattleHud {
                 for (ServerPlayer p : level.players()) {
                     Fight f = nearest(level, p, fs);
                     if (f == null) continue;
-                    PacketDistributor.sendToPlayer(p, new BattleHudPayload(state(level, f)));
+                    CompoundTag st = state(level, f);
+                    st.put("bar", WarBar.page(level, p));                // [warcommand] the war bar's options, for this player
+                    PacketDistributor.sendToPlayer(p, new BattleHudPayload(st));
                     now.add(p.getUUID());
                 }
             }
@@ -286,6 +288,10 @@ public final class BattleHud {
         int works = siege == null ? 0 : siege.engines.size() + (siege.tower != null ? 1 : 0) + siege.ladders.size() + (siege.mine != null ? 1 : 0);
         s.putInt("engines", works);
         s.putString("works", siege == null ? "" : String.join(", ", SiegeWorks.worksWords(siege)));
+        s.putString("orders", WarOrders.hudWords(town));                     // [warcommand] the commander's standing order
+        s.putString("formation", a == null ? "" : a.formation.words);
+        s.putInt("unpaid", (int) WarBooks.num(com.jrpetty.mcassistant.village.Ledger.note(town, "war.arrears"), 0));
+        s.putInt("hungry", (int) WarBooks.num(com.jrpetty.mcassistant.village.Ledger.note(town, "war.hungry"), 0));
         return s;
     }
 

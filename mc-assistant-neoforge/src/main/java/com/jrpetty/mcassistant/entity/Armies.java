@@ -172,6 +172,9 @@ public final class Armies {
         public int reload() { return reload; }
         public int loosed() { return loosed; }
         public int file() { return file; }
+        /** [warcommand] Its worth in the line, and the town it fights for. */
+        public int power() { return power; }
+        public UUID town() { return town; }
         /** [war-bows] Down on one knee, spanning its crossbow. */
         boolean kneels() { return crossbow() && reload > 0; }
 
@@ -348,6 +351,25 @@ public final class Armies {
         }
     }
 
+    /**
+     * [warcommand] One fighter out of the army for good (a deserter, a mutineer): off the field and out of its company, its
+     * battle dress off, home to its own life; written in the town's books as such.
+     */
+    static void dismiss(ServerLevel level, Army a, Fighter f, String why) {
+        a.fighters.remove(f);
+        if (FIGHTERS.get(f.id) == f) FIGHTERS.remove(f.id);
+        Companies.dropMan(f.id);
+        if (a.captain != null && a.captain.equals(f.id)) a.captain = null;
+        if (a.bearer != null && a.bearer.equals(f.id)) a.bearer = null;
+        Ledger.note(a.town, "war.deserter/" + f.id, why);
+        if (level.getEntity(f.id) instanceof VillageFolkEntity e) {
+            WarDress.undress(e);
+            release(e);
+            Villages.Village home = Villages.get(a.town);
+            if (home != null) e.getNavigation().moveTo(home.centre().getX() + 0.5, home.centre().getY(), home.centre().getZ() + 0.5, 0.8);
+        }
+    }
+
     /** Take this army's fighters out of the field: their own lives again, their clothes back as they were. */
     static void discharge(ServerLevel level, Army a) {
         Companies.disband(level, a.town, false);                       // [battle] its companies stood down (their standards go with the dress)
@@ -434,12 +456,10 @@ public final class Armies {
     }
 
     /**
-     * Raise the town's army against that enemy: who marches and who stays (a home guard of one in five, none
-     * when {@code atTheGate}), at most {@code cap} drawn in detail (the rest fight on paper), their places, their
-     * officers, their kit topped up out of the armoury and the stores, its supply. Null if it has nobody to send.
+     * [warcommand] Those who would march for the town now, the best first: its militia (less the elder, those away, held or
+     * on the road) and the allies' guards on its walls, less a home guard of one in five (none when {@code atTheGate}).
      */
-    @Nullable
-    static Army raise(ServerLevel level, Villages.Village v, UUID enemy, boolean atTheGate, boolean siege, int cap) {
+    static List<VillageFolkEntity> pool(ServerLevel level, Villages.Village v, boolean atTheGate) {
         UUID id = v.id();
         UUID elder = Villages.elder(id);
         List<VillageFolkEntity> pool = new ArrayList<>();
@@ -449,7 +469,7 @@ public final class Armies {
             pool.add(g);
         }
         for (VillageFolkEntity g : WarAndPeace.garrisonAt(level, id)) if (!FIGHTERS.containsKey(g.getUUID())) pool.add(g);
-        if (pool.isEmpty()) return null;
+        if (pool.isEmpty()) return pool;
         Map<UUID, Boolean> vet = new LinkedHashMap<>();
         for (VillageFolkEntity g : pool) vet.put(g.getUUID(), veteran(g.ownerId() == null ? id : g.ownerId(), g.getUUID()));
         pool.sort((x, y) -> Integer.compare(power(y, vet.get(y.getUUID())), power(x, vet.get(x.getUUID()))));
@@ -464,7 +484,26 @@ public final class Armies {
                 }
             }
         }
+        return pool;
+    }
+
+    /**
+     * Raise the town's army against that enemy: who marches and who stays (a home guard of one in five, none
+     * when {@code atTheGate}), at most {@code cap} drawn in detail (the rest fight on paper), their places, their
+     * officers, their kit topped up out of the armoury and the stores, its supply. Null if it has nobody to send.
+     */
+    @Nullable
+    static Army raise(ServerLevel level, Villages.Village v, UUID enemy, boolean atTheGate, boolean siege, int cap) {
+        UUID id = v.id();
+        List<VillageFolkEntity> pool = pool(level, v, atTheGate);
         if (pool.isEmpty()) return null;
+        // [warcommand] No more than the leader's muster and what the town can field and pay for (WarChest); all of them at the gate.
+        int most = atTheGate ? pool.size() : Math.min(WarChest.most(level, v), WarChest.musterSize(id) > 0 ? WarChest.musterSize(id) : pool.size());
+        while (pool.size() > Math.max(1, most)) pool.remove(pool.size() - 1);
+        // [warcommand] Kitted out before it marches: the armoury, else bought, else ordered of the town's makers, and paid for.
+        Arming.equip(level, v, enemy, pool);
+        Map<UUID, Boolean> vet = new LinkedHashMap<>();
+        for (VillageFolkEntity g : pool) vet.put(g.getUUID(), veteran(g.ownerId() == null ? id : g.ownerId(), g.getUUID()));
         Army a = new Army(id, enemy);
         a.boldness = boldness(Envoys.temper(id));
         a.cunning = Envoys.temper(id) == Envoys.Temper.SHREWD || Envoys.temper(id) == Envoys.Temper.CURIOUS;
@@ -565,6 +604,9 @@ public final class Armies {
         }
         supply(level, v, a, siege);
         a.morale = BattleModel.startMorale(a.boldness, atTheGate, veterans(a), !WarAndPeace.garrisonAt(level, id).isEmpty());
+        // [warcommand] Levies sent without blade or armour know what they are worth in the line, and so does everybody else.
+        int bare = (int) WarBooks.num(Ledger.note(id, "war.unarmed"), 0);
+        if (bare > 0) a.morale = Math.max(BattleModel.WAVER + 5, a.morale - 25 * Math.min(bare, pool.size()) / Math.max(1, pool.size() * 2));
         return a;
     }
 
@@ -1250,7 +1292,9 @@ public final class Armies {
     static boolean fair(@Nullable UUID attackerTown, LivingEntity victim) {
         if (attackerTown == null) return false;
         Fighter v = FIGHTERS.get(victim.getUUID());
+        if (v != null && v.army != null && WarBar.holds(attackerTown, v.army.town, victim.level().getGameTime())) return false;   // [warcommand] a ceasefire
         if (v != null) return v.army != null && !v.down() && v.role != BattleModel.Role.MEDIC && v.army.enemy.equals(attackerTown);
+        if (WarOrders.slaughterOn(attackerTown, victim)) return true;            // [warcommand] under orders to put the townsfolk to the sword
         if (victim instanceof Player p) {
             UUID side = VOLUNTEERS.get(p.getUUID());
             return side != null && Wars.atWar(side, attackerTown);

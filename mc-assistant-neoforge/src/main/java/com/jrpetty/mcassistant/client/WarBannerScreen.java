@@ -37,7 +37,8 @@ public final class WarBannerScreen extends Screen {
     private static CompoundTag data = new CompoundTag();
     @Nullable private static WarBannerScreen open;
 
-    private int tab;                    // 0 the field, 1 past wars
+    private int tab;                    // 0 the field, 1 past wars, 2 rivals, 3 command, 4 the pay chest
+    @Nullable private String armedCommand, armedFor;   // [warcommand] a commander's order waiting for its place on the map
     @Nullable private String selected;
     @Nullable private String armed;     // an order waiting for its place on the map
     private boolean fire;
@@ -107,8 +108,8 @@ public final class WarBannerScreen extends Screen {
         String mine = data.getString("mineName");
         UiStyle.title(g, font, mine.isEmpty() ? "War Banner" : "War Banner — " + mine + "'s army", x + UiStyle.S2, y + 6);
         int tx = x + w - UiStyle.S2;
-        String[] tabs = { "Field", "Past wars", "Rivals" };
-        int[] order = { 0, 2, 1 };
+        String[] tabs = { "Field", "Past wars", "Rivals", "Command", "Pay chest" };
+        int[] order = { 0, 3, 4, 2, 1 };
         for (int oi = order.length - 1; oi >= 0; oi--) {
             int i = order[oi];
             int tw = font.width(tabs[i]) + 14;
@@ -135,13 +136,16 @@ public final class WarBannerScreen extends Screen {
         int bodyY = y + 24, bodyH = h - 24 - 16;
         if (tab == 0) field(g, x + UiStyle.S1, bodyY, w - 2 * UiStyle.S1, bodyH, mx, my);
         else if (tab == 2) rivals(g, x + UiStyle.S1, bodyY, w - 2 * UiStyle.S1, bodyH, mx, my);
+        else if (tab == 3) WarCommandPages.command(this, g, font, data, x + UiStyle.S1, bodyY, w - 2 * UiStyle.S1, bodyH, mx, my);
+        else if (tab == 4) WarCommandPages.chest(this, g, font, data, x + UiStyle.S1, bodyY, w - 2 * UiStyle.S1, bodyH, mx, my);
         else if (report >= 0) report(g, x + UiStyle.S1, bodyY, w - 2 * UiStyle.S1, bodyH, mx, my);
         else past(g, x + UiStyle.S1, bodyY, w - 2 * UiStyle.S1, bodyH, mx, my);
         // The status line.
         String said = data.getString("said");
-        String status = armed != null ? "Click the map to choose where (" + words(armed) + "); right-click to cancel." : !said.isEmpty() ? said : data.getString("status");
+        String status = armedCommand != null ? "Click the map to choose " + WarCommandPages.armedWords(armedCommand) + "; right-click to cancel."
+            : armed != null ? "Click the map to choose where (" + words(armed) + "); right-click to cancel." : !said.isEmpty() ? said : data.getString("status");
         g.fill(x + 1, y + h - 14, x + w - 1, y + h - 1, UiStyle.PANEL_HEADER);
-        UiStyle.text(g, font, status, x + UiStyle.S2, y + h - 11, w - 2 * UiStyle.S2, armed != null ? UiStyle.INFO : UiStyle.TEXT_MUTED);
+        UiStyle.text(g, font, status, x + UiStyle.S2, y + h - 11, w - 2 * UiStyle.S2, armed != null || armedCommand != null ? UiStyle.INFO : UiStyle.TEXT_MUTED);
         super.render(g, mx, my, pt);
         if (hoverTip != null) {
             g.pose().pushPose();
@@ -157,6 +161,19 @@ public final class WarBannerScreen extends Screen {
     }
 
     @Nullable private String hoverTip;
+
+    /** [warcommand] A tooltip from a page drawn by another class. */
+    void tip(String s) {
+        hoverTip = s;
+    }
+
+    /** [warcommand] A commander's order that wants a place: to the Field page, to click it on the map. */
+    void armCommand(String order, String company) {
+        armedCommand = order;
+        armedFor = company;
+        armed = null;
+        tab = 0;
+    }
 
     static String words(String order) {
         for (int i = 0; i < ORDERS.length; i++) if (ORDERS[i].equals(order)) return ORDER_WORDS[i].replace("…", "");
@@ -312,6 +329,12 @@ public final class WarBannerScreen extends Screen {
     void mapClick(double mx, double my) {
         int cx = data.getInt("cx"), cz = data.getInt("cz"), half = Math.max(1, data.getInt("half"));
         int wx = (int) Math.floor(cx - half + (mx - mapX) / mapS * 2 * half), wz = (int) Math.floor(cz - half + (my - mapY) / mapS * 2 * half);
+        if (armedCommand != null) {
+            ask("command", armedFor == null ? "" : armedFor, armedCommand, wx, wz, false);
+            armedCommand = null;
+            UiStyle.click();
+            return;
+        }
         if (armed != null && selected != null) {
             ask("order", selected, armed, wx, wz, fire);
             armed = null;
@@ -505,7 +528,7 @@ public final class WarBannerScreen extends Screen {
         UiStyle.text(g, font, days + (r.getString("cause").isEmpty() ? "" : " · " + r.getString("cause")), x + 8, y + 15, w - 16, UiStyle.TEXT_MUTED);
         String lives = r.getInt("killed") + " killed, " + r.getInt("wounded") + " wounded, " + r.getInt("taken") + " taken (theirs " + r.getInt("killedThem") + ", "
             + r.getInt("woundedThem") + ", " + r.getInt("takenThem") + ")";
-        int net = r.getInt("received") - r.getInt("paid") - r.getInt("spending");
+        int net = r.getInt("received") + r.getInt("plunder") - r.getInt("paid") - r.getInt("spending") - r.getInt("wages") - r.getInt("kit") - r.getInt("rations") - r.getInt("mercs");
         UiStyle.text(g, font, lives + " · net " + (net >= 0 ? "+" : "") + net + "c · " + r.getList("battles", Tag.TAG_COMPOUND).size() + " battles", x + 8, y + 25, w - 16,
             UiStyle.TEXT_FAINT);
         String terms = r.getString("terms");
@@ -546,6 +569,8 @@ public final class WarBannerScreen extends Screen {
             + ", " + r.getInt("woundedThem") + ", " + r.getInt("takenThem") });
         facts.add(new String[]{ "The fallen", join(r.getList("fallen", Tag.TAG_STRING), "none") });
         facts.add(new String[]{ "Money", "war footing " + r.getInt("spending") + "c; received " + r.getInt("received") + "c; paid " + r.getInt("paid") + "c" });
+        facts.add(new String[]{ "The army", "pay " + r.getInt("wages") + "c, kit " + r.getInt("kit") + "c, bread " + r.getInt("rations") + "c, sellswords " + r.getInt("mercs")
+            + "c; plunder taken " + r.getInt("plunder") + "c" });           // [warcommand] the army's own bill
         facts.add(new String[]{ "Damage", r.getInt("broken") + " blocks broken, " + r.getInt("fires") + " fires; " + r.getInt("mended") + " mended" });
         facts.add(new String[]{ "Land", r.getString("land").isEmpty() ? "no change" : r.getString("land") });
         facts.add(new String[]{ "Commanders", join(r.getList("commanders", Tag.TAG_STRING), "—") });
@@ -647,8 +672,9 @@ public final class WarBannerScreen extends Screen {
     public boolean mouseClicked(double mx, double my, int button) {
         lastMx = mx;
         lastMy = my;
-        if (button == 1 && armed != null) {
+        if (button == 1 && (armed != null || armedCommand != null)) {
             armed = null;
+            armedCommand = null;
             return true;
         }
         if (button != 0) return super.mouseClicked(mx, my, button);

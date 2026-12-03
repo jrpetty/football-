@@ -222,7 +222,8 @@ public final class WarCommand {
             d.ours(), d.theirs(), d.allies(), g.goal(), g.amount(), g.text());
         WarAndPeace.callCouncil(level, us, them, day, put, Boolean.TRUE);
         note(town, "council", p.getGameProfile().getName() + " called a council of war on " + Villages.name(rival));
-        return "The council of war is called to the hall on " + Villages.name(rival) + ": the town's own way decides it.";
+        return "The council of war is called to the hall on " + Villages.name(rival) + ": the town's own way decides it. The bill, if it comes to it: "
+            + WarChest.bill(level, us, WarChest.musterSize(town)).line() + ".";              // [warcommand] the cost before the muster
     }
 
     /** The leader's rivals for the War Banner's page: each town near, how they stand, whether a council may be called. */
@@ -254,17 +255,20 @@ public final class WarCommand {
     static void captain(ServerLevel level, UUID town, List<Companies.Company> cos) {
         long now = level.getGameTime();
         tick(now);
-        if (Boolean.FALSE.equals(captainsForTests)) return;
         Long last = LAST_LOOK.get(town);
         if (last != null && now - last < CAPTAIN_EVERY) return;
         LAST_LOOK.put(town, now);
+        UUID foeTown = WarBar.enemyOf(town);
+        if (foeTown != null && WarBar.ceasefire(town, foeTown, now)) return;     // [warcommand] a ceasefire: nobody ordered at anybody
+        WarOrders.beat(level, town, cos);                                          // [warcommand] the commander's orders kept up first
+        if (Boolean.FALSE.equals(captainsForTests)) return;
         Campaigns.Campaign cp = Campaigns.ofTown(town);
         boolean battle = Companies.inBattle(town);
         BattleModel.Phase phase = battle ? cp.battle.phase() : null;
         boolean assault = cp != null && (cp.stage == Campaigns.Stage.SIEGE_CAMP || cp.stage == Campaigns.Stage.ASSAULT);
         boolean free = cp == null || cp.staged >= 0 || assault;                   // no conductor and no march: the Captain has all of them
         for (Companies.Company c : cos) {
-            if (c.spirit == Companies.Spirit.ROUTED || c.orderedBy.startsWith("player:")) continue;
+            if (c.spirit == Companies.Spirit.ROUTED || c.orderedBy.startsWith("player:") || c.orderedBy.startsWith("duty:")) continue;   // [warcommand] a duty of its own
             Companies.Company foe = Companies.nearestEnemy(c);
             if (foe == null) continue;
             double dx = foe.x - c.x, dz = foe.z - c.z, d = Math.sqrt(dx * dx + dz * dz);
@@ -287,7 +291,7 @@ public final class WarCommand {
                 default -> { }
             }
         }
-        if (assault) siege(level, town, cos);
+        if (assault && WarOrders.of(town).siege() != WarOrders.Order.BLOCKADE) siege(level, town, cos);   // [warcommand] a blockade sends nobody up the wall
     }
 
     /** The cavalry: the reckless charge at once; the cunning go wide round the flank first; the rest wait for the lines to meet. */
@@ -354,7 +358,7 @@ public final class WarCommand {
         SiegeWorks.Siege s = SiegeWorks.of(town);
         if (s != null && !SiegeWorks.climbs(s).isEmpty()) {
             for (Companies.Company c : cos) {
-                if (!c.kind.melee() || c.kind == Companies.Kind.CAVALRY || c.order == Companies.Order.DEPLOY || c.orderedBy.startsWith("player:")) continue;
+                if (!c.kind.melee() || c.kind == Companies.Kind.CAVALRY || c.order == Companies.Order.DEPLOY || c.orderedBy.startsWith("player:") || c.orderedBy.startsWith("duty:")) continue;
                 if (SiegeWorks.assault(level, s, c) > 0) {
                     note(town, "assault", c.name() + " went up the siege works");
                     note(s.defender, "assault", "the enemy is coming up the wall");
@@ -451,6 +455,10 @@ public final class WarCommand {
         if (mine != null) for (News n : news(mine)) news.add(StringTag.valueOf(n.text));
         t.put("news", news);
         t.put("past", PastWars.page(pastTown(p, mine)));
+        // [warcommand] The commander's page and the pay chest: the army's orders, and what the war costs the town.
+        UUID led = PlayerLeader.townLedBy(p.getUUID());
+        t.put("command", WarOrders.page(level, mine != null ? mine : led));
+        t.put("chest", WarChest.page(level, led != null ? led : mine, p.getUUID()));
         t.put("rivals", rivals(p));
         return t;
     }

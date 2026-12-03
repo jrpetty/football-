@@ -411,6 +411,48 @@
       "tips": ["A red ring means nothing will break there: a town's ground you are not at war with, near spawn, or the server has siege damage off. The reason is under the arc's numbers.", "Buttons you can't use yet are grey: point at one to see why."],
       "related": ["defence_siege_engines", "defence_war"],
       "covers": ["screen:SiegeAimScreen"]
+    },
+    {
+      "id": "defence_command",
+      "title": "Commanding an army: orders, formations, sieges and conduct",
+      "icon": "mc_assistant:war_banner",
+      "kind": "how",
+      "q": ["how do i command my army", "how do i order a siege", "how do i break down the walls", "can i sack a town", "raid the countryside", "change formation in battle", "why did my company refuse my order", "kill civilians", "spare the townsfolk", "testudo shield roof"],
+      "kw": ["command", "orders", "formation", "testudo", "column", "siege", "breach", "escalade", "blockade", "raid", "sack", "plunder", "quarter", "civilians", "refuse", "obedience", "rally"],
+      "answer": "Open the War Banner's Command page: pick the whole army or one company, then an order. A greyed order says why not; a shaken company may refuse.",
+      "more": ["Formations: every shape the Captains know, plus a marching column (quick on the road, poor in a fight) and a shield roof (arrows glance off it, but it shuffles). Each shows what it lets through and how fast it goes, and can be changed mid-battle. The shape you choose is kept for the next battle.", "Battle orders: attack their army, hold, advance, charge, fall back, flank left or right, go for their archers, guard the engines or the camp, retreat and regroup to a rally point, pursue or let them flee, scout ahead.", "Before a wall: man the engines on a chosen stretch, bring down the wall (the sappers mine under it), storm the breach, scale the walls with ladders, blockade (starve them out while your own pay and bread run), or dig in.", "In their country: raid the countryside (ripe crops reaped, beasts driven off on your leads) or their stores, and sack the town once there is a way in. All of it rides home in the carts and goes into your stores.", "Conduct: spare the townsfolk, sack, or put them to the sword. The last is the worst thing an army does: infamy everywhere, the victim's lasting hatred, your own folk ashamed, your soldiers disheartened, harsher peace terms, and perhaps a coalition against you. Quarter does the opposite.", "Obedience rests on morale, a sergeant at the company's head, its veterans and its pay. A shaken company will not charge or storm; one in low spirits will not sack or harm townsfolk, and some soldiers walk away rather than do it."],
+      "controls": ["War Banner: use → Command page", "Command page: Rally point… / Camp here… → click the Field map"],
+      "tips": ["Towns no player leads choose the same orders by their temper: a kindly town spares, a prickly one sacks."],
+      "related": ["defence_battles", "defence_war_chest", "defence_sieges", "defence_war"],
+      "covers": []
+    },
+    {
+      "id": "defence_war_chest",
+      "title": "What a war costs: pay, kit, bread and the bill",
+      "icon": "minecraft:gold_ingot",
+      "kind": "what",
+      "q": ["how much does an army cost", "why did my soldiers desert", "the army mutinied", "war chest", "how do i pay my army", "militia levy", "do soldiers need swords", "army food rations", "veterans after the war", "standing army"],
+      "kw": ["wages", "pay", "war chest", "desert", "mutiny", "levy", "rations", "bread", "kit", "armour", "bill", "sellswords", "mercenaries", "veterans", "standing army", "upkeep"],
+      "answer": "Every soldier in the field draws a day's pay, eats two rations a day and needs a blade and armour. The War Banner's Pay chest page shows the bill before the muster and the burn after.",
+      "more": ["Pay goes by rank: the Captain three soldiers' worth, sergeants and medics more, veterans a little more; sellswords cost most and are paid first. It comes out of the war chest, then the treasury, or the leader's own purse first if chosen.", "Unpaid, soldiers grumble and lose heart; owed two days, some desert; owed four with most unpaid, the army mutinies and marches itself home.", "Kit comes out of the armoury and stores first, then is bought from a neutral town at its price, then made by the town's smiths, every piece paid for. Levies sent unarmed fight badly and know it.", "Bread: two days' worth carried from the stores at the muster, then bought from neutral towns, or foraged in the enemy's country. Hungry soldiers lose heart and health, and a hungry column drags.", "A town fields at most four in ten of its grown folk and only as many as it can pay three days for. A bigger army is slower, and every soldier is a pair of hands off the town's trades.", "After the war: the bill is written into the war's record, and the veterans are paid off with a bounty or kept on as a standing army at half pay a day."],
+      "controls": ["War Banner: use → Pay chest page"],
+      "tips": ["A militia levy (a coin or two a head a day while at war) fills the war chest from the townsfolk's purses."],
+      "related": ["defence_command", "defence_war", "defence_war_hud"],
+      "covers": []
+    },
+    {
+      "id": "defence_war_bar",
+      "title": "The war bar: surrender, terms, truces and quick orders",
+      "icon": "minecraft:white_banner",
+      "kind": "how",
+      "q": ["how do i surrender", "how do i make peace in a battle", "ask for a ceasefire", "truce to collect the dead", "demand their surrender", "sound the retreat", "the enemy offers to surrender", "war bar", "quick orders in battle"],
+      "kw": ["surrender", "peace", "ceasefire", "truce", "ultimatum", "retreat", "rally", "reinforcements", "allies", "quarter", "prisoners", "terms", "yield"],
+      "answer": "Near a battle or a siege, press the War bar key (B) to open quick options under the war HUD. A town's leader can surrender, talk terms, call a truce or rally from there.",
+      "more": ["The readout: our strength against theirs, the war chest's days left, the war score, the wall's breaches, the battle's clock, and the army's formation, order and quarter.", "Army: sound the retreat (an orderly retreat in battle, or the campaign given up), rally (once a minute or so, the Captain on his feet), send up the home guard (once a campaign), call allies under your pacts.", "Conduct: grant quarter, or take no prisoners (the yielded are disarmed and sent off; infamy for it, and the enemy fights on rather than yield). Step the formation left or right.", "Talks: a truce to carry off the dead, a ceasefire (nobody strikes, the armies wait), sue for peace (the stronger side names the terms), demand their surrender (an ultimatum with a timer), surrender the battle or the whole war (twice to confirm).", "A beaten enemy may offer to yield, name terms or ask a ceasefire: the offer shows in gold under the HUD, to accept or refuse in the bar. Surrendering costs the leader approval and the town some standing; terms move real coin, land and prisoners."],
+      "controls": ["[B] War bar: quick options (near a fight)", "War bar: click an option; surrender: click twice"],
+      "tips": ["The answer to every option comes over the hotbar and into the town's war record."],
+      "related": ["defence_command", "defence_war_chest", "defence_war_hud", "defence_war"],
+      "covers": ["key:war_bar", "screen:WarBarScreen"]
     }
   ]
 }

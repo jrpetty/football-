@@ -878,6 +878,7 @@ public final class FolkTalk {
             case "warweary", "warproud" -> WarAndPeace.moodWords(f, why);     // [war-peace]
             case "vassal" -> Vassals.moodWords(f);                            // [war] a vassal's folk resent it
             case "captive", "kinheld" -> AfterWar.moodWords(f, why);          // [war-after] held prisoner, or its kin held
+            case "warshame", "warmercy" -> WarCrimes.moodWords(f, why);      // [warcommand] the army's conduct, at home
             case "bard", "visit" -> Visitors.moodWords(f, why);        // [batchG] the bard's songs, a friend from away
             case "cold" -> Health.moodWords(f);                                     // [batchA]
             case "smoke", "noise", "parkside", "park" -> Quarters.words(f, why);      // where it lives (Quarters, Park)
