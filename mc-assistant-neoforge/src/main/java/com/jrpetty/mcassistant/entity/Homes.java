@@ -789,7 +789,7 @@ public final class Homes {
         int r = Quarters.rent(village, h.anchor, CityTree.rent(village,
             HousingMarket.rent(village, baseRent(village, h))));                  // [econ-housing] scarce homes, dearer; empty, cheaper
         double land = LandTitles.rentFactor(village);                             // [capital] rents follow the price of land
-        return land == 1.0 ? r : Math.max(1, (int) Math.round(r * land));
+        return Policies.rentCap(village, land == 1.0 ? r : Math.max(1, (int) Math.round(r * land)));   // [policylab] the rent cap (WP-C's landlords read it too)
     }
 
     /** The rent before the town's Cheap Homes. */

@@ -408,6 +408,7 @@ public final class Health {
         int odds = oddsForTests > 0 ? oddsForTests : wet ? WET_ODDS : WORN_ODDS;
         if (f.dietPercent() < 60) odds = Math.max(1, odds / 2);            // a body poorly fed takes a chill the easier
         odds = Perks.coldOdds(f, odds);                                      // [perks] a Frail folk takes one the easier
+        odds = Policies.coldOdds(village, odds);                             // [policylab] the public baths kept hot
         if (f.getRandom().nextInt(odds) != 0 || caughtThisWeek(village, day) >= WEEKLY_MOST) return;
         catchCold(level, f, wet ? (Weather.stormy(level) ? "caught out in a thunderstorm" : "caught out in the rain")
             : "worn out at its work", day);

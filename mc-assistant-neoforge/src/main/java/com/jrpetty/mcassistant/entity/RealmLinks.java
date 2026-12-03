@@ -22,8 +22,7 @@ public final class RealmLinks {
 
     /** Unrest below grumbling pushes nobody; a revolt (75) pushes about as hard as a war, a town past bearing harder. */
     static int taxPush(java.util.UUID town) {
-        int unrest = TaxUnrest.level(town);
-        return unrest < TaxUnrest.GRUMBLE ? 0 : (unrest - 30) / 3;
+        return PolicyMath.taxPush(TaxUnrest.level(town));                     // [policylab] the Lab's model's own sum
     }
 
     /** An outlaw of any town about, or a battle being fought near the road: in words, or null if the way is clear. */

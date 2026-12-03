@@ -681,7 +681,7 @@ public final class Voyages {
         int dues = port.equals(s.home) ? 0 : dues(s.kind);
         int worth = 0;
         for (Ships.Lot l : s.cargo) if (port.equals(l.to)) worth += l.value;
-        int customs = port.equals(s.home) ? 0 : worth * TaxBook.tollPercent(port) / 100;
+        int customs = port.equals(s.home) ? 0 : worth * TaxBook.tollPercent(port) / 100 + Policies.portDuty(port, worth);   // [policylab] the port's harbour duty
         int paid = 0;
         if (dues + customs > 0 && s.home != null) {
             paid = s.owner != null ? ShipBooks.cost(level, s, "dues", dues) + ShipBooks.cost(level, s, "customs", customs)

@@ -125,27 +125,36 @@ public final class TaxBook {
 
     /** The head tax each grown hand pays a tax day, in coin. */
     public static int head(UUID village) {
+        int o = Policies.override(village, Lever.HEAD);                     // [policylab] the Lab's finer rate
+        if (o >= 0) return o;
         return HEAD_COINS[rate(village, Lever.HEAD)];
     }
 
     /** The war levy each grown hand pays a tax day (nothing at peace). */
     public static int levy(UUID village) {
         boolean standing = !Identity.neutral() && Government.of(village) == Government.Form.JUNTA;   // [featcivic] the general's standing levy
-        return Wars.enemies(village).isEmpty() && !standing ? 0 : LEVY_COINS[rate(village, Lever.LEVY)];
+        int o = Policies.override(village, Lever.LEVY);                     // [policylab] the Lab's finer rate
+        return Wars.enemies(village).isEmpty() && !standing ? 0 : o >= 0 ? o : LEVY_COINS[rate(village, Lever.LEVY)];
     }
 
     /** The toll, in the hundred. */
     public static int tollPercent(UUID village) {
+        int o = Policies.override(village, Lever.TOLL);                     // [policylab] the Lab's finer rate
+        if (o >= 0) return o;
         return TOLL_PERCENT[rate(village, Lever.TOLL)];
     }
 
     /** [econ-1b] The profits tax, in the hundred of a business's week's profit. */
     public static int profitsPercent(UUID village) {
+        int o = Policies.override(village, Lever.PROFITS);                  // [policylab] the Lab's finer rate
+        if (o >= 0) return o;
         return PROFITS_PERCENT[rate(village, Lever.PROFITS)];
     }
 
     /** [econ-1d] The business rates, coins a week from a business on ordinary premises. */
     public static int ratesCoins(UUID village) {
+        int o = Policies.override(village, Lever.RATES);                    // [policylab] the Lab's finer rate
+        if (o >= 0) return o;
         return RATES_COINS[rate(village, Lever.RATES)];
     }
 
@@ -186,11 +195,13 @@ public final class TaxBook {
         if (l == Lever.WAGE) {
             if (!movable(id, l)) return was;
             if (to != was) LawBook.set(level, v, LawBook.Law.TITHE, to, by);
+            if (to != was && Policies.v(id, "income.scheme") == 0) Policies.clear(id, "income.flat");   // [policylab] the council's tithe stands again
             TaxUnrest.forgetBurden(id);
             CivicLand.changed();
             return rate(id, l);
         }
         t.putInt("rate." + l.name(), to);
+        Policies.councilMoved(id, l);                                        // [policylab] the Lab's finer rate gives way to the council's
         TaxUnrest.forgetBurden(id);
         CivicLand.changed();
         if (to != was) {
@@ -539,6 +550,22 @@ public final class TaxBook {
             : collectorName + " went round for the taxes: ") + String.join(", ", parts);
         Villages.tell(id, day, line);
         if (chased) Market.assemblyNews(id, "The collector was run off yesterday. The council will hear of it.");
+    }
+
+    /**
+     * [policylab] What a tax (by its book's key: "head", "toll", "wage", "profits", "rates", "sales", "land", "levy",
+     * "players"; null for all of them) brought in over so many days up to and including this one, coins.
+     */
+    public static int takenOver(UUID village, long day, int days, @Nullable String key) {
+        int n = 0;
+        for (Tag x : CivicLand.list(CivicLand.town(village), "hist")) {
+            CompoundTag e = (CompoundTag) x;
+            long d = e.getLong("d") - 1;
+            if (d > day || day - d >= days) continue;
+            if (key != null) n += e.getInt(key);
+            else for (String k : new String[]{ "head", "levy", "toll", "wage", "players", "profits", "rates", "sales", "land", "duty" }) n += e.getInt(k);
+        }
+        return n;
     }
 
     /** Is anybody of the town in arrears? */
@@ -1042,10 +1069,10 @@ public final class TaxBook {
         UUID id = f.ownerId();
         if (id == null || !CivicLand.live() || Wealth.tier(f).ordinal() >= Wealth.Tier.WELL_OFF.ordinal()) return false;
         int burden = TaxUnrest.burden(id);
-        int pressure = Math.max(0, burden - 8) * 3 + (arrears(id, f.getUUID()) > 0 ? 25 : 0);
+        int pressure = PolicyMath.holdBackPct(burden, arrears(id, f.getUUID()) > 0);   // [policylab] the sum the Lab's model uses too
         if (pressure <= 0) return false;
         long day = f.level().getDayTime() / 24000L;
-        return Math.floorMod(Objects.hash(f.getUUID(), day, "taxes"), 100) < Math.min(60, pressure);
+        return Math.floorMod(Objects.hash(f.getUUID(), day, "taxes"), 100) < pressure;
     }
 
     // ------------------------------------------------------------------ the books' page
@@ -1076,7 +1103,7 @@ public final class TaxBook {
         for (Tag x : CivicLand.list(tag, "hist")) {
             CompoundTag e = ((CompoundTag) x).copy();
             e.putLong("d", e.getLong("d") - 1);
-            int all = e.getInt("head") + e.getInt("levy") + e.getInt("toll") + e.getInt("wage") + e.getInt("players") + e.getInt("profits") + e.getInt("rates");   // [econ-1d] (rates)   // [econ-1b] the profits tax
+            int all = e.getInt("head") + e.getInt("levy") + e.getInt("toll") + e.getInt("wage") + e.getInt("players") + e.getInt("profits") + e.getInt("rates") + e.getInt("sales") + e.getInt("land") + e.getInt("duty");   // [policylab] the Lab's new taxes   // [econ-1d] (rates)   // [econ-1b] the profits tax
             e.putInt("all", all);
             if (day - e.getLong("d") < 7) week += all;
             days.add(e);

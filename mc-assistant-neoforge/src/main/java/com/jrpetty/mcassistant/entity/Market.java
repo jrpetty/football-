@@ -848,7 +848,7 @@ public final class Market {
     static int taxOn(VillageFolkEntity f, int wage) {
         if (wage <= 0 || Wealth.tier(f) == Wealth.Tier.POOR) return 0;
         if (TAX_CARRY.size() > 8192) TAX_CARRY.clear();               // folk long gone: under a coin each, let go
-        int owed = TAX_CARRY.getOrDefault(f.getUUID(), 0) + wage * LawBook.taxPercent(f.ownerId());   // [identity] the law's tithe
+        int owed = TAX_CARRY.getOrDefault(f.getUUID(), 0) + (int) Policies.wageTaxHundredths(f, wage);   // [identity] the law's tithe; [policylab] or the Lab's schedule
         int tax = Math.min(wage, owed / 100);
         TAX_CARRY.put(f.getUUID(), owed - tax * 100);
         return tax;
@@ -892,6 +892,7 @@ public final class Market {
             if (own < 0) own = Businesses.paysHand(level, v, f, w - civic);   // [business-books] a business's hand is paid out of its till
             if (own >= 0) {
                 PAID.put(f.getUUID(), new long[]{ level.getDayTime() / 24000L, own });
+                if (own > 0) Policies.withhold(level, id, f, own);           // [policylab] the income tax kept back by the firms, where it reaches every wage
                 if (civic <= 0 || Businesses.employer(id, f) == null) continue;
                 w = civic;                                                // the town's part, paid with the town's own hands below
             }

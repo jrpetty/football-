@@ -148,7 +148,7 @@ public final class Migration {
             pts += w;
             if (w > top) { top = w; because = "to get away from the war"; words = "the war"; }
         }
-        int tax = Math.max(0, TAXES.applyAsInt(home));
+        int tax = Math.max(0, TAXES.applyAsInt(home)) + Policies.wageBite(f);   // [policylab] and the bite out of its own wage
         if (tax > 0) {
             pts += tax;
             if (tax > top) { because = "to get away from the taxes"; words = "the taxes"; }

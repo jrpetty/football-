@@ -457,6 +457,8 @@ public final class TalkMenu {
                 PLANNER_NEXT,                                                // [roles-e] the town planner's plans
                 // [civic-land] The taxes (any folk), and a knight's own: its service, its vote, its retinue.
                 say("taxes", Items.GOLD_NUGGET, "What are the taxes here?"),
+                say("treasury", Items.GOLD_INGOT, "Show me the treasury"),                     // [policylab] the Policy Lab
+                say("treasurer_advice", Items.WRITABLE_BOOK, "What does the treasurer advise?"),   // [policylab]
                 say("property", Items.OAK_DOOR, "I'd like to see the property office"),   // [orders17] building orders, the register, the market
                 TAX_PAY,
                 say("tax_lower", Items.FEATHER, "The taxes should be lower"),

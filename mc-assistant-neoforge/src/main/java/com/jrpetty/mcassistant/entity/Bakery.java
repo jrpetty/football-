@@ -92,7 +92,7 @@ public final class Bakery {
     /** How many of each the town likes to have by, for its size (and a cake more on a feast night). */
     static int wanted(UUID village, Item what, long day) {
         int folk = Villages.headcount(village);
-        if (what == Items.BREAD) return Math.max(24, folk);
+        if (what == Items.BREAD) return Policies.bakeUnderCap(village, what, Math.max(24, folk));   // [policylab] fewer loaves under the price cap
         if (what == Items.COOKIE) return 16 + folk / 4;
         if (what == Items.PUMPKIN_PIE) return 4 + folk / 10;
         if (what == Items.CAKE) return 1 + (Gatherings.tonight(village, day) == Gatherings.Kind.FEAST ? 1 : 0);

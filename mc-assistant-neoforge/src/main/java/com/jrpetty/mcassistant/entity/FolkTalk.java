@@ -886,6 +886,7 @@ public final class FolkTalk {
             case "proud" -> Museum.prideWords(f);
             case "letter", "meeting", "favour", "found" -> Civics.moodWords(f, why);   // [batchF]
             case "taxcut", "taxed", "arrears" -> TaxUnrest.moodWords(f, why);         // [civic-land]
+            case "policy_glad", "policy_sore" -> PolicyBook.moodWords(f, why);       // [policylab]
             case "robbed", "repaid", "shamed", "cleared" -> Crime.moodWords(f, why);  // [crime]
             case "cells", "fined", "helped" -> Police.moodWords(f, why);               // [police]
             case "builtit", "grateful", "clash" -> Referendums.moodWords(f, why);      // [civic]

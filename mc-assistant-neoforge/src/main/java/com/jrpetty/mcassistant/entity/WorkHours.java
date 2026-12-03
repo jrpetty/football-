@@ -230,7 +230,8 @@ public final class WorkHours {
     public static int endsAt(UUID village, VillageFolkEntity f) {
         int[] rs = rotaToday(f);
         if (rs != null && Rota.works(rs)) return rs[2] > 0 ? rs[3] : rs[1];
-        return of(village, f).close();
+        Business.Hours h = of(village, f);
+        return Policies.endCap(village, h.open(), h.close());               // [policylab] the longest working day
     }
 
     /** Off today by its employer's days (not by the hour): the weekend's own. */

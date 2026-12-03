@@ -146,7 +146,7 @@ public final class PriceIndex {
         if (what.isEmpty()) return 0.0;
         ItemStack one = what.copyWithCount(1);
         double f = factor(village, one);
-        return ValueAdded.floor(usual(one) * f, ValueAdded.worth(village, one), f);   // [econ-1e] a made thing: its makings, time and margin
+        return Policies.priceCap(village, one, ValueAdded.floor(usual(one) * f, ValueAdded.worth(village, one), f), usual(one));   // [econ-1e] a made thing: its makings, time and margin; [policylab] the bread cap, the guilds' floor
     }
 
     /** One of this item, in coin, in this town today. */
