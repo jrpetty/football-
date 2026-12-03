@@ -486,6 +486,14 @@ public final class Strain {
         Accounts.dirty();
     }
 
+    /** Tests: a folk married to a player, as the wedding leaves them (PlayerFamily.wed without the ceremony). */
+    public static void marryForTests(UUID village, VillageFolkEntity f, Player p, long day) {
+        PlayerFamily.put(village, p.getUUID(), "spouse", f.getUUID().toString());
+        PlayerFamily.put(village, p.getUUID(), "spouseName", f.displayNameCap());
+        PlayerFamily.put(village, p.getUUID(), "wedDay", Long.toString(day));
+        f.life().partnerWith(p.getUUID(), p.getName().getString());
+    }
+
     public static CompoundTag recordForTests(UUID village, UUID a, UUID b) {
         return book(village).getCompound(key(a, b)).copy();
     }

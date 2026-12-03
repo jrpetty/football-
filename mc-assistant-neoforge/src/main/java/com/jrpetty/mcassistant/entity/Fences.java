@@ -374,6 +374,16 @@ public final class Fences {
         return out;
     }
 
+    /** Tests: this stack marked as a case's stolen goods (as Mischief marks what it takes). */
+    public static ItemStack stolenForTests(ItemStack s, int caseId) {
+        Crime.mark(s, Crime.STOLEN, caseId);
+        return s;
+    }
+
+    public static boolean knownForTests(UUID village) {
+        return known(village);
+    }
+
     public static void seenForTests(UUID village, UUID player, long day) {
         Accounts.sub(book(village), "seen").putLong(player.toString(), day);
         Accounts.dirty();

@@ -679,6 +679,42 @@ public final class Coaches {
         return r == null ? "" : r.getString("state") + " / " + r.getString("short") + " / runs " + r.getInt("runs") + " riders " + r.getInt("riders");
     }
 
+    /** Tests: an opening posted in a town (as the labour market posts one), for a commuter to take. */
+    public static void openPostForTests(UUID village, String employer, String employerName, AssistantEntity.StationTask trade, int wage, long day) {
+        LabourBook.Town tw = LabourBook.town(village);
+        LabourBook.Vacancy vac = new LabourBook.Vacancy();
+        vac.id = ++tw.seq;
+        vac.employer = employer;
+        vac.employerName = employerName;
+        vac.trade = trade.name();
+        vac.openings = 1;
+        vac.wage = wage;
+        vac.posted = day;
+        tw.vacancies.add(vac);
+        LabourBook.changed();
+    }
+
+    /** Tests: the state of a town's openings, as "trade:state" each. */
+    public static List<String> postsForTests(UUID village) {
+        List<String> out = new ArrayList<>();
+        LabourBook.Town tw = LabourBook.peek(village);
+        if (tw != null) for (LabourBook.Vacancy vac : tw.vacancies) out.add(vac.trade + ":" + vac.state.name() + ":" + vac.by + vac.note);
+        return out;
+    }
+
+    /** Tests: a fare set as the leader would set it. */
+    public static void fareForTests(UUID village, String which, int coins) {
+        CompoundTag f = fares(village);
+        f.putInt(which, coins);
+        f.putBoolean("byLeader", true);
+        Accounts.dirty();
+    }
+
+    public static int[] fareBooksForTests(UUID village) {
+        CompoundTag f = fares(village);
+        return new int[]{ f.getInt("railRides"), f.getInt("railCoins"), f.getInt("subsidised"), f.getInt("unpaid") };
+    }
+
     public static void routeForTests(UUID village, Business b, UUID to) {
         CompoundTag r = FeeFirms.record(village, b);
         if (r == null) return;

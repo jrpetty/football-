@@ -330,7 +330,7 @@ public final class Press {
             }
             read.add(f.getUUID());
         }
-        fade(id);
+        fade(id, day);
         Party lean = party(r);
         for (UUID u : read) {
             VillageFolkEntity f = Homes.loaded(id, u);
@@ -839,8 +839,12 @@ public final class Press {
         save(village, folk, a);
     }
 
-    static void fade(UUID village) {
+    /** Each reader's pull fades a little a day (once a day, however many papers the town has). */
+    static void fade(UUID village, long day) {
         if (LOADED.add(village)) load(village);
+        CompoundTag press = Accounts.sub(Accounts.town(village), "press");
+        if (press.getLong("faded") == day) return;
+        press.putLong("faded", day);
         CompoundTag book = pullBook(village);
         for (String k : List.copyOf(book.getAllKeys())) {
             UUID u;
