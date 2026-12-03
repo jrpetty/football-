@@ -206,6 +206,7 @@ public final class AfterWar {
         }
         for (Prisoners.Pow p : ours) if (items.size() < 3) items.add(p.name() + " is still held in " + Villages.name(p.holder()) + ", since day " + p.day() + ".");
         for (net.minecraft.nbt.CompoundTag r : Outlaws.outlawsOf(id).values()) if (items.size() < 5) items.add("WANTED: " + r.getString("name") + ", outlaw, for " + r.getString("why") + ".");
+        if (Wars.enemies(id).isEmpty()) for (String l : WarChest.afterLines(id)) if (items.size() < 5) items.add(l);   // [warcommand] what the war cost
         List<String> ruins = Ruins.reportLines(level, id);
         if (!ruins.isEmpty() && day % 7 == 0) items.add(Character.toUpperCase(ruins.get(0).charAt(0)) + ruins.get(0).substring(1) + ".");
         if (items.isEmpty()) return null;
@@ -313,6 +314,9 @@ public final class AfterWar {
         for (String s : ours) out.add("  " + s);
         out.add("Players on the books: " + (outlaws.isEmpty() ? "none" : ""));
         for (String s : outlaws) out.add("  " + s);
+        List<String> cost = WarChest.afterLines(v.id());                                   // [warcommand] the war's bill
+        out.add("The army's bill: " + (cost.isEmpty() ? "none" : ""));
+        for (String s : cost) out.add("  " + s);
         out.add("Ruins known: " + (ruins.isEmpty() ? "none" : ""));
         for (String s : ruins) out.add("  " + s);
         return out;

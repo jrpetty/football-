@@ -1756,7 +1756,8 @@ public final class WarAndPeace {
         UUID defender = aggressor.equals(x) ? y : x;
         WarBooks.Book ab = aggressor.equals(x) ? bx : by;
         Goal goal = ab == null ? Goal.DEFENCE : ab.goal;
-        double balance = own(level, aggressor).strength() / (double) Math.max(1, own(level, defender).strength()) * edge(aggressor, defender);
+        double balance = own(level, aggressor).strength() / (double) Math.max(1, own(level, defender).strength()) * edge(aggressor, defender)
+            * WarCrimes.termsEdge(aggressor, defender);                       // [warcommand] a butcher is granted less, and pays more
         int share = goal == Goal.DEFENCE ? 0 : balance >= 1.5 ? 2 : balance >= 1.1 ? 1 : 0;
         int coins = 0;
         if (share > 0 && ab != null && (goal == Goal.TRIBUTE || goal == Goal.REVENGE)) coins = share >= 2 ? ab.amount : ab.amount / 2;
@@ -1765,7 +1766,7 @@ public final class WarAndPeace {
         int reparations = 0;
         if (share == 0 && ab != null && ab.aggressor && balance <= 2.0 / 3.0) {
             long days = Math.max(0, today() - ab.began);
-            reparations = (int) Math.min(Math.max(0, Ledger.coins(aggressor) / 5), 5 + days);
+            reparations = (int) Math.min(Math.max(0, Ledger.coins(aggressor) / 4), WarCrimes.moreReparations(aggressor, (int) (5 + days)));   // [warcommand] the more for its infamy
         }
         String an = name(aggressor), dn = name(defender);
         String what = ab == null ? "" : words(ab.goalText);

@@ -239,7 +239,12 @@ public final class WarHud {
         int ctx = right ? x : x + WarHudLayout.FACE + 3, ctw = w - WarHudLayout.FACE - 3;
         text(g, font, UiStyle.clip(font, s.getString("captain").isEmpty() ? "No commander" : s.getString("captain"), ctw), ctx, fy, ctw, right, INK, false);
         String style = s.getString("style");
-        text(g, font, UiStyle.clip(font, style.isEmpty() ? "" : style.split(":")[0], ctw), ctx, fy + row - 1, ctw, right, FAINT, false);
+        // [warcommand] Its standing order and its shape, if a commander gave one; unpaid or hungry, said so.
+        String ord = s.getString("orders"), form = s.getString("formation");
+        String under = !ord.isEmpty() ? ord + (form.isEmpty() ? "" : " · " + form) : style.isEmpty() ? form : style.split(":")[0];
+        if (s.getInt("unpaid") > 0) under = "UNPAID · " + under;
+        else if (s.getInt("hungry") > 0) under = "HUNGRY · " + under;
+        text(g, font, UiStyle.clip(font, under, ctw), ctx, fy + row - 1, ctw, right, s.getInt("unpaid") + s.getInt("hungry") > 0 ? AMBER : FAINT, false);
         // The troops bar: standing out of mustered, draining.
         int by = y + 4 * row + 2, mustered = Math.max(1, s.getInt("mustered"));
         float frac = Math.max(0, Math.min(1, SHOWN[i][0] / mustered));

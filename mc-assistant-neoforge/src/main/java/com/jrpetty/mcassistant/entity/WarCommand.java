@@ -222,7 +222,8 @@ public final class WarCommand {
             d.ours(), d.theirs(), d.allies(), g.goal(), g.amount(), g.text());
         WarAndPeace.callCouncil(level, us, them, day, put, Boolean.TRUE);
         note(town, "council", p.getGameProfile().getName() + " called a council of war on " + Villages.name(rival));
-        return "The council of war is called to the hall on " + Villages.name(rival) + ": the town's own way decides it.";
+        return "The council of war is called to the hall on " + Villages.name(rival) + ": the town's own way decides it. The bill, if it comes to it: "
+            + WarChest.bill(level, us, WarChest.musterSize(town)).line() + ".";              // [warcommand] the cost before the muster
     }
 
     /** The leader's rivals for the War Banner's page: each town near, how they stand, whether a council may be called. */
@@ -452,6 +453,10 @@ public final class WarCommand {
         if (mine != null) for (News n : news(mine)) news.add(StringTag.valueOf(n.text));
         t.put("news", news);
         t.put("past", PastWars.page(pastTown(p, mine)));
+        // [warcommand] The commander's page and the pay chest: the army's orders, and what the war costs the town.
+        UUID led = PlayerLeader.townLedBy(p.getUUID());
+        t.put("command", WarOrders.page(level, mine != null ? mine : led));
+        t.put("chest", WarChest.page(level, led != null ? led : mine, p.getUUID()));
         t.put("rivals", rivals(p));
         return t;
     }

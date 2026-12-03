@@ -264,6 +264,18 @@ public final class WarChest {
         return out;
     }
 
+    /** [AfterWar] The last campaign's bill and what is left of the army: for the paper and the after-the-war lines. */
+    public static List<String> afterLines(UUID town) {
+        List<String> out = new ArrayList<>();
+        int w = spentOn(town, "wages"), k = spentOn(town, "kit"), r = spentOn(town, "rations"), m = spentOn(town, "mercs"), p = spentOn(town, "plunder");
+        int all = w + k + r + m;
+        if (all > 0) out.add("The last campaign cost " + all + " coin: pay " + w + ", kit " + k + ", bread " + r + (m > 0 ? ", sellswords " + m : "")
+            + (p > 0 ? "; it brought home " + p + " coins' worth of plunder" : "") + ".");
+        if (veterans(town) > 0) out.add(veterans(town) + " veterans are home, waiting to be paid off or kept on.");
+        if (standing(town) > 0) out.add("A standing army of " + standing(town) + " is kept on at " + standingUpkeep(town) + " coin a day.");
+        return out;
+    }
+
     // ------------------------------------------------------------------ the day's reckoning
 
     @SubscribeEvent
@@ -671,6 +683,18 @@ public final class WarChest {
         return bill;
     }
 
+    private static final Map<UUID, Object[]> BILLS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The page's bill, worked out at most once in five seconds a town (it walks the stores and the neutral markets). */
+    static Bill billCached(ServerLevel level, Villages.Village v, int n) {
+        Object[] was = BILLS.get(v.id());
+        long now = level.getGameTime();
+        if (was != null && (int) was[1] == n && now - (long) was[0] < 100) return (Bill) was[2];
+        Bill b = bill(level, v, n);
+        BILLS.put(v.id(), new Object[]{ now, n, b });
+        return b;
+    }
+
     // ------------------------------------------------------------------ sellswords
 
     /**
@@ -875,7 +899,7 @@ public final class WarChest {
                 + " soldiers owed. Owed two days, they desert; four, the army mutinies."));
             if (t.getInt("hungry") > 0) words.add(StringTag.valueOf("HUNGRY " + t.getInt("hungry") + (t.getInt("hungry") == 1 ? " day" : " days") + ": spirit and strength falling."));
         } else {
-            Bill b = bill(level, v, musterSize(town));
+            Bill b = billCached(level, v, musterSize(town));
             words.add(StringTag.valueOf("To muster: " + b.line() + "."));
             for (int k = 1; k < b.lines().size(); k++) words.add(StringTag.valueOf(b.lines().get(k)));
             t.putString("bill", b.line());

@@ -453,11 +453,6 @@ public final class Armies {
     }
 
     /**
-     * Raise the town's army against that enemy: who marches and who stays (a home guard of one in five, none
-     * when {@code atTheGate}), at most {@code cap} drawn in detail (the rest fight on paper), their places, their
-     * officers, their kit topped up out of the armoury and the stores, its supply. Null if it has nobody to send.
-     */
-    /**
      * [warcommand] Those who would march for the town now, the best first: its militia (less the elder, those away, held or
      * on the road) and the allies' guards on its walls, less a home guard of one in five (none when {@code atTheGate}).
      */
@@ -489,6 +484,11 @@ public final class Armies {
         return pool;
     }
 
+    /**
+     * Raise the town's army against that enemy: who marches and who stays (a home guard of one in five, none
+     * when {@code atTheGate}), at most {@code cap} drawn in detail (the rest fight on paper), their places, their
+     * officers, their kit topped up out of the armoury and the stores, its supply. Null if it has nobody to send.
+     */
     @Nullable
     static Army raise(ServerLevel level, Villages.Village v, UUID enemy, boolean atTheGate, boolean siege, int cap) {
         UUID id = v.id();
@@ -502,6 +502,9 @@ public final class Armies {
         Map<UUID, Boolean> vet = new LinkedHashMap<>();
         for (VillageFolkEntity g : pool) vet.put(g.getUUID(), veteran(g.ownerId() == null ? id : g.ownerId(), g.getUUID()));
         Army a = new Army(id, enemy);
+        // [warcommand] Levies sent without blade or armour know what they are worth in the line, and so does everybody else.
+        int bare = (int) WarBooks.num(Ledger.note(id, "war.unarmed"), 0);
+        if (bare > 0) a.morale = Math.max(BattleModel.WAVER + 5, a.morale - 25 * Math.min(bare, pool.size()) / Math.max(1, pool.size() * 2));
         a.boldness = boldness(Envoys.temper(id));
         a.cunning = Envoys.temper(id) == Envoys.Temper.SHREWD || Envoys.temper(id) == Envoys.Temper.CURIOUS;
         a.surcoat = surcoat(level, id);

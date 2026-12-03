@@ -238,6 +238,19 @@ public final class PastWars {
     }
 
     /** A number on the war with this enemy: on its record if it is over, else on the war going on. */
+    /**
+     * [warcommand] A war's coin, all told: what came in under the treaty and in plunder, less what was paid under it, the
+     * footing, and the army's own bill (pay, kit, bread, sellswords).
+     */
+    public static int net(CompoundTag r) {
+        return r.getInt("received") + r.getInt("plunder") - r.getInt("paid") - r.getInt("spending") - armyCost(r);
+    }
+
+    /** [warcommand] What the war's armies cost in pay, kit, bread and sellswords. */
+    public static int armyCost(CompoundTag r) {
+        return r.getInt("wages") + r.getInt("kit") + r.getInt("rations") + r.getInt("mercs");
+    }
+
     static void bump(UUID us, UUID them, String key, int n) {
         if (Wars.atWar(us, them)) {
             CompoundTag t = open(us, them);
@@ -380,7 +393,7 @@ public final class PastWars {
                 if (r.getString("outcome").equals("VICTORY")) won++;
                 if (r.getString("outcome").equals("DEFEAT")) lost++;
                 lives += r.getInt("killed");
-                net += r.getInt("received") - r.getInt("paid") - r.getInt("spending");
+                net += net(r);
             }
         }
         p.putInt("fought", fought);

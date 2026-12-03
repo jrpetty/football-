@@ -249,8 +249,8 @@ public final class WarOrders {
         if (o.group == Group.BATTLE && armyWide) {
             cmd.battle = o;
             a.tactic = tacticFor(o, a.tactic);
-            if (o == Order.REGROUP && at != null) cmd.rally = at;
         }
+        if (o == Order.REGROUP && at != null) cmd.rally = at;                    // the rally point, the whole army's or one company's
         if (o.group == Group.SIEGE && armyWide) cmd.siege = o;
         if (o.conduct()) cmd.conduct = o == Order.SPARE ? Conduct.SPARE : o == Order.SACK ? Conduct.SACK : Conduct.SLAUGHTER;
         if (o == Order.GUARD_CAMP && at != null) cmd.camp = at;

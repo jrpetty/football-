@@ -555,6 +555,10 @@ public final class Campaigns {
         Armies.Fighter cap = a.officer(Armies.Rank.CAPTAIN);
         boolean guardian = cap != null && level.getEntity(cap.id) instanceof VillageFolkEntity e && Values.top(e) == Values.Value.SAFETY;
         int battles = cap == null ? 0 : Armies.battles(a.town, cap.id);
+        String chosen = Ledger.note(a.town, "war.prefers");                 // [warcommand] the shape its commander chose
+        if (chosen != null && !chosen.isEmpty()) {
+            try { return BattleModel.Formation.valueOf(chosen); } catch (IllegalArgumentException ignored) { }
+        }
         BattleModel.Formation seen = null;
         String last = Ledger.note(a.town, "war.formation/" + a.enemy);
         if (last != null && !last.isEmpty()) {
