@@ -27,8 +27,13 @@ public final class WordTalk {
         if (home != null) return home;
         String fence = Fences.talk(f, p, lower);
         if (fence != null) return fence;
-        if (lower.contains("in the paper") || lower.contains("any news")) return paper(f);
-        if (lower.contains("next coach") || lower.contains("coach go")) return coach(f);
+        UUID village = f.ownerId();
+        if (village == null) return null;
+        // Only where there is a paper or a coach: elsewhere the words are the rest of the talk's (the news, the roads).
+        if ((lower.contains("in the paper") || lower.contains("any news")) && FeeFirms.first(village, Press.KIND) != null) return paper(f);
+        if (lower.contains("in the paper")) return paper(f);
+        if ((lower.contains("next coach") || lower.contains("coach go")) && FeeFirms.first(village, Coaches.KIND) != null) return coach(f);
+        if (lower.contains("next coach")) return coach(f);
         return null;
     }
 

@@ -313,6 +313,15 @@ public final class FeeFirms {
         }
     }
 
+    /** A town's morning chore run on its own: its failure logged, the rest of the morning not taken down with it. */
+    static void guard(String what, Runnable r) {
+        try {
+            r.run();
+        } catch (RuntimeException e) {
+            com.mojang.logging.LogUtils.getLogger().warn("[MCA-WPD] {} failed this morning", what, e);
+        }
+    }
+
     /** Just opened (Enterprise.found): its kind's record set up. */
     static void opened(ServerLevel level, Villages.Village v, Business b, CompoundTag r, long day) {
         BusinessType t = Enterprise.kindOf(v.id(), b);
