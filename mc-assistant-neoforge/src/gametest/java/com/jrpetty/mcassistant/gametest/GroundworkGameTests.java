@@ -251,7 +251,7 @@ public class GroundworkGameTests {
                     BlockPos p = new BlockPos(x, y, z);
                     BlockState s = level.getBlockState(p);
                     boolean inPlot = x >= x0 - ring && x <= x1 + ring && z >= z0 - ring && z <= z1 + ring;
-                    if (s.is(BlockTags.LOGS) && !s.is(Blocks.DARK_OAK_LOG) && inPlot) { problems.add("a log left in the plot at " + p.toShortString()); return; }   // (the board's posts are dark oak)
+                    if (s.is(BlockTags.LOGS) && !boardPost(level, p) && inPlot) { problems.add("a log left in the plot at " + p.toShortString()); return; }   // [organic4] (the board's posts are the town's own logs)
                     if (s.is(BlockTags.LEAVES) && !s.getValue(LeavesBlock.PERSISTENT) && !reachesLog(level, p)) {
                         problems.add("leaves left hanging at " + p.toShortString());
                         return;
@@ -318,5 +318,12 @@ public class GroundworkGameTests {
                 }
             }
         }
+    }
+
+    /** [organic4] A log of a board's post: logs straight up from it to a panel of the town's board. */
+    static boolean boardPost(ServerLevel level, BlockPos p) {
+        BlockPos q = p;
+        for (int i = 0; i < 4 && level.getBlockState(q).is(BlockTags.LOGS); i++) q = q.above();
+        return level.getBlockState(q).getBlock() instanceof com.jrpetty.mcassistant.block.VillageBoardBlock;
     }
 }

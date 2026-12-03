@@ -301,6 +301,8 @@ public final class TownDigs {
                         BlockState st = level.getBlockState(c);
                         if (!fillable(st) || !st.getFluidState().isEmpty()) continue;
                         if (!TownBlocks.mayPlace(level, v, c, TownBlocks.Why.TERRAFORM)) break;
+                        if (!TownWork.take(level, v, GroundCrew.FILL_STUFF, 1)) return laid;   // [organic4] earth or rubble out of the stores
+                        Mint.placed("TownDigs hollow", true);
                         level.setBlock(c, (y == ground ? Blocks.GRASS_BLOCK : y >= ground - 3 ? Blocks.DIRT : Blocks.COBBLESTONE).defaultBlockState(), 3);
                         laid++;
                     }
@@ -404,7 +406,12 @@ public final class TownDigs {
 
     /** A timber of a mine portal (TownDigs.portal): a log standing or lying round a stair head. */
     private static boolean portalTimber(ServerLevel level, BlockPos c, BlockState st) {
-        return st.is(Blocks.STRIPPED_SPRUCE_LOG) || st.is(Blocks.SPRUCE_FENCE);
+        return stripped(st) || st.is(BlockTags.WOODEN_FENCES) && TownWood.of(st.getBlock()) != null;
+    }
+
+    /** [organic4] A stripped log of any wood (a portal's timber is laid in the town's own). */
+    static boolean stripped(BlockState st) {
+        return st.is(BlockTags.LOGS) && net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath().startsWith("stripped_");
     }
 
     // ------------------------------------------------------------------ the mine's look
@@ -441,7 +448,7 @@ public final class TownDigs {
         if (down == null) return false;
         Direction side = down.getClockWise();
         BlockPos left = head.relative(side), right = head.relative(side.getOpposite());
-        if (level.getBlockState(left).is(Blocks.STRIPPED_SPRUCE_LOG) && level.getBlockState(right).is(Blocks.STRIPPED_SPRUCE_LOG)) return false;
+        if (stripped(level.getBlockState(left)) && stripped(level.getBlockState(right))) return false;
         // Both posts on firm ground, open to the sky, and the head's own room clear over it.
         for (BlockPos post : List.of(left, right)) {
             if (!level.getBlockState(post.below()).isSolid()) return false;
@@ -456,16 +463,20 @@ public final class TownDigs {
             BlockState st = level.getBlockState(head.above(h));
             if (!(st.isAir() || st.canBeReplaced() || h >= 2 && st.is(BlockTags.LEAVES))) return false;
         }
+        // [organic4] Nine logs of the stores' own wood (barked on the spot) and a lantern of theirs, or no portal yet: it
+        // waits on the stores, the want on the board.
+        if (v == null) return false;
+        if (Crafts.stock(level, v, st -> st.is(net.minecraft.tags.ItemTags.LOGS)) < 9) {
+            InputWants.want(v.id(), TownWood.item(level, v, net.minecraft.world.item.Items.SPRUCE_LOG), 9);
+            return false;
+        }
         BlockState post = Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState();
         BlockState beam = post.setValue(RotatedPillarBlock.AXIS, side.getAxis());
-        for (int h = 0; h <= 2; h++) {
-            level.setBlock(left.above(h), post, 3);
-            level.setBlock(right.above(h), post, 3);
-        }
-        level.setBlock(left.above(3), beam, 3);
-        level.setBlock(right.above(3), beam, 3);
-        level.setBlock(head.above(3), beam, 3);
-        level.setBlock(head.above(2), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
+        List<BlockPos> posts = new ArrayList<>();
+        for (int h = 0; h <= 2; h++) { posts.add(left.above(h)); posts.add(right.above(h)); }
+        for (BlockPos q : posts) if (!TownWood.lay(level, v, q, post, "a mine portal")) return true;
+        for (BlockPos q : List.of(left.above(3), right.above(3), head.above(3))) if (!TownWood.lay(level, v, q, beam, "a mine portal")) return true;
+        TownWood.lay(level, v, head.above(2), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), "a mine portal");
         return true;
     }
 

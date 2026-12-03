@@ -248,7 +248,7 @@ public final class BuildDesk {
             .setValue(com.jrpetty.mcassistant.block.ShopCounterBlock.FACING, facing));
         if (chest == null || !level.getBlockState(chest).is(Blocks.CHEST)) {
             BlockPos c = counter.relative(facing.getOpposite()).relative(facing.getClockWise());
-            if (level.getBlockState(c).isAir()) level.setBlockAndUpdate(c, Blocks.CHEST.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, facing));
+            if (level.getBlockState(c).isAir() && Crafts.wooden(level, v, st -> st.is(net.minecraft.world.item.Items.CHEST), 8)) level.setBlockAndUpdate(c, Blocks.CHEST.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, facing));
         }
         if (PlayerShops.of(v.id(), owner.getUUID()) == null) PlayerShops.placed(level, counter, owner, true);
         String firm = t.getString("firm");

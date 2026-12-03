@@ -901,8 +901,9 @@ public final class TownLife {
             if (!ours) {
                 if (!free && !TownJobs.atWork(level, v, "signs", spot, "nailing up a house sign")) return false;
                 if (!free && !Crafts.sign(level, v)) return false;
-                Block board = named ? HouseSigns.signOf(village) : Blocks.SPRUCE_WALL_SIGN;   // [paths] the town's wood
-                level.setBlock(spot, board.defaultBlockState().setValue(WallSignBlock.FACING, front), 3);
+                // [organic4] In the wood the sign was paid in (its planks'), never a wood the stores have none of.
+                BlockState board = TownWood.local(level, v, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, front));
+                level.setBlock(spot, board, 3);
             }
             if (level.getBlockEntity(spot) instanceof SignBlockEntity sign) write(sign, put);
             return true;

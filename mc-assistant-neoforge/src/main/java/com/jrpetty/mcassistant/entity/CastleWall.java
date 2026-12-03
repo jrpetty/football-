@@ -304,6 +304,22 @@ public final class CastleWall {
         return s != null ? s : WallPlan.around(boxes(id));
     }
 
+    /**
+     * [organic4] The wall's ring (its band, seven out from the inner face, on each side) in the one register of the town's
+     * sites, so a park, a harbour or a field chosen after keeps off it. Claimed again as the wall goes out.
+     */
+    static void claimRing(UUID id, WallPlan.Sides s) {
+        Villages.Village v = Villages.get(id);
+        if (v == null) return;
+        BlockPos c = v.centre();
+        int b = WallPlan.BAND, x = c.getX(), z = c.getZ();
+        SiteClaims.release(id, "wall");
+        SiteClaims.claim(id, "wall", x - s.w() - b, z - s.n() - b, x + s.e() + b, z - s.n());
+        SiteClaims.claim(id, "wall", x - s.w() - b, z + s.s(), x + s.e() + b, z + s.s() + b);
+        SiteClaims.claim(id, "wall", x - s.w() - b, z - s.n() - b, x - s.w(), z + s.s() + b);
+        SiteClaims.claim(id, "wall", x + s.e(), z - s.n() - b, x + s.e() + b, z + s.s() + b);
+    }
+
     /** The old line still standing where the wall has been moved out, or null. */
     @Nullable
     static WallPlan.Sides old(UUID id) {
@@ -319,12 +335,14 @@ public final class CastleWall {
         WallPlan.Sides want = WallPlan.around(boxes(id));
         if (now == null) {
             Ledger.note(id, SIDES, want.encode());
+            claimRing(id, want);
             return false;
         }
         WallPlan.Sides grown = now.max(want);
         if (grown.equals(now)) return false;
         if (old(id) == null && Ledger.note(id, BEGUN) != null) Ledger.note(id, OLD, now.encode());   // the old line, to come down
         Ledger.note(id, SIDES, grown.encode());
+        claimRing(id, grown);
         STATES.remove(id);
         List<String> ways = new ArrayList<>();
         String[] names = { "north", "east", "south", "west" };
@@ -1794,6 +1812,7 @@ public final class CastleWall {
             replan(level, id);
             WallPlan.Sides s = sides(id);
             if (Ledger.note(id, SIDES) == null) Ledger.note(id, SIDES, s.encode());
+            if (SiteClaims.own(id).stream().noneMatch(c -> c.kind().equals("wall"))) claimRing(id, s);
             Wall w = wall(level, v, s);
             if (w == null) return 0;                               // its ground not all loaded yet
             if (!s.equals(st.sides) || st.wall == null || st.wall.height != w.height || st.wall.tier != w.tier

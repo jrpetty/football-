@@ -401,7 +401,7 @@ public class ConvertGameTests {
             int y = a.getY() - 1;
             while (y > a.getY() - 30) {
                 BlockState s = level.getBlockState(new BlockPos(col.getX(), y, col.getZ()));
-                if (s.isAir() || s.is(Blocks.DARK_OAK_LOG) || plant(s)) y--;
+                if (s.isAir() || s.is(net.minecraft.tags.BlockTags.LOGS) || plant(s)) y--;   // [organic4] its posts, of any wood
                 else break;
             }
             BlockPos top = new BlockPos(col.getX(), y, col.getZ());

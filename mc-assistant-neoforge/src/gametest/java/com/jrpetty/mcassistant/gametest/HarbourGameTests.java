@@ -348,8 +348,8 @@ public class HarbourGameTests {
             helper.assertTrue(stands == p.solid(), "she stands whole: " + stands + "/" + p.solid() + off);
             helper.assertTrue(p.length() >= 30 && p.length() <= 36, "a big ship: " + p.length() + " long");
             int[] d = p.stands.get("deck"), lo = p.stands.get("lower"), h = p.stands.get("hold");
-            helper.assertTrue(level.getBlockState(Ships.place(s, d[0], d[1], p.mainDeck)).is(Blocks.OAK_PLANKS), "an upper deck of planks");
-            helper.assertTrue(level.getBlockState(Ships.place(s, lo[0], lo[1], p.lowerDeck)).is(Blocks.SPRUCE_PLANKS), "a lower deck");
+            helper.assertTrue(level.getBlockState(Ships.place(s, d[0], d[1], p.mainDeck)).is(net.minecraft.tags.BlockTags.PLANKS), "an upper deck of planks");
+            helper.assertTrue(level.getBlockState(Ships.place(s, lo[0], lo[1], p.lowerDeck)).is(net.minecraft.tags.BlockTags.PLANKS), "a lower deck");
             helper.assertTrue(level.getBlockState(Ships.place(s, h[0], h[1], h[2])).isAir(), "room to stand in the hold");
             int holds = 0;
             for (BlockPos hp : Ships.holdPlaces(s)) if (level.getBlockEntity(hp) instanceof Container) holds++;
@@ -744,7 +744,7 @@ public class HarbourGameTests {
             for (ShipDesign.Cell c : p.cells) if (c.role() == ShipDesign.Role.KEEL) keel++;
             Shipyard.workForTests(level, s, keel);
             BlockPos k = Ships.place(s, 5, 0, p.bottom - 1);
-            helper.assertTrue(level.getBlockState(k).is(Blocks.DARK_OAK_LOG), "her keel laid first: " + level.getBlockState(k));
+            helper.assertTrue(level.getBlockState(k).is(net.minecraft.tags.BlockTags.LOGS), "her keel laid first: " + level.getBlockState(k));
             Shipyard.workForTests(level, s, 30);
             int frames = 0;
             for (ShipDesign.Cell c : p.cells) {

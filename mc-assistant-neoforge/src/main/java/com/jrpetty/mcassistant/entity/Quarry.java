@@ -1451,8 +1451,8 @@ public final class Quarry {
     }
 
     /**
-     * The look of a worked quarry: rubble and spoil heaps outside the fence, the odd boulder, and grass and moss creeping
-     * back over the old upper terraces (a few blocks a round, so it comes on slowly). Nothing in the way of the work: heaps
+     * The look of a worked quarry: rubble and spoil heaps outside the fence, the odd boulder, and grass creeping
+     * back over the old upper terraces' earth (a few blocks a round, so it comes on slowly). Nothing in the way of the work: heaps
      * and boulders only outside the fence, the terraces' greening on their floors.
      */
     static void weather(ServerLevel level, Site s, int budget) {
@@ -1470,10 +1470,10 @@ public final class Quarry {
             if (y != rim - depth) continue;
             BlockPos floor = new BlockPos(x, y, z);
             BlockState st = level.getBlockState(floor);
-            if (!rock(st) && !st.is(Blocks.DIRT)) continue;
+            // [organic4] Only earth greens, as the game's grass creeps over earth: no moss conjured out of bare rock.
+            if (!st.is(Blocks.DIRT)) continue;
             if (!level.getBlockState(floor.above()).isAir()) continue;
-            level.setBlock(floor, (n & 1) == 0 ? Blocks.MOSS_BLOCK.defaultBlockState() : Blocks.GRASS_BLOCK.defaultBlockState(), 3);
-            if ((n & 6) == 0) level.setBlock(floor.above(), (n & 8) == 0 ? Blocks.SHORT_GRASS.defaultBlockState() : Blocks.MOSS_CARPET.defaultBlockState(), 3);
+            level.setBlock(floor, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
         }
     }
 

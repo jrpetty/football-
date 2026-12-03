@@ -343,9 +343,14 @@ final class Misdeeds {
             if (!level.getBlockState(q).isAir() || !level.getBlockState(q.above()).isAir()) continue;
             if (!level.getBlockState(q.below()).isFaceSturdy(level, q.below(), net.minecraft.core.Direction.UP)) continue;
             BlockPos spot = q.immutable();
+            // [organic4] The barrel is the stores' (one put by, or made of their planks): none, no stash.
+            Villages.Village v = Villages.get(f.ownerId());
+            if (v == null || !Crafts.wooden(level, v, st -> st.is(net.minecraft.world.item.Items.BARREL), 7)) return false;
             level.setBlock(spot, net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState(), 3);
             if (level.getBlockEntity(spot) instanceof Container c && put(c, s)) return true;
             level.setBlock(spot, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+            Crafts.store(level, v, new ItemStack(net.minecraft.world.item.Items.BARREL));
+            return false;
         }
         return false;
     }

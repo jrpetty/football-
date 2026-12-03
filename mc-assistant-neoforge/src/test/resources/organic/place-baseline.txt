@@ -6,6 +6,9 @@
 # earth, earth under a field), OPERATOR (a staging or test helper in a file of its own), CARRIED (what an outsider or the
 # founding party carries: an army's camp, the stores' first chest), GAP (known unpaid: listed in the audit, to be made
 # good). Format: reason|path|line text (whitespace collapsed).
+# [organic4] No GAP left: each was paid (its caller pays: the museum's errand, the library's bench, the banker's bars), made
+# good (a chest, a barrel, a portal out of the stores; a hollow filled with the stores' earth), taken out (a ruin's vines and
+# cobwebs, a quarry's moss on bare rock), or found to be a staging helper (OPERATOR) or the game's own (lava quenched: EARTH).
 CARRIED|com/jrpetty/mcassistant/VillageSpawner.java|level.setBlockAndUpdate(at, Blocks.CHEST.defaultBlockState());
 CARRIED|com/jrpetty/mcassistant/VillageSpawner.java|level.setBlockAndUpdate(spot, Blocks.CHEST.defaultBlockState());
 EARTH|com/jrpetty/mcassistant/entity/Bank.java|level.setBlock(q, (dy == -1 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2);
@@ -23,6 +26,7 @@ EARTH|com/jrpetty/mcassistant/entity/Pets.java|level.setBlock(under, Blocks.COAR
 EARTH|com/jrpetty/mcassistant/entity/Pitch.java|if (!level.getBlockState(p).isSolid()) level.setBlock(p, Blocks.DIRT.defaultBlockState(), 2 | 16);
 EARTH|com/jrpetty/mcassistant/entity/Pitch.java|level.setBlock(c.below(), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
 EARTH|com/jrpetty/mcassistant/entity/Pitch.java|level.setBlock(p, Blocks.DIRT.defaultBlockState(), 3);
+EARTH|com/jrpetty/mcassistant/entity/Quarry.java|level.setBlock(floor, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
 EARTH|com/jrpetty/mcassistant/entity/SquareDress.java|if ((s.isAir() || s.canBeReplaced()) && pay.fill(level, v)) level.setBlock(p, Blocks.DIRT.defaultBlockState(), 2 | 16);
 EARTH|com/jrpetty/mcassistant/entity/SquareMend.java|level.setBlock(at, Blocks.DIRT.defaultBlockState(), 2 | 16);
 EARTH|com/jrpetty/mcassistant/entity/StoneYard.java|if (!edge && (fs.is(Blocks.GRASS_BLOCK) || fs.is(Blocks.DIRT))) level.setBlock(floor, Blocks.COARSE_DIRT.defaultBlockState(), 3);
@@ -30,43 +34,8 @@ EARTH|com/jrpetty/mcassistant/entity/StoneYard.java|level.setBlock(floor, Blocks
 EARTH|com/jrpetty/mcassistant/entity/TidyFixes.java|if (level.getBlockState(ground).is(Blocks.DIRT)) level.setBlockAndUpdate(ground, Blocks.GRASS_BLOCK.defaultBlockState());
 EARTH|com/jrpetty/mcassistant/entity/TidyFixes.java|if (level.getBlockState(top).is(Blocks.DIRT) && level.getBlockState(top.above()).isAir()) level.setBlockAndUpdate(top, Blocks.GRASS_BLOCK.defaultBlockState());
 EARTH|com/jrpetty/mcassistant/entity/TidyFixes.java|level.setBlockAndUpdate(p, Blocks.GRASS_BLOCK.defaultBlockState());
-GAP|com/jrpetty/mcassistant/entity/Archive.java|level.setBlock(p, Blocks.CHISELED_BOOKSHELF.defaultBlockState().setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, front), 3);
-GAP|com/jrpetty/mcassistant/entity/Archive.java|level.setBlock(p, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, b.facing().getOpposite()), 3);
-GAP|com/jrpetty/mcassistant/entity/Bank.java|if (level.getBlockState(p).canBeReplaced()) level.setBlock(p, Block.updateFromNeighbourShapes(Blocks.IRON_BARS.defaultBlockState(), level, p), 3);
-GAP|com/jrpetty/mcassistant/entity/BorderMarkers.java|level.setBlock(at, Blocks.SPRUCE_LOG.defaultBlockState(), 3);
-GAP|com/jrpetty/mcassistant/entity/BuildDesk.java|if (level.getBlockState(c).isAir()) level.setBlockAndUpdate(c, Blocks.CHEST.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, facing));
-GAP|com/jrpetty/mcassistant/entity/BuildOrders.java|if (c.item() == Items.COBBLESTONE && c.block() == Blocks.COBBLESTONE) { level.setBlock(e.getKey(), Blocks.COBBLESTONE.defaultBlockState(), 2 | 16); continue; }
-GAP|com/jrpetty/mcassistant/entity/CaveDwellers.java|for (int x = x0 + 9; x <= x0 + 11; x++) level.setBlock(new BlockPos(x, g - 6, z0 + 6), Blocks.COAL_ORE.defaultBlockState(), 2);
-GAP|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlock(chest, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.SOUTH), 2);
-GAP|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlock(new BlockPos(o[0], o[1], o[2]), Blocks.IRON_ORE.defaultBlockState(), 2);
-GAP|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlock(new BlockPos(x, g - 1, z), Blocks.STONE.defaultBlockState(), 2);
-GAP|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlock(new BlockPos(x0 + 13, g - 6, z0 - 6), Blocks.OBSIDIAN.defaultBlockState(), 2);
-GAP|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlock(new BlockPos(x0 + 14, g - 5, z0 + 6), Blocks.COPPER_ORE.defaultBlockState(), 2);
-GAP|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlock(new BlockPos(x0 + 14, g - 6, z0 - 6), Blocks.OBSIDIAN.defaultBlockState(), 2);
-GAP|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlock(new BlockPos(x0 + 16, g - 6, z0 - 6), Blocks.DIAMOND_ORE.defaultBlockState(), 2);
-GAP|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlock(new BlockPos(x0 + 17, g - 6, z0 + 8), Blocks.IRON_ORE.defaultBlockState(), 2);
-GAP|com/jrpetty/mcassistant/entity/Crafts.java|level.setBlock(p.above(), Blocks.NETHER_WART.defaultBlockState(), 3);
-GAP|com/jrpetty/mcassistant/entity/Lamplighter.java|level.setBlock(fence.above(), Blocks.TORCH.defaultBlockState(), 3);
-GAP|com/jrpetty/mcassistant/entity/Lanterns.java|level.setBlock(at, Blocks.TRIPWIRE.defaultBlockState(), Block.UPDATE_ALL);
-GAP|com/jrpetty/mcassistant/entity/Library.java|level.setBlock(p, Blocks.CHISELED_BOOKSHELF.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, shelfFacing(b, i)), 3);
-GAP|com/jrpetty/mcassistant/entity/Library.java|level.setBlock(p, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, b.facing().getOpposite()), 3);
-GAP|com/jrpetty/mcassistant/entity/Misdeeds.java|level.setBlock(spot, net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState(), 3);
-GAP|com/jrpetty/mcassistant/entity/Museum.java|level.setBlock(glass, Blocks.GLASS.defaultBlockState(), 3);
-GAP|com/jrpetty/mcassistant/entity/NetherOutpost.java|case FLOOR -> { if (!floor(level, p)) level.setBlock(p, Blocks.COBBLESTONE.defaultBlockState(), 3); }
-GAP|com/jrpetty/mcassistant/entity/NetherOutpost.java|case WALL, ROOF -> level.setBlock(p, Blocks.COBBLESTONE.defaultBlockState(), 3);
-GAP|com/jrpetty/mcassistant/entity/OutdoorTalk.java|level.setBlock(head, Blocks.CARVED_PUMPKIN.defaultBlockState().setValue(CarvedPumpkinBlock.FACING, face), 3);
-GAP|com/jrpetty/mcassistant/entity/OutdoorTalk.java|level.setBlock(q, Blocks.IRON_BLOCK.defaultBlockState(), 3);
-GAP|com/jrpetty/mcassistant/entity/PlayerTrades.java|if (level.getBlockState(table).canBeReplaced()) level.setBlockAndUpdate(table, net.minecraft.world.level.block.Blocks.CRAFTING_TABLE.defaultBlockState());
-GAP|com/jrpetty/mcassistant/entity/Quarry.java|if ((n & 6) == 0) level.setBlock(floor.above(), (n & 8) == 0 ? Blocks.SHORT_GRASS.defaultBlockState() : Blocks.MOSS_CARPET.defaultBlockState(), 3);
-GAP|com/jrpetty/mcassistant/entity/Quarry.java|level.setBlock(floor, (n & 1) == 0 ? Blocks.MOSS_BLOCK.defaultBlockState() : Blocks.GRASS_BLOCK.defaultBlockState(), 3);
-GAP|com/jrpetty/mcassistant/entity/Ruins.java|level.setBlock(out, Blocks.VINE.defaultBlockState().setValue(VineBlock.getPropertyForFace(d.getOpposite()), true), Block.UPDATE_ALL);
-GAP|com/jrpetty/mcassistant/entity/Ruins.java|level.setBlock(under, Blocks.COBWEB.defaultBlockState(), Block.UPDATE_ALL);
-GAP|com/jrpetty/mcassistant/entity/School.java|for (BlockPos p : board(b)) level.setBlock(p, Blocks.BLACK_WOOL.defaultBlockState(), 3);
-GAP|com/jrpetty/mcassistant/entity/TownDigs.java|level.setBlock(c, (y == ground ? Blocks.GRASS_BLOCK : y >= ground - 3 ? Blocks.DIRT : Blocks.COBBLESTONE).defaultBlockState(), 3);
-GAP|com/jrpetty/mcassistant/entity/TownDigs.java|level.setBlock(head.above(2), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
-GAP|com/jrpetty/mcassistant/entity/TradeDeals.java|level.setBlock(p, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 3);
-GAP|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|level().setBlockAndUpdate(lava, behind ? Blocks.COBBLESTONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
-GAP|com/jrpetty/mcassistant/entity/goal/SmeltGoal.java|assistant.level().setBlockAndUpdate(pos, Blocks.FURNACE.defaultBlockState());
+EARTH|com/jrpetty/mcassistant/entity/TownPlain.java|level.setBlock(pos, Blocks.DIRT.defaultBlockState(), all);
+EARTH|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|level().setBlockAndUpdate(lava, behind ? Blocks.COBBLESTONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
 MOVED|com/jrpetty/mcassistant/entity/Apiary.java|level.setBlock(spot, Blocks.BEEHIVE.defaultBlockState().setValue(BeehiveBlock.FACING, Direction.SOUTH)
 MOVED|com/jrpetty/mcassistant/entity/CastleWall.java|if (down && bs.isAir()) { level.setBlock(p, Blocks.IRON_BARS.defaultBlockState(), 3); moved++; }
 MOVED|com/jrpetty/mcassistant/entity/CraftScale.java|level.setBlock(at, Blocks.ENCHANTING_TABLE.defaultBlockState(), 3);
@@ -80,6 +49,7 @@ MOVED|com/jrpetty/mcassistant/entity/KelpBeds.java|level.setBlock(root, Blocks.K
 MOVED|com/jrpetty/mcassistant/entity/KelpBeds.java|level.setBlock(root, Blocks.KELP.defaultBlockState().setValue(BlockStateProperties.AGE_25, level.getRandom().nextInt(25)), 3);
 MOVED|com/jrpetty/mcassistant/entity/KelpBeds.java|level.setBlock(root.above(k - 1), Blocks.KELP_PLANT.defaultBlockState(), 3);
 MOVED|com/jrpetty/mcassistant/entity/KelpBeds.java|level.setBlock(root.above(k), Blocks.KELP.defaultBlockState().setValue(BlockStateProperties.AGE_25, 10 + k), 3);
+MOVED|com/jrpetty/mcassistant/entity/Lamplighter.java|level.setBlock(fence.above(), Blocks.TORCH.defaultBlockState(), 3);
 MOVED|com/jrpetty/mcassistant/entity/LiftGlide.java|level.setBlock(c, Blocks.IRON_BARS.defaultBlockState(), 3);
 MOVED|com/jrpetty/mcassistant/entity/MineLift.java|if (level.getBlockState(by).isAir()) level.setBlock(by, Blocks.LANTERN.defaultBlockState()
 MOVED|com/jrpetty/mcassistant/entity/SquareMend.java|if (lit && level.getBlockState(over).isAir()) level.setBlock(over, Blocks.TORCH.defaultBlockState(), 3);
@@ -87,7 +57,16 @@ MOVED|com/jrpetty/mcassistant/entity/SquareMend.java|if (lit && level.getBlockSt
 MOVED|com/jrpetty/mcassistant/entity/SquareMend.java|if (lit) level.setBlock(over, Blocks.TORCH.defaultBlockState(), 2 | 16);
 OPERATOR|com/jrpetty/mcassistant/entity/AdminTools.java|level.setBlock(at, Blocks.CHEST.defaultBlockState(), 3);
 OPERATOR|com/jrpetty/mcassistant/entity/BorderMarkers.java|level.setBlock(at, Blocks.COBBLESTONE_WALL.defaultBlockState(), 3);
+OPERATOR|com/jrpetty/mcassistant/entity/CaveDwellers.java|for (int x = x0 + 9; x <= x0 + 11; x++) level.setBlock(new BlockPos(x, g - 6, z0 + 6), Blocks.COAL_ORE.defaultBlockState(), 2);
 OPERATOR|com/jrpetty/mcassistant/entity/CaveDwellers.java|for (int y = g - 13; y <= g - 1; y++) level.setBlock(new BlockPos(x, y, z), Blocks.STONE.defaultBlockState(), 2);
+OPERATOR|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlock(chest, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.SOUTH), 2);
+OPERATOR|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlock(new BlockPos(o[0], o[1], o[2]), Blocks.IRON_ORE.defaultBlockState(), 2);
+OPERATOR|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlock(new BlockPos(x, g - 1, z), Blocks.STONE.defaultBlockState(), 2);
+OPERATOR|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlock(new BlockPos(x0 + 13, g - 6, z0 - 6), Blocks.OBSIDIAN.defaultBlockState(), 2);
+OPERATOR|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlock(new BlockPos(x0 + 14, g - 5, z0 + 6), Blocks.COPPER_ORE.defaultBlockState(), 2);
+OPERATOR|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlock(new BlockPos(x0 + 14, g - 6, z0 - 6), Blocks.OBSIDIAN.defaultBlockState(), 2);
+OPERATOR|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlock(new BlockPos(x0 + 16, g - 6, z0 - 6), Blocks.DIAMOND_ORE.defaultBlockState(), 2);
+OPERATOR|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlock(new BlockPos(x0 + 17, g - 6, z0 + 8), Blocks.IRON_ORE.defaultBlockState(), 2);
 OPERATOR|com/jrpetty/mcassistant/entity/Divers.java|for (int dz = 2; dz < 9; dz++) for (int dx = -5; dx < 0; dx++) level.setBlock(new BlockPos(x0 + dx, y - 1, z0 + dz), Blocks.SAND.defaultBlockState(), 2);
 OPERATOR|com/jrpetty/mcassistant/entity/Divers.java|level.setBlock(new BlockPos(x0 + dx, y - 7, z0 + dz), (dx + dz) % 5 == 0 ? Blocks.CLAY.defaultBlockState()
 OPERATOR|com/jrpetty/mcassistant/entity/FashionShow.java|level.setBlock(loom, Blocks.LOOM.defaultBlockState().setValue(LoomBlock.FACING, Direction.WEST), 3);
@@ -104,8 +83,12 @@ OPERATOR|com/jrpetty/mcassistant/entity/Luxuries.java|level.setBlock(g, Blocks.G
 OPERATOR|com/jrpetty/mcassistant/entity/Militia.java|level.setBlock(p, net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState(), 2);
 OPERATOR|com/jrpetty/mcassistant/entity/MineWorks.java|if (!level.getBlockState(c.below()).isSolid()) level.setBlock(c.below(), Blocks.STONE.defaultBlockState(), 2);
 OPERATOR|com/jrpetty/mcassistant/entity/Museum.java|level.setBlock(p, Blocks.SMOOTH_STONE.defaultBlockState(), 2);
+OPERATOR|com/jrpetty/mcassistant/entity/NetherOutpost.java|case FLOOR -> { if (!floor(level, p)) level.setBlock(p, Blocks.COBBLESTONE.defaultBlockState(), 3); }
+OPERATOR|com/jrpetty/mcassistant/entity/NetherOutpost.java|case WALL, ROOF -> level.setBlock(p, Blocks.COBBLESTONE.defaultBlockState(), 3);
 OPERATOR|com/jrpetty/mcassistant/entity/Pitch.java|for (BlockPos p : lines(b)) level.setBlock(p, Blocks.WHITE_WOOL.defaultBlockState(), 2 | 16);
 OPERATOR|com/jrpetty/mcassistant/entity/Playbill.java|level.setBlock(at, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION,
+OPERATOR|com/jrpetty/mcassistant/entity/PlayerTrades.java|if (level.getBlockState(table).canBeReplaced()) level.setBlockAndUpdate(table, net.minecraft.world.level.block.Blocks.CRAFTING_TABLE.defaultBlockState());
+OPERATOR|com/jrpetty/mcassistant/entity/School.java|for (BlockPos p : board(b)) level.setBlock(p, Blocks.BLACK_WOOL.defaultBlockState(), 3);
 OPERATOR|com/jrpetty/mcassistant/entity/Sport.java|level.setBlock(l.hay(), Blocks.HAY_BLOCK.defaultBlockState(), 3);
 OPERATOR|com/jrpetty/mcassistant/entity/Sport.java|level.setBlock(l.target(), Blocks.TARGET.defaultBlockState(), 3);
 OPERATOR|com/jrpetty/mcassistant/entity/Stables.java|level.setBlock(p, net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
@@ -124,6 +107,7 @@ OPERATOR|com/jrpetty/mcassistant/entity/TownLookShowcase.java|level.setBlock(pos
 OPERATOR|com/jrpetty/mcassistant/entity/TownLookShowcase.java|level.setBlock(post.above(2), Blocks.LANTERN.defaultBlockState(), 2 | 16);
 OPERATOR|com/jrpetty/mcassistant/entity/TownLookShowcase.java|level.setBlock(sign, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.SOUTH), 3);
 OPERATOR|com/jrpetty/mcassistant/entity/TownWonders.java|for (int h = 0; h <= top + 2; h++) if (level.getBlockState(base.above(h)).isAir()) level.setBlock(base.above(h), Blocks.SPRUCE_FENCE.defaultBlockState(), 3);
+OPERATOR|com/jrpetty/mcassistant/entity/TradeDeals.java|level.setBlock(p, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 3);
 OPERATOR|com/jrpetty/mcassistant/entity/TradeWorld.java|if (p.kind() == Harbours.Kind.LAMP_POST) level.setBlock(p.pos().above(), Blocks.LANTERN.defaultBlockState(), Block.UPDATE_ALL);
 OPERATOR|com/jrpetty/mcassistant/entity/TradeWorld.java|level.setBlock(new BlockPos(x, y + 1, z0 + c), Blocks.STONE_BRICK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM), Block.UPDATE_ALL);
 OPERATOR|com/jrpetty/mcassistant/entity/TradeWorld.java|level.setBlock(post, Blocks.SPRUCE_FENCE.defaultBlockState(), Block.UPDATE_ALL);
@@ -134,7 +118,10 @@ OPERATOR|com/jrpetty/mcassistant/entity/Transport.java|level.setBlock(new BlockP
 PAID|com/jrpetty/mcassistant/entity/Apiary.java|level.setBlock(fire, Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.LIT, true), 3);
 PAID|com/jrpetty/mcassistant/entity/Archery.java|level.setBlock(l.target(), Blocks.TARGET.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/Archery.java|level.setBlock(p, Blocks.HAY_BLOCK.defaultBlockState(), 3);
+PAID|com/jrpetty/mcassistant/entity/Archive.java|level.setBlock(p, Blocks.CHISELED_BOOKSHELF.defaultBlockState().setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, front), 3);
+PAID|com/jrpetty/mcassistant/entity/Archive.java|level.setBlock(p, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, b.facing().getOpposite()), 3);
 PAID|com/jrpetty/mcassistant/entity/AssistantEntity.java|level().setBlockAndUpdate(pos, Blocks.TORCH.defaultBlockState());
+PAID|com/jrpetty/mcassistant/entity/Bank.java|if (level.getBlockState(p).canBeReplaced()) level.setBlock(p, Block.updateFromNeighbourShapes(Blocks.IRON_BARS.defaultBlockState(), level, p), 3);
 PAID|com/jrpetty/mcassistant/entity/Bank.java|level.setBlock(p, Block.updateFromNeighbourShapes(Blocks.IRON_BARS.defaultBlockState(), level, p), 3);
 PAID|com/jrpetty/mcassistant/entity/Battlefields.java|level.setBlock(at.relative(Direction.NORTH), Blocks.COBBLESTONE_SLAB.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/Battlefields.java|level.setBlock(at.relative(Direction.WEST), Blocks.COBBLESTONE_WALL.defaultBlockState(), 3);
@@ -144,6 +131,8 @@ PAID|com/jrpetty/mcassistant/entity/Beliefs.java|level.setBlock(at.above(), Bloc
 PAID|com/jrpetty/mcassistant/entity/BellFrame.java|level.setBlock(f.bell(), Blocks.BELL.defaultBlockState().setValue(BellBlock.FACING, f.along)
 PAID|com/jrpetty/mcassistant/entity/BizFronts.java|level.setBlock(at, Blocks.CAMPFIRE.defaultBlockState().setValue(net.minecraft.world.level.block.CampfireBlock.SIGNAL_FIRE, true), 2);
 PAID|com/jrpetty/mcassistant/entity/BorderMarkers.java|level.setBlock(at, Blocks.COBBLESTONE_WALL.defaultBlockState(), 3);
+PAID|com/jrpetty/mcassistant/entity/BuildDesk.java|if (level.getBlockState(c).isAir() && Crafts.wooden(level, v, st -> st.is(net.minecraft.world.item.Items.CHEST), 8)) level.setBlockAndUpdate(c, Blocks.CHEST.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, facing));
+PAID|com/jrpetty/mcassistant/entity/BuildOrders.java|if (c.item() == Items.COBBLESTONE && c.block() == Blocks.COBBLESTONE) { level.setBlock(e.getKey(), Blocks.COBBLESTONE.defaultBlockState(), 2 | 16); continue; }
 PAID|com/jrpetty/mcassistant/entity/CaveCraft.java|level.setBlockAndUpdate(spot, Blocks.CRAFTING_TABLE.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlockAndUpdate(at, Blocks.COBBLESTONE.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/CaveDwellers.java|level.setBlockAndUpdate(floor, Blocks.COBBLESTONE.defaultBlockState());
@@ -152,6 +141,7 @@ PAID|com/jrpetty/mcassistant/entity/CityWater.java|level.setBlockAndUpdate(p, Bl
 PAID|com/jrpetty/mcassistant/entity/Clubs.java|level.setBlock(at, Blocks.WHITE_CARPET.defaultBlockState(), 2);
 PAID|com/jrpetty/mcassistant/entity/Crafts.java|level.setBlock(at, Blocks.BEEHIVE.defaultBlockState()
 PAID|com/jrpetty/mcassistant/entity/Crafts.java|level.setBlock(g, Blocks.SOUL_SAND.defaultBlockState(), 3);
+PAID|com/jrpetty/mcassistant/entity/Crafts.java|level.setBlock(p.above(), Blocks.NETHER_WART.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/Crafts.java|level.setBlock(p.above(), Blocks.NETHER_WART.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/DoorWays.java|level.setBlockAndUpdate(feet.above(), Blocks.TORCH.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/FieldEdge.java|if (torch != null && !gate) level.setBlockAndUpdate(at.above(), Blocks.TORCH.defaultBlockState());
@@ -181,6 +171,9 @@ PAID|com/jrpetty/mcassistant/entity/Jail.java|level.setBlock(key, Blocks.TRIPWIR
 PAID|com/jrpetty/mcassistant/entity/Jail.java|level.setBlock(p, Block.updateFromNeighbourShapes(Blocks.IRON_BARS.defaultBlockState(), level, p), 3);
 PAID|com/jrpetty/mcassistant/entity/Jail.java|level.setBlock(window, Block.updateFromNeighbourShapes(Blocks.IRON_BARS.defaultBlockState(), level, window), 3);
 PAID|com/jrpetty/mcassistant/entity/KelpBeds.java|level.setBlock(spot, Blocks.CAMPFIRE.defaultBlockState(), 3);
+PAID|com/jrpetty/mcassistant/entity/Lanterns.java|level.setBlock(at, Blocks.TRIPWIRE.defaultBlockState(), Block.UPDATE_ALL);
+PAID|com/jrpetty/mcassistant/entity/Library.java|level.setBlock(p, Blocks.CHISELED_BOOKSHELF.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, shelfFacing(b, i)), 3);
+PAID|com/jrpetty/mcassistant/entity/Library.java|level.setBlock(p, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, b.facing().getOpposite()), 3);
 PAID|com/jrpetty/mcassistant/entity/Links.java|level.setBlock(g.above(), Blocks.SUGAR_CANE.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/MineLift.java|level.setBlock(c, Blocks.IRON_BARS.defaultBlockState(), 2);
 PAID|com/jrpetty/mcassistant/entity/MineLift.java|level.setBlock(c, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR)
@@ -192,13 +185,17 @@ PAID|com/jrpetty/mcassistant/entity/MineWorks.java|if (level.getBlockState(table
 PAID|com/jrpetty/mcassistant/entity/MineWorks.java|level.setBlock(at, Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, o[1] < 0 ? Direction.NORTH : Direction.SOUTH), 3);
 PAID|com/jrpetty/mcassistant/entity/MineWorks.java|level.setBlock(at, Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, wallSide.getOpposite()), 3);
 PAID|com/jrpetty/mcassistant/entity/MineWorks.java|level.setBlock(lamp, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
+PAID|com/jrpetty/mcassistant/entity/Misdeeds.java|level.setBlock(spot, net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/Monuments.java|level.setBlock(p.above(), Blocks.LILY_PAD.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/Museum.java|level.setBlock(c, Blocks.JUKEBOX.defaultBlockState(), 3);
+PAID|com/jrpetty/mcassistant/entity/Museum.java|level.setBlock(glass, Blocks.GLASS.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/NetherHome.java|level.setBlockAndUpdate(g, Blocks.SOUL_SAND.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/NetherHome.java|level.setBlockAndUpdate(g.above(), Blocks.NETHER_WART.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/NetherWork.java|level.setBlockAndUpdate(b, Blocks.NETHER_WART.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/Orchard.java|level.setBlock(foot, Blocks.OAK_SAPLING.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/Orchard.java|level.setBlock(p, Blocks.OAK_SAPLING.defaultBlockState(), 3);
+PAID|com/jrpetty/mcassistant/entity/OutdoorTalk.java|level.setBlock(head, Blocks.CARVED_PUMPKIN.defaultBlockState().setValue(CarvedPumpkinBlock.FACING, face), 3);
+PAID|com/jrpetty/mcassistant/entity/OutdoorTalk.java|level.setBlock(q, Blocks.IRON_BLOCK.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/Park.java|level.setBlock(p, Blocks.LANTERN.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/Park.java|level.setBlock(p, Blocks.STONE_BRICKS.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/Petitions.java|level.setBlockAndUpdate(at.above(), Blocks.TORCH.defaultBlockState());
@@ -235,6 +232,7 @@ PAID|com/jrpetty/mcassistant/entity/TerraceRows.java|level.setBlock(pot, decorat
 PAID|com/jrpetty/mcassistant/entity/Tidy.java|level.setBlockAndUpdate(post.above(), Blocks.TORCH.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/TidyFixes.java|level.setBlockAndUpdate(p.above(), Blocks.TORCH.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/TownDigs.java|level.setBlock(c, (top ? Blocks.GRASS_BLOCK : y >= ground - 4 ? Blocks.DIRT : Blocks.COBBLESTONE).defaultBlockState(), 3);
+PAID|com/jrpetty/mcassistant/entity/TownDigs.java|level.setBlock(c, (y == ground ? Blocks.GRASS_BLOCK : y >= ground - 3 ? Blocks.DIRT : Blocks.COBBLESTONE).defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/TownFeast.java|level.setBlock(at.above(), (lamp.is(Items.LANTERN) ? Blocks.LANTERN : Blocks.TORCH).defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/TownLife.java|level.setBlock(back.relative(across, 1), Blocks.HAY_BLOCK.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/TownLife.java|level.setBlock(fire, Blocks.CAMPFIRE.defaultBlockState(), 3);
@@ -254,5 +252,7 @@ PAID|com/jrpetty/mcassistant/entity/Weather.java|level.setBlockAndUpdate(top, Bl
 PAID|com/jrpetty/mcassistant/entity/Winter.java|level.setBlockAndUpdate(at.above(2), Blocks.CARVED_PUMPKIN.defaultBlockState().setValue(CarvedPumpkinBlock.FACING, look));
 PAID|com/jrpetty/mcassistant/entity/goal/CraftGoal.java|assistant.level().setBlockAndUpdate(best, Blocks.CRAFTING_TABLE.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/goal/MineGoal.java|assistant.level().setBlockAndUpdate(cursor, Blocks.TORCH.defaultBlockState());
+PAID|com/jrpetty/mcassistant/entity/goal/SmeltGoal.java|assistant.level().setBlockAndUpdate(pos, Blocks.FURNACE.defaultBlockState());
 PAID|com/jrpetty/mcassistant/entity/goal/TorchAreaGoal.java|assistant.level().setBlockAndUpdate(current, Blocks.TORCH.defaultBlockState());
 PAID|com/jrpetty/mcassistant/pa/PaEnchantGoal.java|a.level().setBlockAndUpdate(at, Blocks.BOOKSHELF.defaultBlockState());
+OPERATOR|com/jrpetty/mcassistant/entity/BorderMarkers.java|level.setBlock(at, Blocks.SPRUCE_LOG.defaultBlockState(), 3);

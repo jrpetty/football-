@@ -27,7 +27,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
-import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
@@ -57,8 +56,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p><b>Decay.</b> A day after it fell its buildings begin to go, a few blocks a second while anybody is near enough for
  * its ground to be awake, up to forty-eight blocks for each day since, and never more than a third of any drawing: stone
  * cracks and grows moss, cobble mosses over, rotten timber and loose brick fall out, the glass goes, the doors and the
- * lamps, the roof comes in (the fallen pieces lying on the floor below), vines climb the walls and cobwebs hang in the
- * corners. Only what the town built is touched, a block of its own drawing that is as the drawing has it: never anything a
+ * lamps, the roof comes in (the fallen pieces lying on the floor below). [organic4] No vine nor cobweb hung out of
+ * nothing: what is left is the town's own, broken. Only what the town built is touched, a block of its own drawing that is as the drawing has it: never anything a
  * player put there, never a chest or anything else that holds things.
  *
  * <p><b>Loot.</b> Its store chests are left as they were, with what the town really had in them: anybody may take it
@@ -468,8 +467,6 @@ public final class Ruins {
             || p.style() == Blueprints.Style.ROOF_SLAB_TOP || p.style() == Blueprints.Style.ROOF_BLOCK;
         level.setBlock(at, to, Block.UPDATE_ALL);
         if (to.isAir() && roof && rng.nextBoolean()) fallen(level, at, st);
-        if (!to.isAir() && rng.nextInt(3) == 0) vine(level, at);
-        if (roof && rng.nextInt(3) == 0) cobweb(level, at);
         return 1;
     }
 
@@ -504,27 +501,6 @@ public final class Ruins {
         BlockPos rest = p.above();
         if (rest.equals(from) || !level.getBlockState(rest).isAir() || !level.getBlockState(p).isFaceSturdy(level, p, Direction.UP)) return;
         level.setBlock(rest, piece, Block.UPDATE_ALL);
-    }
-
-    /** A vine up the outside of a wall that has weathered. */
-    static void vine(ServerLevel level, BlockPos wall) {
-        for (Direction d : Direction.Plane.HORIZONTAL) {
-            BlockPos out = wall.relative(d);
-            if (!level.getBlockState(out).isAir() || !level.getBlockState(wall).isFaceSturdy(level, wall, d)) continue;
-            level.setBlock(out, Blocks.VINE.defaultBlockState().setValue(VineBlock.getPropertyForFace(d.getOpposite()), true), Block.UPDATE_ALL);
-            return;
-        }
-    }
-
-    /** A cobweb in the corner under what is left of the roof. */
-    static void cobweb(ServerLevel level, BlockPos roof) {
-        for (Direction d : Direction.Plane.HORIZONTAL) {
-            BlockPos under = roof.relative(d).below();
-            if (level.getBlockState(under).isAir() && !level.getBlockState(under.above()).isAir() && level.getBlockState(under.below()).isAir()) {
-                level.setBlock(under, Blocks.COBWEB.defaultBlockState(), Block.UPDATE_ALL);
-                return;
-            }
-        }
     }
 
     static void bump(UUID id, String key, int by) {
