@@ -353,7 +353,19 @@ public final class Arming {
     }
 
     /** The made-to-order hook (Commissions replaces it). */
-    public static volatile Orderer ORDERER = Arming::makers;
+    public static volatile Orderer ORDERER = Arming::madeOrOrdered;
+
+    /** [r5] The town's own makers first, at once; what they could not make goes to the commissions book as a rushed war order
+     *  (Commissions.orderForWar), delivered to the stores and issued from the armoury at the next muster. */
+    static List<ItemStack> madeOrOrdered(ServerLevel level, Villages.Village v, Kit kit, Item item, int n, int paid, String why) {
+        List<ItemStack> made = makers(level, v, kit, item, n, paid, why);
+        int got = 0;
+        for (ItemStack s : made) got += s.getCount();
+        if (got < n) {
+            try { Commissions.orderForWar(level, v.id(), item, n - got, true); } catch (RuntimeException ignored) {}
+        }
+        return made;
+    }
 
     /** [hook] Order {@code n} of a piece for the war, paid in full: what the orderer made. */
     public static List<ItemStack> order(ServerLevel level, Villages.Village town, Kit kit, Item item, int n, String why) {
