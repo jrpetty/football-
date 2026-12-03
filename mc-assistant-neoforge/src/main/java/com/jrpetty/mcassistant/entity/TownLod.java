@@ -227,6 +227,13 @@ public final class TownLod {
         return t == null ? Map.of() : Map.copyOf(t.pending);
     }
 
+    /** [harbour5] Are a woken town's goods made and used asleep all in (and out of) its real chests? (Its works that catch up
+     *  out of the stores wait for it, so nothing taken in the books is taken from the chests again.) */
+    public static boolean settled(UUID village) {
+        Town t = TOWNS.get(village);
+        return t == null || !t.applying;
+    }
+
     /** Tests: are a woken town's goods and children all in the world? */
     public static boolean settledForTests(UUID village) {
         Town t = TOWNS.get(village);

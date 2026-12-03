@@ -134,6 +134,7 @@ public final class Shipyard {
         Villages.Village v = Villages.get(s.home);
         if (v == null || TownLod.away(s.home) || !level.isLoaded(s.origin)) return;   // [harbour5] asleep: her yard goes on in the books
         if (s.booked > s.yard && fastForStage <= 0) {
+            if (!TownLod.settled(s.home)) return;                               // [harbour5] its stores still being brought up to the books
             // [harbour5] What was built of her while her town slept, set up on the slip out of the works' account: at once where nobody
             // sees the slip, else a few pieces a round by the shipwright, as building reads.
             boolean seen = Blink.seenAt(level, s.origin.getX(), s.origin.getZ(), 48);

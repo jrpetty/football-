@@ -1102,6 +1102,7 @@ public final class Port {
         boolean opened = t != null && "1".equals(Ledger.note(id, BK_OPEN + t.name()));
         int owed = t == null ? 0 : (int) Math.max(0, Harbours.parse(Ledger.note(id, BK_OWED + t.name())));
         boolean done = t == null;
+        if (t != null && !TownLod.settled(id)) return true;                 // its stores still being brought up to the books
         if (t != null) {
             BlockPos c = crane(level, id);
             if (c == null) c = s.at(15, 0, 0);
