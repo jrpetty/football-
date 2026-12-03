@@ -202,7 +202,7 @@ public class TownTreesGameTests {
             // wild one further out.
             BlockPos avenue = Avenues.spotsForTests(level, v).get(0);
             BlockPos garden = Kit.surface(level, heart.getX() - 20, heart.getZ() + 20);
-            BlockPos wild = Kit.surface(level, heart.getX() + 26, heart.getZ() + 26);
+            BlockPos wild = Kit.surface(level, heart.getX() + 6, heart.getZ() + 26);
             tree(level, avenue);
             tree(level, garden);
             tree(level, wild);
