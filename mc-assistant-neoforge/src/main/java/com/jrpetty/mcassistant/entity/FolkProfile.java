@@ -349,6 +349,8 @@ public final class FolkProfile {
             items.add(item(s));
         }
         t.put("items", items);
+        t.putInt("kinds", Possessions.kinds(f));                   // [homes4] of a hotbar's worth
+        t.putInt("kinds_most", Possessions.KINDS);
         CompoundTag worn = new CompoundTag();
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             ItemStack s = f.getItemBySlot(slot);
@@ -362,6 +364,7 @@ public final class FolkProfile {
             t.putInt("house_fund", Homes.savedShare(f));
             t.putInt("house_owned", Homes.ownedShare(f));
             t.putInt("goods", Wealth.belongings(f));
+            t.putInt("at_home", Possessions.homeWorth(f));           // [homes4] its own things kept at home
             t.putInt("comforts", f.comforts());
             t.putInt("comforts_worth", f.comforts() * 3);
             t.putInt("bank", Bank.worthOf(f));

@@ -221,9 +221,10 @@ public final class Wealth {
     }
 
     /** Its net worth, in coin: its loose money (its purse), its share of what its household has put by
-     *  toward its house, its share of a house it owns, its belongings and the comforts of home. */
+     *  toward its house, its share of a house it owns, its belongings (carried, and [homes4] its own kept at home: each
+     *  thing counted once, where it is) and the comforts of home. */
     public static int worth(VillageFolkEntity f) {
-        return f.purse() + Homes.savedShare(f) + Homes.ownedShare(f) + belongings(f) + f.comforts() * 3
+        return f.purse() + Homes.savedShare(f) + Homes.ownedShare(f) + belongings(f) + Possessions.homeWorth(f) + f.comforts() * 3
             + Bank.worthOf(f);                                         // its savings at the bank, less what it owes on its house
     }
 
@@ -250,7 +251,7 @@ public final class Wealth {
         return capital(t.label) + " — worth " + w + " coins: " + f.purse() + " loose" + (house > 0 ? ", " + house + " put by toward the house" : "")
             + (owned > 0 ? ", " + owned + " in the house it owns" : "")
             + Bank.worthWords(f)
-            + ", things worth " + belongings(f)
+            + ", things worth " + belongings(f) + (Possessions.homeWorth(f) > 0 ? " carried and " + Possessions.homeWorth(f) + " kept at home" : "")
             + (f.comforts() > 0 ? ", " + f.comforts() + (f.comforts() == 1 ? " comfort" : " comforts") + " at home" : "")
             // What the wage is and why is its card's Wage line (JobWorth.cardLine); here, only the sum.
             + ". " + (wage > 0 ? "Paid " + wage + (wage == 1 ? " coin" : " coins") + " a day; "

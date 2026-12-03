@@ -230,7 +230,9 @@ public final class ShoppingTrips {
         if (b == null || Flats.isFlat(h)) return;
         for (ItemStack s : f.getInventoryItems()) {
             if (s.isEmpty() || !Homes.ownedBy(s, f) || !(s.is(Items.BARREL) || s.is(Items.CHEST))) continue;
-            HomeStores.Kind kind = s.is(Items.BARREL) ? HomeStores.Kind.LARDER : HomeStores.Kind.WARDROBE;
+            // [homes4] A chest bought for a house with none is its household chest (its things are carried till then).
+            HomeStores.Kind kind = s.is(Items.BARREL) ? HomeStores.Kind.LARDER
+                : HomeStores.box(level, v.id(), h, HomeStores.Kind.CHEST) == null ? HomeStores.Kind.CHEST : HomeStores.Kind.WARDROBE;
             if (HomeStores.box(level, v.id(), h, kind) != null) continue;
             Decor.Room room = Decor.room(v.id(), b);
             BlockPos near = f.bedPos() != null ? f.bedPos() : h.anchor;
@@ -254,7 +256,8 @@ public final class ShoppingTrips {
             }
             s.shrink(1);
             HomeStores.resetFor(h);
-            FolkTalk.speak(f, kind == HomeStores.Kind.LARDER ? "A proper larder at last." : "A wardrobe! Room to breathe in that chest.");
+            FolkTalk.speak(f, kind == HomeStores.Kind.LARDER ? "A proper larder at last." : kind == HomeStores.Kind.CHEST
+                ? "A chest of our own. Somewhere to put things down at last." : "A wardrobe! Room to breathe in that chest.");
             return;                                                              // one piece of furniture a trip
         }
     }

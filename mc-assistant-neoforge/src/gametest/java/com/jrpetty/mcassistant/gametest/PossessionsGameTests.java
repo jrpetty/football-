@@ -1,0 +1,250 @@
+package com.jrpetty.mcassistant.gametest;
+
+import com.jrpetty.mcassistant.Showcase;
+import com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock;
+import com.jrpetty.mcassistant.entity.AssistantEntity.StationTask;
+import com.jrpetty.mcassistant.entity.Families;
+import com.jrpetty.mcassistant.entity.HomeStores;
+import com.jrpetty.mcassistant.entity.Homes;
+import com.jrpetty.mcassistant.entity.Possessions;
+import com.jrpetty.mcassistant.entity.VillageFolkEntity;
+import com.jrpetty.mcassistant.entity.Villages;
+import com.jrpetty.mcassistant.entity.Wealth;
+import com.jrpetty.mcassistant.entity.ZoneChests;
+import com.jrpetty.mcassistant.entity.goal.BuildGoal;
+import com.jrpetty.mcassistant.village.Ledger;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.Nameable;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * [homes4] What a folk keeps at home and what it carries: its own things in the right boxes after a morning and an
+ * evening at home, only its trade's kit and a bite on it; the camp chest in camp days; the carry cap.
+ */
+@GameTestHolder("mc_assistant")
+@PrefixGameTestTemplate(false)
+public class PossessionsGameTests {
+
+    private static final String EMPTY = "empty";
+    private static final int Z = 67000;
+
+    /** A village of one folk (and the founder), at this time of day. */
+    private static VillageFolkEntity village(GameTestHelper helper, int x, long time) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        Kit.noLeftoverPlayers(level);
+        level.setDayTime(time);
+        Kit.hold(level, x, Z, 64);
+        Kit.prepare(level, x, Z, 64);
+        BlockPos heart = Kit.surface(level, x, Z);
+        VillageFolkEntity first = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(first != null, "a village");
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart.south(3), 0.0F);
+        helper.assertTrue(f != null && first.ownerId().equals(f.ownerId()), "a second folk");
+        return f;
+    }
+
+    /** A house for it, stamped beside here till the town has moved it into one. Its anchor. */
+    private static BlockPos home(ServerLevel level, VillageFolkEntity f, BlockPos near) {
+        UUID id = f.ownerId();
+        for (int i = 0; i < 3 && Homes.homeOf(f) == null; i++) {
+            BlockPos at = Kit.surface(level, near.getX() + 12 * i, near.getZ());
+            BuildGoal.stamp(level, "house", at, Direction.NORTH, 13, Showcase.painter(Showcase.OAK));
+            Ledger.built(id, "house", at, Direction.NORTH);
+            Homes.tickForTests(level, Villages.get(id));
+        }
+        return Homes.homeOf(f);
+    }
+
+    /** A box set down inside the house, on a free floor near its anchor (not the chest). */
+    private static BlockPos box(ServerLevel level, BlockPos home, BlockPos not, net.minecraft.world.level.block.Block what) {
+        for (BlockPos q : BlockPos.betweenClosed(home.offset(-3, 0, -3), home.offset(3, 2, 3))) {
+            if (q.equals(not) || !level.getBlockState(q).isAir() || !level.getBlockState(q.below()).isSolidRender(level, q.below())) continue;
+            if (level.getBlockState(q.below()).is(Blocks.CHEST) || level.getBlockState(q.below()).is(Blocks.BARREL)) continue;
+            boolean byBox = false;
+            for (Direction d : Direction.Plane.HORIZONTAL) byBox |= level.getBlockState(q.relative(d)).is(Blocks.CHEST);
+            if (byBox && what == Blocks.CHEST) continue;                  // not to join the other into a double
+            level.setBlock(q, what.defaultBlockState(), 3);
+            return q.immutable();
+        }
+        return null;
+    }
+
+    private static void emptyPack(VillageFolkEntity f) {
+        var pack = f.getInventoryItems();
+        for (int i = 0; i < pack.size(); i++) pack.set(i, ItemStack.EMPTY);
+    }
+
+    private static int in(ServerLevel level, BlockPos p, Item it) {
+        int n = 0;
+        if (level.getBlockEntity(p) instanceof Container c) for (int i = 0; i < c.getContainerSize(); i++) if (c.getItem(i).is(it)) n += c.getItem(i).getCount();
+        return n;
+    }
+
+    private static String name(ServerLevel level, BlockPos p) {
+        return level.getBlockEntity(p) instanceof Nameable n && n.getCustomName() != null ? n.getCustomName().getString() : "";
+    }
+
+    private static String pack(VillageFolkEntity f) {
+        StringBuilder sb = new StringBuilder();
+        for (ItemStack s : f.getInventoryItems()) if (!s.isEmpty()) sb.append(s.getCount()).append(' ').append(s.getItem()).append(Homes.isKeepsake(s) ? "(own)" : "").append(", ");
+        return sb.toString();
+    }
+
+    // ============================================================ a morning and an evening at home
+
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "po01_home_and_away")
+    public static void po01_home_and_away(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity f = village(helper, 1890000, 23500L);
+        helper.runAtTickTime(5, () -> {
+            UUID id = f.ownerId();
+            BlockPos home = home(level, f, Kit.surface(level, f.getBlockX() - 30, f.getBlockZ() + 20));
+            helper.assertTrue(home != null, "a home of its own");
+            BlockPos chest = Families.homeChestForTests(level, f);
+            helper.assertTrue(chest != null, "the house's own chest, furnished with it");
+            BlockPos larder = box(level, home, chest, Blocks.BARREL);
+            BlockPos wardrobe = box(level, home, chest, Blocks.CHEST);
+            helper.assertTrue(larder != null && wardrobe != null, "room for a larder and a wardrobe");
+            HomeStores.claimForTests(level, Villages.get(id));
+            Kit.log("po01 boxes " + HomeStores.boxesForTests(level, id, home));
+            f.setJob(StationTask.FARM);
+            emptyPack(f);
+            // The town's working kit: its rations and seed.
+            f.insertGiven(new ItemStack(Items.BREAD, 3));
+            f.insertGiven(new ItemStack(Items.WHEAT_SEEDS, 16));
+            // Its own things: a full pack of them.
+            f.insertGiven(Possessions.ownForTests(new ItemStack(Items.STONE_HOE), f, "BOUGHT"));
+            f.insertGiven(Possessions.ownForTests(new ItemStack(Items.BREAD, 4), f, "BOUGHT"));
+            f.insertGiven(Possessions.ownForTests(new ItemStack(Items.LEATHER_BOOTS), f, "GIFT"));
+            f.insertGiven(Possessions.ownForTests(new ItemStack(Items.IRON_PICKAXE), f, "BOUGHT"));
+            f.insertGiven(Possessions.ownForTests(new ItemStack(Items.DIAMOND, 2), f, "GIFT"));
+            f.insertGiven(Possessions.ownForTests(new ItemStack(Items.BOOK), f, "GIFT"));
+            f.insertGiven(Possessions.ownForTests(new ItemStack(Items.APPLE, 3), f, "BOUGHT"));
+            f.teleportTo(home.getX() + 0.5, home.getY() + 1, home.getZ() + 0.5);
+            int worth0 = Wealth.worth(f);
+            Kit.log("po01 before: " + pack(f) + " worth " + worth0);
+
+            // The morning: its hoe kept for the day, the rest put away where it belongs.
+            Possessions.morningForTests(level, f);
+            Kit.log("po01 morning: " + pack(f) + "; at home " + Possessions.atHomeForTests(level, f));
+            helper.assertTrue(f.countCarried(s -> s.is(Items.STONE_HOE)) == 1, "its hoe on it for the day: " + pack(f));
+            helper.assertTrue(f.countCarried(s -> s.is(Items.DIAMOND) || s.is(Items.IRON_PICKAXE) || s.is(Items.LEATHER_BOOTS) || s.is(Items.BOOK)) == 0,
+                "its valuables, spare tool, clothes and book at home: " + pack(f));
+            helper.assertTrue(in(level, wardrobe, Items.LEATHER_BOOTS) == 1, "the boots in the wardrobe ('" + name(level, wardrobe) + "')");
+            helper.assertTrue(in(level, chest, Items.DIAMOND) == 2 && in(level, chest, Items.IRON_PICKAXE) == 1 && in(level, chest, Items.BOOK) == 1,
+                "the diamonds, the spare pick and the book in the household chest ('" + name(level, chest) + "')");
+            helper.assertTrue(in(level, larder, Items.APPLE) + in(level, larder, Items.BREAD) > 0, "its own food in the larder ('" + name(level, larder) + "')");
+            int food = f.countCarried(s -> s.get(net.minecraft.core.component.DataComponents.FOOD) != null);
+            helper.assertTrue(food <= 4, "a little food on it, not a week's: " + food);
+            int worth1 = Wealth.worth(f);
+            helper.assertTrue(Math.abs(worth1 - worth0) <= 2, "worth counts what is at home, once: " + worth0 + " -> " + worth1);
+
+            // The evening: the day's tool back in the chest.
+            level.setDayTime(13000L);
+            Possessions.eveningForTests(level, f);
+            Kit.log("po01 evening: " + pack(f) + "; at home " + Possessions.atHomeForTests(level, f));
+            helper.assertTrue(f.countCarried(s -> s.is(Items.STONE_HOE)) == 0, "the hoe put away for the night: " + pack(f));
+            int hoes = 0;
+            for (String s : Possessions.atHomeForTests(level, f)) if (s.contains("stone_hoe")) hoes++;
+            helper.assertTrue(hoes == 1, "the hoe at home: " + Possessions.atHomeForTests(level, f));
+            helper.assertTrue(f.countCarried(Possessions.ownedBy(f)) == 0, "nothing of its own left on it: " + pack(f));
+
+            // The next morning: the hoe out again.
+            level.setDayTime(24000L + 200L);
+            Possessions.morningForTests(level, f);
+            helper.assertTrue(f.countCarried(s -> s.is(Items.STONE_HOE)) == 1, "its hoe out again in the morning: " + pack(f));
+
+            // A burglar goes for the richest box: diamonds in the wardrobe.
+            ((Container) level.getBlockEntity(wardrobe)).setItem(5, Possessions.ownForTests(new ItemStack(Items.DIAMOND, 6), f, "GIFT"));
+            HomeStores.claimForTests(level, Villages.get(id));
+            BlockPos mark = Possessions.richestBoxForTests(level, f);
+            helper.assertTrue(wardrobe.equals(mark), "a burglar's eye on the wardrobe with the diamonds: " + mark + " (wardrobe " + wardrobe + ")");
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ the carry cap
+
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "po02_carry_cap")
+    public static void po02_carry_cap(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity f = village(helper, 1891200, 2000L);
+        helper.runAtTickTime(5, () -> {
+            BlockPos home = home(level, f, Kit.surface(level, f.getBlockX() - 30, f.getBlockZ() + 20));
+            helper.assertTrue(home != null, "a home of its own");
+            f.setJob(StationTask.FARM);
+            emptyPack(f);
+            Item[] kit = { Items.STONE_HOE, Items.WHEAT_SEEDS, Items.CARROT, Items.POTATO, Items.BONE_MEAL, Items.BUCKET, Items.CRAFTING_TABLE,
+                Items.BREAD, Items.APPLE, Items.COOKED_BEEF, Items.COOKIE, Items.STONE_PICKAXE, Items.STONE_SWORD, Items.TORCH };
+            int[] n = { 1, 16, 16, 16, 8, 1, 1, 8, 5, 4, 3, 1, 1, 8 };
+            for (int i = 0; i < kit.length; i++) f.insertGiven(new ItemStack(kit[i], n[i]));
+            int kinds = Possessions.keptKindsForTests(f);
+            Kit.log("po02 pack " + pack(f) + "; kept kinds " + kinds + "; stashable " + f.stashable());
+            helper.assertTrue(kinds <= Possessions.KINDS, "at most a hotbar's kinds kept: " + kinds);
+            helper.assertTrue(f.depositReserve(new ItemStack(Items.STONE_HOE)) >= 1, "the hoe kept");
+            helper.assertTrue(f.depositReserve(new ItemStack(Items.WHEAT_SEEDS, 16)) > 0, "the seed kept");
+            helper.assertTrue(f.depositReserve(new ItemStack(Items.CRAFTING_TABLE)) == 1, "the bench kept");
+            int bread = f.depositReserve(new ItemStack(Items.BREAD, 8));
+            helper.assertTrue(bread > 0 && bread <= 3, "a day's bite of bread, eating at home: " + bread);
+            helper.assertTrue(f.depositReserve(new ItemStack(Items.STONE_PICKAXE)) == 0 && f.depositReserve(new ItemStack(Items.STONE_SWORD)) == 0,
+                "the town's spare pick and sword back to the stores, housed");
+            int extraFood = 0;
+            for (Item it : new Item[]{ Items.APPLE, Items.COOKED_BEEF, Items.COOKIE }) if (f.depositReserve(new ItemStack(it)) > 0) extraFood++;
+            helper.assertTrue(extraFood <= 1, "no more than one more kind of food, as room allows: " + extraFood);
+            helper.assertTrue(f.stashable() > 0, "the rest to go back at the next stash");
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ camp days
+
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "po03_camp_chest")
+    public static void po03_camp_chest(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity f = village(helper, 1892400, 13000L);
+        helper.runAtTickTime(5, () -> {
+            UUID id = f.ownerId();
+            helper.assertTrue(Homes.homeOf(f) == null, "no house yet: camp days");
+            BlockPos heart = Villages.get(id).centre();
+            // One of the founding's own chests round the first, emptied of its bedding (a stores chest, marked the village's).
+            BlockPos spot = Kit.surface(level, heart.getX() + 2, heart.getZ());
+            if (!level.getBlockState(spot).is(Blocks.CHEST)) {
+                level.setBlock(spot, Blocks.CHEST.defaultBlockState(), 3);
+                ZoneChests.mark(level, spot);
+            }
+            Villages.forgetStores(id);
+            int stores0 = Villages.storeChests(level, id).size();
+            emptyPack(f);
+            f.insertGiven(new ItemStack(Items.BREAD, 3));
+            f.insertGiven(Possessions.ownForTests(new ItemStack(Items.DIAMOND, 2), f, "GIFT"));
+            f.insertGiven(Possessions.ownForTests(new ItemStack(Items.BOOK), f, "GIFT"));
+            f.teleportTo(heart.getX() + 0.5, heart.getY() + 1, heart.getZ() + 3.5);
+            BlockPos camp = Possessions.campForTests(level, id);
+            Kit.log("po03 stores chests " + stores0 + "; camp chest " + camp + " '" + (camp == null ? "" : name(level, camp)) + "'; pack " + pack(f));
+            helper.assertTrue(stores0 >= 2, "the stores keep a chest besides: " + stores0);
+            helper.assertTrue(camp != null && name(level, camp).equals(Possessions.CAMP), "a founding chest is the camp's now");
+            helper.assertTrue(in(level, camp, Items.DIAMOND) == 2 && in(level, camp, Items.BOOK) == 1, "its own things in the camp chest");
+            helper.assertTrue(f.countCarried(Possessions.ownedBy(f)) == 0, "nothing of its own left on it: " + pack(f));
+            helper.assertTrue(f.countCarried(s -> s.is(Items.BREAD)) == 3, "the town's rations still on it");
+            Villages.forgetStores(id);
+            helper.assertTrue(!Villages.storeChests(level, id).contains(camp), "the stores no longer reach into it");
+            List<String> owns = Possessions.atHomeForTests(level, f);
+            helper.assertTrue(owns.size() == 2, "its profile shows them at the camp: " + owns);
+            helper.succeed();
+        });
+    }
+}

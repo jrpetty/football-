@@ -272,6 +272,7 @@ public final class FriendVisits {
         LAST_DAY.put(f.getUUID(), day);
         LAST.put(friend.getUUID(), me);
         LAST_DAY.put(friend.getUUID(), day);
+        Possessions.showOff(level, friend, f);                  // [homes4] a keepsake of its own brought out to show
         Villages.tell(o.town, day, me + " of " + home + " came to see " + o.friendName);
         log(o.town, day, me + " from " + home + " (to see " + o.friendName + ")");
         f.refreshMood();

@@ -592,6 +592,15 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
     /** What of its trade's kit this hand keeps in its pack (a village folk's: Trades.keeps). */
     protected int kitReserve(ItemStack s) { return 0; }
 
+    /** [homes4] Does it keep the settler's three tools whatever its trade (a village folk's: till it is housed)? */
+    protected boolean keepsSettlerKit() { return true; }
+
+    /** [homes4] Is this the tool its trade works with (any tier)? */
+    public boolean isTradeTool(ItemStack s) {
+        java.util.function.Predicate<ItemStack> t = tradeToolBase();
+        return t != null && !s.isEmpty() && t.test(s);
+    }
+
     /** Re-check the job's requirements (scans the zone) and publish the result. */
     private void refreshJobState() {
         missingEssentials = JobSpec.missing(this);
@@ -4992,7 +5001,9 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         // and a "hand" lent to a stone or ore shortage arrived, found it could
         // not harvest without one, and stood down for forty seconds, again and
         // again. The axe and the sword keep it from being helpless at night.
-        if (isSettler() && stationTask != StationTask.NONE
+        // [homes4] Till it has a roof of its own (or while it is lent out): a settled folk goes to work with its trade's tool,
+        // and the town's spare ones go back to the stores (a hand lent to the quarry draws a pick there).
+        if (isSettler() && stationTask != StationTask.NONE && keepsSettlerKit()
             && (isToolNamed(s, "_pickaxe") || isToolNamed(s, "_axe") || isToolNamed(s, "_sword"))) {
             return 1;
         }

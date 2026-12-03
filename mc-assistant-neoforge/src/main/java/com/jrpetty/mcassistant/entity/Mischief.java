@@ -291,6 +291,10 @@ final class Mischief {
                 if (mark == null) return false;
                 BlockPos chest = chestOf(level, mark);
                 if (chest == null || target != null && !target.equals(chest)) return false;
+                if (target == null) {                                   // [homes4] the box worth the most to it, in the same house
+                    BlockPos richest = Possessions.richestBox(level, mark);
+                    if (richest != null) chest = richest;
+                }
                 p.victim = mark.getUUID();
                 p.target = chest;
             }
@@ -618,7 +622,7 @@ final class Mischief {
         UUID victimId = null;
         String victimName = "the town";
         int worth, coins = 0, count = 0;
-        String goods = "", goodsId = "", broke = "", brokeWhat = "";
+        String goods = "", goodsId = "", broke = "", brokeWhat = "", fromBox = "";
         switch (kind) {
             case PICKPOCKET -> {
                 if (victim == null || victim.purse() <= 0) return null;
@@ -636,12 +640,21 @@ final class Mischief {
                 victimName = victim.displayNameCap();
             }
             case BURGLARY, STORES, SMUGGLING -> {
-                if (target == null || !(level.getBlockEntity(target) instanceof Container box)) return null;
+                if (target == null || !(level.getBlockEntity(target) instanceof Container first)) return null;
+                Container box = first;
                 int most = kind == Kind.SMUGGLING ? 16 : MOST;
                 Predicate<ItemStack> want = kind == Kind.STORES && f.meals().missedInRow() >= 2
                     ? s -> s.get(DataComponents.FOOD) != null : s -> true;
                 ItemStack took = lift(box, want, most, kind == Kind.SMUGGLING, caseId);
                 if (took.isEmpty() && kind == Kind.STORES) took = lift(box, s -> true, most, false, caseId);
+                // [homes4] Nothing worth the taking in that box: the house's others, the larder, the wardrobe, the toy box.
+                if (took.isEmpty() && kind == Kind.BURGLARY && Homes.homeAt(id, target) != null) {
+                    for (HomeStores.Box b : HomeStores.of(level, id, Homes.homeAt(id, target))) {
+                        if (b.pos().equals(target) || !(level.getBlockEntity(b.pos()) instanceof Container other)) continue;
+                        took = lift(other, want, most, false, caseId);
+                        if (!took.isEmpty()) { box = other; target = b.pos(); break; }
+                    }
+                }
                 if (took.isEmpty()) return null;
                 ItemStack left = f.insertItem(took.copy());
                 if (!left.isEmpty()) {
@@ -662,6 +675,7 @@ final class Mischief {
                     victimId = victim.getUUID();
                     victimName = victim.displayNameCap();
                     placeName = victimName + "'s house";
+                    fromBox = Possessions.boxName(level, id, target);         // [homes4] "the larder"
                 } else {
                     placeName = "the stores";
                 }
@@ -744,6 +758,7 @@ final class Mischief {
         c.goods = goods;
         c.goodsId = goodsId;
         c.goodsCount = count;
+        c.fromBox = fromBox;
         c.broke = broke;
         c.brokeWhat = brokeWhat;
         c.noticeAt = noticeAt(kind, now, r);

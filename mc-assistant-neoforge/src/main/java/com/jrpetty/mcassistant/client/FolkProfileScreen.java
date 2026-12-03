@@ -805,7 +805,7 @@ public class FolkProfileScreen extends Screen {
         p.heading("Money");
         if (t.contains("worth")) {
             int[] parts = { t.getInt("purse"), t.getInt("house_fund"), t.getInt("house_owned"), t.getInt("goods"),
-                t.getInt("comforts_worth"), Math.max(0, t.getInt("bank")) };
+                t.getInt("at_home"), t.getInt("comforts_worth"), Math.max(0, t.getInt("bank")) };
             p.add(new Worth(font, parts, t.getInt("worth"), capital(t.getString("tier")), p.w));
             if (t.getInt("bank") < 0) p.fact("Owes", -t.getInt("bank") + "c on their house, at the bank", UiStyle.DANGER);
         } else {
@@ -823,7 +823,7 @@ public class FolkProfileScreen extends Screen {
         }
         if (wornStacks.isEmpty()) p.note("Everyday clothes, nothing more.");
         else p.add(new Items(font, "", wornStacks, wornTips, p.w));
-        p.heading("What it carries");
+        p.heading("What it carries" + (t.contains("kinds") ? " · " + t.getInt("kinds") + " of " + t.getInt("kinds_most") + " kinds" : ""));
         ListTag items = t.getList("items", Tag.TAG_COMPOUND);
         List<ItemStack> stacks = new ArrayList<>();
         List<String> tips = new ArrayList<>();
@@ -835,17 +835,23 @@ public class FolkProfileScreen extends Screen {
         }
         if (stacks.isEmpty()) p.note(nm() + "'s pack is empty.");
         else p.add(new Items(font, "", stacks, tips, p.w));
-        p.heading("At home");
+        p.heading("At home" + (t.getInt("at_home") > 0 ? " · its own worth " + t.getInt("at_home") + "c" : ""));
         ListTag home = t.getList("home", Tag.TAG_COMPOUND);
         if (!home.isEmpty()) {
-            List<ItemStack> homeStacks = new ArrayList<>();
-            List<String> homeTips = new ArrayList<>();
+            // [homes4] Box by box: the larder, the wardrobe, the household chest, the toy box; whose each thing is in its tip.
+            java.util.Map<String, List<ItemStack>> byBox = new java.util.LinkedHashMap<>();
+            java.util.Map<String, List<String>> tipsByBox = new java.util.LinkedHashMap<>();
             for (int i = 0; i < home.size(); i++) {
                 CompoundTag c = home.getCompound(i);
-                homeStacks.add(stack(c.getString("id"), c.getInt("n")));
-                homeTips.add(c.getString("name") + " \u00D7" + c.getInt("n") + " \u00B7 worth " + c.getInt("worth") + "c");
+                String where = c.getString("where").isEmpty() ? "At home" : c.getString("where");
+                byBox.computeIfAbsent(where, k -> new ArrayList<>()).add(stack(c.getString("id"), c.getInt("n")));
+                tipsByBox.computeIfAbsent(where, k -> new ArrayList<>()).add(c.getString("name") + " \u00D7" + c.getInt("n") + " \u00B7 worth "
+                    + c.getInt("worth") + "c" + (c.getString("whose").isEmpty() || c.getString("whose").equals("the household") ? "\nThe household's"
+                    : "\n" + c.getString("whose") + "'s own"));
             }
-            p.add(new Items(font, "", homeStacks, homeTips, p.w));
+            for (java.util.Map.Entry<String, List<ItemStack>> e : byBox.entrySet()) {
+                p.add(new Items(font, e.getKey(), e.getValue(), tipsByBox.get(e.getKey()), p.w));
+            }
         }
         if (t.getInt("comforts") > 0) p.fact("Comforts", t.getInt("comforts") + " (worth " + t.getInt("comforts_worth") + "c)");
         p.fact("Furnished", capital(t.getString("home_words")));
@@ -1259,19 +1265,19 @@ public class FolkProfileScreen extends Screen {
 
     /** Its net worth as one bar in parts (purse, put by, its house, things, comforts, the bank) with a key. */
     private static final class Worth extends Block {
-        static final String[] NAMES = { "Purse", "Put by for a house", "Their house", "Things they carry", "Comforts", "At the bank" };
-        static final int[] FILLS = { 0xFFD9B23A, 0xFF7FA35A, 0xFF4F7A3A, 0xFF6F8FB8, 0xFFB57BA6, 0xFF4A6FA0 };
+        static final String[] NAMES = { "Purse", "Put by for a house", "Their house", "Things they carry", "Kept at home", "Comforts", "At the bank" };
+        static final int[] FILLS = { 0xFFD9B23A, 0xFF7FA35A, 0xFF4F7A3A, 0xFF6F8FB8, 0xFF8FA8C8, 0xFFB57BA6, 0xFF4A6FA0 };
         final int[] parts;
         final int total;
         final String head;
-        final String[] keys = new String[6];
+        final String[] keys = new String[NAMES.length];
 
         Worth(Font font, int[] parts, int total, String tier, int w) {
             this.parts = parts;
             this.total = total;
             this.head = "Worth " + total + "c — " + tier;
-            for (int i = 0; i < 6; i++) keys[i] = NAMES[i] + " " + parts[i] + "c";
-            h = UiStyle.LINE + 10 + 2 * UiStyle.LINE;
+            for (int i = 0; i < NAMES.length; i++) keys[i] = NAMES[i] + " " + parts[i] + "c";
+            h = UiStyle.LINE + 10 + 3 * UiStyle.LINE;
         }
 
         void draw(GuiGraphics g, Font font, int x, int y, int w, int mx, int my) {
@@ -1280,13 +1286,13 @@ public class FolkProfileScreen extends Screen {
             for (int p : parts) sum += p;
             g.fill(x, by, x + w, by + 7, UiStyle.EDGE_SOFT);
             int at = x;
-            for (int i = 0; i < 6 && sum > 0; i++) {
+            for (int i = 0; i < NAMES.length && sum > 0; i++) {
                 int pw = (int) ((long) parts[i] * w / sum);
                 if (pw > 0) g.fill(at, by, at + pw, by + 7, FILLS[i]);
                 at += pw;
             }
             int kx = x, ky = by + 10, kw = w / 3;
-            for (int i = 0; i < 6; i++) {
+            for (int i = 0; i < NAMES.length; i++) {
                 int cx = kx + (i % 3) * kw, cy = ky + (i / 3) * UiStyle.LINE;
                 g.fill(cx, cy + 1, cx + 6, cy + 7, FILLS[i]);
                 g.drawString(font, UiStyle.clip(font, keys[i], kw - 10), cx + 9, cy, UiStyle.TEXT_MUTED, false);
@@ -1296,7 +1302,7 @@ public class FolkProfileScreen extends Screen {
         @Nullable
         String tip(Font font, int x, int y, int w, int mx, int my) {
             return "Net worth: their purse, their share of what their household has put by toward a house and of a house they own, "
-                + "what they carry, the comforts of home, and their savings at the bank (less what they owe).";
+                + "what they carry, their own things kept at home, the comforts of home, and their savings at the bank (less what they owe).";
         }
     }
 

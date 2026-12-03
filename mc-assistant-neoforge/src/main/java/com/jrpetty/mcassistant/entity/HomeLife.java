@@ -29,6 +29,7 @@ public final class HomeLife {
         STOCK_LOOK.clear();
         HomeMaking.resetForTests();
         Housekeeping.resetForTests();
+        Possessions.resetForTests();                 // [homes4]
     }
 
     /**
@@ -48,11 +49,15 @@ public final class HomeLife {
             }
             return;
         }
+        Possessions.camp(level, v, evening);                       // [homes4] camp days: the camp chest
         for (Homes.Home h : List.copyOf(Homes.homes(v.id()).values())) {
             if (h.members.isEmpty() || !level.isLoaded(h.anchor)) continue;
             if (evening) {
                 Housekeeping.evening(level, v, h, day);
-                for (VillageFolkEntity f : Homes.loadedMembers(v.id(), h)) Housekeeping.toolsHome(level, v.id(), f);
+                for (VillageFolkEntity f : Homes.loadedMembers(v.id(), h)) {
+                    Housekeeping.toolsHome(level, v.id(), f);
+                    Possessions.evening(level, v, h, f, day);       // [homes4] the day's things back in their boxes
+                }
             } else {
                 // The morning belongs to the day it ends in: before midnight's turn it is still yesterday's night.
                 long morn = t >= MORNING_FROM ? day + 1 : day;
@@ -61,6 +66,7 @@ public final class HomeLife {
                     if (f.blockPosition().distSqr(h.anchor) > 16 * 16) continue;
                     MORNED.put(f.getUUID(), morn);
                     Housekeeping.morning(level, v, f, morn);
+                    Possessions.morning(level, v, h, f, morn);       // [homes4] the day's kit out, the rest left at home
                 }
             }
         }

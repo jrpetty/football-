@@ -3405,7 +3405,8 @@ public class VillageFolkEntity extends AssistantEntity {
         // A couple of days' meals, not a week's: what is in a pack is not in the stores, and the
         // village reads its larder (and decides to raise children) from the stores. A hand whose plot
         // is a long walk from them takes a few days' (rationsWanted), the less to walk in for.
-        int want = eatsRations() ? rationsWanted() : 8;
+        // [homes4] One who eats at home (its breakfast and its supper out of the larder) carries a day's bite, no more.
+        int want = eatsRations() ? rationsWanted() : Possessions.housed(this) ? PackedLunch.DAY : 8;
         if (have >= want - 2) return false;
         int radius = Math.min(112, Math.max(32, Villages.storesRadius(village)));
         if (findChestWithNear(heart,
@@ -3498,6 +3499,33 @@ public class VillageFolkEntity extends AssistantEntity {
 
     private int kitTick = -100000;
     private int supplyTick = -100000;
+
+    /** [homes4] What it keeps back, cut to what a person carries about (Possessions.reserve: a hotbar's kinds, a day's bite). */
+    @Override
+    public int depositReserve(net.minecraft.world.item.ItemStack s) {
+        return Possessions.reserve(this, s, super.depositReserve(s));
+    }
+
+    /** [homes4] What it would keep back before the carry cap (Possessions ranks the pack by it). */
+    int baseReserve(net.minecraft.world.item.ItemStack s) {
+        return super.depositReserve(s);
+    }
+
+    /** [homes4] A builder's makings for the building it is stocking: cargo, not its things. */
+    boolean buildCargo(net.minecraft.world.item.ItemStack s) {
+        return buildReserve(s) > 0;
+    }
+
+    /** [homes4] Does its trade eat rations at work (JobSpec)? */
+    boolean rationEater() {
+        return eatsRations();
+    }
+
+    /** [homes4] The settler's three tools: kept till it has a home of its own, and while it is lent out. */
+    @Override
+    protected boolean keepsSettlerKit() {
+        return lentFor != null || !Possessions.housed(this);
+    }
 
     /** The kit of its trade, kept in its pack (Trades.keeps). */
     @Override

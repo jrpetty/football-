@@ -179,6 +179,7 @@ public final class Lineage {
             PlayerFamily.widowed(level, f, f.purse());              // the purse to the player before Businesses.left
             return;
         }
+        Possessions.passOn(level, f);                              // [homes4] its things at home: to its partner, else a grown child
         // The house: the household keeps it; with no partner left, the grown children at home have it.
         UUID partner = f.life().partner();
         boolean partnerLives = partner != null && level.getEntity(partner) instanceof VillageFolkEntity p && p.isAlive() && p != f;

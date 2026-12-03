@@ -329,6 +329,10 @@ public final class PlayerFamily {
         } else if (h != null) {
             got.add("the tenancy of " + address + ", on the same terms");
         }
+        // [homes4] Its things in the house's boxes stay where they are, in the house that is the player's to live in.
+        int things = 0;
+        for (Belongings.Thing t : Possessions.atHome(level, f)) things += t.stack().getCount();
+        if (things > 0 && h != null) got.add(things + (things == 1 ? " thing" : " things") + " of " + f.displayNameCap() + "'s, kept in the house's chests");
         put(village, player, "spouse", "");
         put(village, player, "widowed", Long.toString(day));
         put(village, player, "late", f.displayNameCap());

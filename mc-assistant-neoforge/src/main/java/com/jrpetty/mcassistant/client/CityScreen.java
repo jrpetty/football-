@@ -2059,6 +2059,7 @@ public class CityScreen extends Screen {
                 if (p.getInt("house_fund") > 0) tip.add(Component.literal("Put by toward a house: " + p.getInt("house_fund") + "c"));
                 if (p.getInt("house_owned") > 0) tip.add(Component.literal("Its share of the house it owns: " + p.getInt("house_owned") + "c"));
                 tip.add(Component.literal("What it carries (tools, gear, keepsakes): " + p.getInt("goods") + "c"));
+                if (p.getInt("at_home") > 0) tip.add(Component.literal("Its own things kept at home: " + p.getInt("at_home") + "c"));   // [homes4]
                 if (p.getInt("comforts") > 0) tip.add(Component.literal("The comforts of home: " + p.getInt("comforts") + "c"));
                 tip.add(Component.literal("Net worth: " + p.getInt("worth") + "c — " + p.getString("wealth")).withColor(0x9EE07A));
                 tip.add(Component.literal("Paid " + p.getInt("wage") + "c a day; " + p.getInt("earned") + "c earned in all").withColor(0x9AA3B2));

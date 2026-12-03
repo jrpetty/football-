@@ -362,6 +362,8 @@ public final class Crime extends SavedData {
         /** The fine the council set, and how much of it came out of the culprit's purse then (the rest is owed). */
         int fine, finePaid;
         String goods = "", goodsId = "", broke = "", brokeWhat = "";
+        /** [homes4] Which of a house's boxes a burglary was out of ("the larder"), or "". */
+        String fromBox = "";
         boolean mended;
         final List<Near> near = new ArrayList<>();
         final List<Witness> witnesses = new ArrayList<>();
@@ -415,6 +417,7 @@ public final class Crime extends SavedData {
         public int coins() { return coins; }
         public int worth() { return worth; }
         public String goods() { return goods; }
+        public String fromBox() { return fromBox; }
         @Nullable public UUID accused() { return accused; }
         public String accusedName() { return accusedName; }
         @Nullable public UUID investigator() { return investigator; }
@@ -499,6 +502,7 @@ public final class Crime extends SavedData {
             t.putInt("finePaid", finePaid);
             t.putString("goods", goods);
             t.putString("goodsId", goodsId);
+            t.putString("fromBox", fromBox);
             t.putString("broke", broke);
             t.putString("brokeWhat", brokeWhat);
             t.putBoolean("mended", mended);
@@ -572,6 +576,7 @@ public final class Crime extends SavedData {
             c.finePaid = t.getInt("finePaid");
             c.goods = t.getString("goods");
             c.goodsId = t.getString("goodsId");
+            c.fromBox = t.getString("fromBox");
             c.broke = t.getString("broke");
             c.brokeWhat = t.getString("brokeWhat");
             c.mended = t.getBoolean("mended");
@@ -904,7 +909,7 @@ public final class Crime extends SavedData {
         }
         Villages.tell(v.id(), day, switch (c.kind) {
             case PICKPOCKET -> c.victimName + "'s purse was picked at " + c.place + ": " + c.coins + (c.coins == 1 ? " coin" : " coins") + " gone";
-            case BURGLARY -> c.victimName + "'s house was robbed: " + c.goods + " taken";
+            case BURGLARY -> c.victimName + "'s house was robbed: " + c.goods + " taken" + (c.fromBox.isEmpty() ? "" : " out of " + c.fromBox);
             case STORES -> "the stores were robbed: " + c.goods + " taken";
             case VANDALISM -> c.brokeWhat + " was broken at " + c.place;
             case POACHING -> "a beast was taken from the pen";

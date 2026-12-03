@@ -904,7 +904,7 @@ public final class Homes {
             if (was != null) { was.members.remove(f.getUUID()); save(id, was); }
             h.members.add(f.getUUID());
             f.forgetBed();
-            BlockPos from = was == null ? null : chestOf(level, id, was);
+            BlockPos from = was == null ? Possessions.campChestFor(level, v, f) : chestOf(level, id, was);   // [homes4] its things from the camp chest
             if (carry && !f.isBaby() && to != null) MOVES.put(f.getUUID(), new Move(from, to, was != null && was.members.isEmpty(),
                 level.getGameTime(), new boolean[]{ from == null }));
         }
@@ -1187,10 +1187,11 @@ public final class Homes {
 
     /**
      * [shops-homes] How a thing came to be a household's own: bought with its own coin, given (a present, a prize, the
-     * town's gift), made in its own time, passed on by family, or brought with it when the town was founded. Nothing
-     * else is a household's: what the town's stores hold is never taken home.
+     * town's gift), made in its own time, passed on by family, or brought with it when the town was founded; [homes4] or
+     * coin it put by at home out of its own purse (Possessions). Nothing else is a household's: what the town's stores hold
+     * is never taken home.
      */
-    public enum Source { BOUGHT, GIFT, CRAFT, INHERITED, KIT }
+    public enum Source { BOUGHT, GIFT, CRAFT, INHERITED, KIT, SAVED }
 
     private static final String SOURCE = "mca_source";
 
@@ -1228,9 +1229,15 @@ public final class Homes {
 
     /** [shops-homes] Passed on: the same thing, its owner now this folk, by inheritance. */
     static void inherit(ItemStack s, VillageFolkEntity heir) {
+        inherit(s, heir, null);
+    }
+
+    /** [homes4] Passed on, and from whom (the name it remembers it by: Possessions.grieve). */
+    static void inherit(ItemStack s, VillageFolkEntity heir, @Nullable String from) {
         CompoundTag t = s.has(DataComponents.CUSTOM_DATA) ? s.get(DataComponents.CUSTOM_DATA).copyTag() : new CompoundTag();
         t.putString(KEEP, heir.getStringUUID());
         t.putString(SOURCE, Source.INHERITED.name());
+        if (from != null && !from.isEmpty()) t.putString(Possessions.FROM, from);
         s.set(DataComponents.CUSTOM_DATA, CustomData.of(t));
     }
 
@@ -1250,14 +1257,20 @@ public final class Homes {
         Move m = MOVES.get(f.getUUID());
         long now = level.getGameTime();
         if (m == null) {
-            // Off work in the evening, with something of its own to put away.
+            // Off work in the evening, with something of its own to put away; [homes4] or any time off work, carrying more
+            // kinds of thing than a person would (Possessions.KINDS) with some of them its own.
             long t = level.getDayTime() % 24000L;
-            if (t < 11500L || t > 13000L || f.tickCount % 200 != 0 || f.onShift()) return false;
-            boolean carrying = false;
-            for (ItemStack s : f.getInventoryItems()) if (isKeepsake(s) && !Keepsakes.isCarried(s)) { carrying = true; break; }   // [individual] not what it carries always
-            if (!carrying) return false;
+            boolean evening = t >= 11500L && t <= 13000L;
+            if (f.tickCount % 200 != 0 || f.onShift() || !evening && !Possessions.overCap(f)) return false;
+            if (Possessions.toStow(f, evening).isEmpty()) return false;   // [individual] not what it carries always; [homes4] nor the day's kit
             Home h = homeOf(village, f.getUUID());
             BlockPos chest = h == null ? null : chestOf(level, village, h);
+            if (chest == null && h != null) {                           // [homes4] no planned chest: any box of the house's
+                List<HomeStores.Box> boxes = HomeStores.of(level, village, h);
+                if (!boxes.isEmpty()) chest = boxes.get(0).pos();
+            }
+            Villages.Village vv = Villages.get(village);
+            if (h == null && vv != null) chest = Possessions.campChest(level, vv, true);   // [homes4] camp days: the camp chest
             if (chest == null) return false;
             m = new Move(null, chest, false, now, new boolean[]{ true });
             MOVES.put(f.getUUID(), m);
@@ -1275,25 +1288,32 @@ public final class Homes {
         if (!(level.getBlockEntity(target) instanceof net.minecraft.world.Container c)) { MOVES.remove(f.getUUID()); return false; }
         f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         if (!m.fetched()[0]) {
-            // The old chest: its things (all of it if the household is leaving the house, else its own).
-            for (int i = 0; i < c.getContainerSize(); i++) {
-                ItemStack s = c.getItem(i);
-                if (s.isEmpty()) continue;
-                // [shops-homes] Only what is the household's own goes with it: the house's own things stay with the house.
-                if (!isKeepsake(s) || !m.whole() && !ownedBy(s, f)) continue;
-                ItemStack carried = s.copy();                        // its owner and how it came by it go with it
-                ItemStack left = f.insertItem(carried);
-                c.setItem(i, left.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(left.getCount()));
+            // The old chest: its things (all of it if the household is leaving the house, else its own); [homes4] and the
+            // old house's other boxes with it, the larder, the wardrobe, the toy box (a grown child takes its toys).
+            for (net.minecraft.world.Container box : Possessions.boxesWith(level, village, target)) {
+                for (int i = 0; i < box.getContainerSize(); i++) {
+                    ItemStack s = box.getItem(i);
+                    if (s.isEmpty()) continue;
+                    // [shops-homes] Only what is the household's own goes with it: the house's own things stay with the house.
+                    if (!isKeepsake(s) || !m.whole() && !ownedBy(s, f)) continue;
+                    ItemStack carried = s.copy();                        // its owner and how it came by it go with it
+                    ItemStack left = f.insertItem(carried);
+                    box.setItem(i, left.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(left.getCount()));
+                }
+                box.setChanged();
             }
-            c.setChanged();
             m.fetched()[0] = true;
             return true;
         }
-        // The new chest: everything of its own goes in.
+        // The new chest: everything of its own goes in ([homes4] but the day's kit, by day: Possessions.toStow).
         List<ItemStack> pack = f.getInventoryItems();
+        long tod = level.getDayTime() % 24000L;
+        boolean night = m.from() != null || tod >= 11500L;
+        java.util.Set<Integer> stow = new java.util.HashSet<>(Possessions.toStow(f, night));
         for (int i = 0; i < pack.size(); i++) {
             ItemStack s = pack.get(i);
             if (s.isEmpty() || !isKeepsake(s) || Keepsakes.isCarried(s)) continue;   // [individual] its keepsake, stick, spectacles stay on it
+            if (m.from() == null && ownedBy(s, f) && !stow.contains(i)) continue;
             ItemStack left = HomeStores.putAway(level, village, f, c, s.copy());     // [shops-homes] the larder, the wardrobe, the toy box
             pack.set(i, left);
         }

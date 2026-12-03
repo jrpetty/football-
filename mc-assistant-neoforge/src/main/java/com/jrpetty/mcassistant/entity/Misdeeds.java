@@ -142,7 +142,7 @@ final class Misdeeds {
         if (victim == null && kind != Mystery.Kind.VANDALISM && kind != Mystery.Kind.SHOPLIFTING) return false;
         BlockPos target = null;
         if (kind == Mystery.Kind.BURGLARY) {
-            target = victim == null ? null : Mischief.chestOf(level, victim);
+            target = victim == null ? null : Possessions.richestBox(level, victim);   // [homes4] the box worth the most, the chest if as good
             if (target == null) return false;
         } else if (kind == Mystery.Kind.VANDALISM) {
             target = Mischief.toBreak(level, v, f, victim);

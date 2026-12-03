@@ -767,6 +767,7 @@ public final class Annals {
                 c.putInt("house_fund", Homes.savedShare(f));
                 c.putInt("house_owned", Homes.ownedShare(f));
                 c.putInt("goods", Wealth.belongings(f));
+                c.putInt("at_home", Possessions.homeWorth(f));      // [homes4] its own things kept at home
                 c.putInt("comforts", f.comforts() * 3);
                 c.putInt("earned", f.earnedInAll());
                 c.putString("why", JobWorth.cardLine(f));         // [econ-wages] its wage and why
