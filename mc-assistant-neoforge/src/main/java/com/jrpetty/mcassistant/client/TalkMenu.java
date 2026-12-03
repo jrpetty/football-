@@ -399,7 +399,8 @@ public final class TalkMenu {
                 say("start_business", Items.WRITABLE_BOOK, "I'd like to start a business"),   // [player15] the three-step charter
                 say("my_businesses", Items.BOOK, "Show me my businesses"),
                 say("my_shop", Items.BARREL, "How's my shop doing?"),
-                say("trade_desk", Items.CHEST_MINECART, "Show me the trade desk")),   // [citizen2] contracts, orders, routes, prices
+                say("trade_desk", Items.CHEST_MINECART, "Show me the trade desk"),
+                say("made_to_order", Items.ANVIL, "I'd like something made to order")),   // [commissions] any maker, any thing   // [citizen2] contracts, orders, routes, prices
             group("services", Items.SCAFFOLDING,
                 ask("housing", Items.BRICKS, TalkTopic.HOUSING),
                 ask("commission", Items.OAK_PLANKS, TalkTopic.COMMISSION),

@@ -249,6 +249,7 @@ public class LifeScreen extends Screen {
                 return y + 19;
             }
             case "map" -> { return map(g, b, x, y, iw, mx, my); }
+            case "grid" -> { return grid(g, b, x, y, iw, mx, my, y0, y1); }   // [commissions] a catalogue of item tiles
             case "box" -> { return box(g, b, x, y, iw, y0, y1); }        // [wpb] a framed box
             case "pic" -> {
                 int ph = 104, pw = Math.min(iw, 240);
@@ -343,6 +344,49 @@ public class LifeScreen extends Screen {
             }
         }
         return y + bh + 4;
+    }
+
+    /**
+     * [commissions] A grid of item tiles, wrapped to the width: each a framed well with its icon, a word in its corner, the
+     * chosen one ringed with the accent, a rested one greyed; the tooltip on hover, the action on a click.
+     */
+    private int grid(GuiGraphics g, CompoundTag b, int x, int y, int iw, int mx, int my, int y0, int y1) {
+        if (!b.getString("l").isEmpty()) {
+            UiStyle.text(g, font, b.getString("l"), x, y, iw, UiStyle.TEXT_MUTED);
+            y += 11;
+        }
+        ListTag tiles = b.getList("tiles", Tag.TAG_COMPOUND);
+        int cell = 22, per = Math.max(1, iw / cell);
+        int rows = (tiles.size() + per - 1) / per;
+        for (int i = 0; i < tiles.size(); i++) {
+            CompoundTag t = tiles.getCompound(i);
+            int cx = x + (i % per) * cell, cy = y + (i / per) * cell;
+            if (cy + cell < y0 || cy > y1) continue;
+            boolean over = in(mx, my, cx, cy, cell - 2, cell - 2) && my >= y0 && my < y1;
+            boolean sel = t.getBoolean("sel"), off = t.getBoolean("off");
+            UiStyle.well(g, cx, cy, cell - 2, cell - 2, sel ? UiStyle.accentWash(UiStyle.ACCENT) : over ? UiStyle.CARD : UiStyle.PAGE);
+            if (sel) g.renderOutline(cx - 1, cy - 1, cell, cell, UiStyle.ACCENT);
+            else if (over) g.renderOutline(cx, cy, cell - 2, cell - 2, UiStyle.EDGE);
+            if (t.contains("icon")) {
+                ItemStack icon = ItemStack.parseOptional(Minecraft.getInstance().level.registryAccess(), t.getCompound("icon"));
+                g.renderItem(icon, cx + 2, cy + 2);
+            }
+            if (off) g.fill(cx, cy, cx + cell - 2, cy + cell - 2, 0x88FFFFFF);
+            String k = t.getString("k");
+            if (!k.isEmpty()) {
+                g.pose().pushPose();
+                g.pose().translate(0, 0, 200);
+                g.drawString(font, k, cx + cell - 3 - font.width(k), cy + cell - 10, 0xFFFFFFFF, true);
+                g.pose().popPose();
+            }
+            if (over) tips.add(t.getString("tip"));
+            if (t.contains("a")) {
+                String a = t.getString("a");
+                CompoundTag args = t.getCompound("args");
+                zone(cx, cy, cell - 2, cell - 2, () -> send(a, args, true));
+            }
+        }
+        return y + rows * cell + 3;
     }
 
     /** A small map of places: the town's heart, you, and the places to choose (the chosen ringed). */

@@ -81,7 +81,8 @@ public final class CorePage implements PlayerLife.Page {
         String no = BusinessOffers.whyNot(level, village, b, p.getUUID(), Business.WHOLE);
         boolean hiring = !PlayerHiring.postsOf(village, "firm:" + b.id).isEmpty();
         page.buttons().button("Make an offer", "offer", LifePage.args("firm", b.id), no.isEmpty(), no.isEmpty() ? "" : "Not possible: " + no)
-            .button("Ask about work", "work", null, hiring, "It isn't hiring players just now");
+            .button("Ask about work", "work", null, hiring, "It isn't hiring players just now")
+            .button("Commission work", "commission", LifePage.args("firm", b.id));   // [commissions] something made to order by this firm
     }
 
     /** [rota] The staff noticeboard: who's on today and this week's rota, for anyone who opens the Core. */
@@ -173,6 +174,7 @@ public final class CorePage implements PlayerLife.Page {
         switch (action) {
             case "offer" -> { PlayerLife.open(p, "offer", LifePage.args("firm", args.getString("firm"))); return "#open:"; }
             case "work" -> { PlayerLife.open(p, "jobs", LifePage.args("tab", "adverts")); return "#open:"; }
+            case "commission" -> { CommissionDesk.open(p, "firm:" + args.getString("firm"), "order"); return "#open:"; }   // [commissions]
             case "myjob" -> { PlayerLife.open(p, "jobs", LifePage.args("tab", "job")); return "#open:"; }
             case "clockin", "clockout", "askoff", "askswap" -> {                // [rota] a hand's own
                 UUID village;

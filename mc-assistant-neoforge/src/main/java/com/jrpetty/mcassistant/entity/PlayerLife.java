@@ -104,6 +104,7 @@ public final class PlayerLife {
         PAGES.put("council", new CouncilChamber());                         // [mayor] the council chamber: seats, motions, confidence
         PAGES.put("desk", new MayorDesk());                                 // [mayor] the Mayor's desk
         PAGES.put("trade", new TradeDesk());                                // [citizen2] the trade desk: the town's contracts, orders, routes, prices
+        PAGES.put("commission", new CommissionDesk());                      // [commissions] anything made to order, from any maker
         PAGES.put("say", new YourSay());                                    // [citizen2] your say: taxes urged, inventions, the wonder, a knight's, borders
     }
 
@@ -285,6 +286,8 @@ public final class PlayerLife {
         if (hall != null) return hall;
         String week = WeekPage.heard(f, p, t);                              // [featlife] what's on this week, the clubs, my friends here
         if (week != null) return week;
+        String made = CommissionDesk.heard(f, p, t);                        // [commissions] something made to order
+        if (made != null) return made;
         String law = Justice.heard(f, p, t);                                // [wpe] an apology, the healer paid, my record, giving up, a lawyer
         if (law != null) return law;
         if (t.contains("village of my own") || t.contains("town of my own")) {   // [found23] the founding screen

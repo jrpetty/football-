@@ -733,6 +733,8 @@
   "talk.mc_assistant.my_shop.tip": "Your own shop's screen: stock, prices, books, keeper",
   "talk.mc_assistant.trade_desk": "The trade desk",
   "talk.mc_assistant.trade_desk.tip": "Business with the town: its supply contract, bulk orders, a stake in its works, routes to other towns, prices",
+  "talk.mc_assistant.made_to_order": "Something made to order",
+  "talk.mc_assistant.made_to_order.tip": "Commission anything a trade makes: quotes from every maker side by side, a deposit, the balance on delivery",
   "talk.mc_assistant.your_say": "Have my say",
   "talk.mc_assistant.your_say.tip": "Urge the taxes, suggest an invention, sponsor the scholars, give to the wonder, a knight's vote",
   "talk.mc_assistant.jobs_board": "The jobs board",

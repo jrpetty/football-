@@ -264,6 +264,8 @@ public final class TradeDesk implements PlayerLife.Page {
 
     void more(LifePage page) {
         page.heading("Other ways to trade");
+        page.row(new ItemStack(Items.ANVIL), "Something made to order", "Anything a trade here makes, from any maker: quotes side by side, a deposit, "
+            + "the balance on delivery.", "").button("Commissions", "go", LifePage.args("to", "commission"));   // [commissions]
         page.row(new ItemStack(Items.WRITABLE_BOOK), "A contract with another player", "Goods or a service for coin, escrow held at the hall.", "")
             .button("Contracts", "go", LifePage.args("to", "contracts"));
         page.row(new ItemStack(Items.OAK_FENCE), "A market stall or a pitch", "Let a stall on the square by the week, or a pitch on market day.", "")
