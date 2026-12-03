@@ -1036,7 +1036,7 @@ public final class Commissions {
             case TOWN, WAR -> {
                 long got = Businesses.fromTreasury(village, coins * 100L);
                 if (got < coins * 100L) { Businesses.toTreasury(village, got); return false; }
-                TownBudget.in(village, "commissions", -got);
+                Economy.spent(village, (int) (got / 100));                  // the town's spending, booked
             }
         }
         return true;
