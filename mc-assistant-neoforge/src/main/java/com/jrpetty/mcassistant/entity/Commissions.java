@@ -750,8 +750,12 @@ public final class Commissions {
         q.total = (int) ((sum + toMaker + 99) / 100);
         q.rounding = q.total * 100L - sum;
         q.roundTown = q.rounding - toMaker;
-        long upFront = q.materials + q.tax + q.licence + q.carriage + 100;   // and a coin on account of the maker's time
-        q.deposit = (int) Math.min(q.total, Math.max((upFront + 99) / 100, (long) Math.ceil(q.total * DEPOSIT / 100.0)));
+        // The deposit: the makings and the fees at the least, and a coin on account of the maker's time; but a coin at least
+        // left for delivery, where the price runs to it, so there is a balance to hand the thing over against.
+        long upFront = q.materials + q.tax + q.licence + q.carriage;
+        long least = (upFront + 99) / 100;
+        long wanted = Math.max((upFront + 100 + 99) / 100, (long) Math.ceil(q.total * DEPOSIT / 100.0));
+        q.deposit = (int) Math.min(q.total, Math.max(least, Math.min(wanted, q.total - 1L)));
         q.balance = q.total - q.deposit;
         // When: the jobs ahead, its own hours, the makings the stores can't run to.
         double perDay = hoursADay(m, q.priority);
