@@ -237,6 +237,13 @@ public class TreasuryScreen extends Screen {
         int ly = y + 14 + Math.min(rows, 9) * 11;
         String net = "In " + ti + "c, out " + to + "c: " + (ti >= to ? "a surplus of " + (ti - to) : "a deficit of " + (to - ti)) + "c this week.";
         g.drawString(font, net, x, ly, ti >= to ? UiStyle.SUCCESS : UiStyle.DANGER, false);
+        ListTag war = a.getList("war", Tag.TAG_STRING);                       // [glue5] the war's purse, a line under the week
+        if (!war.isEmpty()) {
+            StringBuilder w = new StringBuilder();
+            for (int i = 0; i < war.size(); i++) w.append(i == 0 ? "" : "  ").append(war.getString(i));
+            ly += 11;
+            small(g, w.toString(), x, ly, UiStyle.TEXT_MUTED, bw);
+        }
         // the weeks, stacked: in above the line, out below
         ListTag weeks = a.getList("weeks", Tag.TAG_COMPOUND);
         int cy = ly + 14, ch = Math.max(40, (y + bh - cy) / 2 - 8);

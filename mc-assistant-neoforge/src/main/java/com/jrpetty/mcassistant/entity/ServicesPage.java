@@ -228,6 +228,10 @@ public final class ServicesPage implements PlayerLife.Page {
             page.row(new ItemStack(d.icon), d.cap, "Voted " + vo + " a week" + (e != vo ? " (estimated " + e + " when set)" : "") + "; spent " + sp
                 + " the last seven days, wages of its posts and its own spending.", (sp > vo ? "+" : "") + (sp - vo));
         }
+        int all = 0, posts = 0;
+        for (Dept d : Dept.values()) { all += Appropriations.spentWeek(id, d); if (d != Dept.RELIEF) posts += Appropriations.postsWeek(id, d); }
+        page.text("All told: " + all + " spent the last seven days, " + posts + " of it the posts' wages; the Treasury's accounts carry the same "
+            + all + " on their services line, and those wages off their wages line.", 4);   // [glue5] one book, two pages
         page.heading("The policies: estimated against actual");
         boolean any = false;
         for (Appropriations.Policy pol : Appropriations.Policy.values()) {
