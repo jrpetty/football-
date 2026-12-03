@@ -210,6 +210,40 @@ public class PossessionsGameTests {
         });
     }
 
+    // ============================================================ passed on
+
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "po04_passed_on")
+    public static void po04_passed_on(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity a = village(helper, 1893600, 2000L);
+        helper.runAtTickTime(5, () -> {
+            UUID id = a.ownerId();
+            VillageFolkEntity b = null;
+            for (var o : Villages.folkOf(id)) if (o instanceof VillageFolkEntity v && v != a && !v.isBaby()) b = v;
+            helper.assertTrue(b != null, "a partner for it");
+            a.life().partnerWith(b.getUUID(), b.displayNameCap());
+            b.life().partnerWith(a.getUUID(), a.displayNameCap());
+            BlockPos home = home(level, a, Kit.surface(level, a.getBlockX() - 30, a.getBlockZ() + 20));
+            for (int i = 0; i < 3 && !home.equals(Homes.homeOf(b)); i++) Homes.tickForTests(level, Villages.get(id));
+            helper.assertTrue(home != null && home.equals(Homes.homeOf(b)), "the couple under one roof: " + home + " / " + Homes.homeOf(b));
+            BlockPos chest = Families.homeChestForTests(level, a);
+            helper.assertTrue(chest != null, "the household chest");
+            ItemStack ring = Possessions.ownForTests(new ItemStack(Items.GOLD_INGOT, 1), b, "GIFT");
+            ((Container) level.getBlockEntity(chest)).setItem(3, ring);
+            HomeStores.claimForTests(level, Villages.get(id));
+            int n = Possessions.passOnForTests(level, b);
+            ItemStack now = ((Container) level.getBlockEntity(chest)).getItem(3);
+            Kit.log("po04 passed on " + n + "; the gold now " + Homes.ownerOf(now) + " from '" + Possessions.fromForTests(now) + "'");
+            helper.assertTrue(n == 1 && a.getUUID().equals(Homes.ownerOf(now)), "the late one's gold is the widow's now");
+            helper.assertTrue(b.displayNameCap().equals(Possessions.fromForTests(now)), "and it remembers whose it was");
+            a.teleportTo(home.getX() + 0.5, home.getY() + 1, home.getZ() + 0.5);
+            String said = Possessions.showOffForTests(level, a, b);
+            Kit.log("po04 shown to a visitor: " + said);
+            helper.assertTrue(said != null && said.contains(b.displayNameCap()), "shown to a visitor as the late one's: " + said);
+            helper.succeed();
+        });
+    }
+
     // ============================================================ camp days
 
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "po03_camp_chest")

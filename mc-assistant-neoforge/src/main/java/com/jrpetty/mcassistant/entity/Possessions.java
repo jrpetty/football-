@@ -655,6 +655,24 @@ public final class Possessions {
         return richestBox(level, f);
     }
 
+    /** Tests: a death's things at home passed on now; how many. */
+    public static int passOnForTests(ServerLevel level, VillageFolkEntity dead) {
+        Belongings.resetForTests();
+        return passOn(level, dead);
+    }
+
+    /** Tests: what the host says showing a visitor its keepsake, or null. */
+    @Nullable
+    public static String showOffForTests(ServerLevel level, VillageFolkEntity host, VillageFolkEntity guest) {
+        Belongings.resetForTests();
+        return showOff(level, host, guest);
+    }
+
+    /** Tests: whose a passed-on thing was. */
+    public static String fromForTests(ItemStack s) {
+        return from(s);
+    }
+
     /** Predicate helper for the tests: a thing of this folk's own. */
     public static Predicate<ItemStack> ownedBy(VillageFolkEntity f) {
         return s -> Homes.ownedBy(s, f);
