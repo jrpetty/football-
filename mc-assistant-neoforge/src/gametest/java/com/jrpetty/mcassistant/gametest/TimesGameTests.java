@@ -170,6 +170,10 @@ public class TimesGameTests {
             aDay(level, v, folk, d);
             CycleModel.Phase p = EconCycle.phase(id);
             if (runs.isEmpty() || runs.get(runs.size() - 1) != p) runs.add(p);
+            if (k == 3) {                                                // within the week, the dashboard names the lay-offs
+                String why = EconReport.report(level, id).getList("why", 8).toString();
+                ok.that(why.contains("four hands go"), "the week's reasons have the lay-offs: " + why);
+            }
             Kit.log(String.format(Locale.ROOT, "[VT] times: day %d %s, confidence %.1f (laid off %.1f), spent %d, reading %s", k, p, meanConf(folk),
                 (Confidence.of(folk.get(0)) + Confidence.of(folk.get(1))) / 2.0, EconIndex.last(id, "spend", 0),
                 java.util.Arrays.toString(EconCycle.readingForTests(id))));
@@ -214,7 +218,7 @@ public class TimesGameTests {
         ok.that(line.contains("laid off this week") && !line.contains("firm"), "the chronicle has the lay-offs, and no firm: '" + line + "'");
         CompoundTag t = EconReport.report(level, id);
         String why = t.getList("why", 8).toString();
-        ok.that(why.contains("holding back") && why.contains("four hands go"), "the reasons: " + why + " | headline '" + t.getString("headline") + "'");
+        ok.that(why.contains("holding back"), "the reasons: " + why + " | headline '" + t.getString("headline") + "'");
         ok.that(t.getList("drivers", 10).size() == 4 && t.getCompound("season").contains("season"), "the dashboard's drivers and season");
         ok.that(EconCycle.spendFactor(id) > 1.0 && EconCycle.taxLean(id) < 0, "the council leans against it: works " + EconCycle.spendFactor(id) + ", taxes " + EconCycle.taxLean(id));
         String motion = TaxBook.motionForTests(level, v);
