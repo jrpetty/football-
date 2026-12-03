@@ -75,6 +75,35 @@ public final class ServicesMath {
         return health < 1 ? 1 + (1 - health) * 0.6 : Math.max(0.8, 1 - (health - 1) * 0.8);
     }
 
+    /**
+     * [glue5] What the services as a whole do to the town's contentment, in points: a starved one (under six tenths of its
+     * need) two off each, eight at the most; four or more well kept, two on. Departments with nothing to do are passed
+     * over. Appropriations.contentment and the treasurer's model (TownModel) both reckon it here.
+     */
+    public static int contentPoints(double[] levels, boolean[] needed) {
+        int starved = 0, full = 0;
+        for (int i = 0; i < levels.length; i++) {
+            if (!needed[i]) continue;
+            if (levels[i] < 0.6) starved++;
+            else if (levels[i] >= 0.95) full++;
+        }
+        return starved > 0 ? -Math.min(8, starved * 2) : full >= 4 ? 2 : 0;
+    }
+
+    /**
+     * [glue5] The watch's hold on the town, 0.3 to 1.25 (the evasion and the slips, PolicyMath.evasion): its funded level,
+     * and its pay against the going rate. Policies.watchLevel live and TownModel.watchNow both read it.
+     */
+    public static double watchHold(double watchLevel, int payPct) {
+        return Math.max(0.3, Math.min(MOST, watchLevel + (payPct - 100) / 200.0));
+    }
+
+    /** [glue5] Of the contacts an illness passes by, the share left with sick pay (the sick kept off the bench), the school shut
+     *  (no classroom) and the tavern shut (no fireside), as the treasurer's model reckons them: a sixth, a tenth, a tenth. */
+    public static double policySpread(int sickPay, int shutSchool, int shutTavern) {
+        return (sickPay > 0 ? 0.85 : 1) * (shutSchool > 0 ? 0.9 : 1) * (shutTavern > 0 ? 0.9 : 1);
+    }
+
     /** How easily an illness passes, against the health level (healers' visits, remedies, the sick sent home). */
     public static double spreadFactor(double health) {
         return Math.max(0.55, Math.min(1.35, 1.35 - 0.6 * health));

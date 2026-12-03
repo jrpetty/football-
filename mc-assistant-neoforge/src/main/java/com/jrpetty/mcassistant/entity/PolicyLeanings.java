@@ -28,17 +28,21 @@ public final class PolicyLeanings {
             - (k.breadCap > 0 ? 0.3 : 0) + (k.guildFloor == 1 ? -0.2 : 0) + (k.startupGrant > 0 ? 0.2 : 0) + (k.newFirmBreakWeeks > 0 ? 0.2 : 0)
             - k.harbour / 40.0;
         // war
-        a[A_WAR] += (k.watchPay - 100) / 40.0 + (k.watchLine - 1) * 0.25 + k.wallUpkeep / 10.0 + k.conscription * 0.5 + k.curfew * 0.3 + k.levy * 0.1;
+        a[A_WAR] += (k.watchPay - 100) / 40.0 + (k.svc[TownModel.D_WATCH] - 100) / 80.0 + k.wallUpkeep / 10.0 + k.conscription * 0.5 + k.curfew * 0.3 + k.levy * 0.1
+            + k.militia * 0.1 + Math.min(0.3, k.warChest / 500.0);
         // faith
         a[A_FAITH] += k.drink * 0.3 - Math.min(0.6, k.festival / 20.0) - k.holidays * 0.05 + k.curfew * 0.1;
         // learning
-        a[A_LEARNING] += k.schoolMeals * 0.4 + k.apprenticeSubsidy * 0.25 + (k.childLabour - 1) * 0.4;
+        a[A_LEARNING] += k.schoolMeals * 0.4 + k.apprenticeSubsidy * 0.25 + (k.childLabour - 1) * 0.4 + (k.svc[TownModel.D_SCHOOL] - 100) / 100.0;
+        // [glue5] the streets toward trade, the upkeep toward the old ways (as Appropriations.Dept's leanings)
+        a[A_TRADE] += (k.svc[TownModel.D_STREETS] - 100) / 150.0;
+        a[A_WAYS] += (k.svc[TownModel.D_UPKEEP] - 100) / 150.0;
         // doors
         a[A_DOORS] += (k.borders == 1 ? -0.8 : 0.3) + Math.min(0.5, k.homestead / 20.0) - k.embargo * 0.3 - k.tariff / 40.0;
         // rank: what is shared out, and how evenly the taxes fall
         double prog = k.wage.progressive() ? 0.4 : 0;
         a[A_RANK] += prog + (k.minWage > 0 ? 0.3 : 0) + Math.min(0.5, k.oldAge * 0.2) + (k.rentCap < 100 ? 0.3 : 0) + (k.publicHousing > 0 ? 0.3 : 0)
-            + k.reliefLine * 0.15 + k.luxury / 40.0 + baths(k) * 0.1 - k.curfew * 0.2 + (k.breadCap > 0 ? 0.2 : 0) + (k.maxHours > 0 ? 0.2 : 0) - k.head / 6.0;
+            + (k.svc[TownModel.D_RELIEF] - 100) / 100.0 + k.sickPay * 0.3 + k.luxury / 40.0 + baths(k) * 0.1 - k.curfew * 0.2 + (k.breadCap > 0 ? 0.2 : 0) + (k.maxHours > 0 ? 0.2 : 0) - k.head / 6.0;
         return a;
     }
 
@@ -113,7 +117,13 @@ public final class PolicyLeanings {
         if (k.conscription > now.conscription) m += top == TownModel.V_SAFETY ? 1 : -2;
         if (k.borders > now.borders) m += f.newcomer ? -4 : top == TownModel.V_TRADITION || top == TownModel.V_SAFETY ? 1 : 0;
         if (k.borders < now.borders) m += f.newcomer ? 2 : top == TownModel.V_TRADITION ? -1 : 0;
-        if ((k.watchPay > now.watchPay || k.watchLine > now.watchLine) && top == TownModel.V_SAFETY) m += 2;
+        if ((k.watchPay > now.watchPay || k.svc[TownModel.D_WATCH] > now.svc[TownModel.D_WATCH]) && top == TownModel.V_SAFETY) m += 2;
+        // [glue5] the services, felt: the out of work and the poor of the relief, the sick-prone of sick pay, the regulars of the tavern
+        int dRelief = k.svc[TownModel.D_RELIEF] - now.svc[TownModel.D_RELIEF];
+        if (dRelief != 0 && (!f.working && !f.elder || f.tier == 0)) m += Math.max(-3, Math.min(3, dRelief / 20.0));
+        if (k.sickPay > now.sickPay) m += f.working && !f.owner ? 1 : f.owner ? -0.5 : 0;
+        if (k.shutTavern > now.shutTavern) m += top == TownModel.V_LEISURE ? -3 : top == TownModel.V_TRADITION ? 0.5 : -0.5;
+        if (k.militia > now.militia) m -= (k.militia - now.militia) * (f.tier <= 1 ? 1.5 : 0.7);
         // the taxes, felt in the purse
         double wageNow = PolicyMath.averagePct(now.wage, Math.max(1, f.wage)), wageThen = PolicyMath.averagePct(k.wage, Math.max(1, f.wage));
         boolean taxedHere = f.employer == TownModel.TOWN || k.wageReach == 1;

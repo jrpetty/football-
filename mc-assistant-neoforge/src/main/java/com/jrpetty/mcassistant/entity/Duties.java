@@ -49,8 +49,6 @@ public final class Duties {
     static final String DONE = "done", MISSED = "missed", NA = "n/a";
     public static final String DONE_FOR_TESTS = DONE;
     static final long COUNCIL_FROM = 9000L, COUNCIL_TO = 16000L, SURGERY_FROM = 1500L, SURGERY_TO = 9000L;
-    /** A budget line's daily cost a step: the watch, the works, relief. */
-    static final int STEP = 2;
 
     // ------------------------------------------------------------------ the calendar
 
@@ -147,9 +145,7 @@ public final class Duties {
                 DutyBook.record(level, id, words(id, d) + " (last week)", "missed", -cost, "nobody", null);
                 DutyBook.away(level, id, "missed: " + words(id, d).toLowerCase(Locale.ROOT));
             }
-            if (MISSED.equals(lw.getString(Duty.BUDGET.name()))) {
-                DutyBook.book(id).putString("budget", DutyBook.book(id).getString("budget"));   // the steward rolls last week's over
-            }
+            // a missed budget: the services' appropriation stands as last voted (Appropriations), the steward rolling it over
             DutyBook.changed();
         }
         if (dow == Duty.SURGERY.dow) callSurgery(level, v, day);
@@ -233,73 +229,8 @@ public final class Duties {
 
     // ------------------------------------------------------------------ the budget
 
-    /** The budget as set: {watch, works, relief}, each nought to three steps. */
-    public static int[] budget(UUID village) {
-        String s = DutyBook.book(village).getString("budget");
-        int[] b = { 1, 1, 0 };
-        if (s.isEmpty()) return b;
-        String[] q = s.split(",");
-        for (int i = 0; i < 3 && i < q.length; i++) try { b[i] = Math.max(0, Math.min(3, Integer.parseInt(q[i].trim()))); } catch (NumberFormatException ignored) { }
-        return b;
-    }
-
-    static int[] draft(UUID village) {
-        String s = DutyBook.book(village).getString("draft");
-        if (s.isEmpty()) return budget(village);
-        String[] q = s.split(",");
-        int[] b = new int[3];
-        for (int i = 0; i < 3; i++) try { b[i] = Math.max(0, Math.min(3, Integer.parseInt(q[i].trim()))); } catch (RuntimeException e) { b[i] = 1; }
-        return b;
-    }
-
-    /** A step up or down on one line of the draft. */
-    public static String nudge(UUID village, int line, int by) {
-        int[] d = draft(village);
-        d[line] = Math.max(0, Math.min(3, d[line] + by));
-        DutyBook.book(village).putString("draft", d[0] + "," + d[1] + "," + d[2]);
-        DutyBook.changed();
-        return "";
-    }
-
-    /** What the treasury takes in a day, as the last week's mornings have shown it (and wages already out of it). */
-    public static int dailyIn(UUID village) {
-        ListTag h = DutyBook.list(village, "coins");
-        if (h.size() < 2) return 0;
-        int first = Integer.parseInt(h.getString(0).split("\\|")[1]), last = Integer.parseInt(h.getString(h.size() - 1).split("\\|")[1]);
-        int days = Math.max(1, h.size() - 1);
-        int spent = DutyBook.book(village).getInt("budgetSpent");
-        return (last - first + spent) / days;
-    }
-
-    /** The week's budget: {in, wages, watch+works+relief, balance}. */
-    public static int[] reckon(UUID village, int[] lines) {
-        int in = dailyIn(village) * 7;
-        int wages = (Market.wageBill(village) + IndustryWages.extraBill(village)) * 7;   // [mayormind] each trade at the pay the leader set it
-        int out = (lines[0] + lines[1] + lines[2]) * STEP * 7;
-        return new int[]{ in, wages, out, Ledger.coins(village) + in - out };
-    }
-
-    /** Set the week's budget from the draft. */
-    public static String setBudget(ServerLevel level, ServerPlayer p, Villages.Village v) {
-        UUID id = v.id();
-        long w = week(Civics.day(level));
-        int[] d = draft(id);
-        DutyBook.book(id).putString("budget", d[0] + "," + d[1] + "," + d[2]);
-        DutyBook.book(id).remove("draft");
-        int[] r = reckon(id, d);
-        boolean first = !DONE.equals(state(id, w, Duty.BUDGET));
-        if (r[3] < 0) {
-            DutyBook.approval(level, id, -2, "a budget in deficit");
-            for (VillageFolkEntity f : Civics.grown(id)) if (Values.top(f) == Values.Value.WEALTH) DutyBook.feel(level, id, f.getUUID(), -2);
-            int said = 0;
-            for (VillageFolkEntity f : Council.members(id)) if (said++ < 1) DutyBook.say(level, f, DutyLines.Kind.DEFICIT, id, "");
-        }
-        if (first) done(level, id, Duty.BUDGET, r[3] < 0 ? 0 : 2, 1, "set: the watch " + d[0] + ", the works " + d[1] + ", relief " + d[2]
-            + (r[3] < 0 ? "; in deficit by " + (-r[3]) : "; balanced"));
-        DutyBook.changed();
-        return "The budget for the week: the watch " + d[0] + ", the works " + d[1] + ", relief " + d[2] + " (" + (d[0] + d[1] + d[2]) * STEP
-            + " coins a day). " + (r[3] < 0 ? "It runs " + (-r[3]) + " coins short by the week's end." : "It balances, with " + r[3] + " to spare.");
-    }
+    // [glue5] The week's budget is the six departments' appropriation (Appropriations: the Services page, the Mayor's desk, the
+    // book of policies); the old three steps (the watch, the works, relief), long unpaid, are gone from here.
 
     /**
      * Each morning: the treasury's coin noted for the desk's reckoning. [services] The budget's lines are the six departments

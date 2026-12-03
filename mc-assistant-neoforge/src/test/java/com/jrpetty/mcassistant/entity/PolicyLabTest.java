@@ -248,7 +248,7 @@ class PolicyLabTest {
         deal.tradeDeal = 1;
         tariff.tariff = 20;
         wall.wallUpkeep = 8;
-        wall.watchLine = 3;
+        wall.svc[TownModel.D_WATCH] = 130;
         oldAge.oldAge = 2;
         closed.borders = 1;
         int[] none = new int[7];

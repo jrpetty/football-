@@ -243,6 +243,77 @@ public final class Appropriations {
     }
 
     static final int N = Dept.values().length;
+
+    // ------------------------------------------------------------------ [glue5] in the book of policies
+
+    /** A department's appropriation as the book of policies reads it: in the hundred of its need, to the slider's step. */
+    public static int pctOfNeed(UUID village, Dept d) {
+        int need = need(village, d);
+        if (need <= 0) return 100;
+        return (int) Math.round(voted(village, d) * 10.0 / need) * 10;
+    }
+
+    /** The lever's id for a department ("svc.watch"). */
+    public static String leverId(Dept d) {
+        return "svc." + d.name().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * The six departments and the three policies as levers of the town's book of policies (PolicyBook): what is voted each
+     * department, in the hundred of its need, and sick pay and the two closures. Moving one there moves it here (the same
+     * appropriation the Services page and the council's sitting set); the Lab prices it on the snapshot and its forecast reads
+     * the level it buys through ServicesMath, as the town's own systems do (TownModel). One book, one appropriation: the
+     * treasury's accounts take the departments' spending from here, and the old three budget steps are gone into them.
+     */
+    static void registerLevers() {
+        for (Dept d : Dept.values()) {
+            int i = d.ordinal();
+            PolicyBook.register(PolicyBook.lever(leverId(d), d.cap, PolicyBook.Group.SERVICES, 0, 150, 10, 100)
+                .does("What is voted " + d.words + " each week, in the hundred of what it needs (reckoned each morning from the town as it is)")
+                .words(v -> v + "% of its need").current(v -> pctOfNeed(v, d)).outcome(switch (d) {
+                    case WATCH, STREETS -> "crime";
+                    case HEALTH -> "sick";
+                    case RELIEF -> "unrest";
+                    default -> "contentment";
+                })
+                .barred(v -> need(v, d) <= 0 ? "nothing for it to buy yet" : null)
+                .model((k, v, n) -> k.svc[i] = v)
+                .paper((snap, n, t) -> new PolicyBook.Cost(0, TownModel.svcCoins(snap, snap.now, i, t) - TownModel.svcCoins(snap, snap.now, i, n),
+                    "of a need of " + snap.svcNeed[i] + " a week; " + Math.round(ServicesMath.level(TownModel.svcCoins(snap, snap.now, i, t), snap.svcNeed[i]) * 100)
+                        + "% of the service bought"))
+                .enact((level, v, val, by) -> {
+                    int[] vo = votedAll(v.id());
+                    vo[i] = (int) Math.round(need(v.id(), d) * val / 100.0);
+                    enact(v.id(), vo, by, Civics.day(level));
+                }));
+        }
+        for (Policy pol : Policy.values()) {
+            PolicyBook.register(PolicyBook.lever("svc." + pol.key, MayorDesk.capital(pol.words), PolicyBook.Group.SERVICES, 0, 1, 1, 0)
+                .toggle("no", "yes")
+                .does(switch (pol) {
+                    case SICK_PAY -> "Half a day's wage to anybody with a trade laid up ill, so it stays in bed and does not pass it on at its work";
+                    case SHUT_SCHOOL -> "The school shut while the sickness is about: no lessons, and no classroom to pass it round";
+                    case SHUT_TAVERN -> "The tavern shut while the sickness is about: no evenings round the fire, and no takings for the treasury";
+                })
+                .current(v -> pol.on(v) ? 1 : 0).outcome(pol == Policy.SICK_PAY ? "spending" : "sick")
+                .barred(v -> pol.applies(v) ? null : pol == Policy.SHUT_SCHOOL ? "no schoolhouse" : "no tavern")
+                .model((k, v, n) -> {
+                    switch (pol) {
+                        case SICK_PAY -> k.sickPay = v;
+                        case SHUT_SCHOOL -> k.shutSchool = v;
+                        case SHUT_TAVERN -> k.shutTavern = v;
+                    }
+                })
+                .paper((snap, n, t) -> switch (pol) {
+                    case SICK_PAY -> new PolicyBook.Cost(0, (t - n) * (int) Math.round(snap.extra.getOrDefault("svc.sickpay", 0.0)),
+                        "the ill now and the week's new cases at the recent rate, half a day's wage a day each");
+                    case SHUT_TAVERN -> new PolicyBook.Cost(0, (t - n) * (int) Math.round(snap.extra.getOrDefault("svc.tavern", 0.0)),
+                        "the tavern's takings given up, at the last week's rate");
+                    case SHUT_SCHOOL -> new PolicyBook.Cost(0, 0, "no coin: the teacher is paid as before");
+                })
+                .enact((level, v, val, by) -> policy(level, v.id(), pol.key, val == 1, by)));
+        }
+    }
     /** A coin of upkeep mends this many building-days of wear. */
     static final int WEAR_PER_COIN = 4;
     /** Sick pay: this share of a day's wage, a day laid up. */
@@ -320,6 +391,22 @@ public final class Appropriations {
         int n = 0;
         for (int x : w) n += x;
         return n;
+    }
+
+    /** [glue5] Of what it spent the last seven mornings, its posts' wages (paid on payday with every town hand's; the relief's
+     *  own rate for the out of work, LabourMarket), and its own spending out of the treasury the same mornings. */
+    public static int postsWeek(UUID village, Dept d) {
+        return rolled(village, "posts" + d.ordinal());
+    }
+
+    public static int ownWeek(UUID village, Dept d) {
+        return rolled(village, "own" + d.ordinal());
+    }
+
+    /** [glue5] The services' share of what the treasury's spending book (TownBudget.spent7) holds, coins: the relief paid,
+     *  its rate and its own coin, both booked there as they went out (and nothing else of the services). */
+    public static int bookedWeek(UUID village) {
+        return MarketMaker.live(village) ? spentWeek(village, Dept.RELIEF) : 0;
     }
 
     static void spentToday(UUID village, Dept d, long day, int coins) {
@@ -605,15 +692,17 @@ public final class Appropriations {
     /** Contentment: the services as the town feels them. */
     public static int contentment(UUID village, List<String> good, List<String> bad) {
         if (!book(village).contains("lvl")) return 0;
-        int pts = 0, starved = 0, full = 0;
+        double[] lv = new double[N];
+        boolean[] needed = new boolean[N];
+        int starved = 0;
         for (Dept d : Dept.values()) {
-            if (need(village, d) <= 0) continue;
-            double l = level(village, d);
-            if (l < 0.6) starved++;
-            else if (l >= 0.95) full++;
+            lv[d.ordinal()] = level(village, d);
+            needed[d.ordinal()] = need(village, d) > 0;
+            if (needed[d.ordinal()] && lv[d.ordinal()] < 0.6) starved++;
         }
-        if (starved > 0) { pts -= Math.min(8, starved * 2); bad.add(starved == 1 ? "a service starved of coin" : starved + " services starved of coin"); }
-        else if (full >= 4) { pts += 2; good.add("the town's services well kept"); }
+        int pts = ServicesMath.contentPoints(lv, needed);                   // [glue5] the same sum the treasurer's model reckons
+        if (pts < 0) bad.add(starved == 1 ? "a service starved of coin" : starved + " services starved of coin");
+        else if (pts > 0) good.add("the town's services well kept");
         if (darkLamps(village) > 0) { pts -= 1; bad.add("dark streets of a night"); }
         int dis = disrepair(village);
         if (dis > 0) { pts -= Math.min(3, dis); bad.add(dis == 1 ? "a building in disrepair" : dis + " buildings in disrepair"); }
@@ -725,6 +814,8 @@ public final class Appropriations {
             int paid = pay > 0 ? payOut(level, v, d, pay, need[i]) : 0;
             paidAll += paid;
             spentToday(id, d, day, postsPaid[i] + paid);
+            roll(id, "own" + i, day, paid);                                 // [glue5] the two halves, for the treasury's accounts
+            roll(id, "posts" + i, day, postsPaid[i]);
             if (d == Dept.UPKEEP) mend(id, paid, log);
             // The level bought: what was voted, as far as the treasury could pay it, against what is needed.
             double target = ServicesMath.level(voted(id, d) * (due[i] > 0 ? frac : 1.0), need[i]);

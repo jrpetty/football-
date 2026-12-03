@@ -188,9 +188,11 @@ public final class WarChest {
     static int draw(ServerLevel level, UUID town, int coins) {
         if (coins <= 0) return 0;
         int got = 0;
+        LAST_PURSE.put(town, 0);
         UUID who = purse(town);
         if (who != null && level.getServer().getPlayerList().getPlayer(who) instanceof ServerPlayer p) {
             int k = Math.min(coins, Market.coinsHeld(p));
+            LAST_PURSE.put(town, Math.max(0, k));
             if (k > 0) {
                 Market.payOut(p, k);
                 Ledger.addCoins(town, k);                                         // through the paymaster's hands
@@ -205,7 +207,92 @@ public final class WarChest {
             got += k;
         }
         if (got > 0) Economy.spent(town, got);
+        if (got > 0) week(town, "war.drawn", level.getDayTime() / 24000L, got, fromPurse(level, town, got));
         return got;
+    }
+
+    /** [glue5] Of a draw, the part the leader's own purse put up (it went through the treasury, but was never the town's). */
+    private static int fromPurse(ServerLevel level, UUID town, int got) {
+        return Math.min(got, LAST_PURSE.getOrDefault(town, 0));
+    }
+
+    private static final Map<UUID, Integer> LAST_PURSE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** [glue5] A rolling seven days kept in the town's notes, "day:all:purse;...": the war's draws on the treasury, by day. */
+    static void week(UUID town, String key, long day, int all, int purse) {
+        StringBuilder out = new StringBuilder();
+        boolean put = false;
+        String was = Ledger.note(town, key);
+        if (was != null && !was.isEmpty()) {
+            for (String e : was.split(";")) {
+                String[] q = e.split(":");
+                if (q.length < 3) continue;
+                long d = WarBooks.num(q[0], -99);
+                if (day - d >= 7) continue;
+                long a = WarBooks.num(q[1], 0), b = WarBooks.num(q[2], 0);
+                if (d == day) { a += all; b += purse; put = true; }
+                if (out.length() > 0) out.append(';');
+                out.append(d).append(':').append(a).append(':').append(b);
+            }
+        }
+        if (!put) out.append(out.length() > 0 ? ";" : "").append(day).append(':').append(all).append(':').append(purse);
+        Ledger.note(town, key, out.toString());
+    }
+
+    /** [glue5] What the war drew on the treasury the last seven days: {all, the part out of the leader's own purse}. */
+    public static int[] drawnWeek(UUID town, long day) {
+        int[] n = new int[2];
+        String was = Ledger.note(town, "war.drawn");
+        if (was == null || was.isEmpty()) return n;
+        for (String e : was.split(";")) {
+            String[] q = e.split(":");
+            if (q.length < 3 || day - WarBooks.num(q[0], -99) >= 7) continue;
+            n[0] += (int) WarBooks.num(q[1], 0);
+            n[1] += (int) WarBooks.num(q[2], 0);
+        }
+        return n;
+    }
+
+    /** [glue5] What the militia levy brought in the last seven days. */
+    public static int leviedWeek(UUID town, long day) {
+        return drawnOf(town, "war.levied", day);
+    }
+
+    private static int drawnOf(UUID town, String key, long day) {
+        int n = 0;
+        String was = Ledger.note(town, key);
+        if (was == null || was.isEmpty()) return 0;
+        for (String e : was.split(";")) {
+            String[] q = e.split(":");
+            if (q.length >= 3 && day - WarBooks.num(q[0], -99) < 7) n += (int) WarBooks.num(q[1], 0);
+        }
+        return n;
+    }
+
+    /**
+     * [glue5] The militia levy and the war chest as levers of the town's book of policies (PolicyBook): the Lab prices them,
+     * the forecast carries the war's daily burn and the levy's yield (TownModel), the vote and the leaders' choice take them
+     * up. The levy here is the war chest's daily one, apart from the council's weekly war tax (the "tax.levy" lever).
+     */
+    static void registerLevers() {
+        PolicyBook.register(PolicyBook.lever("war.militia", "Militia levy (the war chest)", PolicyBook.Group.SECURITY, 0, 5, 1, 0)
+            .does("Coin a head a day from every grown folk, into the treasury and set aside in the war chest, while the town is at war")
+            .words(v -> v == 0 ? "none" : v + (v == 1 ? " coin" : " coins") + " a head a day at war").current(WarChest::levy).outcome("headTax")
+            .model((k, v, n) -> k.militia = v)
+            .paper((s, n, t) -> {
+                int heads = 0;
+                for (TownModel.Folk f : s.folk) if (!f.child && f.purse > 0) heads++;
+                return new PolicyBook.Cost(0, s.atWar ? -(t - n) * heads * 7 : 0, s.atWar ? "from each of " + heads + " grown folk with a coin, a day, while the war lasts"
+                    : "nothing while at peace");
+            })
+            .enact((level, v, val, by) -> levy(v.id(), val)));
+        PolicyBook.register(PolicyBook.lever("war.chest", "The war chest", PolicyBook.Group.SECURITY, 0, 300, 10, 0)
+            .does("Coin of the treasury set aside for the army's pay, its kit and its bread, drawn on before the rest")
+            .words(v -> v == 0 ? "nothing set aside" : v + " coins set aside").current(v -> chest(v) / 10 * 10).outcome("treasury")
+            .model((k, v, n) -> k.warChest = v)
+            .paper((s, n, t) -> new PolicyBook.Cost(0, 0, "no coin spent: " + Math.max(0, t - n) + " more earmarked for the war; the burn is "
+                + Math.round(s.warOutDay * 7) + " a week while an army is kept"))
+            .enact((level, v, val, by) -> fund(v.id(), val - chest(v.id()))));
     }
 
     /** Coin spent on the war under this head ("wages", "kit", "rations", "mercs"), written with the war and the campaign's own tally. */
@@ -252,6 +339,7 @@ public final class WarChest {
             Ledger.addCoins(town, n);
             Economy.tax(town, n);
             fund(town, n);
+            week(town, "war.levied", day, n, 0);                               // [glue5] for the treasury's accounts
             Villages.tell(town, day, "the militia levy brought " + n + " coin into the war chest");
         }
         return n;

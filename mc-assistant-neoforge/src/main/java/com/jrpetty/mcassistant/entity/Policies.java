@@ -199,18 +199,39 @@ public final class Policies {
         b.allTime.taxes += all;
         if (tax > 0) { TownBudget.in(village, "sales tax", Math.min(paid, tax)); bookPence(village, "tax.sales", Math.min(paid, tax)); }
         if (luxTax > 0) { TownBudget.in(village, "luxury tax", Math.max(0, paid - tax)); bookPence(village, "tax.luxury", Math.max(0, paid - tax)); }
-        CompoundTag bk = lab(village);
-        long carry = bk.getLong("salesCarry") + paid;
-        int coins = (int) (carry / 100);
-        bk.putLong("salesCarry", carry - coins * 100L);
-        TaxBook.book(village, day, "sales", coins);
+        carrySales(village, day, paid);
         return all;
     }
 
-    /** The watch's hold on the town, 0 to 1.25 (WP-A's funded level once it is in; the budget's watch line until then). */
+    /** The sales taxes' pennies into the tax book's coins, the odd pennies carried. */
+    static void carrySales(UUID village, long day, long pence) {
+        CompoundTag bk = lab(village);
+        long carry = bk.getLong("salesCarry") + pence;
+        int coins = (int) (carry / 100);
+        bk.putLong("salesCarry", carry - coins * 100L);
+        TaxBook.book(village, day, "sales", coins);
+    }
+
+    /** [glue5] Sales tax taken elsewhere than at a counter (a commission's fee line, Commissions), already in the treasury: on the
+     *  same account as the counters' (the budget's, the policy's, the tax book's). */
+    public static void remitSales(UUID village, long day, long pence) {
+        if (village == null || pence <= 0) return;
+        TownBudget.in(village, "sales tax", pence);
+        bookPence(village, "tax.sales", pence);
+        carrySales(village, day, pence);
+    }
+
+    /** [glue5] A licence fee taken elsewhere than on tax day (a commission's, Commissions), already in the treasury: with the licences. */
+    public static void remitLicence(UUID village, long pence) {
+        if (village == null || pence <= 0) return;
+        TownBudget.in(village, "licences", pence);
+        bookPence(village, "licence", pence);
+    }
+
+    /** The watch's hold on the town, 0.3 to 1.25: [glue5] its funded level (Appropriations) and its pay (ServicesMath.watchHold,
+     *  which the treasurer's model reads too). */
     static double watchLevel(UUID village) {
-        int[] b = Duties.budget(village);
-        return Math.max(0.3, Math.min(1.25, 0.7 + 0.15 * b[0] + (IndustryWages.pay(village, IndustryWages.Industry.WATCH) - 100) / 200.0));
+        return ServicesMath.watchHold(Appropriations.level(village, Appropriations.Dept.WATCH), IndustryWages.pay(village, IndustryWages.Industry.WATCH));
     }
 
     // ================================================================== trade

@@ -909,10 +909,12 @@ public final class Troubles {
                 switch (key) {
                     case "cut" -> {
                         setWages(level, id, p, Math.max(PlayerLeader.WAGES_LEAST, PlayerLeader.wageRate(id) - 10));
-                        DutyBook.book(id).putString("budget", "0,0,0");
+                        int[] svc = Appropriations.votedAll(id);                // [glue5] the services are the budget now: a fifth off each
+                        for (int i = 0; i < svc.length; i++) svc[i] = svc[i] * 4 / 5;
+                        Appropriations.enact(id, svc, DutyBook.leaderName(id), Civics.day(level));
                         DutyBook.approval(level, id, -2, "spending cut");
                         done(t, "cut");
-                        return "Spending cut: wages to " + PlayerLeader.wageRate(id) + " in the hundred, the budget to nothing.";
+                        return "Spending cut: wages to " + PlayerLeader.wageRate(id) + " in the hundred, the services a fifth down.";
                     }
                     case "tithe" -> {
                         int to = Math.min(PlayerLeader.TITHE_MOST, PlayerLeader.titheRate(id) + 4);

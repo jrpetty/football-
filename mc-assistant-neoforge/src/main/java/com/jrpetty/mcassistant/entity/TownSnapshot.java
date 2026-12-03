@@ -114,22 +114,28 @@ public final class TownSnapshot {
         s.borrowLimit = (int) (TownBudget.limit(id) / 100);
         s.reserve = Policies.v(id, "reserve");
         s.marketLive = MarketMaker.live(id);
-        s.deptOutDay = TownBudget.spent7(id) / 700.0;
-        s.budgetStep = Duties.STEP;
+        // [glue5] The departments' spending book, less the services' part of it (the relief, booked there as it went out), which
+        // the model pays through the services' own levers; one book for each coin.
+        s.deptOutDay = Math.max(0, TownBudget.spent7(id) / 100.0 - Appropriations.bookedWeek(id)) / 7.0;
+        int svcOut = services(level, id, s);
+        int[] war = WarChest.drawnWeek(id, day);
+        s.warOutDay = Math.max(0, war[0] - war[1]) / 7.0;
+        int levied = WarChest.leviedWeek(id, day);
         int taxesWeek = TaxBook.takenOver(id, day, 7, null);
         s.extra.put("taxesWeek", (double) taxesWeek);
         for (String k : new String[]{ "head", "toll", "profits", "rates", "wage", "sales", "land", "levy", "duty" }) {
             s.extra.merge("week." + metricOf(k), (double) TaxBook.takenOver(id, day, 7, k), Double::sum);   // the head tax and the levy, together
         }
+        s.extra.merge("week.headTax", (double) levied, Double::sum);         // [glue5] and the militia levy, a head a day at war
         // The rest of what comes in, off the treasury's own path (and the IOUs it ran up): what it did, with the wages, the
         // departments and the budget lines the model pays out taken back out, and the taxes it takes in itself taken off.
         long[] tr = EconIndex.series(id, "treasury"), debt = EconIndex.series(id, "debt");
-        int[] lines = Duties.budget(id);
-        double modelOut = townBill * 7 + s.deptOutDay * 7 + (lines[0] + lines[1] + lines[2]) * Duties.STEP * 7;
+        double modelOut = townBill * 7 + s.deptOutDay * 7 + svcOut + s.warOutDay * 7;
+        s.extra.put("spendingWeek", modelOut);
         if (tr.length >= 8) {
             double dT = tr[tr.length - 1] - tr[tr.length - 8];
             double dD = debt.length >= 8 ? debt[debt.length - 1] - debt[debt.length - 8] : 0;
-            double other = (dT - dD + modelOut - taxesWeek) / 7.0;
+            double other = (dT - dD + modelOut - taxesWeek - levied) / 7.0;
             s.otherInDay = Math.max(0, other);
         } else {
             long rev = TownBudget.revenue7(id) / 100;
@@ -189,8 +195,34 @@ public final class TownSnapshot {
         s.watchLevel = Policies.watchLevel(id);
         s.livingWage = LabourMarket.livingWage(id);
         s.extra.put("clubRateBp", (double) FolkCredit.rateBp(id) * 52);
-        s.reliefDay = LabourMarket.live(id) ? Math.max(0, s.livingWage / 2.0) : 0;
+        s.reliefDay = LabourMarket.live(id) ? Math.max(0, s.livingWage * LabourMarket.RELIEF_SHARE) : 0;   // the rate before the relief's level
+        s.confTold = Confidence.told(id);
         return s;
+    }
+
+    /**
+     * [glue5] The services as the model starts from them (Appropriations): each department's need, its appropriation, its
+     * posts' wages and its own spending over the last week, and its level; sick pay as paid (else its estimate) and the
+     * tavern's takings. Returns what the services spent out of the treasury the last week beyond the wage bill (the relief's
+     * rate and its own coin, the others' own spending, the sick pay), for the calibration.
+     */
+    static int services(ServerLevel level, UUID id, TownModel.Snapshot s) {
+        int out = 0;
+        for (Appropriations.Dept d : Appropriations.Dept.values()) {
+            int i = d.ordinal();
+            s.svcNeed[i] = Appropriations.need(id, d);
+            s.svcVoted[i] = Appropriations.voted(id, d);
+            s.svcPosts[i] = Appropriations.postsWeek(id, d);
+            s.svcOwn[i] = Appropriations.ownWeek(id, d);
+            s.svcLevel[i] = Appropriations.level(id, d);
+            out += s.svcOwn[i] + (d == Appropriations.Dept.RELIEF ? s.svcPosts[i] : 0);
+        }
+        Appropriations.Policy sp = Appropriations.Policy.SICK_PAY, tav = Appropriations.Policy.SHUT_TAVERN;
+        int sick = sp.on(id) ? sp.actual(id) : sp.estimate(level, id);
+        s.extra.put("svc.sickpay", (double) sick);
+        if (sp.on(id)) out += sick;
+        s.extra.put("svc.tavern", (double) (tav.on(id) ? tav.estimated(id) : tav.estimate(level, id)));
+        return out;
     }
 
     static String metricOf(String key) {
@@ -255,6 +287,8 @@ public final class TownSnapshot {
         x.generous = f.life().has(Social.Trait.GENEROUS);
         x.grumpy = f.life().has(Social.Trait.GRUMPY);
         x.easygoing = f.life().has(Social.Trait.EASYGOING);
+        x.cheerful = f.life().has(Social.Trait.CHEERFUL);
+        x.conf = Confidence.of(f);                                           // [glue5] its nerve, as the live town reckons it
         x.arrears = TaxBook.arrears(village, f.getUUID());
         return x;
     }

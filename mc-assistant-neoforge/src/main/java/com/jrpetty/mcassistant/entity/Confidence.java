@@ -47,9 +47,9 @@ public final class Confidence {
     private Confidence() {}
 
     /** Where a folk with no reason either way sits; the line under which it starts holding back. */
-    static final double SETTLED = 56, WARY = 52;
+    static final double SETTLED = ConfidenceMath.SETTLED, WARY = ConfidenceMath.WARY;
     /** A morning's move toward its reasons. */
-    static final double PACE = 0.35;
+    static final double PACE = ConfidenceMath.PACE;
     /** Days a lay-off is felt by the one let go and those who saw it; days kept in the book. */
     static final int FELT_DAYS = 7, KEPT_DAYS = 28;
 
@@ -239,13 +239,7 @@ public final class Confidence {
         }
         double living = Math.max(2, LabourMarket.minimumWage(id));
         double realWage = realWageChange(id);
-        CycleModel.Phase ph = EconCycle.phase(id);
-        double told = ph == null ? 0 : switch (ph) {
-            case BOOM -> 5;
-            case RECOVERING -> 2;
-            case SLOWING -> -2;
-            case SLUMP -> -6;
-        };
+        double told = told(id);
         double sum = 0;
         int n = 0;
         Set<String> here = new HashSet<>();
@@ -255,7 +249,7 @@ public final class Confidence {
             here.add(k);
             Reasons r = reasons(id, f, laid, byEmp, week, living, realWage, told);
             double was = folk.contains(k) ? folk.getDouble(k) : SETTLED;
-            double now = Math.max(0, Math.min(100, was + PACE * (r.target - was)));
+            double now = step(was, r.target);
             folk.putDouble(k, now);
             if (r.why.isEmpty()) why.remove(k);
             else why.putString(k, r.why);
@@ -288,7 +282,7 @@ public final class Confidence {
             for (CompoundTag e : week) if (e.getUUID("who").equals(f.getUUID())) by = e.getString("by");
             workWhy = "laid off by " + by;
         } else if (out) {
-            work = -20;
+            work = OUT_OF_WORK;
             workWhy = "out of work";
         } else {
             String emp = LabourMarket.employerOf(id, f);
@@ -301,7 +295,7 @@ public final class Confidence {
             if (firm != null && !firm.ownedBy(f.getUUID())) {
                 CompoundTag rec = Enterprise.rec(id, firm.id);
                 if (rec != null && "struggling".equals(rec.getString("status"))) {
-                    work -= 6;
+                    work += STRUGGLING;
                     if (workWhy.isEmpty()) workWhy = firm.name + " struggling";
                 }
             }
@@ -328,30 +322,56 @@ public final class Confidence {
         // Its means: what it has against its days of living, and what it owes.
         int has = f.purse() + FolkCredit.balance(id, f.getUUID()) + Bank.balance(f);
         double days = has / living;
-        double means = Math.max(-12, Math.min(12, (days - 6) * 1.2));
+        double means = meansPart(days);
         t += means;
         if (means < worstBy) { worstBy = means; worst = "savings thin"; }
         int owes = Purchases.slate(f) + Debts.total(id, f.getUUID());
-        double debt = owes <= 0 ? 0 : -Math.min(12, owes / living * 2);
+        double debt = debtPart(owes / living);
         t += debt;
         if (debt < worstBy) { worstBy = debt; worst = "debts to clear"; }
         // Prices against wages.
-        double pw = Math.max(-10, Math.min(8, realWage * 60));
+        double pw = pricesPart(realWage);
         t += pw;
         if (pw < worstBy) { worstBy = pw; worst = "prices outrunning wages"; }
         // The times as told, and the week's lay-offs the chronicle had.
         int others = 0;
         for (CompoundTag e : week) if (!e.getUUID("who").equals(f.getUUID())) others++;
-        double times = told - Math.min(8, others * 1.5);
+        double times = timesPart(told, others);
         t += times;
         if (times < worstBy) { worstBy = times; worst = others > 0 ? "the lay-offs in town" : "the hard times"; }
         // Its nature and station.
-        if (life.has(Social.Trait.CHEERFUL)) t += 5;
-        if (life.has(Social.Trait.GRUMPY)) t -= 5;
-        if (Wealth.tier(f).ordinal() >= Wealth.Tier.WELL_OFF.ordinal()) t += 4;
+        t += naturePart(life.has(Social.Trait.CHEERFUL), life.has(Social.Trait.GRUMPY), Wealth.tier(f).ordinal() >= Wealth.Tier.WELL_OFF.ordinal());
         t = Math.max(5, Math.min(95, t));
         if (worst.isEmpty() && t >= 70) worst = "+" + (has >= living * 12 ? "money put by" : told > 0 ? "the good times" : "steady work");
         return new Reasons(t, worst);
+    }
+
+    // ------------------------------------------------------------------ [glue5] the sums, apart, for the treasurer's model too
+
+    /** [glue5] Out of work; at a firm that is struggling (ConfidenceMath holds the sums, for the treasurer's model too). */
+    static final double OUT_OF_WORK = ConfidenceMath.OUT_OF_WORK, STRUGGLING = ConfidenceMath.STRUGGLING;
+
+    static double meansPart(double d) { return ConfidenceMath.meansPart(d); }
+
+    static double debtPart(double d) { return ConfidenceMath.debtPart(d); }
+
+    static double pricesPart(double r) { return ConfidenceMath.pricesPart(r); }
+
+    static double timesPart(double told, int others) { return ConfidenceMath.timesPart(told, others); }
+
+    static double naturePart(boolean cheerful, boolean grumpy, boolean wellOff) { return ConfidenceMath.naturePart(cheerful, grumpy, wellOff); }
+
+    static double step(double was, double target) { return ConfidenceMath.step(was, target); }
+
+    /** The phase the crier and the gazette call, as a folk takes it. */
+    public static double told(@Nullable UUID village) {
+        CycleModel.Phase ph = village == null ? null : EconCycle.phase(village);
+        return ph == null ? 0 : switch (ph) {
+            case BOOM -> 5;
+            case RECOVERING -> 2;
+            case SLOWING -> -2;
+            case SLUMP -> -6;
+        };
     }
 
     private static String nameOf(List<CompoundTag> week, UUID u) {

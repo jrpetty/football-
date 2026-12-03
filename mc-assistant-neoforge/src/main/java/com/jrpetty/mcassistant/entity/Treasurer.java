@@ -149,27 +149,9 @@ public final class Treasurer {
         ListTag weeks = CivicLand.list(book(id), "weeks");
         CompoundTag w = new CompoundTag();
         w.putLong("d", day);
-        CompoundTag in = new CompoundTag();
-        for (String k : new String[]{ "head", "levy", "wage", "toll", "profits", "rates", "sales", "land", "duty", "players" }) {
-            int n = TaxBook.takenOver(id, day, 7, k);
-            if (n != 0) in.putInt(k, n);
-        }
-        for (Map.Entry<String, Long> e : TownBudget.revenue7ByKind(id).entrySet()) {
-            String k = e.getKey();
-            if (k.equals("taxes") || k.equals("profits") || k.equals("business rates") || k.equals("sales tax") || k.equals("land tax") || k.equals("luxury tax") || k.equals("harbour duty")) continue;
-            in.putInt(k, (int) (e.getValue() / 100));
-        }
+        CompoundTag in = new CompoundTag(), out = new CompoundTag();
+        TreasuryPage.weekBook(id, day, in, out);                               // [glue5] the same book the accounts show
         w.put("in", in);
-        CompoundTag out = new CompoundTag();
-        out.putInt("wages", Market.wageBill(id) * 7);
-        out.putInt("departments", (int) (TownBudget.spent7(id) / 100));
-        int[] b = Duties.budget(id);
-        out.putInt("budget lines", (b[0] + b[1] + b[2]) * Duties.STEP * 7);
-        out.putInt("bond coupons", (int) (TownBonds.weekCoupons(id) / 100));
-        int pol = 0;
-        CompoundTag acct = CivicLand.sub(Policies.lab(id), "acct");
-        for (String k : acct.getAllKeys()) pol += Math.max(0, Policies.netCost(id, k, 7));
-        if (pol > 0) out.putInt("policies", pol);
         w.put("out", out);
         w.putInt("treasury", Ledger.coins(id));
         w.putInt("debt", (int) ((Accounts.debts(id) + TownBonds.outstanding(id)) / 100));

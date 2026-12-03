@@ -372,15 +372,14 @@ public final class PolicyBook {
         lawLever("law.DRINK", "Licensing hours", Group.SOCIAL, LawBook.Law.DRINK, "crime", (k, v, n) -> k.drink = v);
         lawLever("law.SABBATH", "The day of rest", Group.SOCIAL, LawBook.Law.SABBATH, "contentment", (k, v, n) -> { });
         // ---------------------------------------------------------------- security
-        budgetLever("budget.watch", "The watch's size (its budget)", 0, "crime", (k, v, n) -> k.watchLine = v);
-        budgetLever("budget.works", "The works' budget", 1, "spending", (k, v, n) -> k.worksLine = v);
-        budgetLever("budget.relief", "Poor relief", 2, "unrest", (k, v, n) -> k.reliefLine = v);
+        // [glue5] The watch's size, the works and the relief are the departments' appropriations now (Appropriations' levers,
+        // in Services): the old three budget steps (Duties) were never paid once the departments came in.
         register(lever("wall", "Wall upkeep", Group.SECURITY, 0, 10, 1, 0).does("Coins a week to the hands who mend the wall")
             .words(v -> v == 0 ? "none" : coins(v) + " a week").outcome("crime").model((k, v, n) -> { k.wallUpkeep = v; k.crimeMul *= 1 - 0.01 * v; })
             .barred(v -> Villages.hasBuilt(v, "fortify") ? null : "no wall to keep up")
             .paper((s, n, t) -> new Cost(0, t - n, "to the builders and haulers"))
             .enact(PolicyBook::labSet));
-        lawLever("law.CONSCRIPTION", "Militia levy", Group.SECURITY, LawBook.Law.CONSCRIPTION, "crime", (k, v, n) -> k.conscription = v);
+        lawLever("law.CONSCRIPTION", "Conscription", Group.SECURITY, LawBook.Law.CONSCRIPTION, "crime", (k, v, n) -> k.conscription = v);
         lawLever("law.WEAPONS", "Weapons in the streets", Group.SECURITY, LawBook.Law.WEAPONS, "crime", (k, v, n) -> k.crimeMul *= v == 1 ? 0.95 : 1);
         // ---------------------------------------------------------------- trade and abroad
         lawLever("law.BORDERS", "The borders", Group.TRADE, LawBook.Law.BORDERS, "arrivals", (k, v, n) -> k.borders = v);
@@ -410,6 +409,9 @@ public final class PolicyBook {
                 TownBonds.Sale s = TownBonds.sell(level, v, Math.min(TownBonds.room(v.id()), val * 100L), level.getDayTime() / 24000L);
                 Policies.book(v.id(), "bond", 0, (int) (s.raised / 100));
             }));
+        // ---------------------------------------------------------------- [glue5] plugged in: the services, the war
+        Appropriations.registerLevers();
+        WarChest.registerLevers();
     }
 
     /** A law of the law-book, as a lever (its options its words). */
@@ -419,19 +421,6 @@ public final class PolicyBook {
         register(l.does("The town's law on " + law.name).current(v -> LawBook.value(v, law)).outcome(outcome).model(m)
             .barred(v -> Identity.known(v) == null ? "the town keeps no law-book yet" : null)
             .enact((level, v, val, by) -> LawBook.set(level, v, law, val, by)));
-    }
-
-    /** A line of the week's budget (Duties), as a lever: nought to three steps, so many coins a day a step. */
-    static void budgetLever(String id, String name, int line, String outcome, Model m) {
-        register(lever(id, name, Group.SECURITY, 0, 3, 1, line == 2 ? 0 : 1).steps("nothing", "one step", "two steps", "three steps")
-            .does("The week's budget line: " + Duties.STEP + " coins a day a step").current(v -> Duties.budget(v)[line]).outcome(outcome).model(m)
-            .paper((s, n, t) -> new Cost(0, (t - n) * s.budgetStep * 7, s.budgetStep + " coins a day a step"))
-            .enact((level, v, val, by) -> {
-                int[] b = Duties.budget(v.id());
-                b[line] = val;
-                DutyBook.book(v.id()).putString("budget", b[0] + "," + b[1] + "," + b[2]);
-                DutyBook.changed();
-            }));
     }
 
     // ------------------------------------------------------------------ the cost models' readings of the snapshot
@@ -979,7 +968,12 @@ public final class PolicyBook {
             : new String[]{ "tax.sales", "tax.land", "tax.luxury", "licence", "tariff", "newfirms", "startup", "homestead", "oldage", "meals", "festival",
                 "holidays", "hours", "code", "housing", "rentcap", "apprentices", "marketdays", "reserve", "minwage", "income.flat", "breadcap", "tradedeal",
                 "harbour", "baths", "wall", "embargo" };
-        for (String id : ids) {
+        List<String> all = new ArrayList<>(List.of(ids));
+        for (Lever l : LEVERS.values()) {                                      // [glue5] the departments, the policies, the war's purse
+            if (l.group == Group.SERVICES && (!caretaker || l.kind != Kind.TOGGLE)) all.add(l.id);
+            if (l.id.startsWith("war.") && !caretaker) all.add(l.id);
+        }
+        for (String id : all) {
             Lever l = LEVERS.get(id);
             if (l == null || l.why(village) != null) continue;
             int now = snap.now.values.getOrDefault(id, l.dflt);

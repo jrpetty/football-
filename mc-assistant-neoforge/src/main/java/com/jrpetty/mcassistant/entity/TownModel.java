@@ -37,6 +37,8 @@ public final class TownModel {
     public static final int V_FOOD = 0, V_HOMES = 1, V_PROGRESS = 2, V_SAFETY = 3, V_WEALTH = 4, V_LEISURE = 5, V_TRADITION = 6;
     /** Industries, as IndustryWages.Industry (twelve), and the watch's own. */
     public static final int INDUSTRIES = 12, I_WATCH = 9, I_KITCHENS = 6, I_TRADE = 8;
+    /** [glue5] The departments, as Appropriations.Dept: the watch, health, schooling, streets, upkeep, relief. */
+    public static final int DEPTS = 6, D_WATCH = 0, D_HEALTH = 1, D_SCHOOL = 2, D_STREETS = 3, D_UPKEEP = 4, D_RELIEF = 5;
     /** Who pays a hand: the treasury, or none (out of work); a firm by its index. */
     public static final int TOWN = -1, NONE = -2;
 
@@ -66,6 +68,9 @@ public final class TownModel {
         public int wage;                 // coins a day, as payday reckons it, before the tax
         public int employer = NONE;      // TOWN, NONE, or a firm's index
         public int purse, tier, top, mood = 55, ties, arrears;
+        public boolean cheerful;          // [glue5] for its nerve (Confidence)
+        public double conf = 56;          // [glue5] how sure it feels of the weeks ahead (Confidence), nought to a hundred
+        double confStart = Double.NaN, confOffset;
         public double spendDay;          // what it spends on a usual day, coins
         public double carry;             // its tax's hundredths carried to the next payday
         public int tierAtStart;
@@ -79,6 +84,7 @@ public final class TownModel {
             f.apprentice = apprentice; f.pupil = pupil; f.generous = generous; f.grumpy = grumpy; f.easygoing = easygoing; f.gone = gone;
             f.industry = industry; f.wage = wage; f.employer = employer; f.purse = purse; f.tier = tier; f.top = top; f.mood = mood;
             f.ties = ties; f.arrears = arrears; f.spendDay = spendDay; f.carry = carry; f.tierAtStart = tierAtStart; f.bornWeek = bornWeek;
+            f.cheerful = cheerful; f.conf = conf; f.confStart = confStart; f.confOffset = confOffset;
             return f;
         }
     }
@@ -111,7 +117,6 @@ public final class TownModel {
         public int borrowLimit = 50;              // what the town may owe its market before its works wait, coins
         public double otherInDay;                 // money in that is not modelled tax: rents, the market's surplus, takings, fees (coins a day)
         public double deptOutDay;                 // the departments' own spending a day (works, watch, hall), coins
-        public int budgetStep = 2;                // a budget line's coins a day a step (Duties.STEP)
         public int marketShareTown = 25;          // of what the folk spend, the share that goes to the town's own stalls, in the hundred
         public boolean marketLive = true, atWar, lord, revolt, hasDestination = true;
         public int unrest, contentment = 55, approval = 50, mindFit, arrearsFolk, payShare = 100;
@@ -125,6 +130,13 @@ public final class TownModel {
         public double watchLevel = 1.0;
         public int closeAfterDays = 14;           // how long a firm runs at a loss with an empty till before it shuts
         public int livingWage = 1;
+        // [glue5] the services (Appropriations): each department's need and appropriation a week, its posts' wages a week (in the
+        // town's wage bill already; the relief's: its rate paid the out of work), and the level it stands at
+        public int[] svcNeed = new int[DEPTS], svcVoted = new int[DEPTS], svcPosts = new int[DEPTS], svcOwn = new int[DEPTS];
+        public double[] svcLevel = filledD(DEPTS, 1.0);
+        // [glue5] the war (WarChest): its daily burn on the treasury (the army's pay, the sellswords, the standing army; not
+        // what a leader pays out of its own purse), and the times as the crier tells them, for the folk's nerve (Confidence)
+        public double warOutDay, confTold;
         public Map<String, Double> extra = new HashMap<>();   // anything a plug-in lever reads (WP-A's departments)
         public Knobs now = new Knobs();
 
@@ -134,7 +146,7 @@ public final class TownModel {
             for (Folk f : folk) s.folk.add(f.copy());
             for (Firm f : firms) s.firms.add(f.copy());
             s.treasury = treasury; s.debt = debt; s.reserve = reserve; s.bonds = bonds; s.couponsWeek = couponsWeek; s.bondRateBp = bondRateBp;
-            s.loanRateBp = loanRateBp; s.borrowLimit = borrowLimit; s.otherInDay = otherInDay; s.deptOutDay = deptOutDay; s.budgetStep = budgetStep;
+            s.loanRateBp = loanRateBp; s.borrowLimit = borrowLimit; s.otherInDay = otherInDay; s.deptOutDay = deptOutDay;
             s.marketShareTown = marketShareTown; s.marketLive = marketLive; s.atWar = atWar; s.lord = lord; s.revolt = revolt;
             s.hasDestination = hasDestination; s.unrest = unrest; s.contentment = contentment; s.approval = approval; s.mindFit = mindFit;
             s.arrearsFolk = arrearsFolk; s.payShare = payShare; s.caringShare = caringShare; s.leisureShare = leisureShare;
@@ -145,6 +157,8 @@ public final class TownModel {
             s.closedWeek = closedWeek; s.hiresDay = hiresDay; s.tollBaseWeek = tollBaseWeek; s.importsWeek = importsWeek; s.harbourWeek = harbourWeek;
             s.luxuryWeek = luxuryWeek; s.retailWeek = retailWeek; s.rentInWeek = rentInWeek; s.reliefDay = reliefDay; s.buildsMonth = buildsMonth;
             s.watchLevel = watchLevel; s.closeAfterDays = closeAfterDays; s.livingWage = livingWage; s.extra = new HashMap<>(extra);
+            s.svcNeed = svcNeed.clone(); s.svcVoted = svcVoted.clone(); s.svcPosts = svcPosts.clone(); s.svcOwn = svcOwn.clone(); s.svcLevel = svcLevel.clone();
+            s.warOutDay = warOutDay; s.confTold = confTold;
             s.now = now.copy();
             return s;
         }
@@ -178,7 +192,12 @@ public final class TownModel {
         // social
         public int oldAge, schoolMeals, festival, curfew, drink;
         // security
-        public int watchPay = 100, watchLine = 1, worksLine = 1, reliefLine, wallUpkeep, conscription;
+        public int watchPay = 100, wallUpkeep, conscription;
+        // services [glue5]: each department's appropriation in the hundred of its need; sick pay (above), the closures
+        public int[] svc = filled(DEPTS, 100);
+        public int shutSchool, shutTavern;
+        // war [glue5]: the militia levy, a head a day at war; the war chest set aside
+        public int militia, warChest;
         // trade
         public int borders, tradeDeal, embargo;
         // fiscal
@@ -196,7 +215,8 @@ public final class TownModel {
             k.childLabour = childLabour; k.licence = licence; k.breadCap = breadCap; k.marketDays = marketDays; k.guildFloor = guildFloor;
             k.subsidyIndustry = subsidyIndustry; k.subsidy = subsidy; k.startupGrant = startupGrant; k.rentCap = rentCap; k.buildingCode = buildingCode;
             k.publicHousing = publicHousing; k.homestead = homestead; k.oldAge = oldAge; k.schoolMeals = schoolMeals; k.festival = festival;
-            k.curfew = curfew; k.drink = drink; k.watchPay = watchPay; k.watchLine = watchLine; k.worksLine = worksLine; k.reliefLine = reliefLine;
+            k.curfew = curfew; k.drink = drink; k.watchPay = watchPay; k.svc = svc.clone(); k.shutSchool = shutSchool; k.shutTavern = shutTavern;
+            k.militia = militia; k.warChest = warChest;
             k.wallUpkeep = wallUpkeep; k.conscription = conscription; k.borders = borders; k.tradeDeal = tradeDeal; k.embargo = embargo;
             k.borrowLimitPct = borrowLimitPct; k.balanced = balanced; k.reserve = reserve; k.bondIssue = bondIssue; k.industryPay = industryPay.clone();
             k.extraOutWeek = extraOutWeek; k.extraInWeek = extraInWeek; k.contentAdd = contentAdd; k.moodAdd = moodAdd; k.crimeMul = crimeMul;
@@ -209,6 +229,33 @@ public final class TownModel {
         int[] a = new int[n];
         Arrays.fill(a, v);
         return a;
+    }
+
+    static double[] filledD(int n, double v) {
+        double[] a = new double[n];
+        Arrays.fill(a, v);
+        return a;
+    }
+
+    /**
+     * [glue5] A department's appropriation in coins a week at so many in the hundred of its need: the snapshot's own as voted
+     * where the town's policy stands as it is, so the "as now" forecast spends what the town does.
+     */
+    public static int svcCoins(Snapshot s, Knobs now, int dept, int pct) {
+        if (pct == now.svc[dept]) return s.svcVoted[dept];
+        return (int) Math.round(s.svcNeed[dept] * pct / 100.0);
+    }
+
+    /** [glue5] The level a department's appropriation buys, as the live town reckons it (ServicesMath.level). */
+    static double svcTarget(Snapshot s, Knobs k, int dept) {
+        return ServicesMath.level(svcCoins(s, s.now, dept, k.svc[dept]), s.svcNeed[dept]);
+    }
+
+    /** [glue5] The services' share of the contentment at these levels (ServicesMath.contentPoints, as Appropriations.contentment). */
+    static int svcContent(Snapshot s, double[] lv) {
+        boolean[] needed = new boolean[DEPTS];
+        for (int i = 0; i < DEPTS; i++) needed[i] = s.svcNeed[i] > 0;
+        return ServicesMath.contentPoints(lv, needed);
     }
 
     // ================================================================== a forecast
@@ -338,6 +385,7 @@ public final class TownModel {
         double priceShift = 1;          // the one-off rise from a sales tax or a dearer wage, worked in over a fortnight
         double housingBuilt;
         double burden0 = Double.NaN, mood0 = Double.NaN;
+        double[] svcLvl;                // [glue5] each department's level, a fifth of the way a day toward what it is voted
         final List<String> events = new ArrayList<>();
 
         State(Snapshot s0, Knobs k, long seed, double doubt) {
@@ -362,6 +410,7 @@ public final class TownModel {
                 moveJitter = Math.max(0.2, 1 + gauss() * 0.3 * doubt);
             }
             for (Folk f : folk) baseSpend += f.gone ? 0 : f.spendDay;
+            svcLvl = s.svcLevel.clone();
             baseOutput = Math.max(1, working());
             housingBuilt = 0;
         }
@@ -464,6 +513,8 @@ public final class TownModel {
     static void day(State st, boolean taxDay) {
         Snapshot s = st.s;
         Knobs k = st.k;
+        // ---- [glue5] the services: each department's level a fifth of the way toward what its appropriation buys (ServicesMath)
+        for (int i = 0; i < DEPTS; i++) st.svcLvl[i] = ServicesMath.drift(st.svcLvl[i], svcTarget(s, k, i));
         // ---- the wages: the town's hands out of the treasury
         double bill = 0;
         List<Folk> townHands = new ArrayList<>();
@@ -516,7 +567,7 @@ public final class TownModel {
         double priceUp = (1 + k.sales / 100.0 * 0.6) * st.priceShift;   // what the shopper's coin buys less of
         for (Folk f : st.folk) {
             if (f.gone || f.child) continue;
-            double want = f.spendDay * confidence * st.spendJitter;
+            double want = f.spendDay * confidence * st.spendJitter * nerve(st, f);
             if (f.tier < 3) {
                 int pct = f.arrears > 0 ? holdArrears : hold;
                 if (st.die.nextInt(100) < pct) want = 0;
@@ -583,7 +634,7 @@ public final class TownModel {
                 f.wage = Math.max(Math.max(1, s.livingWage), f.wage);
                 taken--;
             }
-            double relief = out * s.reliefDay * (1 + 0.5 * k.reliefLine);
+            double relief = out * s.reliefDay * Math.min(ServicesMath.MOST, st.svcLvl[D_RELIEF]);   // its rate at the relief's level (Appropriations.reliefShare)
             relief = Math.min(relief, Math.max(0, st.treasury));
             st.treasury -= relief;
             for (Folk f : st.folk) if (!f.gone && !f.child && !f.elder && !f.working && out > 0) f.purse += (int) Math.round(relief / out);
@@ -592,9 +643,24 @@ public final class TownModel {
         // ---- the town's other money in and out
         st.treasury += s.otherInDay * (st.present() / Math.max(1.0, s.folk.size())) + k.extraInWeek / 7;
         st.add("fees", k.extraInWeek / 7);
-        double dept = s.deptOutDay + (k.watchLine + k.worksLine + k.reliefLine) * s.budgetStep + k.extraOutWeek / 7;
+        double dept = s.deptOutDay + servicesDay(st) + warDay(st) + k.extraOutWeek / 7;
         st.treasury -= dept;
         st.add("spending", dept + bill);
+        // ---- [glue5] the militia levy, a head a day at war, into the treasury (and the war chest); the tavern's takings shut off
+        if (s.atWar && k.militia > 0) {
+            double got = 0;
+            for (Folk f : st.folk) {
+                if (f.gone || f.child) continue;
+                int pay = Math.min(f.purse, k.militia);
+                f.purse -= pay;
+                got += pay;
+            }
+            st.treasury += got;
+            st.add("headTax", got);
+        }
+        double tavern = s.extra.getOrDefault("svc.tavern", 0.0) / 7.0 * (k.shutTavern - s.now.shutTavern);
+        st.treasury -= tavern;
+        st.add("spending", tavern);                                            // takings given up: the week's balance the worse
         // ---- the policies' own costs, a day
         policyDay(st);
         // ---- the prices
@@ -658,13 +724,62 @@ public final class TownModel {
         return st.dayNo % every == every - 1;
     }
 
-    /** The watch's hold as the live code reckons it (Policies.watchLevel), moved by the scenario's watch line and pay. */
+    /** The watch's hold as the live code reckons it (Policies.watchLevel: ServicesMath.watchHold), at the scenario's funded
+     *  level and pay. */
     static double watchNow(State st) {
-        return Math.max(0.3, Math.min(1.25, st.s.watchLevel * watchFactor(st.k) / watchFactor(st.s.now)));
+        double was = ServicesMath.watchHold(st.s.svcLevel[D_WATCH], st.s.now.watchPay);
+        return Math.max(0.3, Math.min(ServicesMath.MOST, st.s.watchLevel * ServicesMath.watchHold(st.svcLvl[D_WATCH], st.k.watchPay) / Math.max(0.3, was)));
     }
 
-    static double watchFactor(Knobs k) {
-        return Math.max(0.3, 0.7 + 0.15 * k.watchLine + (k.watchPay - 100) / 200.0);
+    /**
+     * [glue5] The services' own spending today, out of the treasury: each department's appropriation less its posts' wages (on
+     * the wage bill already), as it went the last week and moved by what the scenario votes it. Voted under its posts' wages,
+     * posts are let go and their wages saved (Appropriations.layOffUnpaid, Healers.wanted), never more than they come to. The
+     * relief's rate for the out of work is paid with them (above); its own coin to the poorest is the rest of its vote.
+     */
+    static double servicesDay(State st) {
+        Snapshot s = st.s;
+        Knobs k = st.k;
+        double out = 0;
+        for (int i = 0; i < DEPTS; i++) {
+            double d = svcCoins(s, s.now, i, k.svc[i]) - s.svcVoted[i];
+            if (i == D_RELIEF) {
+                double outOfWork = 0;
+                for (Folk f : s.folk) if (!f.child && !f.elder && !f.working) outOfWork++;
+                double rate = outOfWork * s.reliefDay * 7 * (Math.min(ServicesMath.MOST, svcTarget(s, k, i)) - Math.min(ServicesMath.MOST, s.svcLevel[i]));
+                out += Math.max(0, s.svcOwn[i] + d - rate);
+            } else out += Math.max(-s.svcPosts[i], s.svcOwn[i] + d);
+        }
+        // Sick pay: as it has gone the last week where it is paid, else its estimate.
+        out += s.extra.getOrDefault("svc.sickpay", 0.0) * k.sickPay;
+        return out / 7.0;
+    }
+
+    /** [glue5] The war's burn on the treasury today: the army's pay, the sellswords, the standing army (WarChest). */
+    static double warDay(State st) {
+        return st.s.warOutDay;
+    }
+
+    /**
+     * [glue5] A household's nerve (Confidence), stepped each day toward where its reasons put it in the model's town: out of
+     * work or at a firm whose till is empty, its purse in days of living, its arrears, the times as told, its nature (each by
+     * ConfidenceMath, the live town's sums), from where the live town had it when the run began. What it
+     * spends goes with it (ConfidenceMath.spendShare), against how it stood when the run began.
+     */
+    static double nerve(State st, Folk f) {
+        double living = Math.max(2, Math.max(st.s.livingWage, st.k.minWage));
+        double work = 0;
+        if (!f.working && !f.elder) work = ConfidenceMath.OUT_OF_WORK;
+        else if (f.employer >= 0 && f.employer < st.firms.size() && st.firms.get(f.employer).cash < 0 && !f.owner) work = ConfidenceMath.STRUGGLING;
+        boolean wellOff = f.tier >= 3;
+        double t = ConfidenceMath.target(work, ConfidenceMath.meansPart(f.purse / living), ConfidenceMath.debtPart(f.arrears / living), 0,
+            ConfidenceMath.timesPart(st.s.confTold, 0), ConfidenceMath.naturePart(f.cheerful, f.grumpy, wellOff));
+        // What the live town's reasons hold that the model's copy does not (the prices, the lay-offs heard of, those near it let
+        // go) is kept as it stood: the model moves it only by what it changes.
+        if (Double.isNaN(f.confStart)) { f.confStart = f.conf; f.confOffset = f.conf - t; }
+        f.conf = ConfidenceMath.step(f.conf, Math.max(0, Math.min(100, t + f.confOffset)));
+        double was = ConfidenceMath.spendShare(f.confStart, wellOff);
+        return was <= 0 ? 1 : ConfidenceMath.spendShare(f.conf, wellOff) / was;
     }
 
     static double luxuryShare(Folk f) {
@@ -761,6 +876,7 @@ public final class TownModel {
         for (Folk f : st.folk) if (!f.gone) { avgMood += f.mood; n++; }
         c += (n == 0 ? 0 : avgMood / n - moodStart(st)) / 4.0;
         c += policyContent(st) + k.contentAdd;
+        c += svcContent(s, st.svcLvl) - svcContent(s, s.svcLevel);           // [glue5] the services as the town feels them
         return Math.max(0, Math.min(100, c));
     }
 
@@ -1034,9 +1150,16 @@ public final class TownModel {
         int g0 = Math.max(1, s.grown());
         for (Folk f : s.folk) if (!f.gone && !f.child && (f.tier == 0 || !f.working && !f.elder)) poor0++;
         poor0 /= g0;
-        double crimeMul = (1 + (poorNow - poor0) * 1.2) * crimeLaw(k) / crimeLaw(s.now) * k.crimeMul;
+        double[] l0 = s.svcLevel, l1 = st.svcLvl;
+        double svcCrime = ServicesMath.crimeFactor(l1[D_WATCH], l1[D_STREETS], l1[D_RELIEF]) / ServicesMath.crimeFactor(l0[D_WATCH], l0[D_STREETS], l0[D_RELIEF]);
+        double crimeMul = (1 + (poorNow - poor0) * 1.2) * crimeLaw(k) / crimeLaw(s.now) * k.crimeMul * svcCrime;
         st.add("crime", Math.max(0, s.crimeWeek * crimeMul * (0.8 + 0.4 * st.die.nextDouble())));
-        st.add("sick", Math.max(0, s.sickNow * k.sickMul * (k.schoolMeals > 0 ? 0.9 : 1) * (st.present() > s.housing ? 1.15 : 1)));
+        // [glue5] the sick at a time: as often caught (how catching, ServicesMath.spreadFactor) times as long laid up (illLength),
+        // at the health level bought; fewer caught at the bench with sick pay, in the classroom and round the fire with them shut
+        double svcSick = ServicesMath.illLength(l1[D_HEALTH]) / ServicesMath.illLength(l0[D_HEALTH])
+            * ServicesMath.spreadFactor(l1[D_HEALTH]) / ServicesMath.spreadFactor(l0[D_HEALTH])
+            * ServicesMath.policySpread(k.sickPay, k.shutSchool, k.shutTavern) / ServicesMath.policySpread(s.now.sickPay, s.now.shutSchool, s.now.shutTavern);
+        st.add("sick", Math.max(0, s.sickNow * k.sickMul * svcSick * (k.schoolMeals > 0 ? 0.9 : 1) * (st.present() > s.housing ? 1.15 : 1)));
         double fireOdds = s.firesMonth / 4.0 * PolicyMath.fireFactor(k.buildingCode) / PolicyMath.fireFactor(s.now.buildingCode) * k.fireMul;
         st.add("fires", poisson(st, fireOdds));
         // ---- the tiers move with the purses (a crude Wealth.tier)
@@ -1059,7 +1182,7 @@ public final class TownModel {
         double x = 1.0;
         if (k.curfew == 1) x *= 0.8;
         x *= k.drink == 2 ? 0.92 : k.drink == 1 ? 0.96 : 1.0;
-        x *= 1.0 / Math.max(0.5, 0.85 + 0.05 * k.watchLine + (k.watchPay - 100) / 400.0);
+        x *= 1.0 / Math.max(0.5, 0.9 + (k.watchPay - 100) / 400.0);        // its pay (its funded level: ServicesMath.crimeFactor)
         if (k.festival > 0) x *= 1.03;
         return x;
     }
@@ -1168,7 +1291,7 @@ public final class TownModel {
         set(run, "debt", w, st.debt + st.bonds);
         set(run, "taxes", w, start ? weekTaxesNow(s) : taxes);
         set(run, "revenue", w, start ? weekTaxesNow(s) + s.otherInDay * 7 : revenue);
-        set(run, "spending", w, start ? s.deptOutDay * 7 : row[metric("spending")]);
+        set(run, "spending", w, start ? s.extra.getOrDefault("spendingWeek", s.deptOutDay * 7) : row[metric("spending")]);
         set(run, "balance", w, start ? 0 : revenue - row[metric("spending")]);
         set(run, "pop", w, pop);
         set(run, "jobs", w, working);

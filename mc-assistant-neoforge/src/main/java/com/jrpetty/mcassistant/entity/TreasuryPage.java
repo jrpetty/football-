@@ -130,32 +130,62 @@ public final class TreasuryPage {
 
     // ------------------------------------------------------------------ the accounts
 
-    static CompoundTag accounts(ServerLevel level, UUID id, long day) {
-        CompoundTag a = new CompoundTag();
-        // The week's money in, by kind, and out, by line (the treasurer's last week, else worked out now).
-        CompoundTag in = new CompoundTag(), out = new CompoundTag();
+    /**
+     * [glue5] The week's money in, by kind, and out, by line: one book for the Treasury's accounts and the treasurer's weeks.
+     * Each coin once: the town's hands' wages (less the services' posts, which are the services' spending); the departments'
+     * spending book (less the relief booked there, which is the services'); the six services as the Services page shows them
+     * spent (their posts' wages and their own coin, and the relief's rate); the war's draws on the treasury; the bonds; each
+     * policy's own coin as it booked it.
+     */
+    static void weekBook(UUID id, long day, CompoundTag in, CompoundTag out) {
         for (String k : new String[]{ "head", "levy", "wage", "toll", "profits", "rates", "sales", "land", "duty", "players" }) {
             int n = TaxBook.takenOver(id, day, 7, k);
             if (n != 0) in.putInt(taxName(k), n);
         }
+        int levied = WarChest.leviedWeek(id, day);
+        if (levied > 0) in.putInt("Militia levy (the war chest)", levied);
         for (Map.Entry<String, Long> e : TownBudget.revenue7ByKind(id).entrySet()) {
             String k = e.getKey();
             if (k.equals("taxes") || k.equals("profits") || k.equals("business rates") || k.equals("sales tax") || k.equals("land tax") || k.equals("luxury tax") || k.equals("harbour duty")) continue;
+            if (k.equals("licences")) continue;                                // the licence's own line, with the policies below
             int n = (int) (e.getValue() / 100);
             if (n != 0) in.putInt(capital(k), n);
         }
-        out.putInt("Wages (the town's hands)", Market.wageBill(id) * 7);
-        out.putInt("Departments", (int) (TownBudget.spent7(id) / 100));
-        int[] b = Duties.budget(id);
-        out.putInt("Budget lines", (b[0] + b[1] + b[2]) * Duties.STEP * 7);
-        out.putInt("Bond coupons", (int) (TownBonds.weekCoupons(id) / 100));
+        int svc = 0, posts = 0;
+        for (Appropriations.Dept d : Appropriations.Dept.values()) {
+            svc += Appropriations.spentWeek(id, d);
+            if (d != Appropriations.Dept.RELIEF) posts += Appropriations.postsWeek(id, d);
+        }
+        out.putInt("Wages (the town's hands)", Math.max(0, Market.wageBill(id) * 7 - posts));
+        int depts = (int) Math.max(0, TownBudget.spent7(id) / 100 - Appropriations.bookedWeek(id));
+        if (depts > 0) out.putInt("Departments (goods, posts)", depts);
+        if (svc > 0) out.putInt("The services (six departments)", svc);
+        int sick = Appropriations.Policy.SICK_PAY.actual(id);
+        if (sick > 0) out.putInt("Sick pay", sick);
+        int[] war = WarChest.drawnWeek(id, day);
+        if (war[0] > 0) out.putInt("The war (pay, kit, bread)", war[0]);
+        int coupons = (int) (TownBonds.weekCoupons(id) / 100);
+        if (coupons > 0) out.putInt("Bond coupons", coupons);
         CompoundTag acct = CivicLand.sub(Policies.lab(id), "acct");
         for (String k : acct.getAllKeys()) {
             int n = Policies.netCost(id, k, 7);
             PolicyBook.Lever l = PolicyBook.lever(k);
             String name = l != null ? l.name : k.startsWith("project.") ? "Works: " + Projects.kind(k.substring(8)).name() : capital(k);
-            if (n > 0) out.putInt(name, n);
+            if (n > 0) out.putInt(name, out.getInt(name) + n);
             else if (n < 0 && l != null && !k.startsWith("tax.")) in.putInt(name, -n);
+        }
+    }
+
+    static CompoundTag accounts(ServerLevel level, UUID id, long day) {
+        CompoundTag a = new CompoundTag();
+        // The week's money in, by kind, and out, by line (the treasurer's last week, else worked out now).
+        CompoundTag in = new CompoundTag(), out = new CompoundTag();
+        weekBook(id, day, in, out);
+        List<String> war = WarChest.treasuryLines(id);                       // [glue5] the war's purse, in words
+        if (!war.isEmpty()) {
+            ListTag wl = new ListTag();
+            for (String w : war) wl.add(StringTag.valueOf(w));
+            a.put("war", wl);
         }
         a.put("in", in);
         a.put("out", out);
