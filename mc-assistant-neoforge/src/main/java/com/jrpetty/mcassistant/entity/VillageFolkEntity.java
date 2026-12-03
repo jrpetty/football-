@@ -8700,7 +8700,11 @@ public class VillageFolkEntity extends AssistantEntity {
         BlockPos heart = villageCentre;
         if (village == null || heart == null || !(level() instanceof net.minecraft.server.level.ServerLevel sl)) return null;
         Reach walk = Reach.of(sl, village, heart);
-        return walk == null ? null : walk.waypoint(blockPosition(), dest, 28);
+        BlockPos via = walk == null ? null : walk.waypoint(blockPosition(), dest, 28);
+        // [minersdry] A miner is not led to a stop on the water's edge from up off it (down onto a strip of beach under a bank,
+        // with the lake the only way on): it finds its own dry way (FolkNavigation).
+        if (via != null && stationTask() == StationTask.MINE && !MineWay.shore(sl, blockPosition()) && MineWay.shore(sl, via)) return null;
+        return via;
     }
 
     @Override

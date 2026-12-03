@@ -210,17 +210,27 @@ public final class MineWay {
         return true;
     }
 
-    /** [tp46] The stop on the line at {@code i}, or the nearest dry one past it (never a stop out in the water). */
+    /** [tp46] The stop on the line at {@code i}, or the nearest dry one past it (never a stop out in the water). [minersdry] Nor
+     *  one on the water's edge (null if the line has only such stops there, and the folk finds its own way): the way planned
+     *  while a mine was cut off ran along a strip of beach under the bluff by the old bridge's north end, and miners led stop
+     *  to stop along it went down onto the beach and from there into the lake, on their walks to the mine and home. */
     @Nullable
     private static BlockPos dryStop(ServerLevel level, List<int[]> line, int i, int dir) {
         for (int k = 0; k <= 8; k++) {
             for (int j : new int[]{ i + dir * k, i - dir * k }) {
                 if (j < 0 || j >= line.size()) continue;
                 BlockPos at = Visitors.surface(level, new BlockPos(line.get(j)[0], 0, line.get(j)[1]));
-                if (!wet(level, at)) return at;
+                if (!wet(level, at) && !shore(level, at)) return at;
             }
         }
         return null;
+    }
+
+    /** [minersdry] A spot on the water's edge: water within two blocks of it, at its feet or a block under. */
+    public static boolean shore(net.minecraft.world.level.Level level, BlockPos at) {
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = -1; dy <= 0; dy++)
+            if (level.getFluidState(at.offset(dx, dy, dz)).is(net.minecraft.tags.FluidTags.WATER)) return true;
+        return false;
     }
 
     private static long sq(long dx, long dz) { return dx * dx + dz * dz; }
