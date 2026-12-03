@@ -1302,9 +1302,6 @@ public final class Villages {
         int logs = stock(level, v.centre(), Task.LOGS, radius);
         logs -= TradeDeals.spokenFor(villageId, Task.LOGS);              // [econ-trade]
         int timber = Math.max(256, com.jrpetty.mcassistant.village.VillageMath.timberWanted(folk));
-        // [organic4] The first days: no timber put by and nobody hungry, a farmer or two to the woods (the fields sown, they
-        // grow by themselves a while); the farms back to their share as soon as the stores hold logs, or a mouth goes short.
-        if (logs < timber / 8 && missedMeals(villageId) == 0) cut.merge(AssistantEntity.StationTask.FARM, 0.6, Math::min);
         // [organic4] And the other way: a town with next to no timber put by (its first days, nothing in the stores but what its
         // own axes bring) sends more hands to the woods, as a survival party fells trees before anything else: every
         // table, tool, plank, chest and roof waits on logs.
@@ -1320,12 +1317,6 @@ public final class Villages {
         boolean ironShort = false;
         for (Need n : wants) if (n.task() == Task.IRON) ironShort = true;
         SupplyLean.weigh(level, villageId, ironShort);                     // [econ32] fuel and timber lean the shares
-    }
-
-    /** [organic4] Meals missed in the town, yesterday and today so far (Meals). */
-    static int missedMeals(UUID villageId) {
-        int[] y = Meals.yesterday(villageId), t = Meals.today(villageId);
-        return (y == null ? 0 : y[1]) + t[1];
     }
 
     /** The cut a trade's share takes for a glut (Villages.weighGluts). */

@@ -364,7 +364,7 @@ public class DistrictGameTests {
         // The makings, in the stores at the heart.
         stores(level, heart.offset(3, 0, 3), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64),
             new ItemStack(Items.STONE_BRICKS, 64), new ItemStack(Items.OAK_LOG, 32), new ItemStack(Items.OAK_PLANKS, 64),
-            new ItemStack(Items.TORCH, 16), new ItemStack(Items.POPPY, 12), new ItemStack(Items.BUCKET, 16));
+            new ItemStack(Items.TORCH, 16), new ItemStack(Items.TORCH, 32), new ItemStack(Items.POPPY, 12), new ItemStack(Items.BUCKET, 16));   // [organic4] the founders' torches are the test's now
         Villages.forgetStores(village);
         Villages.forgetStock();
         Park.Layout l = Park.layout(site.anchor(), site.facing());
@@ -433,8 +433,10 @@ public class DistrictGameTests {
             e.that(!Park.parks(village).isEmpty(), "the park is in the village's register");
             // Its keepers: saplings, a bucket and flowers in the stores; the water, the trees and the
             // paths a visit at a time (the builder's water, if it had none, from the pond).
+            // [organic4] and the lamps' torches (the founders brought thirty-two once; now nothing: the keepers light what the
+            // builder could not from these).
             stores(level, heart.offset(-3, 0, 3), new ItemStack(Items.OAK_SAPLING, 6), new ItemStack(Items.BIRCH_SAPLING, 2),
-                new ItemStack(Items.BUCKET, 2), new ItemStack(Items.DANDELION, 8), new ItemStack(Items.DIRT, 64));
+                new ItemStack(Items.BUCKET, 2), new ItemStack(Items.DANDELION, 8), new ItemStack(Items.DIRT, 64), new ItemStack(Items.TORCH, 8));
             com.jrpetty.mcassistant.entity.TownTrees.creditForTests(village, 8);   // [trees3] gathered off its own leaves
             Villages.forgetStores(village);
             Villages.forgetStock();
