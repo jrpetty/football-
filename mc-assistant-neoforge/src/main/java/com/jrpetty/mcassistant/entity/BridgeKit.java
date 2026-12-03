@@ -549,9 +549,9 @@ public final class BridgeKit {
                 continue;
             }
             if (laid >= budget) return MORE;
-            // [minersdry] Never a block set down in a folk standing there (a cook on the road gang had a plank laid in its head
-            // and stepped out of the wall): it is asked to step aside, and the bridge waits for it.
-            if (!p.state().isAir() && !p.state().getCollisionShape(level, p.pos()).isEmpty() && ClearOfWalls.standingIn(level, p.pos(), 1)) return MORE;
+            // [minersdry] No block set down in a folk standing there (a cook on the road gang had a plank laid in its head and
+            // stepped out of the wall): it is asked to step aside, and the bridge waits for it a while (ClearOfWalls.waitFor).
+            if (!p.state().isAir() && !p.state().getCollisionShape(level, p.pos()).isEmpty() && ClearOfWalls.waitFor(level, p.pos(), 1)) return MORE;
             BlockState put;
             if (p.state().isAir()) {
                 put = p.state();

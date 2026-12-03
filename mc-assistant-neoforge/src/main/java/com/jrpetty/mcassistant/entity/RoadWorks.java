@@ -515,19 +515,19 @@ public final class RoadWorks {
                 if (rail) {
                     BlockPos post = d.above();
                     if (level.getBlockState(d).is(BlockTags.PLANKS) && level.getBlockState(post).isAir()) {
-                        if (ClearOfWalls.standingIn(level, post, 1)) return IN_THE_WAY;   // [minersdry]
+                        if (ClearOfWalls.waitFor(level, post, 1)) return IN_THE_WAY;   // [minersdry]
                         if (!Crafts.fence(level, v)) return "planks for the bridge's rails";
                         level.setBlock(post, Blocks.SPRUCE_FENCE.defaultBlockState(), Block.UPDATE_ALL);
                     }
                 }
                 if (st.isAir() || st.canBeReplaced() && st.getFluidState().isEmpty()) {
-                    if (ClearOfWalls.standingIn(level, d, 1)) return IN_THE_WAY;      // [minersdry]
+                    if (ClearOfWalls.waitFor(level, d, 1)) return IN_THE_WAY;      // [minersdry]
                     if (!Crafts.usePlanks(level, v, 1)) return "planks for the bridge";
                     level.setBlock(d, Blocks.SPRUCE_PLANKS.defaultBlockState(), Block.UPDATE_ALL);
                 }
             } else {
                 if (st.is(BlockTags.PLANKS) || st.isAir()) {
-                    if (st.isAir() && ClearOfWalls.standingIn(level, d, 1)) return IN_THE_WAY;   // [minersdry]
+                    if (st.isAir() && ClearOfWalls.waitFor(level, d, 1)) return IN_THE_WAY;   // [minersdry]
                     Block stone;
                     if (TownWork.take(level, v, s -> s.is(Items.STONE_BRICKS), 1)) stone = Blocks.STONE_BRICKS;
                     else if (TownWork.take(level, v, s -> s.is(Items.COBBLESTONE), 1)) stone = Blocks.COBBLESTONE;
@@ -538,7 +538,7 @@ public final class RoadWorks {
                 BlockPos post = d.above();
                 BlockState ps = level.getBlockState(post);
                 if (rail && (ps.is(BlockTags.WOODEN_FENCES) || ps.isAir())) {
-                    if (ps.isAir() && ClearOfWalls.standingIn(level, post, 1)) return IN_THE_WAY;   // [minersdry]
+                    if (ps.isAir() && ClearOfWalls.waitFor(level, post, 1)) return IN_THE_WAY;   // [minersdry]
                     if (!TownWork.take(level, v, s -> s.is(Items.COBBLESTONE), 1)) return "stone for the bridge's rails";
                     if (ps.is(BlockTags.WOODEN_FENCES)) Crafts.giveBack(level, v, ps.getBlock().asItem(), 1);
                     level.setBlock(post, Blocks.COBBLESTONE_WALL.defaultBlockState(), Block.UPDATE_ALL);

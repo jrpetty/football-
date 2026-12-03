@@ -64,6 +64,25 @@ public final class ClearOfWalls {
         return !in.isEmpty();
     }
 
+    /**
+     * [minersdry] As {@link #standingIn}, for works that lay their blocks in a fixed order and would wait on a folk for good if
+     * it never moved off the cell (the hand at the works standing on the next plank's spot, held there by its own job): true
+     * (wait) while a folk stands there, for at most {@link #MOST_WAITS} asks at this cell; then false, and the block goes
+     * down (the folk steps out of it: StepOut). A bridge was left half laid a whole test with its hand standing in its way.
+     */
+    public static boolean waitFor(net.minecraft.server.level.ServerLevel level, BlockPos p, int high) {
+        long k = p.asLong();
+        if (!standingIn(level, p, high)) { WAITS.remove(k); return false; }
+        int n = WAITS.merge(k, 1, Integer::sum);
+        if (n <= MOST_WAITS) return true;
+        WAITS.remove(k);
+        return false;
+    }
+
+    /** [minersdry] How many times a work asks a folk off a cell before it lays its block anyway. */
+    static final int MOST_WAITS = 20;
+    private static final java.util.Map<Long, Integer> WAITS = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** Off to the nearest open ground beside it, out of this box (walked: a step or two). */
     static void stepAside(net.minecraft.server.level.ServerLevel level, VillageFolkEntity f, AABB out) {
         if (f.isPassenger() || f.isSleeping() || !f.getNavigation().isDone() && f.getNavigation().getTargetPos() != null
