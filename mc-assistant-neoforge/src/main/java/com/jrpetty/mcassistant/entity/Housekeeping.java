@@ -1000,6 +1000,7 @@ public final class Housekeeping {
                     if (level.getBlockState(n).is(BlockTags.LEAVES)) { leaves = true; break; }
                 }
                 if (!leaves || TownBlocks.zone(level, v, log) != TownBlocks.Zone.OPEN || Homes.homeAt(v.id(), log) != null) continue;
+                if (TownTrees.ours(level, log)) continue;                   // [trees3] never a tree the town planted or keeps
                 double dd = log.distSqr(h.anchor);
                 if (dd < bestD) { bestD = dd; best = log; }
             }

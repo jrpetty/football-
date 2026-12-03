@@ -474,7 +474,7 @@ public final class Families {
                     e.plants.add(fl);
                     e.spots.add(e.beds.get(i));
                 }
-                ItemStack tree = e.tree == null ? ItemStack.EMPTY : buy(level, v, payers, SAPLING);
+                ItemStack tree = e.tree == null || !TownTrees.mayShow(e.village) ? ItemStack.EMPTY : buy(level, v, payers, SAPLING);   // [trees3] a gathered one
                 if (!tree.isEmpty()) {
                     e.plants.add(tree);
                     e.spots.add(e.tree);
@@ -1650,7 +1650,7 @@ public final class Families {
             if (gardener == null || g.purse() > gardener.purse()) gardener = g;
         }
         if (savings < GARDEN_SAVINGS) return false;
-        if (Market.stock(level, id, FLOWER) < 1 || Market.stock(level, id, SAPLING) < 1) return false;
+        if (Market.stock(level, id, FLOWER) < 1) return false;           // [trees3] its tree only if the town has a gathered sapling
         Object[] spots = gardenSpots(level, id, h);
         if (spots == null) return false;
         Errand e = new Errand(Kind.GARDEN, id, h.anchor.asLong(), day, level.getGameTime());
@@ -1763,7 +1763,10 @@ public final class Families {
             level.playSound(null, spot, SoundEvents.GRASS_PLACE, SoundSource.BLOCKS, 0.8F, 1.0F);
             level.sendParticles(ParticleTypes.HAPPY_VILLAGER, spot.getX() + 0.5, spot.getY() + 0.5, spot.getZ() + 0.5, 4, 0.3, 0.2, 0.3, 0.0);
             f.swing(InteractionHand.MAIN_HAND);
-            if (s.is(ItemTags.SAPLINGS)) e.sapling = true;
+            if (s.is(ItemTags.SAPLINGS)) {
+                e.sapling = true;
+                TownTrees.set(e.village, spot, true);                     // [trees3] the house's tree, booked and spent
+            }
             else e.flowers++;
             e.done++;
             return "planting a garden by the house";

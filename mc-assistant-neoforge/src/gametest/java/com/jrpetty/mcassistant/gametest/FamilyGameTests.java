@@ -542,6 +542,7 @@ public class FamilyGameTests {
             father.earn(40);
             Homes.storeForTests(level, v, new ItemStack(Items.POPPY, 4));
             Homes.storeForTests(level, v, new ItemStack(Items.OAK_SAPLING, 1));
+            com.jrpetty.mcassistant.entity.TownTrees.creditForTests(id, 1);   // [trees3] one its own leaves let fall
             Predicate<ItemStack> flowers = s -> s.is(ItemTags.SMALL_FLOWERS);
             Predicate<ItemStack> saplings = s -> s.is(ItemTags.SAPLINGS);
             int flowersBefore = Market.stock(level, id, flowers), saplingsBefore = Market.stock(level, id, saplings);

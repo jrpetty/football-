@@ -10,7 +10,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -45,7 +44,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * else (Villages.lotKeptOff), so the homes go up round it, not over it.
  *
  * <p><b>Laid out.</b> By the town's gardeners a little at a time (a few dozen blocks a round): the ground levelled (its edge
- * stepped to the land round it, never a drop over a block), then the water, paths, buildings, trees, beds and lamps. Every
+ * stepped to the land round it, never a drop over a block), then the water, paths, buildings, beds and lamps; its trees
+ * [trees3] are spots on its turf, each given a sapling by a hand out of the stores (one the town's own leaves let fall:
+ * TownTrees) and grown by the game in its own time, never a grown tree set down whole. Every
  * pond and lake is dug into the ground with a sound floor and rim and water only ever standing level with the ground; each
  * round the rims are looked at and any gap stopped with stone, and a block of a rim broken empties its water first.
  */
@@ -372,22 +373,10 @@ public final class GreatParks {
             }
         }
 
+        /** [trees3] A tree's spot, its crown's room kept clear: nothing laid there, a sapling set on it later (plantOne). */
         void tree(int x, int z, boolean birch) {
             if (!free(x, z)) return;
             for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) take(x + a, z + b);
-            Block log = birch ? Blocks.BIRCH_LOG : Blocks.OAK_LOG;
-            Block leaf = birch ? Blocks.BIRCH_LEAVES : Blocks.OAK_LEAVES;
-            int h = 4 + n(x, z) % 2;
-            for (int k = 1; k <= h; k++) put(green, x, y + k, z, log.defaultBlockState());
-            BlockState lv = leaf.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
-            for (int k = h - 1; k <= h + 1; k++) {
-                int r = k == h + 1 ? 1 : 2;
-                for (int a = -r; a <= r; a++) for (int b = -r; b <= r; b++) {
-                    if (a == 0 && b == 0 && k <= h) continue;
-                    if (Math.abs(a) == r && Math.abs(b) == r && (n(x + a, z + b) & 1) == 0) continue;
-                    put(green, x + a, y + k, z + b, lv);
-                }
-            }
             trees.add(new BlockPos(x, y + 1, z));
         }
 
@@ -697,12 +686,14 @@ public final class GreatParks {
                     + (LATE.equals(want) ? "a central park" : "a new park") + ". The board's Parks page shows it.");
             }
         }
+        boolean planting = false;
         for (Green g : gs) {
             if (!level.isLoaded(new BlockPos(g.x0(), g.y(), g.z0())) || !level.isLoaded(new BlockPos(g.x1(), g.y(), g.z1()))) continue;
             if (!finished(id, g)) {
                 lay(level, id, g, A_ROUND);
                 break;
             }
+            if (!planting && now % 300L < 20L) planting = plantOne(level, v, g);  // [trees3] a sapling a quarter minute, at most
         }
         if (now % 100L < 20L) for (Green g : gs) contain(level, id, g);
     }
@@ -732,6 +723,25 @@ public final class GreatParks {
         }
         if (was.equals(st)) return;
         level.setBlock(p, st, 2 | 16);
+    }
+
+    /**
+     * [trees3] The next of a laid green's tree spots given its sapling: a hand sent, the sapling out of the stores (any kind
+     * the stores hold that grows into one tree), booked as the town's. True if one went in (or a hand is on its way).
+     */
+    static boolean plantOne(ServerLevel level, Villages.Village v, Green g) {
+        for (BlockPos t : design(g).layout().trees()) {
+            BlockState here = level.getBlockState(t);
+            if (here.is(BlockTags.SAPLINGS) || here.is(BlockTags.LOGS)) continue;
+            if (!(here.isAir() || here.canBeReplaced() && here.getFluidState().isEmpty()) || !level.getBlockState(t.below()).is(BlockTags.DIRT)) continue;
+            if (Market.stock(level, v.id(), Park::plantable) < 1 || !TownTrees.mayShow(v.id())) {
+                TownTrees.want(v.id());
+                return false;
+            }
+            if (!TownJobs.atWork(level, v, "park", t, "planting a tree in the park", AssistantEntity.StationTask.WOOD)) return true;
+            return TownTrees.plant(level, v, t, Park::plantable);
+        }
+        return false;
     }
 
     /** Would water here stay put: solid or water under it, and solid or water on every side? */
@@ -884,6 +894,10 @@ public final class GreatParks {
         List<Green> gs = greens(town);
         gs.add(g);
         save(town, gs);
+    }
+
+    public static boolean plantOneForTests(ServerLevel level, Villages.Village v, Green g) {
+        return plantOne(level, v, g);
     }
 
     public static void layAllForTests(ServerLevel level, UUID town) {

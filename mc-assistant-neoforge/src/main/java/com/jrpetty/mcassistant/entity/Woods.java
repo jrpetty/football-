@@ -157,7 +157,8 @@ public final class Woods {
     private static Errand next(VillageFolkEntity f, ServerLevel level, WorkZone z, long now) {
         int saplings = f.countCarried(s -> s.is(ItemTags.SAPLINGS));
         Kitchen.apples(f, level);                                    // [kitchen] the apples under the felled trees, for the cider
-        if (saplings < KEEP || Kitchen.applesWanted(level, f)) {    // [kitchen] a crown shaken for its apples too
+        if (saplings < KEEP || Kitchen.applesWanted(level, f)       // [kitchen] a crown shaken for its apples too
+                || InputWants.wanted(f.ownerId(), Items.OAK_SAPLING) > 0) {   // [trees3] and for the town's plantings, short a sapling
             BlockPos crown = nearestCrown(level, f, z);
             if (crown != null) return new Errand(Doing.SHAKE, crown, now);
         }

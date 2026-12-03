@@ -176,6 +176,9 @@ public class CityLookGameTests {
             int need = (Integer) w[1] - com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), s -> s.is(it));
             if (need > 0) com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new ItemStack(it, need));
         }
+        // [trees3] The saplings as gathered off the town's own leaves (the greens and avenues plant no other).
+        int spare = com.jrpetty.mcassistant.entity.TownTrees.spare(v.id());
+        if (spare < 32) com.jrpetty.mcassistant.entity.TownTrees.creditForTests(v.id(), 32 - spare);
     }
 
     /** A channel of water three wide, two deep, down the line of the first street east of the square, all the way. */
@@ -479,6 +482,7 @@ public class CityLookGameTests {
                 box.setItem(0, new ItemStack(Items.DIRT, 64));
                 box.setItem(1, new ItemStack(Items.OAK_SAPLING, 12));
                 box.setItem(2, new ItemStack(Items.SPRUCE_SAPLING, 12));
+                com.jrpetty.mcassistant.entity.TownTrees.creditForTests(id, 24);   // [trees3] gathered off its own leaves
                 box.setItem(3, new ItemStack(Items.POPPY, 32));
                 Villages.forgetStores(id);
                 // The square paved, as the streets' work leaves it in the Stone Age.

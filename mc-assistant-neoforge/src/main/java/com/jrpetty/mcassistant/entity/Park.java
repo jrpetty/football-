@@ -44,7 +44,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * its basin and the spring on its pillar filled a bucket at a time from water the village has
  * (the bucket out of the stores, the water out of a pond or a river that never runs dry), benches
  * round it, lamp posts at the ways in, flowers along its edges. Then, a little at a time, its
- * keepers do the rest: a tree in each corner from the woodcutters' saplings in the stores (and a
+ * keepers do the rest: a tree in each corner from the woodcutters' saplings in the stores, only ones the town's own
+ * leaves let fall and set as saplings to grow in their own time [trees3] (TownTrees; and a
  * handful of bone meal now and then, if the stores can spare it); paths of trodden earth round the
  * fountain and out to the ways in, paved in stone bricks from the Iron Age; the fountain's rough
  * stone dressed; the torches swapped for lanterns once the smith makes them; whatever flowers and
@@ -280,6 +281,10 @@ public final class Park {
             }
             if (!(here.isAir() || (here.canBeReplaced() && here.getFluidState().isEmpty())) || !ground.is(BlockTags.DIRT)) continue;
             if (Market.stock(level, v.id(), Park::plantable) < 1) break;
+            if (!TownTrees.mayShow(v.id())) {                                  // [trees3] only a sapling the town's leaves let fall
+                TownTrees.want(v.id());
+                break;
+            }
             if (!TownJobs.atWork(level, v, "park", t, "planting a tree in the park")) return null;
             ItemStack one = Crafts.takeOne(level, v, Park::plantable);
             if (one.isEmpty()) break;
@@ -290,6 +295,7 @@ public final class Park {
             }
             if (!here.isAir()) level.destroyBlock(t, false);
             level.setBlock(t, grows.defaultBlockState(), 3);
+            TownTrees.set(v.id(), t, true);                                    // [trees3] booked, and spent off the gathered
             level.playSound(null, t, SoundEvents.GRASS_PLACE, SoundSource.BLOCKS, 0.8F, 1.0F);
             return "planted a tree in the park";
         }
@@ -403,7 +409,7 @@ public final class Park {
     }
 
     /** A sapling that grows on its own into a tree that suits a park (not a dark oak, which wants four). */
-    private static boolean plantable(ItemStack s) {
+    static boolean plantable(ItemStack s) {
         return s.is(ItemTags.SAPLINGS) && !s.is(Items.DARK_OAK_SAPLING) && !s.is(Items.MANGROVE_PROPAGULE);
     }
 
