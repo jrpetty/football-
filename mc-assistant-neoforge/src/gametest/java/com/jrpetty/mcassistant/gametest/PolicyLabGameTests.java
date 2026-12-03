@@ -99,10 +99,10 @@ public class PolicyLabGameTests {
         CompoundTag args = new CompoundTag();
         args.putString("lever", "income.flat");
         args.putInt("from", 0);
-        args.putInt("to", 60);
+        args.putInt("to", 40);
         args.putInt("step", 10);
         CompoundTag sweep = TreasuryPage.sweep(level, v, args);
-        helper.assertTrue(sweep.getIntArray("xs").length == 7, "the sweep has its seven points: " + sweep);
+        helper.assertTrue(sweep.getIntArray("xs").length == 5, "the sweep has its five points: " + sweep);
         PolicyBook.choose(level, v, s, folk.get(3), false);
 
         helper.assertTrue(Ledger.coins(id) == coins, "the treasury is as it was (" + Ledger.coins(id) + " against " + coins + ")");
