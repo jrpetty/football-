@@ -159,6 +159,20 @@
       "covers": ["talk:PRICES"]
     },
     {
+      "id": "money_times",
+      "title": "Good times and hard times",
+      "icon": "minecraft:clock",
+      "kind": "what",
+      "q": ["are times hard", "why is nobody buying", "what is a slump", "what is a boom", "why are my customers fewer", "harvest hands", "seasonal work", "why is coal dear in winter", "consumer confidence"],
+      "kw": ["boom", "slump", "times", "confidence", "recession", "season", "harvest"],
+      "answer": "The times are read off what happened: hands at work, what households spend, prices and their confidence. The Dashboard shows them and why.",
+      "more": ["A household laid off, or that saw a friend let go, grows wary and holds back on the café, the tavern, luxuries and fashion, so the counters take less and the firms feel it; it comes back the same way round. The seasons move prices (fuel dear in winter, roots cheap after the harvest) and the fields take on harvest hands from summer's fifth day till autumn's fifth, when they are let go. A farm shift pays a quarter more in that week."],
+      "controls": ["Town's books \u2192 Economy \u2192 Dashboard", "[Right-click] a folk \u2192 How are you?"],
+      "tips": ["Hard times mean fewer customers at your shop; a harvest week means better pay on the farm shifts."],
+      "related": ["money_prices", "money_market"],
+      "covers": []
+    },
+    {
       "id": "money_market",
       "title": "The market (the storehouse's bid and ask)",
       "icon": "minecraft:barrel",

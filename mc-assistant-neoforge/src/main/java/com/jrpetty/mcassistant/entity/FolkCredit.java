@@ -261,7 +261,7 @@ public final class FolkCredit {
             if (Homes.rentsAndWantsToOwn(f)) continue;                      // its savings go toward its house (Homes)
             int over = f.purse() - keep;
             if (over < 3) continue;
-            int n = over * Bank.share(Bank.thrift(f)) / 100;
+            int n = over * Confidence.saveShare(f, Bank.share(Bank.thrift(f))) / 100;   // [wpb] more put by when wary, less when sure
             if (n <= 0 || !f.spend(n)) continue;
             chestIn(id, n * 100L);
             credit(id, f.getUUID(), f.displayNameCap(), n);
@@ -462,6 +462,11 @@ public final class FolkCredit {
         }
         CompoundTag s = Accounts.sub(club(village), "sched").getCompound(b.id);
         if (s.getInt("behind") > 0) return new Judgement(0, "it is behind with its payments");
+        double nerve = Confidence.borrowFactor(village, b);                // [wpb] a wary owner takes on less
+        if (nerve < 1.0) {
+            limit = Math.round(limit * nerve);
+            why += "; its owners wary of debt in these times";
+        }
         return new Judgement(Math.max(0, limit - b.loan), why + (b.loan > 0 ? "; it owes " + Businesses.pence(b.loan) + " already" : ""));
     }
 

@@ -1000,6 +1000,7 @@ public class VillageFolkEntity extends AssistantEntity {
         long day = level().getDayTime() / 24000L;
         if (shoppedDay == day || !Market.marketDay(village, day)) return false;
         if (TaxBook.holdsBack(this)) { shoppedDay = day; return false; }   // [civic-land] heavy taxes: the coin kept, not spent
+        if (Confidence.holdsBack(this, Confidence.Spend.MARKET)) { shoppedDay = day; return false; }   // [wpb] wary of the weeks ahead
         if (Villages.ageOf(village).ordinal() < Villages.Age.STONE.ordinal()) return false;
         Villages.Village v = Villages.get(village);
         if (v == null) return false;
@@ -1139,6 +1140,7 @@ public class VillageFolkEntity extends AssistantEntity {
         long day = level().getDayTime() / 24000L;
         if (cafeDay == day) return false;
         if (TaxBook.holdsBack(this)) { cafeDay = day; return false; }      // [civic-land] heavy taxes: the coin kept, not spent
+        if (Confidence.holdsBack(this, Confidence.Spend.CAFE)) { cafeDay = day; return false; }      // [wpb] wary of the weeks ahead
         if (Math.floorMod(getUUID().hashCode() + day, 3L) != 0) { cafeDay = day; return false; }
         BlockPos cafe = Villages.builtAt(village, "cafe");
         if (cafe == null || !Cafe.open(village, "cafe")) return false;

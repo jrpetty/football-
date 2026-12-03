@@ -90,9 +90,11 @@ public final class ShoppingTrips {
             return null;
         }
         int purse = f.purse() - KEEP_BY;
+        boolean wary = Confidence.holdsBack(f, Confidence.Spend.COMFORT);    // [wpb] wary: only what the house can't do without
         List<Needs.Want> take = new ArrayList<>();
         for (Needs.Want w : list) {
             if (take.size() >= MOST_A_TRIP) break;
+            if (wary && !necessity(w)) continue;
             int price = ShopStock.lotPrice(level, v.id(), w.sample(), w.count());
             if (price > purse) continue;
             purse -= price;
@@ -103,6 +105,11 @@ public final class ShoppingTrips {
             return null;
         }
         return new Trip(take, level.getGameTime());
+    }
+
+    /** [wpb] What a wary household still buys: food and drink, the tool of its trade, the stove's fuel in the cold, and anything as pressing. */
+    static boolean necessity(Needs.Want w) {
+        return w.priority() >= 70 || w.category() == Goods.Category.FOOD || w.category() == Goods.Category.DRINK || w.category() == Goods.Category.TOOLS;
     }
 
     /** To the shop, in line, served, and paid. */

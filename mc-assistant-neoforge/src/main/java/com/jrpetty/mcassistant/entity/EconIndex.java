@@ -44,7 +44,7 @@ public final class EconIndex {
 
     /** The series kept, by name: the dashboard's and the tests'. */
     public static final List<String> SERIES = List.of("day", "cpi", "wage", "unemp", "output", "pop", "treasury", "debt", "money", "loans",
-        "firms", "emp", "phase", "rate", "tradeIn", "tradeOut", "deposits", "bonds");
+        "firms", "emp", "phase", "rate", "tradeIn", "tradeOut", "deposits", "bonds", "spend", "takings", "profit", "laid", "conf", "season", "fcast", "score");
 
     static CompoundTag hist(UUID village) {
         return Accounts.sub(EconRegion.data(village), "hist");
@@ -87,6 +87,7 @@ public final class EconIndex {
         CompoundTag h = hist(id);
         if (h.contains("lastDay") && h.getLong("lastDay") >= day) return false;
         h.putLong("lastDay", day);
+        Confidence.morning(level, v, day);                              // [wpb] the households' nerve, a morning on, before it is counted
         // The price index, chain-linked.
         double cost = basket(level, id);
         double was = h.getDouble("basket");
@@ -119,16 +120,34 @@ public final class EconIndex {
         long[] t = EconRegion.onDay(id, day - 1);
         push(h, "tradeIn", t[0] / 100);
         push(h, "tradeOut", t[1] / 100);
+        // [wpb] What actually happened, for the times (EconCycle): the households' spending, the counters' takings and the
+        // firms' profit yesterday, the hands laid off since the last morning, and the town's confidence.
+        push(h, "spend", Economy.spentInTownYesterday(id));
+        long takings = 0, profit = 0;
+        for (Business b : Businesses.all(id)) {
+            Business.Day d = b.last(day - 1, 1);
+            takings += d.revenue;
+            if (Enterprise.isFirm(b)) profit += d.net();
+        }
+        push(h, "takings", takings / 100);
+        push(h, "profit", profit / 100);
+        long laidAll = Confidence.laidAll(id), laidWas = h.contains("laidAll") ? h.getLong("laidAll") : laidAll;
+        h.putLong("laidAll", laidAll);
+        push(h, "laid", Math.max(0, laidAll - laidWas));
+        push(h, "conf", Math.round(Confidence.town(id) * 10));
+        push(h, "season", SeasonalTrade.season(id, day).ordinal());
         Accounts.dirty();
         return true;
     }
 
     /** The cycle's own figures for the day, after it steps (EconCycle). */
-    static void recordCycle(UUID village, double employment, int phase, int rateBp) {
+    static void recordCycle(UUID village, double employment, int phase, int rateBp, int forecast, double score) {
         CompoundTag h = hist(village);
         push(h, "emp", Math.round(employment * 1000));
         push(h, "phase", phase);
         push(h, "rate", rateBp);
+        push(h, "fcast", forecast);
+        push(h, "score", Math.round(score * 1000));
         Accounts.dirty();
     }
 

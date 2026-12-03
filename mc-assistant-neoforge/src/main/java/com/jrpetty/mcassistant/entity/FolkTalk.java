@@ -549,6 +549,7 @@ public final class FolkTalk {
         if (!f.isBaby()) line(sb, "Work", LabourMarket.cardLine(f));          // [labour] its employer and terms, or out of work
         if (!f.isBaby()) line(sb, "Capital", CapitalReport.cardLine(f));        // [capital] its savings, shares and bonds
         if (!f.isBaby()) line(sb, "The times", EconCycle.cardLine(f));         // [econ4] what it says of prices and the times, untyped
+        if (!f.isBaby()) line(sb, "Spending", Confidence.cardLine(f));         // [wpb] holding back, or not counting the pennies
         if (!f.isBaby()) line(sb, "At its work", Skill.line(f));
         // Its horses: the rancher's gentling and the stable, a rider's horse and rides (Stables).
         String horses = f.isBaby() ? null : Stables.card(f);
@@ -804,6 +805,8 @@ public final class FolkTalk {
             sb.append(' ').append(pick(r, "I've " + coins + " coins put by.", "I've saved " + coins + " coins, you know.",
                 coins + " coins in my purse, and more by market day."));
         }
+        String times = Confidence.aside(f, r);                              // [wpb] the times, as it feels them, now and then
+        if (!times.isEmpty()) sb.append(' ').append(times);
         List<String> want = needs(f);
         if (!want.isEmpty()) sb.append(' ').append(pick(r, "What I could do with is ", "What I need is ", "If I'm honest I need "))
             .append(want.get(0)).append('.');

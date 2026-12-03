@@ -666,7 +666,7 @@ public final class Bank {
             if (Homes.rentsAndWantsToOwn(f)) continue;                     // its savings go toward its house (Homes)
             int over = f.purse() - keep(id, f, s);
             if (over < 3) continue;
-            int n = deposit(id, s, f, over * share(thrift(f)) / 100);
+            int n = deposit(id, s, f, over * Confidence.saveShare(f, share(thrift(f))) / 100);   // [wpb] more put by when wary
             if (n > mostIn) { mostIn = n; most = f; }
         }
         if (most != null && level.getRandom().nextInt(4) == 0) {

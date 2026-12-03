@@ -135,6 +135,7 @@ public final class Tavern {
         if (f.purse() < 3 || DRANK.getOrDefault(f.getUUID(), -1L) == day) return;
         if (LawBook.dry(v.id())) return;                               // [identity] a dry town: nothing sold at the bar
         DRANK.put(f.getUUID(), day);
+        if (Confidence.holdsBack(f, Confidence.Spend.TAVERN)) return;   // [wpb] wary: it nurses the evening, not a drink
         if (DRANK.size() > 4096) DRANK.clear();
         if (TradeGoods.stout(level, v, f, day)) return;              // [player-civic] the master brewer's stout, half the evenings
         if (Kitchen.atTheBar(level, v, f, day)) return;             // [kitchen] the brewer's mead, or in the autumn its cider

@@ -186,6 +186,7 @@ public final class Luxuries {
             if (day - f.comfortDay() < (PriceIndex.luxuriesCheap(village) ? 1 : 2)) return false;
             Wealth.Tier tier = Wealth.tier(f);
             if (tier.ordinal() < Wealth.Tier.COMFORTABLE.ordinal() || f.comforts() >= tier.comforts) return false;
+            if (Confidence.holdsBack(f, Confidence.Spend.LUXURY)) { f.comfortDay(day); return false; }   // [wpb] put off till things pick up
             e.want = choose(level, v, h, b, f, tier, day, e);
             if (e.want == null) {
                 f.comfortDay(day);

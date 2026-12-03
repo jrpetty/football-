@@ -247,11 +247,11 @@ public class EconRegionGameTests {
     // ============================================================ er03 a boom, a slump and the recovery
 
     /**
-     * A town's cycle over a hundred and twenty mornings (the harness steps its days): a boom, then slowing, a slump and the
-     * recovery emerge in that order, twice over, out of employment, wages and debt moving one another (nothing rolled);
-     * the council reacts (its rate raised in the boom and cut in the slump, the lenders dearer in the boom than the slump;
-     * its works borrowing more in the slump; in a slump with the treasury sound it moves to ease a tax; a folk wants less
-     * nerve to found a firm in a boom); the chronicle has the turns; everything bounded and the town recovering.
+     * The reckoners' forecast over a hundred and twenty mornings (the harness steps its days): a boom, then slowing, a slump
+     * and the recovery emerge in that order, twice over, out of employment, wages and debt moving one another (nothing
+     * rolled); the council's rate follows it (raised in the boom and cut in the slump, the lenders dearer in the boom than the
+     * slump); everything bounded. [wpb] The times themselves are read off what happened (TimesGameTests: the council's works
+     * and taxes, the chronicle): in this town nothing did, and they stay where they were.
      */
     @GameTest(template = EMPTY, timeoutTicks = 600, batch = "er03_cycle")
     public static void er03_cycle(GameTestHelper helper) {
@@ -270,22 +270,17 @@ public class EconRegionGameTests {
         List<CycleModel.Phase> runs = new ArrayList<>();
         long boomBp = 0, slumpBp = 0;
         int nb = 0, ns = 0;
-        String easeMotion = "", boomNerve = "", slumpSpend = "";
         double lowEmp = 1;
         for (int k = 0; k < 120; k++) {
             long today = day0 + k;
             level.setDayTime(today * 24000L + 7000L);
             EconIndex.record(level, v, today);
             EconCycle.stepForTests(level, v, today);
-            CycleModel.Phase p = EconCycle.phase(id);
+            CycleModel.Phase p = EconCycle.forecast(id);                  // [wpb] the reckoners' cycle: the times themselves are read off what happened (TimesGameTests)
             if (runs.isEmpty() || runs.get(runs.size() - 1) != p) runs.add(p);
             lowEmp = Math.min(lowEmp, EconCycle.stateForTests(id)[0]);
-            if (p == CycleModel.Phase.BOOM) { boomBp += FolkCredit.rateBp(id); nb++; if (boomNerve.isEmpty()) boomNerve = "nerve " + EconCycle.nerveShift(id); }
-            if (p == CycleModel.Phase.SLUMP) {
-                slumpBp += FolkCredit.rateBp(id); ns++;
-                if (slumpSpend.isEmpty()) slumpSpend = "spend " + EconCycle.spendFactor(id) + ", limit " + TownBudget.limit(id);
-                if (easeMotion.isEmpty()) easeMotion = TaxBook.motionForTests(level, v);
-            }
+            if (p == CycleModel.Phase.BOOM) { boomBp += FolkCredit.rateBp(id); nb++; }
+            if (p == CycleModel.Phase.SLUMP) { slumpBp += FolkCredit.rateBp(id); ns++; }
             if (k % 10 == 0) Kit.log(String.format(Locale.ROOT, "[VT] er03 day %d: %s, state %s, club %d bp", k, p, java.util.Arrays.toString(EconCycle.stateForTests(id)), FolkCredit.rateBp(id)));
         }
         int turns = 0;
@@ -298,12 +293,9 @@ public class EconRegionGameTests {
         ok.that(turns >= 2, "boom, slowing, slump, recovering, twice over: " + runs);
         ok.that(council[0] > 0 && council[1] > 0, "the council raised its rate and cut it: " + council[0] + " / " + council[1]);
         ok.that(nb > 0 && ns > 0 && boomBp / nb > slumpBp / ns, "the lenders dearer in the boom: " + (nb == 0 ? 0 : boomBp / nb) + " bp against " + (ns == 0 ? 0 : slumpBp / ns));
-        ok.that(easeMotion.contains("lowered"), "in the slump, the treasury sound, the council moves to ease a tax: '" + easeMotion + "'");
-        ok.that(boomNerve.equals("nerve -1") && slumpSpend.startsWith("spend 1.25"), "bolder founders in the boom, more room for the works in the slump: " + boomNerve + "; " + slumpSpend);
         ok.that(lowEmp >= 0.80 && runs.get(runs.size() - 1) != null, "bounded: employment at its lowest " + lowEmp);
-        boolean told = false;
-        for (com.jrpetty.mcassistant.village.Chronicle.Entry e : com.jrpetty.mcassistant.village.Chronicle.of(id)) told |= e.text().contains("hard times");
-        ok.that(told, "the chronicle has the hard times");
+        // [wpb] Nothing happened in the harness's town (nobody laid off, the spending flat): the times stay as they were.
+        ok.that(EconCycle.phase(id) == CycleModel.Phase.BOOM, "the times themselves unmoved by the forecast: " + EconCycle.phase(id));
         Kit.log("[VT] er03 " + ok.summary() + "; turns " + runs);
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();
