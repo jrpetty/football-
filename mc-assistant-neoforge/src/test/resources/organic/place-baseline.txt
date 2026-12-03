@@ -256,3 +256,4 @@ PAID|com/jrpetty/mcassistant/entity/goal/SmeltGoal.java|assistant.level().setBlo
 PAID|com/jrpetty/mcassistant/entity/goal/TorchAreaGoal.java|assistant.level().setBlockAndUpdate(current, Blocks.TORCH.defaultBlockState());
 PAID|com/jrpetty/mcassistant/pa/PaEnchantGoal.java|a.level().setBlockAndUpdate(at, Blocks.BOOKSHELF.defaultBlockState());
 OPERATOR|com/jrpetty/mcassistant/entity/BorderMarkers.java|level.setBlock(at, Blocks.SPRUCE_LOG.defaultBlockState(), 3);
+PAID|com/jrpetty/mcassistant/entity/Quarry.java|level.setBlock(n, Blocks.COBBLESTONE.defaultBlockState(), 3);
