@@ -4367,8 +4367,7 @@ public class VillageGameTests {
             int wheat = holding(level, store, Items.WHEAT), bread = holding(level, store, Items.BREAD);
             if (t % 600 == 0) {
                 Kit.log("t66 @" + t + " store: wheat " + wheat + ", bread " + bread + "; the production chest: wheat "
-                    + holding(level, chest, Items.WHEAT) + ", seeds " + holding(level, chest, Items.WHEAT_SEEDS) + " — " + courier.debugLine()
-                    + " | PROBE farmer: " + farmer.debugLine() + " chest " + farmer.productionChest() + " old " + farmer.oldProductionChest());
+                    + holding(level, chest, Items.WHEAT) + ", seeds " + holding(level, chest, Items.WHEAT_SEEDS) + " — " + courier.debugLine());
             }
             // [organic3] A courier with a founder's five loaves of its own tops its rations up to its upkeep (eight: depositReserve)
             // out of the bread it carries, as it would out of the stores: the rest of the bread, and all the wheat, go in.
@@ -5903,26 +5902,6 @@ public class VillageGameTests {
         }
         int planks = com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), st -> st.is(net.minecraft.tags.ItemTags.PLANKS));
         int cobble = com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), st -> st.is(net.minecraft.world.item.Items.COBBLESTONE));
-        java.util.Map<net.minecraft.world.item.Item, String> t79why = new java.util.HashMap<>();
-        java.util.Map<net.minecraft.world.item.Item, int[]> t79book = com.jrpetty.mcassistant.entity.Bench.keepBook(level, v, t79why);
-        StringBuilder t79sb = new StringBuilder();
-        for (var e : t79book.entrySet()) t79sb.append(e.getKey()).append("=").append(e.getValue()[0]).append("/").append(e.getValue()[1]).append("(").append(t79why.get(e.getKey())).append(") ");
-        Kit.log("t79 PROBE keep book: " + t79sb + "; shortages " + com.jrpetty.mcassistant.entity.Stockroom.shortages(level, v.id())
-            + "; torch target " + com.jrpetty.mcassistant.entity.Stockroom.target(level, v.id(), new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TORCH)));
-        {
-            var hand = com.jrpetty.mcassistant.entity.Bench.handOf(level, v, null, "shop");
-            var tp = com.jrpetty.mcassistant.entity.Bench.plan(level, v, net.minecraft.world.item.Items.TORCH, 8, hand);
-            var sp = com.jrpetty.mcassistant.entity.Bench.plan(level, v, net.minecraft.world.item.Items.STICK, 4, hand);
-            Kit.log("t79 PROBE2 torch plan ok " + tp.ok() + " short " + tp.shortOf + " why " + tp.why + "; stick plan ok " + sp.ok() + " short " + sp.shortOf
-                + "; ways " + com.jrpetty.mcassistant.entity.RecipeBook.waysFor(level, net.minecraft.world.item.Items.TORCH)
-                + "; wares " + com.jrpetty.mcassistant.entity.Workshop.wares(level, v.id()).stream().map(w -> w.key()).toList());
-            var tw = com.jrpetty.mcassistant.entity.Workshop.wares(level, v.id()).get(0);
-            Kit.log("t79 PROBE3 firms " + com.jrpetty.mcassistant.entity.FirmTrades.linesForTests(level, v.id()) + "; allows "
-                + com.jrpetty.mcassistant.entity.Workshop.allows(level, v.id(), tw) + "; shop target "
-                + com.jrpetty.mcassistant.entity.Stockroom.target(level, v.id(), com.jrpetty.mcassistant.entity.Stockroom.Seller.SHOP, tw)
-                + "; made() " + tw.made() + " make " + tw.make() + " own " + tw.own() + "; one more: " + com.jrpetty.mcassistant.entity.Cafe.keepShop(level, v)
-                + "; torches now " + n.apply(net.minecraft.world.item.Items.TORCH));
-        }
         Kit.log("t79 the shop's bench: " + made + "; planks left " + planks + ", cobble left " + cobble + "; for sale: "
             + com.jrpetty.mcassistant.entity.Cafe.shopGoods(level, v.id()).size());
         helper.assertTrue(n.apply(net.minecraft.world.item.Items.TORCH) >= 8, "torches made");

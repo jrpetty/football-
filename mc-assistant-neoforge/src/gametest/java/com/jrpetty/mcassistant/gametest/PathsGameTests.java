@@ -106,8 +106,6 @@ public class PathsGameTests {
             net.minecraft.world.item.Item townPlanks = com.jrpetty.mcassistant.entity.TownWood.planks(com.jrpetty.mcassistant.entity.TownWood.of(townSign));
             com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(townPlanks, 16));
             com.jrpetty.mcassistant.entity.TownWood.resetForTests();          // its look at the stores, a second old, taken again
-            Kit.log("pa01 PROBE stocked " + townPlanks + "; held " + com.jrpetty.mcassistant.entity.TownWood.held(level, id) + "; planks in the stores "
-                + com.jrpetty.mcassistant.entity.Market.stock(level, id, st -> st.is(net.minecraft.tags.ItemTags.PLANKS)));
             BlockPos door = TownLife.fittings(house).door();
             helper.assertTrue(door != null, "the house has a door");
             TownLife.dressNow(level, id, heart, List.of(house), List.of());

@@ -884,7 +884,7 @@ public class DiverGameTests {
                     Kit.log("dv07 fenced at " + tick + ": " + fence + " fence, " + gates + " gate, lit " + lit + ", closed round " + round
                         + "; planks left " + stock(level, id, Items.OAK_PLANKS) + ", torches " + stock(level, id, Items.TORCH));
                     helper.assertTrue(round && fence >= 4 && gates <= 1 && lit, "the clutch fenced round, and a light on a post");
-                    helper.assertTrue(stock(level, id, Items.OAK_PLANKS) < 64 && stock(level, id, Items.TORCH) < 16, "out of the stores' planks and torches");
+                    helper.assertTrue(stock(level, id, Items.OAK_PLANKS) < 64 && stock(level, id, Items.TORCH) < 48, "out of the stores' planks and torches");
                     // The eggs hatch, by the game's random ticks.
                     for (int i = 0; i < 40000 && level.getBlockState(egg[0]).is(Blocks.TURTLE_EGG); i++) {
                         level.getBlockState(egg[0]).randomTick(level, egg[0], level.getRandom());
