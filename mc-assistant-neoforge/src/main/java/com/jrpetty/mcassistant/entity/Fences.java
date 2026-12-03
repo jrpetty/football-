@@ -348,7 +348,8 @@ public final class Fences {
         int caseId = Crime.stolenCase(s);
         ItemStack lot = s.copy();
         f.removeMatching(x -> x.is(lot.getItem()) && Crime.stolenCase(x) == caseId, lot.getCount());
-        if (!sp.getInventory().add(lot)) sp.drop(lot, false);
+        ItemStack handed = lot.copy();                                      // add() empties the stack it is given
+        if (!sp.getInventory().add(handed)) sp.drop(handed, false);
         deal(village, "out", caseId, f.getUUID(), f.displayNameCap(), p.getUUID(), p.getName().getString(), lot, paid, day);
         witnessed(level, village, f, null, p, lot, day);
         return "Pleasure. You didn't get it from me.";

@@ -583,11 +583,10 @@ public class WordRoadGameTests {
                 Fences.fenceForTests(t.id(), fence);
                 fence.earn(30);
                 thief.insertItem(Fences.stolenForTests(new ItemStack(Items.IRON_INGOT, 6), 77));
-                int thiefPurse = thief.purse();
-                Fences.morningForTests(level, t.v());
+                int thiefPurse = thief.purse(), buyerPurse = buyer.purse();
+                Fences.morningForTests(level, t.v());          // bought in, and perhaps sold on the same morning
                 ok.that(thief.purse() > thiefPurse && thief.countCarried(s -> s.is(Items.IRON_INGOT)) == 0, "the thief sold to the fence: " + thiefPurse + " -> " + thief.purse());
                 ok.that(Fences.ledgerForTests(t.id()).stream().anyMatch(s -> s.startsWith("in|")), "on the fence's ledger: " + Fences.ledgerForTests(t.id()));
-                int buyerPurse = buyer.purse();
                 for (int d = 1; d <= 8 && buyer.countCarried(s -> s.is(Items.IRON_INGOT)) == 0; d++) {
                     at(level, 40 + d);
                     Fences.morningForTests(level, t.v());
@@ -643,6 +642,8 @@ public class WordRoadGameTests {
                 c.earn(20);
                 d.earn(20);
                 a.setJob(StationTask.NONE);
+                a.spend(a.purse());                              // nothing in the house between them
+                b.spend(b.purse());
                 for (int k = 0; k < 8; k++) {
                     at(level, 41 + k);
                     Strain.morningForTests(level, t.v());
