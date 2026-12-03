@@ -197,7 +197,7 @@ public final class CommissionWants {
      */
     public static void died(ServerLevel level, VillageFolkEntity dead) {
         UUID id = dead.ownerId();
-        if (id == null || dead.isShowcase() || Beliefs.burial(id) != Beliefs.Burial.YARD) return;
+        if (id == null || dead.isShowcase() || (TownWays.settled(level, id) && Beliefs.burial(id) != Beliefs.Burial.YARD)) return;   // as Beliefs.died has it
         Ask a = new Ask();
         a.item = COFFIN;
         a.rush = true;
