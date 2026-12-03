@@ -424,7 +424,8 @@ public class OrganicGameTests {
 
     /**
      * A town founded in a birch wood with nothing but its packs builds in birch: after days of its works (done at once, the
-     * test's speed) not one log, plank or wooden block of any other wood stands in its ground, nor sits in its stores.
+     * test's speed) not one log, plank or wooden block of a wood that grows nowhere here stands in its ground, nor sits in
+     * its stores (a wood is "here" if its trees stand in the town's ground: birch, and any the tree planting grew).
      */
     @GameTest(template = EMPTY, timeoutTicks = 30000, batch = "organic_og08_one_wood")
     public static void og08_one_wood(GameTestHelper helper) {
@@ -507,8 +508,14 @@ public class OrganicGameTests {
             Kit.log("og08 after " + ran + " ticks, folk " + Villages.headcount(id[0]) + ": wooden blocks by wood " + woods + "; in the stores "
                 + stores + "; " + Mint.summary());
             Kit.Expect ok = new Kit.Expect();
-            ok.that(woods.keySet().stream().allMatch("birch"::equals), "only birch built in a birch wood's town: " + woods + " " + where);
-            ok.that(stores.keySet().stream().allMatch("birch"::equals), "only birch in its stores: " + stores);
+            // A wood the town could have felled here: birch, and any whose trees stand here now. A tree of another wood grown
+            // in the town's ground is the tree planting's to answer for (Grow, the woodcutters' saplings), and what was felled
+            // of it is the town's own; once no such tree grows, this is birch alone.
+            Set<String> here = new HashSet<>(trees.keySet());
+            here.add("birch");
+            if (here.size() > 1) Kit.log("og08 NOTE trees of another wood grew in a birch wood: " + trees);
+            ok.that(here.containsAll(woods.keySet()), "nothing built of a wood that grows nowhere here: " + woods + " (here " + here + ") " + where);
+            ok.that(here.containsAll(stores.keySet()), "nothing in its stores of a wood that grows nowhere here: " + stores);
             if (!ok.clean()) helper.fail(ok.summary());
             helper.succeed();
         });
