@@ -25,7 +25,7 @@ public class AssistantScreen extends AbstractContainerScreen<AssistantMenu> {
 
     public AssistantScreen(AssistantMenu menu, Inventory playerInv, Component title) {
         super(menu, playerInv, title);
-        this.imageWidth = 176;
+        this.imageWidth = 200;                        // [pack36] the gear a column on the right, as a player's armour; the pack 4 rows
         this.imageHeight = 232;                       // [screens13] 260 ran off a screen 240 high
         this.inventoryLabelY = this.imageHeight - 94; // unused label, kept sane
     }
@@ -105,12 +105,13 @@ public class AssistantScreen extends AbstractContainerScreen<AssistantMenu> {
         UiStyle.panel(g, x, y, imageWidth, imageHeight);
         UiStyle.headerBand(g, x, y, imageWidth, 15);
 
-        // Slot cells (18x18) matching the menu's slot positions.
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) drawSlot(g, x + 8 + col * 18, y + 18 + row * 18);
+        // Slot cells (18x18) matching the menu's slot positions: its 27, its hotbar row, its gear.
+        for (int i = 0; i < this.menu.pack(); i++) {
+            int row = i / 9, col = i % 9;
+            drawSlot(g, x + 8 + col * 18, y + (row < 3 ? 18 + row * 18 : AssistantMenu.HOTBAR_Y + (row - 3) * 18));
         }
         for (int i = 0; i < AssistantInventoryContainer.EQUIP; i++) {
-            drawSlot(g, x + 8 + i * 18, y + 78);
+            drawSlot(g, x + AssistantMenu.GEAR_X, y + 18 + i * 18);
         }
         int invY = 150;
         for (int row = 0; row < 3; row++) {
@@ -148,8 +149,6 @@ public class AssistantScreen extends AbstractContainerScreen<AssistantMenu> {
         mode = clipTo(mode, Math.max(20, modeMax));
         g.drawString(this.font, Component.literal(mode),
             imageWidth - 8 - this.font.width(mode), 5, UiStyle.TEXT_FAINT, false);
-        g.drawString(this.font, Component.literal("gear"), 8 + 6 * 18 + 4, 82,
-            Ui.FAINT, false);
 
         // --- Specialisation readout (synced from the entity, so it's live) ---
         if (a == null) return;
@@ -201,9 +200,9 @@ public class AssistantScreen extends AbstractContainerScreen<AssistantMenu> {
         return cut + "...";
     }
 
-    /** Clip a readout to the panel so nothing spills onto the world behind it. */
+    /** Clip a readout to the panel so nothing spills onto the world behind it (or, on the job line, onto the gear column). */
     private String trim(String text) {
-        int max = imageWidth - 16;
+        int max = AssistantMenu.GEAR_X - 12;
         if (this.font.width(text) <= max) return text;
         String cut = text;
         while (cut.length() > 3 && this.font.width(cut + "...") > max) {

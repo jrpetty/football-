@@ -8,45 +8,54 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * A Container view over the assistant so the player can manage it through a
- * menu: slots 0-26 are its 27-slot backpack, and slots 27-32 are its worn
- * equipment (helmet, chestplate, leggings, boots, main hand, off hand).
+ * menu: slots 0..pack-1 are its pack (36, a player's: 27 and a hotbar row; a
+ * Player AI Assistant's 27), and the 6 after are its worn equipment (helmet,
+ * chestplate, leggings, boots, main hand, off hand).
  * Writes go straight onto the live entity, so armor and held tools take effect
  * (and render) immediately.
  */
 public class AssistantInventoryContainer implements Container {
 
-    public static final int BACKPACK = 27;
+    /** [pack36] The usual pack (AssistantEntity.INVENTORY_SIZE) and the whole, for a menu that has no entity to ask. */
+    public static final int BACKPACK = AssistantEntity.INVENTORY_SIZE;
     public static final int EQUIP = 6;
     public static final int SIZE = BACKPACK + EQUIP;
 
-    // Menu slots 27..32 map to these equipment slots, in order.
+    // The menu slots after the pack map to these equipment slots, in order.
     public static final EquipmentSlot[] EQUIPMENT = {
         EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS,
         EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND,
     };
 
     private final AssistantEntity assistant;
+    private final int pack;
 
     public AssistantInventoryContainer(AssistantEntity assistant) {
         this.assistant = assistant;
+        this.pack = assistant.getInventoryItems().size();
+    }
+
+    /** How many of its slots are pack (the rest, {@link #EQUIP}, are what it wears and holds). */
+    public int pack() {
+        return pack;
     }
 
     private boolean isEquip(int slot) {
-        return slot >= BACKPACK && slot < SIZE;
+        return slot >= pack && slot < pack + EQUIP;
     }
 
     private EquipmentSlot equipSlot(int slot) {
-        return EQUIPMENT[slot - BACKPACK];
+        return EQUIPMENT[slot - pack];
     }
 
     @Override
     public int getContainerSize() {
-        return SIZE;
+        return pack + EQUIP;
     }
 
     @Override
     public boolean isEmpty() {
-        for (int i = 0; i < SIZE; i++) {
+        for (int i = 0; i < getContainerSize(); i++) {
             if (!getItem(i).isEmpty()) return false;
         }
         return true;
@@ -55,7 +64,7 @@ public class AssistantInventoryContainer implements Container {
     @Override
     public ItemStack getItem(int slot) {
         if (isEquip(slot)) return assistant.getItemBySlot(equipSlot(slot));
-        if (slot >= 0 && slot < BACKPACK) return assistant.getInventoryItems().get(slot);
+        if (slot >= 0 && slot < pack) return assistant.getInventoryItems().get(slot);
         return ItemStack.EMPTY;
     }
 
@@ -80,7 +89,7 @@ public class AssistantInventoryContainer implements Container {
     public void setItem(int slot, ItemStack stack) {
         if (isEquip(slot)) {
             assistant.setItemSlot(equipSlot(slot), stack);
-        } else if (slot >= 0 && slot < BACKPACK) {
+        } else if (slot >= 0 && slot < pack) {
             assistant.getInventoryItems().set(slot, stack);
         }
     }
@@ -106,6 +115,6 @@ public class AssistantInventoryContainer implements Container {
 
     @Override
     public void clearContent() {
-        for (int i = 0; i < SIZE; i++) setItem(i, ItemStack.EMPTY);
+        for (int i = 0; i < getContainerSize(); i++) setItem(i, ItemStack.EMPTY);
     }
 }

@@ -1257,8 +1257,8 @@ public final class Homes {
         Move m = MOVES.get(f.getUUID());
         long now = level.getGameTime();
         if (m == null) {
-            // Off work in the evening, with something of its own to put away; [homes4] or any time off work, carrying more
-            // kinds of thing than a person would (Possessions.KINDS) with some of them its own.
+            // Off work in the evening, with something of its own to put away; [pack36] or any time off work, its pack nearly
+            // full (Possessions.ROOM) with things of its own in it the day does not ask for.
             long t = level.getDayTime() % 24000L;
             boolean evening = t >= 11500L && t <= 13000L;
             if (f.tickCount % 200 != 0 || f.onShift() || !evening && !Possessions.overCap(f)) return false;

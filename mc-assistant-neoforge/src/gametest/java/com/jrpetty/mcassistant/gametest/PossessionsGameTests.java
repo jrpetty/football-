@@ -32,7 +32,7 @@ import java.util.UUID;
 
 /**
  * [homes4] What a folk keeps at home and what it carries: its own things in the right boxes after a morning and an
- * evening at home, only its trade's kit and a bite on it; the camp chest in camp days; the carry cap.
+ * evening at home, only its trade's kit and a bite on it; the camp chest in camp days; [pack36] a pack as a player's, home when it fills.
  */
 @GameTestHolder("mc_assistant")
 @PrefixGameTestTemplate(false)
@@ -177,7 +177,7 @@ public class PossessionsGameTests {
         });
     }
 
-    // ============================================================ the carry cap
+    // ============================================================ a pack as a player's
 
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "po02_carry_cap")
     public static void po02_carry_cap(GameTestHelper helper) {
@@ -188,13 +188,17 @@ public class PossessionsGameTests {
             helper.assertTrue(home != null, "a home of its own");
             f.setJob(StationTask.FARM);
             emptyPack(f);
+            helper.assertTrue(f.getInventoryItems().size() == 36, "a pack as a player's: " + f.getInventoryItems().size());
             Item[] kit = { Items.STONE_HOE, Items.WHEAT_SEEDS, Items.CARROT, Items.POTATO, Items.BONE_MEAL, Items.BUCKET, Items.CRAFTING_TABLE,
                 Items.BREAD, Items.APPLE, Items.COOKED_BEEF, Items.COOKIE, Items.STONE_PICKAXE, Items.STONE_SWORD, Items.TORCH };
             int[] n = { 1, 16, 16, 16, 8, 1, 1, 8, 5, 4, 3, 1, 1, 8 };
             for (int i = 0; i < kit.length; i++) f.insertGiven(new ItemStack(kit[i], n[i]));
-            int kinds = Possessions.keptKindsForTests(f);
-            Kit.log("po02 pack " + pack(f) + "; kept kinds " + kinds + "; stashable " + f.stashable());
-            helper.assertTrue(kinds <= Possessions.KINDS, "at most a hotbar's kinds kept: " + kinds);
+            // Its own things, of more kinds than a hotbar holds: no cap pushes the town's kit out for them.
+            Item[] own = { Items.DIAMOND, Items.EMERALD, Items.BOOK, Items.WHITE_WOOL, Items.LEAD, Items.SPYGLASS, Items.FLOWER_POT,
+                Items.PAINTING, Items.CANDLE, Items.GOLD_INGOT, Items.FEATHER, Items.STRING, Items.CLOCK, Items.COMPASS };
+            for (Item it : own) f.insertGiven(Possessions.ownForTests(new ItemStack(it), f, "BOUGHT"));
+            Kit.log("po02 pack " + Possessions.used(f) + " slots: " + pack(f) + "; stashable " + f.stashable());
+            helper.assertTrue(Possessions.used(f) == kit.length + own.length, "all of it on it, a slot each: " + Possessions.used(f));
             helper.assertTrue(f.depositReserve(new ItemStack(Items.STONE_HOE)) >= 1, "the hoe kept");
             helper.assertTrue(f.depositReserve(new ItemStack(Items.WHEAT_SEEDS, 16)) > 0, "the seed kept");
             helper.assertTrue(f.depositReserve(new ItemStack(Items.CRAFTING_TABLE)) == 1, "the bench kept");
@@ -204,8 +208,27 @@ public class PossessionsGameTests {
                 "the town's spare pick and sword back to the stores, housed");
             int extraFood = 0;
             for (Item it : new Item[]{ Items.APPLE, Items.COOKED_BEEF, Items.COOKIE }) if (f.depositReserve(new ItemStack(it)) > 0) extraFood++;
-            helper.assertTrue(extraFood <= 1, "no more than one more kind of food, as room allows: " + extraFood);
+            helper.assertTrue(extraFood == 0, "a day's rations of one food, not a larder's: " + extraFood);
             helper.assertTrue(f.stashable() > 0, "the rest to go back at the next stash");
+            // Room to spare: no errand home by day for a pack with 8 slots free.
+            helper.assertTrue(!Possessions.overCapForTests(f), "8 slots free: not full");
+            // By day its own things the work does not ask for go home; the town's kit never.
+            List<Integer> stow = Possessions.toStowForTests(f, false);
+            var pk = f.getInventoryItems();
+            for (int i = 0; i < pk.size(); i++) {
+                ItemStack s = pk.get(i);
+                if (s.isEmpty()) continue;
+                boolean mine = Homes.ownedBy(s, f);
+                helper.assertTrue(mine == stow.contains(i), (mine ? "its own " : "the town's ") + s.getItem() + (mine ? " to go home" : " stays on it"));
+            }
+            // Filled to two slots free with its own things: full, and it walks home with them.
+            Item[] more = { Items.AMETHYST_SHARD, Items.BLUE_DYE, Items.RED_DYE, Items.NAME_TAG, Items.BOWL, Items.GLASS_BOTTLE };
+            for (Item it : more) f.insertGiven(Possessions.ownForTests(new ItemStack(it), f, "BOUGHT"));
+            helper.assertTrue(Possessions.used(f) == 34, "34 of 36 slots: " + Possessions.used(f));
+            helper.assertTrue(Possessions.overCapForTests(f), "nearly full with its own things: home with them");
+            // Full of the town's working kit alone is not a reason to go home.
+            for (int i = 0; i < pk.size(); i++) if (Homes.ownedBy(pk.get(i), f)) pk.set(i, new ItemStack(Items.WHEAT_SEEDS, 1 + i));
+            helper.assertTrue(!Possessions.overCapForTests(f), "full of the town's seed: no errand home for that");
             helper.succeed();
         });
     }

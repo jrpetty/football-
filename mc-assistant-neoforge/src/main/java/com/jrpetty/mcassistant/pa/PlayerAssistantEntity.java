@@ -55,6 +55,10 @@ public class PlayerAssistantEntity extends AssistantEntity {
     /** The brain's scratch: what was last said, when, what it was doing (PaBrain). */
     public final PaBrain.Mind mind = new PaBrain.Mind();
 
+    /** [pack36] Its pack stays three rows that open with its level (PaPack): no hotbar row of its own. */
+    @Override
+    protected int packSize() { return PaPack.SIZE; }
+
     public PlayerAssistantEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
     }

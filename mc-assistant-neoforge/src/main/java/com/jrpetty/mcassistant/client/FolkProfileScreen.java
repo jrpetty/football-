@@ -823,7 +823,7 @@ public class FolkProfileScreen extends Screen {
         }
         if (wornStacks.isEmpty()) p.note("Everyday clothes, nothing more.");
         else p.add(new Items(font, "", wornStacks, wornTips, p.w));
-        p.heading("What it carries" + (t.contains("kinds") ? " · " + t.getInt("kinds") + " of " + t.getInt("kinds_most") + " kinds" : ""));
+        p.heading("What it carries" + (t.contains("slots") ? " · " + t.getInt("slots") + " of " + t.getInt("slots_most") + " slots" : ""));
         ListTag items = t.getList("items", Tag.TAG_COMPOUND);
         List<ItemStack> stacks = new ArrayList<>();
         List<String> tips = new ArrayList<>();

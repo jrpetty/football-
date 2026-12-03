@@ -87,7 +87,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The companion. Player-parity on purpose: it has normal mob health, walks
  * everywhere, eats real food to heal, uses the right tool for the job (and
- * wears tools out like a player), and carries loot in a real 27-slot
+ * wears tools out like a player), and carries loot in a real 36-slot
  * inventory that it deposits into real chests.
  *
  * Modes are standing orders: FOLLOW trails the owner, GUARD holds but fights,
@@ -265,7 +265,11 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         }
     }
 
-    public static final int INVENTORY_SIZE = 27;
+    /** [pack36] A pack as a player's: 27 slots and a hotbar of 9 (slots 27..35 are the hotbar row on the Pack screen).
+     *  Armour and both hands are the mob's own equipment slots, as a player's are. Old 27-slot saves load into the first 27. */
+    public static final int INVENTORY_SIZE = 36;
+    /** How big this one's pack is: {@link #INVENTORY_SIZE}, but a Player AI Assistant's opens by rows with its level (PaPack, 27). */
+    protected int packSize() { return INVENTORY_SIZE; }
     /** How many specialists one player may run at once — config/crew.maxPerPlayer. */
     public static int maxPerOwner() { return com.jrpetty.mcassistant.AssistantConfig.maxCrew(); }
 
@@ -476,7 +480,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
     private int distressCd;      // cooldown between calls for crew backup
     private String assistantName = "assistant";
     private boolean autonomous;
-    private final NonNullList<ItemStack> inventory = NonNullList.withSize(INVENTORY_SIZE, ItemStack.EMPTY);
+    private final NonNullList<ItemStack> inventory = NonNullList.withSize(packSize(), ItemStack.EMPTY);   // runs in the constructor: packSize must read no fields
 
     // The work queue — jobs run in order (finish one, start the next).
     private final java.util.ArrayDeque<Job> jobs = new java.util.ArrayDeque<>();
@@ -10185,7 +10189,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
             new net.minecraft.world.SimpleMenuProvider(
                 (id, inv, p) -> new com.jrpetty.mcassistant.menu.AssistantMenu(id, inv, this),
                 Component.literal(displayNameCap())),
-            buf -> buf.writeVarInt(this.getId()));
+            buf -> { buf.writeVarInt(this.getId()); buf.writeVarInt(this.inventory.size()); });
     }
 
     @Override

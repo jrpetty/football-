@@ -16,13 +16,10 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
@@ -43,10 +40,10 @@ import java.util.function.Predicate;
  *     food to the larder, clothes to the wardrobe, a child's toys to the toy box, the rest (keepsakes, valuables, spare
  *     tools) to the household chest (HomeStores.putAway). A well-off owner puts its loose coin by in the chest, and takes
  *     it out again when its purse runs low; a widow sits a while with the late one's things.</li>
- * <li><b>A carry cap</b>: on its person at most {@link #KINDS} kinds of thing (a hotbar's worth). Its trade's tool and
- *     working stock always; a day's rations (no more, for one that eats at home); then its bench and the rest, so far as
- *     there is room. What is the town's past that goes back to the stores at the next stash; what is its own goes home at
- *     the next chance (Homes.moving walks it there when it is over).</li>
+ * <li><b>A pack as a player's</b> [pack36]: 36 slots (27 and a hotbar) and its armour and both hands, no cap on kinds. Of
+ *     the town's it keeps back what it always did (reserve), but a day's rations for one that eats at home; of its own,
+ *     the house is for what the day does not ask for (toStow), and a pack nearly full ({@link #ROOM} free slots or
+ *     fewer) with such things in it walks it home to put them away (Homes.moving, overCap).</li>
  * <li><b>Camp days</b>: a folk with no house yet keeps its things in the camp chest, one of the founding's own chests by
  *     the heart (a bedding chest emptied as the beds were laid), taken out of the stores' reach by its name while the
  *     camp has folk in it and given back to the stores when the last of them is housed. With no such chest, it carries
@@ -60,14 +57,14 @@ public final class Possessions {
 
     private Possessions() {}
 
-    /** The most kinds of thing a folk carries about: a hotbar's worth. */
-    public static final int KINDS = 9;
+    /** [pack36] Free slots at or under which a pack counts as full, and it walks home to put its own things away. */
+    public static final int ROOM = 3;
     /** The name a camp chest bears while it keeps the camp's own things. */
     public static final String CAMP = "Camp Chest";
     /** How much loose coin a well-off owner keeps in its purse; the rest it puts by at home, up to {@link #PURSE_AT_HOME}. */
     static final int LOOSE = 40, PURSE_AT_HOME = 32, PURSE_LOW = 12;
 
-    private record Kept(int tick, Set<Item> items) {}
+    private record Kept(int tick, @Nullable Item item) {}
 
     private record Housed(int tick, boolean yes) {}
 
@@ -110,84 +107,45 @@ public final class Possessions {
         return f.stationTask() == StationTask.GUARD && (s.is(Items.BOW) || s.is(Items.CROSSBOW) || s.is(Items.SHIELD) || s.is(Items.ARROW));
     }
 
-    private static boolean fixture(ItemStack s) {
-        return s.is(Items.CHEST) || s.is(Items.FURNACE) || s.is(Items.CRAFTING_TABLE);
-    }
-
     /**
-     * What of the town's a folk keeps back from a stash (VillageFolkEntity.depositReserve), cut to the carry cap: a day's
-     * rations for one that eats at home, and nothing of a kind past the hotbar's worth. Its own, a builder's makings and
-     * its trade's tool are as they were.
+     * What of the town's a folk keeps back from a stash (VillageFolkEntity.depositReserve): as it was, but for one that eats
+     * at home a day's rations, of one kind of food (the kind it has most of on it; asked of a kind it has none of, a day's
+     * only if it carries no food). Its own, a builder's makings and its trade's tool are as they were. [pack36] No cap on
+     * kinds: a pack as a player's, so the 36 slots are the limit.
      */
     static int reserve(VillageFolkEntity f, ItemStack s, int r) {
         if (r <= 0 || s.isEmpty() || f.isBaby() || Homes.isKeepsake(s) || f.buildCargo(s) || f.isTradeTool(s)) return r;
-        if (food(s) && !seed(f, s) && !f.rationEater() && housed(f)) r = Math.min(r, PackedLunch.DAY);
-        Set<Item> kept = kept(f);
-        if (kept.contains(s.getItem())) return r;
-        Item it = s.getItem();
-        if (f.countCarried(x -> x.is(it)) > 0) return 0;               // on it, past the cap: back to the stores
-        // Asked of a thing it has none of (what it would keep if it had some): as the cap would rank it.
-        int rank = rank(f, s);
-        boolean foodKept = false;
-        for (Item k : kept) foodKept |= k.components().has(DataComponents.FOOD);
-        return rank <= 3 || kept.size() < KINDS || rank == 4 && !foodKept ? r : 0;
+        if (!food(s) || seed(f, s) || f.rationEater() || !housed(f)) return r;
+        Item main = mainFood(f);
+        return main == null || main == s.getItem() ? Math.min(r, PackedLunch.DAY) : 0;
     }
 
-    /** Where a thing of the town's it keeps ranks for the cap: lower first. */
-    private static int rank(VillageFolkEntity f, ItemStack s) {
-        if (f.isTradeTool(s) || arms(f, s)) return 1;
-        if (food(s) && !seed(f, s)) return 4;
-        if (fixture(s)) return 3;                                   // a bench, a chest to set down: its work, not cargo (depositReserve)
-        if (Trades.keeps(f.stationTask(), s) > 0 || f.baseReserve(s) > 0 && !Mint.tool(s)) return 3;
-        return 6;
-    }
-
-    /**
-     * The kinds of the town's things it keeps on it: its carried keepsakes, its trade's tool and arms, its working stock
-     * and its bench always, and one kind of food (the day's bite); then the rest while there is room in {@link #KINDS}.
-     * Worked out once a tick.
-     */
-    static Set<Item> kept(VillageFolkEntity f) {
+    /** The town's food it carries most of (not seed, not its own): its day's rations, for one that eats at home. Once a tick. */
+    @Nullable
+    static Item mainFood(VillageFolkEntity f) {
         Kept k = KEPT.get(f.getUUID());
-        if (k != null && k.tick() == f.tickCount) return k.items();
-        Map<Item, int[]> seen = new LinkedHashMap<>();             // item -> {rank, count}
+        if (k != null && k.tick() == f.tickCount) return k.item();
+        Map<Item, Integer> n = new LinkedHashMap<>();
         for (ItemStack s : f.getInventoryItems()) {
-            if (s.isEmpty()) continue;
-            int rank;
-            if (Homes.isKeepsake(s)) {
-                if (!Keepsakes.isCarried(s)) continue;              // its own things go home (settle), they do not crowd the town's out
-                rank = 0;
-            } else {
-                if (f.buildCargo(s) || f.baseReserve(s) <= 0) continue;   // cargo: banked at the next stash anyway
-                rank = rank(f, s);
-            }
-            int[] e = seen.computeIfAbsent(s.getItem(), x -> new int[]{ 99, 0 });
-            e[0] = Math.min(e[0], rank);
-            e[1] += s.getCount();
+            if (s.isEmpty() || !food(s) || seed(f, s) || Homes.isKeepsake(s) || Homes.ownedBy(s, f)) continue;
+            n.merge(s.getItem(), s.getCount(), Integer::sum);
         }
-        List<Map.Entry<Item, int[]>> all = new ArrayList<>(seen.entrySet());
-        all.sort(Comparator.<Map.Entry<Item, int[]>>comparingInt(e -> e.getValue()[0]).thenComparingInt(e -> -e.getValue()[1]));
-        Set<Item> out = new HashSet<>();
-        boolean bite = false;
-        for (Map.Entry<Item, int[]> e : all) {
-            boolean first = e.getValue()[0] == 4 && !bite;
-            if (e.getValue()[0] <= 3 || first || out.size() < KINDS) out.add(e.getKey());   // the day's kit always; the rest while there is room
-            if (e.getValue()[0] == 4) bite = true;
-        }
-        KEPT.put(f.getUUID(), new Kept(f.tickCount, out));
-        return out;
+        Item best = null;
+        for (Map.Entry<Item, Integer> e : n.entrySet()) if (best == null || e.getValue() > n.get(best)) best = e.getKey();
+        KEPT.put(f.getUUID(), new Kept(f.tickCount, best));
+        return best;
     }
 
-    /** How many kinds of thing it has on it (its pack). */
-    public static int kinds(VillageFolkEntity f) {
-        Set<Item> seen = new HashSet<>();
-        for (ItemStack s : f.getInventoryItems()) if (!s.isEmpty()) seen.add(s.getItem());
-        return seen.size();
+    /** How many slots of its pack hold something. */
+    public static int used(VillageFolkEntity f) {
+        int n = 0;
+        for (ItemStack s : f.getInventoryItems()) if (!s.isEmpty()) n++;
+        return n;
     }
 
-    /** Carrying more kinds than a person would, of its own things that could be at home? */
+    /** [pack36] A pack nearly full ({@link #ROOM} slots or fewer free) with things of its own in it that could be at home? */
     static boolean overCap(VillageFolkEntity f) {
-        if (kinds(f) <= KINDS) return false;
+        if (f.getInventoryItems().size() - used(f) > ROOM) return false;
         for (ItemStack s : f.getInventoryItems()) if (!s.isEmpty() && Homes.ownedBy(s, f) && !Keepsakes.isCarried(s)) return true;
         return false;
     }
@@ -622,10 +580,14 @@ public final class Possessions {
         return campChest(level, v, false);
     }
 
-    /** Tests: the kinds of the town's things it would keep on it now. */
-    public static int keptKindsForTests(VillageFolkEntity f) {
-        KEPT.remove(f.getUUID());
-        return kept(f).size();
+    /** Tests: the slots of its pack that would go home now, by day or in the evening. */
+    public static List<Integer> toStowForTests(VillageFolkEntity f, boolean evening) {
+        return toStow(f, evening);
+    }
+
+    /** Tests: is its pack full enough, with its own things in it, to walk home? */
+    public static boolean overCapForTests(VillageFolkEntity f) {
+        return overCap(f);
     }
 
     /** Tests: a thing marked this folk's own, come by as given. */

@@ -349,8 +349,8 @@ public final class FolkProfile {
             items.add(item(s));
         }
         t.put("items", items);
-        t.putInt("kinds", Possessions.kinds(f));                   // [homes4] of a hotbar's worth
-        t.putInt("kinds_most", Possessions.KINDS);
+        t.putInt("slots", Possessions.used(f));                    // [pack36] of a player's pack
+        t.putInt("slots_most", f.getInventoryItems().size());
         CompoundTag worn = new CompoundTag();
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             ItemStack s = f.getItemBySlot(slot);

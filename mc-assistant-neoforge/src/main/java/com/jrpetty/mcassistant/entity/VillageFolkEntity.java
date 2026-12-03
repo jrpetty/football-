@@ -3500,15 +3500,10 @@ public class VillageFolkEntity extends AssistantEntity {
     private int kitTick = -100000;
     private int supplyTick = -100000;
 
-    /** [homes4] What it keeps back, cut to what a person carries about (Possessions.reserve: a hotbar's kinds, a day's bite). */
+    /** [homes4] What it keeps back; for one that eats at home, a day's rations (Possessions.reserve). */
     @Override
     public int depositReserve(net.minecraft.world.item.ItemStack s) {
         return Possessions.reserve(this, s, super.depositReserve(s));
-    }
-
-    /** [homes4] What it would keep back before the carry cap (Possessions ranks the pack by it). */
-    int baseReserve(net.minecraft.world.item.ItemStack s) {
-        return super.depositReserve(s);
     }
 
     /** [homes4] A builder's makings for the building it is stocking: cargo, not its things. */
