@@ -395,6 +395,8 @@ public class LifeScreen extends Screen {
             }
         }
         return y + ch + 4;
+    }
+
 
     /**
      * [commissions] A grid of item tiles, wrapped to the width: each a framed well with its icon, a word in its corner, the
