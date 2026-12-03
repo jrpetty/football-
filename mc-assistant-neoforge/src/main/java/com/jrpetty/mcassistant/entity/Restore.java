@@ -823,8 +823,11 @@ public final class Restore {
     @Nullable
     private static BlockState make(ServerLevel level, Villages.Village v, int planks, Block block, net.minecraft.world.item.Item item, int spare) {
         if (!Crafts.usePlanks(level, v, planks)) return null;
-        if (spare > 0) Crafts.store(level, v, new ItemStack(item, spare));
-        return block.defaultBlockState();
+        // [organic3] Of the planks' own wood (a birch town's door a birch door), the rest of the batch likewise.
+        BlockState made = TownWood.local(level, v, block.defaultBlockState());
+        net.minecraft.world.item.Item madeItem = made.getBlock().asItem() == Items.AIR ? item : made.getBlock().asItem();
+        if (spare > 0) Crafts.store(level, v, Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(madeItem, spare)));
+        return made;
     }
 
     private static BlockState giveBucket(ServerLevel level, Villages.Village v) {

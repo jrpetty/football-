@@ -313,11 +313,11 @@ final class TurtleBeach {
                 if (p.equals(gateAt)) {
                     if (!Crafts.wooden(level, v, s -> s.is(net.minecraft.tags.ItemTags.FENCE_GATES), 4)) continue;
                     Direction along = (x == x0 || x == x1) ? Direction.NORTH : Direction.EAST;
-                    level.setBlock(p, Blocks.SPRUCE_FENCE_GATE.defaultBlockState().setValue(FenceGateBlock.FACING, along)
+                    level.setBlock(p, TownWood.local(level, v, Blocks.SPRUCE_FENCE_GATE.defaultBlockState()).setValue(FenceGateBlock.FACING, along)
                         .setValue(FenceGateBlock.OPEN, false), 3);
                 } else {
                     if (!Crafts.fence(level, v)) continue;
-                    level.setBlock(p, Blocks.SPRUCE_FENCE.defaultBlockState(), 3);
+                    level.setBlock(p, TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
                 }
                 set++;
             }

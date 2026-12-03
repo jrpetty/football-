@@ -283,7 +283,7 @@ public final class Plaques {
         if (v != null && !TownBlocks.mayAll(level, v, TownBlocks.Why.SIGN, p.wall() ? new BlockPos[]{ spot.at() }
             : new BlockPos[]{ spot.at(), spot.at().above() })) return false;                                 // [integrity]
         if (p.wall()) {
-            BlockState s = Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, spot.facing());
+            BlockState s = TownWood.local(level, v, Blocks.OAK_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, spot.facing());
             if (!s.canSurvive(level, spot.at())) return false;
             if (!free && !Crafts.sign(level, v)) return false;
             level.setBlock(spot.at(), s, 3);
@@ -293,13 +293,13 @@ public final class Plaques {
         if (!free) {
             if (!Crafts.fence(level, v)) return false;
             if (!Crafts.sign(level, v)) {
-                Crafts.giveBack(level, v, net.minecraft.world.item.Items.OAK_FENCE, 1);
+                Crafts.giveBack(level, v, TownWood.item(level, v, net.minecraft.world.item.Items.OAK_FENCE), 1);
                 return false;
             }
         }
         BlockPos post = spot.at(), top = post.above();
-        level.setBlock(post, Blocks.OAK_FENCE.defaultBlockState(), 3);
-        level.setBlock(top, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION,
+        level.setBlock(post, TownWood.local(level, v, Blocks.OAK_FENCE.defaultBlockState()), 3);
+        level.setBlock(top, TownWood.local(level, v, Blocks.OAK_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION,
             RotationSegment.convertToSegment(spot.facing())), 3);
         if (level.getBlockEntity(top) instanceof SignBlockEntity e) TownLife.write(e, p.lines());
         return true;

@@ -353,8 +353,9 @@ public final class TaxUnrest {
             if (Market.stock(level, v.id(), s -> s.is(ItemTags.SIGNS)) <= 0) {
                 // Three signs from six planks and a stick, as a player makes them.
                 if (Market.stock(level, v.id(), s -> s.is(ItemTags.PLANKS)) < 6 || Market.stock(level, v.id(), s -> s.is(Items.STICK)) < 1) break;
-                if (!TownWork.take(level, v, s -> s.is(ItemTags.PLANKS), 6) || !TownWork.take(level, v, s -> s.is(Items.STICK), 1)) break;
-                TownWork.give(level, v, new ItemStack(Items.OAK_SIGN, 3));
+                if (Market.stock(level, v.id(), s -> s.is(Items.STICK)) < 1 || !Crafts.usePlanks(level, v, 6)
+                    || !TownWork.take(level, v, s -> s.is(Items.STICK), 1)) break;
+                TownWork.give(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_SIGN), 3));   // [organic3] of the planks' wood
             }
             if (!TownWork.take(level, v, s -> s.is(ItemTags.SIGNS), 1)) break;
             f.setItemInHand(off ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND, new ItemStack(Items.OAK_SIGN));

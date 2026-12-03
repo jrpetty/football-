@@ -954,7 +954,7 @@ final class Trial {
         if (!paid) {
             if (Crafts.usePlanks(level, v, 3)) {
                 if (Crafts.take(level, v, s -> s.is(ItemTags.LOGS), 2)) paid = true;
-                else Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS, 3));
+                else Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), 3));
             }
             how = "three planks and two logs";
         }

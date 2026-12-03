@@ -613,7 +613,7 @@ public final class Cuisine {
             if (!s.isAir()) return false;
             if (!free && !Crafts.sign(level, v)) return false;
             Direction faces = tav.facing().getOpposite();
-            level.setBlock(at, Blocks.SPRUCE_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION,
+            level.setBlock(at, TownWood.local(level, v, Blocks.SPRUCE_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION,
                 RotationSegment.convertToSegment(faces)), 3);
         }
         if (level.getBlockEntity(at) instanceof SignBlockEntity sign) {

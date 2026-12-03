@@ -1317,7 +1317,7 @@ public final class HousingMarket {
         }
         if (!Crafts.usePlanks(level, v, planks)) {
             for (Map.Entry<Item, Integer> e : bill.entrySet()) Crafts.giveBack(level, v, e.getKey(), e.getValue());
-            Crafts.giveBack(level, v, Items.OAK_LOG, logs);
+            Crafts.giveBack(level, v, TownWood.item(level, v, Items.OAK_LOG), logs);
             return false;
         }
         return true;

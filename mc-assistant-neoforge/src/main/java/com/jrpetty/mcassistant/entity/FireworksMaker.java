@@ -450,7 +450,7 @@ public final class FireworksMaker {
                 if (level.getBlockState(p).isAir() && level.getBlockState(wall).isSolid()) { at = p; break; }
             }
             if (at == null || !Crafts.sign(level, v)) return false;
-            level.setBlock(at, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, fit.front()), 3);
+            level.setBlock(at, TownWood.local(level, v, Blocks.SPRUCE_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, fit.front()), 3);
             hung = true;
         }
         if (level.getBlockEntity(at) instanceof SignBlockEntity sign) {

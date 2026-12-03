@@ -186,7 +186,7 @@ public final class PublicFund {
                 if (!TownJobs.atWork(level, v, "signs", at, "putting up the givers' names before the statue")) return false;
                 if (!Crafts.sign(level, v)) return false;
             }
-            level.setBlock(at, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(front)), 3);
+            level.setBlock(at, TownWood.local(level, v, Blocks.OAK_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(front)), 3);
         }
         if (!(level.getBlockEntity(at) instanceof SignBlockEntity sign)) return false;
         List<String> lines = plaqueLines(v.id());

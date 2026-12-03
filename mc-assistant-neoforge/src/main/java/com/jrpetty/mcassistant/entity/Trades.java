@@ -401,7 +401,7 @@ public final class Trades {
             }
             case BREW -> {
                 if (!has(level, v, t, Items.BREWING_STAND, Blocks.BREWING_STAND)) kit.add(new ItemStack(Items.BREWING_STAND));
-                kit.add(new ItemStack(Items.BLAZE_POWDER, 8));
+                kit.add(new ItemStack(Items.BLAZE_POWDER, 6));
                 kit.add(new ItemStack(Items.NETHER_WART, 4));
                 kit.add(new ItemStack(Items.SOUL_SAND, 4));
             }
@@ -431,7 +431,7 @@ public final class Trades {
             // young village has neither to spare.
             case HUNT -> {
                 if (!anywhere(level, id, s -> s.is(Items.BOW)) && Crafts.stock(level, v, s -> s.is(Items.STRING)) < 3) kit.add(new ItemStack(Items.BOW));
-                if (Crafts.stock(level, v, s -> s.is(Items.ARROW)) < 16) kit.add(new ItemStack(Items.ARROW, 16));
+                if (Crafts.stock(level, v, s -> s.is(Items.ARROW)) < 16) kit.add(new ItemStack(Items.ARROW, 6));
                 // Two leads: game the pens are short of comes home alive, for the rancher.
                 if (Crafts.stock(level, v, s -> s.is(Items.LEAD)) < 2) kit.add(new ItemStack(Items.LEAD, 2));
             }
@@ -441,17 +441,18 @@ public final class Trades {
     }
 
     /**
-     * A farmer's buckets: ten, filled at the well, so it can set water through its field as it
-     * grows (FarmGoal) — a crop on wet farmland grows three times as fast as on dry. Each farmer
-     * has its own, bought for the village from a pedlar (a coin a bucket); short of the coin, it
-     * is put by for. Returns whether it got them.
+     * A farmer's buckets: [organic3] two, filled at the well, so it can set water through its field as it grows
+     * (FarmGoal), a crop on wet farmland growing three times as fast as on dry, and fill them again as it goes
+     * (AssistantEntity tops an empty one up at any water it passes). Each farmer has its own, bought for the village
+     * from a pedlar (a coin a bucket); short of the coin, it is put by for. Any more are the smith's, of the town's
+     * iron. (It was ten, thirty iron's worth in a day-one farmer's pack.) Returns whether it got them.
      */
     public static boolean buckets(VillageFolkEntity f) {
         UUID village = f.ownerId();
         if (village == null || f.stationTask() != StationTask.FARM || !(f.level() instanceof ServerLevel level)) return false;
         String key = "buckets." + f.getUUID();
         if (Ledger.note(village, key) != null) return false;
-        if (f.countCarried(s -> s.is(Items.BUCKET) || s.is(Items.WATER_BUCKET)) >= 10) return false;
+        if (f.countCarried(Mint::vessel) >= BUCKETS) return false;
         int price = BUCKETS;
         if (Ledger.coins(village) < price) {
             Market.saveFor(village, key, price, level.getGameTime());
@@ -461,19 +462,16 @@ public final class Trades {
         CoinCensus.flow(village, CoinCensus.Flow.IMPORT, Ledger.takeCoins(village, price));   // [econ-1a] the pedlar's coin leaves town
         Economy.spent(village, price);
         Ledger.note(village, key, Long.toString(level.getGameTime() / 24000L));
-        for (int i = 0; i < BUCKETS; i++) {
-            ItemStack left = f.insertItem(Mint.make(Mint.Reason.STARTING_GEAR, new ItemStack(Items.WATER_BUCKET)));   // [organic] a farmer's gear, once a hire
-            if (!left.isEmpty()) { Villages.Village v = Villages.get(village); if (v != null) Crafts.store(level, v, left); }
-        }
-        f.brain("ten buckets of water for the field");
-        FolkTalk.speak(f, "Ten buckets, filled at the well. A field wants water through it.");
-        Villages.tell(village, level.getGameTime() / 24000L, "a pedlar sold " + f.displayNameCap() + " ten buckets for the fields, for "
+        for (int i = 0; i < BUCKETS; i++) Mint.kit(f, new ItemStack(Items.WATER_BUCKET));   // [organic3] a farmer's gear, capped at the pack's two
+        f.brain("two buckets of water for the field");
+        FolkTalk.speak(f, "Two buckets, filled at the well. A field wants water through it.");
+        Villages.tell(village, level.getGameTime() / 24000L, "a pedlar sold " + f.displayNameCap() + " two buckets for the fields, for "
             + price + " coin");
         return true;
     }
 
-    /** How many buckets a farmer gets. */
-    public static final int BUCKETS = 10;
+    /** How many buckets a farmer gets (no more than a pack's vessels, Mint.PACK_VESSELS). */
+    public static final int BUCKETS = Mint.PACK_VESSELS;
 
     /** What a pedlar asks for a piece of a kit, in the village's coin. */
     static int priceOf(ItemStack s) {
@@ -540,8 +538,7 @@ public final class Trades {
         List<String> words = new ArrayList<>();
         for (ItemStack s : kit) {
             words.add(isSwarm(s) ? "a hive with a swarm in it" : Crafts.named(s));
-            ItemStack left = f.insertGiven(Mint.make(Mint.Reason.STARTING_GEAR, s.copy()));
-            if (!left.isEmpty()) Crafts.store(level, v, left);
+            Mint.kit(f, s);                                                  // [organic3] capped as every pack is
         }
         String what = String.join(", ", words);
         f.brain("brought " + what);

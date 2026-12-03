@@ -343,7 +343,7 @@ public final class Cafe {
         if (!(there.getBlock() instanceof WallSignBlock)) {
             if (shown.isEmpty() || !there.isAir()) return;
             if (!free && (v == null || !Crafts.sign(level, v))) return;
-            level.setBlock(at, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, front), 3);
+            level.setBlock(at, TownWood.local(level, v, Blocks.SPRUCE_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, front), 3);
         }
         if (level.getBlockEntity(at) instanceof SignBlockEntity sign) TownLife.write(sign, Market.tagLines(level, village, shown));
     }

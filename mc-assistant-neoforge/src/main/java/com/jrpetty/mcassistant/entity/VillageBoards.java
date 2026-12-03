@@ -252,7 +252,7 @@ public final class VillageBoards {
             int y = anchor.getY() - 1;
             while (y > anchor.getY() - 32) {
                 BlockState s = level.getBlockState(col.atY(y));
-                if (s.isAir() || s.is(Blocks.DARK_OAK_LOG) || (s.canBeReplaced() && s.getFluidState().isEmpty())) y--;
+                if (s.isAir() || s.is(BlockTags.LOGS) || (s.canBeReplaced() && s.getFluidState().isEmpty())) y--;
                 else break;
             }
             if (!level.getFluidState(col.atY(y)).isEmpty()) return "standing in water";
@@ -310,7 +310,7 @@ public final class VillageBoards {
         }
         for (int c : new int[]{ 0, 3, 6, VillageBoardBlock.WIDE - 1 }) {
             BlockPos q = anchor.relative(right, c).below();
-            for (int i = 0; i < 24 && level.getBlockState(q).is(Blocks.DARK_OAK_LOG); i++, q = q.below()) {
+            for (int i = 0; i < 24 && level.getBlockState(q).is(BlockTags.LOGS); i++, q = q.below()) {
                 level.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
                 sparePosts++;                                                    // [organic] kept to stand the board on again
             }
@@ -538,13 +538,14 @@ public final class VillageBoards {
     /** [organic] Posts taken down with a board (moved, or made good), kept to stand it on again. */
     private static int sparePosts;
 
-    /** [organic] One log for a board's post: one kept from a board taken down, else the town's stores' (any log), else, for
-     *  the founders' own first board before there is a town, one of what the founders brought. False: no post. */
+    /** [organic] One log for a board's post: one kept from a board taken down, else the town's stores' (any log; laid in
+     *  the town's own wood, TownWood.local). False: no post. [organic3] The founders' waiting board, before there is a
+     *  town, has none: it once stood on dark-oak posts out of nothing in a birch wood. It is a marker; the town's own
+     *  board goes up on posts of its stores. */
     private static boolean postPaid(ServerLevel level, @Nullable Villages.Village v) {
         if (sparePosts > 0) { sparePosts--; return true; }
         if (v != null) return TownWork.take(level, v, st -> st.is(net.minecraft.tags.ItemTags.LOGS) && st.isComponentsPatchEmpty(), 1);
-        Mint.make(Mint.Reason.STARTING_GEAR, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DARK_OAK_LOG));
-        return true;
+        return false;
     }
 
     /** Clear what grows where the board goes, and set it on four posts. */
@@ -560,9 +561,9 @@ public final class VillageBoards {
                 int g = groundY(level, foot.getX(), foot.getZ());
                 for (int y = g; y < spot.base(); y++) {
                     BlockPos q = new BlockPos(foot.getX(), y, foot.getZ());
-                    if (level.getBlockState(q).is(Blocks.DARK_OAK_LOG)) continue;
+                    if (level.getBlockState(q).is(BlockTags.LOGS)) continue;
                     if (!postPaid(level, v)) break;                               // [organic] a log for every block of post
-                    level.setBlock(q, Blocks.DARK_OAK_LOG.defaultBlockState(), 3);
+                    level.setBlock(q, TownWood.local(level, v, Blocks.DARK_OAK_LOG.defaultBlockState()), 3);
                     Mint.placed("board post", true);
                 }
             }

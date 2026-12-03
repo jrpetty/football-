@@ -359,14 +359,14 @@ public final class StreetFurniture {
         if (!up) {
             if (!TownLook.sign(level, v)) return false;
             if (!TownLook.sign(level, v)) {
-                Crafts.store(level, v, new ItemStack(Items.SPRUCE_SIGN));
+                Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.SPRUCE_SIGN)));
                 return false;
             }
             int toward = Integer.signum(v.centre().getZ() - at[0].getZ());       // facing the ring street, and the square
             int rotation = toward < 0 ? 8 : 0;
             for (BlockPos p : at) {
                 if (!level.getBlockState(p).isAir()) level.destroyBlock(p, false);
-                level.setBlock(p, Blocks.SPRUCE_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, rotation), 3);
+                level.setBlock(p, TownWood.local(level, v, Blocks.SPRUCE_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION, rotation), 3);
             }
             Villages.tell(id, day, "a notice board went up by the square, with the town's news on it");
         }

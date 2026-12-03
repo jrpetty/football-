@@ -108,7 +108,7 @@ public final class BizFronts {
                 if (!level.getBlockState(spot).isAir() || !level.getBlockState(wall).isFaceSturdy(level, wall, out)) continue;
                 if (v != null && !TownBlocks.mayPlace(level, v, spot, TownBlocks.Why.SIGN)) continue;
                 if (!pay(level, v, spot, free)) return false;
-                level.setBlock(spot, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, out), 3);
+                level.setBlock(spot, TownWood.local(level, v, Blocks.SPRUCE_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, out), 3);
                 write(level, spot, lines);
                 return true;
             }
@@ -135,7 +135,7 @@ public final class BizFronts {
             if (!level.getBlockState(spot).isAir() || !level.getBlockState(wall).isFaceSturdy(level, wall, front)) continue;
             if (v != null && !TownBlocks.mayPlace(level, v, spot, TownBlocks.Why.SIGN)) continue;
             if (!pay(level, v, spot, free)) return false;
-            level.setBlock(spot, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, front), 3);
+            level.setBlock(spot, TownWood.local(level, v, Blocks.SPRUCE_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, front), 3);
             write(level, spot, lines);
             return true;
         }
@@ -167,8 +167,8 @@ public final class BizFronts {
             if (foot == null || planned.contains(foot.asLong())) continue;
             if (v != null && (!TownBlocks.mayPlace(level, v, foot, TownBlocks.Why.SIGN) || !TownBlocks.mayPlace(level, v, foot.above(), TownBlocks.Why.SIGN))) continue;
             if (!pay(level, v, foot, free)) return false;
-            level.setBlock(foot, Blocks.SPRUCE_FENCE.defaultBlockState(), 3);
-            level.setBlock(foot.above(), Blocks.SPRUCE_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION,
+            level.setBlock(foot, TownWood.local(level, null, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
+            level.setBlock(foot.above(), TownWood.local(level, null, Blocks.SPRUCE_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION,
                 RotationSegment.convertToSegment(front)), 3);
             write(level, foot.above(), lines);
             return true;

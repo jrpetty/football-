@@ -693,7 +693,7 @@ public final class Battlefields {
         level.setBlock(at.relative(Direction.NORTH), Blocks.COBBLESTONE_SLAB.defaultBlockState(), 3);
         BlockPos post = at.above(2);
         int rot = RotationSegment.convertToSegment(Armies.yawTo(-g.px(), -g.pz()) + 180.0F);
-        level.setBlock(post, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, rot), 3);
+        level.setBlock(post, TownWood.local(level, winner, Blocks.OAK_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION, rot), 3);
         if (level.getBlockEntity(post) instanceof SignBlockEntity s) {
             SignText text = new SignText();
             for (int i = 0; i < Math.min(4, lines.length); i++) text = text.setMessage(i, Component.literal(lines[i]));

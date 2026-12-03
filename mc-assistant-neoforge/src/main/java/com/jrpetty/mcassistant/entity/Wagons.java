@@ -394,7 +394,7 @@ public final class Wagons {
                 ItemStack s = old.cargo.removeItemNoUpdate(i);
                 if (!s.isEmpty()) Crafts.store(level, v, s);                // anything left aboard, to the stores
             }
-            Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS, have.makings.get(0).count() / 2));   // the old one broken up
+            Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), have.makings.get(0).count() / 2));   // the old one broken up
             old.wrecked = true;
             old.discard();
         }

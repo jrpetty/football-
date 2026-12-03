@@ -272,7 +272,7 @@ public final class QuestStories {
             if (here.canBeReplaced() && !level.getBlockState(p.below()).isAir() && level.getFluidState(p).isEmpty()) { spot = p; break; }
         }
         if (spot == null || !Crafts.sign(level, v)) return false;
-        level.setBlock(spot, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, 0), 3);
+        level.setBlock(spot, TownWood.local(level, v, Blocks.OAK_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION, 0), 3);
         if (level.getBlockEntity(spot) instanceof SignBlockEntity s) TownLife.write(s, lines);
         return true;
     }

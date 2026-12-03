@@ -517,13 +517,13 @@ public final class RoadWorks {
                     if (level.getBlockState(d).is(BlockTags.PLANKS) && level.getBlockState(post).isAir()) {
                         if (ClearOfWalls.waitFor(level, post, 1)) return IN_THE_WAY;   // [minersdry]
                         if (!Crafts.fence(level, v)) return "planks for the bridge's rails";
-                        level.setBlock(post, Blocks.SPRUCE_FENCE.defaultBlockState(), Block.UPDATE_ALL);
+                        level.setBlock(post, TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()), Block.UPDATE_ALL);
                     }
                 }
                 if (st.isAir() || st.canBeReplaced() && st.getFluidState().isEmpty()) {
                     if (ClearOfWalls.waitFor(level, d, 1)) return IN_THE_WAY;      // [minersdry]
                     if (!Crafts.usePlanks(level, v, 1)) return "planks for the bridge";
-                    level.setBlock(d, Blocks.SPRUCE_PLANKS.defaultBlockState(), Block.UPDATE_ALL);
+                    level.setBlock(d, TownWood.local(level, v, Blocks.SPRUCE_PLANKS.defaultBlockState()), Block.UPDATE_ALL);
                 }
             } else {
                 if (st.is(BlockTags.PLANKS) || st.isAir()) {
@@ -655,12 +655,12 @@ public final class RoadWorks {
         if (!level.getBlockState(post).isAir() || !level.getBlockState(post.above()).isAir()) return;
         if (!Crafts.sign(level, v)) return;
         if (!Crafts.fence(level, v)) {
-            Crafts.store(level, v, new net.minecraft.world.item.ItemStack(Items.OAK_SIGN));
+            Crafts.store(level, v, new net.minecraft.world.item.ItemStack(TownWood.item(level, v, Items.OAK_SIGN)));
             return;
         }
-        level.setBlock(post, Blocks.SPRUCE_FENCE.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(post, TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()), Block.UPDATE_ALL);
         BlockPos sign = post.above();
-        level.setBlock(sign, Blocks.SPRUCE_SIGN.defaultBlockState().setValue(net.minecraft.world.level.block.StandingSignBlock.ROTATION,
+        level.setBlock(sign, TownWood.local(level, v, Blocks.SPRUCE_SIGN.defaultBlockState()).setValue(net.minecraft.world.level.block.StandingSignBlock.ROTATION,
             net.minecraft.world.level.block.state.properties.RotationSegment.convertToSegment(alongX ? Direction.SOUTH : Direction.EAST)), Block.UPDATE_ALL);
         if (level.getBlockEntity(sign) instanceof SignBlockEntity s) {
             String[] lines = new String[4];
@@ -719,8 +719,8 @@ public final class RoadWorks {
             Masonry.unlight(level, v, light);
             return;
         }
-        level.setBlock(post, Blocks.SPRUCE_FENCE.defaultBlockState(), Block.UPDATE_ALL);
-        level.setBlock(post.above(), Blocks.SPRUCE_FENCE.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(post, TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()), Block.UPDATE_ALL);
+        level.setBlock(post.above(), TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()), Block.UPDATE_ALL);
         level.setBlock(post.above(2), light.defaultBlockState(), Block.UPDATE_ALL);
     }
 

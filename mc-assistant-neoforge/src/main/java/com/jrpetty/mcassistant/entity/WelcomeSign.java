@@ -171,13 +171,13 @@ public final class WelcomeSign {
             if (!TownJobs.atWork(level, v, TownJobs.LEAST, post, "putting up the welcome sign")) return null;
             if (!posted && !Crafts.fence(level, v)) return null;
             if (!Crafts.sign(level, v)) {
-                if (!posted) Crafts.store(level, v, new ItemStack(Items.SPRUCE_FENCE));
+                if (!posted) Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.SPRUCE_FENCE)));
                 return null;
             }
             BlockPos old = remembered(id);
             if (old != null && !old.equals(post)) takeDown(level, v, old);
-            if (!posted) level.setBlock(post, Blocks.SPRUCE_FENCE.defaultBlockState(), 3);
-            level.setBlock(sign, Blocks.SPRUCE_SIGN.defaultBlockState()
+            if (!posted) level.setBlock(post, TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
+            level.setBlock(sign, TownWood.local(level, v, Blocks.SPRUCE_SIGN.defaultBlockState())
                 .setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(out)), 3);
             Ledger.note(id, NOTE, post.getX() + "," + post.getY() + "," + post.getZ());
             did = "put up at " + post.toShortString();

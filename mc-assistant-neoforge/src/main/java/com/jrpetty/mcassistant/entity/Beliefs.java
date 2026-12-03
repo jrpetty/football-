@@ -499,14 +499,14 @@ public final class Beliefs {
         if (!free) {
             if (!Crafts.take(level, v, s -> s.is(ItemTags.WOODEN_FENCES), 1) && !Crafts.planks(level, v, 2)) return false;
             if (!Crafts.sign(level, v)) {
-                Crafts.store(level, v, new ItemStack(Items.SPRUCE_FENCE));
+                Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.SPRUCE_FENCE)));
                 return false;
             }
         }
-        level.setBlock(at, Blocks.SPRUCE_FENCE.defaultBlockState(), 3);
+        level.setBlock(at, TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
         BlockPos water = spot(v.id(), "rites.water");
         Direction toSea = water == null ? Direction.NORTH : Direction.getNearest(water.getX() - at.getX(), 0, water.getZ() - at.getZ());
-        level.setBlock(at.above(), Blocks.SPRUCE_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION,
+        level.setBlock(at.above(), TownWood.local(level, v, Blocks.SPRUCE_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION,
             RotationSegment.convertToSegment(toSea.getOpposite())), 3);
         if (level.getBlockEntity(at.above()) instanceof SignBlockEntity sign) {
             TownLife.write(sign, new String[]{ "Given to the sea", r[0], "day " + (Culture.num(r[2], 0) + 1), "fair winds" });
@@ -550,7 +550,7 @@ public final class Beliefs {
         level.setBlock(at, Blocks.COBBLESTONE.defaultBlockState(), 3);
         level.setBlock(at.above(), Blocks.COBBLESTONE_WALL.defaultBlockState(), 3);
         if (level.getBlockState(front).isAir()) {
-            level.setBlock(front, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.NORTH), 3);
+            level.setBlock(front, TownWood.local(level, v, Blocks.SPRUCE_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, Direction.NORTH), 3);
             if (level.getBlockEntity(front) instanceof SignBlockEntity sign) {
                 TownLife.write(sign, new String[]{ "Under the stone", r[0], "day " + (Culture.num(r[2], 0) + 1), "steady stone" });
             }

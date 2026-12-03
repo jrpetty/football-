@@ -331,7 +331,7 @@ public final class Polls {
             if (!Crafts.sign(level, v)) break;                                   // [organic] the stores' sign (made of their planks), or no poster
             boolean banner = TownWork.take(level, v, st -> st.is(BannerBlock.byColor(colour).asItem()) && st.isComponentsPatchEmpty(), 1)
                 || TownWork.take(level, v, st -> st.is(net.minecraft.world.item.Items.WHITE_BANNER) && st.isComponentsPatchEmpty(), 1);
-            level.setBlock(signAt, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(toBoard)), Block.UPDATE_ALL);
+            level.setBlock(signAt, TownWood.local(level, v, Blocks.OAK_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(toBoard)), Block.UPDATE_ALL);
             if (level.getBlockEntity(signAt) instanceof SignBlockEntity s) {
                 String office = Government.title(id);
                 Factions.Party p = Government.of(id) == Government.Form.DEMOCRACY ? Factions.partyOfCandidate(id, k.id()) : null;
@@ -449,7 +449,7 @@ public final class Polls {
             Direction toBoard = Direction.getNearest(board.getX() - at.getX(), 0, board.getZ() - at.getZ());
             if (toBoard.getAxis() == Direction.Axis.Y) toBoard = Direction.NORTH;
             if (!Crafts.sign(level, v)) break;                                   // [organic] the stores' sign, or no notice
-            level.setBlock(at, Blocks.SPRUCE_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(toBoard)), Block.UPDATE_ALL);
+            level.setBlock(at, TownWood.local(level, v, Blocks.SPRUCE_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(toBoard)), Block.UPDATE_ALL);
             if (level.getBlockEntity(at) instanceof SignBlockEntity s) {
                 SignText text = new SignText();
                 for (int i = 0; i < 4 && i < lines.length; i++) text = text.setMessage(i, Component.literal(fit(lines[i])));

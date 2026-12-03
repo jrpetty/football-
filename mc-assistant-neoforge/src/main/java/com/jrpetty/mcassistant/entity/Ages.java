@@ -370,7 +370,7 @@ public final class Ages {
                 if (!Crafts.usePlanks(level, v, 2)) return n;
                 light = Masonry.light(level, v);
                 if (light == null) {
-                    Crafts.store(level, v, new net.minecraft.world.item.ItemStack(Items.OAK_PLANKS, 2));
+                    Crafts.store(level, v, new net.minecraft.world.item.ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), 2));
                     return n;
                 }
             }

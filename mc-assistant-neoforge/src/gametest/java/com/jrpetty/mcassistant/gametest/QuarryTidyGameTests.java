@@ -180,7 +180,7 @@ public class QuarryTidyGameTests {
                 ok.that(StoneYard.site(id) == null, "the yard forgotten with its quarry");
                 ok.that(signs(level, oldSign, 12) == 0, "nothing of the old yard left standing: " + signs(level, oldSign, 12) + " signs by it");
                 ok.that(signs1 == signs0 + 1, "its sign back in the stores: " + signs0 + " -> " + signs1);
-                ok.that(Market.stock(level, id, x -> x.is(Items.FURNACE)) >= 1 && Market.stock(level, id, x -> x.is(Items.SPRUCE_FENCE)) >= 20,
+                ok.that(Market.stock(level, id, x -> x.is(Items.FURNACE)) >= 1 && Market.stock(level, id, x -> x.is(ItemTags.WOODEN_FENCES)) >= 20,
                     "its fittings back in the stores");
                 // The next quarry beside the old one: its yard laid, the same sign put up again, one only.
                 BlockPos c2 = new BlockPos(cx + 2, rim, cz - 2);
@@ -224,7 +224,7 @@ public class QuarryTidyGameTests {
                     BlockState st = level.getBlockState(p.set(x, y, z));
                     if (st.isAir()) continue;
                     if (level.getBlockEntity(p) instanceof SignBlockEntity) signs++;
-                    if ((st.is(Blocks.OAK_FENCE) || st.is(Blocks.OAK_FENCE_GATE)) && !ring.contains(p)) {
+                    if ((st.is(net.minecraft.tags.BlockTags.WOODEN_FENCES) || st.is(net.minecraft.tags.BlockTags.FENCE_GATES)) && !ring.contains(p) && !inYard) {   // [organic3] the yard's own fence is of the town's wood
                         strayFence++;
                         if (at.size() < 8) at.add("fence " + p.toShortString());
                     }

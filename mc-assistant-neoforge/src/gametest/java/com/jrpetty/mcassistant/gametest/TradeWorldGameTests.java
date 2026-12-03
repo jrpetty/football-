@@ -253,7 +253,7 @@ public class TradeWorldGameTests {
             helper.assertTrue(level.getBlockState(post).is(Blocks.STONE_BRICKS) && level.getBlockState(post.below()).getFluidState().isEmpty(),
                 "a post down to the bottom under the deck: " + level.getBlockState(post.below()));
             helper.assertTrue(level.getBlockState(Harbours.atForTests(s, 3, 1, 0).atY(deck + 1)).is(Blocks.COBBLESTONE_WALL), "a bollard on the ships' side");
-            helper.assertTrue(level.getBlockState(Harbours.atForTests(s, 13, -1, 0).atY(deck + 1)).is(Blocks.SPRUCE_FENCE), "a lamp post at the pier's end");
+            helper.assertTrue(level.getBlockState(Harbours.atForTests(s, 13, -1, 0).atY(deck + 1)).is(net.minecraft.tags.BlockTags.WOODEN_FENCES), "a lamp post at the pier's end");
             helper.assertTrue(bricks0 - bricks1 >= 42, "the stone came out of the stores: " + (bricks0 - bricks1) + " bricks");
             helper.assertTrue(told(id, "pier was finished"), "the chronicle has the pier: " + history(id));
             helper.assertTrue(Harbours.ready(id), "the harbour is ready for ships");

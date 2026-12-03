@@ -353,7 +353,7 @@ public final class TownLife {
         if (Crafts.stock(level, v, coal) < 1 || Crafts.stock(level, v, logs) < 3) return false;
         if (!Crafts.take(level, v, logs, 3)) return false;
         if (Crafts.take(level, v, coal, 1)) return true;
-        Crafts.giveBack(level, v, Items.OAK_LOG, 3);
+        Crafts.giveBack(level, v, TownWood.item(level, v, Items.OAK_LOG), 3);
         return false;
     }
 
@@ -488,16 +488,16 @@ public final class TownLife {
             if (!free && (Crafts.stock(level, v, st -> st.is(Items.CARVED_PUMPKIN) || st.is(Items.PUMPKIN)) == 0
                 || !TownJobs.atWork(level, v, "fields", foot, "putting up a scarecrow", AssistantEntity.StationTask.FARM))) return false;
             if (!free && !payScarecrow(level, v)) return false;
-            level.setBlock(foot, Blocks.OAK_FENCE.defaultBlockState(), 3);
+            level.setBlock(foot, TownWood.local(level, v, Blocks.OAK_FENCE.defaultBlockState()), 3);
             level.setBlock(foot.above(), Blocks.HAY_BLOCK.defaultBlockState(), 3);
             level.setBlock(foot.above(2), Blocks.CARVED_PUMPKIN.defaultBlockState().setValue(CarvedPumpkinBlock.FACING, look), 3);
             for (Direction arm : new Direction[]{ look.getClockWise(), look.getCounterClockWise() }) {
                 BlockPos a = foot.above().relative(arm);
                 if (level.getBlockState(a).isAir() && (free || Crafts.fence(level, v))) {
-                    level.setBlock(a, Block.updateFromNeighbourShapes(Blocks.OAK_FENCE.defaultBlockState(), level, a), 3);
+                    level.setBlock(a, Block.updateFromNeighbourShapes(TownWood.local(level, v, Blocks.OAK_FENCE.defaultBlockState()), level, a), 3);
                 }
             }
-            level.setBlock(foot, Block.updateFromNeighbourShapes(Blocks.OAK_FENCE.defaultBlockState(), level, foot), 3);
+            level.setBlock(foot, Block.updateFromNeighbourShapes(TownWood.local(level, v, Blocks.OAK_FENCE.defaultBlockState()), level, foot), 3);
             GUARDED.add(key);
             return true;
         }
@@ -574,7 +574,7 @@ public final class TownLife {
             if (!there.isAir()) return;
             if (v != null && !TownBlocks.mayPlace(level, v, at, TownBlocks.Why.SIGN)) return;            // [integrity]
             if (!free && (v == null || !Crafts.sign(level, v))) return;
-            level.setBlock(at, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, front), 3);
+            level.setBlock(at, TownWood.local(level, v, Blocks.SPRUCE_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, front), 3);
         }
         if (level.getBlockEntity(at) instanceof SignBlockEntity sign) write(sign, lines);
     }
@@ -1018,8 +1018,8 @@ public final class TownLife {
         level.setBlock(post.above(2), light.defaultBlockState(), 3);
         String ns = streetName(village, false, x, cz >= 0 ? 1 : -1);
         String ew = streetName(village, true, z, cx >= 0 ? 1 : -1);
-        level.setBlock(signNS, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, toNS), 3);
-        level.setBlock(signEW, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, toEW), 3);
+        level.setBlock(signNS, TownWood.local(level, v, Blocks.SPRUCE_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, toNS), 3);
+        level.setBlock(signEW, TownWood.local(level, v, Blocks.SPRUCE_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, toEW), 3);
         if (level.getBlockEntity(signNS) instanceof SignBlockEntity a) write(a, new String[]{ "", ns, "", "" });
         if (level.getBlockEntity(signEW) instanceof SignBlockEntity b) write(b, new String[]{ "", ew, "", "" });
         return true;
@@ -1038,7 +1038,7 @@ public final class TownLife {
         }
         if (!Crafts.take(level, v, s -> s.is(net.minecraft.tags.ItemTags.SIGNS), 2) && !Crafts.usePlanks(level, v, 4)) {
             Masonry.unlight(level, v, light);
-            Crafts.store(level, v, new ItemStack(Items.SPRUCE_FENCE, 2));
+            Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.SPRUCE_FENCE), 2));
             return null;
         }
         return light;

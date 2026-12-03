@@ -1962,11 +1962,11 @@ public final class Enterprise {
             // [organic] The post and its sign out of the town's stores (made there if need be), or no sign yet.
             if (!Crafts.sign(level, v)) return;
             if (!Crafts.fence(level, v)) {
-                Crafts.store(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_SIGN));
+                Crafts.store(level, v, new net.minecraft.world.item.ItemStack(TownWood.item(level, v, net.minecraft.world.item.Items.OAK_SIGN)));
                 return;
             }
-            level.setBlock(at.below(), Blocks.OAK_FENCE.defaultBlockState(), 3);
-            level.setBlock(at, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION,
+            level.setBlock(at.below(), TownWood.local(level, v, Blocks.OAK_FENCE.defaultBlockState()), 3);
+            level.setBlock(at, TownWood.local(level, v, Blocks.OAK_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION,
                 RotationSegment.convertToSegment(Direction.NORTH)), 3);
             r.putLong("sign", at.asLong());
             Accounts.dirty();
@@ -2007,7 +2007,7 @@ public final class Enterprise {
         BlockPos at = BlockPos.of(r.getLong("sign"));
         if (level.getBlockEntity(at) instanceof SignBlockEntity) {
             level.setBlock(at, Blocks.AIR.defaultBlockState(), 3);
-            if (level.getBlockState(at.below()).is(Blocks.OAK_FENCE)) level.setBlock(at.below(), Blocks.AIR.defaultBlockState(), 3);
+            if (level.getBlockState(at.below()).is(net.minecraft.tags.BlockTags.WOODEN_FENCES)) level.setBlock(at.below(), Blocks.AIR.defaultBlockState(), 3);
         }
         r.remove("sign");
     }

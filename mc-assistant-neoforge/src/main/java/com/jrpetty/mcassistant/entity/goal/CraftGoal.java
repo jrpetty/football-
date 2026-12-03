@@ -44,8 +44,12 @@ public class CraftGoal extends Goal {
     private Plan resolve(String arg) {
         // Abstract wood-chain steps: any log -> planks, any planks -> sticks.
         if (arg.equals("planks")) {
+            // [organic3] Of the log's own wood, never oak out of a birch log.
+            String wood = com.jrpetty.mcassistant.entity.TownWood.packWood(assistant);
+            Item pl = wood == null ? null : com.jrpetty.mcassistant.entity.TownWood.planks(wood);
+            Item planks = pl == null ? Items.OAK_PLANKS : pl;
             return new Plan(List.of(new Step(LOG, 1, "log")),
-                () -> new ItemStack(Items.OAK_PLANKS, 4), false);
+                () -> new ItemStack(planks, 4), false);
         }
         if (arg.equals("sticks")) {
             return new Plan(List.of(new Step(PLANK, 2, "planks")),

@@ -1120,7 +1120,7 @@ final class WatchHouse {
                 BlockPos wall = at.relative(faces[i].getOpposite());
                 if (!level.getBlockState(wall).isFaceSturdy(level, wall, faces[i])) continue;
                 if (!Crafts.sign(level, v)) continue;
-                level.setBlock(at, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, faces[i]), 3);
+                level.setBlock(at, TownWood.local(level, v, Blocks.SPRUCE_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, faces[i]), 3);
                 placed = true;
             }
         }

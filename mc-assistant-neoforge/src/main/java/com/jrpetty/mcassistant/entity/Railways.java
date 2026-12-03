@@ -1202,7 +1202,7 @@ public final class Railways {
         }
         if (overWater) {
             if (!free && !Crafts.usePlanks(level, v, 1)) return Laid.UNPAID;
-            level.setBlock(under, Blocks.SPRUCE_PLANKS.defaultBlockState(), 3);
+            level.setBlock(under, TownWood.local(level, v, Blocks.SPRUCE_PLANKS.defaultBlockState()), 3);
             if (i % 3 == 0) post(level, v, l, under.below(), free, true);
             return Laid.LAID;
         }
@@ -1212,7 +1212,7 @@ public final class Railways {
             return Laid.LAID;
         }
         if (!free && !Crafts.usePlanks(level, v, 1)) return Laid.UNPAID;
-        level.setBlock(under, Blocks.SPRUCE_PLANKS.defaultBlockState(), 3);
+        level.setBlock(under, TownWood.local(level, v, Blocks.SPRUCE_PLANKS.defaultBlockState()), 3);
         if (i % 2 == 0) post(level, v, l, under.below(), free, false);
         return Laid.LAID;
     }
@@ -1234,7 +1234,7 @@ public final class Railways {
             if (!s.isAir() && !water && !s.canBeReplaced()) return;
             if (logs) {
                 if (!free && !Crafts.take(level, v, x -> x.is(net.minecraft.tags.ItemTags.LOGS), 1)) return;
-                level.setBlock(p, Blocks.SPRUCE_LOG.defaultBlockState(), 3);
+                level.setBlock(p, TownWood.local(level, v, Blocks.SPRUCE_LOG.defaultBlockState()), 3);
                 p = p.below();
                 continue;
             }
@@ -1369,7 +1369,8 @@ public final class Railways {
                                    boolean free, int[] spare) {
         switch (p.part()) {
             case FENCE -> {
-                return free || Crafts.fence(level, v) ? Blocks.SPRUCE_FENCE.defaultBlockState() : null;
+                if (free) return Blocks.SPRUCE_FENCE.defaultBlockState();
+                return Crafts.fence(level, v) ? TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()) : null;   // [organic3] its wood
             }
             case LANTERN -> {
                 if (free) return Blocks.LANTERN.defaultBlockState();
@@ -1404,10 +1405,13 @@ public final class Railways {
             }
             case ROOF_SLAB, ROOF_SLAB_TOP -> {
                 if (free) return Blocks.SPRUCE_SLAB.defaultBlockState();
-                if (Crafts.take(level, v, s -> s.is(Items.SPRUCE_SLAB), 1)) return Blocks.SPRUCE_SLAB.defaultBlockState();
+                // [organic3] A wooden slab put by (of the town's own wood), else one plank cut in two, laid in its wood.
+                BlockState held = TownWood.pay(level, v, Blocks.SPRUCE_SLAB.defaultBlockState(), "Railways station");
+                if (held != null) return held;
                 if (!Crafts.usePlanks(level, v, 1)) return null;
-                Crafts.store(level, v, new ItemStack(Items.SPRUCE_SLAB));
-                return Blocks.SPRUCE_SLAB.defaultBlockState();
+                BlockState cut = TownWood.local(level, v, Blocks.SPRUCE_SLAB.defaultBlockState());
+                Crafts.store(level, v, Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(cut.getBlock().asItem())));
+                return cut;
             }
             case MASONRY -> {
                 if (free) return Blocks.STONE_BRICKS.defaultBlockState();
@@ -1438,13 +1442,13 @@ public final class Railways {
         if (!free) {
             if (!Crafts.sign(level, v)) return;
             if (!Crafts.fence(level, v)) {
-                Crafts.store(level, v, new ItemStack(Items.OAK_SIGN));
+                Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_SIGN)));
                 return;
             }
         }
-        level.setBlock(at[0], Blocks.SPRUCE_FENCE.defaultBlockState(), 3);
+        level.setBlock(at[0], TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
         Direction facing = l.facing(end);
-        level.setBlock(at[1], Blocks.SPRUCE_SIGN.defaultBlockState()
+        level.setBlock(at[1], TownWood.local(level, v, Blocks.SPRUCE_SIGN.defaultBlockState())
             .setValue(net.minecraft.world.level.block.StandingSignBlock.ROTATION,
                 net.minecraft.world.level.block.state.properties.RotationSegment.convertToSegment(facing.getOpposite())), 3);
         String here = end == 0 ? Villages.name(v.id()) : l.kind == Kind.MINE ? "The Mine" : Villages.name(l.other);

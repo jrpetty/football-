@@ -945,7 +945,7 @@ public final class Armies {
             if (TownWork.take(level, v, s -> s.is(net.minecraft.tags.ItemTags.LOGS), 3)) {
                 if (TownWork.take(level, v, s -> s.is(Items.STICK), 3) && TownWork.take(level, v, s -> s.is(Items.COAL) || s.is(Items.CHARCOAL), 1)) {
                     a.supply.merge(Items.CAMPFIRE, 1, Integer::sum);
-                } else TownWork.give(level, v, new ItemStack(Items.OAK_LOG, 3));
+                } else TownWork.give(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_LOG), 3));
             }
         }
         if (siege) carry(level, v, a, Items.OAK_LOG, s -> s.is(net.minecraft.tags.ItemTags.LOGS), Battlefields.RAM_LOGS);

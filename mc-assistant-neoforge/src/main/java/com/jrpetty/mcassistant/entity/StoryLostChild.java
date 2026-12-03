@@ -193,7 +193,7 @@ final class StoryLostChild implements QuestStories.Story {
         if (!TownWork.take(level, v, plank, sticks ? 1 : 3)) return ItemStack.EMPTY;
         if (sticks) {
             if (!TownWork.take(level, v, stick, 2)) {
-                Crafts.giveBack(level, v, net.minecraft.world.item.Items.OAK_PLANKS, 1);
+                Crafts.giveBack(level, v, TownWood.item(level, v, net.minecraft.world.item.Items.OAK_PLANKS), 1);
                 return ItemStack.EMPTY;
             }
         } else {

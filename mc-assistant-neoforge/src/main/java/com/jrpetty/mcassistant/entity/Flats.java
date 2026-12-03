@@ -1063,7 +1063,7 @@ public final class Flats {
                         if (v == null || !TownJobs.atWork(level, v, "signs", at, "nailing up the flat numbers in " + name(id, b))) return n;
                         if (!Crafts.sign(level, v)) return n;
                     }
-                    level.setBlock(at, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, face), 3);
+                    level.setBlock(at, TownWood.local(level, v, Blocks.SPRUCE_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, face), 3);
                     n++;
                 }
                 if (!(level.getBlockEntity(at) instanceof SignBlockEntity sign)) continue;
@@ -1280,7 +1280,7 @@ public final class Flats {
     private static void nameplate(ServerLevel level, Ledger.Building b, String[] lines) {
         BlockPos spot = cell(b, 4, 1, layout(b).balcony());
         if (!level.getBlockState(spot).isAir()) return;
-        level.setBlock(spot, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, b.facing().getOpposite()), 3);
+        level.setBlock(spot, TownWood.local(level, null, Blocks.SPRUCE_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, b.facing().getOpposite()), 3);
         if (level.getBlockEntity(spot) instanceof SignBlockEntity sign) TownLife.write(sign, lines);
     }
 

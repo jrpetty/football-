@@ -299,7 +299,7 @@ public final class Inn {
             if (!TownLook.canSign(level, v, 1)) return false;
             if (!TownJobs.atWork(level, v, "signs", at, "putting up the inn's sign")) return false;
             if (!TownLook.sign(level, v)) return false;
-            level.setBlock(at, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, b.facing().getOpposite()), 3);
+            level.setBlock(at, TownWood.local(level, v, Blocks.SPRUCE_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, b.facing().getOpposite()), 3);
             Villages.tell(v.id(), level.getDayTime() / 24000L, "the inn opened its doors, " + keeper.displayNameCap() + " its keeper");
         }
         if (level.getBlockEntity(at) instanceof SignBlockEntity sign) {

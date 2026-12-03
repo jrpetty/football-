@@ -558,7 +558,7 @@ public final class Wheelwrights {
         try {
             String[] p = note.split("\\|");
             int planks = Integer.parseInt(p[0]), iron = Integer.parseInt(p[1]);
-            if (planks > 0) Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS, planks));
+            if (planks > 0) Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), planks));
             if (iron > 0) Crafts.store(level, v, new ItemStack(Items.IRON_INGOT, iron));
         } catch (RuntimeException ignored) {
             // nothing readable to give back

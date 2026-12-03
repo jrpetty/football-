@@ -388,10 +388,10 @@ public final class Tidy {
                 return true;
             }
             if (!TownWork.take(level, v, s -> s.is(Items.TORCH), 1)) {
-                TidyFixes.store(level, v, post, new ItemStack(Items.OAK_FENCE));
+                TidyFixes.store(level, v, post, new ItemStack(TownWood.item(level, v, Items.OAK_FENCE)));
                 return true;
             }
-            level.setBlockAndUpdate(post, Blocks.OAK_FENCE.defaultBlockState());
+            level.setBlockAndUpdate(post, TownWood.local(level, v, Blocks.OAK_FENCE.defaultBlockState()));
             level.setBlockAndUpdate(post.above(), Blocks.TORCH.defaultBlockState());
             c.lamps++;
             return true;

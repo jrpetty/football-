@@ -555,6 +555,8 @@ public class GuardKitGameTests {
         VillageFolkEntity first = t.folk().get(1), second = t.folk().get(2);
         bare(first);
         bare(second);
+        // [organic3] A founder carries no blade now: the first guard's own stone sword, made of its own (the test's setting up).
+        if (first.countCarried(st -> st.is(Items.STONE_SWORD)) == 0) first.insertItem(new ItemStack(Items.STONE_SWORD));
         second.setJob(StationTask.FARM);                  // the second waits its turn
         fill(t, new ItemStack(Items.IRON_HELMET), new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.IRON_LEGGINGS),
             new ItemStack(Items.IRON_BOOTS), new ItemStack(Items.IRON_SWORD), new ItemStack(Items.BOW), new ItemStack(Items.ARROW, 32),

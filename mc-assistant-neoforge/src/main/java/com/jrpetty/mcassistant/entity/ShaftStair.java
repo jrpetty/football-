@@ -479,10 +479,10 @@ public final class ShaftStair {
 
     private static void fence(Ctx cx, BlockPos p) {
         if (!nobody(cx.level, p) || !cx.mayPlace(p)) return;
-        String wood = MineWorks.wood(cx.level, cx.w);
-        Block fence = BuiltInRegistries.BLOCK.get(ResourceLocation.withDefaultNamespace(wood + "_fence"));
-        if (fence == Blocks.AIR) fence = Blocks.SPRUCE_FENCE;
-        cx.level.setBlock(p, Block.updateFromNeighbourShapes(fence.defaultBlockState(), cx.level, p), 3);
+        // [organic3] Out of the stores, of the town's own wood; none to be had, no fence yet.
+        if (cx.v == null || !Crafts.fence(cx.level, cx.v)) return;
+        BlockState fence = TownWood.local(cx.level, cx.v, Blocks.SPRUCE_FENCE.defaultBlockState());
+        cx.level.setBlock(p, Block.updateFromNeighbourShapes(fence, cx.level, p), 3);
         fenced++;
     }
 
@@ -577,10 +577,11 @@ public final class ShaftStair {
                 BlockPos low = c.above(HEAD - 1);
                 if (level.getBlockState(low).getBlock() instanceof LanternBlock) level.setBlock(low, Blocks.AIR.defaultBlockState(), 3);
             }
-            cx.pay(LANTERN);
-            level.setBlock(lamp, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
-            lit++;
-            return;
+            if (cx.pay(LANTERN)) {                                             // [organic3] the pack's or the stores', or a torch
+                level.setBlock(lamp, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true), 3);
+                lit++;
+                return;
+            }
         }
         if (lightIn(level, cells, s -> s.getLightEmission() > 0)) return;
         int[] o = MineWorks.diag(side(i));
@@ -605,7 +606,7 @@ public final class ShaftStair {
         ServerLevel level = cx.level;
         BlockPos wall = at.relative(wallSide);
         if (!level.getBlockState(at).isAir() || !level.getBlockState(wall).isFaceSturdy(level, wall, wallSide.getOpposite())) return false;
-        cx.pay(TORCH);                                      // the pack's, the stores'; else the works' own
+        if (!cx.pay(TORCH)) return false;                   // [organic3] the pack's or the stores'; else none
         level.setBlock(at, Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, wallSide.getOpposite()), 3);
         lit++;
         return true;
@@ -674,6 +675,8 @@ public final class ShaftStair {
             BlockPos p = at[m];
             BlockPos wall = p.relative(away[m]);
             if (!level.getBlockState(p).isAir() || !level.getBlockState(wall).isFaceSturdy(level, wall, away[m].getOpposite())) continue;
+            if (cx.v == null || !Crafts.sign(level, cx.v)) return;            // [organic3] a sign of the stores', or none yet
+            sign = TownWood.local(level, cx.v, sign.defaultBlockState()).getBlock();
             level.setBlock(p, sign.defaultBlockState().setValue(WallSignBlock.FACING, away[m].getOpposite()), 3);
             write(level, p, title(MineLevels.name(lvl.id())), "Y " + lvl.y(), (w.top - lvl.y()) + " blocks below", "the pithead");
             markSigned(w.village, key);
@@ -702,7 +705,8 @@ public final class ShaftStair {
         if (Math.abs(g - w.top) > 4) return;
         BlockPos p = new BlockPos(x, g, z);
         if (!level.getBlockState(p).canBeReplaced() || !level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP) || !cx.mayPlace(p)) return;
-        Block sign = wood(cx, "_sign", Blocks.SPRUCE_SIGN);
+        if (cx.v == null || !Crafts.sign(level, cx.v)) return;                 // [organic3] a sign of the stores', or none yet
+        Block sign = TownWood.local(level, cx.v, wood(cx, "_sign", Blocks.SPRUCE_SIGN).defaultBlockState()).getBlock();
         level.setBlock(p, sign.defaultBlockState().setValue(StandingSignBlock.ROTATION, 4), 3);   // its face to the west, the way in
         write(level, p, "Main Shaft", "Stairs down", cage, cage2);
         markSigned(w.village, "p:" + p.asLong());

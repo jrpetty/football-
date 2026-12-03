@@ -566,7 +566,7 @@ public final class MapSurveys {
             if (Crafts.stock(level, v, s -> s.is(wool)) < 6) continue;
             if (!Crafts.usePlanks(level, v, 1)) return null;
             if (!Crafts.take(level, v, s -> s.is(wool), 6)) {
-                Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS));
+                Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS)));
                 return null;
             }
             return c;
@@ -1177,7 +1177,7 @@ public final class MapSurveys {
             if (!level.getBlockState(wall).isFaceSturdy(level, wall, face)) return;
             if (!level.getEntitiesOfClass(net.minecraft.world.entity.decoration.HangingEntity.class, new AABB(at).inflate(0.05)).isEmpty()) return;
             if (!Crafts.sign(level, v)) return;
-            level.setBlock(at, Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, face), 3);
+            level.setBlock(at, TownWood.local(level, v, Blocks.OAK_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, face), 3);
         }
         if (level.getBlockEntity(at) instanceof SignBlockEntity sign) {
             TownLife.write(sign, new String[]{ "Map of", Villages.name(v.id()), "by " + f.displayNameCap(), "day " + (day + 1) });

@@ -66,6 +66,18 @@ public class MineWorksGameTests {
         level.setDayTime(1000);
         WorksGoal.resetCountsForTests();
         MineWorks.JOINS = 0;
+        // [organic3] The pithead's makings in the stores (the test's setting up): the headframe's logs, the rails' fences,
+        // the lift's lining, bars, levers, buttons, chain, cap and lanterns, all paid for out of them as a town's are.
+        Villages.Village town = Villages.get(v);
+        if (town != null) {
+            Object[][] want = { { Items.SPRUCE_LOG, 64 }, { Items.SPRUCE_PLANKS, 64 }, { Items.SPRUCE_FENCE, 64 }, { Items.SPRUCE_TRAPDOOR, 8 },
+                { Items.LANTERN, 16 }, { Items.STONE_BRICKS, 256 }, { Items.COBBLESTONE, 256 }, { Items.GRAVEL, 64 }, { Items.IRON_BARS, 64 },
+                { Items.LEVER, 16 }, { Items.STONE_BUTTON, 16 }, { Items.CHAIN, 16 } };
+            for (Object[] w : want) {
+                Item it = (Item) w[0];
+                for (int left = (Integer) w[1]; left > 0; left -= 64) com.jrpetty.mcassistant.entity.Homes.storeForTests(level, town, new ItemStack(it, Math.min(64, left)));
+            }
+        }
         return new Rig(level, miners, v, heart, sx, sz);
     }
 

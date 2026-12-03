@@ -329,4 +329,195 @@ public class OrganicGameTests {
             helper.succeed();
         });
     }
+
+    // ------------------------------------------------------------------ [organic3] a survival party's first morning
+
+    /** What a folk holds, item by item (its pack and its hands, armour and all). */
+    private static Map<net.minecraft.world.item.Item, Integer> held(VillageFolkEntity f) {
+        Map<net.minecraft.world.item.Item, Integer> n = new java.util.LinkedHashMap<>();
+        for (ItemStack s : f.getInventoryItems()) if (!s.isEmpty()) n.merge(s.getItem(), s.getCount(), Integer::sum);
+        for (net.minecraft.world.entity.EquipmentSlot slot : net.minecraft.world.entity.EquipmentSlot.values()) {
+            ItemStack s = f.getItemBySlot(slot);
+            if (!s.isEmpty()) n.merge(s.getItem(), s.getCount(), Integer::sum);
+        }
+        return n;
+    }
+
+    /**
+     * The packs a founding starts with are a survival party's first morning: no folk holds more than two of any tool or
+     * vessel (buckets and bottles all told), no blade, and a small pack (thirty things at most); the founding stores hold
+     * no planks, cobble, saplings, seed or torches out of nothing; and a farmer's buckets are two, not ten.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 12000, batch = "organic_og07_packs")
+    public static void og07_packs(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        com.jrpetty.mcassistant.entity.Founding.resetForTests(level.getServer());
+        Trades.resetForTests();
+        level.setDayTime(1000L);
+        int cx = 9_544_000, cz = 52_000;
+        BuildAuditGameTests.shape(level, BuildAuditGameTests.Ground.MEADOW, cx, cz, com.jrpetty.mcassistant.village.TownPlan.reach() + 8, 7707);
+        BlockPos heart = Kit.surface(level, cx, cz);
+        Kit.log("og07 found: " + Kit.command(level, "village found 24 " + cx + " " + cz));
+        boolean[] done = { false };
+        helper.onEachTick(() -> {
+            if (done[0] || com.jrpetty.mcassistant.entity.Founding.near(level, heart, 8)) return;
+            Villages.Village v = Villages.nearest(level, heart, 96);
+            if (v == null || Villages.headcount(v.id()) < 24) return;
+            done[0] = true;
+            Kit.Expect ok = new Kit.Expect();
+            UUID id = v.id();
+            int folk = 0, worst = 0;
+            VillageFolkEntity farmer = null;
+            for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(id)) {
+                if (!(a instanceof VillageFolkEntity f)) continue;
+                folk++;
+                Map<net.minecraft.world.item.Item, Integer> n = held(f);
+                int total = 0, vessels = 0;
+                for (Map.Entry<net.minecraft.world.item.Item, Integer> e : n.entrySet()) {
+                    ItemStack one = new ItemStack(e.getKey());
+                    total += e.getValue();
+                    if (Mint.vessel(one)) vessels += e.getValue();
+                    if (Mint.tool(one) && e.getValue() > 2) ok.that(false, f.displayNameCap() + " holds " + e.getValue() + " " + e.getKey());
+                    if (one.is(net.minecraft.tags.ItemTags.SWORDS)) ok.that(false, f.displayNameCap() + " has a blade: " + e.getKey());
+                }
+                worst = Math.max(worst, total);
+                if (vessels > 2) ok.that(false, f.displayNameCap() + " holds " + vessels + " buckets and bottles");
+                if (total > 30) ok.that(false, f.displayNameCap() + "'s pack is " + total + " things: " + n);
+                if (farmer == null) farmer = f;
+            }
+            Kit.log("og07 " + folk + " founders, the biggest pack " + worst + " things; the founders brought " + Mint.founders(id));
+            ok.that(folk >= 24, "the party came: " + folk);
+            // What the founders brought into the stores (the books' note of it): the storehouse in pieces and bedding, no
+            // building stuff, seed, saplings, light or food. (What is in the stores now may be the first morning's gathering.)
+            String brought = Mint.founders(id).toLowerCase(java.util.Locale.ROOT);
+            for (String no : new String[]{ "planks", "cobblestone", "sapling", "seeds", "torch", "bread", "string", "carrot", "potato" }) {
+                ok.that(!brought.contains(no), "the founding stores brought no " + no + " out of nothing: " + brought);
+            }
+            // A farmer's buckets: two, whatever it held before.
+            farmer.setJob(StationTask.FARM);
+            Ledger.addCoins(id, 100);
+            boolean got = Trades.buckets(farmer);
+            int vessels = farmer.countCarried(Mint::vessel);
+            Kit.log("og07 the farmer's buckets: bought " + got + ", vessels " + vessels);
+            ok.that(vessels <= 2, "a farmer carries two buckets at most: " + vessels);
+            Trades.buckets(farmer);
+            ok.that(farmer.countCarried(Mint::vessel) <= 2, "and no more on asking again: " + farmer.countCarried(Mint::vessel));
+            if (!ok.clean()) helper.fail(ok.summary());
+            helper.succeed();
+        });
+    }
+
+    /** A birch: a trunk of five and a crown of leaves. */
+    private static void birch(ServerLevel level, BlockPos foot) {
+        for (int h = 0; h < 5; h++) level.setBlock(foot.above(h), Blocks.BIRCH_LOG.defaultBlockState(), 2 | 16);
+        net.minecraft.world.level.block.state.BlockState leaf = Blocks.BIRCH_LEAVES.defaultBlockState()
+            .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, false);
+        for (int y = 3; y <= 5; y++) {
+            int r = y == 5 ? 1 : 2;
+            for (int a = -r; a <= r; a++) for (int b = -r; b <= r; b++) {
+                BlockPos p = foot.offset(a, y, b);
+                if (level.getBlockState(p).isAir()) level.setBlock(p, leaf, 2 | 16);
+            }
+        }
+    }
+
+    /**
+     * A town founded in a birch wood with nothing but its packs builds in birch: after days of its works (done at once, the
+     * test's speed) not one log, plank or wooden block of a wood that grows nowhere here stands in its ground, nor sits in
+     * its stores (a wood is "here" if its trees stand in the town's ground: birch, and any the tree planting grew).
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 30000, batch = "organic_og08_one_wood")
+    public static void og08_one_wood(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        com.jrpetty.mcassistant.entity.Founding.resetForTests(level.getServer());
+        Mint.resetForTests();
+        com.jrpetty.mcassistant.entity.TownWood.resetForTests();
+        level.setDayTime(1000L);
+        int cx = 9_548_000, cz = 52_000;
+        int reach = com.jrpetty.mcassistant.village.TownPlan.reach();
+        int r = reach + 24;
+        BuildAuditGameTests.shape(level, BuildAuditGameTests.Ground.MEADOW, cx, cz, r, 8808);
+        // Only birch here: whatever else stands on the ground (a stray sapling of the shaping) taken away, and birches
+        // planted in a ring round where the town will stand.
+        for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+            BlockPos top = Kit.surface(level, cx + dx, cz + dz);
+            if (level.getBlockState(top).is(net.minecraft.tags.BlockTags.SAPLINGS)) level.setBlock(top, Blocks.AIR.defaultBlockState(), 2 | 16);
+        }
+        java.util.Random rnd = new java.util.Random(8808);
+        for (int dx = -r + 2; dx <= r - 2; dx += 7) for (int dz = -r + 2; dz <= r - 2; dz += 7) {
+            double d = Math.sqrt(dx * dx + dz * dz);
+            if (d < 30) continue;
+            int x = cx + dx + rnd.nextInt(3) - 1, z = cz + dz + rnd.nextInt(3) - 1;
+            BlockPos foot = Kit.surface(level, x, z);
+            if (level.getBlockState(foot.below()).is(Blocks.GRASS_BLOCK)) birch(level, foot);
+        }
+        BlockPos heart = Kit.surface(level, cx, cz);
+        Kit.log("og08 found: " + Kit.command(level, "village found 12 " + cx + " " + cz));
+        UUID[] id = { null };
+        long[] began = { -1 };
+        helper.onEachTick(() -> {
+            if (began[0] == -2) return;
+            if (id[0] == null) {
+                if (com.jrpetty.mcassistant.entity.Founding.near(level, heart, 8)) return;
+                Villages.Village v = Villages.nearest(level, heart, 96);
+                if (v == null) { began[0] = -2; helper.fail("no town at " + heart); return; }
+                id[0] = v.id();
+                began[0] = level.getGameTime();
+                com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+                return;
+            }
+            long ran = level.getGameTime() - began[0];
+            if (ran > 0 && ran % 3000 == 0) level.setDayTime(level.getDayTime() + 8000L);
+            if (ran < 18000) return;
+            began[0] = -2;
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+            // What was built (planks, stairs, fences, signs, a post or a beam) apart from what grew (a trunk under leaves:
+            // the tree planting's, Grow and the woodcutters', counted and told but not this test's to judge).
+            Map<String, Integer> woods = new java.util.TreeMap<>(), trees = new java.util.TreeMap<>();
+            java.util.List<String> where = new java.util.ArrayList<>(), grew = new java.util.ArrayList<>();
+            BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+            for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+                for (int y = heart.getY() - 10; y <= heart.getY() + 24; y++) {
+                    net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p.set(cx + dx, y, cz + dz));
+                    String w = com.jrpetty.mcassistant.entity.TownWood.of(st.getBlock());
+                    if (w == null) continue;
+                    boolean tree = false;
+                    if (st.is(net.minecraft.tags.BlockTags.LOGS)) {
+                        for (int up = 1; up <= 7 && !tree; up++) {
+                            BlockPos q = p.above(up);
+                            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                                if (level.getBlockState(q.relative(d)).getBlock() instanceof net.minecraft.world.level.block.LeavesBlock) { tree = true; break; }
+                            }
+                        }
+                    }
+                    (tree ? trees : woods).merge(w, 1, Integer::sum);
+                    if (!"birch".equals(w)) {
+                        java.util.List<String> to = tree ? grew : where;
+                        if (to.size() < 12) to.add(st.getBlock() + " at " + p.toShortString());
+                    }
+                }
+            }
+            Kit.log("og08 trees standing by wood " + trees + (grew.isEmpty() ? "" : "; trees of another wood (the tree planting's): " + grew));
+            Map<String, Integer> stores = new java.util.TreeMap<>();
+            for (String w : com.jrpetty.mcassistant.entity.TownWood.WOODS) {
+                int n = Market.stock(level, id[0], s -> w.equals(com.jrpetty.mcassistant.entity.TownWood.of(s.getItem())));
+                if (n > 0) stores.put(w, n);
+            }
+            Kit.log("og08 after " + ran + " ticks, folk " + Villages.headcount(id[0]) + ": wooden blocks by wood " + woods + "; in the stores "
+                + stores + "; " + Mint.summary());
+            Kit.Expect ok = new Kit.Expect();
+            // A wood the town could have felled here: birch, and any whose trees stand here now. A tree of another wood grown
+            // in the town's ground is the tree planting's to answer for (Grow, the woodcutters' saplings), and what was felled
+            // of it is the town's own; once no such tree grows, this is birch alone.
+            Set<String> here = new HashSet<>(trees.keySet());
+            here.add("birch");
+            if (here.size() > 1) Kit.log("og08 NOTE trees of another wood grew in a birch wood: " + trees);
+            ok.that(here.containsAll(woods.keySet()), "nothing built of a wood that grows nowhere here: " + woods + " (here " + here + ") " + where);
+            ok.that(here.containsAll(stores.keySet()), "nothing in its stores of a wood that grows nowhere here: " + stores);
+            if (!ok.clean()) helper.fail(ok.summary());
+            helper.succeed();
+        });
+    }
 }

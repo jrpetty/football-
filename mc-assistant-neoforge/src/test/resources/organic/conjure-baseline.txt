@@ -14,7 +14,7 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Apiary.java|if (bottle) Crafts.
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Archery.java|Crafts.store(level, v, new ItemStack(Items.HAY_BLOCK)); // the bale it stood in for
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Architecture.java|Crafts.store(level, v, new ItemStack(Items.COAL));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Architecture.java|if (!stick) Crafts.store(level, v, new ItemStack(Items.STICK, 3));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Armies.java|} else TownWork.give(level, v, new ItemStack(Items.OAK_LOG, 3));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Armies.java|} else TownWork.give(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_LOG), 3));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Bakery.java|ItemStack left = got > 0 ? f.insertItem(new ItemStack(Items.WHEAT, got)) : ItemStack.EMPTY;
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Bank.java|Crafts.store(level, v, new ItemStack(Items.IRON_BARS, 16));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Bank.java|if (wood && v != null) Crafts.store(level, v, new ItemStack(st.getBlock().asItem()));
@@ -22,7 +22,7 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Battlefields.java|TownWork.give
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/BigWorks.java|TownWork.give(level, v, new ItemStack(Items.STRING, 2));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/BigWorks.java|TownWork.give(level, v, new ItemStack(ribbon, 3));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/BigWorks.java|if (hung < n) TownWork.give(level, v, new ItemStack(ribbon, n - hung));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/BorderMarkers.java|Crafts.store(level, v, new ItemStack(Items.OAK_SIGN));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/BorderMarkers.java|Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_SIGN)));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/BuildOrders.java|if (it != Items.AIR) Crafts.store(level, v, new ItemStack(it));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/BuildingMend.java|Crafts.store(level, v, new ItemStack(fs.getBlock().asItem()));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Buskers.java|Crafts.store(level, v, new ItemStack(Items.NOTE_BLOCK));
@@ -44,7 +44,7 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/CaveDwellers.java|f.insertItem(
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/CaveDwellers.java|f.insertItem(new ItemStack(Items.WATER_BUCKET));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/CaveTrips.java|ItemStack left = lead.insertItem(new ItemStack(Items.COBBLESTONE, back));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Citizens.java|Crafts.store(level, v, new ItemStack(Items.ARMOR_STAND)); // made, and kept for another day
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Citizens.java|Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS, 3));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Citizens.java|Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), 3));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/CityGreen.java|if (paving != Items.AIR && !st.is(BlockTags.DIRT)) Crafts.store(level, v, new ItemStack(paving));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/CityStreets.java|if (up != null) TownWork.give(level, v, new ItemStack(up)); // what came up, back into the stores
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Commerce.java|Dealings.give(p, new ItemStack(it, lot));
@@ -66,7 +66,6 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Crafts.java|store(level, v, new
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Crafts.java|store(level, v, new ItemStack(Items.IRON_NUGGET, 8));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Crafts.java|store(level, v, new ItemStack(Items.IRON_NUGGET, 9));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Crafts.java|store(level, v, new ItemStack(Items.LANTERN));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Crafts.java|store(level, v, new ItemStack(Items.OAK_PLANKS, logs * 4));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Crafts.java|store(level, v, new ItemStack(Items.PAPER, 3));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Crafts.java|store(level, v, new ItemStack(item, k));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Cuisine.java|if (dishFor(s) != null && dishFor(s).bowl()) Crafts.store(level, v, new ItemStack(Items.BOWL));
@@ -82,7 +81,7 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Droughts.java|ItemStack left = 
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Drover.java|ItemStack back = f.insertItem(new ItemStack(Items.LEAD));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Engineers.java|TownWork.give(level, v, new ItemStack(Items.BUCKET));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Festivals.java|Crafts.store(level, v, new ItemStack(Items.COAL));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Festivals.java|Crafts.store(level, v, new ItemStack(Items.OAK_LOG, 3));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Festivals.java|Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_LOG), 3));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Festivals.java|Crafts.store(level, v, new ItemStack(Items.STICK));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/FieldTools.java|Crafts.store(level, v, new ItemStack(Items.BUCKET));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/FieldTools.java|if (comb > 0) Crafts.store(level, v, new ItemStack(Items.HONEYCOMB, comb));
@@ -135,7 +134,7 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/InventionArms.java|Crafts.store
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/InventionArms.java|Crafts.store(level, v, new ItemStack(Items.CROSSBOW));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/InventionArms.java|Crafts.store(level, v, new ItemStack(Items.IRON_INGOT));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Jail.java|p.getInventory().add(new ItemStack(Items.BREAD, 2));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/KeptGifts.java|Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS, 4));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/KeptGifts.java|Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), 4));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Kitchen.java|Crafts.store(level, v, new ItemStack(Items.GLASS_BOTTLE)); // poured round, the bottle back
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Kitchen.java|Crafts.store(level, v, new ItemStack(slice(), CheeseWheelBlock.SLICES));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Kitchen.java|Crafts.store(level, v, new ItemStack(was.getBlock().asItem()));
@@ -143,7 +142,7 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Kitchen.java|ItemStack left = g
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Lanterns.java|Crafts.store(level, v, new ItemStack(Items.STRING, 2 * HALF - 1));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Leisure.java|f.insertItem(new ItemStack(Items.BOWL)); // whittled out of a plank it had
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Leisure.java|f.insertItem(new ItemStack(r.nextInt(3) == 0 ? Items.SALMON : Items.COD));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Links.java|Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS, planks));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Links.java|Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), planks));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Links.java|Crafts.store(level, v, new ItemStack(Items.TORCH, lumps * 4));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Links.java|ItemStack back = f.insertItem(new ItemStack(Items.BUCKET));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Links.java|ItemStack left = f.insertItem(new ItemStack(Items.BONE_MEAL, meal));
@@ -159,7 +158,7 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/MapFinds.java|Crafts.store(leve
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/MapRoom.java|Crafts.store(level, v, new ItemStack(Items.ITEM_FRAME));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/MapRoom.java|Crafts.store(level, v, new ItemStack(Items.PAPER, paper));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/MapRoom.java|if (compasses > 0) Crafts.store(level, v, new ItemStack(Items.COMPASS, compasses));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/MapSurveys.java|Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/MapSurveys.java|Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS)));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/MapSurveys.java|Crafts.store(level, v, new ItemStack(Items.PAPER));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Masonry.java|ItemStack left = f.insertItem(new ItemStack(Items.BRICKS));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Masonry.java|ItemStack left = f.insertItem(new ItemStack(Items.STONE_BRICKS, 4));
@@ -216,13 +215,13 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/StoryCursedMine.java|QuestItems
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/StreetFurniture.java|Crafts.store(level, v, new ItemStack(Items.FLOWER_POT));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Tailoring.java|Crafts.store(level, v, new ItemStack(Items.BONE_MEAL, 3));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Tavern.java|Crafts.store(level, v, new ItemStack(Items.GLASS_BOTTLE, bottles));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TaxUnrest.java|TownWork.give(level, v, new ItemStack(Items.OAK_SIGN, 3));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TaxUnrest.java|TownWork.give(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_SIGN), 3)); // [organic3] of the planks' wood
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TaxUnrest.java|f.setItemInHand(off ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND, new ItemStack(Items.OAK_SIGN));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Tidy.java|TidyFixes.store(level, v, post, new ItemStack(Items.OAK_FENCE));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Tidy.java|TidyFixes.store(level, v, post, new ItemStack(TownWood.item(level, v, Items.OAK_FENCE)));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TidyFixes.java|store(level, v, head, new ItemStack(st.getBlock().asItem()));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TownLife.java|Crafts.store(level, v, new ItemStack(Items.CARVED_PUMPKIN));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TownLife.java|Crafts.store(level, v, new ItemStack(Items.HAY_BLOCK));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TownLife.java|Crafts.store(level, v, new ItemStack(Items.SPRUCE_FENCE, 2));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TownLife.java|Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.SPRUCE_FENCE), 2));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TownLook.java|if (makes > 1) Crafts.store(level, v, new ItemStack(it, makes - 1));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TownWork.java|give(level, v, new ItemStack(Items.COAL));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TownWork.java|give(level, v, new ItemStack(Items.TORCH));
@@ -235,8 +234,8 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TradeGoods.java|ItemStack left 
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TradeGoods.java|for (int j = 0; j < i; j++) Crafts.store(level, v, new ItemStack(parts[j], counts[j])); // put back what was taken
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Trial.java|Crafts.store(level, v, new ItemStack(Items.COPPER_INGOT));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Trial.java|Crafts.store(level, v, new ItemStack(Items.GLASS_PANE, 7)); // a pane of the eight the three made
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Trial.java|else Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS, 3));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Troupe.java|TownWork.give(level, v, new ItemStack(Items.OAK_PLANKS, 2));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Trial.java|else Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), 3));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Troupe.java|TownWork.give(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), 2));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/TurtleBeach.java|f.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.TURTLE_HELMET));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/WarBanner.java|TownWork.give(level, v, new ItemStack(BannerBlock.byColor(c).asItem()));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/WarBanner.java|TownWork.give(level, v, new ItemStack(w, 6)); // no stick: the wool back where it came from
@@ -251,7 +250,7 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/WatchKit.java|Crafts.store(leve
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Weave.java|QuestItems.give(p, new ItemStack(Items.BUCKET)); // the empty bucket back: the water is on the fire
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/WelcomeSign.java|Crafts.store(level, v, new ItemStack(ss.getBlock().asItem()));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Wheelwrights.java|if (iron > 0) Crafts.store(level, v, new ItemStack(Items.IRON_INGOT, iron));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Wheelwrights.java|if (planks > 0) Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS, planks));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Wheelwrights.java|if (planks > 0) Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), planks));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Windmill.java|ItemStack left = store(level, b, new ItemStack(Items.WHEAT, took));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Winter.java|if (balls > 0) Crafts.store(level, v, new ItemStack(Items.SNOWBALL, balls));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Woods.java|ItemStack left = f.insertItem(new ItemStack(Items.BONE_MEAL, 3 * bones));
@@ -272,7 +271,7 @@ HARVEST|com/jrpetty/mcassistant/entity/Apiary.java|ItemStack left = f.insertItem
 HARVEST|com/jrpetty/mcassistant/entity/BellFrame.java|TownWork.give(level, v, new ItemStack(Items.BELL));
 HARVEST|com/jrpetty/mcassistant/entity/BellFrame.java|TownWork.give(level, v, new ItemStack(plinth.getBlock().asItem()));
 HARVEST|com/jrpetty/mcassistant/entity/BorderMarkers.java|Crafts.store(level, v, new ItemStack(Items.COBBLESTONE_WALL));
-HARVEST|com/jrpetty/mcassistant/entity/BorderMarkers.java|Crafts.store(level, v, new ItemStack(Items.SPRUCE_LOG));
+HARVEST|com/jrpetty/mcassistant/entity/BorderMarkers.java|Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.SPRUCE_LOG)));
 HARVEST|com/jrpetty/mcassistant/entity/BucketChain.java|first.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.WATER_BUCKET));
 HARVEST|com/jrpetty/mcassistant/entity/BucketChain.java|last.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.BUCKET));
 HARVEST|com/jrpetty/mcassistant/entity/BuildingMend.java|Crafts.store(level, v, new ItemStack(st.getBlock().asItem()));
@@ -305,7 +304,7 @@ HARVEST|com/jrpetty/mcassistant/entity/TownWonders.java|TownWork.give(level, v, 
 HARVEST|com/jrpetty/mcassistant/entity/TownWonders.java|if (drop != Items.AIR && !BuildGoal.isWildPlant(was)) TownWork.give(level, v, new ItemStack(drop)); // what came out, into the stores
 HARVEST|com/jrpetty/mcassistant/entity/TownWonders.java|if (drop != Items.AIR) TownWork.give(level, v, new ItemStack(drop));
 HARVEST|com/jrpetty/mcassistant/entity/Traditions.java|Crafts.store(level, v, new ItemStack(b == Blocks.LANTERN ? Items.LANTERN : Items.TORCH));
-HARVEST|com/jrpetty/mcassistant/entity/Wagons.java|Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS, have.makings.get(0).count() / 2)); // the old one broken up
+HARVEST|com/jrpetty/mcassistant/entity/Wagons.java|Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), have.makings.get(0).count() / 2)); // the old one broken up
 HARVEST|com/jrpetty/mcassistant/entity/Wagons.java|w.spawnAtLocation(new ItemStack(Items.OAK_PLANKS, Math.max(2, w.kind().makings.get(0).count() / 4)), 0.5F);
 HARVEST|com/jrpetty/mcassistant/entity/WarWorks.java|TownWork.give(level, v, new ItemStack(st.getBlock().asItem()));
 HARVEST|com/jrpetty/mcassistant/entity/WelcomeSign.java|Crafts.store(level, v, new ItemStack(ps.getBlock().asItem()));
@@ -322,7 +321,7 @@ OPERATOR|com/jrpetty/mcassistant/entity/Arms.java|g.setItemSlot(EquipmentSlot.HE
 OPERATOR|com/jrpetty/mcassistant/entity/Arms.java|g.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
 OPERATOR|com/jrpetty/mcassistant/entity/Arms.java|g.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
 OPERATOR|com/jrpetty/mcassistant/entity/Beliefs.java|Crafts.store(level, v, new ItemStack(Items.COBBLESTONE, 2));
-OPERATOR|com/jrpetty/mcassistant/entity/Beliefs.java|Crafts.store(level, v, new ItemStack(Items.SPRUCE_FENCE));
+OPERATOR|com/jrpetty/mcassistant/entity/Beliefs.java|Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.SPRUCE_FENCE)));
 OPERATOR|com/jrpetty/mcassistant/entity/Beliefs.java|Crafts.store(level, v, new ItemStack(want));
 OPERATOR|com/jrpetty/mcassistant/entity/Campaigns.java|TownWork.give(level, t, new ItemStack(net.minecraft.world.item.Items.GOAT_HORN));
 OPERATOR|com/jrpetty/mcassistant/entity/Campaigns.java|TownWork.give(level, t, new ItemStack(net.minecraft.world.item.Items.LEATHER));
@@ -347,7 +346,7 @@ OPERATOR|com/jrpetty/mcassistant/entity/Fleet.java|Crafts.store(level, v, new It
 OPERATOR|com/jrpetty/mcassistant/entity/Fletchers.java|Crafts.store(level, v, new ItemStack(Items.FEATHER, 12));
 OPERATOR|com/jrpetty/mcassistant/entity/Fletchers.java|Crafts.store(level, v, new ItemStack(Items.FLINT, 4));
 OPERATOR|com/jrpetty/mcassistant/entity/Fletchers.java|Crafts.store(level, v, new ItemStack(Items.GRAVEL, 24));
-OPERATOR|com/jrpetty/mcassistant/entity/Fletchers.java|Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS, 16));
+OPERATOR|com/jrpetty/mcassistant/entity/Fletchers.java|Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), 16));
 OPERATOR|com/jrpetty/mcassistant/entity/Fletchers.java|Crafts.store(level, v, new ItemStack(Items.STRING, 6));
 OPERATOR|com/jrpetty/mcassistant/entity/Golems.java|Crafts.store(level, v, new ItemStack(Items.IRON_INGOT, IRON_EACH + 8));
 OPERATOR|com/jrpetty/mcassistant/entity/Golems.java|Crafts.store(level, v, new ItemStack(Items.PUMPKIN, 2));
@@ -356,7 +355,7 @@ OPERATOR|com/jrpetty/mcassistant/entity/Infirmary.java|healer.setItemSlot(Equipm
 OPERATOR|com/jrpetty/mcassistant/entity/Kitchen.java|f.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(props[i]));
 OPERATOR|com/jrpetty/mcassistant/entity/Lodge.java|show.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_PICKAXE));
 OPERATOR|com/jrpetty/mcassistant/entity/Monuments.java|Crafts.store(level, v, new ItemStack(Items.ARMOR_STAND));
-OPERATOR|com/jrpetty/mcassistant/entity/Monuments.java|Crafts.store(level, v, new ItemStack(Items.OAK_PLANKS, 3));
+OPERATOR|com/jrpetty/mcassistant/entity/Monuments.java|Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), 3));
 OPERATOR|com/jrpetty/mcassistant/entity/PlayerStalls.java|case PLAYER -> { if (p != null) Dealings.give(p, new ItemStack(box == Blocks.CHEST ? Items.CHEST : Items.BARREL)); }
 OPERATOR|com/jrpetty/mcassistant/entity/PlayerStalls.java|case STORES -> Crafts.store(level, v, new ItemStack(Items.BARREL));
 OPERATOR|com/jrpetty/mcassistant/entity/PlayerStalls.java|for (Block w : wool) Crafts.store(level, v, new ItemStack(w));
@@ -365,7 +364,7 @@ OPERATOR|com/jrpetty/mcassistant/entity/PlayerTrades.java|give(p, new ItemStack(
 OPERATOR|com/jrpetty/mcassistant/entity/PlayerTrades.java|give(p, new ItemStack(Items.IRON_INGOT, c.need()));
 OPERATOR|com/jrpetty/mcassistant/entity/PlayerTrades.java|give(p, new ItemStack(Items.IRON_PICKAXE));
 OPERATOR|com/jrpetty/mcassistant/entity/PlayerTrades.java|give(p, new ItemStack(McAssistantMod.VILLAGE_COIN.get(), fee(m.tradeLevel(StationTask.SMITH))));
-OPERATOR|com/jrpetty/mcassistant/entity/Railways.java|Crafts.store(level, v, new ItemStack(Items.OAK_SIGN));
+OPERATOR|com/jrpetty/mcassistant/entity/Railways.java|Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.OAK_SIGN)));
 OPERATOR|com/jrpetty/mcassistant/entity/Renovation.java|else Crafts.store(level, v, new ItemStack(s.getBlock().asItem()));
 OPERATOR|com/jrpetty/mcassistant/entity/School.java|if (teacher != null) teacher.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOOK));
 OPERATOR|com/jrpetty/mcassistant/entity/Scouts.java|f.insertItem(new ItemStack(Items.BREAD, 4));
@@ -397,14 +396,14 @@ RETURN|com/jrpetty/mcassistant/entity/PlayerLaw.java|if (t.stage == 1 && !p.getI
 RETURN|com/jrpetty/mcassistant/entity/PlayerTrades.java|if (has(p, StationTask.ENCHANT, 1)) give(p, new ItemStack(Items.LAPIS_LAZULI));
 RETURN|com/jrpetty/mcassistant/entity/Riding.java|ItemStack lead = Market.intoStores(level, p.village, new ItemStack(Items.LEAD));
 RETURN|com/jrpetty/mcassistant/entity/ShipFit.java|if (!p.getAbilities().instabuild) give(p, new ItemStack(st.getBlock().asItem()));
-RETURN|com/jrpetty/mcassistant/entity/StreetFurniture.java|Crafts.store(level, v, new ItemStack(Items.SPRUCE_SIGN));
+RETURN|com/jrpetty/mcassistant/entity/StreetFurniture.java|Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.SPRUCE_SIGN)));
 RETURN|com/jrpetty/mcassistant/entity/Tidy.java|TidyFixes.store(level, v, p, new ItemStack(flower.getBlock().asItem()));
 RETURN|com/jrpetty/mcassistant/entity/Tourists.java|Crafts.store(level, town, new ItemStack(net.minecraft.world.item.Items.GLASS_BOTTLE));
 RETURN|com/jrpetty/mcassistant/entity/Traditions.java|Crafts.store(level, v, new ItemStack(Items.GLASS_BOTTLE)); // the bottle goes back
 RETURN|com/jrpetty/mcassistant/entity/WatchHouse.java|Crafts.store(level, v, new ItemStack(was.getBlock().asItem()));
 RETURN|com/jrpetty/mcassistant/entity/Weave.java|else if (v != null) Crafts.store(level, v, new ItemStack(Items.WATER_BUCKET, kept));
 RETURN|com/jrpetty/mcassistant/entity/Weave.java|if (p != null) QuestItems.give(p, new ItemStack(Items.WATER_BUCKET, kept));
-RETURN|com/jrpetty/mcassistant/entity/WelcomeSign.java|if (!posted) Crafts.store(level, v, new ItemStack(Items.SPRUCE_FENCE));
+RETURN|com/jrpetty/mcassistant/entity/WelcomeSign.java|if (!posted) Crafts.store(level, v, new ItemStack(TownWood.item(level, v, Items.SPRUCE_FENCE)));
 RETURN|com/jrpetty/mcassistant/entity/Windmill.java|ItemStack left = store(level, b, new ItemStack(Items.WHEAT, got));
 RETURN|com/jrpetty/mcassistant/item/BrewersStoutItem.java|if (who instanceof Player p && !p.getInventory().add(new ItemStack(Items.GLASS_BOTTLE))) {
 RETURN|com/jrpetty/mcassistant/item/DishItem.java|if (who instanceof Player p && !p.getInventory().add(new ItemStack(Items.BOWL))) p.drop(new ItemStack(Items.BOWL), false);
@@ -412,13 +411,13 @@ TEST|com/jrpetty/mcassistant/entity/goal/DiagnosticsGoal.java|ItemStack leftover
 RETURN|com/jrpetty/mcassistant/entity/Clubs.java|if (v != null) TownWork.give(level, v, new ItemStack(st.getBlock().asItem()));
 RETURN|com/jrpetty/mcassistant/entity/Fairground.java|if (light == null) { TownWork.give(level, v, new ItemStack(fence, 2)); break; }
 RETURN|com/jrpetty/mcassistant/entity/Fairground.java|if (town != null) TownWork.give(level, town, new ItemStack(st.getBlock().asItem())); // [organic] back to the stores
-OPERATOR|com/jrpetty/mcassistant/entity/Ages.java|Crafts.store(level, v, new net.minecraft.world.item.ItemStack(Items.OAK_PLANKS, 2));
+OPERATOR|com/jrpetty/mcassistant/entity/Ages.java|Crafts.store(level, v, new net.minecraft.world.item.ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), 2));
 OPERATOR|com/jrpetty/mcassistant/entity/CivicLand.java|TownWork.give(level, v, new net.minecraft.world.item.ItemStack(it, it == net.minecraft.world.item.Items.WHITE_WOOL ? 12 : 4));
 OPERATOR|com/jrpetty/mcassistant/entity/CivicLand.java|TownWork.give(level, v, new net.minecraft.world.item.ItemStack(Heraldry.bannerItem(town.field()), 2));
 OPERATOR|com/jrpetty/mcassistant/entity/CivicLand.java|for (Heraldry.Layer l : town.layers()) TownWork.give(level, v, new net.minecraft.world.item.ItemStack(Heraldry.dyeItem(l.colour()), 2));
 OPERATOR|com/jrpetty/mcassistant/entity/CivicLand.java|TownWork.give(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WHITE_BANNER, 2));
 OPERATOR|com/jrpetty/mcassistant/entity/CivicLand.java|TownWork.give(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_SIGN, 12));
-RETURN|com/jrpetty/mcassistant/entity/Enterprise.java|Crafts.store(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_SIGN));
+RETURN|com/jrpetty/mcassistant/entity/Enterprise.java|Crafts.store(level, v, new net.minecraft.world.item.ItemStack(TownWood.item(level, v, net.minecraft.world.item.Items.OAK_SIGN)));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Grow.java|Crafts.store(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOOK, 3));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/InventionWorks.java|if (!paid) Crafts.store(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOOK, 3));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Jail.java|if (st.is(net.minecraft.tags.BlockTags.FENCES)) TownWork.give(level, v, new net.minecraft.world.item.ItemStack(st.getBlock().asItem()));
@@ -427,8 +426,8 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Police.java|Crafts.store(level,
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Police.java|Crafts.store(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLD_NUGGET, 4));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Police.java|Crafts.store(level, v, new net.minecraft.world.item.ItemStack(com.jrpetty.mcassistant.item.PoliceItems.CONSTABLE_BADGE.get()));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Polls.java|TownWork.give(level, v, new net.minecraft.world.item.ItemStack(st.getBlock().asItem())); // [organic] taken down into the stores
-RETURN|com/jrpetty/mcassistant/entity/RoadWorks.java|Crafts.store(level, v, new net.minecraft.world.item.ItemStack(Items.OAK_SIGN));
-RETURN|com/jrpetty/mcassistant/entity/Roads.java|Crafts.store(level, mother, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_SIGN));
+RETURN|com/jrpetty/mcassistant/entity/RoadWorks.java|Crafts.store(level, v, new net.minecraft.world.item.ItemStack(TownWood.item(level, v, Items.OAK_SIGN)));
+RETURN|com/jrpetty/mcassistant/entity/Roads.java|Crafts.store(level, mother, new net.minecraft.world.item.ItemStack(TownWood.item(level, mother, net.minecraft.world.item.Items.OAK_SIGN)));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/Tavern.java|Crafts.store(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GLASS_BOTTLE));
 HARVEST|com/jrpetty/mcassistant/entity/TownDigs.java|if (back != net.minecraft.world.item.Items.AIR) TownWork.give(level, v, new net.minecraft.world.item.ItemStack(back));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FURNACE));
@@ -449,14 +448,14 @@ CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|insertIt
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|net.minecraft.world.item.ItemStack left = insertItem(new net.minecraft.world.item.ItemStack(product));
 RETURN|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|net.minecraft.world.item.ItemStack left = insertItem(new net.minecraft.world.item.ItemStack(bed.asItem()));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|insertItem(new net.minecraft.world.item.ItemStack(bed));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|if (spare > 0) insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS, spare));
-CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|insertItem(new net.minecraft.world.item.ItemStack(product, perBatch));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|if (spare > 0) insertItem(new net.minecraft.world.item.ItemStack(TownWood.item(net.minecraft.world.item.Items.OAK_PLANKS, woodHeld), spare));
+CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|insertItem(new net.minecraft.world.item.ItemStack(TownWood.item(product, woodHeld), perBatch));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET)); // filled at the river on the way
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHEARS));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STRING, 4));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/VillageFolkEntity.java|insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FISHING_ROD));
 OPERATOR|com/jrpetty/mcassistant/entity/Watch.java|TownWork.give(level, v, new net.minecraft.world.item.ItemStack(Items.COBBLESTONE_SLAB, 3));
-OPERATOR|com/jrpetty/mcassistant/entity/Watch.java|TownWork.give(level, v, new net.minecraft.world.item.ItemStack(Items.OAK_PLANKS, 6));
+OPERATOR|com/jrpetty/mcassistant/entity/Watch.java|TownWork.give(level, v, new net.minecraft.world.item.ItemStack(TownWood.item(level, v, Items.OAK_PLANKS), 6));
 OPERATOR|com/jrpetty/mcassistant/entity/Watch.java|TownWork.give(level, v, new net.minecraft.world.item.ItemStack(Items.BELL));
 RETURN|com/jrpetty/mcassistant/entity/siege/SiegeApi.java|if (e.pile[a.ordinal()] > 0) com.jrpetty.mcassistant.entity.SiegeTown.store(level, e.town, new net.minecraft.world.item.ItemStack(SiegeRegistry.ammoItem(a), e.pile[a.ordinal()]));
 RETURN|com/jrpetty/mcassistant/entity/siege/SiegeApi.java|if (e.powder > 0) com.jrpetty.mcassistant.entity.SiegeTown.store(level, e.town, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GUNPOWDER, e.powder));

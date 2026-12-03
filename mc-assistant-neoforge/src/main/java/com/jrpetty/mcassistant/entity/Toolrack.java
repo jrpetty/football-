@@ -358,7 +358,7 @@ public final class Toolrack {
             mine.add(new ItemStack(Items.OAK_LOG, logs));
         }
         // What the sawing left over goes back into the stores: never thrown away.
-        if (sparePlanks > 0) Crafts.giveBack(level, v, Items.OAK_PLANKS, sparePlanks);
+        if (sparePlanks > 0) Crafts.giveBack(level, v, TownWood.item(level, v, Items.OAK_PLANKS), sparePlanks);
         if (spareSticks > 0) Crafts.giveBack(level, v, Items.STICK, spareSticks);
         took.addAll(mine);
         return true;

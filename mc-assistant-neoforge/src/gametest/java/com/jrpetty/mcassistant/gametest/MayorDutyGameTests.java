@@ -252,7 +252,7 @@ public class MayorDutyGameTests {
             helper.assertTrue(Petitions.stateForTests(id, n).startsWith("approved"), "on the town's works: " + Petitions.stateForTests(id, n));
             int built = Petitions.workForTests(level, v);
             Kit.log("md02 built " + built + ": " + level.getBlockState(spot) + " / " + level.getBlockState(spot.above()) + " " + Petitions.stateForTests(id, n));
-            helper.assertTrue(level.getBlockState(spot).is(Blocks.OAK_FENCE) && level.getBlockState(spot.above()).is(Blocks.TORCH), "the street light stands");
+            helper.assertTrue(level.getBlockState(spot).is(net.minecraft.tags.BlockTags.WOODEN_FENCES) && level.getBlockState(spot.above()).is(Blocks.TORCH), "the street light stands");
             helper.assertTrue(Petitions.stateForTests(id, n).startsWith("done"), "the petition done");
             helper.assertTrue(Mint.conjured() == conjured, "nothing from nothing");
             done(helper, p);

@@ -1576,7 +1576,7 @@ public final class Museum {
                 && level.getBlockState(at(b, 0, 1, 4)).isSolid()) {
             Villages.Village v = Villages.get(village);
             if (free || (v != null && Crafts.sign(level, v))) {
-                level.setBlock(sign, Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, b.facing().getOpposite()), 3);
+                level.setBlock(sign, TownWood.local(level, v, Blocks.OAK_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, b.facing().getOpposite()), 3);
             }
         }
         if (level.getBlockEntity(sign) instanceof SignBlockEntity s) {
