@@ -283,6 +283,23 @@ public final class WarChest {
         return out;
     }
 
+    /**
+     * [policy] The town's military spending a day, by head, for the policy lab's reckoning (a defence budget, a war tax): the
+     * army's pay and its sellswords' if one is in the field, the standing army's upkeep, and what the levy brings in against it.
+     * The lab sets the levy and the chest through {@link #levy(UUID, int)} and {@link #fund}.
+     */
+    public static Map<String, Integer> spendingForPolicy(UUID town) {
+        Map<String, Integer> out = new java.util.LinkedHashMap<>();
+        Campaigns.Campaign c = Campaigns.ofTown(town);
+        Armies.Army a = c == null ? null : c.armies[c.a.equals(town) ? 0 : 1];
+        out.put("wages", a == null ? 0 : dailyWages(a) - mercs(town) * mercWage(town));
+        out.put("mercs", a == null ? 0 : mercs(town) * mercWage(town));
+        out.put("standing", standingUpkeep(town));
+        out.put("levy", -levyYield(town));
+        out.put("chest", chest(town));
+        return out;
+    }
+
     // ------------------------------------------------------------------ the day's reckoning
 
     @SubscribeEvent

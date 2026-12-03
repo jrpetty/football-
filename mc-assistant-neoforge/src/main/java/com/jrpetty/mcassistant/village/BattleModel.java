@@ -77,8 +77,8 @@ public final class BattleModel {
         COLUMN("a column", "files four or five abreast and deep behind, as an army marches", "it moves quickly and keeps together on a road",
             "anything that hits it before it deploys, and a flank", 8, 1.2, Archers.BEHIND, Bend.STRAIGHT),
         /** [warcommand] The shield roof: shields locked over the heads as well as in front, the bows inside it. */
-        TESTUDO("a shield roof", "three deep and shoulder to shoulder, the front rank's shields forward and the rest held overhead", "arrows and stones glance off it",
-            "a charge that breaks it open, and its own slowness", 3, 1.0, Archers.INSIDE, Bend.STRAIGHT);
+        TESTUDO("a shield roof", "ranks shoulder to shoulder, the front rank's shields forward and the rest held overhead", "arrows and stones glance off it",
+            "a charge that breaks it open, and its own slowness", 2, 1.0, Archers.INSIDE, Bend.STRAIGHT);
 
         /** Where the archers stand. */
         public enum Archers { BEHIND, WINGS, INSIDE, SCREEN }

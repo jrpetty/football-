@@ -30,7 +30,8 @@ import java.util.function.Predicate;
  * <p>In this order: out of the armoury (its racks, its walls) or the stores, where it has been made already, for nothing;
  * else bought of a neutral town that has one over (never the enemy), at the going price and the seller's margin, the coin
  * out of the war chest into the seller's treasury; else ordered of the town's own makers, paid in full ({@link #order}: the
- * makings out of the stores and the maker's labour out of the war chest into its purse; the commissions desk plugs in its own
+ * maker's own bench works it out of the stores the whole way (Bench: its skill, its tools, the smelting), else the plain
+ * recipe, and the maker's labour goes out of the war chest into its purse; the commissions desk plugs in its own
  * made-to-order work here through {@link #ORDERER}). What the town cannot pay for, or nobody can make, the soldier goes
  * without, and fights the worse for it (Armies.power: an unarmed levy is a poor thing in the line).
  *
@@ -371,6 +372,25 @@ public final class Arming {
         VillageFolkEntity maker = maker(v.id(), kit, item);
         if (maker == null) return out;
         for (int k = 0; k < n; k++) {
+            // The maker's own bench first (its skill, its tools, the whole way from the stores: Bench), else the plain recipe.
+            Bench.Hand hand = Bench.handOf(level, v, maker, null);
+            Bench.Plan bp = Bench.plan(level, v, item, 1, hand);
+            if (bp.ok() && bp.made >= 1) {
+                int coins = WarChest.draw(level, v.id(), paid);
+                if (coins < paid) {
+                    if (coins > 0) Ledger.addCoins(v.id(), coins);
+                    break;
+                }
+                if (!Bench.make(level, v, bp, maker, hand).isEmpty()) {
+                    List<ItemStack> got = Caravans.takeOut(level, v, x -> x.is(item), 1);
+                    if (!got.isEmpty()) {
+                        maker.earn(coins);
+                        out.add(got.get(0));
+                        continue;
+                    }
+                }
+                Ledger.addCoins(v.id(), coins);                                // the bench failed it: the coin back, the plain recipe next
+            }
             boolean have = true;
             for (Map.Entry<Predicate<ItemStack>, Integer> m : r.makings.entrySet()) if (Market.stock(level, v.id(), m.getKey()) < m.getValue()) have = false;
             if (!have) break;
