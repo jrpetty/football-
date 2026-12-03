@@ -741,9 +741,17 @@ public final class WarOrders {
             if (o != null && !cmd.refused.contains(co.id)) duty(level, c, i, co, o, cmd);
         }
         if (cmd.conduct == Conduct.SLAUGHTER && level.getGameTime() % 200 < 40) {
+            // Each company asked again as it comes to it (spirits change): the unwilling stand aside.
             List<Companies.Company> doing = new ArrayList<>();
-            for (Companies.Company co : cos) if (!cmd.refused.contains(co.id) && co.kind.melee()) doing.add(co);
-            if (!doing.isEmpty() && unfit(level, c, i, Order.KILL_CIVILIANS) == null) slaughter(level, a, doing);
+            for (Companies.Company co : cos) if (!cmd.refused.contains(co.id) && co.kind.melee() && refuses(level, co, Order.KILL_CIVILIANS, a) == null) doing.add(co);
+            if (!doing.isEmpty() && unfit(level, c, i, Order.KILL_CIVILIANS) == null) {
+                int n = slaughter(level, a, doing);
+                long day = level.getDayTime() / 24000L;
+                if (n > 0 && cmd.slaughtered != day) {
+                    cmd.slaughtered = day;
+                    WarCrimes.atrocity(level, a.town, a.enemy, WarCrimes.Kind.SLAUGHTER, n, "");
+                }
+            }
         }
         if (cmd.siege == Order.STORM && c.stage == Campaigns.Stage.SIEGE_CAMP) {
             SiegeWorks.Siege s = SiegeWorks.of(town);
@@ -783,6 +791,9 @@ public final class WarOrders {
             for (SiegeEngineEntity e : SiegeWorks.engines(level, s)) if (e.kind() != com.jrpetty.mcassistant.village.SiegeSpec.Engine.RAM && e.target() != null) idle = false;
             if (idle) want = Order.BOMBARD;
         }
+        // No engines and no way in, and the town's bread is short: sit down and starve it out rather than throw men at the wall.
+        if (want == null && cmd.siege == null && s.engines.isEmpty() && SiegeWorks.climbs(s).isEmpty() && !SiegeWorks.ramGaveGate(a.town)
+            && Blockades.foodDays(level, c.b) <= Blockades.TALK_AT + 3) want = Order.BLOCKADE;
         if (want != null && want != cmd.siege && unfit(level, c, i, want) == null) {
             cmd.siege = want;
             cmd.section = Section.values()[Math.floorMod(a.town.hashCode() >> 3, 3) == 0 ? 0 : Math.floorMod(a.town.hashCode() >> 3, 3) == 1 ? 1 : 3];
