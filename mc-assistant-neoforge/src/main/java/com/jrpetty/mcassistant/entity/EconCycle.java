@@ -268,8 +268,9 @@ public final class EconCycle {
         return i >= 0 && i < CycleModel.Phase.values().length ? CycleModel.Phase.values()[i] : null;
     }
 
-    /** "3 laid off this week, two firms among them; spending down 14 in the hundred": what the times are made of, in figures. */
-    static String figures(UUID id, long day) {
+    /** "3 laid off this week, two firms among them; spending down 14 in the hundred": what the times are made of, in figures
+     *  (the spending only where it went the way of the turn). */
+    static String figures(UUID id, long day, @Nullable CycleModel.Phase now) {
         List<String> parts = new ArrayList<>();
         List<CompoundTag> week = Confidence.laidSince(id, day, 7);
         List<String> firms = Confidence.firmsCutting(id, day);
@@ -277,7 +278,8 @@ public final class EconCycle {
         long[] sp = EconIndex.series(id, "spend");
         if (sp.length >= 2) {
             int pct = (int) Math.round(change(sp, 5) * 100);
-            if (pct != 0) parts.add("spending at the counters " + (pct > 0 ? "up " : "down ") + Math.abs(pct) + " in the hundred on the week before");
+            boolean down = now == CycleModel.Phase.SLUMP || now == CycleModel.Phase.SLOWING;   // the figure that goes with the turn, not against it
+            if (pct != 0 && (now == null || (pct < 0) == down)) parts.add("spending at the counters " + (pct > 0 ? "up " : "down ") + Math.abs(pct) + " in the hundred on the week before");
         }
         long[] un = EconIndex.series(id, "unemp");
         if (un.length > 0) parts.add(String.format(Locale.ROOT, "%.0f in the hundred out of work", un[un.length - 1] / 10.0));
@@ -298,13 +300,13 @@ public final class EconCycle {
         CompoundTag e = new CompoundTag();
         e.putLong("day", day);
         e.putInt("phase", now.ordinal());
-        e.putString("why", figures(id, day));
+        e.putString("why", figures(id, day, now));
         log.add(e);
         while (log.size() > 24) log.remove(0);
         s.put("log", log);
         if (was == null) return;
         String town = Villages.name(id);
-        String fig = figures(id, day);
+        String fig = figures(id, day, now);
         String tail = fig.isEmpty() ? "" : ": " + fig;
         String line = switch (now) {
             case BOOM -> "good times in " + town + tail;
