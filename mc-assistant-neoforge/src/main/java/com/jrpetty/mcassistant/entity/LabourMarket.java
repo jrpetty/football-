@@ -1886,7 +1886,8 @@ public final class LabourMarket {
         Villages.Village v = Villages.get(f.ownerId());
         if (v == null) return;
         String emp = employerOf(v.id(), f);
-        layOff(level, v, LabourBook.town(v.id()), f, emp.isEmpty() ? employerFor(f.stationTask()) : emp, why, level.getDayTime() / 24000L);
+        if (emp.isEmpty() || selfEmployed(emp)) emp = employerFor(f.stationTask());      // a homestead's hand: the town's fields
+        layOff(level, v, LabourBook.town(v.id()), f, emp, why, level.getDayTime() / 24000L);
     }
 
     /** Tests: put this folk on terms at an employer now (as a hiring would). */

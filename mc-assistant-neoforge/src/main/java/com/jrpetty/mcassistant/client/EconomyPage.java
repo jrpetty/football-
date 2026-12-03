@@ -182,7 +182,7 @@ public final class EconomyPage {
             if (v.length > 7) {
                 int d = v[v.length - 1] - v[v.length - 8];
                 nx += UiStyle.trend(g, font, d, upGood[i % 4], nx, top + 8) + 2;
-                TaxesPage.small(g, font, delta(d, unit) + " on the week", nx, top + 10, UiStyle.TEXT_FAINT);
+                TaxesPage.small(g, font, Ui.clip(font, delta(d, unit) + " on the week", (int) (Math.max(10, cx + cellW - nx) / 0.75F)), nx, top + 10, UiStyle.TEXT_FAINT);
             }
             int chY = top + 19;
             UiStyle.lineChart(g, font, cx, chY, cellW, chartH, v, colours[i % 4]);
@@ -218,8 +218,8 @@ public final class EconomyPage {
         }
         int rows = (dr.size() + cols - 1) / cols;
         int bottom = y + rows * (cellH + 4);
-        TaxesPage.small(g, font, "Under each chart, the times morning by morning: green a boom, amber slowing, red a slump, blue recovering. Red marks: hands laid off.",
-            x + 1, bottom - 2, UiStyle.TEXT_FAINT);
+        TaxesPage.small(g, font, Ui.clip(font, "Under each chart, the times morning by morning: green a boom, amber slowing, red a slump, blue recovering. Red marks: hands laid off.",
+            (int) ((w - 2) / 0.75F)), x + 1, bottom - 2, UiStyle.TEXT_FAINT);
         return bottom + 8;
     }
 
