@@ -135,7 +135,10 @@ public class WagesGameTests {
             for (int d = 1; d <= 8; d++) {
                 JobWorth.morningForTests(level, v, day0 + d, null);
                 String n = JobWorth.newsForTests(id, day0 + d);
-                if (news.isEmpty() && !n.isEmpty()) {
+                // The first morning that tells of the miners (two rises a morning at most: the watch, as short, may be told
+                // of first, and was in r4: its share wanted is the same, the mines' a little less).
+                if (!news.toLowerCase(java.util.Locale.ROOT).contains("miners'") && !n.isEmpty()
+                        && (news.isEmpty() || n.toLowerCase(java.util.Locale.ROOT).contains("miners'"))) {
                     news = n;
                     gazette = JobWorth.gazette(id, day0 + d);     // the morning's issue, as the gazette prints it
                 }
