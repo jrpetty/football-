@@ -189,6 +189,30 @@ class PolicyLabTest {
     }
 
     @Test
+    void aStarvedWatchRaisesTheForecastsCrimeAndSavesItsCoin() {
+        // [glue5] The departments read through ServicesMath: the watch voted half its need buys half the level, a fifth a day.
+        TownModel.Snapshot s = town();
+        for (int i = 0; i < TownModel.DEPTS; i++) { s.svcNeed[i] = 70; s.svcVoted[i] = 70; s.svcOwn[i] = 20; s.svcPosts[i] = 50; }
+        s.crimeWeek = 6;
+        TownModel.Knobs half = s.now.copy();
+        half.svc[TownModel.D_WATCH] = 50;
+        assertEquals(35, TownModel.svcCoins(s, s.now, TownModel.D_WATCH, 50));
+        TownModel.Forecast base = TownModel.forecast(s, s.now, 6, 6, 5), with = TownModel.forecast(s, half, 6, 6, 5);
+        assertTrue(with.avg("crime") > base.avg("crime") * 1.1, "crime up as the watch falls: " + base.avg("crime") + " -> " + with.avg("crime"));
+        assertTrue(with.mid("spending", 1) < base.mid("spending", 1), "and its coin saved");
+        assertEquals(-2, ServicesMath.contentPoints(new double[]{ 0.5, 1, 1, 1, 1, 1 }, new boolean[]{ true, true, true, true, true, true }));
+    }
+
+    @Test
+    void aWaryHouseholdSpendsLess() {
+        // [glue5] Confidence's sums, as the model reads them: the settled spend as they do, the wary hold back, the sure spend more.
+        assertEquals(1.0, ConfidenceMath.spendShare(ConfidenceMath.WARY, false), 1e-9);
+        assertTrue(ConfidenceMath.spendShare(30, false) < ConfidenceMath.spendShare(30, true));
+        assertTrue(ConfidenceMath.spendShare(30, false) < 1 && ConfidenceMath.spendShare(80, false) > 1);
+        assertEquals(ConfidenceMath.SETTLED - 20, ConfidenceMath.target(ConfidenceMath.OUT_OF_WORK, 0, 0, 0, 0, 0), 1e-9);
+    }
+
+    @Test
     void theIncomeTaxSweepRisesAndFalls() {
         TownModel.Snapshot s = town();
         int[] rates = PolicyMath.steps(0, 60, 5);
