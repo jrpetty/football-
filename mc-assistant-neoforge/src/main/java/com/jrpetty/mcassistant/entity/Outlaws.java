@@ -414,7 +414,9 @@ public final class Outlaws {
         HUNTS.put(v.id() + "/" + p.getUUID(), h);
         String names = party.get(0).displayNameCap() + (party.size() > 1 ? " and " + (party.size() - 1) + " more" : "");
         FolkTalk.speak(party.get(0), FolkTalk.pick(party.get(0).getRandom(), "There's the outlaw! After " + p.getName().getString() + "!",
-            "Bounty on that one's head. Come on!", "Saddle up. We've an outlaw to bring in."));
+            "Bounty on that one's head. Come on!", "Saddle up. We've an outlaw to bring in.",
+            "That's " + p.getName().getString() + ". After them!", "The bounty's ours if we're quick!",
+            "There! The one on the poster!"));
         Villages.tell(v.id(), day, names + " of the watch " + (h.horses.isEmpty() ? "set out" : "rode out") + " after " + p.getName().getString() + ", the outlaw");
         Police.log(v.id(), level.getDayTime(), "hunt", names + (h.horses.isEmpty() ? " set out" : " rode out") + " after " + p.getName().getString() + " (an outlaw)", party.get(0), 0);
         p.sendSystemMessage(Component.literal("Bounty hunters of " + Villages.name(v.id()) + " are after you!").withStyle(ChatFormatting.RED));
@@ -473,7 +475,9 @@ public final class Outlaws {
             f.swing(InteractionHand.MAIN_HAND);
             f.doHurtTarget(p);
             if (f.getRandom().nextInt(3) == 0) FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Give it up, " + p.getName().getString() + "!", "In the name of " + Villages.name(h.town) + "!",
-                "You'll hang for this... or pay, at least."));
+                "You'll hang for this... or pay, at least.",
+                "There's nowhere to run, " + p.getName().getString() + "!", "Stop there! " + Villages.name(h.town) + " wants you!",
+                "The bounty says you're coming with us!"));
         }
         return true;
     }
@@ -568,7 +572,9 @@ public final class Outlaws {
         p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 200, 2));
         p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 400, 1));
         p.sendSystemMessage(Component.literal("Caught! The hunters of " + town + " have you: " + how + ". You are an outlaw there no more.").withStyle(ChatFormatting.GOLD));
-        if (by != null) FolkTalk.speak(by, FolkTalk.pick(by.getRandom(), "Got you. That's the end of it.", "Down you go. " + town + " will have its due."));
+        if (by != null) FolkTalk.speak(by, FolkTalk.pick(by.getRandom(), "Got you. That's the end of it.", "Down you go. " + town + " will have its due.",
+            "That's you. " + town + " can stop looking.", "Done. The poster can come down.",
+            "Caught. " + town + " will want to see this.", "End of the road. " + town + " sends its regards."));
         level.playSound(null, p.blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.PLAYERS, 1.0F, 0.8F);
         Police.log(h.town, level.getDayTime(), "arrest", "the hunters caught " + name + " (an outlaw): " + how, by, paid);
         LOG.info("[MCA-OUTLAW] {} caught by the hunters of {}: {}", name, town, how);
@@ -644,7 +650,9 @@ public final class Outlaws {
         }
         f.persona().remember(day, "the outlaw " + p.getName().getString() + " spoke to me", 3);
         return FolkTalk.pick(f.getRandom(), "Get away from me! Guards! Guards!", "You're the outlaw — I've seen your poster. Leave me be!",
-            "I'll not say a word to you. Go, before the watch comes.");
+            "I'll not say a word to you. Go, before the watch comes.",
+            "Keep away! I'll shout!", "I've nothing for you. Go on.",
+            "Watch! There's the one off the poster!");
     }
 
     static String wantedList(UUID town) {
@@ -857,7 +865,9 @@ public final class Outlaws {
         if (town == null) return out;
         for (CompoundTag r : outlawsOf(town).values()) {
             out.add(FolkTalk.pick(f.getRandom(), "Did you see the poster? " + r.getString("name") + " — an outlaw! For " + r.getString("why") + ".",
-                "There's " + r.getInt("bounty") + " coins on " + r.getString("name") + "'s head. I'd not go after them myself."));
+                "There's " + r.getInt("bounty") + " coins on " + r.getString("name") + "'s head. I'd not go after them myself.",
+                r.getString("name") + "'s on the poster now. For " + r.getString("why") + ".", "Somebody'll be after " + r.getString("name") + " for " + r.getInt("bounty") + " coins. Not me.",
+                "Outlaw, they say. " + r.getString("name") + ". For " + r.getString("why") + ". Lock your doors.", r.getInt("bounty") + " coins for " + r.getString("name") + ". That's a lot of coins."));
             if (out.size() >= 1) break;
         }
         return out;

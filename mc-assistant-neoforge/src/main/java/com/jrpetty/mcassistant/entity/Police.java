@@ -483,7 +483,9 @@ public final class Police extends SavedData {
         if (best.stationTask() != AssistantEntity.StationTask.GUARD) return null;
         best.setAutonomous(true);
         FolkTalk.speak(best, FolkTalk.pick(best.getRandom(), "Somebody has to keep the watch. I will.",
-            "No guard in the whole town? Then I'll take it up.", "The " + (was == AssistantEntity.StationTask.NONE ? "work" : was.label) + " can spare me. I'll keep the watch."));
+            "No guard in the whole town? Then I'll take it up.", "The " + (was == AssistantEntity.StationTask.NONE ? "work" : was.label) + " can spare me. I'll keep the watch.",
+            "No watch? Then I'm the watch.", "Somebody should mind the streets. Might as well be me.",
+            "I'll take the badge, then. Nobody else is."));
         Villages.tell(id, day, best.displayNameCap() + " took up the watch, the town having no guard"
             + (was == AssistantEntity.StationTask.NONE ? "" : " (it was a " + was.title.toLowerCase(Locale.ROOT) + ")"));
         log(id, level.getDayTime(), "watch", best.displayNameCap() + " took up the watch, the town having no guard", best, 0);
@@ -594,7 +596,9 @@ public final class Police extends SavedData {
     /** How it puts it, asked how it is (FolkTalk.reason). */
     public static String moodWords(VillageFolkEntity f, String why) {
         return switch (why) {
-            case "cells" -> FolkTalk.pick(f.getRandom(), "Look where I am. Behind bars, like a common thief.", "Four walls and a bed. It's no life.");
+            case "cells" -> FolkTalk.pick(f.getRandom(), "Look where I am. Behind bars, like a common thief.", "Four walls and a bed. It's no life.",
+                "I never thought I'd see the inside of one of these.", "The bed's hard and the days are long.",
+                "I count the bricks. There are a lot of bricks.", "Locked up in my own town. I'll not forget it.");
             case "fined" -> "The watch fined me. I'll not forget it in a hurry.";
             case "helped" -> "The watch saw me right when I needed it. Good folk, the watch.";
             default -> "";
@@ -662,15 +666,31 @@ public final class Police extends SavedData {
         var r = g.getRandom();
         boolean night = level.isNight();
         return switch (d) {
-            case WALLS -> night ? FolkTalk.pick(r, "The night watch on the walls. Quiet so far.", "On the wall till dawn. Nothing moves out there I don't see.")
-                : FolkTalk.pick(r, "Wall and gate today. I see who comes and goes.", "On the gate. Strangers stop here and say their business.");
-            case BEAT -> night ? FolkTalk.pick(r, "The night beat: the houses, the tavern, the lanes. Lantern and all.", "Walking the homes after dark. Folk sleep easier.")
+            case WALLS -> night ? FolkTalk.pick(r, "The night watch on the walls. Quiet so far.", "On the wall till dawn. Nothing moves out there I don't see.",
+                "Night on the walls. Cold, but you see everything.", "The wall walk tonight. I talk to the stars.",
+                "Up on the wall. Anything comes, I'll see it first.", "Night watch. The lantern and me.")
+                : FolkTalk.pick(r, "Wall and gate today. I see who comes and goes.", "On the gate. Strangers stop here and say their business.",
+                    "The gate, today. Everybody has to pass me.", "Gate duty. I've learnt every cart in town by its squeak.",
+                    "Wall and gate. I'm the town's front door.", "On the gate. Strangers get a look, friends a nod.");
+            case BEAT -> night ? FolkTalk.pick(r, "The night beat: the houses, the tavern, the lanes. Lantern and all.", "Walking the homes after dark. Folk sleep easier.",
+                "Night beat. I try every door. Most are locked.", "The lanes after dark. Quiet, mostly.",
+                "Walking the homes tonight. Lamp lit, eyes open.", "Night rounds. The tavern's my favourite stop. For checking.")
                 : "Walking my beat: " + Beats.routeWords(g) + ".";
-            case DESK -> FolkTalk.pick(r, "On the desk at the watch house. Reports, the casebook, the cells.", "Minding the desk. If you've something to report, I'm your guard.");
-            case CASES -> FolkTalk.pick(r, "On the cases today. When there's none to work, I walk.", "Investigation. Somebody's got to put the pieces together.");
-            case ESCORT -> FolkTalk.pick(r, "Escort and court: prisoners to the council and back, the caravans out.", "Escort duty. Nobody walks to the court on their own.");
-            case EVENT -> FolkTalk.pick(r, "Event duty: keeping the crowd orderly, and an eye on the stores.", "Posted for the day's doings. Somebody has to keep order.");
-            case REST -> FolkTalk.pick(r, "My day off. The roster says so, and I'm not arguing.", "Resting. The rest of the watch has it today.");
+            case DESK -> FolkTalk.pick(r, "On the desk at the watch house. Reports, the casebook, the cells.", "Minding the desk. If you've something to report, I'm your guard.",
+                "On the desk. Paper, ink, and the cells to mind.", "The desk today. Everything comes through me.",
+                "Desk duty. I know every case in the book.", "Minding the watch house. The kettle's mine too.");
+            case CASES -> FolkTalk.pick(r, "On the cases today. When there's none to work, I walk.", "Investigation. Somebody's got to put the pieces together.",
+                "Casework. Questions, and more questions.", "On the cases. I've a few loose ends to tie.",
+                "Investigating today. Somebody always knows something.", "Detective work. It's mostly walking and asking.");
+            case ESCORT -> FolkTalk.pick(r, "Escort and court: prisoners to the council and back, the caravans out.", "Escort duty. Nobody walks to the court on their own.",
+                "Escort. I take people where they don't want to go.", "Court and back, all day.",
+                "Prisoners and caravans. Both try to wander.", "On escort. Nobody gets lost on my watch.");
+            case EVENT -> FolkTalk.pick(r, "Event duty: keeping the crowd orderly, and an eye on the stores.", "Posted for the day's doings. Somebody has to keep order.",
+                "Crowds today. I stand where I can see.", "Keeping order at the doings. Nobody's had too much yet.",
+                "On duty for the gathering. Somebody has to not enjoy it.", "The crowd's mine today. And the stores, while they're distracted.");
+            case REST -> FolkTalk.pick(r, "My day off. The roster says so, and I'm not arguing.", "Resting. The rest of the watch has it today.",
+                "Not on today. Ask somebody with a badge on.", "Day off. I'm going to sit very still.",
+                "Off duty. The town will manage without me. Probably.", "I'm resting. It says so on the roster.");
             case BELL -> Patrols.doing(g);
             case FIRE -> "The fire! Out of the way!";
             case FLOOD -> "The river's up. Getting folk to the high ground.";

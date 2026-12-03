@@ -520,7 +520,9 @@ public final class Prisoners {
         if (food.isEmpty()) {
             p.hungry++;
             save(p);
-            FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Nothing again today? You'll starve us.", "Is this how " + Villages.name(p.holder) + " keeps its prisoners? Hungry?"));
+            FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Nothing again today? You'll starve us.", "Is this how " + Villages.name(p.holder) + " keeps its prisoners? Hungry?",
+                "Nothing to eat again. Is that the sentence now?", "I'd settle for bread. Any bread.",
+                "An empty bowl. Very generous.", "They've forgotten us. Or they're pretending to."));
             return;
         }
         p.hungry = 0;
@@ -531,7 +533,9 @@ public final class Prisoners {
         Ledger.note(v.id(), "pow.fed", Integer.toString(num(Ledger.note(v.id(), "pow.fed")) + 1));
         VillageFolkEntity g = WatchHouse.nearestGuard(level, v, f.blockPosition(), 16.0, null);
         if (g != null) FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Your dinner, " + f.displayNameCap() + ". " + Villages.name(v.id()) + " feeds its prisoners.",
-            "Here. Eat up."));
+            "Here. Eat up.",
+            "Dinner. It's hot, at least.", "Here's yours, " + f.displayNameCap() + ".",
+            "Eat. It won't keep.", "Food, " + f.displayNameCap() + ". Don't say I never do anything."));
         Police.log(v.id(), level.getDayTime(), "fed", f.displayNameCap() + ", a prisoner of war, was given " + what + " out of the stores", g, 0);
     }
 
@@ -545,7 +549,9 @@ public final class Prisoners {
         save(p);
         if (crop == null) return;
         STINT.put(p.who, new long[]{ crop.asLong(), level.getGameTime(), 0 });
-        FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Out to the fields, is it? Better than sitting.", "I'll cut your corn. Not that I've a choice."));
+        FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Out to the fields, is it? Better than sitting.", "I'll cut your corn. Not that I've a choice.",
+            "The fields. Fresh air, at least.", "Work it is. Beats counting the walls.",
+            "Fine. Give me a hoe.", "Out in the sun. I'll take it."));
     }
 
     /** At its stint: to the crop, cut it and sow it again, the next; back when the stint is done. Whether it is at it. */
@@ -652,7 +658,9 @@ public final class Prisoners {
             level.playSound(null, f.blockPosition(), SoundEvents.FENCE_GATE_OPEN, SoundSource.BLOCKS, 1.0F, 0.7F);
         }
         if (g != null) {
-            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Oh no you don't. Back you go.", "Going somewhere, " + f.displayNameCap() + "?"));
+            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Oh no you don't. Back you go.", "Going somewhere, " + f.displayNameCap() + "?",
+                "Not that way, " + f.displayNameCap() + ".", "Back inside. Now.",
+                "Nice try.", "I saw that. Back you go."));
             FolkTalk.speak(f, "Worth a try.");
             Villages.tell(v.id(), day, f.displayNameCap() + ", a prisoner of " + Villages.name(p.home) + ", tried to slip away in the night; " + g.displayNameCap() + " caught it at it");
             Police.log(v.id(), level.getDayTime(), "break", f.displayNameCap() + ", a prisoner of war, tried to escape and was caught", g, 0);
@@ -660,7 +668,9 @@ public final class Prisoners {
         }
         free(level, p.who, "escaped", f.displayNameCap() + ", a prisoner of " + Villages.name(p.home) + ", escaped in the night; the watch is after it",
             f.displayNameCap() + " escaped from " + Villages.name(p.holder) + " and is on the way home", true);
-        FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Now's my chance...", "Home. I'm going home."));
+        FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Now's my chance...", "Home. I'm going home.",
+            "Nobody's looking...", "Now or never.",
+            "They'll not miss me.", "Quietly. Quietly."));
         Police.log(v.id(), level.getDayTime(), "break", f.displayNameCap() + ", a prisoner of war, escaped", null, 0);
         Raids.tellNear(level, v.centre(), 96, Component.literal("A prisoner of war has escaped from " + Villages.name(v.id()) + ".").withStyle(ChatFormatting.GOLD), false);
         return true;
@@ -1046,7 +1056,9 @@ public final class Prisoners {
             if (a instanceof VillageFolkEntity o) o.persona().feelFor(p.getUUID(), name, o.getUUID().equals(me.who) ? 20 : 4);
         }
         if (seen != null) {
-            FolkTalk.speak(seen, FolkTalk.pick(seen.getRandom(), "Guards! The prisoner! " + name + " let them out!", "Stop! That's our prisoner!"));
+            FolkTalk.speak(seen, FolkTalk.pick(seen.getRandom(), "Guards! The prisoner! " + name + " let them out!", "Stop! That's our prisoner!",
+                name + " let the prisoner out! Watch!", "The prisoner's loose!",
+                "Stop them! They're getting away!", "Guards! It's a break-out!"));
             Outlaws.crime(level, v, p, Outlaws.Deed.BREAKOUT, "breaking " + me.name + " out of the town's keeping");
         }
         return seen == null ? "Quick, then — before anybody sees. I'll not forget this." : "They've seen you! Run — I'm away home!";
@@ -1144,13 +1156,17 @@ public final class Prisoners {
         if (key.equals("captive")) {
             Pow me = of(f.getUUID());
             String home = me == null ? "home" : Villages.name(me.home);
-            return FolkTalk.pick(f.getRandom(), "I want to go home to " + home + ".", "Every day here is a day I'm not at home.");
+            return FolkTalk.pick(f.getRandom(), "I want to go home to " + home + ".", "Every day here is a day I'm not at home.",
+                "I miss " + home + ". Even the bad bits.", "Home. That's all I think about.",
+                "They'll let me go one day. They have to.", "I just want to see " + home + " again.");
         }
         UUID home = f.ownerId();
         String id = f.getUUID().toString();
         if (home != null) for (Pow p : ofTown(home)) {
             if (p.kin.contains(id)) return FolkTalk.pick(f.getRandom(), p.name + " is still held in " + Villages.name(p.holder) + ". I can't stop thinking about it.",
-                "When will they let " + p.name + " come home?");
+                "When will they let " + p.name + " come home?",
+                "They've still got " + p.name + " in " + Villages.name(p.holder) + ". It's not right.", "Every day " + p.name + " is held in " + Villages.name(p.holder) + ", I think of them.",
+                "No word on " + p.name + " yet.", "I hope they're feeding " + p.name + " properly.");
         }
         return "";
     }

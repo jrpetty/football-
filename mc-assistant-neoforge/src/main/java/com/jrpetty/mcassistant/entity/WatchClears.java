@@ -419,9 +419,13 @@ public final class WatchClears {
         var r = g.getRandom();
         FolkTalk.speak(g, folkNear <= 16.0
             ? FolkTalk.pick(r, "Everybody in! There's " + a(what) + " about.", "Stand back — I'll see to that " + what + ".",
-                "Indoors, all of you! Leave the " + what + " to me.")
+                "Indoors, all of you! Leave the " + what + " to me.",
+                "Inside! The watch has the " + what + ".", "Stay back, all of you. The " + what + " is mine.",
+                "Doors shut! There's " + a(what) + " about!")
             : FolkTalk.pick(r, "There's " + a(what) + " loose in the town. I'm on it.", "That " + what + " isn't stopping here.",
-                "One more for the watch: " + a(what) + "."));
+                "One more for the watch: " + a(what) + ".",
+                capital(a(what)) + " in town. Not for long.", "That " + what + " is leaving. One way or the other.",
+                "I see the " + what + ". Leave it to the watch."));
     }
 
     /**
@@ -621,9 +625,13 @@ public final class WatchClears {
             if (f.getRandom().nextInt(3) == 0) {
                 var r = f.getRandom();
                 FolkTalk.speak(f, f.isBaby()
-                    ? FolkTalk.pick(r, "Mum! There's " + a(what) + "!", "I'm going in — there's " + a(what) + "!", "Run! " + capital(a(what)) + "!")
+                    ? FolkTalk.pick(r, "Mum! There's " + a(what) + "!", "I'm going in — there's " + a(what) + "!", "Run! " + capital(a(what)) + "!",
+                        "Help! " + capital(a(what)) + "!", "There's " + a(what) + "! Inside, inside!",
+                        capital(a(what)) + "! Run!")
                     : FolkTalk.pick(r, "There's " + a(what) + " out there. Indoors!", "Not with " + a(what) + " about. Inside, quick.",
-                        "I'm not going near that " + what + ". In we go."));
+                        "I'm not going near that " + what + ". In we go.",
+                        capital(a(what)) + ". Right, indoors.", "Inside. There's " + a(what) + " about.",
+                        "Shut the door. " + capital(a(what)) + " out there."));
             }
         } else if (look) {
             Mob m = danger(f, level, now, true);
@@ -684,7 +692,9 @@ public final class WatchClears {
         f.brain(gone ? "the monster has gone: back to the day" : "the watch will see to it: back to the day");
         if (gone && f.getRandom().nextInt(5) == 0) {
             FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Is it gone? Right, back to it.", "The watch must have seen to it.",
-                "Safe to come out, I think."));
+                "Safe to come out, I think.",
+                "Quiet again. Good.", "Gone, by the look of it.",
+                "All clear, I reckon."));
         }
     }
 

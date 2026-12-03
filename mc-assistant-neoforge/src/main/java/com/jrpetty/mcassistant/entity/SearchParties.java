@@ -300,7 +300,9 @@ public final class SearchParties {
         if (lost != null && f.distanceToSqr(lost) < HEARD * HEARD) {
             if (f.tickCount - s.answeredAt > 160 || f.tickCount < s.answeredAt) {
                 s.answeredAt = f.tickCount;
-                FolkTalk.speak(lost, FolkTalk.pick(lost.getRandom(), "Here! I'm over here!", "Help! Over here!", "I'm here — I can't get out!"));
+                FolkTalk.speak(lost, FolkTalk.pick(lost.getRandom(), "Here! I'm over here!", "Help! Over here!", "I'm here — I can't get out!",
+                    "Is somebody there? Here!", "Over here! Please!",
+                    "I can hear you! I'm here!"));
             }
             if (f.distanceToSqr(lost) <= 3.5 * 3.5) {
                 found(level, s, f, lost, v);
@@ -312,7 +314,9 @@ public final class SearchParties {
         if (f.tickCount - s.calledAt > 140 || f.tickCount < s.calledAt) {
             s.calledAt = f.tickCount;
             FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), s.lostName + "! " + s.lostName.toUpperCase(java.util.Locale.ROOT) + "!",
-                s.lostName + "! Where are you?", "Can you hear me, " + s.lostName + "?"));
+                s.lostName + "! Where are you?", "Can you hear me, " + s.lostName + "?",
+                s.lostName + "! Shout if you can hear me!", "Anybody seen " + s.lostName + "?",
+                s.lostName + "! It's all right, come out!"));
         }
         if (s.point >= s.points.size()) {
             Civics.goTo(f, s.lastSeen, 6.0, 0.9);
@@ -336,8 +340,12 @@ public final class SearchParties {
     static void found(ServerLevel level, Search s, VillageFolkEntity finder, VillageFolkEntity lost, Villages.Village v) {
         s.finder = finder.getUUID();
         s.foundWhere = where(v, lost.blockPosition());
-        FolkTalk.speak(finder, FolkTalk.pick(finder.getRandom(), "There you are! We've been looking everywhere!", s.lostName + "! Thank goodness."));
-        lost.sayLater(FolkTalk.pick(lost.getRandom(), "I couldn't find my way back!", "Am I glad to see you!"), 40);
+        FolkTalk.speak(finder, FolkTalk.pick(finder.getRandom(), "There you are! We've been looking everywhere!", s.lostName + "! Thank goodness.",
+            "Found them! Over here!", s.lostName + "! You gave us a fright.",
+            "There. Let's get you home.", "Got you. Everyone, I've got them!"));
+        lost.sayLater(FolkTalk.pick(lost.getRandom(), "I couldn't find my way back!", "Am I glad to see you!",
+            "I got lost. Really lost.", "I thought nobody was coming.",
+            "I'm sorry. I went the wrong way.", "Is it far? I'm tired."), 40);
         lost.getLookControl().setLookAt(finder, 30.0F, 30.0F);
         if (MineStairs.underground(level, lost.blockPosition())) {
             // Lost below: the way up, as a folk lost underground takes it (the nearest stairs, mended, or its own).
@@ -471,7 +479,9 @@ public final class SearchParties {
             + Civics.names(names) + ") and brought home";
         Villages.tell(v.id(), day, line);
         log(v.id(), "Day " + (day + 1) + ": " + Civics.cap(line) + ".");
-        FolkTalk.speak(lost, FolkTalk.pick(lost.getRandom(), "Home! Thank you, all of you.", "I'll not wander off like that again."));
+        FolkTalk.speak(lost, FolkTalk.pick(lost.getRandom(), "Home! Thank you, all of you.", "I'll not wander off like that again.",
+            "Home. I never thought I'd be so glad.", "Thank you for looking. All of you.",
+            "I'll stick to the paths from now on.", "Sorry for the worry. Truly."));
         Civics.changed();
     }
 
