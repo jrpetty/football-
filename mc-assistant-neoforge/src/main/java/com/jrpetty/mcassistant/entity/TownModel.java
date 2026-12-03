@@ -746,7 +746,7 @@ public final class TownModel {
             if (i == D_RELIEF) {
                 double outOfWork = 0;
                 for (Folk f : s.folk) if (!f.child && !f.elder && !f.working) outOfWork++;
-                double rate = outOfWork * s.reliefDay * 7 * (Math.min(ServicesMath.MOST, svcTarget(s, k, i)) - Math.min(ServicesMath.MOST, s.svcLevel[i]));
+                double rate = outOfWork * s.reliefDay * 7 * (Math.min(ServicesMath.MOST, svcTarget(s, k, i)) - Math.min(ServicesMath.MOST, svcTarget(s, s.now, i)));
                 out += Math.max(0, s.svcOwn[i] + d - rate);
             } else out += Math.max(-s.svcPosts[i], s.svcOwn[i] + d);
         }
