@@ -94,6 +94,8 @@ public final class PolicyBook {
         public Kind kind = Kind.SLIDER;
         public String does = "", outcome = "treasury", unit = "";
         public boolean lab = true;
+        /** [glue5] Its own code tells the chronicle when it moves (the minimum wage, a trade's pay, a stipend). */
+        boolean tells;
         public String[] options;
         Words words;
         Current current;
@@ -124,6 +126,7 @@ public final class PolicyBook {
         public Lever model(Model m) { model = m; return this; }
         public Lever paper(Paper p) { paper = p; return this; }
         public Lever enact(Enact e) { enact = e; return this; }
+        public Lever tells() { tells = true; return this; }
 
         public int dflt() { return dflt; }
 
@@ -276,7 +279,7 @@ public final class PolicyBook {
             .words(v -> v == 0 ? "the living wage only" : coins(v) + " a day").current(LabourMarket::minimumWage).outcome("takehome")
             .model((k, v, n) -> k.minWage = v)
             .paper((s, n, t) -> new Cost(0, floorCost(s, t, true) - floorCost(s, n, true), "the town's own hands paid up to it; the firms find " + (floorCost(s, t, false) - floorCost(s, n, false)) + " a week more"))
-            .enact((level, v, val, by) -> LabourMarket.setMinimum(v.id(), val, by)));
+            .enact((level, v, val, by) -> LabourMarket.setMinimum(v.id(), val, by)).tells());
         register(lever("hours", "Longest working day", Group.LABOUR, 0, 12, 1, 0).does("No hand kept at work more hours than this")
             .words(v -> v == 0 ? "no limit" : v + " hours").outcome("output").model((k, v, n) -> k.maxHours = v < 6 && v > 0 ? 6 : v)
             .paper((s, n, t) -> new Cost(0, 0, "no coin out: a shorter day makes less (" + (t == 0 ? 0 : Math.max(0, 100 - t * 10)) + "% of the output)"))
@@ -296,14 +299,14 @@ public final class PolicyBook {
                 .current(v -> IndustryWages.pay(v, ind)).outcome("takehome")
                 .model((k, v, n) -> { k.industryPay[ind.ordinal()] = v; if (ind == IndustryWages.Industry.WATCH) k.watchPay = v; })
                 .paper((s, n, t) -> new Cost(0, payCost(s, ind.ordinal(), n, t), "the town's own " + ind.hands))
-                .enact((level, v, val, by) -> IndustryWages.set(level, v, ind, val, by, false)));
+                .enact((level, v, val, by) -> IndustryWages.set(level, v, ind, val, by, false)).tells());
         }
         for (IndustryWages.Stipend st : IndustryWages.Stipend.values()) {
             register(lever("stipend." + st.name(), st.label, Group.SOCIAL, 0, 4, 2, 0).does("Coins a day from the treasury to the " + st.building)
                 .words(v -> v == 0 ? "none" : coins(v) + " a day").current(v -> IndustryWages.stipend(v, st)).outcome("spending")
                 .model((k, v, n) -> k.extraOutWeek += (v - n) * 7)
                 .paper((s, n, t) -> new Cost(0, (t - n) * 7, "a day's stipend, seven days"))
-                .enact((level, v, val, by) -> IndustryWages.stipend(level, v, st, val, by, false)));
+                .enact((level, v, val, by) -> IndustryWages.stipend(level, v, st, val, by, false)).tells());
         }
         // ---------------------------------------------------------------- business
         register(lever("licence", "Trade licence", Group.BUSINESS, 0, 5, 1, 0).does("So much a week from every private firm for its licence to trade")
@@ -640,7 +643,11 @@ public final class PolicyBook {
         }
         String line = t.how().equals("decreed") ? Government.title(id) + " " + by + "'s law on " + what + ": decreed it"
             : t.how() + " voted " + what + ", " + t.ayes() + " to " + t.nays();
-        Villages.tell(id, day, capital(line));
+        // [glue5] Decreed, a lever whose own code tells the chronicle is told there once; the rest in the book's own line.
+        Map<String, Integer> quiet = new LinkedHashMap<>();
+        for (Map.Entry<String, Integer> e : real.entrySet()) if (!LEVERS.get(e.getKey()).tells) quiet.put(e.getKey(), e.getValue());
+        if (!t.how().equals("decreed")) Villages.tell(id, day, capital(line));
+        else if (!quiet.isEmpty()) Villages.tell(id, day, capital(Government.title(id) + " " + by + "'s law on " + describe(quiet) + ": decreed it"));
         Market.assemblyNews(id, capital(what) + ".");
         TaxUnrest.forgetBurden(id);
         MindPolicy.forget(id);
