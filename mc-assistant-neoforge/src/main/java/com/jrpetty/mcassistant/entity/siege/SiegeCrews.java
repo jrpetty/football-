@@ -231,8 +231,8 @@ public final class SiegeCrews {
     /** Where post {@code slot} stands round an engine of this kind (offsets right, forward of its middle, as it faces). */
     static double[] post(Engine k, int slot) {
         double[][] at = switch (k) {
-            case TREBUCHET -> new double[][]{ { -1.95, -2.45 }, { 1.95, -2.45 }, { 1.0, -5.2 }, { -2.9, 2.8 }, { 2.9, 2.8 }, { -1.0, -5.4 }, { 3.2, -3.4 }, { -3.2, -3.4 } };
-            case MANGONEL -> new double[][]{ { -1.6, -1.3 }, { 1.6, -1.3 }, { 0.0, -2.4 }, { -1.8, 0.6 }, { 1.8, 0.6 }, { 0.8, -2.6 } };
+            case TREBUCHET -> new double[][]{ { -1.95, -2.45 }, { 1.95, -2.45 }, { -1.95, -3.2 }, { 1.95, -3.2 }, { 1.0, -5.2 }, { -2.9, 2.8 }, { 2.9, 2.8 }, { -1.0, -5.4 } };
+            case MANGONEL -> new double[][]{ { 0.95, -1.7 }, { -0.95, -1.7 }, { 0.0, -2.35 }, { -1.8, 0.6 }, { 1.8, 0.6 }, { 0.8, -2.6 } };
             case BALLISTA -> new double[][]{ { -0.8, -2.0 }, { 0.8, -2.0 }, { -1.6, 0.3 }, { 1.6, 0.3 } };
             case CANNON -> new double[][]{ { 1.3, 0.9 }, { -1.3, -0.4 }, { 0.8, -1.9 }, { -1.3, 1.0 }, { 1.4, -1.2 }, { 0, -2.4 } };
             case RAM -> new double[][]{ { -1.25, 0.9 }, { 1.25, 0.9 }, { -1.25, -0.6 }, { 1.25, -0.6 }, { -1.25, -2.0 }, { 1.25, -2.0 }, { 0, -2.6 }, { 0, -3.4 } };
@@ -279,6 +279,22 @@ public final class SiegeCrews {
 
     static void step(VillageFolkEntity f, SiegeEngineEntity e, Post p, ServerLevel level) {
         long now = level.getGameTime();
+        // [hurt] Whoever strikes the engine is driven off by its crew: what they carried put down, at him with their own.
+        net.minecraft.world.entity.LivingEntity foe = SiegeEngines.foe(level, e);
+        if (foe != null) {
+            restoreHand(f, p);
+            if (f.getPose() == Pose.CROUCHING) f.setPose(Pose.STANDING);
+            p.there = false;
+            if (f.distanceTo(foe) > 2.2) {
+                if ((f.tickCount + p.slot) % 10 == 0 || f.getNavigation().isDone()) f.getNavigation().moveTo(foe, 1.2);
+            } else if ((now + p.slot * 5) % 20 == 0) {
+                f.getNavigation().stop();
+                f.getLookControl().setLookAt(foe);
+                f.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                f.doHurtTarget(foe);
+            }
+            return;
+        }
         Vec3 at = spotAt(e, role(e, p));                                     // [loading] where its part in the drill is done
         // A ram's crew walks with it: its posts move as it is pushed.
         double dx = at.x - f.getX(), dz = at.z - f.getZ(), d2 = dx * dx + dz * dz;
@@ -286,7 +302,7 @@ public final class SiegeCrews {
         if (d2 > 1.0) {
             if (d2 < 6.0) {
                 f.getNavigation().stop();
-                f.getMoveControl().setWantedPosition(at.x, e.getY(), at.z, e.kind() == Engine.RAM ? 0.7 : 0.6);
+                f.getMoveControl().setWantedPosition(at.x, e.getY(), at.z, e.kind() == Engine.RAM ? 0.7 : 0.9);
             } else if (d2 > 32 * 32) {
                 // A long way off: the road a leg at a time (a path finder looks only so far ahead).
                 if ((f.tickCount + p.slot) % 20 == 0 || f.getNavigation().isDone()) {
@@ -294,7 +310,7 @@ public final class SiegeCrews {
                     f.getNavigation().moveTo(f.getX() + dx / d * 24, f.getY(), f.getZ() + dz / d * 24, 1.1);
                 }
             } else if ((f.tickCount + p.slot) % 10 == 0 || f.getNavigation().isDone()) {
-                f.getNavigation().moveTo(at.x, e.getY(), at.z, d2 > 100 ? 1.1 : 0.8);
+                f.getNavigation().moveTo(at.x, e.getY(), at.z, d2 > 100 ? 1.1 : 1.0);
             }
         } else if (!f.getNavigation().isDone()) {
             f.getNavigation().stop();

@@ -67,25 +67,25 @@ public final class SiegeSpec {
 
     /** The engines. */
     public enum Engine {
-        TREBUCHET("Trebuchet", 4, 260, 0.45, 1.0, 15.8, 4.3, 160,
+        TREBUCHET("Trebuchet", 4, 175, 0.45, 1.0, 15.8, 4.3, 200,
             new Control("Counterweight", "kg", Ballistics.CW_MIN, Ballistics.CW_MAX, 50, 4700),
             new Control("Sling", "m", Ballistics.SLING_MIN, Ballistics.SLING_MAX, 0.25, 3.5)),
-        MANGONEL("Mangonel", 3, 140, 0.9, 0.6, 2.3, 0.8, 90,
+        MANGONEL("Mangonel", 3, 95, 0.9, 0.6, 2.3, 0.8, 115,
             new Control("Elevation", "°", 25, 60, 1, 45),
             new Control("Torsion", "turns", 1, Ballistics.TORSION_MAX, 1, 8)),
-        BALLISTA("Ballista", 2, 80, 0.25, 1.0, 1.75, 1.75, 60,
+        BALLISTA("Ballista", 2, 80, 0.25, 1.0, 1.75, 1.75, 75,
             new Control("Elevation", "°", -2, 7, 0.25, 4),
             new Control("Draw", "clicks", 1, Ballistics.DRAW_MAX, 1, 3)),
-        CANNON("Cannon", 3, 180, 0.35, 1.0, 0.95, 1.1, 120,
+        CANNON("Cannon", 3, 180, 0.35, 1.0, 0.95, 1.1, 150,
             new Control("Elevation", "°", 0, 45, 0.5, 20),
             new Control("Charge", "measures", 1, Ballistics.CHARGE_MAX, 1, 2)),
-        RAM("Battering Ram", 4, 40, 0, 0, 0, 0, 140,
+        RAM("Battering Ram", 4, 40, 0, 0, 0, 0, 175,
             new Control("-", "", 0, 0, 1, 0), new Control("-", "", 0, 0, 1, 0));
 
         public final String title;
         /** The hands it wants (fewer work it slower and wider of the mark). */
         public final int crew;
-        /** Ticks a full crew of middling skill takes to wind (and load) it. */
+        /** Ticks a full crew of middling skill takes to wind (and load) it, about (the drill's own steps are SiegeLoading's). */
         public final int reload;
         /** Its own play, in degrees (one standard deviation), with no skill to steady it. */
         public final double spread;
@@ -117,6 +117,42 @@ public final class SiegeSpec {
 
         public static Engine of(int i) {
             return i >= 0 && i < values().length ? values()[i] : TREBUCHET;
+        }
+
+        /** [tow] Blocks a tick it is hauled by hand on a lead (a trebuchet barely creeps; a ballista or a ram goes at a walk's half). */
+        public double handPull() {
+            return switch (this) {
+                case TREBUCHET -> 0.045;
+                case MANGONEL -> 0.08;
+                case BALLISTA -> 0.11;
+                case CANNON -> 0.09;
+                case RAM -> 0.1;
+            };
+        }
+
+        /** [tow] The horses it wants in its traces (a trebuchet two; the rest one). */
+        public int horses() {
+            return this == TREBUCHET ? 2 : 1;
+        }
+
+        /**
+         * [tow] Blocks a tick it is hauled with this many horses (none: by hand): each horse half again its hand pull for
+         * every one it wants, three at the most, so one horse draws a mangonel two and a half times a man's pull and a
+         * trebuchet one and three quarters, two horses the trebuchet two and a half.
+         */
+        public double pull(int horses) {
+            int n = Math.max(0, Math.min(3, horses));
+            return handPull() * (1.0 + 1.5 * n / horses());
+        }
+
+        /** [tow] Ticks its crew takes to set it up again where it was set down (its feet chocked, its frame levelled) before it may shoot. */
+        public int setTicks() {
+            return switch (this) {
+                case TREBUCHET -> 100;
+                case MANGONEL, CANNON -> 50;
+                case BALLISTA -> 30;
+                case RAM -> 10;
+            };
         }
 
         /** Does it throw (all but the ram)? */

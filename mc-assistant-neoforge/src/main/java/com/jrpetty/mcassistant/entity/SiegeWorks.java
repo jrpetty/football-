@@ -569,7 +569,16 @@ public final class SiegeWorks {
                 while (two.size() < 2 && !spare.isEmpty()) if (level.getEntity(spare.remove(0)) instanceof VillageFolkEntity f) two.add(f);
                 SiegeApi.crew(e, two);
             }
-            if (!SiegeApi.aim(e, mark)) continue;                              // out of its reach: it stays on what it had
+            if (!SiegeApi.aim(e, mark)) {
+                // [tow] Out of its reach: its crew haul it to where it throws best at the mark (a horse of the town's, or by hand).
+                Vec3 stand = SiegeApi.hauling(e) ? null : SiegeApi.standFor(e, mark);
+                if (stand != null) {
+                    SiegeApi.haul(e, stand);
+                    SiegeApi.target(e, mark);
+                    SiegeApi.fireAtWill(e);
+                }
+                continue;
+            }
             SiegeApi.target(e, mark);
             SiegeApi.fireAtWill(e);
             laid++;
