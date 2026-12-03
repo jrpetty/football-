@@ -429,6 +429,14 @@ public final class Ships {
         Docks.resetForTests();
     }
 
+    /** Takes a town's ships off the slip (a test asking the council afresh, whatever it ordered while the town was set up). */
+    public static void clearYardForTests(ServerLevel level, UUID town) {
+        Book b = book(level);
+        if (b == null) return;
+        b.ships.values().removeIf(s -> town.equals(s.home) && s.state == State.YARD);
+        b.setDirty();
+    }
+
     /** Every ship. */
     public static List<Ship> all(@Nullable ServerLevel level) {
         Book b = book(level);

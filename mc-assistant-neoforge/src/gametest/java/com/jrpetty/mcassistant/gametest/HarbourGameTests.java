@@ -1410,6 +1410,8 @@ public class HarbourGameTests {
         UUID b = harbourTown(helper, x2, 12, Port.Tier.QUAY);
         helper.runAtTickTime(10, () -> {
             Port.channelForTests(a, 8, 3);                                       // a river mouth: eight across, three deep
+            Ships.clearYardForTests(level, a);                                     // whatever the council ordered while the towns were set up
+            Ships.clearYardForTests(level, b);
             java.util.Set<ShipClass> wanted = new java.util.LinkedHashSet<>();
             java.util.Random r = new java.util.Random(4);
             for (int i = 0; i < 60; i++) {
