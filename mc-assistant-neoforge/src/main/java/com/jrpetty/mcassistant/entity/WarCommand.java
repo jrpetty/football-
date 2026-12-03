@@ -254,17 +254,18 @@ public final class WarCommand {
     static void captain(ServerLevel level, UUID town, List<Companies.Company> cos) {
         long now = level.getGameTime();
         tick(now);
-        if (Boolean.FALSE.equals(captainsForTests)) return;
         Long last = LAST_LOOK.get(town);
         if (last != null && now - last < CAPTAIN_EVERY) return;
         LAST_LOOK.put(town, now);
+        WarOrders.beat(level, town, cos);                                          // [warcommand] the commander's orders kept up first
+        if (Boolean.FALSE.equals(captainsForTests)) return;
         Campaigns.Campaign cp = Campaigns.ofTown(town);
         boolean battle = Companies.inBattle(town);
         BattleModel.Phase phase = battle ? cp.battle.phase() : null;
         boolean assault = cp != null && (cp.stage == Campaigns.Stage.SIEGE_CAMP || cp.stage == Campaigns.Stage.ASSAULT);
         boolean free = cp == null || cp.staged >= 0 || assault;                   // no conductor and no march: the Captain has all of them
         for (Companies.Company c : cos) {
-            if (c.spirit == Companies.Spirit.ROUTED || c.orderedBy.startsWith("player:")) continue;
+            if (c.spirit == Companies.Spirit.ROUTED || c.orderedBy.startsWith("player:") || c.orderedBy.startsWith("duty:")) continue;   // [warcommand] a duty of its own
             Companies.Company foe = Companies.nearestEnemy(c);
             if (foe == null) continue;
             double dx = foe.x - c.x, dz = foe.z - c.z, d = Math.sqrt(dx * dx + dz * dz);
@@ -287,7 +288,7 @@ public final class WarCommand {
                 default -> { }
             }
         }
-        if (assault) siege(level, town, cos);
+        if (assault && WarOrders.of(town).siege() != WarOrders.Order.BLOCKADE) siege(level, town, cos);   // [warcommand] a blockade sends nobody up the wall
     }
 
     /** The cavalry: the reckless charge at once; the cunning go wide round the flank first; the rest wait for the lines to meet. */
@@ -354,7 +355,7 @@ public final class WarCommand {
         SiegeWorks.Siege s = SiegeWorks.of(town);
         if (s != null && !SiegeWorks.climbs(s).isEmpty()) {
             for (Companies.Company c : cos) {
-                if (!c.kind.melee() || c.kind == Companies.Kind.CAVALRY || c.order == Companies.Order.DEPLOY || c.orderedBy.startsWith("player:")) continue;
+                if (!c.kind.melee() || c.kind == Companies.Kind.CAVALRY || c.order == Companies.Order.DEPLOY || c.orderedBy.startsWith("player:") || c.orderedBy.startsWith("duty:")) continue;
                 if (SiegeWorks.assault(level, s, c) > 0) {
                     note(town, "assault", c.name() + " went up the siege works");
                     note(s.defender, "assault", "the enemy is coming up the wall");

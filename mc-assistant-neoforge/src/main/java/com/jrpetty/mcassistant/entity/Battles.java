@@ -144,6 +144,8 @@ public final class Battles {
         final int[] yieldedSeen = new int[2], down = new int[2], volleys = new int[2];
         final boolean[] captainDown = new boolean[2], bannerLost = new boolean[2], flanked = new boolean[2], reserveSent = new boolean[2];
         final boolean[] fellBack = new boolean[2];
+        /** [warcommand] Which way each side's reserve went round: +1 the usual, -1 the other. */
+        final int[] flankSign = { 1, 1 };
         final long[] rallied = { -1000, -1000 };
         @Nullable UUID[] champion = new UUID[2];
         boolean championsDone;
@@ -634,6 +636,8 @@ public final class Battles {
 
         /** Does side i come on (or wait for them)? Both waiting, the bolder comes on. */
         boolean comesOn(int i) {
+            Boolean ordered = WarOrders.comesOn(side[i].town);           // [warcommand] the commander's order: come on, or stand
+            if (ordered != null) return ordered;
             if (!side[i].tactic.holds()) return true;
             return bothHold() && side[i].boldness >= side[1 - i].boldness && (side[i].boldness > side[1 - i].boldness || i == 0);
         }
@@ -645,7 +649,11 @@ public final class Battles {
                 return;
             }
             shields(true);
-            for (int i = 0; i < 2; i++) if (comesOn(i)) forward[i] += 0.5;     // a steady walk, a block a second
+            for (int i = 0; i < 2; i++) if (regrouped(level, i)) return;           // [warcommand] an orderly retreat, ordered
+            for (int i = 0; i < 2; i++) {
+                if (WarOrders.fallingBack(side[i].town)) forward[i] = Math.max(-10, forward[i] - 0.4);   // [warcommand] giving ground, facing them
+                else if (comesOn(i)) forward[i] += WarOrders.step(side[i].town, side[i].formation);     // a steady walk, a block a second (its order, its shape)
+            }
             // A feigned retreat: as they come on, the line gives ground, then turns on them.
             for (int i = 0; i < 2; i++) {
                 if (side[i].tactic == BattleModel.Tactic.FEIGNED_RETREAT && !fellBack[i] && gap() < 12) {
@@ -673,19 +681,34 @@ public final class Battles {
             }
         }
 
+        /**
+         * [warcommand] Side i's commander has ordered it off the field in good order: a retreat (it loses the field, but keeps
+         * its men together and its captives few), once. Whether it went.
+         */
+        boolean regrouped(ServerLevel level, int i) {
+            if (outcome != null || held() || !WarOrders.regroup(side[i].town)) return false;
+            story.add(name(i) + " was ordered off the field in good order, to fight another day.");
+            breakSide(level, i, BattleModel.Outcome.RETREAT);
+            return true;
+        }
+
         double gap() {
             return Battlefields.GAP - forward[0] - forward[1];
         }
 
         void clash(ServerLevel level, long now, long in) {
+            if (!held()) for (int i = 0; i < 2; i++) if (regrouped(level, i)) return;   // [warcommand] an orderly retreat, ordered
+            for (int i = 0; i < 2; i++) if (WarOrders.fallingBack(side[i].town)) forward[i] = Math.max(-12, forward[i] - 0.3);   // [warcommand] giving ground
             for (int i = 0; i < 2; i++) array(level, side[i], origin(i), 0, this, i);
             for (int i = 0; i < 2; i++) {
                 Armies.Army us = side[i], them = side[1 - i];
                 // The reserve: round the flank once the lines are locked, or into a gap when the line thins.
                 boolean thin = us.count(BattleModel.Role.LINE) * 4 < lineSize(us) * 3;
-                if (!reserveSent[i] && us.count(BattleModel.Role.RESERVE) + us.count(BattleModel.Role.RIDER) > 0 && (us.tactic.flanks() && in >= 200 || thin || in >= 600)) {
+                boolean early = WarOrders.flankEarly(us.town) && in >= 40;              // [warcommand] sent round at once, the side ordered
+                if (!reserveSent[i] && us.count(BattleModel.Role.RESERVE) + us.count(BattleModel.Role.RIDER) > 0 && (us.tactic.flanks() && in >= 200 || thin || in >= 600 || early)) {
                     reserveSent[i] = true;
-                    boolean left = level.getRandom().nextBoolean();
+                    boolean left = WarOrders.flank(us.town) != 0 ? WarOrders.flank(us.town) < 0 : level.getRandom().nextBoolean();
+                    flankSign[i] = left ? -1 : 1;
                     order(level, i, us.tactic == BattleModel.Tactic.CAVALRY ? "Riders! Round their " + (left ? "left" : "right") + " — now!"
                         : us.tactic.flanks() ? "Reserve, round their " + (left ? "left" : "right") + "!" : "Reserve, into the gap!");
                     if (us.tactic.flanks()) story.add(name(i) + " sent its reserve round " + name(1 - i) + "'s flank.");
@@ -721,6 +744,7 @@ public final class Battles {
 
         /** Each of side i's line (and its reserve once sent) at its man: the nearest of theirs on its feet; sergeant at sergeant. */
         void engage(ServerLevel level, int i, Armies.Army them) {
+            boolean focus = WarOrders.focusArchers(side[i].town);
             List<Armies.Fighter> foes = new ArrayList<>();
             for (Armies.Fighter f : them.fighters) if (!f.down() && f.role != BattleModel.Role.MEDIC) foes.add(f);
             for (Armies.Fighter f : side[i].fighters) {
@@ -741,6 +765,7 @@ public final class Battles {
                     double d = e.distanceToSqr(me);
                     if (f.rank == Armies.Rank.SERGEANT && o.rank == Armies.Rank.SERGEANT) d *= 0.4;   // sergeant seeks sergeant
                     if (e instanceof LivingEntity l) d *= 0.6 + 0.4 * l.getHealth() / Math.max(1.0F, l.getMaxHealth());   // and the wounded, to finish
+                    if (focus && o.role == BattleModel.Role.ARCHER) d *= 0.25;   // [warcommand] their bows picked out first
                     if (d < bd) { bd = d; best = o; }
                 }
                 if (best == null) continue;
@@ -826,16 +851,25 @@ public final class Battles {
 
         void pursuit(ServerLevel level, long in) {
             if (winner < 0) { to(level, BattleModel.Phase.AFTERMATH); return; }
-            if (outcome == BattleModel.Outcome.RETREAT) array(level, side[1 - winner], origin(1 - winner), 0, this, 1 - winner);
-            if (in < PURSUIT && outcome == BattleModel.Outcome.ROUT) {
+            int hunt = WarOrders.pursuit(side[winner].town);                       // [warcommand] a hard chase, or none
+            if (hunt < 0 && !held()) {
+                order(level, winner, "Let them go! Back to the banner!");
+                for (Armies.Fighter f : side[winner].fighters) if (f.order == Armies.Order.ENGAGE) { f.order = Armies.Order.PLACE; f.foe = null; }
+                story.add(name(winner) + " let " + name(1 - winner) + " go.");
+                to(level, BattleModel.Phase.AFTERMATH);
+                return;
+            }
+            long chase = hunt > 0 ? PURSUIT * 3 : PURSUIT;
+            if (outcome == BattleModel.Outcome.RETREAT && hunt <= 0) array(level, side[1 - winner], origin(1 - winner), 0, this, 1 - winner);
+            if (in < chase && (outcome == BattleModel.Outcome.ROUT || hunt > 0 && outcome == BattleModel.Outcome.RETREAT)) {
                 engage(level, winner, side[1 - winner]);
                 for (Armies.Fighter f : side[winner].fighters) {
                     Armies.Fighter foe = f.foe == null ? null : Armies.fighter(f.foe);
-                    if (foe != null && foe.order != Armies.Order.ROUT) { f.order = Armies.Order.PLACE; f.foe = null; }
+                    if (foe != null && foe.order != Armies.Order.ROUT && outcome == BattleModel.Outcome.ROUT) { f.order = Armies.Order.PLACE; f.foe = null; }
                 }
                 return;
             }
-            if (in < PURSUIT || held()) return;
+            if (in < chase || held()) return;
             order(level, winner, "Hold! Let them go! Back to the banner!");
             for (Armies.Fighter f : side[winner].fighters) if (f.order == Armies.Order.ENGAGE) { f.order = Armies.Order.PLACE; f.foe = null; }
             to(level, BattleModel.Phase.AFTERMATH);
@@ -1470,15 +1504,17 @@ public final class Battles {
         double wingR = Math.max(8, line.size() * 0.75 + 5);
         if (sent && b.phase == BattleModel.Phase.CLASH && a.tactic == BattleModel.Tactic.CAVALRY) {
             double[] them = b.origin(1 - side);
-            rank(level, riders, them[0] + rx * wingR, them[1] + rz * wingR, -rx, -rz, 0, 2.5, 6, Armies.yawTo(-rx, -rz));
+            int sg = b.flankSign[side];                                                  // [warcommand] round the side ordered
+            rank(level, riders, them[0] + rx * wingR * sg, them[1] + rz * wingR * sg, -rx * sg, -rz * sg, 0, 2.5, 6, Armies.yawTo(-rx * sg, -rz * sg));
             for (Armies.Fighter f : riders) f.speed = 1.3;
         } else rank(level, riders, ox + rx * wingR, oz + rz * wingR, fx, fz, -2, 2.5, 6, yaw);
         double last = command;
         if (sent && b.phase == BattleModel.Phase.CLASH) {
             // Round the flank: out past the end of their line, then in at it.
             double[] them = b.origin(1 - side);
-            double wing = Math.max(8, line.size() * 0.75 + 5);
-            rank(level, reserve, them[0] + rx * wing, them[1] + rz * wing, -rx, -rz, 0, 1.5, 8, Armies.yawTo(-rx, -rz));
+            double wing = Math.max(8, line.size() * 0.75 + 5) * b.flankSign[side];          // [warcommand] round the side ordered
+            rank(level, reserve, them[0] + rx * wing, them[1] + rz * wing, -rx * b.flankSign[side], -rz * b.flankSign[side], 0, 1.5, 8,
+                Armies.yawTo(-rx * b.flankSign[side], -rz * b.flankSign[side]));
             for (Armies.Fighter f : reserve) f.speed = 1.2;
         } else if (a.tactic == BattleModel.Tactic.HIDDEN_RESERVE && b != null) {
             BlockPos cover = side == 0 ? b.c.ground.coverA() : b.c.ground.coverB();

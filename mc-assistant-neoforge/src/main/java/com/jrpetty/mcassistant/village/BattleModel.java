@@ -72,7 +72,13 @@ public final class BattleModel {
         ECHELON("an echelon", "the line stepped back from one end, its weak flank refused", "the outnumbered keep their flank",
             "a straight push at its forward end", 1, 1.5, Archers.BEHIND, Bend.ECHELON),
         SKIRMISH("a line behind a screen of skirmishers", "the bows loose out in front, to fall back through the line", "it bleeds an enemy before the lines meet",
-            "a quick charge that catches the screen", 1, 1.5, Archers.SCREEN, Bend.STRAIGHT);
+            "a quick charge that catches the screen", 1, 1.5, Archers.SCREEN, Bend.STRAIGHT),
+        /** [warcommand] For the road: narrow and deep, quick to move, slow to turn into a line. Caught in it, an army fights badly. */
+        COLUMN("a column", "files four or five abreast and deep behind, as an army marches", "it moves quickly and keeps together on a road",
+            "anything that hits it before it deploys, and a flank", 8, 1.2, Archers.BEHIND, Bend.STRAIGHT),
+        /** [warcommand] The shield roof: shields locked over the heads as well as in front, the bows inside it. */
+        TESTUDO("a shield roof", "three deep and shoulder to shoulder, the front rank's shields forward and the rest held overhead", "arrows and stones glance off it",
+            "a charge that breaks it open, and its own slowness", 3, 1.0, Archers.INSIDE, Bend.STRAIGHT);
 
         /** Where the archers stand. */
         public enum Archers { BEHIND, WINGS, INSIDE, SCREEN }
@@ -154,12 +160,24 @@ public final class BattleModel {
             case SHIELD_WALL -> them == Formation.WEDGE ? 1.1 : 1.0;
             case ECHELON -> them == Formation.CRESCENT ? 1.15 : 1.0;
             case SCHILTRON -> 1.0;
+            case COLUMN -> 0.8;                                                   // [warcommand] caught on the road, it fights by files
+            case TESTUDO -> them == Formation.SKIRMISH || them == Formation.WINGED_LINE ? 1.1 : 0.85;   // [warcommand] slow, but the bows cannot hurt it
         };
+    }
+
+    /** [warcommand] What a shape lets through of the arrows loosed at it: a shield roof takes most on its shields, a column on the road little. */
+    public static double underArrows(Formation f) {
+        return f == Formation.TESTUDO ? 0.35 : f == Formation.SHIELD_WALL ? 0.85 : f == Formation.COLUMN ? 1.25 : f == Formation.SKIRMISH ? 0.9 : 1.0;
+    }
+
+    /** [warcommand] How quickly a shape moves, as a share of a line's walk: a column quickest, a shield roof at a shuffle. */
+    public static double pace(Formation f) {
+        return f == Formation.COLUMN ? 1.4 : f == Formation.TESTUDO ? 0.5 : f == Formation.SCHILTRON ? 0.6 : f == Formation.WEDGE ? 1.1 : 1.0;
     }
 
     /** What a shape is worth when the other side's riders come round its flank (a schiltron has no flank). */
     public static double flankShock(Formation f) {
-        return f == Formation.SCHILTRON ? 0.2 : f == Formation.CRESCENT || f == Formation.ECHELON ? 0.6 : 1.0;
+        return f == Formation.SCHILTRON ? 0.2 : f == Formation.CRESCENT || f == Formation.ECHELON ? 0.6 : f == Formation.COLUMN ? 1.4 : 1.0;
     }
 
     /**
@@ -473,6 +491,7 @@ public final class BattleModel {
                     // The archers' duel: the bows alone, the more on a rise; a shield wall takes it on its shields.
                     bite = us.archers * 0.9 * (us.tactic == Tactic.HILL_ARCHERS ? 1.3 : 1.0) * (them.tactic == Tactic.SHIELD_WALL ? 0.75 : 1.0)
                         * (us.formation == Formation.SKIRMISH || us.formation == Formation.WINGED_LINE ? 1.2 : 1.0)
+                        * underArrows(them.formation)                                     // [warcommand] a shield roof takes it on its shields
                         * ArmsEdge.volley(us.kit, us.archers);                            // [tech-tree] longbows, arbalests
                 } else {
                     double per = us.power / (double) Math.max(1, us.size);
