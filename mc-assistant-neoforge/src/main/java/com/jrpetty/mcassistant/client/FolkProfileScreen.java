@@ -804,10 +804,9 @@ public class FolkProfileScreen extends Screen {
         CompoundTag t = data.getCompound("things");
         p.heading("Money");
         if (t.contains("worth")) {
-            int[] parts = { t.getInt("purse"), t.getInt("house_fund"), t.getInt("house_owned"), t.getInt("goods"),
-                t.getInt("at_home"), t.getInt("comforts_worth"), Math.max(0, t.getInt("bank")) };
+            int[] parts = t.getIntArray("sheet");
+            if (parts.length != com.jrpetty.mcassistant.entity.Wealth.PARTS.length) parts = new int[com.jrpetty.mcassistant.entity.Wealth.PARTS.length];
             p.add(new Worth(font, parts, t.getInt("worth"), capital(t.getString("tier")), p.w));
-            if (t.getInt("bank") < 0) p.fact("Owes", -t.getInt("bank") + "c on their house, at the bank", UiStyle.DANGER);
         } else {
             p.note("A child: their family keeps them. " + t.getInt("purse") + "c of their own.");
         }
@@ -1263,10 +1262,15 @@ public class FolkProfileScreen extends Screen {
         }
     }
 
-    /** Its net worth as one bar in parts (purse, put by, its house, things, comforts, the bank) with a key. */
+    /**
+     * [pack36] Its net worth as one bar in parts (Wealth.PARTS: purse, put by, its house, things carried and at home,
+     * comforts, savings, business stakes, shares, land, owed to it) with what it owes under it in red, from the right, and a key.
+     */
     private static final class Worth extends Block {
-        static final String[] NAMES = { "Purse", "Put by for a house", "Their house", "Things they carry", "Kept at home", "Comforts", "At the bank" };
-        static final int[] FILLS = { 0xFFD9B23A, 0xFF7FA35A, 0xFF4F7A3A, 0xFF6F8FB8, 0xFF8FA8C8, 0xFFB57BA6, 0xFF4A6FA0 };
+        static final String[] NAMES = com.jrpetty.mcassistant.entity.Wealth.PARTS;
+        static final int DEBTS = com.jrpetty.mcassistant.entity.Wealth.DEBTS;
+        static final int[] FILLS = { 0xFFD9B23A, 0xFF7FA35A, 0xFF4F7A3A, 0xFF6F8FB8, 0xFF8FA8C8, 0xFFB57BA6, 0xFF4A6FA0,
+            0xFFC07A3A, 0xFFA0603A, 0xFF8A7A4A, 0xFF5AA0A0, 0xFFB83A3A };
         final int[] parts;
         final int total;
         final String head;
@@ -1275,34 +1279,42 @@ public class FolkProfileScreen extends Screen {
         Worth(Font font, int[] parts, int total, String tier, int w) {
             this.parts = parts;
             this.total = total;
-            this.head = "Worth " + total + "c — " + tier;
-            for (int i = 0; i < NAMES.length; i++) keys[i] = NAMES[i] + " " + parts[i] + "c";
-            h = UiStyle.LINE + 10 + 3 * UiStyle.LINE;
+            this.head = "Net worth " + total + "c — " + tier;
+            for (int i = 0; i < NAMES.length; i++) keys[i] = NAMES[i] + " " + (i == DEBTS && parts[i] > 0 ? "−" : "") + parts[i] + "c";
+            h = UiStyle.LINE + 14 + 4 * UiStyle.LINE;
         }
 
         void draw(GuiGraphics g, Font font, int x, int y, int w, int mx, int my) {
             g.drawString(font, head, x, y, UiStyle.TEXT, false);
-            int by = y + UiStyle.LINE + 1, sum = 0;
-            for (int p : parts) sum += p;
+            int by = y + UiStyle.LINE + 1;
+            long sum = 0;
+            for (int i = 0; i < NAMES.length; i++) if (i != DEBTS) sum += Math.max(0, parts[i]);
+            long scale = Math.max(sum, parts[DEBTS]);                   // what it has, or what it owes if that is more
             g.fill(x, by, x + w, by + 7, UiStyle.EDGE_SOFT);
             int at = x;
-            for (int i = 0; i < NAMES.length && sum > 0; i++) {
-                int pw = (int) ((long) parts[i] * w / sum);
+            for (int i = 0; i < NAMES.length && scale > 0; i++) {
+                if (i == DEBTS) continue;
+                int pw = (int) (Math.max(0, parts[i]) * w / scale);
                 if (pw > 0) g.fill(at, by, at + pw, by + 7, FILLS[i]);
                 at += pw;
             }
-            int kx = x, ky = by + 10, kw = w / 3;
+            // What it owes: a red band under the bar, from the right, against the same scale (more than it has: past the start).
+            int dw = scale > 0 ? (int) (Math.max(0, parts[DEBTS]) * w / scale) : 0;
+            if (dw > 0) g.fill(x + w - dw, by + 8, x + w, by + 11, FILLS[DEBTS]);
+            int kx = x, ky = by + 14, kw = w / 3;
             for (int i = 0; i < NAMES.length; i++) {
                 int cx = kx + (i % 3) * kw, cy = ky + (i / 3) * UiStyle.LINE;
                 g.fill(cx, cy + 1, cx + 6, cy + 7, FILLS[i]);
-                g.drawString(font, UiStyle.clip(font, keys[i], kw - 10), cx + 9, cy, UiStyle.TEXT_MUTED, false);
+                g.drawString(font, UiStyle.clip(font, keys[i], kw - 10), cx + 9, cy, i == DEBTS && parts[i] > 0 ? UiStyle.DANGER : UiStyle.TEXT_MUTED, false);
             }
         }
 
         @Nullable
         String tip(Font font, int x, int y, int w, int mx, int my) {
-            return "Net worth: their purse, their share of what their household has put by toward a house and of a house they own, "
-                + "what they carry, their own things kept at home, the comforts of home, and their savings at the bank (less what they owe).";
+            return "Net worth: their purse; their share of what their household has put by toward a house and of a house it owns; "
+                + "their own things, carried and kept at home; the comforts of home; their savings at the bank and the club; their stakes "
+                + "in the town's firms (shares at the bourse's last price) and a homestead's land; what they are owed; less their debts "
+                + "(the red band: their share of the mortgage, and every bill, fine, tab and IOU).";
         }
     }
 

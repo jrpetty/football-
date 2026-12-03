@@ -5,6 +5,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TieredItem;
 import net.minecraft.world.item.Tiers;
 
+import java.util.UUID;
+
 /**
  * What a folk is worth, and what it is paid.
  *
@@ -19,9 +21,11 @@ import net.minecraft.world.item.Tiers;
  * poor pay none). The coin comes from the village's own trade (market days, traders, gold minted
  * into coin, the tax, the tithe, the rent): none of it out of thin air.
  *
- * <p>What it is worth is what it has saved (with its share of what its household has put by
- * toward buying its house: Homes), what it carries (valued at the market's
- * prices), and the comforts it has bought for its home. That makes it poor, getting by,
+ * <p>What it is worth is its net worth ([pack36] sheet): its purse; its share of what its household has put by toward a
+ * house and of a house it owns; its own things, carried and kept at home (the town's working stock in its pack is not its);
+ * the comforts of home; its savings at the bank and the savings club; its stakes in the town's firms (a listed firm's at
+ * the bourse's last price, the rest at what a buyer would give) and the land of a homestead it owns; what it is owed; less
+ * its debts (its share of the house's mortgage, and every bill, fine, tab and IOU on the ledger). That makes it poor, getting by,
  * comfortable, well off or wealthy — and it shows: the patched coat, the belt, the collar
  * and buttons, the gold chain (client/FolkRenderer), and a home with a rug, a lantern,
  * flowers or a bookshelf in it, bought and carried home with its own savings.
@@ -192,12 +196,20 @@ public final class Wealth {
         return sb.toString();
     }
 
-    /** What it carries, at the market's prices (its tools by their metal). */
+    /**
+     * What it carries of its own, at the market's prices (its tools by their metal): [pack36] the things in its pack that are
+     * its own (bought, given, made: Homes.ownedBy; a keepsake), what it wears but the town's war-dress, what it holds if its
+     * own, and its clothes. The town's working stock and rations in its pack are the town's, not its worth.
+     */
     public static int belongings(VillageFolkEntity f) {
         double sum = 0;
-        for (ItemStack s : f.getInventoryItems()) sum += value(s);
+        for (ItemStack s : f.getInventoryItems()) if (!s.isEmpty() && (Homes.ownedBy(s, f) || Homes.isKeepsake(s))) sum += value(s);
         for (net.minecraft.world.entity.EquipmentSlot slot : net.minecraft.world.entity.EquipmentSlot.values()) {
-            sum += value(f.getItemBySlot(slot));
+            ItemStack s = f.getItemBySlot(slot);
+            if (s.isEmpty() || WarDress.dressed(s)) continue;
+            boolean hand = slot == net.minecraft.world.entity.EquipmentSlot.MAINHAND || slot == net.minecraft.world.entity.EquipmentSlot.OFFHAND;
+            if (hand && !Homes.ownedBy(s, f) && !Homes.isKeepsake(s)) continue;   // the day's tool in its hand is the town's
+            sum += value(s);
         }
         sum += Fashion.wornWorth(f);                       // [fashion] the clothes on its back, its own
         return (int) Math.round(sum);
@@ -220,12 +232,80 @@ public final class Wealth {
         return Prices.of(s);
     }
 
-    /** Its net worth, in coin: its loose money (its purse), its share of what its household has put by
-     *  toward its house, its share of a house it owns, its belongings (carried, and [homes4] its own kept at home: each
-     *  thing counted once, where it is) and the comforts of home. */
+    /** [pack36] The parts of its net worth, as the sheet holds them; the last, {@link #DEBTS}, is what it owes (taken off). */
+    public static final String[] PARTS = { "Purse", "Put by for a house", "Their house", "Things they carry", "Kept at home", "Comforts",
+        "Savings", "Business stakes", "Shares", "Land", "Owed to them", "Debts" };
+    public static final int PURSE = 0, HOUSE_FUND = 1, HOUSE = 2, CARRIED = 3, AT_HOME = 4, COMFORTS = 5, SAVINGS = 6, BUSINESS = 7,
+        SHARES = 8, LAND = 9, OWED_IN = 10, DEBTS = 11;
+
+    /**
+     * [pack36] Its balance sheet, in coin, a part each ({@link #PARTS}). Each thing counted once: a house its household owns
+     * split among its grown folk (Homes.ownedShare), as what they put by toward one is and the mortgage on it is; a
+     * spouse's things are the spouse's; a stake in a firm its own parts of it. A listed firm's stake is shares, at the
+     * bourse's last price; an unlisted one's at what a buyer would give for the firm (Businesses.worth: stock, till, less
+     * its loans, a month's profit); a homestead's land at its title's value, by the same parts. Rented counts nothing.
+     */
+    public static int[] sheet(VillageFolkEntity f) {
+        int[] s = new int[PARTS.length];
+        s[PURSE] = f.purse();
+        if (f.isBaby()) return s;
+        UUID village = f.ownerId(), me = f.getUUID();
+        s[HOUSE_FUND] = Homes.savedShare(f);
+        s[HOUSE] = Homes.ownedShare(f);
+        s[CARRIED] = belongings(f);
+        s[AT_HOME] = Possessions.homeWorth(f);
+        s[COMFORTS] = f.comforts() * 3;
+        int bank = Bank.balance(f);
+        s[SAVINGS] = bank + (village == null ? 0 : FolkCredit.clubBalance(f));
+        s[DEBTS] = Math.max(0, bank - Bank.worthOf(f));                  // its share of what is owed on its house
+        if (village == null) return s;
+        s[DEBTS] += Debts.total(village, me);                            // rates, rent behind, fines, a tab, an IOU
+        if (f.level() instanceof net.minecraft.server.level.ServerLevel level) {
+            long business = 0, shares = 0, land = 0;
+            java.util.List<Business> listed = Bourse.listed(village);
+            net.minecraft.nbt.CompoundTag titles = LandTitles.titles(village);
+            for (Business b : Businesses.all(village)) {
+                if (b.mirror()) continue;
+                int parts = 0;
+                for (Business.Stake st : b.owners) if (me.equals(st.who())) parts += st.parts();
+                if (parts <= 0) continue;
+                if (listed.contains(b)) shares += Bourse.last(level, village, b) * parts / Bourse.SHARE;
+                else business += Businesses.worth(level, village, b) * parts / Business.WHOLE;
+                net.minecraft.nbt.CompoundTag t = titles.getCompound("firm:" + b.id);
+                if ("homestead".equals(t.getString("kind")) && "folk".equals(t.getString("holder"))) land += t.getLong("value") * parts / Business.WHOLE;
+            }
+            s[BUSINESS] = (int) (business / 100);                        // pennies to coin
+            s[SHARES] = (int) (shares / 100);
+            s[LAND] = (int) (land / 100);
+        }
+        s[OWED_IN] = owedTo(village, me);
+        return s;
+    }
+
+    /** What others owe it on the town's ledger (Debts with it for creditor: an IOU, a loan between neighbours). */
+    static int owedTo(UUID village, UUID me) {
+        net.minecraft.nbt.CompoundTag book = Debts.book(village);
+        int n = 0;
+        for (String debtor : book.getAllKeys()) {
+            if (!(book.get(debtor) instanceof net.minecraft.nbt.CompoundTag person)) continue;
+            for (net.minecraft.nbt.Tag e : person.getList("l", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+                net.minecraft.nbt.CompoundTag d = (net.minecraft.nbt.CompoundTag) e;
+                if (d.hasUUID("cid") && me.equals(d.getUUID("cid"))) n += Math.max(0, d.getInt("owed"));
+            }
+        }
+        return n;
+    }
+
+    /** What the sheet comes to: everything it has, less what it owes. */
+    public static int total(int[] sheet) {
+        int n = 0;
+        for (int i = 0; i < sheet.length; i++) n += i == DEBTS ? -sheet[i] : sheet[i];
+        return n;
+    }
+
+    /** Its net worth, in coin: everything it has (sheet), less what it owes. */
     public static int worth(VillageFolkEntity f) {
-        return f.purse() + Homes.savedShare(f) + Homes.ownedShare(f) + belongings(f) + Possessions.homeWorth(f) + f.comforts() * 3
-            + Bank.worthOf(f);                                         // its savings at the bank, less what it owes on its house
+        return total(sheet(f));
     }
 
     /** The worth that makes a folk wealthy (and its RICH dream come true: Dreams). */
@@ -243,16 +323,23 @@ public final class Wealth {
     /** Its card line: "Comfortable — 42 coins saved, things worth 18, 2 comforts at home. Paid 3 a day." */
     public static String line(VillageFolkEntity f) {
         if (f.isBaby()) return "A child: its family keeps it.";
-        int w = worth(f);
+        int[] sh = sheet(f);
+        int w = total(sh);
         Tier t = tier(w);
         int wage = wage(f);
-        int house = Homes.savedShare(f);
-        int owned = Homes.ownedShare(f);
+        int house = sh[HOUSE_FUND];
+        int owned = sh[HOUSE];
+        int ledger = f.ownerId() == null ? 0 : Debts.total(f.ownerId(), f.getUUID());
         return capital(t.label) + " — worth " + w + " coins: " + f.purse() + " loose" + (house > 0 ? ", " + house + " put by toward the house" : "")
             + (owned > 0 ? ", " + owned + " in the house it owns" : "")
             + Bank.worthWords(f)
-            + ", things worth " + belongings(f) + (Possessions.homeWorth(f) > 0 ? " carried and " + Possessions.homeWorth(f) + " kept at home" : "")
+            + ", things worth " + sh[CARRIED] + (sh[AT_HOME] > 0 ? " carried and " + sh[AT_HOME] + " kept at home" : "")
             + (f.comforts() > 0 ? ", " + f.comforts() + (f.comforts() == 1 ? " comfort" : " comforts") + " at home" : "")
+            + (sh[BUSINESS] > 0 ? ", " + sh[BUSINESS] + " in its business" : "")              // [pack36] the rest of the sheet
+            + (sh[SHARES] > 0 ? ", " + sh[SHARES] + " in shares" : "")
+            + (sh[LAND] > 0 ? ", " + sh[LAND] + " in land" : "")
+            + (sh[OWED_IN] > 0 ? ", " + sh[OWED_IN] + " owed to it" : "")
+            + (ledger > 0 ? "; it owes " + ledger + " besides" : "")
             // What the wage is and why is its card's Wage line (JobWorth.cardLine); here, only the sum.
             + ". " + (wage > 0 ? "Paid " + wage + (wage == 1 ? " coin" : " coins") + " a day; "
                 + f.earnedInAll() + " earned in all." : "No wage yet: no trade.");

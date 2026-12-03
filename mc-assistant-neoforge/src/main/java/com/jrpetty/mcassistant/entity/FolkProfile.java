@@ -368,7 +368,9 @@ public final class FolkProfile {
             t.putInt("comforts", f.comforts());
             t.putInt("comforts_worth", f.comforts() * 3);
             t.putInt("bank", Bank.worthOf(f));
-            t.putInt("worth", Wealth.worth(f));
+            int[] sheet = Wealth.sheet(f);                             // [pack36] its whole balance sheet, the debts last
+            t.putIntArray("sheet", sheet);
+            t.putInt("worth", Wealth.total(sheet));
             t.putString("tier", Wealth.tier(f).label);
         }
         return t;

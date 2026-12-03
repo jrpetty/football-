@@ -228,7 +228,7 @@ public class PossessionsGameTests {
             for (int i = 0; i < pk.size(); i++) {
                 ItemStack s = pk.get(i);
                 if (s.isEmpty()) continue;
-                boolean mine = Homes.ownedBy(s, f);
+                boolean mine = Possessions.ownedBy(f).test(s);
                 helper.assertTrue(mine == stow.contains(i), (mine ? "its own " : "the town's ") + s.getItem() + (mine ? " to go home" : " stays on it"));
             }
             // Filled to two slots free with its own things: full, and it walks home with them.
@@ -237,7 +237,7 @@ public class PossessionsGameTests {
             helper.assertTrue(Possessions.used(f) == 34, "34 of 36 slots: " + Possessions.used(f));
             helper.assertTrue(Possessions.overCapForTests(f), "nearly full with its own things: home with them");
             // Full of the town's working kit alone is not a reason to go home.
-            for (int i = 0; i < pk.size(); i++) if (Homes.ownedBy(pk.get(i), f)) pk.set(i, new ItemStack(Items.WHEAT_SEEDS, 1 + i));
+            for (int i = 0; i < pk.size(); i++) if (Possessions.ownedBy(f).test(pk.get(i))) pk.set(i, new ItemStack(Items.WHEAT_SEEDS, 1 + i));
             helper.assertTrue(!Possessions.overCapForTests(f), "full of the town's seed: no errand home for that");
             helper.succeed();
         });
@@ -279,6 +279,74 @@ public class PossessionsGameTests {
             Kit.log("po05 marks over 400: rich " + hr + ", poor " + hp + ", all " + hits.values());
             helper.assertTrue(hr > hp, "the better-looking house is hit more often: " + hr + " vs " + hp);
             helper.assertTrue(hp > 0, "but a poor house is hit too: " + hp);
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ net worth
+
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "po06_net_worth")
+    public static void po06_net_worth(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity f = village(helper, 1896000, 2000L);
+        helper.runAtTickTime(5, () -> {
+            UUID id = f.ownerId();
+            BlockPos heart = Villages.get(id).centre();
+            VillageFolkEntity partner = VillageFolkSpawnerBlock.raise(level, heart.south(6), 0.0F);
+            helper.assertTrue(partner != null, "a business partner");
+            BlockPos home = home(level, f, Kit.surface(level, heart.getX() - 30, heart.getZ() + 20));
+            helper.assertTrue(home != null, "a home of its own");
+            BlockPos chest = Families.homeChestForTests(level, f);
+            helper.assertTrue(chest != null, "the household chest");
+            int grown = 0;
+            for (UUID m : Homes.membersForTests(id, home)) {
+                for (var a : Villages.folkOf(id)) if (a.getUUID().equals(m) && !a.isBaby()) grown++;
+            }
+            // Its house, owned, at 120; a mortgage of 40 on it; 25 at the bank; 3 diamonds of its own in the chest.
+            Homes.ownForTests(id, home, 120);
+            com.jrpetty.mcassistant.entity.Bank.mortgageForTests(id, home, List.of(f.getUUID()), 40);
+            com.jrpetty.mcassistant.entity.Bank.saveForTests(id, f, 25);
+            ((Container) level.getBlockEntity(chest)).setItem(4, Possessions.ownForTests(new ItemStack(Items.DIAMOND, 3), f, "GIFT"));
+            HomeStores.claimForTests(level, Villages.get(id));
+            // Half a café with its partner (unlisted: a stake at what a buyer would give); four tenths of a listed firm (shares).
+            com.jrpetty.mcassistant.entity.Business cafe = com.jrpetty.mcassistant.entity.Businesses.openForTests(level, id,
+                com.jrpetty.mcassistant.entity.Business.Type.CAFE, heart.offset(8, 0, 0));
+            com.jrpetty.mcassistant.entity.Business firm = com.jrpetty.mcassistant.entity.Businesses.openForTests(level, id,
+                com.jrpetty.mcassistant.entity.Business.Type.ENTERPRISE, heart.offset(-8, 0, 0));
+            helper.assertTrue(cafe != null && firm != null, "a café and a firm");
+            var FOLK = com.jrpetty.mcassistant.entity.Business.Holder.FOLK;
+            cafe.owners.clear();
+            cafe.owners.add(new com.jrpetty.mcassistant.entity.Business.Stake(FOLK, f.getUUID(), f.displayNameCap(), 5000));
+            cafe.owners.add(new com.jrpetty.mcassistant.entity.Business.Stake(FOLK, partner.getUUID(), partner.displayNameCap(), 5000));
+            firm.owners.clear();
+            firm.owners.add(new com.jrpetty.mcassistant.entity.Business.Stake(FOLK, f.getUUID(), f.displayNameCap(), 4000));
+            firm.owners.add(new com.jrpetty.mcassistant.entity.Business.Stake(FOLK, partner.getUUID(), partner.displayNameCap(), 6000));
+            com.jrpetty.mcassistant.entity.Businesses.fundForTests(id, cafe, 4000);
+            // What it owes on the ledger (a tab, 7) and what it is owed (an IOU from its partner, 9).
+            com.jrpetty.mcassistant.entity.Debts.owe(level, id, f.getUUID(), f.displayNameCap(), "tab", "the stores", "town", null, 7, 0, 5, "po06-tab");
+            com.jrpetty.mcassistant.entity.Debts.owe(level, id, partner.getUUID(), partner.displayNameCap(), "IOU", f.displayNameCap(), "folk", f.getUUID(),
+                9, 0, 5, "po06-iou");
+
+            int[] sh = Wealth.sheet(f);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < sh.length; i++) sb.append(Wealth.PARTS[i]).append(' ').append(sh[i]).append("; ");
+            Kit.log("po06 sheet: " + sb + "net " + Wealth.worth(f) + " (" + Wealth.tier(f).label + "); " + Wealth.line(f));
+            long cafeWorth = com.jrpetty.mcassistant.entity.Businesses.worth(level, id, cafe);
+            helper.assertTrue(sh[Wealth.HOUSE] == 120 / Math.max(1, grown), "its share of the house it owns: " + sh[Wealth.HOUSE] + " (" + grown + " grown)");
+            helper.assertTrue(sh[Wealth.DEBTS] == 40 + 7, "the mortgage and the tab owed: " + sh[Wealth.DEBTS]);
+            helper.assertTrue(sh[Wealth.SAVINGS] >= 25, "its savings at the bank: " + sh[Wealth.SAVINGS]);
+            helper.assertTrue(sh[Wealth.AT_HOME] == Possessions.homeWorth(f) && sh[Wealth.AT_HOME] >= 30, "the diamonds at home: " + sh[Wealth.AT_HOME]);
+            helper.assertTrue(sh[Wealth.BUSINESS] == (int) (cafeWorth * 5000 / 10000 / 100) && sh[Wealth.BUSINESS] > 0,
+                "half the café at what a buyer would give (" + cafeWorth + "p): " + sh[Wealth.BUSINESS]);
+            helper.assertTrue(sh[Wealth.SHARES] >= 0 && Wealth.PARTS[Wealth.SHARES].equals("Shares"), "the firm's stake as shares: " + sh[Wealth.SHARES]);
+            helper.assertTrue(sh[Wealth.OWED_IN] == 9, "the IOU owed to it: " + sh[Wealth.OWED_IN]);
+            int sum = 0;
+            for (int i = 0; i < sh.length; i++) sum += i == Wealth.DEBTS ? -sh[i] : sh[i];
+            helper.assertTrue(Wealth.worth(f) == sum, "net worth is everything less the debts: " + Wealth.worth(f) + " vs " + sum);
+            // Counted once: the partner's half of the café is the partner's, and the IOU is a debt on its side.
+            int[] ps = Wealth.sheet(partner);
+            helper.assertTrue(ps[Wealth.BUSINESS] == sh[Wealth.BUSINESS] && ps[Wealth.DEBTS] >= 9, "the partner's half its own, the IOU its debt: "
+                + ps[Wealth.BUSINESS] + ", " + ps[Wealth.DEBTS]);
             helper.succeed();
         });
     }

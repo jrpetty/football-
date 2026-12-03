@@ -2341,6 +2341,14 @@ public final class Homes {
         return h == null ? null : h.tenure.name();
     }
 
+    /** [pack36] Tests: this house its household's own, at this price. */
+    public static void ownForTests(UUID village, BlockPos anchor, int price) {
+        Home h = homes(village).get(anchor.asLong());
+        if (h == null) return;
+        h.tenure = Tenure.OWNED;
+        h.price = price;
+    }
+
     /** Tests: run the households now. */
     public static void tickForTests(ServerLevel level, Villages.Village v) {
         TICKED.remove(v.id());

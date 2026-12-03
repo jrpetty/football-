@@ -1657,7 +1657,8 @@ public final class Bank {
         Account a = s.accounts.get(f.getUUID());
         int worth = a == null ? 0 : a.balance;
         Loan l = loanOf(id, f);
-        if (l != null) worth -= l.owed() / Math.max(1, l.borrowers.size());
+        // [pack36] Its share if it is one of the borrowers: a lodger or a spouse who moved in later owes none of it.
+        if (l != null && (l.borrowers.isEmpty() || l.borrowers.contains(f.getUUID()))) worth -= l.owed() / Math.max(1, l.borrowers.size());
         return worth;
     }
 
@@ -2134,6 +2135,22 @@ public final class Bank {
 
     /** Tests: {owed, principal, interest, weekly, term, missed, arrears, lent, weeks paid} of the mortgage on this house, or null. */
     @Nullable
+    /** [pack36] Tests: a mortgage of so much owed on this house, by these. */
+    public static void mortgageForTests(UUID village, BlockPos anchor, List<UUID> borrowers, int owed) {
+        State s = state(village);
+        Loan l = new Loan(anchor.asLong());
+        l.borrowers.addAll(borrowers);
+        l.principal = owed;
+        l.lent = owed;
+        s.loans.put(l.anchor, l);
+    }
+
+    /** [pack36] Tests: so much put in its account at the bank. */
+    public static void saveForTests(UUID village, VillageFolkEntity f, int coins) {
+        Account a = state(village).accounts.computeIfAbsent(f.getUUID(), k -> new Account(k, false, f.displayNameCap(), 0));
+        a.balance += coins;
+    }
+
     public static int[] loanForTests(UUID village, BlockPos anchor) {
         Loan l = state(village).loans.get(anchor.asLong());
         return l == null ? null : new int[]{ l.owed(), l.principal, l.interest, l.weekly, l.term, l.missed, l.arrears, l.lent, l.weeksPaid };
