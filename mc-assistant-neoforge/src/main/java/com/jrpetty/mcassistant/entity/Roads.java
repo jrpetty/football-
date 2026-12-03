@@ -238,12 +238,12 @@ public final class Roads {
                 if (level.getBlockState(d).isAir() || level.getBlockState(d).canBeReplaced()) {
                     // A plank of the deck out of the stores (sawn from their logs if need be).
                     if (!Crafts.usePlanks(level, mother, 1)) return UNPAID;
-                    level.setBlock(d, Blocks.SPRUCE_PLANKS.defaultBlockState(), 2);
+                    level.setBlock(d, TownWood.local(level, mother, Blocks.SPRUCE_PLANKS.defaultBlockState()), 2);
                 }
                 clearAbove(level, mother, d, 3);
                 if (Math.abs(side) == 2 && level.getBlockState(d.above()).isAir()) {
                     if (!Crafts.fence(level, mother)) return UNPAID;
-                    level.setBlock(d.above(), Blocks.SPRUCE_FENCE.defaultBlockState(), 3);
+                    level.setBlock(d.above(), TownWood.local(level, null, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
                     // A light on the rail if the stores can spare one (a lantern, or a torch till the smith
                     // makes lanterns: Masonry); the bridge doesn't wait on it.
                     if (index % 8 == 0 && level.getBlockState(d.above(2)).isAir()) {
@@ -304,8 +304,8 @@ public final class Roads {
                 net.minecraft.world.level.block.Block light = null;
                 if (level.getBlockState(post).isAir() && level.getBlockState(post.above()).isAir() && level.getBlockState(post.above(2)).isAir()
                         && (light = lampPost(level, mother)) != null) {
-                    level.setBlock(post, Blocks.SPRUCE_FENCE.defaultBlockState(), 3);
-                    level.setBlock(post.above(), Blocks.SPRUCE_FENCE.defaultBlockState(), 3);
+                    level.setBlock(post, TownWood.local(level, null, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
+                    level.setBlock(post.above(), TownWood.local(level, null, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
                     level.setBlock(post.above(2), light.defaultBlockState(), 3);
                 }
             }
@@ -404,11 +404,11 @@ public final class Roads {
             Crafts.store(level, mother, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_SIGN));
             return;
         }
-        level.setBlock(post, Blocks.SPRUCE_FENCE.defaultBlockState(), 3);
+        level.setBlock(post, TownWood.local(level, mother, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
         Direction out = Direction.getNearest((double) dx, 0.0, (double) dz);
         if (out.getAxis() == Direction.Axis.Y) out = Direction.NORTH;
         BlockPos sign = post.above();
-        level.setBlock(sign, Blocks.SPRUCE_SIGN.defaultBlockState()
+        level.setBlock(sign, TownWood.local(level, mother, Blocks.SPRUCE_SIGN.defaultBlockState())
             .setValue(net.minecraft.world.level.block.StandingSignBlock.ROTATION,
                 net.minecraft.world.level.block.state.properties.RotationSegment.convertToSegment(out.getOpposite())), 3);
         int far = (int) Math.round(Math.sqrt(here.centre().distSqr(there.centre())));

@@ -391,7 +391,7 @@ public final class Tidy {
                 TidyFixes.store(level, v, post, new ItemStack(Items.OAK_FENCE));
                 return true;
             }
-            level.setBlockAndUpdate(post, Blocks.OAK_FENCE.defaultBlockState());
+            level.setBlockAndUpdate(post, TownWood.local(level, v, Blocks.OAK_FENCE.defaultBlockState()));
             level.setBlockAndUpdate(post.above(), Blocks.TORCH.defaultBlockState());
             c.lamps++;
             return true;

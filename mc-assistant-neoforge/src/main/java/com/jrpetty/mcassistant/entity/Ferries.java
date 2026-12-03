@@ -544,7 +544,7 @@ public final class Ferries {
             if (!here.is(Blocks.SPRUCE_PLANKS)) {
                 if (!here.isAir() && here.getFluidState().isEmpty() && !here.canBeReplaced()) return false;   // something there now
                 if (!free && !Crafts.usePlanks(level, v, 1)) return false;
-                level.setBlock(at, Blocks.SPRUCE_PLANKS.defaultBlockState(), 3);
+                level.setBlock(at, TownWood.local(level, v, Blocks.SPRUCE_PLANKS.defaultBlockState()), 3);
             }
             if (k % 2 == 1 || k == planks.size() - 1) {
                 for (Direction s : new Direction[]{ side, side.getOpposite() }) {
@@ -555,7 +555,7 @@ public final class Ferries {
                         if (st.is(Blocks.SPRUCE_FENCE)) continue;
                         if (!st.is(Blocks.WATER)) break;
                         if (!free && !Crafts.fence(level, v)) return false;
-                        level.setBlock(q, Blocks.SPRUCE_FENCE.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true), 3);
+                        level.setBlock(q, TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()).setValue(BlockStateProperties.WATERLOGGED, true), 3);
                     }
                 }
             }
@@ -565,7 +565,7 @@ public final class Ferries {
                 && level.getBlockState(lampPost.below()).isFaceSturdy(level, lampPost.below(), Direction.UP)) {
             Block light = free ? Blocks.LANTERN : Masonry.light(level, v);
             if (light instanceof net.minecraft.world.level.block.LanternBlock && (free || Crafts.fence(level, v))) {
-                level.setBlock(lampPost, Blocks.SPRUCE_FENCE.defaultBlockState(), 3);
+                level.setBlock(lampPost, TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
                 level.setBlock(lampPost.above(), light.defaultBlockState(), 3);
             } else if (light != null && !free) {
                 Masonry.unlight(level, v, light);

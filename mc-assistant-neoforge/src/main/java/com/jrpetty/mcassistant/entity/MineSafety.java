@@ -370,7 +370,7 @@ public final class MineSafety {
         if (best == null) return false;
         if (!free && !paid(level, v, head, "putting up the mine's sign", A_SIGN)) return false;
         BlockPos at = best.above();
-        level.setBlock(at, Blocks.SPRUCE_SIGN.defaultBlockState()
+        level.setBlock(at, TownWood.local(level, v, Blocks.SPRUCE_SIGN.defaultBlockState())
             .setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(way.getOpposite())), 3);
         if (level.getBlockEntity(at) instanceof SignBlockEntity s) {
             String[] lines = { "The mine of", Villages.name(v.id()), "Mind the stairs", "" };

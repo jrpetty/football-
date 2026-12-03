@@ -332,7 +332,7 @@ public final class DiningPlaces {
             if (!here.isAir() || !TownBlocks.mayBuild(level, v, p.board, p.building.anchor(), TownBlocks.Why.SIGN)) return;
             if (!Crafts.sign(level, v)) return;
             Direction out = p.door == null ? Direction.NORTH : StoreFloor.front(p.building.anchor(), p.door);
-            level.setBlock(p.board, net.minecraft.world.level.block.Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, out), 3);
+            level.setBlock(p.board, TownWood.local(level, v, net.minecraft.world.level.block.Blocks.SPRUCE_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, out), 3);
         }
         if (level.getBlockEntity(p.board) instanceof SignBlockEntity sign) TownLife.write(sign, lines);
     }

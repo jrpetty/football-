@@ -1965,8 +1965,8 @@ public final class Enterprise {
                 Crafts.store(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_SIGN));
                 return;
             }
-            level.setBlock(at.below(), Blocks.OAK_FENCE.defaultBlockState(), 3);
-            level.setBlock(at, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION,
+            level.setBlock(at.below(), TownWood.local(level, v, Blocks.OAK_FENCE.defaultBlockState()), 3);
+            level.setBlock(at, TownWood.local(level, v, Blocks.OAK_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION,
                 RotationSegment.convertToSegment(Direction.NORTH)), 3);
             r.putLong("sign", at.asLong());
             Accounts.dirty();

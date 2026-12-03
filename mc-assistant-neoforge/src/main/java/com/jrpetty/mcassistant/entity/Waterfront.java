@@ -166,7 +166,7 @@ public final class Waterfront {
             BlockState here = level.getBlockState(at);
             if (here.is(Blocks.WATER)) {
                 if (!free && !Crafts.usePlanks(level, v, 1)) return n;
-                level.setBlock(at, Blocks.SPRUCE_PLANKS.defaultBlockState(), 3);
+                level.setBlock(at, TownWood.local(level, v, Blocks.SPRUCE_PLANKS.defaultBlockState()), 3);
                 n++;
             } else if (!here.is(BlockTags.PLANKS)) {
                 break;                                                   // something else is there now
@@ -179,7 +179,7 @@ public final class Waterfront {
                         BlockPos q = post.below(dy);
                         if (!level.getBlockState(q).is(Blocks.WATER)) break;
                         if (!free && !Crafts.fence(level, v)) return n;
-                        level.setBlock(q, Blocks.SPRUCE_FENCE.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true), 3);
+                        level.setBlock(q, TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()).setValue(BlockStateProperties.WATERLOGGED, true), 3);
                         n++;
                     }
                 }
@@ -200,7 +200,7 @@ public final class Waterfront {
                     return n;
                 }
             }
-            level.setBlock(lamp, Blocks.SPRUCE_FENCE.defaultBlockState(), 3);
+            level.setBlock(lamp, TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
             level.setBlock(lamp.above(), light.defaultBlockState(), 3);
             n += 2;
         }

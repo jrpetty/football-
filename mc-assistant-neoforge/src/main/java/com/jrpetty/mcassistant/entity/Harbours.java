@@ -544,7 +544,7 @@ public final class Harbours {
             case LAMP_POST -> {
                 if (level.getBlockState(p.pos()).isAir()) {
                     if (!Crafts.fence(level, v)) return false;
-                    level.setBlock(p.pos(), Blocks.SPRUCE_FENCE.defaultBlockState(), Block.UPDATE_ALL);
+                    level.setBlock(p.pos(), TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()), Block.UPDATE_ALL);
                 }
                 Block light = Masonry.light(level, v);
                 if (light != null && level.getBlockState(p.pos().above()).isAir()) level.setBlock(p.pos().above(), light.defaultBlockState(), Block.UPDATE_ALL);

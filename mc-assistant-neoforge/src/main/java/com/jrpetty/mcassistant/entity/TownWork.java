@@ -190,7 +190,7 @@ public final class TownWork {
                 give(level, v, new ItemStack(Items.TORCH));
                 return 0;
             }
-            level.setBlockAndUpdate(top.above(), Blocks.OAK_FENCE.defaultBlockState());
+            level.setBlockAndUpdate(top.above(), TownWood.local(level, v, Blocks.OAK_FENCE.defaultBlockState()));
             level.setBlockAndUpdate(top.above(2), Blocks.TORCH.defaultBlockState());
             return 1;
         }

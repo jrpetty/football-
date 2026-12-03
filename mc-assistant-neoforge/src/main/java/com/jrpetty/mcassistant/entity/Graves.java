@@ -127,7 +127,7 @@ public final class Graves {
         if (!(sign.getBlock() instanceof WallSignBlock)) {
             if (!sign.isAir() && !sign.canBeReplaced()) return fresh;
             if (!free && !Crafts.sign(level, v)) return fresh;
-            level.setBlock(mound, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, front), 3);
+            level.setBlock(mound, TownWood.local(level, v, Blocks.SPRUCE_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, front), 3);
         }
         if (level.getBlockEntity(mound) instanceof SignBlockEntity s) {
             long years = Math.max(0, g.died() - g.born());

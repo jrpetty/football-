@@ -278,7 +278,7 @@ public final class Monuments {
         // The plaque, on the plinth's front.
         BlockPos at = g.anchor().above().relative(front);
         if ((level.getBlockState(at).isAir() || level.getBlockState(at).canBeReplaced()) && (free || Crafts.sign(level, v))) {
-            level.setBlock(at, Blocks.DARK_OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, front), 3);
+            level.setBlock(at, TownWood.local(level, v, Blocks.DARK_OAK_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, front), 3);
             if (level.getBlockEntity(at) instanceof SignBlockEntity sign) {
                 TownLife.write(sign, new String[]{ f.displayNameCap(), cap(trade(f)), clip(known, 15), "day " + (day + 1) });
             }
@@ -395,7 +395,9 @@ public final class Monuments {
             for (BlockPos p : basin) {
                 BlockState st = level.getBlockState(p);
                 if (!level.getFluidState(p).isEmpty()) {
-                    if (level.getBlockState(p.above()).isAir() && (free || level.getRandom().nextInt(4) == 0) && p.equals(basin.get(0))) {
+                    // [organic3] A lily pad out of the stores (gathered off a pond or a swamp), never out of nothing.
+                    if (level.getBlockState(p.above()).isAir() && (free || level.getRandom().nextInt(4) == 0) && p.equals(basin.get(0))
+                            && (free || Crafts.take(level, v, s -> s.is(net.minecraft.world.item.Items.LILY_PAD), 1))) {
                         level.setBlock(p.above(), Blocks.LILY_PAD.defaultBlockState(), 3);
                     }
                     continue;

@@ -340,7 +340,7 @@ final class InterviewTable {
         Direction side = d.getClockWise();
         for (int k = -1; k <= 1; k++) {
             BlockPos cell = mid.relative(side, k);
-            level.setBlockAndUpdate(cell, Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP));
+            level.setBlockAndUpdate(cell, TownWood.local(level, v, Blocks.OAK_SLAB.defaultBlockState()).setValue(SlabBlock.TYPE, SlabType.TOP));
         }
         // Sat in, one looks the way the stair's back is not: FACING is the back.
         for (Seat s : t.panel()) put(level, s);
@@ -352,7 +352,7 @@ final class InterviewTable {
     }
 
     private static void put(ServerLevel level, Seat s) {
-        level.setBlockAndUpdate(s.pos(), Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, s.look().getOpposite())
+        level.setBlockAndUpdate(s.pos(), TownWood.local(level, null, Blocks.OAK_STAIRS.defaultBlockState()).setValue(StairBlock.FACING, s.look().getOpposite())
             .setValue(StairBlock.HALF, Half.BOTTOM));
     }
 

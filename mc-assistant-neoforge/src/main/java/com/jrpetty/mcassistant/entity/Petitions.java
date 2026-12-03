@@ -611,7 +611,7 @@ public final class Petitions {
             TownWork.give(level, v, new ItemStack(Items.TORCH));
             return false;
         }
-        level.setBlockAndUpdate(at, Blocks.OAK_FENCE.defaultBlockState());
+        level.setBlockAndUpdate(at, TownWood.local(level, v, Blocks.OAK_FENCE.defaultBlockState()));
         level.setBlockAndUpdate(at.above(), Blocks.TORCH.defaultBlockState());
         return true;
     }

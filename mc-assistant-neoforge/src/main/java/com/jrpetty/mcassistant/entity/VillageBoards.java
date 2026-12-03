@@ -561,7 +561,7 @@ public final class VillageBoards {
                     BlockPos q = new BlockPos(foot.getX(), y, foot.getZ());
                     if (level.getBlockState(q).is(Blocks.DARK_OAK_LOG)) continue;
                     if (!postPaid(level, v)) break;                               // [organic] a log for every block of post
-                    level.setBlock(q, Blocks.DARK_OAK_LOG.defaultBlockState(), 3);
+                    level.setBlock(q, TownWood.local(level, v, Blocks.DARK_OAK_LOG.defaultBlockState()), 3);
                     Mint.placed("board post", true);
                 }
             }

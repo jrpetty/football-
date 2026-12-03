@@ -176,8 +176,8 @@ public final class WelcomeSign {
             }
             BlockPos old = remembered(id);
             if (old != null && !old.equals(post)) takeDown(level, v, old);
-            if (!posted) level.setBlock(post, Blocks.SPRUCE_FENCE.defaultBlockState(), 3);
-            level.setBlock(sign, Blocks.SPRUCE_SIGN.defaultBlockState()
+            if (!posted) level.setBlock(post, TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState()), 3);
+            level.setBlock(sign, TownWood.local(level, v, Blocks.SPRUCE_SIGN.defaultBlockState())
                 .setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(out)), 3);
             Ledger.note(id, NOTE, post.getX() + "," + post.getY() + "," + post.getZ());
             did = "put up at " + post.toShortString();

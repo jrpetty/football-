@@ -333,8 +333,8 @@ public final class Vassals {
         if (!TownBlocks.mayPlace(level, at, TownBlocks.Why.CIVIC) || !Battlefields.openGround(level, at, 2)
             || !TownWork.take(level, lord, s -> s.is(net.minecraft.tags.ItemTags.WOODEN_FENCES), 1)) return;
         ItemStack cloth = overlordsCloth(level, lord);
-        level.setBlock(at, Blocks.OAK_FENCE.defaultBlockState(), 3);
-        level.setBlock(at.above(), Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(f)), 3);
+        level.setBlock(at, TownWood.local(level, v, Blocks.OAK_FENCE.defaultBlockState()), 3);
+        level.setBlock(at.above(), TownWood.local(level, v, Blocks.OAK_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(f)), 3);
         if (level.getBlockEntity(at.above()) instanceof SignBlockEntity s) {
             SignText text = new SignText().setMessage(0, Component.literal(Villages.name(v.id()) + ","))
                 .setMessage(1, Component.literal("vassal of")).setMessage(2, Component.literal(Villages.name(lord.id())))

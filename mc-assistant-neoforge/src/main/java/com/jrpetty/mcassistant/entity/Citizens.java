@@ -237,7 +237,7 @@ public final class Citizens {
         // The plaque, on the plinth's face toward the heart.
         BlockPos plaque = plinth.relative(toHeart);
         if (level.getBlockState(plaque).isAir() && (free || Crafts.sign(level, v))) {
-            level.setBlock(plaque, Blocks.DARK_OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, toHeart), 3);
+            level.setBlock(plaque, TownWood.local(level, v, Blocks.DARK_OAK_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, toHeart), 3);
             if (level.getBlockEntity(plaque) instanceof SignBlockEntity sign) {
                 TownLife.write(sign, new String[]{ name, "Hero of", village, "day " + level.getDayTime() / 24000L });
             }

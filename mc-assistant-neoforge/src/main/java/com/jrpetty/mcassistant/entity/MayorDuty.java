@@ -304,7 +304,7 @@ public final class MayorDuty {
         if (!Petitions.clear(level, sign) && !plaqueOnly) sign = at.offset(2, 0, 0);
         if (Crafts.sign(level, v) && Petitions.clear(level, sign)) {
             Direction front = Direction.SOUTH;
-            level.setBlock(sign, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(front)), 3);
+            level.setBlock(sign, TownWood.local(level, v, Blocks.OAK_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(front)), 3);
             Mint.placed("a leader's plaque", true);
             if (level.getBlockEntity(sign) instanceof SignBlockEntity s) {
                 SignText face = new SignText();

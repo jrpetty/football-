@@ -1602,7 +1602,11 @@ public final class MineWorks {
         // Never on anybody standing there.
         if (!level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(p)).isEmpty()) return;
         if (!TownBlocks.mayPlace(level, v, p, TownBlocks.Why.MINE)) return;
-        level.setBlock(p, st, 3);
+        // [organic3] Out of the stores, its wood the town's own (a stripped-oak headframe once stood over a dark-oak wood's
+        // mine), the spoil heap of the stores' own stone; nothing laid that they cannot give.
+        BlockState lay = TownWood.pay(level, v, st, "MineWorks");
+        if (lay == null) return;
+        level.setBlock(p, lay, 3);
     }
 
     // ------------------------------------------------------------------ the miners' side

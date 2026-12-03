@@ -265,12 +265,31 @@ public final class Crafts {
 
     /** So many planks used up out of the stores, sawn from the logs if need be. All or nothing. */
     static boolean usePlanks(ServerLevel level, Villages.Village v, int n) {
-        return n <= 0 || (planks(level, v, n) && take(level, v, s -> s.is(ItemTags.PLANKS), n));
+        if (n <= 0) return true;
+        if (!planks(level, v, n)) return false;
+        // [organic3] Of one wood where the stores have enough of it (the town's most first), and that wood noted: what is
+        // made of them is laid in it (TownWood.local), never in a wood the town has none of.
+        for (String w : TownWood.order(level, v.id())) {
+            if (take(level, v, s -> s.is(ItemTags.PLANKS) && w.equals(TownWood.of(s.getItem())), n)) {
+                TownWood.used(level, w);
+                return true;
+            }
+        }
+        if (!take(level, v, s -> s.is(ItemTags.PLANKS), n)) return false;
+        java.util.List<String> held = TownWood.held(level, v.id());
+        if (!held.isEmpty()) TownWood.used(level, held.get(0));
+        return true;
     }
 
-    /** One wooden thing out of the stores, else the planks it is made of. */
+    /** One wooden thing out of the stores, else the planks it is made of. [organic3] Its wood noted (TownWood.used). */
     static boolean wooden(ServerLevel level, Villages.Village v, Predicate<ItemStack> thing, int planks) {
-        return take(level, v, thing, 1) || usePlanks(level, v, planks);
+        for (String w : TownWood.order(level, v.id())) {
+            if (take(level, v, s -> thing.test(s) && w.equals(TownWood.of(s.getItem())), 1)) {
+                TownWood.used(level, w);
+                return true;
+            }
+        }
+        return usePlanks(level, v, planks);
     }
 
     /** A sign: one put by, or two planks. */

@@ -180,7 +180,7 @@ final class TidyFixes {
         if (Math.max(Math.abs(dx), Math.abs(dz)) == TownPlan.PLAZA) return takeUp(level, v, p);
         if (level.getBlockState(p.above()).isAir() && mayChange(level, v, p, TownBlocks.Why.LAMP)
                 && mayChange(level, v, p.above(), TownBlocks.Why.LAMP) && Crafts.fence(level, v)) {
-            level.setBlockAndUpdate(p, Blocks.OAK_FENCE.defaultBlockState());
+            level.setBlockAndUpdate(p, TownWood.local(level, v, Blocks.OAK_FENCE.defaultBlockState()));
             level.setBlockAndUpdate(p.above(), Blocks.TORCH.defaultBlockState());
             return true;
         }

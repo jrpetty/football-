@@ -511,7 +511,7 @@ public final class CampaignTrail implements PlayerLife.Page {
         String name = p.getName().getString();
         String office = mayor ? "for " + Government.title(id) : "for the council";
         String pledge = mayor ? Hustings.nouns(s.pledges()) : "a fair hearing";
-        level.setBlock(at, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(toward)), Block.UPDATE_ALL);
+        level.setBlock(at, TownWood.local(level, v, Blocks.OAK_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(toward)), Block.UPDATE_ALL);
         if (level.getBlockEntity(at) instanceof SignBlockEntity sign) {
             SignText text = new SignText()
                 .setMessage(0, Component.literal(Polls.fit(name.toUpperCase(Locale.ROOT))).withStyle(ChatFormatting.BOLD))

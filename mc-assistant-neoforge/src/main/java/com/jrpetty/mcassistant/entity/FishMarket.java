@@ -295,15 +295,15 @@ public final class FishMarket {
         }
         // The awning's posts stand on the counter's end barrels, so the seller's side is open along the bank: a stall on
         // a bank one block wide is walked into from the quay's foot, not from the water.
-        BlockState post = Blocks.SPRUCE_FENCE.defaultBlockState();
+        BlockState post = TownWood.local(level, v, Blocks.SPRUCE_FENCE.defaultBlockState());
         for (int a : new int[]{ -1, 1 }) level.setBlock(s.counter().relative(s.along(), a).above(), post, 3);
-        BlockState slab = Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM);
+        BlockState slab = TownWood.local(level, v, Blocks.SPRUCE_SLAB.defaultBlockState()).setValue(SlabBlock.TYPE, SlabType.BOTTOM);
         for (int a = -1; a <= 1; a++) {
             level.setBlock(s.stand().relative(s.along(), a).above(2), slab, 3);
             level.setBlock(s.counter().relative(s.along(), a).above(2), slab, 3);
         }
         int rot = Math.floorMod(Math.round(s.out().getOpposite().toYRot() / 22.5F), 16);   // its face to the customers
-        level.setBlock(s.sign(), Blocks.SPRUCE_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, rot), 3);
+        level.setBlock(s.sign(), TownWood.local(level, v, Blocks.SPRUCE_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION, rot), 3);
         if (v != null) smoker(level, v, s, free);
         return true;
     }

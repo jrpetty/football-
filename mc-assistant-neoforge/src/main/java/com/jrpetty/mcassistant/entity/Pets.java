@@ -2528,7 +2528,7 @@ public final class Pets {
             }
             BlockPos home = BlockPos.of(e.anchor);
             int rot = Math.floorMod(Math.round((float) (Math.atan2(home.getX() - at.getX(), at.getZ() - home.getZ()) * 8.0 / Math.PI)), 16);
-            level.setBlock(at, Blocks.SPRUCE_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, rot), 3);
+            level.setBlock(at, TownWood.local(level, v, Blocks.SPRUCE_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION, rot), 3);
             if (level.getBlockEntity(at) instanceof SignBlockEntity sign) {
                 TownLife.write(sign, new String[]{ e.dead, e.deadKind.equals("cat") ? "a dear cat" : "a good dog",
                     e.deadYears > 0 ? e.deadYears + " years" : "", "day " + (e.died + 1) });

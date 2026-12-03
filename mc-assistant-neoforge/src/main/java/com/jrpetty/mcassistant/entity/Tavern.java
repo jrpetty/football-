@@ -288,7 +288,7 @@ public final class Tavern {
         if (!(s.getBlock() instanceof WallSignBlock)) {
             if (!s.isAir()) return;
             if (!free && (v == null || !Crafts.sign(level, v))) return;
-            level.setBlock(at, Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, right), 3);
+            level.setBlock(at, TownWood.local(level, v, Blocks.SPRUCE_WALL_SIGN.defaultBlockState()).setValue(WallSignBlock.FACING, right), 3);
         }
         if (level.getBlockEntity(at) instanceof SignBlockEntity sign) {
             TownLife.write(sign, new String[]{ "Buy a round", "a coin a head", "", "(right-click)" });

@@ -198,7 +198,7 @@ public final class MineLift {
             BlockState now = level.getBlockState(p);
             if (now.is(Blocks.BEDROCK)) return false;
             boolean ok = y == w.top - 1 ? now.getBlock() instanceof TrapDoorBlock : y == sump ? now.is(Blocks.WATER) : now.isAir();
-            if (!ok) { level.setBlock(p, want, 2); put++; }
+            if (!ok && (!want.is(Blocks.SPRUCE_TRAPDOOR) || (want = paid(level, w, want)) != null)) { level.setBlock(p, want, 2); put++; }
             if (y >= w.top - 1) continue;
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos side = p.relative(d);
@@ -206,17 +206,18 @@ public final class MineLift {
                     BlockPos c = dd == 0 ? side : side.relative(d.getClockWise());
                     BlockState cs = level.getBlockState(c);
                     if (window(stops, w, c)) continue;
-                    if (cs.isAir() || cs.canBeReplaced() || !cs.getFluidState().isEmpty()) { level.setBlock(c, Blocks.STONE_BRICKS.defaultBlockState(), 2); put++; }
+                    if ((cs.isAir() || cs.canBeReplaced() || !cs.getFluidState().isEmpty()) && (cs = brick(level, w)) != null) { level.setBlock(c, cs, 2); put++; }
                 }
             }
         }
         BlockPos under = new BlockPos(w.sx, sump - 1, w.sz);                  // a floor under the pool
-        if (!level.getBlockState(under).isFaceSturdy(level, under, Direction.UP)) { level.setBlock(under, Blocks.STONE_BRICKS.defaultBlockState(), 2); put++; }
+        BlockState floor;
+        if (!level.getBlockState(under).isFaceSturdy(level, under, Direction.UP) && (floor = brick(level, w)) != null) { level.setBlock(under, floor, 2); put++; }
         // [tp48] The pool kept in (whatever water could run into or through on its four sides made stone bricks), and the
         // doorway over it kept open three high on a brick floor, whatever stopped it up (an older well's rock, rubble or bricks,
         // a timber set's post, a torch): a way out of the pool for anybody who comes down the well, and a way in from the stop.
         BlockPos pool = new BlockPos(w.sx, sump, w.sz);
-        for (Direction d : Direction.Plane.HORIZONTAL) put += solid(level, pool.relative(d));
+        for (Direction d : Direction.Plane.HORIZONTAL) put += solid(level, w, pool.relative(d));
         BlockPos door = doorway(stops, w.sx, w.sz);
         // An older pool's spill (it stood at the stop's floor and ran out whenever the window opened): what stands in the
         // window let out with its neighbours told, so the water it fed over the landing and down the stair drains away (the
@@ -230,7 +231,7 @@ public final class MineLift {
                 put++;
             }
         }
-        put += solid(level, door.below());
+        put += solid(level, w, door.below());
         for (int h = 0; h < DOOR_HIGH; h++) {
             BlockPos c = door.above(h);
             BlockState cs = level.getBlockState(c);
@@ -249,7 +250,7 @@ public final class MineLift {
                     for (BlockPos c : new BlockPos[]{ new BlockPos(w.sx + o[0], s.y() + h, w.sz + o[1]), new BlockPos(w.sx + o[0], s.y() + h, w.sz),
                             new BlockPos(w.sx, s.y() + h, w.sz + o[1]) }) {
                         if (inDoor(door, c)) continue;                         // [tp48] the deepest stop's doorway: open for good
-                        if (!level.getBlockState(c).is(Blocks.IRON_BARS)) {
+                        if (!level.getBlockState(c).is(Blocks.IRON_BARS) && paid(level, w, Blocks.IRON_BARS.defaultBlockState()) != null) {
                             level.setBlock(c, Blocks.IRON_BARS.defaultBlockState(), 2);
                             level.setBlock(c, net.minecraft.world.level.block.Block.updateFromNeighbourShapes(level.getBlockState(c), level, c), 2);
                             put++;
@@ -259,7 +260,8 @@ public final class MineLift {
             }
             BlockPos lv = s.lever();
             if (!(level.getBlockState(lv).getBlock() instanceof LeverBlock) && level.getBlockState(lv).canBeReplaced()
-                    && level.getBlockState(lv.below()).isFaceSturdy(level, lv.below(), Direction.UP)) {
+                    && level.getBlockState(lv.below()).isFaceSturdy(level, lv.below(), Direction.UP)
+                    && paid(level, w, Blocks.LEVER.defaultBlockState()) != null) {
                 level.setBlock(lv, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR)
                     .setValue(LeverBlock.FACING, o[0] < 0 ? Direction.EAST : Direction.WEST), 3);
                 put++;
@@ -271,6 +273,7 @@ public final class MineLift {
                     if (level.getBlockState(c).getBlock() instanceof LeverBlock) { lv = c; break; }
                     if (level.getBlockState(c).canBeReplaced() && level.getBlockState(c.above()).getCollisionShape(level, c.above()).isEmpty()
                             && level.getBlockState(c.below()).isFaceSturdy(level, c.below(), Direction.UP)) {
+                        if (paid(level, w, Blocks.LEVER.defaultBlockState()) == null) break;
                         level.setBlock(c, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR)
                             .setValue(LeverBlock.FACING, o[0] < 0 ? Direction.EAST : Direction.WEST), 3);
                         put++;
@@ -288,6 +291,7 @@ public final class MineLift {
                 if (level.getBlockState(c).getBlock() instanceof net.minecraft.world.level.block.ButtonBlock) { bt = c; break; }
                 if (level.getBlockState(c).canBeReplaced() && level.getBlockState(c.above()).getCollisionShape(level, c.above()).isEmpty()
                         && level.getBlockState(c.below()).isFaceSturdy(level, c.below(), Direction.UP)) {
+                    if (paid(level, w, Blocks.STONE_BUTTON.defaultBlockState()) == null) break;
                     level.setBlock(c, Blocks.STONE_BUTTON.defaultBlockState().setValue(net.minecraft.world.level.block.ButtonBlock.FACE, AttachFace.FLOOR)
                         .setValue(net.minecraft.world.level.block.ButtonBlock.FACING, o[0] < 0 ? Direction.EAST : Direction.WEST), 3);
                     put++;
@@ -308,7 +312,11 @@ public final class MineLift {
                 if (level.getBlockState(by).isAir()) level.setBlock(by, Blocks.LANTERN.defaultBlockState()
                     .setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true), 3);
             }
-            if (level.getBlockState(p).isAir()) { level.setBlock(p, Blocks.CHAIN.defaultBlockState(), 3); put++; }
+            if (level.getBlockState(p).isAir()) {
+                if (paid(level, w, Blocks.CHAIN.defaultBlockState()) == null) break;
+                level.setBlock(p, Blocks.CHAIN.defaultBlockState(), 3);
+                put++;
+            }
         }
         l.stops = stops;
         bar();                                                       // [tp48]
@@ -371,12 +379,29 @@ public final class MineLift {
     }
 
     /** A block that keeps the pool in: left if it is whole and dry (or bedrock), else stone bricks (what was in it dropped). */
-    private static int solid(ServerLevel level, BlockPos p) {
+    private static int solid(ServerLevel level, MineWorks.Works w, BlockPos p) {
         BlockState s = level.getBlockState(p);
         if (s.is(Blocks.BEDROCK) || s.getFluidState().isEmpty() && s.isCollisionShapeFullBlock(level, p)) return 0;
+        BlockState b = brick(level, w);
+        if (b == null) return 0;
         if (s.hasBlockEntity()) level.destroyBlock(p, true);
-        level.setBlock(p, Blocks.STONE_BRICKS.defaultBlockState(), 2);
+        level.setBlock(p, b, 2);
         return 1;
+    }
+
+    /** [organic3] A block of the lift paid for out of the town's stores (its wood the town's own); null if they cannot. */
+    @Nullable
+    private static BlockState paid(ServerLevel level, MineWorks.Works w, BlockState st) {
+        return TownWood.pay(level, Villages.get(w.village), st, "MineLift");
+    }
+
+    /** [organic3] A block of the well's lining: the masons' stone bricks out of the stores, else their cobble; null if neither. */
+    @Nullable
+    private static BlockState brick(ServerLevel level, MineWorks.Works w) {
+        Villages.Village v = Villages.get(w.village);
+        if (v == null) return null;
+        if (Masonry.take(level, v, Blocks.STONE_BRICKS)) { Mint.placed("MineLift", true); return Blocks.STONE_BRICKS.defaultBlockState(); }
+        return TownWood.pay(level, v, Blocks.COBBLESTONE.defaultBlockState(), "MineLift");
     }
 
     /**

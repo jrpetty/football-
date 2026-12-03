@@ -244,7 +244,7 @@ public final class Playbill {
             if (!TownJobs.atWork(level, v, "signs", at, "putting up the playbill before the theatre")) return;
             if (!Crafts.sign(level, v)) return;
             Direction front = b.facing().getOpposite();
-            level.setBlock(at, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(front)), 3);
+            level.setBlock(at, TownWood.local(level, v, Blocks.OAK_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION, RotationSegment.convertToSegment(front)), 3);
             Ledger.note(id, AT, Long.toString(at.asLong()));
             Villages.tell(id, level.getDayTime() / 24000L, "the playbill was put up before the theatre");
         }

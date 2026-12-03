@@ -121,6 +121,43 @@ public final class TownWood {
 
     public static void resetForTests() {
         HELD.clear();
+        last = null;
+    }
+
+    /** Every wood, the town's own (most first) before the rest. */
+    static List<String> order(ServerLevel level, UUID town) {
+        List<String> out = new ArrayList<>(held(level, town));
+        for (String w : WOODS) if (!out.contains(w)) out.add(w);
+        return out;
+    }
+
+    private record Used(String wood, long at) {}
+
+    /** The wood of the last wooden thing or planks taken out of a town's stores (this tick). */
+    @Nullable
+    private static volatile Used last;
+
+    /** A wooden thing or planks of this wood just taken out of the stores, to be laid. */
+    static void used(ServerLevel level, String wood) {
+        last = new Used(wood, level.getGameTime());
+    }
+
+    /**
+     * [organic3] A wooden block of a drawing in the wood just paid for (Crafts.wooden, Crafts.usePlanks: this tick), else
+     * the wood the town's stores hold most of; as it is if neither (or it is not wood). For a builder that pays for "a
+     * fence" or "a sign" or "planks" in whatever wood the stores hold and lays it: laid in that wood, not the drawing's.
+     */
+    public static BlockState local(ServerLevel level, @Nullable Villages.Village v, BlockState want) {
+        if (!wooden(want)) return want;
+        Used u = last;
+        String w = u != null && u.at() == level.getGameTime() ? u.wood() : null;
+        if (w == null && v != null) {
+            List<String> held = held(level, v.id());
+            if (!held.isEmpty()) w = held.get(0);
+        }
+        if (w == null) return want;
+        BlockState c = as(want, w);
+        return c == null ? want : c;
     }
 
     /**
@@ -135,8 +172,9 @@ public final class TownWood {
                 BlockState c = as(want, w);
                 if (c == null) continue;
                 Item it = c.getBlock().asItem();
-                if (it != Items.AIR && Masonry.take(level, v, it, 1)) {
+                if (it != Items.AIR && (Masonry.take(level, v, it, 1) || takeUnstripped(level, v, c))) {
                     HELD.remove(v.id());
+                    used(level, w);
                     Mint.placed(where, true);
                     return c;
                 }
@@ -154,6 +192,16 @@ public final class TownWood {
         }
         InputWants.want(v.id(), it, 1);
         return null;
+    }
+
+    /** A stripped log or wood paid as the log it is stripped from (an axe takes the bark off on the spot). */
+    private static boolean takeUnstripped(ServerLevel level, Villages.Village v, BlockState c) {
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(c.getBlock());
+        if (!id.getPath().startsWith("stripped_")) return false;
+        ResourceLocation raw = ResourceLocation.withDefaultNamespace(id.getPath().substring(9));
+        if (!BuiltInRegistries.ITEM.containsKey(raw)) return false;
+        Item it = BuiltInRegistries.ITEM.get(raw);
+        return it != Items.AIR && Masonry.take(level, v, it, 1);
     }
 
     /** As pay, for a block's own kind: could the stores pay for one now (nothing taken)? */

@@ -1181,7 +1181,7 @@ public final class TownWonders extends SavedData {
                 w.putBoolean("noPlaque", level.getDayTime() % 24000L > 6000L);
                 return false;
             }
-            level.setBlock(at, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION,
+            level.setBlock(at, TownWood.local(level, v, Blocks.OAK_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION,
                 RotationSegment.convertToSegment(site(w).facing().getOpposite())), 3);
         }
         if (!(level.getBlockEntity(at) instanceof SignBlockEntity sign)) return false;

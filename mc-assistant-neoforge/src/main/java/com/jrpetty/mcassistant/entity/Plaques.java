@@ -298,8 +298,8 @@ public final class Plaques {
             }
         }
         BlockPos post = spot.at(), top = post.above();
-        level.setBlock(post, Blocks.OAK_FENCE.defaultBlockState(), 3);
-        level.setBlock(top, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION,
+        level.setBlock(post, TownWood.local(level, v, Blocks.OAK_FENCE.defaultBlockState()), 3);
+        level.setBlock(top, TownWood.local(level, v, Blocks.OAK_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION,
             RotationSegment.convertToSegment(spot.facing())), 3);
         if (level.getBlockEntity(top) instanceof SignBlockEntity e) TownLife.write(e, p.lines());
         return true;

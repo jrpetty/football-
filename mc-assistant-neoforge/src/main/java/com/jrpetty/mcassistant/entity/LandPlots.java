@@ -566,8 +566,13 @@ public final class LandPlots implements PlayerLife.Page {
                 BlockPos post = new BlockPos(k[0], y, k[1]);
                 if (!level.getBlockState(post).canBeReplaced() || !level.getBlockState(post.above()).canBeReplaced()) continue;
                 if (!level.getBlockState(post.below()).isFaceSturdy(level, post.below(), Direction.UP)) continue;
-                level.setBlockAndUpdate(post, Blocks.OAK_FENCE.defaultBlockState());
-                level.setBlockAndUpdate(post.above(), Blocks.LANTERN.defaultBlockState());
+                // [organic3] The post and its light out of the town's stores (in its own wood), or no post at that corner.
+                Villages.Village v = Villages.nearest(level, post, Villages.VILLAGE_RANGE * 2);
+                net.minecraft.world.level.block.state.BlockState fence = TownWood.pay(level, v, Blocks.OAK_FENCE.defaultBlockState(), "LandPlots post");
+                if (fence == null) continue;
+                net.minecraft.world.level.block.Block light = Masonry.light(level, v);
+                level.setBlockAndUpdate(post, fence);
+                if (light != null) level.setBlockAndUpdate(post.above(), light.defaultBlockState());
                 at.add(net.minecraft.nbt.LongTag.valueOf(post.asLong()));
             }
             t.put("posts", at);
@@ -575,8 +580,18 @@ public final class LandPlots implements PlayerLife.Page {
             for (Tag e : t.getList("posts", Tag.TAG_LONG)) {
                 BlockPos post = BlockPos.of(((net.minecraft.nbt.LongTag) e).getAsLong());
                 if (!level.isLoaded(post)) continue;
-                if (level.getBlockState(post.above()).is(Blocks.LANTERN)) level.setBlockAndUpdate(post.above(), Blocks.AIR.defaultBlockState());
-                if (level.getBlockState(post).is(Blocks.OAK_FENCE)) level.setBlockAndUpdate(post, Blocks.AIR.defaultBlockState());
+                // [organic3] Taken up into the stores they came out of.
+                Villages.Village v = Villages.nearest(level, post, Villages.VILLAGE_RANGE * 2);
+                net.minecraft.world.level.block.state.BlockState top = level.getBlockState(post.above());
+                if (top.is(Blocks.LANTERN) || top.is(Blocks.TORCH)) {
+                    level.setBlockAndUpdate(post.above(), Blocks.AIR.defaultBlockState());
+                    if (v != null) TownWork.give(level, v, Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(top.getBlock().asItem())));
+                }
+                net.minecraft.world.level.block.state.BlockState f = level.getBlockState(post);
+                if (f.is(net.minecraft.tags.BlockTags.WOODEN_FENCES)) {
+                    level.setBlockAndUpdate(post, Blocks.AIR.defaultBlockState());
+                    if (v != null) TownWork.give(level, v, Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(f.getBlock().asItem())));
+                }
             }
             t.remove("posts");
         }

@@ -366,7 +366,7 @@ public final class StreetFurniture {
             int rotation = toward < 0 ? 8 : 0;
             for (BlockPos p : at) {
                 if (!level.getBlockState(p).isAir()) level.destroyBlock(p, false);
-                level.setBlock(p, Blocks.SPRUCE_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, rotation), 3);
+                level.setBlock(p, TownWood.local(level, v, Blocks.SPRUCE_SIGN.defaultBlockState()).setValue(StandingSignBlock.ROTATION, rotation), 3);
             }
             Villages.tell(id, day, "a notice board went up by the square, with the town's news on it");
         }
