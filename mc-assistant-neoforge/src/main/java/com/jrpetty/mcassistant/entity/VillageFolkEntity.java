@@ -2741,6 +2741,11 @@ public class VillageFolkEntity extends AssistantEntity {
     /** The trade it is learning, if it is somebody's apprentice. */
     public StationTask apprenticedTo() { return apprenticeTo; }
 
+    /** [services] Tests: a grown folk made so many years old. */
+    public void agedForTests(int years) {
+        if (!isBaby()) bornDay = level().getDayTime() / 24000L - daysOldAt(years);
+    }
+
     /** Tests only: the day's look at its years, now. */
     public void growOldForTests() { growingOld(level().getDayTime() / 24000L); }
 

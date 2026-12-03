@@ -437,6 +437,35 @@
       "controls": ["Your influence page → The way to the top · the ask button", "The Council chamber → How to get a seat"],
       "related": ["civic_influence", "gov_forms", "civic_identity"],
       "covers": []
+    },
+    {
+      "id": "civic_services",
+      "title": "The town's services",
+      "icon": "minecraft:lantern",
+      "kind": "what",
+      "q": ["what do my taxes pay for", "what do taxes buy", "town services", "services page", "set the services budget", "why are the streets dark", "why is crime rising", "department funding", "sick pay", "close the school", "close the tavern"],
+      "kw": ["services", "department", "budget", "funding", "appropriation", "sick pay", "relief", "upkeep", "lamps"],
+      "answer": "The taxes pay six departments: the watch, health, schooling, streets, upkeep and relief. See them on the Services page (Town Hall, or the U page's town section).",
+      "more": ["Each department has a need, worked out each morning from the town, and a weekly sum voted out of the treasury. Short of its need, the town feels it within days: more crime, illnesses running long, mornings without lessons, dark streets, repairs piling up, thinner relief. Well over its need, the coin is wasted and the thrifty grumble.", "The leader sets the sums. A player who leads does it on the Services page, where every change and every policy (sick pay, shutting the school or the tavern) shows its estimated weekly cost and what it does to the tax before you choose. Elsewhere the council votes them each week, each party pulling toward its own line."],
+      "steps": ["Open the Services page from the Town Hall or the Mayor's desk.", "Read each gauge: the bar is what is paid for, the dark mark the need, the arrow the week's trend.", "As leader: Less or More on a department, then Set the week's budget."],
+      "controls": ["Town Hall → Services: what the taxes buy", "Mayor's desk → Services"],
+      "warn": ["A budget the treasury can't pay is paid pro rata, and every department's level falls with it."],
+      "related": ["civic_taxes", "civic_mayor_desk", "civic_winter_grippe"],
+      "covers": []
+    },
+    {
+      "id": "civic_winter_grippe",
+      "title": "The winter grippe",
+      "icon": "minecraft:honey_bottle",
+      "kind": "what",
+      "q": ["winter sickness", "the grippe", "everyone is sick", "folk keep getting ill in winter", "illness going round", "how does sickness spread", "stop the sickness spreading"],
+      "kw": ["grippe", "sickness", "outbreak", "ill", "spread", "epidemic"],
+      "answer": "Once or twice a winter the grippe comes in off the road and goes round by contact: at home, school, the tavern, work, shared wells. Paying for health makes it shorter and less catching.",
+      "more": ["A folk with it works at half pace and spends the first half-day in bed; it lasts two to four days. Rarely it is too much for the very old. Never a child.", "The leader can shut the school or the tavern while it is about, and pay sick pay so the sick stay in bed instead of coughing at their work. Each shows its estimated cost on the Services page's Policies tab."],
+      "steps": ["Services → Policies to see who has it and what each measure would cost.", "Keep the health department paid for, and the wells clean (the streets)."],
+      "controls": ["Town Hall → Services → Policies"],
+      "related": ["civic_services"],
+      "covers": []
     }
   ]
 }

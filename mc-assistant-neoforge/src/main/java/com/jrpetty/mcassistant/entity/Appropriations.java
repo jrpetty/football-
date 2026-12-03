@@ -1070,6 +1070,12 @@ public final class Appropriations {
         enact(village, s, "the tests", 0);
     }
 
+    public static void needForTests(UUID village, Dept d, int coins) {
+        int[] n = ints(book(village), "need");
+        n[d.ordinal()] = coins;
+        book(village).putIntArray("need", n);
+    }
+
     public static void wearForTests(UUID village, int wear) {
         book(village).putInt("wear", wear);
     }

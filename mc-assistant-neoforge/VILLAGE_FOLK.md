@@ -16100,3 +16100,47 @@ works' round, instead of only when a load will not go in (then the load went on 
   down on as well as the place itself: that spot can be up to two blocks nearer a player.
 - **What put a folk in the wall.** `/folkblink walls` lists the folk who stepped out of a wall and what put each one
   there: the call that set it in place, a block set at its head, or the game's own movement.
+
+## What the taxes buy, and the winter grippe (services)
+
+- **Six departments.** The watch, health, schooling, streets, upkeep and relief each have a weekly appropriation out of the
+  treasury and a need, worked out each morning from the town: the guards its size and open cases want, the healers and the
+  week's sick, the pupils, the lamp posts, brooms and wells, every building's wear and the backlog, the out of work and the
+  poor. The service level is the appropriation over the need, up to 1.25, with diminishing returns above 1. It moves a fifth
+  of the way each day (Appropriations, ServicesMath).
+- **Real money.** A department's posts are paid their wages on payday as before, and those wages count against its
+  appropriation. The rest of its day is its own spending, paid out of the treasury into real purses the same morning: the
+  guards, the healers, the teacher, the sweepers, the works' hands or the public fund, and the poorest. Short of coin, every
+  department gets the same share of its day and its level falls with it. Over need, the extra goes as bonuses, and the
+  thrifty grumble about paying for what the town doesn't use.
+- **What it buys.**
+  - *Watch.* Guard openings stop at the posts paid for. Two mornings over, the newest guard is let go, never while the
+    bell is ringing. A starved watch stands guards down on the roster, so fewer beats are walked. The temptation to crime
+    rises (Misdeeds).
+  - *Health.* The healers' posts follow the level. An illness lasts up to half as long again when health is starved,
+    and a fifth less when it is well paid.
+  - *Schooling.* The teacher's paid mornings a week: no lessons on the others.
+  - *Streets.* Lamps go unlit at night beyond what the oil money covers; the dark ones wait for tomorrow's round. The
+    sweepers' brooms follow the level, and clean wells slow the grippe.
+  - *Upkeep.* A coin mends four building-days of wear. What isn't mended waits in the repair queue, and a building too
+    far behind is in disrepair.
+  - *Relief.* The poor relief's rate, and coin to the poorest households.
+  - The town's contentment and its mind (MindPolicy: "a martial town: the watch starved of coin") read all of it.
+- **Who sets it.** A player who leads sets it on the Services page, from the Town Hall, the town's page or the Mayor's
+  desk; the week's budget duty is done there. Each Less or More shows the draft, and what setting it would need in tax ("3
+  more in the hundred on the wage share, or 40 a week short"). Elsewhere the council votes it at its weekly sitting on the
+  taxes, each councillor by its party's line (the Hearth for relief, the Lantern for the school, the Watch for the watch,
+  the Old Road for repairs, the Ledger for less of all of it) and the town's mind, cut to what the treasury can bear. Until
+  it is voted, each department gets its need.
+- **Policies, priced first.** Sick pay (half a day's wage to anyone with a trade laid up ill, so the sick stay in bed
+  instead of coughing at work), and shutting the school or the tavern while the sickness is about. Each shows its
+  estimated weekly cost, worked out from the town as it is, along with what it does and what it does to the budget. The
+  week's accounts set the actual cost beside the estimate. A folk-led town's leader decides by the town's mind, its
+  parties and its treasury. A player decides on the page, and the council's parties approve or grumble.
+- **The winter grippe.** It comes once or twice a winter, carried in by somebody back from a neighbour's market. It lasts
+  two to four days at half pace, with the first half-day in bed. It spreads by contact, worked out each morning: at home,
+  in the classroom, round the tavern's fire, among the sick still at work at the same trade, at a shared well, a little
+  at the market. Crowding makes it worse; health well paid for makes it shorter and less catching. Nobody catches it twice
+  in one outbreak, which is over after two mornings with nobody sick. The very old (eighty and over, or seventy on a poor
+  diet) run a small risk of it being too much for them, less with a healer at the bedside. Never a child. The books and
+  the chronicle say so plainly ("of the winter grippe").

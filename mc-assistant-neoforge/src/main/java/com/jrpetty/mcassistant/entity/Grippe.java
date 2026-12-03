@@ -322,6 +322,23 @@ public final class Grippe {
         frail(level, v, day);
     }
 
+    /** Tests: everybody well again, and nobody counted as having had it. */
+    public static void cureAllForTests(UUID village) {
+        for (AssistantEntity a : Villages.folkOf(village)) {
+            if (a instanceof VillageFolkEntity f && f.health() != null) {
+                f.health().cold = 0;
+                f.health().grippe = false;
+                f.health().grave = false;
+                f.health().laidUntil = 0L;
+            }
+        }
+        book(village).putString("had", "");
+    }
+
+    public static boolean graveForTests(VillageFolkEntity f) {
+        return f.health() != null && f.health().grave;
+    }
+
     public static void endForTests(UUID village) {
         book(village).putBoolean("on", false);
         book(village).putString("had", "");
