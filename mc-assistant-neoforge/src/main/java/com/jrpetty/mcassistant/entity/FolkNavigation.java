@@ -352,6 +352,23 @@ public class FolkNavigation extends GroundPathNavigation {
                     Path q = planDry(f, java.util.Set.of(via), regionOffset, offsetUpward, 1);
                     if (q != null && !swims(q) && q.canReach()) { DRY_WAYS++; return q; }
                 }
+                // [minersdry] A wet way that cannot get there either is no reason to swim (in the soak, thirty-three of forty-two
+                // miners' swims were walks to the mine or a far errand neither way reached, the wet one ending some blocks nearer: down
+                // the bank by the old bridge and across the lake, for a stand on the far shore): as far as the dry way goes (cut short at
+                // a drop to a shore), and planned again from there.
+                if (!p.canReach() && dry != null && !swims(dry) && dry.getNodeCount() > 1) {
+                    DRY_WAYS++;
+                    PARTIAL_DRY++;
+                    return shoreTrim(dry);
+                }
+                // [minersdry] Off work (a break, a pastime, the evening out), a spot the dry way comes within a few blocks of is gone
+                // to that near, dry: a seat or a strip of beach with water between it and every dry way in is no place to swim to
+                // for a sit.
+                if (f.offWorkNow() && dry != null && !swims(dry) && dry.getNodeCount() > 1 && endOff(dry, target) <= NEAR_DRY) {
+                    DRY_WAYS++;
+                    PARTIAL_DRY++;
+                    return shoreTrim(dry);
+                }
                 // [tp47] And never into the water while that way stands open between it and where it is going; nor on a swim that
                 // gets nowhere (a wet way that cannot get there and ends in the water: to a stop up on a bridge's deck out over a
                 // lake, from the shore beside it, the way swam out under the deck and stopped). As far as the dry ground goes
@@ -359,7 +376,7 @@ public class FolkNavigation extends GroundPathNavigation {
                 // the same spot, the same answer, not the same searches over).
                 net.minecraft.world.level.pathfinder.Node end = p.getEndNode();
                 boolean endsWet = !p.canReach() && end != null && this.level.getFluidState(end.asBlockPos()).is(net.minecraft.tags.FluidTags.WATER)
-                    && !AssistantEntity.shallowWater(this.level, end.asBlockPos());
+                    && !(this.mob instanceof AssistantEntity w && w.wades(this.level, end.asBlockPos()));
                 if (endsWet || MineWay.dryWayBetween(f, target)) {
                     HELD_DRY++;
                     heldTo = target;
@@ -400,6 +417,11 @@ public class FolkNavigation extends GroundPathNavigation {
 
     /** [tp46] Ways planned dry instead of through water (the tests). */
     public static volatile long DRY_WAYS;
+    /** [minersdry] Wet ways not taken for a dry one that falls short (neither got there; or off work, the dry one near enough). */
+    public static volatile long PARTIAL_DRY;
+    /** [minersdry] How near a dry way must come to an off-work spot to be taken in place of a swim to it. */
+    static final double NEAR_DRY = 8.0;
+
     /** [tp47] Wet ways not taken because its town's way stood open between the folk and where it was going (the tests). */
     public static volatile long HELD_DRY;
 
@@ -480,7 +502,7 @@ public class FolkNavigation extends GroundPathNavigation {
     private boolean swims(Path p) {
         for (int i = p.getNextNodeIndex(); i < p.getNodeCount(); i++) {
             BlockPos q = p.getNodePos(i);
-            if (this.level.getFluidState(q).is(net.minecraft.tags.FluidTags.WATER) && !AssistantEntity.shallowWater(this.level, q)) return true;   // [tp47] (a channel waded is no swim)
+            if (this.level.getFluidState(q).is(net.minecraft.tags.FluidTags.WATER) && !(this.mob instanceof AssistantEntity w && w.wades(this.level, q))) return true;   // [tp47] (a channel waded is no swim)
         }
         return false;
     }

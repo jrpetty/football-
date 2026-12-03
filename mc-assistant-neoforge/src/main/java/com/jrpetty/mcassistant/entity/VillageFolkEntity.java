@@ -323,6 +323,8 @@ public class VillageFolkEntity extends AssistantEntity {
     int blinkShiftTick = -100;
     @javax.annotation.Nullable double[] blinkLast;
     boolean blinkRode;
+    /** [minersdry] Its head in a block at the last look (Blink.wallLook). */
+    boolean blinkInWall;
     private int blinkDepth;
     private boolean blinkPhysics;
 
@@ -349,6 +351,7 @@ public class VillageFolkEntity extends AssistantEntity {
             blinkDepth--;
         }
         Blink.moved(this, fx, fy, fz, null);
+        Blink.placed(this, fx, fy, fz, "setPos");
     }
 
     @Override
@@ -362,6 +365,7 @@ public class VillageFolkEntity extends AssistantEntity {
             blinkDepth--;
         }
         Blink.moved(this, fx, fy, fz, null);
+        Blink.placed(this, fx, fy, fz, "moveTo");
     }
 
     /**
@@ -431,6 +435,7 @@ public class VillageFolkEntity extends AssistantEntity {
             blinkDepth--;
         }
         Blink.moved(this, fx, fy, fz, null);
+        Blink.placed(this, fx, fy, fz, "teleportTo");
     }
 
     /**

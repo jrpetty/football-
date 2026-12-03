@@ -798,7 +798,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         // [tp46] A village's folk at its work is out within a couple of seconds (it swims only where there is no dry way, and
         // then it is left to its swim: FolkNavigation.mustSwim); others as before.
         boolean keepDry = this instanceof VillageFolkEntity && !(getNavigation() instanceof FolkNavigation fn && fn.mustSwim())
-            && !shallowWater(level(), blockPosition());                 // [tp47] wading a field's channel is no swim
+            && !wades(level(), blockPosition());                        // [tp47] wading a field's channel is no swim
         if (wetFor < (keepDry ? 2 : 10) && !drowning) return;
         if (!keepDry && position().distanceToSqr(wetFrom) > 36.0 && !drowning) { wetFor = 0; return; }   // making way
         if (drowning) wetSwims = 3;
@@ -4136,6 +4136,16 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         return level.getFluidState(b).isEmpty() && level.getBlockState(b).isFaceSturdy(level, b, net.minecraft.core.Direction.UP);
     }
 
+    /**
+     * [minersdry] Does this folk wade this water (shallowWater) rather than keep out of it? Not a miner: its work is never in
+     * the water, and the beach pockets beside the old bridge's ramps are a block deep over sand: waded through as no swim at
+     * all, they were a third of the miners' wet ticks in a soak (a wedge stepped out of across a pocket, a walk to a stand on
+     * the shore, a climb out of the lake onto a sandbar and on through the next pocket).
+     */
+    public boolean wades(Level level, BlockPos p) {
+        return stationTask != StationTask.MINE && shallowWater(level, p);
+    }
+
     /** [sf] Would a step this far leave it over open air deeper than {@code limit}, with no water or ladder under it? */
     /** [tp47] The footing the edge guard keeps under it this step (overDrop). */
     private double edgeMargin;
@@ -4146,7 +4156,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         if (keepsDry()) {
             BlockPos under = BlockPos.containing((moved.minX + moved.maxX) / 2.0, moved.minY - 0.2, (moved.minZ + moved.maxZ) / 2.0);
             if (level().getFluidState(under).is(net.minecraft.tags.FluidTags.WATER) && level().getBlockState(under).getCollisionShape(level(), under).isEmpty()
-                        && !shallowWater(level(), under)              // [tp47] (a field's channel, a puddle: a step, not a swim)
+                        && !wades(level(), under)                     // [tp47] (a field's channel, a puddle: a step, not a swim)
                     || level().getFluidState(under.above()).is(net.minecraft.tags.FluidTags.WATER)
                         && level().getBlockState(under.above()).getCollisionShape(level(), under.above()).isEmpty()
                         && level().getBlockState(under).getCollisionShape(level(), under).isEmpty()) return true;
@@ -7611,6 +7621,9 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
     /** [tp43] As {@link #putBeside(BlockPos)}, the reason given for the jump detector; never in a player's sight (Blink). */
     public boolean putBeside(BlockPos target, String why) {
         if (tickCount - putBesideTick < 400) return false;
+        // [minersdry] Asked first of the target (so a jump held back in sight is counted as before), and again below of the
+        // spot it is set down on, up to two blocks nearer a player than the target (a farmer's bed just out of a watcher's
+        // sight, the floor beside it just in it: put beside it, seen).
         if (this instanceof VillageFolkEntity && !Blink.mayJumpTo(this, target.getX() + 0.5, target.getZ() + 0.5, why)) return false;
         if (level().getChunkSource().getChunkNow(target.getX() >> 4, target.getZ() >> 4) == null) return false;
         BlockPos best = null;
@@ -7631,6 +7644,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
             }
         }
         if (best == null) return false;
+        if (this instanceof VillageFolkEntity && !Blink.mayJumpTo(this, best.getX() + 0.5, best.getZ() + 0.5, why)) return false;
         putBesideTick = tickCount;
         moveTo(best.getX() + 0.5, best.getY(), best.getZ() + 0.5, getYRot(), getXRot());
         getNavigation().stop();

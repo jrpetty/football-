@@ -188,6 +188,7 @@ public final class Blink {
     /** VillageFolkEntity, once a tick: a change of place since the last tick from nowhere the hooks saw. */
     static void tickCheck(VillageFolkEntity f) {
         if (!on || f.level().isClientSide) return;
+        wallLook(f);                                                        // [minersdry]
         boolean miner = miner(f);
         boolean seen = seen(f);
         if (miner) trail(f);                                                // [tp47]
@@ -262,6 +263,66 @@ public final class Blink {
             .orElse("?"));
     }
 
+    // ------------------------------------------------------------------ [minersdry] what set a folk into a wall
+
+    /** [minersdry] The last call that left each folk (by entity id) with its head in a block: "tick|cause|from -> to". */
+    private static final Map<Integer, String> INTO_WALL = new ConcurrentHashMap<>();
+    /** [minersdry] Step-outs of the wall by folk and by what put it there (folk name (trade): cause), and the first lines. */
+    private static final Map<String, long[]> WALLS = new ConcurrentHashMap<>();
+    private static final List<String> WALL_LINES = new CopyOnWriteArrayList<>();
+
+    /** [minersdry] VillageFolkEntity: a call set this folk somewhere (setPos, moveTo, teleportTo); its head in a block now? */
+    static void placed(VillageFolkEntity f, double fx, double fy, double fz, String how) {
+        if (!on || f.level().isClientSide || !f.isInWall()) return;
+        if (f.blinkInWall && f.distanceToSqr(fx, fy, fz) < 1.0E-6) return;   // (in it already, not moved)
+        INTO_WALL.put(f.getId(), f.level().getGameTime() + "|" + how + " by " + site() + String.format("|%.2f,%.2f,%.2f -> %.2f,%.2f,%.2f", fx, fy, fz, f.getX(), f.getY(), f.getZ()));
+    }
+
+    /** [minersdry] Once a tick: head newly in a block with no call seen to put it there (moved by the game, or a block set). */
+    private static void wallLook(VillageFolkEntity f) {
+        boolean in = f.isInWall();
+        boolean was = f.blinkInWall;
+        f.blinkInWall = in;
+        if (!in || was) return;
+        String rec = INTO_WALL.get(f.getId());
+        long now = f.level().getGameTime();
+        if (rec != null && now - Long.parseLong(rec.substring(0, rec.indexOf('|'))) <= 1) return;
+        double[] last = f.blinkLast;
+        double d = last == null ? 0.0 : Math.sqrt(f.distanceToSqr(last[0], last[1], last[2]));
+        net.minecraft.core.BlockPos eye = net.minecraft.core.BlockPos.containing(f.getX(), f.getEyeY(), f.getZ());
+        String what = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(f.level().getBlockState(eye).getBlock()).getPath();
+        String cause = d < 1.0E-3 ? "a block set at its head (" + what + "), not moved" : String.format("untracked: moved %.2f by the game (%s at its head)%s%s", d, what,
+            f.isPassenger() ? ", riding" : "", f.getVehicle() != null ? " " + f.getVehicle().getType().toShortString() : "");
+        INTO_WALL.put(f.getId(), now + "|" + cause + (last == null ? "|-" : String.format("|%.2f,%.2f,%.2f -> %.2f,%.2f,%.2f", last[0], last[1], last[2], f.getX(), f.getY(), f.getZ())));
+    }
+
+    /** [minersdry] StepOut: this folk stepped out of the wall; counted with what put it there. */
+    static void steppedOut(VillageFolkEntity f) {
+        if (!on) return;
+        String rec = INTO_WALL.get(f.getId());
+        String[] r = rec == null ? new String[]{ "", "not seen", "" } : rec.split("\\|", 3);
+        String key = f.getAssistantName() + " (" + f.stationTask().name().toLowerCase() + "): " + r[1];
+        WALLS.computeIfAbsent(key, k -> new long[1])[0]++;
+        if (WALL_LINES.size() < 300) WALL_LINES.add(f.level().getGameTime() + " " + key + " | " + (r.length > 2 ? r[2] : "") + " (set " + (r[0].isEmpty() ? "?" : r[0]) + ") | "
+            + f.brainNoteForBooks() + " | pose " + f.getPose().name().toLowerCase());
+    }
+
+    /** [minersdry] Step-outs by folk and cause, the most first, and the first lines. */
+    public static String walls() {
+        StringBuilder b = new StringBuilder("step-outs of the wall by folk and what put it there:\n");
+        WALLS.entrySet().stream().sorted((x, y) -> Long.compare(y.getValue()[0], x.getValue()[0])).limit(40)
+            .forEach(e -> b.append("  ").append(e.getValue()[0]).append(" ").append(e.getKey()).append('\n'));
+        for (String l : WALL_LINES) b.append("  | ").append(l).append('\n');
+        return b.toString();
+    }
+
+    /** [minersdry] Step-outs counted for folk of this name (the tests, the soak). */
+    public static long wallsOf(String name) {
+        long n = 0;
+        for (Map.Entry<String, long[]> e : WALLS.entrySet()) if (e.getKey().startsWith(name + " (")) n += e.getValue()[0];
+        return n;
+    }
+
     // ------------------------------------------------------------------ readings
 
     /** [tp46] Ticks the town's miners have spent in the water since the counts were reset (the soak). */
@@ -317,6 +378,9 @@ public final class Blink {
         trailsTold = 0;
         BY.clear();
         HELD.clear();
+        INTO_WALL.clear();
+        WALLS.clear();
+        WALL_LINES.clear();
         SEEN.clear();
         HELD_LINES.clear();
         synchronized (TICKS) { java.util.Arrays.fill(TICKS, 0); }
@@ -425,6 +489,7 @@ public final class Blink {
             .then(Commands.literal("held").executes(ctx -> say(ctx.getSource(), String.join("\n", HELD_LINES))))
             .then(Commands.literal("miners").executes(ctx -> say(ctx.getSource(), miners(ctx.getSource().getLevel()))))
             .then(Commands.literal("beds").executes(ctx -> say(ctx.getSource(), beds(ctx.getSource().getLevel()))))
+            .then(Commands.literal("walls").executes(ctx -> say(ctx.getSource(), walls())))
             .then(Commands.literal("unwatch").executes(ctx -> { WATCH.clear(); return say(ctx.getSource(), "watchers cleared"); }))
             .then(Commands.literal("watch")
                 .then(Commands.argument("x", DoubleArgumentType.doubleArg()).then(Commands.argument("z", DoubleArgumentType.doubleArg())

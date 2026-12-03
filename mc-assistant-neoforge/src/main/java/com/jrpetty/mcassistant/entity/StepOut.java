@@ -47,6 +47,7 @@ public final class StepOut {
                 f.getDeltaMovement(), Stroll.led(f));
         }
         f.getNavigation().stop();
+        Blink.steppedOut(f);                                               // [minersdry] counted with what put it there
         Blink.safety(f, "step out of the wall (suffocating)");          // [tp43] a step or two, for its life
         f.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
         f.resetFallDistance();
