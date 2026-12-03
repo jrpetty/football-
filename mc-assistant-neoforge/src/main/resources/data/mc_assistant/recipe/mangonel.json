@@ -2,22 +2,25 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    " L ",
-    "SLS",
-    "PIP"
+    " A ",
+    "KFN",
+    "W W"
   ],
   "key": {
-    "L": {
-      "tag": "minecraft:logs"
+    "A": {
+      "item": "mc_assistant:throwing_arm"
     },
-    "S": {
-      "item": "minecraft:string"
+    "K": {
+      "item": "mc_assistant:torsion_skein"
     },
-    "P": {
-      "tag": "minecraft:planks"
+    "F": {
+      "item": "mc_assistant:timber_frame"
     },
-    "I": {
-      "item": "minecraft:iron_ingot"
+    "N": {
+      "item": "mc_assistant:windlass"
+    },
+    "W": {
+      "item": "mc_assistant:wagon_wheel"
     }
   },
   "result": {

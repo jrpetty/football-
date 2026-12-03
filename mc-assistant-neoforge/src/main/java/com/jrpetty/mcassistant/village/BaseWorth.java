@@ -186,12 +186,19 @@ public final class BaseWorth {
         "mc_assistant:till 6.0 C", "mc_assistant:self_service_kiosk 8.0 C", "mc_assistant:display_shelf 1.2 C",
         "mc_assistant:display_case 2.5 C", "mc_assistant:produce_crate 1.5 C", "mc_assistant:price_board 0.8 C",
         "mc_assistant:basket_stand 0.6 C", "mc_assistant:larder 2.6 C", "mc_assistant:clothes_rack 1.0 C",
-        // [siege] The engines: their logs, iron, rope and stone by the recipe, and a carpenter's days (a trebuchet's four logs,
-        // two bars, two string and a stone; a cannon's five bars and its powder); the shot each by its makings (a stone two
-        // cobbles, a bolt half a nugget, a stick and a feather, a ball an iron bar and a quarter coal, a pot two bricks, a coal
-        // and a string).
-        "mc_assistant:trebuchet 6.0 C", "mc_assistant:mangonel 3.5 C", "mc_assistant:ballista 5.0 C", "mc_assistant:cannon 10.0 C",
-        "mc_assistant:battering_ram 3.5 C", "mc_assistant:siege_stone 0.1 C", "mc_assistant:ballista_bolt 0.2 C",
+        // [siege] The engines: their parts by the bill, and a carpenter's day to put them together (a trebuchet's sling, arm,
+        // counterweight, two frames, axle, windlass and two wheels; a cannon's barrel of fifteen bars); the shot each by its
+        // makings (a stone two cobbles, a bolt half a nugget, a stick and a feather, a ball an iron bar and a quarter coal, a pot
+        // two bricks, a coal and a string).
+        "mc_assistant:trebuchet 15.0 C", "mc_assistant:mangonel 9.5 C", "mc_assistant:ballista 7.5 C", "mc_assistant:cannon 31.0 C",
+        "mc_assistant:battering_ram 11.0 C",
+        // [siegecraft] The parts, each its makings and a little for the hand: a frame four logs and three planks; a wheel half of
+        // four planks, four sticks and a nugget; an axle, a windlass, an arm, a counterweight and the bow each a bar of iron and
+        // their wood, cord or stone; a sling two string and a leather; a skein four string and two wool; the barrel fifteen bars;
+        // the ram's head three bars on two logs; its roof three hides on two planks.
+        "mc_assistant:timber_frame 1.4 C", "mc_assistant:wagon_wheel 0.35 C", "mc_assistant:axle 2.2 C", "mc_assistant:windlass 2.1 C",
+        "mc_assistant:throwing_arm 2.4 C", "mc_assistant:counterweight 2.1 C", "mc_assistant:sling 1.1 C", "mc_assistant:torsion_skein 1.8 C",
+        "mc_assistant:bow_limbs 2.2 C", "mc_assistant:gun_barrel 24.0 C", "mc_assistant:ram_head 5.4 C", "mc_assistant:hide_roof 2.1 C", "mc_assistant:siege_stone 0.1 C", "mc_assistant:ballista_bolt 0.2 C",
         "mc_assistant:cannonball 1.6 C", "mc_assistant:fire_pot 0.8 C",
         // [harbour] The ship's wheel: planks, sticks and a gold nugget for its hub; a furled sail its wool and spar; the anchor five
         // bars of iron; the masthead its log and planks; the crane its timber, iron and stone; the lens its gold and glass.

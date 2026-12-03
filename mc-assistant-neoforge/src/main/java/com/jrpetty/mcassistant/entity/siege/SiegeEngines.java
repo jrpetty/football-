@@ -115,6 +115,15 @@ public final class SiegeEngines {
         return e;
     }
 
+    /** [siegecraft] A player's engine set down off its item: the parts thrown down with a clatter, a crate's worth of dust. */
+    static void putDown(ServerLevel level, SiegeEngineEntity e) {
+        level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 1.2F, 0.6F);
+        level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, 0.8F, 0.7F);
+        SiegeImpact.near(level, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SPRUCE_PLANKS.defaultBlockState()),
+            e.getX(), e.getY() + 0.1, e.getZ(), 16, e.getBbWidth() * 0.4, 0.05, e.getBbWidth() * 0.4, 0.1);
+        SiegeImpact.near(level, ParticleTypes.POOF, e.getX(), e.getY() + 0.2, e.getZ(), 6, e.getBbWidth() * 0.4, 0.05, e.getBbWidth() * 0.4, 0.02);
+    }
+
     /** Why an engine can't go up here (null: it can). */
     @Nullable
     static String mayPutUp(ServerLevel level, Engine kind, BlockPos at, ServerPlayer p) {
@@ -223,27 +232,18 @@ public final class SiegeEngines {
     }
 
     /**
-     * What is left of a broken engine: part of what it was made of (its recipe: the logs and planks as planks, the iron as
-     * nuggets, the rope as string), never more than half the wood and the iron, and burnt timber leaves half again and a
-     * little charcoal.
+     * What is left of a broken engine (SiegeSpec.salvage): a part or two that came through whole, and of the smashed rest
+     * some planks, nuggets and cord, never more than its parts were made of; burnt timber leaves half again and a little
+     * charcoal.
      */
     static List<ItemStack> wreckage(Engine k, boolean burnt, net.minecraft.util.RandomSource r) {
-        int[] made = switch (k) {                                              // planks (a log four), iron, string
-            case TREBUCHET -> new int[]{ 16, 2, 2 };
-            case MANGONEL -> new int[]{ 10, 1, 2 };
-            case BALLISTA -> new int[]{ 6, 2, 3 };
-            case CANNON -> new int[]{ 9, 5, 0 };
-            case RAM -> new int[]{ 12, 1, 0 };
-        };
+        SiegeSpec.Salvage s = SiegeSpec.salvage(k, burnt, n -> n <= 1 ? 0 : r.nextInt(n));
         List<ItemStack> out = new ArrayList<>();
-        int planks = made[0] / 4 + r.nextInt(made[0] / 4 + 1);
-        if (burnt) planks /= 2;
-        if (planks > 0) out.add(new ItemStack(Items.DARK_OAK_PLANKS, planks));
-        if (burnt) out.add(new ItemStack(Items.CHARCOAL, 1 + r.nextInt(2)));
-        int nuggets = made[1] * 9 / 4 + r.nextInt(made[1] * 9 / 4 + 1);
-        if (nuggets > 0) out.add(new ItemStack(Items.IRON_NUGGET, nuggets));
-        int string = made[2] == 0 || burnt ? 0 : r.nextInt(made[2]);
-        if (string > 0) out.add(new ItemStack(Items.STRING, string));
+        s.parts().forEach((p, n) -> out.add(new ItemStack(SiegeRegistry.partItem(p), n)));
+        if (s.planks() > 0) out.add(new ItemStack(Items.DARK_OAK_PLANKS, s.planks()));
+        if (s.charcoal() > 0) out.add(new ItemStack(Items.CHARCOAL, s.charcoal()));
+        if (s.nuggets() > 0) out.add(new ItemStack(Items.IRON_NUGGET, s.nuggets()));
+        if (s.string() > 0) out.add(new ItemStack(Items.STRING, s.string()));
         return out;
     }
 
@@ -363,6 +363,13 @@ public final class SiegeEngines {
             e.setState(SiegeEngineEntity.State.IDLE);
             e.status = e.kind().title + " assembled and ready to " + (e.kind() == Engine.RAM ? "push." : "wind.") + " Tie a lead to pull it; hitch horses to haul faster.";
             level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.6F, 0.9F);
+            // [siegecraft] The last pin driven home: the frame settles on its wheels with a thump and a puff of sawdust.
+            level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.SMITHING_TABLE_USE, SoundSource.BLOCKS, 1.0F, 0.8F);
+            level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.WOOD_FALL, SoundSource.BLOCKS, 1.2F, 0.6F);
+            SiegeImpact.near(level, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SPRUCE_PLANKS.defaultBlockState()),
+                e.getX(), e.getY() + 0.2, e.getZ(), 24, e.getBbWidth() * 0.5, 0.1, e.getBbWidth() * 0.5, 0.15);
+            SiegeImpact.near(level, ParticleTypes.POOF, e.getX(), e.getY() + 0.3, e.getZ(), 10, e.getBbWidth() * 0.5, 0.1, e.getBbWidth() * 0.5, 0.02);
+            SiegeImpact.near(level, ParticleTypes.HAPPY_VILLAGER, e.getX(), e.getY() + e.getBbHeight() * 0.7, e.getZ(), 8, e.getBbWidth() * 0.4, 0.4, e.getBbWidth() * 0.4, 0);
         }
     }
 

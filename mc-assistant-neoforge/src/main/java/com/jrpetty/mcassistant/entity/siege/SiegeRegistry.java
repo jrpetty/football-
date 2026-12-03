@@ -3,10 +3,13 @@ package com.jrpetty.mcassistant.entity.siege;
 import com.jrpetty.mcassistant.McAssistantMod;
 import com.jrpetty.mcassistant.village.SiegeSpec.Ammo;
 import com.jrpetty.mcassistant.village.SiegeSpec.Engine;
+import com.jrpetty.mcassistant.village.SiegeSpec.Line;
+import com.jrpetty.mcassistant.village.SiegeSpec.Part;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -24,12 +27,15 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * [siege] The siege engines' things, registered here and joined to the mod with one line (McAssistantMod): the engine and
  * its shot as entities, the five engines as items a player puts down (each made at the bench: wood, iron, rope and stone),
- * and the four kinds of shot.
+ * and the four kinds of shot; and [siegecraft] the twelve parts the engines are put together from (SiegeSpec.Part), each
+ * made at the bench of plain makings and shared between the engines that want it.
  */
 public final class SiegeRegistry {
 
@@ -53,6 +59,19 @@ public final class SiegeRegistry {
     public static final DeferredItem<SiegeEngineItem> BALLISTA = ITEMS.register("ballista", () -> new SiegeEngineItem(Engine.BALLISTA));
     public static final DeferredItem<SiegeEngineItem> CANNON = ITEMS.register("cannon", () -> new SiegeEngineItem(Engine.CANNON));
     public static final DeferredItem<SiegeEngineItem> BATTERING_RAM = ITEMS.register("battering_ram", () -> new SiegeEngineItem(Engine.RAM));
+
+    /** [siegecraft] The parts, one item each, registered by their ids (timber_frame, wagon_wheel, axle, ... hide_roof). */
+    public static final Map<Part, DeferredItem<PartItem>> PARTS = parts();
+
+    private static Map<Part, DeferredItem<PartItem>> parts() {
+        Map<Part, DeferredItem<PartItem>> out = new EnumMap<>(Part.class);
+        for (Part p : Part.values()) out.put(p, ITEMS.register(p.id(), () -> new PartItem(p)));
+        return out;
+    }
+
+    public static Item partItem(Part p) {
+        return PARTS.get(p).get();
+    }
 
     public static final DeferredItem<Item> SIEGE_STONE = ITEMS.register("siege_stone", () -> new ShotItem(Ammo.STONE, 16));
     public static final DeferredItem<Item> BALLISTA_BOLT = ITEMS.register("ballista_bolt", () -> new ShotItem(Ammo.BOLT, 32));
@@ -87,6 +106,7 @@ public final class SiegeRegistry {
     private static void onTabs(BuildCreativeModeTabContentsEvent event) {
         boolean ours = McAssistantMod.TAB.getKey().equals(event.getTabKey());
         if (ours || event.getTabKey() == CreativeModeTabs.COMBAT) {
+            for (Part p : Part.values()) event.accept(partItem(p));
             for (Engine k : Engine.values()) event.accept(engineItem(k));
             for (Ammo a : Ammo.values()) event.accept(ammoItem(a));
         }
@@ -116,6 +136,7 @@ public final class SiegeRegistry {
             SiegeEngineEntity e = SiegeEngines.place(level, kind, new Vec3(at.getX() + 0.5, at.getY(), at.getZ() + 0.5), p.getYRot(), null, p.getUUID());
             e.setBuild(0.0F);
             e.setState(SiegeEngineEntity.State.BUILDING);
+            SiegeEngines.putDown(level, e);
             if (!p.getAbilities().instabuild) ctx.getItemInHand().shrink(1);
             SiegeEngines.firstHint(p, kind);
             return InteractionResult.CONSUME;
@@ -131,7 +152,36 @@ public final class SiegeRegistry {
                 case RAM -> new String[]{ "at a gate", "a crew to push it" };
             };
             lines.add(Component.literal(range[0] + " · " + range[1]).withStyle(ChatFormatting.GRAY));
+            // [siegecraft] What it is put together from, so a player holding one knows what a second takes.
+            MutableComponent made = Component.literal("Made of ");
+            List<Line<Part>> bill = kind.bill();
+            for (int i = 0; i < bill.size(); i++) {
+                Line<Part> l = bill.get(i);
+                if (i > 0) made.append(i == bill.size() - 1 ? " and " : ", ");
+                if (l.n() > 1) made.append(l.n() + " ");
+                made.append(Component.translatable(partItem(l.what()).getDescriptionId()));
+                if (l.n() > 1) made.append("s");
+            }
+            lines.add(made.withStyle(ChatFormatting.GOLD));
             lines.add(Component.literal("Use on the ground to put it up; use it to aim and fire.").withStyle(ChatFormatting.DARK_GRAY));
+        }
+    }
+
+    /** [siegecraft] A part of an engine: made at the bench, put together with the rest of its engine's at the bench. */
+    public static final class PartItem extends Item {
+
+        public final Part part;
+
+        PartItem(Part part) {
+            super(new Item.Properties().stacksTo(part == Part.GUN_BARREL || part == Part.COUNTERWEIGHT ? 16 : 64));
+            this.part = part;
+        }
+
+        @Override
+        public void appendHoverText(ItemStack stack, Item.TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
+            lines.add(Component.translatable(getDescriptionId() + ".desc").withStyle(ChatFormatting.GOLD));
+            lines.add(Component.literal(part.what.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + part.what.substring(1) + ".")
+                .withStyle(ChatFormatting.DARK_GRAY));
         }
     }
 

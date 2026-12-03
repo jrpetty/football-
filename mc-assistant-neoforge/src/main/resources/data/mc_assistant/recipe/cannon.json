@@ -2,22 +2,22 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    "III",
-    "IGI",
-    "LPL"
+    " G ",
+    " F ",
+    "WXW"
   ],
   "key": {
-    "I": {
-      "item": "minecraft:iron_ingot"
-    },
     "G": {
-      "item": "minecraft:gunpowder"
+      "item": "mc_assistant:gun_barrel"
     },
-    "L": {
-      "tag": "minecraft:logs"
+    "F": {
+      "item": "mc_assistant:timber_frame"
     },
-    "P": {
-      "tag": "minecraft:planks"
+    "X": {
+      "item": "mc_assistant:axle"
+    },
+    "W": {
+      "item": "mc_assistant:wagon_wheel"
     }
   },
   "result": {

@@ -15,6 +15,7 @@ import com.jrpetty.mcassistant.entity.siege.SiegeImpact;
 import com.jrpetty.mcassistant.entity.siege.SiegeRegistry;
 import com.jrpetty.mcassistant.entity.siege.SiegeShot;
 import com.jrpetty.mcassistant.entity.siege.SiegeWorks;
+import com.jrpetty.mcassistant.village.SiegeSpec.Part;
 import com.jrpetty.mcassistant.entity.siege.WallMasons;
 import com.jrpetty.mcassistant.entity.siege.WallSections;
 import com.jrpetty.mcassistant.entity.SiegeTown;
@@ -491,16 +492,23 @@ public class SiegeGameTests {
 
     // ============================================================ sg10: the recipes craft
 
-    /** Every engine and every shot made at a crafting table from its recipe, the count right. */
+    /**
+     * Every engine made at a crafting table of its parts ([siegecraft]: each part of its own makings, SiegecraftGameTests sc01),
+     * and every shot from its recipe, the count right.
+     */
     @GameTest(template = EMPTY, timeoutTicks = 100, batch = "sg10_recipes_craft")
     public static void sg10_recipes_craft(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        Item L = Items.OAK_LOG, I = Items.IRON_INGOT, S = Items.STRING, C = Items.COBBLESTONE, P = Items.OAK_PLANKS, E = Items.AIR;
-        check(helper, level, List.of(L, I, L, S, C, S, L, I, L), 3, SiegeRegistry.TREBUCHET.get(), 1);
-        check(helper, level, List.of(E, L, E, S, L, S, P, I, P), 3, SiegeRegistry.MANGONEL.get(), 1);
-        check(helper, level, List.of(I, S, I, S, L, S, P, E, P), 3, SiegeRegistry.BALLISTA.get(), 1);
-        check(helper, level, List.of(I, I, I, I, Items.GUNPOWDER, I, L, P, L), 3, SiegeRegistry.CANNON.get(), 1);
-        check(helper, level, List.of(P, Items.LEATHER, P, L, L, I, P, E, P), 3, SiegeRegistry.BATTERING_RAM.get(), 1);
+        Item I = Items.IRON_INGOT, C = Items.COBBLESTONE, E = Items.AIR;
+        Item F = SiegeRegistry.partItem(Part.TIMBER_FRAME), W = SiegeRegistry.partItem(Part.WAGON_WHEEL), X = SiegeRegistry.partItem(Part.AXLE),
+            N = SiegeRegistry.partItem(Part.WINDLASS), A = SiegeRegistry.partItem(Part.THROWING_ARM);
+        check(helper, level, List.of(SiegeRegistry.partItem(Part.SLING), A, SiegeRegistry.partItem(Part.COUNTERWEIGHT), F, X, F, W, N, W), 3,
+            SiegeRegistry.TREBUCHET.get(), 1);
+        check(helper, level, List.of(E, A, E, SiegeRegistry.partItem(Part.TORSION_SKEIN), F, N, W, E, W), 3, SiegeRegistry.MANGONEL.get(), 1);
+        check(helper, level, List.of(E, SiegeRegistry.partItem(Part.BOW_LIMBS), E, E, F, E, W, N, W), 3, SiegeRegistry.BALLISTA.get(), 1);
+        check(helper, level, List.of(E, SiegeRegistry.partItem(Part.GUN_BARREL), E, E, F, E, W, X, W), 3, SiegeRegistry.CANNON.get(), 1);
+        check(helper, level, List.of(E, SiegeRegistry.partItem(Part.HIDE_ROOF), E, SiegeRegistry.partItem(Part.RAM_HEAD), F, E, W, E, W), 3,
+            SiegeRegistry.BATTERING_RAM.get(), 1);
         check(helper, level, List.of(C, C, C, C), 2, SiegeRegistry.SIEGE_STONE.get(), 2);
         check(helper, level, List.of(E, E, Items.IRON_NUGGET, E, Items.STICK, E, Items.FEATHER, E, E), 3, SiegeRegistry.BALLISTA_BOLT.get(), 2);
         check(helper, level, List.of(E, I, E, I, Items.COAL, I, E, I, E), 3, SiegeRegistry.CANNONBALL.get(), 4);
@@ -542,13 +550,14 @@ public class SiegeGameTests {
             new ItemStack(Items.STRING, 32), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.LEATHER, 8), new ItemStack(Items.COBBLESTONE, 64) };
         for (int i = 0; i < goods.length; i++) c.setItem(i, goods[i]);
         c.setChanged();
-        String first = SiegeWorks.makeOne(level, a.id());
-        String second = SiegeWorks.makeOne(level, a.id());
-        List<String> after = new ArrayList<>();
-        for (int i = 0; i < 6 && after.stream().noneMatch(w -> w.contains("stone")); i++) after.add(SiegeWorks.makeOne(level, a.id()));
-        Kit.log("sg11 " + first + "; " + second + "; " + after);
-        helper.assertTrue(after.stream().anyMatch(w -> w.contains("stone")), "then the other engines it wants, and stones for them: " + after);
-        helper.assertTrue(first.contains("battering ram") && second.contains("trebuchet"), "a ram, then a trebuchet: " + first + "; " + second);
+        // [siegecraft] Each engine its parts first, one at a visit, then put together of them.
+        List<String> works = new ArrayList<>();
+        for (int i = 0; i < 60 && works.stream().noneMatch(w -> w.contains("stone")); i++) works.add(SiegeWorks.makeOne(level, a.id()));
+        Kit.log("sg11 " + works);
+        List<String> built = works.stream().filter(w -> w.startsWith("built")).toList();
+        helper.assertTrue(works.stream().anyMatch(w -> w.contains("stone")), "then the other engines it wants, and stones for them: " + works);
+        helper.assertTrue(built.size() >= 2 && built.get(0).contains("battering ram") && built.get(1).contains("trebuchet"), "a ram, then a trebuchet: " + built);
+        helper.assertTrue(works.get(0).contains("for a battering ram") && works.indexOf(built.get(0)) == 4, "the ram's four parts made first: " + works);
         BlockPos field = Kit.surface(level, x0 + 60, Z + 20);
         SiegeEngineEntity t = SiegeApi.deploy(level, a.id(), SiegeApi.Engine.TREBUCHET, field, -90, "test-battle");
         helper.assertTrue(t != null, "brought to the field: " + SiegeApi.why());
