@@ -311,6 +311,10 @@ public final class TownHall implements PlayerLife.Page {
             .button(roll ? "Take my name off" : "Put my name down", "jury", LifePage.args("on", !roll), citizen || roll, "Only citizens sit on a jury");
         String court = Trial.boardLine(level, id);
         if (court != null && !court.isEmpty()) page.text("The court: " + court, 4);
+        // [citizen2] The town's posts filled by interview: the candidates, a good word for one, a seat on the panel.
+        page.row(new ItemStack(Items.ENCHANTED_BOOK), "Interviews for the town's posts", "Who's up for the town's posts, and their particulars. A friend of the town "
+            + "may put in a good word; an honoured one may sit on the panel.", "").button("The interviews", "interviews", null);
+        page.buttons().button("Your say: taxes, inventions, the wonder", "wpc", LifePage.args("p", "say"));
         // the militia and the army
         page.heading("The militia");
         boolean militia = Belonging.inMilitia(id, me);
@@ -538,6 +542,7 @@ public final class TownHall implements PlayerLife.Page {
                 BlockPos at = Jury.court(args.getInt("case"));
                 return showMe(p, at, "The court");
             }
+            case "interviews" -> { Interviews.page(p); return "#open:"; }   // [citizen2] its own screen, a button each
             case "militia" -> {
                 boolean on = args.getBoolean("on");
                 if (on && !Belonging.registered(id, me)) return "!Sign the town's book first: the militia is the town's own.";

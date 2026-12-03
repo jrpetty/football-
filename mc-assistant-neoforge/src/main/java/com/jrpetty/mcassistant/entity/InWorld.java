@@ -44,6 +44,10 @@ public final class InWorld implements PlayerLife.Page {
         r("labour minwage", "civic", "The minimum wage (a leader's): the Town Hall's Office tab", "life:hall#office"),   // [wpa]
         r("wages", "work", "Wages: the Jobs page of the city books, and each folk's card", "page:Jobs"),
         r("interviews", "civic", "Interviews for the town's posts: the Interviews page of the city books (choose, recommend)", "page:Interviews"),
+        // [citizen2] Choosing, recommending and a seat on the panel: the interview's own page, with a button for each.
+        r("interviews choose", "civic", "Choose the candidate (the leader's, or a guest's): the interview's page, a button each", "cmd:village interviews page"),
+        r("interviews recommend", "civic", "Put in a good word for a candidate: the interview's page (Recommend)", "cmd:village interviews page"),
+        r("interviews panel", "civic", "A seat on the interview panel: the interview's page (Sit on the panel)", "cmd:village interviews page"),
         r("bank", "money", "The bank's counter (right-click it, or the banker's Bank talk option): deposit, withdraw, mortgage, repay", ""),
         r("capital", "money", "Savings, loans and bonds at the bank's counter; land titles and shares on this page's Capital tab", "tab:capital"),
         // [wpa] Before a bank opens, the Town Hall keeps the savings club, its loans and the town's bonds (its Money tab).
@@ -54,9 +58,9 @@ public final class InWorld implements PlayerLife.Page {
         r("capital bonds", "money", "The town's bonds, bought and collected: the Town Hall's Money tab", "life:hall#money"),
         r("donate", "money", "Give to the town's treasury: this page (choose how much)", "tab:money"),
         r("accounts", "money", "The town's accounts: the Money page of the city books", "page:Money"),
-        r("quests", "work", "Quests: the quest journal (its item), and any folk's Quests talk option", "talk:Any work for me?"),
+        r("quests", "work", "Quests: the quest journal (its item), and any folk's Quests talk option", "talk:What's on the quest board?"),
         // ---------------------------------------------------------------- shops and business
-        r("stall", "business", "Your stall: right-click a stall to let (or a folk's \"Could I rent a stall?\"); its screen from its barrel or sign", "talk:Could I rent a stall?"),
+        r("stall", "business", "Your stall: right-click a stall to let (or a folk's \"Could I rent a stall?\"); its screen from its barrel or sign", "talk:Could I rent a stall on the square?"),
         r("shop", "business", "Your own shop: its counter or sign; the town's shop: its counter", "life:shop"),
         r("business", "business", "The town's businesses: the Businesses page of the city books; a business's books from its owner in talk", "page:Businesses"),
         r("business invest", "business", "Invest in your firm: Your businesses, its Money tab (or the books' Invest button)", "life:firm"),
@@ -68,11 +72,15 @@ public final class InWorld implements PlayerLife.Page {
         r("firms hire", "business", "Take on a hand: Your businesses, its Hands tab", "life:firm"),
         r("firms markup", "business", "Set its prices: Your businesses, its Prices tab", "life:firm"),
         r("auction", "business", "The auction house's counter: bid, put a lot up, its books", "page:Auction"),
+        r("auction bid", "business", "Bid: the auction house's counter (Show me), or the treasury's market-day auction on the trade desk", "desk:auction"),   // [citizen2]
+        r("auction put", "business", "Put a lot up: hold it at the auction house's counter (Show me)", "desk:auction"),
         r("market", "business", "The market: the Market page of the city books", "page:Market"),
         r("prices", "business", "Prices: the Prices page of the city books", "page:Prices"),
-        r("trade", "business", "Trade between towns: the Trade page of the city books", "page:Trade"),
+        r("trade", "business", "Trade with the town and between towns: the trade desk (contracts, bulk orders, routes, prices)", "life:trade"),   // [citizen2]
+        r("trade books", "business", "Trade between towns: the Trade page of the city books", "page:Trade"),
         r("trades", "business", "Learn a trade from a master: a folk's \"Will you take me as your apprentice?\"", "talk:Will you take me as your apprentice?"),
         r("workshop", "business", "The shop's workshop: the Shops page; order a thing at the town shop's counter (Order)", "page:Shops"),
+        r("workshop order", "business", "Order a thing made: the town shop's counter, its Order tab (Show me)", "desk:shop"),   // [citizen2]
         r("stock", "business", "The town's stock: the Stock page of the city books", "page:Stock"),
         r("stores", "business", "The stores: the Stores page of the city books", "page:Stores"),
         r("emerald", "business", "The emerald trader: talk to it (its trade option)", "page:Trading Post"),
@@ -99,6 +107,19 @@ public final class InWorld implements PlayerLife.Page {
         r("knight manor", "civic", "A knight's manor: the Town Hall's Office tab", "life:hall#office"),
         r("knight", "civic", "A knight's service, vote, manor and retinue: the Knights page of the city books (its buttons) and talk", "page:Knights"),
         r("taxes", "civic", "Taxes: the Taxes page; pay at any folk's \"I'll pay my taxes\"", "page:Taxes"),
+        // [citizen2] Your say: urging the taxes, the leader's levers, inventions, the wonder, a knight's style and vote, borders told.
+        r("taxes urge", "civic", "Tell the town the taxes should be lower or higher: Your say (Taxes)", "life:say#taxes"),
+        r("taxes set", "civic", "Set the tax levers (the leader's): Your say (Taxes)", "life:say#taxes"),
+        r("inventions suggest", "civic", "Suggest an invention to the scholars: Your say (Learning)", "life:say#learning"),
+        r("inventions pick", "civic", "Pick the scholars' next invention (the leader's): Your say (Learning)", "life:say#learning"),
+        r("inventions sponsor", "civic", "Sponsor the scholars: Your say (Learning), or coin at the academy's lectern", "life:say#learning"),
+        r("inventions give", "civic", "Give the scholars a book: Your say (Learning), or the book at the academy's lectern", "life:say#learning"),
+        r("wonder give", "civic", "Give to the town's wonder: Your say (The wonder)", "life:say#wonder"),
+        r("knight style", "civic", "A knight's style, Sir, Dame or Knight: Your say (A knight's)", "life:say#knight"),
+        r("knight vote", "civic", "A knight's vote on the taxes: Your say (A knight's)", "life:say#knight"),
+        r("borders notices", "civic", "How a border crossed is told: Your say (Borders)", "life:say#borders"),
+        r("perks study", "civic", "Set the town's study (the leader's): the Leader's page, from the Town Hall's Office tab", "life:hall#office"),
+        r("perks skill", "civic", "Take a leader's skill: the Leader's page, from the Town Hall's Office tab", "life:hall#office"),
         r("taxes pay", "civic", "Pay your taxes: the Town Hall's Money tab, or any folk's talk option", "life:hall#money"),   // [wpa]
         r("identity", "civic", "The town's identity and laws: the Identity page", "page:Identity"),
         r("inventions", "civic", "Research and inventions: the Inventions page (give, pick, sponsor, suggest)", "page:Inventions"),
@@ -118,7 +139,7 @@ public final class InWorld implements PlayerLife.Page {
         r("wonder", "civic", "Wonders: the Culture page", "page:Culture"),
         // ---------------------------------------------------------------- home and belonging
         r("house", "home", "Your home: the Home page (your houses, tenants, renting, buying); the Mortgages page", "life:home"),   // [wpc]
-        r("house market", "home", "The housing market: the Homes page", "page:Homes"),
+        r("house market", "home", "The housing market: houses to rent and buy on the Home page (the Homes page of the city books reads it)", "life:home"),   // [citizen2]
         r("land", "home", "Buy land in the plan's own sizes: the Land page (Your life in town, Land)", "life:land"),   // [wpc]
         r("builder", "home", "Have a house or premises built: the builder (a lot on the map, the building shown standing)", "life:build"),
         r("mortgage", "money", "A mortgage: deposit, rate, term: the Mortgages page (or the bank's desk)", "life:mortgage"),
@@ -193,6 +214,32 @@ public final class InWorld implements PlayerLife.Page {
         r("founding", "info", "Founding a town: the village board (its founding screen)", ""),
         r("spawn", "info", "A town of folk: set a Village Folk spawner, or found one at a village board", ""));
 
+    /**
+     * [citizen2] The city books' pages that carry buttons of their own (not read-only): the Businesses page (each firm's
+     * books, and from them Make an offer), the Earnings page (Take, Every day, Accept, Marker) and the Knights page (its
+     * buttons). An action may route to one of these; to any other "page:" it may not (PlayerLifeGameTests.pl10).
+     */
+    public static final java.util.Set<String> INTERACTIVE_BOOKS = java.util.Set.of("Businesses", "Earnings", "Knights");
+
+    /**
+     * [citizen2] The words that only look (a book, a page, a list, a map): a path that ends in one may route to a read-only
+     * page. Any other path under a "page:" route is an action, and must have a button (pl10).
+     */
+    public static final java.util.Set<String> VIEW_WORDS = java.util.Set.of("books", "book", "page", "map", "show", "list", "card", "profile",
+        "tree", "close", "views", "text", "data", "here", "disputes", "kit", "board", "intel", "stragglers", "ious", "blueprints", "fields",
+        "leisure", "work", "kitchen", "folk", "wonders", "leader", "quirks", "footing", "battle", "wanted");
+
+    /** [citizen2] Is this path an action whose way in is a read-only book (no button anywhere)? */
+    public static boolean readOnlyAction(String path, @Nullable Route r) {
+        if (r == null || !r.action().startsWith("page:")) return false;
+        String l = path.startsWith("/") ? path.substring(1) : path;
+        if (l.startsWith("village ")) l = l.substring(8);
+        String[] w = l.trim().split(" ");
+        if (w.length < 2) return false;                                     // a bare subcommand: how it stands
+        if (VIEW_WORDS.contains(w[w.length - 1])) return false;
+        return !INTERACTIVE_BOOKS.contains(r.action().substring(5));
+    }
+
     /** The route for a command line ("village stall rent"): the longest key it starts with. */
     @Nullable
     public static Route route(String line) {
@@ -235,7 +282,7 @@ public final class InWorld implements PlayerLife.Page {
             LifePage.Row row = page.row(null, x.how(), "", "");
             if (a.isEmpty()) continue;
             String b = a.startsWith("page:") ? "Open the page" : a.startsWith("life:") ? "Open" : a.startsWith("talk:") ? "Ask the nearest folk"
-                : a.startsWith("tab:") ? "Go there" : "Do it";
+                : a.startsWith("tab:") ? "Go there" : a.startsWith("desk:") ? "Show me" : "Do it";
             row.button(b, "go", LifePage.args("a", a));
         }
         return page;
@@ -295,6 +342,7 @@ public final class InWorld implements PlayerLife.Page {
                 if (a.startsWith("talk:")) return LifeTown.sayToNearest(p, a.substring(5));
                 if (a.startsWith("tab:")) { c.tab = a.substring(4); return ""; }
                 if (a.startsWith("cmd:")) return PlayerLife.command(p, a.substring(4));
+                if (a.startsWith("desk:")) return desk(p, v, a.substring(5));      // [citizen2] the counter it is done at, pointed out
                 return null;
             }
             case "donate" -> { return PlayerLife.command(p, "village donate " + ShopPage.parse(f.getString("coins"), 5)); }
@@ -304,6 +352,18 @@ public final class InWorld implements PlayerLife.Page {
             case "sharessell" -> { return v == null ? "!No town." : Bourse.playerSells(level, p, v.id(), f.getString("firm"), ShopPage.parse(f.getString("n"), 1), 0); }
             default -> { return null; }
         }
+    }
+
+    /** [citizen2] "Show me" the counter a thing is done at: the auction house, the shop's, the academy's lectern. */
+    static String desk(ServerPlayer p, @Nullable Villages.Village v, String what) {
+        if (v == null) return "!No town near.";
+        com.jrpetty.mcassistant.village.Ledger.Building b = switch (what) {
+            case "auction" -> Auctions.house(v.id());
+            case "shop" -> Store.main(v.id());
+            default -> Visitors.building(v.id(), what);
+        };
+        if (b == null) return "!" + Villages.name(v.id()) + " has no " + (what.equals("shop") ? "shop" : what.equals("auction") ? "auction house" : what) + " yet.";
+        return TownHall.showMe(p, b.anchor(), what.equals("auction") ? "The auction house" : what.equals("shop") ? "The shop's counter" : "The " + what);
     }
 
     static String lower(String s) {

@@ -103,6 +103,8 @@ public final class PlayerLife {
         PAGES.put("campaign", new CampaignTrail());                         // [mayor] standing, the polls, rivals, debates, endorsements
         PAGES.put("council", new CouncilChamber());                         // [mayor] the council chamber: seats, motions, confidence
         PAGES.put("desk", new MayorDesk());                                 // [mayor] the Mayor's desk
+        PAGES.put("trade", new TradeDesk());                                // [citizen2] the trade desk: the town's contracts, orders, routes, prices
+        PAGES.put("say", new YourSay());                                    // [citizen2] your say: taxes urged, inventions, the wonder, a knight's, borders
     }
 
     /** [wpa] Is there a page called this (another package's, not yet merged)? */
@@ -290,13 +292,16 @@ public final class PlayerLife {
             return "A place of your own? Good. Here's what the land round about looks like.";
         }
         String page = t.contains("my life in town") ? "life" : t.contains("start a business") ? "start" : t.contains("my businesses") ? "firm"
-            : t.contains("jobs board") || t.contains("jobs for me") ? "jobs" : t.equals("my shop") || t.contains("my shop doing") ? "shop" : null;
+            : t.contains("jobs board") || t.contains("jobs for me") ? "jobs" : t.equals("my shop") || t.contains("my shop doing") ? "shop"
+            : t.contains("trade desk") ? "trade" : t.contains("my say") ? "say" : null;   // [citizen2]
         if (page == null) return null;
         open(p, page, null);
         return switch (page) {
             case "start" -> "A business of your own? Good for you. The charter's " + Enterprise.CHARTER_FEE + " coins; here's how it goes.";
             case "jobs" -> "Here's what's on the board.";
             case "shop" -> "Your shop? Let's see how it's doing.";
+            case "trade" -> CitizenLines.tradeDesk(f.getRandom());
+            case "say" -> CitizenLines.pick(f.getRandom(), CitizenLines.YOUR_SAY);
             default -> "Here, have a look.";
         };
     }

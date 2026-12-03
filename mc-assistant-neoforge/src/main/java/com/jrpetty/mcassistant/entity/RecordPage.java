@@ -169,6 +169,13 @@ public final class RecordPage implements PlayerLife.Page {
             page.text("Your belongings: " + items + " stacks, kept at the desk till you leave. Meals come when you're hungry. Visitors may pass things through the bars "
                 + Jail.HOURS + "; " + (Jail.visiting(level.getDayTime()) ? "it is visiting time now." : "it isn't visiting time now."), 0);
             page.text("Leaving any way but through the door with a guard is a jail-break: a crime of its own.", 3);
+            if (!remand) {                                                  // [citizen2] a plea for a pardon, once a sentence
+                String no = Pardons.why(p);
+                String state = t.getString("pardon");
+                if (!state.isEmpty()) page.text(state.equals("asked") ? "You've asked for a pardon: the leader is weighing it." : state.equals("halved")
+                    ? "The leader halved your sentence." : state.equals("refused") ? "You asked for a pardon: refused." : "", state.equals("refused") ? 3 : 0);
+                page.buttons().button("Ask for a pardon", "pardon", null, no == null, no == null ? "" : no);
+            }
         } else if (t.getBoolean("escaped")) {
             page.heading("Escaped");
             page.text("You broke out. Your time waits for you, and the watch has a warrant out. Giving yourself up counts in your favour.", 3);
@@ -280,6 +287,7 @@ public final class RecordPage implements PlayerLife.Page {
                     "Yes, plead guilty");
                 return Assize.defend(p, k, "plead", "");
             }
+            case "pardon" -> { return Pardons.ask(level, p); }               // [citizen2]
             case "surrender" -> {
                 if (v == null) return "!No town near.";
                 VillageFolkEntity g = WatchHouse.nearestGuard(level, v, p.blockPosition(), 48.0, null);
