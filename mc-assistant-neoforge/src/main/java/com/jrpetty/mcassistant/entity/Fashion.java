@@ -685,6 +685,7 @@ public final class Fashion {
         long day = level.getDayTime() / 24000L;
         long[] e = ERRANDS.computeIfAbsent(f.getUUID(), k -> new long[]{ -1, -1000, -100 });
         if (e[2] == day) return false;
+        if (e[0] < 0 && Confidence.holdsBack(f, Confidence.Spend.FASHION)) { e[2] = day; return false; }   // [wpb] the new coat can wait
         Predicate<ItemStack> what = wanted(s);
         boolean second = false;
         if (stockOf(level, id, what, false) <= 0) {

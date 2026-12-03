@@ -675,6 +675,7 @@ public final class LabourMarket {
 
     static void layoffs(ServerLevel level, Villages.Village v, LabourBook.Town tw, List<VillageFolkEntity> folk, long day) {
         UUID id = v.id();
+        SeasonalTrade.hands(level, v, tw, folk, day);                   // [wpb] the harvest hands marked, and let go once it is in
         // A firm short of takings lets its newest hand go: one every three days.
         for (Business b : Enterprise.open(id)) {
             CompoundTag r = Enterprise.rec(id, b.id);
@@ -709,6 +710,7 @@ public final class LabourMarket {
             else tw.overDays.remove(k);
             if (laid || tw.overDays.getOrDefault(k, 0) < 2) continue;
             if (essentialNow(id, t)) continue;
+            if (SeasonalTrade.keepsHands(id, t, day)) continue;             // [wpb] not the fields while the harvest is on
             List<VillageFolkEntity> hands = at.get(t);
             if (hands == null || hands.size() <= 1) continue;
             VillageFolkEntity newest = null;
@@ -749,6 +751,7 @@ public final class LabourMarket {
         note(tw, day, line);
         Villages.tell(id, day, line);
         f.persona().remember(day, "I was laid off by " + name + ": " + why, -4);
+        Confidence.laidOff(id, f, emp, name, why, day);                 // [wpb] the one let go, and those who saw it, less sure
         felt(f, day, 2);
         f.brain("laid off by " + name + " (" + was.label + "): " + why);
         FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Laid off. " + capital(name) + " can't keep me on.", "No more work for me at " + name + ". I'll find something.",
@@ -807,6 +810,7 @@ public final class LabourMarket {
             want.put(key, open);
             if (ess) essential.add(key);
         }
+        SeasonalTrade.openings(id, folk, want, essential, day);         // [wpb] the season's openings: harvest hands, winter work indoors
         for (Map.Entry<String, Integer> e : coming.entrySet()) {
             Integer n = want.get(e.getKey());
             if (n == null) continue;
@@ -1875,6 +1879,14 @@ public final class LabourMarket {
 
     public static String employerForTests(VillageFolkEntity f) {
         return f.ownerId() == null ? "" : employerOf(f.ownerId(), f);
+    }
+
+    /** [wpb] Tests: this folk laid off by whoever employs it now, for this reason, as the morning would. */
+    public static void layOffForTests(ServerLevel level, VillageFolkEntity f, String why) {
+        Villages.Village v = Villages.get(f.ownerId());
+        if (v == null) return;
+        String emp = employerOf(v.id(), f);
+        layOff(level, v, LabourBook.town(v.id()), f, emp.isEmpty() ? employerFor(f.stationTask()) : emp, why, level.getDayTime() / 24000L);
     }
 
     /** Tests: put this folk on terms at an employer now (as a hiring would). */

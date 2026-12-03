@@ -279,7 +279,7 @@ public final class Shifts {
         ServiceHours hours = r.hours(post.served());
         int lv = p == null ? 0 : level(p, r);
         boolean senior = lv >= EarnMath.SENIOR_LEVEL;
-        double perTask = EarnMath.taskPay(r.wage * payLevel, 4, lv, senior);
+        double perTask = EarnMath.taskPay(r.wageIn(v.id()) * payLevel, 4, lv, senior);   // [wpb] the harvest rate in its week
         int left = budget(v.id(), r) - Earnings.spentToday(v.id(), payer(r), day);
         String why = "";
         if (Ledger.coins(v.id()) < Math.max(3, Math.ceil(perTask * 3))) why = "Unpaid: the treasury can't pay wages just now.";
@@ -372,7 +372,7 @@ public final class Shifts {
         long took = level.getGameTime() - t.started;
         int stars = EarnMath.stars(t.par, took, t.mistakes, qualityLost);
         int lv = EarnMath.level(xp(p, s.role));
-        double owed = EarnMath.taskPay(s.role.wage * payLevel(s.village), stars, lv, s.senior) * Math.max(0, units) + s.carry;
+        double owed = EarnMath.taskPay(s.role.wageIn(s.village) * payLevel(s.village), stars, lv, s.senior) * Math.max(0, units) + s.carry;   // [wpb]
         int coins = (int) Math.floor(owed + 1e-9);
         long day = level.getDayTime() / 24000L;
         int left = budget(s.village, s.role) - Earnings.spentToday(s.village, payer(s.role), day);

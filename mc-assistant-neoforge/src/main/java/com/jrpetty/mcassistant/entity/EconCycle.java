@@ -8,6 +8,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -19,6 +21,17 @@ import java.util.UUID;
  * below), the market's merchants sent out (EconRegion), and the cycle stepped (CycleModel: employment, the wage share and
  * the firms' debt moving one another; the town's own employment and new loans blended in; the shocks of the day). Its
  * <b>phase</b> (boom, slowing, slump, recovering) is told in the chronicle when it turns, and the folk talk of it.
+ *
+ * <p>[wpb] <b>The times are what happened.</b> The phase is read each morning off the town's real figures (EconIndex): which
+ * way things are going (the hands at work this week against last, what the households spent at the counters, what the town
+ * made, the firms' profit on their takings, the hands laid off, the households' confidence: Confidence) and where they stand
+ * (hands at work and confidence against the usual). The reading keeps three parts in five of yesterday's, and a turn must
+ * hold two mornings before the town calls it. Up and high is a boom, down and high slowing, down and low a slump, up and
+ * low recovering. The chronicle says what the turn was made of, in figures ("3 laid off this week, one firm cutting hands,
+ * spending down 14 in the hundred"), and says firms laid hands off only when they did. CycleModel is kept as the council's
+ * reckoners' <b>forecast</b>: its rate follows it, and the dashboard shows what it expects. Since a wary household spends
+ * less and a firm short of takings lets hands go, the times feed themselves both ways: the council's levers below (its rate,
+ * its works borrowing more, a tax eased in a slump) and the households' savings coming back up are what turn them.
  *
  * <p><b>The council reacts</b> as a central bank and a government would:
  * <ul>
@@ -60,6 +73,8 @@ public final class EconCycle {
     }
 
     public static void resetForTests() {
+        Confidence.resetForTests();                                      // [wpb]
+        SeasonalTrade.resetForTests();
         onForTests = false;
         fiscalOff = false;
         plainOff = !com.jrpetty.mcassistant.SessionReset.opening();
@@ -140,16 +155,135 @@ public final class EconCycle {
         if (lent > lentWas) m.credit(Math.min(0.1, (lent - lentWas) / Math.max(50.0, out7 * 4.0)));
         double empWas = m.employment;
         m.step();
+        // [wpb] The reckoners' forecast: the model's own phase, which the council's rate follows.
+        CycleModel.Phase fWas = forecast(id);
+        CycleModel.Phase fNow = CycleModel.phase(m.employment, m.employment - empWas, fWas);
+        s.putInt("fphase", fNow.ordinal());
+        // [wpb] The times themselves: read off what actually happened.
+        Reading r = reading(id);
+        double mom = s.contains("mom") ? s.getDouble("mom") : r.raw;
+        mom = MOMENTUM * mom + (1 - MOMENTUM) * r.raw;
+        s.putDouble("mom", mom);
         CycleModel.Phase was = phase(id);
-        CycleModel.Phase now = CycleModel.phase(m.employment, m.employment - empWas, was);
+        CycleModel.Phase read = classify(mom, r.level, was);
+        // A turn holds two mornings before the town calls it (a day's wobble is not the times).
+        CycleModel.Phase now = was;
+        if (was == null) now = read;
+        else if (read != was) {
+            int held = s.getInt("candidate") == read.ordinal() + 1 ? s.getInt("held") + 1 : 1;
+            s.putInt("candidate", read.ordinal() + 1);
+            s.putInt("held", held);
+            if (held >= 2) now = read;
+        } else {
+            s.putInt("candidate", 0);
+            s.putInt("held", 0);
+        }
+        if (now != was) { s.putInt("candidate", 0); s.putInt("held", 0); }
         s.putInt("phase", now.ordinal());
+        s.putDouble("level", r.level);
         save(s, m);
         if (was != now) turned(id, day, was, now, m);
         council(level, v, day, s, m, now);
-        EconIndex.recordCycle(id, m.employment, now.ordinal(), policyBp(m));
+        EconIndex.recordCycle(id, m.employment, now.ordinal(), policyBp(m), fNow.ordinal(), mom);
     }
 
-    /** The chronicle has the turn of the times. */
+    // ------------------------------------------------------------------ [wpb] the times, read off what happened
+
+    /** How much of yesterday's reading is kept each morning: the times move, but not with every day's takings. */
+    static final double MOMENTUM = 0.6;
+    /** The reading under which the times are not moving either way (the phase kept). */
+    static final double STILL = 0.012;
+
+    /**
+     * One morning's reading of the town's real figures: {@code raw}, which way things are going (more hands at work, more
+     * spent at the counters, more made, the firms in profit, fewer let go, households surer); {@code level}, where they stand
+     * (hands at work and the households' confidence, against the usual). With the parts, for the dashboard's reasons.
+     */
+    record Reading(double raw, double level, double emp, double spend, double output, double margin, double laid, double conf) {}
+
+    /** A week's mean of a series ending {@code back} days before its last (fewer days if there are fewer), or NaN. */
+    static double mean(long[] v, int back, int days) {
+        int end = v.length - back;
+        int from = Math.max(0, end - days);
+        if (end <= from) return Double.NaN;
+        double sum = 0;
+        for (int i = from; i < end; i++) sum += v[i];
+        return sum / (end - from);
+    }
+
+    /** The change of a series, this week's mean on last week's (as a share of last week's, or of {@code floor}): 0 without two. */
+    static double change(long[] v, double floor) {
+        if (v.length < 2) return 0;
+        int w = v.length >= 14 ? 7 : Math.max(1, v.length / 2);
+        double now = mean(v, 0, w), then = mean(v, w, w);
+        if (Double.isNaN(now) || Double.isNaN(then)) return 0;
+        return Math.max(-0.6, Math.min(0.6, (now - then) / Math.max(floor, Math.abs(then))));
+    }
+
+    static Reading reading(UUID id) {
+        long[] unemp = EconIndex.series(id, "unemp");
+        long[] empS = new long[unemp.length];
+        for (int i = 0; i < unemp.length; i++) empS[i] = 1000 - unemp[i];
+        double emp = change(empS, 1000) * 6;                         // a hand in ten more at work counts as much as spending up a half
+        double spend = change(EconIndex.series(id, "spend"), 5);
+        double output = change(EconIndex.series(id, "output"), 10);
+        long[] prof = EconIndex.series(id, "profit"), take = EconIndex.series(id, "takings");
+        double p = mean(prof, 0, 7), t = mean(take, 0, 7);
+        double margin = Double.isNaN(p) || Double.isNaN(t) || t < 5 ? 0 : Math.max(-0.3, Math.min(0.3, p / t));
+        long[] laidS = EconIndex.series(id, "laid"), pop = EconIndex.series(id, "pop");
+        double laid3 = Double.isNaN(mean(laidS, 0, 3)) ? 0 : mean(laidS, 0, 3) * 3;
+        double heads = pop.length == 0 ? 6 : Math.max(6, pop[pop.length - 1]);
+        double laid = laid3 / heads;
+        long[] confS = EconIndex.series(id, "conf");
+        double conf = confS.length < 2 ? 0 : (confS[confS.length - 1] - confS[Math.max(0, confS.length - 4)]) / 1000.0;
+        double raw = 0.5 * emp + 0.5 * spend + 0.2 * output + 0.3 * margin - 1.5 * laid + 2.0 * conf;
+        double empNow = empS.length == 0 ? 1000 : empS[empS.length - 1];
+        double confNow = Confidence.town(id);
+        double level = 0.5 * (empNow - 940) / 40.0 + 0.5 * (confNow - 50) / 15.0;
+        return new Reading(raw, level, emp, spend, output, margin, laid, conf);
+    }
+
+    /** The phase from the times' direction and where they stand: up and high a boom, down and high slowing, down and low a slump, up and low recovering. */
+    static CycleModel.Phase classify(double mom, double level, @Nullable CycleModel.Phase was) {
+        if (Math.abs(mom) < STILL && was != null) return was;
+        boolean high = level >= 0;
+        if (high) return mom >= 0 ? CycleModel.Phase.BOOM : CycleModel.Phase.SLOWING;
+        return mom < 0 ? CycleModel.Phase.SLUMP : CycleModel.Phase.RECOVERING;
+    }
+
+    /** The reckoners' forecast phase (CycleModel), or null before the cycle has been reckoned. */
+    @Nullable
+    public static CycleModel.Phase forecast(@Nullable UUID village) {
+        if (village == null || !MarketMaker.live(village)) return null;
+        CompoundTag s = state(village);
+        if (!s.contains("fphase")) return null;
+        int i = s.getInt("fphase");
+        return i >= 0 && i < CycleModel.Phase.values().length ? CycleModel.Phase.values()[i] : null;
+    }
+
+    /** "3 laid off this week, two firms among them; spending down 14 in the hundred": what the times are made of, in figures. */
+    static String figures(UUID id, long day) {
+        List<String> parts = new ArrayList<>();
+        List<CompoundTag> week = Confidence.laidSince(id, day, 7);
+        List<String> firms = Confidence.firmsCutting(id, day);
+        if (!week.isEmpty()) parts.add(week.size() + " laid off this week" + (firms.isEmpty() ? "" : " (" + Confidence.count(firms.size(), "firm").toLowerCase(Locale.ROOT) + " cutting hands)"));
+        long[] sp = EconIndex.series(id, "spend");
+        if (sp.length >= 2) {
+            int pct = (int) Math.round(change(sp, 5) * 100);
+            if (pct != 0) parts.add("spending at the counters " + (pct > 0 ? "up " : "down ") + Math.abs(pct) + " in the hundred on the week before");
+        }
+        long[] un = EconIndex.series(id, "unemp");
+        if (un.length > 0) parts.add(String.format(Locale.ROOT, "%.0f in the hundred out of work", un[un.length - 1] / 10.0));
+        return String.join(", ", parts);
+    }
+
+    /** Tests: the reading as it stands {raw, level, momentum}. */
+    public static double[] readingForTests(UUID village) {
+        Reading r = reading(village);
+        return new double[]{ r.raw, r.level, state(village).getDouble("mom") };
+    }
+
+    /** The chronicle has the turn of the times: what happened, in figures, never more than happened. */
     static void turned(UUID id, long day, @Nullable CycleModel.Phase was, CycleModel.Phase now, CycleModel m) {
         CompoundTag s = state(id);
         Accounts.add(Accounts.sub(s, "turns"), now.name(), 1);
@@ -157,16 +291,19 @@ public final class EconCycle {
         CompoundTag e = new CompoundTag();
         e.putLong("day", day);
         e.putInt("phase", now.ordinal());
+        e.putString("why", figures(id, day));
         log.add(e);
         while (log.size() > 24) log.remove(0);
         s.put("log", log);
         if (was == null) return;
         String town = Villages.name(id);
+        String fig = figures(id, day);
+        String tail = fig.isEmpty() ? "" : ": " + fig;
         String line = switch (now) {
-            case BOOM -> "good times in " + town + ": trade is brisk, the firms are taking on hands and borrowing to grow, and there is work for all who want it";
-            case SLOWING -> "trade in " + town + " is slowing: wages and prices have run up, the firms' profits are thinner and the lenders warier";
-            case SLUMP -> "hard times in " + town + ": trade has fallen off, firms are laying hands off and some cannot pay their debts";
-            case RECOVERING -> "trade in " + town + " is picking up again: the worst of the hard times is past, and the firms are hiring";
+            case BOOM -> "good times in " + town + tail;
+            case SLOWING -> "trade in " + town + " is slowing" + tail;
+            case SLUMP -> "hard times in " + town + tail;
+            case RECOVERING -> "trade in " + town + " is picking up again" + tail;
         };
         Villages.tell(id, day, line);
     }
@@ -368,19 +505,46 @@ public final class EconCycle {
         if (!asked) return null;
         CycleModel.Phase ph = phase(id);
         if (ph == null) return "Prices? We've no market of our own yet to speak of: we share what we have.";
+        // [wpb] Said its own way, of what it has seen: its own work and nerve first, then the town's, then the prices.
+        net.minecraft.util.RandomSource r = p != null ? f.getRandom()             // the card's line keeps to itself for the day
+            : net.minecraft.util.RandomSource.create(java.util.Objects.hash(f.getUUID(), f.level().getDayTime() / 24000L));
         double infl = EconIndex.inflationWeek(id);
-        String prices = infl > 0.03 ? "Everything's dearer than it was a week back, " + Math.round(infl * 100) + " in the hundred, and the wages chase it."
-            : infl < -0.03 ? "Things are cheaper than a week ago; good for the purse, hard on the makers."
-            : "Prices are steady enough.";
+        String prices = infl > 0.03 ? FolkTalk.pick(r, "Everything's " + Math.round(infl * 100) + " in the hundred dearer than a week back.",
+                "Prices are up " + Math.round(infl * 100) + " in the hundred on the week. The wages are still thinking about it.",
+                "The shop's gone up again. " + Math.round(infl * 100) + " in the hundred, someone worked out.",
+                "Dearer by the week. " + Math.round(infl * 100) + " in the hundred, this one.", "Bread's up, coal's up, I'm not.",
+                "Prices have had a good week. " + Math.round(infl * 100) + " in the hundred up.")
+            : infl < -0.03 ? FolkTalk.pick(r, "Things are cheaper than a week ago. Good for the purse, hard on the makers.",
+                "Prices are down a little. Nobody's complaining but the sellers.", "Cheaper this week. Enjoy it; it won't last.",
+                "The shop's dropped its prices. Must be quiet in there.", "Prices are easing. A small mercy.", "A bit cheaper than last week, for once.")
+            : FolkTalk.pick(r, "Prices are steady enough.", "Prices haven't moved much.", "The shop's about where it was.",
+                "Prices are holding.", "Nothing much dearer, nothing much cheaper.", "Prices are behaving themselves.");
         boolean out = f.stationTask() == AssistantEntity.StationTask.NONE;
+        long day = f.level().getDayTime() / 24000L;
+        List<String> firms = Confidence.firmsCutting(id, day);
+        String firm = firms.isEmpty() ? "" : firms.get(0);
         String times = switch (ph) {
-            case BOOM -> "Good times! Work for anyone who wants it, and the firms are borrowing to grow.";
-            case SLOWING -> "Trade's slowing. The firms are warier, and the lenders more so.";
-            case SLUMP -> out ? "Hard times. I've no work, and few are hiring." : "Hard times. I'm glad of my place; others have been laid off.";
-            case RECOVERING -> "It's picking up again. The worst is behind us, I think.";
+            case BOOM -> FolkTalk.pick(r, "Good times. Work for anyone who wants it.", "Trade's brisk. The counters are busy.",
+                "Plenty of work and plenty spent. It won't last, but it's nice.", "The firms are hiring. Make of that what you will.",
+                "Good weeks, these. Even the grumblers are spending.", "Busy. Everyone's buying something.");
+            case SLOWING -> FolkTalk.pick(r, "Trade's slowing. The counters are quieter than they were.", "Things are cooling off a bit.",
+                "Folk are spending less than they did. You can feel it.", "Slower. Not bad, just slower.",
+                "The busy weeks are behind us, I think.", "It's gone quiet at the shops.");
+            case SLUMP -> out ? FolkTalk.pick(r, "Hard times. I've no work, and few are hiring.", "No work for me just now. Nor for many.",
+                    "Hard times. I keep asking about places; there aren't any.", "I'm out of a place, and so are others.",
+                    "Lean weeks. I'm living on what I put by.", "Hard. Ask me when I've a job.")
+                : !firm.isEmpty() ? FolkTalk.pick(r, "Hard times. " + firm + " has let hands go.", "Hard times. They're cutting hands at " + firm + ".",
+                    firm + " laid people off this week. Everybody's watching their purse.", "Hard times. I'm glad of my place, after " + firm + ".",
+                    "Lean weeks. " + firm + " can't keep its hands.", "Nobody's spending since " + firm + " let hands go.")
+                : FolkTalk.pick(r, "Hard times. I'm glad of my place.", "Lean weeks. Nobody's spending.", "Hard times. The café's empty most nights.",
+                    "Things are tight. Everyone's holding on to what they have.", "Not good. The counters are quiet.", "Hard times. It'll turn. Eventually.");
+            case RECOVERING -> FolkTalk.pick(r, "It's picking up again. The worst is behind us, I think.", "Better than it was. Folk are spending again.",
+                "Things are mending. Slowly.", "The counters are busier than last week.", "Picking up. I've stopped counting every coin.",
+                "Getting better. Ask me again next week to be sure.");
         };
+        String nerve = Confidence.aside(f, r);
         String rate = String.format(Locale.ROOT, " The council has the rate at %.1f in the hundred.", rateWeekPercent(id));
-        return times + " " + prices + rate;
+        return times + (nerve.isEmpty() ? "" : " " + nerve) + " " + prices + rate;
     }
 
     /** [econ4] What a folk says of the times on its card (no typing needed): its answer to "how are the times?". */

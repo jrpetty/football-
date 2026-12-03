@@ -156,6 +156,11 @@ public enum ShiftRole {
         this.howTo = howTo;
     }
 
+    /** [wpb] The wage a task in this town today: a farm hand's at the harvest rate while the harvest is on (SeasonalTrade). */
+    public double wageIn(@Nullable java.util.UUID village) {
+        return this == FARM && SeasonalTrade.harvestNow(village) ? wage * SeasonalTrade.HARVEST_RATE : wage;
+    }
+
     /** The day's hours this job keeps (the counters and dining rooms their own). */
     public ServiceHours hours(@Nullable ServiceRole served) {
         if (this == WATCH) return new ServiceHours(13000, 23000);
