@@ -73,7 +73,8 @@ public final class Careers {
     public enum Track {
         CRAFT("the trade", new String[]{ "Apprentice", "Journeyman", "Master", "Guildmaster" }, new double[]{ 1.0, 1.0, 1.2, 1.3 }, new int[]{ 0, 5, 12, 25 }),
         WORKS("the works", new String[]{ "Hand", "Senior hand", "Foreman", "Overseer" }, new double[]{ 1.0, 1.1, 1.25, 1.45 }, new int[]{ 0, 3, 8, 15 }),
-        WATCH("the watch", new String[]{ "Watchman", "Sergeant", "Captain", "Constable" }, new double[]{ 1.0, 1.0, 1.0, 1.0 }, new int[]{ 0, 0, 0, 0 }),
+        // The watch's stripes are WatchRanks' and Inquiry's (the constable takes the cases): its pay steps are the offices' allowances, so none here.
+        WATCH("the watch", new String[]{ "Watchman", "Sergeant", "Captain", "Chief constable" }, new double[]{ 1.0, 1.0, 1.0, 1.0 }, new int[]{ 0, 0, 0, 0 }),
         STAFF("the staff", new String[]{ "Assistant", "Clerk", "Manager" }, new double[]{ 1.0, 1.1, 1.35 }, new int[]{ 0, 3, 8 }),
         FIELDS("the fields", new String[]{ "Labourer", "Farmhand", "Head farmer" }, new double[]{ 1.0, 1.1, 1.3 }, new int[]{ 0, 3, 8 });
 
@@ -893,9 +894,13 @@ public final class Careers {
             BusinessTypes.BusinessType bt = Enterprise.kindOf(id, b);
             if (bt == null || bt.work() != t || ("firm:" + b.id).equals(from) || b.ownedBy(f.getUUID())) continue;
             List<VillageFolkEntity> there = Enterprise.hands(id, b);
-            int holders = 0;
-            for (VillageFolkEntity o : there) if (o.career().kept() && o.career().rank == r && o.stationTask() == t) holders++;
-            if (holders >= cap(tr, r, there.size() + 1)) continue;
+            int holders = 0, ofTrade = 0;                               // its size at the trade, as its own review counts it
+            for (VillageFolkEntity o : there) {
+                if (o.stationTask() != t) continue;
+                ofTrade++;
+                if (o.career().kept() && o.career().rank == r) holders++;
+            }
+            if (holders >= cap(tr, r, ofTrade + 1)) continue;
             Decider d = decider(id, "firm:" + b.id);
             if (d.player()) continue;                                  // a player's firm takes on its own
             String emp = "firm:" + b.id;
@@ -1094,7 +1099,7 @@ public final class Careers {
         if (r > tr.top()) return "The top of " + tr.words + "'s ladder.";
         if (tr.derived(r)) {
             return title(tr, t, r) + ": " + (tr == Track.WATCH ? (r == 1 ? "the captain names a sergeant for every six of the watch, the most seasoned first"
-                : r == 2 ? "the watch's most seasoned hand captains it" : "the town's constable is chosen at interview")
+                : r == 2 ? "the watch's most seasoned hand captains it" : "the town's chief constable, who takes its cases, is chosen at interview")
                 : "the trade's best master, chosen at interview") + ".";
         }
         List<String> missing = new ArrayList<>();
