@@ -127,9 +127,14 @@ public final class Commerce {
     public static String bulk(VillageFolkEntity f, Player p, String text) {
         UUID village = f.ownerId();
         if (village == null || !(f.level() instanceof ServerLevel level)) return "Orders? We've no village to fill them from.";
+        return bulk(level, village, p, text);
+    }
+
+    /** [citizen2] A bulk order with the town itself (the trade desk's, or a folk's in talk). */
+    public static String bulk(ServerLevel level, UUID village, Player p, String text) {
         Villages.Village v = Villages.get(village);
         if (v == null) return "Orders? We've no village to fill them from.";
-        long day = Dealings.day(f);
+        long day = level.getDayTime() / 24000L;
         String key = "bulk/" + p.getUUID();
         String[] o = fields(village, key);
         Item want = Services.itemNamed(text);
@@ -216,7 +221,12 @@ public final class Commerce {
     public static String contract(VillageFolkEntity f, Player p, String text) {
         UUID village = f.ownerId();
         if (village == null || !(f.level() instanceof ServerLevel level)) return "Contracts? We've no village to sign for.";
-        long day = Dealings.day(f);
+        return contract(level, village, p, text);
+    }
+
+    /** [citizen2] A supply contract with the town itself: offered, signed ("I'll sign"), delivered. */
+    public static String contract(ServerLevel level, UUID village, Player p, String text) {
+        long day = level.getDayTime() / 24000L;
         String key = "contract/" + p.getUUID();
         String[] c = fields(village, key);
         String name = p.getName().getString();
@@ -263,7 +273,7 @@ public final class Commerce {
             if (!text.toLowerCase(Locale.ROOT).contains("sign") && !text.toLowerCase(Locale.ROOT).contains("take it")
                     && !text.toLowerCase(Locale.ROOT).contains("i'll do it")) {
                 return "We're short of " + s.words() + ". Bring us " + s.count() + " a week for a month and we'll pay " + price
-                    + " coins each time — a third over its worth. Say \"I'll sign\" if you'll do it.";
+                    + " coins each time — a third over its worth. Sign it at the trade desk, or say \"I'll sign\".";
             }
             Ledger.note(village, key, n.task().name() + "|" + s.count() + "|" + price + "|" + day + "|" + (day - 7) + "|0|0");
             Villages.tell(village, day, name + " signed a contract to bring us " + s.count() + " " + s.words() + " a week");
@@ -407,8 +417,13 @@ public final class Commerce {
     /** "I'd like to invest 50 coins" — a share of the village's takings for two weeks. */
     public static String invest(VillageFolkEntity f, Player p, String text) {
         UUID village = f.ownerId();
-        if (village == null) return "Invest in what? We've no village.";
-        long day = Dealings.day(f);
+        if (village == null || !(f.level() instanceof ServerLevel level)) return "Invest in what? We've no village.";
+        return invest(level, village, p, text);
+    }
+
+    /** [citizen2] A stake in the town's works (the trade desk's amounts, or a number said). */
+    public static String invest(ServerLevel level, UUID village, Player p, String text) {
+        long day = level.getDayTime() / 24000L;
         String key = "invest/" + p.getUUID();
         String[] i = fields(village, key);
         if (i != null && i.length >= 2 && day <= num(i[1])) {
@@ -464,6 +479,17 @@ public final class Commerce {
         }
     }
 
+    /** Tests: what a player has put by at the treasury. */
+    public static int savedForTests(UUID village, UUID player) {
+        String[] b = fields(village, "bank/" + player);
+        return b == null ? 0 : (int) num(b[0]);
+    }
+
+    /** [citizen2] So many coins onto a player's account at the treasury (the coin already in the treasury: an inheritance). */
+    static void creditAccount(UUID village, UUID player, int n, long day) {
+        credit(village, "bank/" + player, n, day);
+    }
+
     /** So many coins onto a player's account at the treasury. */
     private static void credit(UUID village, String bankKey, int n, long day) {
         String[] b = fields(village, bankKey);
@@ -478,7 +504,12 @@ public final class Commerce {
     public static String auction(VillageFolkEntity f, Player p, String text) {
         UUID village = f.ownerId();
         if (village == null || !(f.level() instanceof ServerLevel level)) return "Auctions? There's no market here.";
-        long day = Dealings.day(f);
+        return auction(level, village, p, text);
+    }
+
+    /** [citizen2] The treasury's market-day auction: what's up, a bid ("bid 30"), the lot won collected. */
+    public static String auction(ServerLevel level, UUID village, Player p, String text) {
+        long day = level.getDayTime() / 24000L;
         String won = Ledger.note(village, "auction.won/" + p.getUUID());
         if (won != null && !won.isEmpty()) {
             Item it = itemOf(won);
@@ -497,7 +528,7 @@ public final class Commerce {
         String name = p.getName().getString();
         if (bid <= 1 || !text.toLowerCase(Locale.ROOT).contains("bid")) {
             return "Up for auction: " + name(it) + ". " + (best > 0 ? "Best bid " + best + " coins, from " + bidder + "." : "Bids from " + reserve + " coins.")
-                + " Say \"I bid 30\". It goes to the best bid tomorrow.";
+                + " Bid at the trade desk, or say \"I bid 30\". It goes to the best bid tomorrow.";
         }
         if (bid < Math.max(reserve, best + 1)) return "You'll have to beat " + Math.max(reserve, best + 1) + " coins.";
         if (Market.coinsHeld(p) < bid) return "You've not got " + bid + " coins on you.";
@@ -551,7 +582,11 @@ public final class Commerce {
     public static String escort(VillageFolkEntity f, Player p) {
         UUID village = f.ownerId();
         if (village == null) return "Caravans? We've no village to send them from.";
-        long day = Dealings.day(f);
+        return escort(f.level().getDayTime() / 24000L, village, p);
+    }
+
+    /** [citizen2] Signed on to guard the next caravan out. */
+    public static String escort(long day, UUID village, Player p) {
         Ledger.note(village, "escort/" + p.getUUID(), Long.toString(day));
         return "You'd guard our caravan? Then walk with it — the next one that sets out, keep by the carrier till it gets there, and you'll have "
             + ESCORT_PAY + " coins at the other end. Mornings, they leave.";
@@ -596,7 +631,27 @@ public final class Commerce {
     public static String charter(VillageFolkEntity f, Player p, String text) {
         UUID village = f.ownerId();
         if (village == null) return "A route from where? We've no village.";
-        Villages.Village o = Diplomacy.meant(village, text);
+        // [citizen2] Fifty coins are never taken for a town nobody named: the routes and their prices are on the trade desk.
+        if (named(village, text) == null) {
+            Villages.Village o = Diplomacy.meant(village, text);
+            if (o == null) return "A route to where? There's nobody near enough to trade with.";
+            return "A route of your own costs " + CHARTER_COST + " coins, and pays you a tenth of every load. Pick the town on the trade desk "
+                + "(its Routes), or name it: \"a route to " + Villages.name(o.id()) + "\".";
+        }
+        return charter(f.level().getDayTime() / 24000L, village, p, text);
+    }
+
+    /** [citizen2] The neighbour named in what was said, or null (never the nearest by default). */
+    @Nullable
+    static Villages.Village named(UUID village, String text) {
+        String t = text == null ? "" : text.toLowerCase(Locale.ROOT);
+        for (Villages.Village o : Diplomacy.neighboursOf(village)) if (t.contains(Villages.name(o.id()).toLowerCase(Locale.ROOT))) return o;
+        return null;
+    }
+
+    /** [citizen2] A route to the neighbour named (the trade desk names it). */
+    public static String charter(long day, UUID village, Player p, String text) {
+        Villages.Village o = named(village, text);
         if (o == null) return "A route to where? There's nobody near enough to trade with.";
         String on = Villages.name(o.id());
         String have = Ledger.note(village, "charter/" + o.id());
@@ -609,7 +664,6 @@ public final class Commerce {
         Market.payOut(p, CHARTER_COST);
         Ledger.addCoins(village, CHARTER_COST);
         CoinCensus.playerIn(village, CHARTER_COST, p, PlayerFinance.Cat.FEES, "a charter");                  // [health]
-        long day = Dealings.day(f);
         if (!Envoys.pact(village, o.id())) Envoys.sign(village, o.id(), day);
         Ledger.note(village, "charter/" + o.id(), p.getUUID().toString());
         Ledger.note(o.id(), "charter/" + village, p.getUUID().toString());

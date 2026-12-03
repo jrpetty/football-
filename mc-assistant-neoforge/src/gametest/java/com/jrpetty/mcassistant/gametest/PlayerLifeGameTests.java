@@ -667,7 +667,8 @@ public class PlayerLifeGameTests {
             int routed = 0;
             for (String path : paths) {
                 if (InWorld.operator(path)) continue;
-                if (InWorld.route(path) == null) missing.add(path);
+                InWorld.Route rr = InWorld.route(path);
+                if (rr == null) missing.add(path);
                 else routed++;
             }
             Kit.log("[VT] pl10 player commands " + paths.size() + ", routed " + routed + ", missing " + missing);
@@ -676,20 +677,43 @@ public class PlayerLifeGameTests {
             // own, "life:", a desk, a tab or a button of Everything you can do) or a talk option the talk menu offers, never to a
             // read-only book ("page:").
             java.util.Set<String> menu = new java.util.HashSet<>();
-            for (com.jrpetty.mcassistant.client.TalkMenu.Entry e : com.jrpetty.mcassistant.client.TalkMenu.all()) menu.add(e.text().toLowerCase(java.util.Locale.ROOT));
+            for (com.jrpetty.mcassistant.client.TalkMenu.Entry e : com.jrpetty.mcassistant.client.TalkMenu.all()) {
+                menu.add(e.text().toLowerCase(java.util.Locale.ROOT));
+                if (e.kind() == com.jrpetty.mcassistant.client.TalkMenu.Kind.ASK && e.topic().line != null) menu.add(e.topic().line.toLowerCase(java.util.Locale.ROOT));   // [citizen2] an ask button's own line
+            }
             String[] actions = { "war join", "labour minwage", "identity law", "referendum vote", "leader referendum", "leader envoy", "leader plan",
                 "leader tithe", "leader wages", "knight retinue", "knight manor", "capital deposit", "capital withdraw", "capital borrow",
-                "capital repay", "capital bonds", "taxes pay", "civic stand" };
+                "capital repay", "capital bonds", "taxes pay", "civic stand",
+                "taxes urge", "taxes set", "inventions suggest", "inventions pick", "inventions sponsor", "inventions give", "wonder give",   // [citizen2]
+                "knight style", "knight vote", "borders notices", "interviews choose", "interviews recommend", "auction bid", "workshop order", "trade" };
             List<String> readOnly = new ArrayList<>();
             for (String a : actions) {
                 InWorld.Route r = InWorld.route("village " + a);
                 String act = r == null ? "" : r.action();
                 boolean ok = act.startsWith("life:") || act.startsWith("desk:") || act.startsWith("tab:") || act.startsWith("cmd:")
+                    || act.startsWith("page:") && InWorld.INTERACTIVE_BOOKS.contains(act.substring(5))
                     || act.startsWith("talk:") && menu.contains(act.substring(5).toLowerCase(java.util.Locale.ROOT));
                 if (!ok) readOnly.add(a + " -> " + (act.isEmpty() ? "nothing" : act));
             }
             Kit.log("[VT] pl10 actions " + actions.length + ", not a button " + readOnly);
             helper.assertTrue(readOnly.isEmpty(), "every action's way in is a button or a talk option the menu offers: " + readOnly);
+            // [citizen2] And not only those: every player command that does something (its last word not one that only looks:
+            // books, page, map, list...) routes to a button, a desk, a page of the player's own, or a book that has buttons
+            // (InWorld.INTERACTIVE_BOOKS), never to a read-only book; and every "talk:" way in is a phrase the menu offers.
+            List<String> bookOnly = new ArrayList<>(), unspoken = new ArrayList<>();
+            for (String path : paths) {
+                if (InWorld.operator(path)) continue;
+                InWorld.Route r = InWorld.route(path);
+                if (InWorld.readOnlyAction(path, r)) bookOnly.add(path + " -> " + r.action());
+                if (r != null && r.action().startsWith("talk:") && !menu.contains(r.action().substring(5).toLowerCase(java.util.Locale.ROOT))) unspoken.add(path + " -> " + r.action());
+            }
+            Kit.log("[VT] pl10 actions on read-only books " + bookOnly + "; talk not in the menu " + unspoken);
+            helper.assertTrue(bookOnly.isEmpty(), "no action's only way in is a read-only book: " + bookOnly);
+            helper.assertTrue(unspoken.isEmpty(), "every talk way in is a button of the talk menu: " + unspoken);
+            // The check itself catches one: an action routed to a book with no buttons fails it.
+            helper.assertTrue(InWorld.readOnlyAction("village inventions suggest", new InWorld.Route("inventions suggest", "civic", "", "page:Inventions")),
+                "an action on a read-only book is caught");
+            helper.assertTrue(!InWorld.readOnlyAction("village trade books", new InWorld.Route("trade books", "business", "", "page:Trade")), "a book that only looks is fine");
             helper.succeed();
         });
     }

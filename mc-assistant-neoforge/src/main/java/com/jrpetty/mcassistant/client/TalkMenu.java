@@ -398,7 +398,8 @@ public final class TalkMenu {
                 say("business_books", Items.WRITABLE_BOOK, "Could I see your books?"),   // [business-books] its business's books
                 say("start_business", Items.WRITABLE_BOOK, "I'd like to start a business"),   // [player15] the three-step charter
                 say("my_businesses", Items.BOOK, "Show me my businesses"),
-                say("my_shop", Items.BARREL, "How's my shop doing?")),
+                say("my_shop", Items.BARREL, "How's my shop doing?"),
+                say("trade_desk", Items.CHEST_MINECART, "Show me the trade desk")),   // [citizen2] contracts, orders, routes, prices
             group("services", Items.SCAFFOLDING,
                 ask("housing", Items.BRICKS, TalkTopic.HOUSING),
                 ask("commission", Items.OAK_PLANKS, TalkTopic.COMMISSION),
@@ -449,6 +450,7 @@ public final class TalkMenu {
                 say("property", Items.OAK_DOOR, "I'd like to see the property office"),   // [orders17] building orders, the register, the market
                 TAX_PAY,
                 say("tax_lower", Items.FEATHER, "The taxes should be lower"),
+                say("your_say", Items.WRITABLE_BOOK, "I'd like to have my say"),   // [citizen2] taxes urged, inventions, the wonder, borders
                 say("knight_service", Items.IRON_SWORD, "What's my standing in the town's service?"),
                 prompt("knight_vote", Items.WRITABLE_BOOK, TalkTopic.SAY, "My vote on the taxes: lower", flag("knight")),
                 say("retinue_call", Items.SHIELD, "Retinue, to me!", flag("knight")),

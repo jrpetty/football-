@@ -1600,7 +1600,7 @@ public final class Businesses {
     public static void left(@Nullable UUID village, VillageFolkEntity f, boolean died) {
         if (village == null) return;
         VillageFolkEntity heir = died ? heirOf(village, f) : null;
-        if (died && f.purse() > 0) {
+        if (died && f.purse() > 0) {                                        // [citizen2] (a player spouse's share was paid first: PlayerFamily.widowed)
             int purse = f.purse();
             if (f.spend(purse)) {
                 if (heir != null) heir.earn(purse);

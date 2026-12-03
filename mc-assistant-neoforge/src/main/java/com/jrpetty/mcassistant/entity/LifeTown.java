@@ -92,7 +92,8 @@ public final class LifeTown implements PlayerLife.Page {
         for (Business b : firms) page.row(null, b.name, Enterprise.line(level, id, b), "").button("Run it", "firm", LifePage.args("firm", b.id));
         for (PlayerFarms.Farm fm : PlayerFarms.ofOwner(id, p.getUUID())) page.row(new ItemStack(Items.WHEAT), fm.name + " (your " + fm.kind + ")",   // [wpb]
             fm.area() + " blocks, " + fm.hands.size() + " hands" + (fm.paused ? ", paused" : ""), "").button("Run it", "farmpage", LifePage.args("farm", fm.id));
-        page.buttons().button("Start a business", "start", null).button("The town's businesses", "books", LifePage.args("page", "Businesses"));
+        page.buttons().button("Start a business", "start", null).button("The town's businesses", "books", LifePage.args("page", "Businesses"))
+            .button("The trade desk", "wpc", LifePage.args("p", "trade"));                 // [citizen2] contracts, orders, routes, prices
         // building
         List<BuildDesk.Status> builds = BuildDesk.mine(level, id, p.getUUID());
         if (!builds.isEmpty()) {
@@ -134,6 +135,7 @@ public final class LifeTown implements PlayerLife.Page {
         // belonging
         page.heading("Belonging");
         page.buttons().button("The town's council and elections", "council", null).button("Taxes", "say", LifePage.args("t", "What are the taxes here?"))
+            .button("Your say", "wpc", LifePage.args("p", "say"))                         // [citizen2] taxes urged, inventions, the wonder
             .button("Feasts and festivals", "say", LifePage.args("t", "When are the next fireworks?"));
         // what next
         page.heading("What you could do next");
@@ -217,7 +219,9 @@ public final class LifeTown implements PlayerLife.Page {
             if (d < bd) { bd = d; best = f; }
         }
         if (best == null) return "!Nobody's near enough to ask: find a folk of the town.";
-        String said = FolkTalk.answer(best, p, TalkTopic.SAY, text);
+        TalkTopic topic = TalkTopic.SAY;                                    // [citizen2] a talk button's own line: that button, not words
+        for (TalkTopic t : TalkTopic.values()) if (t != TalkTopic.SAY && t.line != null && !t.line.isEmpty() && t.line.equalsIgnoreCase(text)) { topic = t; break; }
+        String said = FolkTalk.answer(best, p, topic, topic == TalkTopic.SAY ? text : "");
         FolkTalk.speak(best, FolkTalk.firstSentence(said));
         return best.displayNameCap() + ": " + said;
     }

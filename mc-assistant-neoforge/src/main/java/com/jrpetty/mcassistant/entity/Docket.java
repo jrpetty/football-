@@ -654,6 +654,16 @@ public final class Docket {
             }
             case PARDON -> {
                 what = "the sentence on " + an;
+                if (c.getBoolean("player")) {                                // [citizen2] a player's plea: its cell, not a folk's record
+                    String done = Pardons.decide(level, a, opt);
+                    switch (done) {
+                        case "pardoned" -> { feelB = -8; lineB = DutyLines.Kind.PARDON; appr = -1; said = an + " is pardoned, and walks out today."; }
+                        case "halved" -> { feelB = -2; appr = 1; said = an + "'s sentence is halved."; }
+                        default -> { feelB = 4; lineB = DutyLines.Kind.NO_PARDON; appr = 1; said = "The sentence on " + an + " stands."; }
+                    }
+                    if (done.isEmpty()) said = an + " is out already; nothing to decide.";
+                    break;
+                }
                 VillageFolkEntity f = Civics.find(level, a);
                 CompoundTag r = a != null && Crime.known(a) ? Crime.folk(a) : null;
                 long now = level.getDayTime();
@@ -907,6 +917,7 @@ public final class Docket {
         remove(village, c);
         boolean seen = MayorDuty.seenSince(village, c.getLong("day"));
         Kind k = kind(c);
+        if (k == Kind.PARDON && c.getBoolean("player") && seen) Pardons.decide(level, uuidOr(c.getString("a"), null), "stand");   // [citizen2] ignored: it stands
         if (!seen && k != Kind.STATUE) {
             String opt = switch (k) {
                 case PETITION -> "council";

@@ -454,6 +454,8 @@ public final class Jail {
             if (t.getBoolean("escaped")) { hud(p, null); continue; }
             Spot s = Spot.load(t.getCompound("spot"));
             boolean court = t.getBoolean("court");
+            Pardons.tick(level, p, t, v);                                   // [citizen2] the town's own leader's answer to a plea
+            if (!all.contains(k)) continue;                                 // pardoned: freed
             t.putDouble("served", t.getDouble("served") + perSecond);
             if (!t.getBoolean("remand") && !court) {
                 double left = t.getDouble("left") - perSecond;
