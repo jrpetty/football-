@@ -115,8 +115,10 @@ public final class Commissions {
     /** The most of one thing in one order. */
     public static final int MOST = 512;
 
-    /** [careers] A folk's pay against its trade's rate for its rank: one until the ranks are in (the careers package sets it). */
-    public static volatile java.util.function.ToDoubleFunction<VillageFolkEntity> RANK_PAY = f -> 1.0;
+    /** [careers] A folk's pay against its trade's rate for its rank: [glue5] its rank's pay (Careers.payFactor, as JobWorth pays it),
+     *  so an apprentice's hour comes cheaper than a journeyman's, and a master's or a foreman's dearer. */
+    static final java.util.function.ToDoubleFunction<VillageFolkEntity> RANKS = Careers::payFactor;
+    public static volatile java.util.function.ToDoubleFunction<VillageFolkEntity> RANK_PAY = RANKS;
 
     /** [policy] The town's fees on a commission: a sales tax in the hundred and a licence fee in pennies. Nought until a policy sets them. */
     public interface FeePolicy {
@@ -125,12 +127,17 @@ public final class Commissions {
         long licencePence(UUID village);
     }
 
-    /** The fees as policy has them; by default the town's notes ("policy/sales_tax", "policy/commission_licence"), else nought. */
-    public static volatile FeePolicy FEES = new FeePolicy() {
-        @Override public int salesTaxPercent(UUID village) { return (int) Math.max(0, Math.min(50, noteNum(village, "policy/sales_tax"))); }
+    /**
+     * [glue5] The fees as the town's book of policies has them (PolicyBook, Policies): the sales tax at its rate, as every private
+     * counter charges it (Policies.salesTax), and the trade licence's day (a seventh of the week's licence every firm pays) for a
+     * maker who holds none of its own; nothing where the Lab's taxes are not in force (CivicLand.live), as at the counters.
+     */
+    static final FeePolicy BOOK_FEES = new FeePolicy() {
+        @Override public int salesTaxPercent(UUID village) { return CivicLand.live() ? Math.max(0, Math.min(50, Policies.v(village, "tax.sales"))) : 0; }
 
-        @Override public long licencePence(UUID village) { return Math.max(0, noteNum(village, "policy/commission_licence")); }
+        @Override public long licencePence(UUID village) { return CivicLand.live() ? Math.max(0, Policies.v(village, "licence")) * 100L / 7 : 0; }
     };
+    public static volatile FeePolicy FEES = BOOK_FEES;
 
     static long noteNum(UUID village, String key) {
         String s = com.jrpetty.mcassistant.village.Ledger.note(village, key);
@@ -572,7 +579,8 @@ public final class Commissions {
         double day = Math.max(1, JobWorth.rate(t, village));
         double hand = JobWorth.skillCurve(m.skill());
         double rank = m.folk() == null ? 1.0 : Math.max(0.5, RANK_PAY.applyAsDouble(m.folk()));
-        return Math.max(5, Math.round(day / DAY_END * hand * rank * 100.0));
+        double paid = Math.max(day * hand * rank, LabourMarket.minimumWage(village));   // [glue5] never under the minimum wage's day
+        return Math.max(5, Math.round(paid / DAY_END * 100.0));
     }
 
     // ------------------------------------------------------------------ the quote
@@ -739,9 +747,10 @@ public final class Commissions {
         if (m.firm() != null) q.overhead += Math.round(ownLabour * OVERHEADS / 100.0);
         if (ask.rush) q.rush += Math.round(ownLabour * RUSH / 100.0);
         if (ask.delivery == Delivery.CHEST || ask.delivery == Delivery.HOME) q.carriage = 100 + 50L * (q.count / 64);
-        q.taxPct = FEES.salesTaxPercent(village);
+        boolean town = m.kind().equals("town");                          // [glue5] the town's own crews charge no tax on themselves
+        q.taxPct = town ? 0 : FEES.salesTaxPercent(village);
         q.tax = Math.round((q.materials + q.labour + q.margin + q.overhead + q.rush) * q.taxPct / 100.0);
-        q.licence = FEES.licencePence(village);
+        q.licence = town || m.firm() != null ? 0 : FEES.licencePence(village);   // a firm pays its week's licence already
         long sum = q.materials + q.labour + q.margin + q.overhead + q.rush + q.carriage + q.tax + q.licence;
         // To the coin: a folk's purse (a player's pack) holds no pennies, so the maker's share goes up to the coin first, and
         // whatever then brings the total to the coin goes to the town with its fees (a firm's till takes pennies as they come).
@@ -1219,6 +1228,25 @@ public final class Commissions {
         j.putLong("toTown", j.getLong("toTown") + p);
     }
 
+    /** [glue5] Out of the job's money to the town, its fees each on its own account: the sales tax with every other counter's
+     *  (Policies.remitSales: the tax books, the treasurer's), the licence with the firms' licences (Policies.remitLicence). */
+    static void payFees(UUID village, CompoundTag j, long day) {
+        long tax = Math.min(j.getLong("tax"), j.getLong("escrow"));
+        if (tax > 0) {
+            j.putLong("escrow", j.getLong("escrow") - tax);
+            Businesses.toTreasury(village, tax);
+            Policies.remitSales(village, day, tax);
+            j.putLong("toTown", j.getLong("toTown") + tax);
+        }
+        long lic = Math.min(j.getLong("licence"), j.getLong("escrow"));
+        if (lic > 0) {
+            j.putLong("escrow", j.getLong("escrow") - lic);
+            Businesses.toTreasury(village, lic);
+            Policies.remitLicence(village, lic);
+            j.putLong("toTown", j.getLong("toTown") + lic);
+        }
+    }
+
     /** Out of the job's money to the carter who takes it: the town's hauler if it has one, else the treasury's carts. */
     static void payCarriage(ServerLevel level, UUID village, CompoundTag j, long p) {
         p = Math.min(p, j.getLong("escrow"));
@@ -1267,6 +1295,8 @@ public final class Commissions {
     }
 
     public static void resetForTests() {
+        FEES = BOOK_FEES;
+        RANK_PAY = RANKS;
         OFFSET.clear();
         TICKED.clear();
         DAYS.clear();
@@ -1555,7 +1585,8 @@ public final class Commissions {
         Item it = item(j.getString("item"));
         int count = j.getInt("count");
         // The money: the fees to the town, the carriage to the carter, the rest (the work, its margin, any odd pennies) to the maker.
-        payTown(id, j, j.getLong("tax") + j.getLong("licence") + j.getLong("roundTown"));
+        payFees(id, j, level.getDayTime() / 24000L);
+        payTown(id, j, j.getLong("roundTown"));
         payCarriage(level, id, j, j.getLong("carriage"));
         for (CompoundTag x : family(id, j)) {                             // a part's maker still owed for its work, first
             if (x == j || x.getLong("owed") <= 0) continue;
@@ -1737,7 +1768,7 @@ public final class Commissions {
         long day = dayOf(level, id);
         Item it = item(j.getString("item"));
         int count = j.getInt("count");
-        payTown(id, j, j.getLong("tax") + j.getLong("licence"));
+        payFees(id, j, level.getDayTime() / 24000L);
         payMaker(level, id, j, j.getLong("escrow"), "the deposit kept on an unpaid commission");
         // Sold on: into the stores, the market paying the maker its bid.
         long bid = 0;
