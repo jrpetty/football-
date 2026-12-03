@@ -611,7 +611,10 @@ public class CrimeGameTests {
                 // The planks come out of whichever of the stores' chests the town reaches first (a founding chest has plenty);
                 // the town's only logs are the two in ours, so it is ours that is two logs the lighter.
                 helper.assertTrue("three planks and two logs".equals(Crime.stocksPaidForTests(v)), "made out of the stores: " + Crime.stocksPaidForTests(v));
-                helper.assertTrue(count(level, chest, Items.OAK_LOG) == 2, "two of the stores' logs went into them: " + count(level, chest, Items.OAK_LOG) + " left");
+                // [pack36] The stores' four logs two the lighter, wherever the rest now lie: a hand crafting its kit may have
+                // moved one from our chest to the founding chest along the way.
+                helper.assertTrue(Crime.storesForTests(level, v, Items.OAK_LOG) == 2, "two of the stores' logs went into them: "
+                    + Crime.storesForTests(level, v, Items.OAK_LOG) + " left (" + count(level, chest, Items.OAK_LOG) + " in ours)");
                 helper.succeed();
                 return;
             }

@@ -256,8 +256,11 @@ public class PossessionsGameTests {
             VillageFolkEntity poor = VillageFolkSpawnerBlock.raise(level, heart.south(7), 0.0F);
             VillageFolkEntity thief = VillageFolkSpawnerBlock.raise(level, heart.south(9), 0.0F);
             helper.assertTrue(rich != null && poor != null && thief != null, "three more folk");
-            helper.assertTrue(home(level, rich, Kit.surface(level, heart.getX() - 40, heart.getZ() + 20)) != null, "a house for the rich one");
-            helper.assertTrue(home(level, poor, Kit.surface(level, heart.getX() + 40, heart.getZ() + 20)) != null, "a house for the poor one");
+            // Houses enough that both are housed whoever the town moves in first (a street, row by row).
+            for (int row = 0; row < 3 && Homes.homeOf(rich) == null; row++) home(level, rich, Kit.surface(level, heart.getX() - 40, heart.getZ() + 20 + 16 * row));
+            for (int row = 0; row < 3 && Homes.homeOf(poor) == null; row++) home(level, poor, Kit.surface(level, heart.getX() + 40, heart.getZ() + 20 + 16 * row));
+            helper.assertTrue(Homes.homeOf(rich) != null, "a house for the rich one");
+            helper.assertTrue(Homes.homeOf(poor) != null, "a house for the poor one");
             // What shows from the street: the rich one a merchant with money to show for it; the poor one with none.
             rich.earn(600);
             rich.setJob(StationTask.SHOP);
@@ -322,6 +325,9 @@ public class PossessionsGameTests {
             firm.owners.add(new com.jrpetty.mcassistant.entity.Business.Stake(FOLK, f.getUUID(), f.displayNameCap(), 4000));
             firm.owners.add(new com.jrpetty.mcassistant.entity.Business.Stake(FOLK, partner.getUUID(), partner.displayNameCap(), 6000));
             com.jrpetty.mcassistant.entity.Businesses.fundForTests(id, cafe, 4000);
+            firm.till = 20000;                                                                  // a firm with books to price its shares by
+            firm.loan = 0;
+            firm.account = 0;
             // What it owes on the ledger (a tab, 7) and what it is owed (an IOU from its partner, 9).
             com.jrpetty.mcassistant.entity.Debts.owe(level, id, f.getUUID(), f.displayNameCap(), "tab", "the stores", "town", null, 7, 0, 5, "po06-tab");
             com.jrpetty.mcassistant.entity.Debts.owe(level, id, partner.getUUID(), partner.displayNameCap(), "IOU", f.displayNameCap(), "folk", f.getUUID(),
@@ -338,7 +344,9 @@ public class PossessionsGameTests {
             helper.assertTrue(sh[Wealth.AT_HOME] == Possessions.homeWorth(f) && sh[Wealth.AT_HOME] >= 30, "the diamonds at home: " + sh[Wealth.AT_HOME]);
             helper.assertTrue(sh[Wealth.BUSINESS] == (int) (cafeWorth * 5000 / 10000 / 100) && sh[Wealth.BUSINESS] > 0,
                 "half the café at what a buyer would give (" + cafeWorth + "p): " + sh[Wealth.BUSINESS]);
-            helper.assertTrue(sh[Wealth.SHARES] >= 0 && Wealth.PARTS[Wealth.SHARES].equals("Shares"), "the firm's stake as shares: " + sh[Wealth.SHARES]);
+            long last = com.jrpetty.mcassistant.entity.Bourse.last(level, id, firm);
+            helper.assertTrue(sh[Wealth.SHARES] == (int) (last * 4000 / 100 / 100) && sh[Wealth.SHARES] > 0,
+                "four tenths of the firm, forty shares at the last price (" + last + "p): " + sh[Wealth.SHARES]);
             helper.assertTrue(sh[Wealth.OWED_IN] == 9, "the IOU owed to it: " + sh[Wealth.OWED_IN]);
             int sum = 0;
             for (int i = 0; i < sh.length; i++) sum += i == Wealth.DEBTS ? -sh[i] : sh[i];
