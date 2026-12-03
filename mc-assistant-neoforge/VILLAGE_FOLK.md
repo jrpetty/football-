@@ -16088,6 +16088,11 @@ works' round, instead of only when a load will not go in (then the load went on 
   far as it goes. Off work, a spot the dry way comes within a few blocks of is gone to only that near.
 - **A dry way back.** A miner off work (on its break, at a pastime, out in the evening) never takes a walk that drops two
   or more blocks down a bank to a spot by the water. With no way back up, the only way off that spot is to swim.
+- **Not led along the shore.** A miner is never led stop by stop along the edge of open water, whether by the mine way's
+  stops or by the town's walk map. A well or a fountain does not count as open water. The way planned while the mine was
+  cut off ran along a strip of beach under the bluff, and the lake was the only way back off it.
+- **Off work, no water's top.** A miner off work keeps out of a spot at the water's top, such as the end of a fisher's
+  pier, as it keeps out of any other water.
 - **Back to the mine.** A miner who was put on town work while its mine was cut off, and took up a building's lead, hands
   the building back once the way opens. Its load goes back to the stores and the lead passes to the next hand. For a day
   after the way opens, a miner on shift is not put on other town works.
