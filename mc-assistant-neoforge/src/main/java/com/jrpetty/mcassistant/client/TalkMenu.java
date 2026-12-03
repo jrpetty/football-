@@ -225,6 +225,10 @@ public final class TalkMenu {
     static final Entry DINNER_YES = say("dinner_yes", Items.CAKE, "I'd love to come to dinner", flag("invite"));
     static final Entry DINNER_NO = say("dinner_no", Items.BARRIER, "Sorry, I can't make dinner", flag("invite"));
     static final Entry LEADER = say("leader", Items.GOLDEN_HELMET, "Show me the leader's page");
+    // [diplomacy] Another town's leader: talk terms at its table; a sealed letter handed over; one's own diplomacy desk.
+    static final Entry TALK_TERMS = say("talk_terms", Items.WRITABLE_BOOK, "Let's talk terms", flag("parley"));
+    static final Entry HAND_LETTER = say("hand_letter", Items.PAPER, "I've a letter for you", flag("letter"));
+    static final Entry DIPLOMACY_DESK = say("diplomacy_desk", Items.MAP, "Open the diplomacy desk", flag("leader"));
     static final Entry GODPARENT = ask("godparent", Items.TOTEM_OF_UNDYING, TalkTopic.GODPARENT, flag("child"));
     static final Entry MAPS = ask("maps", Items.RECOVERY_COMPASS, TalkTopic.MAPS);
     static final Entry NETHER = ask("nether_report", Items.BLAZE_POWDER, TalkTopic.NETHER);
@@ -444,6 +448,9 @@ public final class TalkMenu {
                 say("mayor_hear", Items.LECTERN, "What's troubling you?"),                     // [mayorduty] surgery, a striker, a feud, an aide
                 say("oath", Items.GOLD_INGOT, "Swear me in"),
                 LEADER,
+                TALK_TERMS,
+                HAND_LETTER,
+                DIPLOMACY_DESK,
                 PLANNER_NEXT,                                                // [roles-e] the town planner's plans
                 // [civic-land] The taxes (any folk), and a knight's own: its service, its vote, its retinue.
                 say("taxes", Items.GOLD_NUGGET, "What are the taxes here?"),
@@ -626,6 +633,8 @@ public final class TalkMenu {
             if (c.has("birthday")) out.add(BIRTHDAY);
             if (c.has("interview")) out.add(INTERVIEWS);
             if (c.has("apprentice")) out.add(LESSON);
+            if (c.has("letter")) out.add(HAND_LETTER);                   // [diplomacy] a sealed letter for this leader
+            if (c.has("parley")) out.add(TALK_TERMS);                    // [diplomacy] another town's leader
             if (c.has("leader")) out.add(LEADER);
             Entry post = forPost(c);                                     // [roles-e] a post's own before its trade's
             Entry own = c.has("child") ? GODPARENT : post != null ? post : ownOf(c);

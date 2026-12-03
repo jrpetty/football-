@@ -166,6 +166,94 @@ public final class Treaties {
         return s != null && !s.isEmpty() && WarBooks.num(s, 0) >= day;
     }
 
+    // ------------------------------------------------------------------ [diplomacy] offers across the lines (the war command's seam)
+
+    /**
+     * What came of an offer: accepted (and made, there and then), what the other leader said, the terms in words, and its
+     * counter when it would take something else ({@code null} when it simply refused, or the offer went by letter).
+     */
+    public record Offer(boolean accepted, String said, String terms, @javax.annotation.Nullable List<Accords.Clause> counter) {}
+
+    /** A treaty's clauses as the table's clauses (Accords), the peace itself first. */
+    public static List<Accords.Clause> clauses(UUID from, UUID to, @javax.annotation.Nullable Treaty t) {
+        List<Accords.Clause> out = new ArrayList<>();
+        out.add(new Accords.Clause(Accords.Kind.PEACE, from, to, 0, 16, "-", null));
+        if (t == null) return out;
+        for (Term term : t.terms()) {
+            Accords.Clause c = switch (term.clause()) {
+                case REPARATIONS -> new Accords.Clause(Accords.Kind.REPARATIONS, t.loser(), t.winner(), term.amount(), 0, "-", null);
+                case LAND -> new Accords.Clause(Accords.Kind.LAND, t.loser(), t.winner(), 0, 0, "-", null);
+                case TRIBUTE -> new Accords.Clause(Accords.Kind.TRIBUTE, t.loser(), t.winner(), term.amount(), term.weeks(), "-", null);
+                case TRADE -> new Accords.Clause(Accords.Kind.TRADE, t.loser(), t.winner(), 0, term.weeks(), "-", null);
+                case ALLIANCE -> new Accords.Clause(Accords.Kind.ALLIANCE, t.loser(), t.winner(), 0, 0, "-", null);
+                case VASSAL -> new Accords.Clause(Accords.Kind.VASSALAGE, t.loser(), t.winner(), 0, -1, "-", null);
+            };
+            out.add(c);
+        }
+        return out;
+    }
+
+    /**
+     * [diplomacy] One warring town offers the other peace on these terms ({@code terms} null: peace and nothing more). A
+     * folk-led town's leader weighs it as at the table (Parley.evaluate: the war's course, its weariness, its nature, the
+     * terms): yes, and the peace is made now (the war ended, every clause applied, both books written); or its counter, or
+     * no. To a town led by a player it goes as a letter, to answer at the desk.
+     */
+    public static Offer offerPeace(ServerLevel level, UUID from, UUID to, @javax.annotation.Nullable Treaty terms) {
+        List<Accords.Clause> cs = clauses(from, to, terms);
+        return offer(level, from, to, cs, terms, "by a peace offered across the lines");
+    }
+
+    /** [diplomacy] A ceasefire of so many days (a truce to collect the wounded is a day or two), weighed as a peace is. */
+    public static Offer offerCeasefire(ServerLevel level, UUID from, UUID to, int days) {
+        List<Accords.Clause> cs = new ArrayList<>();
+        cs.add(new Accords.Clause(Accords.Kind.CEASEFIRE, from, to, 0, Math.max(1, (days + 6) / 7), "-", null));
+        return offer(level, from, to, cs, null, "by a ceasefire");
+    }
+
+    /**
+     * [diplomacy] The loser surrenders: the winner writes the terms by how complete its victory and what it fought for
+     * (draft) and the peace is signed on them at once. The treaty as signed.
+     */
+    public static Treaty surrender(ServerLevel level, UUID loser, UUID winner) {
+        long day = level.getDayTime() / 24000L;
+        WarAndPeace.Terms base = Wars.atWar(loser, winner) ? WarAndPeace.terms(level, winner, loser) : null;
+        double balance = base == null ? 2.0 : Math.max(1.5, base.balance());
+        WarAndPeace.Goal goal = base != null && base.aggressor().equals(winner) ? base.goal() : WarAndPeace.Goal.REVENGE;
+        Treaty t = draft(winner, loser, balance, goal, false);
+        sign(level, t, day, "by surrender");
+        Accords.record(new Accords.Clause(Accords.Kind.PEACE, loser, winner, 0, 16, "-", null), day, day + 16 * 7L);
+        return t;
+    }
+
+    static Offer offer(ServerLevel level, UUID from, UUID to, List<Accords.Clause> cs, @javax.annotation.Nullable Treaty terms, String how) {
+        long day = level.getDayTime() / 24000L;
+        String words = Parley.words(cs);
+        if (PlayerLeader.leaderId(to) != null) {
+            Letters.postFor(level, from, to, cs, Accords.leaderWords(from));
+            return new Offer(false, "The offer rides to " + Villages.name(to) + "'s leader, to answer at the desk.", words, null);
+        }
+        Parley.Read r = Parley.evaluate(level, to, from, cs, Parley.Mood.NONE);
+        ParleyLines.Character ch = Parley.character(to);
+        java.util.Random rng = new java.util.Random(day * 31 + from.hashCode());
+        java.util.Set<String> used = new java.util.HashSet<>();
+        String[] vars = { "me", Villages.name(to), "them", Villages.name(from), "you", Accords.leaderWords(from) };
+        if (r.yes()) {
+            String done;
+            if (terms != null) {
+                done = sign(level, terms, day, how);
+                Accords.record(cs.get(0), day, day + 16 * 7L);
+            } else {
+                done = Accords.sign(level, from, to, cs, day, null, false);
+            }
+            return new Offer(true, ParleyLines.line(ParleyLines.Beat.ACCEPT, ch, rng, used, vars), done.startsWith("!") ? words : done, null);
+        }
+        Parley.Counter c = Parley.counter(level, to, from, cs, Parley.Mood.NONE);
+        if (c != null) return new Offer(false, ParleyLines.line(ParleyLines.Beat.COUNTER, ch, rng, used, Parley.with(vars, "why", c.why())), words, c.clauses());
+        Parley.Reason w = Parley.worst(r);
+        return new Offer(false, ParleyLines.line(ParleyLines.Beat.REFUSE, ch, rng, used, Parley.with(vars, "why", w == null ? "it isn't enough" : w.words())), words, null);
+    }
+
     // ------------------------------------------------------------------ the tribute, weekly
 
     private static long lastDay = -1;

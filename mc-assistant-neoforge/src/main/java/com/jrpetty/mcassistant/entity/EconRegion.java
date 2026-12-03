@@ -242,6 +242,12 @@ public final class EconRegion {
      * The market's round as merchant: for each partner, the staples it can buy there cheaper, carriage and toll paid, than
      * they are worth at home; bought, paid for and sent. Returns what it bought.
      */
+    /** The buyer's gate toll on the seller's goods, in the hundred: rivals pay more; a trade agreement cuts it (Accords). */
+    public static int tollFor(UUID buyer, UUID seller) {
+        int usual = Ledger.relation(buyer, seller) <= Diplomacy.UNEASY ? TOLL_RIVALS : TOLL;
+        return Accords.toll(buyer, seller, usual);                       // [diplomacy]
+    }
+
     public static List<Deal> merchant(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
         List<Deal> done = new ArrayList<>();
@@ -255,7 +261,7 @@ public final class EconRegion {
             if (mine == null) mine = stock(level, id);
             Map<Item, Integer> theirs = null;
             double road = roadBlocks(id, p.id());
-            int toll = Ledger.relation(id, p.id()) <= Diplomacy.UNEASY ? TOLL_RIVALS : TOLL;
+            int toll = tollFor(id, p.id());
             // The best buys first: by how far under its worth here it comes.
             List<Object[]> buys = new ArrayList<>();
             for (Item it : GOODS) {

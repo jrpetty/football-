@@ -70,6 +70,8 @@ public final class PlayerCivic {
                 return said.startsWith("!") ? said.substring(1) : said;
             }
             if (p instanceof ServerPlayer sp) {
+                String terms = Parley.talk(f, sp, t);                        // [diplomacy] talk terms, a letter, the diplomacy desk
+                if (terms != null) return terms;
                 if (has(t, "my influence", "how much influence", "how much do i count", "what do i count for", "my sway")) {
                     PlayerLife.open(sp, "influence", null);
                     Influence.View iv = Influence.of(lv, town, p.getUUID());

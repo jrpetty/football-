@@ -252,7 +252,9 @@ public final class Envoys {
         int r = Ledger.relation(x, y);
         Diplomacy.Terms terms = Diplomacy.terms(r);
         boolean crowded = Diplomacy.apart(from, to) < Diplomacy.CROWDED;
-        boolean bigger = Villages.folkOf(x).size() >= Villages.folkOf(y).size() * 3 / 2 + 2;
+        boolean bigger = Villages.folkOf(x).size() >= Villages.folkOf(y).size() * 3 / 2 + 2
+            && !Accords.nonAggression(x, y);                         // [diplomacy] no tribute demanded under a pact
+        if (Accords.nonAggression(x, y)) crowded = false;        // nor complaints over the boundary
         if (Ledger.note(x, "envoyed/" + y) == null && Ledger.note(y, "envoyed/" + x) == null) return Errand.GREETING;
         if (terms == Diplomacy.Terms.FEUD || terms == Diplomacy.Terms.UNEASY) {
             if (t.kindly() || (t == Temper.STEADY || t == Temper.CURIOUS) && rng.nextBoolean()) return Errand.PEACE;
