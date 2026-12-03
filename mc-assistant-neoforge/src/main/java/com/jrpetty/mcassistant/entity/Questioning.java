@@ -211,7 +211,9 @@ final class Questioning {
                 if (s != null) s.told = true;
                 String said = c.kind.equals("witness") && s != null ? s.recall.describe(new Random(f.getUUID().hashCode() ^ m.id)) : quoteOf(c.text);
                 if (s != null && Panic.shakenNow(f, p.serverLevel())) said = Lines.pick(r, Lines.SHAKEN) + " " + said;
-                return fresh ? said : said + " " + FolkTalk.pick(f.getRandom(), "I've said all this already.", "Same as I told you before.", "That's all I know.");
+                return fresh ? said : said + " " + FolkTalk.pick(f.getRandom(), "I've said all this already.", "Same as I told you before.", "That's all I know.",
+                    "I'll tell you again, but it won't change.", "Nothing new. Same story.",
+                    "You've heard it. That's what happened.");
             }
         }
         return switch (ask) {

@@ -185,7 +185,9 @@ final class Inquiry {
             + " took the case.");
         WORK.put(g.getUUID(), new Work(c.id));
         FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Leave it with me. I'll get to the bottom of it.", "Right. Let's see what happened at " + c.place + ".",
-            "Another one? I'm on it."));
+            "Another one? I'm on it.",
+            "I'll look into it. Don't touch anything.", "Right. Where, when, and what. In that order.",
+            "Noted. I'm going to " + c.place + " now."));
         Crime.changed();
         return true;
     }
@@ -234,7 +236,9 @@ final class Inquiry {
             w.stepAt = gt;
             f.getNavigation().stop();
             FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Hmm. Let's see what happened here.", "Nobody touch anything.",
-                "So this is where it was done."));
+                "So this is where it was done.",
+                "Right. Nobody's been tramping about, I hope.", "Let's have a proper look.",
+                "Hm. Somebody was careless. They usually are."));
             examine(level, v, c, f, day);
         }
         f.getLookControl().setLookAt(c.where.getX() + 0.5, c.where.getY(), c.where.getZ() + 0.5);
@@ -400,9 +404,13 @@ final class Inquiry {
         if (w.stepAt < 0) {
             w.stepAt = gt;
             FolkTalk.speak(f, who.equals(c.victim) ? FolkTalk.pick(f.getRandom(), "Tell me what was taken, " + name + ", and when you missed it.",
-                    "When did you last see it, " + name + "?")
+                    "When did you last see it, " + name + "?",
+                "What went, " + name + "? All of it, now.", "Walk me through it, " + name + ". When did you notice?",
+                "How much, " + name + ", and since when?", "Start with what's missing, " + name + ".")
                 : FolkTalk.pick(f.getRandom(), "Where were you " + Crime.hour(c.hour) + " on day " + c.day + ", " + name + "? See anything at " + c.place + "?",
-                    name + ", a word. Were you about " + c.place + " when it happened?", "Did you see anybody at " + c.place + ", " + name + "?"));
+                    name + ", a word. Were you about " + c.place + " when it happened?", "Did you see anybody at " + c.place + ", " + name + "?",
+                    "Were you near " + c.place + " earlier, " + name + "? Anything odd?", "Just asking everybody, " + name + ". Where were you?",
+                    "Anybody about at " + c.place + " that shouldn't have been, " + name + "?"));
             Statement st = statement(level, v, c, o, f.displayNameCap(), null);
             c.statements.add(st);
             o.sayLater(st.text(), 35);
@@ -497,7 +505,9 @@ final class Inquiry {
             String text = Mischief.capital(what) + " found in " + name + "'s " + (inChest > 0 ? "chest at home" : "pack") + ".";
             c.clues.add(new Clue("goods", text, forged ? 5.0 : 6.0, day).at(o.getUUID(), name));
             found.add(forged ? "forged coins" : "the stolen goods");
-            FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Well, well. What's this, then?", "And where did this come from, " + name + "?"));
+            FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Well, well. What's this, then?", "And where did this come from, " + name + "?",
+                "That's interesting, " + name + ". Very interesting.", "Care to tell me about this, " + name + "?",
+                "Now, how did that get here?", "Hm. That's not yours, is it, " + name + "?"));
         }
         c.note(day, "Searched " + name + (chest != null ? "'s house" : "") + ": " + (found.isEmpty() ? "nothing." : String.join(" and ", found) + "."));
         Crime.changed();
@@ -566,10 +576,14 @@ final class Inquiry {
         c.note(day, "Named " + top.name + " (" + String.format(Locale.ROOT, "%.1f", top.weight) + ": " + String.join(", ", top.why) + ")"
             + (rash ? ". On the thin side, but it'll do for the council." : ". The council will hear it."));
         FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), top.name + " — you'll answer to the council for this.", "It was " + top.name
-            + ". I'd stake my badge on it.", "The council can hear it. " + top.name + ", that means you."));
+            + ". I'd stake my badge on it.", "The council can hear it. " + top.name + ", that means you.",
+            top.name + ". The council will want a word.", "I'm sure enough. " + top.name + ", you're going before the council.",
+            top.name + ". It all points one way."));
         VillageFolkEntity o = Civics.find(level, top.id);
         if (o != null) o.sayLater(top.id.equals(c.culprit) && Mischief.honesty(o) >= 55 ? "...I suppose you'd better take me in."
-            : FolkTalk.pick(o.getRandom(), "Me? I never!", "You've got the wrong one!", "This is a mistake."), 30);
+            : FolkTalk.pick(o.getRandom(), "Me? I never!", "You've got the wrong one!", "This is a mistake.",
+                "It wasn't me. Ask anybody.", "I was nowhere near it!",
+                "On my mother's life, no."), 30);
         Villages.tell(v.id(), day, c.investigatorName + " of the watch named " + top.name + " for the " + c.title().toLowerCase(Locale.ROOT)
             + "; the council will hear it");
         Crime.changed();
@@ -582,7 +596,9 @@ final class Inquiry {
         c.closedDay = day;
         c.verdict = "unsolved";
         c.note(day, why + ". The case is given up.");
-        if (f != null) FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Not enough to go on. It galls me.", "Whoever it was, they've got away with it — this time."));
+        if (f != null) FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Not enough to go on. It galls me.", "Whoever it was, they've got away with it — this time.",
+            "Nothing to put before the council. Not yet.", "I'll keep the file open. Somebody always talks.",
+            "No case. The book will remember, even if I don't.", "I know it happened. I can't say who. That's the job some days."));
         if (c.investigator != null) WORK.remove(c.investigator);
         Villages.tell(v.id(), day, "the watch gave up on the " + c.title().toLowerCase(Locale.ROOT) + ": nobody could be named");
         Trial.returnEvidence(level, v, c);
@@ -609,10 +625,14 @@ final class Inquiry {
             if (ownUp) {
                 c.confessed = true;
                 return new Statement(id, name, false, FolkTalk.pick(r, "...It was me. I'm sorry. I don't know what came over me.",
-                    "I won't lie to you. It was me, and I'm ashamed of it."), id, name, 95, "", false, false, askedBy, day);
+                    "I won't lie to you. It was me, and I'm ashamed of it.",
+                    "Yes. It was me. I'll not make you prove it.", "I did it. I knew you'd work it out.",
+                    "It was me. I've felt sick about it since.", "No point lying to you, is there. Me."), id, name, 95, "", false, false, askedBy, day);
             }
             String where = FolkTalk.pick(r, "I was at home all " + Crime.hour(c.hour) + ".", "Me? I was nowhere near " + c.place + ".",
-                "I was at my work, ask anybody.");
+                "I was at my work, ask anybody.",
+                "I was asleep. Like decent folk.", "Ask my neighbours. I was in all day.",
+                "Me? I was busy. With things.");
             return new Statement(id, name, false, where, null, "", 0, "", false, true, askedBy, day);
         }
         if (id.equals(c.victim)) {
@@ -640,7 +660,9 @@ final class Inquiry {
         if (w != null) {
             boolean friendly = asker != null && o.persona().affinity(asker.getUUID()) >= 55;
             if (covers(o, c, w) && !friendly) {
-                return new Statement(id, name, false, FolkTalk.pick(r, "I didn't see anything.", "Me? No. Nothing at all.", "I wasn't looking."),
+                return new Statement(id, name, false, FolkTalk.pick(r, "I didn't see anything.", "Me? No. Nothing at all.", "I wasn't looking.",
+                    "Didn't see a thing, sorry.", "Nothing. I keep myself to myself.",
+                    "I wasn't there. Or I was, and I saw nothing."),
                     null, "", 0, "", true, false, askedBy, day);
             }
             if (w.certainty < 65 && honesty < 40) {
@@ -651,13 +673,18 @@ final class Inquiry {
                 }
                 if (rival != null) {
                     Statement s = new Statement(id, name, false, FolkTalk.pick(r, "It was " + rival.name() + ". I'd know that walk anywhere.",
-                        "I saw " + rival.name() + " there, plain as day."), rival.id(), rival.name(), 60, "", false, false, askedBy, day);
+                        "I saw " + rival.name() + " there, plain as day.",
+                        rival.name() + ". Who else would it be?", "If you want my guess, " + rival.name() + ". It's more than a guess.",
+                        rival.name() + " was hanging about. They always are.", "Ask " + rival.name() + " where they were. Go on."), rival.id(), rival.name(), 60, "", false, false, askedBy, day);
                     s.trust = 0.6;                    // the town knows they don't get on
                     return s;
                 }
             }
             String text = "I saw " + w.saw + (w.thinks != null && w.certainty < 65 ? ". I think it was " + w.thinksName + ", but I couldn't swear to it" : "")
                 + ".";
+            // [crimelines] A child says it as a child: what it saw, then whether it's in trouble.
+            if (o.isBaby()) text = "I saw " + w.saw + (w.thinks != null && w.certainty < 65 ? ". I think it was " + w.thinksName + ". I think" : "")
+                + ". " + FolkTalk.pick(r, com.jrpetty.mcassistant.detective.ReportLines.CHILD_TAIL);
             Statement s = new Statement(id, name, false, text, w.thinks, w.thinksName, w.thinks == null ? 0 : w.certainty, w.thinks == null ? w.outfit : "",
                 false, false, askedBy, day);
             if (o.isBaby()) s.trust = 0.7;
@@ -668,7 +695,9 @@ final class Inquiry {
         Near n = c.nearOf(id);
         if (n != null) {
             return new Statement(id, name, false, FolkTalk.pick(r, "I didn't see anything. I was " + n.doing() + " at the time.",
-                "Nothing, I'm afraid. I was " + n.doing() + "."), null, "", 0, "", false, false, askedBy, day);
+                "Nothing, I'm afraid. I was " + n.doing() + ".",
+                "I'd like to help, but I was " + n.doing() + ".", "Nothing. I was " + n.doing() + ", and minding my own.",
+                "Can't say I did. I was " + n.doing() + ".", "Not a thing. " + Mischief.capital(n.doing()) + ", I was."), null, "", 0, "", false, false, askedBy, day);
         }
         return new Statement(id, name, false, "I wasn't about. I can't help you.", null, "", 0, "", false, false, askedBy, day);
     }
@@ -766,7 +795,9 @@ final class Inquiry {
         c.helped(p);
         dropped(level, v, c, p);
         Clue k = c.clues.get(c.clues.size() - 1);
-        FolkTalk.speak(guard, FolkTalk.pick(guard.getRandom(), "Where did you find this?", "Now that's a find."));
+        FolkTalk.speak(guard, FolkTalk.pick(guard.getRandom(), "Where did you find this?", "Now that's a find.",
+            "And what's this doing here?", "Hm. That's worth a note.",
+            "I'll have that, thank you.", "That goes in the book."));
         return "Where did you find this — at " + c.place + "? " + k.text() + " Good work. I'll put it to the council.";
     }
 
@@ -841,7 +872,9 @@ final class Inquiry {
         String place = c.place;
         if (f.getUUID().equals(c.culprit)) {
             return FolkTalk.pick(f.getRandom(), "Why are you asking me? I was nowhere near " + place + ".", "I don't know anything about it. Why would I?",
-                "Ask somebody else. I've work to do.");
+                "Ask somebody else. I've work to do.",
+                "Me? I don't even go to " + place + ".", "I've told you, I know nothing.",
+                "Why does everybody look at me?");
         }
         if (c.stage == Stage.UNNOTICED) {
             Witness w = c.witness(f.getUUID());
@@ -883,7 +916,9 @@ final class Inquiry {
         String constable = isConstable(f) ? "As the town's constable, every case is mine. " : "";
         if (c == null) {
             return constable + FolkTalk.pick(f.getRandom(), "All quiet. If you see anything amiss, come and tell me.",
-                "Nothing on the books just now. Keep your eyes open for me.");
+                "Nothing on the books just now. Keep your eyes open for me.",
+                "Not a thing on the books. Long may it last.", "All quiet. I'd rather it was boring, honestly.",
+                "Nothing open just now. Anything odd, you know where I am.", "No cases. The town's behaving. For once.");
         }
         int asked = 0;
         for (Statement s : c.statements) if (!s.player) asked++;

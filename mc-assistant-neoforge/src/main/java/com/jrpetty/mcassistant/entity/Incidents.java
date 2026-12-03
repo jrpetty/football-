@@ -329,8 +329,12 @@ final class Incidents {
         g.setSprinting(true);
         f.setSprinting(true);
         if (f.isSleeping()) f.stopSleeping();
-        FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Stop! Thief!", "Stop in the name of the watch!", f.displayNameCap() + "! Stop right there!"));
-        f.sayLater(FolkTalk.pick(f.getRandom(), "Not likely!", "You'll never catch me!", "Leave me be!"), 15);
+        FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Stop! Thief!", "Stop in the name of the watch!", f.displayNameCap() + "! Stop right there!",
+            "Oi! You! Stand still!", "Watch! Nobody move — except you, stop!",
+            "I saw that, " + f.displayNameCap() + "! Stop!"));
+        f.sayLater(FolkTalk.pick(f.getRandom(), "Not likely!", "You'll never catch me!", "Leave me be!",
+            "Not today!", "Catch me first!",
+            "I've done nothing!"), 15);
         String street = Police.streetAt(v.id(), v.centre(), f.blockPosition());
         if (street != null) chase.streets.add(street);
         return true;
@@ -370,7 +374,9 @@ final class Incidents {
         if (!g.getNavigation().moveTo(f.getX() + run.x * ahead, f.getY(), f.getZ() + run.z * ahead, speed)) g.getNavigation().moveTo(f, speed);
         g.setSprinting(true);
         if ((gt - t.since) % 80 < 4 && gt > t.since + 20) {
-            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Stop!", "In the name of the watch — stop!", "You can't run for ever, " + f.displayNameCap() + "!"));
+            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Stop!", "In the name of the watch — stop!", "You can't run for ever, " + f.displayNameCap() + "!",
+                "Stop, " + f.displayNameCap() + "! You're only making it worse!", "I know where you live, " + f.displayNameCap() + "!",
+                "Stop running! My knees!"));
         }
         if (gt % 20 < 4) {
             String street = Police.streetAt(v.id(), v.centre(), f.blockPosition());
@@ -419,9 +425,15 @@ final class Incidents {
         long now = level.getDayTime(), day = now / 24000L;
         String street = t.streets.isEmpty() ? null : t.streets.get(t.streets.size() - 1);
         String down = street == null ? "" : " down " + street;
-        FolkTalk.speak(g, gaveUp ? FolkTalk.pick(g.getRandom(), "That's far enough. You know what this badge means.", "Give it up, " + f.displayNameCap() + ".")
-            : FolkTalk.pick(g.getRandom(), "Got you!", "Gotcha! That's the end of that.", "Not so fast!"));
-        f.sayLater(gaveUp ? "...All right. All right, I give up." : FolkTalk.pick(f.getRandom(), "All right! All right — I'll come quietly.", "Let go — I'm not going anywhere!"), 20);
+        FolkTalk.speak(g, gaveUp ? FolkTalk.pick(g.getRandom(), "That's far enough. You know what this badge means.", "Give it up, " + f.displayNameCap() + ".",
+            "That's enough running for one day, " + f.displayNameCap() + ".", "I've got all day. You haven't.",
+            "Stop there, " + f.displayNameCap() + ". It's over.", "There's nowhere left to go, " + f.displayNameCap() + ".")
+            : FolkTalk.pick(g.getRandom(), "Got you!", "Gotcha! That's the end of that.", "Not so fast!",
+                "Got you. Steady.", "That's you, " + f.displayNameCap() + ". Done.",
+                "Caught. Now, nice and calm."));
+        f.sayLater(gaveUp ? "...All right. All right, I give up." : FolkTalk.pick(f.getRandom(), "All right! All right — I'll come quietly.", "Let go — I'm not going anywhere!",
+            "Fine! Fine. Mind the arm.", "All right, you've got me. No need to squeeze.",
+            "I'm coming. Stop pulling.", "It's a mistake, but fine. I'll come."), 20);
         Crime.Case c = Crime.get(t.caseId);
         String what = c == null ? t.why : c.kind.word + " at " + c.place;
         if (c != null && c.stage.open() && c.stage != Crime.Stage.TRIAL) {
@@ -462,8 +474,12 @@ final class Incidents {
         long now = level.getDayTime(), day = now / 24000L;
         String street = t.streets.isEmpty() ? null : t.streets.get(t.streets.size() - 1);
         String down = street == null ? "" : " down " + street;
-        FolkTalk.speak(g, t.sawWell ? FolkTalk.pick(g.getRandom(), "Lost them" + down + ". But I know who it was.", "Gone" + down + ". It was " + f.displayNameCap() + ", though.")
-            : FolkTalk.pick(g.getRandom(), "Lost them" + down + ".", "Gone. Blast it."));
+        FolkTalk.speak(g, t.sawWell ? FolkTalk.pick(g.getRandom(), "Lost them" + down + ". But I know who it was.", "Gone" + down + ". It was " + f.displayNameCap() + ", though.",
+            "Lost them" + down + ". I saw the face, mind. " + f.displayNameCap() + ".", "They're quicker than me. But it was " + f.displayNameCap() + ", and they can't outrun that.",
+            "Gone" + down + ". Doesn't matter. I know it was " + f.displayNameCap() + ".", "Out of sight" + down + ". Not out of mind. " + f.displayNameCap() + ".")
+            : FolkTalk.pick(g.getRandom(), "Lost them" + down + ".", "Gone. Blast it.",
+                "Gone" + down + ". I didn't get the face.", "Lost them. They know these lanes better than I do.",
+                "Away" + down + ". Next time.", "Too quick for me. That's a first. Third, maybe."));
         Crime.Case c = Crime.get(t.caseId);
         if (c != null && c.stage.open() && t.sawWell) {
             if (c.stage == Crime.Stage.UNNOTICED) {
@@ -582,11 +598,17 @@ final class Incidents {
         tb.other = a.getUUID();
         put(a, ta);
         put(b, tb);
-        FolkTalk.speak(a, FolkTalk.pick(a.getRandom(), "Right, that's it!", "Say that again. Go on!", "I've had it with you!"));
-        b.sayLater(FolkTalk.pick(b.getRandom(), "Come on, then!", "You want some?", "Get your hands off me!"), 15);
+        FolkTalk.speak(a, FolkTalk.pick(a.getRandom(), "Right, that's it!", "Say that again. Go on!", "I've had it with you!",
+            "I'm not taking that from you!", "You've been asking for this.",
+            "Right. Outside. We're already outside. Fine."));
+        b.sayLater(FolkTalk.pick(b.getRandom(), "Come on, then!", "You want some?", "Get your hands off me!",
+            "Try it!", "Don't you push me!",
+            "You started this!"), 15);
         for (VillageFolkEntity o : level.getEntitiesOfClass(VillageFolkEntity.class, a.getBoundingBox().inflate(12.0),
                 o -> o != a && o != b && o.isAlive() && !o.isSleeping() && o.stationTask() != AssistantEntity.StationTask.GUARD)) {
-            o.sayLater(FolkTalk.pick(o.getRandom(), "Fight! Fight!", "Somebody fetch the watch!", "Stop it, the pair of you!"), 20 + o.getRandom().nextInt(20));
+            o.sayLater(FolkTalk.pick(o.getRandom(), "Fight! Fight!", "Somebody fetch the watch!", "Stop it, the pair of you!",
+                "Oh, not again.", "Somebody get between them!",
+                "Grown folk! Fighting! In the street!"), 20 + o.getRandom().nextInt(20));
             break;
         }
         VillageFolkEntity g = WatchHouse.nearestGuard(level, v, a.blockPosition(), CALL, null);
@@ -596,7 +618,9 @@ final class Incidents {
             s.other2 = b.getUUID();
             put(g, s);
             g.setSprinting(true);
-            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Oi! Break it up!", "Hold it, you two!", "What's all this?"));
+            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Oi! Break it up!", "Hold it, you two!", "What's all this?",
+                "Pack that in, the both of you!", "Watch! Stop that!",
+                "Hands down! Now!"));
         }
         return true;
     }
@@ -660,7 +684,9 @@ final class Incidents {
         b.knockback(0.7, mid.x - b.getX(), mid.z - b.getZ());
         g.swing(InteractionHand.MAIN_HAND);
         FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "That's enough! Break it up — now!", "Apart, the pair of you! I'll have your names.",
-            "Not in my streets, you don't."));
+            "Not in my streets, you don't.",
+            "That'll do! Arms down, both of you.", "Enough. You can sort it out in front of the council.",
+            "Step apart. I won't say it twice."));
         long now = level.getDayTime(), day = now / 24000L;
         List<String> said = new ArrayList<>();
         for (VillageFolkEntity f : List.of(a, b)) {
@@ -687,7 +713,9 @@ final class Incidents {
         r.putInt("brawls", r.getInt("brawls") + 1);
         Police.changed();
         if (n == 1) {
-            f.sayLater(FolkTalk.pick(f.getRandom(), "It was them started it!", "Sorry. Sorry. I lost my temper."), 30);
+            f.sayLater(FolkTalk.pick(f.getRandom(), "It was them started it!", "Sorry. Sorry. I lost my temper.",
+                "I'm not proud of it.", "They had it coming. Mostly.",
+                "I don't know what came over me.", "It won't happen again. Probably."), 30);
             g.sayLater("A warning this time, " + f.displayNameCap() + ". Next time it's a fine.", 50);
             Police.count(g, "warnings", 1);
             walkHome(level, v, null, f, "after a fight");
@@ -779,7 +807,9 @@ final class Incidents {
         Task w = f == null ? null : TASKS.get(f.getUUID());
         if (f == null || w == null || w.kind != Kind.WALKED || gt - t.since > 900) {
             end(g);
-            if (f != null && t.to != null && Mischief.near(f, t.to, 4.0)) FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "In you go. Goodnight.", "Home safe. Sleep it off."));
+            if (f != null && t.to != null && Mischief.near(f, t.to, 4.0)) FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "In you go. Goodnight.", "Home safe. Sleep it off.",
+                "There you are. Door's shut. Stay behind it.", "Home. Bed. Morning will be better.",
+                "In you go. Lock it.", "That's you home. Don't come out again tonight."));
             return null;
         }
         // Beside it, a step behind, as it goes.
@@ -818,7 +848,9 @@ final class Incidents {
         if (g.removeMatching(Kitchen.BANDAGE, 1) == 1 || Crafts.take(level, v, Kitchen.BANDAGE, 1)) {
             com.jrpetty.mcassistant.item.BandageItem.bind(f);
             g.swing(InteractionHand.MAIN_HAND);
-            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Hold still — there. That'll stop the bleeding.", "Let me bind that for you. There."));
+            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Hold still — there. That'll stop the bleeding.", "Let me bind that for you. There.",
+                "Keep still. Nearly done.", "That's bound. Leave it be for a day.",
+                "There. Tight, not too tight.", "You'll do. Mind it for a while."));
             how = "bound " + f.displayNameCap() + "'s wound with a bandage";
         } else {
             ItemStack remedy = Crafts.takeOne(level, v, s -> s.is(Items.HONEY_BOTTLE) || s.is(Items.SWEET_BERRIES) || s.is(Items.BREAD));
@@ -834,7 +866,9 @@ final class Incidents {
                 if (inf != null) walkHome(level, v, g, f, "to the infirmary");
             }
         }
-        f.sayLater(FolkTalk.pick(f.getRandom(), "Thank you. I'm much obliged to the watch.", "Bless you. That's better already."), 40);
+        f.sayLater(FolkTalk.pick(f.getRandom(), "Thank you. I'm much obliged to the watch.", "Bless you. That's better already.",
+            "Thank you. I didn't know the watch did this.", "That's kind. I'll remember it.",
+            "Much better. Thank you.", "You're a good sort. I'll tell people."), 40);
         f.life().feel(g.getUUID(), g.displayNameCap(), 8);
         Police.folk(f.getUUID()).putLong("helpedDay", day);
         Police.count(g, "helped", 1);
@@ -899,7 +933,9 @@ final class Incidents {
     private static String cordon(ServerLevel level, Villages.Village v, VillageFolkEntity g, Task t, long gt) {
         if (EMERGENCY.get(v.id()) != Roster.Duty.FIRE || t.to == null) {
             end(g);
-            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "It's out. Back to it, everyone.", "That's the last of it. Well done, all."));
+            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "It's out. Back to it, everyone.", "That's the last of it. Well done, all.",
+                "Fire's out. Keep a bucket by the door tonight.", "That's it. Nobody lost. Good work.",
+                "Out. Somebody find out how it started.", "It's done. Go and have a sit down, all of you."));
             return null;
         }
         BlockPos fire = FIRE_AT.getOrDefault(v.id(), t.to);
@@ -925,8 +961,12 @@ final class Incidents {
                 moved++;
             }
             if (moved > 0) FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Stand back! Let the buckets through!", "Clear the way! Back, everybody!",
-                "Get back from it — you'll be burnt!"));
-            else if (g.getRandom().nextInt(3) == 0) FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Keep that water coming!", "Faster with the buckets!", "Mind the roof!"));
+                "Get back from it — you'll be burnt!",
+                "Make room! Water coming through!", "Back! Give us space to work!",
+                "Move! Buckets first, questions after!"));
+            else if (g.getRandom().nextInt(3) == 0) FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Keep that water coming!", "Faster with the buckets!", "Mind the roof!",
+                "More water! It's not out yet!", "Pass it along — quick!",
+                "Watch the next house, it'll catch!"));
         }
         g.getLookControl().setLookAt(fire.getX() + 0.5, fire.getY() + 1.0, fire.getZ() + 0.5);
         return "keeping the folk back from the fire";
@@ -953,7 +993,9 @@ final class Incidents {
         }
         if (t.stage % 2 == 0) {
             FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Out! The river's up — make for the high ground!", "Everybody out! Up to the square, quick now!",
-                "Leave it! Get yourselves up the hill!"));
+                "Leave it! Get yourselves up the hill!",
+                "The water's rising! Out, now!", "Up the hill, all of you! Leave the things!",
+                "Don't stop for anything. Up!"));
             for (VillageFolkEntity o : level.getEntitiesOfClass(VillageFolkEntity.class, g.getBoundingBox().inflate(8.0),
                     o -> o.isAlive() && o.stationTask() != AssistantEntity.StationTask.GUARD && v.id().equals(o.ownerId()))) {
                 if (o.isSleeping()) o.stopSleeping();
@@ -1020,7 +1062,9 @@ final class Incidents {
         double out = Math.max(Math.abs(c.getX() - v.centre().getX()), Math.abs(c.getZ() - v.centre().getZ()));
         if (out > reach + 16) {
             end(g);
-            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Safe road, " + c.displayNameCap() + "!", "Mind how you go. Back by the bell!"));
+            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Safe road, " + c.displayNameCap() + "!", "Mind how you go. Back by the bell!",
+                "Safe travels, " + c.displayNameCap() + ". Come back heavier.", "Off you go. Keep to the road.",
+                "Out you go, " + c.displayNameCap() + ". Mind the bends.", "Back before dark, if you can manage it."));
             Police.log(v.id(), level.getDayTime(), "escort", g.displayNameCap() + " saw the caravan safe out of town", g, 0);
             return null;
         }
@@ -1057,7 +1101,9 @@ final class Incidents {
         g.getNavigation().stop();
         g.getLookControl().setLookAt(a.focus.getX() + 0.5, a.focus.getY() + 1.5, a.focus.getZ() + 0.5);
         if (g.getRandom().nextInt(400) == 0) FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Make way there. Mind the little ones at the front.",
-            "Nice and orderly, everyone.", "No pushing. There's room for all."));
+            "Nice and orderly, everyone.", "No pushing. There's room for all.",
+            "Steady at the front, there.", "Everyone can see from here. Nobody needs to shove.",
+            "Gently does it. We're all going the same way."));
         return "keeping order at the gathering";
     }
 

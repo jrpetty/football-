@@ -858,7 +858,9 @@ public final class Crime extends SavedData {
                     if (f == null || f.isSleeping()) continue;
                     if (Inquiry.covers(f, c, w)) continue;
                     by = w.name;
-                    FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "I saw something I didn't like. The watch should hear of it.",
+                    // [crimelines] A child that saw it shouts as a child does; what it saw it tells the watch (Reporting).
+                    if (f.isBaby()) FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), com.jrpetty.mcassistant.detective.ReportLines.CHILD_NOTICED));
+                    else FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "I saw something I didn't like. The watch should hear of it.",
                         "Somebody fetch the watch — I saw what happened.", "That wasn't right. I'm telling the watch.",
                         "I know what I saw. The watch can have it.", "Right. Watch house. Somebody has to.", "I'll not keep quiet about that."));
                     break;
@@ -1026,7 +1028,9 @@ public final class Crime extends SavedData {
                 + ". I won't rest till the watch has them.";
             case "repaid" -> "I was paid back what was taken. The council saw me right.";
             case "shamed" -> FolkTalk.pick(f.getRandom(), "Everybody knows what I did. I can't look them in the eye.",
-                "I'm ashamed of myself, if you must know.");
+                "I'm ashamed of myself, if you must know.",
+                "I paid for it. Folk still look at me like I haven't.", "I keep my head down these days. It's safer down there.",
+                "It was a stupid thing to do. I knew it at the time, which is worse.", "They've stopped whispering when I pass. Now they just stop talking.");
             case "cleared" -> "They accused me of something I never did. Cleared, but it rankles.";
             default -> "";
         };
@@ -1314,7 +1318,9 @@ public final class Crime extends SavedData {
             if (c.stage == Stage.UNNOTICED) continue;
             if (c.stage == Stage.CONVICTED && day - c.closedDay <= 5) {
                 return FolkTalk.pick(f.getRandom(), "Did you hear? " + c.accusedName + " was had up before the council for " + c.kind.word + ". " + Mischief.capital(c.sentence) + ".",
-                    "It was " + c.accusedName + " all along, at " + c.place + ". Who'd have thought it?");
+                    "It was " + c.accusedName + " all along, at " + c.place + ". Who'd have thought it?",
+                    "You'll never guess. " + c.accusedName + ". " + Mischief.capital(c.kind.word) + ". The council had them.", "So it was " + c.accusedName + ". I always said they had a look about them. Well, I said it once.",
+                    "The council's dealt with " + c.accusedName + ". " + Mischief.capital(c.sentence) + ". That's that, then.", c.accusedName + ", of all people. At " + c.place + ". I'm still taking it in.");
             }
             if (c.stage.open()) {
                 return "There's been " + c.kind.word + " — " + c.what() + ". " + (c.investigator == null ? "The watch hasn't got to it yet."
@@ -1322,7 +1328,9 @@ public final class Crime extends SavedData {
             }
         }
         int[] month = month(village, day);
-        return month[0] == 0 ? FolkTalk.pick(f.getRandom(), "Amiss? Not round here. It's a decent town.", "Nothing that I've seen. The watch keeps the streets quiet.")
+        return month[0] == 0 ? FolkTalk.pick(f.getRandom(), "Amiss? Not round here. It's a decent town.", "Nothing that I've seen. The watch keeps the streets quiet.",
+            "Not that I know of. And I'd know.", "Quiet as anything. Which makes me nervous, if I'm honest.",
+            "Nothing. The worst I've seen this week is the weather.", "All quiet. Somebody let a gate swing, but that's not a crime yet.")
             : "Not that I saw. There's been " + month[0] + (month[0] == 1 ? " bit" : " bits") + " of trouble this month, mind.";
     }
 

@@ -300,7 +300,9 @@ public final class NightWatch {
         if (old != null && old.distanceToSqr(g) < 16 * 16) {
             String report = tally[0] == 0 ? "All quiet on " + post.name() + "." : tally[0] + " seen tonight; keep your eyes open.";
             FolkTalk.speak(old, report + " It's yours, " + g.displayNameCap() + ".");
-            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "I have it. Get some sleep.", "Right. Off you go.", "I've got the watch."));
+            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "I have it. Get some sleep.", "Right. Off you go.", "I've got the watch.",
+                "Mine now. Go and get warm.", "Got it. Anything I should know?",
+                "Hand it over. Sleep well."));
             log(level, id, when + ": " + old.displayNameCap() + " handed " + post.name() + " to " + g.displayNameCap());
         } else {
             log(level, id, when + ": " + g.displayNameCap() + " took " + post.name() + (was == null ? "" : level.getEntity(was) instanceof VillageFolkEntity o2 ? " from " + o2.displayNameCap() : ""));
@@ -316,7 +318,9 @@ public final class NightWatch {
             if (last != null && now - last < 1200L && now >= last) continue;
             CHALLENGED.put(p.getUUID(), now);
             FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Halt! Who goes there? ... Ah, it's you. Pass, friend.",
-                "The gate's shut for the night. State your business at " + Villages.name(v.id()) + ".", "Who's that with no lantern? Oh, you. Mind how you go."));
+                "The gate's shut for the night. State your business at " + Villages.name(v.id()) + ".", "Who's that with no lantern? Oh, you. Mind how you go.",
+                "Halt. Oh — you. Go on, then.", "Late for a walk, isn't it? Pass.",
+                "Who's there? Right. Mind the dark."));
             g.getLookControl().setLookAt(p, 30.0F, 30.0F);
             return;
         }
@@ -365,7 +369,9 @@ public final class NightWatch {
             if (fresh.isEmpty()) continue;
             TALLY.computeIfAbsent(id, k -> new int[2])[0] += fresh.size();
             String said = kinds(fresh) + " by the " + from.getName() + " wall";
-            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), capital(said) + "! Watch, to me!", "Look sharp — " + said + "!", capital(said) + "! I see it!"));
+            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), capital(said) + "! Watch, to me!", "Look sharp — " + said + "!", capital(said) + "! I see it!",
+                "Watch! " + capital(said) + "!", "Up! " + capital(said) + "!",
+                "To the wall! " + capital(said) + "!"));
             level.playSound(null, g.blockPosition(), SoundEvents.BELL_BLOCK, SoundSource.NEUTRAL, 0.5F, 1.6F);   // its handbell
             log(level, id, g.displayNameCap() + " saw " + said + " and called it");
         }

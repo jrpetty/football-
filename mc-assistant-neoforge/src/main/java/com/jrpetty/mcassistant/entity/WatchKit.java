@@ -734,7 +734,9 @@ public final class WatchKit {
         String words = String.join(", ", back);
         f.brain("handed the watch's kit back into the stores (" + why + "): " + words);
         FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "The town's kit goes back to the stores. The next guard will want it.",
-            "Back it goes: " + words + ". It was never mine to keep.", "Off the watch, so the kit goes home. Look after it."));
+            "Back it goes: " + words + ". It was never mine to keep.", "Off the watch, so the kit goes home. Look after it.",
+            "Kit back in the stores. It served me well.", "Handing it in. The next one will need it.",
+            Mischief.capital(words) + ", back to the stores. Thank you, town."));
         return back.size();
     }
 
@@ -775,7 +777,9 @@ public final class WatchKit {
             String one = given.size() == 1 ? words.get(0).replaceFirst("^(a|an|\\d+) ", "") : "kit";
             FolkTalk.speak(g, FolkTalk.pick(level.getRandom(), "New " + one + " from " + (shop ? "the shop" : "the stores") + ". Let them come.",
                 (shop ? "The shop's" : "The town's") + " fitted me out: " + said + ". The village's coin well spent.",
-                "The town's given me " + said + ". Not a coin of it mine — I'll earn it on the wall."));
+                "The town's given me " + said + ". Not a coin of it mine — I'll earn it on the wall.",
+                Mischief.capital(said) + ". I'll try to bring it back in one piece.", "New kit: " + said + ". I'll earn it.",
+                "The town's kitted me out. " + Mischief.capital(said) + ". Time to be worth it."));
         }
     }
 

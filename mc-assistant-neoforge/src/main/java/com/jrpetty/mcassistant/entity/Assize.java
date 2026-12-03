@@ -366,7 +366,8 @@ public final class Assize {
                         "I was there. It was " + c.accusedName + ".", "I know what I saw: " + c.accusedName + ".", "It was " + c.accusedName + ". I'd swear to it.",
                         "I saw " + c.accusedName + " do it, and I told the watch.", "No doubt in my mind. " + c.accusedName + ".")
                     : FolkTalk.pick(level.getRandom(), w.from + " told me they saw " + c.accusedName + " do it.", "I only know what " + w.from + " told me. It was " + c.accusedName + ".",
-                        "I didn't see it. " + w.from + " did, and told me.", w.from + " can't say it now. But they said it to me.");
+                        "I didn't see it. " + w.from + " did, and told me.", w.from + " can't say it now. But they said it to me.",
+                        "It's what " + w.from + " told me, and " + w.from + " doesn't tell stories. It was " + c.accusedName + ".", "Second-hand, I grant you. " + w.from + " saw " + c.accusedName + ", and said so to me that same day.");
                 s.lines.add(new String[]{ f != null && f.isAlive() ? w.id.toString() : "", w.name + (w.own ? "" : " (hearsay)"), f != null && f.isAlive() ? said : "(read from their statement) " + said });
             }
             for (Ev e : k.evidence) if (e.found) s.lines.add(new String[]{ pros, prosName, "The court will see the evidence: " + e.text + "." });
@@ -417,9 +418,13 @@ public final class Assize {
                 for (Ev e : k.evidence) if (e.found && e.weight < 2) soft++;
             }
             out.add(new String[]{ "", who, soft > 0 ? FolkTalk.pick(level.getRandom(), "Hearsay and a muddy footprint. Is that what the watch calls proof?",
-                    "Not one of these things puts my client there on its own.", "The court should weigh what was seen, not what was said about it.")
+                    "Not one of these things puts my client there on its own.", "The court should weigh what was seen, not what was said about it.",
+                "Somebody said they heard somebody say. The court has hanged nobody on less, I hope.", "Take away what was only heard, and there's very little left standing.",
+                "The watch has a story. The court wants proof. They aren't the same thing.")
                 : FolkTalk.pick(level.getRandom(), "My client has been a good neighbour to this town.", "The court should consider the whole of my client's life.",
-                    "I ask the court to be fair, and to be lenient.") });
+                    "I ask the court to be fair, and to be lenient.",
+                    "My client has never been before this court. That ought to count for something.", "Whatever happened, my client has paid for it in sleep already.",
+                    "A fine would do what needs doing. Anything more is the court making a point.") });
         }
         if (out.isEmpty()) out.add(new String[]{ "", me, "(says nothing)" });
         return out;

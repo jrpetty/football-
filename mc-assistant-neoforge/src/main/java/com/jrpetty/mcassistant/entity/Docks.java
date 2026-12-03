@@ -61,12 +61,22 @@ public final class Docks {
         return s.port != null && s.port.equals(l.to);
     }
 
+    /** [harbour5] May this lot be taken on here: not one kept for her in another port's stores (she loads it there)? */
+    static boolean loadsHere(Ships.Ship s, Ships.Lot l) {
+        return !Voyages.kept(l) || l.from == null || l.from.equals(s.port);
+    }
+
+    /** [harbour5] Has anything of this shipment come ashore yet (its last lot not landed)? */
+    static boolean landedAny(String shipment) {
+        return LANDED.containsKey(shipment);
+    }
+
     /** Lots still to come out of her here (aboard, on the wharf, in hand), and to go into her (not yet aboard). */
     static int[] left(Ships.Ship s) {
         int out = 0, in = 0;
         for (Ships.Lot l : s.cargo) {
             if (forHere(s, l)) { if (l.stage == Ships.Lot.ABOARD || l.stage == Ships.Lot.ON_WHARF_OUT || l.stage == Ships.Lot.CARRIED_ASHORE) out++; }
-            else if (l.stage != Ships.Lot.ABOARD) in++;
+            else if (l.stage != Ships.Lot.ABOARD && loadsHere(s, l)) in++;
         }
         return new int[]{ out, in };
     }
@@ -205,7 +215,7 @@ public final class Docks {
         for (Ships.Lot l : s.cargo) {
             if (l.gang >= 0) continue;
             boolean take = landingNow ? forHere(s, l) && (crane ? l.stage == Ships.Lot.ON_WHARF_OUT : l.stage == Ships.Lot.ABOARD)
-                : !forHere(s, l) && l.stage == Ships.Lot.PLANNED;
+                : !forHere(s, l) && l.stage == Ships.Lot.PLANNED && loadsHere(s, l);
             if (take) {
                 l.gang = i;
                 return l;
@@ -265,10 +275,12 @@ public final class Docks {
 
     /**
      * A lot taken out of the stores for her: her own trade's as far as the stores have it (and paid for to the town at the
-     * price on her manifest, pro rata), a deal's load as dispatched (out of the stores already, waiting on the quay), a
-     * player's freight as he handed it over. False (and the lot struck off her manifest) if the stores have none of it.
+     * price on her manifest, pro rata), [harbour5] a deal's load kept for her in the stores taken out now, as it is lifted (what
+     * the stores no longer hold is short: a part lot, and the books say so), a player's freight as he handed it over. False
+     * (and the lot struck off her manifest) if the stores have none of it.
      */
     static boolean pickUp(ServerLevel level, Villages.Village v, Ships.Ship s, Ships.Lot l) {
+        if (l.reserved && l.stage == Ships.Lot.PLANNED) return lift(level, v, s, l);
         if (!"own".equals(l.shipment)) return true;
         Item it = l.stack.getItem();
         int want = Math.max(1, l.want > 0 ? l.want : l.stack.getCount());
@@ -291,6 +303,42 @@ public final class Docks {
         l.cost = cost;
         l.value = l.value * n / want;
         l.stack = new ItemStack(it, n);
+        return true;
+    }
+
+    /**
+     * [harbour5] A deal's lot lifted out of its sender's stores, where it was kept for her: the lot's goods leave the stores only
+     * now. Its own keeping set aside first (it is the one being taken), what the stores hold of it over what is kept for her other
+     * lots is what there is: all of it, a part (the rest gone from the stores meanwhile: a part lot, logged), or none (struck off
+     * her manifest; a shipment with nothing of it carried is settled lost, with nothing: nothing left the stores).
+     */
+    static boolean lift(ServerLevel level, Villages.Village v, Ships.Ship s, Ships.Lot l) {
+        ItemStack like = l.stack.copy();
+        java.util.function.Predicate<ItemStack> same = st -> ItemStack.isSameItemSameComponents(st, like);
+        int want = Math.max(1, l.want > 0 ? l.want : l.stack.getCount());
+        UUID from = l.from != null ? l.from : s.port;
+        Villages.Village sender = from == null ? v : Villages.get(from);
+        if (sender == null) sender = v;
+        l.stage = Ships.Lot.CARRIED_ABOARD;                                 // its own keeping off while it is counted and taken
+        Villages.forgetStock();
+        int have = Market.stock(level, sender.id(), same);                   // less what is kept for her other lots
+        int n = Math.min(want, Math.max(0, have));
+        while (n > 0 && !TownWork.take(level, sender, same, n)) n--;          // all of it, else as much as will come
+        l.stage = Ships.Lot.PLANNED;
+        l.reserved = false;                                                  // in hand now: no longer the stores'
+        Villages.forgetStock();
+        if (n <= 0) {
+            Ships.log(s, Ships.day(level), "no " + words(l.stack) + " left in " + Villages.name(sender.id()) + "'s stores for the deal's load: struck off her manifest");
+            LOG.info("[MCA-HARBOUR] {}: a deal's lot of {} {} short at loading: none left in {}'s stores; struck off", s.name, want, words(l.stack), Villages.name(sender.id()));
+            s.cargo.remove(l);
+            Voyages.struck(level, s, l, "none of it was left in the stores when " + s.name + " loaded");
+            return false;
+        }
+        if (n < want) {
+            Ships.log(s, Ships.day(level), "took on " + n + " of the " + want + " " + words(l.stack) + " of a deal's load (the rest was gone from the stores)");
+            LOG.info("[MCA-HARBOUR] {}: a deal's lot short at loading: {} of {} {} in {}'s stores", s.name, n, want, words(l.stack), Villages.name(sender.id()));
+        }
+        l.stack = like.copyWithCount(n);
         return true;
     }
 
@@ -479,7 +527,7 @@ public final class Docks {
             }
         }
         for (Ships.Lot l : new ArrayList<>(s.cargo)) {
-            if (forHere(s, l) || l.stage == Ships.Lot.ABOARD) continue;
+            if (forHere(s, l) || l.stage == Ships.Lot.ABOARD || !loadsHere(s, l)) continue;
             l.gang = -1;
             if (l.stage == Ships.Lot.PLANNED && (v == null || !pickUp(level, v, s, l))) continue;
             ItemStack left = intoBooks(level, s, l.stack.copy());

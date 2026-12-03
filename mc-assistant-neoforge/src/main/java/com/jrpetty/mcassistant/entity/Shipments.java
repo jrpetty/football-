@@ -25,10 +25,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * decides HOW: it loads, travels and unloads, and reports the shipment delivered or lost. This class settles both ends.
  *
  * <ul>
- * <li><b>Dispatch.</b> {@link #dispatch} takes the manifest out of the origin's stores there and then (nothing ships
- *     that is not there; nothing is in two places), records the shipment in the origin's ledger, and offers it to the
- *     registered {@link Carrier}. With no carrier, or one that declines, it goes by the road: it arrives after the time
- *     a laden cart takes for the distance ({@link #ROAD_BLOCKS_A_DAY}), with a small chance of loss on a long road.</li>
+ * <li><b>Dispatch.</b> {@link #dispatch} checks the manifest is in the origin's stores, records the shipment in the
+ *     origin's ledger, and offers it first to the carrier that loads out of the stores itself (a ship of the town's:
+ *     {@link Carrier#carryFromStores}): then the goods stay in the stores, kept for her (reserved: the town can neither spend
+ *     nor sell them), till her dockers lift each lot aboard. Otherwise it takes the manifest out of the stores there and
+ *     then (nothing ships that is not there; nothing is in two places) and offers it to the registered {@link Carrier}.
+ *     With no carrier, or one that declines, it goes by the road: it arrives after the time a laden cart takes for the
+ *     distance ({@link #ROAD_BLOCKS_A_DAY}), with a small chance of loss on a long road.</li>
  * <li><b>Delivered.</b> {@link #delivered} puts what arrived into the destination's stores, has the destination pay the
  *     coin due on delivery to the origin (as far as its treasury runs; the rest is owed and the listener told), books
  *     both towns' accounts, and tells the shipment's {@link Listener} (the contract's bookkeeping).</li>
@@ -81,6 +84,21 @@ public final class Shipments {
          * {@link Shipments#delivered} or {@link Shipments#lost} with its id), false to leave it to the road.
          */
         boolean carry(ServerLevel level, Shipment s);
+
+        /**
+         * [harbour5] Take this shipment with its goods still in the origin's stores (a ship whose dockers carry each lot out
+         * of them when they load her): true if this carrier has it, and then nothing is taken out of the stores at dispatch;
+         * the carrier takes each lot out as it is lifted (what is not there by then is short), and settles the shipment
+         * delivered (what came) or lost (nothing of it carried). False: the goods come out now and {@link #carry} is asked.
+         */
+        default boolean carryFromStores(ServerLevel level, Shipment s) {
+            return false;
+        }
+
+        /** [harbour5] Has this carrier still got the shipment in hand (aboard, or waiting in the stores for her)? */
+        default boolean holds(UUID shipment) {
+            return false;
+        }
     }
 
     /** Who is told how a shipment went (a contract's bookkeeping), by the contract key's prefix. */
@@ -98,6 +116,8 @@ public final class Shipments {
     private static final Map<UUID, Shipment> OPEN = new ConcurrentHashMap<>();
     private static final List<Shipment> SETTLED = new CopyOnWriteArrayList<>();
     private static final java.util.Set<UUID> READ = ConcurrentHashMap.newKeySet();
+    /** [harbour5] The shipments whose goods are still kept in the sender's stores for their carrier (nothing taken at dispatch). */
+    private static final java.util.Set<UUID> RESERVED = ConcurrentHashMap.newKeySet();
 
     /** The trade wagons register here; null gives the road back the carrying. */
     public static void register(@Nullable Carrier c) {
@@ -119,6 +139,7 @@ public final class Shipments {
         OPEN.clear();
         SETTLED.clear();
         READ.clear();
+        RESERVED.clear();
     }
 
     // ------------------------------------------------------------------ dispatch
@@ -131,26 +152,50 @@ public final class Shipments {
     public static Shipment dispatch(ServerLevel level, UUID from, UUID to, String contract, List<ItemStack> manifest, int coinDue) {
         Villages.Village origin = Villages.get(from), dest = Villages.get(to);
         if (origin == null || dest == null || from.equals(to) || manifest.isEmpty()) return null;
+        // Same things together (two stacks of iron are 128 of it): the stores are asked for all of each at once.
+        java.util.Map<String, ItemStack> need = new java.util.LinkedHashMap<>();
         for (ItemStack s : manifest) {
             if (s.isEmpty()) return null;
+            String k = BuiltInRegistries.ITEM.getKey(s.getItem()) + "|" + s.getComponentsPatch();
+            ItemStack had = need.get(k);
+            if (had == null) need.put(k, s.copy()); else had.grow(s.getCount());
+        }
+        for (ItemStack s : need.values()) {
             if (Market.stock(level, from, x -> ItemStack.isSameItemSameComponents(x, s)) < s.getCount()) return null;
         }
-        List<ItemStack> taken = new ArrayList<>();
-        for (ItemStack s : manifest) {
-            if (!TownWork.take(level, origin, x -> ItemStack.isSameItemSameComponents(x, s), s.getCount())) {
-                for (ItemStack back : taken) Market.intoStores(level, from, back);        // all or nothing
-                return null;
-            }
-            taken.add(s.copy());
-        }
+        List<ItemStack> wanted = new ArrayList<>();
+        for (ItemStack s : manifest) wanted.add(s.copy());
         long day = level.getDayTime() / 24000L;
         double blocks = Math.sqrt(origin.centre().distSqr(dest.centre()));
         long days = Math.max(1, (long) Math.ceil(blocks / ROAD_BLOCKS_A_DAY));
-        Shipment s = new Shipment(UUID.randomUUID(), from, to, contract, taken, Math.max(0, coinDue), day, day + days);
-        OPEN.put(s.id(), s);
-        save(s);
+        Shipment s = new Shipment(UUID.randomUUID(), from, to, contract, wanted, Math.max(0, coinDue), day, day + days);
         Carrier c = contract.startsWith(HAND) ? null : carrier;                      // [earning] a player carries it
         boolean carried = contract.startsWith(HAND);
+        // [harbour5] By sea first: her dockers take the goods out of the stores as they load her; till then they are kept for her.
+        OPEN.put(s.id(), s);
+        if (c != null) {
+            try {
+                if (c.carryFromStores(level, s)) {
+                    RESERVED.add(s.id());
+                    save(s);
+                    Villages.tell(from, day, "a load of " + words(s) + " for " + Villages.name(to) + " was put by in the stores for the ship");
+                    return s;
+                }
+            } catch (RuntimeException e) {
+                LOG.warn("[MCA-SHIP] the sea carrier would not take {}: {}", s.id(), e.toString());
+            }
+        }
+        OPEN.remove(s.id());
+        List<ItemStack> taken = new ArrayList<>();
+        for (ItemStack t : manifest) {
+            if (!TownWork.take(level, origin, x -> ItemStack.isSameItemSameComponents(x, t), t.getCount())) {
+                for (ItemStack back : taken) Market.intoStores(level, from, back);        // all or nothing
+                return null;
+            }
+            taken.add(t.copy());
+        }
+        OPEN.put(s.id(), s);
+        save(s);
         if (c != null) {
             try {
                 carried = c.carry(level, s);
@@ -175,6 +220,7 @@ public final class Shipments {
         ROAD.remove(shipment);
         if (s == null) return;                                                   // settled already (a double report)
         forget(s);
+        RESERVED.remove(shipment);
         int pieces = 0;
         // [econ4] A merchant's load comes into the stores as the market's own stock (it paid for it at the seller's).
         try (Accounts.Scope own = s.contract().startsWith(EconRegion.CONTRACT) ? Accounts.as(Accounts.Dept.MARKET, Accounts.Purpose.WORK) : null) {
@@ -209,6 +255,7 @@ public final class Shipments {
         ROAD.remove(shipment);
         if (s == null) return;
         forget(s);
+        RESERVED.remove(shipment);
         for (ItemStack k : saved) if (!k.isEmpty()) Market.intoStores(level, s.from(), k.copy());
         Villages.tell(s.from(), level.getDayTime() / 24000L, "a load of " + words(s) + " for " + Villages.name(s.to()) + " was lost: " + why);
         Listener l = listenerFor(s);
@@ -223,13 +270,19 @@ public final class Shipments {
             if (now < e.getValue()[0]) continue;
             Shipment s = OPEN.get(e.getKey());
             if (s == null) { ROAD.remove(e.getKey()); continue; }
+            if (RESERVED.contains(s.id())) { ROAD.remove(s.id()); continue; }   // [harbour5] its goods never left the stores: not the road's
             if (e.getValue()[1] == 1) lost(level, s.id(), List.of(), "it never came in by the road");
             else delivered(level, s.id(), s.manifest());
         }
         // A carrier that lost track of a shipment: the road settles it a week after its due day.
+        Carrier c = carrier;
         for (Shipment s : new ArrayList<>(OPEN.values())) {
             if (s.contract().startsWith(HAND)) continue;                          // [earning] HaulContracts settles a player's load
-            if (!ROAD.containsKey(s.id()) && day > s.due() + OVERDUE_DAYS) delivered(level, s.id(), s.manifest());
+            if (ROAD.containsKey(s.id()) || day <= s.due() + OVERDUE_DAYS) continue;
+            if (c != null && c.holds(s.id())) continue;                          // [harbour5] still aboard her (or kept for her): hers to settle
+            // [harbour5] Kept in the stores for a ship that no longer has it: nothing of it left them, so nothing arrives of it.
+            if (RESERVED.contains(s.id())) lost(level, s.id(), List.of(), "the ship never took it on");
+            else delivered(level, s.id(), s.manifest());
         }
     }
 
@@ -255,6 +308,16 @@ public final class Shipments {
         return OPEN.get(id);
     }
 
+    /** [harbour5] Is any shipment's load kept in a sender's stores for its ship just now (the stores' counts ask only then)? */
+    public static boolean anyReserved() {
+        return !RESERVED.isEmpty();
+    }
+
+    /** [harbour5] Are this shipment's goods still kept in its sender's stores for the ship that carries it (nothing taken yet)? */
+    public static boolean reserved(UUID id) {
+        return RESERVED.contains(id);
+    }
+
     /** "16 bread and 8 logs". */
     public static String words(Shipment s) {
         List<String> parts = new ArrayList<>();
@@ -277,7 +340,7 @@ public final class Shipments {
             m.append(BuiltInRegistries.ITEM.getKey(x.getItem())).append('*').append(x.getCount());
         }
         Ledger.note(s.from(), KEY + s.id(), String.join("|", "v1", s.to().toString(), s.contract().replace("|", "/"), m.toString(),
-            Integer.toString(s.coinDue()), Long.toString(s.dispatched()), Long.toString(s.due())));
+            Integer.toString(s.coinDue()), Long.toString(s.dispatched()), Long.toString(s.due()), RESERVED.contains(s.id()) ? "kept" : ""));
     }
 
     private static void forget(Shipment s) {
@@ -304,6 +367,10 @@ public final class Shipments {
                 Shipment s = new Shipment(id, village, UUID.fromString(p[1]), p[2], manifest, Integer.parseInt(p[4]), Long.parseLong(p[5]),
                     Long.parseLong(p[6]));
                 OPEN.put(id, s);
+                if (p.length > 7 && p[7].equals("kept")) {
+                    RESERVED.add(id);                                            // [harbour5] its goods still in the stores, kept for her
+                    continue;
+                }
                 // After a restart: with no carrier the road brings it in now; a carrier's own has its week (OVERDUE_DAYS).
                 if (carrier == null) ROAD.putIfAbsent(id, new long[]{ 0L, 0L });
             } catch (RuntimeException ex) {

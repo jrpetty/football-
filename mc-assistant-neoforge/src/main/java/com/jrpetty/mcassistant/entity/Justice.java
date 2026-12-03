@@ -964,8 +964,12 @@ public final class Justice extends SavedData {
         PlayerLaw.giveCoins(p, n);
         f.earn(0);
         boolean sharp = f.life().has(Social.Trait.CURIOUS) || Mischief.honesty(f) >= 70;
-        FolkTalk.speak(f, sharp ? FolkTalk.pick(f.getRandom(), "Hang on. This coin's wrong.", "That's not good coin.", "Funny weight to this...")
-            : FolkTalk.pick(f.getRandom(), "There's your change.", "Pleasure doing business.", "Thank you kindly."));
+        FolkTalk.speak(f, sharp ? FolkTalk.pick(f.getRandom(), "Hang on. This coin's wrong.", "That's not good coin.", "Funny weight to this...",
+            "This coin's too light by half.", "Hold on. I've not seen a coin go that colour before.",
+            "That's lead, that is.")
+            : FolkTalk.pick(f.getRandom(), "There's your change.", "Pleasure doing business.", "Thank you kindly.",
+                "Lovely. Come again.", "Ta.",
+                "That's you sorted."));
         JCase c = open(level, v.id(), Charge.FRAUD, p.getUUID(), Belonging.called(p), true, f.getUUID(), f.displayNameCap(), false,
             placeOf(level, v, p.blockPosition()), p.blockPosition());
         c.worth = n;
@@ -1246,7 +1250,9 @@ public final class Justice extends SavedData {
         if ((t.equals("i'm sorry") || t.equals("sorry")) && hurtOwed(p.getUUID(), f.getUUID()) != null) return apologise(f, p, false);
         if (t.contains("sorry i hurt you") || t.equals("i apologise") || t.contains("apologise for hurting")) {
             String a = apologise(f, p, false);
-            return a != null ? a : FolkTalk.pick(f.getRandom(), "Sorry for what?", "No harm done that I know of.", "You've nothing to be sorry for.");
+            return a != null ? a : FolkTalk.pick(f.getRandom(), "Sorry for what?", "No harm done that I know of.", "You've nothing to be sorry for.",
+                "I don't recall you doing anything.", "There's nothing to forgive, as far as I know.",
+                "Have you been at the cider?");
         }
         if (t.contains("pay for the healer") || t.contains("pay for your healing")) {
             String a = apologise(f, p, true);

@@ -308,7 +308,9 @@ final class Trial {
             spoke++;
         }
         if (c.victim != null) s.lines.add(line(c.victim, FolkTalk.pick(level.getRandom(), "I want what's mine back, that's all.",
-            "I just want to feel safe in my own town again.")));
+            "I just want to feel safe in my own town again.",
+            "I want it put right. That's all.", "I'd like to stop locking my door twice.",
+            "I don't want revenge. I want my things.", "Just see it done properly, that's all I ask.")));
         double weight = Inquiry.against(c, accused.getUUID());
         boolean did = accused.getUUID().equals(c.culprit);
         int honesty = Mischief.honesty(accused);
@@ -317,10 +319,16 @@ final class Trial {
             c.confessed = true;
             weight = Math.max(weight, 8.0);
             s.lines.add(line(accused.getUUID(), FolkTalk.pick(accused.getRandom(), "It was me. I'm sorry. I'll make it right.",
-                "I did it. I've no excuse — I was desperate.")));
+                "I did it. I've no excuse — I was desperate.",
+                "Yes. It was me. I'll take what's coming.", "I did it. I'm not going to pretend.",
+                "It was me. I'm ashamed to say it out loud.", "Guilty. I'd rather say it than have it said.")));
         } else {
-            s.lines.add(line(accused.getUUID(), did ? FolkTalk.pick(accused.getRandom(), "I never did it! Whoever says so is lying.", "You can't prove a thing.")
-                : FolkTalk.pick(accused.getRandom(), "I never did it! I wasn't even there!", "On my life, it wasn't me.")));
+            s.lines.add(line(accused.getUUID(), did ? FolkTalk.pick(accused.getRandom(), "I never did it! Whoever says so is lying.", "You can't prove a thing.",
+                "This is a lie. All of it.", "Somebody's set me up.",
+                "I've done nothing wrong and you all know it.", "Show me proof. Real proof.")
+                : FolkTalk.pick(accused.getRandom(), "I never did it! I wasn't even there!", "On my life, it wasn't me.",
+                    "I wasn't there. Ask anyone.", "It wasn't me. I swear it.",
+                    "You've got the wrong one.", "Not me. Never.")));
         }
         int priors = Crime.convictions(accused.getUUID());
         List<VillageFolkEntity> council = new ArrayList<>();
@@ -657,7 +665,9 @@ final class Trial {
         r.putLong("banishedDay", day);
         Villages.tell(v.id(), day, name + " was banished from " + Villages.name(v.id()) + " for " + c.kind.word + ": a third offence");
         Villages.Village to = Contentment.happiest(v);
-        FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Fine. I'll go. You'll not see me again.", "I've nobody to blame but myself."));
+        FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Fine. I'll go. You'll not see me again.", "I've nobody to blame but myself.",
+            "I'll go, then. Nothing keeps me here now.", "Banished. Well. I made my bed.",
+            "I'll find somewhere that doesn't know me.", "Goodbye, then. I won't look back."));
         if (to != null) f.leaveFor(level, to);
         else f.walkOut();
     }
@@ -674,7 +684,9 @@ final class Trial {
         CompoundTag r = Crime.folk(f.getUUID());
         r.putLong("reformed", day);
         f.persona().remember(day, "I turned over a new leaf after I was caught, on day " + day, 6);
-        f.sayLater(FolkTalk.pick(f.getRandom(), "Never again. I mean it.", "I'll make it up to everybody. You'll see."), 160);
+        f.sayLater(FolkTalk.pick(f.getRandom(), "Never again. I mean it.", "I'll make it up to everybody. You'll see.",
+            "I've learnt. Honestly.", "I won't be back here.",
+            "That's the last of it. I promise.", "I'll keep my head down."), 160);
     }
 
     // ------------------------------------------------------------------ not guilty
@@ -741,7 +753,11 @@ final class Trial {
             standUp(f);
             SWEEP.remove(f.getUUID());
             FolkTalk.speak(f, r.getLong("reformed") > 0 ? FolkTalk.pick(f.getRandom(), "That's my debt to the town paid. Never again.",
-                "I've had a long day to think. I'll do better.") : FolkTalk.pick(f.getRandom(), "Done. Don't look at me like that.", "At last."));
+                "I've had a long day to think. I'll do better.",
+                "Paid in full. Never again.", "That's done. I'll do better.",
+                "I've had time to think. Too much.", "Square with the town now.") : FolkTalk.pick(f.getRandom(), "Done. Don't look at me like that.", "At last.",
+                    "Finally.", "My legs. My poor legs.",
+                    "Don't say anything.", "I'm going home."));
             Crime.changed();
             return null;
         }
@@ -823,7 +839,9 @@ final class Trial {
             f.moveTo(spot.x, spot.y, spot.z, facing.toYRot(), 0.0F);
             f.setPose(Pose.SITTING);
             if (!SEATED.containsKey(f.getUUID())) {
-                FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Go on, then. Get it over with.", "I deserve this, I suppose."));
+                FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Go on, then. Get it over with.", "I deserve this, I suppose.",
+                    "Fine. Let's get it done.", "I'll take it. I earned it.",
+                    "Quick, then.", "I'm ready. Or as ready as I'll be."));
             }
         }
         f.setYBodyRot(facing.toYRot());
@@ -995,11 +1013,19 @@ final class Trial {
             String name = f.displayNameCap();
             Case c = Crime.get(Crime.folk(f.getUUID()).getInt("sentenceCase"));
             String line;
-            if (c != null && by.getUUID().equals(c.victim)) line = FolkTalk.pick(by.getRandom(), "That'll teach you, " + name + "!", "Not so clever now, are you?");
-            else if (by.isBaby()) line = FolkTalk.pick(by.getRandom(), name + "'s in the stocks! " + name + "'s in the stocks!", "Ha! Look at " + name + "!");
+            if (c != null && by.getUUID().equals(c.victim)) line = FolkTalk.pick(by.getRandom(), "That'll teach you, " + name + "!", "Not so clever now, are you?",
+                "Look at you now, " + name + "!", "Comfortable, " + name + "?",
+                "That's what happens, " + name + ".", "Enjoying the view, " + name + "?");
+            else if (by.isBaby()) line = FolkTalk.pick(by.getRandom(), name + "'s in the stocks! " + name + "'s in the stocks!", "Ha! Look at " + name + "!",
+                "Come and look! " + name + "'s in the stocks!", name + " got caught!",
+                "Ha! " + name + "!", "Everybody, look at " + name + "!");
             else if (by.getUUID().equals(f.life().partner()) || by.life().affinity(f.getUUID()) >= Social.FRIEND) {
-                line = FolkTalk.pick(by.getRandom(), "Chin up, " + name + ". It'll pass.", "I brought you a drink of water, " + name + ".");
-            } else line = FolkTalk.pick(by.getRandom(), "Serves you right, " + name + ".", "Shame on you.", "Let that be a lesson to you.");
+                line = FolkTalk.pick(by.getRandom(), "Chin up, " + name + ". It'll pass.", "I brought you a drink of water, " + name + ".",
+                    "It'll be over soon, " + name + ".", "Here, " + name + ". Have some water.",
+                    "Don't mind them, " + name + ".", "Nearly done, " + name + ". Hold on.");
+            } else line = FolkTalk.pick(by.getRandom(), "Serves you right, " + name + ".", "Shame on you.", "Let that be a lesson to you.",
+                "You've only yourself to thank, " + name + ".", "I hope it was worth it.",
+                "Next time, think, " + name + ".");
             by.getLookControl().setLookAt(f, 30.0F, 30.0F);
             FolkTalk.speak(by, line);
         }
@@ -1018,7 +1044,9 @@ final class Trial {
             f.getLookControl().setLookAt(c.where.getX() + 0.5, c.where.getY() + 0.5, c.where.getZ() + 0.5);
             f.swing(InteractionHand.MAIN_HAND);
             if (mend(level, v, f, c)) {
-                FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "There. Good as new.", "Mended. I'm sorry I broke it."));
+                FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "There. Good as new.", "Mended. I'm sorry I broke it.",
+                    "There. All mended.", "That's fixed. I'm sorry.",
+                    "Back how it was. I shouldn't have.", "Done. It won't happen again."));
             } else {
                 r.putBoolean("noMaterial", true);
                 c.note(level.getDayTime() / 24000L, "Nothing in the stores to mend " + c.brokeWhat + " with; " + f.displayNameCap() + " sweeps the streets instead.");

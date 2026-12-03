@@ -13025,6 +13025,44 @@ on foot, unless somebody talks them round.
 - A ship's cargo and purse come from abroad, as the game's wandering trader's do: the one thing in a harbour town that
   is not out of somebody's pack, chest or stores. Kill one of its people and its land will not forget it.
 
+### The harbour while nobody is near (HarbourBooks, harbour5)
+- **It goes on in the books.** A town nobody is near sleeps (its folk saved with their chunks), but its harbour does not stop,
+  any more than its road gang does. Its council still votes the stone quay (or the deep-water port) out of a treasury that
+  can spare it, and still orders the ship its water and its trade take, at most one every other day. The works and the yard
+  go on piece by piece at about the pace the hands keep watched: some six hundred of the port's pieces a day and some three
+  thousand six hundred of a ship's, half their best, for the walking and the night. Each piece is paid for as it is awake,
+  out of the town's kept stores, else bought out of another town's stores through the usual imports with the works' fund (or
+  the ship's). Nobody has it, and the works wait, and the Harbour page says what for.
+- **Nothing goes into the world while it sleeps.** What was paid for is kept on the works' account, thing by thing (so many
+  cobblestone, so many oak planks). A tier whose last piece is paid for opens in the books, and the chronicle tells it. A ship
+  whose last piece is paid for, with nothing of her on the slip yet, is launched in the books and joins the fleet. Her calls go
+  on in the books at her sleeping port: she lands, loads and sails as any ship does where nobody is near.
+- **Catching up.** Once the town wakes, its stores are brought up to date and its ground is back. Then what was finished is
+  put up, out of the account, in the works' order. If nobody can see the works it all goes up at once. If somebody is near,
+  the town's hand at the works puts it up ten pieces a visit, so it reads as building. A ship half-built in the books is set up
+  on the slip the same way, at once unseen or a few pieces a round by the shipwright, and then finished and launched as ever.
+  A ship launched in the books is set down at her berth if nobody can see it. If somebody is watching the berth, she never
+  appears there: she stands in from the roads under sail, first sighted far out of anybody's sight, and makes fast. If she may
+  not sail in, she waits off. A pile the books guessed deeper or shallower than the bottom proved is evened up out of the
+  stores, and anything left on the account once all is up (a place found taken) goes back into the stores.
+
+### A deal's load kept in the stores for its ship (harbour5)
+- **Not out of the stores till it is carried.** A deal's load going by sea stays in the sender's stores when the deal sends
+  it, kept for the ship. Her manifest says "in the sender's stores, kept for her". Meanwhile it is not the town's: the works
+  cannot use it, the market and the traders do not sell it, a caravan or the shop does not take it, and it cannot be sent
+  again. It leaves the chests only when a docker carries the lot out of the warehouse door for her, or, at a port nobody is
+  near, when the books load her. A ship of the town's away at another port goes home to take it on first.
+- **Short at loading.** If some of the load has gone from the stores by then (a player took it, say), she takes on what is
+  left: a part lot, in her log and the server's. A lot with nothing left is struck off her manifest. A load with nothing of it
+  carried is settled as lost, and nothing of it arrives. The buyer pays for what came, pro rata. No goods are made or lost on
+  the way and every coin is accounted for.
+
+Tests: HarbourGameTests hb27 (a sleeping town votes, buys, builds its quay and a brig in the books with nothing set in the
+world; caught up unwatched at once, watched a few pieces a visit by its hands, the brig coming in from the roads and never
+appearing in sight), hb28 (a deal's load kept in the chest till each docker's trip; the town cannot spend or resend it; iron
+and coin counted at every turn), hb29 (short at loading in the books: a part lot taken on and paid for pro rata, a load all
+gone struck off and settled lost).
+
 ### The roads (RoadWorks)
 - **Every pair of neighbouring towns has a road** on the line their caravans walk, and each town keeps its own half, out
   of its own stores, with its own road gang.

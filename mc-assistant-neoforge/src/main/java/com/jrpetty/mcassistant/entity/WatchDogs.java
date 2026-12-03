@@ -199,7 +199,9 @@ public final class WatchDogs {
         TAMING.put(guard.getUUID(), e);
         guard.clearQueue();
         FolkTalk.speak(guard, FolkTalk.pick(guard.getRandom(), "There's a wolf out there. A few bones, and the watch has a dog.",
-            "The watch could do with a dog. Let's see if that one will come."));
+            "The watch could do with a dog. Let's see if that one will come.",
+            "A wolf. With a bit of patience, the watch's new dog.", "That one could be useful. Let me try a bone.",
+            "The watch wants a nose. That wolf has one.", "Easy, now. Nobody's after you. Just a bone."));
         LOG.info("[MCA-DOGS] {} of {} sets out to tame a wolf for the watch with {} bones and meat", guard.displayNameCap(),
             Villages.name(id), carried);
         return guard.displayNameCap() + " sets out to tame a wolf with " + carried + " bones and meat";
@@ -274,7 +276,9 @@ public final class WatchDogs {
         }
         level.broadcastEntityEvent(wolf, (byte) 6);
         if (e.offered >= e.carried) {
-            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "That's the last bone, and it still won't come.", "Wild yet. Another day."));
+            FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "That's the last bone, and it still won't come.", "Wild yet. Another day.",
+                "No bones left, and still no dog.", "It's not ready. Tomorrow.",
+                "Stubborn. I like that, actually.", "Not today. It knows where I am."));
             drop(level, g, e, v, "it would not take to them");
             return false;
         }
@@ -313,7 +317,9 @@ public final class WatchDogs {
         save(v.id());
         SEEN.put(wolf.getUUID(), day);
         FolkTalk.speak(g, FolkTalk.pick(g.getRandom(), "Good dog! You're the watch's now. We'll call you " + name + ".",
-            name + "! That's your name. Come on — we've a beat to walk."));
+            name + "! That's your name. Come on — we've a beat to walk.",
+            "Good. You're the watch's dog now. " + name + ", I'll call you.", name + ". Welcome to the watch.",
+            "There we are. " + name + ". You'll do.", name + "! Come on, then. The beat won't walk itself."));
         g.persona().remember(day, "tamed " + name + " to walk the rounds with me", 5);
         Villages.tell(v.id(), day, g.displayNameCap() + " of the watch tamed a wolf, " + name + ", to walk the rounds with");
         LOG.info("[MCA-DOGS] {} tamed a wolf for the watch of {}: {}", g.displayNameCap(), Villages.name(v.id()), name);
