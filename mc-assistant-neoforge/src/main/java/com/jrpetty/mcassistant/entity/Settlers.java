@@ -9,6 +9,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import javax.annotation.Nullable;
@@ -33,6 +35,17 @@ import java.util.UUID;
  *
  * <p>Villages founded under older builds with eight to twelve are brought up the same way, as soon as their heart is
  * loaded (a player near, or the town on its own day: TownWake).
+ *
+ * <p>[growth5] <b>Drawn by the work.</b> Past the base the road stays open: word gets about of a town with work going,
+ * food on the table and somewhere to lay a bed, and households come of their own accord, a lone hand or a family of up
+ * to four, a child or two among them, set down out of sight and walking in as settlers do, and taken in as they arrive
+ * (Newcomers: the town is not asked; closed borders turn them back before they set out). They carry their own and no
+ * more ({@link #drawnKit}): a few loaves, a pocket of seed, and their bedding, laid at the camp if the town has no bed
+ * spare, so a house is wanted, and the builders' list grows with the town. How often ({@link #drawGap}): every
+ * {@link #DRAW_EVERY} ticks at the old pace, sooner at villageGrowthSpeed, in a happier town, one with food to spare, and
+ * in a bigger one (more word about); never while the town is at war, on short commons, its borders closed, folk going hungry, idle hands
+ * standing about with no work, or folk sleeping on their feet ({@link #drawGate}, which the board and the growth line
+ * say). A town asleep (TownLod) has them come when it wakes, at the same pace.
  */
 public final class Settlers {
 
@@ -42,6 +55,12 @@ public final class Settlers {
 
     /** The party's mark (Newcomers' party record): sent for, taken in on arrival. */
     public static final String FLAG = "settlers";
+    /** [growth5] The party's mark: drawn by the work, not sent for (it carries the settlers' mark too: no vote). */
+    public static final String DRAWN = "drawn";
+    /** [growth5] Ticks between households drawn to a town of thirty at peace, content at fifty, at the old pace. */
+    static final long DRAW_EVERY = 40000L;
+    /** [growth5] The most folk drawn on the road to one town at once. */
+    static final int DRAW_ROAD_MOST = 8;
     /** Ticks between one party setting out and the next, to one town: an eighth of a day. */
     static final long EVERY = 3000L;
     /** The most in one party. */
@@ -91,7 +110,7 @@ public final class Settlers {
         String id = village.toString();
         for (String pid : CivicRecord.parties().getAllKeys()) {
             CompoundTag p = Newcomers.party(pid);
-            if (!p.getBoolean(FLAG) || !id.equals(p.getString("target"))) continue;
+            if (!p.getBoolean(FLAG) || p.getBoolean(DRAWN) || !id.equals(p.getString("target"))) continue;
             String st = p.getString("stage");
             if (st.equals("road") || st.equals("away") || st.equals("camp")) n += Newcomers.size(p);
         }
@@ -105,8 +124,12 @@ public final class Settlers {
     static void tick(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         CompoundTag town = CivicRecord.town(id);
-        if (!live(level) || !boosting(id)) {
+        if (!live(level)) {
             letGoOfSpot(level, v, town);
+            return;
+        }
+        if (!boosting(id)) {
+            draw(level, v, town);                                           // [growth5] past the base: drawn by the work
             return;
         }
         if (Wars.footing(id) != Wars.Footing.PEACE || Raids.underAlarm(id) || Leader.plan(id) == Leader.Plan.FAMINE) return;
@@ -225,11 +248,19 @@ public final class Settlers {
         int spare = Villages.housing(town.id()) - Villages.headcount(town.id());
         int laid = 0;
         int stored = 0;
-        for (int i = 0; i < Math.max(n, n - spare); i++) {                // a bed each, brought with them, and more if the town is short
+        // [growth5] A household drawn by the work, a couple or more, brings one more: the cradle for the one on the way.
+        int bedding = p.getBoolean(DRAWN) && n >= 2 ? n + 1 : n;
+        // [growth5] The camp by the heart full, a household drawn by the work pitches its bedding at the edge of town where
+        // it came in (its party's camp), on the plain's spare ground: tents till its house is built, and room all the same.
+        BlockPos edge = p.getBoolean(DRAWN) && p.contains("camp") ? BlockPos.of(p.getLong("camp")) : null;
+        BlockPos pitched = null;
+        for (int i = 0; i < Math.max(bedding, n - spare); i++) {          // a bed each, brought with them, and more if the town is short
             Block bed = BEDDING[(int) Math.floorMod(pid.hashCode() + i, BEDDING.length)];
+            BlockPos at;
             if (layBed(level, town.centre(), bed)) laid++;
+            else if (edge != null && (at = layNear(level, edge, bed, 1, 7)) != null) { laid++; pitched = at; tent(town.id(), at); }
             // No ground for it by the heart: the bedding into the stores, for the first house (as a founding's bedding chests).
-            else if (i < n && Villages.hasStores(level, town.id())
+            else if (i < bedding && Villages.hasStores(level, town.id())
                     && Market.intoStores(level, town.id(), new net.minecraft.world.item.ItemStack(bed.asItem())).isEmpty()) stored++;
         }
         if (laid > 0) {
@@ -237,7 +268,8 @@ public final class Settlers {
             Villages.bedsMadeUp(level, town.id());
         }
         Newcomers.takeIn(level, town, pid, day);
-        Newcomers.record(town.id(), p, day, "settled, sent for", 0, 0);
+        if (pitched != null) for (VillageFolkEntity f : Newcomers.members(level, p)) if (f.bedPos() == null) f.claimBedNear(pitched);
+        Newcomers.record(town.id(), p, day, p.getBoolean(DRAWN) ? "settled, come for the work" : "settled, sent for", 0, 0);
         ChunkLoad.setLoaded(level, town.id(), town.centre(), VillageSpawner.loadedRadiusFor(Villages.headcount(town.id())), true);
         LOG.info("[MCA-SETTLERS] {}: party {} of {} taken in ({} beds laid at the camp, {} into the stores); now {} folk of {} wanted",
             Villages.name(town.id()), pid, n, laid, stored, Villages.headcount(town.id()), base());
@@ -251,7 +283,17 @@ public final class Settlers {
      */
     static boolean layBed(ServerLevel level, BlockPos heart, Block bed) {
         if (VillageSpawner.campBed(level, heart, bed)) return true;
-        for (int r = 3; r <= VillageSpawner.CAMP_REACH - 1; r++) {          // the camp's ground: clear of the lots and streets
+        return layNear(level, heart, bed, 3, VillageSpawner.CAMP_REACH - 1) != null;   // the camp's ground: clear of the lots and streets
+    }
+
+    /**
+     * [growth5] A bed laid on the nearest level pair of blocks {@code from} to {@code to} out from {@code centre}, within
+     * eight of its height, a gap left between one and the next; where it went, or null.
+     */
+    @Nullable
+    static BlockPos layNear(ServerLevel level, BlockPos centre, Block bed, int from, int to) {
+        BlockPos heart = centre;
+        for (int r = from; r <= to; r++) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r || ((dx + dz) & 1) != 0) continue;   // a gap between one and the next
@@ -268,11 +310,213 @@ public final class Settlers {
                         net.minecraft.world.level.block.state.properties.BedPart.FOOT), 3);
                     level.setBlock(head, st.setValue(net.minecraft.world.level.block.BedBlock.PART,
                         net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3);
-                    return true;
+                    return head;
                 }
             }
         }
+        return null;
+    }
+
+    // ------------------------------------------------------------------ [growth5] drawn by the work
+
+    /** Folk drawn here on the road now (set out, not yet taken in). */
+    public static int drawnOnTheRoad(UUID village) {
+        int n = 0;
+        String id = village.toString();
+        for (String pid : CivicRecord.parties().getAllKeys()) {
+            CompoundTag p = Newcomers.party(pid);
+            if (!p.getBoolean(DRAWN) || !id.equals(p.getString("target"))) continue;
+            String st = p.getString("stage");
+            if (st.equals("road") || st.equals("away") || st.equals("camp")) n += Newcomers.size(p);
+        }
+        return n;
+    }
+
+    /**
+     * What keeps newcomers from being drawn to this town now, in words, or null if nothing does: war or an alarm, short
+     * commons, closed borders, the caps, its ground still being made ready, a crowd already on the road, folk going
+     * hungry, idle hands with no work, or folk with no bed.
+     */
+    @Nullable
+    public static String drawGate(ServerLevel level, Villages.Village v) {
+        UUID id = v.id();
+        if (Wars.footing(id) != Wars.Footing.PEACE) return "the town is at war";
+        if (Raids.underAlarm(id)) return "the bell is ringing";
+        Leader.Plan plan = Leader.plan(id);
+        if (plan == Leader.Plan.FAMINE || plan == Leader.Plan.SHORT) return "the town is on short commons";
+        if (LawBook.bordersClosed(id)) return "its borders are closed to newcomers";
+        int heads = Villages.headcount(id);
+        if (heads >= AssistantConfig.villageGrowthCap()) return "it is at villageGrowthCap";
+        if (Villages.worldHeadcount() + 1 > AssistantConfig.villageWorldCap()) return "the world holds as many folk as it may";
+        if (Founding.near(level, v.centre(), 16)) return "its ground is still being made ready";
+        if (drawnOnTheRoad(id) >= DRAW_ROAD_MOST) return "newcomers are already on the road";
+        int grown = 0, hungry = 0, idle = 0, noBed = 0;
+        for (AssistantEntity a : Villages.folkOf(id)) {
+            if (!(a instanceof VillageFolkEntity f) || f.isBaby() || f.isShowcase() || Newcomers.is(f)) continue;
+            grown++;
+            if (f.countFood() == 0) hungry++;
+            if (f.stationTask() == AssistantEntity.StationTask.NONE && !f.isHired()) idle++;
+            if (f.bedPos() == null) noBed++;
+        }
+        if (grown == 0) return "nobody lives there";
+        if (hungry * 4 > grown) return hungry + " of its folk are going hungry";
+        if (idle > Math.max(2, grown / 8)) return idle + " of its folk have no work";
+        if (noBed > Math.max(3, grown / 6)) return noBed + " of its folk have no bed";
+        return null;
+    }
+
+    /**
+     * The gap between one household drawn here and the next: {@link #DRAW_EVERY} at the old pace, divided by the pace,
+     * by how content the town is (a glum town is talked down on the road, a happy one talked up) and by its size (the
+     * bigger the town, the further the word goes).
+     */
+    public static long drawGap(UUID village) {
+        int content = Contentment.score(village);
+        double mood = content >= 70 ? 0.7 : content >= 50 ? 1.0 : content >= 35 ? 1.5 : 2.5;
+        double size = 1.0 + Villages.headcount(village) / 80.0;
+        double fed = Leader.plan(village) == Leader.Plan.PLENTY ? 0.6 : 1.0;   // a town with food to spare is talked of further
+        return Math.max(600L, (long) (DRAW_EVERY * mood * fed / size / GrowthPace.speed()));
+    }
+
+    /**
+     * [growth5] Newcomers due while the town slept (TownLod): so many folk, in households, set out for it now, if it
+     * has what draws them and they are not on the road already. Returns how many set out.
+     */
+    static int drawnWhileAway(ServerLevel level, Villages.Village v, int due) {
+        if (due <= 0 || !live(level) || drawGate(level, v) != null) return 0;
+        int sent = 0;
+        net.minecraft.util.RandomSource r = level.getRandom();
+        while (sent < due) {
+            BlockPos start = start(level, v);
+            if (start == null) break;
+            int room = AssistantConfig.villageGrowthCap() - Villages.headcount(v.id()) - drawnOnTheRoad(v.id());
+            int n = Math.min(Math.min(household(r), due - sent), room);
+            if (n <= 0) break;
+            if (Newcomers.outside(level, v, level.getDayTime() / 24000L, n, start, true, true) == null) break;
+            sent += n;
+        }
+        return sent;
+    }
+
+    // ------------------------------------------------------------------ [growth5] the tents at the edge of town
+
+    /** Where the town keeps its tents' beds (their heads), in its civic record. */
+    private static final String TENTS = "tents";
+
+    static void tent(UUID village, BlockPos head) {
+        CompoundTag town = CivicRecord.town(village);
+        long[] was = town.getLongArray(TENTS);
+        long[] now = java.util.Arrays.copyOf(was, was.length + 1);
+        now[was.length] = head.asLong();
+        town.putLongArray(TENTS, now);
+        CivicRecord.changed();
+    }
+
+    /** Is this bed (its head) one of the town's tents at the edge? */
+    public static boolean isTent(UUID village, BlockPos head) {
+        long l = head.asLong();
+        for (long t : CivicRecord.town(village).getLongArray(TENTS)) if (t == l) return true;
         return false;
+    }
+
+    /** The tents still standing at the edge of town (the record let go of any whose bed is gone). */
+    public static int tents(ServerLevel level, UUID village) {
+        CompoundTag town = CivicRecord.town(village);
+        long[] all = town.getLongArray(TENTS);
+        if (all.length == 0) return 0;
+        java.util.List<Long> keep = new java.util.ArrayList<>();
+        for (long t : all) {
+            BlockPos p = BlockPos.of(t);
+            if (!level.isLoaded(p) || level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.BedBlock) keep.add(t);
+        }
+        if (keep.size() != all.length) {
+            town.putLongArray(TENTS, keep.stream().mapToLong(Long::longValue).toArray());
+            CivicRecord.changed();
+        }
+        return keep.size();
+    }
+
+    /**
+     * A house's bed carried in from a tent at the edge, the camp by the heart being empty: the tent struck (one nobody
+     * sleeps in, nor calls its own, if there is one) and its bed brought in. Null with no tent to strike.
+     */
+    @Nullable
+    public static Block strikeTent(ServerLevel level, UUID village, java.util.Set<BlockPos> claimed) {
+        long[] all = CivicRecord.town(village).getLongArray(TENTS);
+        BlockPos pick = null;
+        for (int pass = 0; pass < 2 && pick == null; pass++) {
+            for (long t : all) {
+                BlockPos p = BlockPos.of(t);
+                if (!level.isLoaded(p)) continue;
+                net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p);
+                if (!(st.getBlock() instanceof net.minecraft.world.level.block.BedBlock) || st.getValue(net.minecraft.world.level.block.BedBlock.OCCUPIED)) continue;
+                if (pass == 0 && claimed.contains(p)) continue;
+                pick = p;
+                break;
+            }
+        }
+        if (pick == null) return null;
+        net.minecraft.world.level.block.state.BlockState st = level.getBlockState(pick);
+        BlockPos foot = pick.relative(st.getValue(net.minecraft.world.level.block.BedBlock.FACING).getOpposite());
+        level.setBlock(foot, Blocks.AIR.defaultBlockState(), 2 | 16);
+        level.setBlock(pick, Blocks.AIR.defaultBlockState(), 3);
+        tents(level, village);
+        return st.getBlock();
+    }
+
+    /** How many in the household: a lone hand, a couple, a couple and one or two more. */
+    static int household(net.minecraft.util.RandomSource r) {
+        int roll = r.nextInt(20);
+        return roll < 5 ? 1 : roll < 12 ? 2 : roll < 17 ? 3 : 4;
+    }
+
+    /** Past the base: a household drawn by the work sets out, when the town has what draws one and its turn has come. */
+    static void draw(ServerLevel level, Villages.Village v, CompoundTag town) {
+        UUID id = v.id();
+        String why = drawGate(level, v);
+        if (why != null) {
+            letGoOfSpot(level, v, town);
+            return;
+        }
+        long now = level.getGameTime();
+        if (town.contains("drLast") && now >= town.getLong("drLast") && now - town.getLong("drLast") < drawGap(id)) return;
+        BlockPos start = startFar(level, v, town);
+        if (start == null) return;
+        int room = Math.min(AssistantConfig.villageGrowthCap() - Villages.headcount(id) - drawnOnTheRoad(id),
+            AssistantConfig.villageWorldCap() - Villages.worldHeadcount());
+        int n = Math.min(household(level.getRandom()), room);
+        if (n <= 0) return;
+        String pid = Newcomers.outside(level, v, level.getDayTime() / 24000L, n, start, true, true);
+        if (pid == null) return;
+        town.putLong("drLast", now);
+        CivicRecord.changed();
+        LOG.info("[MCA-SETTLERS] {} ({} folk, content {}): a household of {} drawn by the work sets out from {}, {} blocks out; the next in {} ticks",
+            Villages.name(id), Villages.headcount(id), Contentment.score(id), n, start.toShortString(),
+            (int) Math.sqrt(start.distSqr(v.centre())), drawGap(id));
+    }
+
+    /**
+     * What a household drawn by the work carries, and no more: two loaves of its own and three for the road, a pocket of
+     * seed; a stone tool for the grown, made on the way. Its bedding it lays at the camp when it comes (arrived).
+     */
+    static void drawnKit(VillageFolkEntity f, boolean child) {
+        ItemStack own = new ItemStack(Items.BREAD, 2);
+        Homes.keepsake(own, f, Homes.Source.KIT);
+        Mint.kit(f, own);
+        if (child) return;
+        Mint.kit(f, new ItemStack(Items.BREAD, 3));
+        Mint.kit(f, new ItemStack(f.getRandom().nextBoolean() ? Items.STONE_AXE : Items.STONE_PICKAXE));
+        Mint.kit(f, new ItemStack(Items.WHEAT_SEEDS, 3));
+    }
+
+    /** A line for the board and the growth note: newcomers drawn here on the road, or what keeps them away. */
+    public static String drawLine(ServerLevel level, Villages.Village v) {
+        if (boosting(v.id())) return "settlers sent for: " + onTheRoad(v.id()) + " on the road";
+        int road = drawnOnTheRoad(v.id());
+        String why = drawGate(level, v);
+        if (why == null) return "newcomers drawn by the work: " + road + " on the road, one household every "
+            + String.format(java.util.Locale.ROOT, "%.1f", drawGap(v.id()) / 1000.0) + " hours";
+        return "no newcomers drawn: " + why + (road > 0 ? " (" + road + " still on the road)" : "");
     }
 
     /** The board's line: "Settlers arriving: 3 on the road." while any are; else, while it is under the base, that it has
@@ -285,7 +529,21 @@ public final class Settlers {
         int heads = Villages.headcount(village);
         if (road > 0) return "Settlers arriving: " + road + " on the road (the town sent word for settlers: " + heads + " folk of the " + b + " it wants).";
         if (heads < b) return "Settlers sent for: " + heads + " folk of the " + b + " the town wants; the next party is on its way.";
-        return null;
+        int drawn = drawnOnTheRoad(village);                               // [growth5] past it: drawn by the work
+        return drawn > 0 ? "Newcomers on the road: " + drawn + ", drawn by word of the work here." : null;
+    }
+
+    /** [growth5] Tests: a household of {@code n} drawn by the work sets out for this town now, from out of sight; its number. */
+    @Nullable
+    public static String drawnForTests(ServerLevel level, Villages.Village v, int n) {
+        BlockPos start = start(level, v);
+        if (start == null) start = Visitors.edge(level, v, level.getRandom());
+        return start == null ? null : Newcomers.outside(level, v, level.getDayTime() / 24000L, n, start, true, true);
+    }
+
+    /** [growth5] Tests: the town's turn for a household drawn by the work, as its round would take it (gate and gap). */
+    public static void drawTickForTests(ServerLevel level, Villages.Village v) {
+        draw(level, v, CivicRecord.town(v.id()));
     }
 
     /** Tests: every party of settlers sent to this town (on the road, or taken in), as their records stand (copies). */

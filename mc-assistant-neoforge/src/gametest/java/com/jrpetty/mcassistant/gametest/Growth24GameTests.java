@@ -263,6 +263,9 @@ public class Growth24GameTests {
         helper.runAtTickTime(10, () -> {
             level.setDayTime(24000L * 4 + 2000);
             for (int i = 0; i < all.size(); i++) all.get(i).setJob(i < all.size() - 2 ? StationTask.MINE : StationTask.FARM);
+            // [growth5] A fed town (a hungry one keeps its farmers in the fields: TownJobs.choose).
+            com.jrpetty.mcassistant.entity.Leader.booksForTests(v.id(), new com.jrpetty.mcassistant.entity.Leader.Books(400, 60, 40, 60.0, 40.0, 10.0,
+                com.jrpetty.mcassistant.entity.Leader.Plan.STEADY, 4L));
             boolean kept = com.jrpetty.mcassistant.entity.MineHands.kept(level, v.id());
             com.jrpetty.mcassistant.entity.TownJobs.atWork(level, v, "levelling", heart.offset(12, 0, 0), "levelling the ground");
             VillageFolkEntity hand = com.jrpetty.mcassistant.entity.TownJobs.handAt(level, v.id(), "levelling");

@@ -144,6 +144,10 @@ public final class Newcomers {
         int n = size(p);
         String from = p.getString("fromName");
         String why = p.getString("causeWords");
+        if (p.getBoolean(Settlers.DRAWN)) {                                  // [growth5] "a family of four from the lowlands, come for the work"
+            return n <= 1 ? names(p, false).stream().findFirst().orElse("a newcomer") + ", from " + from + ", come for the work"
+                : "a family of " + JobMarket.words(n) + " from " + from + ", come for the work";
+        }
         if (p.getBoolean(Settlers.FLAG)) {                                   // [grow54] "a party of three settlers from the east"
             return n <= 1 ? names(p, false).stream().findFirst().orElse("a settler") + ", a settler from " + from
                 : "a party of " + JobMarket.words(n) + " settlers from " + from;
@@ -468,6 +472,15 @@ public final class Newcomers {
      * food, tools, seed and bedding) and are taken in the moment they reach the town, with no vote.
      */
     static String outside(ServerLevel level, Villages.Village v, long day, int n, BlockPos start, boolean settlers) {
+        return outside(level, v, day, n, start, settlers, false);
+    }
+
+    /**
+     * [growth5] As above; {@code drawn}: a household drawn by word of the town's work (Settlers.draw), taken in on
+     * arrival as settlers are, but carrying only its own: a few loaves, a pocket of seed, its bedding. A child or two
+     * among them now and then.
+     */
+    static String outside(ServerLevel level, Villages.Village v, long day, int n, BlockPos start, boolean settlers, boolean drawn) {
         RandomSource r = level.getRandom();
         if (n < 1) {
             int roll = r.nextInt(20);
@@ -480,18 +493,19 @@ public final class Newcomers {
         p.putString("from", "");
         p.putString("fromName", afar[0]);
         p.putString("cause", Cause.OUTSIDE.name());
-        p.putString("causeWords", settlers ? "come to settle, sent for" : afar[1]);
+        p.putString("causeWords", drawn ? "come for the work" : settlers ? "come to settle, sent for" : afar[1]);
         p.putString("target", v.id().toString());
         p.putString("stage", "road");
         p.putLong("since", day);
         p.putBoolean("outside", true);
         if (settlers) p.putBoolean(Settlers.FLAG, true);
+        if (drawn) p.putBoolean(Settlers.DRAWN, true);
         p.putLong("start", start.asLong());
         p.putLong("camp", camp(level, v, start).asLong());                  // at the edge of town, the way they come in
         ListTag members = CivicRecord.list(p, "members");
         List<VillageFolkEntity> made = new ArrayList<>();
         for (int i = 0; i < n; i++) {
-            boolean child = !settlers && i == 2;
+            boolean child = drawn ? i >= 2 && r.nextInt(3) != 0 : !settlers && i == 2;
             VillageFolkEntity f = McAssistantMod.VILLAGE_FOLK.get().create(level);
             if (f == null) break;
             BlockPos at = i == 0 ? null : Settlers.ground(level, start.getX() + i, start.getZ());   // [grow54] a step apart, on its own ground
@@ -512,10 +526,11 @@ public final class Newcomers {
             } else {
                 f.life().roll(r, null, null);
             }
-            StationTask t = child ? null : i < trades.size() ? trades.get(i) : settlers ? null : StationTask.FARM;
+            StationTask t = child ? null : i < trades.size() ? trades.get(i) : settlers && !drawn ? null : StationTask.FARM;
             f.persona().roll(r, f.life(), t == null ? StationTask.NONE : t, day, afar[0]);
             if (t != null) f.schoolXp(t, AssistantEntity.xpForLevel((settlers ? 3 : 8) + r.nextInt(settlers ? 6 : 9)));
-            if (settlers) com.jrpetty.mcassistant.VillageSpawner.starterKit(f);   // [grow54] a settler's kit: food, tools, seed
+            if (drawn) Settlers.drawnKit(f, child);                        // [growth5] its own, and no more
+            else if (settlers) com.jrpetty.mcassistant.VillageSpawner.starterKit(f);   // [grow54] a settler's kit: food, tools, seed
             else f.insertGiven(Mint.make(Mint.Reason.VISITOR, new ItemStack(Items.BREAD, 3 + r.nextInt(4))));   // [organic] brought with it
             f.setPersistenceRequired();
             f.addTag(TAG);
@@ -533,7 +548,7 @@ public final class Newcomers {
             mt.putBoolean("head", i == 0);
             members.add(mt);
         }
-        if (made.size() >= 2 && !made.get(0).isBaby() && !made.get(1).isBaby() && (!settlers || r.nextBoolean())) {
+        if (made.size() >= 2 && !made.get(0).isBaby() && !made.get(1).isBaby() && (!settlers || drawn || r.nextBoolean())) {
             made.get(0).life().partnerWith(made.get(1).getUUID(), made.get(1).displayNameCap());
             made.get(1).life().partnerWith(made.get(0).getUUID(), made.get(0).displayNameCap());
         }
@@ -1198,6 +1213,11 @@ public final class Newcomers {
         }
         String settlers = Settlers.boardLine(level, village);                       // [grow54] "Settlers arriving: 3 on the road."
         if (settlers != null) out.add("RN|" + settlers);
+        Villages.Village here = Villages.get(village);                              // [growth5] what keeps newcomers away, if anything
+        if (settlers == null && here != null && !Settlers.boosting(village)) {
+            String why = Settlers.drawGate(level, here);
+            if (why != null) out.add("RN|No newcomers coming: " + why + ".");
+        }
         for (Tag t : CivicRecord.list(CivicRecord.town(village), "newcomers")) {
             if (!(t instanceof CompoundTag e) || day - e.getLong("day") > 6) continue;
             if (e.getInt("ayes") + e.getInt("nays") == 0 && e.getString("verdict").startsWith("settled")) continue;   // [grow54] not a vote

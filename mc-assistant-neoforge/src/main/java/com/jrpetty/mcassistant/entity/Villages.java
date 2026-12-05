@@ -742,6 +742,7 @@ public final class Villages {
         long gap = Math.max(600L, Math.min(6000L, 12000L / (folk / 4 + 1))) * Math.max(1, stretch);
         // A sociable, cheerful or generous leader's village has its children sooner (Leader.family).
         gap = (long) (gap * Leader.family(villageId));
+        gap = GrowthPace.ticks(gap);                                // [growth5] the pace
         return gameTime - LAST_BIRTH.getOrDefault(villageId, -gap) >= gap;
     }
 
@@ -1664,7 +1665,17 @@ public final class Villages {
         long gap = Math.max(1200L, PROJECT_GAP * 12L / Math.max(12, headcount(villageId)));
         // A town with food to spare and a bed for nearly everyone does not stand about between one building
         // and the next: half a minute, and the next crew is at it (thriving).
-        return thriving(villageId) ? Math.min(gap, THRIVING_GAP) : gap;
+        return buildsFast(villageId) ? Math.min(gap, THRIVING_GAP) : gap;
+    }
+
+    /**
+     * [growth5] Builds at the thriving pace: thriving, or with food to spare and folk short of a bed (its houses are
+     * what it is short of, and a town that slowed to one careful crew the moment its newcomers outran its beds never
+     * caught up: a soak's town of sixty-six put up three houses in ten days, thirteen sleeping on their feet).
+     */
+    static boolean buildsFast(UUID villageId) {
+        if (thriving(villageId)) return true;
+        return headcount(villageId) > 0 && Leader.plan(villageId) == Leader.Plan.PLENTY && !Raids.underAlarm(villageId);
     }
 
     /** The wait between projects in a thriving town. */
@@ -1688,8 +1699,10 @@ public final class Villages {
     public static int crewsAllowed(UUID villageId) {
         if (TownBudget.oneCrew(villageId)) return 1;                     // [econ-1d] a town short of money: one building at a time
         int folk = headcount(villageId);
-        if (folk < 12 || !thriving(villageId)) return 1;
-        return folk >= 40 ? 3 : 2;
+        if (folk < 12 || !buildsFast(villageId)) return 1;
+        // [growth5] And a crew more for every thirty past forty, six at most: a town of a hundred and twenty growing by
+        // a family a day kept three crews at its houses and fell further behind every week.
+        return folk >= 40 ? Math.min(6, 3 + (folk - 40) / 30) : 2;
     }
 
     public static boolean projectDue(UUID villageId, long gameTime) {
@@ -1965,7 +1978,8 @@ public final class Villages {
         // A thriving town builds its houses ahead of the folk who will want them, so a town with the timber
         // and the food is not putting up one house a day as the children come (thriving).
         if (thriving(villageId)) spare = Math.max(spare, Math.min(10, 2 + folk / 6));
-        boolean house = folk >= housing(villageId) - spare || built(villageId, "house") < 1 || HOUSE_WANTED.getOrDefault(villageId, false);
+        boolean house = folk >= housing(villageId) - spare || built(villageId, "house") < 1 || HOUSE_WANTED.getOrDefault(villageId, false)
+            || TENTED.getOrDefault(villageId, 0) > 0;                   // [growth5] folk in tents at the edge want houses
         if (house) out.add("house");
         if (built(villageId, "well") < 1) out.add("well");
         // [war-after] Prisoners of war the cells will not take (or no cells at all): a stockade, from the Wood Age (Prisoners).
@@ -2182,6 +2196,9 @@ public final class Villages {
     /** Count the beds afresh next time (a house just made up, or a test that has just built one). */
     public static void recountBeds(UUID villageId) { MADE_UP.remove(villageId); }
 
+    /** [growth5] The tents at the edge of town at the last count of its beds (bedsMadeUp). */
+    private static final Map<UUID, Integer> TENTED = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** Tests: so many beds made up, as if just counted. */
     public static void bedsForTests(UUID villageId, long now, int beds) { MADE_UP.put(villageId, new long[]{ now, beds, 0 }); }
 
@@ -2211,7 +2228,8 @@ public final class Villages {
                     if (!st.hasProperty(net.minecraft.world.level.block.BedBlock.PART)
                         || st.getValue(net.minecraft.world.level.block.BedBlock.PART) != net.minecraft.world.level.block.state.properties.BedPart.HEAD) continue;
                     if (Math.max(Math.abs(p.getX() - v.centre().getX()), Math.abs(p.getZ() - v.centre().getZ()))
-                            <= com.jrpetty.mcassistant.VillageSpawner.CAMP_REACH) {
+                            <= com.jrpetty.mcassistant.VillageSpawner.CAMP_REACH
+                            || Settlers.isTent(villageId, p)) {          // [growth5] a tent at the edge: room, not a home either
                         camp++;                                // the camp: room, but not a home
                         continue;
                     }
@@ -2227,6 +2245,7 @@ public final class Villages {
             }
         }
         MADE_UP.put(villageId, new long[]{ now, n, camp });
+        TENTED.put(villageId, Settlers.tents(level, villageId));         // [growth5]
         return n;
     }
 

@@ -918,6 +918,15 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
     /** [watch-clears] What its work brain last said, for the books' word on what a folk was doing when it fell. */
     public String brainNoteForBooks() { return brainNote; }
 
+    /** [growth5] The goals running now, by name, and the job at the head of its queue (the soak's morning census). */
+    public String goalNow() {
+        StringBuilder sb = new StringBuilder();
+        goalSelector.getAvailableGoals().stream().filter(net.minecraft.world.entity.ai.goal.WrappedGoal::isRunning)
+            .forEach(g -> sb.append(sb.length() == 0 ? "" : ",").append(g.getGoal().getClass().getSimpleName()));
+        Job j = peekJob();
+        return (sb.length() == 0 ? "none" : sb.toString()) + (j == null ? "" : " / job " + j);
+    }
+
     /** Which of this hand's job goals are running right now: a job at the head of
      *  the queue that no goal is running is the first thing to look for in a hand
      *  that has stood still for a day. */
@@ -3031,6 +3040,16 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
      * A meal out of the pack, now (Meals: breakfast, the midday meal, supper): the best food it carries
      * that is not its working stock, eaten as at its work. False if it carries nothing to eat.
      */
+    /** [growth5] What of its seed crop a hungry hand will not eat. */
+    static final int SEED_KEPT = 4;
+
+    /** [growth5] How many of this item it carries, all its stacks together. */
+    private int countOf(net.minecraft.world.item.Item item) {
+        int n = 0;
+        for (ItemStack st : inventory) if (st.is(item)) n += st.getCount();
+        return n;
+    }
+
     public boolean eatFromPack() {
         int bestSlot = -1, bestScore = -1;
         for (int i = 0; i < inventory.size(); i++) {
@@ -3054,6 +3073,9 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         for (int i = 0; i < inventory.size(); i++) {
             ItemStack s = inventory.get(i);
             if (s.isEmpty() || s.get(DataComponents.FOOD) == null) continue;
+            // [growth5] The last few of its seed it keeps, however hungry: the next row's planting. A soak's fifteen farmers
+            // ate their eighty carrots and potatoes in three days and had nothing left to put in the ground.
+            if (isWorkingStock(s) && countOf(s.getItem()) <= SEED_KEPT) continue;
             int score = foodQuality(s);
             if (score <= 30) continue;                       // nothing that would poison it
             if (score > bestScore) { bestScore = score; bestSlot = i; }
@@ -5086,6 +5108,17 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
 
     /** [economy] The most seed of each crop a farmer keeps back in its pack; the rest goes to the stores. */
     public static final int SEED_MOST = 32;
+    /**
+     * [growth5] In a town on short commons, the carrots and potatoes a farmer keeps back are the field's replanting and
+     * no more (every crop taken is sown again from what it gives): a soak's fifteen farmers kept six hundred meals of
+     * seed in their packs through four hungry days while the stores stood empty.
+     */
+    static final int HUNGRY_SEED = 6;
+
+    private boolean hungryTown() {
+        Leader.Plan p = ownerId == null ? null : Leader.plan(ownerId);
+        return p == Leader.Plan.SHORT || p == Leader.Plan.FAMINE;
+    }
 
     private int jobDepositReserve(ItemStack s) {
         return switch (stationTask) {
@@ -5096,7 +5129,8 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
             // meals each while the stores held thirteen), and the harvest gives the seed back anyway.
             case FARM -> (s.is(Items.WHEAT_SEEDS) || s.is(Items.BEETROOT_SEEDS)
                 || s.is(Items.CARROT) || s.is(Items.POTATO))
-                ? Math.min(SEED_MOST, 16 + (workZone == null ? 0 : 2 * Math.max(0, workZone.radius() - 4)))
+                ? Math.min(hungryTown() && (s.is(Items.CARROT) || s.is(Items.POTATO)) ? HUNGRY_SEED : SEED_MOST,
+                    16 + (workZone == null ? 0 : 2 * Math.max(0, workZone.radius() - 4)))
                 // [economy] Its bone meal for the field, and a few bones to crush into more (Fields).
                 : s.is(Items.BONE_MEAL) ? Fields.BONE_MEAL_KEPT : s.is(Items.BONE) ? 8
                 : (s.is(Items.WATER_BUCKET) || s.is(Items.BUCKET)) ? 10 : 0;
