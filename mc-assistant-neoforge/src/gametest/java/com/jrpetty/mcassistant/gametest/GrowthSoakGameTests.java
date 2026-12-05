@@ -1,0 +1,148 @@
+package com.jrpetty.mcassistant.gametest;
+
+import com.jrpetty.mcassistant.entity.AssistantEntity;
+import com.jrpetty.mcassistant.entity.Founding;
+import com.jrpetty.mcassistant.entity.Settlers;
+import com.jrpetty.mcassistant.entity.TownLod;
+import com.jrpetty.mcassistant.entity.VillageFolkEntity;
+import com.jrpetty.mcassistant.entity.Villages;
+import com.jrpetty.mcassistant.village.FoundingPlan;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * [growth5] The growth soak: a town founded at twenty with nothing but its founders' packs, run day after day at speed,
+ * the works done by hand, and its roll, births, arrivals, leavings, deaths, beds, food and what holds it back logged
+ * every morning ("[GS]" lines). It must be past sixty by its tenth morning, still growing, nobody starving and nobody
+ * without a bed for long. x 14,900,000, z 94000.
+ */
+@GameTestHolder("mc_assistant")
+@PrefixGameTestTemplate(false)
+public class GrowthSoakGameTests {
+
+    private static final int Z = 94000;
+    /** Mornings the soak runs. */
+    static final int DAYS = 10;
+
+    @GameTest(template = "empty", timeoutTicks = 24000 * (DAYS + 2), batch = "gs01_growth_soak")
+    public static void gs01_growth_soak(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        Founding.resetForTests(level.getServer());
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);          // built by hand, as in a game
+        com.jrpetty.mcassistant.entity.Quarry.standDownForTests(false);
+        Settlers.liveForTests(true, -1);                                         // the road open, as in a game
+        int cx = 14_900_000, folk = 20;
+        int outer = FoundingPlan.coreRadius(folk) + FoundingPlan.BAND_MAX + 16;
+        Kit.hold(level, cx, Z, Math.max(outer, 140));
+        Kit.prepare(level, cx, Z, Math.max(outer, 140));
+        Kit.generousTerrain(level, cx, Z);
+        BlockPos heart = Kit.surface(level, cx, Z);
+        level.setDayTime(1000);
+        Kit.log("[GS] found " + folk + ": " + Kit.command(level, "village found " + folk + " " + cx + " " + Z));
+        TownLod.forceForTests(level.getServer(), TownLod.Lod.FULL);
+        level.getServer().tickRateManager().setTickRate(10000.0F);
+        final UUID[] id = { null };
+        final long[] lastDay = { -1 };
+        final int[] day0 = { 0 };
+        final Set<UUID> known = new HashSet<>();
+        final Map<UUID, VillageFolkEntity> seen = new HashMap<>();
+        final int[] tot = new int[4];                         // births, arrivals, leavings, deaths
+        final int[] curve = new int[DAYS + 1];
+        final int[] worstHungry = { 0 }, worstNoBed = { 0 };
+        helper.onEachTick(() -> {
+            try {
+                if (id[0] == null) {
+                    if (Founding.near(level, heart, 8)) return;
+                    Villages.Village v = Villages.nearest(level, heart, 96);
+                    if (v == null) { if (helper.getTick() > 8000) end(helper, level, "no village founded"); return; }
+                    id[0] = v.id();
+                    day0[0] = (int) (level.getDayTime() / 24000L);
+                    for (AssistantEntity a : Villages.folkOf(v.id())) if (a instanceof VillageFolkEntity f) { known.add(f.getUUID()); seen.put(f.getUUID(), f); }
+                    Kit.log("[GS] founded with " + Villages.headcount(v.id()) + " on day " + day0[0]);
+                    return;
+                }
+                UUID v = id[0];
+                Villages.Village town = Villages.get(v);
+                if (town == null) { end(helper, level, "the town is gone"); return; }
+                // Who came and went, every second.
+                if (helper.getTick() % 20 == 0) {
+                    Set<UUID> now = new HashSet<>();
+                    for (AssistantEntity a : Villages.folkOf(v)) {
+                        if (!(a instanceof VillageFolkEntity f)) continue;
+                        now.add(f.getUUID());
+                        if (known.add(f.getUUID())) {
+                            seen.put(f.getUUID(), f);
+                            if (f.isBaby() && f.parentIds().size() == 2 && Villages.folkOf(v).stream().anyMatch(p -> f.parentIds().contains(p.getUUID())) && !com.jrpetty.mcassistant.entity.Newcomers.is(f)) tot[0]++;
+                            else tot[1]++;
+                        }
+                    }
+                    for (UUID u : new HashSet<>(known)) {
+                        if (now.contains(u)) continue;
+                        VillageFolkEntity f = seen.get(u);
+                        if (f != null && f.isAlive() && !f.isRemoved() && f.ownerId() == null) { tot[2]++; known.remove(u); }
+                        else if (f != null && f.isDeadOrDying()) { tot[3]++; known.remove(u); }
+                        else if (f == null || f.isRemoved()) { known.remove(u); if (f != null && f.getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.KILLED) tot[3]++; }
+                    }
+                }
+                long day = level.getDayTime() / 24000L, t = level.getDayTime() % 24000L;
+                if (t >= 1000 && day != lastDay[0]) {
+                    lastDay[0] = day;
+                    int d = (int) (day - day0[0]);
+                    int heads = Villages.headcount(v);
+                    int hungry = 0, noBed = 0, noTrade = 0, kids = 0;
+                    for (AssistantEntity a : Villages.folkOf(v)) {
+                        if (!(a instanceof VillageFolkEntity f)) continue;
+                        if (f.isBaby()) { kids++; continue; }
+                        if (f.countFood() == 0) hungry++;
+                        if (f.bedPos() == null) noBed++;
+                        if (f.stationTask() == AssistantEntity.StationTask.NONE) noTrade++;
+                    }
+                    Villages.recountBeds(v);
+                    int houseBeds = Villages.bedsMadeUp(level, v);
+                    int food = Villages.stock(level, town.centre(), Villages.Task.FOOD, Villages.storesRadius(v));
+                    long houses = Villages.builtList(v).stream().filter(s -> s.equals("house") || s.equals("shelter") || s.startsWith("terrace") || s.equals("flats")).count();
+                    if (d >= 2) { worstHungry[0] = Math.max(worstHungry[0], hungry); worstNoBed[0] = Math.max(worstNoBed[0], noBed); }
+                    if (d >= 0 && d <= DAYS) curve[d] = heads;
+                    Kit.log("[GS] day " + d + ": folk " + heads + " (" + kids + " children); births " + tot[0] + ", arrivals " + tot[1]
+                        + ", leavings " + tot[2] + ", deaths " + tot[3] + "; homes " + houses + ", house beds " + houseBeds + ", room for "
+                        + Villages.housing(v) + "; food in the stores " + food + "; hungry " + hungry + ", no bed " + noBed + ", no trade "
+                        + noTrade + "; contentment " + com.jrpetty.mcassistant.entity.Contentment.score(v) + "; growth: " + Villages.growthNote(level, v)
+                        + "; " + com.jrpetty.mcassistant.entity.Settlers.drawLine(level, town) + "; built " + Villages.builtList(v));
+                    if (d >= DAYS) {
+                        StringBuilder sb = new StringBuilder();
+                        for (int i = 0; i <= DAYS; i++) sb.append(i == 0 ? "" : ", ").append(curve[i]);
+                        Kit.log("[GS] curve: " + sb + "; worst hungry " + worstHungry[0] + ", worst without a bed " + worstNoBed[0]);
+                        Kit.Expect e = new Kit.Expect();
+                        e.that(heads >= 60, "past sixty by day " + DAYS + ": " + heads);
+                        e.that(curve[DAYS] > curve[DAYS - 2], "still growing: " + curve[DAYS - 2] + " then " + curve[DAYS]);
+                        e.that(hungry <= Math.max(3, heads / 8), "no starving: " + hungry + " with no food on them");
+                        e.that(noBed <= Math.max(4, heads / 6), "no homeless crowd: " + noBed + " without a bed");
+                        end(helper, level, e.clean() ? null : e.summary());
+                    }
+                }
+            } catch (RuntimeException ex) {
+                Kit.log("[GS] threw " + ex);
+                end(helper, level, "threw " + ex);
+            }
+        });
+    }
+
+    private static void end(GameTestHelper helper, ServerLevel level, String why) {
+        level.getServer().tickRateManager().setTickRate(20.0F);
+        Settlers.liveForTests(false, -1);
+        TownLod.forceForTests(level.getServer(), null);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        if (why == null) helper.succeed(); else helper.fail(why);
+    }
+}

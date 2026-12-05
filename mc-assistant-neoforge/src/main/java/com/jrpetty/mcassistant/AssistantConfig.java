@@ -44,6 +44,7 @@ public final class AssistantConfig {
     public static final ModConfigSpec.BooleanValue VILLAGE_RAIDS;
     public static final ModConfigSpec.BooleanValue RAID_MUSTER, CASTLE_WALLS;      // [defence]
     public static final ModConfigSpec.IntValue VILLAGE_GROWTH_CAP;
+    public static final ModConfigSpec.DoubleValue VILLAGE_GROWTH_SPEED;          // [growth5]
     public static final ModConfigSpec.IntValue VILLAGE_FOUNDING_MOST;
     public static final ModConfigSpec.IntValue VILLAGE_CHARTER_FOLK;
     // [found23] starting a town: who may, how many each, the free kit, the walk there
@@ -200,7 +201,14 @@ public final class AssistantConfig {
                 "A town spreads with the SQUARE ROOT of its population, because what it",
                 "needs is area: a hundred folk stake plots up to ~250 blocks out, five",
                 "hundred up to ~500. Every one of those people is a ticking entity.")
-            .defineInRange("villageGrowthCap", 100, 2, 500);
+            .defineInRange("villageGrowthCap", 300, 2, 500);
+        VILLAGE_GROWTH_SPEED = b.comment(                                              // [growth5]
+                "How fast towns grow: the pace newcomers are drawn to a town that has work, food and a roof to",
+                "offer (they walk in with their own bedding and build their own houses), and the pace of courting,",
+                "births and children growing up. 1.0 is a slow, old-fashioned pace (a town of twenty takes weeks to",
+                "double); the default 3.0 takes a town of twenty past sixty in a week or so. Food, work and room still",
+                "decide whether anybody comes or is born at all: this only sets how quickly.")
+            .defineInRange("villageGrowthSpeed", 3.0, 0.25, 10.0);
         VILLAGE_FOUNDING_MOST = b.comment(
                 "The most folk a player may found a village with at its board (two to five",
                 "hundred). A founding party may be bigger than villageGrowthCap: the cap is on",
@@ -478,7 +486,8 @@ public final class AssistantConfig {
     public static boolean villageRaids() { return read(VILLAGE_RAIDS, true); }
     public static boolean raidMuster() { return read(RAID_MUSTER, true); }           // [defence]
     public static boolean castleWalls() { return read(CASTLE_WALLS, true); }         // [defence]
-    public static int villageGrowthCap() { return read(VILLAGE_GROWTH_CAP, 100); }
+    public static int villageGrowthCap() { return read(VILLAGE_GROWTH_CAP, 300); }
+    public static double villageGrowthSpeed() { return read(VILLAGE_GROWTH_SPEED, 3.0); }   // [growth5]
     public static int villageFoundingMost() { return read(VILLAGE_FOUNDING_MOST, 500); }
     public static int villageCharterFolk() { return read(VILLAGE_CHARTER_FOLK, 70); }
     public static String foundingWho() { return read(FOUNDING_WHO, "everyone"); }                 // [found23]

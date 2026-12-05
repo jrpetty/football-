@@ -763,6 +763,11 @@ public final class TownLod {
             if (a.raiseChildWith(b) != null) born++;
         }
         if (born > 0) LOG.info("[MCA-LOD] {}: {} of {} children due while it slept were born", Villages.name(v.id()), born, due);
+        // [growth5] The rest of what it grew by while it slept came by the road (its pace was measured off its roll,
+        // newcomers and all): households drawn by the work, on the road now, if the town still has what draws them.
+        int rest = due - born;
+        int sent = Settlers.drawnWhileAway(level, v, Math.min(rest, 3 * Settlers.DRAW_ROAD_MOST));
+        if (sent > 0) LOG.info("[MCA-LOD] {}: {} newcomers due while it slept set out for it", Villages.name(v.id()), sent);
     }
 
     /** This folk's partner among the adults if there, else the next adult on the list. */
