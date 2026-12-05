@@ -359,6 +359,7 @@ public class GrowthBoostGameTests {
             e.that(!Settlers.boosting(id), "past the base, no settlers sent for");
             // Closed borders: nobody drawn, and the board says why.
             com.jrpetty.mcassistant.entity.Identity.liveForTests();         // the town's own laws, not the plain town's
+            com.jrpetty.mcassistant.entity.Identity.seedForTests(level, v);
             com.jrpetty.mcassistant.entity.LawBook.setForTests(id, com.jrpetty.mcassistant.entity.LawBook.Law.BORDERS, 1);
             String shut = Settlers.drawGate(level, v);
             Settlers.drawTickForTests(level, v);
