@@ -42,8 +42,8 @@ import java.util.UUID;
  * (Newcomers: the town is not asked; closed borders turn them back before they set out). They carry their own and no
  * more ({@link #drawnKit}): a few loaves, a pocket of seed, and their bedding, laid at the camp if the town has no bed
  * spare, so a house is wanted, and the builders' list grows with the town. How often ({@link #drawGap}): every
- * {@link #DRAW_EVERY} ticks at the old pace, sooner at villageGrowthSpeed, in a happier town and in a bigger one (more
- * word about); never while the town is at war, on short commons, its borders closed, folk going hungry, idle hands
+ * {@link #DRAW_EVERY} ticks at the old pace, sooner at villageGrowthSpeed, in a happier town, one with food to spare, and
+ * in a bigger one (more word about); never while the town is at war, on short commons, its borders closed, folk going hungry, idle hands
  * standing about with no work, or folk sleeping on their feet ({@link #drawGate}, which the board and the growth line
  * say). A town asleep (TownLod) has them come when it wakes, at the same pace.
  */
@@ -357,7 +357,8 @@ public final class Settlers {
         int content = Contentment.score(village);
         double mood = content >= 70 ? 0.7 : content >= 50 ? 1.0 : content >= 35 ? 1.5 : 2.5;
         double size = 1.0 + Villages.headcount(village) / 80.0;
-        return Math.max(600L, (long) (DRAW_EVERY * mood / size / GrowthPace.speed()));
+        double fed = Leader.plan(village) == Leader.Plan.PLENTY ? 0.6 : 1.0;   // a town with food to spare is talked of further
+        return Math.max(600L, (long) (DRAW_EVERY * mood * fed / size / GrowthPace.speed()));
     }
 
     /**
