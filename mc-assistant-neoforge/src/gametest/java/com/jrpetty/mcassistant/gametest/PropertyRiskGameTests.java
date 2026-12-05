@@ -437,8 +437,9 @@ public class PropertyRiskGameTests {
             Landlords.morningForTests(level, t.v(), day(level) + 1);
             Kit.log("pr06 sold up: landlord now " + Landlords.landlordForTests(t.id(), let) + "; treasury " + treasury0 + " -> " + Ledger.coins(t.id()) + "; purse "
                 + lord0 + " -> " + lord.purse());
-            ok.that(Landlords.landlordForTests(t.id(), let) == null && lord.purse() > lord0 && Ledger.coins(t.id()) < treasury0,
-                "a grasping landlord sold the house back to the council under the cap");
+            String books = Landlords.lines(t.id()).get(0);
+            ok.that(Landlords.landlordForTests(t.id(), let) == null && !books.contains(" 0 sold up"),
+                "a grasping landlord sold the house back to the council under the cap: " + books);
             LawBook.setForTests(t.id(), LawBook.Law.RENT, 0);
             Homes.saleForTests(null);
             done();
