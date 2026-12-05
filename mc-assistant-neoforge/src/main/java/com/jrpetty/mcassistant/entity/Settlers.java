@@ -250,9 +250,15 @@ public final class Settlers {
         int stored = 0;
         // [growth5] A household drawn by the work, a couple or more, brings one more: the cradle for the one on the way.
         int bedding = p.getBoolean(DRAWN) && n >= 2 ? n + 1 : n;
+        // [growth5] The camp by the heart full, a household drawn by the work pitches its bedding at the edge of town where
+        // it came in (its party's camp), on the plain's spare ground: tents till its house is built, and room all the same.
+        BlockPos edge = p.getBoolean(DRAWN) && p.contains("camp") ? BlockPos.of(p.getLong("camp")) : null;
+        BlockPos pitched = null;
         for (int i = 0; i < Math.max(bedding, n - spare); i++) {          // a bed each, brought with them, and more if the town is short
             Block bed = BEDDING[(int) Math.floorMod(pid.hashCode() + i, BEDDING.length)];
+            BlockPos at;
             if (layBed(level, town.centre(), bed)) laid++;
+            else if (edge != null && (at = layNear(level, edge, bed, 1, 7)) != null) { laid++; pitched = at; }
             // No ground for it by the heart: the bedding into the stores, for the first house (as a founding's bedding chests).
             else if (i < bedding && Villages.hasStores(level, town.id())
                     && Market.intoStores(level, town.id(), new net.minecraft.world.item.ItemStack(bed.asItem())).isEmpty()) stored++;
@@ -262,6 +268,7 @@ public final class Settlers {
             Villages.bedsMadeUp(level, town.id());
         }
         Newcomers.takeIn(level, town, pid, day);
+        if (pitched != null) for (VillageFolkEntity f : Newcomers.members(level, p)) if (f.bedPos() == null) f.claimBedNear(pitched);
         Newcomers.record(town.id(), p, day, p.getBoolean(DRAWN) ? "settled, come for the work" : "settled, sent for", 0, 0);
         ChunkLoad.setLoaded(level, town.id(), town.centre(), VillageSpawner.loadedRadiusFor(Villages.headcount(town.id())), true);
         LOG.info("[MCA-SETTLERS] {}: party {} of {} taken in ({} beds laid at the camp, {} into the stores); now {} folk of {} wanted",
@@ -276,7 +283,17 @@ public final class Settlers {
      */
     static boolean layBed(ServerLevel level, BlockPos heart, Block bed) {
         if (VillageSpawner.campBed(level, heart, bed)) return true;
-        for (int r = 3; r <= VillageSpawner.CAMP_REACH - 1; r++) {          // the camp's ground: clear of the lots and streets
+        return layNear(level, heart, bed, 3, VillageSpawner.CAMP_REACH - 1) != null;   // the camp's ground: clear of the lots and streets
+    }
+
+    /**
+     * [growth5] A bed laid on the nearest level pair of blocks {@code from} to {@code to} out from {@code centre}, within
+     * eight of its height, a gap left between one and the next; where it went, or null.
+     */
+    @Nullable
+    static BlockPos layNear(ServerLevel level, BlockPos centre, Block bed, int from, int to) {
+        BlockPos heart = centre;
+        for (int r = from; r <= to; r++) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r || ((dx + dz) & 1) != 0) continue;   // a gap between one and the next
@@ -293,11 +310,11 @@ public final class Settlers {
                         net.minecraft.world.level.block.state.properties.BedPart.FOOT), 3);
                     level.setBlock(head, st.setValue(net.minecraft.world.level.block.BedBlock.PART,
                         net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3);
-                    return true;
+                    return head;
                 }
             }
         }
-        return false;
+        return null;
     }
 
     // ------------------------------------------------------------------ [growth5] drawn by the work

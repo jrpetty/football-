@@ -67,6 +67,11 @@ public class GrowthSoakGameTests {
                 if (level.getBlockState(top.below()).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK) && level.getBlockState(top).isAir())
                     level.setBlock(top, net.minecraft.world.level.block.Blocks.SHORT_GRASS.defaultBlockState(), 2);
             }
+        // And rock: the flat world has none under its turf, where a real one has it a few blocks down everywhere.
+        for (int i = 0; i < 6; i++) {
+            double a = i * Math.PI / 3.0 + 0.52;
+            Kit.hill(level, cx + (int) Math.round(Math.cos(a) * 96), Z + (int) Math.round(Math.sin(a) * 96), 13, 12, 900 + i);
+        }
         Kit.cows(level, cx - 60, Z - 60, 6);
         Kit.cows(level, cx + 60, Z + 60, 6);
         BlockPos heart = Kit.surface(level, cx, Z);
