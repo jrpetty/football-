@@ -161,7 +161,8 @@ public class GrowthSoakGameTests {
                     for (AssistantEntity a : Villages.folkOf(v))
                         for (net.minecraft.world.item.ItemStack st : a.getInventoryItems())
                             if (!st.isEmpty()) packs.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).getPath(), st.getCount(), Integer::sum);
-                    Kit.log("[GS] day " + d + " chests " + chests + "; packs " + packs + "; fields " + fields(level, town.centre(), 150));
+                    Kit.log("[GS] day " + d + " chests " + chests + "; packs " + packs + "; fields " + fields(level, town.centre(), 150)
+                        + "; building: next " + Villages.nextProject(v) + ", crews " + Villages.crewsReport(v, level.getGameTime()) + ", lots " + Villages.lotReport(v));
                     if (d >= DAYS) {
                         StringBuilder sb = new StringBuilder();
                         for (int i = 0; i <= DAYS; i++) sb.append(i == 0 ? "" : ", ").append(curve[i]);
