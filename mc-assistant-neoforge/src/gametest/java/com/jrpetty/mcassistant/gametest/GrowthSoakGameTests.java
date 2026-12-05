@@ -47,6 +47,14 @@ public class GrowthSoakGameTests {
         Kit.hold(level, cx, Z, Math.max(outer, 140));
         Kit.prepare(level, cx, Z, Math.max(outer, 140));
         Kit.generousTerrain(level, cx, Z);
+        // Ground a real town would have round it: woods, water and game on every side, out past the plan's first rings.
+        for (int i = 0; i < 12; i++) {
+            double a = i * Math.PI / 6.0 + 0.26;
+            int x = cx + (int) Math.round(Math.cos(a) * 112), z = Z + (int) Math.round(Math.sin(a) * 112);
+            if (i % 3 == 2) Kit.pond(level, x, z, 4); else Kit.forest(level, x, z, 10, 14, 500 + i);
+        }
+        Kit.cows(level, cx - 60, Z - 60, 6);
+        Kit.cows(level, cx + 60, Z + 60, 6);
         BlockPos heart = Kit.surface(level, cx, Z);
         level.setDayTime(1000);
         Kit.log("[GS] found " + folk + ": " + Kit.command(level, "village found " + folk + " " + cx + " " + Z));
@@ -100,10 +108,13 @@ public class GrowthSoakGameTests {
                     lastDay[0] = day;
                     int d = (int) (day - day0[0]);
                     int heads = Villages.headcount(v);
-                    int hungry = 0, noBed = 0, noTrade = 0, kids = 0;
+                    int hungry = 0, noBed = 0, noTrade = 0, kids = 0, carried = 0;
+                    java.util.TreeMap<String, Integer> trades = new java.util.TreeMap<>();
                     for (AssistantEntity a : Villages.folkOf(v)) {
                         if (!(a instanceof VillageFolkEntity f)) continue;
                         if (f.isBaby()) { kids++; continue; }
+                        carried += f.countFood();
+                        trades.merge(f.stationTask().name().toLowerCase(java.util.Locale.ROOT), 1, Integer::sum);
                         if (f.countFood() == 0) hungry++;
                         if (f.bedPos() == null) noBed++;
                         if (f.stationTask() == AssistantEntity.StationTask.NONE) noTrade++;
@@ -116,9 +127,15 @@ public class GrowthSoakGameTests {
                     if (d >= 0 && d <= DAYS) curve[d] = heads;
                     Kit.log("[GS] day " + d + ": folk " + heads + " (" + kids + " children); births " + tot[0] + ", arrivals " + tot[1]
                         + ", leavings " + tot[2] + ", deaths " + tot[3] + "; homes " + houses + ", house beds " + houseBeds + ", room for "
-                        + Villages.housing(v) + "; food in the stores " + food + "; hungry " + hungry + ", no bed " + noBed + ", no trade "
+                        + Villages.housing(v) + "; food in the stores " + food + "; food carried " + carried + "; the books " + books(v) + "; hungry " + hungry + ", no bed " + noBed + ", no trade "
                         + noTrade + "; contentment " + com.jrpetty.mcassistant.entity.Contentment.score(v) + "; growth: " + Villages.growthNote(level, v)
-                        + "; " + com.jrpetty.mcassistant.entity.Settlers.drawLine(level, town) + "; built " + Villages.builtList(v));
+                        + "; " + com.jrpetty.mcassistant.entity.Settlers.drawLine(level, town) + "; trades " + trades + "; built " + Villages.builtList(v));
+                    java.util.Map<String, Integer> chests = Kit.chestContents(level, town.centre().getX(), town.centre().getZ(), 140);
+                    java.util.Map<String, Integer> packs = new java.util.TreeMap<>();
+                    for (AssistantEntity a : Villages.folkOf(v))
+                        for (net.minecraft.world.item.ItemStack st : a.getInventoryItems())
+                            if (!st.isEmpty()) packs.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).getPath(), st.getCount(), Integer::sum);
+                    Kit.log("[GS] day " + d + " chests " + chests + "; packs " + packs);
                     if (d >= DAYS) {
                         StringBuilder sb = new StringBuilder();
                         for (int i = 0; i <= DAYS; i++) sb.append(i == 0 ? "" : ", ").append(curve[i]);
@@ -136,6 +153,11 @@ public class GrowthSoakGameTests {
                 end(helper, level, "threw " + ex);
             }
         });
+    }
+
+    private static String books(UUID v) {
+        com.jrpetty.mcassistant.entity.Leader.Books b = com.jrpetty.mcassistant.entity.Leader.books(v);
+        return b == null ? "none" : String.format(java.util.Locale.ROOT, "in %.0f/day, eaten %.0f/day, %s", b.inAvg(), b.useAvg(), b.plan());
     }
 
     private static void end(GameTestHelper helper, ServerLevel level, String why) {
