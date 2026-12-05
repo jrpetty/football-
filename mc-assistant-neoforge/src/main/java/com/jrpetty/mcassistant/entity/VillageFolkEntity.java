@@ -8567,6 +8567,8 @@ public class VillageFolkEntity extends AssistantEntity {
         if (villageCentre == null || ownerId() == null) return false;
         net.minecraft.world.level.block.Block bed = com.jrpetty.mcassistant.VillageSpawner.liftCampBed(
             level(), villageCentre, Villages.bedsClaimed(ownerId()));
+        if (bed == null && level() instanceof net.minecraft.server.level.ServerLevel server)
+            bed = Settlers.strikeTent(server, ownerId(), Villages.bedsClaimed(ownerId()));   // [growth5] a tent struck at the edge
         if (bed == null) return false;
         net.minecraft.world.item.ItemStack left = insertItem(new net.minecraft.world.item.ItemStack(bed.asItem()));
         if (!left.isEmpty()) spawnAtLocation(left);

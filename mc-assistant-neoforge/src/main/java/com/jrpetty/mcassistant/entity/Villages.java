@@ -1978,7 +1978,8 @@ public final class Villages {
         // A thriving town builds its houses ahead of the folk who will want them, so a town with the timber
         // and the food is not putting up one house a day as the children come (thriving).
         if (thriving(villageId)) spare = Math.max(spare, Math.min(10, 2 + folk / 6));
-        boolean house = folk >= housing(villageId) - spare || built(villageId, "house") < 1 || HOUSE_WANTED.getOrDefault(villageId, false);
+        boolean house = folk >= housing(villageId) - spare || built(villageId, "house") < 1 || HOUSE_WANTED.getOrDefault(villageId, false)
+            || TENTED.getOrDefault(villageId, 0) > 0;                   // [growth5] folk in tents at the edge want houses
         if (house) out.add("house");
         if (built(villageId, "well") < 1) out.add("well");
         // [war-after] Prisoners of war the cells will not take (or no cells at all): a stockade, from the Wood Age (Prisoners).
@@ -2195,6 +2196,9 @@ public final class Villages {
     /** Count the beds afresh next time (a house just made up, or a test that has just built one). */
     public static void recountBeds(UUID villageId) { MADE_UP.remove(villageId); }
 
+    /** [growth5] The tents at the edge of town at the last count of its beds (bedsMadeUp). */
+    private static final Map<UUID, Integer> TENTED = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** Tests: so many beds made up, as if just counted. */
     public static void bedsForTests(UUID villageId, long now, int beds) { MADE_UP.put(villageId, new long[]{ now, beds, 0 }); }
 
@@ -2224,7 +2228,8 @@ public final class Villages {
                     if (!st.hasProperty(net.minecraft.world.level.block.BedBlock.PART)
                         || st.getValue(net.minecraft.world.level.block.BedBlock.PART) != net.minecraft.world.level.block.state.properties.BedPart.HEAD) continue;
                     if (Math.max(Math.abs(p.getX() - v.centre().getX()), Math.abs(p.getZ() - v.centre().getZ()))
-                            <= com.jrpetty.mcassistant.VillageSpawner.CAMP_REACH) {
+                            <= com.jrpetty.mcassistant.VillageSpawner.CAMP_REACH
+                            || Settlers.isTent(villageId, p)) {          // [growth5] a tent at the edge: room, not a home either
                         camp++;                                // the camp: room, but not a home
                         continue;
                     }
@@ -2240,6 +2245,7 @@ public final class Villages {
             }
         }
         MADE_UP.put(villageId, new long[]{ now, n, camp });
+        TENTED.put(villageId, Settlers.tents(level, villageId));         // [growth5]
         return n;
     }
 

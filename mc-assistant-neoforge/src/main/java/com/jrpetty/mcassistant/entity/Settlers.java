@@ -258,7 +258,7 @@ public final class Settlers {
             Block bed = BEDDING[(int) Math.floorMod(pid.hashCode() + i, BEDDING.length)];
             BlockPos at;
             if (layBed(level, town.centre(), bed)) laid++;
-            else if (edge != null && (at = layNear(level, edge, bed, 1, 7)) != null) { laid++; pitched = at; }
+            else if (edge != null && (at = layNear(level, edge, bed, 1, 7)) != null) { laid++; pitched = at; tent(town.id(), at); }
             // No ground for it by the heart: the bedding into the stores, for the first house (as a founding's bedding chests).
             else if (i < bedding && Villages.hasStores(level, town.id())
                     && Market.intoStores(level, town.id(), new net.minecraft.world.item.ItemStack(bed.asItem())).isEmpty()) stored++;
@@ -396,6 +396,72 @@ public final class Settlers {
             sent += n;
         }
         return sent;
+    }
+
+    // ------------------------------------------------------------------ [growth5] the tents at the edge of town
+
+    /** Where the town keeps its tents' beds (their heads), in its civic record. */
+    private static final String TENTS = "tents";
+
+    static void tent(UUID village, BlockPos head) {
+        CompoundTag town = CivicRecord.town(village);
+        long[] was = town.getLongArray(TENTS);
+        long[] now = java.util.Arrays.copyOf(was, was.length + 1);
+        now[was.length] = head.asLong();
+        town.putLongArray(TENTS, now);
+        CivicRecord.changed();
+    }
+
+    /** Is this bed (its head) one of the town's tents at the edge? */
+    public static boolean isTent(UUID village, BlockPos head) {
+        long l = head.asLong();
+        for (long t : CivicRecord.town(village).getLongArray(TENTS)) if (t == l) return true;
+        return false;
+    }
+
+    /** The tents still standing at the edge of town (the record let go of any whose bed is gone). */
+    public static int tents(ServerLevel level, UUID village) {
+        CompoundTag town = CivicRecord.town(village);
+        long[] all = town.getLongArray(TENTS);
+        if (all.length == 0) return 0;
+        java.util.List<Long> keep = new java.util.ArrayList<>();
+        for (long t : all) {
+            BlockPos p = BlockPos.of(t);
+            if (!level.isLoaded(p) || level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.BedBlock) keep.add(t);
+        }
+        if (keep.size() != all.length) {
+            town.putLongArray(TENTS, keep.stream().mapToLong(Long::longValue).toArray());
+            CivicRecord.changed();
+        }
+        return keep.size();
+    }
+
+    /**
+     * A house's bed carried in from a tent at the edge, the camp by the heart being empty: the tent struck (one nobody
+     * sleeps in, nor calls its own, if there is one) and its bed brought in. Null with no tent to strike.
+     */
+    @Nullable
+    public static Block strikeTent(ServerLevel level, UUID village, java.util.Set<BlockPos> claimed) {
+        long[] all = CivicRecord.town(village).getLongArray(TENTS);
+        BlockPos pick = null;
+        for (int pass = 0; pass < 2 && pick == null; pass++) {
+            for (long t : all) {
+                BlockPos p = BlockPos.of(t);
+                if (!level.isLoaded(p)) continue;
+                net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p);
+                if (!(st.getBlock() instanceof net.minecraft.world.level.block.BedBlock) || st.getValue(net.minecraft.world.level.block.BedBlock.OCCUPIED)) continue;
+                if (pass == 0 && claimed.contains(p)) continue;
+                pick = p;
+                break;
+            }
+        }
+        if (pick == null) return null;
+        net.minecraft.world.level.block.state.BlockState st = level.getBlockState(pick);
+        BlockPos foot = pick.relative(st.getValue(net.minecraft.world.level.block.BedBlock.FACING).getOpposite());
+        level.setBlock(foot, Blocks.AIR.defaultBlockState(), 2 | 16);
+        level.setBlock(pick, Blocks.AIR.defaultBlockState(), 3);
+        tents(level, village);
+        return st.getBlock();
     }
 
     /** How many in the household: a lone hand, a couple, a couple and one or two more. */
