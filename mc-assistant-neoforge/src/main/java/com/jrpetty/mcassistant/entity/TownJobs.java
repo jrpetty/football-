@@ -360,6 +360,11 @@ public final class TownJobs {
             }
         }
         RESTING.values().removeIf(until -> until <= now);
+        // [growth5] A town short of food keeps the hands that feed it at it: no farmer, fisher, hunter or herder called off
+        // to the town's rain barrels, quilts and streets unless it stands idle with nothing in its own line. A soak's town of
+        // thirty went hungry for days with two hundred ripe crops in its fields, its farmers at the bench and the paving.
+        Leader.Plan plan = Leader.plan(v.id());
+        boolean hungry = plan == Leader.Plan.SHORT || plan == Leader.Plan.FAMINE;
         VillageFolkEntity best = null;
         double bestScore = -Double.MAX_VALUE;
         java.util.Map<String, Integer> passed = new java.util.TreeMap<>();   // [life28] why the idle hands were passed over (the log)
@@ -380,6 +385,7 @@ public final class TownJobs {
             // [city9] The streets' hands, past the eighth, are never a post's holder (its stints would wait on the streets).
             if (streetsWork(works) && (f == Wheelwrights.holder(v.id()) || f == TownPlanner.holder(v.id()))) continue;
             if (idleOnly && !idleHand) continue;
+            if (hungry && feeds(f.stationTask()) && !(idleHand && f.workedOut())) continue;   // [growth5] the fields first
             if (over != null && !spare(f, over) && !idleHand) continue;  // past the eighth: only a hand standing idle
             AssistantEntity.StationTask trade = f.stationTask();
             // [growth24] the age waits on the mine; [tp43] but its miners are the first hands for the bridge out to it
@@ -431,6 +437,12 @@ public final class TownJobs {
         if (best == null && !passed.isEmpty()) LOG_LIFE.info("[MCA-TOWNJOBS] {}: {} found no hand; idle hands passed over: {} (may {}, busy {} of {})",
             Villages.name(v.id()), works, passed, may, busy, adults);
         return best;
+    }
+
+    /** [growth5] The trades that put food in the stores. */
+    static boolean feeds(AssistantEntity.StationTask t) {
+        return t == AssistantEntity.StationTask.FARM || t == AssistantEntity.StationTask.FISH
+            || t == AssistantEntity.StationTask.HUNT || t == AssistantEntity.StationTask.RANCH;
     }
 
     /**
