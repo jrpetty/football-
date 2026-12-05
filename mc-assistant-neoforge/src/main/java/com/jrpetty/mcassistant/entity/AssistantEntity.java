@@ -918,6 +918,15 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
     /** [watch-clears] What its work brain last said, for the books' word on what a folk was doing when it fell. */
     public String brainNoteForBooks() { return brainNote; }
 
+    /** [growth5] The goals running now, by name, and the job at the head of its queue (the soak's morning census). */
+    public String goalNow() {
+        StringBuilder sb = new StringBuilder();
+        goalSelector.getAvailableGoals().stream().filter(net.minecraft.world.entity.ai.goal.WrappedGoal::isRunning)
+            .forEach(g -> sb.append(sb.length() == 0 ? "" : ",").append(g.getGoal().getClass().getSimpleName()));
+        Job j = peekJob();
+        return (sb.length() == 0 ? "none" : sb.toString()) + (j == null ? "" : " / job " + j);
+    }
+
     /** Which of this hand's job goals are running right now: a job at the head of
      *  the queue that no goal is running is the first thing to look for in a hand
      *  that has stood still for a day. */

@@ -82,6 +82,7 @@ public class GrowthSoakGameTests {
         final int[] tot = new int[4];                         // births, arrivals, leavings, deaths
         final int[] curve = new int[DAYS + 1];
         final int[] worstHungry = { 0 }, worstNoBed = { 0 };
+        final long[] midLogged = { -1 };
         helper.onEachTick(() -> {
             try {
                 if (id[0] == null) {
@@ -118,6 +119,17 @@ public class GrowthSoakGameTests {
                     }
                 }
                 long day = level.getDayTime() / 24000L, t = level.getDayTime() % 24000L;
+                if (t >= 4000 && t < 9000 && day != midLogged[0]) {             // mid-morning: who is at what
+                    midLogged[0] = day;
+                    Kit.log("[GS] day " + (day - day0[0]) + " morning: " + com.jrpetty.mcassistant.entity.IdleCensus.count(level, v).line());
+                    int k = 0;
+                    for (AssistantEntity a : Villages.folkOf(v)) {
+                        if (!(a instanceof VillageFolkEntity f) || f.isBaby() || f.stationTask() != AssistantEntity.StationTask.FARM || k++ >= 8) continue;
+                        Kit.log("[GS]   farmer " + f.getAssistantName() + " at " + f.blockPosition().toShortString() + " plot "
+                            + (f.workZone() == null ? "none" : f.workZone().center().toShortString()) + ": " + f.brainNoteForBooks()
+                            + " | goal " + f.goalNow());
+                    }
+                }
                 if (t >= 1000 && day != lastDay[0]) {
                     lastDay[0] = day;
                     int d = (int) (day - day0[0]);
