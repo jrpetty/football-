@@ -5108,6 +5108,17 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
 
     /** [economy] The most seed of each crop a farmer keeps back in its pack; the rest goes to the stores. */
     public static final int SEED_MOST = 32;
+    /**
+     * [growth5] In a town on short commons, the carrots and potatoes a farmer keeps back are the field's replanting and
+     * no more (every crop taken is sown again from what it gives): a soak's fifteen farmers kept six hundred meals of
+     * seed in their packs through four hungry days while the stores stood empty.
+     */
+    static final int HUNGRY_SEED = 6;
+
+    private boolean hungryTown() {
+        Leader.Plan p = ownerId == null ? null : Leader.plan(ownerId);
+        return p == Leader.Plan.SHORT || p == Leader.Plan.FAMINE;
+    }
 
     private int jobDepositReserve(ItemStack s) {
         return switch (stationTask) {
@@ -5118,7 +5129,8 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
             // meals each while the stores held thirteen), and the harvest gives the seed back anyway.
             case FARM -> (s.is(Items.WHEAT_SEEDS) || s.is(Items.BEETROOT_SEEDS)
                 || s.is(Items.CARROT) || s.is(Items.POTATO))
-                ? Math.min(SEED_MOST, 16 + (workZone == null ? 0 : 2 * Math.max(0, workZone.radius() - 4)))
+                ? Math.min(hungryTown() && (s.is(Items.CARROT) || s.is(Items.POTATO)) ? HUNGRY_SEED : SEED_MOST,
+                    16 + (workZone == null ? 0 : 2 * Math.max(0, workZone.radius() - 4)))
                 // [economy] Its bone meal for the field, and a few bones to crush into more (Fields).
                 : s.is(Items.BONE_MEAL) ? Fields.BONE_MEAL_KEPT : s.is(Items.BONE) ? 8
                 : (s.is(Items.WATER_BUCKET) || s.is(Items.BUCKET)) ? 10 : 0;
