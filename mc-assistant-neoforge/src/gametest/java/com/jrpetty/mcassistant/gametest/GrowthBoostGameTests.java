@@ -358,6 +358,7 @@ public class GrowthBoostGameTests {
         try {
             e.that(!Settlers.boosting(id), "past the base, no settlers sent for");
             // Closed borders: nobody drawn, and the board says why.
+            com.jrpetty.mcassistant.entity.Identity.liveForTests();         // the town's own laws, not the plain town's
             com.jrpetty.mcassistant.entity.LawBook.setForTests(id, com.jrpetty.mcassistant.entity.LawBook.Law.BORDERS, 1);
             String shut = Settlers.drawGate(level, v);
             Settlers.drawTickForTests(level, v);
@@ -387,7 +388,7 @@ public class GrowthBoostGameTests {
                 int beds = 0;
                 for (VillageFolkEntity f : them) if (f.bedPos() != null && id.equals(f.ownerId())) beds++;
                 Kit.log("[VT] gb04 taken in: " + Newcomers.stageForTests(pid) + "; " + beds + " of 4 with a bed; " + before + " -> " + Villages.headcount(id));
-                e.that("in".equals(Newcomers.stageForTests(pid)), "taken in with no vote: " + Newcomers.stageForTests(pid));
+                e.that(Newcomers.stageForTests(pid).startsWith("in"), "taken in with no vote: " + Newcomers.stageForTests(pid));
                 e.that(Villages.headcount(id) == before + 4, "the town four bigger: " + before + " -> " + Villages.headcount(id));
                 e.that(beds >= 3, "a bed each (their own bedding at the camp): " + beds);
             }

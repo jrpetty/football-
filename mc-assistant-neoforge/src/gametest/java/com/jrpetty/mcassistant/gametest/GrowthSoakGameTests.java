@@ -53,6 +53,15 @@ public class GrowthSoakGameTests {
             int x = cx + (int) Math.round(Math.cos(a) * 112), z = Z + (int) Math.round(Math.sin(a) * 112);
             if (i % 3 == 2) Kit.pond(level, x, z, 4); else Kit.forest(level, x, z, 10, 14, 500 + i);
         }
+        // And the grass a meadow has (the flat test world has none): where a real town's farmers find their first seed.
+        net.minecraft.util.RandomSource g = net.minecraft.util.RandomSource.create(77);
+        for (int x = cx - 136; x <= cx + 136; x++)
+            for (int z = Z - 136; z <= Z + 136; z++) {
+                if (g.nextInt(3) != 0) continue;
+                BlockPos top = Kit.surface(level, x, z);
+                if (level.getBlockState(top.below()).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK) && level.getBlockState(top).isAir())
+                    level.setBlock(top, net.minecraft.world.level.block.Blocks.SHORT_GRASS.defaultBlockState(), 2);
+            }
         Kit.cows(level, cx - 60, Z - 60, 6);
         Kit.cows(level, cx + 60, Z + 60, 6);
         BlockPos heart = Kit.surface(level, cx, Z);
