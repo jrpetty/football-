@@ -40,7 +40,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *     quote the work at full cost (each block at the market's price, each trade's hours at its going rate, a tenth for the
  *     tools and the foreman, a tenth for the builders), the owner's insurer pays its claim the morning after (Insurance),
  *     and the owner commissions the work, out of that and its own purse (and its savings), the whole quote held for the
- *     builders. Short of it, a poor owner may be helped by the council's relief (its budget's relief line); otherwise the
+ *     builders. Short of it, a poor owner may be helped by the council's relief (as far as the relief department is paid for); otherwise the
  *     house stands a ruin, its household lodging out, until the owner can pay. Each block laid on a commission is paid for
  *     to the market as it goes in, the hand at it paid its hours, the builders' tenth to the treasury when it stands.</li>
  * <li><b>Put back from the stores.</b> The burnt blocks go back as a job on the town's works (TownJobs), the
@@ -441,10 +441,13 @@ public final class Rebuilding {
         return coins - left;
     }
 
-    /** The council's relief for a poor owner: its budget's relief line (nought to three) in quarters of what is short, the treasury willing. */
+    /** The council's relief for a poor owner: in quarters of what is short, the treasury willing; [glue5] as many quarters as the
+     *  relief department is paid for (Appropriations: none starved or never voted, two at its need, three over it). */
     static int relief(ServerLevel level, Villages.Village v, Insurance.Owner owner, int coins, long day) {
         UUID id = v.id();
-        int step = Duties.budget(id)[2];
+        double lvl = Appropriations.level(id, Appropriations.Dept.RELIEF);
+        int step = !Appropriations.set(id) || Appropriations.need(id, Appropriations.Dept.RELIEF) <= 0 ? 0
+            : Math.max(0, Math.min(3, (int) Math.round((Math.min(ServicesMath.MOST, lvl) - 0.5) * 4)));
         if (step <= 0 || owner.player() || owner.who() == null) return 0;
         VillageFolkEntity f = Homes.loaded(id, owner.who());
         if (f == null || Wealth.tier(f).ordinal() > Wealth.Tier.GETTING_BY.ordinal()) return 0;

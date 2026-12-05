@@ -242,9 +242,7 @@ public final class Policies {
      */
     public static int gateToll(@Nullable UUID village, boolean rival, int usual) {
         if (village == null) return usual;
-        if (rival && v(village, "embargo") == 1) return -1;
-        if (!rival && v(village, "tradedeal") == 1) return 0;
-        int t = v(village, "tariff");
+        int t = v(village, "tariff");                                   // [glue5] the deals and embargoes are the treaties' (EconRegion.tollFor)
         return t > 0 ? Math.max(usual, t) : usual;
     }
 
@@ -348,11 +346,44 @@ public final class Policies {
         return false;
     }
 
-    /** A rent under the rent cap (Homes.rent): at most the cap's share of the going rent, never under a coin. */
+    /**
+     * A rent under the rent cap (Homes.rent): at most the cap's share of the going rent, never under a coin. [glue5] One cap:
+     * the council's law on rents (LawBook.Law.RENT, which holds the landlords to it too, Landlords.rentCap) is in force or
+     * not; the Lab's share is its level (a hundred, the going rent, where it was never set).
+     */
     public static int rentCap(@Nullable UUID village, int rent) {
-        if (village == null) return rent;
-        int cap = v(village, "rentcap");
+        if (village == null || LawBook.value(village, LawBook.Law.RENT) != 1) return rent;
+        int cap = value(village, "rentcap", 100);
         return cap >= 100 ? rent : Math.max(1, (int) Math.floor(rent * cap / 100.0));
+    }
+
+    /** [glue5] The rent cap as the book reads it: over a hundred, none; else its share of the going rent. */
+    public static int rentCapPct(UUID village) {
+        if (LawBook.value(village, LawBook.Law.RENT) != 1) return 105;
+        return Math.min(100, value(village, "rentcap", 100));
+    }
+
+    /** [glue5] The rent cap set from the book: through the council's law, its level kept with the Lab's policies. */
+    static void setRentCap(ServerLevel level, Villages.Village v, int value, String by) {
+        if (value > 100) {
+            clear(v.id(), "rentcap");
+            if (LawBook.value(v.id(), LawBook.Law.RENT) != 0) LawBook.set(level, v, LawBook.Law.RENT, 0, by);
+            return;
+        }
+        put(v.id(), "rentcap", value);
+        if (LawBook.value(v.id(), LawBook.Law.RENT) != 1) LawBook.set(level, v, LawBook.Law.RENT, 1, by);
+    }
+
+    /** [glue5] A trade agreement in force with any town (Accords): what the book's "trade agreements" reads. */
+    public static boolean treatyTrade(UUID village) {
+        for (Accords.Accord a : Accords.active(village)) if (a.kind() == Accords.Kind.TRADE) return true;
+        return false;
+    }
+
+    /** [glue5] An embargo between this town and any other (a treaty's or a rivalry's, Rivalry.embargoed). */
+    public static boolean treatyEmbargo(UUID village) {
+        for (Villages.Village o : Villages.every()) if (!o.id().equals(village) && Rivalry.embargoed(village, o.id())) return true;
+        return false;
     }
 
     /** A firm young enough for the new firms' tax break (TownBudget: no profits tax, no rates, its first so many weeks). */
@@ -555,8 +586,11 @@ public final class Policies {
             }
             double ev = PolicyMath.evasion(land * 10, watchLevel(id));
             int take = 0;
-            for (List<VillageFolkEntity> hh : houses.values()) {
-                int due = (int) Math.round(land * (1 - ev));
+            for (java.util.Map.Entry<Object, List<VillageFolkEntity>> e : houses.entrySet()) {
+                List<VillageFolkEntity> hh = e.getValue();
+                // [glue5] the property tax by where the house stands (LandValue.ratesPermille): a dear lot pays more
+                double rate = e.getKey() instanceof net.minecraft.core.BlockPos at ? LandValue.ratesPermille(id, at, land * 1000) / 1000.0 : land;
+                int due = (int) Math.round(rate * (1 - ev));
                 for (VillageFolkEntity f : hh) {
                     if (due <= 0) break;
                     int share = Math.min(f.purse(), (due + hh.size() - 1) / hh.size());

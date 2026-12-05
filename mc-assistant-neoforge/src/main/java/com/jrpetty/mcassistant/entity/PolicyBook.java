@@ -336,10 +336,14 @@ public final class PolicyBook {
             .paper((s, n, t) -> new Cost(0, PolicyMath.grantWeek(s.foundedWeek * 1.2, t) - PolicyMath.grantWeek(s.foundedWeek * 1.2, n), String.format(Locale.ROOT, "about %.1f new firms a week", s.foundedWeek * 1.2)))
             .enact(PolicyBook::labSet));
         // ---------------------------------------------------------------- housing
-        register(lever("rentcap", "Rent cap", Group.HOUSING, 50, 100, 5, 100).does("The most a house's rent may be, in the hundred of the going rent")
-            .words(v -> v >= 100 ? "no cap" : v + "% of the going rent").outcome("rent").model((k, v, n) -> k.rentCap = v)
-            .paper((s, n, t) -> new Cost(0, (int) Math.round(s.rentInWeek * (n - t) / 100.0), "of about " + (int) s.rentInWeek + " coins of the town's rents a week"))
-            .enact(PolicyBook::labSet));
+        // [glue5] One rent cap: the council's law on rents (LawBook.Law.RENT, Landlords) is how it is enacted, and the Lab's share
+        // of the going rent its level; no cap above a hundred.
+        register(lever("rentcap", "Rent cap", Group.HOUSING, 50, 105, 5, 105).does("The most a house's rent may be, in the hundred of the going rent (the council's law on rents)")
+            .words(v -> v > 100 ? "no cap" : v == 100 ? "the going rent" : v + "% of the going rent").current(Policies::rentCapPct).outcome("rent")
+            .model((k, v, n) -> k.rentCap = Math.min(100, v))
+            .barred(v -> Identity.known(v) == null ? "the town keeps no law-book yet" : null)
+            .paper((s, n, t) -> new Cost(0, (int) Math.round(s.rentInWeek * (Math.min(100, n) - Math.min(100, t)) / 100.0), "of about " + (int) s.rentInWeek + " coins of the town's rents a week"))
+            .enact(Policies::setRentCap));
         register(lever("code", "Building code", Group.HOUSING, 0, 2, 1, 0).steps("none", "the plain code", "the strict code")
             .does("Stone round the hearths and water by the forges: fewer fires, dearer buildings").outcome("fires").model((k, v, n) -> k.buildingCode = v)
             .paper((s, n, t) -> new Cost(0, (int) Math.round(s.buildsMonth / 4.0 * 60 * s.cpi / 10000.0 * (PolicyMath.codeCostPct(t) - PolicyMath.codeCostPct(n)) / 100.0),
@@ -386,12 +390,24 @@ public final class PolicyBook {
         lawLever("law.WEAPONS", "Weapons in the streets", Group.SECURITY, LawBook.Law.WEAPONS, "crime", (k, v, n) -> k.crimeMul *= v == 1 ? 0.95 : 1);
         // ---------------------------------------------------------------- trade and abroad
         lawLever("law.BORDERS", "The borders", Group.TRADE, LawBook.Law.BORDERS, "arrivals", (k, v, n) -> k.borders = v);
-        register(lever("tradedeal", "Trade agreements", Group.TRADE, 0, 1, 1, 0).toggle("none", "no gate toll between friends")
-            .does("The town's friends' goods come in toll-free, and its own go out the easier").outcome("cpi").model((k, v, n) -> k.tradeDeal = v)
+        // [glue5] The trade agreements and the embargoes are the treaties' (Accords, made at the negotiating table, and the
+        // rivalries' embargoes): the book reads them, for the forecast and the leanings, and the gate toll is theirs (EconRegion).
+        register(lever("tradedeal", "Trade agreements", Group.TRADE, 0, 1, 1, 0).toggle("none", "a trade agreement in force")
+            .does("The gate tolls cut to nothing with the towns it has a trade agreement with (the Treaties page)").outcome("cpi")
+            .current(v -> Policies.treatyTrade(v) ? 1 : 0).model((k, v, n) -> k.tradeDeal = v)
+            .barred(v -> "agreed with each town at the negotiating table (the Treaties page)")
             .paper((s, n, t) -> new Cost(0, (int) Math.round(s.importsWeek * 0.03 * (t - n)), "the friends' gate tolls given up"))
             .enact(PolicyBook::labSet));
-        register(lever("embargo", "Embargo on rivals", Group.TRADE, 0, 1, 1, 0).toggle("none", "nothing bought of a rival")
-            .does("The market buys nothing of a town it is at odds with").outcome("cpi").model((k, v, n) -> k.embargo = v)
+        register(lever("embargo", "Embargoes", Group.TRADE, 0, 1, 1, 0).toggle("none", "an embargo in force")
+            .does("The market buys nothing of a town under an embargo (a treaty's, or a rivalry's)").outcome("cpi")
+            .current(v -> Policies.treatyEmbargo(v) ? 1 : 0).model((k, v, n) -> k.embargo = v)
+            .barred(v -> "agreed with an ally at the negotiating table, or the rivalry's (the Treaties page)")
+            .enact(PolicyBook::labSet));
+        // [glue5] The town's mutual: kept beside the bank, or not (Insurance).
+        register(lever("mutual", "The town's mutual", Group.FISCAL, 0, 1, 1, 1).toggle("no mutual", "a mutual beside the bank")
+            .does("The town insures its folk's houses and goods itself where no insurer has opened: premiums in, claims out of the treasury").outcome("treasury")
+            .paper((s, n, t) -> new Cost(0, (int) Math.round((t - n) * (s.extra.getOrDefault("mutual.claims", 0.0) - s.extra.getOrDefault("mutual.premiums", 0.0))),
+                "the last week's claims against its premiums"))
             .enact(PolicyBook::labSet));
         // ---------------------------------------------------------------- fiscal
         register(lever("borrow", "Borrowing limit", Group.FISCAL, 25, 200, 25, 100).does("What the town may owe its market before its works wait, in the hundred of the usual")

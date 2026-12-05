@@ -245,6 +245,7 @@ public final class EconRegion {
      */
     /** The buyer's gate toll on the seller's goods, in the hundred: rivals pay more; a trade agreement cuts it (Accords). */
     public static int tollFor(UUID buyer, UUID seller) {
+        if (Rivalry.embargoed(buyer, seller)) return -1;                 // [glue5] an embargo (a treaty's, a rivalry's): no deal at all
         boolean rival = Ledger.relation(buyer, seller) <= Diplomacy.UNEASY;
         int usual = Policies.gateToll(buyer, rival, rival ? TOLL_RIVALS : TOLL);   // [policylab] the town's tariff, trade deal, embargo
         if (usual < 0) return -1;

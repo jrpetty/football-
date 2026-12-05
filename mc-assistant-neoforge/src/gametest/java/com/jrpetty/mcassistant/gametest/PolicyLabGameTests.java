@@ -224,6 +224,7 @@ public class PolicyLabGameTests {
 
         // the rent cap
         Policies.setForTests(id, "rentcap", 80);
+        com.jrpetty.mcassistant.entity.LawBook.setForTests(id, com.jrpetty.mcassistant.entity.LawBook.Law.RENT, 1);   // [glue5] the one cap: the law in force
         helper.assertTrue(Policies.rentCap(id, 10) == 8 && Policies.rentCap(id, 1) == 1, "the rent cap: four fifths, never under a coin");
 
         // the bread cap: the price held at three quarters of its worth, the bakers baking less, a shortage
@@ -251,10 +252,12 @@ public class PolicyLabGameTests {
         long limit = TownBudget.limit(id);
         Policies.setForTests(id, "borrow", 50);
         helper.assertTrue(TownBudget.limit(id) == Math.round(limit * 0.5), "half the borrowing room: " + limit + " to " + TownBudget.limit(id));
-        Policies.setForTests(id, "embargo", 1);
-        Policies.setForTests(id, "tradedeal", 1);
-        helper.assertTrue(Policies.gateToll(id, true, 10) < 0, "nothing bought of a rival under the embargo");
-        helper.assertTrue(Policies.gateToll(id, false, 10) == 0, "no gate toll between friends");
+        // [glue5] the trade agreements and the embargoes are the treaties': the book reads them and never sets them itself
+        helper.assertTrue(PolicyBook.lever("tradedeal").why(id) != null && PolicyBook.lever("embargo").why(id) != null && PolicyBook.lever("tradedeal").now(id) == 0,
+            "the treaties' deals and embargoes read, not set, by the book");
+        Policies.setForTests(id, "tariff", 20);
+        helper.assertTrue(Policies.gateToll(id, false, 10) == 20, "the tariff at the gate");
+        Policies.setForTests(id, "tariff", 0);
         Policies.setForTests(id, "baths", 2);
         helper.assertTrue(Policies.coldOdds(id, 8) == 12, "the baths: a chill half as rare again");
         Policies.setForTests(id, "harbour", 30);

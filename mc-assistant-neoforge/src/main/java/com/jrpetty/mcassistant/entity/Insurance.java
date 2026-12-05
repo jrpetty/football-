@@ -116,6 +116,7 @@ public final class Insurance {
 
     /** The town's mutual: open with the bank in a town of twenty, unless it is shut after a catastrophe. */
     static boolean mutualOpen(UUID village, long day) {
+        if (Policies.v(village, "mutual") == 0) return false;              // [glue5] the council keeps no mutual (the book of policies)
         return Bank.open(village) && Villages.headcount(village) >= MUTUAL_FROM && Accounts.sub(book(village), "mutual").getLong("shutUntil") <= day;
     }
 
@@ -340,14 +341,14 @@ public final class Insurance {
             FeeFirms.fee(level, village, ins.firm(), "policy", 1, paid * 100L, who, true);
         } else {
             Accounts.add(Accounts.sub(book(village), "mutual"), "fund", paid * 100L);
-            TownBudget.in(village, "fees", paid * 100L);
+            TownBudget.in(village, PREMIUMS, paid * 100L);   // [glue5] its own line in the treasury's accounts
         }
     }
 
     static void toMutual(UUID village, long pence) {
         Businesses.toTreasury(village, pence);
         Accounts.add(Accounts.sub(book(village), "mutual"), "fund", pence);
-        TownBudget.in(village, "fees", pence);
+        TownBudget.in(village, PREMIUMS, pence);
         Accounts.dirty();
     }
 
@@ -572,7 +573,31 @@ public final class Insurance {
         CompoundTag m = Accounts.sub(book(village), "mutual");
         long got = Businesses.fromTreasury(village, Math.min(pence, Math.max(0, m.getLong("fund"))));
         m.putLong("fund", m.getLong("fund") - got);
+        claimed(m, day, got);
         return got;
+    }
+
+    /** [glue5] The mutual's premiums, as the treasury's accounts name them (TownBudget's revenue by kind). */
+    public static final String PREMIUMS = "the mutual's premiums";
+
+    /** [glue5] A claim met out of the treasury on the mutual's tally, kept by day for the week's accounts. */
+    private static void claimed(CompoundTag m, long day, long pence) {
+        long[] d = m.getLongArray("cday"), p = m.getLongArray("cpaid");
+        if (d.length != 7) { d = new long[7]; p = new long[7]; java.util.Arrays.fill(d, -99); }
+        int i = (int) Math.floorMod(day, 7L);
+        if (d[i] != day) { d[i] = day; p[i] = 0; }
+        p[i] += pence;
+        m.putLongArray("cday", d);
+        m.putLongArray("cpaid", p);
+    }
+
+    /** [glue5] What the mutual paid out in claims the last seven days, coins. */
+    public static int mutualClaimsWeek(UUID village, long day) {
+        CompoundTag m = Accounts.sub(book(village), "mutual");
+        long[] d = m.getLongArray("cday"), p = m.getLongArray("cpaid");
+        long n = 0;
+        for (int i = 0; i < Math.min(d.length, p.length); i++) if (day - d[i] < 7 && day >= d[i]) n += p[i];
+        return (int) (n / 100);
     }
 
     /** A claim's coin to its holder: a folk's purse, a player's account (booked), the market's cash for a load. */

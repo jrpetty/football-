@@ -162,6 +162,8 @@ public final class TreasuryPage {
         if (svc > 0) out.putInt("The services (six departments)", svc);
         int sick = Appropriations.Policy.SICK_PAY.actual(id);
         if (sick > 0) out.putInt("Sick pay", sick);
+        int claims = Insurance.mutualClaimsWeek(id, day);                   // [glue5] the mutual's premiums are an in-line of the budget's
+        if (claims > 0) out.putInt("The mutual's claims", claims);
         int[] war = WarChest.drawnWeek(id, day);
         if (war[0] > 0) out.putInt("The war (pay, kit, bread)", war[0]);
         int coupons = (int) (TownBonds.weekCoupons(id) / 100);

@@ -197,6 +197,9 @@ public final class TownSnapshot {
         s.extra.put("clubRateBp", (double) FolkCredit.rateBp(id) * 52);
         s.reliefDay = LabourMarket.live(id) ? Math.max(0, s.livingWage * LabourMarket.RELIEF_SHARE) : 0;   // the rate before the relief's level
         s.confTold = Confidence.told(id);
+        Long prem = TownBudget.revenue7ByKind(id).get(Insurance.PREMIUMS);      // [glue5] the mutual, for its lever's paper
+        s.extra.put("mutual.premiums", prem == null ? 0.0 : prem / 100.0);
+        s.extra.put("mutual.claims", (double) Insurance.mutualClaimsWeek(id, day));
         return s;
     }
 
