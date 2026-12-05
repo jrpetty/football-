@@ -40,10 +40,12 @@ public final class AssistantConfig {
     public static final ModConfigSpec.IntValue VILLAGE_MAX_FOLK;
     public static final ModConfigSpec.IntValue VILLAGE_SETTLER_BASE;                    // [grow54]
     public static final ModConfigSpec.BooleanValue VILLAGE_SIZE_MIGRATED;              // [grow54]
+    public static final ModConfigSpec.BooleanValue VILLAGE_GROWTH_MIGRATED;            // [growth5]
     public static final ModConfigSpec.BooleanValue VILLAGE_BREEDING;
     public static final ModConfigSpec.BooleanValue VILLAGE_RAIDS;
     public static final ModConfigSpec.BooleanValue RAID_MUSTER, CASTLE_WALLS;      // [defence]
     public static final ModConfigSpec.IntValue VILLAGE_GROWTH_CAP;
+    public static final ModConfigSpec.DoubleValue VILLAGE_GROWTH_SPEED;          // [growth5]
     public static final ModConfigSpec.IntValue VILLAGE_FOUNDING_MOST;
     public static final ModConfigSpec.IntValue VILLAGE_CHARTER_FOLK;
     // [found23] starting a town: who may, how many each, the free kit, the walk there
@@ -175,6 +177,11 @@ public final class AssistantConfig {
                 "(8 and 12) to the new ones (30 and 40). Done once, and only if they were exactly 8 and 12; sizes an",
                 "admin chose are never touched. Leave it as it is.")
             .define("villageSizeMigrated", false);
+        VILLAGE_GROWTH_MIGRATED = b.comment(                                            // [growth5]
+                "Set by the mod: whether villageGrowthCap and villageColonyAt have been moved from the old defaults",
+                "(100 and 40) to the new ones (300 and 120). Done once, and only if they were exactly the old",
+                "defaults; values an admin chose are never touched. Leave it as it is.")
+            .define("villageGrowthMigrated", false);
         VILLAGE_RAIDS = b.comment(
                 "Raiders come at walled villages with a watch, about one night in five:",
                 "the bell rings, the guards take the walls, everybody else goes indoors.")
@@ -193,14 +200,21 @@ public final class AssistantConfig {
                 "Without this a village can only ever shrink.")
             .define("villageBreeding", true);
         VILLAGE_GROWTH_CAP = b.comment(
-                "How large a settlement may grow by raising children. The trade shares",
+                "How large a settlement may grow, by raising children and taking in newcomers. The trade shares",
                 "keep scaling with it: a watch at eleven, a carrier at twelve, a",
                 "storekeeper at thirteen, a pen at fourteen and a boat at sixteen,",
                 "and past that it is simply more of everything in the same proportion.",
                 "A town spreads with the SQUARE ROOT of its population, because what it",
                 "needs is area: a hundred folk stake plots up to ~250 blocks out, five",
                 "hundred up to ~500. Every one of those people is a ticking entity.")
-            .defineInRange("villageGrowthCap", 100, 2, 500);
+            .defineInRange("villageGrowthCap", 300, 2, 500);
+        VILLAGE_GROWTH_SPEED = b.comment(                                              // [growth5]
+                "How fast towns grow: the pace newcomers are drawn to a town that has work, food and a roof to",
+                "offer (they walk in with their own bedding and build their own houses), and the pace of courting,",
+                "births and children growing up. 1.0 is a slow, old-fashioned pace (a town of twenty takes weeks to",
+                "double); the default 3.0 takes a town of twenty past sixty in a week or so. Food, work and room still",
+                "decide whether anybody comes or is born at all: this only sets how quickly.")
+            .defineInRange("villageGrowthSpeed", 3.0, 0.25, 10.0);
         VILLAGE_FOUNDING_MOST = b.comment(
                 "The most folk a player may found a village with at its board (two to five",
                 "hundred). A founding party may be bigger than villageGrowthCap: the cap is on",
@@ -334,8 +348,9 @@ public final class AssistantConfig {
             .define("villagesShareGoods", false);
         VILLAGE_COLONY_AT = b.comment(
                 "How many people a village (of the Stone Age or later) must have before it",
-                "sends a founding party out. It sends one every two game days at most.")
-            .defineInRange("villageColonyAt", 40, 10, 500);
+                "sends a founding party out. It sends one every two game days at most. [growth5] A hundred and twenty:",
+                "at forty, a town sent ten of its own away every other day and never got much past fifty.")
+            .defineInRange("villageColonyAt", 120, 10, 500);
         VILLAGE_WORLD_CAP = b.comment(
                 "The most Village Folk the whole world may hold. Past it no village raises",
                 "a child or sends out a founding party. With townLod on, only the towns a",
@@ -478,7 +493,8 @@ public final class AssistantConfig {
     public static boolean villageRaids() { return read(VILLAGE_RAIDS, true); }
     public static boolean raidMuster() { return read(RAID_MUSTER, true); }           // [defence]
     public static boolean castleWalls() { return read(CASTLE_WALLS, true); }         // [defence]
-    public static int villageGrowthCap() { return read(VILLAGE_GROWTH_CAP, 100); }
+    public static int villageGrowthCap() { return read(VILLAGE_GROWTH_CAP, 300); }
+    public static double villageGrowthSpeed() { return read(VILLAGE_GROWTH_SPEED, 3.0); }   // [growth5]
     public static int villageFoundingMost() { return read(VILLAGE_FOUNDING_MOST, 500); }
     public static int villageCharterFolk() { return read(VILLAGE_CHARTER_FOLK, 70); }
     public static String foundingWho() { return read(FOUNDING_WHO, "everyone"); }                 // [found23]
@@ -514,7 +530,7 @@ public final class AssistantConfig {
     public static boolean protectTradedVillagers() { return read(PROTECT_TRADED_VILLAGERS, false); }
     public static boolean villageColonies() { return read(VILLAGE_COLONIES, true); }
     public static boolean villagesShareGoods() { return read(VILLAGES_SHARE_GOODS, false); }
-    public static int villageColonyAt() { return read(VILLAGE_COLONY_AT, 40); }
+    public static int villageColonyAt() { return read(VILLAGE_COLONY_AT, 120); }
     public static int villageWorldCap() { return read(VILLAGE_WORLD_CAP, 2500); }
     public static int villageBuildSpeed() { return read(VILLAGE_BUILD_SPEED, 100); }
     public static boolean villageReshapeLand() { return read(VILLAGE_RESHAPE_LAND, true); }
@@ -558,6 +574,26 @@ public final class AssistantConfig {
             SPEC.save();
         } catch (RuntimeException e) {
             com.mojang.logging.LogUtils.getLogger().warn("[MCA-CONFIG] the village sizes could not be checked: {}", e.toString());
+        }
+    }
+
+    /**
+     * [growth5] Once, when the config loads: a file still holding the old growth cap and colony size exactly (100 and
+     * 40) has them moved to the new ones (300 and 120): the old pair held a town at fifty, sending ten away every
+     * other day. Any other values are kept. Logged once.
+     */
+    public static void migrateGrowth() {
+        try {
+            if (!SPEC.isLoaded() || VILLAGE_GROWTH_MIGRATED.get()) return;
+            boolean moved = false;
+            if (VILLAGE_GROWTH_CAP.get() == 100) { VILLAGE_GROWTH_CAP.set(300); moved = true; }
+            if (VILLAGE_COLONY_AT.get() == 40) { VILLAGE_COLONY_AT.set(120); moved = true; }
+            if (moved) com.mojang.logging.LogUtils.getLogger().info("[MCA-CONFIG] villageGrowthCap/villageColonyAt were the old defaults: "
+                + "now {} and {} (villageGrowthMigrated set; values an admin chose are never changed)", VILLAGE_GROWTH_CAP.get(), VILLAGE_COLONY_AT.get());
+            VILLAGE_GROWTH_MIGRATED.set(true);
+            SPEC.save();
+        } catch (RuntimeException e) {
+            com.mojang.logging.LogUtils.getLogger().warn("[MCA-CONFIG] the growth settings could not be checked: {}", e.toString());
         }
     }
 

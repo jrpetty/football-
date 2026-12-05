@@ -7294,9 +7294,9 @@ public class VillageFolkEntity extends AssistantEntity {
         if (!(level() instanceof net.minecraft.server.level.ServerLevel server)) return false;
         UUID village = ownerId();
         if (village == null || villageCentre == null) return false;
-        if (tickCount - breedCheckTick < TownTraits.breedEvery(village, 6000)) return false;     // five minutes apiece ([identity] Well-wed: sooner)
+        if (tickCount - breedCheckTick < GrowthPace.ticks(TownTraits.breedEvery(village, 6000))) return false;     // five minutes apiece at the old pace ([identity] Well-wed: sooner; [growth5] the pace)
         breedCheckTick = tickCount;
-        if (tickCount - breedTick < 6000) return false;          // not straight after the last
+        if (tickCount - breedTick < GrowthPace.ticks(6000)) return false;          // not straight after the last
 
         if (stationTask() == StationTask.NONE) return false;      // in work
         if (countFood() < 2) return false;                        // and fed
@@ -7333,7 +7333,7 @@ public class VillageFolkEntity extends AssistantEntity {
             if (mate == this || !(mate instanceof VillageFolkEntity other)) continue;
             if (other.stationTask() == StationTask.NONE) continue;
             if (other.countFood() < 2) continue;
-            if (other.tickCount - other.breedTick < 6000) continue;
+            if (other.tickCount - other.breedTick < GrowthPace.ticks(6000)) continue;
             if (other.distanceToSqr(this) > range * range) continue;
             // Somebody else's partner is not on offer, and nor is a rival.
             if (other.life.partner() != null && !other.life.partner().equals(getUUID())) continue;
@@ -8567,6 +8567,8 @@ public class VillageFolkEntity extends AssistantEntity {
         if (villageCentre == null || ownerId() == null) return false;
         net.minecraft.world.level.block.Block bed = com.jrpetty.mcassistant.VillageSpawner.liftCampBed(
             level(), villageCentre, Villages.bedsClaimed(ownerId()));
+        if (bed == null && level() instanceof net.minecraft.server.level.ServerLevel server)
+            bed = Settlers.strikeTent(server, ownerId(), Villages.bedsClaimed(ownerId()));   // [growth5] a tent struck at the edge
         if (bed == null) return false;
         net.minecraft.world.item.ItemStack left = insertItem(new net.minecraft.world.item.ItemStack(bed.asItem()));
         if (!left.isEmpty()) spawnAtLocation(left);
