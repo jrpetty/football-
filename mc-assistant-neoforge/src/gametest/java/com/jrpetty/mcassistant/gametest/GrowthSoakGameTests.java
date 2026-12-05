@@ -42,6 +42,11 @@ public class GrowthSoakGameTests {
         com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);          // built by hand, as in a game
         com.jrpetty.mcassistant.entity.Quarry.standDownForTests(false);
         Settlers.liveForTests(true, -1);                                         // the road open, as in a game
+        // The game's own crop growth (a random tick speed of three, as in any world): the tests' server has it at nought,
+        // and the fields never ripen (EntrepreneurGameTests). Put back at the end.
+        var ticking = level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_RANDOMTICKING);
+        TICKING_WAS[0] = ticking.get();
+        ticking.set(3, level.getServer());
         int cx = 14_900_000, folk = 20;
         int outer = FoundingPlan.coreRadius(folk) + FoundingPlan.BAND_MAX + 16;
         Kit.hold(level, cx, Z, Math.max(outer, 140));
@@ -195,7 +200,10 @@ public class GrowthSoakGameTests {
         return b == null ? "none" : String.format(java.util.Locale.ROOT, "in %.0f/day, eaten %.0f/day, %s", b.inAvg(), b.useAvg(), b.plan());
     }
 
+    private static final int[] TICKING_WAS = { 0 };
+
     private static void end(GameTestHelper helper, ServerLevel level, String why) {
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_RANDOMTICKING).set(TICKING_WAS[0], level.getServer());
         level.getServer().tickRateManager().setTickRate(20.0F);
         Settlers.liveForTests(false, -1);
         TownLod.forceForTests(level.getServer(), null);
