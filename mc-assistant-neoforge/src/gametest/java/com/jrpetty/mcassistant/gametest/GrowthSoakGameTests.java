@@ -144,7 +144,7 @@ public class GrowthSoakGameTests {
                     for (AssistantEntity a : Villages.folkOf(v))
                         for (net.minecraft.world.item.ItemStack st : a.getInventoryItems())
                             if (!st.isEmpty()) packs.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).getPath(), st.getCount(), Integer::sum);
-                    Kit.log("[GS] day " + d + " chests " + chests + "; packs " + packs);
+                    Kit.log("[GS] day " + d + " chests " + chests + "; packs " + packs + "; fields " + fields(level, town.centre(), 150));
                     if (d >= DAYS) {
                         StringBuilder sb = new StringBuilder();
                         for (int i = 0; i <= DAYS; i++) sb.append(i == 0 ? "" : ", ").append(curve[i]);
@@ -162,6 +162,32 @@ public class GrowthSoakGameTests {
                 end(helper, level, "threw " + ex);
             }
         });
+    }
+
+    /** The town's fields as they stand: farmland (wet of it), and each crop planted and ripe. */
+    private static String fields(ServerLevel level, BlockPos c, int r) {
+        int land = 0, wet = 0;
+        java.util.TreeMap<String, int[]> crops = new java.util.TreeMap<>();
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int x = c.getX() - r; x <= c.getX() + r; x++)
+            for (int z = c.getZ() - r; z <= c.getZ() + r; z++) {
+                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                for (int y = top - 3; y <= top + 1; y++) {
+                    net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p.set(x, y, z));
+                    if (st.is(net.minecraft.world.level.block.Blocks.FARMLAND)) {
+                        land++;
+                        if (st.getValue(net.minecraft.world.level.block.FarmBlock.MOISTURE) > 0) wet++;
+                    } else if (st.getBlock() instanceof net.minecraft.world.level.block.CropBlock crop) {
+                        int[] n = crops.computeIfAbsent(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath(), k -> new int[2]);
+                        n[0]++;
+                        if (crop.isMaxAge(st)) n[1]++;
+                    }
+                }
+            }
+        StringBuilder sb = new StringBuilder("farmland " + land + " (" + wet + " wet)");
+        for (java.util.Map.Entry<String, int[]> e : crops.entrySet()) sb.append(", ").append(e.getKey()).append(' ').append(e.getValue()[0]).append(" (").append(e.getValue()[1]).append(" ripe)");
+        return sb.toString();
     }
 
     private static String books(UUID v) {
