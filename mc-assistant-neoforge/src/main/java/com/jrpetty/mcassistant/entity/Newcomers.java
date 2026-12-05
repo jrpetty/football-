@@ -1213,6 +1213,11 @@ public final class Newcomers {
         }
         String settlers = Settlers.boardLine(level, village);                       // [grow54] "Settlers arriving: 3 on the road."
         if (settlers != null) out.add("RN|" + settlers);
+        Villages.Village here = Villages.get(village);                              // [growth5] what keeps newcomers away, if anything
+        if (settlers == null && here != null && !Settlers.boosting(village)) {
+            String why = Settlers.drawGate(level, here);
+            if (why != null) out.add("RN|No newcomers coming: " + why + ".");
+        }
         for (Tag t : CivicRecord.list(CivicRecord.town(village), "newcomers")) {
             if (!(t instanceof CompoundTag e) || day - e.getLong("day") > 6) continue;
             if (e.getInt("ayes") + e.getInt("nays") == 0 && e.getString("verdict").startsWith("settled")) continue;   // [grow54] not a vote

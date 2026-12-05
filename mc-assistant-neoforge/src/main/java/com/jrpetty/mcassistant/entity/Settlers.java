@@ -529,12 +529,8 @@ public final class Settlers {
         int heads = Villages.headcount(village);
         if (road > 0) return "Settlers arriving: " + road + " on the road (the town sent word for settlers: " + heads + " folk of the " + b + " it wants).";
         if (heads < b) return "Settlers sent for: " + heads + " folk of the " + b + " the town wants; the next party is on its way.";
-        Villages.Village v = Villages.get(village);                         // [growth5] past it: drawn by the work
-        if (v == null) return null;
-        int drawn = drawnOnTheRoad(village);
-        if (drawn > 0) return "Newcomers on the road: " + drawn + ", drawn by word of the work here.";
-        String why = drawGate(level, v);
-        return why == null ? null : "No newcomers coming: " + why + ".";
+        int drawn = drawnOnTheRoad(village);                               // [growth5] past it: drawn by the work
+        return drawn > 0 ? "Newcomers on the road: " + drawn + ", drawn by word of the work here." : null;
     }
 
     /** [growth5] Tests: a household of {@code n} drawn by the work sets out for this town now, from out of sight; its number. */
