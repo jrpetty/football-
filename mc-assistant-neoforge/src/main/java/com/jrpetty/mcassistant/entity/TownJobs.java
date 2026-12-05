@@ -363,8 +363,9 @@ public final class TownJobs {
         // [growth5] A town short of food keeps the hands that feed it at it: no farmer, fisher, hunter or herder called off
         // to the town's rain barrels, quilts and streets unless it stands idle with nothing in its own line. A soak's town of
         // thirty went hungry for days with two hundred ripe crops in its fields, its farmers at the bench and the paving.
+        // (Not the works everything else waits on: the plain, the beds, the stores, a lot's ground.)
         Leader.Plan plan = Leader.plan(v.id());
-        boolean hungry = plan == Leader.Plan.SHORT || plan == Leader.Plan.FAMINE;
+        boolean hungry = (plan == Leader.Plan.SHORT || plan == Leader.Plan.FAMINE) && !essential(works) && !MINEWAY.equals(works);
         VillageFolkEntity best = null;
         double bestScore = -Double.MAX_VALUE;
         java.util.Map<String, Integer> passed = new java.util.TreeMap<>();   // [life28] why the idle hands were passed over (the log)
