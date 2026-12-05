@@ -1690,7 +1690,9 @@ public final class Villages {
         if (TownBudget.oneCrew(villageId)) return 1;                     // [econ-1d] a town short of money: one building at a time
         int folk = headcount(villageId);
         if (folk < 12 || !thriving(villageId)) return 1;
-        return folk >= 40 ? 3 : 2;
+        // [growth5] And a crew more for every thirty past forty, six at most: a town of a hundred and twenty growing by
+        // a family a day kept three crews at its houses and fell further behind every week.
+        return folk >= 40 ? Math.min(6, 3 + (folk - 40) / 30) : 2;
     }
 
     public static boolean projectDue(UUID villageId, long gameTime) {
