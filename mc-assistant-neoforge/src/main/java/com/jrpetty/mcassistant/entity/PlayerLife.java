@@ -92,6 +92,7 @@ public final class PlayerLife {
         PAGES.put("away", new StandingOrders());     // [wpc] while you were away
         PAGES.put("week", new WeekPage());           // [featlife] the week, the hours, friends, clubs, the chapel's events
         PAGES.put("record", new RecordPage());       // [wpe] your record, your case, the jail, the court
+        PAGES.put("insurance", new InsurancePage()); // [wpc-risk] your cover, quotes, claims, the offices
         PAGES.put("farm", new FarmPage());                                  // [wpb] a player's own farm as a business
         PAGES.put("contracts", new ContractsPage());                        // [wpb] contracts between players, with escrow
         PAGES.put("offer", new OfferPage());                                // [wpb] an offer for a business, answered by its owners

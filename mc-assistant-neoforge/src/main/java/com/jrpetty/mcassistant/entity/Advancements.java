@@ -50,10 +50,11 @@ public final class Advancements {
     public static final String FRONT_PAGE = "village/front_page";      // [wpd] a paper of one's own
     public static final String COACH = "village/coach_ride";           // [wpd] a ride on the coach to the next town
     public static final String IN_PRINT = "village/in_print";          // [wpd] a letter printed
+    public static final String COVERED = "village/covered";            // [wpc-risk] a policy taken out
 
     /** Every advancement of the page, the root first (for the tests). */
     public static List<String> all() {
-        List<String> out = new ArrayList<>(List.of(ROOT, FOUNDED, TOWN_25, TOWN_50, TOWN_100, CITIZEN, HONOURED, FIRST_TRADE, LETTER, FAIR, CUP, FRONT_PAGE, COACH, IN_PRINT));   // [wpd] the press and the coach
+        List<String> out = new ArrayList<>(List.of(ROOT, FOUNDED, TOWN_25, TOWN_50, TOWN_100, CITIZEN, HONOURED, FIRST_TRADE, LETTER, FAIR, CUP, FRONT_PAGE, COACH, IN_PRINT, COVERED));   // [wpd] the press and the coach
         for (Villages.Age a : Villages.Age.values()) if (a != Villages.Age.WOOD) out.add(age(a));
         return out;
     }

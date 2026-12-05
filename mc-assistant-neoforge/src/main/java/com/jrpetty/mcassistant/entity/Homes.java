@@ -162,6 +162,11 @@ public final class Homes {
         return h.structure.equals("townhall");
     }
 
+    /** [wpc-let] A house a folk landlord lets (Landlords): on the books as rented, its landlord a folk of the town. */
+    static boolean folkLet(Home h) {
+        return h.tenure == Tenure.RENTED && h.landlord != null;
+    }
+
     // ------------------------------------------------------------------ the books
 
     static Map<Long, Home> homes(UUID village) {
@@ -740,6 +745,7 @@ public final class Homes {
         for (Home h : homes(village).values()) {
             if (!h.vacant() || seat(h) || Ledger.raising(village, h.anchor) || Flats.isFlat(h)) continue;   // [flats] let by Flats
             if (!TerraceRows.mayHave(village, h, household)) continue;                                       // [house34] a town house for the well-off
+            if (Landlords.shuns(village, h, household)) continue;                                           // [wpc-let] not the house they walked out of
             int beds = bedsIn(level, village, h).size();
             if (beds < Math.max(1, adults)) continue;
             // A manor is kept for a household that could buy it (it rents it first, like any, and buys
@@ -768,7 +774,8 @@ public final class Homes {
         // index: no longer a flat 35, 55 or 120 a quarter dearer an age, whatever the stores and the waiting list.
         return (int) Math.round(HousingMarket.worth(village, h) * HousingMarket.index(village) * CityTree.pricePercent(village) / 100.0
             * Decor.pricePercent(village, h.anchor) / 100.0                 // a furnished house is worth more (Decor)
-            * Quarters.homePercent(village, h.anchor) / 100.0);      // less in the crafts' smoke, more by the park (Quarters)
+            * Quarters.homePercent(village, h.anchor) / 100.0      // less in the crafts' smoke, more by the park (Quarters)
+            * (Flats.isFlat(h) ? 1.0 : LandValue.factor(village, h.anchor)));   // [wpc-land] and where it stands (LandValue)
     }
 
     /** How big a house is, for its rent: a house 1, a two-storey house 2, a manor 4. */
@@ -789,7 +796,15 @@ public final class Homes {
         int r = Quarters.rent(village, h.anchor, CityTree.rent(village,
             HousingMarket.rent(village, baseRent(village, h))));                  // [econ-housing] scarce homes, dearer; empty, cheaper
         double land = LandTitles.rentFactor(village);                             // [capital] rents follow the price of land
-        return Policies.rentCap(village, land == 1.0 ? r : Math.max(1, (int) Math.round(r * land)));   // [policylab] the rent cap (WP-C's landlords read it too)
+        r = land == 1.0 ? r : Math.max(1, (int) Math.round(r * land));
+        double at = locationInRent(village, h, r);                                // [wpc-land] and where it stands, a rent of three or more
+        return Policies.rentCap(village, at == 1.0 ? r : Math.max(1, (int) Math.round(r * at)));   // [policylab] the rent cap on top
+    }
+
+    /** [wpc-land] The location factor a rent carries (LandValue): a rent of three or more in a house (not a flat); else none. */
+    static double locationInRent(UUID village, Home h, int rent) {
+        if (rent < 3 || Flats.isFlat(h)) return 1.0;
+        return LandValue.factor(village, h.anchor);
     }
 
     /** The rent before the town's Cheap Homes. */
@@ -850,6 +865,13 @@ public final class Homes {
         if (h.tenure == Tenure.PLAYER) {
             h.rent = Math.max(1, h.rent);
             how = "rented " + where + " from " + h.landlordName + " at " + h.rent + coins(h.rent) + " a day";
+        } else if (folkLet(h)) {                                           // [wpc-let] a folk landlord's house, at its asking
+            h.rent = Landlords.asking(id, h, loaded(id, h.landlord));
+            h.owed = 0;
+            h.toLet = false;
+            if (h.saved > 0) Ledger.addCoins(id, h.saved);
+            h.saved = 0;
+            how = "rented " + where + " from " + h.landlordName + " at " + h.rent + coins(h.rent) + " a day, paid weekly";
         } else {
             h.tenure = Tenure.RENTED;
             h.price = price(id, h);
@@ -1360,6 +1382,7 @@ public final class Homes {
                 case GIVEN -> letInstead(v, h, household, day);
                 case RENTED -> {
                     if (Flats.isFlat(h)) Flats.payday(level, v, h, household, day);   // [flats] every other day; saving for a house
+                    else if (folkLet(h)) Landlords.payday(level, v, h, household, day);   // [wpc-let] a folk landlord's tenants, weekly
                     else tenants(level, v, h, household, day);
                 }
                 case PLAYER -> {
@@ -1375,6 +1398,8 @@ public final class Homes {
                 case OWNED -> moveUp(level, v, h, household, day);
             }
         }
+        Landlords.morning(level, v, day);                                   // [wpc-let] the let houses' week, and the buyers
+        Insurance.morning(level, v, day);                                   // [wpc-risk] the adjusters, the premiums, the buyers, the ruins
     }
 
     /** A house the village gave, before it let them: its household rents it now, from the next payday. */
@@ -1594,9 +1619,10 @@ public final class Homes {
         }
         if (h.tenure != Tenure.PLAYER) {
             h.tenure = Tenure.RENTED;
-            h.price = 0;
+            h.price = folkLet(h) ? h.price : 0;                            // [wpc-let] a landlord's house stays its, to let again
             h.rent = 0;
             h.owed = 0;
+            if (folkLet(h)) h.toLet = true;
         }
         save(village, h);
     }
@@ -1693,15 +1719,17 @@ public final class Homes {
     public static int ownedShare(VillageFolkEntity f) {
         UUID village = f.ownerId();
         if (village == null || f.isBaby()) return 0;
+        int let = 0;                                                    // [wpc-let] houses it lets, at what they would fetch now (LandValue)
+        for (Home x : homes(village).values()) if (folkLet(x) && f.getUUID().equals(x.landlord)) let += price(village, x);
         Home h = homeOf(village, f.getUUID());
-        if (h == null || h.tenure != Tenure.OWNED || seat(h)) return 0;
+        if (h == null || h.tenure != Tenure.OWNED || seat(h)) return let;
         int value = h.price > 0 ? h.price : price(village, h);
         int grown = 0;
         for (UUID m : h.members) {
             VillageFolkEntity o = loaded(village, m);
             if (o != null && !o.isBaby()) grown++;
         }
-        return value / Math.max(1, grown);
+        return value / Math.max(1, grown) + let;
     }
 
     /** The houses a player owns in a village: {how many, what they are worth at their price}. */
@@ -1937,7 +1965,7 @@ public final class Homes {
             r.putInt("folk", h.members.size());
             r.putInt("grown", grown.size());
             r.putString("tenure", seat(h) ? "the leader's" : h.tenure.name().toLowerCase(java.util.Locale.ROOT));
-            r.putString("terms", seat(h) ? "goes with leading the village" : h.tenure == Tenure.PLAYER ? "rented from " + h.landlordName : h.tenure.word);
+            r.putString("terms", seat(h) ? "goes with leading the village" : h.tenure == Tenure.PLAYER || folkLet(h) ? "rented from " + h.landlordName : h.tenure.word);
             boolean founders = h.tenure == Tenure.RENTED && rentFree(household);
             boolean paysRent = !seat(h) && !founders && (h.tenure == Tenure.RENTED || h.tenure == Tenure.PLAYER);
             r.putInt("rent", paysRent ? h.rent : 0);
@@ -2380,6 +2408,41 @@ public final class Homes {
     /** Tests: the rent the village would ask for a house of this kind ("house", "manor") in this village now. */
     public static int rentForTests(UUID village, String structure) {
         return rent(village, new Home(BlockPos.ZERO, structure));
+    }
+
+    /** [wpc] Tests: these folk live in the house on this ground, on these terms (OWNED, RENTED; a landlord for a folk-let house). */
+    public static void liveForTests(UUID village, BlockPos anchor, List<VillageFolkEntity> who, Tenure tenure, @Nullable UUID landlord, String landlordName) {
+        enrol(village);
+        Home h = homes(village).get(anchor.asLong());
+        if (h == null) return;
+        for (Home o : homes(village).values()) for (VillageFolkEntity f : who) o.members.remove(f.getUUID());
+        h.members.clear();
+        for (VillageFolkEntity f : who) h.members.add(f.getUUID());
+        h.tenure = tenure;
+        h.landlord = landlord;
+        h.landlordName = landlordName;
+        h.price = price(village, h);
+        h.rent = tenure == Tenure.OWNED ? 0 : rent(village, h);
+        h.owed = 0;
+        h.since = -1;
+        save(village, h);
+    }
+
+    /** [wpc] Tests: every house built for living in on the books. */
+    public static void enrolForTests(UUID village) {
+        enrol(village);
+    }
+
+    /** [wpc] Tests: what the house on this ground would sell for now (its place in the town counted). */
+    public static int priceAtForTests(UUID village, BlockPos anchor) {
+        Home h = homes(village).get(anchor.asLong());
+        return h == null ? -1 : price(village, h);
+    }
+
+    /** [wpc] Tests: the house's rent and arrears {rent, owed, since}. */
+    public static int[] letForTests(UUID village, BlockPos anchor) {
+        Home h = homes(village).get(anchor.asLong());
+        return h == null ? new int[3] : new int[]{ h.rent, h.owed, (int) h.since };
     }
 
     /** Tests: what the village would sell a house of this kind for now. */

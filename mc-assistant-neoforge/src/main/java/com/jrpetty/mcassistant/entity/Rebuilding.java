@@ -3,7 +3,9 @@ package com.jrpetty.mcassistant.entity;
 import com.jrpetty.mcassistant.entity.goal.BuildGoal;
 import com.jrpetty.mcassistant.village.Ledger;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
@@ -33,6 +35,14 @@ import java.util.concurrent.ConcurrentHashMap;
  *     takes that building down as it stands, block by block, from the building's own drawing (Blueprints, as
  *     BuildGoal lays it out): what is at each of its places now. When the fire is out, every place where
  *     something stood and now there is nothing (or a flame) is a burnt block.</li>
+ * <li><b>Whose it is.</b> [wpc-risk] The town's own buildings (its houses to let, its hall, its workshops) are put back at
+ *     the town's cost, out of its stores, as below. A house a folk or a player owns is its owner's to put back: the builders
+ *     quote the work at full cost (each block at the market's price, each trade's hours at its going rate, a tenth for the
+ *     tools and the foreman, a tenth for the builders), the owner's insurer pays its claim the morning after (Insurance),
+ *     and the owner commissions the work, out of that and its own purse (and its savings), the whole quote held for the
+ *     builders. Short of it, a poor owner may be helped by the council's relief (its budget's relief line); otherwise the
+ *     house stands a ruin, its household lodging out, until the owner can pay. Each block laid on a commission is paid for
+ *     to the market as it goes in, the hand at it paid its hours, the builders' tenth to the treasury when it stands.</li>
  * <li><b>Put back from the stores.</b> The burnt blocks go back as a job on the town's works (TownJobs), the
  *     lowest first, a few every couple of seconds, by a hand there at the building, each paid for out of the
  *     stores: the same block if the stores hold it; else what it is made of (a plank for a plank, a stair, a
@@ -182,8 +192,16 @@ public final class Rebuilding {
             t.burnt += burnt.size();
             all += burnt.size();
             boolean home = Homes.isHome(b.structure());
+            // [wpc-risk] Whose it is: the town's is put back from its stores; an owner's is quoted, claimed for, and commissioned.
+            Insurance.Owner owner = Insurance.ownerOf(v.id(), anchor);
+            int quote = owner.town() ? 0 : commission(level, v, r, owner, day);
+            boolean insured = Insurance.fire(level, v.id(), anchor, quote, burnt.size(), cause, day);
+            String how = owner.town() ? ": it will be rebuilt from the stores"
+                : insured ? ": " + owner.name() + "'s to rebuild, the builders' quote " + quote + Homes.coins(quote) + ", the insurer's adjuster to see it in the morning"
+                : ": " + owner.name() + "'s to rebuild, uninsured; the builders quote " + quote + Homes.coins(quote);
             Disasters.record(v.id(), day, "the fire burnt " + burnt.size() + (burnt.size() == 1 ? " block" : " blocks") + " of " + name
-                + ": it will be rebuilt from the stores" + (home ? ", and its household is staying with the neighbours till it is" : ""));
+                + how + (home ? ", and its household is staying with the neighbours till it is" : ""));
+            if (!owner.town() && !insured) fund(level, v, r, day);
         }
         Disasters.dirty();
         return all;
@@ -197,7 +215,9 @@ public final class Rebuilding {
     /** Put back so many burnt blocks. Returns how many went back. */
     static int work(ServerLevel level, Villages.Village v, Disasters.Town t, int most) {
         if (t.rebuilds.isEmpty()) return 0;
-        Disasters.Rebuild r = t.rebuilds.get(0);
+        Disasters.Rebuild r = null;
+        for (Disasters.Rebuild x : t.rebuilds) if (workable(v.id(), x)) { r = x; break; }   // [wpc-risk] an owner's waits for its money
+        if (r == null) return 0;
         if (!level.isLoaded(r.anchor) || FireBrigade.burningNear(v.id(), r.anchor)) return 0;   // not while it still burns
         if (r.cells.isEmpty()) {
             finish(level, v, t, r);
@@ -235,6 +255,7 @@ public final class Rebuilding {
                 return n;
             }
             boolean twoPart = was.getBlock() instanceof DoorBlock || was.getBlock() instanceof BedBlock || was.getBlock() instanceof DoublePlantBlock;
+            charge(level, v, r, was);                                       // [wpc-risk] an owner's commission pays for it as it goes in
             level.setBlock(p, was, twoPart ? 2 | 16 : 3);
             level.playSound(null, p, was.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8F, 1.0F);
             it.remove();
@@ -251,9 +272,261 @@ public final class Rebuilding {
     private static void finish(ServerLevel level, Villages.Village v, Disasters.Town t, Disasters.Rebuild r) {
         t.rebuilds.remove(r);
         long day = level.getDayTime() / 24000L;
+        CompoundTag c = commissionOf(v.id(), r.anchor);
+        if (c != null) {
+            settleCommission(level, v, r, c, day);
+            Disasters.dirty();
+            return;
+        }
         Disasters.record(v.id(), day, Disasters.capital(r.where) + " was rebuilt after the fire of day " + (r.day + 1) + ": "
             + r.put + (r.put == 1 ? " block" : " blocks") + " put back out of the stores");
         Disasters.dirty();
+    }
+
+    // ------------------------------------------------------------------ [wpc-risk] an owner's rebuilding
+
+    /** The owners' commissions to rebuild, by anchor (the town's accounts). */
+    static CompoundTag commissions(UUID village) {
+        return Accounts.sub(Accounts.town(village), "rebuilds");
+    }
+
+    @Nullable
+    static CompoundTag commissionOf(UUID village, BlockPos anchor) {
+        CompoundTag all = commissions(village);
+        String k = Long.toString(anchor.asLong());
+        return all.contains(k) ? all.getCompound(k) : null;
+    }
+
+    /** May the builders work on this one now: the town's, or an owner's with its money held? */
+    static boolean workable(UUID village, Disasters.Rebuild r) {
+        CompoundTag c = commissionOf(village, r.anchor);
+        return c == null || "funded".equals(c.getString("state"));
+    }
+
+    /** What the owners' commissions hold for their builders, pennies (the coin census). */
+    public static long escrowPence(UUID village) {
+        long n = 0;
+        CompoundTag all = commissions(village);
+        for (String k : all.getAllKeys()) n += Math.max(0, all.getCompound(k).getLong("escrow"));
+        return n;
+    }
+
+    /** The trade that lays a block: carpenters the timber, masons the rest. */
+    static BuildOrders.Trade tradeOf(BlockState st) {
+        return wooden(st) || st.is(BlockTags.LOGS) ? BuildOrders.Trade.CARPENTERS : BuildOrders.Trade.MASONS;
+    }
+
+    /** One block's makings at the market's price today, pennies. */
+    static long materialPence(ServerLevel level, UUID village, BlockState st) {
+        Item item = st.getBlock().asItem();
+        if (item == Items.AIR) return 0;
+        if (st.getBlock() instanceof DoorBlock && st.getValue(DoorBlock.HALF) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER) return 0;
+        if (st.getBlock() instanceof BedBlock && st.getValue(BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.HEAD) return 0;
+        return Math.round(BuildOrders.unit(level, village, item) * 100);
+    }
+
+    /** One block's labour at its trade's going rate, pennies. */
+    static long labourPence(UUID village, BlockState st, int heightAbove) {
+        BuildOrders.Trade tr = tradeOf(st);
+        return Math.round(BuildOrders.minutes(tr, heightAbove) / 60.0 * BuildOrders.hourly(village, tr) * 100 * (100 + BuildOrders.OVERHEADS) / 100.0);
+    }
+
+    /**
+     * The builders' quote for an owner's burnt house, written down as its commission (waiting for its money): every block at
+     * the market's price, its trade's hours, the tools and the foreman, the builders' tenth. Returns the quote, coin.
+     */
+    static int commission(ServerLevel level, Villages.Village v, Disasters.Rebuild r, Insurance.Owner owner, long day) {
+        UUID id = v.id();
+        long materials = 0, labour = 0;
+        for (Map.Entry<Long, BlockState> e : r.cells.entrySet()) {
+            BlockPos p = BlockPos.of(e.getKey());
+            materials += materialPence(level, id, e.getValue());
+            labour += labourPence(id, e.getValue(), p.getY() - r.anchor.getY());
+        }
+        long margin = (materials + labour) * BuildOrders.MARGIN / 100;
+        long total = materials + labour + margin;
+        CompoundTag c = commissions(id).getCompound(Long.toString(r.anchor.asLong()));
+        boolean fresh = c.isEmpty();
+        c.putString("kind", owner.kind());
+        if (owner.who() != null) c.putUUID("who", owner.who());
+        c.putString("name", owner.name());
+        c.putLong("quote", c.getLong("quote") + total);                     // a second fire before the first is mended adds to it
+        c.putLong("margin", c.getLong("margin") + margin);
+        c.putLong("day", day);
+        if (fresh) c.putString("state", "waiting");
+        else if ("funded".equals(c.getString("state"))) c.putString("state", "waiting");   // the new damage wants paying for too
+        commissions(id).put(Long.toString(r.anchor.asLong()), c);
+        Accounts.dirty();
+        return (int) ((total + 99) / 100);
+    }
+
+    /**
+     * The owner commissions the work: what the quote wants over what is held, out of its purse (and its household's, and
+     * its savings at the bank) or a player's pack and account; a poor owner short of it helped by the council's relief; short
+     * still, the house stands a ruin till it can. True if it is funded.
+     */
+    static boolean fund(ServerLevel level, Villages.Village v, Disasters.Rebuild r, long day) {
+        UUID id = v.id();
+        CompoundTag c = commissionOf(id, r.anchor);
+        if (c == null) return true;
+        if ("funded".equals(c.getString("state"))) return true;
+        long want = c.getLong("quote") - c.getLong("escrow") - c.getLong("spent");
+        int coins = (int) Math.max(0, (want + 99) / 100);
+        Insurance.Owner owner = Insurance.ownerOf(id, r.anchor);
+        if (owner.town()) {                                               // no longer an owner's (sold back, gone): the town's again
+            refund(level, v, c, owner);
+            commissions(id).remove(Long.toString(r.anchor.asLong()));
+            return true;
+        }
+        int paid = coins <= 0 ? 0 : ownerPays(level, v, owner, coins);
+        if (paid < coins) {
+            int relief = relief(level, v, owner, coins, day);
+            if (relief > 0 && ownerPays(level, v, owner, coins - relief) >= coins - relief) {
+                paid = coins;
+                c.putInt("relief", c.getInt("relief") + relief);
+                Businesses.fromTreasury(id, relief * 100L);
+                Villages.tell(id, day, "the council's relief gave " + relief + Homes.coins(relief) + " toward rebuilding " + r.where + " for " + owner.name());
+            } else paid = 0;
+        }
+        if (paid < coins) {
+            if (!"ruin".equals(c.getString("state"))) {
+                c.putString("state", "ruin");
+                c.putLong("ruinDay", day);
+                r.waits = owner.name() + "'s coin: it stands a ruin";
+                Disasters.record(id, day, Disasters.capital(r.where) + " stands a ruin: " + owner.name() + " cannot pay the builders' "
+                    + coins + Homes.coins(coins) + ", and nobody will");
+            }
+            Accounts.dirty();
+            return false;
+        }
+        c.putLong("escrow", c.getLong("escrow") + paid * 100L);
+        c.putString("state", "funded");
+        r.waits = "";
+        Disasters.record(id, day, owner.name() + " commissioned the builders to put back " + r.where + " for " + c.getLong("quote") / 100 + " coins"
+            + (c.getInt("relief") > 0 ? ", the council's relief helping" : ""));
+        Accounts.dirty();
+        Disasters.dirty();
+        return true;
+    }
+
+    /** All of it, or none: out of the owner's purse(s) and savings, or a player's pack and account, into the builders' hold. */
+    static int ownerPays(ServerLevel level, Villages.Village v, Insurance.Owner owner, int coins) {
+        UUID id = v.id();
+        if (coins <= 0) return 0;
+        if (owner.player() && owner.who() != null) {
+            ServerPlayer p = level.getServer() == null ? null : level.getServer().getPlayerList().getPlayer(owner.who());
+            int paid = p != null ? PropertyBook.pay(p, id, coins, PlayerFinance.Cat.INVESTED, "rebuilding after the fire", true)
+                : PropertyBook.account(id, owner.who()) >= coins ? PropertyBook.payOffline(id, owner.who(), coins, PlayerFinance.Cat.INVESTED, "rebuilding after the fire") : 0;
+            if (paid > 0) Ledger.takeCoins(id, paid);                       // PropertyBook put it in the treasury: it is the builders'
+            return paid;
+        }
+        List<VillageFolkEntity> payers = new ArrayList<>();
+        if (owner.kind().equals("household") && owner.home() != null) {
+            for (VillageFolkEntity f : Homes.loadedMembers(id, owner.home())) if (!f.isBaby()) payers.add(f);
+        } else if (owner.who() != null) {
+            VillageFolkEntity f = Homes.loaded(id, owner.who());
+            if (f != null) payers.add(f);
+        }
+        int have = 0;
+        for (VillageFolkEntity f : payers) have += f.purse() + Math.max(0, Bank.balance(f));
+        if (have < coins) return 0;
+        payers.sort((a, b) -> Integer.compare(b.purse() + Bank.balance(b), a.purse() + Bank.balance(a)));
+        int left = coins;
+        for (VillageFolkEntity f : payers) {
+            if (left <= 0) break;
+            if (f.purse() < left && Bank.balance(f) > 0) Bank.withdraw(id, Bank.state(id), f, left - f.purse());
+            int k = Math.min(left, f.purse());
+            if (k > 0 && f.spend(k)) left -= k;
+        }
+        return coins - left;
+    }
+
+    /** The council's relief for a poor owner: its budget's relief line (nought to three) in quarters of what is short, the treasury willing. */
+    static int relief(ServerLevel level, Villages.Village v, Insurance.Owner owner, int coins, long day) {
+        UUID id = v.id();
+        int step = Duties.budget(id)[2];
+        if (step <= 0 || owner.player() || owner.who() == null) return 0;
+        VillageFolkEntity f = Homes.loaded(id, owner.who());
+        if (f == null || Wealth.tier(f).ordinal() > Wealth.Tier.GETTING_BY.ordinal()) return 0;
+        int grant = coins * step / 4;
+        return Ledger.coins(id) >= grant + 20 ? grant : 0;
+    }
+
+    /** A block laid on an owner's commission: its makings' price to the market, the hand's hours into its purse. */
+    static void charge(ServerLevel level, Villages.Village v, Disasters.Rebuild r, BlockState was) {
+        UUID id = v.id();
+        CompoundTag c = commissionOf(id, r.anchor);
+        if (c == null) return;
+        long mat = Math.min(materialPence(level, id, was), c.getLong("escrow"));
+        if (mat > 0) {
+            c.putLong("escrow", c.getLong("escrow") - mat);
+            if (MarketMaker.live(id)) MarketMaker.cashIn(id, mat);
+            else Businesses.toTreasury(id, mat);
+            c.putLong("spent", c.getLong("spent") + mat);
+        }
+        long lab = Math.min(labourPence(id, was, 0), c.getLong("escrow"));
+        c.putLong("labourDue", c.getLong("labourDue") + lab);
+        c.putLong("escrow", c.getLong("escrow") - lab);
+        c.putLong("spent", c.getLong("spent") + lab);
+        long due = c.getLong("labourDue");
+        if (due >= 100) {
+            VillageFolkEntity hand = TownJobs.handAt(level, id, "rebuild");
+            int coins = (int) (due / 100);
+            if (hand != null) hand.earn(coins);
+            else Businesses.toTreasury(id, coins * 100L);                  // the council's crews: the treasury's
+            c.putLong("labourDue", due - coins * 100L);
+            Accounts.add(c, "wages", coins);
+        }
+        Accounts.dirty();
+    }
+
+    /** An owner's house stands again: the builders' tenth and the odd pennies to the treasury, what was not spent back to the owner. */
+    static void settleCommission(ServerLevel level, Villages.Village v, Disasters.Rebuild r, CompoundTag c, long day) {
+        UUID id = v.id();
+        long margin = Math.min(c.getLong("margin"), c.getLong("escrow")) + c.getLong("labourDue");
+        c.putLong("escrow", c.getLong("escrow") - Math.min(c.getLong("margin"), c.getLong("escrow")));
+        c.putLong("labourDue", 0);
+        if (margin > 0) Businesses.toTreasury(id, margin);
+        Insurance.Owner owner = Insurance.ownerOf(id, r.anchor);
+        long back = refund(level, v, c, owner);
+        commissions(id).remove(Long.toString(r.anchor.asLong()));
+        Disasters.record(id, day, Disasters.capital(r.where) + " was rebuilt after the fire of day " + (r.day + 1) + " for " + c.getString("name") + ": "
+            + r.put + (r.put == 1 ? " block" : " blocks") + " put back by the builders, " + (c.getLong("quote") - back) / 100 + " coins all told"
+            + (back >= 100 ? ", " + back / 100 + " back to the owner" : ""));
+        Accounts.dirty();
+    }
+
+    /** What a commission holds unspent, back to its owner (a folk's purse, a player's account); odd pennies to the treasury. Pennies. */
+    static long refund(ServerLevel level, Villages.Village v, CompoundTag c, Insurance.Owner owner) {
+        UUID id = v.id();
+        long left = c.getLong("escrow");
+        c.putLong("escrow", 0);
+        if (left <= 0) return 0;
+        int coins = (int) (left / 100);
+        if (left % 100 != 0) Businesses.toTreasury(id, left % 100);
+        UUID who = c.hasUUID("who") ? c.getUUID("who") : null;
+        if (coins > 0) {
+            if ("player".equals(c.getString("kind")) && who != null) {
+                PropertyBook.putAccount(id, who, c.getString("name"), coins);
+                PlayerFinance.internal(who, id, coins * 100L, PlayerFinance.Cat.CASHED, "the builders' money not spent on the rebuilding");
+            } else {
+                VillageFolkEntity f = who == null ? null : Homes.loaded(id, who);
+                if (f != null) f.earn(coins);
+                else Businesses.toTreasury(id, coins * 100L);
+            }
+        }
+        return left;
+    }
+
+    /** Each morning (Insurance.morning, after the claims): each owner's commission waiting or a ruin tries again for its money. */
+    static void morning(ServerLevel level, Villages.Village v, long day) {
+        Disasters.Town t = Disasters.known(v.id());
+        if (t == null) return;
+        for (Disasters.Rebuild r : new ArrayList<>(t.rebuilds)) {
+            CompoundTag c = commissionOf(v.id(), r.anchor);
+            if (c == null || "funded".equals(c.getString("state")) || Insurance.pendingFor(v.id(), r.anchor)) continue;   // the adjuster first
+            fund(level, v, r, day);
+        }
     }
 
     /**
@@ -455,6 +728,18 @@ public final class Rebuilding {
             n += k;
         }
         return n;
+    }
+
+    /** [wpc-risk] Tests: an owner's commission's state ("waiting", "funded", "ruin"), or "" for the town's own (or none). */
+    public static String stateForTests(UUID village, BlockPos anchor) {
+        CompoundTag c = commissionOf(village, anchor);
+        return c == null ? "" : c.getString("state");
+    }
+
+    /** [wpc-risk] Tests: an owner's commission's quote, pennies (0 for none). */
+    public static long quoteForTests(UUID village, BlockPos anchor) {
+        CompoundTag c = commissionOf(village, anchor);
+        return c == null ? 0 : c.getLong("quote");
     }
 
     /** Tests: what the first rebuilding waits for ("" if nothing). */

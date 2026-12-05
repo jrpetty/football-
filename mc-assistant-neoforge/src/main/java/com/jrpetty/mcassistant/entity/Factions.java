@@ -324,6 +324,7 @@ public final class Factions {
             case APPRENTICE -> p == Party.LANTERN ? 1 : 0;
             case HOUSES -> p == Party.HEARTH ? -1 : 0;
             case HUNTING -> p == Party.OLD_ROAD ? 1 : p == Party.GREENWOOD ? -1 : 0;
+            case RENT -> p == Party.HEARTH ? 1 : p == Party.LEDGER ? -1 : 0;   // [wpc-let] the Hearth for a rent cap, the Ledger League against
         };
     }
 

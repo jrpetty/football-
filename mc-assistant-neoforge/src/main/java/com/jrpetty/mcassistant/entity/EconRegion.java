@@ -43,8 +43,9 @@ import java.util.UUID;
  * carriage there and then (the buyer's IMPORT, the seller's EXPORT in the coin census, both in the same tick), and its own
  * treasury the gate toll (inside the one town). The goods leave the seller's stores on the market's own account (no
  * household or firm charged for them) and go by the town's wagon, or by the road (Shipments): they come into the buyer's
- * stores as the market's own stock when they arrive, and the buyer sells them to its folk at its own ask. A load lost on the
- * road is refunded by the seller (booked back both sides).
+ * stores as the market's own stock when they arrive, and the buyer sells them to its folk at its own ask. [wpc-risk] The buying
+ * market insures the load with its town's insurer where there is one (Insurance.insureLoad): lost on the road, the insurer
+ * pays it, and the seller keeps its price; uninsured, by the old custom of the road, the seller refunds it (booked both sides).
  *
  * <p><b>What it does.</b> The importer's stock rises and the exporter's falls, so the next morning's prices (PriceIndex, by
  * supply and demand) move toward each other: arbitrage narrows the gap between linked towns over time, a town short of a
@@ -346,6 +347,8 @@ public final class EconRegion {
         pd.putLong("carriage", d.carriage());
         pd.putInt("n", d.n());
         pending.put(sh.id().toString(), pd);
+        int premium = Insurance.insureLoad(level, b, sh.id(), d.goods() + d.carriage(), roadBlocks(b, s), d.n() + " " + name(d.item()) + " from " + Villages.name(s));
+        if (premium > 0) pd.putInt("insured", premium);                    // [wpc-risk] the market's cover on it
         Accounts.dirty();
         Villages.tell(b, day, "the market's merchant bought " + d.n() + " " + name(d.item()) + " of " + Villages.name(s) + " at "
             + Businesses.pence(d.goods() / d.n()) + " each (" + Businesses.pence(d.total()) + " with the carriage and the toll), cheaper than at home");
@@ -358,6 +361,7 @@ public final class EconRegion {
         CompoundTag pending = Accounts.sub(data(s.to()), "pending");
         pending.remove(s.id().toString());
         long day = level.getDayTime() / 24000L;
+        Insurance.loadArrived(s.to(), s.id(), day);                         // [wpc-risk] its journey's cover closed
         CompoundTag d = data(s.to());
         String pair = "warm/" + s.from();
         if (d.getLong(pair) < day) {
@@ -375,6 +379,12 @@ public final class EconRegion {
         CompoundTag pd = pending.getCompound(s.id().toString());
         pending.remove(s.id().toString());
         long goods = pd.getLong("goods"), carriage = pd.getLong("carriage");
+        // [wpc-risk] Insured: the buyer's insurer pays it, and the seller keeps its price (the risk was the buyer's, and covered).
+        if (pd.getInt("insured") > 0 && Insurance.claimLoad(level, s.to(), s.id(), why)) {
+            Villages.tell(s.to(), level.getDayTime() / 24000L, "the load from " + Villages.name(s.from()) + " was lost on the road: the insurer paid it");
+            Accounts.dirty();
+            return;
+        }
         if (goods + carriage > 0) {
             // The goods' price out of the seller's market, the carriage out of its treasury (its carters never delivered).
             long back = MarketMaker.cashOut(s.from(), goods), cart = Businesses.fromTreasury(s.from(), carriage);
@@ -388,6 +398,24 @@ public final class EconRegion {
             Villages.tell(s.to(), level.getDayTime() / 24000L, Villages.name(s.from()) + " paid back " + Businesses.pence(back + cart) + " for the load lost on the road");
         }
         Accounts.dirty();
+    }
+
+    /** [wpc-risk] Tests: a load bought of {@code seller} under way to {@code buyer}, as strike leaves it (its cover taken out if an insurer will). */
+    public static int pendForTests(ServerLevel level, UUID buyer, UUID seller, UUID shipment, long goods, long carriage) {
+        CompoundTag pd = new CompoundTag();
+        pd.putString("from", seller.toString());
+        pd.putLong("goods", goods);
+        pd.putLong("carriage", carriage);
+        pd.putInt("n", 16);
+        int premium = Insurance.insureLoad(level, buyer, shipment, goods + carriage, 1500, "sixteen wheat from " + Villages.name(seller));
+        if (premium > 0) pd.putInt("insured", premium);
+        Accounts.sub(data(buyer), "pending").put(shipment.toString(), pd);
+        return premium;
+    }
+
+    /** [wpc-risk] Tests: the load lost on the road, as the carrier reports it. */
+    public static void lostForTests(ServerLevel level, Shipments.Shipment s, String why) {
+        lost(level, s, why);
     }
 
     // ------------------------------------------------------------------ the trade book

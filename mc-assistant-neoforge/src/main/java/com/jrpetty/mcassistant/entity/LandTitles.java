@@ -81,12 +81,18 @@ public final class LandTitles {
             switch (h.tenure) {
                 case OWNED -> { t.putString("holder", "folk"); t.putString("holderName", namesOf(id, h)); }
                 case PLAYER -> { t.putString("holder", "player"); t.putString("holderName", h.landlordName); }
-                default -> { t.putString("holder", "town"); t.putString("holderName", "the town"); }
+                default -> {
+                    if (Homes.folkLet(h)) { t.putString("holder", "folk"); t.putString("holderName", h.landlordName + " (to let)"); }   // [wpc-let]
+                    else { t.putString("holder", "town"); t.putString("holderName", "the town"); }
+                }
             }
             int rent = Math.max(0, h.rent > 0 ? h.rent : Homes.rent(id, h));
             t.putLong("earns", rent * 700L);
             t.putBoolean("idle", h.members.isEmpty());
-            value(t, rent * 700L, growth, 0);
+            // [wpc-land] Where it stands, over what its rent already carries of that (a small rent carries none of it).
+            double at = Flats.isFlat(h) ? 1.0 : LandValue.factor(id, h.anchor) / Homes.locationInRent(id, h, rent);
+            t.putInt("location", (int) Math.round(LandValue.factor(id, h.anchor) * 100));
+            value(t, Math.round(rent * 700L * at), growth, 0);
         }
         // The firms' premises and the homesteads.
         for (Business b : Businesses.all(id)) {
@@ -118,7 +124,9 @@ public final class LandTitles {
             boolean idle = !b.open || home && Privatisation.handOf(id, b) == null;
             t.putInt("idleDays", idle ? t.getInt("idleDays") + 1 : 0);
             t.putBoolean("idle", idle);
-            value(t, earns, growth, home ? Privatisation.TITLE_PENCE : 0);
+            double at = home || b.at == null ? 1.0 : LandValue.factor(id, b.at);    // [wpc-land] a premises on the square is worth more than one at the edge (a field is a field)
+            t.putInt("location", (int) Math.round(at * 100));
+            value(t, Math.round(earns * at), growth, home ? Privatisation.TITLE_PENCE : 0);
             if (home && b.open && t.getInt("idleDays") >= IDLE_DAYS && landlord.isEmpty()) offerIdle(level, v, b, t, day);
         }
         PropertyMarket.titles(level, id, all, seen, growth);            // [orders17] the players' buildings on the register

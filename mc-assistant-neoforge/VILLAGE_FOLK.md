@@ -16313,3 +16313,52 @@ works' round, instead of only when a load will not go in (then the load went on 
   enemy, non-aggression on a tense boundary, trade where their stores fit, food in a famine, a border settled, joint
   works, a loan, an embargo, a marriage. Public treaties go into the chronicle and the diplomatic news. The Web of
   relations page shows every town, their friendships, pacts, trade and wars.
+
+## Risk and property: insurance, owners rebuilding, folk landlords, and land by where it stands (wpc)
+
+### Insurance (Insurance, InsurancePage, the bank's counter)
+- **The office.** An insurer is a fee-earning firm (FeeFirms): a folk who sees the town's want of cover founds one, a player
+  may charter one. Premiums are its takings, claims its costs, its till its reserves. With no firm and a bank standing, the
+  town runs a mutual: premiums into the treasury on its own tally, claims out of it as far as the tally goes.
+- **Policies.** Buildings (fire, flood, storm and siege damage), contents (burglary, fire and flood), goods in transit (a load
+  bought of another town, a ship's cargo by the voyage). A sum insured, a weekly premium, a flat excess of a tenth.
+- **The premium** is the office's expected loss a quarter over: timber against stone (the share of the walls that burns), a
+  forge or a fire with timber right beside it (FireSafety's own test; less with a cauldron by it), a fire station, the fires
+  and floods on that ground, the burglaries in the quarter, war; for a load, its road and the war and the raids.
+- **Claims.** The adjuster (the firm's hand, or the bank's clerk) walks the site the next morning and pays out of the till:
+  the builders' quote or the watch's valuation, less the excess, up to the sum. A padded burglary claim is paid at the
+  watch's figure. An office that cannot meet the morning's claims pays a share each and goes under (the court for a firm, a
+  month shut for the mutual); its policies lapse.
+- **Who buys.** Folk weigh it weekly by prudence (the thrifty, the timid, a Guardian), standing and confidence; players at
+  the bank's counter (its Insurance section) or the Insurance page, handed the policy (a paper of the stores', written).
+
+### Rebuilding after a fire, by whose it is (Rebuilding)
+- The town's own buildings are put back from its stores, as before. An owner's house (a household's, a folk landlord's, a
+  player's) is quoted at full cost (each block at the market's ask, each trade's hours at its rate, a tenth for tools and the
+  foreman, a tenth for the builders), claimed for, and commissioned by its owner out of the claim and its own purse and
+  savings; the whole quote held for the builders (counted in the census) and spent block by block to the market and the hand.
+- Short of the money, a poor owner may have the council's relief (its budget's relief line, a quarter of the shortfall a
+  step); otherwise the house stands a ruin, its household lodging out, and the owner tries again each morning.
+- Lost loads: an insured load lost on the road is paid by the buyer's insurer and the seller keeps its price; an uninsured one
+  is refunded by the seller as before. A ship's cargo is insured with its home town's insurer firm, or sails uninsured.
+
+### Folk landlords (Landlords) and the rent cap (LawBook.RENT)
+- A well-off folk (or a comfortable Merchant), sure of the times, buys a house the council has to spare when a week's rent over
+  the price beats the bank's rate: at most three a landlord, a fifth of the houses let privately.
+- The rent: the going rent by its nature (a grasping one a quarter over and a coin at least, a generous one a tenth under), more
+  where homes are scarce; collected weekly from the tenants' purses into the landlord's. Arrears three weeks deep go to court
+  (the docket's "arrears" dispute where a player leads, else the hall's ruling): put out, written off, or split.
+- A careful landlord mends a worn house (planks of the stores at the market's price, a hand's day); a careless or grasping one
+  does not, and its tenants complain, think less of it, and give notice. Heirs inherit lettings.
+- A rent cap holds every let house to its going rent (Landlords.rentCap: the policy lab wraps it); grasping landlords sell up.
+
+### Land by where it stands (LandValue)
+- Each lot reads the heart (a third more at the square, a seventh less at the edge), the square and the high street, the market,
+  the water, the amenities (school, tavern, chapel, library, park, fountain), the nuisances (tannery, gallows, graveyard,
+  forge, smeltery, mine, jail), the crimes near it lately and its neighbours' standing; over the town's average lot.
+- It moves house prices and rents (a rent of three or more), plots, the register's titles, the rates (through the price), and
+  what a landlord's houses count toward its worth (Homes.ownedShare). The Property page draws it as a heat map with the houses
+  on it, the quarters' medians and the dearest and cheapest lots.
+- Tests: PropertyRiskGameTests (pr01 premiums from the risk, pr02 a fire's claim and the owner's commission, pr03 an uninsured
+  owner's purse or a ruin, pr04 an insurer gone bust, pr05 buy to let and the weekly rent, pr06 the rent cap, pr07 land by the
+  square and a tannery, pr08 a lost load paid by the insurer).

@@ -214,6 +214,10 @@ public final class Makers {
             "Press.morning / Press.buyCopy");
         declare("coach_stop", "a coach line", "once at each end of its road, when it first runs and when the far town is about", "Coaches.ready / Coaches.farStop");
         declare("coach_ticket", "a coach line, at its stop", "for a player who buys a seat", "Coaches.ticket");
+        // [wpc-risk] The insurance policy: the holder's copy, written by the office on a sheet of the stores' paper for a player
+        // who takes out cover (Insurance.handPolicy); a blank form made at a bench.
+        declare("insurance_policy", "an insurer (or the town's mutual), on a sheet of the stores' paper", "for a player who takes out cover",
+            "Insurance.handPolicy");
         // [leisure] Home and play (entity/Pastimes: the trades' turns from Crafts.now, the shop's book through
         // Workshop.demand, and the town's own bench where the town has neither trade nor shop; the busker's own lute).
         declare("patchwork_quilt", "the tailor (the shop's workshop with no tailor)",
