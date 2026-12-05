@@ -89,6 +89,7 @@ public class GlueGameTests {
         TownModel.Knobs half = PolicyBook.knobsWith(s.now, Map.of("svc.watch", 50));
         double crimeNow = TownModel.forecast(s, s.now, 6, 6, 11).avg("crime"), crimeHalf = TownModel.forecast(s, half, 6, 6, 11).avg("crime");
         ok.that(crimeHalf > crimeNow * 1.1, "the forecast's crime rises as the watch it buys falls: " + crimeNow + " -> " + crimeHalf);
+        s.svcOwn[TownModel.D_WATCH] = 50;                                    // its own coin the last week (no mornings kept yet here)
         double spendNow = TownModel.forecast(s, s.now, 4, 1, 3).avg("spending"), spendHalf = TownModel.forecast(s, half, 4, 1, 3).avg("spending");
         ok.that(spendHalf < spendNow, "and its spending falls: " + spendNow + " -> " + spendHalf);
         // Enacted: the Services page's appropriation is the book's.
@@ -138,7 +139,7 @@ public class GlueGameTests {
         VillageFolkEntity smith = folk.get(1);
         smith.setJob(StationTask.SMITH);
         Kit.Expect ok = new Kit.Expect();
-        String said = PolicyBook.enact(level, v, Map.of("tax.sales", 10, "licence", 7), "the tests", false, null);
+        String said = PolicyBook.enact(level, v, Map.of("tax.sales", 10, "licence", 5), "the tests", false, null);
         ok.that(!said.startsWith("!") && Policies.v(id, "tax.sales") == 10, "the sales tax and the licence set in the book: " + said);
         Commissions.Ask a = new Commissions.Ask();
         a.item = Items.IRON_SWORD;
@@ -148,7 +149,7 @@ public class GlueGameTests {
         ok.that(low != null, "the smith quotes");
         if (low != null) {
             ok.that(low.taxPct == 10, "the fee line's sales tax is the book's: " + low.taxPct);
-            ok.that(low.licence == 100, "the licence a day's of seven coins a week: " + low.licence);
+            ok.that(low.licence == 500 / 7, "the licence a day's of five coins a week: " + low.licence);
             Careers.setForTests(smith, 3, 0, 50);
             Commissions.Quote high = smithQuote(level, id, a, smith);
             ok.that(high != null && high.rate > low.rate, "a senior smith's hour dearer than an apprentice's: " + low.rate + " -> " + (high == null ? -1 : high.rate)
