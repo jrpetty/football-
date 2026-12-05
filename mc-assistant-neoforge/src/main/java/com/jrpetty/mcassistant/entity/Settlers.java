@@ -248,11 +248,13 @@ public final class Settlers {
         int spare = Villages.housing(town.id()) - Villages.headcount(town.id());
         int laid = 0;
         int stored = 0;
-        for (int i = 0; i < Math.max(n, n - spare); i++) {                // a bed each, brought with them, and more if the town is short
+        // [growth5] A household drawn by the work, a couple or more, brings one more: the cradle for the one on the way.
+        int bedding = p.getBoolean(DRAWN) && n >= 2 ? n + 1 : n;
+        for (int i = 0; i < Math.max(bedding, n - spare); i++) {          // a bed each, brought with them, and more if the town is short
             Block bed = BEDDING[(int) Math.floorMod(pid.hashCode() + i, BEDDING.length)];
             if (layBed(level, town.centre(), bed)) laid++;
             // No ground for it by the heart: the bedding into the stores, for the first house (as a founding's bedding chests).
-            else if (i < n && Villages.hasStores(level, town.id())
+            else if (i < bedding && Villages.hasStores(level, town.id())
                     && Market.intoStores(level, town.id(), new net.minecraft.world.item.ItemStack(bed.asItem())).isEmpty()) stored++;
         }
         if (laid > 0) {
