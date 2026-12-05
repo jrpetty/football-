@@ -22,7 +22,8 @@ final class EarnDesk {
     private EarnDesk() {}
 
     /** The actions this answers (ServicePoints.act asks before the desk). */
-    static final Set<String> ACTIONS = Set.of("sellto", "serve", "takeShift", "quitShift", "deliver", "change", "collectRent", "sellHouse");
+    static final Set<String> ACTIONS = Set.of("sellto", "serve", "takeShift", "quitShift", "deliver", "change", "collectRent", "sellHouse",
+        "insureBuy", "insureCancel", "insurePage");   // [wpc-risk] the bank's insurance counter
 
     static boolean handles(String action) {
         return ACTIONS.contains(action);
@@ -47,6 +48,7 @@ final class EarnDesk {
         if (counterRole(visit.role())) workSection(d, visit);
         Buyers.deskSection(d, visit);
         if (visit.role() == ServiceRole.BANK) BankCounter.sections(d, visit);
+        if (visit.role() == ServiceRole.BANK) Insurance.deskSection(d, visit);   // [wpc-risk] cover, quotes, claims
         ListTag mine = d.build().getList("sections", Tag.TAG_COMPOUND);
         if (mine.isEmpty()) return;
         ListTag all = body.getList("sections", Tag.TAG_COMPOUND);
@@ -108,6 +110,7 @@ final class EarnDesk {
             }
             case "deliver" -> WantedBoard.deliverAt(visit, args.getString("id"));
             case "change", "collectRent", "sellHouse" -> BankCounter.act(visit, action, args);
+            case "insureBuy", "insureCancel", "insurePage" -> Insurance.deskAct(visit, action, args);
             default -> ServicePoints.Result.no("");
         };
     }

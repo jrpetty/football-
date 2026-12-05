@@ -101,17 +101,15 @@ public final class WarBar {
         Treaties.Treaty terms(ServerLevel level, UUID winner, UUID loser, boolean drawn);
     }
 
-    public static volatile Talks TALKS = new Talks() {
+    public static volatile Talks TALKS = new Talks() {                  // [r5] the diplomacy desk's peace and terms
         @Override
         public String peace(ServerLevel level, Treaties.Treaty t, long day, String how) {
-            return Treaties.sign(level, t, day, how);
+            return Treaties.talksPeace(level, t, day, how);
         }
 
         @Override
         public Treaties.Treaty terms(ServerLevel level, UUID winner, UUID loser, boolean drawn) {
-            WarAndPeace.Terms base = WarAndPeace.terms(level, winner, loser);
-            double balance = Math.max(1.2, strength(level, winner) / (double) Math.max(1, strength(level, loser)));
-            return Treaties.draft(winner, loser, balance, base.goal(), drawn);
+            return Treaties.talksTerms(level, winner, loser, drawn);
         }
     };
 

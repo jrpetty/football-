@@ -608,6 +608,7 @@ public final class WarAndPeace {
         WarBooks.Treaty tr = WarBooks.treaty(x, y);
         if (WarBooks.inForce(x, y, day) && !broken) return no("the treaty with " + n + " keeps the peace until day " + (tr == null ? day : tr.until()));
         if (Bonds.truce(x, y, day) && !broken) return no("a truce with " + n);
+        if (Accords.nonAggression(x, y) && !broken) return no("a pact with " + n + " binds us not to make war on it");   // [diplomacy]
         if (WarBooks.num(Ledger.note(x, "wp.cool/" + y), -1) >= day) return no("the matter was settled, or the council said no, lately");
         if (day - WarBooks.num(Ledger.note(x, "wp.lastwar"), -1000) < AFTER_WAR) return no("a war only lately over");
         Stance st = stance(x, y, day);
@@ -1293,6 +1294,7 @@ public final class WarAndPeace {
                     : an + " wants a war? Then it shall have one. To the walls!");
             }
         }
+        Accords.onWar(level, a, b, day);                                 // [diplomacy] pacts broken by the attacker; the defender's pact partners join
         sides(level, a, b, day);
         callAllies(a, b, day);
         callAllies(b, a, day);
@@ -1412,7 +1414,7 @@ public final class WarAndPeace {
             String[] p = e.split("\\|");
             if (p.length < 2) continue;
             UUID ally = WarBooks.id(p[0]), foe = WarBooks.id(p[1]);
-            if (ally != null && foe != null && Wars.atWar(village, foe) && Envoys.allied(village, ally)) out.add(ally);
+            if (ally != null && foe != null && Wars.atWar(village, foe) && (Envoys.allied(village, ally) || Accords.defends(ally, village))) out.add(ally);
         }
         return new ArrayList<>(out);
     }

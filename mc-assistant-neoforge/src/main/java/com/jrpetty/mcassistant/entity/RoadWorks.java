@@ -254,8 +254,9 @@ public final class RoadWorks {
         UUID id = v.id(), o = r.other(id);
         if (Wars.atWar(id, o)) return "no work on a road to an enemy while the war lasts";
         if (Villages.ageOf(id).ordinal() < AGE[next].ordinal()) return GRADES[next] + " is for the " + AGE[next].label;
-        if (h.traffic < TRAFFIC[next]) return "more traffic (" + h.traffic + " of " + TRAFFIC[next] + " trips)";
-        if (Ledger.coins(id) < TREASURY[next]) return TREASURY[next] + " coins in the treasury for the works";
+        boolean joint = Accords.jointWorks(id, o);                       // [diplomacy] joint works: no waiting on traffic, the purse counts
+        if (h.traffic < TRAFFIC[next] && !joint) return "more traffic (" + h.traffic + " of " + TRAFFIC[next] + " trips)";
+        if (Ledger.coins(id) + (joint ? Accords.worksPurse(id, o) : 0) < TREASURY[next]) return TREASURY[next] + " coins in the treasury for the works";
         return "";
     }
 
@@ -303,6 +304,7 @@ public final class RoadWorks {
         for (Road r : roads(v.id())) {
             Half h = half(v.id(), r.other(v.id()));
             if (!wants(level, v, r, h).isEmpty()) continue;
+            if (Accords.jointWorks(v.id(), r.other(v.id()))) return r;     // [diplomacy] the road agreed with a neighbour comes first
             if (h.traffic > bestTraffic) {
                 bestTraffic = h.traffic;
                 best = r;
@@ -375,8 +377,10 @@ public final class RoadWorks {
     /** A coin out of the treasury to the hand at the works, for its stretch. */
     private static void payGang(ServerLevel level, Villages.Village v, String works) {
         VillageFolkEntity hand = TownJobs.handAt(level, v.id(), works);
-        if (hand == null || Ledger.coins(v.id()) < 1) return;
-        int paid = Ledger.takeCoins(v.id(), 1);
+        UUID on = works.startsWith("road/up/") ? WarBooks.id(works.substring("road/up/".length())) : null;
+        int fromWorks = hand == null || on == null ? 0 : Accords.payFromWorks(v.id(), on, 1);   // [diplomacy] the joint works purse first
+        if (hand == null || fromWorks == 0 && Ledger.coins(v.id()) < 1) return;
+        int paid = fromWorks > 0 ? fromWorks : Ledger.takeCoins(v.id(), 1);
         if (paid > 0) {
             hand.earn(paid);
             Economy.spent(v.id(), paid);

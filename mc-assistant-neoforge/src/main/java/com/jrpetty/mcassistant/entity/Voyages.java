@@ -390,11 +390,13 @@ public final class Voyages {
         boolean calm = level.getRandom().nextInt(5) == 0;
         if (calm) ticks = ticks * 3 / 2;
         s.arriveAt = now + ticks;
-        if (s.insured) {
+        if (s.insured && s.home != null) {
+            // [wpc-risk] Her cargo insured for the voyage with the home town's insurer (out of its treasury into the office's
+            // till); with no insurer in the town she sails on the town's own risk, and nothing is paid either way.
             int worth = 0;
             for (Ships.Lot l : s.cargo) worth += l.value;
-            int premium = worth * HarbourConfig.insurancePercent() / 100;
-            if (premium > 0 && s.home != null) Ledger.takeCoins(s.home, premium);
+            int premium = Insurance.shipPremium(level, s.home, s.name, worth);
+            if (premium > 0) Ships.log(s, level.getDayTime() / 24000L, "her cargo insured for the voyage: " + premium + " coin");
         }
         s.voyages++;
         // The sea's wear on her: a few in the hundred a passage, more in a storm.
@@ -732,13 +734,13 @@ public final class Voyages {
                 Shipments.lost(level, UUID.fromString(id), List.of(), "the ship carrying it, " + s.name + ", was lost at sea");
             } catch (IllegalArgumentException ignored) { }
         }
-        if (s.insured && s.home != null && worth > 0) Ledger.addCoins(s.home, worth);
+        int paidOn = s.home != null && worth > 0 ? Insurance.shipClaim(level, s.home, s.name) : 0;   // [wpc-risk] her insurer pays, from its till
         s.cargo.clear();
         s.stowed.clear();
         s.state = Ships.State.WRECKED;
         s.entity = null;
         if (s.home != null) {
-            Villages.tell(s.home, day, s.title() + ", was lost at sea" + (s.insured && worth > 0 ? "; her insurance paid " + worth + " coin" : "")
+            Villages.tell(s.home, day, s.title() + ", was lost at sea" + (paidOn > 0 ? "; her insurance paid " + paidOn + " coin" : "")
                 + (ashore != null ? "; some of her cargo came ashore at " + Villages.name(ashore) : ""));
         }
         Ships.log(s, day, "lost at sea");

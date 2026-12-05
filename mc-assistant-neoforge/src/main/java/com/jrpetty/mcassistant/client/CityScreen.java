@@ -441,6 +441,7 @@ public class CityScreen extends Screen {
                 case "Property" -> {                                                   // [orders17] the builders' book, the register, the market (PropertyPage)
                     int[] b = PropertyPage.draw(g, font, data.getCompound("property"), x, y, cw, ch, scroll, mouseX, mouseY);
                     zones.add(new Zone(b[0], b[1], b[0] + b[2], b[1] + b[3], () -> PropertyScreen.ask("open", "")));
+                    if (PropertyPage.tip() != null) { hover = PropertyPage.tip(); hoverX = mouseX; hoverY = mouseY; }   // [wpc-land] the heat map's words
                 }
                 case "Taxes" -> {                                                      // [civic-land] the council's taxes, the unrest (TaxesPage)
                     List<Component> tip = TaxesPage.draw(g, font, data.getCompound("realm"), x, y, cw, ch, scroll, mouseX, mouseY);

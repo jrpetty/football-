@@ -130,7 +130,10 @@ public final class BusinessTypes {
         new BusinessType("newspaper", "Newspaper", "The %2$s Courier", "newspaper", StationTask.CARTOGRAPHER, null, "room", Villages.Age.STONE, 20,
             List.of(), 1, false, 0, Press.SERVICE),
         new BusinessType("coachline", "Coach line", "%s Coaches", "coach line", StationTask.RANCH, null, "stall", Villages.Age.STONE, 16,
-            List.of(), 0, false, 0, Coaches.SERVICE)
+            List.of(), 0, false, 0, Coaches.SERVICE),
+        // [wpc-risk] the insurer: premiums in, claims out, its till its reserves (Insurance)
+        new BusinessType("insurer", "Insurer", "%s Assurance", "insurance office", StationTask.CARTOGRAPHER, null, "room", Villages.Age.STONE, 18,
+            List.of(), 0, false, 0, Insurance.SERVICE)
     );
 
     /** A kind by its key, or null. */

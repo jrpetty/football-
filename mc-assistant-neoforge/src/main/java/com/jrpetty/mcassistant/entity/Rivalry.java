@@ -149,7 +149,7 @@ public final class Rivalry {
 
     /** Trade between these two shut by an embargo. */
     public static boolean embargoed(@Nullable UUID x, @Nullable UUID y) {
-        return x != null && y != null && !x.equals(y) && (state(x, y).embargo != 0 || Ideology.embargoed(x, y));   // [featcivic] or over how they are ruled
+        return x != null && y != null && !x.equals(y) && (state(x, y).embargo != 0 || Ideology.embargoed(x, y) || Accords.embargoed(x, y));   // [diplomacy] or by a treaty   // [featcivic] or over how they are ruled
     }
 
     /** Who laid the embargo between these two, or null. */
@@ -172,7 +172,7 @@ public final class Rivalry {
     /** [TradeTalks] How a buyer values a rival's goods at the bargaining: a tenth less under its tariff. */
     public static double worth(@Nullable UUID buyer, @Nullable UUID seller) {
         if (buyer == null || seller == null || buyer.equals(seller)) return 1.0;
-        return rivals(buyer, seller) ? 0.9 : 1.0;
+        return rivals(buyer, seller) && !Accords.has(buyer, seller, Accords.Kind.TRADE) ? 0.9 : 1.0;   // [diplomacy] not under a trade agreement
     }
 
     /** [Routes] The toll a load pays a rival for the use of its half of the road: a coin every two hundred blocks. */

@@ -143,6 +143,7 @@ public final class InWorld implements PlayerLife.Page {
         r("land", "home", "Buy land in the plan's own sizes: the Land page (Your life in town, Land)", "life:land"),   // [wpc]
         r("builder", "home", "Have a house or premises built: the builder (a lot on the map, the building shown standing)", "life:build"),
         r("mortgage", "money", "A mortgage: deposit, rate, term: the Mortgages page (or the bank's desk)", "life:mortgage"),
+        r("insurance", "money", "Insure a house or what is in it: the Insurance page (or the bank's desk, its Insurance section)", "life:insurance"),   // [wpc-risk]
         r("premises", "business", "Premises to let or buy, stalls and market pitches: the Premises page", "life:premises"),
         r("debts", "money", "Your debts, credit score, plans and bankruptcy: the Debts page", "life:debts"),
         r("will", "home", "Your will: the Will page (the Town Hall's Money tab, or Your life in town)", "life:will"),

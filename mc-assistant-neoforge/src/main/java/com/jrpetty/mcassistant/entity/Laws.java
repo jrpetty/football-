@@ -322,6 +322,7 @@ public final class Laws {
         // Barred alone is not fought: the gates are shut to it and the shops refuse it, till it pays.
         return e instanceof Player p && !exempt(p) && village != null
             && (Ledger.record(village, p.getUUID())[2] > p.level().getDayTime() / 24000L || PlayerLaw.resisting(village, p.getUUID())
-                || Outlaws.isOutlaw(village, p.getUUID()));                  // [war-after] an outlaw: taken on sight
+                || Outlaws.isOutlaw(village, p.getUUID())                    // [war-after] an outlaw: taken on sight
+                || Accords.wantedByPartner(village, p.getUUID()));          // [diplomacy] a partner's outlaw, handed back by treaty
     }
 }

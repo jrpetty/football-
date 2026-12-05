@@ -917,6 +917,7 @@ public final class Crime extends SavedData {
             case SMUGGLING -> "the stores' books came up short: " + c.goods + " missing";
         } + "; the watch is looking into it");
         changed();
+        Insurance.burglary(level, v.id(), c);                   // [wpc-risk] a contents policy claims it, at the watch's valuation
         Incidents.reported(level, v, c, by);                    // [police] the victim or the witness runs to the watch with it
     }
 

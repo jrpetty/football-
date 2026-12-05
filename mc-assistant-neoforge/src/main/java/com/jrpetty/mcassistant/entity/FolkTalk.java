@@ -414,6 +414,7 @@ public final class FolkTalk {
         sb.append(Justice.contextFlags(f, p));                                // [wpe] hurtme, wantedme, accusedme, jailedme
         sb.append(Detective.contextFlags(f, p));                              // [detective] case, evidence, accusedby, police
         sb.append(Reporting.contextFlags(f, p));                              // [reporting] reporting (to you), reported
+        sb.append(Parley.contextFlags(f, p));                                 // [diplomacy] parley (a leader to talk terms with), letter
         return sb.toString();
     }
 
@@ -594,6 +595,8 @@ public final class FolkTalk {
         line(sb, "Style", Fashion.cardLine(f));             // [fashion] what it wears, its colours, the season's look
         for (String[] l : Visitors.cardLines(f)) line(sb, l[0], l[1]);   // [batchG] its gifts on show, its dog, its visits
         line(sb, "Quarter", Quarters.cardLine(f));          // its quarter of the town, the smoke, the park (Quarters)
+        line(sb, "Lettings", Landlords.cardLine(f));        // [wpc-let] a landlord's houses, or its landlord
+        line(sb, "Insured", Insurance.cardLine(f));         // [wpc-risk] its cover and what it pays for it
         line(sb, "Nature", life.traitsLabel());
         line(sb, "Quirks", Quirks.cardLine(f));             // [perks] its quirks and what they do, and whose they are
         for (String[] l : Individual.cardLines(f)) line(sb, l[0], l[1]);   // [individual] Dream, Fears, Habits, Favourite place, Keepsake...
