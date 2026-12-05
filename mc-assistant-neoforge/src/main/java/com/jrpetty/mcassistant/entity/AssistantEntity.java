@@ -3031,6 +3031,16 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
      * A meal out of the pack, now (Meals: breakfast, the midday meal, supper): the best food it carries
      * that is not its working stock, eaten as at its work. False if it carries nothing to eat.
      */
+    /** [growth5] What of its seed crop a hungry hand will not eat. */
+    static final int SEED_KEPT = 4;
+
+    /** [growth5] How many of this item it carries, all its stacks together. */
+    private int countOf(net.minecraft.world.item.Item item) {
+        int n = 0;
+        for (ItemStack st : inventory) if (st.is(item)) n += st.getCount();
+        return n;
+    }
+
     public boolean eatFromPack() {
         int bestSlot = -1, bestScore = -1;
         for (int i = 0; i < inventory.size(); i++) {
@@ -3054,6 +3064,9 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         for (int i = 0; i < inventory.size(); i++) {
             ItemStack s = inventory.get(i);
             if (s.isEmpty() || s.get(DataComponents.FOOD) == null) continue;
+            // [growth5] The last few of its seed it keeps, however hungry: the next row's planting. A soak's fifteen farmers
+            // ate their eighty carrots and potatoes in three days and had nothing left to put in the ground.
+            if (isWorkingStock(s) && countOf(s.getItem()) <= SEED_KEPT) continue;
             int score = foodQuality(s);
             if (score <= 30) continue;                       // nothing that would poison it
             if (score > bestScore) { bestScore = score; bestSlot = i; }
