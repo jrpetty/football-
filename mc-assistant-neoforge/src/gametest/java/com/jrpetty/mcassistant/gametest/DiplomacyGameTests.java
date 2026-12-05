@@ -6,6 +6,7 @@ import com.jrpetty.mcassistant.entity.EconRegion;
 import com.jrpetty.mcassistant.entity.Letters;
 import com.jrpetty.mcassistant.entity.Parley;
 import com.jrpetty.mcassistant.entity.ParleyLines;
+import com.jrpetty.mcassistant.entity.Treaties;
 import com.jrpetty.mcassistant.entity.Villages;
 import com.jrpetty.mcassistant.entity.WarAndPeace;
 import com.jrpetty.mcassistant.entity.Wars;
@@ -326,6 +327,38 @@ public class DiplomacyGameTests {
             Kit.log("dp09 the talk: " + String.join(" / ", talk));
             helper.assertTrue(talk.size() >= 17, "every turn answered: " + talk.size());
             helper.assertTrue(dup.isEmpty(), "never the same line twice: " + dup);
+            helper.succeed();
+        });
+    }
+
+    // ------------------------------------------------------------------ dp10
+
+    /** The war bar's seam: terms written, a ceasefire offered, a surrender signed; and a war over that peace a breach. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dp10_peace")
+    public static void dp10_peace(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        int x = 1914400;
+        Villages.Village a = town(level, x, 12), b = town(level, x + 300, 5);
+        helper.assertTrue(a != null && b != null, "two towns");
+        helper.runAtTickTime(20, () -> {
+            long day = day(level);
+            meet(a.id(), b.id(), -60);
+            Ledger.addCoins(b.id(), 200);
+            helper.assertTrue(WarAndPeace.declare(level, a.id(), b.id(), day, WarAndPeace.Goal.TRIBUTE, 10, "the tests' war"), "war");
+            Treaties.Treaty terms = Treaties.talksTerms(level, a.id(), b.id(), false);
+            Treaties.Offer cease = Treaties.offerCeasefire(level, b.id(), a.id(), 2);
+            Kit.log("dp10 terms " + terms.words() + "; ceasefire " + cease.accepted() + " — " + cease.said());
+            helper.assertTrue(!terms.terms().isEmpty(), "the winner writes terms");
+            helper.assertTrue(!cease.said().isEmpty(), "the ceasefire is answered in the leader's words");
+            if (Wars.atWar(a.id(), b.id())) {
+                Treaties.Treaty t = Treaties.surrender(level, b.id(), a.id());
+                Kit.log("dp10 surrender: " + t.words());
+            }
+            helper.assertTrue(!Wars.atWar(a.id(), b.id()), "the war is over");
+            helper.assertTrue(Accords.nonAggression(a.id(), b.id()), "the peace stands in the books");
+            WarAndPeace.declare(level, a.id(), b.id(), day + 1, WarAndPeace.Goal.TRIBUTE, 10, "again");
+            helper.assertTrue(Accords.perfidy(a.id(), day + 1) > 0, "a war over a signed peace is a breach");
             helper.succeed();
         });
     }

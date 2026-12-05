@@ -228,6 +228,37 @@ public final class Treaties {
         return t;
     }
 
+    /**
+     * [diplomacy] The war bar's hook (WarBar.Talks.terms): the terms a winner writes for a loser, by the war's balance and
+     * what it fought for, then by how they stand: a loser that broke a treaty with the winner, or is known for perfidy, gets
+     * harder terms; an honourable or genial winner writes softer ones, a grasping or proud one harder.
+     */
+    public static Treaty talksTerms(ServerLevel level, UUID winner, UUID loser, boolean drawn) {
+        long day = level.getDayTime() / 24000L;
+        WarAndPeace.Terms base = Wars.atWar(winner, loser) ? WarAndPeace.terms(level, winner, loser) : null;
+        double balance = Math.max(1.2, WarAndPeace.own(level, winner).strength() / (double) Math.max(1, WarAndPeace.own(level, loser).strength()));
+        if (Accords.brokenWith(loser, winner) > 0) balance += 0.6;
+        balance += 0.2 * Math.min(3, Accords.perfidy(loser, day));
+        balance += switch (Parley.character(winner)) {
+            case HONOURABLE, GENIAL, TIMID -> -0.3;
+            case GREEDY, PROUD -> 0.3;
+            default -> 0.0;
+        };
+        WarAndPeace.Goal goal = base != null && base.aggressor().equals(winner) ? base.goal() : WarAndPeace.Goal.REVENGE;
+        return draft(winner, loser, Math.max(1.0, balance), goal, drawn);
+    }
+
+    /**
+     * [diplomacy] The war bar's hook (WarBar.Talks.peace): the peace made on this treaty (the war ended, every clause
+     * applied), written on the Treaties page and told in the diplomatic news. Its words.
+     */
+    public static String talksPeace(ServerLevel level, Treaty t, long day, String how) {
+        String done = sign(level, t, day, how);
+        Accords.news(day, Villages.name(t.winner()) + " and " + Villages.name(t.loser()) + " made peace " + how
+            + (done.isEmpty() ? "" : ": " + done));
+        return done;
+    }
+
     static Offer offer(ServerLevel level, UUID from, UUID to, List<Accords.Clause> cs, @javax.annotation.Nullable Treaty terms, String how) {
         long day = level.getDayTime() / 24000L;
         String words = Parley.words(cs);
