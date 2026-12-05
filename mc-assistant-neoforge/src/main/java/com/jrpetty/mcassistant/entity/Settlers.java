@@ -451,6 +451,19 @@ public final class Settlers {
         return why == null ? null : "No newcomers coming: " + why + ".";
     }
 
+    /** [growth5] Tests: a household of {@code n} drawn by the work sets out for this town now, from out of sight; its number. */
+    @Nullable
+    public static String drawnForTests(ServerLevel level, Villages.Village v, int n) {
+        BlockPos start = start(level, v);
+        if (start == null) start = Visitors.edge(level, v, level.getRandom());
+        return start == null ? null : Newcomers.outside(level, v, level.getDayTime() / 24000L, n, start, true, true);
+    }
+
+    /** [growth5] Tests: the town's turn for a household drawn by the work, as its round would take it (gate and gap). */
+    public static void drawTickForTests(ServerLevel level, Villages.Village v) {
+        draw(level, v, CivicRecord.town(v.id()));
+    }
+
     /** Tests: every party of settlers sent to this town (on the road, or taken in), as their records stand (copies). */
     public static java.util.List<CompoundTag> partiesForTests(UUID village) {
         java.util.List<CompoundTag> out = new java.util.ArrayList<>();

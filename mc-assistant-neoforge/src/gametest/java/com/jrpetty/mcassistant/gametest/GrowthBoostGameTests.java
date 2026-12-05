@@ -331,6 +331,85 @@ public class GrowthBoostGameTests {
         helper.succeed();
     }
 
+    // ============================================================ gb04: [growth5] drawn by the work
+
+    /**
+     * Past the base, households come of their own accord, and only when the town has what draws them: closed borders
+     * keep them away, and so do folk going hungry; a household drawn by the work carries only its own (no chest, no
+     * bench), is taken in on arrival with no vote, a bed each, and the town is that much bigger; the pace in the config
+     * sets how soon the next comes, and how soon the next child may be born.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "gb04_drawn_by_work")
+    public static void gb04_drawn_by_work(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        Blink.unwatchAll();
+        level.setDayTime(1000);
+        Kit.Expect e = new Kit.Expect();
+        int cx = 12_736_000;
+        Kit.hold(level, cx, Z, 150);
+        Kit.prepare(level, cx, Z, 150);
+        BlockPos heart = Kit.surface(level, cx, Z);
+        int stood = com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock.raiseParty(level, heart, 0F, 34);
+        Villages.Village v = Villages.nearest(level, heart, 64);
+        helper.assertTrue(v != null && stood == 34, "a town of thirty-four: " + stood);
+        UUID id = v.id();
+        Settlers.liveForTests(true, -1);
+        try {
+            e.that(!Settlers.boosting(id), "past the base, no settlers sent for");
+            // Closed borders: nobody drawn, and the board says why.
+            com.jrpetty.mcassistant.entity.LawBook.setForTests(id, com.jrpetty.mcassistant.entity.LawBook.Law.BORDERS, 1);
+            String shut = Settlers.drawGate(level, v);
+            Settlers.drawTickForTests(level, v);
+            e.that(shut != null && shut.contains("borders") && Settlers.drawnOnTheRoad(id) == 0, "closed borders keep newcomers away: " + shut);
+            com.jrpetty.mcassistant.entity.LawBook.setForTests(id, com.jrpetty.mcassistant.entity.LawBook.Law.BORDERS, 0);
+            // Hungry folk: nobody drawn.
+            for (AssistantEntity a : Villages.folkOf(id)) a.removeMatching(st -> st.get(net.minecraft.core.component.DataComponents.FOOD) != null, 999);
+            String hungry = Settlers.drawGate(level, v);
+            Settlers.drawTickForTests(level, v);
+            e.that(hungry != null && hungry.contains("hungry") && Settlers.drawnOnTheRoad(id) == 0, "folk going hungry keep newcomers away: " + hungry);
+            Kit.log("[VT] gb04 gates: shut " + shut + "; hungry " + hungry + "; board " + Settlers.boardLine(level, id));
+            // A household drawn by the work: its own and no more, taken in at once, a bed each.
+            int before = Villages.headcount(id);
+            String pid = Settlers.drawnForTests(level, v, 4);
+            e.that(pid != null, "a household sets out");
+            if (pid != null) {
+                List<VillageFolkEntity> them = Newcomers.membersForTests(level, pid);
+                boolean light = true;
+                for (VillageFolkEntity f : them) {
+                    for (net.minecraft.world.item.ItemStack st : f.getInventoryItems()) {
+                        if (st.is(net.minecraft.world.item.Items.CHEST) || st.is(net.minecraft.world.item.Items.CRAFTING_TABLE)) light = false;
+                    }
+                }
+                e.that(them.size() == 4 && light, "four of them, carrying only their own: " + them.size() + ", light " + light);
+                e.that(Settlers.drawnOnTheRoad(id) == 4, "on the road: " + Settlers.drawnOnTheRoad(id));
+                Newcomers.arriveForTests(level, pid);
+                int beds = 0;
+                for (VillageFolkEntity f : them) if (f.bedPos() != null && id.equals(f.ownerId())) beds++;
+                Kit.log("[VT] gb04 taken in: " + Newcomers.stageForTests(pid) + "; " + beds + " of 4 with a bed; " + before + " -> " + Villages.headcount(id));
+                e.that("in".equals(Newcomers.stageForTests(pid)), "taken in with no vote: " + Newcomers.stageForTests(pid));
+                e.that(Villages.headcount(id) == before + 4, "the town four bigger: " + before + " -> " + Villages.headcount(id));
+                e.that(beds >= 3, "a bed each (their own bedding at the camp): " + beds);
+            }
+            // The pace: three times the speed, a third of the wait, for newcomers and for births.
+            com.jrpetty.mcassistant.entity.GrowthPace.speedForTests(1.0);
+            long slow = Settlers.drawGap(id);
+            Villages.noteBirth(id, 100000L);
+            boolean slowBirth = Villages.mayBirth(id, 100000L + 600L, 1);
+            com.jrpetty.mcassistant.entity.GrowthPace.speedForTests(3.0);
+            long quick = Settlers.drawGap(id);
+            boolean quickBirth = Villages.mayBirth(id, 100000L + 600L, 1);
+            Kit.log("[VT] gb04 the gap at pace 1: " + slow + ", at pace 3: " + quick + "; a birth 600 ticks on: " + slowBirth + " / " + quickBirth);
+            e.that(quick * 2 < slow, "the quicker pace, the shorter the wait: " + slow + " -> " + quick);
+            e.that(!slowBirth && quickBirth, "and the next child sooner: " + slowBirth + " / " + quickBirth);
+        } finally {
+            com.jrpetty.mcassistant.entity.GrowthPace.speedForTests(-1);
+            Settlers.liveForTests(false, -1);
+        }
+        helper.assertTrue(e.clean(), e.summary());
+        helper.succeed();
+    }
+
     // ============================================================ helpers
 
     private static void fail(GameTestHelper helper, String why) {
