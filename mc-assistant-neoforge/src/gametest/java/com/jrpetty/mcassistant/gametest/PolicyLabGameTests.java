@@ -224,7 +224,9 @@ public class PolicyLabGameTests {
 
         // the rent cap
         Policies.setForTests(id, "rentcap", 80);
-        com.jrpetty.mcassistant.entity.LawBook.setForTests(id, com.jrpetty.mcassistant.entity.LawBook.Law.RENT, 1);   // [glue5] the one cap: the law in force
+        com.jrpetty.mcassistant.entity.Identity.liveForTests();                // [glue5] the one cap: the town's law on rents in force
+        com.jrpetty.mcassistant.entity.Identity.rec(id).seeded = true;
+        com.jrpetty.mcassistant.entity.LawBook.setForTests(id, com.jrpetty.mcassistant.entity.LawBook.Law.RENT, 1);
         helper.assertTrue(Policies.rentCap(id, 10) == 8 && Policies.rentCap(id, 1) == 1, "the rent cap: four fifths, never under a coin");
 
         // the bread cap: the price held at three quarters of its worth, the bakers baking less, a shortage
