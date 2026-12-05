@@ -660,6 +660,7 @@ public final class Campaigns {
             if (a == null || v == null) continue;
             BlockPos to = c.holdWalls ? siegeCamp(level, c) : campSpot(c, i);
             route(c, i, v.centre(), to);
+            Accords.marched(level, v, c.town(1 - i), c.ways.get(i), level.getDayTime() / 24000L);   // [diplomacy] over a third town's land: leave, or offence
             WarHorn.signal(level, a, v.centre(), WarHorn.Signal.MARCH);
         }
         stage(c, c.holdWalls ? Stage.SIEGE_MARCH : Stage.MARCH, now, now);

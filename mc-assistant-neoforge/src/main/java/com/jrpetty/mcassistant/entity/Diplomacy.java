@@ -179,7 +179,7 @@ public final class Diplomacy {
             Villages.tell(x, day, line);
             Villages.tell(y, day, line);
             Bonds.remember(x, y, day, 2, "there was courting between us");
-        } else if (roll == 2 && now.ordinal() >= Terms.NEUTRAL.ordinal() && !truce) {
+        } else if (roll == 2 && now.ordinal() >= Terms.NEUTRAL.ordinal() && !truce && !Accords.nonAggression(x, y)) {   // [diplomacy] not under a pact
             delta -= 6;
             String line = pick(rng, "a sheep went missing, and " + an + " blames " + bn,
                 "somebody from " + bn + " said something unforgivable about " + an + "'s cooking",
@@ -187,7 +187,7 @@ public final class Diplomacy {
             Villages.tell(x, day, line);
             Villages.tell(y, day, line);
             Bonds.remember(x, y, day, -4, line);
-        } else if (roll == 3 && now == Terms.FEUD && !truce) {
+        } else if (roll == 3 && now == Terms.FEUD && !truce && !Accords.nonAggression(x, y)) {
             // A feud flares: a scrap at the boundary, and both villages' folk feel it.
             String line = "folk from " + an + " and " + bn + " came to blows at the boundary — the feud goes on";
             Villages.tell(x, day, line);
@@ -220,6 +220,7 @@ public final class Diplomacy {
         // Memories, borders, truces, marriages, feasts, contests, a hand when short (Bonds).
         delta += Bonds.daily(level, a, b, day, r, crowded, rng);
         delta += Rivalry.daily(level, a, b, day, r);        // [links12] trade gained and lost, the ground, poached folk, renown
+        delta += Accords.daily(level, a, b, day, r, rng);  // [diplomacy] the treaties' weekly business, forays, the leaders' own talks
         // With nothing to keep it hot or cold, a relation drifts back toward nothing — unless the
         // memory is warm: a fresh kindness or a fresh grudge holds it where it is.
         if (delta == 0 && r != 0 && !kin(x, y) && !Envoys.pact(x, y) && Math.abs(Bonds.feeling(x, y, day)) < 10) delta = r > 0 ? -1 : 1;
@@ -331,7 +332,7 @@ public final class Diplomacy {
      */
     static int tribute(ServerLevel level, Villages.Village a, Villages.Village b, long day, java.util.Random rng) {
         int r = Ledger.relation(a.id(), b.id());
-        if (r > 0) return 0;
+        if (r > 0 || Accords.nonAggression(a.id(), b.id())) return 0;   // [diplomacy] no tribute demanded under a pact
         int na = Villages.folkOf(a.id()).size(), nb = Villages.folkOf(b.id()).size();
         Villages.Village big, small;
         if (na >= nb * 3 / 2 + 2 && Villages.ageOf(a.id()).ordinal() >= Villages.ageOf(b.id()).ordinal()) { big = a; small = b; }
@@ -439,6 +440,8 @@ public final class Diplomacy {
         }
         String lead = Envoys.leaderNote(village);
         if (!lead.isEmpty()) sb.append(lead).append(' ');
+        String treaties = Accords.about(village);                          // [diplomacy] the treaties in force
+        if (!treaties.isEmpty()) sb.append(treaties).append(' ');
         for (Villages.Village o : ns) {
             if (Envoys.allied(village, o.id())) sb.append("We're sworn allies with ").append(Villages.name(o.id())).append(". ");
             else if (Envoys.pact(village, o.id())) sb.append("Our caravans trade with ").append(Villages.name(o.id())).append(". ");

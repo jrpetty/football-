@@ -414,6 +414,7 @@ public final class FolkTalk {
         sb.append(Justice.contextFlags(f, p));                                // [wpe] hurtme, wantedme, accusedme, jailedme
         sb.append(Detective.contextFlags(f, p));                              // [detective] case, evidence, accusedby, police
         sb.append(Reporting.contextFlags(f, p));                              // [reporting] reporting (to you), reported
+        sb.append(Parley.contextFlags(f, p));                                 // [diplomacy] parley (a leader to talk terms with), letter
         return sb.toString();
     }
 

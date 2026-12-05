@@ -16271,3 +16271,45 @@ works' round, instead of only when a load will not go in (then the load went on 
   These bend the income tax's revenue curve over, in the game and in the Lab's sweep alike.
 - **The screen (TreasuryScreen).** Town Hall → Treasury, or a folk: "Show me the treasury". Accounts, Taxes (collected,
   who pays, the brackets drawn and edited), Builder, Compare, Sweep, Heat map, Winners, Works, Growth, Accuracy, Record.
+## Diplomacy: treaties and the negotiating table
+
+- **Who signs.** A player who leads a town, or the envoy its leader names at the diplomacy desk, can sign treaties.
+  Anybody can talk to a leader and carry sealed letters, but only the leader or the envoy signs.
+- **The table.** Talk to another town's leader in its hall and pick "Talk terms" (Town). The screen shows the leader's
+  likeness, what kind of leader it is (blunt, cunning, proud, timid, grasping, honourable or genial), its mood, its
+  patience, the relations meter and what it thinks of you, with each reason weighed. Below the talk are the terms. Add
+  clauses, change the amounts and the weeks, and watch how the leader is leaning before you propose.
+- **What can be agreed.** A defensive pact, non-aggression, a full alliance; a trade agreement, exclusive goods, a
+  guaranteed weekly supply, a trade route; right of passage, the harbour shared, fishing rights; a border settled; joint
+  works on the road between the towns, the cost shared; a marriage between the leading families; tribute, vassalage, a
+  ransom, reparations, a ceasefire, a peace; an embargo on a third town, a joint declaration of war, an ultimatum;
+  military aid, food aid, a loan; recognition of a leader, extradition, a migration agreement; and the sweeteners: coin,
+  goods out of the stores, land, a promise.
+- **How a leader weighs it.** By what each clause is worth to its town: its need, its strength against yours, a common
+  enemy, its town's mind. By how it stands with you: relations, treaties you broke, your name for breaking them with
+  others, and how the talk has gone. It accepts, counters (less of what it gives, coin on top, a clause left out, a
+  shorter term), haggles a little, puts it to its council where the town votes on such things, or refuses with its
+  reason.
+- **The talk.** A greeting by how things stand, and what the leader brings up of its own accord: a broken treaty, a
+  threat made last time, a gift, a famine, your new office, your strength. Your tone matters. Courtesy pleases a little.
+  Flattery wears thin, and a cunning leader sees through it. Plain words suit the blunt. A threat cows the timid and
+  enrages the proud. A gift is coin from your treasury to theirs. Patience runs down, and an impatient leader ends the
+  talk. Leaders remember how the last talk went. Every line has six ways or more of being said, and a talk never says
+  the same line twice.
+- **Letters.** From home, "Open the diplomacy desk" writes terms to any town known. A rider takes them, arriving after
+  the time the ride takes, and the answer comes back the same way. A sealed letter can be carried by anybody and is read
+  the moment it is handed over; the courier is paid five coins by the sending town. A letter to a town led by a player
+  waits at that leader's desk.
+- **Treaties bite.** A defensive pact brings the partner's guards to the walls when its ally is attacked. Non-aggression
+  stops war councils, forays on the stores and tribute demands. A trade agreement cuts the gate toll on the route to
+  nothing. An embargo shuts trade with the town named. An army marching over a third town's land without passage gives
+  offence. Joint works fund both road gangs and put that road first. Tribute, supply and loan repayments go every
+  seventh day; a second missed payment breaks the treaty. Extradition puts a partner's outlaws on the watch's list.
+- **Broken.** A broken treaty is marked so in both towns' books. The breaker's name for perfidy travels to every town
+  that knows it, its relations crash with the injured party, and the injured town holds a grievance no truce outlasts.
+  A proud or blunt leader with the strength for it declares war. A town's mind judges its leader's foreign policy: a
+  peaceable town likes pacts, a martial one alliances, a mercantile one trade deals, and every town resents tribute.
+- **Folk leaders among themselves.** Neighbouring folk leaders talk terms of their own accord: a pact against a common
+  enemy, non-aggression on a tense boundary, trade where their stores fit, food in a famine, a border settled, joint
+  works, a loan, an embargo, a marriage. Public treaties go into the chronicle and the diplomatic news. The Web of
+  relations page shows every town, their friendships, pacts, trade and wars.
