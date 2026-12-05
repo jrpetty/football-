@@ -390,7 +390,9 @@ public final class MineWorks {
         // [glue5] Never a landing whose top row is in the surface skin (mayCut: y >= top - 1): it is refused cell by cell and
         // the level never opens. Two sides down at the least, if the rock goes that far; else one (the site is too shallow).
         if (out.isEmpty()) {
-            int n = Math.max(1, (w.top - Math.max(w.top - 12, level.getMinBuildHeight() + 4)) / 3);
+            // [glue5] as deep as the rock goes (a block of it under the floor), so its drifts have the most rock round them
+            // before the daylight stops them (a low hill's flank, MineWorks.daylight)
+            int n = Math.max(1, (w.top - Math.max(w.top - 12, level.getMinBuildHeight() + 1)) / 3);
             while (!clearOfSkin(w.top, w.top - 3 * n) && w.top - 3 * (n + 1) > level.getMinBuildHeight()) n++;
             out.add(new Lvl(COAL, NAMES[COAL], n, w.top - 3 * n));
         }
