@@ -1,0 +1,401 @@
+package com.jrpetty.mcassistant.gametest;
+
+import com.jrpetty.mcassistant.entity.Founding;
+import com.jrpetty.mcassistant.entity.GroundCrew;
+import com.jrpetty.mcassistant.entity.MineWay;
+import com.jrpetty.mcassistant.entity.SiteClaims;
+import com.jrpetty.mcassistant.entity.Terraform;
+import com.jrpetty.mcassistant.entity.TownJobs;
+import com.jrpetty.mcassistant.entity.TownMine;
+import com.jrpetty.mcassistant.entity.TownPlain;
+import com.jrpetty.mcassistant.entity.Villages;
+import com.jrpetty.mcassistant.village.FoundingPlan;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * [ground3] The town's plain, levelled by its own folk.
+ *
+ * <ul>
+ * <li>gp_*: a town founded on each kind of ground (built in the test: a meadow, rolling hills, a hillside, a mountainside,
+ *     a forest, a river's banks, a coast, a valley, a desert, snow, a swamp). At its founding nothing is shaped: no column
+ *     moves but by a hand's swing (the plain's own count), nothing is done at once, and what the founding says claims no
+ *     level ground. Then the folk work it (the works sped up, TownJobs.instantForTests, but still a column and a block at a
+ *     time through the plain's own code), and the plain is one level within a block, its graded edge has no face over a
+ *     block against anything round it and meets the land, its slopes are dressed in the land's own top (never bare earth,
+ *     never grass on the desert), water kept is still there, and the town's sites claim no ground twice.</li>
+ * <li>gp_mine: a town on a meadow with a stony hill out past it: its mine goes at the hill's foot, by the stone, off the
+ *     plain, at the plain's height; the way to it reaches its entrance and keeps off the pithead; no site overlaps.</li>
+ * </ul>
+ */
+@GameTestHolder("mc_assistant")
+@PrefixGameTestTemplate(false)
+public class GroundPlainGameTests {
+
+    private static final String EMPTY = "empty";
+    private static final int X0 = 4_600_000, Z = 120000, FOLK = 8;
+    private static final String[] KINDS = { "meadow", "rolling", "hillside", "mountainside", "forest", "waters", "coast", "valley",
+        "desert", "snowy", "swamp" };
+
+    // ============================================================ the ground
+
+    /** Lay one kind of ground round {@code cx, cz}: the Terraform tests' own six, and five more made here. */
+    static void lay(ServerLevel level, String kind, int cx, int cz, int half) {
+        switch (kind) {
+            case "meadow", "hillside", "forest", "waters", "desert", "snowy" -> TerraformGameTests.lay(level, kind, cx, cz, half);
+            default -> layMore(level, kind, cx, cz, half);
+        }
+    }
+
+    private static void layMore(ServerLevel level, String kind, int cx, int cz, int half) {
+        TerraformGameTests.Land l = new TerraformGameTests.Land(level);
+        int base = level.getMinBuildHeight() + 1, b = base + 22;
+        RandomSource rnd = RandomSource.create(kind.hashCode());
+        BlockState grass = Blocks.GRASS_BLOCK.defaultBlockState(), dirt = Blocks.DIRT.defaultBlockState(), stone = Blocks.STONE.defaultBlockState(),
+            sand = Blocks.SAND.defaultBlockState(), water = Blocks.WATER.defaultBlockState();
+        for (int dx = -half; dx <= half; dx++) {
+            for (int dz = -half; dz <= half; dz++) {
+                int h;
+                BlockState top = grass;
+                int sea = Integer.MIN_VALUE;
+                switch (kind) {
+                    case "rolling" -> h = b + (int) Math.round(4 * Math.sin(dx / 14.0) * Math.cos(dz / 17.0) + 2 * Math.sin(dz / 9.0));
+                    case "mountainside" -> {
+                        double rise = Math.max(0, Math.min(44, (dx - 12) * 1.2 + 3 * Math.sin(dz / 8.0)));
+                        h = b + (int) Math.round(rise);
+                        if (rise > 12) top = stone;
+                    }
+                    case "coast" -> {
+                        if (dx < -34) { h = b - 8 + Math.max(0, (dx + 60) / 6); sea = b - 1; top = sand; }
+                        else { h = b + (int) Math.round(1.5 * Math.sin(dz / 10.0) + Math.max(0, dx - 10) / 8.0); if (dx < -28) top = sand; }
+                    }
+                    case "valley" -> h = b + (int) Math.round(Math.max(0, Math.abs(dx) - 26) * 0.7 + Math.sin(dz / 12.0));
+                    default -> {                                                      // swamp: low and wet
+                        h = b + (int) Math.round(Math.sin(dx / 6.0) * Math.cos(dz / 7.0));
+                        if ((Math.sin(dx / 5.0 + dz / 9.0) > 0.6 || Math.cos(dz / 6.0 - dx / 11.0) > 0.85) && h <= b) {
+                            sea = b; h = b - 1; top = Blocks.MUD.defaultBlockState();
+                        }
+                    }
+                }
+                TerraformGameTests.column(l, cx + dx, cz + dz, base, h, top, top.is(Blocks.SAND) ? sand : dirt, stone);
+                if (sea != Integer.MIN_VALUE) for (int y = h + 1; y <= sea; y++) l.put(cx + dx, y, cz + dz, water);
+            }
+        }
+        if (kind.equals("swamp")) {
+            for (int i = 0; i < 12; i++) {
+                int tx = -half + 8 + rnd.nextInt(2 * half - 16), tz = -half + 8 + rnd.nextInt(2 * half - 16);
+                int h = level.getMinBuildHeight();
+                for (int y = b + 3; y > b - 4; y--) if (!l.get(cx + tx, y, cz + tz).isAir()) { h = y; break; }
+                if (!l.get(cx + tx, h, cz + tz).is(Blocks.GRASS_BLOCK)) continue;
+                TerraformGameTests.wildTree(l, cx + tx, h + 1, cz + tz, 5, 2, Blocks.OAK_LOG, Blocks.OAK_LEAVES, true, false);
+            }
+        }
+        l.done();
+    }
+
+    // ============================================================ the checks
+
+    static int ground(ServerLevel level, int x, int z) {
+        return Terraform.groundY(level, x, z);
+    }
+
+    /** Is there anything somebody built in this column, near its top (the camp's beds, the stores, the board)? */
+    static boolean built(ServerLevel level, int x, int z, int y) {
+        for (int q = y - 1; q <= y + 4; q++) {
+            BlockState s = level.getBlockState(new BlockPos(x, q, z));
+            if (!s.isAir() && !Terraform.natural(s)) return true;
+        }
+        return false;
+    }
+
+    /** A top the land wears (turf, sand, snow, mud), as against bare earth or rock. */
+    static boolean dressed(BlockState s) {
+        return s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.SAND) || s.is(Blocks.RED_SAND) || s.is(Blocks.SNOW_BLOCK) || s.is(Blocks.PODZOL)
+            || s.is(Blocks.MYCELIUM) || s.is(Blocks.MUD) || s.is(Blocks.MOSS_BLOCK);
+    }
+
+    /** Found a town on this ground and see it through: nothing shaped at its founding, then the plain worked and looked over. */
+    static void terrain(GameTestHelper helper, String kind) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        Founding.resetForTests(level.getServer());
+        TownJobs.instantForTests(false);
+        level.setDayTime(1000);
+        int idx = java.util.Arrays.asList(KINDS).indexOf(kind);
+        int cx = X0 + 4000 * idx, cz = Z;
+        int radius = FoundingPlan.coreRadius(FOLK), outer = radius + FoundingPlan.BAND_MAX, half = outer + 14;
+        Kit.hold(level, cx, cz, half + 16);
+        Kit.prepare(level, cx, cz, half + 16);
+        lay(level, kind, cx, cz, half);
+        int side = 2 * half + 1;
+        int[] before = new int[side * side];
+        boolean[] turfBefore = new boolean[side * side];
+        boolean[] wetBefore = new boolean[side * side];
+        for (int dx = -half; dx <= half; dx++) for (int dz = -half; dz <= half; dz++) {
+            int i = (dz + half) * side + dx + half, x = cx + dx, z = cz + dz, g = ground(level, x, z);
+            before[i] = g;
+            BlockState t = level.getBlockState(new BlockPos(x, g, z));
+            turfBefore[i] = dressed(t);
+            wetBefore[i] = !t.getFluidState().isEmpty();
+        }
+        BlockPos heart = Kit.surface(level, cx, cz);
+        long hand0 = TownPlain.byHand, once0 = TownPlain.atOnce, quick0 = GroundCrew.quickly;
+        Founding.Outcome o = Founding.foundNow(level, heart, FOLK, 0F, null);
+        Kit.log("[VT] gp " + kind + " founding: " + o.message());
+        helper.assertTrue(o.ok(), "founded: " + o.message());
+        final UUID[] town = { null };
+        final long[] workFrom = { -1 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (town[0] == null) {
+                if (Founding.near(level, heart, 8)) return;
+                Villages.Village v = Villages.nearest(level, heart, 64);
+                if (v == null) { helper.fail(kind + ": no town was founded"); return; }
+                town[0] = v.id();
+                // ---- (1) at the founding: marked, not shaped
+                Kit.Expect expect = new Kit.Expect();
+                int moved = 0;
+                for (int dx = -half; dx <= half; dx++) for (int dz = -half; dz <= half; dz++) {
+                    int i = (dz + half) * side + dx + half;
+                    if (ground(level, cx + dx, cz + dz) != before[i]) moved++;
+                }
+                long hands = TownPlain.byHand - hand0;
+                Kit.log("[VT] gp " + kind + " founded @" + t + ": " + moved + " columns moved, " + hands + " blocks by hand; " + TownPlain.status(v.id()));
+                expect.that(TownPlain.has(v.id()), kind + ": the town has its plain planned");
+                expect.that(TownPlain.atOnce == once0 && GroundCrew.quickly == quick0, kind + ": nothing done at once at the founding");
+                expect.that(moved <= hands + 4, kind + ": no column moved but by a hand: " + moved + " moved, " + hands + " swings");
+                String said = Founding.saidForTests(v.id());
+                Kit.log("[VT] gp " + kind + " said: " + said);
+                // ---- (3) honest words
+                expect.that(said != null && (TownPlain.finished(v.id()) || !said.contains("level ground") && said.contains("levelled by hand")),
+                    kind + ": the founding claims no level ground before it is: " + said);
+                if (!expect.clean()) { helper.fail(expect.summary()); return; }
+                TownJobs.instantForTests(true);                                   // the folk's work sped up (a column a block at a time)
+                workFrom[0] = t;
+                return;
+            }
+            UUID id = town[0];
+            if (!TownPlain.finished(id)) {
+                if ((t - workFrom[0]) % 200 == 0) Kit.log("[VT] gp " + kind + " @" + t + " " + TownPlain.status(id));
+                return;
+            }
+            if (t - workFrom[0] < 0) return;
+            TownJobs.instantForTests(false);
+            Kit.log("[VT] gp " + kind + " levelled @" + t + ": " + TownPlain.status(id));
+            // ---- (2) the plain, its edge, its dressing
+            Kit.Expect expect = new Kit.Expect();
+            int lv = TownPlain.level(id);
+            int core = 0, banked = 0, off = 0, faces = 0, bare = 0, grassOnSand = 0, unmet = 0, slopes = 0;
+            String offAt = "", faceAt = "", bareAt = "", unmetAt = "";
+            int[][] nb = { {1, 0}, {-1, 0}, {0, 1}, {0, -1} };
+            for (int dx = -outer; dx <= outer; dx++) for (int dz = -outer; dz <= outer; dz++) {
+                int x = cx + dx, z = cz + dz, i = (dz + half) * side + dx + half;
+                int g = ground(level, x, z);
+                if (TownPlain.coreAt(id, x, z) && !built(level, x, z, g) && !wetBefore[i]) {
+                    core++;
+                    int want = TownPlain.targetAt(id, x, z);
+                    if (want != lv) banked++;                                    // held off the level by the plan: a bank kept by water
+                    if (Math.abs(g - want) > 1) { off++; if (offAt.isEmpty()) offAt = x + "," + g + "," + z; }
+                }
+                // Every column the work changed, plain and edge: a block at most off each neighbour.
+                if (TownPlain.targetAt(id, x, z) == Integer.MIN_VALUE || g == before[i] || built(level, x, z, g)) continue;
+                boolean slope = TownPlain.slopeAt(id, x, z);
+                if (slope) slopes++;
+                BlockState top = level.getBlockState(new BlockPos(x, g, z));
+                for (int[] n : nb) {
+                    int nx = x + n[0], nz = z + n[1], j = (nz - cz + half) * side + (nx - cx + half);
+                    BlockState nt = level.getBlockState(new BlockPos(nx, ground(level, nx, nz), nz));
+                    if (!nt.getFluidState().isEmpty() || built(level, nx, nz, ground(level, nx, nz))) continue;
+                    int gn = ground(level, nx, nz), d = Math.abs(gn - g);
+                    // A slot in the land (a ravine's floor, walled by the land beside it) is the land's own: its walls are not
+                    // the plain's faces.
+                    int walls = 0;
+                    if (gn < g) {
+                        for (int[] m : nb) if (ground(level, nx + m[0], nz + m[1]) > gn + 1 && (nx + m[0] != x || nz + m[1] != z)) walls++;
+                        // or walled both sides across it, within two (a ravine three wide)
+                        for (int[][] ax : new int[][][]{ { {1, 0}, {-1, 0} }, { {0, 1}, {0, -1} } }) {
+                            boolean a = false, b = false;
+                            for (int r = 1; r <= 2; r++) {
+                                a |= ground(level, nx + ax[0][0] * r, nz + ax[0][1] * r) > gn + 3;
+                                b |= ground(level, nx + ax[1][0] * r, nz + ax[1][1] * r) > gn + 3;
+                            }
+                            if (a && b && ax[0][0] * (x - nx) + ax[0][1] * (z - nz) == 0) walls++;
+                        }
+                    }
+                    if (walls >= 1 && g - gn > 3 && gn == before[(nz - cz + half) * side + (nx - cx + half)]) continue;
+                    if (d > 1) { faces++; if (faceAt.isEmpty()) faceAt = x + "," + g + "," + z + " against " + nx + "," + gn + "," + nz; }
+                    if (TownPlain.targetAt(id, nx, nz) == Integer.MIN_VALUE && d > 1 && g != before[i]) {
+                        unmet++;
+                        if (unmetAt.isEmpty()) unmetAt = x + "," + z;
+                    }
+                }
+                if (slope && turfBefore[i] && !dressed(top)) { bare++; if (bareAt.isEmpty()) bareAt = x + "," + g + "," + z + " " + top.getBlock(); }
+                if (kind.equals("desert") && top.is(Blocks.GRASS_BLOCK)) grassOnSand++;
+            }
+            Kit.log("[VT] gp " + kind + " plain y=" + lv + ": " + core + " columns well in, " + off + " off a block or more (" + offAt + "); "
+                + banked + " banked to water; " + slopes + " graded, " + faces + " faces over a block (" + faceAt + "), " + unmet + " not meeting the land (" + unmetAt + "), "
+                + bare + " left bare (" + bareAt + ")");
+            expect.that(core > 200, kind + ": a plain worth the name: " + core + " columns");
+            expect.that(off == 0, kind + ": the plain one level within a block: " + off + " off (" + offAt + ")");
+            expect.that(banked * 20 <= core, kind + ": the plain held off its level only by a bank kept to water: " + banked + " of " + core);
+            expect.that(faces == 0, kind + ": no face over a block on the edge: " + faces + " (" + faceAt + ")");
+            expect.that(unmet == 0, kind + ": the edge meets the land: " + unmet + " (" + unmetAt + ")");
+            expect.that(bare == 0, kind + ": the graded edge dressed in the land's own top: " + bare + " bare (" + bareAt + ")");
+            expect.that(grassOnSand == 0, kind + ": no grass laid on the desert: " + grassOnSand);
+            if (kind.equals("waters")) {
+                int wet = 0;
+                for (int dz = -20; dz <= 20; dz++) if (!level.getFluidState(new BlockPos(cx - 28, ground(level, cx - 28, cz + dz), cz + dz)).isEmpty()) wet++;
+                expect.that(wet >= 38, "waters: the river is still there, not filled: " + wet + " of 41");
+            }
+            if (kind.equals("coast")) {
+                int wet = 0;
+                for (int dz = -20; dz <= 20; dz++) if (!level.getFluidState(new BlockPos(cx - 50, ground(level, cx - 50, cz + dz), cz + dz)).isEmpty()) wet++;
+                expect.that(wet >= 38, "coast: the sea is still the sea: " + wet + " of 41");
+            }
+            overlaps(expect, kind, id);
+            if (expect.clean()) helper.succeed();
+            else helper.fail(expect.summary());
+        });
+    }
+
+    /** No two of the town's sites claim the same ground. */
+    static void overlaps(Kit.Expect expect, String label, UUID id) {
+        List<SiteClaims.Claim> all = SiteClaims.all(id);
+        int n = 0;
+        String first = "";
+        for (int a = 0; a < all.size(); a++) for (int b = a + 1; b < all.size(); b++) {
+            SiteClaims.Claim p = all.get(a), q = all.get(b);
+            if (p.x1() >= q.x0() && p.x0() <= q.x1() && p.z1() >= q.z0() && p.z0() <= q.z1()) {
+                n++;
+                if (first.isEmpty()) first = p.kind() + " and " + q.kind();
+            }
+        }
+        Kit.log("[VT] gp " + label + " sites: " + SiteClaims.line(id));
+        expect.that(n == 0, label + ": no two sites on the same ground: " + n + " (" + first + ")");
+    }
+
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "gp01_meadow")
+    public static void gp01_meadow(GameTestHelper helper) { terrain(helper, "meadow"); }
+
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "gp02_rolling")
+    public static void gp02_rolling(GameTestHelper helper) { terrain(helper, "rolling"); }
+
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "gp03_hillside")
+    public static void gp03_hillside(GameTestHelper helper) { terrain(helper, "hillside"); }
+
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "gp04_mountainside")
+    public static void gp04_mountainside(GameTestHelper helper) { terrain(helper, "mountainside"); }
+
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "gp05_forest")
+    public static void gp05_forest(GameTestHelper helper) { terrain(helper, "forest"); }
+
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "gp06_waters")
+    public static void gp06_waters(GameTestHelper helper) { terrain(helper, "waters"); }
+
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "gp07_coast")
+    public static void gp07_coast(GameTestHelper helper) { terrain(helper, "coast"); }
+
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "gp08_valley")
+    public static void gp08_valley(GameTestHelper helper) { terrain(helper, "valley"); }
+
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "gp09_desert")
+    public static void gp09_desert(GameTestHelper helper) { terrain(helper, "desert"); }
+
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "gp10_snowy")
+    public static void gp10_snowy(GameTestHelper helper) { terrain(helper, "snowy"); }
+
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "gp11_swamp")
+    public static void gp11_swamp(GameTestHelper helper) { terrain(helper, "swamp"); }
+
+    // ============================================================ the mine
+
+    /**
+     * gp12: a town on a meadow, a stony hill rising out past its plan to the east. Its plain levelled, its mine is opened:
+     * at the hill's foot (the ground rising behind it, rock in the rise), off the plain, its floor near the plain's height;
+     * the way the town would build to it reaches its entrance from the plain and never crosses the pithead; no two sites
+     * on the same ground.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "gp12_mine")
+    public static void gp12_mine(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        Founding.resetForTests(level.getServer());
+        TownJobs.instantForTests(true);
+        level.setDayTime(1000);
+        int cx = X0 + 4000 * KINDS.length + 4000, cz = Z;
+        int radius = FoundingPlan.coreRadius(FOLK), outer = radius + FoundingPlan.BAND_MAX;
+        int foot = Math.max(TownMine.NEAREST, com.jrpetty.mcassistant.entity.TownDigs.PLAN_REACH + com.jrpetty.mcassistant.entity.TownDigs.MARGIN
+            + TownMine.PITCH / 2 + 2) + 14;
+        int west = outer + 14, east = foot + 70, north = Math.max(outer + 14, 80);
+        Kit.hold(level, cx + (east - west) / 2, cz, Math.max((east + west) / 2, north) + 16);
+        Kit.prepare(level, cx + (east - west) / 2, cz, Math.max((east + west) / 2, north) + 16);
+        TerraformGameTests.Land l = new TerraformGameTests.Land(level);
+        int base = level.getMinBuildHeight() + 1, b = base + 22;
+        BlockState grass = Blocks.GRASS_BLOCK.defaultBlockState(), dirt = Blocks.DIRT.defaultBlockState(), stone = Blocks.STONE.defaultBlockState();
+        for (int dx = -west; dx <= east; dx++) for (int dz = -north; dz <= north; dz++) {
+            double rise = Math.max(0, Math.min(36, (dx - foot) * 0.9));
+            int h = b + (int) Math.round(rise + Math.sin(dz / 9.0) * (rise > 0 ? 2 : 0.5));
+            TerraformGameTests.column(l, cx + dx, cz + dz, base, h, rise > 6 ? stone : grass, rise > 3 ? stone : dirt, stone);
+        }
+        l.done();
+        BlockPos heart = Kit.surface(level, cx, cz);
+        Founding.Outcome o = Founding.foundNow(level, heart, FOLK, 0F, null);
+        helper.assertTrue(o.ok(), "founded: " + o.message());
+        final UUID[] town = { null };
+        helper.onEachTick(() -> {
+            if (Founding.near(level, heart, 8)) return;
+            if (town[0] == null) {
+                Villages.Village v = Villages.nearest(level, heart, 64);
+                if (v == null) { helper.fail("no town was founded"); return; }
+                town[0] = v.id();
+            }
+            UUID id = town[0];
+            if (!TownPlain.finished(id)) return;
+            TownJobs.instantForTests(false);
+            Villages.Village v = Villages.get(id);
+            BlockPos site = TownMine.site(level, id, v.centre(), p -> level.getBlockState(p.below()).is(BlockTags.BASE_STONE_OVERWORLD)
+                || level.getBlockState(p.below(4)).is(BlockTags.BASE_STONE_OVERWORLD));
+            Kit.Expect expect = new Kit.Expect();
+            expect.that(site != null, "the mine is opened somewhere");
+            if (site == null) { helper.fail(expect.summary()); return; }
+            int lv = TownPlain.level(id);
+            int sy = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, site.getX(), site.getZ()) - 1;
+            Kit.log("[VT] gp12 the mine at " + site.toShortString() + " (ground y=" + sy + "), the plain at y=" + lv + ", the hill's foot " + (cx + foot)
+                + "; " + TownPlain.status(id));
+            expect.that(TownPlain.targetAt(id, site.getX(), site.getZ()) == Integer.MIN_VALUE, "the mine is off the plain and its edge");
+            boolean rock = false;
+            for (int s = 0; s <= 24 && !rock; s += 2) {
+                int x = site.getX() + s;
+                int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, site.getZ()) - 1;
+                rock = level.getBlockState(new BlockPos(x, y, site.getZ())).is(BlockTags.BASE_STONE_OVERWORLD)
+                    || level.getBlockState(new BlockPos(x, y - 2, site.getZ())).is(BlockTags.BASE_STONE_OVERWORLD);
+            }
+            expect.that(rock, "the mine is beside the stone of the hill");
+            expect.that(Math.abs(site.getX() - (cx + foot)) <= 24, "the mine is at the hill's foot, not up on it: " + (site.getX() - cx - foot) + " from the foot");
+            expect.that(Math.abs(sy - lv) <= 6, "its entrance near the plain's height: y=" + sy + " against " + lv);
+            List<int[]> way = MineWay.routeForTests(level, v.centre(), site);
+            expect.that(way != null, "a way from the plain reaches the mine's entrance");
+            if (way != null) {
+                int keep = TownMine.PITCH / 2 + 1, through = 0;
+                for (int[] c : way) if (Math.max(Math.abs(c[0] - site.getX()), Math.abs(c[1] - site.getZ())) <= keep) through++;
+                int[] end = way.get(way.size() - 1);
+                Kit.log("[VT] gp12 the way: " + way.size() + " steps, ending at " + end[0] + "," + end[1]);
+                expect.that(through == 0, "the way never crosses the pithead: " + through + " steps on it");
+            }
+            overlaps(expect, "gp12", id);
+            if (expect.clean()) helper.succeed();
+            else helper.fail(expect.summary());
+        });
+    }
+}

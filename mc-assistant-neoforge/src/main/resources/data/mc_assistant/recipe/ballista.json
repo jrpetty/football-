@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " B ",
+    " F ",
+    "WNW"
+  ],
+  "key": {
+    "B": {
+      "item": "mc_assistant:bow_limbs"
+    },
+    "F": {
+      "item": "mc_assistant:timber_frame"
+    },
+    "N": {
+      "item": "mc_assistant:windlass"
+    },
+    "W": {
+      "item": "mc_assistant:wagon_wheel"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "mc_assistant:ballista"
+  }
+}

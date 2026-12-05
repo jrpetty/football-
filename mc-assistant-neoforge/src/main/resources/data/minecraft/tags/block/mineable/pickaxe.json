@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "mc_assistant:assistant_spawner",
+    "mc_assistant:milestone",
+    "mc_assistant:ferry_bell",
+    "mc_assistant:anchor",
+    "mc_assistant:harbour_lamp"
+  ]
+}
