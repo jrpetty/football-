@@ -138,7 +138,9 @@ public final class Roster {
             // Two policing for one wall in a big watch: the second straight after.
             if (p < police.size() && police.size() - p > defence.size() - d) out.add(police.get(p++));
         }
-        if (rest > 0) out.add(out.size() / 2, Duty.REST);
+        int base = out.size();
+        for (int i = 0; i < rest; i++) out.add(Math.min(out.size(), base * (i + 1) / (rest + 1) + i), Duty.REST);   // every stood-down guard a rest, spread out
+        while (out.size() < n) out.add(Duty.BEAT);                         // never fewer duties than guards
         return out;
     }
 
@@ -177,7 +179,8 @@ public final class Roster {
             if (same >= 0) list.set(same, Duty.BEAT);
         }
         int n = rota.size();
-        for (int i = 0; i < n; i++) out.put(rota.get(i).getUUID(), list.get(Math.floorMod(i + day, n)));
+        if (list.isEmpty()) return out;
+        for (int i = 0; i < n; i++) out.put(rota.get(i).getUUID(), list.get(Math.floorMod(i + day, list.size())));
         if (constable != null && constableDuty != null) out.put(constable.getUUID(), constableDuty);
         return out;
     }

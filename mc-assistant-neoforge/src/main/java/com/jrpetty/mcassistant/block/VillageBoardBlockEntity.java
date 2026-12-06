@@ -136,7 +136,13 @@ public class VillageBoardBlockEntity extends BlockEntity {
             village = v == null ? null : v.id();
         }
         com.jrpetty.mcassistant.entity.VillageBoards.known(server, worldPosition, village);
-        List<String> now = com.jrpetty.mcassistant.entity.VillageBoards.compose(server, village);
+        List<String> now;
+        try {
+            now = com.jrpetty.mcassistant.entity.VillageBoards.compose(server, village);
+        } catch (RuntimeException e) {                                   // a fault in one page never takes the world down
+            if (server.getGameTime() % 1200L == 0L) com.mojang.logging.LogUtils.getLogger().warn("[MCA-BOARD] board at {} could not be written up", worldPosition, e);
+            return;
+        }
         if (now.equals(lines)) return;
         lines = now;
         setChanged();
