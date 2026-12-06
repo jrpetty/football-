@@ -48,6 +48,8 @@ export class ApiError extends Error {
 }
 
 function detectMock(): boolean {
+  // The hosted demo build (`npm run build:demo`) always serves fixtures: there is no server behind it.
+  if (import.meta.env.VITE_DEMO === '1') return true;
   try {
     const v = new URLSearchParams(window.location.search).get('mock');
     return v !== null && v !== '0' && v !== 'false';

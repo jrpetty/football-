@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Gauntlet — a reproducible, multi-provider AI model benchmarking lab",
+  "description": "Gauntlet \u2014 a reproducible, multi-provider AI model benchmarking lab",
   "engines": {
     "node": ">=22.18.0"
   },
@@ -16,7 +16,8 @@
     "gauntlet": "node src/cli.ts",
     "validate": "node src/cli.ts validate",
     "test": "node --test test/*.test.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p ui/tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p ui/tsconfig.json",
+    "build:demo": "VITE_DEMO=1 vite build --config ui/vite.config.ts --outDir dist-demo"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.128.0",
