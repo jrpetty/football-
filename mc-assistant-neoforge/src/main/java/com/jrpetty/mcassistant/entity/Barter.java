@@ -255,7 +255,7 @@ public final class Barter {
      * equal as whole goods allow (the dearer side one piece, the cheaper as many as make it up). Out of their packs and
      * into each other's; what does not fit goes back. Returns whether anything changed hands.
      */
-    static boolean swap(VillageFolkEntity a, ItemStack mine, VillageFolkEntity b, ItemStack theirs) {
+    public static boolean swap(VillageFolkEntity a, ItemStack mine, VillageFolkEntity b, ItemStack theirs) {
         double wa = worth(mine), wb = worth(theirs);
         int give, get;
         if (wb >= wa) {
@@ -677,6 +677,11 @@ public final class Barter {
     public static long[] tallyForTests(UUID village) {
         long[] t = TALLY.get(village);
         return t == null ? new long[3] : new long[]{ t[0], t[1], t[2] };
+    }
+
+    /** Tests: what this folk loves to be given, set (its persona's own is rolled at random). */
+    public static void lovesForTests(VillageFolkEntity f, Persona.Gift g) {
+        f.persona().loves = g;
     }
 
     /** Tests: barter's morning, now. */

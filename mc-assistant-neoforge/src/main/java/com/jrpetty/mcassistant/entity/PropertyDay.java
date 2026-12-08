@@ -14,6 +14,7 @@ public final class PropertyDay {
 
     /** Each morning, after the property market's own. */
     public static void morning(ServerLevel level, Villages.Village v, long day) {
+        if (!EconomyEra.market(v.id())) return;                                 // [eras] not before the market
         Guard.run("wpc land", () -> LandPlots.morning(level, v, day));
         Guard.run("wpc home rates", () -> HomePage.morning(level, v, day));
         Guard.run("wpc evictions", () -> HomePage.evictions(level, v, day));

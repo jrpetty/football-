@@ -997,6 +997,7 @@ public final class HousingMarket {
      * are saving for, and talk of it.
      */
     public static void payday(ServerLevel level, Villages.Village v, long day) {
+        if (!EconomyEra.market(v.id())) return;                                 // [eras] not before the market
         UUID id = v.id();
         reckon(level, v, day);
         if (!open(id)) return;

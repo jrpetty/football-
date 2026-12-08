@@ -143,6 +143,7 @@ public final class Landlords {
 
     /** Each morning (Homes.payday's turn, after the rents): the weekly buying, the let houses' wear and mending, a cap's sales. */
     static void morning(ServerLevel level, Villages.Village v, long day) {
+        if (!EconomyEra.capital(v.id())) return;                                 // [eras] not before capital
         UUID id = v.id();
         CompoundTag bk = book(id);
         if (bk.getLong("day") == day) return;

@@ -125,6 +125,7 @@ public final class EconCycle {
 
     /** The morning (Market.tick, before CapitalBook.beforeWages and the wages). */
     public static void morning(ServerLevel level, Villages.Village v, long day) {
+        if (!EconomyEra.market(v.id())) return;                                 // [eras] not before the market
         UUID id = v.id();
         if (!enabled() || TownLod.away(id) || !MarketMaker.live(id)) return;
         if (!EconIndex.record(level, v, day)) return;

@@ -631,6 +631,7 @@ public final class Market {
      * treasury and full chests. At most three stacks of each a market day. Returns the coin.
      */
     public static int sellSurplus(ServerLevel level, Villages.Village v, long day) {
+        if (!EconomyEra.coin(v.id())) return 0;                             // [eras] none of this before coin
         UUID id = v.id();
         int head = Math.max(1, Villages.headcount(id));
         int foodStock = Villages.stock(level, v.centre(), Villages.Task.FOOD, Villages.storesRadius(id));
@@ -683,6 +684,7 @@ public final class Market {
      * wages, and what is over goes round as pay. Returns the coin.
      */
     public static int upkeep(ServerLevel level, Villages.Village v, long day) {
+        if (!EconomyEra.market(v.id())) return 0;                             // [eras] none of this before the market
         UUID id = v.id();
         // [econ-1a] Retired where the market is open: coin no longer comes out of nothing (takings), so none need go out of
         // the town for nothing either; a fat treasury is the council's to spend or to cut taxes with.
@@ -903,6 +905,7 @@ public final class Market {
      * a town of a hundred kept a few coins in its treasury and three thousand in its purses.)
      */
     public static int payWages(ServerLevel level, Villages.Village v) {
+        if (!EconomyEra.market(v.id())) return 0;                             // [eras] none of this before the market
         UUID id = v.id();
         List<VillageFolkEntity> hands = new ArrayList<>();
         List<Integer> wages = new ArrayList<>();
@@ -1128,6 +1131,7 @@ public final class Market {
      * a town of sixty held 385 coins in its purses and two in its treasury.
      */
     public static int tithe(ServerLevel level, Villages.Village v, long day) {
+        if (!EconomyEra.market(v.id())) return 0;                             // [eras] none of this before the market
         UUID id = v.id();
         if (Ledger.note(id, "tithe.day") != null && Ledger.note(id, "tithe.day").equals(Long.toString(day))) return 0;
         Ledger.note(id, "tithe.day", Long.toString(day));

@@ -538,6 +538,7 @@ public class CityScreen extends Screen {
         rx = AdminClient.boardButton(g, font, rx, top + 6, mx, my);      // [admin] the admin panel, for operators
         rx = FavouritesClient.boardButton(g, font, rx, top + 6, mx, my);  // [ui] the folk you follow
         rx = FinanceClient.boardButton(g, font, rx, top + 6, mx, my);     // [purse20] your finances
+        rx = EraClient.boardButton(g, font, rx, top + 6, mx, my, data.getCompound("era"));   // [eras] the town's economy: its stage, its road
         boolean narrow = w < 560;                                          // [ui29] at GUI 3 on 720p the range ran off the screen
         rx = LifeClient.boardButtons(g, font, rx, top + 6, mx, my, narrow);  // [player15] you, and starting a business
         rx -= UiStyle.S2;
@@ -598,10 +599,18 @@ public class CityScreen extends Screen {
         headStats[2] = num(now().getInt("coins")) + "c";
         headFills[2] = UiStyle.WARNING_FILL;
         headTips[2] = "The treasury: " + now().getInt("coins") + " coins. Economy \u203A Money has where it comes from and goes.";
+        CompoundTag era = data.getCompound("era");                         // [eras] no coin yet: the stores are its wealth
+        boolean noCoin = era.getBoolean("tracked") && ("COMMONS".equals(era.getString("stage")) || "BARTER".equals(era.getString("stage")));
+        if (noCoin) {
+            headStats[2] = "No coin";
+            headFills[2] = EraClient.fill(era);
+            headTips[2] = era.getString("banner") + ". The town has struck no coin: its wealth is its stores. Click the " + era.getString("stage_words")
+                + " button for what the next stage wants.";
+        }
         headSub = data.getString("age") + " \u00B7 " + data.getString("rank") + " \u00B7 day " + data.getLong("today")
             + (data.getString("land").isEmpty() ? "" : " \u00B7 " + data.getString("land"));
         flag = CulturePage.banner(data.getCompound("culture").getCompound("banner"));
-        if (n.isEmpty()) headStats[2] = "\u2014";
+        if (n.isEmpty() && !noCoin) headStats[2] = "\u2014";
     }
 
     /** [folk-ui] The sections down the left: an icon each, and its name when there is room. */
@@ -755,6 +764,7 @@ public class CityScreen extends Screen {
         }
         int top2 = y + rows * (kh + gap) + UiStyle.S1;
         int bottom = y + ch;
+        top2 = eraStrip(g, x, top2, cw, mx, my);                           // [eras] the economy's stage and road, a strip across the page
         boolean wide = cw >= 360;
         int lw = wide ? (cw - UiStyle.S3) / 2 : cw, rx = wide ? x + lw + UiStyle.S3 : x;
         // What needs attention now.
@@ -810,6 +820,28 @@ public class CityScreen extends Screen {
                 ny = driverLine(g, d, rx, ny, lw, 1);
             }
         }
+    }
+
+    /** [eras] A strip across the Overview: the economy's stage and road in its colour, the banner, the next stage's nearest want. */
+    private int eraStrip(GuiGraphics g, int x, int y, int cw, int mx, int my) {
+        CompoundTag era = data.getCompound("era");
+        if (era.isEmpty() || !era.getBoolean("tracked")) return y;
+        int fill = EraClient.fill(era);
+        g.fill(x, y, x + cw, y + 13, UiStyle.CARD);
+        g.fill(x, y, x + 3, y + 13, fill);
+        int bw = UiStyle.badge(g, font, era.getString("label"), x + 6, y + 1, fill);
+        String next = "";
+        net.minecraft.nbt.ListTag wants = era.getList("next", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < wants.size(); i++) {
+            CompoundTag n = wants.getCompound(i);
+            if (n.getInt("have") < n.getInt("need")) { next = "  \u00B7  next: " + n.getString("what") + " " + Math.max(0, n.getInt("have")) + "/" + n.getInt("need"); break; }
+        }
+        UiStyle.text(g, font, era.getString("banner") + next, x + bw + 10, y + 3, cw - bw - 14, UiStyle.TEXT);
+        if (mx >= x && mx < x + cw && my >= y && my < y + 13) {
+            tip(era.getString("label") + ": " + era.getString("banner") + ". Reached: " + era.getString("days") + ". Click for the town's economy.", mx, my);
+            zones.add(new Zone(x, y, x + cw, y + 13, () -> EraClient.open(this, era.hasUUID("village") ? era.getUUID("village") : null)));
+        }
+        return y + 13 + UiStyle.S1;
     }
 
     /** One reading's card: name, value, its move with a trend mark, and its sparkline or gauge; its words under the mouse. */
@@ -4172,6 +4204,7 @@ public class CityScreen extends Screen {
         if (AdminClient.boardClick(mx, my)) return true;                  // [admin]
         if (FavouritesClient.boardClick(mx, my, this)) return true;       // [ui]
         if (FinanceClient.boardClick(mx, my, this)) return true;          // [purse20]
+        if (EraClient.boardClick(mx, my, this)) return true;              // [eras]
         if (LifeClient.boardClick(mx, my)) return true;                   // [player15]
         if (page().equals("Inventions") && InventionsPage.mouseClicked(mx, my, button)) return true;   // [screens13] its tools, a drag
         for (Zone z : new ArrayList<>(zones)) {

@@ -53,12 +53,14 @@ public final class CapitalBook {
 
     /** Before the wages (Market.tick): the bonds the town needs sold, its IOUs funded and its essential wages found. */
     public static void beforeWages(ServerLevel level, Villages.Village v, long day) {
+        if (!EconomyEra.capital(v.id())) return;                                 // [eras] not before capital
         if (!MarketMaker.live(v.id())) return;
         TownBonds.beforeWages(level, v, day);
     }
 
     /** The capital morning (Market.tick, after the bank's): the club, the loans, the bourse, the land, the bonds. */
     public static void morning(ServerLevel level, Villages.Village v, long day) {
+        if (!EconomyEra.capital(v.id())) return;                                 // [eras] not before capital
         UUID id = v.id();
         if (!MarketMaker.live(id)) return;
         CompoundTag r = root(id);

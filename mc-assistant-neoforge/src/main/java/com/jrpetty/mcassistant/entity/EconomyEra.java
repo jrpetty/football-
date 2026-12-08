@@ -626,6 +626,7 @@ public final class EconomyEra {
     public static CompoundTag snapshot(ServerLevel level, UUID village) {
         CompoundTag t = new CompoundTag();
         Stage s = stage(village);
+        t.putUUID("village", village);
         t.putString("stage", s.name());
         t.putString("stage_words", s.cap);
         t.putString("route", coin(village) ? route(village).name() : "");

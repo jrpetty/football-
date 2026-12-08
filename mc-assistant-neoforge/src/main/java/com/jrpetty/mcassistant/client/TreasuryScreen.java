@@ -145,6 +145,16 @@ public class TreasuryScreen extends Screen {
         String rec = data.getInt("record") < 0 ? "no forecasts checked yet" : "forecasts " + data.getInt("record") + "% right";
         String sub = "Treasury " + data.getInt("treasury") + "c · debts " + data.getInt("debt") + "c · treasurer: "
             + (data.getString("treasurer").isEmpty() ? "none" : data.getString("treasurer")) + " (" + rec + ") · you: " + role;
+        CompoundTag era = data.getCompound("era");                         // [eras] the economy's stage first, and what it locks
+        if (era.getBoolean("tracked")) {
+            sub = era.getString("label") + " · " + sub;
+            net.minecraft.nbt.ListTag locked = era.getList("locked", net.minecraft.nbt.Tag.TAG_STRING);
+            if (mx >= x && mx < bx - 8 && my >= top + 14 && my < top + 24) {
+                tip.add(Component.literal(era.getString("banner") + "."));
+                if (!locked.isEmpty()) tip.add(Component.literal("Locked at this stage:"));
+                for (int i = 0; i < locked.size(); i++) tip.add(Component.literal("  \u2022 " + locked.getString(i)));
+            }
+        }
         small(g, sub, x, top + 16, UiStyle.TEXT_MUTED, bx - x - 8);
         // the tabs, down the side
         int ty = top + HEAD + 2;

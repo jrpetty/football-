@@ -1372,6 +1372,7 @@ public final class Homes {
      * houses is let to its household from now on.
      */
     static void payday(ServerLevel level, Villages.Village v, long day) {
+        if (!EconomyEra.market(v.id())) return;                                 // [eras] not before the market
         UUID id = v.id();
         enrol(id);
         for (Home h : homes(id).values()) {
