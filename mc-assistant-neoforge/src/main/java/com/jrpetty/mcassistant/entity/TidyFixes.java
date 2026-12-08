@@ -55,6 +55,7 @@ final class TidyFixes {
     }
 
     static boolean mayChange(ServerLevel level, Villages.Village v, BlockPos pos, TownBlocks.Why why) {
+        if (LandPlots.at(v.id(), pos.getX(), pos.getZ()) != null) return false;      // [tidy6] a player's land title: theirs to keep
         return !PlayerBlocks.placed(level, pos) && TownBlocks.mayPlace(level, v, pos, why);
     }
 

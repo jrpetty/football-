@@ -282,6 +282,7 @@ public final class Eyesores {
         int y = top(level, x, z);
         if (Math.abs(y - c.getY()) > 16) return;                  // up a mountain or down a ravine: not the town's ground
         BlockPos at = new BlockPos(x, y, z);
+        if (LandPlots.at(v.id(), x, z) != null) return;           // [tidy6] a player's land title: nothing on it is the town's to tidy
         BlockState st = level.getBlockState(at);
         BlockState above = level.getBlockState(at.above());
         boolean street = TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz);
