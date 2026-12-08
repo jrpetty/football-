@@ -880,7 +880,7 @@ public final class Clubs {
                 Vec3 to = goal.subtract(bp);
                 double dist = Math.max(0.1, Math.sqrt(to.x * to.x + to.z * to.z));
                 Vec3 dir = new Vec3(to.x / dist, 0, to.z / dist);
-                double power = shot ? 0.42 + f.getRandom().nextDouble() * 0.12 : 0.2 + f.getRandom().nextDouble() * 0.1;
+                double power = shot ? 0.42 + f.getRandom().nextDouble() * 0.12 : 0.12 + f.getRandom().nextDouble() * 0.05;   // [sports6] a real ball's roll: a few blocks
                 double spread = (f.getRandom().nextDouble() - 0.5) * (shot ? 0.4 : 0.8);
                 Vec3 kick = new Vec3(dir.x + dir.z * spread, 0, dir.z - dir.x * spread);
                 ball.kick(new Vec3(kick.x * power, 0.06 + f.getRandom().nextDouble() * (shot ? 0.12 : 0.05), kick.z * power), f);

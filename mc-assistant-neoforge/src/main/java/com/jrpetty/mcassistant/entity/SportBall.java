@@ -276,6 +276,7 @@ public abstract class SportBall extends Entity {
         }
         setPos(nx, ny, nz);
         setDeltaMovement(st.vx, st.vy, st.vz);
+        setOnGround(st.ground || st.still);                         // the game's own word for it too
         if (level().isClientSide) {
             turn();
             return;
