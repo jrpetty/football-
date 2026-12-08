@@ -165,7 +165,11 @@ public class TownMessGameTests {
                     Kit.log("mess01 ---- " + label + ": " + Villages.headcount(id[0]) + " folk, built " + Villages.builtList(id[0]).size()
                         + ", reach " + Villages.townReach(id[0]) + ", tidied today " + Tidy.doneForTests(level, id[0])
                         + ", dirt in the stores " + com.jrpetty.mcassistant.entity.Market.stock(level, id[0], s -> s.is(Items.DIRT)));
+                    Kit.log("mess01 " + label + " the works: plain " + com.jrpetty.mcassistant.entity.TownPlain.status(id[0]) + "; waiting on a hand "
+                        + com.jrpetty.mcassistant.entity.TownJobs.unstaffed(id[0], level.getGameTime()) + "; sweepers " + com.jrpetty.mcassistant.entity.Sweepers.wanted(id[0])
+                        + "; streets level " + com.jrpetty.mcassistant.entity.Appropriations.level(id[0], com.jrpetty.mcassistant.entity.Appropriations.Dept.STREETS));
                     MessCensus.log("mess01", label, r);
+                    MessCensus.why(level, v, r, "mess01 " + label);
                     if (first[0] == null && ran >= 24000) first[0] = r;
                     if (ran >= (long) (DAYS * 24000L)) {
                         over[0] = true;

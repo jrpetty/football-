@@ -319,6 +319,25 @@ final class MessCensus {
         return null;
     }
 
+    /** Why the town's crew has not seen to the core's finds: whether its walk lists them, and whether its gate lets it. */
+    static void why(ServerLevel level, Villages.Village v, Result r, String tag) {
+        Eyesores.Walk w = Eyesores.last(v.id());
+        int shown = 0;
+        for (Find f : r.finds) {
+            if (!f.core() || f.cat() == Cat.ITEMS || shown++ >= 6) continue;
+            String listed = "not on the walk";
+            if (w != null) {
+                for (Eyesores.Spot s : w.spots) {
+                    if (s.pos().getX() == f.pos().getX() && s.pos().getZ() == f.pos().getZ()) { listed = "on the walk as " + s.kind() + " (still " + Eyesores.still(level, v, s) + ")"; break; }
+                }
+            }
+            BlockPos up = f.pos().above();
+            Kit.log(tag + "   WHY " + f.cat() + " " + f.pos().toShortString() + ": " + listed + "; gate " + com.jrpetty.mcassistant.entity.TownBlocks.zone(level, v, up)
+                + " tidy " + com.jrpetty.mcassistant.entity.TownBlocks.allows(level, v, up, com.jrpetty.mcassistant.entity.TownBlocks.Why.TIDY)
+                + ", plain waits " + com.jrpetty.mcassistant.entity.TownPlain.waits(v.id(), f.pos().getX(), f.pos().getZ(), f.pos().getX(), f.pos().getZ(), false));
+        }
+    }
+
     /** The census into the log: the counts, then the first so many of each kind with where and who. */
     static void log(String tag, String label, Result r) {
         Kit.log(tag + " " + label + " MESS growth-line/town/core: " + r.line());
