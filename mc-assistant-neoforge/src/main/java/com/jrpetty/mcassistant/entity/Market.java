@@ -659,8 +659,9 @@ public final class Market {
     public static int upkeep(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
         // [econ-1a] Retired where the market is open: coin no longer comes out of nothing (takings), so none need go out of
-        // the town for nothing either; a fat treasury is the council's to spend or to cut taxes with.
-        if (MarketMaker.live(id)) return 0;
+        // the town for nothing either; a fat treasury is the council's to spend or to cut taxes with. [soak6] Retired with the
+        // takings wherever the market is at work at all (the tests' plain towns keep the old books).
+        if (MarketMaker.enabled()) return 0;
         int keep = UPKEEP_OVER_DAYS * Math.max(1, wageBill(id)) + saved(id, level.getGameTime());
         int over = Ledger.coins(id) - keep;
         if (over <= 0) return 0;
@@ -795,8 +796,11 @@ public final class Market {
     public static int takings(ServerLevel level, Villages.Village v, int sold) {
         UUID id = v.id();
         // [econ-1a] Once the market is open, output earns money only when the market buys it (MarketMaker.output): no more
-        // coin out of nothing for what the town made.
-        if (MarketMaker.live(id)) return 0;
+        // coin out of nothing for what the town made. [soak6] Nor before it: a young town's commons drew sixty coin a morning
+        // "from the world" for work nobody bought, and the census booked it as income. What the world pays for is what it
+        // takes away (the passing traders, trade; market day, sellSurplus). The tests' plain towns (no market at work at all)
+        // keep the old books.
+        if (MarketMaker.enabled()) return 0;
         // At the place's standing, as its wages are: a town's work fetches more than a hamlet's
         // (bigger markets for it), so what comes in and what is paid out grow together.
         // And a twentieth more under the town's Market Charter (CityTree).
@@ -939,8 +943,20 @@ public final class Market {
             paid += got;
             taxed += tax;
         }
-        // The town's Counting House (CityTree): a twentieth of it back into the treasury; the folk keep every coin.
-        int back = CityTree.countingHouse(id, paid);
+        // The town's Counting House (CityTree): wages cost a twentieth less. [soak6] The twentieth is kept back out of the
+        // packets just paid, the fattest first: it used to come back into the treasury while the folk kept every coin, a
+        // twentieth of every payday struck out of nothing.
+        int owedBack = CityTree.countingHouse(id, paid), back = 0;
+        if (owedBack > 0) {
+            Integer[] order = new Integer[due.length];
+            for (int i = 0; i < order.length; i++) order[i] = i;
+            java.util.Arrays.sort(order, (a, b) -> Integer.compare(due[b], due[a]));
+            for (int i : order) {
+                if (back >= owedBack || due[i] <= 0) continue;
+                int k = Math.min(owedBack - back, Math.max(1, due[i] / 20));
+                if (hands.get(i).spend(k)) back += k;
+            }
+        }
         if (back > 0) Ledger.addCoins(id, back);
         Accounts.taxIn(id, taxed * 100L);                // [econ-1a] the town's IOUs to its market paid first out of the tax
         // In the books: the wages as earned (what the folk were paid and the tax on it), and the tax as money in.

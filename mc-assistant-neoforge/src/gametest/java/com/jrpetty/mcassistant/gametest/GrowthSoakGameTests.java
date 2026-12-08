@@ -188,7 +188,7 @@ public class GrowthSoakGameTests {
     }
 
     /** The town's fields as they stand: farmland (wet of it), and each crop planted and ripe. */
-    private static String fields(ServerLevel level, BlockPos c, int r) {
+    static String fields(ServerLevel level, BlockPos c, int r) {
         int land = 0, wet = 0;
         java.util.TreeMap<String, int[]> crops = new java.util.TreeMap<>();
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();

@@ -7796,7 +7796,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // No point taking charge of a building the village cannot yet afford —
         // the lead does not lend itself out while it holds the post.
         if (!affordsTimberFor(project, site)) {
-            buildNote("build: cannot afford the " + project);
+            buildNote("build: cannot afford the " + project + ": " + affordLast);
             // Something cheaper further down the list may be affordable now: the smeltery
             // need not wait while the stone for the wall piles up.
             Villages.defer(village, project, now + 2400L, "cannot afford it yet");
@@ -7914,9 +7914,14 @@ public class VillageFolkEntity extends AssistantEntity {
         // Three parts in four is enough to begin: the rest is dug while the walls go up, and
         // a build that waited for every last block stood in front of its list for days.
         int least = blocks * 3 / 4;
-        return carried >= least
-            || carried + storesHold(heart, buildStoresRadius(), BUILT_OF) >= least;
+        if (carried >= least) return true;
+        int stores = storesHold(heart, buildStoresRadius(), BUILT_OF);
+        affordLast = carried + stores + " of " + least + " (carried " + carried + ", in the stores " + stores + ")";   // [soak6] for its note
+        return carried + stores >= least;
     }
+
+    /** [soak6] The last look at a building's timber and stone that came up short: what it had of what it wanted. */
+    private String affordLast = "";
 
     /**
      * The blocks a building still wants: the cells of its drawing not yet laid, a tenth more for

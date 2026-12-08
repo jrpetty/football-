@@ -6,6 +6,7 @@ import com.jrpetty.mcassistant.entity.Business;
 import com.jrpetty.mcassistant.entity.Businesses;
 import com.jrpetty.mcassistant.entity.CoinCensus;
 import com.jrpetty.mcassistant.entity.Founding;
+import com.jrpetty.mcassistant.entity.Market;
 import com.jrpetty.mcassistant.entity.Settlers;
 import com.jrpetty.mcassistant.entity.TownLod;
 import com.jrpetty.mcassistant.entity.VillageFolkEntity;
@@ -226,6 +227,9 @@ public class EconSoakGameTests {
         final double[] basket0 = new double[1];
         int worstHungry, worstNoBed;
         long sumDrift;
+        final List<String> conjuredDays = new ArrayList<>();
+        final long[] worthParts = new long[3];
+        final Map<String, Long> channels = new TreeMap<>();
         final List<String> drifts = new ArrayList<>();
 
         Soak(GameTestHelper helper, ServerLevel level, BlockPos heart) {
@@ -376,7 +380,25 @@ public class EconSoakGameTests {
             double wage = wageN == 0 ? 0 : wageSum / (double) wageN;
             long folkWorth = 0;
             for (int w : worths) folkWorth += w;
-            long townWorth = folkWorth + treasury + worthFirms / 100;
+            // The town's own: its stores at today's prices, and its homes at their price (the folk's own house is in their
+            // sheet already; the rest are the town's to let).
+            double storesWorth = 0;
+            for (BlockPos c : Villages.storeChests(level, id)) {
+                if (!(level.getBlockEntity(c) instanceof net.minecraft.world.Container box)) continue;
+                for (int i = 0; i < box.getContainerSize(); i++) {
+                    net.minecraft.world.item.ItemStack st = box.getItem(i);
+                    if (st.isEmpty() || Market.isCoin(st)) continue;
+                    try { storesWorth += Math.max(0, com.jrpetty.mcassistant.entity.PriceIndex.each(level, id, st)) * st.getCount(); } catch (RuntimeException ignored) { }
+                }
+            }
+            long homesWorth = 0;
+            Set<BlockPos> homes = new HashSet<>();
+            for (VillageFolkEntity f : all) {
+                BlockPos h = com.jrpetty.mcassistant.entity.Homes.homeOf(f);
+                if (h != null && homes.add(h) && !com.jrpetty.mcassistant.entity.Homes.ownsItsHouse(f)) homesWorth += com.jrpetty.mcassistant.entity.Homes.priceFor(f);
+            }
+            long townWorth = folkWorth + treasury + worthFirms / 100 + Math.round(storesWorth) + homesWorth;
+            worthParts[0] = Math.round(storesWorth); worthParts[1] = homesWorth; worthParts[2] = folkWorth;
             String cycle = "";
             try { cycle = com.jrpetty.mcassistant.entity.EconCycle.phase(id).words + ", confidence " + Math.round(com.jrpetty.mcassistant.entity.Confidence.town(id)); } catch (RuntimeException ignored) { }
             int[] hc = new int[15];
@@ -392,6 +414,9 @@ public class EconSoakGameTests {
                 bread, planks, pick, cobble, ingot, pindex, wage, pindex > 0 ? wage / pindex : wage, cycle, grippe);
             curve.add(line);
             Kit.log("[ES] " + line);
+            Kit.log("[ES] day " + d + " worth: the folk's " + worthParts[2] + ", the stores' " + worthParts[0] + ", the town's homes " + worthParts[1]
+                + ", the treasury " + treasury + ", the firms' " + worthFirms / 100 + "; purses p10/med/p90 " + pct(purses, 10) + "/" + pct(purses, 50) + "/" + pct(purses, 90)
+                + ", worth p10/med/p90 " + pct(worths, 10) + "/" + pct(worths, 50) + "/" + pct(worths, 90));
             Kit.log("[ES] day " + d + " roll: headcount " + heads + ", folkOf " + all.size() + ", alive in the world " + alive + "; gone " + gone);
             Kit.log("[ES] day " + d + " trades " + trades + "; no trade " + idleTrade + "; built " + built + "; going up " + Villages.sitesOf(id).keySet()
                 + "; next " + Villages.nextProject(id) + "; crews " + Villages.crewsReport(id, level.getGameTime()) + "; lots " + Villages.lotReport(id));
@@ -402,7 +427,24 @@ public class EconSoakGameTests {
             safe("rents", () -> "day " + d + " tenure: given " + hcf[2] + " owned " + hcf[3] + " rented " + hcf[4] + " let " + hcf[5] + " empty " + hcf[6]
                 + " saving " + hcf[8] + " rent yesterday " + hcf[9] + " saved " + hcf[10] + " owed " + hcf[11] + " sold " + hcf[12] + " lodging " + hcf[14]
                 + "; landlords let " + com.jrpetty.mcassistant.entity.Landlords.letCount(id) + "; land value at the heart " + com.jrpetty.mcassistant.entity.LandValue.percent(id, town.centre()) + "%");
+            safe("market", () -> {
+                int keepers = 0;
+                for (VillageFolkEntity f : all) if (!f.isBaby() && f.stationTask() == AssistantEntity.StationTask.STORE) keepers++;
+                return "day " + d + " market: opened day " + com.jrpetty.mcassistant.entity.MarketMaker.openedDay(id) + ", storehouse "
+                    + (com.jrpetty.mcassistant.entity.Storehouses.storeFor(level, id) != null ? "standing" : "none") + " (door "
+                    + com.jrpetty.mcassistant.entity.Storehouses.doorFor(level, id) + "), keepers " + keepers + "; tax day today "
+                    + com.jrpetty.mcassistant.entity.TaxBook.taxDay(id, level.getDayTime() / 24000L) + ", next " + com.jrpetty.mcassistant.entity.TaxBook.nextTaxDay(id, level.getDayTime() / 24000L)
+                    + "; civic land live " + com.jrpetty.mcassistant.entity.CivicLand.live();
+            });
             safe("coin", () -> "day " + d + " census: " + CoinCensus.line(id));
+            // The ways in and out, day by day: the mint (metal struck), the inflows booked, the sinks; coin out of nothing
+            // ("the world's pay", the old takings) is a failure.
+            String census = CoinCensus.line(id);
+            if (census.contains("world's pay")) conjuredDays.add("d" + d);
+            for (String part : census.split(", ")) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("^([+-])(\\d+) (.*)$").matcher(part.replaceFirst("^.*since the last count; ", "").trim());
+                if (m.find()) channels.merge(m.group(1) + " " + m.group(3).replaceAll(";.*", ""), Long.parseLong(m.group(2)), Long::sum);
+            }
             safe("holders", () -> {
                 StringBuilder sb = new StringBuilder("day " + d + " holders:");
                 for (Map.Entry<String, Long> e : CoinCensus.holders(id).entrySet()) if (e.getValue() != 0) sb.append(' ').append(e.getKey()).append('=').append(Businesses.pence(e.getValue())).append(';');
@@ -416,6 +458,7 @@ public class EconSoakGameTests {
                     .append(" net7 ").append(Businesses.pence(b.last(gday - 1, 7).net())).append(';');
                 return sb.toString();
             });
+            safe("fields", () -> "day " + d + " fields " + GrowthSoakGameTests.fields(level, town.centre(), 150));
             safe("food", () -> "day " + d + " food stores " + food + "; the books " + books(id) + "; stores " + Kit.chestContents(level, town.centre().getX(), town.centre().getZ(), 150));
             safe("commissions", () -> "day " + d + " commissions " + com.jrpetty.mcassistant.entity.Commissions.jobs(id).size() + "; bank cash " + com.jrpetty.mcassistant.entity.Bank.cash(id)
                 + ", deposits " + com.jrpetty.mcassistant.entity.Bank.deposits(id) + "; grippe sick " + com.jrpetty.mcassistant.entity.Grippe.sickNow(id));
@@ -451,11 +494,14 @@ public class EconSoakGameTests {
         void finish(int d) {
             Kit.log("[ES] CURVE");
             for (String c : curve) Kit.log("[ES] | " + c);
+            Kit.log("[ES] coin channels over the soak: " + channels + "; coin out of nothing on " + conjuredDays);
             Kit.log("[ES] drift days " + drifts + "; summed " + Businesses.pence(sumDrift) + "; gone " + gone + "; worst hungry " + worstHungry + ", worst without a bed " + worstNoBed);
             int heads = Villages.headcount(id);
             Kit.Expect e = new Kit.Expect();
             e.that(heads >= 60, "past sixty by day " + d + ": " + heads);
             e.that(vanished == 0, "nobody gone without a word: " + vanished);
+            e.that(drifts.isEmpty(), "every coin accounted for, every morning: drift on " + drifts);
+            e.that(conjuredDays.isEmpty(), "no coin out of nothing: the old takings on " + conjuredDays);
             e.that(worstHungry <= Math.max(4, heads / 8), "no starving: worst " + worstHungry);
             end(helper, level, e.clean() ? null : e.summary());
         }

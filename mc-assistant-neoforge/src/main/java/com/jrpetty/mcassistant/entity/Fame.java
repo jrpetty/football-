@@ -281,6 +281,7 @@ public final class Fame {
         if (!TownWork.take(level, v, what, n)) return 0;
         int paid = Math.max(1, (int) Math.round(n * each * 1.5));
         Ledger.addCoins(id, paid);
+        CoinCensus.flow(id, CoinCensus.Flow.EXPORT, paid);              // [soak6] buyers from round about: coin in, goods away
         Economy.sold(id, paid);
         String line = "the " + p.bare() + " fair: buyers came from round about and paid " + paid + " coin for " + n + " of " + Villages.name(id) + "'s " + p.bare();
         r.change(day, line);
