@@ -455,6 +455,41 @@ public final class MarketPlace {
         return b.asItem();
     }
 
+    // ------------------------------------------------------------------ the talk
+
+    /**
+     * [FolkTalk.answer] Words about the market place, said to anybody grown of a town: what could be built and what each
+     * costs, or an order for one ("Build us a covered market"), which only the town's leader, or its founder, may give.
+     * Null when the words are about none of it.
+     */
+    @Nullable
+    public static String talk(VillageFolkEntity f, net.minecraft.world.entity.player.Player p, String text) {
+        if (f.isBaby() || f.ownerId() == null || text == null || !(f.level() instanceof ServerLevel level)) return null;
+        String lower = text.toLowerCase(java.util.Locale.ROOT);
+        Layout asked = null;
+        for (Layout l : Layout.values()) if (lower.contains(l.label.substring(2))) asked = l;
+        boolean about = lower.contains("market place") || lower.contains("market places");
+        if (asked == null && !about) return null;
+        Villages.Village v = Villages.get(f.ownerId());
+        if (v == null) return null;
+        UUID id = v.id();
+        if (asked != null && (lower.startsWith("build") || lower.contains("build us") || lower.contains("we'll have"))) {
+            boolean may = PlayerLeader.leads(id, p.getUUID()) || p.getUUID().equals(Advancements.founder(id));
+            if (!may) return "That's for whoever leads " + Villages.name(id) + " to say. " + capital(asked.label) + " would cost: "
+                + costLine(level, v, asked);
+            return order(level, v, asked);
+        }
+        StringBuilder sb = new StringBuilder();
+        Site s = site(id);
+        sb.append(s == null ? "We've no market place yet. " : "We have " + s.layout().label + ". ");
+        int folk = Villages.headcount(id);
+        for (Layout l : Layout.values()) {
+            sb.append(capital(l.label)).append(": ").append(l.about).append(", ").append(l.width()).append(" by ").append(l.depth())
+                .append(folk >= l.folk ? "" : " (wants " + l.folk + " folk)").append(". ").append(costLine(level, v, l)).append(' ');
+        }
+        return sb.toString().trim();
+    }
+
     // ------------------------------------------------------------------ its ground
 
     /** The box a layout would take on the plan's lots round this lot (its first), or null if they do not make one. */
@@ -476,41 +511,55 @@ public final class MarketPlace {
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
                 int dx = x - heart.getX(), dz = z - heart.getZ();
-                if (TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)) return null;
+                if (TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)) return no("a street or the square");
             }
         }
         for (TownPlan.Lot lot : TownPlan.lots()) {
             if (lot.kind() != TownPlan.Kind.LOT) continue;
             int lx = heart.getX() + lot.x(), lz = heart.getZ() + lot.z();
             if (lx < x0 || lx > x1 || lz < z0 || lz > z1) continue;
-            if (Villages.lotTaken(v.id(), lot) || keptOffBesides(v.id(), heart, lot)) return null;
+            if (Villages.lotTaken(v.id(), lot) || keptOffBesides(v.id(), heart, lot)) return no(Villages.lotTaken(v.id(), lot) ? "a lot taken" : "a lot kept off");
         }
-        if (SiteClaims.meets(v.id(), x0, z0, x1, z1, 1, CLAIM) != null) return null;
+        if (SiteClaims.meets(v.id(), x0, z0, x1, z1, 1, CLAIM) != null) return no("another site: " + SiteClaims.meets(v.id(), x0, z0, x1, z1, 1, CLAIM));
         // Level and clear: the ground within a block of one height, nothing standing on it.
         List<Integer> ys = new ArrayList<>();
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
                 if (inBox(old, x, z)) { ys.add(old.y()); continue; }           // the old place's ground: it comes down first
                 BlockPos g = Land.surface(level, x, z);
-                if (g == null) return null;
-                if (!level.getFluidState(g.below()).isEmpty() || !level.getFluidState(g).isEmpty()) return null;
+                if (g == null) return no("ground not loaded");
+                if (!level.getFluidState(g.below()).isEmpty() || !level.getFluidState(g).isEmpty()) return no("water");
                 ys.add(g.getY());
             }
         }
         ys.sort(Integer::compare);
         int y = ys.get(ys.size() / 2);
-        if (ys.get(0) < y - 1 || ys.get(ys.size() - 1) > y + 1) return null;
+        if (ys.get(0) < y - 1 || ys.get(ys.size() - 1) > y + 1) return no("not level");
         Site s = new Site(l, x0, z0, x1, z1, door, y);
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
                 if (inBox(old, x, z)) continue;
                 for (int up = 0; up <= 7; up++) {
                     BlockState st = level.getBlockState(new BlockPos(x, y + up, z));
-                    if (!st.isAir() && !st.canBeReplaced() && !st.is(net.minecraft.tags.BlockTags.LEAVES)) return null;
+                    if (!clearable(level, new BlockPos(x, y + up, z), st)) return no("something standing: " + st.getBlock());
                 }
             }
         }
         return s;
+    }
+
+    /** Why the lots looked at would not do, by reason (the last choose's), for the log and the tests. */
+    static final Map<String, Integer> WHY_NOT = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @Nullable
+    private static Site no(String why) {
+        WHY_NOT.merge(why.length() > 60 ? why.substring(0, 60) : why, 1, Integer::sum);
+        return null;
+    }
+
+    /** Tests and the log: why no ground was found, last time it was looked for. */
+    public static String whyNotForTests() {
+        return new java.util.TreeMap<>(WHY_NOT).toString();
     }
 
     private static boolean inBox(@Nullable Site s, int x, int z) {
@@ -526,8 +575,9 @@ public final class MarketPlace {
     /** Ground for this layout: the plan's lots nearest the square that make its box, free, level and clear. Null: none yet. */
     @Nullable
     static Site choose(ServerLevel level, Villages.Village v, Layout l, @Nullable Site old) {
+        WHY_NOT.clear();
         for (TownPlan.Lot lot : TownPlan.lots()) {
-            if (lot.kind() != TownPlan.Kind.LOT || TownPlan.ringOf(lot) > 1) continue;
+            if (lot.kind() != TownPlan.Kind.LOT || TownPlan.ringOf(lot) > 3) continue;   // (nearest the square first)
             Site s = fit(level, v, l, lot, old);
             if (s != null) return s;
         }
@@ -566,6 +616,7 @@ public final class MarketPlace {
             if (!TownJobs.atWork(level, v, "market", s.at(s.width() / 2, s.depth() / 2, 0), "building the market place: " + p.name())) return;
             if (!pay(level, v, p)) return;                          // what was found held back for it; it waits for the rest
             lay(level, v, p);
+            if (k == 0) clearPlants(level, v, s, ps);                 // the ground laid: what grew on it taken up
             markBuilt(id, k);
             Villages.tell(id, level.getDayTime() / 24000L, "The market place: " + p.name() + " finished.");
             return;                                                 // one piece a visit
@@ -600,11 +651,20 @@ public final class MarketPlace {
         for (Map.Entry<BlockPos, BlockState> e : p.blocks().entrySet()) {
             BlockState now = level.getBlockState(e.getKey());
             if (now.getBlock() == e.getValue().getBlock()) continue;
-            if (now.isAir() || now.canBeReplaced() || now.is(net.minecraft.tags.BlockTags.LEAVES)) continue;
+            if (clearable(level, e.getKey(), now)) continue;
             if (floor(now)) continue;                                // the pavement goes in place of the ground's top
             return false;
         }
         return true;
+    }
+
+    /** Is this in the way only as a plant, a torch or a loose leaf is (taken up into the stores as the piece is laid)? */
+    static boolean clearable(ServerLevel level, BlockPos p, BlockState st) {
+        if (st.isAir() || st.canBeReplaced() || st.is(net.minecraft.tags.BlockTags.LEAVES)) return true;
+        if (st.getBlock() instanceof net.minecraft.world.level.block.SignBlock || st.getBlock() instanceof net.minecraft.world.level.block.BedBlock
+            || st.getBlock() instanceof net.minecraft.world.level.block.DoorBlock || st.getBlock() instanceof net.minecraft.world.level.block.BaseRailBlock
+            || st.hasBlockEntity()) return false;
+        return st.getCollisionShape(level, p).isEmpty();
     }
 
     /** The ground's own top, which a pavement takes the place of. */
@@ -681,6 +741,25 @@ public final class MarketPlace {
         if (p.stall() != null) fit(level, v, p.stall());
     }
 
+    /** What grows or lies loose on the place's walks (a flower, a sapling, a torch): taken up into the stores. */
+    static void clearPlants(ServerLevel level, Villages.Village v, Site s, List<Piece> ps) {
+        java.util.Set<BlockPos> drawn = new java.util.HashSet<>();
+        for (Piece p : ps) drawn.addAll(p.blocks().keySet());
+        for (int x = s.x0(); x <= s.x1(); x++) {
+            for (int z = s.z0(); z <= s.z1(); z++) {
+                for (int up = 0; up <= 3; up++) {
+                    BlockPos p = new BlockPos(x, s.y() + up, z);
+                    if (drawn.contains(p)) continue;
+                    BlockState st = level.getBlockState(p);
+                    if (st.isAir() || !clearable(level, p, st)) continue;
+                    Item it = st.getBlock().asItem();
+                    level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+                    if (it != Items.AIR && !st.canBeReplaced()) Crafts.giveBack(level, v, it, 1);
+                }
+            }
+        }
+    }
+
     /** A stall just laid (or found standing): its till bound to the town's market, its sign written. */
     static void fit(ServerLevel level, Villages.Village v, Stall st) {
         if (level.getBlockEntity(st.till()) instanceof TillBlockEntity be) {
@@ -713,7 +792,7 @@ public final class MarketPlace {
             if (st == null) continue;
             fit(level, v, st);
             for (BlockPos show : st.shows()) {
-                Item it = g < goods.size() ? goods.get(g) : null;
+                Item it = goods.isEmpty() ? null : goods.get(g % goods.size());   // (round again: every stall has something out)
                 g++;
                 TownLife.frameOn(level, show, it == null ? ItemStack.EMPTY : new ItemStack(it));
             }
@@ -901,7 +980,8 @@ public final class MarketPlace {
                     BlockPos p = new BlockPos(x, s.y() + up, z);
                     if (owner.containsKey(p)) continue;
                     BlockState st = level.getBlockState(p);
-                    if (!st.isAir() && !st.canBeReplaced() && !(st.getBlock() instanceof WallSignBlock)) blocked++;
+                    if (!st.isAir() && !st.canBeReplaced() && !(st.getBlock() instanceof WallSignBlock) && blocked++ < 3)
+                        bad.add("in the way: " + st.getBlock() + " at " + p.toShortString());
                 }
             }
         }

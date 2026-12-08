@@ -183,6 +183,7 @@ public class SquareGameTests {
                 id[0] = v.id();
                 MarketPlace.chooseForTests(v.id(), "SQUARE");
                 MarketPlace.anySizeForTests = true;
+                bigStores(level, v);
                 for (int i = 0; i < 40 && !standing(v.id()); i++) { stockFor(level, v, MarketPlace.Layout.SQUARE); MarketPlace.tickForTests(level, v); }
                 MarketPlace.anySizeForTests = false;
                 Kit.log("[VT] sq02 the market place: " + MarketPlace.line(v.id()) + "; held " + MarketPlace.heldLine(v.id()));
@@ -196,21 +197,23 @@ public class SquareGameTests {
             long t = level.getDayTime() % 24000L;
             if (level.getGameTime() < nextCount[0]) return;
             nextCount[0] = level.getGameTime() + EVERY;
-            int at = 0;
+            int at = 0, standingThere = 0;
             for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(id[0])) {
-                if (a instanceof com.jrpetty.mcassistant.entity.VillageFolkEntity f && !f.isBaby() && MarketPlace.within(id[0], f.blockPosition())) at++;
+                if (!(a instanceof com.jrpetty.mcassistant.entity.VillageFolkEntity f) || f.isBaby() || !MarketPlace.within(id[0], f.blockPosition())) continue;
+                at++;
+                if (IdleCensus.idle(f) && com.jrpetty.mcassistant.entity.Stalls.at(id[0], f.getUUID()) == null) standingThere++;
             }
             SquareCensus.Count c = SquareCensus.count(level, id[0]);
             boolean open = com.jrpetty.mcassistant.entity.Square.marketOpen(level, id[0]);
             Kit.log("[VT] sq02 " + String.format("%02d:%02d", (t / 1000 + 6) % 24, t % 1000 * 60 / 1000) + (open ? " OPEN " : " shut ")
-                + at + " at the market place; square: " + c.line());
+                + at + " at the market place (" + standingThere + " standing about there); square: " + c.line());
             if (open) { most[0] = Math.max(most[0], at); squareMost[0] = Math.max(squareMost[0], c.idle()); }
-            else if (t > 11500L + 1000) { after[0] = Math.max(after[0], at); afterCounts[0]++; }
+            else if (t > 11500L + 1000) { after[0] = Math.max(after[0], standingThere); afterCounts[0]++; }
             if (t >= 11500L + 3000) {
                 Kit.Expect expect = new Kit.Expect();
                 expect.that(most[0] >= 4, "folk at the market place in market hours: " + most[0]);
                 expect.that(squareMost[0] <= 6, "not standing about the square meanwhile: " + squareMost[0]);
-                expect.that(afterCounts[0] >= 3 && after[0] <= 2, "gone from it after it closes: " + after[0] + " over " + afterCounts[0] + " counts");
+                expect.that(afterCounts[0] >= 3 && after[0] <= 2, "nobody standing about it after it closes (its sellers apart): " + after[0] + " over " + afterCounts[0] + " counts");
                 TownJobs.instantForTests(true);
                 if (expect.clean()) helper.succeed();
                 else helper.fail(expect.summary());
@@ -234,6 +237,17 @@ public class SquareGameTests {
                 need -= k;
             }
         }
+    }
+
+    /** What of a layout's bill the stores hold less of than it asks. */
+    static String shortOf(ServerLevel level, Villages.Village v, MarketPlace.Layout l) {
+        StringBuilder sb = new StringBuilder();
+        for (java.util.Map.Entry<net.minecraft.world.item.Item, Integer> e : MarketPlace.billForTests(level, v, l).entrySet()) {
+            net.minecraft.world.item.Item it = e.getKey();
+            int have = com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), x -> x.is(it));
+            if (have < e.getValue()) sb.append(it).append(' ').append(have).append('/').append(e.getValue()).append(", ");
+        }
+        return sb.toString();
     }
 
     // ============================================================ sq03: newcomers camp at the edge
@@ -289,6 +303,78 @@ public class SquareGameTests {
         });
     }
 
+    /**
+     * The blocks of a market place and a few round it, one "x y z block[props]" a line, for a picture of it (where the
+     * scratch folder named by -Dmca.shots is set; nowhere else).
+     */
+    static void dump(ServerLevel level, Villages.Village v, MarketPlace.Site s, String name) {
+        String dir = System.getProperty("mca.shots", System.getenv("MCA_SHOTS"));
+        if (dir == null || dir.isEmpty()) return;
+        StringBuilder sb = new StringBuilder();
+        sb.append("# ").append(s.layout()).append(' ').append(s.front()).append(" heart ").append(v.centre().toShortString()).append('\n');
+        for (int x = s.x0() - 4; x <= s.x1() + 4; x++) {
+            for (int z = s.z0() - 4; z <= s.z1() + 4; z++) {
+                for (int y = s.y() - 1; y <= s.y() + 7; y++) {
+                    net.minecraft.world.level.block.state.BlockState st = level.getBlockState(new BlockPos(x, y, z));
+                    if (st.isAir()) continue;
+                    sb.append(x - s.x0()).append(' ').append(y - s.y()).append(' ').append(z - s.z0()).append(' ')
+                        .append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath());
+                    if (st.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING))
+                        sb.append(':').append(st.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING).getName());
+                    sb.append('\n');
+                }
+            }
+        }
+        try {
+            java.nio.file.Files.writeString(java.nio.file.Path.of(dir, name + ".txt"), sb.toString());
+        } catch (java.io.IOException e) {
+            Kit.log("[VT] sq04 could not write " + name + ": " + e);
+        }
+    }
+
+    /** Room in the stores for a market hall's makings: a row of chests by the heart (a test's town keeps one or two). */
+    static void bigStores(ServerLevel level, Villages.Village v) {
+        for (int dz : new int[]{ -5, 5 }) {
+            for (int dx = -4; dx <= 4; dx++) {
+                BlockPos at = Kit.surface(level, v.centre().getX() + dx, v.centre().getZ() + dz);
+                if (at == null || !level.getBlockState(at).isAir()) continue;
+                level.setBlock(at, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 3);
+                com.jrpetty.mcassistant.entity.ZoneChests.mark(level, at);           // the town's stores' name on it
+            }
+        }
+    }
+
+    /** The old corner stalls as an old world has them, half built: posts, a barrel or two, half an awning, at each corner. */
+    static void halfStalls(ServerLevel level, Villages.Village v) {
+        for (int[] c : new int[][]{ { 8, 8 }, { -8, 8 }, { 8, -8 }, { -8, -8 } }) {
+            BlockPos g = Kit.surface(level, v.centre().getX() + c[0], v.centre().getZ() + c[1]);
+            if (g == null) continue;
+            for (int[] p : new int[][]{ { -1, -2 }, { 1, -2 }, { -1, 2 } }) {
+                for (int h = 0; h <= 2; h++) put(level, g.offset(p[0], h, p[1]), net.minecraft.world.level.block.Blocks.SPRUCE_FENCE);
+            }
+            put(level, g.offset(-1, 0, 0), net.minecraft.world.level.block.Blocks.BARREL);
+            put(level, g.offset(-1, 0, -1), net.minecraft.world.level.block.Blocks.BARREL);
+            for (int a = -2; a <= 0; a++) put(level, g.offset(0, 3, a), (a & 1) == 0 ? net.minecraft.world.level.block.Blocks.RED_WOOL : net.minecraft.world.level.block.Blocks.WHITE_WOOL);
+        }
+    }
+
+    private static void put(ServerLevel level, BlockPos at, net.minecraft.world.level.block.Block b) {
+        if (level.getBlockState(at).isAir() || level.getBlockState(at).canBeReplaced()) level.setBlock(at, b.defaultBlockState(), 3);
+    }
+
+    /** Barrels, wool and fence posts at the square's four corners (where the old stalls stood). */
+    static int oldStallBlocks(ServerLevel level, Villages.Village v) {
+        int n = 0;
+        for (int[] c : new int[][]{ { 8, 8 }, { -8, 8 }, { 8, -8 }, { -8, -8 } }) {
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int up = -1; up <= 5; up++) {
+                net.minecraft.world.level.block.state.BlockState st = level.getBlockState(v.centre().offset(c[0] + dx, up, c[1] + dz));
+                if (st.is(net.minecraft.world.level.block.Blocks.BARREL) || st.is(net.minecraft.tags.BlockTags.WOOL)
+                    || st.is(net.minecraft.world.level.block.Blocks.SPRUCE_FENCE)) n++;
+            }
+        }
+        return n;
+    }
+
     // ============================================================ sq04: every layout, whole, and moving up
 
     @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "sq04_market_layouts")
@@ -307,9 +393,16 @@ public class SquareGameTests {
         Villages.Village v = Villages.nearest(level, new BlockPos(cx, 0, cz), 96);
         helper.assertTrue(v != null, "a town");
         Villages.ageForTests(v.id(), Villages.Age.IRON);
-        Kit.stockForGrowth(level, v);
         helper.runAtTickTime(40, () -> {
+            bigStores(level, v);
+            Kit.log("[VT] sq04 the stores: " + Villages.storeChests(level, v.id()).size() + " chests");
             Kit.Expect expect = new Kit.Expect();
+            // The old way first, for the comparison: the four corner stalls on the square (as an old world has them).
+            halfStalls(level, v);
+            MarketPlace.Site sq = new MarketPlace.Site(MarketPlace.Layout.ROW, v.centre().getX() - 13, v.centre().getZ() - 13,
+                v.centre().getX() + 13, v.centre().getZ() + 13, net.minecraft.core.Direction.NORTH, v.centre().getY());
+            int oldBefore = oldStallBlocks(level, v);
+            dump(level, v, sq, "sq04-square-before");
             MarketPlace.anySizeForTests = true;
             java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> before = null;
             MarketPlace.Site was0 = null;
@@ -321,13 +414,15 @@ public class SquareGameTests {
                         stockFor(level, v, l);
                         MarketPlace.tickForTests(level, v);
                     }
+                    if (!standing(v.id())) Kit.log("[VT] sq04 short: " + shortOf(level, v, l));
                     MarketPlace.Site s = MarketPlace.site(v.id());
                     Kit.log("[VT] sq04 " + l + ": " + MarketPlace.line(v.id()) + " after " + ticks + " visits; held " + MarketPlace.heldLine(v.id())
-                        + "; " + MarketPlace.costLine(level, v, l));
+                        + "; " + MarketPlace.costLine(level, v, l) + "; ground refused: " + MarketPlace.whyNotForTests());
                     expect.that(s != null && s.layout() == l && standing(v.id()), l + " built whole: " + MarketPlace.line(v.id()));
                     if (s == null) continue;
                     String bad = MarketPlace.auditForTests(level, v);
                     expect.that(bad.isEmpty(), l + " sound: " + bad);
+                    dump(level, v, s, "sq04-" + l.name().toLowerCase(java.util.Locale.ROOT));
                     // The old place, moved up from: nothing of it left standing off the new one.
                     if (before != null) {
                         java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> now = MarketPlace.drawingForTests(level, v);
@@ -345,6 +440,10 @@ public class SquareGameTests {
                 MarketPlace.anySizeForTests = false;
                 TownJobs.instantForTests(true);
             }
+            int oldAfter = oldStallBlocks(level, v);
+            dump(level, v, sq, "sq04-square-after");
+            Kit.log("[VT] sq04 the old corner stalls on the square: " + oldBefore + " blocks before, " + oldAfter + " after");
+            expect.that(oldBefore > 0 && oldAfter == 0, "the old corner stalls cleared off the square: " + oldBefore + " -> " + oldAfter);
             if (expect.clean()) helper.succeed();
             else helper.fail(expect.summary());
         });

@@ -164,6 +164,16 @@ public final class Square {
         return true;
     }
 
+    /** Has this town houses of its own yet (its first families in, or a house standing)? The founders' camp is the camp till then. */
+    public static boolean housed(UUID village) {
+        if (!Homes.homes(village).isEmpty()) return true;
+        for (Ledger.Building b : Ledger.buildings(village)) {
+            String s = b.structure();
+            if (s.startsWith("house") || s.startsWith("terrace") || s.startsWith("flats") || s.equals("manor")) return true;
+        }
+        return false;
+    }
+
     /**
      * [square6] Where newcomers to a town with houses pitch their bedding: at the edge of town where they came in (the
      * first of them still standing out there), else out past the ring street on the side the plan grows least, never on
