@@ -260,6 +260,15 @@ public final class Football {
         return village != null && MATCHES.containsKey(village);
     }
 
+    /** [sports6] Somewhere along the touchline of the match on in this town (for a folk with time to watch), or null. */
+    @Nullable
+    static Vec3 touchline(@Nullable UUID village, net.minecraft.util.RandomSource r) {
+        Match m = village == null ? null : MATCHES.get(village);
+        if (m == null) return null;
+        Ground g = m.ground;
+        return Pitch.point(m.pitch, (r.nextBoolean() ? -1 : 1) * (g.halfWide + (g.boards ? 1.5 : 3.0)), (r.nextDouble() * 2 - 1) * (g.halfLong - 1));
+    }
+
     /** Is this folk in a match (playing; watching does not count)? */
     static boolean busy(VillageFolkEntity f) {
         return PLAYERS.containsKey(f.getUUID());

@@ -257,6 +257,10 @@ final class MessCensus {
         BlockPos board = VillageBoards.boardOf(id);
         if (board != null) box(kept, reach, board.getX() - c.getX(), board.getZ() - c.getZ(), 2, 2);
         box(kept, reach, 0, 0, 1, 1);
+        // [sports6] The games' grounds as the town claimed them (a goal's bar over its mouth is no floating block).
+        for (com.jrpetty.mcassistant.entity.SiteClaims.Claim cl : com.jrpetty.mcassistant.entity.SportVenues.claimsOf(id)) {
+            box(kept, reach, (cl.x0() + cl.x1()) / 2 - c.getX(), (cl.z0() + cl.z1()) / 2 - c.getZ(), (cl.x1() - cl.x0() + 1) / 2, (cl.z1() - cl.z0() + 1) / 2);
+        }
         Map<Integer, String> zoneTask = new HashMap<>();
         for (AssistantEntity a : Villages.folkOf(id)) {
             WorkZone z = a.workZone();

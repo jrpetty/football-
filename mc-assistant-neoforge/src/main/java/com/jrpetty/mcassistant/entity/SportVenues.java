@@ -433,12 +433,14 @@ public final class SportVenues {
         String key = v.id().toString();
         if (now - TENDED.getOrDefault(key, -100000L) < 300L) return;
         TENDED.put(key, now);
+        keepClaims(v);
         FullPitch.tend(level, v);
         Ledger.Building court = court(v.id());
         if (court == null && courtWanted(v.id(), Villages.headcount(v.id()))) {
             Object[] site = claim(level, v, Basketball.HALF_WIDE + 2, Basketball.HALF_LONG + 3, 50, 120);
             if (site != null) {
                 Ledger.built(v.id(), COURT, (BlockPos) site[0], (Direction) site[1]);
+                keepClaims(v);
                 Villages.tell(v.id(), level.getDayTime() / 24000L, "the town claimed the ground for a basketball court, now it has " + Villages.headcount(v.id())
                     + " folk and coin to spare");
             }
@@ -467,7 +469,7 @@ public final class SportVenues {
                     double score = levelness(level, x, z, f, halfU, halfW);
                     if (Double.isNaN(score)) continue;
                     score += r * 0.02;
-                    if (score < bestScore && clearOfTown(v, x, z, Math.max(halfU, halfW))) {
+                    if (score < bestScore && clearOfTown(v, x, z, Math.max(halfU, halfW)) && unclaimed(v, x, z, f, halfU, halfW)) {
                         bestScore = score;
                         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                         best = new Object[]{ new BlockPos(x, y, z), f };
@@ -509,5 +511,76 @@ public final class SportVenues {
             if (dx * dx + dz * dz < (r + 14) * (r + 14)) return false;
         }
         return true;
+    }
+
+    // ------------------------------------------------------------------ the ground in the town's register (SiteClaims)
+
+    /** The kinds the games claim their ground under (SiteClaims), each ground's whole plan and a block round it. */
+    static final String CLAIM_FULL = "full pitch", CLAIM_COURT = "ball court", CLAIM_GOLF = "golf course";
+    static final java.util.Set<String> CLAIMS = java.util.Set.of(CLAIM_FULL, CLAIM_COURT, CLAIM_GOLF);
+
+    /** The town's grounds as claimed (the tidy walk keeps off them: Eyesores; and the onlookers' count). */
+    public static List<SiteClaims.Claim> claimsOf(UUID village) {
+        List<SiteClaims.Claim> out = new ArrayList<>();
+        for (SiteClaims.Claim c : SiteClaims.own(village)) if (CLAIMS.contains(c.kind())) out.add(c);
+        return out;
+    }
+
+    /** Nothing in the town's register (the market place, the mine, a plot, another ground) on this rectangle, two blocks kept. */
+    static boolean unclaimed(Villages.Village v, int x, int z, Direction f, int halfU, int halfW, String... except) {
+        BlockPos anchor = new BlockPos(x, 0, z), a = at(anchor, f, -halfU, -halfW), b = at(anchor, f, halfU, halfW);
+        return SiteClaims.meets(v.id(), Math.min(a.getX(), b.getX()), Math.min(a.getZ(), b.getZ()), Math.max(a.getX(), b.getX()),
+            Math.max(a.getZ(), b.getZ()), 2, except) == null;
+    }
+
+    /** Every ground the town has booked claimed in the register (the same claim again is none), so nothing else goes up on it. */
+    public static void keepClaims(Villages.Village v) {
+        UUID id = v.id();
+        Ledger.Building full = FullPitch.of(id);
+        if (full != null) claimPlan(id, CLAIM_FULL, FullPitch.plan(full));
+        Ledger.Building court = court(id);
+        if (court != null) claimPlan(id, CLAIM_COURT, court(court.anchor(), court.facing()));
+        Golf.Course c = Golf.course(id);
+        if (c != null) for (Golf.Hole h : c.holes) claimPlan(id, CLAIM_GOLF, Golf.plan(h, false));
+    }
+
+    static void claimPlan(UUID village, String kind, Plan p) {
+        int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
+        for (long k : p.columns.keySet()) {
+            x0 = Math.min(x0, Plan.kx(k)); x1 = Math.max(x1, Plan.kx(k));
+            z0 = Math.min(z0, Plan.kz(k)); z1 = Math.max(z1, Plan.kz(k));
+        }
+        for (Cell c : p.cells) {
+            x0 = Math.min(x0, c.pos().getX()); x1 = Math.max(x1, c.pos().getX());
+            z0 = Math.min(z0, c.pos().getZ()); z1 = Math.max(z1, c.pos().getZ());
+        }
+        if (x0 > x1) return;
+        SiteClaims.claim(village, kind, x0 - 1, z0 - 1, x1 + 1, z1 + 1);
+    }
+
+    /** Is this lot of the town's plan on one of its grounds (kept off for the builders, as the market place's: Villages.lotKeptOff)? */
+    public static boolean reserved(UUID village, BlockPos heart, com.jrpetty.mcassistant.village.TownPlan.Lot lot) {
+        int h = com.jrpetty.mcassistant.village.TownPlan.LOT / 2;
+        int x = heart.getX() + lot.x(), z = heart.getZ() + lot.z();
+        for (SiteClaims.Claim c : SiteClaims.own(village)) {
+            if (CLAIMS.contains(c.kind()) && x + h >= c.x0() && x - h <= c.x1() && z + h >= c.z0() && z - h <= c.z1()) return true;
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ somewhere to watch (Square.choose)
+
+    /**
+     * For a folk with an hour to itself (Square: where off-duty folk go): the touchline of a match on in its town, the side
+     * of the court with a game on, or the green where the children have a kickabout going. Null with nothing on.
+     */
+    @Nullable
+    public static BlockPos touchline(ServerLevel level, UUID village, net.minecraft.util.RandomSource r) {
+        net.minecraft.world.phys.Vec3 m = Football.touchline(village, r);
+        if (m != null) return BlockPos.containing(m);
+        BlockPos c = Basketball.courtside(village, r);
+        if (c != null) return c;
+        BlockPos k = Kickabout.groundOf(village);
+        return k == null ? null : k.offset(r.nextInt(9) - 4, 0, r.nextInt(9) - 4);
     }
 }

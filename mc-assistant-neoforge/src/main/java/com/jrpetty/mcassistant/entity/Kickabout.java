@@ -82,6 +82,13 @@ public final class Kickabout {
         return GAMES.containsKey(village);
     }
 
+    /** [sports6] Where the kickabout on in this town is being played, or null. */
+    @Nullable
+    static BlockPos groundOf(@Nullable UUID village) {
+        Game g = village == null ? null : GAMES.get(village);
+        return g == null ? null : g.ground;
+    }
+
     @Nullable
     static FootballEntity ball(ServerLevel level, Game g) {
         return g.ball != null && level.getEntity(g.ball) instanceof FootballEntity b && b.isAlive() ? b : null;

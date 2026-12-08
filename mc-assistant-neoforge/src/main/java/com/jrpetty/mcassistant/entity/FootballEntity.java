@@ -157,7 +157,8 @@ public class FootballEntity extends SportBall {
         Vec3 flat = Vec3.directionFromRotation(0.0F, yaw);
         double up = -Math.sin(Math.toRadians(pitch));                  // looking up is a lifted ball
         double speed = 0.18 + power * 1.32;
-        double lift = Mth.clamp(up * speed * 0.9 + (chip ? 0.35 * speed : 0.04), 0.0, 1.2);
+        // A tap stays on the turf; a driven ball gets under it a little (a firm strike leaves at seven degrees or so).
+        double lift = Mth.clamp(up * speed * 0.9 + (chip ? 0.35 * speed : speed * 0.12), 0.0, 1.2);
         double h = Math.sqrt(Math.max(0.0, speed * speed - lift * lift));
         Vec3 v = new Vec3(flat.x * h, lift, flat.z * h);
         // The spin: a chip's backspin, a driven ball's topspin, and the curler's sidespin about the upright.

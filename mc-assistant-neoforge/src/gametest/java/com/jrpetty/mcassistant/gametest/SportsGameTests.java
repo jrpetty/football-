@@ -309,7 +309,11 @@ public class SportsGameTests {
             if (s != null) {
                 last[0] = s;
                 if (t == 300) shot(level, "basketball_game", court.anchor(), 7, 11);
-                if (t % 200 == 0) Kit.log("ss03 tick " + t + ": " + java.util.Arrays.toString(s) + "; acts " + seen);
+                if (t % 200 == 0) {
+                    net.minecraft.world.entity.Entity bb = Basketball.ballForTests(level, id);
+                    Kit.log("ss03 tick " + t + ": " + java.util.Arrays.toString(s) + "; ball " + (bb == null ? "?" : java.util.Arrays.toString(Pitch.local(court, bb.position()))
+                        + " up " + String.format(java.util.Locale.ROOT, "%.2f", bb.getY() - court.anchor().getY())) + "; acts " + seen);
+                }
                 return;
             }
             int[] st = last[0];
@@ -343,6 +347,7 @@ public class SportsGameTests {
         helper.assertTrue(c != null && c.holes.size() == 1, "the hole booked as the town's course");
         chestAt(level, heart.offset(3, 0, -3), new ItemStack(SportsItems.GOLF_BALL.get(), 4));
         int holed0 = Golf.holedForTests;
+        Golf.strokesForTests.clear();
         String on = Golf.startForTests(level, v, folk.subList(0, 2));
         helper.assertTrue(on != null, "a round begun: " + on);
         Set<Act> seen = EnumSet.noneOf(Act.class);
@@ -351,12 +356,13 @@ public class SportsGameTests {
             acts(folk, seen);
             int[] r = Golf.roundForTests(id);
             if (r != null) {
-                if (t == 200) shot(level, "golf_round", heart.offset(0, 0, 49), 10, 34);
+                if (t == 200) shot(level, "golf_round", heart.offset(0, 0, 20 + Golf.LENGTHS[0] / 2), 10, Golf.LENGTHS[0] / 2 + 10);
                 if (t % 200 == 0) Kit.log("ss04 tick " + t + ": " + java.util.Arrays.toString(r) + "; acts " + seen);
                 return;
             }
             String line = Golf.lastForTests(id);
             Kit.log("ss04 the round over: " + line + "; holed " + (Golf.holedForTests - holed0) + "; acts " + seen);
+            for (String st : Golf.strokesForTests) Kit.log("ss04   " + st);
             helper.assertTrue(line != null && line.contains("round of golf"), "the round in the chronicle: " + line);
             helper.assertTrue(Golf.holedForTests - holed0 >= 1, "a ball holed");
             helper.assertTrue(seen.contains(Act.GOLF_SWING) && seen.contains(Act.PUTT), "the swing and the putt on their bodies: " + seen);
@@ -473,12 +479,12 @@ public class SportsGameTests {
     public static void ss05d_kit_golf_hole(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         final int x = 23_428_000;
-        start(level, x, 80);                                             // the green 58 out: its chunks ticking
+        start(level, x, 72);                                             // the green out past forty: its chunks ticking
         BlockPos at = Kit.surface(level, x, Z);
         SportsStage.place(level, VenueKitItem.Venue.GOLF_HOLE, at, Direction.NORTH, null);
         BlockPos tee = SportsStageSurface(level, at);
-        BlockPos cupAt = tee.relative(Direction.NORTH, 58);               // the kit's hole: 58 blocks the way its user faced
-        shot(level, "kit_golf_hole", tee.relative(Direction.NORTH, 30), 9, 36);
+        BlockPos cupAt = tee.relative(Direction.NORTH, Golf.LENGTHS[0]);  // the kit's hole: a first hole's length the way its user faced
+        shot(level, "kit_golf_hole", tee.relative(Direction.NORTH, Golf.LENGTHS[0] / 2), 9, Golf.LENGTHS[0] / 2 + 8);
         helper.assertTrue(level.getBlockState(cupAt.below()).getBlock() instanceof GolfHoleBlock, "the cup in the green");
         helper.assertTrue(level.getBlockState(cupAt).getBlock() instanceof GolfFlagBlock, "its flag");
         helper.assertTrue(level.getBlockState(cupAt.below().east(2)).is(Blocks.MOSS_BLOCK), "a green of moss round it");

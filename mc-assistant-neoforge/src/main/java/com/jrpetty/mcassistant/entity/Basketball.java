@@ -125,6 +125,14 @@ public final class Basketball {
         return village != null && GAMES.containsKey(village);
     }
 
+    /** [sports6] Somewhere by the side of the court with a game on in this town, or null. */
+    @Nullable
+    static BlockPos courtside(@Nullable UUID village, net.minecraft.util.RandomSource r) {
+        Game g = village == null ? null : GAMES.get(village);
+        if (g == null) return null;
+        return SportVenues.at(g.court.anchor(), g.court.facing(), (r.nextBoolean() ? -1 : 1) * (HALF_WIDE + 2), r.nextInt(2 * HALF_LONG - 1) - (HALF_LONG - 1));
+    }
+
     static boolean busy(VillageFolkEntity f) {
         return PLAYERS.containsKey(f.getUUID());
     }
@@ -296,6 +304,13 @@ public final class Basketball {
         double[] b = uw(g, ball.position());
         if (holder == null && (Math.abs(b[0]) > HALF_WIDE + 1.2 || Math.abs(b[1]) > HALF_LONG + 1.5 || ball.getY() < g.court.anchor().getY() - 2)) {
             Side last = ball.lastKicker() == null ? null : g.sideOf(ball.lastKicker());
+            inbound(level, g, ball, last == null ? g.home : g.other(last), Mth.clamp(b[0], -HALF_WIDE, HALF_WIDE), Mth.clamp(b[1], -HALF_LONG + 1, HALF_LONG - 1));
+            return;
+        }
+        // Lodged up out of anybody's reach (sat on the board's top, on the post): a held ball, the other side's from the line.
+        if (holder == null && ball.resting() && ball.getY() - g.court.anchor().getY() > 2.0) {
+            Side last = ball.lastKicker() == null ? null : g.sideOf(ball.lastKicker());
+            whistle(level, g);
             inbound(level, g, ball, last == null ? g.home : g.other(last), Mth.clamp(b[0], -HALF_WIDE, HALF_WIDE), Mth.clamp(b[1], -HALF_LONG + 1, HALF_LONG - 1));
             return;
         }

@@ -217,6 +217,7 @@ public final class Golf {
             Hole next = nextHole(level, v, c);
             if (next != null) {
                 Ledger.built(v.id(), HOLE, next.tee, next.facing);
+                SportVenues.keepClaims(v);
                 Villages.tell(v.id(), level.getDayTime() / 24000L, "the town laid out hole " + next.n + " of its golf course, a par " + next.par
                     + " of " + next.length + " blocks");
                 return;
@@ -255,7 +256,8 @@ public final class Golf {
             BlockPos mid = new BlockPos(tee0.getX(), y, tee0.getZ()).relative(f, len / 2);
             if (!Land.areaLoaded(level, mid, len / 2 + 8)) continue;
             double score = SportVenues.levelness(level, mid.getX(), mid.getZ(), f, 6, len / 2 + 6);
-            if (Double.isNaN(score) || !SportVenues.clearOfTown(v, mid.getX(), mid.getZ(), len / 2)) continue;
+            if (Double.isNaN(score) || !SportVenues.clearOfTown(v, mid.getX(), mid.getZ(), len / 2)
+                || !SportVenues.unclaimed(v, mid.getX(), mid.getZ(), f, 6, len / 2 + 2, SportVenues.CLAIM_GOLF)) continue;   // the course's own holes run on from each other
             boolean crosses = false;
             for (Hole h : c.holes) {
                 if (h.cup.distSqr(mid) < (len / 2.0 + 8) * (len / 2.0 + 8) && h != last) crosses = true;
@@ -412,6 +414,11 @@ public final class Golf {
             GolfBallEntity b = ballOf(level, g);
             if (f == null || b == null) { r.turn = null; return; }
             if (now >= g.swingAt) {
+                if (strokesForTests.size() < 80) {
+                    Vec3 cupAt = GolfHoleBlock.cup(r.hole().cup.below());
+                    strokesForTests.add(String.format(java.util.Locale.ROOT, "%s %s %.2f from %.1f,%.2f,%.1f off the cup on %s", f.displayNameCap(), g.club.word, g.power,
+                        b.getX() - cupAt.x, b.getY() - cupAt.y, b.getZ() - cupAt.z, lieOf(level, b)));
+                }
                 b.struck(g.club, g.power, g.heading, 0.0, f);
                 g.strokes.set(r.hole, g.strokes.get(r.hole) + 1);
                 g.swingAt = -1;
@@ -520,10 +527,11 @@ public final class Golf {
         return Mth.clamp(cross * dist * 0.015, -0.2, 0.2);
     }
 
-    /** Holed (GolfBallEntity): the golfer done with this hole; a hole in one celebrated; a player's card marked. */
-    /** Tests: balls holed anywhere. */
+    /** Tests: balls holed anywhere; the folk's strokes as struck (who, the club, its power, from where, on what). */
     public static volatile int holedForTests;
+    public static final List<String> strokesForTests = new java.util.concurrent.CopyOnWriteArrayList<>();
 
+    /** Holed (GolfBallEntity): the golfer done with this hole; a hole in one celebrated; a player's card marked. */
     static void holed(ServerLevel level, GolfBallEntity ball, BlockPos holePos) {
         holedForTests++;
         UUID who = ball.golfer();

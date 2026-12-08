@@ -34,6 +34,13 @@ public final class SportsStage {
     public static String place(ServerLevel level, VenueKitItem.Venue venue, BlockPos at, Direction facing, @Nullable Player by) {
         BlockPos ground = surface(level, at);
         Villages.Village v = Villages.nearest(level, ground, Villages.VILLAGE_RANGE * 2);
+        String said = put(level, venue, ground, facing, by, v);
+        if (v != null) SportVenues.keepClaims(v);                       // in the town's register: nothing else goes up on it
+        return said;
+    }
+
+    private static String put(ServerLevel level, VenueKitItem.Venue venue, BlockPos ground, Direction facing, @Nullable Player by,
+                              @Nullable Villages.Village v) {
         switch (venue) {
             case FIVE_A_SIDE -> {
                 Ledger.Building b;
@@ -64,7 +71,10 @@ public final class SportsStage {
                 return "A basketball court at " + ground.toShortString() + (v != null ? " (" + Villages.name(v.id()) + ")" : "") + ".";
             }
             case GOLF_HOLE -> {
-                Golf.Hole h = new Golf.Hole(1, ground, facing, 58);
+                // The town's next hole, at the length its course gives that number (Golf.course reads them back in order).
+                Golf.Course had = v == null ? null : Golf.course(v.id());
+                int n = had == null ? 0 : had.holes.size();
+                Golf.Hole h = new Golf.Hole(n + 1, ground, facing, Golf.LENGTHS[n % Golf.LENGTHS.length]);
                 stamp(level, Golf.plan(h, true));
                 Golf.greens(h);
                 if (v != null) Ledger.built(v.id(), Golf.HOLE, ground, facing);
@@ -74,10 +84,11 @@ public final class SportsStage {
             }
             case GOLF_COURSE -> {
                 List<Golf.Hole> holes = course(ground, facing);
+                boolean book = v != null && Golf.course(v.id()) == null;      // the town's course, if it has none (its holes go in order)
                 for (Golf.Hole h : holes) {
                     stamp(level, Golf.plan(h, true));
                     Golf.greens(h);
-                    if (v != null) Ledger.built(v.id(), Golf.HOLE, h.tee, h.facing);
+                    if (book) Ledger.built(v.id(), Golf.HOLE, h.tee, h.facing);
                 }
                 Golf.Hole first = holes.get(0);
                 GolfBallEntity.setDown(level, first.tee.getX() + 0.5, first.tee.getY() + 0.01, first.tee.getZ() + 0.5, new ItemStack(SportsItems.GOLF_BALL.get()),

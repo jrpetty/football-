@@ -84,6 +84,7 @@ public final class FullPitch {
             if (site == null) return;
             BlockPos at = (BlockPos) site[0];
             Ledger.built(v.id(), STRUCTURE, at, (Direction) site[1]);
+            SportVenues.keepClaims(v);
             Villages.tell(v.id(), level.getDayTime() / 24000L, "the town claimed the ground for a full-size football pitch at " + at.getX() + ", " + at.getZ()
                 + ": " + why(v.id()));
             return;
