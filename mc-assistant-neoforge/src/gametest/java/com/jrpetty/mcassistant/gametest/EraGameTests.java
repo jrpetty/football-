@@ -4,6 +4,7 @@ import com.jrpetty.mcassistant.McAssistantMod;
 import com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock;
 import com.jrpetty.mcassistant.entity.AssistantEntity.StationTask;
 import com.jrpetty.mcassistant.entity.Barter;
+import com.jrpetty.mcassistant.entity.Basketball;
 import com.jrpetty.mcassistant.entity.CoinCensus;
 import com.jrpetty.mcassistant.entity.CoinPress;
 import com.jrpetty.mcassistant.entity.Collective;
@@ -11,11 +12,13 @@ import com.jrpetty.mcassistant.entity.EconomyEra;
 import com.jrpetty.mcassistant.entity.EconomyEra.Route;
 import com.jrpetty.mcassistant.entity.EconomyEra.Stage;
 import com.jrpetty.mcassistant.entity.Economy;
+import com.jrpetty.mcassistant.entity.FullPitch;
 import com.jrpetty.mcassistant.entity.Market;
 import com.jrpetty.mcassistant.entity.MarketMaker;
 import com.jrpetty.mcassistant.entity.MarketPlace;
 import com.jrpetty.mcassistant.entity.Persona;
 import com.jrpetty.mcassistant.entity.ShopStock;
+import com.jrpetty.mcassistant.entity.SportVenues;
 import com.jrpetty.mcassistant.entity.Stalls;
 import com.jrpetty.mcassistant.entity.TaxBook;
 import com.jrpetty.mcassistant.entity.Values;
@@ -698,6 +701,40 @@ public class EraGameTests {
         String share = Market.folkBuys(level, t.v(), third);
         ok.that(share != null && third.countCarried(s -> s.is(Items.BREAD)) == 1 && held(level, t, Items.BREAD) == c0 - 1 && third.purse() == tp,
             "the commons' market day, a share out of the stores: " + share);
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
+
+    // ============================================================ er13: the sports grounds
+
+    /**
+     * A ground a market town wants coin put by for (the court, the full pitch, the golf course) is met in goods where coin is
+     * not the measure: a barter town's stores to spare meet the court's mark and not the golf course's; the collective's
+     * common stores count and its treasury's coin (for trade abroad) does not; a market town's coin counts and its goods do not.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "er13_grounds")
+    public static void er13_grounds(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1424000, StationTask.FARM, StationTask.WOOD, StationTask.MINE);
+        UUID id = t.village();
+        Kit.Expect ok = new Kit.Expect();
+        Kit.era(id, Stage.BARTER, null);
+        Ledger.note(id, "worth.stores", "1000");
+        ok.that(Ledger.coins(id) == 0 && EconomyEra.means(id, SportVenues.COURT_COINS), "a barter town's goods to spare meet the court's mark: "
+            + EconomyEra.storesSpare(id));
+        ok.that(!EconomyEra.means(id, SportVenues.GOLF_COINS), "not the golf course's: " + EconomyEra.storesSpare(id));
+        String court = Basketball.status(level, id), pitch = FullPitch.status(level, id);
+        ok.that(court.contains("goods to spare") && !court.contains("coins") && pitch.contains("goods to spare"), "the books say goods: " + court + " | " + pitch);
+        Kit.era(id, Stage.COIN, Route.COLLECTIVE);
+        ok.that(EconomyEra.means(id, SportVenues.COURT_COINS), "the collective's common stores count");
+        Ledger.note(id, "worth.stores", "0");
+        Ledger.addCoins(id, 500);
+        ok.that(!EconomyEra.means(id, SportVenues.COURT_COINS), "and not its treasury's coin, kept for trade abroad");
+        Kit.era(id, Stage.COIN, Route.MARKET);
+        ok.that(EconomyEra.means(id, SportVenues.COURT_COINS) && Basketball.status(level, id).contains("coins put by"), "a market town's coin counts");
+        Ledger.takeCoins(id, Ledger.coins(id));
+        Ledger.note(id, "worth.stores", "5000");
+        ok.that(!EconomyEra.means(id, SportVenues.COURT_COINS), "and its goods do not");
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();
     }

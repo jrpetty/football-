@@ -257,6 +257,41 @@ public final class EconomyEra {
         return Math.min(120, stores / Math.max(1, Villages.headcount(village)));
     }
 
+    /** Goods a town must have to spare, by worth, for each coin a market town would want put by (means). */
+    static final int MEANS_IN_GOODS = 2;
+    /** The stores' worth a town keeps back a head before it counts any of it as to spare. */
+    static final int RESERVE_A_HEAD = 20;
+
+    /** The stores' worth (as counted each morning, Economy.countWorth) over a reserve a head: what it has to spare. */
+    public static int storesSpare(UUID village) {
+        String n = Ledger.note(village, "worth.stores");
+        int stores;
+        try { stores = n == null || n.isEmpty() ? 0 : Integer.parseInt(n); } catch (NumberFormatException e) { stores = 0; }
+        return Math.max(0, stores - RESERVE_A_HEAD * Math.max(1, Villages.headcount(village)));
+    }
+
+    /**
+     * Can the town meet something a market town pays for in coin put by (a sports ground's threshold, say): the treasury's
+     * coin where coin is its measure; in the commons, barter and on the collective road (whose coin is for trade abroad),
+     * the goods its stores have to spare, at {@link #MEANS_IN_GOODS} worth for each coin. An untracked town: its coin.
+     */
+    public static boolean means(@Nullable UUID village, int coins) {
+        if (village == null) return false;
+        if (!tracked(village) || market(village)) return Ledger.coins(village) >= coins;
+        return storesSpare(village) >= coins * MEANS_IN_GOODS;
+    }
+
+    /** The same, in words: "40 coins put by", or "goods to spare worth 80" where the measure is goods. */
+    public static String meansWords(@Nullable UUID village, int coins) {
+        if (village == null || !tracked(village) || market(village)) return coins + " coins put by";
+        return "goods to spare worth " + coins * MEANS_IN_GOODS + (collective(village) ? " in the common stores" : " in its stores");
+    }
+
+    /** "coin" where coin is the town's measure, "goods" where it is not. */
+    public static String spareWord(@Nullable UUID village) {
+        return village == null || !tracked(village) || market(village) ? "coin" : "goods";
+    }
+
     /** The day the town came to this stage (or took its route, for {@code null}), or -1. */
     public static long on(UUID village, @Nullable Stage s) {
         String n = Ledger.note(village, ON + (s == null ? "route" : s.name()));

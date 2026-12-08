@@ -48,7 +48,7 @@ public final class FullPitch {
     /** Does the town want its full-size pitch: sixty folk, iron, its cage, a hundred and fifty coins, and none yet. */
     public static boolean wanted(UUID village, int folk) {
         return folk >= SportVenues.FULL_FOLK && Villages.ageOf(village).ordinal() >= Villages.Age.IRON.ordinal() && Pitch.of(village) != null
-            && com.jrpetty.mcassistant.village.Ledger.coins(village) >= SportVenues.FULL_COINS && of(village) == null;
+            && EconomyEra.means(village, SportVenues.FULL_COINS) && of(village) == null;   // [eras] coin, or goods where there is none
     }
 
     public static String why(UUID village) {
@@ -97,8 +97,8 @@ public final class FullPitch {
     public static String status(ServerLevel level, UUID village) {
         Ledger.Building b = of(village);
         if (b == null) {
-            return "No full-size pitch yet (an Iron Age town of " + SportVenues.FULL_FOLK + " with its cage and " + SportVenues.FULL_COINS
-                + " coins put by claims the ground for one).";
+            return "No full-size pitch yet (an Iron Age town of " + SportVenues.FULL_FOLK + " with its cage and "
+                + EconomyEra.meansWords(village, SportVenues.FULL_COINS) + " claims the ground for one).";
         }
         if (!level.isLoaded(b.anchor())) return "The full-size pitch: out of sight just now.";
         int[] p = SportVenues.progress(level, plan(b));

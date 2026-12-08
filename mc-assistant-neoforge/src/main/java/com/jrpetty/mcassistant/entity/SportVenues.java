@@ -403,9 +403,12 @@ public final class SportVenues {
 
     // ------------------------------------------------------------------ wanted, and where
 
-    /** Does the town want its basketball court now: thirty folk, in stone, forty coins put by, and none yet. */
+    /**
+     * Does the town want its basketball court now: thirty folk, in stone, forty coins put by, and none yet. [eras] Where coin
+     * is not the town's measure (the commons, barter, the collective road), its stores' goods to spare instead (EconomyEra.means).
+     */
     public static boolean courtWanted(UUID village, int folk) {
-        return folk >= COURT_FOLK && Villages.ageOf(village).ordinal() >= Villages.Age.STONE.ordinal() && Ledger.coins(village) >= COURT_COINS
+        return folk >= COURT_FOLK && Villages.ageOf(village).ordinal() >= Villages.Age.STONE.ordinal() && EconomyEra.means(village, COURT_COINS)
             && court(village) == null && !Villages.hasBuilt(village, COURT);
     }
 
@@ -442,7 +445,7 @@ public final class SportVenues {
                 Ledger.built(v.id(), COURT, (BlockPos) site[0], (Direction) site[1]);
                 keepClaims(v);
                 Villages.tell(v.id(), level.getDayTime() / 24000L, "the town claimed the ground for a basketball court, now it has " + Villages.headcount(v.id())
-                    + " folk and coin to spare");
+                    + " folk and " + EconomyEra.spareWord(v.id()) + " to spare");
             }
             return;
         }
