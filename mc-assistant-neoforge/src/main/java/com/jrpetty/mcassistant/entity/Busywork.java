@@ -281,6 +281,12 @@ public final class Busywork {
             BlockPos to = Square.elsewhere(level, f);
             if (to != null) d = away(f, to);
         }
+        // [square6] Market day, the market open: a look round the stalls (off work, often; at work, now and then, a minute).
+        BlockPos market = Square.marketSpot(level, f);
+        if (d == null && market != null && roll < (atWork ? 15 : 50)) {
+            int t = f.tickCount, walk = (int) Math.min(1600, Math.sqrt(market.distSqr(f.blockPosition())) * 8);
+            d = new Doing(Kind.AWAY, Act.WATCH, market, null, t, t + walk + (atWork ? 200 : 300) + f.getRandom().nextInt(300));
+        }
         if (d == null && atWork) {
             WorkZone z = f.workZone();
             boolean onGround = z != null && z.center().distSqr(f.blockPosition()) <= (double) (z.radius() + 6) * (z.radius() + 6);

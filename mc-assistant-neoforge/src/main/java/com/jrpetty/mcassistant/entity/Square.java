@@ -62,6 +62,18 @@ public final class Square {
         return Market.marketDay(village, dt / 24000L) && t >= Buskers.MARKET_FROM && t < Buskers.MARKET_TO;
     }
 
+    /** Somewhere before one of the market place's stalls, the market open today, now; null when it is not (or there is none). */
+    @Nullable
+    public static BlockPos marketSpot(ServerLevel level, VillageFolkEntity f) {
+        UUID id = f.ownerId();
+        if (id == null || !marketOpen(level, id)) return null;
+        List<MarketPlace.Stall> stalls = MarketPlace.stalls(id);
+        if (stalls.isEmpty()) return null;
+        MarketPlace.Stall st = stalls.get(f.getRandom().nextInt(stalls.size()));
+        BlockPos front = st.counter().relative(st.front());
+        return f.getRandom().nextBoolean() ? front : front.relative(st.front().getClockWise(), f.getRandom().nextBoolean() ? 1 : -1);
+    }
+
     /** What is on in the square just now, in a few words, or null when nothing is. */
     @Nullable
     public static String eventWhy(ServerLevel level, UUID village) {
@@ -245,7 +257,7 @@ public final class Square {
             }
         }
         BlockPos market = MarketPlace.middle(id);
-        if (market != null && marketOpen(level, id) && !evening) add(spots, weights, market, 20 + (life.has(Social.Trait.CURIOUS) ? 10 : 0));   // a look round the stalls
+        if (market != null && marketOpen(level, id) && !evening) add(spots, weights, market, 50 + (life.has(Social.Trait.CURIOUS) ? 15 : 0));   // a look round the stalls
         BlockPos park = Park.strollSpot(f);
         if (park != null) add(spots, weights, park, 10 + (life.has(Social.Trait.EASYGOING) ? 15 : 0));
         for (ServiceRole role : new ServiceRole[]{ ServiceRole.TAVERN, ServiceRole.CAFE }) {
