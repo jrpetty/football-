@@ -292,9 +292,13 @@ public final class Collective {
             int cost = (int) Math.max(1, Math.ceil(Barter.worth(new ItemStack(it))));
             if (cost > pts) continue;
             Predicate<ItemStack> same = s -> s.is(it);
-            if (Market.stock(level, id, same) < 2 || !TownWork.take(level, v, same, 1)) continue;
-            ItemStack left = f.insertGiven(new ItemStack(it));
-            if (!left.isEmpty()) { Market.intoStores(level, id, left); return new int[2]; }
+            if (Market.stock(level, id, same) < 2) continue;
+            List<ItemStack> got = Barter.fromStores(level, v, same, 1);
+            if (got.isEmpty()) continue;
+            for (ItemStack s : got) {
+                ItemStack left = f.insertGiven(s);
+                if (!left.isEmpty()) { Market.intoStores(level, id, left); return new int[2]; }
+            }
             points(id, f.getUUID(), -cost);
             return new int[]{ 1, cost };
         }

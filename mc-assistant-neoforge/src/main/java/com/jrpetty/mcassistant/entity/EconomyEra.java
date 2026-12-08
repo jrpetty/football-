@@ -518,7 +518,8 @@ public final class EconomyEra {
                 long since = on(village, Stage.BARTER);
                 out.add(new Want("days of barter", since < 0 ? BARTER_DAYS : (int) Math.max(0, day - since), BARTER_DAYS, ""));
                 out.add(new Want("gold smelted and stored", gold(level, village), GOLD_TO_STRIKE, "ingots"));
-                out.add(new Want("a coin press", CoinPress.stands(level, village) ? 1 : 0, 1, ""));
+                boolean press = CoinPress.stands(level, village);
+                out.add(new Want(press ? "a coin press" : "a coin press (5 iron, a furnace, 3 smooth stone)", press ? 1 : 0, 1, ""));
                 out.add(new Want("folk", head, COIN_FOLK, ""));
                 out.add(new Want("trades taken up", trades(village).size(), COIN_TRADES, ""));
             }

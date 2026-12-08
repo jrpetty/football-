@@ -33,7 +33,7 @@ import java.util.function.Predicate;
  *     pack, the thing it loves to be given (flowers, a book, fish, wool, a sweet, a gold nugget), at what each is worth
  *     (the worth list: BaseWorth, made things by their recipes: Prices). A swap wants two folk who each want what the
  *     other has; where there is no such pair the want is counted as missed, the friction coin will take away. The
- *     market day is the barter fair: twice the round, and everybody on the square.</li>
+ *     market day is the barter fair: twice the round, and the chronicle has its tally.</li>
  * <li><b>The passing traders</b> deal in kind with a town that has no coin: on its market day they take some of its
  *     glut (timber, stone, food over a good reserve) and leave what it is short of (wool for its beds, first), at what
  *     each is worth less their margin.</li>
@@ -138,13 +138,25 @@ public final class Barter {
                 int n = (int) Math.min(KEEP_A_DAY, Math.max(1, Math.floor(share / worth(one))));
                 n = Math.min(n, Math.min(e.getValue().get(f.stationTask()), KEEP_MOST - f.countCarried(same)));
                 if (n <= 0 || Market.stock(level, id, same) < n + 4) continue;
-                if (!TownWork.take(level, v, same, n)) continue;
-                ItemStack left = f.insertGiven(new ItemStack(it, n));
-                if (!left.isEmpty()) Market.intoStores(level, id, left);
-                tally[2] += n - left.getCount();
-                share -= (n - left.getCount()) * worth(one);
+                int kept = 0;
+                for (ItemStack s : fromStores(level, v, same, n)) {
+                    ItemStack left = f.insertGiven(s);
+                    kept += s.getCount() - left.getCount();
+                    if (!left.isEmpty()) Market.intoStores(level, id, left);
+                }
+                tally[2] += kept;
+                share -= kept * worth(one);
             }
         }
+    }
+
+    /** Up to n of a thing out of the stores, as the stacks themselves (a share, a swap, a draw): moved, never made. */
+    static List<ItemStack> fromStores(ServerLevel level, Villages.Village v, Predicate<ItemStack> what, int n) {
+        List<ItemStack> got = Services.take(level, v.id(), what, n);
+        for (ItemStack s : got) Economy.storesOut(v.id(), s, s.getCount());
+        Villages.forgetStock();
+        Budget.forget(v.id());
+        return got;
     }
 
     @Nullable
@@ -454,13 +466,15 @@ public final class Barter {
                 : "Your " + hand.getHoverName().getString().toLowerCase(Locale.ROOT) + " won't run to one " + shown.getHoverName().getString().toLowerCase(Locale.ROOT)
                     + ": it's worth " + String.format(Locale.ROOT, "%.2f", each) + ", and yours " + String.format(Locale.ROOT, "%.2f", worth(hand) * STALL_GIVES) + " each to the town.";
         }
+        List<ItemStack> goods = fromStores(level, v, same, n);
+        n = 0;
+        for (ItemStack s : goods) n += s.getCount();
+        if (n <= 0) return "They've not got that to spare just now.";
         int pay = (int) Math.min(hand.getCount(), Math.ceil(n * each / (worth(hand) * STALL_GIVES)));
-        if (!TownWork.take(level, v, same, n)) return "They've not got that to spare just now.";
         ItemStack paid = hand.split(pay);
         ItemStack left = Market.intoStores(level, id, paid);
         if (!left.isEmpty()) net.minecraft.world.level.block.Block.popResource(level, v.centre().above(), left);
-        ItemStack got = shown.copyWithCount(n);
-        if (!p.getInventory().add(got)) p.drop(got, false);
+        for (ItemStack s : goods) if (!p.getInventory().add(s)) p.drop(s, false);
         Budget.forget(id);
         tallyPlayer(id, p.getUUID(), 0);
         return "A swap: your " + pay + " " + paid.getHoverName().getString().toLowerCase(Locale.ROOT) + " for " + n + " "
@@ -502,9 +516,9 @@ public final class Barter {
             return "That's " + String.format(Locale.ROOT, "%.1f", cost) + " worth of the stores, and you've given " + String.format(Locale.ROOT, "%.1f", has)
                 + ". Bring what you can spare first" + (citizen ? " (a hungry citizen gets a day's food regardless)." : ".");
         }
-        if (!TownWork.take(level, v, same, n)) return "They've not got that to spare just now.";
-        ItemStack got = shown.copyWithCount(n);
-        if (!p.getInventory().add(got)) p.drop(got, false);
+        List<ItemStack> goods = fromStores(level, v, same, n);
+        if (goods.isEmpty()) return "They've not got that to spare just now.";
+        for (ItemStack s : goods) if (!p.getInventory().add(s)) p.drop(s, false);
         if (hungry && has + 0.001 < cost) Ledger.note(id, "commons.fed/" + p.getUUID(), Long.toString(level.getDayTime() / 24000L));
         else tallyPlayer(id, p.getUUID(), -cost);
         Budget.forget(id);
