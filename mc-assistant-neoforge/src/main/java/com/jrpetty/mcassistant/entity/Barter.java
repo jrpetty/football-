@@ -692,7 +692,7 @@ public final class Barter {
         for (Item it : wants) {
             ItemStack one = new ItemStack(it);
             Predicate<ItemStack> same = s -> s.is(it);
-            if (Market.stock(level, id, same) < 2 || Budget.spare(level, id, one) < 1) continue;
+            if (treatSpare(level, v, it) < 1) continue;
             if (EconomyEra.commons(id)) {
                 for (ItemStack s : fromStores(level, v, same, 1)) {
                     ItemStack left = f.insertGiven(s);
@@ -723,6 +723,20 @@ public final class Barter {
             }
         }
         return null;
+    }
+
+    /**
+     * What the stores can share out of a treat on market day among the town's own folk: what is over two a head kept back,
+     * and for food only with the larder over two days' meals. (Not Budget.spare, which is what the town lets go to outsiders:
+     * a town short of anything keeps all but a glut from them, and would never share a loaf with its own.)
+     */
+    static int treatSpare(ServerLevel level, Villages.Village v, Item it) {
+        UUID id = v.id();
+        int head = Math.max(1, Villages.headcount(id));
+        int over = Market.stock(level, id, s -> s.is(it)) - Math.max(4, 2 * head);
+        if (over > 0 && it.components().get(net.minecraft.core.component.DataComponents.FOOD) != null
+            && Villages.stock(level, v.centre(), Villages.Task.FOOD, Villages.storesRadius(id)) < EconomyEra.FOOD_A_DAY * head * 2) return 0;
+        return Math.max(0, over);
     }
 
     /** What a folk says of its market day where coin does not change hands: a swap at the fair, a share, a ration. */
