@@ -37,6 +37,20 @@ public final class Storehouses {
         DOORS.remove(new Door(level.dimension(), door.immutable()));
     }
 
+    /**
+     * [soak6] Is this door in the village's own storage shed, wherever its plan put the shed? On rolling ground a town's plan
+     * set its shed sixty blocks from the heart, past the reach the stores are looked for in: its storehouse stood joined,
+     * twenty-seven units, and was nobody's, so the market never opened at it.
+     */
+    private static boolean inOwnShed(Villages.Village v, BlockPos door) {
+        for (com.jrpetty.mcassistant.village.Ledger.Building b : com.jrpetty.mcassistant.village.Ledger.buildings(v.id())) {
+            if (!b.structure().equals("storage")) continue;
+            BlockPos a = b.anchor();
+            if (Math.max(Math.abs(a.getX() - door.getX()), Math.abs(a.getZ() - door.getZ())) <= 10 && Math.abs(a.getY() - door.getY()) <= 8) return true;
+        }
+        return false;
+    }
+
     private static boolean near(BlockPos centre, BlockPos p) {
         return Math.max(Math.abs(p.getX() - centre.getX()), Math.abs(p.getZ() - centre.getZ())) <= REACH
             && Math.abs(p.getY() - centre.getY()) <= 24;
@@ -50,7 +64,7 @@ public final class Storehouses {
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
         for (Door d : DOORS) {
-            if (!d.dim().equals(v.dim()) || !near(v.centre(), d.pos())) continue;
+            if (!d.dim().equals(v.dim()) || !near(v.centre(), d.pos()) && !inOwnShed(v, d.pos())) continue;
             if (level.isLoaded(d.pos())
                     && !(level.getBlockEntity(d.pos()) instanceof StorehouseBlockEntity s && s.isStore())) {
                 DOORS.remove(d);                               // gone since, and nobody said
@@ -84,7 +98,7 @@ public final class Storehouses {
         Villages.Village v = Villages.get(villageId);
         if (v == null) return false;
         for (Door d : DOORS) {
-            if (d.dim().equals(v.dim()) && near(v.centre(), d.pos())) return true;
+            if (d.dim().equals(v.dim()) && (near(v.centre(), d.pos()) || inOwnShed(v, d.pos()))) return true;
         }
         return false;
     }
