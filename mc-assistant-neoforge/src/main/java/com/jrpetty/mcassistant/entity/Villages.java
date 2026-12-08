@@ -1639,7 +1639,8 @@ public final class Villages {
      * loses sight of its own output by getting bigger.
      */
     public static int storesRadius(@Nullable UUID villageId) {
-        return com.jrpetty.mcassistant.village.VillageMath.storesRadius(headcount(villageId));
+        // [soak6] And never short of the town's own storehouse, wherever its plan put the shed (Storehouses.reach).
+        return Math.max(com.jrpetty.mcassistant.village.VillageMath.storesRadius(headcount(villageId)), Storehouses.reach(villageId));
     }
 
     private static boolean matches(Task task, net.minecraft.world.item.ItemStack st) {

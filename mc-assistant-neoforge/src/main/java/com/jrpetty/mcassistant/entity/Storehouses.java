@@ -37,6 +37,33 @@ public final class Storehouses {
         DOORS.remove(new Door(level.dimension(), door.immutable()));
     }
 
+    /** [soak6] Each village's reach out to its storehouse's door (looked at every couple of seconds at most): {when, reach}. */
+    private static final java.util.Map<UUID, long[]> REACH_TO = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * [soak6] How far out from the heart the village's own storehouse stands (its door, and a few blocks round it), 0 with
+     * none: the stores are looked for at least that far (Villages.storesRadius). A shed the plan set sixty blocks out was
+     * past the forty-eight its builders and its counts looked in: "cannot make 1 chest" with fourteen in the storehouse,
+     * and a house "50 of 233" with its timber in there too.
+     */
+    public static int reach(@Nullable UUID villageId) {
+        if (villageId == null) return 0;
+        long now = System.currentTimeMillis();
+        long[] c = REACH_TO.get(villageId);
+        if (c != null && now - c[0] < 2000L) return (int) c[1];
+        Villages.Village v = Villages.get(villageId);
+        int r = 0;
+        if (v != null) {
+            for (Door d : DOORS) {
+                if (!d.dim().equals(v.dim()) || !near(v.centre(), d.pos()) && !inOwnShed(v, d.pos())) continue;
+                r = Math.max(r, Math.max(Math.abs(d.pos().getX() - v.centre().getX()), Math.abs(d.pos().getZ() - v.centre().getZ())) + 4);
+            }
+        }
+        if (REACH_TO.size() > 512) REACH_TO.clear();
+        REACH_TO.put(villageId, new long[]{ now, r });
+        return r;
+    }
+
     /**
      * [soak6] Is this door in the village's own storage shed, wherever its plan put the shed? On rolling ground a town's plan
      * set its shed sixty blocks from the heart, past the reach the stores are looked for in: its storehouse stood joined,
@@ -113,5 +140,6 @@ public final class Storehouses {
 
     public static void resetForTests() {
         DOORS.clear();
+        REACH_TO.clear();
     }
 }
