@@ -190,6 +190,7 @@ final class MessCensus {
             }
         }
         Eyesores.walkNow(level, v);                                   // the town's own walk, to say whether it sees the spot
+        Eyesores.step(level, v, 1);                                   // (and its ground marked off again for the asking)
         Result r = new Result();
         int coreR = TownPlan.RING + TownPlan.PERIOD;
         for (int dx = -reach; dx <= reach; dx++) {
@@ -207,6 +208,9 @@ final class MessCensus {
                 Cat cat = classify(level, at, street);
                 if (cat == null) continue;
                 if ((cat == Cat.WATER || cat == Cat.LAVA) && natural(x, z)) continue;
+                // A torch on ground the town keeps for something (the square's lamps where its dressing stands, a
+                // building's own by its door) is a fitting, not litter.
+                if (cat == Cat.TORCH && !Eyesores.open(id, dx, dz)) continue;
                 String where = (Math.max(Math.abs(dx), Math.abs(dz)) > built ? "fringe " : "") + (street ? "street" : "open") + (work[i] ? ", " + zoneTask.get(i) + "'s ground" : "") + " d" + Math.max(Math.abs(dx), Math.abs(dz))
                     + (Eyesores.open(id, dx, dz) ? "" : ", kept off the tidy walk") + ", on " + name(level.getBlockState(at));
                 r.add(new Find(cat, cat == Cat.LEAVES ? leavesAt(level, x, z) : at, core, where, who(at)));
