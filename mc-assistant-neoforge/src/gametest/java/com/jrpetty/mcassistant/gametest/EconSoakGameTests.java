@@ -212,6 +212,22 @@ public class EconSoakGameTests {
     static final Map<UUID, String> DIED = new HashMap<>();
     static boolean listening;
 
+    /** Every folk's death heard, with what took it (the soaks' "gone" lines say how each went). */
+    static void listen() {
+        DIED.clear();
+        if (listening) return;
+        listening = true;
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingDeathEvent e) -> {
+            if (!(e.getEntity() instanceof VillageFolkEntity f)) return;
+            var src = e.getSource();
+            Entity by = src.getEntity();
+            String line = src.getMsgId() + (by == null ? "" : " by " + by.getType().toShortString()) + " at "
+                + f.blockPosition().toShortString() + " (hp " + Math.round(f.getHealth()) + ", aged " + f.ageYears() + ", food carried " + f.countFood() + ")";
+            DIED.put(f.getUUID(), line);
+            Kit.log("[DEATH] " + f.getAssistantName() + " of " + (f.ownerId() == null ? "nowhere" : Villages.name(f.ownerId())) + ": " + line);
+        });
+    }
+
     static final class Soak {
         final GameTestHelper helper;
         final ServerLevel level;
@@ -236,17 +252,7 @@ public class EconSoakGameTests {
             this.helper = helper;
             this.level = level;
             this.heart = heart;
-            DIED.clear();
-            if (!listening) {
-                listening = true;
-                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingDeathEvent e) -> {
-                    if (!(e.getEntity() instanceof VillageFolkEntity f)) return;
-                    var src = e.getSource();
-                    Entity by = src.getEntity();
-                    DIED.put(f.getUUID(), src.getMsgId() + (by == null ? "" : " by " + by.getType().toShortString()) + " at "
-                        + f.blockPosition().toShortString() + " (hp " + Math.round(f.getHealth()) + ", food carried " + f.countFood() + ")");
-                });
-            }
+            listen();
         }
 
         void tick() {

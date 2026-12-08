@@ -1350,7 +1350,12 @@ public class BuildGoal extends Goal {
      * town on seed 424242 stood at five buildings from day nine).
      */
     public static boolean wrongInCell(BlockState st, Placement p) {
-        if (p.part() == Part.CLEAR || p.part() == Part.STOREHOUSE) return false;
+        if (p.part() == Part.CLEAR) return false;
+        // [soak6] The storehouse's cube is twenty-seven units or no store at all: earth or stone standing in one of its cells
+        // (a shed on a slope, its lowest course in the hillside) comes out for its unit. Left in, the builder laid the nine
+        // units of the top course, called it done, and the market never had its store to open at.
+        if (p.part() == Part.STOREHOUSE) return !soft(st) && !st.hasBlockEntity()
+            && !(st.getBlock() instanceof com.jrpetty.mcassistant.block.StorehouseBlock);
         if (soft(st) || st.hasBlockEntity()) return false;
         if (st.getBlock() instanceof net.minecraft.world.level.block.DoorBlock
                 || st.getBlock() instanceof net.minecraft.world.level.block.BedBlock) return false;

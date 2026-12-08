@@ -76,6 +76,7 @@ public class GrowthSoakGameTests {
         Kit.cows(level, cx + 60, Z + 60, 6);
         BlockPos heart = Kit.surface(level, cx, Z);
         level.setDayTime(1000);
+        EconSoakGameTests.listen();
         Kit.log("[GS] found " + folk + ": " + Kit.command(level, "village found " + folk + " " + cx + " " + Z));
         TownLod.forceForTests(level.getServer(), TownLod.Lod.FULL);
         level.getServer().tickRateManager().setTickRate(10000.0F);
@@ -119,8 +120,14 @@ public class GrowthSoakGameTests {
                         if (now.contains(u)) continue;
                         VillageFolkEntity f = seen.get(u);
                         if (f != null && f.isAlive() && !f.isRemoved() && f.ownerId() == null) { tot[2]++; known.remove(u); }
-                        else if (f != null && f.isDeadOrDying()) { tot[3]++; known.remove(u); }
-                        else if (f == null || f.isRemoved()) { known.remove(u); if (f != null && f.getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.KILLED) tot[3]++; }
+                        else if (f != null && f.isDeadOrDying()) { tot[3]++; known.remove(u); Kit.log("[GS] died: " + f.getAssistantName() + " — " + EconSoakGameTests.DIED.getOrDefault(u, "no death heard")); }
+                        else if (f == null || f.isRemoved()) {
+                            known.remove(u);
+                            if (f != null && f.getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.KILLED) tot[3]++;
+                            // [soak6] Who went, and how: the twenty-eight of day ten went with no word (EconSoakGameTests hears the deaths).
+                            Kit.log("[GS] gone: " + (f == null ? u : f.getAssistantName()) + " — " + (f == null ? "not seen" : f.getRemovalReason())
+                                + "; " + EconSoakGameTests.DIED.getOrDefault(u, "no death heard"));
+                        }
                     }
                 }
                 long day = level.getDayTime() / 24000L, t = level.getDayTime() % 24000L;
