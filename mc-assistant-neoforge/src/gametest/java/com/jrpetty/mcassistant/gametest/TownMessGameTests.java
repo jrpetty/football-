@@ -156,7 +156,7 @@ public class TownMessGameTests {
                     phase[0] = 1;
                     phase[1] = t;
                     MessCensus.Result r = MessCensus.count(level, v);
-                    MessCensus.natural(r);                                // the ponds' water is the world's
+                    MessCensus.natural(level, v.centre(), 130, r);        // the ponds' water is the world's
                     MessCensus.log("mess01", "founded", r);
                     return;
                 }
@@ -364,7 +364,7 @@ public class TownMessGameTests {
     /**
      * No torches stuck in the turf inside the town: a village's hand sent to light up the ground round it inside its
      * growth line (a guard's lighting pass, the camp's first night) lets the job go at once and sets none, its torches
-     * kept in its pack. The streets have their lamps.
+     * kept (in its pack, or put by in the stores). The streets have their lamps.
      */
     @GameTest(template = EMPTY, timeoutTicks = 600, batch = "mess04_no_torches")
     public static void mess04_no_torches(GameTestHelper helper) {
@@ -379,16 +379,17 @@ public class TownMessGameTests {
         final com.jrpetty.mcassistant.entity.VillageFolkEntity hand = f;
         hand.moveTo(heart.getX() + 20.5, heart.getY(), heart.getZ() + 20.5, 0, 0);
         hand.insertItem(new net.minecraft.world.item.ItemStack(Items.TORCH, 16));
+        final int had = hand.countCarried(s -> s.is(Items.TORCH)) + com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), s -> s.is(Items.TORCH));
         hand.enqueue(com.jrpetty.mcassistant.entity.Job.torchArea(10));
         helper.runAfterDelay(200, () -> {
             int stood = 0;
             for (BlockPos p : BlockPos.betweenClosed(heart.offset(-40, -4, -40), heart.offset(40, 6, 40))) if (level.getBlockState(p).is(Blocks.TORCH)) stood++;
             com.jrpetty.mcassistant.entity.Job j = hand.peekJob();
-            int carried = hand.countCarried(s -> s.is(Items.TORCH));
+            int carried = hand.countCarried(s -> s.is(Items.TORCH)) + com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), s -> s.is(Items.TORCH));
             Kit.log("mess04 torches stood " + stood + ", carried " + carried + ", job " + (j == null ? "none" : j.type()));
             helper.assertTrue(stood == 0, "no torch stood in the town's turf: " + stood);
             helper.assertTrue(j == null || j.type() != com.jrpetty.mcassistant.entity.Job.Type.TORCH_AREA, "the lighting job let go");
-            helper.assertTrue(carried >= 16, "its torches still in its pack: " + carried);
+            helper.assertTrue(carried >= had, "its torches all still in its pack or the stores: " + carried + " of " + had);
             level.setDayTime(2000);
             helper.succeed();
         });

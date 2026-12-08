@@ -204,7 +204,9 @@ public final class Tidy {
      */
     public static boolean noTorchHere(AssistantEntity a, BlockPos p) {
         if (!(a instanceof VillageFolkEntity) || !inGrowthLine(a.level(), p)) return false;
-        if (a.level().canSeeSky(p)) return true;
+        // Out of doors: nothing solid over it but leaves (a woodcutter's torch under the crowns lay in the open once the
+        // trees came down).
+        if (p.getY() >= a.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()) - 1) return true;
         Villages.Village v = TownBlocks.townAt(a.level(), p);
         return v != null && TownBlocks.buildingAt(a.level(), v, p) != null;
     }

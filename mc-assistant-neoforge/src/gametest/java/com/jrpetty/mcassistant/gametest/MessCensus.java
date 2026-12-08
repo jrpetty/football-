@@ -95,8 +95,15 @@ final class MessCensus {
     /** Water and lava the ground had when the town was founded (its ponds, running off the slopes): the world's, not a spill. */
     private static final java.util.Set<Long> NATURAL = new java.util.HashSet<>();
 
-    /** The water and lava in this count are the world's own: never counted again. */
-    static void natural(Result r) {
+    /** The water and lava in this count, and all the ground's for so far round, are the world's own: never counted again. */
+    static void natural(ServerLevel level, BlockPos c, int far, Result r) {
+        for (int x = c.getX() - far; x <= c.getX() + far; x++) {
+            for (int z = c.getZ() - far; z <= c.getZ() + far; z++) {
+                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                BlockPos t = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1, z);
+                if (!level.getFluidState(t).isEmpty()) NATURAL.add(col(x, z));
+            }
+        }
         for (Find f : r.finds) if (f.cat() == Cat.WATER || f.cat() == Cat.LAVA) NATURAL.add(col(f.pos().getX(), f.pos().getZ()));
         r.finds.removeIf(f -> f.cat() == Cat.WATER || f.cat() == Cat.LAVA);
         r.all.remove(Cat.WATER); r.all.remove(Cat.LAVA); r.core.remove(Cat.WATER); r.core.remove(Cat.LAVA);
