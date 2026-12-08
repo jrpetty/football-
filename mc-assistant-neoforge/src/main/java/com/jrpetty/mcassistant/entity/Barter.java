@@ -475,6 +475,7 @@ public final class Barter {
         ItemStack left = Market.intoStores(level, id, paid);
         if (!left.isEmpty()) net.minecraft.world.level.block.Block.popResource(level, v.centre().above(), left);
         for (ItemStack s : goods) if (!p.getInventory().add(s)) p.drop(s, false);
+        Villages.forgetStock();
         Budget.forget(id);
         tallyPlayer(id, p.getUUID(), 0);
         return "A swap: your " + pay + " " + paid.getHoverName().getString().toLowerCase(Locale.ROOT) + " for " + n + " "
@@ -494,6 +495,8 @@ public final class Barter {
         ItemStack left = Market.intoStores(level, id, in);
         if (!left.isEmpty() && !p.getInventory().add(left)) p.drop(left, false);
         double given = w * (in.getCount() - left.getCount()) / Math.max(1, in.getCount());
+        Villages.forgetStock();
+        Budget.forget(id);
         tallyPlayer(id, p.getUUID(), given);
         Standing.stir(id, p.getUUID());
         double has = given(id, p.getUUID());

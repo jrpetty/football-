@@ -131,6 +131,7 @@ public class EraGameTests {
         }
         if (g < goods.length) throw new IllegalStateException("the test's stores are full: " + (goods.length - g) + " over");
         Villages.forgetStock();
+        com.jrpetty.mcassistant.entity.Budget.forget(t.village());
     }
 
     private static ItemStack[] many(Item it, int n) {
@@ -215,6 +216,7 @@ public class EraGameTests {
             Wealth.Tier tier = Wealth.tier(t.folk().get(0));
             ok.that(tier != Wealth.Tier.POOR, "a folk with an empty purse and a full larder behind it is not poor: " + tier
                 + " (its share " + EconomyEra.fairShare(id) + ")");
+            com.jrpetty.mcassistant.entity.Contentment.resetForTests();          // the town's view as it is now, not as its folk first saw it
             var view = com.jrpetty.mcassistant.entity.Contentment.of(level, id);
             ok.that(view.good().contains("everybody fed and kept from the stores"), "contentment: the stores' shares, not the wages: " + view.good() + " / " + view.bad());
             Kit.log("er01 " + Villages.name(id) + ": " + EconomyEra.label(id) + "; " + EconomyEra.banner(id) + "; census " + CoinCensus.line(id));
@@ -580,7 +582,7 @@ public class EraGameTests {
         UUID id = t.village();
         Kit.Expect ok = new Kit.Expect();
         Kit.era(id, Stage.BARTER, null);
-        stock(t, many(Items.BREAD, 128));
+        stock(t, many(Items.BREAD, 576));
         Player you = helper.makeMockServerPlayerInLevel();
         you.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 30));
         ItemStack bread = new ItemStack(Items.BREAD);
