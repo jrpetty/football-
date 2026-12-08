@@ -354,4 +354,37 @@ public class TownMessGameTests {
             }
         });
     }
+
+    /**
+     * No torches stuck in the turf inside the town: a village's hand sent to light up the ground round it inside its
+     * growth line (a guard's lighting pass, the camp's first night) lets the job go at once and sets none, its torches
+     * kept in its pack. The streets have their lamps.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "mess04_no_torches")
+    public static void mess04_no_torches(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 1746000;
+        Villages.Village v = town(helper, level, x);
+        level.setDayTime(18000);                                             // the dark: ground a torch would go on
+        BlockPos heart = Kit.surface(level, x, Z);
+        com.jrpetty.mcassistant.entity.VillageFolkEntity f = null;
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(v.id())) if (a instanceof com.jrpetty.mcassistant.entity.VillageFolkEntity vf) f = vf;
+        helper.assertTrue(f != null, "a folk");
+        final com.jrpetty.mcassistant.entity.VillageFolkEntity hand = f;
+        hand.moveTo(heart.getX() + 20.5, heart.getY(), heart.getZ() + 20.5, 0, 0);
+        hand.insertItem(new net.minecraft.world.item.ItemStack(Items.TORCH, 16));
+        hand.enqueue(com.jrpetty.mcassistant.entity.Job.torchArea(10));
+        helper.runAfterDelay(200, () -> {
+            int stood = 0;
+            for (BlockPos p : BlockPos.betweenClosed(heart.offset(-40, -4, -40), heart.offset(40, 6, 40))) if (level.getBlockState(p).is(Blocks.TORCH)) stood++;
+            com.jrpetty.mcassistant.entity.Job j = hand.peekJob();
+            int carried = hand.countCarried(s -> s.is(Items.TORCH));
+            Kit.log("mess04 torches stood " + stood + ", carried " + carried + ", job " + (j == null ? "none" : j.type()));
+            helper.assertTrue(stood == 0, "no torch stood in the town's turf: " + stood);
+            helper.assertTrue(j == null || j.type() != com.jrpetty.mcassistant.entity.Job.Type.TORCH_AREA, "the lighting job let go");
+            helper.assertTrue(carried >= 16, "its torches still in its pack: " + carried);
+            level.setDayTime(2000);
+            helper.succeed();
+        });
+    }
 }
