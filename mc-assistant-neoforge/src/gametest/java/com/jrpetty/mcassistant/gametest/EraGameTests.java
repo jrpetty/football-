@@ -238,7 +238,7 @@ public class EraGameTests {
         Town t = town(helper, 1402000, StationTask.FARM, StationTask.WOOD, StationTask.MINE, StationTask.FISH, StationTask.RANCH);
         UUID id = t.village();
         Kit.Expect ok = new Kit.Expect();
-        EconomyEra.setForTests(id, Stage.COMMONS, null);
+        Kit.era(id, Stage.COMMONS, null);
         long day = DAY / 24000L;
         // Lean first: a little food, no timber.
         stock(t, many(Items.BREAD, 20));
@@ -273,7 +273,7 @@ public class EraGameTests {
         Town t = town(helper, 1404000, TEN);
         UUID id = t.village();
         Kit.Expect ok = new Kit.Expect();
-        EconomyEra.setForTests(id, Stage.BARTER, null);
+        Kit.era(id, Stage.BARTER, null);
         long day = DAY / 24000L;
         Ledger.note(id, "era.on.BARTER", Long.toString(day - 5));
         stock(t, join(many(Items.BREAD, 192), many(Items.OAK_LOG, 96), many(Items.GOLD_INGOT, 4)));
@@ -316,7 +316,7 @@ public class EraGameTests {
         Town t = town(helper, 1406000, StationTask.FARM, StationTask.WOOD, StationTask.MINE);
         UUID id = t.village();
         Kit.Expect ok = new Kit.Expect();
-        EconomyEra.setForTests(id, Stage.COIN, Route.MARKET);
+        Kit.era(id, Stage.COIN, Route.MARKET);
         long day = DAY / 24000L;
         Ledger.note(id, "era.on.COIN", Long.toString(day - 8));
         EconomyEra.morning(level, t.v(), morning(level, day));
@@ -326,7 +326,7 @@ public class EraGameTests {
         EconomyEra.morning(level, t.v(), morning(level, day + 1));
         ok.that(EconomyEra.stage(id) == Stage.CAPITAL && EconomyEra.capital(id), "the bank up: capital: " + EconomyEra.stage(id));
         ok.that(chronicled(id, "came to capital"), "the chronicle has it");
-        EconomyEra.setForTests(id, Stage.BARTER, null);
+        Kit.era(id, Stage.BARTER, null);
         ok.that(!EconomyEra.wantsBank(id), "a barter town wants no bank");
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();
@@ -346,7 +346,7 @@ public class EraGameTests {
         Town t = town(helper, 1408000, TEN);
         UUID id = t.village();
         Kit.Expect ok = new Kit.Expect();
-        EconomyEra.setForTests(id, Stage.BARTER, null);
+        Kit.era(id, Stage.BARTER, null);
         long day = DAY / 24000L;
         Ledger.note(id, "era.on.BARTER", Long.toString(day - 5));
         stock(t, join(many(Items.BREAD, 192), many(Items.OAK_LOG, 96), many(Items.GOLD_INGOT, 4), many(Items.COOKIE, 16), many(Items.APPLE, 16)));
@@ -389,7 +389,7 @@ public class EraGameTests {
         Town t = town(helper, 1410000, StationTask.FARM, StationTask.WOOD, StationTask.MINE, StationTask.FISH);
         UUID id = t.village();
         Kit.Expect ok = new Kit.Expect();
-        EconomyEra.setForTests(id, Stage.COIN, Route.COLLECTIVE);
+        Kit.era(id, Stage.COIN, Route.COLLECTIVE);
         for (VillageFolkEntity f : t.folk()) Values.setForTests(f, Values.Value.WEALTH, 100);
         Collective.propose(id, -1, "the test's leader");
         long day = (DAY / 24000L / 7) * 7 + 3;                                   // a council day
@@ -455,7 +455,7 @@ public class EraGameTests {
         Town t = town(helper, 1414000, TEN);
         UUID id = t.village();
         Kit.Expect ok = new Kit.Expect();
-        EconomyEra.setForTests(id, Stage.COMMONS, null);
+        Kit.era(id, Stage.COMMONS, null);
         stock(t, join(many(Items.BREAD, 320), many(Items.OAK_LOG, 384), many(Items.COBBLESTONE, 512), many(Items.GOLD_INGOT, 4), many(Items.IRON_INGOT, 16)));
         Ledger.built(id, "bank", t.heart().east(12), Direction.NORTH);
         long day = morning(level, DAY / 24000L);
@@ -547,14 +547,14 @@ public class EraGameTests {
         Town t = town(helper, 1416000, StationTask.FARM, StationTask.WOOD, StationTask.MINE);
         UUID id = t.village();
         Kit.Expect ok = new Kit.Expect();
-        EconomyEra.setForTests(id, Stage.COMMONS, null);
+        Kit.era(id, Stage.COMMONS, null);
         List<String> lines = VillageBoards.compose(level, id);
         String all = String.join("\n", lines);
         ok.that(lines.contains("RH|Our economy: Commons"), "the Economy heading: " + all.substring(0, Math.min(400, all.length())));
         ok.that(all.contains("RQ|The commons: everything shared"), "the commons' banner");
         ok.that(all.contains("To come to barter:") && all.contains("food in store") && all.contains("□"), "barter's wants, as bars");
         ok.that(lines.stream().anyMatch(l -> l.startsWith("SM|") && l.contains("Commons")), "Commons on its top line");
-        EconomyEra.setForTests(id, Stage.COIN, Route.MARKET);
+        Kit.era(id, Stage.COIN, Route.MARKET);
         long since = EconomyEra.marketTownSince(id);
         String coin = String.join("\n", VillageBoards.compose(level, id));
         ok.that(coin.contains("RE|" + Villages.name(id) + " became a market town on day " + (since + 1)), "the market town's banner: "
@@ -579,7 +579,7 @@ public class EraGameTests {
         Town t = town(helper, 1418000, StationTask.FARM, StationTask.WOOD, StationTask.MINE);
         UUID id = t.village();
         Kit.Expect ok = new Kit.Expect();
-        EconomyEra.setForTests(id, Stage.BARTER, null);
+        Kit.era(id, Stage.BARTER, null);
         stock(t, many(Items.BREAD, 128));
         Player you = helper.makeMockServerPlayerInLevel();
         you.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 30));
@@ -595,7 +595,7 @@ public class EraGameTests {
         you.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(McAssistantMod.VILLAGE_COIN.get(), 10));
         String coin = Market.deal(level, t.v(), you, bread);
         ok.that(coin.toLowerCase(Locale.ROOT).contains("coin") && you.getMainHandItem().getCount() == 10, "coin refused: " + coin);
-        EconomyEra.setForTests(id, Stage.COMMONS, null);
+        Kit.era(id, Stage.COMMONS, null);
         you.getInventory().clearContent();
         you.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.OAK_LOG, 32));
         String gift = Market.deal(level, t.v(), you, ItemStack.EMPTY);
@@ -621,7 +621,7 @@ public class EraGameTests {
         Town t = town(helper, 1420000, StationTask.RANCH, StationTask.FARM);
         UUID id = t.village();
         Kit.Expect ok = new Kit.Expect();
-        EconomyEra.setForTests(id, Stage.BARTER, null);
+        Kit.era(id, Stage.BARTER, null);
         VillageFolkEntity a = t.folk().get(0), b = t.folk().get(1);
         a.getInventoryItems().clear();
         b.getInventoryItems().clear();
