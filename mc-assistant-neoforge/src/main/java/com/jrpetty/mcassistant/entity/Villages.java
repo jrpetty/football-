@@ -1322,7 +1322,8 @@ public final class Villages {
         for (String home : new String[]{ "storage", "shelter", "house", "storehouse" }) {
             if (setAsideNow(villageId, home) && "cannot afford it yet".equals(DEFER_WHY.getOrDefault(villageId, Map.of()).get(home))) waiting = true;
         }
-        if (waiting || unbedded > 2) {
+        // Never while the larder is short: food first, as ever (a town's first night, everybody without a bed, is no call for axes).
+        if ((waiting || unbedded > 2) && food >= larder && !Market.hungry(villageId)) {
             double more = 1.0 + Math.min(1.0, Math.max(unbedded, waiting ? 6 : 0) / 8.0);
             if (logs <= 2 * timber) cut.put(AssistantEntity.StationTask.WOOD, Math.min(2.5, cut.get(AssistantEntity.StationTask.WOOD) * more));
             if (stone <= 2 * stoneMark) cut.put(AssistantEntity.StationTask.MINE, Math.min(2.0, cut.get(AssistantEntity.StationTask.MINE) * Math.min(1.6, more)));
