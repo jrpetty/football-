@@ -462,3 +462,5 @@ RETURN|com/jrpetty/mcassistant/entity/siege/SiegeApi.java|if (e.pile[a.ordinal()
 RETURN|com/jrpetty/mcassistant/entity/siege/SiegeApi.java|if (e.powder > 0) com.jrpetty.mcassistant.entity.SiegeTown.store(level, e.town, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GUNPOWDER, e.powder));
 RETURN|com/jrpetty/mcassistant/entity/Quarry.java|if (payer != null && st.getBlock().asItem() != Items.AIR) TownWork.give(level, payer, new ItemStack(st.getBlock().asItem()));
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/siege/SiegeWorks.java|SiegeTown.store(level, town, new ItemStack(SiegeRegistry.partItem(p), p.made));
+RETURN|com/jrpetty/mcassistant/entity/SportVenues.java|Crafts.store(level, v, new ItemStack(was.is(BlockTags.DIRT) ? Items.DIRT : was.getBlock().asItem()));
+RETURN|com/jrpetty/mcassistant/entity/Pitch.java|Crafts.store(level, v, new ItemStack(s.getBlock().asItem()));

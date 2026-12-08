@@ -74,7 +74,7 @@ public final class PlayerEmotesClient {
         Playing pl = PLAYING.computeIfAbsent(playerId, k -> new Playing());
         pl.seen.begin(act, p.tickCount);
         pl.until = p.tickCount + ticks;
-        if (p == mc.player && act != 0) {
+        if (p == mc.player && act != 0 && camera != com.jrpetty.mcassistant.net.PlayerEmotePayload.NO_CAMERA) {   // [sports6] a game's move keeps the camera
             camAngle = camera == com.jrpetty.mcassistant.net.PlayerEmotePayload.ANY_ANGLE ? Float.NaN : camera;
             camFrom = p.tickCount;
             if (before == null && mc.screen == null && AnimConfig.emoteCamera() && mc.options.getCameraType() == CameraType.FIRST_PERSON) {

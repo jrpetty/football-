@@ -50,7 +50,7 @@
         "Working Model: the town's scholars build one each time they finish an invention; it goes to the stores and the museum.",
         "Letters of demand from the bank or a court are notices in your planner and chat, not items.",
         "Everything else, from the ballot box, business core, job board and whistle to the stocks, counters, troughs and crates, has a recipe that shows in the book from your first moment in the world. Three masters' recipes open when you finish an apprenticeship's second lesson."
-      ],
+      , "Venue Kits (the five-a-side cage, the full-size pitch, the basketball court, a golf hole, a nine-hole course): creative play only, in the Sports Kit tab; in survival the town builds its own grounds out of its stores."],
       "steps": [
         "Open your recipe book: everything craftable is there.",
         "For papers, join a town at its Town Hall.",
@@ -63,7 +63,7 @@
         "mc_assistant:village_coin",
         "mc_assistant:memory_core",
         "mc_assistant:working_model"
-      ],
+      , "mc_assistant:venue_kit_five_a_side", "mc_assistant:venue_kit_full_pitch", "mc_assistant:venue_kit_ball_court", "mc_assistant:venue_kit_golf_hole", "mc_assistant:venue_kit_golf_course"],
       "tips": [
         "The shop's workshop also makes any craftable thing to your order, out of the town's stores."
       ],
@@ -79,7 +79,7 @@
         "item:village_coin",
         "item:memory_core",
         "item:working_model"
-      ]
+      , "item:venue_kit_five_a_side", "item:venue_kit_full_pitch", "item:venue_kit_ball_court", "item:venue_kit_golf_hole", "item:venue_kit_golf_course"]
     },
     {
       "id": "items_garments",

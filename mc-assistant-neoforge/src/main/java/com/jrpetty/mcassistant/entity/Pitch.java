@@ -251,7 +251,7 @@ public final class Pitch {
             // (Under a goal post too: the post stands on the line, as it should.)
             if (s.is(BlockTags.DIRT) || bare(s)) unmarked.add(p);
         }
-        if (unmarked.isEmpty()) return null;
+        if (unmarked.isEmpty()) return nets(level, v, b);
         boolean wool = Market.bedsShort(v.id()) == 0 && Market.stock(level, v.id(), st -> st.is(Items.WHITE_WOOL)) > 0;
         boolean birch = Market.stock(level, v.id(), st -> st.is(Items.BIRCH_PLANKS)) > 0;
         if (!wool && !birch) return null;
@@ -271,6 +271,25 @@ public final class Pitch {
         if (n > 0) {
             level.playSound(null, unmarked.get(0), SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 0.8F, 1.0F);
             return "marked out the pitch";
+        }
+        return null;
+    }
+
+    /**
+     * [sports6] The nets: once the lines are in, the fence round the back of each goal is taken down and the tailor's goal nets
+     * put up in its place (out of the stores; the fence back into them), so a ball in the goal dies in the net.
+     */
+    @Nullable
+    static String nets(ServerLevel level, Villages.Village v, Ledger.Building b) {
+        net.minecraft.world.level.block.state.BlockState net = com.jrpetty.mcassistant.item.SportsItems.GOAL_NET.get().defaultBlockState();
+        for (BlockPos p : netCells(b)) {
+            BlockState s = level.getBlockState(p);
+            if (s.getBlock() instanceof com.jrpetty.mcassistant.block.GoalNetBlock || !(s.getBlock() instanceof net.minecraft.world.level.block.FenceBlock)) continue;
+            if (!TownWood.can(level, v, net)) return null;
+            if (!TownJobs.atWork(level, v, WORKS, p, "netting the goals")) return null;
+            Crafts.store(level, v, new ItemStack(s.getBlock().asItem()));
+            if (!TownWood.lay(level, v, p, net, "the pitch's nets")) return null;
+            return "hung a net in a goal";
         }
         return null;
     }
@@ -325,6 +344,21 @@ public final class Pitch {
             have = of(village);
         }
         return have;
+    }
+
+    /** [sports6] The fence round the back of each goal made a net at once (the venue kits, the photographs). */
+    public static void netsNow(ServerLevel level, Ledger.Building b) {
+        for (BlockPos p : netCells(b)) level.setBlock(p, com.jrpetty.mcassistant.item.SportsItems.GOAL_NET.get().defaultBlockState(), 3);
+    }
+
+    /** [sports6] The back of each goal: the fences behind the goal line that the tailor's nets take the place of. */
+    static List<BlockPos> netCells(Ledger.Building b) {
+        List<BlockPos> out = new ArrayList<>();
+        for (int end : new int[]{ -1, 1 }) {
+            for (int u = -2; u <= 2; u++) out.add(at(b, u, end * 9));
+            for (int w = 8; w <= 8; w++) { out.add(at(b, -2, end * w)); out.add(at(b, 2, end * w)); }
+        }
+        return out;
     }
 
     /** The lines laid at once in white wool, for nothing (the photographs only: /village sport pitch now). */

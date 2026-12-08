@@ -156,6 +156,15 @@ public final class BaseWorth {
         // planks and wool, a basket of sticks and wool, a collar of leather and string, four treats of wheat and meat).
         "mc_assistant:pet_bowl 0.8 C", "mc_assistant:dog_bed 1.6 C", "mc_assistant:cat_bed 1.2 C", "mc_assistant:collar 1.4 C",
         "mc_assistant:pet_treat 0.15 C",
+        // [sports6] The games' things, a little over what goes into each by its recipe: a basketball four leather, a dye and a slime
+        // ball; two golf balls a leather and two feathers; a club two sticks and its head; a bib seven wool and a string; a sheet
+        // paper, ink and a quill; a hoop five planks, an iron and a string; four nets five string; a cup earth, a nugget and bone
+        // meal; a flag three sticks and a wool. The venue kits a token: never made, never sold.
+        "mc_assistant:basketball 2.6 C", "mc_assistant:golf_ball 0.35 C", "mc_assistant:golf_driver 0.6 C", "mc_assistant:golf_iron 1.9 C",
+        "mc_assistant:golf_wedge 2.1 C", "mc_assistant:golf_putter 0.5 C", "mc_assistant:team_bib 1.0 C", "mc_assistant:team_sheet 0.35 C",
+        "mc_assistant:basketball_hoop 2.4 C", "mc_assistant:goal_net 0.3 C", "mc_assistant:golf_hole 0.35 C", "mc_assistant:golf_flag 0.25 C",
+        "mc_assistant:venue_kit_five_a_side 0.01 C", "mc_assistant:venue_kit_full_pitch 0.01 C", "mc_assistant:venue_kit_ball_court 0.01 C",
+        "mc_assistant:venue_kit_golf_hole 0.01 C", "mc_assistant:venue_kit_golf_course 0.01 C",
         // [workitems] The tools of the mine, the woods and the roads, and the roofs' thatch (item/WorkItems): a little over what
         // goes into each by its recipe, so the board, the shop and the makers agree on it. A pit prop is four from two logs and
         // three planks; a coil four string and a leather; a sack three leathers and two string; a saw two bars, two sticks and a

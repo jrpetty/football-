@@ -692,7 +692,7 @@ public class LeisureGameTests {
 
     // ============================================================ ls05 the leather football: made, and a real ball
 
-    @GameTest(template = EMPTY, timeoutTicks = 260, batch = "ls05_football")
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "ls05_football")
     public static void ls05_football(GameTestHelper helper) {
         Town t = town(helper, 1268000, 2, Villages.Age.WOOD, DAY + 2000);
         FootballEntity[] ball = new FootballEntity[1];
@@ -731,7 +731,7 @@ public class LeisureGameTests {
             long tick = helper.getTick();
             FootballEntity b = ball[0];
             if (b == null || tick <= 5) return;
-            if (tick < 45) {
+            if (tick < 80) {
                 if (tick % 5 == 0) Kit.log("ls05 tick " + tick + ": " + String.format(Locale.ROOT, "%.3f", b.getY() - spot[0].getY()) + " up, going "
                     + b.getDeltaMovement() + ", on the ground " + b.onGround() + ", alive " + b.isAlive() + ", in " + helper.getLevel().getBlockState(b.blockPosition()));
                 // Down to the grass (the lowest it has been), then up off it again: the highest it rose over its low point.
@@ -739,9 +739,10 @@ public class LeisureGameTests {
                 track[0] = Math.min(track[0], b.getY());
                 if (landed[0]) track[1] = Math.max(track[1], b.getY() - track[0]);
             }
-            if (tick > 130 && tick < 160) track[3] = Math.max(track[3], b.getX());
+            if (tick > 195 && tick < 225) track[3] = Math.max(track[3], b.getX());
         });
-        helper.runAtTickTime(45, () -> {
+        // [sports6] A real ball's bounces (the turf gives back seven in ten of each): down for good in about a minute's twentieth.
+        helper.runAtTickTime(80, () -> {
             FootballEntity b = ball[0];
             double ground = spot[0].getY();
             Kit.log("ls05 dropped: landed " + landed[0] + ", up again to " + String.format(Locale.ROOT, "%.2f", track[1]) + " off the grass; lying at "
@@ -749,29 +750,29 @@ public class LeisureGameTests {
             helper.assertTrue(landed[0] && track[1] > 0.3 && Math.abs(track[0] - ground) < 0.05, "it came down and bounced: up " + track[1]
                 + " off its lowest, " + (track[0] - ground));
             helper.assertTrue(Math.abs(b.getY() - ground) < 0.05 && b.onGround(), "and settled on the grass: " + (b.getY() - ground));
-            // Kicked along the grass: it rolls, and slows.
+            // Kicked along the grass (a pass of five metres a second): it rolls, and slows, a dozen blocks on short turf.
             track[2] = b.getX();
-            b.kick(new Vec3(0.5, 0.0, 0.0), null);
+            b.kick(new Vec3(0.25, 0.0, 0.0), null);
         });
-        helper.runAtTickTime(55, () -> {
+        helper.runAtTickTime(90, () -> {
             FootballEntity b = ball[0];
             double went = b.getX() - track[2], speed = b.getDeltaMovement().horizontalDistance();
             Kit.log("ls05 ten ticks after the kick: " + String.format(Locale.ROOT, "%.2f", went) + " blocks, going " + String.format(Locale.ROOT, "%.3f", speed));
             helper.assertTrue(went > 2.0 && speed < 0.4 && speed > 0.0, "rolling, slowing: " + went + ", " + speed);
         });
-        helper.runAtTickTime(130, () -> {
+        helper.runAtTickTime(195, () -> {
             ServerLevel level = helper.getLevel();
             FootballEntity b = ball[0];
             double went = b.getX() - track[2], speed = b.getDeltaMovement().horizontalDistance();
             Kit.log("ls05 at rest: " + String.format(Locale.ROOT, "%.2f", went) + " blocks in all, going " + speed);
-            helper.assertTrue(speed == 0.0 && went > 4.0 && went < 9.0, "come to rest on the grass: " + went + ", " + speed);
+            helper.assertTrue(speed == 0.0 && went > 8.0 && went < 16.0, "come to rest on the grass: " + went + ", " + speed);
             // A wall two blocks on: it comes off it.
             BlockPos wall = b.blockPosition().east(2);
             for (int dz = -2; dz <= 2; dz++) for (int dy = 0; dy < 2; dy++) level.setBlock(wall.offset(0, dy, dz), Blocks.STONE.defaultBlockState(), 3);
             track[3] = b.getX();
             b.kick(new Vec3(0.45, 0.0, 0.0), null);
         });
-        helper.runAtTickTime(160, () -> {
+        helper.runAtTickTime(225, () -> {
             ServerLevel level = helper.getLevel();
             FootballEntity b = ball[0];
             Kit.log("ls05 off the wall: furthest " + String.format(Locale.ROOT, "%.2f", track[3]) + ", now " + String.format(Locale.ROOT, "%.2f", b.getX()));
