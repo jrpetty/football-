@@ -54,7 +54,12 @@ final class MessCensus {
         }
     }
 
-    record Find(Cat cat, BlockPos pos, boolean core, String where, String who) {}
+    record Find(Cat cat, BlockPos pos, boolean core, String where, String who) {
+        /** On ground the town's plain is still levelling (its cuts and fills under way: work in hand, not left). */
+        boolean levelling() {
+            return where.contains("levelling");
+        }
+    }
 
     static final class Result {
         final List<Find> finds = new ArrayList<>();
@@ -70,6 +75,19 @@ final class MessCensus {
         /** Within the town as it stands (the growth line's fringe left out). */
         int town(Cat c) {
             return all(c) - fringe.getOrDefault(c, 0);
+        }
+
+        /** Finds in the core left by nobody at work on them (the plain's ground still being levelled aside). */
+        int coreLeft(Cat c) {
+            int n = 0;
+            for (Find f : finds) if (f.cat() == c && f.core() && !f.levelling()) n++;
+            return n;
+        }
+
+        int levelling() {
+            int n = 0;
+            for (Find f : finds) if (f.levelling()) n++;
+            return n;
         }
 
         int all(Cat c) {
@@ -277,7 +295,8 @@ final class MessCensus {
                 if (cat == Cat.TORCH && !Eyesores.open(id, dx, dz)) continue;
                 if (cat == Cat.SAPLING && (TownPlan.isSquare(dx, dz) || !Eyesores.open(id, dx, dz))) continue;   // the square's greens are its own
                 String where = (Math.max(Math.abs(dx), Math.abs(dz)) > built ? "fringe " : "") + (street ? "street" : "open") + (work[i] ? ", " + zoneTask.get(i) + "'s ground" : "") + " d" + Math.max(Math.abs(dx), Math.abs(dz))
-                    + (Eyesores.open(id, dx, dz) ? "" : ", kept off the tidy walk") + ", on " + name(level.getBlockState(at));
+                    + (Eyesores.open(id, dx, dz) ? "" : ", kept off the tidy walk") + ", on " + name(level.getBlockState(at))
+                    + (com.jrpetty.mcassistant.entity.TownPlain.waits(id, x, z, x, z, false) ? ", the plain still levelling" : "");
                 r.add(new Find(cat, cat == Cat.LEAVES ? leavesAt(level, x, z) : at, core, where, who(at)));
             }
         }

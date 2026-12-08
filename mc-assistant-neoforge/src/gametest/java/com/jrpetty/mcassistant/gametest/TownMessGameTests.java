@@ -174,6 +174,7 @@ public class TownMessGameTests {
                         + com.jrpetty.mcassistant.entity.TownJobs.unstaffed(id[0], level.getGameTime()) + "; sweepers " + com.jrpetty.mcassistant.entity.Sweepers.wanted(id[0])
                         + "; streets level " + com.jrpetty.mcassistant.entity.Appropriations.level(id[0], com.jrpetty.mcassistant.entity.Appropriations.Dept.STREETS));
                     MessCensus.log("mess01", label, r);
+                    Kit.log("mess01 " + label + " of it on the plain's ground still levelling: " + r.levelling());
                     Kit.log("mess01 " + label + " torches set so far by: " + MessCensus.torchSetters());
                     MessCensus.why(level, v, r, "mess01 " + label);
                     if (first[0] == null && ran >= 24000) first[0] = r;
@@ -182,12 +183,14 @@ public class TownMessGameTests {
                         MessCensus.stop();
                         server.tickRateManager().setTickRate(20.0F);
                         level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_RANDOMTICKING).set(ticking, server);
-                        int coreBad = r.core(MessCensus.Cat.HOLE) + r.core(MessCensus.Cat.PIT) + r.core(MessCensus.Cat.PILLAR)
-                            + r.core(MessCensus.Cat.STUMP) + r.core(MessCensus.Cat.ITEMS) + r.core(MessCensus.Cat.FLOATING) + r.core(MessCensus.Cat.SCAFFOLD);
+                        // The plain's ground still being levelled is work in hand (its cuts and fills under way), not mess left.
+                        int coreBad = r.coreLeft(MessCensus.Cat.HOLE) + r.coreLeft(MessCensus.Cat.PIT) + r.coreLeft(MessCensus.Cat.PILLAR)
+                            + r.coreLeft(MessCensus.Cat.STUMP) + r.coreLeft(MessCensus.Cat.ITEMS) + r.coreLeft(MessCensus.Cat.FLOATING)
+                            + r.coreLeft(MessCensus.Cat.SCAFFOLD) + r.coreLeft(MessCensus.Cat.TORCH) + r.coreLeft(MessCensus.Cat.SAPLING);
                         int all = 0;
                         for (MessCensus.Cat c : MessCensus.Cat.values()) all += r.town(c);
                         Kit.log("mess01 END: day-one " + (first[0] == null ? "-" : first[0].line()) + " | last " + r.line()
-                            + " | core holes/pits/pillars/stumps/litter " + coreBad + ", all " + all);
+                            + " | core holes/pits/pillars/stumps/litter left " + coreBad + ", all " + all + ", on the plain's ground still levelling " + r.levelling());
                         java.util.List<String> wrong = new java.util.ArrayList<>();
                         if (coreBad > 3) wrong.add("the core still has " + coreBad + " holes, pits, pillars, stumps, floating blocks or litter: " + r.line());
                         if (all > 12) wrong.add("the town as it stands has " + all + " messes: " + r.line());
