@@ -376,19 +376,84 @@ public final class StreetAmenities {
             return ItemStack.EMPTY;
         }
         Bench.Hand hand = Bench.handOf(level, v, null, null);
-        Bench.Plan p = Bench.plan(level, v, item, 1, hand);
-        if (!p.ok()) {
-            SHORT.put(v.id(), words(kind) + " wants " + p.chain());
+        if (!hand.table()) {                                            // the pieces are three by three: a crafting table's work
+            SHORT.put(v.id(), words(kind) + " wants a crafting table at the storehouse");
             return ItemStack.EMPTY;
         }
-        Accounts.Scope scope = Accounts.as(Accounts.Dept.WORKS, Accounts.Purpose.BUILD);
-        try {
-            ItemStack out = Bench.make(level, v, p, null, hand);
-            if (!out.isEmpty()) LOG.info("[MCA-STREETS] {}: the town's bench made {} for the streets", Villages.name(v.id()), Bench.words(item, 1));
+        String wanting = "";
+        // By the recipe of the town's own wood (the stores' most first), or its own colour of canvas: that recipe's makings
+        // out of the stores, or made there (Bench), and the piece made of them, in that wood.
+        for (String name : recipesFor(level, v, kind)) {
+            var holder = level.getRecipeManager().byKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(McAssistantMod.MODID, name));
+            if (holder.isEmpty() || !(holder.get().value() instanceof net.minecraft.world.item.crafting.CraftingRecipe r)) continue;
+            List<Bench.Want> wants = wants(r);
+            if (wants.isEmpty()) continue;
+            Bench.Plan p = Bench.plan(level, v, wants, hand);
+            if (!p.ok()) {
+                if (wanting.isEmpty()) wanting = p.chain();
+                continue;
+            }
+            Accounts.Scope scope = Accounts.as(Accounts.Dept.WORKS, Accounts.Purpose.BUILD);
+            try {
+                if (!Bench.take(level, v, p, null)) continue;
+            } finally {
+                scope.close();
+            }
+            ItemStack out = r.getResultItem(level.registryAccess()).copy();
+            Crafts.store(level, v, out.copy());
+            LOG.info("[MCA-STREETS] {}: the town's bench made {} for the streets (by {})", Villages.name(v.id()), Bench.words(item, out.getCount()), name);
             return out;
-        } finally {
-            scope.close();
         }
+        SHORT.put(v.id(), words(kind) + " wants " + (wanting.isEmpty() ? "a way to make it" : wanting));
+        return ItemStack.EMPTY;
+    }
+
+    /** The recipes to make a piece by, in the order the town tries them: its woods as its stores hold them (most first), then
+     *  oak; the parasol in the town's colour, then white, then any; the rest their one. */
+    static List<String> recipesFor(ServerLevel level, Villages.Village v, String kind) {
+        List<String> out = new ArrayList<>();
+        Block b = ((net.minecraft.world.item.BlockItem) itemOf(kind)).getBlock();
+        if (b.defaultBlockState().hasProperty(Wood.PROPERTY)) {
+            for (String w : TownWood.held(level, v.id())) {
+                Wood x = Wood.named(w);
+                if (x != null && !out.contains(name(kind, x))) out.add(name(kind, x));
+            }
+            if (!out.contains(kind)) out.add(kind);
+        } else if (b.defaultBlockState().hasProperty(ParasolBlock.COLOUR)) {
+            DyeColor mine = PARASOL_COLOURS.get(Math.floorMod(v.id().hashCode(), PARASOL_COLOURS.size()));
+            out.add(mine == DyeColor.WHITE ? kind : kind + "_" + mine.getName());
+            if (!out.contains(kind)) out.add(kind);
+            for (DyeColor c : DyeColor.values()) if (c != DyeColor.WHITE && !out.contains(kind + "_" + c.getName())) out.add(kind + "_" + c.getName());
+        } else {
+            out.add(kind);
+        }
+        return out;
+    }
+
+    private static String name(String kind, Wood w) {
+        return w == Wood.OAK ? kind : kind + "_" + w.getSerializedName();
+    }
+
+    /** A crafting recipe's makings as the bench's wants: each kind of ingredient and how many of it. */
+    static List<Bench.Want> wants(net.minecraft.world.item.crafting.CraftingRecipe r) {
+        Map<String, Object[]> by = new LinkedHashMap<>();
+        for (net.minecraft.world.item.crafting.Ingredient ing : r.getIngredients()) {
+            if (ing.isEmpty()) continue;
+            List<Item> kinds = new ArrayList<>();
+            for (ItemStack s : ing.getItems()) if (!kinds.contains(s.getItem())) kinds.add(s.getItem());
+            if (kinds.isEmpty()) continue;
+            String key = kinds.toString();
+            Object[] e = by.computeIfAbsent(key, k -> new Object[]{ ing, kinds, 0 });
+            e[2] = (Integer) e[2] + 1;
+        }
+        List<Bench.Want> out = new ArrayList<>();
+        for (Object[] e : by.values()) {
+            net.minecraft.world.item.crafting.Ingredient ing = (net.minecraft.world.item.crafting.Ingredient) e[0];
+            @SuppressWarnings("unchecked") List<Item> kinds = (List<Item>) e[1];
+            int n = (Integer) e[2];
+            out.add(new Bench.Want(s -> ing.test(s) && s.getComponentsPatch().isEmpty(), kinds, n, Bench.words(kinds.get(0), n)));
+        }
+        return out;
     }
 
     /** The block a piece is set down as: its wood (its own, else the town's), its colour, the way it faces. */

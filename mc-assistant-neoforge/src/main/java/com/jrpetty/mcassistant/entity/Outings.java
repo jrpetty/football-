@@ -342,7 +342,7 @@ public final class Outings {
         boolean evening = t >= 12000L, dark = t >= 13500L;
         // Whether it goes out at all: most free folk in a town with somewhere to go, fewer in a bare one; the sociable and
         // easygoing more, the shy and the hard-working less; fewer in winter and after dark.
-        int chance = 50 + Math.min(40, StreetAmenities.placed(v.id()) * 2 + amenities(v.id()) * 6);
+        int chance = 60 + Math.min(30, StreetAmenities.placed(v.id()) * 2 + amenities(v.id()) * 6);
         if (f.life().has(Social.Trait.SOCIABLE)) chance += 12;
         if (f.life().has(Social.Trait.EASYGOING)) chance += 8;
         if (f.life().has(Social.Trait.SHY)) chance -= 12;

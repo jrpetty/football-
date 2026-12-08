@@ -453,23 +453,31 @@ public class SocialGameTests {
             a.life().feel(b.getUUID(), b.displayNameCap(), 40);
             b.life().feel(a.getUUID(), a.displayNameCap(), 40);
         }
-        int[] samples = { 0 }, inSquare = { 0 }, adults = { 0 };
+        int[] samples = { 0 }, inSquare = { 0 }, adults = { 0 }, out = { 0 }, outInSquare = { 0 };
         helper.onEachTick(() -> {
             long tick = helper.getTick();
             if (tick < 300 || tick > 1400 || tick % 100 != 0) return;
             for (VillageFolkEntity f : t.folk()) {
                 if (!f.isAlive() || f.isBaby() || f.isSleeping()) continue;
+                boolean square = Footways.square(t.v(), f.getBlockX(), f.getBlockZ());
                 adults[0]++;
-                if (Footways.square(t.v(), f.getBlockX(), f.getBlockZ())) inSquare[0]++;
+                if (square) inSquare[0]++;
+                if (Outings.now(f) != null) {
+                    out[0]++;
+                    if (square) outInSquare[0]++;
+                }
             }
             samples[0]++;
         });
         helper.runAtTickTime(1500, () -> {
             Map<Outings.Kind, Integer> kinds = Outings.today(t.id());
-            double share = adults[0] == 0 ? 1 : inSquare[0] / (double) adults[0];
-            Kit.log("[VT] so06 " + StreetAmenities.pieces(t.id()).size() + " pieces out; " + samples[0] + " looks: " + inSquare[0] + " of " + adults[0]
-                + " folk-looks in the square (" + Math.round(share * 100) + "%); outings " + kinds + "; spent " + Outings.spentToday(t.id()));
-            helper.assertTrue(share <= 0.15, "the evening spread over the town, not the square: " + Math.round(share * 100) + "%");
+            double share = out[0] == 0 ? 1 : outInSquare[0] / (double) out[0];
+            Kit.log("[VT] so06 " + StreetAmenities.pieces(t.id()).size() + " pieces out; " + samples[0] + " looks: " + outInSquare[0] + " of " + out[0]
+                + " out on an outing in the square (" + Math.round(share * 100) + "%); all the folk: " + inSquare[0] + " of " + adults[0]
+                + " (the rest keep to their own evenings: a hobby, company, the fallback stroll at the heart); outings " + kinds + "; spent "
+                + Outings.spentToday(t.id()));
+            helper.assertTrue(out[0] * 5 >= adults[0], "a good part of the town out of an evening: " + out[0] + " of " + adults[0] + " folk-looks");
+            helper.assertTrue(share <= 0.15, "the outings spread over the town, not the square: " + Math.round(share * 100) + "%");
             helper.assertTrue(kinds.size() >= 3, "several kinds of outing: " + kinds);
             helper.succeed();
         });
