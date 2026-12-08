@@ -607,3 +607,4 @@ PLAYER|com/jrpetty/mcassistant/entity/Windmill.java|Ledger.addCoins(v.id(), pric
 TRANSFER|com/jrpetty/mcassistant/entity/Wonders.java|Ledger.addCoins(v.id(), d.n());|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
 PLAYER|com/jrpetty/mcassistant/entity/WorkShifts.java|Ledger.addCoins(s.village, t.deposit - back);|paid out of a player's coin items
 PLAYER|com/jrpetty/mcassistant/entity/WorkShifts.java|Ledger.addCoins(s.village, t.deposit);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Outings.java|Ledger.addCoins(v.id(), price); // into the till, as the bar's own (Tavern.drink)|[social6] an outing's drink: f.spend(price) out of the purse the line before
