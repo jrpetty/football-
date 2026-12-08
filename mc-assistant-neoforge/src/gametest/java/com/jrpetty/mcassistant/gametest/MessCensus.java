@@ -103,6 +103,12 @@ final class MessCensus {
         r.fringe.remove(Cat.WATER); r.fringe.remove(Cat.LAVA);
     }
 
+    /** Within a few blocks of the world's own water (a pond's water runs on down the slope it was laid on). */
+    private static boolean natural(int x, int z) {
+        for (int ox = -4; ox <= 4; ox++) for (int oz = -4; oz <= 4; oz++) if (NATURAL.contains(col(x + ox, z + oz))) return true;
+        return false;
+    }
+
     static void listen(UUID village) {
         WHO.clear();
         NATURAL.clear();
@@ -200,7 +206,7 @@ final class MessCensus {
                 boolean core = Math.max(Math.abs(dx), Math.abs(dz)) <= coreR;
                 Cat cat = classify(level, at, street);
                 if (cat == null) continue;
-                if ((cat == Cat.WATER || cat == Cat.LAVA) && NATURAL.contains(col(x, z))) continue;
+                if ((cat == Cat.WATER || cat == Cat.LAVA) && natural(x, z)) continue;
                 String where = (Math.max(Math.abs(dx), Math.abs(dz)) > built ? "fringe " : "") + (street ? "street" : "open") + (work[i] ? ", " + zoneTask.get(i) + "'s ground" : "") + " d" + Math.max(Math.abs(dx), Math.abs(dz))
                     + (Eyesores.open(id, dx, dz) ? "" : ", kept off the tidy walk") + ", on " + name(level.getBlockState(at));
                 r.add(new Find(cat, cat == Cat.LEAVES ? leavesAt(level, x, z) : at, core, where, who(at)));
