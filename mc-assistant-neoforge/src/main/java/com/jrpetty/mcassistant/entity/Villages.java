@@ -742,6 +742,7 @@ public final class Villages {
         long gap = Math.max(600L, Math.min(6000L, 12000L / (folk / 4 + 1))) * Math.max(1, stretch);
         // A sociable, cheerful or generous leader's village has its children sooner (Leader.family).
         gap = (long) (gap * Leader.family(villageId));
+        gap = (long) (gap * Attractiveness.birthScale(villageId));   // [social] a town folk want to live in has its children sooner
         gap = GrowthPace.ticks(gap);                                // [growth5] the pace
         return gameTime - LAST_BIRTH.getOrDefault(villageId, -gap) >= gap;
     }

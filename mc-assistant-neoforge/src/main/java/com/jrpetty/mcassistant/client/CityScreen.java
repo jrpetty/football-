@@ -39,7 +39,7 @@ public class CityScreen extends Screen {
     private static final String NO_BOOKS_TITLE = "The town's books are written each morning",
         NO_BOOKS_HINT = "Come back tomorrow. Overview, Folk, Society, Leader and News have today's figures already.";
     /** The pages that read today's figures, not the books (so they show from the first day). */
-    private static final java.util.Set<String> TODAY_PAGES = java.util.Set.of("Defences", "Parks", "Stone", "Families", "Apprentices", "Respect", "Careers", "Overview", "Folk", "Society", "Leader", "Buildings", "Why", "News", "Board",
+    private static final java.util.Set<String> TODAY_PAGES = java.util.Set.of("Defences", "Parks", "Stone", "Living", "Families", "Apprentices", "Respect", "Careers", "Overview", "Folk", "Society", "Leader", "Buildings", "Why", "News", "Board",
         "Shops", "Homes", "Stock", "Research", "School", "Museum", "Culture", "Prices", "Trade", "War map", "War", "War room", "Caves",
         "Fashion",                                                                                    // [fashion]
         "Cases",                                                                                      // [crime]
@@ -374,7 +374,7 @@ public class CityScreen extends Screen {
                     if (tip != null) { hover = tip; hoverX = mouseX; hoverY = mouseY; }
                 }
                 case "School" -> school(g, x, y, cw, ch, mouseX, mouseY);
-                case "Defences", "Parks", "Stone" -> {                                 // [featbuild] the walls and watch, the greens, the stone
+                case "Defences", "Parks", "Stone", "Living" -> {                       // [featbuild] the walls and watch, the greens, the stone; [social] why live here
                     List<Component> tip = WorksPages.draw(page(), g, font, data, x, y, cw, ch, scroll, mouseX, mouseY,
                         (a, b, c, d, act) -> zones.add(new Zone(a, b, c, d, act)));
                     if (tip != null) { hover = tip; hoverX = mouseX; hoverY = mouseY; }

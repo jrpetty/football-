@@ -103,6 +103,11 @@ final class Kit {
         com.jrpetty.mcassistant.entity.Plunder.resetForTests();
         com.jrpetty.mcassistant.entity.WarChest.resetForTests();
         com.jrpetty.mcassistant.entity.WarBar.resetForTests();
+        // [social] The street furniture, the outings and the town's habitat: SocialGameTests stand them up.
+        com.jrpetty.mcassistant.entity.StreetAmenities.standDownForTests(true); com.jrpetty.mcassistant.entity.StreetAmenities.resetForTests();
+        com.jrpetty.mcassistant.entity.Outings.standDownForTests(true); com.jrpetty.mcassistant.entity.Outings.resetForTests();
+        com.jrpetty.mcassistant.entity.Seating.resetForTests();
+        com.jrpetty.mcassistant.entity.Attractiveness.resetForTests();
     }
 
     /**

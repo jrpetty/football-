@@ -186,6 +186,8 @@ public final class FolkTalk {
         if (civic != null) return manner(f, civic);
         String dinner = Friends.talk(f, p, text);                    // [featlife] yes or no to its dinner invitation
         if (dinner != null) return manner(f, dinner);
+        String outing = Outings.talk(f, p, text);                    // [social] "Fancy a drink? My treat." / a bite at the café
+        if (outing != null) return manner(f, outing);
         String realm = typed ? CivicLand.talk(f, p, text) : null;    // [civic-land] the taxes; a knight's title, retinue, vote, manor
         if (realm != null) return manner(f, realm);
         String office = typed ? PropertyOffice.talk(f, p, text) : null;   // [orders17] the property office: building orders, the register, the market

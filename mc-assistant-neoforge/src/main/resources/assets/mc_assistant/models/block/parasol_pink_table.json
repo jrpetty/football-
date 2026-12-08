@@ -1,0 +1,553 @@
+{
+ "parent": "minecraft:block/block",
+ "ambientocclusion": false,
+ "textures": {
+  "particle": "mc_assistant:block/parasol_canvas_pink",
+  "canvas": "mc_assistant:block/parasol_canvas_pink",
+  "pole": "mc_assistant:block/parasol_pole"
+ },
+ "elements": [
+  {
+   "from": [
+    7.5,
+    -4,
+    7.5
+   ],
+   "to": [
+    8.5,
+    28,
+    8.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#pole",
+     "uv": [
+      7,
+      0,
+      8,
+      16
+     ]
+    },
+    "south": {
+     "texture": "#pole",
+     "uv": [
+      7,
+      0,
+      8,
+      16
+     ]
+    },
+    "east": {
+     "texture": "#pole",
+     "uv": [
+      7,
+      0,
+      8,
+      16
+     ]
+    },
+    "west": {
+     "texture": "#pole",
+     "uv": [
+      7,
+      0,
+      8,
+      16
+     ]
+    },
+    "up": {
+     "texture": "#pole",
+     "uv": [
+      7,
+      7,
+      8,
+      8
+     ]
+    },
+    "down": {
+     "texture": "#pole",
+     "uv": [
+      7,
+      7,
+      8,
+      8
+     ]
+    }
+   },
+   "name": "pole"
+  },
+  {
+   "from": [
+    -12,
+    26,
+    -12
+   ],
+   "to": [
+    28,
+    27,
+    28
+   ],
+   "faces": {
+    "north": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "south": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "east": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "west": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "up": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    },
+    "down": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    -7,
+    27,
+    -7
+   ],
+   "to": [
+    23,
+    28,
+    23
+   ],
+   "faces": {
+    "north": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "south": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "east": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "west": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "up": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    },
+    "down": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    -2,
+    28,
+    -2
+   ],
+   "to": [
+    18,
+    29,
+    18
+   ],
+   "faces": {
+    "north": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "south": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "east": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "west": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "up": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    },
+    "down": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    29,
+    5
+   ],
+   "to": [
+    11,
+    29.5,
+    11
+   ],
+   "faces": {
+    "north": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "south": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "east": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "west": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "up": {
+     "texture": "#canvas",
+     "uv": [
+      5,
+      5,
+      11,
+      11
+     ]
+    },
+    "down": {
+     "texture": "#canvas",
+     "uv": [
+      5,
+      5,
+      11,
+      11
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    7.5,
+    29.5,
+    7.5
+   ],
+   "to": [
+    8.5,
+    31,
+    8.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#pole",
+     "uv": [
+      7,
+      0,
+      8,
+      2
+     ]
+    },
+    "south": {
+     "texture": "#pole",
+     "uv": [
+      7,
+      0,
+      8,
+      2
+     ]
+    },
+    "east": {
+     "texture": "#pole",
+     "uv": [
+      7,
+      0,
+      8,
+      2
+     ]
+    },
+    "west": {
+     "texture": "#pole",
+     "uv": [
+      7,
+      0,
+      8,
+      2
+     ]
+    },
+    "up": {
+     "texture": "#pole",
+     "uv": [
+      7,
+      0,
+      8,
+      2
+     ]
+    },
+    "down": {
+     "texture": "#pole",
+     "uv": [
+      7,
+      0,
+      8,
+      2
+     ]
+    }
+   },
+   "name": "finial"
+  },
+  {
+   "from": [
+    -12,
+    24.5,
+    -12
+   ],
+   "to": [
+    28,
+    26,
+    -12
+   ],
+   "faces": {
+    "north": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      13,
+      16,
+      16
+     ]
+    },
+    "south": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      13,
+      16,
+      16
+     ]
+    }
+   },
+   "name": "valance"
+  },
+  {
+   "from": [
+    -12,
+    24.5,
+    28
+   ],
+   "to": [
+    28,
+    26,
+    28
+   ],
+   "faces": {
+    "north": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      13,
+      16,
+      16
+     ]
+    },
+    "south": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      13,
+      16,
+      16
+     ]
+    }
+   },
+   "name": "valance"
+  },
+  {
+   "from": [
+    -12,
+    24.5,
+    -12
+   ],
+   "to": [
+    -12,
+    26,
+    28
+   ],
+   "faces": {
+    "east": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      13,
+      16,
+      16
+     ]
+    },
+    "west": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      13,
+      16,
+      16
+     ]
+    }
+   },
+   "name": "valance"
+  },
+  {
+   "from": [
+    28,
+    24.5,
+    -12
+   ],
+   "to": [
+    28,
+    26,
+    28
+   ],
+   "faces": {
+    "east": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      13,
+      16,
+      16
+     ]
+    },
+    "west": {
+     "texture": "#canvas",
+     "uv": [
+      0,
+      13,
+      16,
+      16
+     ]
+    }
+   },
+   "name": "valance"
+  }
+ ]
+}

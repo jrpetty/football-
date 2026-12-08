@@ -210,5 +210,13 @@ public final class BaseWorth {
         // bars of iron; the masthead its log and planks; the crane its timber, iron and stone; the lens its gold and glass.
         "mc_assistant:ship_wheel 1.4 C", "mc_assistant:furled_sail 1.0 C", "mc_assistant:anchor 8.0 C", "mc_assistant:masthead 1.0 C",
         "mc_assistant:cargo_crane 6.0 C", "mc_assistant:harbour_lamp 14.0 C",
+        // [social] The street furniture (item/StreetItems): a little over what goes into each by its recipe, so the board, the
+        // shop and the makers agree on it: a bench half of three planks, three slabs and two sticks; a picnic table five slabs, a
+        // plank and two sticks; a café table three slabs, a stick and a plank; a chair half of three sticks and two slabs; a
+        // parasol three wool and two sticks; a planter half of six planks, earth and a flower; a bin four sticks and three slabs;
+        // a fountain four slabs, three bricks and a copper bar; a pillar two logs, four paper and a slab.
+        "mc_assistant:park_bench 0.25 C", "mc_assistant:picnic_table 0.35 C", "mc_assistant:cafe_table 0.25 C", "mc_assistant:cafe_chair 0.12 C",
+        "mc_assistant:parasol 2.6 C", "mc_assistant:planter_box 0.3 C", "mc_assistant:litter_bin 0.2 C", "mc_assistant:drinking_fountain 1.2 C",
+        "mc_assistant:notice_pillar 0.9 C",
     };
 }

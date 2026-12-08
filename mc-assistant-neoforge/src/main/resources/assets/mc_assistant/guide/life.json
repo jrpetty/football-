@@ -298,6 +298,20 @@
       "tips": ["Leave any time with the Leave button."],
       "related": ["life_week", "life_friendship_levels"],
       "covers": []
+    },
+    {
+      "id": "life_outings",
+      "title": "Outings: strolls, the shops, drinks and friends on benches",
+      "icon": "mc_assistant:cafe_chair",
+      "kind": "what",
+      "q": ["what do villagers do in the evening", "do folk go out", "villagers walking around town", "folk sitting on benches", "buy a villager a drink", "take a friend for a drink", "invite a friend for a meal", "where do folk go on their day off"],
+      "kw": ["outing", "outings", "stroll", "walk", "tavern", "cafe", "drink", "bench", "friends", "evening", "treat"],
+      "answer": "Off duty, folk go out across the town: a stroll, the shops, a drink at the tavern, a bite at the caf\u00e9, friends on a bench. You can treat a friend to a drink or a meal from the talk menu.",
+      "steps": ["Talk to a folk who likes you, open Chat and its more, and choose the drink or the bite.", "Walk to the tavern (or the caf\u00e9) with it: it finds a seat and waits for you.", "Join it there and you pay at the counter in coin, for its share and yours.", "Sit down beside it and it talks to you, and likes you the better after."],
+      "more": ["Who goes where depends on the folk: the sociable go out most and ask a friend to meet them; couples walk out together; parents take the children to the park; the old sit on a bench in the sun; the young hang about at the edge of the green of a late afternoon.", "Rain sends everybody under a roof. Outings stay off the square, which is for market days and the town's gatherings: they spread out to the streets, the parks, the terraces, the shops and the water.", "Everything bought is paid out of the folk's own purse at the town's prices, into the till; a folk wary of the times keeps its coin."],
+      "tips": ["Sit on a bench and a folk who likes you may come and sit beside you.", "A second drink makes folk merry. Nobody falls over."],
+      "related": ["items_street_furniture", "life_friendship_levels", "life_dining"],
+      "covers": []
     }
   ]
 }

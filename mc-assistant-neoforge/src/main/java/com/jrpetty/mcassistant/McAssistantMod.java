@@ -473,6 +473,7 @@ public final class McAssistantMod {
         com.jrpetty.mcassistant.item.TillItems.register(modBus);       // [till] the till, the kiosk, the shop fittings
         com.jrpetty.mcassistant.item.DetectiveItems.register(modBus);  // [detective] the crime board, tape, markers, evidence, bodies
         com.jrpetty.mcassistant.item.HarbourItems.register(modBus);    // [harbour] the ships' and the port's blocks, the ship under sail, the gulls
+        com.jrpetty.mcassistant.item.StreetItems.register(modBus);     // [social] benches, picnic and café tables, parasols, planters, bins, fountains, pillars
         modBus.addListener(this::onEntityAttributes);
         modBus.addListener(this::onBuildCreativeTabs);
         modBus.addListener(ChunkLoad::onRegisterControllers);

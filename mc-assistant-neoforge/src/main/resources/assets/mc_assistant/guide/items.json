@@ -323,6 +323,20 @@
       "covers": [
         "item:war_banner"
       ]
+    },
+    {
+      "id": "items_street_furniture",
+      "title": "Street furniture: benches, caf\u00e9 tables, parasols and more",
+      "icon": "mc_assistant:park_bench",
+      "kind": "what",
+      "q": ["park bench", "picnic table", "cafe table", "cafe chair", "parasol", "market umbrella", "planter box", "litter bin", "drinking fountain", "notice pillar", "how do i sit on a bench", "can i sit down on a chair"],
+      "kw": ["bench", "seat", "sit", "table", "chair", "parasol", "umbrella", "planter", "bin", "fountain", "pillar", "furniture"],
+      "answer": "Nine pieces of street furniture, the wooden ones in eleven woods: benches, picnic and caf\u00e9 tables and chairs, parasols, planters, bins, fountains and notice pillars. Right-click a seat to sit.",
+      "more": ["Benches set side by side join into one long bench; a picnic table has a seat on each side; a parasol stands on its own foot or through a caf\u00e9 table.", "The town makes them at the storehouse bench out of its own timber and sets them out along its streets, round its parks, by the water and on the terraces of its caf\u00e9s and tavern, in the wood its stores hold most of. How many depends on its size, its treasury and how well the streets department is funded.", "Folk sit on them on their breaks and evenings out, and a friend may come and sit beside you. Drop things in a litter bin: the streets' hand empties it into the stores. A drinking fountain gives a drink or fills a glass bottle; the notice pillar shows the town's bills: the market, the next feast, the work going, the news."],
+      "items": ["mc_assistant:park_bench", "mc_assistant:picnic_table", "mc_assistant:cafe_table", "mc_assistant:cafe_chair", "mc_assistant:parasol", "mc_assistant:planter_box", "mc_assistant:litter_bin", "mc_assistant:drinking_fountain", "mc_assistant:notice_pillar"],
+      "tips": ["Craft a bench from the planks and slabs of the wood you want it in: the recipe book shows every wood.", "Crouch to get up off a seat."],
+      "related": ["life_outings", "progress_living", "items_leisure"],
+      "covers": ["item:park_bench", "item:picnic_table", "item:cafe_table", "item:cafe_chair", "item:parasol", "item:planter_box", "item:litter_bin", "item:drinking_fountain", "item:notice_pillar"]
     }
   ]
 }

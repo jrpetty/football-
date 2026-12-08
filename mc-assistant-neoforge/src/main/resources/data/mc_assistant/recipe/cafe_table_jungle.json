@@ -1,0 +1,29 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "decorations",
+ "pattern": [
+  "SSS",
+  " T ",
+  " P "
+ ],
+ "key": {
+  "P": {
+   "item": "minecraft:jungle_planks"
+  },
+  "S": {
+   "item": "minecraft:jungle_slab"
+  },
+  "T": {
+   "item": "minecraft:stick"
+  }
+ },
+ "result": {
+  "id": "mc_assistant:cafe_table",
+  "count": 1,
+  "components": {
+   "minecraft:block_state": {
+    "wood": "jungle"
+   }
+  }
+ }
+}

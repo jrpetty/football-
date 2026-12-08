@@ -375,7 +375,8 @@ public final class Settlers {
         double mood = content >= 70 ? 0.7 : content >= 50 ? 1.0 : content >= 35 ? 1.5 : 2.5;
         double size = 1.0 + Villages.headcount(village) / 80.0;
         double fed = Leader.plan(village) == Leader.Plan.PLENTY ? 0.6 : 1.0;   // a town with food to spare is talked of further
-        return Math.max(600L, (long) (DRAW_EVERY * mood * fed / size / GrowthPace.speed()));
+        double habitat = Attractiveness.drawScale(village);                  // [social] why people want to live here
+        return Math.max(600L, (long) (DRAW_EVERY * mood * fed * habitat / size / GrowthPace.speed()));
     }
 
     /**

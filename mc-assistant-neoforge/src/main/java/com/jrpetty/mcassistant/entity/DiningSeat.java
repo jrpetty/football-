@@ -44,6 +44,18 @@ public class DiningSeat extends Entity {
         p.setYHeadRot(yaw);
     }
 
+    /** [social] Sit a player down at a seat of the street furniture (Seating): its feet on the seat at {@code seatY} over
+     *  the block, looking this way. */
+    static DiningSeat sitAt(ServerLevel level, Player p, double x, double seatY, double z, float yaw) {
+        DiningSeat seat = new DiningSeat(DiningItems.SEAT.get(), level);
+        seat.moveTo(x, seatY - 0.75, z, yaw, 0.0F);
+        level.addFreshEntity(seat);
+        p.startRiding(seat, true);
+        p.setYRot(yaw);
+        p.setYHeadRot(yaw);
+        return seat;
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {}
 
@@ -53,7 +65,8 @@ public class DiningSeat extends Entity {
         if (level().isClientSide) return;
         BlockPos chair = BlockPos.containing(getX(), getY() - SIT_DROP + 0.1, getZ());
         // [roles-d] A seat in a boat (BoatSeats) has no chair under it: it stays while it rides the boat.
-        if (getPassengers().isEmpty() || !isPassenger() && !(level().getBlockState(chair).getBlock() instanceof StairBlock)) discard();
+        if (getPassengers().isEmpty() || !isPassenger() && !(level().getBlockState(chair).getBlock() instanceof StairBlock)
+                && !Seating.seatBlock(level().getBlockState(chair))) discard();   // [social] or a bench, a chair, a picnic table
     }
 
     @Override

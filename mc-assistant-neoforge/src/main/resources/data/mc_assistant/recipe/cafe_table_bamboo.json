@@ -1,0 +1,29 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "decorations",
+ "pattern": [
+  "SSS",
+  " T ",
+  " P "
+ ],
+ "key": {
+  "P": {
+   "item": "minecraft:bamboo_planks"
+  },
+  "S": {
+   "item": "minecraft:bamboo_slab"
+  },
+  "T": {
+   "item": "minecraft:stick"
+  }
+ },
+ "result": {
+  "id": "mc_assistant:cafe_table",
+  "count": 1,
+  "components": {
+   "minecraft:block_state": {
+    "wood": "bamboo"
+   }
+  }
+ }
+}

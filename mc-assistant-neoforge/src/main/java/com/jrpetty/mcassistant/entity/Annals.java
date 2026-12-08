@@ -648,6 +648,7 @@ public final class Annals {
         out.put("defences", FeatReports.defences(level, v));     // [featbuild] the danger, the wall, the night watch: the Defences page
         out.put("greens", FeatReports.greens(level, v));         // [featbuild] the parks and statue gardens: the Parks page
         out.put("stone", FeatReports.stone(level, v));           // [featbuild] the quarry and the stone yard: the Stone page
+        out.put("living", Attractiveness.report(level, v));      // [social] why people want to live here: the Living page
         out.put("auction", Auctions.report(level, v));           // [fleet] the auction and the fleet: the Auction page
         out.getCompound("prices").putString("fleet", FishMarket.pricesLine(level, id));   // [fleet] the fish market, on the Prices page
         out.put("library", Library.report(level, v));            // [library] the catalogue, the authors, the loans: the Library page

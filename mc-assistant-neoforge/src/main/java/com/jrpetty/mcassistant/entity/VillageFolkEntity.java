@@ -560,6 +560,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (tickCount % 20 == 17) Footholds.passBy(this);      // [mines] its own steps and pillars taken down as it passes
         Park.tick(this);                                       // sat on a park bench, or on its way round the park
         Seats.tick(this);                                      // [townlife] sat down on its break or at a gathering (Seats)
+        Seating.tick(this);                                    // [social] sat on a bench, a café chair, a picnic table (Seating)
         if (tickCount % 20 == 13) NightLight.tick(this);       // [townlife] a light in its hand out of doors after dark (NightLight)
         if (hiredBy != null && tickCount % 20 == 0 && level() instanceof net.minecraft.server.level.ServerLevel out) Hire.tick(this, out);
         if (tickCount % 160 == 80) CityTree.tend(this);          // the town's research on it: roads, drills, healers
@@ -2539,6 +2540,8 @@ public class VillageFolkEntity extends AssistantEntity {
         if (SchoolDays.recess(this, server)) return;          // [featfolk] break in the school yard
         // Mornings, once it is old enough: at a grown-up's side at work, learning the trade.
         if (day - bornDay >= LawBook.apprenticeFrom(ownerId(), 1) && level().getDayTime() % 24000L < 7000L && apprentice(server)) return;   // [identity] the apprentice age
+        // [social] Along on its parent's outing to the park; the young at the edge of the green (Outings).
+        if (Outings.child(this, server)) return;
         // Afternoons in the park, when the town has one (Park).
         if (Park.play(this, server)) return;
         // Tag with the other children, when there are any.
@@ -2834,6 +2837,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // A shopping trip once begun is seen through: the favourite spot or a friend would otherwise turn it round
         // halfway, every tick, till the trip ran out of time with nothing bought and the larder at home still bare.
         if (ShoppingTrips.underWay(this) && ShoppingTrips.errand(this, server)) return;
+        if (Outings.underWay(this) && Outings.free(this, server)) return;   // [social] an outing once begun is seen through
         if (Courtship.walk(this, server)) return;      // [featfolk] walking out: the day's walk with the other
         // [folk-ui] Its needs first (FolkNeeds): lonely, it goes looking for company before anything it would do on its
         // own; short of comfort, its savings go on its home before its favourite spot.
@@ -2847,6 +2851,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (PlayerStalls.errand(this, server)) return;   // a player's stall on the square, for what it wants (PlayerStalls)
         if (ShopCustomers.errand(this, server)) return;  // [player15] a player's own shop, in its hours, for what it wants
         if (shopping(server)) return;                 // market day: a treat from the stalls
+        if (Outings.free(this, server)) return;       // [social] out: a stroll, the shops, a drink, a bite, friends on a bench (Outings)
         if (lookRound(server)) return;                // the new building everybody is talking about
         if (Museum.visit(this, server)) return;       // round the museum, before a find or two
         if (cafeVisit(server)) return;                // a drink at the café
@@ -2998,6 +3003,7 @@ public class VillageFolkEntity extends AssistantEntity {
         if (Diners.evening(this, t)) return true;             // [dining] out to dinner at the café, the tavern, the restaurant
         if (familySupper(t)) return true;
         if (Tavern.evening(this, t)) return true;
+        if (Outings.evening(this, t)) return true;            // [social] an evening out across the town (Outings)
         if (Allotments.evening(this, t)) return true;         // [batchE] some evenings, the household's allotment (Allotments)
         if (Park.evening(this, t)) return true;               // some evenings, an hour in the park (Park)
         if (Leisure.evening(this, t)) return true;
@@ -7736,7 +7742,8 @@ public class VillageFolkEntity extends AssistantEntity {
     private boolean resting() {
         if (!breakNow()) return false;
         // [townlife] Most breaks, a sit down on a bench, a step or a chair near it first (Seats).
-        if (level() instanceof net.minecraft.server.level.ServerLevel seatLevel && Seats.onBreak(this, seatLevel)) return true;
+        if (level() instanceof net.minecraft.server.level.ServerLevel seatLevel
+                && (Seating.onBreak(this, seatLevel) || Seats.onBreak(this, seatLevel))) return true;   // [social] a bench of the town's first
         socialise();
         return true;
     }
