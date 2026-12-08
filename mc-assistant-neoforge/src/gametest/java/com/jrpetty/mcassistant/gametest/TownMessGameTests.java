@@ -27,7 +27,7 @@ public class TownMessGameTests {
 
     private static final String EMPTY = "empty";
     private static final int Z = 77000;
-    private static final double DAYS = Double.parseDouble(System.getProperty("mess.days", "4"));
+    private static final double DAYS = Double.parseDouble(System.getProperty("mess.days", "8"));
     private static final int FOLK = Integer.getInteger("mess.folk", 40);
 
     /** A hillock of earth under turf, as the ground lies round a real town. */
@@ -40,6 +40,25 @@ public class TownMessGameTests {
                 BlockPos g = Kit.surface(level, cx + dx, cz + dz);
                 level.setBlock(g.below(), Blocks.DIRT.defaultBlockState(), 2);
                 for (int i = 0; i < h; i++) level.setBlock(g.above(i), (i == h - 1 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2);
+            }
+        }
+    }
+
+    /** Rolling ground, as the world lays it out: a block or two down here, three or four up there, under turf. */
+    private static void rolling(ServerLevel level, int cx, int cz, int r) {
+        for (int x = cx - r; x <= cx + r; x++) {
+            for (int z = cz - r; z <= cz + r; z++) {
+                double n = 2.2 * Math.sin(x / 11.0) + 1.8 * Math.cos(z / 9.0) + 1.3 * Math.sin((x + z) / 7.0);
+                int h = Math.max(-2, Math.min(5, (int) Math.round(n)));
+                if (h == 0) continue;
+                BlockPos top = Kit.surface(level, x, z).below();
+                if (h > 0) {
+                    level.setBlock(top, Blocks.DIRT.defaultBlockState(), 2);
+                    for (int i = 1; i <= h; i++) level.setBlock(top.above(i), (i == h ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2);
+                } else {
+                    for (int i = 0; i < -h; i++) level.setBlock(top.below(i), Blocks.AIR.defaultBlockState(), 2);
+                    level.setBlock(top.below(-h), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+                }
             }
         }
     }
@@ -69,7 +88,7 @@ public class TownMessGameTests {
     }
 
     /**
-     * A town of forty founded on rough, wooded ground and grown flat out for some days ({@code -Dmess.days}, four by
+     * A town of forty founded on rough, wooded ground and grown flat out for some days ({@code -Dmess.days}, eight by
      * default): every morning its mess is counted by kind (MessCensus: holes, pits, bare earth, pillars, floating and
      * stray blocks, scaffolding, items lying, torches on the ground, floating leaves, stumps, saplings in the streets,
      * spills, worn mud), in the whole town and in its core, each with who last broke a block there. By the last day the
@@ -92,6 +111,7 @@ public class TownMessGameTests {
         Kit.hold(level, cx, Z, outer + 48);
         Kit.prepare(level, cx, Z, outer + 48);
         BlockPos heart = Kit.surface(level, cx, Z);
+        if (!Boolean.getBoolean("mess.flat")) rolling(level, cx, Z, outer + 40);
         Kit.generousTerrain(level, cx, Z);
         rough(level, cx, Z);
         Kit.log("mess01 found " + FOLK + ": " + Kit.command(level, "village found " + FOLK + " " + cx + " " + Z));
@@ -166,5 +186,143 @@ public class TownMessGameTests {
             }
         };
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(each);
+    }
+
+    // ============================================================ the pieces
+
+    /** A store chest of the village's by the heart, with these in it. */
+    private static void stores(ServerLevel level, BlockPos heart, net.minecraft.world.item.ItemStack... goods) {
+        BlockPos at = Kit.surface(level, heart.getX() + 2, heart.getZ() + 3);
+        level.setBlockAndUpdate(at, Blocks.CHEST.defaultBlockState());
+        com.jrpetty.mcassistant.entity.ZoneChests.mark(level, at);
+        net.minecraft.world.Container c = (net.minecraft.world.Container) level.getBlockEntity(at);
+        for (int i = 0; i < goods.length; i++) c.setItem(i, goods[i].copy());
+    }
+
+    private static BlockPos ground(ServerLevel level, BlockPos heart, int dx, int dz) {
+        return Kit.surface(level, heart.getX() + dx, heart.getZ() + dz).below();
+    }
+
+    /** A village of one, a hauler (no ground of its own staked over the mess). */
+    private static Villages.Village town(GameTestHelper helper, ServerLevel level, int x) {
+        Kit.reset(level);
+        level.setDayTime(2000);
+        Kit.hold(level, x, Z, 64);
+        Kit.prepare(level, x, Z, 64);
+        BlockPos heart = Kit.surface(level, x, Z);
+        com.jrpetty.mcassistant.entity.VillageFolkEntity f = com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        f.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.HAUL);
+        return Villages.get(f.ownerId());
+    }
+
+    /**
+     * A sapling a woodcutter left on a street cell (a wild tree's stump replanted where the street runs) and a dent a
+     * block deep in the turf are eyesores the crew sees to: the sapling taken up into the stores, the dent filled with
+     * the stores' earth. And a woodcutter puts no wild tree back on its stump in a street of the plan, laid out or not,
+     * nor in the town as it stands; out in its wood it does.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "mess03_sapling_dent")
+    public static void mess03_sapling_dent(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 1742000;
+        Villages.Village v = town(helper, level, x);
+        BlockPos heart = Kit.surface(level, x, Z);
+        stores(level, heart, new net.minecraft.world.item.ItemStack(Items.DIRT, 16));
+        // The rule at the stump: the ring street two blocks out (sixty-four), the town, and a wood off the plan's streets.
+        helper.assertTrue(com.jrpetty.mcassistant.entity.Woods.noStumpHere(level, ground(level, heart, 65, 20).above()), "no stump replanted in the second ring's street");
+        helper.assertTrue(com.jrpetty.mcassistant.entity.Woods.noStumpHere(level, ground(level, heart, 20, 6).above()), "nor in the town as it stands");
+        helper.assertTrue(!com.jrpetty.mcassistant.entity.Woods.noStumpHere(level, ground(level, heart, 60, 8).above()), "out in a wood, yes");
+        // The mess: a sapling on the avenue's side street, a dent in the turf.
+        BlockPos sap = ground(level, heart, 27, 15).above();                   // the ring street 14..16 out, off the square
+        level.setBlockAndUpdate(sap.below(), Blocks.GRASS_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(sap, Blocks.OAK_SAPLING.defaultBlockState());
+        BlockPos dent = ground(level, heart, 22, -22);
+        level.setBlockAndUpdate(dent, Blocks.AIR.defaultBlockState());
+        com.jrpetty.mcassistant.entity.Eyesores.Walk w = com.jrpetty.mcassistant.entity.Eyesores.walkNow(level, v);
+        Kit.log("mess03 found: " + w.total() + " " + w.counts);
+        helper.assertTrue(w.count(com.jrpetty.mcassistant.entity.Eyesores.Kind.SAPLING) >= 1, "the sapling in the street found: " + w.counts);
+        helper.assertTrue(w.count(com.jrpetty.mcassistant.entity.Eyesores.Kind.HOLE) >= 1, "the dent found: " + w.counts);
+        int saplingsBefore = com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), s -> s.is(Items.OAK_SAPLING));
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t % 10 != 0) return;
+            Tidy.tickForTests(level, v);
+            boolean sapGone = !level.getBlockState(sap).is(net.minecraft.tags.BlockTags.SAPLINGS);
+            boolean filled = level.getBlockState(dent).isSolidRender(level, dent);
+            if (sapGone && filled) {
+                com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+                int saplings = com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), s -> s.is(Items.OAK_SAPLING));
+                Kit.log("mess03 by tick " + t + ": done " + Tidy.doneForTests(level, v.id()) + ", saplings in the stores " + saplingsBefore + " -> " + saplings
+                    + ", the dent " + level.getBlockState(dent));
+                helper.assertTrue(saplings > saplingsBefore, "the sapling into the stores: " + saplingsBefore + " -> " + saplings);
+                helper.succeed();
+            } else if (t >= 1100) {
+                com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+                helper.fail("sapling gone " + sapGone + ", dent filled " + filled + "; done " + Tidy.doneForTests(level, v.id()));
+            }
+        });
+    }
+
+    /**
+     * The streets' purse drives the upkeep: the same mess, six stray blocks far apart about the town, seen to in a
+     * minute by a crew the streets pay for in full, and barely begun by one starved to a quarter (out four times as
+     * seldom); paid over its need, two crews go out.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "mess02_budget")
+    public static void mess02_budget(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 1744000;
+        Villages.Village v = town(helper, level, x);
+        BlockPos heart = Kit.surface(level, x, Z);
+        UUID id = v.id();
+        int[][] at = { {6, -22}, {-6, -22}, {22, 6}, {22, -6}, {-22, 6}, {-22, -6} };
+        java.util.List<BlockPos> strays = new java.util.ArrayList<>();
+        Runnable lay = () -> {
+            strays.clear();
+            for (int[] o : at) {
+                BlockPos p = ground(level, heart, o[0], o[1]).above();
+                level.setBlockAndUpdate(p, Blocks.COBBLESTONE.defaultBlockState());
+                strays.add(p);
+            }
+            com.jrpetty.mcassistant.entity.Eyesores.walkNow(level, v);
+        };
+        java.util.function.IntSupplier left = () -> {
+            int n = 0;
+            for (BlockPos p : strays) if (level.getBlockState(p).is(Blocks.COBBLESTONE)) n++;
+            return n;
+        };
+        com.jrpetty.mcassistant.entity.Appropriations.levelForTests(id, com.jrpetty.mcassistant.entity.Appropriations.Dept.STREETS, 0.25);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        lay.run();
+        final int[] stage = { 0 };
+        final long[] from = { 0 };
+        final int[] starvedLeft = { 0 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (stage[0] == 0) { from[0] = t; stage[0] = 1; }
+            Tidy.tick(level, v);
+            long ran = t - from[0];
+            if (stage[0] == 1 && ran >= 700) {
+                starvedLeft[0] = left.getAsInt();
+                Kit.log("mess02 starved (0.25): " + (6 - starvedLeft[0]) + " of 6 taken up in 35 s; done " + Tidy.doneForTests(level, id));
+                com.jrpetty.mcassistant.entity.Appropriations.levelForTests(id, com.jrpetty.mcassistant.entity.Appropriations.Dept.STREETS, 1.0);
+                lay.run();
+                stage[0] = 2;
+                from[0] = t;
+            } else if (stage[0] == 2 && ran >= 700) {
+                int paidLeft = left.getAsInt();
+                Kit.log("mess02 paid (1.0): " + (6 - paidLeft) + " of 6 taken up in 35 s; done " + Tidy.doneForTests(level, id));
+                com.jrpetty.mcassistant.entity.Appropriations.levelForTests(id, com.jrpetty.mcassistant.entity.Appropriations.Dept.STREETS, 1.25);
+                int crewsRich = com.jrpetty.mcassistant.entity.Tidy.crewsForTests(id);
+                com.jrpetty.mcassistant.entity.Appropriations.levelForTests(id, com.jrpetty.mcassistant.entity.Appropriations.Dept.STREETS, null);
+                com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+                helper.assertTrue(paidLeft == 0, "paid in full, the mess all seen to in half a minute: " + paidLeft + " left");
+                helper.assertTrue(starvedLeft[0] >= 3, "starved, most of it still lying after half a minute: " + starvedLeft[0] + " left");
+                helper.assertTrue(crewsRich == 2, "paid over its need, two crews: " + crewsRich);
+                helper.succeed();
+            }
+        });
     }
 }

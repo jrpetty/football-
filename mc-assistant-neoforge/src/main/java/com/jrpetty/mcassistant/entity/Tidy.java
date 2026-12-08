@@ -137,7 +137,7 @@ public final class Tidy {
     public static void tick(ServerLevel level, Villages.Village v) {
         long now = level.getGameTime();
         Crew c = crew(level, v.id());
-        boolean walk = now - c.walked >= WALK_EVERY || now < c.walked, work = now - c.looked >= EVERY || now < c.looked;
+        boolean walk = now - c.walked >= WALK_EVERY || now < c.walked, work = now - c.looked >= every(v.id()) || now < c.looked;
         if (!walk && !work) return;
         if (!level.isLoaded(v.centre())) return;
         try {
@@ -167,12 +167,26 @@ public final class Tidy {
         if (Raids.underAlarm(v.id())) return;
         c.leave.values().removeIf(until -> until < now);
         if (floors(level, v, c)) return;
-        int crews = TownLooks.cleanupDay(level, v.id()) ? CLEANUP_CREWS : 1;
+        int crews = TownLooks.cleanupDay(level, v.id()) ? CLEANUP_CREWS : crews(v.id());
         for (int k = 0; k < crews; k++) {
             if (!eyesore(level, v, c, k == 0 ? "tidy" : "tidy/" + (k + 1))) break;
         }
         TownLooks.Looks l = TownLooks.looks(v.id());
         if (l != null && l.score() >= TownLooks.PROUD && c.going.isEmpty()) proud(level, v, c);
+    }
+
+    /**
+     * [tidy6] How often the crew goes out, by what the streets' purse pays (Appropriations): five seconds paid in full,
+     * twenty starved (a quarter paid). A town that will not pay for its upkeep gets a little of it, slowly.
+     */
+    static long every(UUID village) {
+        double l = Appropriations.level(village, Appropriations.Dept.STREETS);
+        return Math.round(EVERY / Math.max(0.25, Math.min(1.25, l)));
+    }
+
+    /** [tidy6] Crews out on an ordinary day: a second once the streets are paid over their need. */
+    static int crews(UUID village) {
+        return Appropriations.level(village, Appropriations.Dept.STREETS) >= 1.1 ? 2 : 1;
     }
 
     /** How much the crews (and the sweepers) have tidied in the town today. */
@@ -280,6 +294,7 @@ public final class Tidy {
             case SCAFFOLD -> "striking the scaffolding";
             case ROAD -> "mending the street";
             case STRAY -> "taking up a stray block";
+            case SAPLING -> "taking up a sapling out of the street";
             case HALF_TREE -> "finishing a half-felled tree, and replanting";
             case TORCH -> "seeing to a torch left on the ground";
             case SCAR -> "grassing over a scar";
@@ -518,6 +533,11 @@ public final class Tidy {
         Map<Eyesores.Kind, Integer> out = new java.util.EnumMap<>(Eyesores.Kind.class);
         out.putAll(crew(level, village).done);
         return out;
+    }
+
+    /** Tests: crews out on an ordinary day, by the streets' purse. */
+    public static int crewsForTests(UUID village) {
+        return crews(village);
     }
 
     public static int[] proudForTests(ServerLevel level, UUID village) {

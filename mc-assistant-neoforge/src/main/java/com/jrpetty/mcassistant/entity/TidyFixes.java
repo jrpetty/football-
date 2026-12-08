@@ -104,7 +104,7 @@ final class TidyFixes {
                 if (level.getBlockState(top).is(Blocks.DIRT) && level.getBlockState(top.above()).isAir()) level.setBlockAndUpdate(top, Blocks.GRASS_BLOCK.defaultBlockState());
                 return any;
             }
-            case STRAY, LEAVES -> {
+            case STRAY, LEAVES, SAPLING -> {
                 return takeUp(level, v, p);
             }
             case TORCH -> {
