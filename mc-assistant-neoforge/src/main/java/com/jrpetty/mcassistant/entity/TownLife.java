@@ -46,7 +46,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <li>smoke from the chimneys: a fire kept in the hearth, its campfire on the chimney's top;</li>
  * <li>a washing line behind the houses, the week's wash pegged out on it;</li>
  * <li>a scarecrow in every field;</li>
- * <li>stalls on the square from the Stone Age, the stores' best goods set out on their counters;</li>
+ * <li>[square6] the market place off the square from the Stone Age (MarketPlace), the stores' best goods set out on its stalls;</li>
  * <li>a name for every street, on a post at every corner, and a number by every door,
  *     with the names of the family who live there.</li>
  * </ul>
@@ -115,9 +115,10 @@ public final class TownLife {
             corners.removeIf(c -> Villages.onFarmland(id, c[0], c[1], 2, 2));     // no streets out in the fields
             if (!corners.isEmpty()) streetSign(level, id, v.centre(), corners.get(Math.floorMod(turn, corners.size())), v, false);
         }
-        // The stalls on the square, and what is on them.
-        if (Villages.ageOf(id).ordinal() >= Villages.Age.STONE.ordinal() && turn % 6 == 0) {
-            stalls(level, id, v.centre(), storeGoods(level, id), v, false);
+        // [square6] The market place off the square (MarketPlace), not stalls in the square's corners: laid out whole on its
+        // own lots, built a piece at a time, what is on its stalls set out.
+        if (Villages.ageOf(id).ordinal() >= Villages.Age.STONE.ordinal() && turn % 3 == 0) {
+            MarketPlace.tick(level, v);
         }
         // The graves the village owes its dead, and the chapel's memorial.
         if (turn % 10 == 5) Graves.tend(level, id);

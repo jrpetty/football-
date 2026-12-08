@@ -160,6 +160,8 @@ public final class FolkTalk {
         if (outdoor != null) return manner(f, outdoor);
         String roads = typed ? RoadPosts.talk(f, p, text) : null;          // [roles-e] the wagon, its road, the town's plans
         if (roads != null) return manner(f, roads);
+        String market = typed ? MarketPlace.talk(f, p, text) : null;       // [square6] the market place: the layouts, their cost, an order
+        if (market != null) return manner(f, market);
         String tradeWorld = TradeWorld.talk(f, p, topic, text, typed);      // [trade-world] the ships, the roads, "won't you stay?"
         if (tradeWorld != null) return manner(f, tradeWorld);
         String times = typed ? EconCycle.talk(f, p, text) : null;          // [econ4] prices, trade and the times

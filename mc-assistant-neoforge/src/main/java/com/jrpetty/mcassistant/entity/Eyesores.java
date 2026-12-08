@@ -31,7 +31,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * <ul>
  * <li><b>Spills</b>: lava lying in the town; a lone puddle of water (a bucket spilt, a spring left where a pond was
  *     filled).</li>
- * <li><b>Holes</b> and pits (two deep and more) in the town's ground; a pothole in a street or on the square.</li>
+ * <li><b>Holes</b> and pits in the town's ground, from a dent a block deep (a block taken for a tower, a turf cut) to a
+ *     pit; a pothole in a street or on the square.</li>
+ * <li><b>Saplings in the street</b> ([tidy6]): a wild tree felled where a street was to run, replanted on its stump.</li>
  * <li><b>Pillars</b>: a column of earth or stone standing up on its own (a folk that towered up to a tree's top or out
  *     of a night shelter left its blocks behind it); <b>stray blocks</b>: one block of earth or stone sitting on the
  *     ground, or hanging in the air, that nobody built.</li>
@@ -39,6 +41,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <li><b>Half-felled trees</b>: a trunk or a stump with no crown, standing on its own; <b>leaves</b> left hanging in
  *     the air with no trunk.</li>
  * <li><b>Torches on the ground</b> (a folk working in the dark drops one at its feet).</li>
+ * <li><b>Worn ways</b> ([tidy6]): mud or churned earth beside a street or a path, where feet cut across.</li>
  * <li><b>Scars</b>: bare earth or rock in the town's turf where the ground was cut and never grassed over.</li>
  * <li><b>Camp beds</b> on the square once everybody has a bed in a house, and <b>chests</b> left out on the square or
  *     the streets once the storehouse stands.</li>
@@ -58,8 +61,8 @@ public final class Eyesores {
     public enum Kind {
         SPILL("a spill", 100), HOLE("a hole", 90), PILLAR("a pillar", 80), CAMP_BED("a camp bed", 70),
         CHEST("a chest left out", 65), SCAFFOLD("scaffolding", 60), ROAD("a pothole in the street", 58), STRAY("a stray block", 55),
-        HALF_TREE("a half-felled tree", 45), TORCH("a torch on the ground", 30), SCAR("a scar in the turf", 25),
-        LEAVES("leaves hanging in the air", 15);
+        SAPLING("a sapling in the street", 50), HALF_TREE("a half-felled tree", 45), TORCH("a torch on the ground", 30), SCAR("a scar in the turf", 25),
+        WORN("a path worn into the mud", 20), LEAVES("leaves hanging in the air", 15);
 
         public final String words;
         public final int worst;
@@ -83,13 +86,24 @@ public final class Eyesores {
         /** For a proud town: dark street cells (the air over them), leaves hanging over a street, grass verges by one. */
         public final List<BlockPos> dark = new ArrayList<>(), overhang = new ArrayList<>(), verges = new ArrayList<>();
 
+        /** [tidy6] Eyesores past the town as it stands, out to its growth line: the crew's to see to, not the looks'. */
+        public final Map<Kind, Integer> fringe = new EnumMap<>(Kind.class);
+
         void add(Spot s) {
             spots.add(s);
             counts.merge(s.kind(), 1, Integer::sum);
         }
 
+        void addFar(Spot s) {
+            spots.add(s);
+            fringe.merge(s.kind(), 1, Integer::sum);
+        }
+
+        /** In the town as it stands (what its looks are reckoned on). */
         public int total() {
-            return spots.size();
+            int n = 0;
+            for (int k : counts.values()) n += k;
+            return n;
         }
 
         public int count(Kind k) {
@@ -99,11 +113,17 @@ public final class Eyesores {
 
     /** A town's walk under way: its ground marked off, how far along, and what it has found so far. */
     private static final class Survey {
-        int reach = -1, side;
+        int reach = -1, side, built;
         boolean[] keptOff;
+        /** [tidy6] Kept off only as the margin round a building's lot: a street or the square there is still the town's to
+         *  mend (a pothole in the street before a house's door stood all game, two blocks inside its lot's margin). */
+        boolean[] margin;
         int cursor;
         Walk walking = new Walk(), last;
         boolean housed, storehouse;
+        /** [tidy6] A walk just got round: the next step marks the ground off afresh. (Forgetting the ground at once, as
+         *  before, had every spot read as kept off, and the crew idle, till the next step.) */
+        boolean again;
     }
 
     private static final Map<UUID, Survey> SURVEYS = new ConcurrentHashMap<>();
@@ -123,7 +143,10 @@ public final class Eyesores {
     public static void step(ServerLevel level, Villages.Village v, int columns) {
         if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) return;
         Survey s = SURVEYS.computeIfAbsent(v.id(), k -> new Survey());
-        if (s.reach < 0) begin(level, v, s);
+        if (s.reach < 0 || s.again) {
+            s.again = false;
+            begin(level, v, s);
+        }
         int n = s.side * s.side;
         for (int i = 0; i < columns && s.cursor < n; i++, s.cursor++) {
             int dx = s.cursor % s.side - s.reach, dz = s.cursor / s.side - s.reach;
@@ -134,7 +157,7 @@ public final class Eyesores {
             s.last = s.walking;
             s.walking = new Walk();
             s.cursor = 0;
-            s.reach = -1;
+            s.again = true;
         }
     }
 
@@ -145,6 +168,7 @@ public final class Eyesores {
         s.walking = new Walk();
         s.reach = -1;
         begin(level, v, s);
+        s.again = false;
         step(level, v, Integer.MAX_VALUE);
         return s.last == null ? new Walk() : s.last;
     }
@@ -153,10 +177,15 @@ public final class Eyesores {
 
     private static void begin(ServerLevel level, Villages.Village v, Survey s) {
         UUID id = v.id();
-        int reach = Villages.townReach(id);
+        // [tidy6] Walked out to the growth line (the ground the town will grow over: a dig or a stump left there is in
+        // tomorrow's street), its looks measured on the town as it stands.
+        int built = Villages.townReach(id);
+        int reach = Math.max(built, Quarry.growthReach(id));
+        s.built = built;
         s.reach = reach;
         s.side = 2 * reach + 1;
         s.keptOff = new boolean[s.side * s.side];
+        s.margin = new boolean[s.side * s.side];
         BlockPos c = v.centre();
         for (Ledger.Building b : Ledger.buildings(id)) {
             if (b.structure().equals("fortify")) {
@@ -164,7 +193,8 @@ public final class Eyesores {
                 continue;
             }
             int[] h = half(b.structure(), b.facing());
-            box(s, b.anchor().getX() - c.getX(), b.anchor().getZ() - c.getZ(), h[0] + 2, h[1] + 2);
+            box(s, b.anchor().getX() - c.getX(), b.anchor().getZ() - c.getZ(), h[0], h[1]);              // the building itself, always
+            marginBox(s, b.anchor().getX() - c.getX(), b.anchor().getZ() - c.getZ(), h[0] + 2, h[1] + 2);
         }
         for (Map.Entry<String, Villages.Site> e : Villages.sitesOf(id).entrySet()) {
             BlockPos a = e.getValue().anchor();
@@ -191,7 +221,7 @@ public final class Eyesores {
     }
 
     /** Half the width and depth of a building's lot as it stands (its drawing's whole, porches and eaves). */
-    static int[] half(String structure, Direction facing) {
+    public static int[] half(String structure, Direction facing) {
         int[] h;
         try {
             h = Blueprints.has(structure) ? Blueprints.fullHalf(structure) : BuildGoal.footprint(structure);
@@ -203,6 +233,15 @@ public final class Eyesores {
 
     private static void box(Survey s, int cx, int cz, int hx, int hz) {
         for (int x = cx - hx; x <= cx + hx; x++) for (int z = cz - hz; z <= cz + hz; z++) keep(s, x, z);
+    }
+
+    private static void marginBox(Survey s, int cx, int cz, int hx, int hz) {
+        for (int x = cx - hx; x <= cx + hx; x++) {
+            for (int z = cz - hz; z <= cz + hz; z++) {
+                if (Math.abs(x) > s.reach || Math.abs(z) > s.reach) continue;
+                s.margin[(z + s.reach) * s.side + x + s.reach] = true;
+            }
+        }
     }
 
     private static void ring(Survey s, int cx, int cz, int r, int w) {
@@ -221,7 +260,11 @@ public final class Eyesores {
 
     private static boolean keptOff(Survey s, int dx, int dz) {
         if (Math.abs(dx) > s.reach || Math.abs(dz) > s.reach) return true;
-        return s.keptOff[(dz + s.reach) * s.side + dx + s.reach];
+        int i = (dz + s.reach) * s.side + dx + s.reach;
+        if (s.keptOff[i]) return true;
+        // A building lot's margin keeps the crew off open ground by it, but not off the street or the square before it
+        // (the building's own cells are kept by the town's gate, TidyFixes.mayChange, whatever the walk says).
+        return s.margin != null && s.margin[i] && !TownPlan.isStreet(dx, dz) && !TownPlan.isSquare(dx, dz);
     }
 
     // ------------------------------------------------------------------ one column
@@ -239,9 +282,17 @@ public final class Eyesores {
         int y = top(level, x, z);
         if (Math.abs(y - c.getY()) > 16) return;                  // up a mountain or down a ravine: not the town's ground
         BlockPos at = new BlockPos(x, y, z);
+        if (LandPlots.at(v.id(), x, z) != null) return;           // [tidy6] a player's land title: nothing on it is the town's to tidy
         BlockState st = level.getBlockState(at);
         BlockState above = level.getBlockState(at.above());
         boolean street = TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz);
+        if (Math.max(Math.abs(dx), Math.abs(dz)) > s.built) {
+            // Past the town as it stands: its eyesores only, never its looks (a field of turf, its streets not yet laid).
+            if (kept || Villages.onFarmland(v.id(), dx, dz, 0, 0) || TownMine.inMine(v.id(), at)) return;
+            Spot far = classify(level, s.storehouse, at, st, above, false);   // a street not laid yet is nobody's road
+            if (far != null && far.kind() != Kind.SCAR) w.addFar(far);
+            return;
+        }
         // The looks: flowers anywhere; the open ground green or bare; the streets lit or dark.
         if (above.is(BlockTags.SMALL_FLOWERS) || above.is(BlockTags.FLOWER_POTS) || above.is(Blocks.FLOWERING_AZALEA)) w.flowers++;
         if (!kept && !street) {
@@ -321,6 +372,18 @@ public final class Eyesores {
             int base = y;
             while (base > y - 12 && level.getBlockState(new BlockPos(x, base - 1, z)).is(BlockTags.LOGS)) base--;
             BlockState ground = level.getBlockState(new BlockPos(x, base - 1, z));
+            // [tidy6] A trunk hanging in the air, its foot cut out from under it (a woodcutter took the bottom log first):
+            // crown or none, it comes down.
+            if (ground.isAir()) {
+                boolean propped = false;
+                for (int h = base; h <= y && !propped; h++) {
+                    for (Direction d : Direction.Plane.HORIZONTAL) {
+                        BlockState side = level.getBlockState(new BlockPos(x + d.getStepX(), h, z + d.getStepZ()));
+                        if (!side.isAir() && !side.canBeReplaced() && !(side.getBlock() instanceof LeavesBlock) && !side.is(BlockTags.LOGS)) { propped = true; break; }
+                    }
+                }
+                if (!propped) return new Spot(Kind.HALF_TREE, at, "a trunk hanging in the air");
+            }
             if (!bare(ground) && !ground.is(Blocks.GRASS_BLOCK) && !ground.is(Blocks.PODZOL)) return null;
             for (int h = base; h <= y; h++) {
                 for (Direction d : Direction.Plane.HORIZONTAL) {
@@ -332,6 +395,11 @@ public final class Eyesores {
                 if (level.getBlockState(p).getBlock() instanceof LeavesBlock) return null;     // a tree with its crown
             }
             return new Spot(Kind.HALF_TREE, at, (y - base + 1) == 1 ? "a stump" : "a trunk " + (y - base + 1) + " high, no crown");
+        }
+        // [tidy6] A sapling stood in the street (a wild tree's stump replanted where the street runs): none of the town's own.
+        if (above.is(BlockTags.SAPLINGS) && Villages.nearest(level, at, Villages.VILLAGE_RANGE + TownPlan.PERIOD) instanceof Villages.Village tv) {
+            int sx = x - tv.centre().getX(), sz = z - tv.centre().getZ();
+            if (TownPlan.isStreet(sx, sz) && !TownTrees.ours(level, at.above())) return new Spot(Kind.SAPLING, at.above(), "in the street");
         }
         // A torch dropped on the ground (not on a post).
         if (above.is(Blocks.TORCH) && st.isFaceSturdy(level, at, Direction.UP) && !st.is(BlockTags.FENCES) && !st.is(BlockTags.WALLS)
@@ -362,6 +430,23 @@ public final class Eyesores {
         }
         if (deep >= 5 && min4 >= y + 1) return new Spot(Kind.HOLE, at, (min4 - y) + " deep");
         if (street && min4 >= y + 1) return new Spot(Kind.ROAD, at, "a pothole");
+        // [tidy6] A dent a block deep in the open ground (a block taken for a folk's tower, a turf cut and not put back):
+        // the ground round it all a block and more higher, but for two of its corners at most.
+        if (min4 >= y + 1) {
+            int up = 0;
+            for (int ox = -1; ox <= 1; ox++) for (int oz = -1; oz <= 1; oz++) if ((ox != 0 || oz != 0) && top(level, x + ox, z + oz) >= y + 1) up++;
+            if (up >= 6 && !st.is(Blocks.FARMLAND) && !st.is(Blocks.DIRT_PATH)) return new Spot(Kind.HOLE, at, "a dent, 1 deep");
+        }
+        // [tidy6] A way worn into the mud beside a street or a path: feet cut across the corner and churned it.
+        if (!street && (st.is(Blocks.MUD) || st.is(Blocks.COARSE_DIRT)) && above.isAir()) {
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos n = new BlockPos(x + d.getStepX(), top(level, x + d.getStepX(), z + d.getStepZ()), z + d.getStepZ());
+                BlockState ns = level.getBlockState(n);
+                if (Math.abs(n.getY() - y) <= 1 && (ns.is(Blocks.DIRT_PATH) || ns.is(Blocks.GRAVEL) || ns.is(Blocks.COBBLESTONE) || ns.is(Blocks.STONE_BRICKS))) {
+                    return new Spot(Kind.WORN, at, name(st) + " beside the way");
+                }
+            }
+        }
         // A scar: bare earth or rock in the turf.
         if (!street && bare(st) && (above.isAir() || above.canBeReplaced() && above.getFluidState().isEmpty())) {
             int grass = 0;
@@ -419,7 +504,7 @@ public final class Eyesores {
         int y = top(level, p.getX(), p.getZ());
         BlockPos at = new BlockPos(p.getX(), y, p.getZ());
         Spot now = classify(level, s.storehouse, at, level.getBlockState(at), level.getBlockState(at.above()),
-            TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz));
+            Math.max(Math.abs(dx), Math.abs(dz)) <= s.built && (TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)));
         return now != null && now.kind() == spot.kind();
     }
 
@@ -437,6 +522,8 @@ public final class Eyesores {
                 : "a block set down and left (a folk's tower's foot, a builder's spare)";
             case HOLE -> "dug and left open (a miner's pit, a cut of the ground, a block taken for a tower)";
             case ROAD -> "a block of the street taken up and not put back";
+            case WORN -> "feet cutting across beside a street or a path, the ground churned";
+            case SAPLING -> "a woodcutter replanted a wild tree's stump where a street was to run (GatherGoal, Woods)";
             case SCAR -> "ground cut (the founding's terraforming, a builder's levelling) and never grassed over";
             case HALF_TREE -> "a woodcutter (or a builder clearing its lot) left the trunk standing";
             case LEAVES -> "a tree felled from under its crown";

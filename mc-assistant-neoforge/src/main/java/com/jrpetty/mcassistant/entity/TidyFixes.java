@@ -55,6 +55,7 @@ final class TidyFixes {
     }
 
     static boolean mayChange(ServerLevel level, Villages.Village v, BlockPos pos, TownBlocks.Why why) {
+        if (LandPlots.at(v.id(), pos.getX(), pos.getZ()) != null) return false;      // [tidy6] a player's land title: theirs to keep
         return !PlayerBlocks.placed(level, pos) && TownBlocks.mayPlace(level, v, pos, why);
     }
 
@@ -104,7 +105,7 @@ final class TidyFixes {
                 if (level.getBlockState(top).is(Blocks.DIRT) && level.getBlockState(top.above()).isAir()) level.setBlockAndUpdate(top, Blocks.GRASS_BLOCK.defaultBlockState());
                 return any;
             }
-            case STRAY, LEAVES -> {
+            case STRAY, LEAVES, SAPLING -> {
                 return takeUp(level, v, p);
             }
             case TORCH -> {
@@ -145,6 +146,21 @@ final class TidyFixes {
                 BlockPos c = v.centre();
                 int dx = p.getX() - c.getX(), dz = p.getZ() - c.getZ();
                 if (!TownPlan.isStreet(dx, dz) && !TownPlan.isSquare(dx, dz)) replant(level, v, ground.above(), log);
+                return true;
+            }
+            case WORN -> {
+                // [tidy6] Churned earth flattened with the spade into a path; mud dug out into the stores and the stores' gravel
+                // (else their earth, flattened) laid in its place.
+                if (!level.getBlockState(p.above()).isAir()) return false;
+                if (st.is(Blocks.MUD)) {
+                    BlockState lay = TownWork.take(level, v, it -> it.is(Items.GRAVEL), 1) ? Blocks.GRAVEL.defaultBlockState()
+                        : TownWork.take(level, v, it -> it.is(Items.DIRT), 1) ? Blocks.DIRT_PATH.defaultBlockState() : null;
+                    if (lay == null) return false;
+                    for (ItemStack drop : Block.getDrops(st, level, p, null)) store(level, v, p, drop);   // the mud dug out
+                    level.setBlockAndUpdate(p, lay);
+                    return true;
+                }
+                level.setBlockAndUpdate(p, Blocks.DIRT_PATH.defaultBlockState());
                 return true;
             }
             case SCAR -> {
