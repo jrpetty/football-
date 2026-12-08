@@ -261,8 +261,10 @@ public class BasketballEntity extends SportBall {
         double v = Aim.shotSpeed(spec(), dist, rim.y - from.y, angle, 0.4);
         if (Double.isNaN(v)) v = 0.7;
         java.util.Random r = new java.util.Random(level().getGameTime() * 31 + f.getId());
-        v *= 1.0 + r.nextGaussian() * error * 0.04;
-        double turn = r.nextGaussian() * error * Math.toRadians(2.2);
+        // Its touch: three in a hundred on the speed and under two degrees off line a spread (a novice: six in ten from under
+        // the hoop, one in four from the elbow, one in seven from beyond the arc; a master four in five from the elbow).
+        v *= 1.0 + r.nextGaussian() * error * 0.03;
+        double turn = r.nextGaussian() * error * Math.toRadians(1.8);
         double heading = Math.atan2(dz, dx) + turn;
         double h = v * Math.cos(angle);
         release(new Vec3(Math.cos(heading) * h, v * Math.sin(angle), Math.sin(heading) * h), 0.4, f);
