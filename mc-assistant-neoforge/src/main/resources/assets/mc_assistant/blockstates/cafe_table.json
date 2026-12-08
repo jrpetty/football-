@@ -1,0 +1,37 @@
+{
+ "variants": {
+  "wood=oak": {
+   "model": "mc_assistant:block/cafe_table_oak"
+  },
+  "wood=spruce": {
+   "model": "mc_assistant:block/cafe_table_spruce"
+  },
+  "wood=birch": {
+   "model": "mc_assistant:block/cafe_table_birch"
+  },
+  "wood=jungle": {
+   "model": "mc_assistant:block/cafe_table_jungle"
+  },
+  "wood=acacia": {
+   "model": "mc_assistant:block/cafe_table_acacia"
+  },
+  "wood=dark_oak": {
+   "model": "mc_assistant:block/cafe_table_dark_oak"
+  },
+  "wood=mangrove": {
+   "model": "mc_assistant:block/cafe_table_mangrove"
+  },
+  "wood=cherry": {
+   "model": "mc_assistant:block/cafe_table_cherry"
+  },
+  "wood=bamboo": {
+   "model": "mc_assistant:block/cafe_table_bamboo"
+  },
+  "wood=crimson": {
+   "model": "mc_assistant:block/cafe_table_crimson"
+  },
+  "wood=warped": {
+   "model": "mc_assistant:block/cafe_table_warped"
+  }
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "decorations",
+ "pattern": [
+  "SSS",
+  "TPT",
+  "S S"
+ ],
+ "key": {
+  "P": {
+   "item": "minecraft:dark_oak_planks"
+  },
+  "S": {
+   "item": "minecraft:dark_oak_slab"
+  },
+  "T": {
+   "item": "minecraft:stick"
+  }
+ },
+ "result": {
+  "id": "mc_assistant:picnic_table",
+  "count": 1,
+  "components": {
+   "minecraft:block_state": {
+    "wood": "dark_oak"
+   }
+  }
+ }
+}

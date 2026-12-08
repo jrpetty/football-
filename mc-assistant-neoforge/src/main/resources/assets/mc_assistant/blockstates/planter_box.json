@@ -1,0 +1,125 @@
+{
+ "variants": {
+  "wood=oak": [
+   {
+    "model": "mc_assistant:block/planter_box_oak_a"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_oak_b"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_oak_c"
+   }
+  ],
+  "wood=spruce": [
+   {
+    "model": "mc_assistant:block/planter_box_spruce_a"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_spruce_b"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_spruce_c"
+   }
+  ],
+  "wood=birch": [
+   {
+    "model": "mc_assistant:block/planter_box_birch_a"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_birch_b"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_birch_c"
+   }
+  ],
+  "wood=jungle": [
+   {
+    "model": "mc_assistant:block/planter_box_jungle_a"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_jungle_b"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_jungle_c"
+   }
+  ],
+  "wood=acacia": [
+   {
+    "model": "mc_assistant:block/planter_box_acacia_a"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_acacia_b"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_acacia_c"
+   }
+  ],
+  "wood=dark_oak": [
+   {
+    "model": "mc_assistant:block/planter_box_dark_oak_a"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_dark_oak_b"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_dark_oak_c"
+   }
+  ],
+  "wood=mangrove": [
+   {
+    "model": "mc_assistant:block/planter_box_mangrove_a"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_mangrove_b"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_mangrove_c"
+   }
+  ],
+  "wood=cherry": [
+   {
+    "model": "mc_assistant:block/planter_box_cherry_a"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_cherry_b"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_cherry_c"
+   }
+  ],
+  "wood=bamboo": [
+   {
+    "model": "mc_assistant:block/planter_box_bamboo_a"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_bamboo_b"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_bamboo_c"
+   }
+  ],
+  "wood=crimson": [
+   {
+    "model": "mc_assistant:block/planter_box_crimson_a"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_crimson_b"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_crimson_c"
+   }
+  ],
+  "wood=warped": [
+   {
+    "model": "mc_assistant:block/planter_box_warped_a"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_warped_b"
+   },
+   {
+    "model": "mc_assistant:block/planter_box_warped_c"
+   }
+  ]
+ }
+}

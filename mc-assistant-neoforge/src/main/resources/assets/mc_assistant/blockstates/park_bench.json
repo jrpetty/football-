@@ -1,0 +1,664 @@
+{
+ "variants": {
+  "facing=north,part=single,wood=oak": {
+   "model": "mc_assistant:block/park_bench_oak_single"
+  },
+  "facing=north,part=single,wood=spruce": {
+   "model": "mc_assistant:block/park_bench_spruce_single"
+  },
+  "facing=north,part=single,wood=birch": {
+   "model": "mc_assistant:block/park_bench_birch_single"
+  },
+  "facing=north,part=single,wood=jungle": {
+   "model": "mc_assistant:block/park_bench_jungle_single"
+  },
+  "facing=north,part=single,wood=acacia": {
+   "model": "mc_assistant:block/park_bench_acacia_single"
+  },
+  "facing=north,part=single,wood=dark_oak": {
+   "model": "mc_assistant:block/park_bench_dark_oak_single"
+  },
+  "facing=north,part=single,wood=mangrove": {
+   "model": "mc_assistant:block/park_bench_mangrove_single"
+  },
+  "facing=north,part=single,wood=cherry": {
+   "model": "mc_assistant:block/park_bench_cherry_single"
+  },
+  "facing=north,part=single,wood=bamboo": {
+   "model": "mc_assistant:block/park_bench_bamboo_single"
+  },
+  "facing=north,part=single,wood=crimson": {
+   "model": "mc_assistant:block/park_bench_crimson_single"
+  },
+  "facing=north,part=single,wood=warped": {
+   "model": "mc_assistant:block/park_bench_warped_single"
+  },
+  "facing=north,part=left,wood=oak": {
+   "model": "mc_assistant:block/park_bench_oak_left"
+  },
+  "facing=north,part=left,wood=spruce": {
+   "model": "mc_assistant:block/park_bench_spruce_left"
+  },
+  "facing=north,part=left,wood=birch": {
+   "model": "mc_assistant:block/park_bench_birch_left"
+  },
+  "facing=north,part=left,wood=jungle": {
+   "model": "mc_assistant:block/park_bench_jungle_left"
+  },
+  "facing=north,part=left,wood=acacia": {
+   "model": "mc_assistant:block/park_bench_acacia_left"
+  },
+  "facing=north,part=left,wood=dark_oak": {
+   "model": "mc_assistant:block/park_bench_dark_oak_left"
+  },
+  "facing=north,part=left,wood=mangrove": {
+   "model": "mc_assistant:block/park_bench_mangrove_left"
+  },
+  "facing=north,part=left,wood=cherry": {
+   "model": "mc_assistant:block/park_bench_cherry_left"
+  },
+  "facing=north,part=left,wood=bamboo": {
+   "model": "mc_assistant:block/park_bench_bamboo_left"
+  },
+  "facing=north,part=left,wood=crimson": {
+   "model": "mc_assistant:block/park_bench_crimson_left"
+  },
+  "facing=north,part=left,wood=warped": {
+   "model": "mc_assistant:block/park_bench_warped_left"
+  },
+  "facing=north,part=middle,wood=oak": {
+   "model": "mc_assistant:block/park_bench_oak_middle"
+  },
+  "facing=north,part=middle,wood=spruce": {
+   "model": "mc_assistant:block/park_bench_spruce_middle"
+  },
+  "facing=north,part=middle,wood=birch": {
+   "model": "mc_assistant:block/park_bench_birch_middle"
+  },
+  "facing=north,part=middle,wood=jungle": {
+   "model": "mc_assistant:block/park_bench_jungle_middle"
+  },
+  "facing=north,part=middle,wood=acacia": {
+   "model": "mc_assistant:block/park_bench_acacia_middle"
+  },
+  "facing=north,part=middle,wood=dark_oak": {
+   "model": "mc_assistant:block/park_bench_dark_oak_middle"
+  },
+  "facing=north,part=middle,wood=mangrove": {
+   "model": "mc_assistant:block/park_bench_mangrove_middle"
+  },
+  "facing=north,part=middle,wood=cherry": {
+   "model": "mc_assistant:block/park_bench_cherry_middle"
+  },
+  "facing=north,part=middle,wood=bamboo": {
+   "model": "mc_assistant:block/park_bench_bamboo_middle"
+  },
+  "facing=north,part=middle,wood=crimson": {
+   "model": "mc_assistant:block/park_bench_crimson_middle"
+  },
+  "facing=north,part=middle,wood=warped": {
+   "model": "mc_assistant:block/park_bench_warped_middle"
+  },
+  "facing=north,part=right,wood=oak": {
+   "model": "mc_assistant:block/park_bench_oak_right"
+  },
+  "facing=north,part=right,wood=spruce": {
+   "model": "mc_assistant:block/park_bench_spruce_right"
+  },
+  "facing=north,part=right,wood=birch": {
+   "model": "mc_assistant:block/park_bench_birch_right"
+  },
+  "facing=north,part=right,wood=jungle": {
+   "model": "mc_assistant:block/park_bench_jungle_right"
+  },
+  "facing=north,part=right,wood=acacia": {
+   "model": "mc_assistant:block/park_bench_acacia_right"
+  },
+  "facing=north,part=right,wood=dark_oak": {
+   "model": "mc_assistant:block/park_bench_dark_oak_right"
+  },
+  "facing=north,part=right,wood=mangrove": {
+   "model": "mc_assistant:block/park_bench_mangrove_right"
+  },
+  "facing=north,part=right,wood=cherry": {
+   "model": "mc_assistant:block/park_bench_cherry_right"
+  },
+  "facing=north,part=right,wood=bamboo": {
+   "model": "mc_assistant:block/park_bench_bamboo_right"
+  },
+  "facing=north,part=right,wood=crimson": {
+   "model": "mc_assistant:block/park_bench_crimson_right"
+  },
+  "facing=north,part=right,wood=warped": {
+   "model": "mc_assistant:block/park_bench_warped_right"
+  },
+  "facing=east,part=single,wood=oak": {
+   "model": "mc_assistant:block/park_bench_oak_single",
+   "y": 90
+  },
+  "facing=east,part=single,wood=spruce": {
+   "model": "mc_assistant:block/park_bench_spruce_single",
+   "y": 90
+  },
+  "facing=east,part=single,wood=birch": {
+   "model": "mc_assistant:block/park_bench_birch_single",
+   "y": 90
+  },
+  "facing=east,part=single,wood=jungle": {
+   "model": "mc_assistant:block/park_bench_jungle_single",
+   "y": 90
+  },
+  "facing=east,part=single,wood=acacia": {
+   "model": "mc_assistant:block/park_bench_acacia_single",
+   "y": 90
+  },
+  "facing=east,part=single,wood=dark_oak": {
+   "model": "mc_assistant:block/park_bench_dark_oak_single",
+   "y": 90
+  },
+  "facing=east,part=single,wood=mangrove": {
+   "model": "mc_assistant:block/park_bench_mangrove_single",
+   "y": 90
+  },
+  "facing=east,part=single,wood=cherry": {
+   "model": "mc_assistant:block/park_bench_cherry_single",
+   "y": 90
+  },
+  "facing=east,part=single,wood=bamboo": {
+   "model": "mc_assistant:block/park_bench_bamboo_single",
+   "y": 90
+  },
+  "facing=east,part=single,wood=crimson": {
+   "model": "mc_assistant:block/park_bench_crimson_single",
+   "y": 90
+  },
+  "facing=east,part=single,wood=warped": {
+   "model": "mc_assistant:block/park_bench_warped_single",
+   "y": 90
+  },
+  "facing=east,part=left,wood=oak": {
+   "model": "mc_assistant:block/park_bench_oak_left",
+   "y": 90
+  },
+  "facing=east,part=left,wood=spruce": {
+   "model": "mc_assistant:block/park_bench_spruce_left",
+   "y": 90
+  },
+  "facing=east,part=left,wood=birch": {
+   "model": "mc_assistant:block/park_bench_birch_left",
+   "y": 90
+  },
+  "facing=east,part=left,wood=jungle": {
+   "model": "mc_assistant:block/park_bench_jungle_left",
+   "y": 90
+  },
+  "facing=east,part=left,wood=acacia": {
+   "model": "mc_assistant:block/park_bench_acacia_left",
+   "y": 90
+  },
+  "facing=east,part=left,wood=dark_oak": {
+   "model": "mc_assistant:block/park_bench_dark_oak_left",
+   "y": 90
+  },
+  "facing=east,part=left,wood=mangrove": {
+   "model": "mc_assistant:block/park_bench_mangrove_left",
+   "y": 90
+  },
+  "facing=east,part=left,wood=cherry": {
+   "model": "mc_assistant:block/park_bench_cherry_left",
+   "y": 90
+  },
+  "facing=east,part=left,wood=bamboo": {
+   "model": "mc_assistant:block/park_bench_bamboo_left",
+   "y": 90
+  },
+  "facing=east,part=left,wood=crimson": {
+   "model": "mc_assistant:block/park_bench_crimson_left",
+   "y": 90
+  },
+  "facing=east,part=left,wood=warped": {
+   "model": "mc_assistant:block/park_bench_warped_left",
+   "y": 90
+  },
+  "facing=east,part=middle,wood=oak": {
+   "model": "mc_assistant:block/park_bench_oak_middle",
+   "y": 90
+  },
+  "facing=east,part=middle,wood=spruce": {
+   "model": "mc_assistant:block/park_bench_spruce_middle",
+   "y": 90
+  },
+  "facing=east,part=middle,wood=birch": {
+   "model": "mc_assistant:block/park_bench_birch_middle",
+   "y": 90
+  },
+  "facing=east,part=middle,wood=jungle": {
+   "model": "mc_assistant:block/park_bench_jungle_middle",
+   "y": 90
+  },
+  "facing=east,part=middle,wood=acacia": {
+   "model": "mc_assistant:block/park_bench_acacia_middle",
+   "y": 90
+  },
+  "facing=east,part=middle,wood=dark_oak": {
+   "model": "mc_assistant:block/park_bench_dark_oak_middle",
+   "y": 90
+  },
+  "facing=east,part=middle,wood=mangrove": {
+   "model": "mc_assistant:block/park_bench_mangrove_middle",
+   "y": 90
+  },
+  "facing=east,part=middle,wood=cherry": {
+   "model": "mc_assistant:block/park_bench_cherry_middle",
+   "y": 90
+  },
+  "facing=east,part=middle,wood=bamboo": {
+   "model": "mc_assistant:block/park_bench_bamboo_middle",
+   "y": 90
+  },
+  "facing=east,part=middle,wood=crimson": {
+   "model": "mc_assistant:block/park_bench_crimson_middle",
+   "y": 90
+  },
+  "facing=east,part=middle,wood=warped": {
+   "model": "mc_assistant:block/park_bench_warped_middle",
+   "y": 90
+  },
+  "facing=east,part=right,wood=oak": {
+   "model": "mc_assistant:block/park_bench_oak_right",
+   "y": 90
+  },
+  "facing=east,part=right,wood=spruce": {
+   "model": "mc_assistant:block/park_bench_spruce_right",
+   "y": 90
+  },
+  "facing=east,part=right,wood=birch": {
+   "model": "mc_assistant:block/park_bench_birch_right",
+   "y": 90
+  },
+  "facing=east,part=right,wood=jungle": {
+   "model": "mc_assistant:block/park_bench_jungle_right",
+   "y": 90
+  },
+  "facing=east,part=right,wood=acacia": {
+   "model": "mc_assistant:block/park_bench_acacia_right",
+   "y": 90
+  },
+  "facing=east,part=right,wood=dark_oak": {
+   "model": "mc_assistant:block/park_bench_dark_oak_right",
+   "y": 90
+  },
+  "facing=east,part=right,wood=mangrove": {
+   "model": "mc_assistant:block/park_bench_mangrove_right",
+   "y": 90
+  },
+  "facing=east,part=right,wood=cherry": {
+   "model": "mc_assistant:block/park_bench_cherry_right",
+   "y": 90
+  },
+  "facing=east,part=right,wood=bamboo": {
+   "model": "mc_assistant:block/park_bench_bamboo_right",
+   "y": 90
+  },
+  "facing=east,part=right,wood=crimson": {
+   "model": "mc_assistant:block/park_bench_crimson_right",
+   "y": 90
+  },
+  "facing=east,part=right,wood=warped": {
+   "model": "mc_assistant:block/park_bench_warped_right",
+   "y": 90
+  },
+  "facing=south,part=single,wood=oak": {
+   "model": "mc_assistant:block/park_bench_oak_single",
+   "y": 180
+  },
+  "facing=south,part=single,wood=spruce": {
+   "model": "mc_assistant:block/park_bench_spruce_single",
+   "y": 180
+  },
+  "facing=south,part=single,wood=birch": {
+   "model": "mc_assistant:block/park_bench_birch_single",
+   "y": 180
+  },
+  "facing=south,part=single,wood=jungle": {
+   "model": "mc_assistant:block/park_bench_jungle_single",
+   "y": 180
+  },
+  "facing=south,part=single,wood=acacia": {
+   "model": "mc_assistant:block/park_bench_acacia_single",
+   "y": 180
+  },
+  "facing=south,part=single,wood=dark_oak": {
+   "model": "mc_assistant:block/park_bench_dark_oak_single",
+   "y": 180
+  },
+  "facing=south,part=single,wood=mangrove": {
+   "model": "mc_assistant:block/park_bench_mangrove_single",
+   "y": 180
+  },
+  "facing=south,part=single,wood=cherry": {
+   "model": "mc_assistant:block/park_bench_cherry_single",
+   "y": 180
+  },
+  "facing=south,part=single,wood=bamboo": {
+   "model": "mc_assistant:block/park_bench_bamboo_single",
+   "y": 180
+  },
+  "facing=south,part=single,wood=crimson": {
+   "model": "mc_assistant:block/park_bench_crimson_single",
+   "y": 180
+  },
+  "facing=south,part=single,wood=warped": {
+   "model": "mc_assistant:block/park_bench_warped_single",
+   "y": 180
+  },
+  "facing=south,part=left,wood=oak": {
+   "model": "mc_assistant:block/park_bench_oak_left",
+   "y": 180
+  },
+  "facing=south,part=left,wood=spruce": {
+   "model": "mc_assistant:block/park_bench_spruce_left",
+   "y": 180
+  },
+  "facing=south,part=left,wood=birch": {
+   "model": "mc_assistant:block/park_bench_birch_left",
+   "y": 180
+  },
+  "facing=south,part=left,wood=jungle": {
+   "model": "mc_assistant:block/park_bench_jungle_left",
+   "y": 180
+  },
+  "facing=south,part=left,wood=acacia": {
+   "model": "mc_assistant:block/park_bench_acacia_left",
+   "y": 180
+  },
+  "facing=south,part=left,wood=dark_oak": {
+   "model": "mc_assistant:block/park_bench_dark_oak_left",
+   "y": 180
+  },
+  "facing=south,part=left,wood=mangrove": {
+   "model": "mc_assistant:block/park_bench_mangrove_left",
+   "y": 180
+  },
+  "facing=south,part=left,wood=cherry": {
+   "model": "mc_assistant:block/park_bench_cherry_left",
+   "y": 180
+  },
+  "facing=south,part=left,wood=bamboo": {
+   "model": "mc_assistant:block/park_bench_bamboo_left",
+   "y": 180
+  },
+  "facing=south,part=left,wood=crimson": {
+   "model": "mc_assistant:block/park_bench_crimson_left",
+   "y": 180
+  },
+  "facing=south,part=left,wood=warped": {
+   "model": "mc_assistant:block/park_bench_warped_left",
+   "y": 180
+  },
+  "facing=south,part=middle,wood=oak": {
+   "model": "mc_assistant:block/park_bench_oak_middle",
+   "y": 180
+  },
+  "facing=south,part=middle,wood=spruce": {
+   "model": "mc_assistant:block/park_bench_spruce_middle",
+   "y": 180
+  },
+  "facing=south,part=middle,wood=birch": {
+   "model": "mc_assistant:block/park_bench_birch_middle",
+   "y": 180
+  },
+  "facing=south,part=middle,wood=jungle": {
+   "model": "mc_assistant:block/park_bench_jungle_middle",
+   "y": 180
+  },
+  "facing=south,part=middle,wood=acacia": {
+   "model": "mc_assistant:block/park_bench_acacia_middle",
+   "y": 180
+  },
+  "facing=south,part=middle,wood=dark_oak": {
+   "model": "mc_assistant:block/park_bench_dark_oak_middle",
+   "y": 180
+  },
+  "facing=south,part=middle,wood=mangrove": {
+   "model": "mc_assistant:block/park_bench_mangrove_middle",
+   "y": 180
+  },
+  "facing=south,part=middle,wood=cherry": {
+   "model": "mc_assistant:block/park_bench_cherry_middle",
+   "y": 180
+  },
+  "facing=south,part=middle,wood=bamboo": {
+   "model": "mc_assistant:block/park_bench_bamboo_middle",
+   "y": 180
+  },
+  "facing=south,part=middle,wood=crimson": {
+   "model": "mc_assistant:block/park_bench_crimson_middle",
+   "y": 180
+  },
+  "facing=south,part=middle,wood=warped": {
+   "model": "mc_assistant:block/park_bench_warped_middle",
+   "y": 180
+  },
+  "facing=south,part=right,wood=oak": {
+   "model": "mc_assistant:block/park_bench_oak_right",
+   "y": 180
+  },
+  "facing=south,part=right,wood=spruce": {
+   "model": "mc_assistant:block/park_bench_spruce_right",
+   "y": 180
+  },
+  "facing=south,part=right,wood=birch": {
+   "model": "mc_assistant:block/park_bench_birch_right",
+   "y": 180
+  },
+  "facing=south,part=right,wood=jungle": {
+   "model": "mc_assistant:block/park_bench_jungle_right",
+   "y": 180
+  },
+  "facing=south,part=right,wood=acacia": {
+   "model": "mc_assistant:block/park_bench_acacia_right",
+   "y": 180
+  },
+  "facing=south,part=right,wood=dark_oak": {
+   "model": "mc_assistant:block/park_bench_dark_oak_right",
+   "y": 180
+  },
+  "facing=south,part=right,wood=mangrove": {
+   "model": "mc_assistant:block/park_bench_mangrove_right",
+   "y": 180
+  },
+  "facing=south,part=right,wood=cherry": {
+   "model": "mc_assistant:block/park_bench_cherry_right",
+   "y": 180
+  },
+  "facing=south,part=right,wood=bamboo": {
+   "model": "mc_assistant:block/park_bench_bamboo_right",
+   "y": 180
+  },
+  "facing=south,part=right,wood=crimson": {
+   "model": "mc_assistant:block/park_bench_crimson_right",
+   "y": 180
+  },
+  "facing=south,part=right,wood=warped": {
+   "model": "mc_assistant:block/park_bench_warped_right",
+   "y": 180
+  },
+  "facing=west,part=single,wood=oak": {
+   "model": "mc_assistant:block/park_bench_oak_single",
+   "y": 270
+  },
+  "facing=west,part=single,wood=spruce": {
+   "model": "mc_assistant:block/park_bench_spruce_single",
+   "y": 270
+  },
+  "facing=west,part=single,wood=birch": {
+   "model": "mc_assistant:block/park_bench_birch_single",
+   "y": 270
+  },
+  "facing=west,part=single,wood=jungle": {
+   "model": "mc_assistant:block/park_bench_jungle_single",
+   "y": 270
+  },
+  "facing=west,part=single,wood=acacia": {
+   "model": "mc_assistant:block/park_bench_acacia_single",
+   "y": 270
+  },
+  "facing=west,part=single,wood=dark_oak": {
+   "model": "mc_assistant:block/park_bench_dark_oak_single",
+   "y": 270
+  },
+  "facing=west,part=single,wood=mangrove": {
+   "model": "mc_assistant:block/park_bench_mangrove_single",
+   "y": 270
+  },
+  "facing=west,part=single,wood=cherry": {
+   "model": "mc_assistant:block/park_bench_cherry_single",
+   "y": 270
+  },
+  "facing=west,part=single,wood=bamboo": {
+   "model": "mc_assistant:block/park_bench_bamboo_single",
+   "y": 270
+  },
+  "facing=west,part=single,wood=crimson": {
+   "model": "mc_assistant:block/park_bench_crimson_single",
+   "y": 270
+  },
+  "facing=west,part=single,wood=warped": {
+   "model": "mc_assistant:block/park_bench_warped_single",
+   "y": 270
+  },
+  "facing=west,part=left,wood=oak": {
+   "model": "mc_assistant:block/park_bench_oak_left",
+   "y": 270
+  },
+  "facing=west,part=left,wood=spruce": {
+   "model": "mc_assistant:block/park_bench_spruce_left",
+   "y": 270
+  },
+  "facing=west,part=left,wood=birch": {
+   "model": "mc_assistant:block/park_bench_birch_left",
+   "y": 270
+  },
+  "facing=west,part=left,wood=jungle": {
+   "model": "mc_assistant:block/park_bench_jungle_left",
+   "y": 270
+  },
+  "facing=west,part=left,wood=acacia": {
+   "model": "mc_assistant:block/park_bench_acacia_left",
+   "y": 270
+  },
+  "facing=west,part=left,wood=dark_oak": {
+   "model": "mc_assistant:block/park_bench_dark_oak_left",
+   "y": 270
+  },
+  "facing=west,part=left,wood=mangrove": {
+   "model": "mc_assistant:block/park_bench_mangrove_left",
+   "y": 270
+  },
+  "facing=west,part=left,wood=cherry": {
+   "model": "mc_assistant:block/park_bench_cherry_left",
+   "y": 270
+  },
+  "facing=west,part=left,wood=bamboo": {
+   "model": "mc_assistant:block/park_bench_bamboo_left",
+   "y": 270
+  },
+  "facing=west,part=left,wood=crimson": {
+   "model": "mc_assistant:block/park_bench_crimson_left",
+   "y": 270
+  },
+  "facing=west,part=left,wood=warped": {
+   "model": "mc_assistant:block/park_bench_warped_left",
+   "y": 270
+  },
+  "facing=west,part=middle,wood=oak": {
+   "model": "mc_assistant:block/park_bench_oak_middle",
+   "y": 270
+  },
+  "facing=west,part=middle,wood=spruce": {
+   "model": "mc_assistant:block/park_bench_spruce_middle",
+   "y": 270
+  },
+  "facing=west,part=middle,wood=birch": {
+   "model": "mc_assistant:block/park_bench_birch_middle",
+   "y": 270
+  },
+  "facing=west,part=middle,wood=jungle": {
+   "model": "mc_assistant:block/park_bench_jungle_middle",
+   "y": 270
+  },
+  "facing=west,part=middle,wood=acacia": {
+   "model": "mc_assistant:block/park_bench_acacia_middle",
+   "y": 270
+  },
+  "facing=west,part=middle,wood=dark_oak": {
+   "model": "mc_assistant:block/park_bench_dark_oak_middle",
+   "y": 270
+  },
+  "facing=west,part=middle,wood=mangrove": {
+   "model": "mc_assistant:block/park_bench_mangrove_middle",
+   "y": 270
+  },
+  "facing=west,part=middle,wood=cherry": {
+   "model": "mc_assistant:block/park_bench_cherry_middle",
+   "y": 270
+  },
+  "facing=west,part=middle,wood=bamboo": {
+   "model": "mc_assistant:block/park_bench_bamboo_middle",
+   "y": 270
+  },
+  "facing=west,part=middle,wood=crimson": {
+   "model": "mc_assistant:block/park_bench_crimson_middle",
+   "y": 270
+  },
+  "facing=west,part=middle,wood=warped": {
+   "model": "mc_assistant:block/park_bench_warped_middle",
+   "y": 270
+  },
+  "facing=west,part=right,wood=oak": {
+   "model": "mc_assistant:block/park_bench_oak_right",
+   "y": 270
+  },
+  "facing=west,part=right,wood=spruce": {
+   "model": "mc_assistant:block/park_bench_spruce_right",
+   "y": 270
+  },
+  "facing=west,part=right,wood=birch": {
+   "model": "mc_assistant:block/park_bench_birch_right",
+   "y": 270
+  },
+  "facing=west,part=right,wood=jungle": {
+   "model": "mc_assistant:block/park_bench_jungle_right",
+   "y": 270
+  },
+  "facing=west,part=right,wood=acacia": {
+   "model": "mc_assistant:block/park_bench_acacia_right",
+   "y": 270
+  },
+  "facing=west,part=right,wood=dark_oak": {
+   "model": "mc_assistant:block/park_bench_dark_oak_right",
+   "y": 270
+  },
+  "facing=west,part=right,wood=mangrove": {
+   "model": "mc_assistant:block/park_bench_mangrove_right",
+   "y": 270
+  },
+  "facing=west,part=right,wood=cherry": {
+   "model": "mc_assistant:block/park_bench_cherry_right",
+   "y": 270
+  },
+  "facing=west,part=right,wood=bamboo": {
+   "model": "mc_assistant:block/park_bench_bamboo_right",
+   "y": 270
+  },
+  "facing=west,part=right,wood=crimson": {
+   "model": "mc_assistant:block/park_bench_crimson_right",
+   "y": 270
+  },
+  "facing=west,part=right,wood=warped": {
+   "model": "mc_assistant:block/park_bench_warped_right",
+   "y": 270
+  }
+ }
+}
