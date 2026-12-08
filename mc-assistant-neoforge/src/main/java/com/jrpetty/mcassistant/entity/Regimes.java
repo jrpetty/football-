@@ -136,6 +136,8 @@ public final class Regimes {
     /** Why no private business may be opened in this town now (the charter, a folk's own venture), or null if it may. */
     @Nullable
     public static String businessBarred(@Nullable UUID village) {
+        String era = Collective.businessBarred(village);                     // [eras] no coin yet, or the stores held in common
+        if (era != null) return era;
         if (village == null || Identity.neutral() || Government.of(village) != Government.Form.PLANNED) return null;
         return "In a planned state you cannot open a private business: the committee owns every workshop in " + Villages.name(village)
             + ". You can work for the state instead (the jobs board), or wait for a reform.";

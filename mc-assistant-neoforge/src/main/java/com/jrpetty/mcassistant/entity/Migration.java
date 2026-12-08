@@ -153,6 +153,11 @@ public final class Migration {
             pts += tax;
             if (tax > top) { because = "to get away from the taxes"; words = "the taxes"; }
         }
+        int plan = Collective.push(f);                  // [eras] a merchant's heart in a town that pays everybody alike
+        if (plan > 0) {
+            pts += plan;
+            if (plan > top) { because = "for a town where its work is its own"; words = "the plan pays everybody alike"; }
+        }
         return new Push(pts, because, words);
     }
 

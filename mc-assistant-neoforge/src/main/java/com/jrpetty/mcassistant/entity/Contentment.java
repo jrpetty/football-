@@ -140,6 +140,13 @@ public final class Contentment {
         int wages = share >= 90 ? 5 : share >= 50 ? 3 : share >= 20 ? 1 : 0;
         if (share >= 90) good.add("the wages are paid");
         else if (share >= 0) bad.add(share >= 50 ? "the wages are paid short" : "the wages are hardly paid");
+        // [eras] No wages to be paid (the commons, barter, the plan): the stores' fair shares count in their place.
+        if (EconomyEra.inKind(id) && EconomyEra.tracked(id)) {
+            boolean thin = Market.hungry(id);
+            wages = thin ? 1 : 5;
+            if (thin) bad.add("the stores' shares are thin");
+            else good.add("everybody fed and kept from the stores");
+        }
         // A day of rest kept this week.
         int rest = RestDay.keptThisWeek(id, day) ? 5 : 0;
         if (rest > 0) good.add("a day of rest");

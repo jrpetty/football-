@@ -191,6 +191,18 @@ public final class Mint {
         return n == null ? "" : n;
     }
 
+    // ------------------------------------------------------------------ [eras] coin, struck of metal
+
+    /**
+     * [eras] The one door new money comes through: so many of a metal (gold: an ingot nine coins, a nugget one, a block
+     * eighty-one) out of the town's stores, struck at its coin press into its treasury and booked in the census as struck
+     * (CoinCensus.Flow.MINT). A town that keeps its eras must have its press standing. Returns the coins struck (0: no
+     * press, not a metal the press takes, or the stores short of it). See CoinPress.
+     */
+    public static int strike(ServerLevel level, UUID village, net.minecraft.world.item.Item metal, int count) {
+        return CoinPress.strike(level, village, metal, count);
+    }
+
     // ------------------------------------------------------------------ the tally
 
     public static long count(Reason why) {

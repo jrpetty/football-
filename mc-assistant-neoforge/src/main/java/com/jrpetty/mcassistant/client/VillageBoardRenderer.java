@@ -35,7 +35,8 @@ public class VillageBoardRenderer implements BlockEntityRenderer<VillageBoardBlo
     private static final int MARGIN = 10, GUTTER = 12, LINE = 10;
 
     private static final int TITLE = 0xFFFFE08A, SUB = 0xFFB9C4D0, HEAD = 0xFFF2C14E, PLAIN = 0xFFEDEDED,
-        GOOD = 0xFF8FE08F, WARN = 0xFFFFC870, BAD = 0xFFFF7A6E, QUIET = 0xFFA9B3BE;
+        GOOD = 0xFF8FE08F, WARN = 0xFFFFC870, BAD = 0xFFFF7A6E, QUIET = 0xFFA9B3BE,
+        MARKET_TOWN = 0xFFFFD45A, COLLECTIVE = 0xFFF09A8C, COMMONS = 0xFFB8E0A0;   // [eras] the economy's banner, by its road
 
     private final Font font;
     private final BoardArms arms;                                   // [arms]
@@ -300,6 +301,9 @@ public class VillageBoardRenderer implements BlockEntityRenderer<VillageBoardBlo
             case "W" -> WARN;
             case "B" -> BAD;
             case "M" -> QUIET;
+            case "E" -> MARKET_TOWN;                                 // [eras] a market town's banner
+            case "C" -> COLLECTIVE;                                  // [eras] a collective's
+            case "Q" -> COMMONS;                                     // [eras] the commons' and barter's
             default -> PLAIN;
         };
     }

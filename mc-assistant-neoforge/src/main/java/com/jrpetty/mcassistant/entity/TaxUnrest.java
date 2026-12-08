@@ -133,6 +133,7 @@ public final class TaxUnrest {
     /** Every five seconds (CivicLand): the morning's look, a protest when one is due, a grumble now and then. */
     static void tick(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
+        if (!EconomyEra.market(id)) return;                                 // [eras] no taxes, no unrest over them
         long day = CivicLand.day(level), t = CivicLand.time(level);
         CompoundTag tag = CivicLand.town(id);
         if (t >= 1000 && tag.getLong("looked") != day + 1) {

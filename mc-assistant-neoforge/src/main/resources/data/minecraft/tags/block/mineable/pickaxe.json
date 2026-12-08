@@ -5,6 +5,7 @@
     "mc_assistant:milestone",
     "mc_assistant:ferry_bell",
     "mc_assistant:anchor",
-    "mc_assistant:harbour_lamp"
+    "mc_assistant:harbour_lamp",
+    "mc_assistant:coin_press"
   ]
 }

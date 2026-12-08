@@ -909,6 +909,10 @@ public final class FolkTalk {
             case "quilt", "warmquilt", "draughts", "kite", "kickabout", "lanterns" -> Pastimes.moodWords(f, why);   // [leisure]
             case "play", "portrayed", "portrayedsore", "wonder", "wonderbuilt", "wonderopened", "minster" -> Stagecraft.words(f, why);   // [culture-wonders]
             case "wellpaid", "underpaid", "wagerise", "wagecut", "strike" -> IndustryWages.moodWords(f, why);   // [mayormind]
+            case "coined", "coinwary", "barterstart", "swapped", "noswap", "equalshare", "planwage", "rations" -> {   // [eras]
+                String e = EconomyEra.reason(f, why, r);
+                yield e == null ? "" : e;
+            }
             default -> "";
         };
     }

@@ -419,6 +419,7 @@ public final class Villages {
         Bank.resetForTests();
         Businesses.resetForTests();                       // [business-books] every town's businesses and the coin census
         Accounts.resetForTests(); MarketMaker.resetForTests();   // [econ-1a] the accounts, the market's books, the scope stack
+        EconomyEra.resetForTests();                              // [eras] the tests' plain towns: in capital unless a test sets their stage
         Culture.resetForTests();                                   // [batchD] the banner's works, the customs, the theatre, the band
         TownWonders.resetForTests();                               // [culture-wonders] the town's own wonders
         Identity.resetForTests();                                  // [identity] every town plain again till a test asks for it live
@@ -1123,6 +1124,7 @@ public final class Villages {
         // reliably from a partner, more miners where stone is promised to one; back at once if the deliveries stop.
         t *= TradeDeals.lean(villageId, slot.trade());
         t *= MarketLean.lean(villageId, slot.trade());     // [market] production follows prices: dear goods want hands
+        t *= Collective.shareLean(villageId, slot.trade());   // [eras] a collective's plan: hands to the lines behind their targets
         t = t * SupplyLean.lean(villageId, slot.trade()) + SupplyLean.extra(villageId, slot.trade());   // [econ32] the supply chains' shortfalls
         // [fleet] A town with a fishing fleet wants a fisher for every one of its boats (Fleet).
         if (slot.trade() == AssistantEntity.StationTask.FISH) t = Math.max(t, Fleet.handsWanted(villageId));
@@ -2083,7 +2085,7 @@ public final class Villages {
         if (built(villageId, Store.STRUCTURE) < 1 && Store.wanted(villageId, folk)) extras.add(Store.STRUCTURE);
         if (folk >= 22 && built(villageId, "brewery") < 1) extras.add("brewery");
         // A town of thirty keeps its savings somewhere safe and lends them to its home-buyers: a bank (Bank).
-        if (folk >= Bank.FROM && built(villageId, "bank") < 1 && builtStructure(villageId, "bank") == null) extras.add("bank");
+        if (folk >= Bank.FROM && built(villageId, "bank") < 1 && builtStructure(villageId, "bank") == null && EconomyEra.wantsBank(villageId)) extras.add("bank");   // [eras] from coin, on the market road
         // A museum, once the town has finds worth showing (Museum): its diamonds, fossils, the sea's treasure.
         if (folk >= Museum.FROM_FOLK && built(villageId, "museum") < 1 && Museum.worthAMuseum(villageId)) extras.add("museum");
         // [batchD] A theatre, once the town has players enough to fill its stage (Theatre).

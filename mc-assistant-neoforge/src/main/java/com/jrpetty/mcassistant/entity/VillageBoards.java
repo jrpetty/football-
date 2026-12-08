@@ -610,8 +610,9 @@ public final class VillageBoards {
         Villages.Age age = Villages.ageOf(id);
         out.add("TH|" + Villages.name(id));
         String elder = Villages.elderName(id);
+        String era = EconomyEra.subtitle(id);                      // [eras] the town's economy, at the top of the board
         out.add("SM|" + capital(age.label) + "  ·  " + capital(Villages.rank(id).label) + "  ·  " + folk
-            + (folk == 1 ? " soul" : " folk") + (elder.isEmpty() ? "" : "  ·  Elder " + elder) + "  ·  " + Calendar.name(day) + ", day " + (day + 1));   // [featlife] the day of the week
+            + (folk == 1 ? " soul" : " folk") + (era.isEmpty() ? "" : "  ·  " + era) + (elder.isEmpty() ? "" : "  ·  Elder " + elder) + "  ·  " + Calendar.name(day) + ", day " + (day + 1));   // [featlife] the day of the week
 
         // ---- what we're doing
         out.add("LH|What we're doing");
@@ -674,6 +675,9 @@ public final class VillageBoards {
         String board = WantedBoard.boardLine(level, id);                          // [earning] the Wanted board's orders
         if (board != null) out.add("LW|" + board);
 
+        // ---- [eras] our economy: its stage and road, the market town's day, what the next stage wants
+        out.addAll(EconomyEra.board(level, id));
+
         // ---- how we're doing
         out.add("RH|How we're doing");
         out.addAll(Identity.board(level, id));                    // [identity] who we are: character, rulers, fame, traits; renown and laws
@@ -721,8 +725,8 @@ public final class VillageBoards {
         if (repairs != null) out.add(repairs);
         int toMarket = Market.daysToMarket(id, day);
         if (Homeland.known(id) != null) out.add("RN|Land: " + Homeland.line(id) + ".");
-        out.add("RN|Treasury: " + com.jrpetty.mcassistant.village.Ledger.coins(id) + " coins. Market "
-            + (toMarket == 0 ? "today!" : toMarket == 1 ? "tomorrow." : "in " + toMarket + " days."));
+        out.add("RN|" + (EconomyEra.coin(id) ? "Treasury: " + com.jrpetty.mcassistant.village.Ledger.coins(id) + " coins" : "Treasury: no coin, the stores are the town's wealth")   // [eras]
+            + ". " + (EconomyEra.barter(id) ? "Barter fair " : "Market ") + (toMarket == 0 ? "today!" : toMarket == 1 ? "tomorrow." : "in " + toMarket + " days."));
         {
             int made = Economy.yesterday(id);
             Integer trend = Economy.trend(id);

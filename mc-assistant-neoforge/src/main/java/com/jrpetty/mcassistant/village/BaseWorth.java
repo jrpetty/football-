@@ -184,6 +184,7 @@ public final class BaseWorth {
         // [itemaudit] The town's coin is worth a coin, whatever its minting took (a ninth of a bar of gold and the fire);
         // and a companion's memory core is nobody's to buy or sell: it is a friend, and nothing makes another.
         "mc_assistant:village_coin 1.0 C", "mc_assistant:memory_core 0 C",
+        "mc_assistant:coin_press 9.0 C",                              // [eras] five iron, a furnace, three smooth stone, and the fitting
         "mc_assistant:working_model 3.0 C",                          // [tech-tree] the scholars' model: a few makings, and the work
         "mc_assistant:citizen_papers 0.3 C",                         // [wpa] its paper and ink; issued by the Town Hall, never sold
         "mc_assistant:deed 0.3 C",                                   // [recipes] its paper and ink; written by the register with a purchase, never sold

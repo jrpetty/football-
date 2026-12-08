@@ -1558,6 +1558,7 @@ public class VillageFolkEntity extends AssistantEntity {
         m = Families.mood(this, day, m, why);           // its wedding anniversary (Families)
         m = WarAndPeace.mood(this, day, m, why);        // [war-peace] weary of the war (or a Guardian's pride in it)
         m = AfterWar.mood(this, m, why);                // [war-after] held prisoner of war, or its kin held
+        m = EconomyEra.mood(this, day, m, why);         // [eras] the first coin, a good swap or none, the plan's equal shares
         m = WarCrimes.mood(this, day, m, why);          // [warcommand] ashamed of what its army did, or proud of the quarter it gave
         m = Visitors.mood(this, day, m, why);           // [batchG] a night of the bard's songs, a day with a friend from away
         m = Health.mood(this, day, m, why);             // [batchA] a cold (Health)
