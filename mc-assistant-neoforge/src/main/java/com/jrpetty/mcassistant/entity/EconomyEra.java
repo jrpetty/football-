@@ -298,6 +298,7 @@ public final class EconomyEra {
         }
         Stage s = Villages.builtStructure(village, "bank") != null ? Stage.CAPITAL : Stage.COIN;
         Route r = Collective.mindedAtConversion(village) ? Route.COLLECTIVE : Route.MARKET;
+        if (r == Route.COLLECTIVE && s == Stage.CAPITAL) s = Stage.COIN;      // a collective's bank lends nothing: coin, as a town collectivising
         write(village, s, r, day, "converted");
         // Its eras' days unknown: the books begin today, and say so (the board reads "before the books").
         for (Stage t : Stage.values()) if (t.ordinal() <= s.ordinal()) Ledger.note(village, ON + t.name(), "-2");
