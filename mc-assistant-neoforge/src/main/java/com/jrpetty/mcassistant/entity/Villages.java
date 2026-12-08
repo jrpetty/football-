@@ -1324,8 +1324,10 @@ public final class Villages {
             if (setAsideNow(villageId, home) && "cannot afford it yet".equals(DEFER_WHY.getOrDefault(villageId, Map.of()).get(home))) waiting = true;
         }
         // Never while the larder is short: food first, as ever (a town's first night, everybody without a bed, is no call for axes).
-        if ((waiting || unbedded > 2) && food >= larder && !Market.hungry(villageId)) {
-            double more = 1.0 + Math.min(1.0, Math.max(unbedded, waiting ? 6 : 0) / 8.0);
+        // Only for a home the builders have set aside for want of them: a town with no building under way (a harness's camp of
+        // eight with nowhere yet to build) keeps its shares as they were.
+        if (waiting && food >= larder && !Market.hungry(villageId)) {
+            double more = 1.0 + Math.min(1.0, Math.max(unbedded, 6) / 8.0);
             if (logs <= 2 * timber) cut.put(AssistantEntity.StationTask.WOOD, Math.min(2.5, cut.get(AssistantEntity.StationTask.WOOD) * more));
             if (stone <= 2 * stoneMark) cut.put(AssistantEntity.StationTask.MINE, Math.min(2.0, cut.get(AssistantEntity.StationTask.MINE) * Math.min(1.6, more)));
             if (food > 3 * larder / 2 && cut.get(AssistantEntity.StationTask.FARM) >= 1.0) cut.put(AssistantEntity.StationTask.FARM, 0.85);
