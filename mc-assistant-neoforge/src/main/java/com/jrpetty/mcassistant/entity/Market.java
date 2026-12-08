@@ -1260,6 +1260,7 @@ public final class Market {
      */
     @Nullable
     public static String folkBuys(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
+        if (!EconomyEra.market(v.id())) return Barter.atMarket(level, v, f);   // [eras] no coin to buy with: a swap, a share, a ration
         List<Item> wants = new ArrayList<>();
         Item fav = BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(f.persona().food()));
         if (fav != Items.AIR) wants.add(fav);

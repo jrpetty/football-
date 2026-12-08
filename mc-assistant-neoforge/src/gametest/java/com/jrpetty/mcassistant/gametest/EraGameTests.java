@@ -13,14 +13,17 @@ import com.jrpetty.mcassistant.entity.EconomyEra.Stage;
 import com.jrpetty.mcassistant.entity.Economy;
 import com.jrpetty.mcassistant.entity.Market;
 import com.jrpetty.mcassistant.entity.MarketMaker;
+import com.jrpetty.mcassistant.entity.MarketPlace;
 import com.jrpetty.mcassistant.entity.Persona;
 import com.jrpetty.mcassistant.entity.ShopStock;
+import com.jrpetty.mcassistant.entity.Stalls;
 import com.jrpetty.mcassistant.entity.TaxBook;
 import com.jrpetty.mcassistant.entity.Values;
 import com.jrpetty.mcassistant.entity.VillageBoards;
 import com.jrpetty.mcassistant.entity.VillageFolkEntity;
 import com.jrpetty.mcassistant.entity.Villages;
 import com.jrpetty.mcassistant.entity.Wealth;
+import com.jrpetty.mcassistant.entity.WeekendLifeTestHooks;
 import com.jrpetty.mcassistant.entity.ZoneChests;
 import com.jrpetty.mcassistant.village.Chronicle;
 import com.jrpetty.mcassistant.village.Ledger;
@@ -637,6 +640,64 @@ public class EraGameTests {
         ok.that(a.countFood() > 0 && b.countCarried(s -> s.is(Items.WHITE_WOOL)) > 0, "bread one way, wool the other: " + a.countFood()
             + " bread, " + b.countCarried(s -> s.is(Items.WHITE_WOOL)) + " wool");
         ok.that(String.valueOf(Barter.boardLine(id)).contains("swap"), "the board's line: " + Barter.boardLine(id));
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
+
+    // ============================================================ er12: the market place and market day
+
+    /**
+     * The market place's bill is in goods in the commons and on the collective road, in coin in a market town. Market day at
+     * the stalls: a barter town's buyer swaps its wheat for the stall's apples, no purse touched; a collective's draws bread
+     * on its work points, the points going to the maker; a commons folk's market day is its share out of the stores.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "er12_market_place")
+    public static void er12_market_place(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1422000, StationTask.FARM, StationTask.RANCH, StationTask.WOOD);
+        UUID id = t.village();
+        Kit.Expect ok = new Kit.Expect();
+        long day = level.getDayTime() / 24000L;
+        Kit.era(id, Stage.COMMONS, null);
+        String commons = MarketPlace.costLine(level, t.v(), MarketPlace.Layout.ROW);
+        ok.that(commons.contains("in goods") && !commons.contains("coins"), "the commons costs its market place in goods: " + commons);
+        Kit.era(id, Stage.COIN, Route.COLLECTIVE);
+        String plan = MarketPlace.costLine(level, t.v(), MarketPlace.Layout.SQUARE);
+        ok.that(plan.contains("in goods") && !plan.contains("coins"), "and the collective: " + plan);
+        Kit.era(id, Stage.COIN, Route.MARKET);
+        String coin = MarketPlace.costLine(level, t.v(), MarketPlace.Layout.ROW);
+        ok.that(coin.contains("coins"), "a market town in coin: " + coin);
+
+        Kit.era(id, Stage.BARTER, null);
+        VillageFolkEntity seller = t.folk().get(0), buyer = t.folk().get(1);
+        seller.getInventoryItems().clear();
+        buyer.getInventoryItems().clear();
+        buyer.insertItem(new ItemStack(Items.WHEAT, 32));
+        BlockPos at = Stalls.raiseForTests(level, t.v(), seller, List.of(new ItemStack(Items.APPLE, 3)));
+        ok.that(at != null, "a stall up");
+        String listed = String.join("; ", Stalls.lines(id));
+        ok.that(listed.contains("to swap") && !listed.contains("c)"), "the stall's lot to swap, not priced: " + listed);
+        int bp = buyer.purse(), sp = seller.purse();
+        String swapped = WeekendLifeTestHooks.buyAtStalls(level, t.v(), buyer, day);
+        ok.that(swapped != null && buyer.countCarried(s -> s.is(Items.APPLE)) == 3 && seller.countCarried(s -> s.is(Items.WHEAT)) > 0
+            && buyer.purse() == bp && seller.purse() == sp, "barter at the stall, goods for goods: " + swapped);
+
+        Kit.era(id, Stage.COIN, Route.COLLECTIVE);
+        Stalls.raiseForTests(level, t.v(), seller, List.of(new ItemStack(Items.BREAD, 2)));
+        Ledger.note(id, "plan.pts/" + buyer.getUUID(), "40");
+        int sellerPts = Collective.points(id, seller.getUUID());
+        String ration = WeekendLifeTestHooks.buyAtStalls(level, t.v(), buyer, day);
+        ok.that(ration != null && buyer.countCarried(s -> s.is(Items.BREAD)) == 2 && Collective.points(id, buyer.getUUID()) < 40
+            && Collective.points(id, seller.getUUID()) > sellerPts && buyer.purse() == bp, "a ration on the work points: " + ration);
+
+        Kit.era(id, Stage.COMMONS, null);
+        stock(t, many(Items.COOKIE, 128));
+        VillageFolkEntity third = t.folk().get(2);
+        third.getInventoryItems().clear();
+        int c0 = held(level, t, Items.COOKIE), tp = third.purse();
+        String share = Market.folkBuys(level, t.v(), third);
+        ok.that(share != null && third.countCarried(s -> s.is(Items.COOKIE)) == 1 && held(level, t, Items.COOKIE) == c0 - 1 && third.purse() == tp,
+            "the commons' market day, a share out of the stores: " + share);
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();
     }

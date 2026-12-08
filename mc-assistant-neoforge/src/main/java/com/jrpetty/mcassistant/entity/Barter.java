@@ -195,7 +195,7 @@ public final class Barter {
     }
 
     /** What it has over that a neighbour might take: its own goods, a few of its food kept back. */
-    static List<ItemStack> over(VillageFolkEntity f) {
+    public static List<ItemStack> over(VillageFolkEntity f) {
         List<ItemStack> out = new ArrayList<>();
         Predicate<ItemStack> loved = loved(f);
         int food = 0;
@@ -667,6 +667,77 @@ public final class Barter {
                 "It's worth what it's worth. Bring two of yours.", "I'm not knocking anything off a loaf of bread.");
             default -> null;
         };
+    }
+
+    /** The treats a folk looks for on market day, after its favourite (as the market's own list). */
+    private static final List<Item> TREATS = List.of(Items.COOKIE, Items.APPLE, Items.BAKED_POTATO, Items.PUMPKIN_PIE, Items.BREAD,
+        Items.HONEY_BOTTLE, Items.CAKE);
+
+    /**
+     * Market day at a stall where the market does not sell for coin (VillageFolkEntity.shopping): in barter a swap, one of
+     * its own goods for a treat off the stall at what each is worth; in the commons its share, a treat the stores can spare;
+     * on the collective road a ration drawn on its work points. What it came away with, in words, or null.
+     */
+    @Nullable
+    public static String atMarket(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
+        UUID id = v.id();
+        if (EconomyEra.collective(id)) {
+            int[] got = Collective.extra(level, v, f);
+            return got[0] > 0 ? "ration on my work points" : null;
+        }
+        List<Item> wants = new ArrayList<>();
+        Item fav = item(f.persona().food());
+        if (fav != null && fav != Items.AIR) wants.add(fav);
+        for (Item t : TREATS) if (!wants.contains(t)) wants.add(t);
+        for (Item it : wants) {
+            ItemStack one = new ItemStack(it);
+            Predicate<ItemStack> same = s -> s.is(it);
+            if (Market.stock(level, id, same) < 2 || Budget.spare(level, id, one) < 1) continue;
+            if (EconomyEra.commons(id)) {
+                for (ItemStack s : fromStores(level, v, same, 1)) {
+                    ItemStack left = f.insertGiven(s);
+                    if (!left.isEmpty()) { Market.intoStores(level, id, left); return null; }
+                    return "share of " + it.getDescription().getString().toLowerCase(Locale.ROOT);
+                }
+                continue;
+            }
+            // Barter: something of its own over, worth the treat, for the treat.
+            double price = worth(one);
+            for (ItemStack mine : over(f)) {
+                if (mine.is(it)) continue;
+                double each = worth(mine);
+                int n = (int) Math.ceil(price / each);
+                if (n > mine.getCount() || n * each > price * 1.6 + 0.05) continue;
+                List<ItemStack> got = fromStores(level, v, same, 1);
+                if (got.isEmpty()) break;
+                int took = f.removeMatching(s -> ItemStack.isSameItemSameComponents(s, mine), n);
+                ItemStack back = Market.intoStores(level, id, mine.copyWithCount(took));
+                if (!back.isEmpty()) f.insertItem(back);
+                for (ItemStack s : got) {
+                    ItemStack left = f.insertItem(s);
+                    if (!left.isEmpty()) Market.intoStores(level, id, left);
+                }
+                SWAPPED.put(f.getUUID(), level.getDayTime() / 24000L);
+                return it.getDescription().getString().toLowerCase(Locale.ROOT) + ", swapped for " + took + " "
+                    + mine.getHoverName().getString().toLowerCase(Locale.ROOT);
+            }
+        }
+        return null;
+    }
+
+    /** What a folk says of its market day where coin does not change hands: a swap at the fair, a share, a ration. */
+    public static String marketWords(RandomSource r, UUID village, String got) {
+        if (EconomyEra.collective(village)) return EconomyEra.pick(r, "Market day: my ration, drawn on my work points.",
+            "Points in, a treat out. That's the plan's market day.", "I drew my extra on my points. Earned it, too.",
+            "The ration's in. The plan says I've worked for it, and I have.", "One treat on the points. Same as everybody's, near enough.",
+            "Market day in a collective: you queue, you sign, you eat.");
+        if (EconomyEra.commons(village)) return EconomyEra.pick(r, "Market day: my " + got + " out of the stores.",
+            "The stores could spare it, so I had my " + got + ".", "A " + got.replace("share of ", "") + ", shared out. Everybody's turn.",
+            "My " + got + ". Nobody pays, nobody goes without.", "The commons' market day: you take your share and say thank you.",
+            "Took my " + got + ". There's plenty, the stores say.");
+        return EconomyEra.pick(r, "The barter fair: " + got + ".", "Got my " + got + ". Fair swap, I'd say.",
+            "Swapped at the stall: " + got + ".", "A good morning at the fair: " + got + ".",
+            "They took my spares and I took my treat: " + got + ".", "Goods for goods: " + got + ". That's barter for you.");
     }
 
     // ------------------------------------------------------------------ the folk, the board, the press

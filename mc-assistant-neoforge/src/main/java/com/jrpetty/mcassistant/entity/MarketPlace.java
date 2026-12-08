@@ -208,8 +208,10 @@ public final class MarketPlace {
             if (k > 0) sb.append(", ");
             sb.append(rows.get(k).getValue()).append(' ').append(rows.get(k).getKey().getDescription().getString().toLowerCase(java.util.Locale.ROOT));
         }
-        return "About " + blocks + " things from the stores (" + sb + (rows.size() > 5 ? ", and the rest" : "") + "), worth some "
-            + Math.round(worth) + " coins.";
+        // [eras] Costed in coin only where coin is the town's measure: in the commons, barter and a collective, in goods.
+        String measure = EconomyEra.market(v.id()) ? Math.round(worth) + " coins"
+            : Math.round(worth) + " in goods by the worth list (" + (EconomyEra.collective(v.id()) ? "the common stores', not coin" : "there is no coin here to price it in") + ")";
+        return "About " + blocks + " things from the stores (" + sb + (rows.size() > 5 ? ", and the rest" : "") + "), worth some " + measure + ".";
     }
 
     /** A layout's whole bill, drawn on a site of its size at the origin (the stalls' trades as the town would have them). */
