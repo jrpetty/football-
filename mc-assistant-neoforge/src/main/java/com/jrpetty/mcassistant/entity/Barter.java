@@ -564,6 +564,39 @@ public final class Barter {
         return "";
     }
 
+    /**
+     * A reward of so many coins' worth where there is no coin (an errand, a quest): in the commons, credit to draw on the
+     * stores; in barter, goods off the stores' glut into the player's pack. What was given, in words.
+     */
+    public static String rewardInKind(ServerLevel level, Villages.Village v, Player p, int coins) {
+        UUID id = v.id();
+        if (coins <= 0) return "";
+        if (EconomyEra.commons(id)) {
+            tallyPlayer(id, p.getUUID(), coins);
+            return "There's no coin here: the stores are yours to draw on for " + coins + " worth of what they hold.";
+        }
+        double paid = 0;
+        List<String> got = new ArrayList<>();
+        for (Object[] g : glut(level, v)) {
+            if (paid >= coins) break;
+            Market.Good good = (Market.Good) g[0];
+            int n = (int) Math.min((Integer) g[1], Math.ceil((coins - paid) / good.value()));
+            if (n <= 0) continue;
+            int k = 0;
+            for (ItemStack s : fromStores(level, v, good.what(), n)) {
+                k += s.getCount();
+                if (!p.getInventory().add(s)) p.drop(s, false);
+            }
+            if (k > 0) got.add(k + " " + good.name().toLowerCase(Locale.ROOT));
+            paid += k * good.value();
+        }
+        if (got.isEmpty()) {
+            tallyPlayer(id, p.getUUID(), coins);
+            return "There's no coin here and nothing over in the stores: the town owes you " + coins + " worth, to draw on later.";
+        }
+        return "There's no coin here, so take this instead: " + String.join(", ", got) + ".";
+    }
+
     /** What a player has given to the commons, less what it has drawn (worth). */
     public static double given(UUID village, UUID player) {
         String n = Ledger.note(village, "commons.given/" + player);

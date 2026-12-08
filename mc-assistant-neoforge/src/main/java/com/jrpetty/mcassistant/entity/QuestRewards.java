@@ -64,7 +64,9 @@ public final class QuestRewards {
         String name = p.getName().getString();
         List<String> parts = new ArrayList<>();
         Villages.Village v = Villages.get(q.village);
-        if (q.coins > 0) {
+        if (q.coins > 0 && v != null && !EconomyEra.coin(q.village)) {      // [eras] a town with no coin rewards in kind
+            parts.add(Barter.rewardInKind(level, v, p, q.coins));
+        } else if (q.coins > 0) {
             int paid = "purse".equals(q.payer) ? fromPurses(level, q) : fromTreasury(level, q.village, q.coins);
             q.flags.put("paid", Integer.toString(paid));
             if (paid > 0) {

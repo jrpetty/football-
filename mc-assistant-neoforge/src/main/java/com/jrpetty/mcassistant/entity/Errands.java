@@ -289,8 +289,13 @@ public final class Errands {
             } else {
                 wage = 5;
             }
-            int paid = com.jrpetty.mcassistant.village.Ledger.takeCoins(home, wage);
-            if (paid < wage) {
+            Villages.Village hv = Villages.get(home);
+            if (!EconomyEra.coin(home) && hv != null && f.level() instanceof net.minecraft.server.level.ServerLevel sl) {   // [eras] no coin here: in kind
+                said.append(Barter.rewardInKind(sl, hv, p, wage)).append(' ');
+                wage = 0;
+            }
+            int paid = wage <= 0 ? 0 : com.jrpetty.mcassistant.village.Ledger.takeCoins(home, wage);
+            if (wage <= 0) { /* paid in kind above */ } else if (paid < wage) {
                 // The treasury short: the rest out of its own purse, as far as that goes.
                 int own = Math.min(f.purse(), wage - paid);
                 if (own > 0) { f.spend(own); paid += own; }
@@ -301,7 +306,7 @@ public final class Errands {
                 CoinCensus.playerOut(home, paid, p, PlayerFinance.Cat.REWARDS, "an errand");                    // [health] out of the treasury and the asker's purse
                 Earnings.record(p, home, Earnings.Source.QUEST, paid, f.displayNameCap(), "for your trouble");                 // [earning]
                 said.append("Here's ").append(paid).append(" coins for your trouble").append(paid < wage ? " — all I could find" : "").append(". ");
-            } else {
+            } else if (wage > 0) {
                 said.append("I've no coin to give you, I'm sorry — the treasury's empty and so's my purse. ");
             }
         }

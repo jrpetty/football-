@@ -319,6 +319,11 @@ public final class EconomyEra {
         STAGES.put(village, s);
     }
 
+    /** The town's road turned (Collective.turn: a vote, a new government), its stage as given: written, the turn's own words told there. */
+    static void turnRoute(UUID village, Stage s, Route r, long day) {
+        write(village, s, r, day, null);
+    }
+
     /** Tests: the town set to this stage (and route, or null to keep it), today; the stage's own changes not run. */
     public static void setForTests(UUID village, Stage s, @Nullable Route r) {
         STAGES.remove(village);

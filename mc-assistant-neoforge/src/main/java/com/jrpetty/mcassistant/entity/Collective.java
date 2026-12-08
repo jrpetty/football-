@@ -209,7 +209,7 @@ public final class Collective {
         if (EconomyEra.route(id) == to) return;
         EconomyEra.Stage s = EconomyEra.stage(id);
         if (to == EconomyEra.Route.COLLECTIVE && s == EconomyEra.Stage.CAPITAL) s = EconomyEra.Stage.COIN;   // the bank's lending stops
-        EconomyEra.advance(level, v, s, to, day);
+        EconomyEra.turnRoute(id, s, to, day);
         String town = Villages.name(id);
         String line = to == EconomyEra.Route.COLLECTIVE
             ? town + " collectivised: " + why + "; wages give way to rations and work points, rents to allotment, and the plan goes up on the hall door"
