@@ -450,6 +450,12 @@ public final class TalkMenu {
                 HAND_LETTER,
                 DIPLOMACY_DESK,
                 PLANNER_NEXT,                                                // [roles-e] the town planner's plans
+                group("market_place", Items.BARREL,                          // [square6] the market place off the square (MarketPlace)
+                    say("market_ask", Items.MAP, "What market places could we build?"),
+                    say("market_row", Items.OAK_FENCE, "Build us a row of stalls"),
+                    say("market_square", Items.BARREL, "Build us a market square"),
+                    say("market_covered", Items.SPRUCE_SLAB, "Build us a covered market"),
+                    say("market_hall", Items.STONE_BRICKS, "Build us a market hall")),
                 say("my_papers", Items.PAPER, "May I see my papers?", flag("registered")),
                 say("jury_duty", Items.WRITTEN_BOOK, "I'm here for jury duty", flag("juror")),
                 group("treasury_group", Items.GOLD_INGOT,                     // [civic-land] the taxes; [policylab] the Lab

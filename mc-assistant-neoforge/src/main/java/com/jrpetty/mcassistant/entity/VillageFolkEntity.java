@@ -547,6 +547,7 @@ public class VillageFolkEntity extends AssistantEntity {
         Leisure.tick(this);
         if (tickCount % 20 == 11) LifeTick.tick(this);          // [featlife] its week counted; a service, a funeral, a club, a dinner
         Busywork.tick(this);                                   // [life28] stood about with nothing to do: something to do (Busywork)
+        Square.tick(this);                                     // [square6] stood about the square with nothing on: off elsewhere
         Individual.tick(this);                                 // [individual] its looks, its manner, its keepsake, its dream
         if (tickCount % 100 == 53) Meals.tick(this);           // breakfast, the midday meal, supper
         if (tickCount % 20 == 15 && level() instanceof net.minecraft.server.level.ServerLevel kitchen) Kitchen.second(this, kitchen);   // [kitchen] a lunch packed, a wound bound
@@ -1013,6 +1014,12 @@ public class VillageFolkEntity extends AssistantEntity {
         int[][] stalls = { { 5, 8 }, { -5, 8 }, { 5, -8 }, { -5, -8 } };   // in front of each counter
         int[] s = stalls[Math.floorMod(getUUID().hashCode(), stalls.length)];
         BlockPos stand = villageCentre.offset(s[0], 0, s[1]);
+        // [square6] The town's market place, where it has one: before one of its stalls, not the square's corners.
+        java.util.List<MarketPlace.Stall> own = MarketPlace.stalls(village);
+        if (!own.isEmpty()) {
+            MarketPlace.Stall st = own.get(Math.floorMod(getUUID().hashCode() + (int) day, own.size()));
+            stand = st.counter().relative(st.front());
+        }
         if (blockPosition().distSqr(stand) > 9.0) {
             if (getNavigation().isDone() || tickCount - socialWalkTick >= 100) {
                 walkTo(stand, 0.9D);
@@ -2874,6 +2881,20 @@ public class VillageFolkEntity extends AssistantEntity {
         if (typeOuting(server)) return;               // an hour of its own kind (Values)
         if (keepCompany(server)) return;
         if (!getNavigation().isDone()) return;
+        // [square6] With nothing on in the square, not "together at the heart": somewhere of its own (home, mostly; a
+        // friend's, the park, the tavern, a walk out), and a few steps about it there.
+        if (!Square.eventOn(server, ownerId())) {
+            BlockPos to = Square.elsewhere(server, this);
+            if (to != null) {
+                if (to.distSqr(blockPosition()) > 9.0) walkTo(to, 0.7D);
+                else if (getRandom().nextInt(6) == 0) {
+                    BlockPos step = surfaceAt(to.getX() + getRandom().nextInt(7) - 3, to.getZ() + getRandom().nextInt(7) - 3);
+                    if (step != null && !Square.in(this)) walkTo(step, 0.6D);
+                }
+                socialWalkTick = tickCount;
+                return;
+            }
+        }
         int reach = life.has(Social.Trait.CURIOUS) ? 24 : life.has(Social.Trait.SHY) ? 12 : 6;
         if (villageCentre.distSqr(blockPosition()) > (double) (reach + 4) * (reach + 4)) {
             walkTo(villageCentre, 0.9D);
@@ -2980,7 +3001,8 @@ public class VillageFolkEntity extends AssistantEntity {
 
     /**
      * The evening: the day's work is done and it is not yet bedtime, so folk are
-     * together at the heart — partners side by side, friends with friends. The
+     * out together — partners side by side, friends with friends ([square6] at home, a friend's, the tavern, the park;
+     * at the heart only when something is on there: Square). The
      * sociable stay up longest and the hard workers turn in first.
      */
     @Override

@@ -198,6 +198,11 @@ public class EscapeGoal extends Goal {
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
             if (a.level().getFluidState(p.relative(d)).is(net.minecraft.tags.FluidTags.LAVA)) return;
         }
+        // [tidy6] A village's folk never carves its way out through a player's build, or a house wall, a doorway or a
+        // fitting of its own town: it climbs out on a block of its own instead (Footholds). Buried in one, it still breathes first.
+        if (a instanceof com.jrpetty.mcassistant.entity.VillageFolkEntity && !a.isInWall() && a.level() instanceof net.minecraft.server.level.ServerLevel sl
+                && (com.jrpetty.mcassistant.entity.PlayerBlocks.placed(sl, p)
+                    || !com.jrpetty.mcassistant.entity.TownBlocks.allows(a.level(), p, com.jrpetty.mcassistant.entity.TownBlocks.Why.TIDY))) return;
         if (a.level().destroyBlock(p, true, a)) {
             for (ItemEntity drop : a.level().getEntitiesOfClass(
                     ItemEntity.class, new AABB(p).inflate(2.0))) {
