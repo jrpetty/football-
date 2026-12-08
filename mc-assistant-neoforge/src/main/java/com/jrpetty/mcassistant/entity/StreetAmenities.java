@@ -1046,6 +1046,10 @@ public final class StreetAmenities {
         out.putInt("seats", seats(v.id()));
         out.putString("short", SHORT.getOrDefault(v.id(), ""));
         out.putInt("scalePct", (int) Math.round(scale(v.id()) * 100));
+        String g = Ledger.note(v.id(), GAZEBO);
+        out.putString("gazebo", gazeboDone(v.id()) ? "The town's gazebo stands, its bench of three under its roof."
+            : g != null && !g.isEmpty() ? "The gazebo is going up, a few blocks a turn."
+            : Villages.headcount(v.id()) < GAZEBO_FOLK ? "A gazebo comes at " + GAZEBO_FOLK + " folk, once the town builds in stone." : "");
         ListTag lately = new ListTag();
         for (String s : LATELY.getOrDefault(v.id(), List.of())) lately.add(net.minecraft.nbt.StringTag.valueOf(s));
         out.put("lately", lately);

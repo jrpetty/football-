@@ -72,6 +72,7 @@ final class LivingPage {
             r.bar(cap(k.getString("kind")), want == 0 ? 1F : Math.min(1F, have / (float) want), have >= want ? UiStyle.SUCCESS_FILL : UiStyle.WARNING_FILL,
                 have + " of " + want);
         }
+        if (!s.getString("gazebo").isEmpty()) r.text(s.getString("gazebo"), UiStyle.TEXT_MUTED);
         String shortOf = s.getString("short");
         if (!shortOf.isEmpty()) r.text("Next: " + shortOf + ".", UiStyle.WARNING);
         ListTag lately = s.getList("lately", Tag.TAG_STRING);
