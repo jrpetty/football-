@@ -201,8 +201,8 @@
       "kind": "what",
       "q": ["how do i get more villagers", "make the town grow faster", "why aren't newcomers coming", "attractiveness", "why people want to live here", "population boom", "living page"],
       "kw": ["attractiveness", "growth", "newcomers", "births", "boom", "living", "habitat", "amenities"],
-      "answer": "Each morning the town is reckoned as a place to live: food, work, homes, happiness, safety, clean streets, amenities and friendships. A great one draws newcomers nearly three times as fast.",
-      "more": ["The board's Living page (in People) shows the score part by part and what it does to the gap between households arriving and between births.", "Benches, picnic and caf\u00e9 tables, parks, an open caf\u00e9 and tavern, fountains, a football pitch and planters all count; so do friendships and folk out and about.", "A poor town (hungry, idle, unhappy, unsafe, filthy) slows its own growth; a healthy one is never slowed by it, and amenities only add."],
+      "answer": "Each morning the town is reckoned as a place to live: food, work, homes, happiness, safety, crime, clean streets, amenities and friendships. A great one draws newcomers nearly three times as fast.",
+      "more": ["The board's Living page (in People) shows the score part by part and what it does to the gap between households arriving and between births.", "Benches, picnic and caf\u00e9 tables, parks, an open caf\u00e9 and tavern, fountains, a football pitch and planters all count; so do friendships and folk out and about.", "A poor town (hungry, idle, unhappy, unsafe, thieving, filthy) slows its own growth; a healthy one is never slowed by it, and amenities only add."],
       "related": ["progress_growth", "progress_newcomers", "items_street_furniture"],
       "covers": []
     }

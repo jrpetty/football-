@@ -23,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <li><b>homes</b>: three beds or more to spare +5, none -6;</li>
  * <li><b>happiness</b>: (contentment - 50) / 3, so -16 to +16;</li>
  * <li><b>safety</b>: the safety reading (Contentment: the wall, the watch, no deaths, no alarm) -6 to +4;</li>
+ * <li><b>crime</b>: no case these four weeks +2; up to one for every ten folk 0; up to two and a half -4; more -8 (Crime);</li>
  * <li><b>cleanliness</b>: little lying in the streets +4, a mess -6; the bins +1 each to +3; the streets well funded +2;</li>
  * <li><b>amenities</b>: seats out of doors (benches, picnic and café tables) to +8 for a seat for every two folk; parks +3
  *     each to +8; the café, the tavern, a diner +3, +3, +2 when open; drinking fountains +2 each to +4; a football pitch +3;
@@ -126,6 +127,12 @@ public final class Attractiveness {
         parts.add(new Part("Happiness", Math.round((view.score() - 50) / 3.0f), "contentment " + view.score() + " (" + view.word() + ")"));
         int safe = view.safety();
         parts.add(new Part("Safety", safe >= 8 ? 4 : safe >= 5 ? 1 : safe >= 3 ? -2 : -6, "safety " + safe + " of 10"));
+        // Crime: the town's cases these four weeks (Crime.month: the watch's and the detective's), for its size.
+        int crimes = Crime.month(id, level.getDayTime() / 24000L)[0];
+        double crimeRate = crimes * 10.0 / Math.max(1, heads);
+        if (crimes == 0) parts.add(new Part("Crime", 2, "none these four weeks"));
+        else parts.add(new Part("Crime", crimeRate <= 1.0 ? 0 : crimeRate <= 2.5 ? -4 : -8,
+            crimes + (crimes == 1 ? " case" : " cases") + " these four weeks"));
         // Cleanliness.
         CompoundTag sweep = new CompoundTag();
         try {

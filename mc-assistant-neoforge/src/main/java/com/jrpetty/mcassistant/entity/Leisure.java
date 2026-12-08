@@ -44,7 +44,8 @@ final class Leisure {
     };
 
     /** [social] Is tonight one of its pastime's nights, one it keeps on its own (not the tune at the well or a game of cards
-     *  in the square, which an evening out across the town takes the place of: Outings)? */
+     *  in the square, which an evening out across the town takes the place of: Outings)? One of its pastime's nights in two:
+     *  the other, an evening out comes first, if it goes (and the pastime after, if not). */
     static boolean hobbyNight(VillageFolkEntity f, long day) {
         if (!f.persona().rolled()) return false;
         Persona.Hobby h = f.persona().hobby();
@@ -52,7 +53,7 @@ final class Leisure {
         int roll = Math.floorMod((int) (day * 31L) + f.getUUID().hashCode(), 6);
         boolean tonight = f.life().has(Social.Trait.EASYGOING) ? roll != 0 : roll < 4;
         if (f.life().has(Social.Trait.SOCIABLE) && roll >= 3) tonight = false;
-        return tonight;
+        return tonight && roll % 2 == 0;
     }
 
     /** Called while it is evening and the folk is free; true when it is at its pastime. */

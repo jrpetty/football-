@@ -447,21 +447,36 @@ public class SocialGameTests {
         t.folk().get(1).setStation(cafe.anchor(), StationTask.COOK);
         for (int i = 0; i < 40; i++) StreetAmenities.workForTests(level, t.v());
         for (VillageFolkEntity f : t.folk()) f.earn(10);
-        // A few friendships, as a town of a while has.
-        for (int i = 2; i + 1 < t.folk().size(); i += 3) {
+        // Friendships, as a town of a while has: everybody a friend or so.
+        for (int i = 2; i + 1 < t.folk().size(); i += 2) {
             VillageFolkEntity a = t.folk().get(i), b = t.folk().get(i + 1);
             a.life().feel(b.getUUID(), b.displayNameCap(), 40);
             b.life().feel(a.getUUID(), a.displayNameCap(), 40);
         }
         int[] samples = { 0 }, inSquare = { 0 }, adults = { 0 }, out = { 0 }, outInSquare = { 0 };
+        java.util.Set<String> doing = new java.util.TreeSet<>();
         helper.onEachTick(() -> {
             long tick = helper.getTick();
-            if (tick < 300 || tick > 1400 || tick % 100 != 0) return;
+            // From when the day's shifts are over (dark: Level.isNight) to the first of them in bed.
+            if (tick < 1000 || tick > 2100 || tick % 100 != 0) return;
+            if (tick == 1200 || tick == 2000) {
+                StringBuilder sb = new StringBuilder();
+                for (VillageFolkEntity f : t.folk()) {
+                    sb.append(" | ").append(f.displayNameCap()).append(Footways.square(t.v(), f.getBlockX(), f.getBlockZ()) ? " [square]" : "")
+                        .append(": ").append(Outings.doing(f) != null ? "out " + Outings.doing(f) : f.isSleeping() ? "asleep" : f.nightNote())
+                        .append(f.hobbyNow() == null ? "" : " / " + f.hobbyNow());
+                }
+                Kit.log("[VT] so06 at " + tick + sb);
+            }
             for (VillageFolkEntity f : t.folk()) {
                 if (!f.isAlive() || f.isBaby() || f.isSleeping()) continue;
                 boolean square = Footways.square(t.v(), f.getBlockX(), f.getBlockZ());
                 adults[0]++;
                 if (square) inSquare[0]++;
+                String what = f.hobbyNow() == null ? "" : f.hobbyNow().replaceAll(" \\(.*\\)", "");
+                if (Outings.now(f) != null) doing.add(Outings.now(f).name().toLowerCase(java.util.Locale.ROOT));
+                else if (what.contains("tavern")) doing.add("the tavern");
+                else if (!what.isEmpty()) doing.add(what);
                 if (Outings.now(f) != null) {
                     out[0]++;
                     if (square) outInSquare[0]++;
@@ -469,16 +484,16 @@ public class SocialGameTests {
             }
             samples[0]++;
         });
-        helper.runAtTickTime(1500, () -> {
+        helper.runAtTickTime(2200, () -> {
             Map<Outings.Kind, Integer> kinds = Outings.today(t.id());
             double share = out[0] == 0 ? 1 : outInSquare[0] / (double) out[0];
             Kit.log("[VT] so06 " + StreetAmenities.pieces(t.id()).size() + " pieces out; " + samples[0] + " looks: " + outInSquare[0] + " of " + out[0]
                 + " out on an outing in the square (" + Math.round(share * 100) + "%); all the folk: " + inSquare[0] + " of " + adults[0]
                 + " (the rest keep to their own evenings: a hobby, company, the fallback stroll at the heart); outings " + kinds + "; spent "
-                + Outings.spentToday(t.id()));
+                + Outings.spentToday(t.id()) + "; no outing: " + Outings.whyNotForTests() + "; the town about " + doing);
             helper.assertTrue(out[0] * 5 >= adults[0], "a good part of the town out of an evening: " + out[0] + " of " + adults[0] + " folk-looks");
             helper.assertTrue(share <= 0.15, "the outings spread over the town, not the square: " + Math.round(share * 100) + "%");
-            helper.assertTrue(kinds.size() >= 3, "several kinds of outing: " + kinds);
+            helper.assertTrue(kinds.size() >= 2 && doing.size() >= 4, "several kinds of outing, and the evening's other doings besides: " + kinds + " " + doing);
             helper.succeed();
         });
     }

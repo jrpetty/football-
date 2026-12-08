@@ -24,6 +24,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -162,6 +163,8 @@ public final class Outings {
     private static final Map<UUID, long[]> YESTERDAY = new ConcurrentHashMap<>();
     /** Tests: the outing to take at the next choice. */
     private static final Map<UUID, Kind> FORCED = new ConcurrentHashMap<>();
+    /** Why folk chose no outing, a tally (the tests'). */
+    private static final Map<String, Integer> NOT = new ConcurrentHashMap<>();
 
     private static volatile boolean live = true;
 
@@ -173,6 +176,7 @@ public final class Outings {
         TODAY.clear();
         YESTERDAY.clear();
         FORCED.clear();
+        NOT.clear();
     }
 
     /** Tests: the outings stood down (the other features' tests see the town's evenings as they were) or up. */
@@ -349,9 +353,9 @@ public final class Outings {
         if (f.life().has(Social.Trait.HARDWORKING)) chance -= 8;
         if (cold) chance -= 15;
         if (dark) chance -= 20;
-        if (forced == null && r.nextInt(100) >= chance) return null;
+        if (forced == null && r.nextInt(100) >= chance) return not("stays in");
         // Its own pastime's night (Leisure: the angler, the gardener, the reader...) is kept: the outing is for another.
-        if (forced == null && evening && Leisure.hobbyNight(f, day)) return null;
+        if (forced == null && evening && Leisure.hobbyNight(f, day)) return not("its pastime's night");
         Map<Kind, Integer> w = new EnumMap<>(Kind.class);
         UUID village = v.id();
         boolean money = f.purse() >= 3 && coinTrade(village);
@@ -383,7 +387,7 @@ public final class Outings {
             w.clear();
             w.put(forced, 1);
         }
-        if (w.isEmpty()) return null;
+        if (w.isEmpty()) return not("nowhere to go");
         int total = 0;
         for (int x : w.values()) total += Math.max(0, x);
         if (total <= 0) return null;
@@ -399,11 +403,11 @@ public final class Outings {
         switch (pick) {
             case STROLL -> {
                 p.route.addAll(route(level, v, f, 4 + r.nextInt(3)));
-                if (p.route.isEmpty()) return null;
+                if (p.route.isEmpty()) return not("no way round");
             }
             case SHOPS -> {
                 p.route.addAll(shopFronts(level, v, f));
-                if (p.route.isEmpty()) return null;
+                if (p.route.isEmpty()) return not("no shop fronts");
             }
             case DRINK -> {
                 if (tavern == null) return null;
@@ -415,12 +419,12 @@ public final class Outings {
                 p.where = "the café";
             }
             case FRIENDS -> {
-                if (friend == null || !meet(f, level, v, p, friend, Kind.FRIENDS)) return null;
+                if (friend == null || !meet(f, level, v, p, friend, Kind.FRIENDS)) return not("no bench for two");
             }
             case COUPLE -> {
                 if (partner == null) return null;
                 p.route.addAll(route(level, v, f, 3));
-                if (p.route.isEmpty()) return null;
+                if (p.route.isEmpty()) return not("no way round");
                 p.with = partner.getUUID();
                 p.withName = partner.displayNameCap();
                 Plan q = new Plan(Kind.COUPLE, day, partner.tickCount, length);
@@ -431,7 +435,7 @@ public final class Outings {
             }
             case FAMILY -> {
                 BlockPos park = parkSpot(level, v, f.blockPosition());
-                if (park == null) return null;
+                if (park == null) return not("no park");
                 p.at = park;
                 p.where = "the park";
                 for (VillageFolkEntity k : kids) {
@@ -444,7 +448,7 @@ public final class Outings {
             }
             case SUN -> {
                 List<Seating.Spot> seats = sunnySeats(level, v, f);
-                if (seats.isEmpty()) return null;
+                if (seats.isEmpty()) return not("no sunny seat");
                 p.seat = seats.get(0);
                 p.where = Seating.on(level, p.seat);
                 p.until = f.tickCount + 2400 + r.nextInt(1200);
@@ -452,6 +456,13 @@ public final class Outings {
             default -> { return null; }
         }
         return start(f, level, v, p);
+    }
+
+    /** Why a folk chose no outing, counted (the tests read the tally: whyNotForTests). */
+    @Nullable
+    private static Plan not(String why) {
+        NOT.merge(why, 1, Integer::sum);
+        return null;
     }
 
     private static Plan start(VillageFolkEntity f, ServerLevel level, Villages.Village v, Plan p) {
@@ -554,6 +565,7 @@ public final class Outings {
             if (!com.jrpetty.mcassistant.village.TownPlan.isStreet(dx, dz)) continue;
             BlockPos g = f.surfaceAt(c.getX() + dx, c.getZ() + dz);
             if (g == null || Math.abs(g.getY() - c.getY()) > 12 || !level.getFluidState(g).isEmpty() || !level.getFluidState(g.below()).isEmpty()) continue;
+            if (!offSquare(v, g)) continue;                                // the streets, not the square: that is the market's
             picks.add(g);
         }
         BlockPos park = parkSpot(level, v, f.blockPosition());
@@ -569,6 +581,8 @@ public final class Outings {
                 double d = q.distSqr(from);
                 if (d < 8 * 8) continue;
                 double score = Math.abs(Math.sqrt(d) - 18.0);
+                // A leg that would cut across the square goes round by another street instead.
+                if (!offSquare(v, new BlockPos((q.getX() + from.getX()) / 2, q.getY(), (q.getZ() + from.getZ()) / 2))) score += 30.0;
                 if (score < bd) { bd = score; best = q; }
             }
             if (best == null) break;
@@ -1379,6 +1393,11 @@ public final class Outings {
     public static Seating.Spot seatForTests(VillageFolkEntity f) {
         Plan p = PLANS.get(f.getUUID());
         return p == null ? null : p.seat;
+    }
+
+    /** For the tests: why folk chose no outing, how many times each. */
+    public static Map<String, Integer> whyNotForTests() {
+        return new TreeMap<>(NOT);
     }
 
     /** For the tests: what a player says to it, heard as FolkTalk hears it (null if it was not a treat). */
