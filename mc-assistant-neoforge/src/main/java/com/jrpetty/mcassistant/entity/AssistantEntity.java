@@ -8023,8 +8023,11 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
                     enqueue(Job.cleanup());
                     return true;
                 }
+                // [tidy6] Never inside its own town's growth line: a guard's lighting pass on its beat stood a torch every five
+                // blocks in the turf round the square every ten minutes, the town's commonest litter. The streets have lamps.
                 if (countMatching(s -> s.is(Items.TORCH)) >= 4
-                    && tickCount - stationTorchTick > 12000) { // ~10 min between lighting passes
+                    && tickCount - stationTorchTick > 12000 // ~10 min between lighting passes
+                    && !(this instanceof VillageFolkEntity && Tidy.inGrowthLine(level(), blockPosition()))) {
                     stationTorchTick = tickCount;
                     enqueue(Job.torchArea(10));
                     return true;

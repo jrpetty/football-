@@ -121,6 +121,9 @@ public final class Eyesores {
         int cursor;
         Walk walking = new Walk(), last;
         boolean housed, storehouse;
+        /** [tidy6] A walk just got round: the next step marks the ground off afresh. (Forgetting the ground at once, as
+         *  before, had every spot read as kept off, and the crew idle, till the next step.) */
+        boolean again;
     }
 
     private static final Map<UUID, Survey> SURVEYS = new ConcurrentHashMap<>();
@@ -140,7 +143,10 @@ public final class Eyesores {
     public static void step(ServerLevel level, Villages.Village v, int columns) {
         if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) return;
         Survey s = SURVEYS.computeIfAbsent(v.id(), k -> new Survey());
-        if (s.reach < 0) begin(level, v, s);
+        if (s.reach < 0 || s.again) {
+            s.again = false;
+            begin(level, v, s);
+        }
         int n = s.side * s.side;
         for (int i = 0; i < columns && s.cursor < n; i++, s.cursor++) {
             int dx = s.cursor % s.side - s.reach, dz = s.cursor / s.side - s.reach;
@@ -151,7 +157,7 @@ public final class Eyesores {
             s.last = s.walking;
             s.walking = new Walk();
             s.cursor = 0;
-            s.reach = -1;
+            s.again = true;
         }
     }
 
@@ -162,6 +168,7 @@ public final class Eyesores {
         s.walking = new Walk();
         s.reach = -1;
         begin(level, v, s);
+        s.again = false;
         step(level, v, Integer.MAX_VALUE);
         return s.last == null ? new Walk() : s.last;
     }
@@ -363,6 +370,18 @@ public final class Eyesores {
             int base = y;
             while (base > y - 12 && level.getBlockState(new BlockPos(x, base - 1, z)).is(BlockTags.LOGS)) base--;
             BlockState ground = level.getBlockState(new BlockPos(x, base - 1, z));
+            // [tidy6] A trunk hanging in the air, its foot cut out from under it (a woodcutter took the bottom log first):
+            // crown or none, it comes down.
+            if (ground.isAir()) {
+                boolean propped = false;
+                for (int h = base; h <= y && !propped; h++) {
+                    for (Direction d : Direction.Plane.HORIZONTAL) {
+                        BlockState side = level.getBlockState(new BlockPos(x + d.getStepX(), h, z + d.getStepZ()));
+                        if (!side.isAir() && !side.canBeReplaced() && !(side.getBlock() instanceof LeavesBlock) && !side.is(BlockTags.LOGS)) { propped = true; break; }
+                    }
+                }
+                if (!propped) return new Spot(Kind.HALF_TREE, at, "a trunk hanging in the air");
+            }
             if (!bare(ground) && !ground.is(Blocks.GRASS_BLOCK) && !ground.is(Blocks.PODZOL)) return null;
             for (int h = base; h <= y; h++) {
                 for (Direction d : Direction.Plane.HORIZONTAL) {

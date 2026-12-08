@@ -226,8 +226,8 @@ public class TownMessGameTests {
     /**
      * A sapling a woodcutter left on a street cell (a wild tree's stump replanted where the street runs) and a dent a
      * block deep in the turf are eyesores the crew sees to: the sapling taken up into the stores, the dent filled with
-     * the stores' earth; so is a pothole in the street right before a house, and a stray block out past the last house
-     * but inside the growth line. And a woodcutter puts no wild tree back on its stump in a street of the plan, laid out or not,
+     * the stores' earth; so is a pothole in the street right before a house, a stray block out past the last house
+     * but inside the growth line, and a tree's trunk left hanging in the air with its crown when its foot was cut. And a woodcutter puts no wild tree back on its stump in a street of the plan, laid out or not,
      * nor in the town as it stands; out in its wood it does.
      */
     @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "mess03_sapling_dent")
@@ -255,10 +255,15 @@ public class TownMessGameTests {
         level.setBlockAndUpdate(pothole, Blocks.AIR.defaultBlockState());
         BlockPos far = ground(level, heart, 50, 30).above();
         level.setBlockAndUpdate(far, Blocks.COBBLESTONE.defaultBlockState());
+        // A tree with its foot cut out: three logs and their crown hanging two blocks over the turf.
+        BlockPos hung = ground(level, heart, -22, 22).above(3);
+        for (int i = 0; i < 3; i++) level.setBlock(hung.above(i), Blocks.OAK_LOG.defaultBlockState(), 2);
+        for (int ox = -1; ox <= 1; ox++) for (int oz = -1; oz <= 1; oz++) if (ox != 0 || oz != 0) level.setBlock(hung.offset(ox, 2, oz), Blocks.OAK_LEAVES.defaultBlockState(), 2);
         com.jrpetty.mcassistant.entity.Eyesores.Walk w = com.jrpetty.mcassistant.entity.Eyesores.walkNow(level, v);
         Kit.log("mess03 found: " + w.total() + " " + w.counts);
         helper.assertTrue(w.count(com.jrpetty.mcassistant.entity.Eyesores.Kind.SAPLING) >= 1, "the sapling in the street found: " + w.counts);
         helper.assertTrue(w.count(com.jrpetty.mcassistant.entity.Eyesores.Kind.HOLE) >= 1, "the dent found: " + w.counts);
+        helper.assertTrue(w.count(com.jrpetty.mcassistant.entity.Eyesores.Kind.HALF_TREE) >= 1, "the hanging trunk found: " + w.counts);
         helper.assertTrue(w.count(com.jrpetty.mcassistant.entity.Eyesores.Kind.ROAD) >= 1, "the pothole before the house found: " + w.counts);
         helper.assertTrue(w.fringe.getOrDefault(com.jrpetty.mcassistant.entity.Eyesores.Kind.STRAY, 0) >= 1, "the stray block in the growth line found: " + w.fringe);
         int saplingsBefore = com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), s -> s.is(Items.OAK_SAPLING));
@@ -269,7 +274,7 @@ public class TownMessGameTests {
             Tidy.tickForTests(level, v);
             boolean sapGone = !level.getBlockState(sap).is(net.minecraft.tags.BlockTags.SAPLINGS);
             boolean filled = level.getBlockState(dent).isSolidRender(level, dent) && level.getBlockState(pothole).isSolidRender(level, pothole)
-                && level.getBlockState(far).isAir();
+                && level.getBlockState(far).isAir() && !level.getBlockState(hung).is(net.minecraft.tags.BlockTags.LOGS);
             if (sapGone && filled) {
                 com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
                 int saplings = com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), s -> s.is(Items.OAK_SAPLING));
