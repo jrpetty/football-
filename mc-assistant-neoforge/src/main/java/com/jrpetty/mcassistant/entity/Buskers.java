@@ -553,6 +553,7 @@ public final class Buskers {
     public static boolean tipFrom(VillageFolkEntity f, Player p, ItemStack held) {
         Stint s = PLAYING.get(f.getUUID());
         if (s == null || !Market.isCoin(held) || Market.coinsHeld(p) < 1 || !(f.level() instanceof ServerLevel level)) return false;
+        if (EconomyEra.moneyless(f.ownerId())) return false;          // [eras] no coin in this town's hats: a coin is a curiosity here
         Market.payOut(p, 1);
         f.earn(1);
         CoinCensus.playerIn(CoinCensus.purseTown(f), 1, p, PlayerFinance.Cat.GIFTS, "a tip for a busker");             // [health]
