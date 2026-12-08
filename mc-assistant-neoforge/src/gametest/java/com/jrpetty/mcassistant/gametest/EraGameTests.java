@@ -691,12 +691,12 @@ public class EraGameTests {
             && Collective.points(id, seller.getUUID()) > sellerPts && buyer.purse() == bp, "a ration on the work points: " + ration);
 
         Kit.era(id, Stage.COMMONS, null);
-        stock(t, many(Items.COOKIE, 128));
+        stock(t, many(Items.BREAD, 576));
         VillageFolkEntity third = t.folk().get(2);
         third.getInventoryItems().clear();
-        int c0 = held(level, t, Items.COOKIE), tp = third.purse();
+        int c0 = held(level, t, Items.BREAD), tp = third.purse();
         String share = Market.folkBuys(level, t.v(), third);
-        ok.that(share != null && third.countCarried(s -> s.is(Items.COOKIE)) == 1 && held(level, t, Items.COOKIE) == c0 - 1 && third.purse() == tp,
+        ok.that(share != null && third.countCarried(s -> s.is(Items.BREAD)) == 1 && held(level, t, Items.BREAD) == c0 - 1 && third.purse() == tp,
             "the commons' market day, a share out of the stores: " + share);
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();
