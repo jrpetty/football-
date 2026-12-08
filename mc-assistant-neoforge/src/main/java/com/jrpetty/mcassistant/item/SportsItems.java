@@ -36,7 +36,7 @@ import java.util.List;
  * [sports6] The things of the town's games, registered here with their own registers and joined to the mod with one line
  * (McAssistantMod), as the leisure things are (LeisureItems):
  * <ul>
- * <li><b>The basketball</b> (BasketballEntity): four leather, an orange dye and a slime ball for the bladder.</li>
+ * <li><b>The basketball</b> (BasketballEntity): four leather, red and yellow dye for its orange, string to stitch it.</li>
  * <li><b>The golf ball</b> (GolfBallEntity): a featherie, leather stuffed with two feathers; two to a making.</li>
  * <li><b>The clubs</b> (GolfClubItem): the driver (a wooden head), the iron, the wedge and the putter, each on two sticks.</li>
  * <li><b>The team bib</b> (TeamBibItem): a woollen vest worn over the shirt, dyed in the team's colour.</li>

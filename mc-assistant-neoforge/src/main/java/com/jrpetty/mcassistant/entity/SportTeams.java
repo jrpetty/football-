@@ -395,6 +395,7 @@ public final class SportTeams extends SavedData {
 
     /** The team sheet opened: the player's team, its players, the friends it could ask, the invitations, the league. */
     public static void openPage(ServerPlayer p) {
+        if (p.connection == null || !p.connection.hasChannel(com.jrpetty.mcassistant.net.TeamPagePayload.TYPE)) return;   // a stand-in, or a client without the mod
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new com.jrpetty.mcassistant.net.TeamPagePayload(page(p)));
     }
 

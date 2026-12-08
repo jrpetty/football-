@@ -223,6 +223,14 @@ final class FootballPlay {
             Villages.tell(m.village, level.getDayTime() / 24000L, "half time on the pitch: " + m.score());
         }
         if (now % 5 == 0) refereeMoves(level, m, ball);
+        // A goal is a goal whenever it goes in (a restart taken straight in, a ball that rolls in off somebody).
+        if (m.phase != PLAY && m.phase != HALF_TIME && m.phase != KEEPER) {
+            int call = Football.judge(m.ground, ball.position());
+            if (call == 1 || call == -1) {
+                goal(level, m, ball, call);
+                return;
+            }
+        }
         switch (m.phase) {
             case HALF_TIME -> {
                 if (now - m.phaseAt > 160) {
@@ -881,7 +889,14 @@ final class FootballPlay {
             return;
         }
         VillageFolkEntity f = (VillageFolkEntity) taker;
-        if (now - m.phaseAt < wait || flat(f.position(), spot) > REACH + 0.2) return;
+        long waited = now - m.phaseAt;
+        if (waited > 200 && flat(f.position(), spot) > REACH + 0.2) {
+            // Held up getting there: whoever of its side is nearest now takes it; too long, and the referee waves play on.
+            if (waited > 480) { m.phase = PLAY; return; }
+            if (waited % 40 == 0) m.taker = takerFor(level, m, m.phase, by, m.restartU, m.restartW);
+            return;
+        }
+        if (waited < wait || flat(f.position(), spot) > REACH + 0.2) return;
         RandomSource r = level.getRandom();
         Ground g = m.ground;
         switch (m.phase) {

@@ -15,10 +15,13 @@
       "item": "minecraft:leather"
     },
     {
-      "item": "minecraft:orange_dye"
+      "item": "minecraft:red_dye"
     },
     {
-      "item": "minecraft:slime_ball"
+      "item": "minecraft:yellow_dye"
+    },
+    {
+      "item": "minecraft:string"
     }
   ],
   "result": {

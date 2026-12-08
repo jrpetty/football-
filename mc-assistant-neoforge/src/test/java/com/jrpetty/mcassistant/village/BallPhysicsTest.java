@@ -261,4 +261,48 @@ class BallPhysicsTest {
         log(String.format(Locale.ROOT, "a drive in still air %.1f, with a following breeze %.1f, into one %.1f", with[0], with[1], with[2]));
         assertTrue(with[1] > with[0] + 3 && with[2] < with[0] - 3, "the wind tells");
     }
+
+    /** A green of blocks (top at 0) round a golf hole's block at (0, 0): the block less its cup, as the game's shape. */
+    private static Flat green() {
+        Flat w = new Flat(-8.0, Surface.GREEN);
+        for (int x = -6; x <= 6; x++) for (int z = -2; z <= 8; z++) {
+            if (x == 0 && z == 0) continue;
+            w.box(x, -1, z, x + 1, 0, z + 1, Surface.GREEN);
+        }
+        double a = 5 / 16.0, c = 11 / 16.0, lip = -4 / 16.0;
+        w.box(0, -1, 0, 1, lip, 1, Surface.GREEN);                       // under the cup
+        w.box(0, lip, 0, a, 0, 1, Surface.GREEN);                         // the lip's four sides
+        w.box(c, lip, 0, 1, 0, 1, Surface.GREEN);
+        w.box(a, lip, 0, c, 0, a, Surface.GREEN);
+        w.box(a, lip, c, c, 0, 1, Surface.GREEN);
+        return w;
+    }
+
+    @Test
+    @DisplayName("a putt at the right weight drops in the cup, in a breeze too; one struck far too hard rides over it")
+    void cup() {
+        Ball b = BallPhysics.GOLF;
+        double[] powers = { Aim.puttPower(3.0, 0.3), Aim.puttPower(3.0, 0.8), Aim.puttPower(3.0, 6.0) };
+        double[] lyingY = new double[3];
+        for (int i = 0; i < powers.length; i++) {
+            Flat w = green();
+            State s = BallPhysics.onFloor(b, 0.5, 0.0, 3.5);
+            Aim.strike(s, Aim.Club.PUTTER, powers[i], -Math.PI / 2, 0.0);
+            BallPhysics.settle(s, b, w, 3000);
+            lyingY[i] = s.y;
+            log(String.format(Locale.ROOT, "putt from three at power %.3f: lies at %.2f, %.3f, %.2f", powers[i], s.x, s.y, s.z));
+        }
+        for (double[] wv : new double[][]{ { 0.12, 0 }, { 0, 0.12 }, { 0, -0.12 } }) {
+            Flat w = green();
+            w.windX = wv[0]; w.windZ = wv[1];
+            State s = BallPhysics.onFloor(b, 0.5, 0.0, 3.5);
+            Aim.strike(s, Aim.Club.PUTTER, powers[0], -Math.PI / 2, 0.0);
+            BallPhysics.settle(s, b, w, 3000);
+            log(String.format(Locale.ROOT, "putt from three in a wind %.2f,%.2f: lies at %.2f, %.3f, %.2f", wv[0], wv[1], s.x, s.y, s.z));
+            assertTrue(s.y < -0.1, "a fair breeze does not keep it out: " + s.y);
+        }
+        assertTrue(lyingY[0] < -0.1, "the right weight in the cup: " + lyingY[0]);
+        assertTrue(lyingY[1] < -0.1, "a firm putt in the cup too: " + lyingY[1]);
+        assertTrue(lyingY[2] > 0.0, "the one struck far too hard over it: " + lyingY[2]);
+    }
 }

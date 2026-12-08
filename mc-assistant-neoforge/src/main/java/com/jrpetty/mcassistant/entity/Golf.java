@@ -743,6 +743,7 @@ public final class Golf {
         StringBuilder b = new StringBuilder();
         for (int[] h : c.holes) b.append(h[0]).append(',').append(h[1]).append(',').append(h[2]).append(';');
         b.append("now,").append(c.strokes);
+        if (p.connection == null || !p.connection.hasChannel(com.jrpetty.mcassistant.net.GolfCardPayload.TYPE)) return;
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new com.jrpetty.mcassistant.net.GolfCardPayload(b.toString()));
     }
 

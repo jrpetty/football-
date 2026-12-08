@@ -435,7 +435,7 @@ public final class Pastimes {
     @Nullable
     public static String cardLine(VillageFolkEntity f) {
         List<String> bits = new ArrayList<>();
-        for (String s : new String[]{ Quilts.card(f), Draughts.card(f), Kites.card(f), Lutes.card(f), Slates.card(f) }) {
+        for (String s : new String[]{ Quilts.card(f), Draughts.card(f), Kites.card(f), Lutes.card(f), Slates.card(f), SportSkills.title(f) }) {
             if (s != null && !s.isEmpty()) bits.add(s);
         }
         return bits.isEmpty() ? null : String.join("; ", bits);

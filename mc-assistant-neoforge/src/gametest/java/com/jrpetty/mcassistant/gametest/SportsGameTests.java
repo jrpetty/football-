@@ -215,6 +215,7 @@ public class SportsGameTests {
                     net.minecraft.world.entity.Entity ball = Football.ballEntityForTests(level, id);
                     Kit.log("ss01 tick " + t + ": " + s[0] + "-" + s[1] + ", " + Football.phaseForTests(id) + ", stats " + java.util.Arrays.toString(last[0])
                         + "; ball " + (ball == null ? "?" : ball.blockPosition().toShortString()) + "; acts " + seen);
+                    if (!"play".equals(Football.phaseForTests(id))) Kit.log("ss01   the restart's taker: " + Football.takerForTests(level, id));
                 }
                 return;
             }
@@ -489,7 +490,12 @@ public class SportsGameTests {
         helper.assertTrue(ball != null, "a ball on the green");
         int holed0 = Golf.holedForTests;
         helper.runAtTickTime(helper.getTick() + 5, () -> ball.struck(Aim.Club.PUTTER, Aim.puttPower(3.0, 0.3), Math.atan2(cup.z - from.z, cup.x - from.x), 0.0, null));
+        final long t0 = helper.getTick();
         helper.onEachTick(() -> {
+            long t = helper.getTick() - t0;
+            if (t <= 120 && t % 2 == 0) Kit.log(String.format(java.util.Locale.ROOT, "ss05d t%d ball %.3f %.3f %.3f going %.3f %.3f %.3f%s", t,
+                ball.getX() - cup.x, ball.getY() - cupAt.getY(), ball.getZ() - cup.z, ball.getDeltaMovement().x, ball.getDeltaMovement().y,
+                ball.getDeltaMovement().z, ball.isAlive() ? "" : " (gone)"));
             if (Golf.holedForTests > holed0) {
                 Kit.log("ss05d holed from three blocks: the ball at " + ball.position());
                 helper.succeed();

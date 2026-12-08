@@ -918,6 +918,20 @@ public final class Football {
         return m == null ? null : m.stage == GATHERING ? "gathering" : FootballPlay.phaseWord(m);
     }
 
+    /** Tests: [sports6] who is to take the restart, how far off its spot, and what it is about. */
+    @Nullable
+    public static String takerForTests(ServerLevel level, UUID village) {
+        Match m = MATCHES.get(village);
+        if (m == null || m.stage == GATHERING) return null;
+        net.minecraft.world.entity.LivingEntity t = FootballPlay.body(level, m.taker);
+        if (t == null) return "nobody";
+        Vec3 spot = FootballPlay.at(m, m.restartU, m.restartW);
+        String doing = t instanceof VillageFolkEntity f ? f.hobbyNow + "; nav done " + f.getNavigation().isDone() + "; target " + f.getTarget()
+            + "; act " + FolkAction.now(f) + "; held " + PLAYERS.containsKey(f.getUUID()) : "a player";
+        return t.getName().getString() + " " + String.format(java.util.Locale.ROOT, "%.2f", FootballPlay.flat(t.position(), spot)) + " off the spot, "
+            + (level.getGameTime() - m.phaseAt) + " ticks; " + doing;
+    }
+
     /** Tests: the referee looks at the ball now. */
     public static void refereeForTests(ServerLevel level, UUID village) {
         Match m = MATCHES.get(village);

@@ -227,11 +227,12 @@ public final class SportVenues {
                 int w = (int) Math.round(hw - Math.cos(Math.toRadians(a)) * Basketball.THREE);
                 if (Math.abs(u) < W && w < L) line(p, anchor, f, u, end * w);
             }
-            // The post and the hoop, on the baseline, facing in (its rim hangs over the court).
-            BlockPos post = at(anchor, f, 0, end * L);
-            for (int h = 0; h < 3; h++) p.cell(post.above(h), Blocks.OAK_FENCE.defaultBlockState(), FITTINGS);
+            // The post a block behind the baseline, four high, and the hoop off its top over the baseline, facing in: nothing
+            // under the rim (a post there is a ball sat on it), the ball through it down onto the court.
+            BlockPos post = at(anchor, f, 0, end * (L + 1));
+            for (int h = 0; h < 4; h++) p.cell(post.above(h), Blocks.OAK_FENCE.defaultBlockState(), FITTINGS);
             Direction faces = end > 0 ? f.getOpposite() : f;
-            p.cell(post.above(3), SportsItems.HOOP.get().defaultBlockState().setValue(com.jrpetty.mcassistant.block.HoopBlock.FACING, faces), FITTINGS);
+            p.cell(at(anchor, f, 0, end * L).above(3), SportsItems.HOOP.get().defaultBlockState().setValue(com.jrpetty.mcassistant.block.HoopBlock.FACING, faces), FITTINGS);
         }
         return p;
     }
