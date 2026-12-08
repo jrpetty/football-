@@ -191,7 +191,7 @@ public final class Eyesores {
     }
 
     /** Half the width and depth of a building's lot as it stands (its drawing's whole, porches and eaves). */
-    static int[] half(String structure, Direction facing) {
+    public static int[] half(String structure, Direction facing) {
         int[] h;
         try {
             h = Blueprints.has(structure) ? Blueprints.fullHalf(structure) : BuildGoal.footprint(structure);

@@ -1,0 +1,300 @@
+package com.jrpetty.mcassistant.gametest;
+
+import com.jrpetty.mcassistant.entity.AssistantEntity;
+import com.jrpetty.mcassistant.entity.Eyesores;
+import com.jrpetty.mcassistant.entity.PlayerBlocks;
+import com.jrpetty.mcassistant.entity.TownMine;
+import com.jrpetty.mcassistant.entity.VillageBoards;
+import com.jrpetty.mcassistant.entity.VillageFolkEntity;
+import com.jrpetty.mcassistant.entity.Villages;
+import com.jrpetty.mcassistant.entity.WorkZone;
+import com.jrpetty.mcassistant.village.Ledger;
+import com.jrpetty.mcassistant.village.TownPlan;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.event.VanillaGameEvent;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * [tidy6] A town's mess counted by an onlooker, independent of the town's own eyesore walk (Eyesores): every column
+ * of its ground within its reach looked at, building lots and sites going up, the fields, the mine and the square's
+ * fittings left out, and what it finds set down by kind, with where (the core, a street, a worker's ground) and who
+ * last broke or set a block there (the folk's block events, heard as the game hears them).
+ */
+final class MessCensus {
+
+    private MessCensus() {}
+
+    enum Cat {
+        HOLE("holes 1-3 deep"), PIT("open pits 4+ deep"), BARE("bare dirt in the turf"), PILLAR("pillars"), FLOATING("floating blocks"),
+        STRAY("stray single blocks"), SCAFFOLD("scaffolding"), ITEMS("items lying 2+ min"), TORCH("torches on the ground"),
+        LEAVES("floating leaves"), STUMP("stumps and crownless trunks"), SAPLING("saplings in streets"), WATER("water spills"),
+        LAVA("lava"), WORN("worn mud paths");
+
+        final String words;
+
+        Cat(String words) {
+            this.words = words;
+        }
+    }
+
+    record Find(Cat cat, BlockPos pos, boolean core, String where, String who) {}
+
+    static final class Result {
+        final List<Find> finds = new ArrayList<>();
+        final Map<Cat, Integer> all = new EnumMap<>(Cat.class), core = new EnumMap<>(Cat.class);
+
+        void add(Find f) {
+            finds.add(f);
+            all.merge(f.cat(), 1, Integer::sum);
+            if (f.core()) core.merge(f.cat(), 1, Integer::sum);
+        }
+
+        int all(Cat c) {
+            return all.getOrDefault(c, 0);
+        }
+
+        int core(Cat c) {
+            return core.getOrDefault(c, 0);
+        }
+
+        String line() {
+            StringBuilder sb = new StringBuilder();
+            for (Cat c : Cat.values()) sb.append(c.name().toLowerCase()).append(' ').append(all(c)).append('/').append(core(c)).append("  ");
+            return sb.toString().trim();
+        }
+    }
+
+    // ------------------------------------------------------------------ who broke what
+
+    /** The last folk block events by column: "task: what it was doing" and when. */
+    private static final Map<Long, String> WHO = new HashMap<>();
+    private static UUID listening;
+
+    static void listen(UUID village) {
+        WHO.clear();
+        listening = village;
+    }
+
+    static void stop() {
+        listening = null;
+        WHO.clear();
+    }
+
+    /** From the game event bus: a folk breaking or setting a block (destroyBlock, the game's own placing). */
+    static void heard(VanillaGameEvent e) {
+        if (listening == null) return;
+        if (!(e.getContext().sourceEntity() instanceof VillageFolkEntity f)) return;
+        String ev = e.getVanillaEvent().unwrapKey().map(k -> k.location().getPath()).orElse("?");
+        if (!ev.equals("block_destroy") && !ev.equals("block_place")) return;
+        BlockPos p = BlockPos.containing(e.getEventPosition());
+        WHO.put(col(p.getX(), p.getZ()), (ev.equals("block_destroy") ? "broke" : "set") + " by " + f.stationTask() + " ("
+            + trim(f.brainNoteForBooks()) + ") @" + e.getLevel().getGameTime());
+    }
+
+    private static String trim(String s) {
+        if (s == null) return "";
+        return s.length() > 70 ? s.substring(0, 70) : s;
+    }
+
+    private static long col(int x, int z) {
+        return ((long) x << 32) ^ (z & 0xffffffffL);
+    }
+
+    private static String who(BlockPos p) {
+        for (int r = 0; r <= 1; r++) {
+            for (int ox = -r; ox <= r; ox++) {
+                for (int oz = -r; oz <= r; oz++) {
+                    String w = WHO.get(col(p.getX() + ox, p.getZ() + oz));
+                    if (w != null) return w;
+                }
+            }
+        }
+        return "no folk event (a set block: a work, a build, the terraforming)";
+    }
+
+    // ------------------------------------------------------------------ the count
+
+    static Result count(ServerLevel level, Villages.Village v) {
+        UUID id = v.id();
+        BlockPos c = v.centre();
+        int reach = Villages.townReach(id);
+        int side = 2 * reach + 1;
+        boolean[] kept = new boolean[side * side];
+        boolean[] work = new boolean[side * side];
+        for (Ledger.Building b : Ledger.buildings(id)) {
+            int[] h = Eyesores.half(b.structure(), b.facing());
+            box(kept, reach, b.anchor().getX() - c.getX(), b.anchor().getZ() - c.getZ(), h[0] + 1, h[1] + 1);
+        }
+        for (Map.Entry<String, Villages.Site> e : Villages.sitesOf(id).entrySet()) {
+            int[] h = Eyesores.half(e.getKey(), e.getValue().facing());
+            BlockPos a = e.getValue().anchor();
+            box(kept, reach, a.getX() - c.getX(), a.getZ() - c.getZ(), h[0] + 2, h[1] + 2);
+        }
+        for (TownPlan.Lot l : TownPlan.squareSpots()) box(kept, reach, l.x(), l.z(), l.halfAcross() + 1, l.halfDeep() + 1);
+        BlockPos board = VillageBoards.boardOf(id);
+        if (board != null) box(kept, reach, board.getX() - c.getX(), board.getZ() - c.getZ(), 2, 2);
+        box(kept, reach, 0, 0, 1, 1);
+        Map<Integer, String> zoneTask = new HashMap<>();
+        for (AssistantEntity a : Villages.folkOf(id)) {
+            WorkZone z = a.workZone();
+            if (z == null || !(a instanceof VillageFolkEntity f)) continue;
+            for (int x = z.min().getX(); x <= z.max().getX(); x++) {
+                for (int zz = z.min().getZ(); zz <= z.max().getZ(); zz++) {
+                    int dx = x - c.getX(), dz = zz - c.getZ();
+                    if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
+                    int i = (dz + reach) * side + dx + reach;
+                    work[i] = true;
+                    zoneTask.putIfAbsent(i, f.stationTask().name());
+                }
+            }
+        }
+        Result r = new Result();
+        int coreR = TownPlan.RING + TownPlan.PERIOD;
+        for (int dx = -reach; dx <= reach; dx++) {
+            for (int dz = -reach; dz <= reach; dz++) {
+                int i = (dz + reach) * side + dx + reach;
+                if (kept[i] || Villages.onFarmland(id, dx, dz, 0, 0)) continue;
+                int x = c.getX() + dx, z = c.getZ() + dz;
+                if (!level.hasChunk(x >> 4, z >> 4)) continue;
+                int y = top(level, x, z);
+                if (Math.abs(y - c.getY()) > 16) continue;
+                BlockPos at = new BlockPos(x, y, z);
+                if (TownMine.inMine(id, at)) continue;
+                boolean street = TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz);
+                boolean core = Math.max(Math.abs(dx), Math.abs(dz)) <= coreR;
+                String where = (street ? "street" : "open") + (work[i] ? ", " + zoneTask.get(i) + "'s ground" : "") + " d" + Math.max(Math.abs(dx), Math.abs(dz));
+                Cat cat = classify(level, at, street);
+                if (cat != null) r.add(new Find(cat, cat == Cat.LEAVES ? leavesAt(level, x, z) : at, core, where, who(at)));
+            }
+        }
+        // Items lying two minutes and more on the town's open ground.
+        AABB box = new AABB(c.getX() - reach, c.getY() - 16, c.getZ() - reach, c.getX() + reach + 1, c.getY() + 24, c.getZ() + reach + 1);
+        for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, box, e -> e.getAge() >= 2400)) {
+            int dx = e.getBlockX() - c.getX(), dz = e.getBlockZ() - c.getZ();
+            boolean core = Math.max(Math.abs(dx), Math.abs(dz)) <= coreR;
+            r.add(new Find(Cat.ITEMS, e.blockPosition(), core, e.getItem().getHoverName().getString() + " x" + e.getItem().getCount()
+                + " age " + e.getAge() / 20 + "s d" + Math.max(Math.abs(dx), Math.abs(dz)), who(e.blockPosition())));
+        }
+        return r;
+    }
+
+    private static void box(boolean[] kept, int reach, int cx, int cz, int hx, int hz) {
+        int side = 2 * reach + 1;
+        for (int x = cx - hx; x <= cx + hx; x++) {
+            for (int z = cz - hz; z <= cz + hz; z++) {
+                if (Math.abs(x) > reach || Math.abs(z) > reach) continue;
+                kept[(z + reach) * side + x + reach] = true;
+            }
+        }
+    }
+
+    static int top(ServerLevel level, int x, int z) {
+        return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+    }
+
+    private static BlockPos leavesAt(ServerLevel level, int x, int z) {
+        return new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1, z);
+    }
+
+    private static boolean rough(BlockState st) {
+        return Eyesores.rough(st) || st.is(BlockTags.PLANKS) || st.is(Blocks.SANDSTONE) || st.is(Blocks.CLAY);
+    }
+
+    private static Cat classify(ServerLevel level, BlockPos at, boolean street) {
+        int x = at.getX(), y = at.getY(), z = at.getZ();
+        int withLeaves = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
+        if (withLeaves > y) {
+            BlockState l = level.getBlockState(new BlockPos(x, withLeaves, z));
+            if (l.getBlock() instanceof LeavesBlock && !l.getValue(LeavesBlock.PERSISTENT) && l.getValue(LeavesBlock.DISTANCE) >= 7) return Cat.LEAVES;
+        }
+        if (PlayerBlocks.placed(level, at)) return null;
+        BlockState st = level.getBlockState(at), above = level.getBlockState(at.above());
+        if (!st.getFluidState().isEmpty()) {
+            if (st.getFluidState().is(FluidTags.LAVA)) return Cat.LAVA;
+            if (st.is(Blocks.WATER)) {
+                if (!st.getFluidState().isSource()) return Cat.WATER;                     // running water: a spill
+                int wet = 0;
+                for (Direction d : Direction.Plane.HORIZONTAL) if (level.getFluidState(at.relative(d)).is(FluidTags.WATER)) wet++;
+                if (wet <= 1 && !level.getFluidState(at.below()).is(FluidTags.WATER)) return Cat.WATER;
+            }
+            return null;
+        }
+        if (st.is(Blocks.SCAFFOLDING)) return Cat.SCAFFOLD;
+        if (street && above.is(BlockTags.SAPLINGS)) return Cat.SAPLING;
+        if (st.is(BlockTags.LOGS) && st.hasProperty(RotatedPillarBlock.AXIS) && st.getValue(RotatedPillarBlock.AXIS) == Direction.Axis.Y) {
+            int base = y;
+            while (base > y - 12 && level.getBlockState(new BlockPos(x, base - 1, z)).is(BlockTags.LOGS)) base--;
+            BlockState ground = level.getBlockState(new BlockPos(x, base - 1, z));
+            if (ground.is(BlockTags.DIRT) || Eyesores.bare(ground)) {
+                boolean crown = false, built = false;
+                for (BlockPos p : BlockPos.betweenClosed(x - 2, y - 1, z - 2, x + 2, y + 3, z + 2)) {
+                    if (level.getBlockState(p).getBlock() instanceof LeavesBlock) { crown = true; break; }
+                }
+                for (Direction d : Direction.Plane.HORIZONTAL) {
+                    BlockState side = level.getBlockState(at.relative(d));
+                    if (!side.isAir() && !side.canBeReplaced() && !(side.getBlock() instanceof LeavesBlock)) built = true;
+                }
+                if (!crown && !built) return Cat.STUMP;
+            }
+            return null;
+        }
+        if (above.is(Blocks.TORCH) && !st.is(BlockTags.FENCES) && !st.is(BlockTags.WALLS) && !PlayerBlocks.placed(level, at.above())) return Cat.TORCH;
+        int max4 = Integer.MIN_VALUE, min4 = Integer.MAX_VALUE, below4 = 0;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            int t = top(level, x + d.getStepX(), z + d.getStepZ());
+            max4 = Math.max(max4, t);
+            min4 = Math.min(min4, t);
+            if (t == y - 1) below4++;
+        }
+        if (rough(st)) {
+            if (y - max4 >= 2) {
+                int h = y;
+                while (h > max4 && rough(level.getBlockState(new BlockPos(x, h, z)))) h--;
+                if (h <= max4) return Cat.PILLAR;
+            }
+            if (level.getBlockState(at.below()).canBeReplaced() && y - max4 >= 1) return Cat.FLOATING;
+            if (below4 == 4 && !st.is(Blocks.GRASS_BLOCK)) return Cat.STRAY;
+        } else if (!st.isAir() && level.getBlockState(at.below()).isAir() && level.getBlockState(at.below(2)).isAir() && y - max4 >= 2
+                && !st.is(BlockTags.LEAVES)) {
+            return Cat.FLOATING;
+        }
+        int[] h8 = new int[8];
+        int k = 0;
+        for (int ox = -1; ox <= 1; ox++) for (int oz = -1; oz <= 1; oz++) if (ox != 0 || oz != 0) h8[k++] = top(level, x + ox, z + oz);
+        java.util.Arrays.sort(h8);
+        int depth = Math.min(h8[3], min4) - y;
+        if (depth >= 4) return Cat.PIT;
+        if (depth >= 1) return Cat.HOLE;
+        if (!street && (st.is(Blocks.COARSE_DIRT) || st.is(Blocks.MUD) || st.is(Blocks.PACKED_MUD))) return Cat.WORN;
+        if (!street && (st.is(Blocks.DIRT) || st.is(Blocks.ROOTED_DIRT)) && above.isAir()) return Cat.BARE;
+        return null;
+    }
+
+    /** The census into the log: the counts, then the first so many of each kind with where and who. */
+    static void log(String tag, String label, Result r) {
+        Kit.log(tag + " " + label + " MESS all/core: " + r.line());
+        Map<Cat, Integer> shown = new EnumMap<>(Cat.class);
+        for (Find f : r.finds) {
+            int n = shown.merge(f.cat(), 1, Integer::sum);
+            if (n > 5) continue;
+            Kit.log(tag + " " + label + "   " + f.cat() + " " + f.pos().toShortString() + " [" + f.where() + "] " + f.who());
+        }
+    }
+}
