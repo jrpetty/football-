@@ -13,6 +13,8 @@ public record PlayerEmotePayload(int player, int act, int ticks, int camera) imp
 
     /** No camera angle asked for: the emote camera's own (a slow sway about the front). */
     public static final int ANY_ANGLE = -999;
+    /** [sports6] A game's move (a kick, a shot, a swing): the model posed, the camera left as it is. */
+    public static final int NO_CAMERA = -998;
 
     public PlayerEmotePayload(int player, int act, int ticks) {
         this(player, act, ticks, ANY_ANGLE);

@@ -231,6 +231,24 @@ public final class Makers {
             "Pastimes.craft / Kites.make");
         declare("leather_football", "the tailor (the shop's workshop with no tailor)",
             "once the town has two children, for their kickabouts, and one for the pitch", "Pastimes.craft / Workshop.demand");
+        // [sports6] The games' things: the balls, the nets and the flags the tailor's, the hoops and the cups the workshop's, each
+        // when the town has the ground for them (SportGear); the clubs, the bibs and the sheets on a player's order.
+        declare("basketball", "the tailor (the shop's workshop with no tailor)", "once the town has its basketball court: two for its games",
+            "SportGear.wanted / Pastimes.craft");
+        declare("golf_ball", "the tailor (the shop's workshop with no tailor)", "once the town has a golf course: eight for its golfers' rounds",
+            "SportGear.wanted / Pastimes.craft");
+        declare("goal_net", "the tailor (the shop's workshop with no tailor)", "while the town's pitches want nets behind their goals",
+            "SportGear.wanted / SportVenues.lay");
+        declare("golf_flag", "the tailor (the shop's workshop with no tailor)", "while the course wants a flag for a hole, and the full pitch its corners",
+            "SportGear.wanted / SportVenues.lay");
+        declare("basketball_hoop", "the shop's workshop", "while the town's court wants its two hoops", "SportGear.wanted / SportVenues.lay");
+        declare("golf_hole", "the shop's workshop", "while the golf course wants a cup for a hole", "SportGear.wanted / SportVenues.lay");
+        for (String c : List.of("golf_driver", "golf_iron", "golf_wedge", "golf_putter", "team_bib", "team_sheet")) {
+            declare(c, "the shop's workshop", PLAYERS, "Workshop.order");
+        }
+        for (String k : List.of("five_a_side", "full_pitch", "ball_court", "golf_hole", "golf_course")) {
+            unmade("venue_kit_" + k, "creative play only: it puts a whole venue down at once; in survival the town builds its own grounds out of its stores");
+        }
         for (String c : List.of("red", "yellow", "orange", "light_blue", "lime", "pink", "magenta", "white")) {
             declare(c + "_paper_lantern", "the tailor or the shop's workshop",
                 "once the town is settled: one of each of the festival's eight colours kept, for the lines across the square",

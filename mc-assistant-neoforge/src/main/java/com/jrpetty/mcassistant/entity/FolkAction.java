@@ -53,7 +53,11 @@ public final class FolkAction {
         DANCE(true), MOURN(true), PRAY(true), LUTE(true), DRUM(true), TAG(true), HOPSCOTCH(true), CLIMB(true),
         OPEN_GATE(false), ROW(true), RIDE(true), SWIM(true), BLOCK(true), THRUST(true), FALL(false), WAVE(false),
         BOW(false), SHRUG(false), SALUTE(false), POINT(false), BECKON(false), THINK(true), KNEEL(true), QUARREL(true),
-        PROTEST(true), READ(true), SIT_GROUND(true), LOST(true);
+        PROTEST(true), READ(true), SIT_GROUND(true), LOST(true),
+        // ---- [sports6] the games: a kick, a touch on the dribble, a header, the keeper's dive, a throw-in, a goal's celebration
+        // and a knee slide; the basketball's dribble, jump shot, lay-up and chest pass; the golf swing and the putt
+        KICK(false), DRIBBLE(false), HEADER(false), DIVE(false), THROW_IN(false), CELEBRATE(false), KNEE_SLIDE(false),
+        BOUNCE(true), JUMP_SHOT(false), LAYUP(false), CHEST_PASS(false), GOLF_SWING(false), PUTT(false);
 
         /** Played round and round while it lasts (a hammer's beat), or once through (a bow). */
         public final boolean loop;
@@ -260,6 +264,18 @@ public final class FolkAction {
         State s = f.animState();
         s.until = f.tickCount + Math.max(1, ticks);
         set(f, s, act, true);
+    }
+
+    /** [sports6] An act kept going while it is asked for (a dribble's bounce): played if it is not on, else only lengthened, so
+     *  a loop is not started over every tick. */
+    public static void keep(VillageFolkEntity f, Act act, int ticks) {
+        if (f.level().isClientSide) return;
+        State s = f.animState();
+        if (s.act == act.ordinal() && s.until != 0) {
+            s.until = Math.max(s.until, f.tickCount + ticks);
+            return;
+        }
+        play(f, act, ticks);
     }
 
     /** A request turned down: a shrug, and the words it says (for a return line: {@code return FolkAction.shrug(f, "...")}). */

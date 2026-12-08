@@ -258,6 +258,8 @@ public final class Square {
         }
         BlockPos market = MarketPlace.middle(id);
         if (market != null && marketOpen(level, id) && !evening) add(spots, weights, market, 50 + (life.has(Social.Trait.CURIOUS) ? 15 : 0));   // a look round the stalls
+        BlockPos game = SportVenues.touchline(level, id, r);           // [sports6] a match, a game on the court, a kickabout: to watch
+        if (game != null) add(spots, weights, game, 30 + (life.has(Social.Trait.SOCIABLE) ? 15 : 0) + (evening ? 0 : 10));
         BlockPos park = Park.strollSpot(f);
         if (park != null) add(spots, weights, park, 10 + (life.has(Social.Trait.EASYGOING) ? 15 : 0));
         for (ServiceRole role : new ServiceRole[]{ ServiceRole.TAVERN, ServiceRole.CAFE }) {

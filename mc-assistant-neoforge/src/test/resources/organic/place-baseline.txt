@@ -256,3 +256,7 @@ PAID|com/jrpetty/mcassistant/entity/goal/TorchAreaGoal.java|assistant.level().se
 PAID|com/jrpetty/mcassistant/pa/PaEnchantGoal.java|a.level().setBlockAndUpdate(at, Blocks.BOOKSHELF.defaultBlockState());
 OPERATOR|com/jrpetty/mcassistant/entity/BorderMarkers.java|level.setBlock(at, Blocks.SPRUCE_LOG.defaultBlockState(), 3);
 PAID|com/jrpetty/mcassistant/entity/Quarry.java|level.setBlock(n, Blocks.COBBLESTONE.defaultBlockState(), 3);
+PAID|com/jrpetty/mcassistant/entity/SportVenues.java|level.setBlock(p, Blocks.DIRT.defaultBlockState(), 3);
+EARTH|com/jrpetty/mcassistant/entity/SportVenues.java|level.setBlock(p, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
+# [sports6] OPERATOR: entity/SportsStage.java (the creative venue kits, item/VenueKitItem: creative and operators only) lays
+# whole venues at once for nothing; as a *Stage.java staging file it is exempt above, and listed here so the reason is said.

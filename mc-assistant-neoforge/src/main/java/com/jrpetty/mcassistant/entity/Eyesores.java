@@ -216,6 +216,12 @@ public final class Eyesores {
         BlockPos board = VillageBoards.boardOf(id);
         if (board != null) box(s, board.getX() - c.getX(), board.getZ() - c.getZ(), 2, 2);
         box(s, 0, 0, 1, 1);                                        // the heart: the founders' chest, the spawner
+        // [sports6] The games' grounds as claimed (SportVenues): a goal's bar over its open mouth, a bunker, a ground half laid.
+        for (SiteClaims.Claim cl : SportVenues.claimsOf(id)) {
+            int x0 = Math.max(cl.x0(), c.getX() - reach), x1 = Math.min(cl.x1(), c.getX() + reach);
+            int z0 = Math.max(cl.z0(), c.getZ() - reach), z1 = Math.min(cl.z1(), c.getZ() + reach);
+            for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) keep(s, x - c.getX(), z - c.getZ());
+        }
         s.housed = Villages.bedsMadeUp(level, id) >= Villages.headcount(id);
         s.storehouse = Storehouses.stands(id);
     }

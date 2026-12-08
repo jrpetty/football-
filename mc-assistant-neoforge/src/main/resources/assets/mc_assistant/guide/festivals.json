@@ -108,6 +108,76 @@
       "controls": ["[Right-click] a folk → Suggested → Birthday present", "Town's books → Overview → News"],
       "related": ["folk_gifts", "festivals_feasts"],
       "covers": []
+    },
+    {
+      "id": "festivals_football_play",
+      "title": "Football: the cage, the big pitch, and playing",
+      "icon": "mc_assistant:leather_football",
+      "kind": "how",
+      "q": ["how do i kick the ball harder", "how does the football match work", "five a side pitch", "full size pitch", "how do i join a football match", "can i play football with the folk", "how do i curl the ball"],
+      "kw": ["football", "kick", "pitch", "cage", "five-a-side", "goal", "penalty", "offside", "match", "curl"],
+      "answer": "Hold the use key on a football to charge a kick, and let go to strike it the way you look. Ask a folk 'Can I play?' to join the match on now.",
+      "more": ["A town in stone of twenty builds a five-a-side cage on a long lot: boards round it, the ball comes off them and stays in play.", "An Iron Age town of sixty with its cage and 150 coins put by claims land beyond its streets for a full-size pitch: lines, boxes, spots, goals with the tailor's nets, corner flags, benches. It plays eleven a side there.", "The folk play in a formation: passes to a teammate's run, close dribbling, shots at the corners, tackles, a keeper who dives, and every restart: throw-ins, corners, goal kicks, free kicks, penalties, offside on the big pitch, two halves and a referee.", "The score and the minute show on a bar over your head while you watch.", "Each folk gets better at it by playing; a match won lifts its spirits the next day."],
+      "controls": ["[Hold use] on a football: charge a kick; let go to strike it", "[Left]/[Right] as you let go: curl; crouch: chip", "[Attack] a football: a quick kick", "[Right-click] a folk → Town → Sport → Can I play?"],
+      "tips": ["A goal is the whole ball over the line between the posts and under the bar.", "Score three in one match for a hat-trick."],
+      "related": ["festivals_sport", "festivals_basketball", "festivals_teams"],
+      "covers": ["item:goal_net"]
+    },
+    {
+      "id": "festivals_basketball",
+      "title": "Basketball on the town's court",
+      "icon": "mc_assistant:basketball",
+      "kind": "how",
+      "q": ["how do i shoot a basketball", "basketball court", "how do i dribble", "how do i dunk", "when do folk play basketball", "three pointer"],
+      "kw": ["basketball", "hoop", "court", "dribble", "shoot", "dunk", "three", "rim"],
+      "answer": "Right-click a basketball to take it up and dribble; hold the use key and let go to shoot (the arc follows your look), punch to pass. A town of thirty in stone with 40 coins put by builds a court with two hoops.",
+      "more": ["The rim is a real ring: a shot can roll round it, rattle in or out, or drop clean through; the net slows it with a swish.", "Two points a basket, three from beyond the arc; a foul is two free throws; twenty-four seconds to shoot.", "The folk play pick-up games on the court most evenings after work and late on the rest-day morning.", "Jump under the rim and put it down through it for a slam dunk."],
+      "controls": ["[Right-click] a basketball: take it up (dribble as you move)", "[Hold use] while holding it: charge a shot; let go to shoot", "[Attack] while holding it: a chest pass", "[Sneak]+[Right-click]: pick the ball up as an item"],
+      "tips": ["The hoop is made at the shop's workshop: planks, an iron ingot and a string."],
+      "related": ["festivals_football_play", "festivals_teams"],
+      "covers": ["item:basketball", "item:basketball_hoop"]
+    },
+    {
+      "id": "festivals_golf",
+      "title": "Golf: clubs, the course and your card",
+      "icon": "mc_assistant:golf_iron",
+      "kind": "how",
+      "q": ["how do i play golf", "golf course", "how do i swing a golf club", "which golf club", "how do i putt", "hole in one"],
+      "kw": ["golf", "club", "driver", "iron", "wedge", "putter", "green", "bunker", "hole", "flag"],
+      "answer": "Set down a golf ball, take a club, look at the ball and hold the use key; let go to swing (the club's loft does the rest). Your strokes go on a card at the top of your screen.",
+      "more": ["The driver goes furthest, the iron for the approach, the wedge high and short out of sand and rough, the putter rolls on the green.", "The wind carries the ball out under the sky; the slope of the green breaks a putt; sand stops a ball; water costs a stroke and a drop.", "A wealthy Iron Age town of seventy lays out a course on the land round it: three holes, six at a hundred folk, nine at a hundred and thirty.", "Its golfers play a round on the rest-day morning; a hole in one is talked about for a week."],
+      "controls": ["[Hold use] with a club, looking at your ball: charge the swing; let go to strike", "[Left]/[Right] as you let go: a draw or a fade"],
+      "tips": ["A hole's par is three up to sixty blocks, four to a hundred and thirty, five beyond."],
+      "related": ["festivals_football_play", "festivals_venue_kits"],
+      "covers": ["item:golf_ball", "item:golf_driver", "item:golf_iron", "item:golf_wedge", "item:golf_putter", "item:golf_hole", "item:golf_flag"]
+    },
+    {
+      "id": "festivals_teams",
+      "title": "Teams: start one, pick a side, play a match",
+      "icon": "mc_assistant:team_sheet",
+      "kind": "how",
+      "q": ["how do i make a team", "how do i join a team", "team colours", "league table", "challenge a team", "team sheet"],
+      "kw": ["team", "sheet", "bib", "colours", "league", "captain", "position", "challenge"],
+      "answer": "Craft a Team Sheet and right-click it: start a team (name, colour, game), ask folk friends and players onto it, set who plays where and who starts, and challenge a side to a match on the town's pitch or court.",
+      "more": ["A folk says yes if it likes you well enough and is fit to play.", "The town's own sides are its ends: the North End in blue, the South End in red, the East End in gold, the West End in green.", "In a match the folk wear their side's colours; dye a Team Bib to wear yours.", "Every team's record (won, drawn, lost, for and against) goes in the league table on the sheet."],
+      "controls": ["[Right-click] a Team Sheet: the team's page", "[Right-click] a folk → Town → Sport → Play for my team?"],
+      "tips": ["A team bib is dyed as leather is: craft it with a dye."],
+      "related": ["festivals_football_play", "festivals_basketball"],
+      "covers": ["item:team_bib", "item:team_sheet", "screen:TeamScreen"]
+    },
+    {
+      "id": "festivals_venue_kits",
+      "title": "Venue kits (creative)",
+      "icon": "mc_assistant:venue_kit_full_pitch",
+      "kind": "what",
+      "q": ["venue kit", "how do i place a football pitch in creative", "creative golf course", "spawn a basketball court"],
+      "kw": ["venue", "kit", "creative", "pitch", "court", "course"],
+      "answer": "In creative, the Sports Kit tab has venue kits: right-click the ground and a whole venue is put down, levelled, facing the way you face.",
+      "more": ["A caged five-a-side pitch, a full-size pitch, a basketball court, a golf hole, and a nine-hole course.", "Within a town's reach the venue becomes the town's, and its folk play on it.", "They are never made and never sold: in survival the town builds its own grounds out of its stores."],
+      "controls": ["[Right-click] the ground with a venue kit (creative)"],
+      "tips": ["Each kit sets a ball down on its venue to try it at once."],
+      "related": ["festivals_golf", "festivals_football_play"],
+      "covers": []
     }
   ]
 }

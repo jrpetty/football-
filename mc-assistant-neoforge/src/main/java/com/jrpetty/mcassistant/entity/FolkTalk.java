@@ -125,6 +125,9 @@ public final class FolkTalk {
         // [wpd] Word and road: things at home with a spouse, the fence's offer, the paper and the coach (WordTalk).
         String word = typed || topic == TalkTopic.SAY ? WordTalk.talk(f, p, text) : null;
         if (word != null) return manner(f, word);
+        // [sports6] The games: a match to join, a team to play for, the league, the next game (SportTalk).
+        String sport = typed || topic == TalkTopic.SAY ? SportTalk.talk(f, p, text) : null;
+        if (sport != null) return manner(f, sport);
         // [featfolk] The courting buttons, the proposal, a baby, its name: said in words (PlayerFamily).
         String family = typed || topic == TalkTopic.SAY ? PlayerFamily.talk(f, p, text) : null;
         if (family != null) return manner(f, family);
@@ -910,7 +913,7 @@ public final class FolkTalk {
             case "cake", "drink" -> Kitchen.moodWords(f, why);                         // [kitchen]
             case "dined", "tipped" -> Dining.moodWords(f, why);                        // [dining]
             case "homecooking", "delicacy", "townfeast", "ownfeast", "blessed" -> TownWays.moodWords(f, why);   // [culture2]
-            case "quilt", "warmquilt", "draughts", "kite", "kickabout", "lanterns" -> Pastimes.moodWords(f, why);   // [leisure]
+            case "quilt", "warmquilt", "draughts", "kite", "kickabout", "lanterns", "matchwon", "matchdrawn", "matchlost", "holeinone" -> Pastimes.moodWords(f, why);   // [leisure]
             case "play", "portrayed", "portrayedsore", "wonder", "wonderbuilt", "wonderopened", "minster" -> Stagecraft.words(f, why);   // [culture-wonders]
             case "wellpaid", "underpaid", "wagerise", "wagecut", "strike" -> IndustryWages.moodWords(f, why);   // [mayormind]
             case "coined", "coinwary", "barterstart", "swapped", "noswap", "equalshare", "planwage", "rations" -> {   // [eras]
