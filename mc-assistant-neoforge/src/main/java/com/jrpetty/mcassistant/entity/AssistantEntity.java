@@ -4556,6 +4556,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
 
     private void placeTorchNearby() {
         if (keepsItsLights()) return;                                         // [pa36] a delivery's lights aren't its to put down
+        if (Tidy.noTorchHere(this, feetPos())) return;                        // [tidy6] the town lights its own streets and rooms
         ItemStack lamp = ItemStack.EMPTY;
         for (ItemStack st : inventory) {
             if (com.jrpetty.mcassistant.BlockLore.lightSource(st)) { lamp = st; break; }
@@ -6319,7 +6320,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         // [tidy6] Nor a village's hand out of doors in its own town: the streets have their lamps (Lamplighter), and a torch
         // stuck in the turf wherever a hand stood after dark was the town's commonest litter (dozens a night, every one a
         // tidy crew's errand). Underground and indoors it lights its work as ever.
-        if (this instanceof VillageFolkEntity && level().canSeeSky(pos) && Tidy.inGrowthLine(level(), pos)) return;
+        if (Tidy.noTorchHere(this, pos)) return;
         if (removeMatching(s -> s.is(Items.TORCH), 1) == 1) {
             level().setBlockAndUpdate(pos, Blocks.TORCH.defaultBlockState());
         }

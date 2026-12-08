@@ -53,8 +53,7 @@ public class TorchAreaGoal extends Goal {
         this.stuckTicks = 0;
         // [tidy6] A village's folk lights no ground with torches stuck in the turf inside its own town's growth line: the
         // town lights its streets with lamps (Lamplighter), and the crew had a torch to take up every five blocks after.
-        if (assistant instanceof com.jrpetty.mcassistant.entity.VillageFolkEntity
-                && com.jrpetty.mcassistant.entity.Tidy.inGrowthLine(assistant.level(), assistant.blockPosition())) {
+        if (com.jrpetty.mcassistant.entity.Tidy.noTorchHere(assistant, assistant.blockPosition())) {
             assistant.pollJob();
             this.job = null;
             return;
@@ -148,7 +147,8 @@ public class TorchAreaGoal extends Goal {
         }
 
         // [integrity] Never a torch in a doorway, on a step, in the middle of a road or inside somebody's walls.
-        if (!com.jrpetty.mcassistant.entity.TownBlocks.mayPlace(assistant.level(), current, com.jrpetty.mcassistant.entity.TownBlocks.Why.LAMP)) {
+        if (!com.jrpetty.mcassistant.entity.TownBlocks.mayPlace(assistant.level(), current, com.jrpetty.mcassistant.entity.TownBlocks.Why.LAMP)
+                || com.jrpetty.mcassistant.entity.Tidy.noTorchHere(assistant, current)) {         // [tidy6] nor in the town's turf
             current = null;
             return;
         }

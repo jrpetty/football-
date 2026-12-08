@@ -197,6 +197,18 @@ public final class Tidy {
         return d <= Math.max(Villages.townReach(v.id()), Quarry.growthReach(v.id()));
     }
 
+    /**
+     * [tidy6] No torch of a village hand's own stood here: out of doors inside its town's growth line, or inside one of
+     * the town's buildings (the streets have their lamps, the houses theirs). Underground it lights its work as ever.
+     * The torches folk stood about wherever they found it dark were the town's commonest litter by far.
+     */
+    public static boolean noTorchHere(AssistantEntity a, BlockPos p) {
+        if (!(a instanceof VillageFolkEntity) || !inGrowthLine(a.level(), p)) return false;
+        if (a.level().canSeeSky(p)) return true;
+        Villages.Village v = TownBlocks.townAt(a.level(), p);
+        return v != null && TownBlocks.buildingAt(a.level(), v, p) != null;
+    }
+
     /** How much the crews (and the sweepers) have tidied in the town today. */
     static int doneToday(ServerLevel level, UUID village) {
         return crew(level, village).doneToday();
