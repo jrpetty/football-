@@ -111,6 +111,8 @@ final class MessCensus {
 
     static void listen(UUID village) {
         WHO.clear();
+        TORCHES.clear();
+        SET.clear();
         NATURAL.clear();
         listening = village;
     }
@@ -118,6 +120,7 @@ final class MessCensus {
     static void stop() {
         listening = null;
         WHO.clear();
+        SET.clear();
     }
 
     /** From the game event bus: a folk breaking or setting a block (destroyBlock, the game's own placing). */
@@ -129,6 +132,52 @@ final class MessCensus {
         BlockPos p = BlockPos.containing(e.getEventPosition());
         WHO.put(col(p.getX(), p.getZ()), (ev.equals("block_destroy") ? "broke" : "set") + " by " + f.stationTask() + " ("
             + trim(f.brainNoteForBooks()) + ") @" + e.getLevel().getGameTime());
+    }
+
+    /** Who set the torches, and who took blocks out of the ground, by the code that did it (the first of the mod's frames). */
+    private static final Map<String, Integer> TORCHES = new HashMap<>();
+    private static final Map<Long, String> SET = new HashMap<>();
+    private static BlockPos heart;
+    private static int far;
+
+    static void place(BlockPos heartAt, int reach) {
+        heart = heartAt;
+        far = reach;
+    }
+
+    /** From the game's neighbour notices (any block set with its neighbours told): a torch set, or a block taken out. */
+    static void noticed(net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent e) {
+        if (listening == null || heart == null) return;
+        BlockPos p = e.getPos();
+        if (Math.max(Math.abs(p.getX() - heart.getX()), Math.abs(p.getZ() - heart.getZ())) > far) return;
+        BlockState st = e.getState();
+        boolean torch = st.is(Blocks.TORCH);
+        if (!torch && !st.isAir()) return;
+        String by = caller();
+        if (torch) TORCHES.merge(by, 1, Integer::sum);
+        SET.put(col(p.getX(), p.getZ()), (torch ? "torch set by " : "block taken out by ") + by);
+    }
+
+    private static String caller() {
+        StringBuilder sb = new StringBuilder();
+        int n = 0;
+        for (StackTraceElement f : Thread.currentThread().getStackTrace()) {
+            String c = f.getClassName();
+            if (!c.startsWith("com.jrpetty.mcassistant") || c.contains("gametest")) continue;
+            if (n > 0) sb.append(" < ");
+            sb.append(c.substring(c.lastIndexOf('.') + 1)).append('.').append(f.getMethodName());
+            if (++n >= 3) break;
+        }
+        return n == 0 ? "the game" : sb.toString();
+    }
+
+    /** The torch setters so far, most first. */
+    static String torchSetters() {
+        List<Map.Entry<String, Integer>> l = new ArrayList<>(TORCHES.entrySet());
+        l.sort((a, b) -> b.getValue() - a.getValue());
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < l.size() && i < 6; i++) sb.append(l.get(i).getValue()).append("x ").append(l.get(i).getKey()).append("; ");
+        return sb.toString();
     }
 
     private static String trim(String s) {
@@ -149,7 +198,15 @@ final class MessCensus {
                 }
             }
         }
-        return "no folk event (a set block: a work, a build, the terraforming)";
+        for (int r = 0; r <= 1; r++) {
+            for (int ox = -r; ox <= r; ox++) {
+                for (int oz = -r; oz <= r; oz++) {
+                    String w = SET.get(col(p.getX() + ox, p.getZ() + oz));
+                    if (w != null) return w;
+                }
+            }
+        }
+        return "nobody heard";
     }
 
     // ------------------------------------------------------------------ the count
@@ -211,6 +268,7 @@ final class MessCensus {
                 // A torch on ground the town keeps for something (the square's lamps where its dressing stands, a
                 // building's own by its door) is a fitting, not litter.
                 if (cat == Cat.TORCH && !Eyesores.open(id, dx, dz)) continue;
+                if (cat == Cat.SAPLING && (TownPlan.isSquare(dx, dz) || !Eyesores.open(id, dx, dz))) continue;   // the square's greens are its own
                 String where = (Math.max(Math.abs(dx), Math.abs(dz)) > built ? "fringe " : "") + (street ? "street" : "open") + (work[i] ? ", " + zoneTask.get(i) + "'s ground" : "") + " d" + Math.max(Math.abs(dx), Math.abs(dz))
                     + (Eyesores.open(id, dx, dz) ? "" : ", kept off the tidy walk") + ", on " + name(level.getBlockState(at));
                 r.add(new Find(cat, cat == Cat.LEAVES ? leavesAt(level, x, z) : at, core, where, who(at)));

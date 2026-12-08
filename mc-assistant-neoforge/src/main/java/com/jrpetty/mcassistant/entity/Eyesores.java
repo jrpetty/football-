@@ -193,6 +193,7 @@ public final class Eyesores {
                 continue;
             }
             int[] h = half(b.structure(), b.facing());
+            box(s, b.anchor().getX() - c.getX(), b.anchor().getZ() - c.getZ(), h[0], h[1]);              // the building itself, always
             marginBox(s, b.anchor().getX() - c.getX(), b.anchor().getZ() - c.getZ(), h[0] + 2, h[1] + 2);
         }
         for (Map.Entry<String, Villages.Site> e : Villages.sitesOf(id).entrySet()) {

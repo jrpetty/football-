@@ -136,6 +136,10 @@ public class TownMessGameTests {
             if (!over[0] && e.getLevel() == level) MessCensus.heard(e);
         };
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(ears);
+        java.util.function.Consumer<net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent> eyes = e -> {
+            if (!over[0] && e.getLevel() == level) MessCensus.noticed(e);
+        };
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(eyes);
         java.util.function.Consumer<net.neoforged.neoforge.event.tick.ServerTickEvent.Post> each = e -> {
             if (over[0]) return;
             try {
@@ -148,6 +152,7 @@ public class TownMessGameTests {
                     Villages.ageForTests(v.id(), Villages.Age.IRON);
                     stock(level, v);
                     MessCensus.listen(v.id());
+                    MessCensus.place(v.centre(), 120);
                     phase[0] = 1;
                     phase[1] = t;
                     MessCensus.Result r = MessCensus.count(level, v);
@@ -169,6 +174,7 @@ public class TownMessGameTests {
                         + com.jrpetty.mcassistant.entity.TownJobs.unstaffed(id[0], level.getGameTime()) + "; sweepers " + com.jrpetty.mcassistant.entity.Sweepers.wanted(id[0])
                         + "; streets level " + com.jrpetty.mcassistant.entity.Appropriations.level(id[0], com.jrpetty.mcassistant.entity.Appropriations.Dept.STREETS));
                     MessCensus.log("mess01", label, r);
+                    Kit.log("mess01 " + label + " torches set so far by: " + MessCensus.torchSetters());
                     MessCensus.why(level, v, r, "mess01 " + label);
                     if (first[0] == null && ran >= 24000) first[0] = r;
                     if (ran >= (long) (DAYS * 24000L)) {
