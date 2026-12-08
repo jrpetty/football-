@@ -700,7 +700,9 @@ public class EraGameTests {
         int c0 = held(level, t, Items.BREAD), tp = third.purse();
         String share = Market.folkBuys(level, t.v(), third);
         ok.that(share != null && third.countCarried(s -> s.is(Items.BREAD)) == 1 && held(level, t, Items.BREAD) == c0 - 1 && third.purse() == tp,
-            "the commons' market day, a share out of the stores: " + share);
+            "the commons' market day, a share out of the stores: " + share + " (bread held " + c0 + ", spare "
+            + com.jrpetty.mcassistant.entity.Budget.spare(level, id, new ItemStack(Items.BREAD)) + ", likes " + third.persona().food() + ", "
+            + EconomyEra.stage(id) + ")");
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();
     }
@@ -719,7 +721,7 @@ public class EraGameTests {
         UUID id = t.village();
         Kit.Expect ok = new Kit.Expect();
         Kit.era(id, Stage.BARTER, null);
-        Ledger.note(id, "worth.stores", "1000");
+        Ledger.note(id, "worth.stores", "400");
         ok.that(Ledger.coins(id) == 0 && EconomyEra.means(id, SportVenues.COURT_COINS), "a barter town's goods to spare meet the court's mark: "
             + EconomyEra.storesSpare(id));
         ok.that(!EconomyEra.means(id, SportVenues.GOLF_COINS), "not the golf course's: " + EconomyEra.storesSpare(id));
