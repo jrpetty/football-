@@ -327,6 +327,21 @@ public final class Pitch {
         return have;
     }
 
+    /** [sports6] The fence round the back of each goal made a net at once (the venue kits, the photographs). */
+    public static void netsNow(ServerLevel level, Ledger.Building b) {
+        for (BlockPos p : netCells(b)) level.setBlock(p, com.jrpetty.mcassistant.item.SportsItems.GOAL_NET.get().defaultBlockState(), 3);
+    }
+
+    /** [sports6] The back of each goal: the fences behind the goal line that the tailor's nets take the place of. */
+    static List<BlockPos> netCells(Ledger.Building b) {
+        List<BlockPos> out = new ArrayList<>();
+        for (int end : new int[]{ -1, 1 }) {
+            for (int u = -2; u <= 2; u++) out.add(at(b, u, end * 9));
+            for (int w = 8; w <= 8; w++) { out.add(at(b, -2, end * w)); out.add(at(b, 2, end * w)); }
+        }
+        return out;
+    }
+
     /** The lines laid at once in white wool, for nothing (the photographs only: /village sport pitch now). */
     public static void linesNow(ServerLevel level, Ledger.Building b) {
         for (BlockPos p : lines(b)) level.setBlock(p, Blocks.WHITE_WOOL.defaultBlockState(), 2 | 16);

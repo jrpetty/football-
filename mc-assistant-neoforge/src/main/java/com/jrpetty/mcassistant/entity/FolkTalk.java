@@ -906,7 +906,7 @@ public final class FolkTalk {
             case "cake", "drink" -> Kitchen.moodWords(f, why);                         // [kitchen]
             case "dined", "tipped" -> Dining.moodWords(f, why);                        // [dining]
             case "homecooking", "delicacy", "townfeast", "ownfeast", "blessed" -> TownWays.moodWords(f, why);   // [culture2]
-            case "quilt", "warmquilt", "draughts", "kite", "kickabout", "lanterns" -> Pastimes.moodWords(f, why);   // [leisure]
+            case "quilt", "warmquilt", "draughts", "kite", "kickabout", "lanterns", "matchwon", "matchdrawn", "matchlost", "holeinone" -> Pastimes.moodWords(f, why);   // [leisure]
             case "play", "portrayed", "portrayedsore", "wonder", "wonderbuilt", "wonderopened", "minster" -> Stagecraft.words(f, why);   // [culture-wonders]
             case "wellpaid", "underpaid", "wagerise", "wagecut", "strike" -> IndustryWages.moodWords(f, why);   // [mayormind]
             default -> "";

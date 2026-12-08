@@ -462,6 +462,7 @@ public final class McAssistantMod {
         com.jrpetty.mcassistant.item.IndividualItems.register(modBus); // [individual] spectacles
         com.jrpetty.mcassistant.entity.WagonRegistry.register(modBus);   // [wagons] the trade wagon
         com.jrpetty.mcassistant.item.LeisureItems.register(modBus);    // [leisure] the quilt, the lute, draughts, kites, the football, lanterns, slates
+        com.jrpetty.mcassistant.item.SportsItems.register(modBus);     // [sports6] the basketball, the golf ball and clubs, bibs, hoops, nets, holes, venue kits
         com.jrpetty.mcassistant.item.NetherItems.register(modBus);     // [nether] the runners' gold charm and satchel
         com.jrpetty.mcassistant.item.WarItems.register(modBus);        // [war] the War Horn
         com.jrpetty.mcassistant.item.BorderItems.register(modBus);     // [borders-map] the war room's map table

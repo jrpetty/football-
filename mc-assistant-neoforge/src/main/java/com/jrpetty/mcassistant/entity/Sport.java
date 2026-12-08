@@ -60,6 +60,12 @@ public final class Sport {
         Archery.resetForTests();
         Pitch.resetForTests();
         League.resetForTests();
+        Basketball.resetForTests();                 // [sports6] the court, the course, the teams, the grounds
+        Golf.resetForTests();
+        SportTeams.resetForTests();
+        SportSkills.resetForTests();
+        SportVenues.resetForTests();
+        FullPitch.resetForTests();
         DONE.clear();
         DAILY.clear();
     }
@@ -72,12 +78,18 @@ public final class Sport {
      */
     public static boolean hold(VillageFolkEntity f, ServerLevel level) {
         if (f.isShowcase() || f.ownerId() == null || f.isHired()) return false;
-        return Football.hold(f, level) || Friendlies.hold(f, level) || Contests.hold(f, level) || Archery.hold(f, level);
+        return Football.hold(f, level) || Friendlies.hold(f, level) || Contests.hold(f, level) || Archery.hold(f, level)
+            || Basketball.hold(f, level) || Golf.hold(f, level) || refereeing(f);
     }
 
     /** Is this folk playing, on an away day, in a contest or at the butts? (The town's works leave it be: TownJobs.) */
     public static boolean busy(VillageFolkEntity f) {
-        return Football.busy(f) || Friendlies.busy(f) || Contests.busy(f) || Archery.busy(f);
+        return Football.busy(f) || Friendlies.busy(f) || Contests.busy(f) || Archery.busy(f) || Basketball.busy(f) || Golf.busy(f);
+    }
+
+    /** [sports6] A match's referee: its own day waits while it follows the play (FootballPlay.refereeMoves moves it). */
+    static boolean refereeing(VillageFolkEntity f) {
+        return FootballPlay.referee(f);
     }
 
     /** What a folk is about for sport just now, for the top of its card (FolkTalk.nowDoing): "Playing football for the North End". */
@@ -92,7 +104,8 @@ public final class Sport {
     /** About any of it but this one (so that one does not take a folk from another). */
     static boolean busyElsewhere(VillageFolkEntity f, String mine) {
         return !mine.equals("football") && Football.busy(f) || !mine.equals("friendlies") && Friendlies.busy(f)
-            || !mine.equals("contests") && Contests.busy(f) || !mine.equals("archery") && Archery.busy(f);
+            || !mine.equals("contests") && Contests.busy(f) || !mine.equals("archery") && Archery.busy(f)
+            || Basketball.busy(f) || Golf.busy(f);
     }
 
     // ------------------------------------------------------------------ the clock
@@ -105,6 +118,8 @@ public final class Sport {
                 Football.tick(level);                     // every tick: the ball, the kicks, the goals
                 Contests.tick(level);                     // the races' starts and finishes; the fishing's hour
                 Archery.tick(level);                      // the contest judged
+                Basketball.tick(level);                   // [sports6] the court's game
+                Golf.tick(level);                         // [sports6] the folk's round
                 if (tick % 20 != 9) continue;
                 for (Villages.Village v : Villages.every()) {
                     if (!v.dim().equals(level.dimension()) || !level.isLoaded(v.centre())) continue;
@@ -134,9 +149,12 @@ public final class Sport {
         }
         Pitch.tend(level, v);
         Archery.tend(level, v);
+        SportVenues.tend(level, v);                      // [sports6] the court, the full pitch, the course
+        Basketball.fixture(level, v, day, t);            // [sports6] an evening's pick-up game, the rest day's
         Friendlies.consider(level, v, day);
         if (!RestDay.today(id, day) || Raids.underAlarm(id)) return;
         Friendlies.host(level, v, day);
+        Golf.fixture(level, v, day, t);                  // [sports6] the rest day's round of golf
         if (t >= Archery.CONTEST_AT && t < Archery.CONTEST_AT + 2000 && Archery.of(id) != null && once(id, day, "archery")) {
             Archery.startContest(level, v);
         }
@@ -164,6 +182,7 @@ public final class Sport {
     public static List<String> board(ServerLevel level, UUID id) {
         List<String> out = new ArrayList<>();
         String now = Football.now(id);
+        if (now == null) now = Basketball.now(id);
         if (now == null) now = Contests.now(id);
         if (now == null) now = Archery.now(id);
         if (now != null) out.add("RG|Now: " + now + " — come and watch!");
@@ -185,6 +204,9 @@ public final class Sport {
         List<String> out = new ArrayList<>();
         long day = level.getDayTime() / 24000L;
         out.add(Pitch.status(level, id));
+        out.add(FullPitch.status(level, id));             // [sports6]
+        out.add(Basketball.status(level, id));
+        out.add(Golf.status(level, id));
         out.add(Archery.status(level, id));
         String now = Football.now(id);
         if (now == null) now = Contests.now(id);

@@ -409,6 +409,7 @@ public final class Pastimes {
         m = Kites.mood(f, day, m, why);
         m = Kickabout.mood(f, day, m, why);
         m = Lanterns.mood(f, day, m, why);
+        m = SportSkills.mood(f, day, m, why);           // [sports6] a match won, a hole in one
         return m;
     }
 
@@ -422,6 +423,7 @@ public final class Pastimes {
             case "kite" -> FolkTalk.pick(r, "My kite went ever so high!", "We flew kites in the park! Mine was the best.");
             case "kickabout" -> FolkTalk.pick(r, "We had a kickabout! I scored!", "Football in the park with everybody!");
             case "lanterns" -> FolkTalk.pick(r, "Wasn't the square lovely, all those lanterns?", "The lanterns at the festival — like stars, they were.");
+            case "matchwon", "matchdrawn", "matchlost", "holeinone" -> SportSkills.moodWords(f, key);   // [sports6]
             default -> "";
         };
     }
@@ -468,7 +470,7 @@ public final class Pastimes {
     // ------------------------------------------------------------------ a town's ball left about
 
     /** A town's football nobody has played with for a minute: back into the stores it came out of. */
-    static void ballHome(ServerLevel level, FootballEntity ball) {
+    static void ballHome(ServerLevel level, SportBall ball) {
         Villages.Village v = Villages.get(ball.town());
         if (v == null) return;
         Crafts.store(level, v, ball.getItem().copy());

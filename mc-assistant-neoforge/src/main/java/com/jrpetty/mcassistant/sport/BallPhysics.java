@@ -59,7 +59,7 @@ public final class BallPhysics {
         SAND(0.14, 0.90, 9.00, "the sand"),
         EARTH(0.60, 0.55, 1.70, "the earth"),
         COURT(0.88, 0.55, 0.28, "the court"),
-        WOOD(0.76, 0.40, 0.32, "wood"),
+        WOOD(0.84, 0.40, 0.32, "wood"),
         STONE(0.82, 0.45, 0.30, "stone"),
         METAL(0.62, 0.20, 0.30, "iron"),
         GLASS(0.80, 0.15, 0.30, "glass"),

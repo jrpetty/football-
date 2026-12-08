@@ -792,6 +792,123 @@ public final class FolkAnimations {
             .r(RA, 0, -10, 0, 0, 1.3F, -10, 0, 0, 1.6F, -150, -24, 0, 1.75F, -146, -24, 0, 1.9F, -150, -24, 0, 2.05F, -146, -24, 0, 2.4F, -10, 0, 0, 3.2F, -10, 0, 0)
             .r(HEAD, 0, 0, -44, 0, 0.8F, 0, 44, 0, 1.6F, 6, 0, 6, 2.4F, 0, -30, 0, 3.2F, 0, -44, 0)
             .done());
+        // ---------------- [sports6] the games
+        // A kick: the kicking leg drawn back, swung through the ball and on up in the follow-through, the other arm flung out
+        // for balance, the trunk turning into it and leaning back as it strikes.
+        put(Act.KICK, once(0.75F)
+            .rl(RL, 0, 0, 0, 0, 0.2F, 44, 0, 0, 0.32F, -78, 0, 0, 0.46F, -64, 0, 0, 0.75F, 0, 0, 0)
+            .r(LL, 0, 0, 0, 0, 0.3F, 10, 0, 0, 0.75F, 0, 0, 0)
+            .r(RA, 0, -8, 0, 0, 0.2F, -30, 0, 14, 0.34F, 34, 0, 24, 0.75F, -8, 0, 0)
+            .r(LA, 0, -8, 0, 0, 0.2F, 20, 0, -10, 0.34F, -62, 0, -34, 0.75F, -8, 0, 0)
+            .r(HEAD, 0, 14, 0, 0, 0.32F, 22, 0, 0, 0.75F, 4, 0, 0)
+            .twist(0, 0, 0.2F, -12, 0.36F, 14, 0.75F, 0)
+            .lean(0, 4, 0.2F, 8, 0.34F, -8, 0.75F, 0)
+            .hit(0.32F).done());
+        // A touch on the dribble: a short tap of the instep, the arms a little out, the eyes on the ball.
+        put(Act.DRIBBLE, once(0.35F)
+            .r(RL, 0, 0, 0, 0, 0.12F, -30, 0, -6, 0.22F, -12, 0, 0, 0.35F, 0, 0, 0)
+            .r(RA, 0, -12, 0, 10, 0.35F, -12, 0, 10)
+            .r(LA, 0, -12, 0, -10, 0.35F, -12, 0, -10)
+            .r(HEAD, 0, 26, 0, 0, 0.35F, 22, 0, 0)
+            .lean(0, 6, 0.35F, 6)
+            .hit(0.12F).done());
+        // A header: a spring off both feet, the eyes up on the ball, the neck snapped forward through it, the arms out.
+        put(Act.HEADER, once(0.8F)
+            .r(HEAD, 0, -26, 0, 0, 0.3F, -22, 0, 0, 0.4F, 26, 0, 0, 0.6F, 6, 0, 0, 0.8F, 0, 0, 0)
+            .r(RA, 0, -10, 0, 0, 0.25F, -64, 0, 34, 0.5F, -40, 0, 30, 0.8F, -10, 0, 0)
+            .r(LA, 0, -10, 0, 0, 0.25F, -64, 0, -34, 0.5F, -40, 0, -30, 0.8F, -10, 0, 0)
+            .r(RL, 0, 0, 0, 0, 0.3F, 16, 0, 0, 0.8F, 0, 0, 0)
+            .r(LL, 0, 0, 0, 0, 0.3F, 16, 0, 0, 0.8F, 0, 0, 0)
+            .lean(0, 0, 0.3F, -12, 0.42F, 14, 0.8F, 0)
+            .low(0, 0, 0.1F, 1.5F, 0.3F, -4, 0.5F, -2, 0.8F, 0)
+            .hit(0.4F).done());
+        // The keeper's dive: down at full stretch, both arms flung out to the ball, the body laid out along the ground, and up.
+        put(Act.DIVE, once(1.4F)
+            .r(RA, 0, -20, 0, 0, 0.15F, -150, 0, 70, 0.45F, -170, 0, 90, 1.0F, -160, 0, 80, 1.4F, -10, 0, 0)
+            .r(LA, 0, -20, 0, 0, 0.15F, -150, 0, 40, 0.45F, -170, 0, 70, 1.0F, -160, 0, 60, 1.4F, -10, 0, 0)
+            .r(RL, 0, 0, 0, 0, 0.3F, -20, 0, 30, 1.0F, -20, 0, 30, 1.4F, 0, 0, 0)
+            .r(LL, 0, 0, 0, 0, 0.3F, 20, 0, 40, 1.0F, 20, 0, 40, 1.4F, 0, 0, 0)
+            .r(HEAD, 0, 0, 0, 0, 0.3F, -10, 0, 30, 1.0F, -10, 0, 30, 1.4F, 0, 0, 0)
+            .r(BODY, 0, 0, 0, 0, 0.3F, 0, 0, 40, 1.0F, 0, 0, 40, 1.4F, 0, 0, 0)
+            .twist(0, 0, 0.3F, 30, 1.0F, 30, 1.4F, 0)
+            .low(0, 0, 0.12F, 2, 0.4F, 9, 1.0F, 10, 1.4F, 0)
+            .done());
+        // A throw-in: the ball taken back in both hands behind the head, the back arched, both arms brought over together.
+        put(Act.THROW_IN, once(1.2F)
+            .r(RA, 0, -10, 0, 0, 0.3F, -172, 0, 6, 0.55F, -205, 0, 6, 0.75F, -118, 0, 4, 1.2F, -10, 0, 0)
+            .r(LA, 0, -10, 0, 0, 0.3F, -172, 0, -6, 0.55F, -205, 0, -6, 0.75F, -118, 0, -4, 1.2F, -10, 0, 0)
+            .r(HEAD, 0, 0, 0, 0, 0.55F, -18, 0, 0, 0.8F, 6, 0, 0, 1.2F, 0, 0, 0)
+            .r(RL, 0, 0, 0, 0, 0.55F, 12, 0, 0, 0.8F, -14, 0, 0, 1.2F, 0, 0, 0)
+            .lean(0, 0, 0.55F, -14, 0.78F, 12, 1.2F, 0)
+            .hit(0.75F).done());
+        // A goal's celebration: away with both arms up, fists pumping, a jump and a turn to the crowd.
+        put(Act.CELEBRATE, once(2.2F)
+            .r(RA, 0, -10, 0, 0, 0.2F, -172, 0, 30, 0.45F, -150, 0, 40, 0.7F, -176, 0, 30, 0.95F, -150, 0, 40, 1.2F, -176, 0, 30, 1.6F, -172, 0, 34, 2.2F, -12, 0, 0)
+            .r(LA, 0, -10, 0, 0, 0.2F, -172, 0, -30, 0.45F, -150, 0, -40, 0.7F, -176, 0, -30, 0.95F, -150, 0, -40, 1.2F, -176, 0, -30, 1.6F, -172, 0, -34, 2.2F, -12, 0, 0)
+            .r(HEAD, 0, 0, 0, 0, 0.2F, -24, 0, 0, 1.6F, -20, 0, 0, 2.2F, 0, 0, 0)
+            .twist(0, 0, 0.6F, 20, 1.2F, -20, 1.8F, 0, 2.2F, 0)
+            .low(0, 0, 0.1F, 1.5F, 0.25F, -3.5F, 0.42F, 0, 0.6F, 1.0F, 0.75F, -3, 0.92F, 0, 2.2F, 0)
+            .done());
+        // The knee slide: down on both knees, leaning back, arms spread wide and the face to the sky.
+        put(Act.KNEE_SLIDE, once(2.4F)
+            .r(RL, 0, 0, 0, 0, 0.3F, 84, 0, 4, 1.9F, 84, 0, 4, 2.4F, 0, 0, 0)
+            .r(LL, 0, 0, 0, 0, 0.3F, 84, 0, -4, 1.9F, 84, 0, -4, 2.4F, 0, 0, 0)
+            .r(RA, 0, -10, 0, 0, 0.35F, -140, 0, 70, 1.9F, -150, 0, 70, 2.4F, -10, 0, 0)
+            .r(LA, 0, -10, 0, 0, 0.35F, -140, 0, -70, 1.9F, -150, 0, -70, 2.4F, -10, 0, 0)
+            .r(HEAD, 0, 0, 0, 0, 0.4F, -32, 0, 0, 1.9F, -30, 0, 0, 2.4F, 0, 0, 0)
+            .lean(0, 0, 0.4F, -22, 1.9F, -20, 2.4F, 0)
+            .low(0, 0, 0.3F, 11, 1.9F, 11, 2.4F, 0)
+            .done());
+        // The basketball's dribble: the ball hand pushing down and taking it back at the waist, twice a second (the ball keeps
+        // the beat: BasketballEntity.BEAT), the other arm out to guard it, bent a little over it.
+        put(Act.BOUNCE, loop(0.5F)
+            .r(RA, 0, -44, 0, 8, 0.1F, -30, 0, 8, 0.2F, -22, 0, 8, 0.35F, -36, 0, 8, 0.5F, -44, 0, 8)
+            .r(LA, 0, -36, 0, -22, 0.5F, -36, 0, -22)
+            .r(HEAD, 0, 6, 0, 0, 0.5F, 6, 0, 0)
+            .lean(0, 10, 0.5F, 10)
+            .hit(0.2F).done());
+        // A jump shot: a dip at the knees, up off the floor, the ball up over the head in the shooting hand with the other
+        // hand at its side, let go at the top with a flick of the wrist, the hand left up after it.
+        put(Act.JUMP_SHOT, once(1.1F)
+            .r(RA, 0, -60, 0, 0, 0.2F, -74, 0, 0, 0.5F, -168, 0, 4, 0.62F, -150, 0, 4, 0.9F, -150, 0, 4, 1.1F, -12, 0, 0)
+            .r(LA, 0, -60, 0, 0, 0.2F, -70, 0, 0, 0.5F, -152, 0, -12, 0.62F, -120, 0, -20, 1.1F, -12, 0, 0)
+            .r(HEAD, 0, -10, 0, 0, 0.5F, -18, 0, 0, 1.1F, 0, 0, 0)
+            .r(RL, 0, 0, 0, 0, 0.2F, -18, 0, 0, 0.4F, 6, 0, 0, 1.1F, 0, 0, 0)
+            .r(LL, 0, 0, 0, 0, 0.2F, -18, 0, 0, 0.4F, 6, 0, 0, 1.1F, 0, 0, 0)
+            .low(0, 0, 0.2F, 2.5F, 0.45F, -5, 0.7F, -4, 0.95F, 0, 1.1F, 0)
+            .hit(0.5F).done());
+        // A lay-up: off one foot, the knee driven up, the ball laid up off the hand at full stretch.
+        put(Act.LAYUP, once(1.0F)
+            .r(RA, 0, -60, 0, 0, 0.3F, -120, 0, 0, 0.5F, -178, 0, 6, 0.7F, -160, 0, 6, 1.0F, -12, 0, 0)
+            .r(LA, 0, -60, 0, 0, 0.3F, -60, 0, -20, 0.6F, -40, 0, -30, 1.0F, -12, 0, 0)
+            .r(RL, 0, 0, 0, 0, 0.3F, -64, 0, 0, 0.7F, -50, 0, 0, 1.0F, 0, 0, 0)
+            .r(LL, 0, 0, 0, 0, 0.3F, 14, 0, 0, 1.0F, 0, 0, 0)
+            .r(HEAD, 0, -14, 0, 0, 0.5F, -24, 0, 0, 1.0F, 0, 0, 0)
+            .low(0, 0, 0.25F, -2, 0.5F, -6, 0.8F, -2, 1.0F, 0)
+            .hit(0.5F).done());
+        // A chest pass: the ball at the chest in both hands, the arms punched out straight, the thumbs turned down after it.
+        put(Act.CHEST_PASS, once(0.6F)
+            .r(RA, 0, -64, -24, 0, 0.18F, -70, -20, 0, 0.34F, -96, 4, 0, 0.6F, -12, 0, 0)
+            .r(LA, 0, -64, 24, 0, 0.18F, -70, 20, 0, 0.34F, -96, -4, 0, 0.6F, -12, 0, 0)
+            .lean(0, 2, 0.34F, 9, 0.6F, 0)
+            .hit(0.34F).done());
+        // The golf swing: set over the ball, the club taken back and up as the shoulders turn away, a beat at the top, down
+        // through the ball fast, and on round to the finish, the club over the shoulder, the eyes after the ball.
+        put(Act.GOLF_SWING, once(1.8F)
+            .r(RA, 0, -36, -26, 0, 0.35F, -50, -30, 0, 0.75F, -150, -46, 10, 0.85F, -152, -46, 10, 1.0F, -38, -26, 0, 1.25F, -128, 28, -10, 1.8F, -140, 30, -10)
+            .r(LA, 0, -36, 26, 0, 0.35F, -60, 20, 0, 0.75F, -142, 34, 0, 0.85F, -144, 34, 0, 1.0F, -38, 26, 0, 1.25F, -140, 46, -6, 1.8F, -150, 50, -6)
+            .r(HEAD, 0, 30, 0, 0, 0.75F, 30, -14, 0, 1.0F, 32, 0, 0, 1.2F, 10, 20, 0, 1.8F, 0, 30, 0)
+            .twist(0, 0, 0.35F, 14, 0.75F, 52, 0.85F, 54, 1.0F, 0, 1.25F, -58, 1.8F, -64)
+            .lean(0, 22, 0.75F, 18, 1.0F, 22, 1.25F, 6, 1.8F, 2)
+            .r(RL, 0, 0, 0, 0, 1.0F, 0, 0, 0, 1.25F, 10, 0, 0, 1.8F, 12, 0, 0)
+            .hit(1.0F).done());
+        // A putt: bent low over the ball, the putter swung like a pendulum from the shoulders, back and through, the head still.
+        put(Act.PUTT, once(1.3F)
+            .r(RA, 0, -34, -26, 0, 0.4F, -22, -26, 0, 0.62F, -34, -26, 0, 0.85F, -48, -26, 0, 1.3F, -34, -26, 0)
+            .r(LA, 0, -34, 26, 0, 0.4F, -22, 26, 0, 0.62F, -34, 26, 0, 0.85F, -48, 26, 0, 1.3F, -34, 26, 0)
+            .r(HEAD, 0, 40, 0, 0, 1.0F, 40, 0, 0, 1.3F, 30, 14, 0)
+            .lean(0, 32, 1.3F, 30)
+            .hit(0.62F).done());
         for (Act a : Act.values()) {
             if (CLIPS[a.ordinal()] == null && a != Act.NONE) throw new IllegalStateException("no clip for " + a);
         }

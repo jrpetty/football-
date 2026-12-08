@@ -59,6 +59,15 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p><b>The crowd.</b> Folk off on their rest day who have nobody to walk out with, the children, and the
  * players' own families come and stand along the sides, on the benches, and cheer their end on.
+ *
+ * <p>[sports6] <b>Two pitches.</b> The town's first pitch is a five-a-side cage (Pitch: boards round it, the ball off them
+ * and on); a big town's full-size pitch (FullPitch) has its touchlines, its penalty boxes and its corner flags, and plays
+ * eleven a side when the town can turn out that many. The match on either is played by FootballPlay: positions in a
+ * formation, passes weighted to a teammate's run, close dribbling, shots at the corners with power and curl, tackles,
+ * interceptions, marking, a keeper who dives, catches and parries, every restart (the kick-off, throw-ins, corners, goal
+ * kicks, free kicks and penalties, offside on the big pitch), a referee, two halves, and the score on a bar over the
+ * heads of the watching players. Each side wears its colours (SportTeams.dress); each player's hand at the game grows
+ * with play (SportSkills); a player's own team can play any side (SportTeams, {@link #teamMatch}).
  */
 public final class Football {
 
@@ -86,10 +95,14 @@ public final class Football {
         int attack;
         int goals;
         final List<String> scorers = new ArrayList<>();
+        /** [sports6] Its colours, and the team it is (a town's end, a player's team), if it is one. */
+        int colour = 0x8A8A8A;
+        @Nullable SportTeams.Team team;
 
         Side(String name, UUID town) {
             this.name = name;
             this.town = town;
+            this.colour = SportTeams.endColour(name);
         }
 
         boolean has(UUID u) { return players.contains(u); }
@@ -120,6 +133,23 @@ public final class Football {
         final Map<UUID, Boolean> watching = new HashMap<>();
         final Map<UUID, Long> spoke = new HashMap<>();
         int kicks, missing;
+        /** [sports6] The pitch's lines and goals (the cage or the full-size). */
+        final Ground ground;
+        /** [sports6] The play: what is going on (FootballPlay's phases), whose restart and where, who has the ball. */
+        int phase, half = 1, restartBy;
+        long phaseAt, halfAt, quietUntil;
+        double restartU, restartW;
+        @Nullable UUID taker, possessor, passTo, referee, keeperHolding, lastPasser;
+        @Nullable Side possSide, lastTouchSide;
+        boolean passOffside, halfTimeDone;
+        /** [sports6] Where each player is told to be and how fast it goes (FootballPlay), and its last touch of the ball. */
+        final Map<UUID, double[]> intent = new HashMap<>();
+        final Map<UUID, Long> touchAt = new HashMap<>();
+        /** [sports6] The game's tally: shots, saves, passes, tackles, fouls, corners, offsides, and each scorer's goals. */
+        int shots, saves, passes, tackles, fouls, corners, offsides;
+        final Map<UUID, Integer> goalsBy = new HashMap<>();
+        @Nullable net.minecraft.server.level.ServerBossEvent bar;
+        final java.util.Set<UUID> barSeen = new java.util.HashSet<>();
 
         Match(UUID village, ResourceKey<Level> dim, Ledger.Building pitch, Side home, Side away, boolean league, @Nullable Friendlies.Tour tour) {
             this.village = village;
@@ -129,6 +159,11 @@ public final class Football {
             this.away = away;
             this.league = league;
             this.tour = tour;
+            this.ground = Ground.of(pitch);
+        }
+
+        Side other(Side s) {
+            return s == home ? away : home;
         }
 
         @Nullable
@@ -138,6 +173,55 @@ public final class Football {
 
         String score() {
             return home.name + " " + home.goals + ", " + away.name + " " + away.goals;
+        }
+    }
+
+    /**
+     * [sports6] A pitch's lines and goals, reckoned across it ({@code u}) and along it ({@code w}) from the centre spot
+     * (Pitch.point/local): half its width and length inside the lines, the goal mouth (the ball's middle must be within
+     * this of the middle, between the posts) and the bar's height, the penalty box and the goal area, the penalty spot,
+     * and whether it is caged (boards: the five-a-side, no throw-ins) or full (throw-ins, corners, offside).
+     */
+    public static final class Ground {
+        public final Ledger.Building b;
+        public final int halfWide, halfLong, bar;
+        public final double mouth, spot;
+        public final int boxWide, boxDeep, areaWide, areaDeep;
+        public final boolean boards, full;
+
+        Ground(Ledger.Building b, int halfWide, int halfLong, double mouth, int bar, int boxWide, int boxDeep, int areaWide, int areaDeep,
+               double spot, boolean boards, boolean full) {
+            this.b = b;
+            this.halfWide = halfWide;
+            this.halfLong = halfLong;
+            this.mouth = mouth;
+            this.bar = bar;
+            this.boxWide = boxWide;
+            this.boxDeep = boxDeep;
+            this.areaWide = areaWide;
+            this.areaDeep = areaDeep;
+            this.spot = spot;
+            this.boards = boards;
+            this.full = full;
+        }
+
+        /** The ground of a built pitch: the full-size one's or the cage's. */
+        public static Ground of(Ledger.Building b) {
+            if (FullPitch.STRUCTURE.equals(b.structure())) {
+                return new Ground(b, FullPitch.HALF_WIDE, FullPitch.HALF_LONG, FullPitch.MOUTH, FullPitch.BAR, FullPitch.BOX_WIDE, FullPitch.BOX_DEEP,
+                    FullPitch.AREA_WIDE, FullPitch.AREA_DEEP, FullPitch.SPOT, false, true);
+            }
+            return new Ground(b, Pitch.HALF_WIDE, Pitch.HALF_LONG, Pitch.MOUTH, Pitch.BAR, 3, 3, 2, 1, 4.0, true, false);
+        }
+
+        /** Is (u, w) in the penalty box at the end {@code end} (+1 the back goal, -1 the front)? */
+        public boolean inBox(double u, double w, int end) {
+            return Math.abs(u) <= boxWide + 0.5 && w * end >= halfLong - boxDeep - 0.5 && w * end <= halfLong + 0.5;
+        }
+
+        /** The players a side at most (five in the cage, eleven on the full pitch). */
+        public int most() {
+            return full ? 11 : MOST;
         }
     }
 
@@ -162,6 +246,11 @@ public final class Football {
     /** Tests: a match of half a minute. */
     public static void quickForTests(boolean on) {
         quick = on;
+    }
+
+    /** [sports6] Every match on now. */
+    static java.util.Collection<Match> matches() {
+        return MATCHES.values();
     }
 
     /** Is a match on this town's pitch now? */
@@ -223,7 +312,7 @@ public final class Football {
      */
     @Nullable
     static String fixture(ServerLevel level, Villages.Village v, long day) {
-        Ledger.Building pitch = Pitch.of(v.id());
+        Ledger.Building pitch = venue(level, v.id());
         if (pitch == null || MATCHES.containsKey(v.id())) return null;
         if (DAY.getOrDefault(v.id(), -1L) >= day) return null;
         if (!Land.areaLoaded(level, pitch.anchor(), 14)) return null;
@@ -262,12 +351,13 @@ public final class Football {
             }
             home = new Side(best[0], v.id());
             away = new Side(best[1], v.id());
-            for (VillageFolkEntity f : pick(ends.get(best[0]), day, MOST)) home.players.add(f.getUUID());
-            for (VillageFolkEntity f : pick(ends.get(best[1]), day, MOST)) away.players.add(f.getUUID());
+            int most = Ground.of(pitch).most();
+            for (VillageFolkEntity f : pick(ends.get(best[0]), day, most)) home.players.add(f.getUUID());
+            for (VillageFolkEntity f : pick(ends.get(best[1]), day, most)) away.players.add(f.getUUID());
             league = true;
         } else {
             if (all.size() < 2 * LEAST) return "too few to play: " + all.size();
-            List<VillageFolkEntity> turnOut = pick(all, day, 2 * MOST);
+            List<VillageFolkEntity> turnOut = pick(all, day, 2 * Ground.of(pitch).most());
             home = new Side("the Greens", v.id());
             away = new Side("the Golds", v.id());
             for (int i = 0; i < turnOut.size(); i++) (i % 2 == 0 ? home : away).players.add(turnOut.get(i).getUUID());
@@ -275,6 +365,66 @@ public final class Football {
         }
         Match m = start(level, v, pitch, home, away, league, null);
         return m == null ? "no ball in the stores" : "the sides are out: " + home.name + " and " + away.name;
+    }
+
+    /**
+     * [sports6] Where the town plays: its full-size pitch once it has one with its goals up and enough fit folk to fill
+     * it (seven a side or more), else its five-a-side cage. Null with neither.
+     */
+    @Nullable
+    static Ledger.Building venue(ServerLevel level, UUID village) {
+        Ledger.Building full = FullPitch.of(village), cage = Pitch.of(village);
+        if (full != null && FullPitch.ready(level, full)) {
+            int fit = 0;
+            for (AssistantEntity a : Villages.folkOf(village)) if (a instanceof VillageFolkEntity f && canPlay(f)) fit++;
+            if (fit >= 14 || cage == null) return full;
+        }
+        return cage != null ? cage : full;
+    }
+
+    /**
+     * [sports6] A player's team against another side (a town's end, another team), now, on the town's pitch: each side's
+     * starters, its colours. Why not, or null once it is on.
+     */
+    @Nullable
+    static String teamMatch(ServerLevel level, Villages.Village v, SportTeams.Team a, SportTeams.Team b) {
+        Ledger.Building pitch = venue(level, v.id());
+        if (pitch == null) return "The town has no pitch yet.";
+        if (MATCHES.containsKey(v.id())) return "There's a match on the pitch already.";
+        if (!Land.areaLoaded(level, pitch.anchor(), 14)) return "The pitch is too far off.";
+        Vec3 c = Pitch.point(pitch, 0, 0);
+        int most = Ground.of(pitch).most();
+        Side home = new Side(a.name, v.id()), away = new Side(b.name, v.id());
+        home.team = a;
+        away.team = b;
+        home.colour = a.colour;
+        away.colour = b.colour;
+        for (net.minecraft.world.entity.LivingEntity e : SportTeams.starters(level, a, c, most)) home.players.add(e.getUUID());
+        if (b.owner == null && b.town != null) {
+            // A town's end: its own folk turn out, as many as the visitors bring.
+            List<VillageFolkEntity> pool = new ArrayList<>();
+            for (AssistantEntity x : Villages.folkOf(v.id())) {
+                if (x instanceof VillageFolkEntity f && canPlay(f) && b.name.equals(teamOf(f)) && !home.has(f.getUUID())) pool.add(f);
+            }
+            for (VillageFolkEntity f : pick(pool, level.getDayTime() / 24000L, Math.max(LEAST, Math.min(most, home.players.size())))) away.players.add(f.getUUID());
+        } else {
+            for (net.minecraft.world.entity.LivingEntity e : SportTeams.starters(level, b, c, most)) if (!home.has(e.getUUID())) away.players.add(e.getUUID());
+        }
+        if (home.players.size() < 1 || away.players.size() < 1) return "One side can't raise a team: ask some friends to play (the team sheet).";
+        Match m = start(level, v, pitch, home, away, false, null);
+        return m == null ? "No ball in the stores: a leather football, a slime ball or a bit of leather." : null;
+    }
+
+    /** [sports6] Is this folk in a match, so the ball's touches are its own play's (FootballPlay), not a body against it? */
+    static boolean dribbler(VillageFolkEntity f) {
+        return PLAYERS.containsKey(f.getUUID());
+    }
+
+    /** [sports6] A player's kick: in a match on its town's pitch, its side's touch (the referee's play goes on from it). */
+    static void playerTouched(ServerLevel level, FootballEntity ball, net.minecraft.world.entity.player.Player p) {
+        Match m = PLAYERS.get(p.getUUID());
+        if (m == null || m.ball == null || !m.ball.equals(ball.getUUID())) return;
+        FootballPlay.touched(level, m, p);
     }
 
     /** The ball out of the stores: [leisure] the leather football, else a slime ball, else a scrap of leather. Empty with none. */
@@ -302,7 +452,9 @@ public final class Football {
         home.attack = 1;
         away.attack = -1;
         for (Side s : new Side[]{ home, away }) if (s.players.size() >= 3) s.keeper = s.players.get(s.players.size() - 1);
+        if (home.colour == away.colour) away.colour = SportTeams.endColour(home.name.contains("Green") ? "gold" : "green");
         Match m = new Match(v.id(), level.dimension(), pitch, home, away, league, tour);
+        FootballPlay.begin(level, m);
         m.ballStack = ball;
         m.gatherFrom = level.getGameTime();
         MATCHES.put(v.id(), m);
@@ -313,6 +465,7 @@ public final class Football {
                 if (f == null) continue;
                 f.clearQueue();
                 f.getNavigation().stop();
+                SportTeams.dress(f, s.colour, s.players.indexOf(u) + 1);          // [sports6] in its side's colours
             }
         }
         VillageFolkEntity first = live(level, home.players.isEmpty() ? null : home.players.get(0));
@@ -363,9 +516,9 @@ public final class Football {
             for (Side s : new Side[]{ m.home, m.away }) {
                 int i = 0;
                 for (UUID u : s.players) {
-                    VillageFolkEntity f = live(level, u);
-                    if (f != null && Pitch.onField(m.pitch, f.position())) on[s == m.home ? 0 : 1]++;
-                    if (f == null || f.position().distanceToSqr(startSpot(m, s, i)) > 6.0) all = false;
+                    net.minecraft.world.entity.LivingEntity f = FootballPlay.body(level, u);
+                    if (f != null && FootballPlay.onField(m, f.position())) on[s == m.home ? 0 : 1]++;
+                    if (f == null || f instanceof VillageFolkEntity && f.position().distanceToSqr(startSpot(m, s, i)) > 6.0) all = false;
                     i++;
                 }
             }
@@ -378,58 +531,34 @@ public final class Football {
         }
         Entity ball = ball(level, m);
         if (ball == null) {
-            if (++m.missing > 40) end(level, m, "the ball was lost");
+            if (m.keeperHolding == null && ++m.missing > 40) end(level, m, "the ball was lost");
             return;
         }
         m.missing = 0;
-        if (ball instanceof FootballEntity fb) {
-            // [leisure] The leather ball: in play (it does not go home by itself), and a touch by anybody, a player's run into
-            // it or a punch, is that one's touch: the scorer's, if it goes in.
-            fb.inUse(now);
-            if (fb.lastKicker() != null && fb.lastKickAt() > m.lastKick) {
-                m.lastTouch = fb.lastKicker();
-                m.lastKick = fb.lastKickAt();
-                if (now < m.pauseUntil) m.pauseUntil = now;
-            }
-        }
         if (now >= m.endAt) { end(level, m, null); return; }
-        // Where the ball is: in the net, over a line, or in play.
-        int call = judge(m.pitch, ball.position());
-        if (call == 1 || call == -1) {
-            goal(level, m, ball, call);
-            return;
-        }
-        if (call == 2) {
-            double[] uw = Pitch.local(m.pitch, ball.position());
-            double u = Math.max(-Pitch.HALF_WIDE + 0.8, Math.min(Pitch.HALF_WIDE - 0.8, uw[0]));
-            double w = Math.max(-Pitch.HALF_LONG + 1.5, Math.min(Pitch.HALF_LONG - 1.5, uw[1]));
-            place(m, ball, u, w);
-            m.pauseUntil = now + 20;
-            m.kickOffBy = 0;
-            return;
-        }
-        // A ball nobody has touched for half a minute (in a corner, under a bench): back to the middle.
-        if (now - m.lastKick > 600 && now > m.pauseUntil + 600) {
-            place(m, ball, 0, 0);
-            m.lastKick = now;
-            return;
-        }
-        kicks(level, m, ball, now);
+        FootballPlay.step(level, m, ball, now);
     }
 
     /**
-     * What the referee makes of the ball here: +1 a goal at the back end (over the goal line between the posts
-     * and under the bar), -1 a goal at the front end, 2 out of play over a line, 0 in play.
+     * What the referee makes of the ball here: +1 a goal at the back end (wholly over the goal line between the posts
+     * and under the bar), -1 a goal at the front end, 2 out of play over a line, 0 in play. (The cage's own: the tests.)
      */
     public static int judge(Ledger.Building pitch, Vec3 ball) {
-        double[] uw = Pitch.local(pitch, ball);
-        double u = uw[0], w = uw[1], h = ball.y - pitch.anchor().getY();
-        if (Math.abs(w) > Pitch.HALF_LONG + 0.5) {
-            if (Math.abs(u) < Pitch.MOUTH && h < Pitch.BAR && Math.abs(w) < Pitch.HALF_LONG + 2.5) return w > 0 ? 1 : -1;
-            return 2;
+        return judge(Ground.of(pitch), ball);
+    }
+
+    /** [sports6] As above, on either pitch: in the cage, out only over the boards; on the full pitch, over any line. */
+    public static int judge(Ground g, Vec3 ball) {
+        double[] uw = Pitch.local(g.b, ball);
+        double u = uw[0], w = uw[1], h = ball.y - g.b.anchor().getY();
+        double over = g.halfLong + 0.5 + FootballEntity.RADIUS;
+        if (Math.abs(w) > over) {
+            if (Math.abs(u) < g.mouth && h < g.bar && Math.abs(w) < g.halfLong + 2.6) return w > 0 ? 1 : -1;
+            if (!g.boards || Math.abs(w) > g.halfLong + 1.5 || Math.abs(u) > g.halfWide + 1.5) return 2;
         }
-        if (Math.abs(u) > Pitch.HALF_WIDE + 0.5) return 2;
-        if (h < -1.5 || h > 6) return 2;
+        double side = g.halfWide + 0.5 + (g.boards ? 1.0 : FootballEntity.RADIUS);
+        if (Math.abs(u) > side) return 2;
+        if (h < -1.5 || h > (g.boards ? 3.5 : 8)) return 2;
         return 0;
     }
 
@@ -468,108 +597,13 @@ public final class Football {
         m.stage = PLAYING;
         m.kickOff = now;
         m.endAt = now + (quick ? 600 : LENGTH);
+        m.halfAt = m.kickOff + (m.endAt - m.kickOff) / 2;
         m.lastKick = now;
-        m.pauseUntil = now + 40;
-        m.kickOffBy = m.home.attack;
+        FootballPlay.restart(level, m, FootballPlay.KICKOFF, m.home, 0, 0);
         level.playSound(null, BlockPos.containing(c), SoundEvents.NOTE_BLOCK_FLUTE.value(), SoundSource.NEUTRAL, 1.0F, 1.6F);
         VillageFolkEntity f = live(level, m.home.players.isEmpty() ? null : m.home.players.get(0));
-        if (f != null) FolkTalk.speak(f, FolkTalk.pick(level.getRandom(), "Kick-off!", "Here we go!", "Off we go, then!"));
-    }
-
-    /** The nearest player to the ball who can reach it kicks it, if anybody can. */
-    static void kicks(ServerLevel level, Match m, Entity ball, long now) {
-        if (now - m.lastKick < 5) return;
-        Vec3 bp = ball.position();
-        VillageFolkEntity best = null;
-        Side bestSide = null;
-        double bestD = REACH * REACH;
-        for (Side s : new Side[]{ m.home, m.away }) {
-            if (now < m.pauseUntil && s.attack != m.kickOffBy) continue;      // the other side stands off at a kick-off
-            for (UUID u : s.players) {
-                if (now - m.lastKickBy.getOrDefault(u, -1000L) < 12) continue;
-                VillageFolkEntity f = live(level, u);
-                if (f == null) continue;
-                double dy = bp.y - f.getY();
-                if (dy < -0.8 || dy > 1.6) continue;
-                double dx = f.getX() - bp.x, dz = f.getZ() - bp.z, d = dx * dx + dz * dz;
-                if (d <= bestD) { bestD = d; best = f; bestSide = s; }
-            }
-        }
-        if (best != null) kick(level, m, ball, best, bestSide, now);
-    }
-
-    /**
-     * A kick: toward the other side's goal, a spot between its posts, and off true by a little (more from far
-     * out, more again for a clearance). A shot from close in is struck hard and low; a pass from further out
-     * goes a few blocks up the field; a goalkeeper's clearance goes high and long.
-     */
-    static void kick(ServerLevel level, Match m, Entity ball, VillageFolkEntity f, Side s, long now) {
-        RandomSource r = level.getRandom();
-        double[] uw = Pitch.local(m.pitch, ball.position());
-        boolean keeper = f.getUUID().equals(s.keeper);
-        double goalW = s.attack * (Pitch.HALF_LONG + 0.9), goalU = (r.nextDouble() * 2 - 1) * 1.1;
-        double du = goalU - uw[0], dw = goalW - uw[1];
-        double dist = Math.sqrt(du * du + dw * dw);
-        boolean shot = !keeper && dist <= 7.5;
-        double spread = Math.toRadians(keeper ? 40 : shot ? 14 : 28);
-        double angle = Math.atan2(du, dw) + (r.nextDouble() * 2 - 1) * spread;
-        double power = keeper ? 0.8 + r.nextDouble() * 0.15 : shot ? 0.62 + r.nextDouble() * 0.2 : 0.34 + r.nextDouble() * 0.16;
-        double lift = keeper ? 0.3 : shot ? 0.1 + r.nextDouble() * 0.1 : 0.14 + r.nextDouble() * 0.06;
-        // [leisure] The leather ball rolls on where a slime ball stops in the grass: struck a little softer to go as far.
-        if (ball instanceof FootballEntity) power *= keeper ? 0.72 : shot ? 0.88 : 0.8;
-        double lu = Math.sin(angle) * power, lw = Math.cos(angle) * power;
-        Direction right = m.pitch.facing().getClockWise(), along = m.pitch.facing();
-        Vec3 v = new Vec3(right.getStepX() * lu + along.getStepX() * lw, lift, right.getStepZ() * lu + along.getStepZ() * lw);
-        if (ball instanceof FootballEntity fb) {
-            fb.kick(v, f);
-        } else {
-            ball.setDeltaMovement(v);
-            ball.hasImpulse = true;
-        }
-        f.swing(InteractionHand.MAIN_HAND);
-        f.getLookControl().setLookAt(ball, 30.0F, 30.0F);
-        level.playSound(null, ball.blockPosition(), SoundEvents.SLIME_SQUISH_SMALL, SoundSource.NEUTRAL, 0.7F, shot ? 0.8F : 1.1F);
-        m.lastTouch = f.getUUID();
-        m.lastKick = now;
-        m.lastKickBy.put(f.getUUID(), now);
-        m.kicks++;
-        if (now < m.pauseUntil) m.pauseUntil = now;                           // kicked off: play on
-        if (shot && r.nextInt(4) == 0) say(level, m, f, FolkTalk.pick(r, "Shoot!", "Have that!", "Top corner!"));
-        else if (keeper && r.nextInt(3) == 0) say(level, m, f, FolkTalk.pick(r, "Mine!", "Clear it!", "Away!"));
-    }
-
-    /** A goal at that end: to the side attacking it; the scorer named (an own goal if the other side touched it last). */
-    static void goal(ServerLevel level, Match m, Entity ball, int end) {
-        Side scored = m.home.attack == end ? m.home : m.away, let = scored == m.home ? m.away : m.home;
-        scored.goals++;
-        VillageFolkEntity by = live(level, m.lastTouch);
-        Player kicker = by == null && m.lastTouch != null ? level.getPlayerByUUID(m.lastTouch) : null;     // [leisure] a player's goal
-        String who = by == null ? (kicker != null ? kicker.getName().getString() : "a scramble") : scored.has(by.getUUID()) ? by.displayNameCap() : "an own goal";
-        scored.scorers.add(who);
-        if (kicker != null) {
-            kicker.sendSystemMessage(net.minecraft.network.chat.Component.literal("GOAL! You scored for " + scored.name + " — " + m.score() + ".")
-                .withStyle(net.minecraft.ChatFormatting.GOLD));
-        }
-        level.sendParticles(ParticleTypes.HAPPY_VILLAGER, ball.getX(), ball.getY() + 0.5, ball.getZ(), 20, 0.6, 0.4, 0.6, 0.1);
-        level.playSound(null, ball.blockPosition(), SoundEvents.VILLAGER_CELEBRATE, SoundSource.NEUTRAL, 1.0F, 1.0F);
-        RandomSource r = level.getRandom();
-        if (by != null && scored.has(by.getUUID())) {
-            say(level, m, by, FolkTalk.pick(r, "GOAL!", "Get in!", "Did you see that?", "In the net!"));
-            by.persona().remember(level.getDayTime() / 24000L, "I scored for " + scored.name + " against " + let.name, 3);
-        }
-        for (Map.Entry<UUID, Boolean> e : m.watching.entrySet()) {
-            if (!e.getValue() || r.nextInt(3) != 0) continue;
-            VillageFolkEntity w = live(level, e.getKey());
-            if (w != null && scored.name.equals(cheersFor(w, m))) {
-                say(level, m, w, FolkTalk.pick(r, "Goal! Come on, " + scored.name + "!", "Yes! Get in!", "What a goal!"));
-                w.getJumpControl().jump();
-            }
-        }
-        // The side that let it in kicks off.
-        place(m, ball, 0, 0);
-        m.pauseUntil = level.getGameTime() + 60;
-        m.kickOffBy = let.attack;
-        m.lastTouch = null;
+        if (f != null) FolkTalk.speak(f, FolkTalk.pick(level.getRandom(), "Kick-off!", "Here we go!", "Off we go, then!", "Right. Let's have them.",
+            "Heads up, everybody.", "Keep it on the floor, lads."));
     }
 
     /** Words said, no more than one line every ten seconds a folk. */
@@ -583,7 +617,13 @@ public final class Football {
     /** The final whistle (reason null), or the match stopped (why): the ball back in the stores, the result told. */
     static void end(ServerLevel level, Match m, @Nullable String why) {
         if (MATCHES.remove(m.village) == null) return;
-        for (Side s : new Side[]{ m.home, m.away }) for (UUID u : s.players) PLAYERS.remove(u, m);
+        for (Side s : new Side[]{ m.home, m.away }) {
+            for (UUID u : s.players) {
+                PLAYERS.remove(u, m);
+                SportTeams.undress(live(level, u));                          // [sports6] its own clothes again
+            }
+        }
+        FootballPlay.finish(level, m);                                        // [sports6] the bar down, the referee home
         Villages.Village v = Villages.get(m.village);
         long day = level.getDayTime() / 24000L;
         Entity ball = ball(level, m);
@@ -612,6 +652,16 @@ public final class Football {
         } else {
             Villages.tell(m.village, day, full);
             League.played(level, v, day, m.home.name, m.away.name, m.home.goals, m.away.goals, m.league);
+        }
+        // [sports6] Each team's record, each player's hand at the game and its spirits.
+        for (Side s : new Side[]{ m.home, m.away }) {
+            Side o = m.other(s);
+            SportTeams.Team t = s.team != null ? s.team : m.tour == null && m.league ? SportTeams.townTeam(m.village, s.name) : null;
+            SportTeams.result(t, s.goals, o.goals, "Day " + day + ": " + s.goals + "-" + o.goals + " against " + o.name);
+            for (UUID u : s.players) {
+                SportSkills.played(u, day, s.goals, o.goals);
+                SportSkills.gain(u, SportSkills.FOOTBALL, 6);
+            }
         }
         // The players' own memories of it.
         for (Side s : new Side[]{ m.home, m.away }) {
@@ -705,81 +755,22 @@ public final class Football {
         return m.home.name;
     }
 
-    /** Where a player stands at the kick-off: in its own half, spread across it; the keeper on its goal line. */
+    /** Where a player stands at the kick-off: in its own half, in its place in the formation; the keeper on its goal line. */
     static Vec3 startSpot(Match m, Side s, int i) {
-        if (s.keeper != null && i < s.players.size() && s.players.get(i).equals(s.keeper)) {
-            return Pitch.point(m.pitch, 0, -s.attack * (Pitch.HALF_LONG - 0.7));
-        }
-        int n = s.players.size();
-        double u = Math.max(-3.2, Math.min(3.2, (i - (n - 1) / 2.0) * 2.2));
-        double w = -s.attack * (1.6 + 1.8 * (i % 2));
-        return Pitch.point(m.pitch, u, w);
+        return FootballPlay.startSpot(m, s, i);
     }
 
     static void play(VillageFolkEntity f, ServerLevel level, Match m) {
-        Side s = m.sideOf(f.getUUID());
-        if (s == null) return;
-        f.hobbyNow = (m.tour != null ? "playing football for " + s.name + " against " + (s == m.home ? m.away : m.home).name
-            : "playing football for " + s.name + " on the pitch");
-        f.lastLeisureTick = f.tickCount;
-        if (f.getTarget() != null) return;
-        long now = level.getGameTime();
-        int i = s.players.indexOf(f.getUUID());
-        Entity ball = ball(level, m);
-        Vec3 to;
-        double speed = 1.0;
-        boolean keeper = f.getUUID().equals(s.keeper);
-        if (m.stage == GATHERING || ball == null || (now < m.pauseUntil && m.kickOffBy != s.attack && m.kickOffBy != 0)) {
-            to = startSpot(m, s, i);
-            speed = m.stage == GATHERING ? 0.9 : 1.1;
-        } else {
-            double[] b = Pitch.local(m.pitch, ball.position());
-            if (keeper) {
-                double ownEnd = -s.attack * Pitch.HALF_LONG;
-                boolean near = Math.abs(b[1] - ownEnd) < 3.5 && Math.abs(b[0]) < 3.0;
-                to = near ? ball.position() : Pitch.point(m.pitch, Math.max(-1.3, Math.min(1.3, b[0])), -s.attack * (Pitch.HALF_LONG - 0.7));
-                speed = near ? 1.25 : 1.0;
-            } else if (chaser(level, m, s, f, ball)) {
-                // At the ball, from behind it: a kick goes up the field from there.
-                to = Pitch.point(m.pitch, b[0], b[1] - s.attack * 0.4);
-                speed = 1.3;
-            } else {
-                double lane = (i % 2 == 0 ? -1 : 1) * (1.5 + (i % 3));
-                double w = Math.max(-Pitch.HALF_LONG + 1.5, Math.min(Pitch.HALF_LONG - 1.5, b[1] + s.attack * 2.5));
-                to = Pitch.point(m.pitch, Math.max(-3.5, Math.min(3.5, lane)), w);
-            }
-            f.getLookControl().setLookAt(ball, 30.0F, 30.0F);
-        }
-        double d = f.position().distanceToSqr(to.x, f.getY(), to.z);
-        if (d > 0.5 && (now - m.pathAt.getOrDefault(f.getUUID(), -1000L) >= 8 || f.getNavigation().isDone())) {
-            f.getNavigation().moveTo(to.x, to.y, to.z, speed);
-            m.pathAt.put(f.getUUID(), now);
-        } else if (d <= 0.5) {
-            f.getNavigation().stop();
-        }
-        if (m.stage == PLAYING && level.getRandom().nextInt(900) == 0) {
-            say(level, m, f, FolkTalk.pick(level.getRandom(), "Pass it!", "Man on!", "Over here!", "Come on, " + s.name + "!", "Keep it moving!"));
-        }
-    }
-
-    /** Is this one of the two of its side nearest the ball (the ones who go for it)? */
-    static boolean chaser(ServerLevel level, Match m, Side s, VillageFolkEntity f, Entity ball) {
-        double mine = f.distanceToSqr(ball);
-        int nearer = 0;
-        for (UUID u : s.players) {
-            if (u.equals(f.getUUID()) || u.equals(s.keeper)) continue;
-            VillageFolkEntity o = live(level, u);
-            if (o != null && o.distanceToSqr(ball) < mine) nearer++;
-        }
-        return nearer < 2;
+        FootballPlay.player(f, level, m);
     }
 
     static void watch(VillageFolkEntity f, ServerLevel level, Match m) {
-        f.hobbyNow = "watching the football on the pitch";
+        f.hobbyNow = "watching the football match";
         f.lastLeisureTick = f.tickCount;
         int h = f.getUUID().hashCode();
-        double u = (Math.floorMod(h, 2) == 0 ? -1 : 1) * (Pitch.HALF_WIDE + 1.0);
-        double w = Math.floorMod(h >> 3, 13) - 6;
+        Ground g = m.ground;
+        double u = (Math.floorMod(h, 2) == 0 ? -1 : 1) * (g.halfWide + (g.boards ? 1.0 : 2.5));
+        double w = Math.floorMod(h >> 3, 2 * g.halfLong - 1) - (g.halfLong - 1);
         Vec3 spot = Pitch.point(m.pitch, u, w);
         long now = level.getGameTime();
         if (f.position().distanceToSqr(spot.x, f.getY(), spot.z) > 2.0) {
@@ -794,8 +785,10 @@ public final class Football {
         if (ball != null) f.getLookControl().setLookAt(ball, 30.0F, 30.0F);
         if (m.stage == PLAYING && level.getRandom().nextInt(700) == 0) {
             String side = cheersFor(f, m);
-            say(level, m, f, f.isBaby() ? FolkTalk.pick(level.getRandom(), "Go on! Go on!", "Kick it!", "Yay!")
-                : FolkTalk.pick(level.getRandom(), "Come on, " + side + "!", "Get stuck in!", "Oh, so close!", "Ref!", "Shoot!"));
+            say(level, m, f, f.isBaby() ? FolkTalk.pick(level.getRandom(), "Go on! Go on!", "Kick it!", "Yay!", "Shoot! Shoot!", "Run!", "I can see my dad!")
+                : FolkTalk.pick(level.getRandom(), "Come on, " + side + "!", "Get stuck in!", "Oh, so close!", "Ref!", "Shoot!",
+                    "My grandmother could have had that.", "Pass it, for goodness' sake.", "Is the referee watching the same game?",
+                    "Keep your shape!", "Off the floor, " + side + "!"));
         }
     }
 

@@ -2040,6 +2040,21 @@ public class VillageFolkEntity extends AssistantEntity {
         builder.define(DATA_POST, 0);                   // [roles-c]
         builder.define(DATA_ACTION, 0);                 // [anim]
         builder.define(DATA_REGALIA, 0);                // [regalia19]
+        builder.define(DATA_KIT, 0);                    // [sports6]
+    }
+
+    // ------------------------------ [sports6] its side's colours in a match (SportTeams.dress), for the client ------------
+
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> DATA_KIT =
+        net.minecraft.network.syncher.SynchedEntityData.defineId(
+            VillageFolkEntity.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
+
+    /** [sports6] The bib it wears in a match: its colour (the low 24 bits) and its number (the next seven), 0 for none. */
+    public int clientKit() { return this.entityData.get(DATA_KIT); }
+
+    /** [sports6] Sent only when it changes. */
+    public void showKit(int kit) {
+        if (this.entityData.get(DATA_KIT) != kit) this.entityData.set(DATA_KIT, kit);
     }
 
     // ------------------------------ [regalia19] what it wears as the town's ruler (Regalia), for the client ------------

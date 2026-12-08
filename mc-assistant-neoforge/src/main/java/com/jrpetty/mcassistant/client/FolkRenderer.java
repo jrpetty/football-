@@ -116,6 +116,7 @@ public class FolkRenderer extends MobRenderer<VillageFolkEntity, FolkModel> {
         this.addLayer(new FolkActionLayer.Held(this, context.getItemInHandRenderer()));   // [anim] the game's, with the act's grip
         this.addLayer(new FolkActionLayer(this, context.getItemInHandRenderer()));   // [anim] the act's tools in empty hands
         this.addLayer(new WagonClient.CrateLayer(this, context.getBlockRenderDispatcher()));   // [wagons] a crate to the wagon
+        this.addLayer(new SportKitLayer(this, context.bakeLayer(SportKitLayer.LAYER)));   // [sports6] its side's bib in a match
     }
 
     @Override
