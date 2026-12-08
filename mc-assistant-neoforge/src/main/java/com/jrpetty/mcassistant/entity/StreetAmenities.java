@@ -104,12 +104,18 @@ public final class StreetAmenities {
     private static final Map<UUID, String> SHORT = new ConcurrentHashMap<>();
     /** The last few pieces set out in each town (the Living page). */
     private static final Map<UUID, List<String>> LATELY = new ConcurrentHashMap<>();
+    /** When each town last looked for a spot for a kind of piece and found none ("town/kind"): not looked for again a while. */
+    private static final Map<String, Long> MISSED = new ConcurrentHashMap<>();
+    /** How long a town waits before it looks again for a spot it could not find (a new street, a building gone up). */
+    static final long MISS_WAIT = 6000L;
     /** The day each town's habitat was last reckoned (Attractiveness, each morning). */
     private static final Map<UUID, Long> RECKONED = new ConcurrentHashMap<>();
 
     private static volatile boolean live = true;
 
     public static void resetForTests() {
+        gazeboFolkForTests = 0;
+        MISSED.clear();
         PIECES.clear();
         LAST.clear();
         VERGES.clear();
@@ -302,12 +308,18 @@ public final class StreetAmenities {
     static void furnish(ServerLevel level, Villages.Village v) {
         Map<String, Integer> want = wanted(level, v);
         if (want.isEmpty()) return;
+        if (gazebo(level, v)) return;                                  // a gazebo going up takes the hand's turn
         for (String kind : ORDER) {
             int w = want.getOrDefault(kind, 0);
             if (count(v.id(), kind) >= w) continue;
+            String key = v.id() + "/" + kind;
+            Long missed = MISSED.get(key);
+            long now = level.getGameTime();
+            if (missed != null && now - missed < MISS_WAIT && now >= missed) continue;   // looked lately and found nowhere
             Spot spot = site(level, v, kind);
             if (spot == null) {
-                SHORT.put(v.id(), "no spot yet for a " + words(kind));
+                MISSED.put(key, now);
+                SHORT.put(v.id(), "no spot yet for " + words(kind));
                 continue;
             }
             if (setOut(level, v, kind, spot)) return;
@@ -346,6 +358,7 @@ public final class StreetAmenities {
         add(id, kind, spot.pos());
         SiteClaims.claim(id, CLAIM, spot.pos().getX(), spot.pos().getZ(), spot.pos().getX(), spot.pos().getZ());
         VERGES.remove(id);
+        MISSED.keySet().removeIf(k -> k.startsWith(id + "/"));       // a new piece: a chair's table, a bench's pair, a bin's bench
         String line = words(kind) + " set out " + where(level, v, spot.pos());
         List<String> lately = LATELY.computeIfAbsent(id, x -> java.util.Collections.synchronizedList(new ArrayList<>()));
         lately.add(line);
@@ -747,6 +760,196 @@ public final class StreetAmenities {
         return new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
     }
 
+    // ------------------------------------------------------------------ the gazebo
+
+    /** The ledger's note of the town's gazebo: "x,y,z,facing,done". */
+    static final String GAZEBO = "street.gazebo";
+    /** A gazebo at this many folk, from the Stone Age; a piece of it laid each turn, this many blocks at a time. */
+    static final int GAZEBO_FOLK = 30, GAZEBO_STEP = 8;
+
+    /**
+     * The town's gazebo, once it has thirty folk and builds in stone: a five-block square deck of its own planks on a corner
+     * post at each corner, rails round three sides and the fourth open to the street, a stepped roof of its stairs with an
+     * overhang, a lantern under it where the town has them, and a bench of three across the back. Set back off a street on
+     * open ground, claimed, and laid a few blocks a turn by the streets' hand, out of the stores (TownWood: the town's own
+     * wood, paid for block by block; nothing laid that the stores cannot give). True while the hand is at it.
+     */
+    static boolean gazebo(ServerLevel level, Villages.Village v) {
+        UUID id = v.id();
+        if (Villages.headcount(id) < (gazeboFolkForTests > 0 ? gazeboFolkForTests : GAZEBO_FOLK) || Villages.ageOf(id).ordinal() < Villages.Age.STONE.ordinal()) return false;
+        String note = Ledger.note(id, GAZEBO);
+        BlockPos c;
+        Direction open;
+        if (note == null || note.isEmpty()) {
+            String key = id + "/gazebo";
+            Long missed = MISSED.get(key);
+            long now = level.getGameTime();
+            if (missed != null && now - missed < MISS_WAIT * 2 && now >= missed) return false;
+            Spot s = gazeboSite(level, v);
+            if (s == null) {
+                MISSED.put(key, now);
+                return false;
+            }
+            c = s.pos();
+            open = s.facing();
+            Ledger.note(id, GAZEBO, c.getX() + "," + c.getY() + "," + c.getZ() + "," + open.getName() + ",0");
+            SiteClaims.claim(id, "gazebo", c.getX() - 3, c.getZ() - 3, c.getX() + 3, c.getZ() + 3);
+        } else {
+            String[] p = note.split(",");
+            if (p.length < 5 || p[4].equals("1")) return false;
+            c = new BlockPos(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]));
+            open = Direction.byName(p[3]);
+            if (open == null) open = Direction.SOUTH;
+        }
+        if (!level.isLoaded(c)) return false;
+        Wood wood = townWood(level, v);
+        List<Object[]> plan = gazeboPlan(c, open, wood);
+        int laid = 0;
+        for (Object[] step : plan) {
+            BlockPos at = (BlockPos) step[0];
+            BlockState want = (BlockState) step[1];
+            if (sameShape(level.getBlockState(at), want)) continue;
+            if (laid == 0 && !TownJobs.atWork(level, v, "street furniture", c, "building the gazebo", AssistantEntity.StationTask.WOOD)) {
+                SHORT.put(id, "waiting for a hand to build the gazebo");
+                return true;
+            }
+            boolean ok;
+            if (want.getBlock() instanceof FurnitureBlock) {
+                ItemStack one = Crafts.takeOne(level, v, x -> x.is(want.getBlock().asItem()));
+                if (one.isEmpty()) one = make(level, v, want.getBlock().asItem(), BENCH).isEmpty() ? ItemStack.EMPTY
+                    : Crafts.takeOne(level, v, x -> x.is(want.getBlock().asItem()));
+                ok = !one.isEmpty();
+                if (ok) {
+                    level.setBlock(at, want, Block.UPDATE_ALL);
+                    add(id, BENCH, at);
+                }
+            } else if (want.is(Blocks.LANTERN)) {
+                ok = Masonry.canLight(level, v) && TownWood.lay(level, v, at, want, "the gazebo");
+                if (!ok) continue;                                    // no lantern: the gazebo stands without one
+            } else {
+                ok = TownWood.lay(level, v, at, want, "the gazebo");
+            }
+            if (!ok) {
+                SHORT.put(id, "the gazebo waits on the stores for " + want.getBlock().getName().getString().toLowerCase(java.util.Locale.ROOT));
+                return laid > 0;
+            }
+            if (++laid >= GAZEBO_STEP) break;
+        }
+        // Shapes settled (the rails joined, the roof's corners turned) once all is down.
+        for (Object[] step : plan) {
+            BlockPos at = (BlockPos) step[0];
+            BlockState st = level.getBlockState(at);
+            BlockState shaped = Block.updateFromNeighbourShapes(st, level, at);
+            if (shaped != st) level.setBlock(at, shaped, Block.UPDATE_CLIENTS);
+        }
+        boolean done = true;
+        for (Object[] step : plan) {
+            if (((BlockState) step[1]).is(Blocks.LANTERN)) continue;
+            if (!sameShape(level.getBlockState((BlockPos) step[0]), (BlockState) step[1])) { done = false; break; }
+        }
+        if (done) {
+            Ledger.note(id, GAZEBO, c.getX() + "," + c.getY() + "," + c.getZ() + "," + open.getName() + ",1");
+            List<String> lately = LATELY.computeIfAbsent(id, x -> java.util.Collections.synchronizedList(new ArrayList<>()));
+            lately.add("the gazebo finished " + where(level, v, c));
+            LOG.info("[MCA-STREETS] {}: the gazebo finished at {}", Villages.name(id), c.toShortString());
+            Villages.tell(id, level.getDayTime() / 24000L, "The town's gazebo was finished " + where(level, v, c));
+        }
+        return laid > 0;
+    }
+
+    /** Tests: the town's size for a gazebo (0: as the game has it). */
+    private static volatile int gazeboFolkForTests = 0;
+
+    public static void gazeboFolkForTests(int folk) {
+        gazeboFolkForTests = folk;
+    }
+
+    /** Has the town finished its gazebo? */
+    public static boolean gazeboDone(UUID village) {
+        String note = Ledger.note(village, GAZEBO);
+        return note != null && note.endsWith(",1");
+    }
+
+    /**
+     * The gazebo's blocks, in the order they go down: the deck (in place of the ground), the corner posts, the rails, the
+     * bench across the back, the roof from the eaves up, the lantern. {@code c} is the middle of its deck at ground height,
+     * {@code open} the side open to the street.
+     */
+    static List<Object[]> gazeboPlan(BlockPos c, Direction open, Wood wood) {
+        List<Object[]> out = new ArrayList<>();
+        String w = wood.getSerializedName();
+        BlockState planks = block(w + "_planks"), log = block(w.equals("crimson") || w.equals("warped") ? w + "_stem" : w.equals("bamboo") ? "bamboo_block" : w + "_log");
+        BlockState fence = block(w + "_fence"), stair = block(w + "_stairs"), slab = block(w + "_slab");
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) out.add(new Object[]{ c.offset(dx, -1, dz), planks });
+        for (int dx : new int[]{ -2, 2 }) for (int dz : new int[]{ -2, 2 }) for (int h = 0; h < 3; h++) out.add(new Object[]{ c.offset(dx, h, dz), log });
+        Direction right = open.getClockWise();
+        for (int k = -1; k <= 1; k++) {
+            for (Direction side : new Direction[]{ open.getOpposite(), right, right.getOpposite() }) {
+                BlockPos at = c.relative(side, 2).relative(side.getClockWise(), k);
+                out.add(new Object[]{ at, fence });
+            }
+            if (k != 0) out.add(new Object[]{ c.relative(open, 2).relative(right, k), fence });   // the front's two rails either side of the way in
+        }
+        Direction faces = open;                                       // the bench looks out of the open side
+        for (int k = -1; k <= 1; k++) {
+            BlockPos at = c.relative(open.getOpposite(), 1).relative(right, k);
+            BlockState bench = com.jrpetty.mcassistant.item.StreetItems.PARK_BENCH.get().defaultBlockState()
+                .setValue(FurnitureBlock.FACING, faces).setValue(Wood.PROPERTY, wood)
+                .setValue(ParkBenchBlock.PART, k == 0 ? ParkBenchBlock.Part.MIDDLE : k > 0 ? ParkBenchBlock.Part.RIGHT : ParkBenchBlock.Part.LEFT);   // right: the sitter's
+            out.add(new Object[]{ at, bench });
+        }
+        // The roof: a ring of stairs round the seven-block eaves, planks inside it; then a ring round five; a slab on top.
+        for (int ring = 3, y = 3; ring >= 1; ring--, y++) {
+            for (int dx = -ring; dx <= ring; dx++) {
+                for (int dz = -ring; dz <= ring; dz++) {
+                    BlockPos at = c.offset(dx, y, dz);
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) == ring) {
+                        Direction in = Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? Direction.WEST : Direction.EAST) : (dz > 0 ? Direction.NORTH : Direction.SOUTH);
+                        out.add(new Object[]{ at, ring == 1 ? slab : stair.setValue(net.minecraft.world.level.block.StairBlock.FACING, in) });
+                    } else if (ring > 1) {
+                        out.add(new Object[]{ at, planks });
+                    }
+                }
+            }
+        }
+        out.add(new Object[]{ c.above(5), slab });                    // the cap
+        out.add(new Object[]{ c.above(2), Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true) });
+        return out;
+    }
+
+    /** The same thing, whatever its wood (TownWood lays the town's own: spruce stairs for oak's). */
+    static boolean sameShape(BlockState have, BlockState want) {
+        if (have.getBlock() == want.getBlock()) return true;
+        String a = BuiltInRegistries.BLOCK.getKey(have.getBlock()).getPath(), b = BuiltInRegistries.BLOCK.getKey(want.getBlock()).getPath();
+        String wa = TownWood.of(have.getBlock()), wb = TownWood.of(want.getBlock());
+        return wa != null && wb != null && a.startsWith(wa) && b.startsWith(wb) && a.substring(wa.length()).equals(b.substring(wb.length()));
+    }
+
+    private static BlockState block(String name) {
+        return BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(name)).defaultBlockState();
+    }
+
+    /** A spot for the gazebo: open ground three blocks back off a street's verge, its deck and the cells round it all clear. */
+    @Nullable
+    static Spot gazeboSite(ServerLevel level, Villages.Village v) {
+        for (Spot s : verges(level, v)) {
+            BlockPos c = s.pos().relative(s.facing().getOpposite(), 3);
+            int dx = c.getX() - v.centre().getX(), dz = c.getZ() - v.centre().getZ();
+            if (Math.max(Math.abs(dx), Math.abs(dz)) < TownPlan.RING + TownPlan.STREET + 3) continue;   // out past the first ring
+            boolean ok = true;
+            for (int x = -3; x <= 3 && ok; x++) {
+                for (int z = -3; z <= 3 && ok; z++) {
+                    BlockPos q = new BlockPos(c.getX() + x, c.getY(), c.getZ() + z);
+                    int qx = q.getX() - v.centre().getX(), qz = q.getZ() - v.centre().getZ();
+                    if (TownPlan.isStreet(qx, qz) || TownPlan.isSquare(qx, qz)) { ok = false; break; }
+                    if (Math.abs(x) <= 2 && Math.abs(z) <= 2 && (!open(level, v, q, 5) || !clear(v.id(), q, 0))) ok = false;
+                }
+            }
+            if (ok) return new Spot(c, s.facing());
+        }
+        return null;
+    }
+
     // ------------------------------------------------------------------ the bins
 
     /** A bin half full or more, emptied into the stores by the streets' hand (sweepers first). True if a hand is at it. */
@@ -854,6 +1057,7 @@ public final class StreetAmenities {
     /** For the tests: one piece of work now (a piece made, set out, or a bin emptied), whatever the clock. */
     public static void workForTests(ServerLevel level, Villages.Village v) {
         LAST.remove(v.id());
+        MISSED.keySet().removeIf(k -> k.startsWith(v.id() + "/"));
         prune(level, v.id());
         if (emptyBins(level, v)) return;
         furnish(level, v);

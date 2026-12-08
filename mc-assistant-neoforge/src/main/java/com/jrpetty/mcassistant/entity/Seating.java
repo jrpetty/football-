@@ -407,6 +407,16 @@ public final class Seating {
                 stand(f, s);
                 return false;
             }
+            if (s.seated && f.tickCount - f.lastSmalltalk > 1200 && f.getRandom().nextInt(40) == 0) {
+                // A word with whoever is sat beside it, a folk at a time (Smalltalk: what is really going on).
+                for (Entity e : besideMe(level, f)) {
+                    if (e instanceof VillageFolkEntity g && Smalltalk.chat(f, g, level)) {
+                        f.lastSmalltalk = f.tickCount;
+                        g.lastSmalltalk = g.tickCount;
+                        break;
+                    }
+                }
+            }
             return drive(f, level, s);
         }
         if (Park.doing(f) != null || Seats.sitting(f)) return false;

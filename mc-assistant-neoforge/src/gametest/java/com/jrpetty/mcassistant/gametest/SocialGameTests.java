@@ -528,7 +528,42 @@ public class SocialGameTests {
         helper.succeed();
     }
 
-    /** The first tick after the last birth (noted at 500000) another may come, in steps of fifty. */
+    // ============================================================ so09 the gazebo
+
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "so09_gazebo")
+    public static void so09_gazebo(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 9_116_000, 10, Villages.Age.STONE, 2000);
+        StreetAmenities.standDownForTests(false);
+        StreetAmenities.gazeboFolkForTests(8);
+        stock(t, join(many(Items.SPRUCE_PLANKS, 192), many(Items.SPRUCE_LOG, 48), many(Items.SPRUCE_SLAB, 64), many(Items.STICK, 64),
+            many(Items.SPRUCE_STAIRS, 64), many(Items.SPRUCE_FENCE, 32), many(Items.CRAFTING_TABLE, 1)));
+        int wood = stores(level, t, s -> s.is(net.minecraft.tags.ItemTags.PLANKS) || s.is(net.minecraft.tags.ItemTags.LOGS)
+            || s.is(Items.SPRUCE_STAIRS) || s.is(Items.SPRUCE_FENCE) || s.is(Items.SPRUCE_SLAB));
+        for (int i = 0; i < 60 && !StreetAmenities.gazeboDone(t.id()); i++) StreetAmenities.workForTests(level, t.v());
+        String note = Ledger.note(t.id(), "street.gazebo");
+        int after = stores(level, t, s -> s.is(net.minecraft.tags.ItemTags.PLANKS) || s.is(net.minecraft.tags.ItemTags.LOGS)
+            || s.is(Items.SPRUCE_STAIRS) || s.is(Items.SPRUCE_FENCE) || s.is(Items.SPRUCE_SLAB));
+        Kit.log("[VT] so09 the gazebo: " + note + "; the stores' timber " + wood + " -> " + after + "; short " + StreetAmenities.shortForTests(t.id()));
+        helper.assertTrue(StreetAmenities.gazeboDone(t.id()), "the gazebo finished: " + note + " (" + StreetAmenities.shortForTests(t.id()) + ")");
+        String[] p = note.split(",");
+        BlockPos c = new BlockPos(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]));
+        int seats = 0, posts = 0;
+        for (BlockPos q : BlockPos.betweenClosed(c.offset(-2, 0, -2), c.offset(2, 2, 2))) {
+            BlockState st = level.getBlockState(q);
+            if (st.getBlock() instanceof ParkBenchBlock) seats++;
+            if (st.is(net.minecraft.tags.BlockTags.LOGS)) posts++;
+        }
+        helper.assertTrue(seats == 3 && posts == 12, "a bench of three and four posts three high: " + seats + " / " + posts);
+        helper.assertTrue(level.getBlockState(c.above(3)).is(net.minecraft.tags.BlockTags.PLANKS)
+            && level.getBlockState(c.offset(3, 3, 0)).getBlock() instanceof net.minecraft.world.level.block.StairBlock, "under a roof with eaves");
+        helper.assertTrue(after < wood, "built of the stores' timber: " + wood + " -> " + after);
+        int dx = c.getX() - t.heart().getX(), dz = c.getZ() - t.heart().getZ();
+        helper.assertTrue(!TownPlan.isStreet(dx, dz) && !TownPlan.isSquare(dx, dz), "off the streets and the square");
+        helper.succeed();
+    }
+
+        /** The first tick after the last birth (noted at 500000) another may come, in steps of fifty. */
     private static long firstBirth(UUID village) {
         for (long d = 0; d < 40000L; d += 50) if (Villages.mayBirth(village, 500000L + d, 1)) return d;
         return 40000L;

@@ -593,7 +593,12 @@ public final class Outings {
         }
         java.util.Collections.shuffle(out, new java.util.Random(f.getUUID().getLeastSignificantBits() ^ level.getDayTime()));
         while (out.size() > 4) out.remove(out.size() - 1);
-        // The shop itself, if there is one, so there is something to buy.
+        // On market day, the stalls too (the market is the day's event: the square is for it).
+        if (Market.marketDay(v.id(), level.getDayTime() / 24000L)) {
+            BlockPos stall = Stalls.frontOfOne(v.id(), f.getRandom());
+            if (stall != null) out.add(stall);
+        }
+                // The shop itself, if there is one, so there is something to buy.
         BlockPos shop = Villages.builtAt(v.id(), "shop");
         if (shop != null) {
             BlockPos door = Neighbourly.doorSpot(level, v.id(), shop);
@@ -739,6 +744,18 @@ public final class Outings {
                 spent(v.id(), p.day, before - f.purse());
                 FolkTalk.speak(f, OutingLines.bought(r, got));
                 f.persona().remember(p.day, "I bought " + got + " looking round the shops", 1);
+                return;
+            }
+        }
+        // A market day's stall (the stalls stand on the square: the market is the day's event).
+        if (!p.bought && Market.marketDay(v.id(), p.day) && Footways.square(v, f.getBlockX(), f.getBlockZ()) && f.purse() >= 2
+                && coinTrade(v.id()) && !Confidence.holdsBack(f, Confidence.Spend.MARKET) && r.nextInt(2) == 0) {
+            p.bought = true;
+            int before = f.purse();
+            String got = Stalls.buy(level, v, f, p.day);
+            if (got != null) {
+                spent(v.id(), p.day, before - f.purse());
+                FolkTalk.speak(f, OutingLines.bought(r, got));
                 return;
             }
         }
