@@ -517,8 +517,12 @@ public final class Basketball {
 
     // ------------------------------------------------------------------ baskets, free throws, inbounds
 
+    /** Tests: baskets anywhere, game or none. */
+    public static volatile int basketsForTests;
+
     /** Down through a hoop (BasketballEntity): two, three from beyond the arc, one from the line. */
     static void basket(ServerLevel level, BasketballEntity ball, @Nullable BlockPos hoop) {
+        basketsForTests++;
         UUID village = ball.town();
         Game g = village == null ? null : GAMES.get(village);
         Entity by = ball.shotBy() == null ? null : level.getEntity(ball.shotBy());

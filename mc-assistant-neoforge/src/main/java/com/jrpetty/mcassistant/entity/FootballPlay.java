@@ -146,6 +146,7 @@ final class FootballPlay {
     /** A restart: the ball set down at its spot (across, along) for that side to take, the whistle, the referee's arm. */
     static void restart(ServerLevel level, Match m, int phase, Side by, double u, double w) {
         m.phase = phase;
+        m.restarts[phase]++;
         m.restartBy = by.attack;
         m.restartU = u;
         m.restartW = w;

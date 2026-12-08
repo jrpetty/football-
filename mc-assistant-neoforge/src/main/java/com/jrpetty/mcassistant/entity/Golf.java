@@ -513,7 +513,11 @@ public final class Golf {
     }
 
     /** Holed (GolfBallEntity): the golfer done with this hole; a hole in one celebrated; a player's card marked. */
+    /** Tests: balls holed anywhere. */
+    public static volatile int holedForTests;
+
     static void holed(ServerLevel level, GolfBallEntity ball, BlockPos holePos) {
+        holedForTests++;
         UUID who = ball.golfer();
         if (who == null) return;
         Round r = GOLFERS.get(who);

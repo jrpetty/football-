@@ -148,6 +148,8 @@ public final class Football {
         /** [sports6] The game's tally: shots, saves, passes, tackles, fouls, corners, offsides, and each scorer's goals. */
         int shots, saves, passes, tackles, fouls, corners, offsides;
         final Map<UUID, Integer> goalsBy = new HashMap<>();
+        /** [sports6] Restarts by kind (FootballPlay's phases): kick-offs, throw-ins, corners, goal kicks, free kicks, penalties. */
+        final int[] restarts = new int[9];
         @Nullable net.minecraft.server.level.ServerBossEvent bar;
         final java.util.Set<UUID> barSeen = new java.util.HashSet<>();
 
@@ -868,6 +870,34 @@ public final class Football {
     public static int[] scoreForTests(UUID village) {
         Match m = MATCHES.get(village);
         return m == null ? null : new int[]{ m.home.goals, m.away.goals, m.kicks };
+    }
+
+    /** Tests: [sports6] a match begun now on this pitch (the cage or the full-size) between these sides. */
+    @Nullable
+    public static String startOnForTests(ServerLevel level, Villages.Village v, Ledger.Building pitch, List<VillageFolkEntity> home, String homeName,
+                                         List<VillageFolkEntity> away, String awayName) {
+        Side h = new Side(homeName, v.id()), a = new Side(awayName, v.id());
+        for (VillageFolkEntity f : home) h.players.add(f.getUUID());
+        for (VillageFolkEntity f : away) a.players.add(f.getUUID());
+        Match m = start(level, v, pitch, h, a, true, null);
+        return m == null ? null : m.home.name + " v " + m.away.name;
+    }
+
+    /** Tests: [sports6] {kicks, passes, shots, saves, tackles, fouls, corners, offsides, kick-offs, throw-ins, goal kicks, free kicks,
+     *  penalties, half}, or null with no match. */
+    @Nullable
+    public static int[] statsForTests(UUID village) {
+        Match m = MATCHES.get(village);
+        if (m == null) return null;
+        return new int[]{ m.kicks, m.passes, m.shots, m.saves, m.tackles, m.fouls, m.corners, m.offsides, m.restarts[FootballPlay.KICKOFF],
+            m.restarts[FootballPlay.THROW_IN], m.restarts[FootballPlay.GOAL_KICK], m.restarts[FootballPlay.FREE_KICK], m.restarts[FootballPlay.PENALTY], m.half };
+    }
+
+    /** Tests: [sports6] the play's phase in a word ("play", "corner"...), or null. */
+    @Nullable
+    public static String phaseForTests(UUID village) {
+        Match m = MATCHES.get(village);
+        return m == null ? null : m.stage == GATHERING ? "gathering" : FootballPlay.phaseWord(m);
     }
 
     /** Tests: the referee looks at the ball now. */
