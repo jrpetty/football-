@@ -736,6 +736,9 @@ public final class GroundCrew {
                         BlockState under = level.getBlockState(at.below());
                         if (!(under.is(Blocks.GRASS_BLOCK) || under.is(Blocks.DIRT) || under.is(Blocks.PODZOL) || under.is(Blocks.COARSE_DIRT))) continue;
                         if (!level.getBlockState(at).isAir() && !level.getBlockState(at).canBeReplaced()) continue;
+                        // [tidy6] Never in the town or a street of its plan: a tree felled off the plain came back as a sapling in
+                        // tomorrow's street or on a lot. Then the sapling goes into the stores with the rest of the fall.
+                        if (Woods.noStumpHere(level, at)) continue;
                         boolean clear = true;
                         for (BlockPos c : BlockPos.betweenClosed(at.offset(-2, 0, -2), at.offset(2, 5, 2))) {
                             BlockState s = level.getBlockState(c);
