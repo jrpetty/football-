@@ -268,6 +268,14 @@ public class EconSoakGameTests {
                 midLogged = day;
                 safe("idle", () -> "day " + (day - day0) + " morning: " + com.jrpetty.mcassistant.entity.IdleCensus.count(level, id).line());
                 safe("builders", this::builders);
+                int k = 0;
+                for (AssistantEntity a : Villages.folkOf(id)) {
+                    if (!(a instanceof VillageFolkEntity f) || f.isBaby() || f.stationTask() != AssistantEntity.StationTask.FARM || k++ >= 6) continue;
+                    final VillageFolkEntity ff = f;
+                    safe("farmer", () -> "  farmer " + ff.getAssistantName() + " at " + ff.blockPosition().toShortString() + " plot "
+                        + (ff.workZone() == null ? "none" : ff.workZone().center().toShortString()) + " ripe " + ff.ripePercentNow() + "%, food " + ff.countFood()
+                        + ", missing " + ff.missingEssentials() + ": " + ff.brainNoteForBooks() + " | goal " + ff.goalNow());
+                }
             }
             if (t >= 1200 && day != lastDay) {
                 lastDay = day;
@@ -434,7 +442,7 @@ public class EconSoakGameTests {
                     + (com.jrpetty.mcassistant.entity.Storehouses.storeFor(level, id) != null ? "standing" : "none") + " (door "
                     + com.jrpetty.mcassistant.entity.Storehouses.doorFor(level, id) + "), keepers " + keepers + "; tax day today "
                     + com.jrpetty.mcassistant.entity.TaxBook.taxDay(id, level.getDayTime() / 24000L) + ", next " + com.jrpetty.mcassistant.entity.TaxBook.nextTaxDay(id, level.getDayTime() / 24000L)
-                    + "; civic land live " + com.jrpetty.mcassistant.entity.CivicLand.live();
+                    + "; civic land live " + com.jrpetty.mcassistant.entity.CivicLand.live() + "; storehouse units " + units(level, id);
             });
             safe("coin", () -> "day " + d + " census: " + CoinCensus.line(id));
             // The ways in and out, day by day: the mint (metal struck), the inflows booked, the sinks; coin out of nothing
@@ -505,6 +513,20 @@ public class EconSoakGameTests {
             e.that(worstHungry <= Math.max(4, heads / 8), "no starving: worst " + worstHungry);
             end(helper, level, e.clean() ? null : e.summary());
         }
+    }
+
+    /** The storehouse units about the storage shed: loose and joined (a cube of twenty-seven joins into the store). */
+    static String units(ServerLevel level, UUID id) {
+        int loose = 0, joined = 0;
+        for (Ledger.Building b : Ledger.buildings(id)) {
+            if (!b.structure().equals("storage")) continue;
+            for (BlockPos p : BlockPos.betweenClosed(b.anchor().offset(-8, -3, -8), b.anchor().offset(8, 6, 8))) {
+                BlockState st = level.getBlockState(p);
+                if (!(st.getBlock() instanceof com.jrpetty.mcassistant.block.StorehouseBlock)) continue;
+                if (st.getValue(com.jrpetty.mcassistant.block.StorehouseBlock.FORMED)) joined++; else loose++;
+            }
+        }
+        return loose + " loose, " + joined + " joined";
     }
 
     static boolean home(String s) {

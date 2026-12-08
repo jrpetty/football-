@@ -7913,11 +7913,43 @@ public class VillageFolkEntity extends AssistantEntity {
         int carried = countCarried(BUILT_OF) + roofPiecesCarried();
         // Three parts in four is enough to begin: the rest is dug while the walls go up, and
         // a build that waited for every last block stood in front of its list for days.
-        int least = blocks * 3 / 4;
+        int least = blocks * beginShare(project) / 4;
         if (carried >= least) return true;
-        int stores = storesHold(heart, buildStoresRadius(), BUILT_OF);
+        int stores = storesHold(heart, buildStoresRadius(), BUILT_OF) + sawnExtra(project, heart);
         affordLast = carried + stores + " of " + least + " (carried " + carried + ", in the stores " + stores + ")";   // [soak6] for its note
         return carried + stores >= least;
+    }
+
+    /**
+     * [soak6] What the logs in the stores and the pack come to over their count, sawn into the drawing's boards and its roof
+     * (four planks a log: planksInHand saws them as it loads). Counted one a block, a store of logs read as a quarter of the
+     * walls it makes, and the house waited on timber the town had.
+     */
+    private int sawnExtra(String project, BlockPos heart) {
+        java.util.Map<com.jrpetty.mcassistant.entity.goal.Blueprints.Style, Integer> want = BuildGoal.styleCounts(project);
+        int boards = 0;
+        for (var st : new com.jrpetty.mcassistant.entity.goal.Blueprints.Style[]{ com.jrpetty.mcassistant.entity.goal.Blueprints.Style.FLOOR,
+                com.jrpetty.mcassistant.entity.goal.Blueprints.Style.WALL, com.jrpetty.mcassistant.entity.goal.Blueprints.Style.ROOF_BLOCK,
+                com.jrpetty.mcassistant.entity.goal.Blueprints.Style.ROOF_STAIR, com.jrpetty.mcassistant.entity.goal.Blueprints.Style.ROOF_STAIR_TOP,
+                com.jrpetty.mcassistant.entity.goal.Blueprints.Style.ROOF_SLAB, com.jrpetty.mcassistant.entity.goal.Blueprints.Style.ROOF_SLAB_TOP }) {
+            boards += want.getOrDefault(st, 0);
+        }
+        if (boards <= 0) return 0;
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> logs = s -> s.is(net.minecraft.tags.ItemTags.LOGS);
+        int planks = countCarried(s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) + storesHold(heart, buildStoresRadius(), s -> s.is(net.minecraft.tags.ItemTags.PLANKS));
+        int logsHeld = countCarried(logs) + storesHold(heart, buildStoresRadius(), logs);
+        return Math.max(0, Math.min(3 * logsHeld, boards - planks - logsHeld));
+    }
+
+    /**
+     * [soak6] How many quarters of a building's blocks it takes to begin: three, as ever; two for a home while grown folk
+     * sleep without a bed. A house half laid while the axes bring the rest is a house a day sooner: a real town of thirty
+     * kept its first house at "195 of 233" for a day with ten folk sleeping rough, the stone for it already in the stores.
+     */
+    private int beginShare(String project) {
+        UUID village = ownerId();
+        if (village == null || !Homes.isHome(project) && !project.equals("shelter") && !project.startsWith("terrace")) return 3;
+        return Villages.headcount(village) - Villages.housing(village) > 0 ? 2 : 3;
     }
 
     /** [soak6] The last look at a building's timber and stone that came up short: what it had of what it wanted. */
@@ -8027,13 +8059,13 @@ public class VillageFolkEntity extends AssistantEntity {
         java.util.Map<BuildGoal.Part, Integer> still = stillToLay(project, site);
         if (Storehouses.stands(village)) need.remove(BuildGoal.Part.STOREHOUSE);
         int blocks = blocksToLay(project, site, still);
-        int least = blocks * 3 / 4;                             // enough to begin with: see affordsTimberFor
+        int least = blocks * beginShare(project) / 4;           // enough to begin with: see affordsTimberFor
 
         // Timber and stone: only worth a trip if the village has enough. (The roof's stairs and
         // slabs in the pack count: they are laid in place of blocks.)
         int carried = countCarried(BUILT_OF) + roofPiecesCarried();
         if (carried < least) {
-            int inStores = storesHold(heart, buildStoresRadius(), BUILT_OF);
+            int inStores = storesHold(heart, buildStoresRadius(), BUILT_OF) + sawnExtra(project, heart);
             if (carried + inStores < least) { buildNote("build: stores hold " + inStores + ", need " + (least - carried)); return false; }      // not yet
         }
 

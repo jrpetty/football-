@@ -940,7 +940,10 @@ public final class MarketMaker {
         for (Business b : Businesses.all(id)) Accounts.settleFirm(level, id, b);
         settleIous(level, id, day);                     // [econ-1b] the IOUs set against what the market holds over its float
         long opened = openedDay(id);
-        if (day > opened && (day - opened) % 7 == 0) surplus(level, id, day);
+        // [soak6] Every morning, not every seventh: the folk's coin came back to the treasury once a week, and the wages it pays
+        // were short six mornings in seven on a money supply of a day or two's wages (a town of thirty, 230 coins in all, a
+        // wage bill of 175). The same coin, round seven times as fast.
+        if (day > opened) surplus(level, id, day);
         TownBudget.morning(level, v, day);              // [econ-1b] the town's budget: its works within its means
         Privatisation.morning(level, v, day);
     }
@@ -1099,8 +1102,14 @@ public final class MarketMaker {
         Accounts.add(Accounts.sub(m, "all"), "surplus", over);
         Accounts.dirty();
         Businesses.dirty();
-        Villages.tell(village, day, "the market paid the treasury its week's surplus, " + Businesses.pence(over)
-            + (adv > 0 ? " (" + Businesses.pence(Math.min(adv, over)) + " of it repaying the float the treasury lent it)" : ""));
+        // [soak6] Paid every morning, told once a week: the week's sum.
+        m.putLong("surplusWeek", m.getLong("surplusWeek") + over);
+        long opened = openedDay(village);
+        if (opened < 0 || (day - opened) % 7 == 0) {
+            Villages.tell(village, day, "the market paid the treasury its week's surplus, " + Businesses.pence(m.getLong("surplusWeek"))
+                + (adv > 0 ? " (" + Businesses.pence(Math.min(adv, over)) + " of it repaying the float the treasury lent it)" : ""));
+            m.putLong("surplusWeek", 0);
+        }
     }
 
     // ------------------------------------------------------------------ the producers' viability

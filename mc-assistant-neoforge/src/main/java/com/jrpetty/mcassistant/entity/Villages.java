@@ -1314,6 +1314,20 @@ public final class Villages {
         stone -= TradeDeals.spokenFor(villageId, Task.STONE);            // [econ-trade]
         int stoneMark = Math.max(384, com.jrpetty.mcassistant.village.VillageMath.stoneWanted(folk));
         cut.put(AssistantEntity.StationTask.MINE, deepShort || TownWonders.underWay(villageId) ? 1.0 : stone > 4 * stoneMark ? 0.6 : 1.0);   // [culture-wonders] the wonder's stone
+        // [soak6] The builders waiting on stone and timber: a home set aside for want of them, or grown folk with no bed, sends
+        // hands to the woods and the pits (and, the larder full, a few from the fields). A real town of thirty on rolling
+        // ground kept sixteen at its fields and three at its axes while its first house waited two days at "45 of 220".
+        int unbedded = folk - housing(villageId);
+        boolean waiting = false;
+        for (String home : new String[]{ "storage", "shelter", "house", "storehouse" }) {
+            if (setAsideNow(villageId, home) && "cannot afford it yet".equals(DEFER_WHY.getOrDefault(villageId, Map.of()).get(home))) waiting = true;
+        }
+        if (waiting || unbedded > 2) {
+            double more = 1.0 + Math.min(1.0, Math.max(unbedded, waiting ? 6 : 0) / 8.0);
+            if (logs <= 2 * timber) cut.put(AssistantEntity.StationTask.WOOD, Math.min(2.5, cut.get(AssistantEntity.StationTask.WOOD) * more));
+            if (stone <= 2 * stoneMark) cut.put(AssistantEntity.StationTask.MINE, Math.min(2.0, cut.get(AssistantEntity.StationTask.MINE) * Math.min(1.6, more)));
+            if (food > 3 * larder / 2 && cut.get(AssistantEntity.StationTask.FARM) >= 1.0) cut.put(AssistantEntity.StationTask.FARM, 0.85);
+        }
         GLUT.put(villageId, cut);
         boolean ironShort = false;
         for (Need n : wants) if (n.task() == Task.IRON) ironShort = true;
