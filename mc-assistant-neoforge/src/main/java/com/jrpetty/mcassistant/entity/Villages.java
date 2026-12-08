@@ -2817,6 +2817,9 @@ public final class Villages {
         for (BlockPos p : Engineers.sortedChests(level, villageId)) if (!out.contains(p)) out.add(p);
         BlockPos heart = v.centre();
         BlockPos store = Storehouses.doorFor(level, villageId);
+        // [soak6] The town's storehouse is its stores wherever its plan put the shed: one sixty blocks out was passed over (the
+        // store area is thirty), and the market's goods in it were nobody's to sell to the traders or to take for the works.
+        if (store != null && !out.contains(store) && level.isLoaded(store)) out.add(store);
         out.sort(java.util.Comparator.<BlockPos>comparingInt(p -> p.equals(store) ? -1 : house != null && p.distSqr(house) <= 36 ? 0 : 1)
             .thenComparingDouble(p -> p.distSqr(heart)));
         return out;
