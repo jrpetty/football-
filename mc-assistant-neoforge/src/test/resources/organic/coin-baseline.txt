@@ -447,7 +447,7 @@ TRANSFER|com/jrpetty/mcassistant/entity/Rebuilding.java|if (left % 100 != 0) Bus
 PLAYER|com/jrpetty/mcassistant/entity/Rebuilding.java|if (f != null) f.earn(coins);|paid out of a player's coin items
 PLAYER|com/jrpetty/mcassistant/entity/Rebuilding.java|else Businesses.toTreasury(id, coins * 100L);|paid out of a player's coin items
 PLAYER|com/jrpetty/mcassistant/entity/RecordPage.java|com.jrpetty.mcassistant.village.Ledger.addCoins(village, coins);|paid out of a player's coin items
-TRANSFER|com/jrpetty/mcassistant/entity/Reporting.java|if (wantsVictim && victim.purse() < 4) victim.earn(6); // something in the purse to lift, for the camera|reviewed: from a counted holder
+TEST|com/jrpetty/mcassistant/entity/Reporting.java|if (wantsVictim && victim.purse() < 4) victim.earn(6); // something in the purse to lift, for the camera|staging (Reporting.stageNow, the operator's command and the tests): coin for the camera
 PLAYER|com/jrpetty/mcassistant/entity/Retinue.java|man.earn(WAGE);|paid out of a player's coin items
 TRANSFER|com/jrpetty/mcassistant/entity/RoadWorks.java|hand.earn(paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
 PLAYER|com/jrpetty/mcassistant/entity/Roadside.java|if (k != null) k.earn(ROOM);|paid out of a player's coin items
