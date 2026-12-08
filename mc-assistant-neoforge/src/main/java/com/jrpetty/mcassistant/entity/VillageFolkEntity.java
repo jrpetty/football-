@@ -8175,8 +8175,11 @@ public class VillageFolkEntity extends AssistantEntity {
                 ? (TownBudget.frugal(village) ? TownBudget.dearBlock(sl, village) : TownBudget.dearestBlock(sl, village)) : Double.MAX_VALUE;   // [econ-1e] (at ease too)
             for (int tier = 0; tier <= 2 && got < blocks - carriedNow; tier++) {
                 final int cost = tier;
+                // [soak6] Never the town's own timber: a log is four planks, not a dear block (priced one a block against the
+                // cheapest plank, a careful town's builder left 595 logs in its stores and stood "carrying 100 of 294").
                 got += drawFrom(heart, st -> BuildGoal.isBuildingBlock(st) && BuildGoal.blockCost(st) == cost
-                        && (dear == Double.MAX_VALUE || MarketMaker.ask((net.minecraft.server.level.ServerLevel) level(), village, st) <= dear)
+                        && (dear == Double.MAX_VALUE || st.is(net.minecraft.tags.ItemTags.LOGS) || st.is(net.minecraft.tags.ItemTags.PLANKS)
+                            || MarketMaker.ask((net.minecraft.server.level.ServerLevel) level(), village, st) <= dear)
                         && !Restore.earthyItem(st)                                     // [integrity] no wall of earth
                         && !st.is(net.minecraft.tags.ItemTags.WOOL),                   // [access-3] nor of the tailor's wool (the school's blackboard)
                     blocks - carriedNow - got, buildStoresRadius());

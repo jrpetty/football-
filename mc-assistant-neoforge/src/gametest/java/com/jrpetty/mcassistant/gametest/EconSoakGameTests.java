@@ -397,8 +397,11 @@ public class EconSoakGameTests {
             // The town's own: its stores at today's prices, and its homes at their price (the folk's own house is in their
             // sheet already; the rest are the town's to let).
             double storesWorth = 0;
-            for (BlockPos c : Villages.storeChests(level, id)) {
-                if (!(level.getBlockEntity(c) instanceof net.minecraft.world.Container box)) continue;
+            List<net.minecraft.world.Container> boxes = new ArrayList<>();
+            for (BlockPos c : Villages.storeChests(level, id)) if (level.getBlockEntity(c) instanceof net.minecraft.world.Container box) boxes.add(box);
+            var store = com.jrpetty.mcassistant.entity.Storehouses.storeFor(level, id);       // the storehouse itself
+            if (store != null && !boxes.contains(store)) boxes.add(store);
+            for (net.minecraft.world.Container box : boxes) {
                 for (int i = 0; i < box.getContainerSize(); i++) {
                     net.minecraft.world.item.ItemStack st = box.getItem(i);
                     if (st.isEmpty() || Market.isCoin(st)) continue;
