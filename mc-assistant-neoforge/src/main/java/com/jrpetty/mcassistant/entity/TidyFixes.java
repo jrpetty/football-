@@ -155,7 +155,7 @@ final class TidyFixes {
                     BlockState lay = TownWork.take(level, v, it -> it.is(Items.GRAVEL), 1) ? Blocks.GRAVEL.defaultBlockState()
                         : TownWork.take(level, v, it -> it.is(Items.DIRT), 1) ? Blocks.DIRT_PATH.defaultBlockState() : null;
                     if (lay == null) return false;
-                    store(level, v, p, new ItemStack(Items.MUD));
+                    for (ItemStack drop : Block.getDrops(st, level, p, null)) store(level, v, p, drop);   // the mud dug out
                     level.setBlockAndUpdate(p, lay);
                     return true;
                 }
