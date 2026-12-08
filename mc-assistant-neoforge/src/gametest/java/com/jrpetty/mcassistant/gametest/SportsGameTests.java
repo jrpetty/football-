@@ -330,7 +330,7 @@ public class SportsGameTests {
     public static void ss04_golf_round(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         final int x = 23_412_000;
-        start(level, x, 80);
+        start(level, x, 112);                                            // the hole and a long ball past its green, all ticking
         BlockPos heart = flat(level, x, Z, 30, 30);
         flatAt(level, x, Z + 50, 12, 40, heart.getY());
         morning(level);
@@ -473,7 +473,7 @@ public class SportsGameTests {
     public static void ss05d_kit_golf_hole(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         final int x = 23_428_000;
-        start(level, x, 48);
+        start(level, x, 80);                                             // the green 58 out: its chunks ticking
         BlockPos at = Kit.surface(level, x, Z);
         SportsStage.place(level, VenueKitItem.Venue.GOLF_HOLE, at, Direction.NORTH, null);
         BlockPos tee = SportsStageSurface(level, at);
