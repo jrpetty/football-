@@ -118,6 +118,12 @@ final class OutingLines {
             "I'll just rest my eyes.", "They walk so fast now, the young.", "Warm on the bones, that.", "I've earned this bench. Forty years, I earned it.");
     }
 
+    static String sitOut(RandomSource r) {
+        return pick(r, "Best seat in town, this. Also the only one free.", "I'll just sit here and watch the town go by. It's slow.",
+            "Somebody's made a good job of this bench.", "Five minutes. Then I'll think about getting up.", "You see everybody, sat here. Eventually.",
+            "My feet thank whoever put this here.", "Nothing to do and a bench to do it on.");
+    }
+
     static String[] teens(RandomSource r) {
         String[][] t = {
             { "Nothing ever happens here.", "Something happened once. I missed it." },

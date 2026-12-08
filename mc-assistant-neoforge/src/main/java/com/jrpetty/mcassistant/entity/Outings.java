@@ -50,7 +50,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * <li><b>The young</b> (thirteen and over) hang about together at the edge of the green, of a late afternoon.</li>
  * </ul>
  * Rain sends everybody under a roof (the tavern, the café, home). None of it is on the square, which is for market days and
- * the town's gatherings: the outings go out across the town to its streets, parks, terraces, shops and waterfront.
+ * the town's gatherings: the outings go out across the town to its streets, parks, terraces, shops and waterfront. A folk
+ * stood about the square with nothing on is offered one before it is sent home or elsewhere (Square.tick:
+ * {@link #fromSquare}), and its socialising tries one before Square's places to be.
  *
  * <p><b>The player</b> sits on a bench or a café chair (Seating), and a folk who likes it, with time on its hands, comes
  * and sits beside it and talks. Asked "Fancy a drink? My treat." or "Let's get a bite at the café, my treat." (the talk
@@ -77,6 +79,7 @@ public final class Outings {
         FAMILY("at the park with the children"),
         COUPLE("out walking together"),
         SUN("sitting in the sun"),
+        SIT("sat out a while"),
         TEENS("hanging about at the edge of the green"),
         BESIDE("sat beside a friend"),
         TREAT("out on a treat");
@@ -129,7 +132,7 @@ public final class Outings {
 
         boolean outdoors() {
             return kind == Kind.STROLL || kind == Kind.SHOPS || kind == Kind.FRIENDS || kind == Kind.FAMILY || kind == Kind.COUPLE
-                || kind == Kind.SUN || kind == Kind.TEENS;
+                || kind == Kind.SUN || kind == Kind.SIT || kind == Kind.TEENS;
         }
     }
 
@@ -290,6 +293,69 @@ public final class Outings {
     static boolean free(VillageFolkEntity f, ServerLevel level) {
         if (!live || f.isBaby()) return false;
         return go(f, level, level.getDayTime() % 24000L);
+    }
+
+    /**
+     * [square6] A folk stood about the square with nothing on, about to be sent elsewhere (Square.tick): an outing instead,
+     * if it fancies one this part of its day (chosen once in each, as ever) and is not bedtime. True when one is begun:
+     * its socialising carries it on from there (VillageFolkEntity.socialise: an outing under way first).
+     */
+    static boolean fromSquare(ServerLevel level, VillageFolkEntity f) {
+        if (!live || f.isBaby() || PLANS.containsKey(f.getUUID())) return false;
+        long t = level.getDayTime() % 24000L;
+        if (t >= f.bedtimeTick() - 600L) return false;
+        return go(f, level, t) && PLANS.containsKey(f.getUUID());
+    }
+
+    /** [square6] A seat to go and sit on, for Square's places to be: its spot, and the friend sat beside it (or null). */
+    public record SeatOut(Seating.Spot spot, @Nullable UUID friend, String friendName) {
+        public BlockPos at() {
+            return spot.pos();
+        }
+    }
+
+    /**
+     * [square6] A seat of the town's for a folk with nothing on to go and sit on a while (Square.choose weighs it with its
+     * other places to be): the seat beside a friend already sat out on one, else a free bench, picnic table or, the café
+     * open, a café chair on its terrace, off the square, within a walk. Null: none, or rain, or it is already out.
+     */
+    @Nullable
+    public static SeatOut seatOut(ServerLevel level, VillageFolkEntity f) {
+        if (!live || f.isBaby() || PLANS.containsKey(f.getUUID()) || level.isRaining() || busy(f)) return null;
+        Villages.Village v = f.ownerId() == null ? null : Villages.get(f.ownerId());
+        if (v == null) return null;
+        for (Map.Entry<UUID, Social.Bond> e : f.life().bonds.entrySet()) {
+            if (e.getValue().affinity < Social.FRIEND || e.getKey().equals(f.life().partner())) continue;
+            if (!(level.getEntity(e.getKey()) instanceof VillageFolkEntity g) || !g.isAlive() || g.distanceToSqr(f) > 48.0 * 48.0) continue;
+            Seating.Spot at = Seating.spotOf(g);
+            if (at == null || !offSquare(v, at.pos())) continue;
+            for (Seating.Spot b : Seating.beside(level, at)) if (!Seating.taken(level, b, f)) return new SeatOut(b, g.getUUID(), g.displayNameCap());
+        }
+        BlockPos cafe = Villages.builtAt(v.id(), "cafe");
+        boolean cafeOpen = cafe != null && Cafe.open(v.id(), "cafe");
+        for (Seating.Spot s : StreetAmenities.freeSeats(level, v, f.blockPosition(), 40, f)) {
+            if (!offSquare(v, s.pos())) continue;
+            if (level.getBlockState(s.pos()).getBlock() instanceof com.jrpetty.mcassistant.block.CafeChairBlock && !cafeOpen) continue;
+            return new SeatOut(s, null, "");
+        }
+        return null;
+    }
+
+    /** [square6] Off to sit on that seat (Square.choose picked it): an outing of its own, seen through as any. True if begun. */
+    public static boolean sitOut(ServerLevel level, VillageFolkEntity f, SeatOut s) {
+        if (!live || f.isBaby() || busy(f) || PLANS.containsKey(f.getUUID()) || Seating.taken(level, s.spot(), f)) return false;
+        Villages.Village v = f.ownerId() == null ? null : Villages.get(f.ownerId());
+        if (v == null) return false;
+        Plan p = new Plan(s.friend() != null ? Kind.FRIENDS : Kind.SIT, level.getDayTime() / 24000L, f.tickCount, 1200 + f.getRandom().nextInt(900));
+        p.seat = s.spot();
+        p.where = Seating.on(level, s.spot());
+        p.leader = false;
+        if (s.friend() != null) {
+            p.with = s.friend();
+            p.withName = s.friendName();
+        }
+        start(f, level, v, p);
+        return true;
     }
 
     private static boolean go(VillageFolkEntity f, ServerLevel level, long t) {
@@ -661,7 +727,7 @@ public final class Outings {
             case FRIENDS, BESIDE -> friends(f, level, v, p);
             case COUPLE -> couple(f, level, v, p);
             case FAMILY -> family(f, level, v, p);
-            case SUN -> sun(f, level, v, p);
+            case SUN, SIT -> sun(f, level, v, p);
             case TREAT -> treat(f, level, v, p);
             case TEENS -> false;
         };
@@ -1020,7 +1086,7 @@ public final class Outings {
     private static boolean sun(VillageFolkEntity f, ServerLevel level, Villages.Village v, Plan p) {
         if (p.seat == null) { end(f, p, false); return false; }
         if (!Seating.sitting(f)) {
-            if (p.stage > 0 || !Seating.sit(f, level, p.seat, p.until, "in the sun")) { end(f, p, true); return false; }
+            if (p.stage > 0 || !Seating.sit(f, level, p.seat, p.until, p.kind == Kind.SUN ? "in the sun" : "sat out")) { end(f, p, true); return false; }
             p.stage = 1;
             p.talkTick = f.tickCount;
             return true;
@@ -1029,7 +1095,7 @@ public final class Outings {
             p.talkTick = f.tickCount;
             List<Entity> by = Seating.besideMe(level, f);
             if (!by.isEmpty() && by.get(0) instanceof VillageFolkEntity g) converse(f, g, level, v, p);
-            else if (f.getRandom().nextInt(2) == 0) FolkTalk.speak(f, OutingLines.sun(f.getRandom()));
+            else if (f.getRandom().nextInt(2) == 0) FolkTalk.speak(f, p.kind == Kind.SUN ? OutingLines.sun(f.getRandom()) : OutingLines.sitOut(f.getRandom()));
         }
         return true;
     }
@@ -1140,7 +1206,7 @@ public final class Outings {
             int a = f.persona().affinity(p.getUUID());
             if (a <= warmest || busy(f) || !timeOnItsHands(f, level)) continue;
             Plan was = PLANS.get(f.getUUID());
-            if (was != null && was.kind != Kind.STROLL && was.kind != Kind.SUN) continue;
+            if (was != null && was.kind != Kind.STROLL && was.kind != Kind.SUN && was.kind != Kind.SIT) continue;
             best = f;
             warmest = a;
         }
@@ -1343,6 +1409,7 @@ public final class Outings {
                 case COUPLE -> p.withName.isEmpty() ? "" : "I walked out with " + p.withName;
                 case FAMILY -> "I took the children to the park";
                 case SUN -> "I sat in the sun a while";
+                case SIT -> "I sat out a while " + p.where;
                 default -> "";
             };
             if (!line.isEmpty()) f.persona().remember(p.day, line, 1);

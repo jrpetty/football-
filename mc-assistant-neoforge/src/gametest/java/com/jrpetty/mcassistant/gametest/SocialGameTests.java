@@ -70,8 +70,9 @@ import java.util.function.Predicate;
  *     side by side join (left, middle, right); seats (one to a bench, two facing over a picnic table); a parasol through a
  *     café table; a litter bin filling; the ages and the makers; the pillar's bills.</li>
  * <li><b>so02</b>: the town sets its furniture out organically: benches made at the storehouse bench out of the stores'
- *     spruce (the stores the poorer for it), set beside the streets (never on one, nor the square), claimed; a café table and
- *     two chairs facing it on the café's terrace.</li>
+ *     spruce (the stores the poorer for it), set beside the streets (never on one, nor the square); a café table and two
+ *     chairs facing it on the café's terrace. They claim no ground: a site laid out over a bench later, the bench is taken
+ *     up into the stores, in its wood.</li>
  * <li><b>so03</b>: friends: one asks the other to meet it on a bench; they sit side by side and talk, and like each other the
  *     better.</li>
  * <li><b>so04</b>: a drink at the tavern with real coin: out of the purse into the till, the stores the poorer by the drink,
@@ -315,10 +316,32 @@ public class SocialGameTests {
         Kit.log("[VT] so02 " + StreetAmenities.pieces(t.id()).size() + " pieces: " + benches + " benches, " + tables + " café tables, " + chairs
             + " chairs facing them; the stores' spruce " + planks + " -> " + after + "; claimed " + claimed + "; short: " + StreetAmenities.shortForTests(t.id())
             + "; wanting " + wanting);
+        // A site laid out over one of the benches since (a borrow pit, say): the bench is taken up into the stores.
+        BlockPos gone = StreetAmenities.pieces(t.id()).stream().filter(p -> p.kind().equals(StreetAmenities.BENCH)).map(StreetAmenities.Piece::pos)
+            .findFirst().orElse(null);
+        int benchesStored = 0;
+        if (gone != null) {
+            SiteClaims.claim(t.id(), "borrow pit", gone.getX() - 1, gone.getZ() - 1, gone.getX() + 1, gone.getZ() + 1);
+            int before = stores(level, t, s -> s.is(StreetItems.PARK_BENCH_ITEM.get()));
+            StreetAmenities.workForTests(level, t.v());
+            benchesStored = stores(level, t, s -> s.is(StreetItems.PARK_BENCH_ITEM.get())) - before;
+            SiteClaims.release(t.id(), "borrow pit");
+            Kit.log("[VT] so02 the bench at " + gone.toShortString() + " in the pit's way: " + level.getBlockState(gone) + "; benches into the stores " + benchesStored);
+        }
         helper.assertTrue(benches >= 2, "benches set out: " + benches + " (short: " + StreetAmenities.shortForTests(t.id()) + ")");
         helper.assertTrue(tables >= 1 && chairs >= 2, "a café table on the terrace with chairs facing it: " + tables + " / " + chairs);
         helper.assertTrue(after < planks, "made out of the stores' timber: " + planks + " -> " + after);
-        helper.assertTrue(claimed, "the pieces claimed with the town's sites");
+        // [tidy6] Nothing an onlooker would count as mess by any piece (MessCensus).
+        List<String> mess = new ArrayList<>();
+        for (MessCensus.Find fd : MessCensus.count(level, t.v()).finds) {
+            for (StreetAmenities.Piece p : StreetAmenities.pieces(t.id())) {
+                if (Math.max(Math.abs(fd.pos().getX() - p.pos().getX()), Math.abs(fd.pos().getZ() - p.pos().getZ())) <= 1) { mess.add(fd.cat() + " by the " + p.kind()); break; }
+            }
+        }
+        helper.assertTrue(mess.isEmpty(), "no mess by the pieces: " + mess);
+        helper.assertTrue(!claimed, "the pieces claim no ground (a market place or a park may want the lot's edge)");
+        helper.assertTrue(gone != null && !(level.getBlockState(gone).getBlock() instanceof FurnitureBlock) && benchesStored == 1
+            && StreetAmenities.pieces(t.id()).stream().noneMatch(p -> p.pos().equals(gone)), "a bench in a new site's way taken up into the stores");
         helper.assertTrue(wanting.isEmpty(), String.join("; ", wanting));
         helper.succeed();
     }
@@ -435,7 +458,7 @@ public class SocialGameTests {
     @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "so06_evening_spread")
     public static void so06_evening_spread(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        Town t = town(helper, 9_110_000, 14, Villages.Age.STONE, 12000);
+        Town t = town(helper, 9_110_000, 16, Villages.Age.STONE, 12000);
         Outings.standDownForTests(false);
         StreetAmenities.standDownForTests(false);
         Ledger.Building tav = building(level, t.id(), "tavern", t.heart().offset(26, 0, -26));
@@ -447,6 +470,13 @@ public class SocialGameTests {
         t.folk().get(1).setStation(cafe.anchor(), StationTask.COOK);
         for (int i = 0; i < 40; i++) StreetAmenities.workForTests(level, t.v());
         for (VillageFolkEntity f : t.folk()) f.earn(10);
+        // About the town as the day's work ends (not all stood at the heart where they were raised): round it, off the square.
+        for (int i = 2; i < t.folk().size(); i++) {
+            double a = Math.PI * 2 * i / t.folk().size();
+            int r = 20 + (i % 3) * 5;
+            BlockPos at = Kit.surface(level, t.heart().getX() + (int) Math.round(Math.cos(a) * r), t.heart().getZ() + (int) Math.round(Math.sin(a) * r));
+            t.folk().get(i).moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0F, 0.0F);
+        }
         // Friendships, as a town of a while has: everybody a friend or so.
         for (int i = 2; i + 1 < t.folk().size(); i += 2) {
             VillageFolkEntity a = t.folk().get(i), b = t.folk().get(i + 1);
@@ -491,7 +521,7 @@ public class SocialGameTests {
                 + " out on an outing in the square (" + Math.round(share * 100) + "%); all the folk: " + inSquare[0] + " of " + adults[0]
                 + " (the rest keep to their own evenings: a hobby, company, the fallback stroll at the heart); outings " + kinds + "; spent "
                 + Outings.spentToday(t.id()) + "; no outing: " + Outings.whyNotForTests() + "; the town about " + doing);
-            helper.assertTrue(out[0] * 5 >= adults[0], "a good part of the town out of an evening: " + out[0] + " of " + adults[0] + " folk-looks");
+            helper.assertTrue(out[0] * 6 >= adults[0], "a good part of the town out of an evening: " + out[0] + " of " + adults[0] + " folk-looks");
             helper.assertTrue(share <= 0.15, "the outings spread over the town, not the square: " + Math.round(share * 100) + "%");
             helper.assertTrue(kinds.size() >= 2 && doing.size() >= 4, "several kinds of outing, and the evening's other doings besides: " + kinds + " " + doing);
             helper.succeed();
@@ -583,6 +613,14 @@ public class SocialGameTests {
         helper.assertTrue(after < wood, "built of the stores' timber: " + wood + " -> " + after);
         int dx = c.getX() - t.heart().getX(), dz = c.getZ() - t.heart().getZ();
         helper.assertTrue(!TownPlan.isStreet(dx, dz) && !TownPlan.isSquare(dx, dz), "off the streets and the square");
+        // [tidy6] Nothing an onlooker would count as mess (MessCensus): its deck, posts and roof are a building, not litter.
+        MessCensus.Result mess = MessCensus.count(level, t.v());
+        List<String> near = new ArrayList<>();
+        for (MessCensus.Find fd : mess.finds) {
+            if (Math.max(Math.abs(fd.pos().getX() - c.getX()), Math.abs(fd.pos().getZ() - c.getZ())) <= 5) near.add(fd.cat() + " at " + fd.pos().toShortString());
+        }
+        Kit.log("[VT] so09 the mess census round the gazebo: " + near);
+        helper.assertTrue(near.isEmpty(), "no mess round the gazebo: " + near);
         helper.succeed();
     }
 

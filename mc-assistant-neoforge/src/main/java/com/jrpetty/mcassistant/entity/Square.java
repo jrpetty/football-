@@ -166,6 +166,14 @@ public final class Square {
         int since = STANDING.computeIfAbsent(f.getUUID(), k -> f.tickCount);
         boolean crowded = loiterers(level, id) > CAP;
         if (f.tickCount - since < (crowded ? LINGER / 4 : LINGER)) return false;
+        // [social] An outing first, if it fancies one (Outings): a bench with a friend, a stroll down the streets, a drink, a
+        // bite; seen through from its socialising, which carries an outing under way before anything else.
+        if (Outings.fromSquare(level, f)) {
+            STANDING.remove(f.getUUID());
+            Busywork.end(f);
+            if (Seats.sitting(f)) Seats.stand(f, null);
+            return true;
+        }
         BlockPos to = elsewhere(level, f);
         if (to == null) return false;
         STANDING.remove(f.getUUID());
@@ -262,6 +270,10 @@ public final class Square {
         if (game != null) add(spots, weights, game, 30 + (life.has(Social.Trait.SOCIABLE) ? 15 : 0) + (evening ? 0 : 10));
         BlockPos park = Park.strollSpot(f);
         if (park != null) add(spots, weights, park, 10 + (life.has(Social.Trait.EASYGOING) ? 15 : 0));
+        // [social] A seat of the town's to sit on a while: beside a friend sat out on one, a bench, a picnic table, a café chair
+        // outside the café when it is open (Outings: gone to, sat on and talked from as an outing of its own).
+        Outings.SeatOut seat = Outings.seatOut(level, f);
+        if (seat != null) add(spots, weights, seat.at(), (seat.friend() != null ? 30 : 12) + (life.has(Social.Trait.SOCIABLE) ? 10 : 0) + (f.isOld() ? 10 : 0));
         for (ServiceRole role : new ServiceRole[]{ ServiceRole.TAVERN, ServiceRole.CAFE }) {
             if (!role.hours.isOpen(t)) continue;
             for (String s : role.structures) {
@@ -287,6 +299,7 @@ public final class Square {
             for (; k < weights.size() - 1; k++) { roll -= weights.get(k); if (roll < 0) break; }
             BlockPos aim = spots.remove(k);
             weights.remove(k);
+            if (seat != null && aim == seat.at() && !Outings.sitOut(level, f, seat)) continue;   // [social] taken since: another place
             BlockPos ground = groundNear(level, aim, heart, r);
             if (ground != null) return ground;
         }

@@ -64,9 +64,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * (TownWood: what the stores hold most of).
  *
  * <p><b>Where.</b> On the verge beside a street, facing it (never on the street, the square, a doorway, the way in to a door
- * or a building's ground: TownBlocks.DECOR), spaced along it, and claimed (SiteClaims, "street furniture"); a café set out
- * on the open ground by a terrace's door; picnic tables at a park's edge and the waterfront. Each piece is kept on the town's
- * books (the ledger's note) with the ones a player puts up in town, so the folk can find a seat (Outings).
+ * or a building's ground: TownBlocks.DECOR; never on another's site, SiteClaims, nor the market place's ground or the gap
+ * round it: MarketPlace), spaced along it; a café set out on the open ground by a terrace's door; picnic tables at a park's
+ * edge and the waterfront. Each piece is kept on the town's books (the ledger's note) with the ones a player puts up in
+ * town, so the folk can find a seat (Outings). A piece claims no ground of its own: a bench on a lot's edge would keep a
+ * market place or a great park off the lot for good. It gives way instead: a site laid out over one later (the market
+ * place, a park, a pit), the streets' hand takes it up into the stores ({@link #giveWay}), a bin's contents with it.
  *
  * <p><b>The bins.</b> Once a bin is half full the streets' hand empties it into the stores: the bottles and the bowls are
  * used again (nothing is thrown away).
@@ -83,7 +86,7 @@ public final class StreetAmenities {
 
     /** The ledger's note of the town's pieces: "kind@x,y,z" each, ";" between. */
     static final String NOTE = "street.furniture";
-    /** Its claims' kind (SiteClaims). */
+    /** Its claims' kind (SiteClaims): the gazebo's; the pieces claim none (they give way: giveWay). Not asked about. */
     static final String CLAIM = "street furniture";
     /** The kinds, by their item's name. */
     public static final String BENCH = "park_bench", PICNIC = "picnic_table", TABLE = "cafe_table", CHAIR = "cafe_chair", PARASOL = "parasol",
@@ -263,6 +266,7 @@ public final class StreetAmenities {
         if (last != null && now - last < EVERY && now >= last) return;
         LAST.put(v.id(), now);
         prune(level, v.id());
+        if (giveWay(level, v)) return;
         if (emptyBins(level, v)) return;
         furnish(level, v);
     }
@@ -356,7 +360,6 @@ public final class StreetAmenities {
         level.setBlock(spot.pos(), st, Block.UPDATE_ALL);
         level.playSound(null, spot.pos(), st.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8F, 1.0F);
         add(id, kind, spot.pos());
-        SiteClaims.claim(id, CLAIM, spot.pos().getX(), spot.pos().getZ(), spot.pos().getX(), spot.pos().getZ());
         VERGES.remove(id);
         MISSED.keySet().removeIf(k -> k.startsWith(id + "/"));       // a new piece: a chair's table, a bench's pair, a bin's bench
         String line = words(kind) + " set out " + where(level, v, spot.pos());
@@ -552,7 +555,47 @@ public final class StreetAmenities {
         if (Villages.onFarmland(v.id(), dx, dz, 0, 0)) return false;
         if (!TownBlocks.allows(level, v, p, TownBlocks.Why.DECOR)) return false;
         if (Scene.doorNear(level, p, 1) != null) return false;
+        if (onMarket(v.id(), p)) return false;
         return SiteClaims.meets(v.id(), p.getX(), p.getZ(), p.getX(), p.getZ(), 0, "plot", "plaza", CLAIM) == null;
+    }
+
+    /** [square6] On the market place's ground, or the gap of a block it keeps round it (MarketPlace)? */
+    static boolean onMarket(UUID village, BlockPos p) {
+        MarketPlace.Site m = MarketPlace.site(village);
+        return m != null && p.getX() >= m.x0() - 1 && p.getX() <= m.x1() + 1 && p.getZ() >= m.z0() - 1 && p.getZ() <= m.z1() + 1;
+    }
+
+    /**
+     * A piece in the way of a site laid out since (the market place, a park, a pit, a field: anything SiteClaims holds but a
+     * building's plot, the square and the gazebo, which the pieces are set beside on purpose): the streets' hand takes it
+     * up, into the stores in its own wood, a bin's contents with it. One a turn; true when one was.
+     */
+    static boolean giveWay(ServerLevel level, Villages.Village v) {
+        UUID id = v.id();
+        for (Piece p : pieces(id)) {
+            BlockPos at = p.pos();
+            if (!level.isLoaded(at)) continue;
+            String site = onMarket(id, at) ? "market place"
+                : SiteClaims.meets(id, at.getX(), at.getZ(), at.getX(), at.getZ(), 0, "plot", "plaza", CLAIM, "gazebo");
+            if (site == null) continue;
+            BlockState st = level.getBlockState(at);
+            if (!(st.getBlock() instanceof FurnitureBlock)) continue;
+            if (!TownJobs.atWork(level, v, "street furniture", at, "taking up " + words(p.kind()) + " for the " + site)) return true;
+            if (level.getBlockEntity(at) instanceof LitterBinBlockEntity bin) for (ItemStack s : bin.empty()) Crafts.store(level, v, s);
+            ItemStack piece = FurnitureBlock.stackOf(st.getBlock(), st);
+            level.removeBlock(at, false);
+            Crafts.store(level, v, piece);
+            pieces(id).remove(p);
+            write(id);
+            VERGES.remove(id);
+            String line = words(p.kind()) + " taken up for the " + site;
+            List<String> lately = LATELY.computeIfAbsent(id, x -> java.util.Collections.synchronizedList(new ArrayList<>()));
+            lately.add(line);
+            while (lately.size() > 6) lately.remove(0);
+            LOG.info("[MCA-STREETS] {}: {} at {}", Villages.name(id), line, at.toShortString());
+            return true;
+        }
+        return false;
     }
 
     /** No piece of this kind within so many blocks (the spacing along a street). */
@@ -1151,6 +1194,7 @@ public final class StreetAmenities {
         LAST.remove(v.id());
         MISSED.keySet().removeIf(k -> k.startsWith(v.id() + "/"));
         prune(level, v.id());
+        if (giveWay(level, v)) return;
         if (emptyBins(level, v)) return;
         furnish(level, v);
     }
