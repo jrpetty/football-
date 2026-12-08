@@ -253,11 +253,15 @@ public final class Settlers {
         // [growth5] The camp by the heart full, a household drawn by the work pitches its bedding at the edge of town where
         // it came in (its party's camp), on the plain's spare ground: tents till its house is built, and room all the same.
         BlockPos edge = p.getBoolean(DRAWN) && p.contains("camp") ? BlockPos.of(p.getLong("camp")) : null;
+        // [square6] A town with houses keeps its square a square: newcomers pitch at the edge where they came in, never by
+        // the heart (the founders' camp is the camp only till the first houses stand).
+        boolean housed = !Homes.homes(town.id()).isEmpty();
+        if (housed && edge == null) edge = Square.campEdge(level, town, Newcomers.members(level, p));
         BlockPos pitched = null;
         for (int i = 0; i < Math.max(bedding, n - spare); i++) {          // a bed each, brought with them, and more if the town is short
             Block bed = BEDDING[(int) Math.floorMod(pid.hashCode() + i, BEDDING.length)];
             BlockPos at;
-            if (layBed(level, town.centre(), bed)) laid++;
+            if (!housed && layBed(level, town.centre(), bed)) laid++;
             else if (edge != null && (at = layNear(level, edge, bed, 1, 7)) != null) { laid++; pitched = at; tent(town.id(), at); }
             // No ground for it by the heart: the bedding into the stores, for the first house (as a founding's bedding chests).
             else if (i < bedding && Villages.hasStores(level, town.id())

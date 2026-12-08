@@ -49,7 +49,9 @@ public final class Busywork {
     /** How far it walks for it at most. */
     static final int REACH = 12;
 
-    public enum Kind { TEND, CHAT, CHORE, CARRY, SIT, WELL, STROLL, SNACK }
+    public enum Kind { TEND, CHAT, CHORE, CARRY, SIT, WELL, STROLL, SNACK,
+        /** [square6] Off out of the square with nothing on there: home, its ground, a friend's, the park (Square.elsewhere). */
+        AWAY }
 
     /** What a folk is doing to fill its time: what, where, how far along, and with whom. */
     static final class Doing {
@@ -125,7 +127,7 @@ public final class Busywork {
             boolean turn = ((f.tickCount - d.arrived) / 70) % 2 == 0;
             return turn == d.speaker ? Act.TALK : Act.LISTEN;
         }
-        if (d.kind == Kind.STROLL) return ((f.tickCount - d.arrived) / 100 + f.getId()) % 2 == 0 ? Act.WATCH : Act.THINK;
+        if (d.kind == Kind.STROLL || d.kind == Kind.AWAY) return ((f.tickCount - d.arrived) / 100 + f.getId()) % 2 == 0 ? Act.WATCH : Act.THINK;
         return d.act;
     }
 
@@ -214,7 +216,7 @@ public final class Busywork {
                 arrived(f, level, d);
                 return true;
             }
-            if (f.tickCount - d.started > 400) return false;                // could not get there
+            if (f.tickCount - d.started > (d.kind == Kind.AWAY ? 1600 : 400)) return false;   // could not get there
             if (f.getNavigation().isDone()) f.walkTo(d.spot, d.kind == Kind.CARRY ? 0.75D : 0.65D);
             return true;
         }
@@ -274,14 +276,19 @@ public final class Busywork {
         boolean atWork = f.offWorkWhy().isEmpty() && f.onShift();
         int roll = f.getRandom().nextInt(100);
         Doing d = null;
-        if (atWork) {
+        // [square6] Stood about the square with nothing on there: off somewhere of its own first (Square).
+        if (Square.moveOn(f, level)) {
+            BlockPos to = Square.elsewhere(level, f);
+            if (to != null) d = away(f, to);
+        }
+        if (d == null && atWork) {
             WorkZone z = f.workZone();
             boolean onGround = z != null && z.center().distSqr(f.blockPosition()) <= (double) (z.radius() + 6) * (z.radius() + 6);
             if (roll < 25) d = chat(f, level, 10);
             if (d == null && onGround) d = tend(f, level, z);
             if (d == null) d = chore(f, level);
             if (d == null) d = lookRound(f);
-        } else {
+        } else if (d == null) {
             if (roll < 45) d = chat(f, level, 16);
             if (d == null && roll < 60) d = sit(f, level);
             if (d == null && roll < 72 && !snack(f).isEmpty()) d = new Doing(Kind.SNACK, Act.EAT, f.blockPosition(), null, f.tickCount, f.tickCount + 80);
@@ -302,6 +309,7 @@ public final class Busywork {
             int x = around.getX() + f.getRandom().nextInt(2 * far + 1) - far, z = around.getZ() + f.getRandom().nextInt(2 * far + 1) - far;
             BlockPos at = Land.surface(level, x, z);
             if (at == null || Math.abs(at.getY() - f.getBlockY()) > 4) continue;
+            if (offLimits(level, f, at)) continue;                     // [square6] not the square, with nothing on
             if (!level.getFluidState(at).isEmpty() || !level.getFluidState(at.below()).isEmpty()) continue;
             if (!level.getBlockState(at).canBeReplaced() || !level.getBlockState(at.above()).isAir()) continue;
             if (!level.getBlockState(at.below()).isFaceSturdy(level, at.below(), net.minecraft.core.Direction.UP)
@@ -309,6 +317,12 @@ public final class Busywork {
             return at;
         }
         return null;
+    }
+
+    /** [square6] Is this spot in the square with nothing on there (and the folk's own work not there)? */
+    static boolean offLimits(ServerLevel level, VillageFolkEntity f, BlockPos at) {
+        BlockPos heart = f.villageCentre();
+        return heart != null && Square.within(at, heart, Square.NEAR) && !Square.eventOn(level, f.ownerId()) && !Square.worksHere(f);
     }
 
     /** Its own ground seen to with its trade's hands, at a spot on it. */
@@ -402,7 +416,7 @@ public final class Busywork {
         if (v == null) return null;
         BlockPos well = v.centre().offset(0, 0, 8);
         if (well.distSqr(f.blockPosition()) > 40.0 * 40.0) return null;
-        BlockPos spot = spotNear(level, f, well, 3, 8);
+        BlockPos spot = spotNear(level, f, well, 3, 8);             // ([square6] none with nothing on there: offLimits)
         if (spot == null) return null;
         int t = f.tickCount;
         Doing d = new Doing(Kind.WELL, Act.DRINK, spot, null, t, t + 160 + f.getRandom().nextInt(120));
@@ -410,20 +424,29 @@ public final class Busywork {
         return d;
     }
 
-    /** A stroll across to look at what is going on: the square, if near, else round about. */
+    /** A stroll across to look at what is going on round about. */
     @Nullable
     private static Doing stroll(VillageFolkEntity f, ServerLevel level) {
-        Villages.Village v = Villages.get(f.ownerId());
-        BlockPos around = v != null && v.centre().distSqr(f.blockPosition()) <= 48.0 * 48.0 ? v.centre() : f.blockPosition();
-        BlockPos spot = spotNear(level, f, around, REACH, 10);
+        // [square6] Round about where it is (it used to be the square, if near: a crowd at the heart all day).
+        BlockPos spot = spotNear(level, f, f.blockPosition(), REACH, 10);
         if (spot == null) return null;
         int t = f.tickCount;
         return new Doing(Kind.STROLL, Act.THINK, spot, null, t, t + 300 + f.getRandom().nextInt(200));
     }
 
+    /** [square6] Off to somewhere of its own: the walk there (a tick in eight a block, at most the walk's limit) and a while at it. */
+    static Doing away(VillageFolkEntity f, BlockPos to) {
+        int t = f.tickCount, walk = (int) Math.min(1600, Math.sqrt(to.distSqr(f.blockPosition())) * 8);
+        return new Doing(Kind.AWAY, Act.THINK, to, null, t, t + walk + 300 + f.getRandom().nextInt(400));
+    }
+
     /** Nowhere to go: a look round where it stands, as at the town going about its work. */
     private static Doing lookRound(VillageFolkEntity f) {
         int t = f.tickCount;
+        if (f.level() instanceof ServerLevel level && offLimits(level, f, f.blockPosition())) {   // [square6] not there
+            BlockPos to = Square.elsewhere(level, f);
+            if (to != null) return away(f, to);
+        }
         return new Doing(Kind.STROLL, Act.THINK, f.blockPosition(), null, t, t + 200 + f.getRandom().nextInt(200));
     }
 

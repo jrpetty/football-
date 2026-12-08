@@ -21,7 +21,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The village coming together: the morning assembly at the board, a new building opened,
+ * The village coming together: a new building opened ([square6] the morning's word goes on the board: Square),
  * the weekly feast, a wedding, a vigil, a new age celebrated, a hero honoured, the council
  * sitting, an election, a child come of age.
  *
@@ -207,8 +207,12 @@ public final class Assemblies {
         long dayTime = level.getDayTime();
         long t = dayTime % 24000L, day = dayTime / 24000L;
         Assembly next = null;
-        if (t >= 150 && t < 1400 && !level.isRaining() && !held(id, Kind.MORNING, day) && TownBell.up(id, dayTime)) {   // (after the dawn bell)
-            next = morning(level, v, day);
+        if (t >= 150 && t < 1400 && !held(id, Kind.MORNING, day) && TownBell.up(id, dayTime)) {   // (after the dawn bell)
+            // [square6] The morning's word goes up on the board: nobody walks over for it. (The whole town stood at the
+            // board at dawn, a crowd of thirty in the square every morning, before going on to its work.)
+            HELD.put(id + "/" + Kind.MORNING + "/" + day, day);
+            morningNotice(level, v, day);
+            return;
         } else if (t >= 1400 && t < 11500) {
             VillageFolkEntity guest = Envoys.waitingAt(level, v);
             if (guest != null && guest.trip() != null && guest.trip().errand() != null) next = envoy(level, v, guest);
@@ -1203,16 +1207,33 @@ public final class Assemblies {
         return a == null ? null : new int[]{ a.phase.ordinal(), a.seated.size(), a.expected, a.line, a.script.size(), a.seats.size() };
     }
 
-    /** [life28] Tests: the morning assembly called now. */
+    /**
+     * [square6] The morning's word, on the board instead of read out to a crowd: what matters most today, the news, tonight.
+     * Folk go straight from home to their work. The lines it put up.
+     */
+    static List<String> morningNotice(ServerLevel level, Villages.Village v, long day) {
+        Assembly a = morning(level, v, day);
+        script(level, a);
+        List<String> out = new ArrayList<>();
+        for (int k = 1; k < a.script.size() - 1; k++) {                 // (not the greeting, nor the "off you go")
+            String text = a.script.get(k).text();
+            if (text == null || text.startsWith("\u0000")) continue;
+            Villages.tell(v.id(), day, text);
+            out.add(text);
+        }
+        return out;
+    }
+
+    /** [life28] Tests: the morning's word given now ([square6] on the board: no gathering). Whether anything went up. */
     public static boolean morningForTests(ServerLevel level, Villages.Village v) {
-        return startNow(level, v, Kind.MORNING);
+        HELD.put(v.id() + "/" + Kind.MORNING + "/" + level.getDayTime() / 24000L, level.getDayTime() / 24000L);
+        return !morningNotice(level, v, level.getDayTime() / 24000L).isEmpty();
     }
 
     /** Start one now (the tests, and /village gather). */
     public static boolean startNow(ServerLevel level, Villages.Village v, Kind kind) {
         long day = level.getDayTime() / 24000L;
         Assembly a = switch (kind) {
-            case MORNING -> morning(level, v, day);
             case COUNCIL -> council(level, v, day);
             case ELECTION -> election(level, v, day);
             case FEAST -> new Assembly(v.id(), Kind.FEAST, "", day, v.centre(), Direction.SOUTH, Layout.RING);

@@ -225,7 +225,7 @@ public class LifeFilmGameTests {
         });
     }
 
-    // ============================================================ lf05: the morning assembly, bell to back at work
+    // ============================================================ lf05: [square6] the morning's word on the board, no gathering
 
     @GameTest(template = EMPTY, timeoutTicks = 9000, batch = "lf05_morning")
     public static void lf05_morning(GameTestHelper helper) {
@@ -253,6 +253,7 @@ public class LifeFilmGameTests {
             }
             level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 300);
             boolean on = com.jrpetty.mcassistant.entity.Assemblies.morningForTests(level, v);
+            if (!on) Kit.log("[VT] lf05 (nothing to put up this morning)");
             t[0] = level.getGameTime();
             Kit.log("[VT] lf05 the morning bell in a town of " + Villages.headcount(v.id()) + " with " + Ledger.buildings(v.id()).size()
                 + " buildings: " + on + " " + com.jrpetty.mcassistant.entity.Assemblies.debug(v.id()));
@@ -261,26 +262,16 @@ public class LifeFilmGameTests {
             if (t[0] < 0) return;
             Villages.Village v = town[0];
             String dbg = com.jrpetty.mcassistant.entity.Assemblies.debug(v.id());
-            int[] p = com.jrpetty.mcassistant.entity.Assemblies.progress(v.id());
-            if (p != null) t[2] = Math.max(t[2], p[4]);
-            if ((level.getGameTime() - t[0]) % 100 == 0) Kit.log("[VT] lf05 +" + (level.getGameTime() - t[0]) + " " + dbg);
-            if (dbg.startsWith("MORNING")) {
-                if (level.getGameTime() - t[0] > 1400) helper.fail("the morning assembly still going after 70s: " + dbg);
-                return;
-            }
-            long took = level.getGameTime() - t[0];
-            // Back at work: none of them still held by it.
+            long since = level.getGameTime() - t[0];
+            // [square6] The morning's word goes up on the board: no gathering, nobody walks over for it.
             int held = 0;
             for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(v.id())) {
                 if (a instanceof com.jrpetty.mcassistant.entity.VillageFolkEntity f && com.jrpetty.mcassistant.entity.Assemblies.attending(f)) held++;
             }
-            Kit.log("[VT] lf05 the morning assembly: " + took / 20 + "s from the bell to its end, " + t[2] + " lines; still held after: " + held);
-            Kit.Expect expect = new Kit.Expect();
-            expect.that(t[2] >= 3 && t[2] <= 5, "a short script, three to five lines: " + t[2]);
-            expect.that(took <= 1200, "over within a minute of its bell: " + took / 20 + "s");
-            expect.that(held == 0, "nobody lingers after it: " + held);
-            if (expect.clean()) helper.succeed();
-            else helper.fail(expect.summary());
+            if (dbg.startsWith("MORNING") || held > 0) { helper.fail("a morning gathering after all: " + dbg + ", " + held + " held"); return; }
+            if (since < 600) return;
+            Kit.log("[VT] lf05 the morning's word on the board, nobody gathered: " + dbg);
+            helper.succeed();
         });
     }
 
