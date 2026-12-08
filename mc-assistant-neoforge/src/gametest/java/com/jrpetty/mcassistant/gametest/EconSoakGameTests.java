@@ -437,6 +437,11 @@ public class EconSoakGameTests {
             Kit.log("[ES] day " + d + " roll: headcount " + heads + ", folkOf " + all.size() + ", alive in the world " + alive + "; gone " + gone);
             Kit.log("[ES] day " + d + " trades " + trades + "; no trade " + idleTrade + "; built " + built + "; going up " + Villages.sitesOf(id).keySet()
                 + "; next " + Villages.nextProject(id) + "; crews " + Villages.crewsReport(id, level.getGameTime()) + "; lots " + Villages.lotReport(id));
+            safe("appeal", () -> {                                            // [social6] how the town draws and breeds
+                var r = com.jrpetty.mcassistant.entity.Attractiveness.of(id);
+                return "day " + d + " attractiveness: " + (r == null ? "not read yet" : r.score() + " (" + com.jrpetty.mcassistant.entity.Attractiveness.word(r.score()) + ")") + "; draw x" + String.format(Locale.ROOT, "%.2f", com.jrpetty.mcassistant.entity.Attractiveness.drawScale(id))
+                    + ", births x" + String.format(Locale.ROOT, "%.2f", com.jrpetty.mcassistant.entity.Attractiveness.birthScale(id));
+            });
             safe("growth", () -> "day " + d + " growth: " + Villages.growthNote(level, id) + "; " + Settlers.drawLine(level, town) + "; room for " + Villages.housing(id)
                 + ", house beds " + Villages.bedsMadeUp(level, id));
             safe("homes", () -> "day " + d + " homes: households " + "housed " + hc0(level, id) + "; " + com.jrpetty.mcassistant.entity.Homes.line(level, id));

@@ -8113,6 +8113,15 @@ public class VillageFolkEntity extends AssistantEntity {
             if (carried + inStores < least) { buildNote("build: stores hold " + inStores + ", need " + (least - carried)); return false; }      // not yet
         }
 
+        // [soak6] Room in the pack first: a pack full of its own trade's goods takes nothing out of the stores, and the house
+        // waited three days on "cannot make 1 chest" with five chests and 236 logs in them. Banked, and loaded the next look.
+        if (packFull() && countStashable(st -> !BuildGoal.isBuildingBlock(st)) >= 16) {
+            enqueue(storesDeposit());
+            buildNote("build: banking its pack to make room for the " + project);
+            madeAFixture = true;                                   // a few seconds' work: looked at again in thirty
+            return false;
+        }
+
         // The fixtures — a chest, a furnace, a bench, ladders, fences — from the
         // stores if they are there, made if they are not. One craft a visit.
         // They come first, before the drawing's timber and stone: there is one of each and no
