@@ -408,6 +408,7 @@ public final class Gazette {
      */
     static String prices(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
+        if (!EconomyEra.coin(id)) return null;                               // [eras] no coin, no prices: the economy's column says what is swapped
         boolean md = Market.marketDay(id, day);
         List<ItemStack> held = new ArrayList<>();
         for (BlockPos p : Villages.storeChests(level, id)) {

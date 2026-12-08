@@ -1190,6 +1190,7 @@ public final class JobWorth {
      */
     @Nullable
     public static String gazette(UUID id, long day) {
+        if (!EconomyEra.market(id)) return null;                             // [eras] no wages to report
         String n = newsLine(id, day, 0);
         return n == null ? null : "§lWages§r\n" + n;
     }
