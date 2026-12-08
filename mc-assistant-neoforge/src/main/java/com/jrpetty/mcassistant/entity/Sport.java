@@ -87,6 +87,14 @@ public final class Sport {
         return Football.busy(f) || Friendlies.busy(f) || Contests.busy(f) || Archery.busy(f) || Basketball.busy(f) || Golf.busy(f);
     }
 
+    /**
+     * [sports6] A match day in this town now (football on a pitch, basketball on the court): the hook for anything that sells
+     * to a crowd (a drink, a pie at the touchline) or takes folk out to watch.
+     */
+    public static boolean matchDay(@Nullable UUID village) {
+        return Football.on(village) || Basketball.on(village);
+    }
+
     /** [sports6] A match's referee: its own day waits while it follows the play (FootballPlay.refereeMoves moves it). */
     static boolean refereeing(VillageFolkEntity f) {
         return FootballPlay.referee(f);

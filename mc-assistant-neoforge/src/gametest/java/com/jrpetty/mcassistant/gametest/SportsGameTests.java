@@ -136,6 +136,42 @@ public class SportsGameTests {
         Kit.prepare(level, x, Z, r);
     }
 
+    /**
+     * A plan view of a ground for the pictures (when SPORTS_SHOTS names a directory): each column's top block and its height,
+     * and the folk (in their kit's colour) and the balls on it, one per line, for sp6tools/shots.py to draw.
+     */
+    static void shot(ServerLevel level, String name, BlockPos centre, int rx, int rz) {
+        String dir = System.getenv("SPORTS_SHOTS");
+        if (dir == null) return;
+        StringBuilder b = new StringBuilder();
+        b.append("C ").append(centre.getX()).append(' ').append(centre.getY()).append(' ').append(centre.getZ()).append(' ').append(rx).append(' ').append(rz).append('\n');
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int x = centre.getX() - rx; x <= centre.getX() + rx; x++) {
+            for (int z = centre.getZ() - rz; z <= centre.getZ() + rz; z++) {
+                for (int y = centre.getY() + 6; y >= centre.getY() - 4; y--) {
+                    BlockState st = level.getBlockState(m.set(x, y, z));
+                    if (st.isAir()) continue;
+                    b.append("B ").append(x).append(' ').append(y).append(' ').append(z).append(' ')
+                        .append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath()).append('\n');
+                    break;
+                }
+            }
+        }
+        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(centre).inflate(rx, 8, rz);
+        for (VillageFolkEntity f : level.getEntitiesOfClass(VillageFolkEntity.class, box)) {
+            b.append("F ").append(f.getX()).append(' ').append(f.getZ()).append(' ').append(f.clientKit() & 0xFFFFFF).append(' ').append(FolkAction.now(f).word()).append('\n');
+        }
+        for (com.jrpetty.mcassistant.entity.SportBall ball : level.getEntitiesOfClass(com.jrpetty.mcassistant.entity.SportBall.class, box)) {
+            b.append("O ").append(ball.getX()).append(' ').append(ball.getZ()).append(' ').append(ball.getY() - centre.getY()).append('\n');
+        }
+        try {
+            java.nio.file.Files.createDirectories(java.nio.file.Path.of(dir));
+            java.nio.file.Files.writeString(java.nio.file.Path.of(dir, name + ".txt"), b.toString());
+        } catch (java.io.IOException e) {
+            Kit.log("shot " + name + " not written: " + e);
+        }
+    }
+
     private static void acts(List<VillageFolkEntity> folk, Set<Act> seen) {
         for (VillageFolkEntity f : folk) if (f.isAlive()) seen.add(FolkAction.now(f));
     }
@@ -174,6 +210,7 @@ public class SportsGameTests {
                 last[0] = Football.statsForTests(id);
                 score[0] = s[0];
                 score[1] = s[1];
+                if (t == 900) shot(level, "cage_match", b.anchor(), 9, 13);
                 if (t % 300 == 0) {
                     net.minecraft.world.entity.Entity ball = Football.ballEntityForTests(level, id);
                     Kit.log("ss01 tick " + t + ": " + s[0] + "-" + s[1] + ", " + Football.phaseForTests(id) + ", stats " + java.util.Arrays.toString(last[0])
@@ -226,6 +263,7 @@ public class SportsGameTests {
             int[] s = Football.scoreForTests(id);
             if (s != null) {
                 last[0] = Football.statsForTests(id);
+                if (t == 1200) shot(level, "full_pitch_match", b.anchor(), 20, 28);
                 if (t % 300 == 0) Kit.log("ss02 tick " + t + ": " + s[0] + "-" + s[1] + ", " + Football.phaseForTests(id) + ", stats "
                     + java.util.Arrays.toString(last[0]));
                 return;
@@ -269,6 +307,7 @@ public class SportsGameTests {
             int[] s = Basketball.scoreForTests(id);
             if (s != null) {
                 last[0] = s;
+                if (t == 300) shot(level, "basketball_game", court.anchor(), 7, 11);
                 if (t % 200 == 0) Kit.log("ss03 tick " + t + ": " + java.util.Arrays.toString(s) + "; acts " + seen);
                 return;
             }
@@ -311,6 +350,7 @@ public class SportsGameTests {
             acts(folk, seen);
             int[] r = Golf.roundForTests(id);
             if (r != null) {
+                if (t == 200) shot(level, "golf_round", heart.offset(0, 0, 49), 10, 34);
                 if (t % 200 == 0) Kit.log("ss04 tick " + t + ": " + java.util.Arrays.toString(r) + "; acts " + seen);
                 return;
             }
@@ -334,6 +374,7 @@ public class SportsGameTests {
         BlockPos at = Kit.surface(level, x, Z);
         SportsStage.place(level, VenueKitItem.Venue.FIVE_A_SIDE, at, Direction.NORTH, null);
         Ledger.Building b = new Ledger.Building(Pitch.STRUCTURE, SportsStageSurface(level, at), Direction.NORTH);
+        shot(level, "kit_five_a_side", b.anchor(), 8, 12);
         int lines = 0;
         for (BlockPos p : Pitch.lines(b)) if (level.getBlockState(p).is(Blocks.WHITE_WOOL)) lines++;
         helper.assertTrue(lines == Pitch.lines(b).size(), "every line laid: " + lines);
@@ -381,6 +422,7 @@ public class SportsGameTests {
         SportsStage.place(level, VenueKitItem.Venue.FULL_PITCH, at, Direction.EAST, null);
         BlockPos floor = SportsStageSurface(level, at);
         Ledger.Building b = new Ledger.Building(FullPitch.STRUCTURE, floor, Direction.EAST);
+        shot(level, "kit_full_pitch", floor, 28, 20);
         helper.assertTrue(FullPitch.ready(level, b), "both goals up");
         SportVenues.Plan plan = FullPitch.plan(b);
         int[] p = SportVenues.progress(level, SportVenues.fullPitch(floor, Direction.EAST, false));
@@ -400,6 +442,7 @@ public class SportsGameTests {
         BlockPos at = Kit.surface(level, x, Z);
         SportsStage.place(level, VenueKitItem.Venue.BALL_COURT, at, Direction.NORTH, null);
         Ledger.Building court = new Ledger.Building(SportVenues.COURT, SportsStageSurface(level, at), Direction.NORTH);
+        shot(level, "kit_ball_court", court.anchor(), 7, 11);
         helper.assertTrue(Basketball.ready(level, court), "both hoops up");
         helper.assertTrue(level.getBlockState(court.anchor().below()).is(Blocks.SMOOTH_STONE) || level.getBlockState(court.anchor().below()).is(Blocks.WHITE_WOOL),
             "a hard floor: " + level.getBlockState(court.anchor().below()));
@@ -413,7 +456,10 @@ public class SportsGameTests {
         int baskets0 = Basketball.basketsForTests;
         double dx = rim.x - from.x, dz = rim.z - from.z, d = Math.hypot(dx, dz), angle = Aim.shotAngle(d);
         double v = Aim.shotSpeed(BallPhysics.BASKETBALL, d, rim.y - from.y, angle, 0.4);
-        helper.runAtTickTime(helper.getTick() + 3, () -> ball.release(new Vec3(dx / d * v * Math.cos(angle), v * Math.sin(angle), dz / d * v * Math.cos(angle)), 0.4, null));
+        helper.runAtTickTime(helper.getTick() + 3, () -> {
+            ball.setPos(from.x, from.y - BallPhysics.BASKETBALL.radius, from.z);       // from the hand, as solved
+            ball.release(new Vec3(dx / d * v * Math.cos(angle), v * Math.sin(angle), dz / d * v * Math.cos(angle)), 0.4, null);
+        });
         helper.onEachTick(() -> {
             if (Basketball.basketsForTests > baskets0) {
                 Kit.log("ss05c a basket from " + String.format("%.2f", d) + " at " + Math.round(Math.toDegrees(angle)) + " degrees and " + String.format("%.3f", v));
@@ -431,6 +477,7 @@ public class SportsGameTests {
         SportsStage.place(level, VenueKitItem.Venue.GOLF_HOLE, at, Direction.NORTH, null);
         BlockPos tee = SportsStageSurface(level, at);
         BlockPos cupAt = tee.relative(Direction.NORTH, 58);               // the kit's hole: 58 blocks the way its user faced
+        shot(level, "kit_golf_hole", tee.relative(Direction.NORTH, 30), 9, 36);
         helper.assertTrue(level.getBlockState(cupAt.below()).getBlock() instanceof GolfHoleBlock, "the cup in the green");
         helper.assertTrue(level.getBlockState(cupAt).getBlock() instanceof GolfFlagBlock, "its flag");
         helper.assertTrue(level.getBlockState(cupAt.below().east(2)).is(Blocks.MOSS_BLOCK), "a green of moss round it");
@@ -458,6 +505,7 @@ public class SportsGameTests {
         BlockPos at = Kit.surface(level, x, Z);
         String said = SportsStage.place(level, VenueKitItem.Venue.GOLF_COURSE, at, Direction.SOUTH, null);
         BlockPos tee = SportsStageSurface(level, at);
+        shot(level, "kit_golf_course", tee.relative(Direction.SOUTH, 66).relative(Direction.WEST, 56), 66, 72);
         int cups = 0, flags = 0, par = 0;
         for (Golf.Hole h : SportsStage.course(tee, Direction.SOUTH)) {
             if (level.getBlockState(h.cup.below()).getBlock() instanceof GolfHoleBlock) cups++;

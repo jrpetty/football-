@@ -413,6 +413,7 @@ public final class Football {
             for (net.minecraft.world.entity.LivingEntity e : SportTeams.starters(level, b, c, most)) if (!home.has(e.getUUID())) away.players.add(e.getUUID());
         }
         if (home.players.size() < 1 || away.players.size() < 1) return "One side can't raise a team: ask some friends to play (the team sheet).";
+        for (Side s : new Side[]{ home, away }) if (s.team != null) lineUp(s);
         Match m = start(level, v, pitch, home, away, false, null);
         return m == null ? "No ball in the stores: a leather football, a slime ball or a bit of leather." : null;
     }
@@ -429,6 +430,23 @@ public final class Football {
             PLAYERS.put(p.getUUID(), m);
         }
         return s.name;
+    }
+
+    /**
+     * [sports6] A team's side in the order its captain picked: the defence first, then midfield and attack (the formation's
+     * lines, FootballPlay.slot), the keeper last and in goal.
+     */
+    static void lineUp(Side s) {
+        List<String> order = List.of("Defence", "", "Midfield", "Attack", "Keeper");
+        s.players.sort(Comparator.comparingInt(u -> {
+            SportTeams.Member m = s.team.member(u);
+            int i = m == null ? 1 : order.indexOf(m.position);
+            return i < 0 ? 1 : i;
+        }));
+        for (UUID u : s.players) {
+            SportTeams.Member m = s.team.member(u);
+            if (m != null && "Keeper".equals(m.position)) s.keeper = u;
+        }
     }
 
     /** [sports6] Is this folk in a match, so the ball's touches are its own play's (FootballPlay), not a body against it? */
@@ -467,7 +485,7 @@ public final class Football {
         }
         home.attack = 1;
         away.attack = -1;
-        for (Side s : new Side[]{ home, away }) if (s.players.size() >= 3) s.keeper = s.players.get(s.players.size() - 1);
+        for (Side s : new Side[]{ home, away }) if (s.players.size() >= 3 && s.keeper == null) s.keeper = s.players.get(s.players.size() - 1);
         if (home.colour == away.colour) away.colour = SportTeams.endColour(home.name.contains("Green") ? "gold" : "green");
         Match m = new Match(v.id(), level.dimension(), pitch, home, away, league, tour);
         FootballPlay.begin(level, m);

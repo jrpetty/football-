@@ -355,7 +355,7 @@ public final class Basketball {
     static void handle(ServerLevel level, Game g, BasketballEntity ball, VillageFolkEntity f, long now) {
         Side s = g.sideOf(f.getUUID());
         if (s == null) return;
-        FolkAction.keep(f, FolkAction.Act.BOUNCE, 6);
+        if (BasketballEntity.moving(f)) FolkAction.keep(f, FolkAction.Act.BOUNCE, 6);
         if (now - g.lastTry.getOrDefault(f.getUUID(), -1000L) < 12 || now - g.possAt < 14) return;
         g.lastTry.put(f.getUUID(), now);
         Vec3 rim = rim(level, g, s.attack);

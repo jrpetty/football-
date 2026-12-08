@@ -108,7 +108,8 @@ public class FootballEntity extends SportBall {
                 x -> x instanceof LivingEntity && x.isAlive() && !x.isSpectator() && !(x instanceof Player p && p.isCreative() && p.getAbilities().flying))) {
             Long last = touches.get(e.getUUID());
             if (last != null && now - last < 6 && now >= last) continue;
-            if (e instanceof VillageFolkEntity f && Football.dribbler(f)) continue;     // a player in a match touches it its own way
+            if (e instanceof VillageFolkEntity f && (Football.dribbler(f) || FootballPlay.referee(f))) continue;   // a player in a match touches it its
+                                                                                                             // own way; the referee keeps out of it
             touches.put(e.getUUID(), now);
             if (touches.size() > 32) touches.clear();
             Vec3 away = new Vec3(getX() - e.getX(), 0.0, getZ() - e.getZ());

@@ -251,7 +251,7 @@ public final class Pitch {
             // (Under a goal post too: the post stands on the line, as it should.)
             if (s.is(BlockTags.DIRT) || bare(s)) unmarked.add(p);
         }
-        if (unmarked.isEmpty()) return null;
+        if (unmarked.isEmpty()) return nets(level, v, b);
         boolean wool = Market.bedsShort(v.id()) == 0 && Market.stock(level, v.id(), st -> st.is(Items.WHITE_WOOL)) > 0;
         boolean birch = Market.stock(level, v.id(), st -> st.is(Items.BIRCH_PLANKS)) > 0;
         if (!wool && !birch) return null;
@@ -271,6 +271,25 @@ public final class Pitch {
         if (n > 0) {
             level.playSound(null, unmarked.get(0), SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 0.8F, 1.0F);
             return "marked out the pitch";
+        }
+        return null;
+    }
+
+    /**
+     * [sports6] The nets: once the lines are in, the fence round the back of each goal is taken down and the tailor's goal nets
+     * put up in its place (out of the stores; the fence back into them), so a ball in the goal dies in the net.
+     */
+    @Nullable
+    static String nets(ServerLevel level, Villages.Village v, Ledger.Building b) {
+        net.minecraft.world.level.block.state.BlockState net = com.jrpetty.mcassistant.item.SportsItems.GOAL_NET.get().defaultBlockState();
+        for (BlockPos p : netCells(b)) {
+            BlockState s = level.getBlockState(p);
+            if (s.getBlock() instanceof com.jrpetty.mcassistant.block.GoalNetBlock || !(s.getBlock() instanceof net.minecraft.world.level.block.FenceBlock)) continue;
+            if (!TownWood.can(level, v, net)) return null;
+            if (!TownJobs.atWork(level, v, WORKS, p, "netting the goals")) return null;
+            Crafts.store(level, v, new ItemStack(s.getBlock().asItem()));
+            if (!TownWood.lay(level, v, p, net, "the pitch's nets")) return null;
+            return "hung a net in a goal";
         }
         return null;
     }

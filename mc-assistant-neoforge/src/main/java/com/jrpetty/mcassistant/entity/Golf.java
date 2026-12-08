@@ -301,7 +301,8 @@ public final class Golf {
         final List<Golfer> golfers = new ArrayList<>();
         int hole;
         long started, lastStroke;
-        @Nullable Golfer turn;
+        @Nullable Golfer turn, turnFor;
+        long turnSince;
         final Map<UUID, Long> pathAt = new HashMap<>();
 
         Round(UUID village, Course course, long started) {
@@ -457,7 +458,14 @@ public final class Golf {
         Vec3 toCup = new Vec3(cup.x - bp.x, 0, cup.z - bp.z);
         double dist = toCup.length();
         Vec3 stand = bp.subtract(toCup.normalize().scale(0.9)).add(new Vec3(-toCup.z, 0, toCup.x).normalize().scale(0.45));
-        if (f.position().distanceToSqr(stand) > 0.8) return;     // still walking there (hold)
+        if (r.turnFor != next) {
+            r.turnFor = next;
+            r.turnSince = now;
+        }
+        if (f.position().distanceToSqr(stand) > 2.25) {
+            if (now - r.turnSince < 400) return;                 // still walking there (hold)
+            f.teleportTo(stand.x, stand.y, stand.z);             // a long walk round something: there at last
+        }
         f.getNavigation().stop();
         f.getLookControl().setLookAt(cup.x, cup.y, cup.z);
         BallPhysics.Surface lie = lieOf(level, b);

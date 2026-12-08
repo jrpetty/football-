@@ -812,6 +812,10 @@ final class FootballPlay {
                 FolkAction.play(w, FolkAction.Act.CHEER, 36);
                 w.getJumpControl().jump();
             }
+            // Seen with its own eyes: something to tell (gossip is what was witnessed).
+            if (w != null && !own && w.distanceToSqr(g) < 40.0 * 40.0) {
+                w.persona().remember(level.getDayTime() / 24000L, "I saw " + who + " score for " + scored.name + " against " + let.name, 1);
+            }
         }
         m.lastTouch = null;
         restart(level, m, KICKOFF, let, 0, 0);
