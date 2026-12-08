@@ -203,6 +203,8 @@ public final class FolkTalk {
         if (townWays != null) return manner(f, townWays, true);
         String rockets = FireworksMaker.talk(f, p, text);            // [fireworks] rockets for a player's elytra; the next display
         if (rockets != null) return manner(f, rockets);
+        String era = Barter.talk(f, p, topic);                       // [eras] a town with no coin: what is coin elsewhere is goods here, or not to be had
+        if (era != null) return manner(f, era);
         String said = switch (topic) {
             case OPEN -> greet(f, p, op, firstMeeting, heard);
             case HOW -> howAreYou(f);

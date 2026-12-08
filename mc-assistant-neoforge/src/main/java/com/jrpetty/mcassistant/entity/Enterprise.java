@@ -889,8 +889,8 @@ public final class Enterprise {
      */
     public static void morning(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
-        FeeFirms.guard("fares", () -> Coaches.reckonFares(id));            // [wpd] the council's fares on its railway, by its treasury
-        FeeFirms.guard("the fence", () -> Fences.morning(level, v, day));   // [wpd] the fence buys in and sells on
+        if (EconomyEra.market(id)) FeeFirms.guard("fares", () -> Coaches.reckonFares(id));   // [wpd] the council's fares on its railway, by its treasury
+        if (EconomyEra.market(id)) FeeFirms.guard("the fence", () -> Fences.morning(level, v, day));   // [wpd] the fence buys in and sells on (for coin)
         FeeFirms.guard("strain", () -> Strain.morning(level, v, day));      // [wpd] the strain in the town's marriages
         if (!MarketMaker.live(id) && !FOUND_IN_PLAIN_FOR_TESTS) return;
         index(id);
@@ -911,7 +911,7 @@ public final class Enterprise {
             sellOver(level, id, b, day);
             if (fortunes(level, v, b, r, day)) continue;
             BusinessCore.daily(level, id, b, r, day);                     // [wpb] a record day, its quality and advert on its name
-            FeeFirms.morning(level, v, b, r, day);                        // [wpd] a fee-earning firm's day: its issue printed, its coach run
+            if (EconomyEra.capital(id)) FeeFirms.morning(level, v, b, r, day);   // [wpd] a fee-earning firm's day: its issue printed, its coach run ([eras] from capital)
             if (Deputy.morning(level, v, b, r, day, charge, wants)) {      // [wpb] its owner's routine; else the deputy's day, or the staff's
                 targets(level, id, b, r, wants);          // [econ-1c] what its shelf should hold of each ware
                 Deputy.ownerTargets(r);                   // [wpb] an owner's own stock targets, kept to exactly

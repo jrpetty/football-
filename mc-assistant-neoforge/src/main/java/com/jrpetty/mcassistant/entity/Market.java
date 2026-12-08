@@ -487,6 +487,16 @@ public final class Market {
     /** The lines of a stall's price sign: each lot on its counter and its price. */
     public static String[] sellLines(ServerLevel level, UUID village, List<Item> goods) {
         boolean md = marketDay(village, level.getDayTime() / 24000L);
+        if (!EconomyEra.coin(village)) {                                       // [eras] no coin: what is on the counter, to swap or to draw
+            String[] swap = { "", "", "", EconomyEra.commons(village) ? "The commons" : md ? "Barter fair!" : "Goods for goods" };
+            int k = 0;
+            for (Item it : goods) {
+                if (it == null || k >= 3) continue;
+                Good g = goodFor(new ItemStack(it));
+                if (g != null) swap[k++] = g.bundle() + " " + g.name();
+            }
+            return swap;
+        }
         String[] lines = { "", "", "", md ? "Market day!" : "" };
         int k = 0;
         for (Item it : goods) {
@@ -504,6 +514,10 @@ public final class Market {
     public static String[] buyLines(ServerLevel level, UUID village) {
         boolean md = marketDay(village, level.getDayTime() / 24000L);
         String[] lines = { "We buy:", "", "", "" };
+        if (!EconomyEra.coin(village)) {                                       // [eras] no coin: the stall takes goods in a swap
+            return EconomyEra.commons(village) ? new String[]{ "The commons:", "bring what", "you can spare,", "draw what you need" }
+                : new String[]{ "No coin here:", "swap goods", "for goods", "at their worth" };
+        }
         if (Ledger.coins(village) <= 0) {
             lines[1] = "(no coin";
             lines[2] = "to pay)";

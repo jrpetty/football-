@@ -523,6 +523,22 @@ public final class Accords {
         String gn = Villages.name(g), rn = Villages.name(r);
         int weeks = c.weeks != 0 ? c.weeks : c.kind.weeks;
         long until = weeks < 0 ? -1 : day + Math.max(1, weeks) * 7L;
+        // [eras] Between towns where either has no coin, what a clause pays in coin is paid in goods off the payer's glut.
+        if (inKind(g, r) && (c.kind == Kind.COINS || c.kind == Kind.REPARATIONS || c.kind == Kind.RANSOM || c.kind == Kind.ULTIMATUM
+                || c.kind == Kind.LOAN)) {
+            UUID payer = c.kind == Kind.RANSOM ? r : g, payee = c.kind == Kind.RANSOM ? g : r;
+            int paid = (int) Math.floor(inGoods(level, payer, payee, c.amount));
+            if (c.kind == Kind.REPARATIONS) PastWars.money(r, g, paid);
+            if (c.kind == Kind.LOAN) record(c.withAmount(paid), day, until);
+            if (c.kind == Kind.RANSOM) {
+                for (Prisoners.Pow p : Prisoners.heldBy(g)) {
+                    if (r.equals(p.home)) Prisoners.free(level, p.who, "by the treaty", p.name + " of " + rn + " was let go home by the treaty",
+                        p.name + ", held in " + gn + ", was let go by the treaty", true);
+                }
+            }
+            return Villages.name(payer) + " paid " + Villages.name(payee) + " " + paid + " coins' worth in goods (there is no coin between them)"
+                + (c.kind == Kind.LOAN ? ", a loan in kind" : c.kind == Kind.REPARATIONS ? " in reparations" : "");
+        }
         switch (c.kind) {
             case COINS, REPARATIONS -> {
                 int paid = Ledger.takeCoins(g, c.amount);
@@ -843,6 +859,7 @@ public final class Accords {
         warnExpiry(level, a, day);
         long since = day - a.signed;
         if (since <= 0 || since % 7 != 0) return 0;
+        if (inKind(a.giver, a.getter) && (a.kind == Kind.TRIBUTE || a.kind == Kind.SUPPLY || a.kind == Kind.LOAN)) return weekInKind(level, a, day);   // [eras]
         switch (a.kind) {
             case TRIBUTE -> {
                 int got = Ledger.takeCoins(a.giver, a.amount);
@@ -871,6 +888,58 @@ public final class Accords {
                 Ledger.addCoins(a.giver, got);
                 Villages.tell(a.getter, day, "the week's repayment on " + Villages.name(a.giver) + "'s loan: " + got + " coins");
                 Villages.tell(a.giver, day, Villages.name(a.getter) + " repaid " + got + " coins of the loan");
+                if (got < owed) return miss(level, a, day, "the loan's repayment went short");
+                Accord next = a.paid(Math.max(0, a.paid) + 1);
+                save(next.paid >= a.weeks ? next.with(Status.DONE, null) : next);
+                return 0;
+            }
+            default -> { return 0; }
+        }
+    }
+
+    // ------------------------------------------------------------------ [eras] in kind, between towns with no coin
+
+    /** Does a payment between these two go in goods (either town without coin of its own)? */
+    static boolean inKind(UUID a, UUID b) {
+        return !EconomyEra.coin(a) || !EconomyEra.coin(b);
+    }
+
+    /** So many coins' worth in goods off the payer's glut into the payee's stores (Barter). Returns the worth handed over. */
+    static double inGoods(ServerLevel level, UUID payer, UUID payee, int worth) {
+        Villages.Village from = Villages.get(payer), to = Villages.get(payee);
+        if (from == null || to == null || worth <= 0) return 0;
+        ServerLevel fl = level.getServer().getLevel(from.dim()), tl = level.getServer().getLevel(to.dim());
+        if (fl == null || tl == null) return 0;
+        return Barter.payInKind(fl, from, tl, to, worth);
+    }
+
+    /** A week's tribute, supply or loan repayment where there is no coin between them: in goods, at what they are worth. */
+    static int weekInKind(ServerLevel level, Accord a, long day) {
+        switch (a.kind) {
+            case TRIBUTE -> {
+                int got = (int) Math.floor(inGoods(level, a.giver, a.getter, a.amount));
+                Villages.tell(a.giver, day, "the week's tribute to " + Villages.name(a.getter) + ", in goods: " + got + " coins' worth");
+                Villages.tell(a.getter, day, Villages.name(a.giver) + "'s tribute came in, in goods: " + got + " coins' worth");
+                if (got < a.amount) return miss(level, a, day, "the tribute went short");
+                save(a.paid(Math.max(0, a.paid) + 1));
+                Dissent.stir(a.giver, day, 2, "the tribute");
+                return 0;
+            }
+            case SUPPLY -> {
+                int moved = move(level, a.giver, a.getter, a.item, a.amount);
+                int price = (int) Math.round(worth(a.item) * moved);
+                int paid = (int) Math.floor(inGoods(level, a.getter, a.giver, price));
+                Villages.tell(a.getter, day, Villages.name(a.giver) + " delivered " + moved + " " + itemWords(a.item) + " by the treaty, for " + paid + " coins' worth of goods");
+                Villages.tell(a.giver, day, "we delivered " + moved + " " + itemWords(a.item) + " to " + Villages.name(a.getter) + " by the treaty, for goods worth " + paid);
+                if (moved < a.amount / 2) return miss(level, a, day, "the supply did not come");
+                save(a.paid(Math.max(0, a.paid) + 1));
+                return 1;
+            }
+            case LOAN -> {
+                int owed = (int) Math.ceil(a.amount * 1.1 / Math.max(1, a.weeks));
+                int got = (int) Math.floor(inGoods(level, a.getter, a.giver, owed));
+                Villages.tell(a.getter, day, "the week's repayment on " + Villages.name(a.giver) + "'s loan, in goods: " + got + " coins' worth");
+                Villages.tell(a.giver, day, Villages.name(a.getter) + " repaid " + got + " coins' worth of the loan in goods");
                 if (got < owed) return miss(level, a, day, "the loan's repayment went short");
                 Accord next = a.paid(Math.max(0, a.paid) + 1);
                 save(next.paid >= a.weeks ? next.with(Status.DONE, null) : next);

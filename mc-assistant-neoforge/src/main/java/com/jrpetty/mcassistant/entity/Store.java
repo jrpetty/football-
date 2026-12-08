@@ -364,7 +364,7 @@ public final class Store {
      */
     public static void tick(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
-        if (!ShopStock.open(id)) return;
+        if (!ShopStock.open(id) || !EconomyEra.market(id)) return;         // [eras] the town's shop sells for coin, from the market switch
         long now = level.getGameTime();
         Long last = TICKED.get(id);
         if (last != null && now - last < 200L && now >= last) return;

@@ -51,9 +51,19 @@ public final class TownImports {
             if (sl == null) continue;
             int spare = Market.stock(sl, s.id(), what) - reserve(item, lot);
             int k = Math.min(maxLots - lots, spare / lot);
-            if (pricePerLot > 0) k = Math.min(k, Ledger.coins(buyer.id()) / pricePerLot);
+            // [eras] Either town without coin: the buyer pays in goods off its glut, at what each is worth (Barter).
+            boolean inKind = pricePerLot > 0 && (!EconomyEra.coin(buyer.id()) || !EconomyEra.coin(s.id()));
+            if (pricePerLot > 0) k = Math.min(k, inKind ? (int) (Barter.glutWorth(level, buyer) / pricePerLot) : Ledger.coins(buyer.id()) / pricePerLot);
             if (k <= 0) continue;
             if (!TownWork.take(sl, s, what, k * lot)) continue;
+            if (inKind) {
+                Barter.payInKind(level, buyer, sl, s, k * pricePerLot);
+                lots += k;
+                from.add(Villages.name(s.id()));
+                Villages.tell(s.id(), level.getDayTime() / 24000L, "swapped " + k * lot + " " + new ItemStack(item).getHoverName().getString()
+                    .toLowerCase(java.util.Locale.ROOT) + " to " + Villages.name(buyer.id()) + " for goods");
+                continue;
+            }
             int paid = pricePerLot <= 0 ? 0 : Ledger.takeCoins(buyer.id(), k * pricePerLot);
             if (paid > 0) {
                 Ledger.addCoins(s.id(), paid);
@@ -95,6 +105,7 @@ public final class TownImports {
         for (Villages.Village s : towns) {
             ServerLevel sl = level.getServer().getLevel(s.dim());
             if (sl == null || Market.stock(sl, s.id(), what) <= 16) continue;
+            if (coins > 0 && !EconomyEra.coin(s.id())) continue;               // [eras] a town with no coin takes none
             if (!TownWork.take(sl, s, what, 1)) continue;
             if (coins > 0) {
                 Ledger.addCoins(s.id(), coins);

@@ -328,6 +328,7 @@ public final class Visitors {
     @Nullable
     static VillageFolkEntity arriveFrom(ServerLevel level, Villages.Village v, BlockPos edge, Kind kind, long day, int nights, int purse,
                                         List<ItemStack> kit, String origin) {
+        if (!EconomyEra.coin(v.id())) purse = 0;                           // [eras] a town with no coin: a visitor brings its goods, not its purse
         VillageFolkEntity f = McAssistantMod.VILLAGE_FOLK.get().create(level);
         if (f == null) return null;
         RandomSource r = level.getRandom();

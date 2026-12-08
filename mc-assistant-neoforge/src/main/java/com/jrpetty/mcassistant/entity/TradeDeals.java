@@ -590,6 +590,7 @@ public final class TradeDeals {
      *  Returns the coin moved. */
     static int squareDebts(Deal d) {
         int moved = 0;
+        if (!EconomyEra.coin(d.buyer) || !EconomyEra.coin(d.seller)) return 0;   // [eras] no coin between them: the goods are the whole of the deal
         if (d.bOwes > 0) {
             int paid = Ledger.takeCoins(d.buyer, d.bOwes);
             if (paid > 0) { Ledger.addCoins(d.seller, paid); d.bOwes -= paid; d.bGot -= paid; d.sGot += paid; moved += paid; booked(d.buyer, d.seller, paid); }

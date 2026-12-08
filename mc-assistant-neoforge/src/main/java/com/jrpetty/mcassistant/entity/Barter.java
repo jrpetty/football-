@@ -344,6 +344,80 @@ public final class Barter {
         return wool * worth(new ItemStack(Items.WHITE_WOOL));
     }
 
+    // ------------------------------------------------------------------ between towns, in kind
+
+    /** The goods a town would part with in a swap with another: its timber, stone and food over a good reserve, worth. */
+    public static double glutWorth(ServerLevel level, Villages.Village v) {
+        double w = 0;
+        for (Object[] g : glut(level, v)) w += (Integer) g[1] * ((Market.Good) g[0]).value();
+        return w;
+    }
+
+    /** Its glut, good by good: {Good, how many over its reserve}. */
+    static List<Object[]> glut(ServerLevel level, Villages.Village v) {
+        UUID id = v.id();
+        int head = Math.max(1, Villages.headcount(id));
+        int foodKeep = Math.max(256, 3 * Villages.larderForBirth(id));
+        int foodStock = Villages.stock(level, v.centre(), Villages.Task.FOOD, Villages.storesRadius(id));
+        List<Object[]> out = new ArrayList<>();
+        for (Market.Good g : Market.GOODS) {
+            int keep = switch (g.need()) {
+                case LOGS -> g.name().equals("Logs") ? Math.max(256, 8 * head) : -1;
+                case STONE -> g.name().equals("Cobblestone") ? Math.max(384, 12 * head) : -1;
+                case FOOD -> foodStock > foodKeep ? 128 : -1;
+                default -> -1;
+            };
+            if (keep < 0 || g.value() <= 0) continue;
+            int n = Math.min(256, Market.stock(level, id, g.what()) - keep);
+            if (g.need() == Villages.Task.FOOD) n = Math.min(n, foodStock - foodKeep);
+            if (n >= 16) out.add(new Object[]{ g, n });
+        }
+        return out;
+    }
+
+    /**
+     * A town pays another in goods (TownImports, a town or its customer with no coin): off its glut, worth {@code worth}
+     * at the worth list's prices, out of its stores into the other's. Returns the worth handed over.
+     */
+    public static double payInKind(ServerLevel level, Villages.Village from, ServerLevel toLevel, Villages.Village to, double worth) {
+        double paid = 0;
+        for (Object[] g : glut(level, from)) {
+            if (paid >= worth) break;
+            Market.Good good = (Market.Good) g[0];
+            int n = (int) Math.min((Integer) g[1], Math.ceil((worth - paid) / good.value()));
+            if (n <= 0) continue;
+            List<ItemStack> taken = new ArrayList<>();
+            int got = 0;
+            for (int left = n; left > 0; ) {
+                ItemStack one = firstOf(level, from, good.what());
+                if (one.isEmpty()) break;
+                int k = Math.min(left, one.getMaxStackSize());
+                if (!TownWork.take(level, from, s -> ItemStack.isSameItemSameComponents(s, one), k)) break;
+                taken.add(one.copyWithCount(k));
+                got += k;
+                left -= k;
+            }
+            for (ItemStack s : taken) {
+                ItemStack rest = Market.intoStores(toLevel, to.id(), s);
+                if (!rest.isEmpty()) net.minecraft.world.level.block.Block.popResource(toLevel, to.centre().above(), rest);
+            }
+            paid += got * good.value();
+        }
+        return paid;
+    }
+
+    /** One of whatever answers {@code what} in the town's stores, as a pattern (not taken). */
+    private static ItemStack firstOf(ServerLevel level, Villages.Village v, Predicate<ItemStack> what) {
+        for (net.minecraft.core.BlockPos p : Villages.storeChests(level, v.id())) {
+            if (!(level.getBlockEntity(p) instanceof net.minecraft.world.Container c)) continue;
+            for (int i = 0; i < c.getContainerSize(); i++) {
+                ItemStack s = c.getItem(i);
+                if (!s.isEmpty() && what.test(s)) return s.copyWithCount(1);
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
     // ------------------------------------------------------------------ the player
 
     /**
@@ -441,6 +515,41 @@ public final class Barter {
         return parse(Ledger.note(village, "commons.fed/" + player)) == day && Ledger.note(village, "commons.fed/" + player) != null;
     }
 
+    /**
+     * A player pays so many coins' worth in a town with no coin (a commission, a fee): in the commons out of what it has
+     * given to the stores, in barter in goods out of its pack (its swappable goods, all or nothing, into the stores).
+     * Returns "" if paid, else why not (a null player: nothing to pay with).
+     */
+    public static String inKind(ServerLevel level, Villages.Village v, @Nullable Player p, double worth, String what) {
+        if (p == null) return "Nobody to pay for " + what + ".";
+        UUID id = v.id();
+        if (worth <= 0) return "";
+        if (EconomyEra.commons(id)) {
+            double has = given(id, p.getUUID());
+            if (has + 0.001 < worth) return "In the commons " + what + " is made against what you have given the stores: "
+                + String.format(Locale.ROOT, "%.1f", worth) + " worth, and you have given " + String.format(Locale.ROOT, "%.1f", has)
+                + ". Bring goods to a stall's counter first.";
+            tallyPlayer(id, p.getUUID(), -worth);
+            return "";
+        }
+        double have = 0;
+        for (ItemStack s : p.getInventory().items) if (swappable(s)) have += worthOf(s);
+        if (have + 0.001 < worth) return "There's no coin here: " + what + " is " + String.format(Locale.ROOT, "%.1f", worth)
+            + " worth of goods, and you carry " + String.format(Locale.ROOT, "%.1f", have) + " worth to swap.";
+        double paid = 0;
+        for (ItemStack s : p.getInventory().items) {
+            if (paid >= worth) break;
+            if (!swappable(s)) continue;
+            double each = worth(s);
+            int n = (int) Math.min(s.getCount(), Math.ceil((worth - paid) / each));
+            ItemStack out = s.split(n);
+            paid += n * each;
+            ItemStack left = Market.intoStores(level, id, out);
+            if (!left.isEmpty()) net.minecraft.world.level.block.Block.popResource(level, v.centre().above(), left);
+        }
+        return "";
+    }
+
     /** What a player has given to the commons, less what it has drawn (worth). */
     public static double given(UUID village, UUID player) {
         String n = Ledger.note(village, "commons.given/" + player);
@@ -479,6 +588,35 @@ public final class Barter {
             default -> item(alt);
         };
         return it == null || it == Items.AIR ? 0.3 : Math.max(0.01, Prices.each(it));
+    }
+
+    /**
+     * A talk topic that wants coin, asked in a town that has none (FolkTalk): the folk says so, and what does the work of
+     * coin here (the stall's swaps, the stores, a contribution), in its own words. Null where there is coin, or the topic
+     * is not one coin answers.
+     */
+    @Nullable
+    public static String talk(VillageFolkEntity f, Player p, TalkTopic topic) {
+        UUID id = f.ownerId();
+        if (id == null || EconomyEra.coin(id)) return null;
+        RandomSource r = f.getRandom();
+        String town = Villages.name(id);
+        boolean commons = EconomyEra.commons(id);
+        String instead = commons ? "Bring what you can spare to the stores, and draw on them as a citizen does."
+            : "Swap at the stalls, goods for goods, or hold out something I'd want.";
+        return switch (topic) {
+            case STALL, BANK, INVEST, BULK, CONTRACT, AUCTION, HOUSING, SHIFTS, BROKER, CHARTER, ESCORT, SPONSOR -> EconomyEra.pick(r,
+                "Coin? There's none in " + town + ". " + instead,
+                "That's a thing for a town with money. We haven't struck any. " + instead,
+                "Nobody here would know what to do with a coin. " + instead,
+                "Ask again when " + town + " has a mint. Till then: " + instead.toLowerCase(Locale.ROOT),
+                "We don't deal in coin here. We deal in bread and boards. " + instead,
+                "Money's a market town's business. Ours is the stores. " + instead);
+            case HAGGLE -> EconomyEra.pick(r, "Haggle? It's a swap. Bring something better.", "There's no price to beat down. Just what it's worth.",
+                "Cheaper than goods for goods? There's nothing cheaper.", "Make me a better offer in kind, then.",
+                "It's worth what it's worth. Bring two of yours.", "I'm not knocking anything off a loaf of bread.");
+            default -> null;
+        };
     }
 
     // ------------------------------------------------------------------ the folk, the board, the press
