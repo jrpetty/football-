@@ -189,6 +189,14 @@ public final class Tidy {
         return Appropriations.level(village, Appropriations.Dept.STREETS) >= 1.1 ? 2 : 1;
     }
 
+    /** [tidy6] Within a town's growth line (the ground it stands on and will grow over)? */
+    public static boolean inGrowthLine(net.minecraft.world.level.Level level, BlockPos p) {
+        Villages.Village v = Villages.nearest(level, p, Villages.VILLAGE_RANGE + TownPlan.PERIOD);
+        if (v == null) return false;
+        int d = Math.max(Math.abs(p.getX() - v.centre().getX()), Math.abs(p.getZ() - v.centre().getZ()));
+        return d <= Math.max(Villages.townReach(v.id()), Quarry.growthReach(v.id()));
+    }
+
     /** How much the crews (and the sweepers) have tidied in the town today. */
     static int doneToday(ServerLevel level, UUID village) {
         return crew(level, village).doneToday();

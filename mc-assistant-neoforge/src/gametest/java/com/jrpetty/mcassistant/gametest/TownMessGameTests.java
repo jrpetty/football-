@@ -106,6 +106,9 @@ public class TownMessGameTests {
         com.jrpetty.mcassistant.entity.Interviews.liveForTests(true);
         com.jrpetty.mcassistant.entity.Weave.liveForTests(true);
         com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+        // The game's own slow work, as in a world: grass creeping over bare earth, leaves with no trunk rotting away.
+        final int ticking = level.getGameRules().getInt(net.minecraft.world.level.GameRules.RULE_RANDOMTICKING);
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_RANDOMTICKING).set(3, server);
         int cx = 1740000;
         int outer = com.jrpetty.mcassistant.village.FoundingPlan.coreRadius(FOLK) + com.jrpetty.mcassistant.village.FoundingPlan.BAND_MAX;
         Kit.hold(level, cx, Z, outer + 48);
@@ -148,6 +151,7 @@ public class TownMessGameTests {
                     phase[0] = 1;
                     phase[1] = t;
                     MessCensus.Result r = MessCensus.count(level, v);
+                    MessCensus.natural(r);                                // the ponds' water is the world's
                     MessCensus.log("mess01", "founded", r);
                     return;
                 }
@@ -167,20 +171,23 @@ public class TownMessGameTests {
                         over[0] = true;
                         MessCensus.stop();
                         server.tickRateManager().setTickRate(20.0F);
+                        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_RANDOMTICKING).set(ticking, server);
                         int coreBad = r.core(MessCensus.Cat.HOLE) + r.core(MessCensus.Cat.PIT) + r.core(MessCensus.Cat.PILLAR)
                             + r.core(MessCensus.Cat.STUMP) + r.core(MessCensus.Cat.ITEMS) + r.core(MessCensus.Cat.FLOATING) + r.core(MessCensus.Cat.SCAFFOLD);
-                        int all = r.finds.size();
+                        int all = 0;
+                        for (MessCensus.Cat c : MessCensus.Cat.values()) all += r.town(c);
                         Kit.log("mess01 END: day-one " + (first[0] == null ? "-" : first[0].line()) + " | last " + r.line()
                             + " | core holes/pits/pillars/stumps/litter " + coreBad + ", all " + all);
                         java.util.List<String> wrong = new java.util.ArrayList<>();
                         if (coreBad > 3) wrong.add("the core still has " + coreBad + " holes, pits, pillars, stumps, floating blocks or litter: " + r.line());
-                        if (all > 40) wrong.add("the town as a whole has " + all + " messes: " + r.line());
+                        if (all > 12) wrong.add("the town as it stands has " + all + " messes: " + r.line());
                         verdict[0] = String.join("; ", wrong);
                     }
                 }
             } catch (RuntimeException ex) {
                 over[0] = true;
                 server.tickRateManager().setTickRate(20.0F);
+                level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_RANDOMTICKING).set(ticking, server);
                 verdict[0] = "thrown: " + ex;
                 Kit.LOG.error("mess01", ex);
             }
@@ -219,7 +226,8 @@ public class TownMessGameTests {
     /**
      * A sapling a woodcutter left on a street cell (a wild tree's stump replanted where the street runs) and a dent a
      * block deep in the turf are eyesores the crew sees to: the sapling taken up into the stores, the dent filled with
-     * the stores' earth. And a woodcutter puts no wild tree back on its stump in a street of the plan, laid out or not,
+     * the stores' earth; so is a pothole in the street right before a house, and a stray block out past the last house
+     * but inside the growth line. And a woodcutter puts no wild tree back on its stump in a street of the plan, laid out or not,
      * nor in the town as it stands; out in its wood it does.
      */
     @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "mess03_sapling_dent")
@@ -239,10 +247,20 @@ public class TownMessGameTests {
         level.setBlockAndUpdate(sap, Blocks.OAK_SAPLING.defaultBlockState());
         BlockPos dent = ground(level, heart, 22, -22);
         level.setBlockAndUpdate(dent, Blocks.AIR.defaultBlockState());
+        // A pothole in the ring street right before a house (inside its lot's margin), and a stray block out past the
+        // town as it stands, inside its growth line.
+        int[] h = com.jrpetty.mcassistant.entity.Eyesores.half("house", net.minecraft.core.Direction.NORTH);
+        com.jrpetty.mcassistant.village.Ledger.built(v.id(), "house", Kit.surface(level, x + 22, Z + 16 + h[1] + 1), net.minecraft.core.Direction.NORTH);
+        BlockPos pothole = ground(level, heart, 22, 15);
+        level.setBlockAndUpdate(pothole, Blocks.AIR.defaultBlockState());
+        BlockPos far = ground(level, heart, 50, 30).above();
+        level.setBlockAndUpdate(far, Blocks.COBBLESTONE.defaultBlockState());
         com.jrpetty.mcassistant.entity.Eyesores.Walk w = com.jrpetty.mcassistant.entity.Eyesores.walkNow(level, v);
         Kit.log("mess03 found: " + w.total() + " " + w.counts);
         helper.assertTrue(w.count(com.jrpetty.mcassistant.entity.Eyesores.Kind.SAPLING) >= 1, "the sapling in the street found: " + w.counts);
         helper.assertTrue(w.count(com.jrpetty.mcassistant.entity.Eyesores.Kind.HOLE) >= 1, "the dent found: " + w.counts);
+        helper.assertTrue(w.count(com.jrpetty.mcassistant.entity.Eyesores.Kind.ROAD) >= 1, "the pothole before the house found: " + w.counts);
+        helper.assertTrue(w.fringe.getOrDefault(com.jrpetty.mcassistant.entity.Eyesores.Kind.STRAY, 0) >= 1, "the stray block in the growth line found: " + w.fringe);
         int saplingsBefore = com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), s -> s.is(Items.OAK_SAPLING));
         com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
         helper.onEachTick(() -> {
@@ -250,7 +268,8 @@ public class TownMessGameTests {
             if (t % 10 != 0) return;
             Tidy.tickForTests(level, v);
             boolean sapGone = !level.getBlockState(sap).is(net.minecraft.tags.BlockTags.SAPLINGS);
-            boolean filled = level.getBlockState(dent).isSolidRender(level, dent);
+            boolean filled = level.getBlockState(dent).isSolidRender(level, dent) && level.getBlockState(pothole).isSolidRender(level, pothole)
+                && level.getBlockState(far).isAir();
             if (sapGone && filled) {
                 com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
                 int saplings = com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), s -> s.is(Items.OAK_SAPLING));
@@ -260,7 +279,8 @@ public class TownMessGameTests {
                 helper.succeed();
             } else if (t >= 1100) {
                 com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
-                helper.fail("sapling gone " + sapGone + ", dent filled " + filled + "; done " + Tidy.doneForTests(level, v.id()));
+                helper.fail("sapling gone " + sapGone + ", dent, pothole and far stray seen to " + filled + " (" + level.getBlockState(dent) + ", "
+                    + level.getBlockState(pothole) + ", " + level.getBlockState(far) + "); done " + Tidy.doneForTests(level, v.id()));
             }
         });
     }

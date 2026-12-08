@@ -92,9 +92,20 @@ final class MessCensus {
     /** The last folk block events by column: "task: what it was doing" and when. */
     private static final Map<Long, String> WHO = new HashMap<>();
     private static UUID listening;
+    /** Water and lava the ground had when the town was founded (its ponds, running off the slopes): the world's, not a spill. */
+    private static final java.util.Set<Long> NATURAL = new java.util.HashSet<>();
+
+    /** The water and lava in this count are the world's own: never counted again. */
+    static void natural(Result r) {
+        for (Find f : r.finds) if (f.cat() == Cat.WATER || f.cat() == Cat.LAVA) NATURAL.add(col(f.pos().getX(), f.pos().getZ()));
+        r.finds.removeIf(f -> f.cat() == Cat.WATER || f.cat() == Cat.LAVA);
+        r.all.remove(Cat.WATER); r.all.remove(Cat.LAVA); r.core.remove(Cat.WATER); r.core.remove(Cat.LAVA);
+        r.fringe.remove(Cat.WATER); r.fringe.remove(Cat.LAVA);
+    }
 
     static void listen(UUID village) {
         WHO.clear();
+        NATURAL.clear();
         listening = village;
     }
 
@@ -189,6 +200,7 @@ final class MessCensus {
                 boolean core = Math.max(Math.abs(dx), Math.abs(dz)) <= coreR;
                 Cat cat = classify(level, at, street);
                 if (cat == null) continue;
+                if ((cat == Cat.WATER || cat == Cat.LAVA) && NATURAL.contains(col(x, z))) continue;
                 String where = (Math.max(Math.abs(dx), Math.abs(dz)) > built ? "fringe " : "") + (street ? "street" : "open") + (work[i] ? ", " + zoneTask.get(i) + "'s ground" : "") + " d" + Math.max(Math.abs(dx), Math.abs(dz))
                     + (Eyesores.open(id, dx, dz) ? "" : ", kept off the tidy walk") + ", on " + name(level.getBlockState(at));
                 r.add(new Find(cat, cat == Cat.LEAVES ? leavesAt(level, x, z) : at, core, where, who(at)));
@@ -305,7 +317,9 @@ final class MessCensus {
     static void log(String tag, String label, Result r) {
         Kit.log(tag + " " + label + " MESS growth-line/town/core: " + r.line());
         Map<Cat, Integer> shown = new EnumMap<>(Cat.class);
-        for (Find f : r.finds) {
+        List<Find> order = new ArrayList<>(r.finds);
+        order.sort(java.util.Comparator.comparingInt((Find f) -> f.core() ? 0 : f.where().startsWith("fringe") ? 2 : 1));   // the core first
+        for (Find f : order) {
             int n = shown.merge(f.cat(), 1, Integer::sum);
             if (n > 5) continue;
             Kit.log(tag + " " + label + "   " + f.cat() + " " + f.pos().toShortString() + " [" + f.where() + "] " + f.who());

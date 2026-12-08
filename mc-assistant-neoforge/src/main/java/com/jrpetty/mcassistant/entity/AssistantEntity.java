@@ -6319,7 +6319,7 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         // [tidy6] Nor a village's hand out of doors in its own town: the streets have their lamps (Lamplighter), and a torch
         // stuck in the turf wherever a hand stood after dark was the town's commonest litter (dozens a night, every one a
         // tidy crew's errand). Underground and indoors it lights its work as ever.
-        if (this instanceof VillageFolkEntity && level().canSeeSky(pos) && TownBlocks.townAt(level(), pos) != null) return;
+        if (this instanceof VillageFolkEntity && level().canSeeSky(pos) && Tidy.inGrowthLine(level(), pos)) return;
         if (removeMatching(s -> s.is(Items.TORCH), 1) == 1) {
             level().setBlockAndUpdate(pos, Blocks.TORCH.defaultBlockState());
         }
