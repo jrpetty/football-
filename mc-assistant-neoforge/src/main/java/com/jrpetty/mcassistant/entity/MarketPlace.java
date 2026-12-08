@@ -49,8 +49,9 @@ import java.util.UUID;
  *     register (SiteClaims, and the plan's lots kept off for it), a gap kept from anything else.</li>
  * <li><b>Planned whole, built whole</b>: the whole layout is drawn before a block goes down, every cell checked free; then
  *     it goes up a piece at a time (the ground, each stall, the roof), each piece paid for out of the stores in full first
- *     and then laid in one go. A piece the stores cannot yet pay for waits, what was found for it held back for it
- *     ({@link #HELD}): never a skeleton.</li>
+ *     and then laid in one go. A piece the stores cannot yet pay for waits, nothing of it laid, and nothing taken for
+ *     it till the whole of it can be had; what was taken for it (a make at the bench that fell through) is held back for
+ *     it ({@link #HELD}): never a skeleton.</li>
  * <li><b>Each stall</b> the same: a counter at the front with the till on it where the keeper stands, its stock behind
  *     and beside it (a crate and a barrel with the goods shown on them), an awning in the trade's colour over it, and a
  *     sign with the trade's name hung from the awning's edge over the aisle.</li>
@@ -225,7 +226,9 @@ public final class MarketPlace {
         Site s = site(village);
         if (s == null) return "No market place yet: " + wanted(village).label + " is next, on a lot by the square.";
         int built = built(village).size(), all = pieces(s);
-        return capital(s.layout().label) + " (" + s.layout().stalls + " stalls) " + (built >= all ? "standing" : "going up: " + built + " of " + all + " pieces")
+        String waits = SHORT.get(village);
+        return capital(s.layout().label) + " (" + s.layout().stalls + " stalls) " + (built >= all ? "standing" : "going up: " + built + " of " + all + " pieces"
+            + (waits == null ? "" : ", waiting on " + waits))
             + ", " + Math.max(Math.abs((s.x0() + s.x1()) / 2), 0) + "," + (s.z0() + s.z1()) / 2 + ".";
     }
 
@@ -614,8 +617,9 @@ public final class MarketPlace {
             if (!level.isLoaded(p.blocks().keySet().iterator().next())) return;
             if (!clear(level, p)) return;                           // something set down in its way since: it waits
             if (!TownJobs.atWork(level, v, "market", s.at(s.width() / 2, s.depth() / 2, 0), "building the market place: " + p.name())) return;
-            if (!pay(level, v, p)) return;                          // what was found held back for it; it waits for the rest
-            lay(level, v, p);
+            java.util.Set<Item> later = pay(level, v, p);
+            if (later == null) return;                              // not to be had yet: it waits, nothing of it laid
+            lay(level, v, p, later);
             if (k == 0) clearPlants(level, v, s, ps);                 // the ground laid: what grew on it taken up
             markBuilt(id, k);
             Villages.tell(id, level.getDayTime() / 24000L, "The market place: " + p.name() + " finished.");
@@ -676,10 +680,14 @@ public final class MarketPlace {
 
     /**
      * [organic] A piece paid for in full before a block of it goes down: what is held back for it already, then the stores,
-     * then the bench (made of the stores' makings). Short of anything, what it found is held back for it (out of the stores,
-     * into the market's own pile) and it waits. True when it is paid for (the pile spent on it).
+     * then the bench for what is made of the stores' planks (fences, slabs, signs, barrels, the crate, the till); stone,
+     * glass and wool the stores must hold, as the masons, the glassblower and the weavers leave them. Nothing is taken
+     * unless the whole of it can be had (a lamp's lantern apart: the posts go up and the lantern is hung when the stores
+     * have one, the place kept whole meanwhile); should a make fall through after all, what was taken is held back for it
+     * (the market's own pile) and it waits. The lanterns put off, or null when it is not paid for.
      */
-    static boolean pay(ServerLevel level, Villages.Village v, Piece p) {
+    @Nullable
+    static java.util.Set<Item> pay(ServerLevel level, Villages.Village v, Piece p) {
         Map<Item, Integer> bill = new LinkedHashMap<>();
         for (Map.Entry<BlockPos, BlockState> e : p.blocks().entrySet()) {
             if (level.getBlockState(e.getKey()).getBlock() == e.getValue().getBlock()) continue;   // already there
@@ -687,10 +695,28 @@ public final class MarketPlace {
         }
         bill.remove(Items.AIR);
         Map<Item, Integer> held = held(v.id());
-        boolean all = true;
-        Bench.Hand hand = null;
+        java.util.Set<Item> later = new java.util.HashSet<>();
+        Bench.Hand hand = Bench.handOf(level, v, null, "workshop");
+        // First, can the whole of it be had? If not, nothing more is taken: the stores are not stripped for a piece that
+        // cannot go up yet (and the beds' wool comes first, as ever).
+        if (Market.bedsShort(v.id()) > 0 && bill.keySet().stream().anyMatch(it -> new ItemStack(it).is(net.minecraft.tags.ItemTags.WOOL))) return null;
         for (Map.Entry<Item, Integer> e : bill.entrySet()) {
             Item it = e.getKey();
+            int need = e.getValue() - held.getOrDefault(it, 0);
+            if (need <= 0) continue;
+            int have = Crafts.stock(level, v, s -> s.is(it) && s.isComponentsPatchEmpty());
+            if (have >= need) continue;
+            if (it == Items.LANTERN && p.stall() == null) { later.add(it); continue; }      // hung when there is one
+            if (!benchMade(it) || !Bench.plan(level, v, it, need - have, hand).ok()) {
+                SHORT.put(v.id(), it.getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " for " + p.name());
+                return null;
+            }
+        }
+        SHORT.remove(v.id());
+        boolean all = true;
+        for (Map.Entry<Item, Integer> e : bill.entrySet()) {
+            Item it = e.getKey();
+            if (later.contains(it)) continue;
             int need = e.getValue() - held.getOrDefault(it, 0);
             if (need <= 0) continue;
             int have = Crafts.stock(level, v, s -> s.is(it) && s.isComponentsPatchEmpty());
@@ -700,7 +726,6 @@ public final class MarketPlace {
                 need -= take;
             }
             if (need > 0) {
-                if (hand == null) hand = Bench.handOf(level, v, null, "workshop");
                 Bench.Plan plan = Bench.plan(level, v, it, need, hand);
                 if (plan.ok() && !Bench.make(level, v, plan, null, hand).isEmpty()
                         && TownWork.take(level, v, s -> s.is(it) && s.isComponentsPatchEmpty(), need)) {
@@ -712,32 +737,40 @@ public final class MarketPlace {
         }
         if (!all) {
             writeHeld(v.id(), held);
-            return false;
+            return null;
         }
         for (Map.Entry<Item, Integer> e : bill.entrySet()) {
+            if (later.contains(e.getKey())) continue;
             int left = held.getOrDefault(e.getKey(), 0) - e.getValue();
             if (left > 0) held.put(e.getKey(), left);
             else held.remove(e.getKey());
         }
         writeHeld(v.id(), held);
-        return true;
+        return later;
     }
 
-    /** Lay a piece, paid for: what grew there cleared, the ground's top it replaces back into the stores. */
-    static void lay(ServerLevel level, Villages.Village v, Piece p) {
+    /** What the bench may make for the market place out of the stores' planks (never their coal, iron or stone). */
+    static boolean benchMade(Item it) {
+        if (it == Items.BARREL || it == TillItems.TILL_ITEM.get() || it == TillItems.PRODUCE_CRATE_ITEM.get()) return true;
+        ItemStack st = new ItemStack(it);
+        return st.is(net.minecraft.tags.ItemTags.WOODEN_FENCES) || st.is(net.minecraft.tags.ItemTags.WOODEN_SLABS) || st.is(net.minecraft.tags.ItemTags.SIGNS);
+    }
+
+    /** Lay a piece, paid for (what was put off left for later): what grew there cleared, the ground's top back into the stores. */
+    static void lay(ServerLevel level, Villages.Village v, Piece p, java.util.Set<Item> later) {
+        int laid = 0;
         for (Map.Entry<BlockPos, BlockState> e : p.blocks().entrySet()) {
             BlockPos at = e.getKey();
             BlockState now = level.getBlockState(at);
-            if (now.getBlock() == e.getValue().getBlock()) continue;
+            if (now.getBlock() == e.getValue().getBlock() || later.contains(itemOf(e.getValue()))) continue;
             if (!now.isAir() && !now.canBeReplaced()) {
                 Item back = now.is(Blocks.GRASS_BLOCK) || now.is(Blocks.DIRT_PATH) ? Items.DIRT : now.getBlock().asItem();
                 Crafts.giveBack(level, v, back, 1);
             }
-            BlockState st = e.getValue();
-            level.setBlock(at, st, 3);
-            if (st.getBlock() instanceof LanternBlock && !st.getValue(LanternBlock.HANGING)) continue;
+            level.setBlock(at, e.getValue(), 3);
+            laid++;
         }
-        Mint.placed("MarketPlace", true, p.blocks().size());
+        Mint.placed("MarketPlace", true, laid);
         if (p.stall() != null) fit(level, v, p.stall());
     }
 
@@ -785,8 +818,8 @@ public final class MarketPlace {
             }
             if (!missing.isEmpty()) {
                 Piece mend = new Piece(p.name(), missing, null);
-                if (pay(level, v, mend)) lay(level, v, mend);
-                break;
+                java.util.Set<Item> later = pay(level, v, mend);
+                if (later != null && missing.values().stream().anyMatch(st -> !later.contains(itemOf(st)))) { lay(level, v, mend, later); break; }
             }
             Stall st = p.stall();
             if (st == null) continue;
@@ -831,6 +864,9 @@ public final class MarketPlace {
     }
 
     // ------------------------------------------------------------------ what is held back for the next piece
+
+    /** What each town's next piece is waiting for, in words (the board's line). */
+    static final Map<UUID, String> SHORT = new java.util.concurrent.ConcurrentHashMap<>();
 
     static Map<Item, Integer> held(UUID village) {
         Map<Item, Integer> out = new LinkedHashMap<>();

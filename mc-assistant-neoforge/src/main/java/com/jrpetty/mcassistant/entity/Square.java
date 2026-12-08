@@ -222,6 +222,12 @@ public final class Square {
         long t = level.getDayTime() % 24000L;
         boolean evening = t >= 12000L;
         Social.Life life = f.life();
+        // At work with its own ground off the square: back to it, nowhere else.
+        WorkZone own = f.workZone();
+        if (own != null && !evening && f.onShift() && f.offWorkWhy().isEmpty() && !within(own.center(), heart, NEAR)) {
+            BlockPos g = groundNear(level, own.center(), heart, r);
+            if (g != null) return g;
+        }
         List<BlockPos> spots = new ArrayList<>();
         List<Integer> weights = new ArrayList<>();
         BlockPos home = Homes.homeOf(f);
