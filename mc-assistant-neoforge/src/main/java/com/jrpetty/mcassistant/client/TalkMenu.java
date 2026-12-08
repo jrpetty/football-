@@ -425,7 +425,6 @@ public final class TalkMenu {
         // Town: its ways, its people, its government, its law, its records.
         List.of(
             say("ways", Items.WHITE_BANNER, "What's this town like?"),
-            say("paper_news", Items.PAPER, "What's in the paper?", flag("paper")),     // [wpd] the paper, as this folk read it
             group("week_group", Items.CLOCK,                                  // [featlife] the week page: what's on, clubs, friends, a dinner
                 WHATS_ON,
                 say("join_club", Items.FISHING_ROD, "Can I join your club?", flag("club")),
@@ -528,6 +527,7 @@ public final class TalkMenu {
                 PARDON),
             group("records", Items.CHISELED_BOOKSHELF,
                 special("board", Items.OAK_HANGING_SIGN, Kind.BOARD),
+                say("paper_news", Items.PAPER, "What's in the paper?", flag("paper")),  // [wpd] the paper, as this folk read it (in the records: Town had seven)
                 ask("ledger", Items.WRITABLE_BOOK, TalkTopic.LEDGER),
                 ask("chronicle", Items.WRITTEN_BOOK, TalkTopic.CHRONICLE),
                 say("fireworks", Items.FIREWORK_STAR, "When are the next fireworks?"),
