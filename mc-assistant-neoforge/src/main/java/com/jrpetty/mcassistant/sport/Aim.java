@@ -59,9 +59,9 @@ public final class Aim {
         return Double.NaN;
     }
 
-    /** The arc a shooter chooses for this distance: higher close in (a soft lay-up off the glass is its own), 50-58 degrees. */
+    /** The arc for a shot from so far: steep close in (a lay-up laid soft over the front of the rim), flatter from range. */
     public static double shotAngle(double dist) {
-        return Math.toRadians(58.0 - Math.min(8.0, dist * 0.9));
+        return Math.toRadians(dist < 2.5 ? 55.75 + (2.5 - dist) * 5.5 : 58.0 - Math.min(8.0, dist * 0.9));
     }
 
     // ------------------------------------------------------------------ a pass along the ground

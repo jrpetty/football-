@@ -427,7 +427,13 @@ public final class Basketball {
     static void layup(ServerLevel level, Game g, BasketballEntity ball, VillageFolkEntity f, Side s, Vec3 rim, long now) {
         FolkAction.play(f, FolkAction.Act.LAYUP, 20);
         f.getJumpControl().jump();
-        ball.setPos(f.getX(), f.getY() + 2.3 - BallPhysicsRadius(), f.getZ());
+        // Off one foot a stride out in front of the rim (never from under it: the ball would meet the rim from below), the
+        // ball up at the top of the reach and laid in soft.
+        Vec3 out = at(g, 0, 0).subtract(rim), side = new Vec3(f.getX() - rim.x, 0, f.getZ() - rim.z);
+        out = new Vec3(out.x, 0, out.z).normalize();
+        Vec3 from = side.length() >= 1.1 && side.normalize().dot(out) > 0.3 ? side : out.scale(1.15).add(side.subtract(out.scale(side.dot(out))).scale(0.5));
+        if (from.length() < 1.1) from = from.normalize().scale(1.15);
+        ball.setPos(rim.x + from.x, f.getY() + 2.7 - BallPhysicsRadius(), rim.z + from.z);
         if (blocked(level, g, ball, f, s, now)) return;
         ball.folkShoot(f, rim, SportSkills.spread(f, SportSkills.BASKETBALL) * 0.6);
         g.shots++;

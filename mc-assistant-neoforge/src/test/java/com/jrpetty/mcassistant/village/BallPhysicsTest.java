@@ -167,6 +167,20 @@ class BallPhysicsTest {
                 through >= 0 ? "through at tick " + through : "missed", rim));
             assertTrue(through >= 0, "through the hoop from " + dist);
         }
+        // A lay-up: a stride out, up at the top of the reach, the steep soft arc close in.
+        for (double dist : new double[]{ 1.15, 1.6 }) {
+            double release = 2.7, angle = Aim.shotAngle(dist);
+            double v = Aim.shotSpeed(b, dist, 3.05 - release, angle, 0.4);
+            Flat w = court(dist);
+            State s = new State().set(0, release, 0).vel(v * Math.cos(angle), v * Math.sin(angle), 0).spin(0, 0, 0.4);
+            int through = -1;
+            for (int t = 0; t < 200 && through < 0; t++) {
+                BallPhysics.step(s, b, w, SH, EV);
+                if (EV.through >= 0) through = t;
+            }
+            log(String.format(Locale.ROOT, "lay-up from %.2f at %.0f° and %.3f b/t: %s", dist, Math.toDegrees(angle), v, through >= 0 ? "in at tick " + through : "missed"));
+            assertTrue(through >= 0, "the lay-up in from " + dist);
+        }
         // Aimed at the front of the rim: off it, and out.
         double dist = 4.5, angle = Aim.shotAngle(dist);
         double v = Aim.shotSpeed(b, dist - 0.38, 3.05 - 2.3, angle);
