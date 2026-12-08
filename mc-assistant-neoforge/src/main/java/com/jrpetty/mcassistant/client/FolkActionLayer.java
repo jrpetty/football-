@@ -91,6 +91,11 @@ public final class FolkActionLayer extends RenderLayer<VillageFolkEntity, FolkMo
         kit(Act.READ, () -> Items.BOOK, null);
         kit(Act.MOURN, null, () -> Items.POPPY);
         kit(Act.WATCH, () -> Items.IRON_SWORD, null);
+        // [sports6] The golf club in the hands for the swing and the putt (the balls are real balls: no tool for them).
+        kit(Act.GOLF_SWING, () -> com.jrpetty.mcassistant.item.SportsItems.IRON.get(), null, 1.1F);
+        kit(Act.PUTT, () -> com.jrpetty.mcassistant.item.SportsItems.PUTTER.get(), null, 1.1F);
+        grip(Act.GOLF_SWING, new float[]{0, 0, 0, -105, 0, -20, 1}, null);
+        grip(Act.PUTT, new float[]{0, 0, 0, -110, 0, -15, 1}, null);
         // The guard's blade (its own, or this one) stood point down before it on watch.
         grip(Act.WATCH, new float[]{0, 0, 0, -125, 45, -20, 1}, null);
         // The spoon and the brewer's rod down into the pot, the broom's head down on the floor ahead, the sticks down on

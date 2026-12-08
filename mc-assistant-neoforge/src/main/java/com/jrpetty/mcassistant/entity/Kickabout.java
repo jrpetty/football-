@@ -82,6 +82,13 @@ public final class Kickabout {
         return GAMES.containsKey(village);
     }
 
+    /** [sports6] Where the kickabout on in this town is being played, or null. */
+    @Nullable
+    static BlockPos groundOf(@Nullable UUID village) {
+        Game g = village == null ? null : GAMES.get(village);
+        return g == null ? null : g.ground;
+    }
+
     @Nullable
     static FootballEntity ball(ServerLevel level, Game g) {
         return g.ball != null && level.getEntity(g.ball) instanceof FootballEntity b && b.isAlive() ? b : null;
@@ -134,10 +141,12 @@ public final class Kickabout {
             double dx = child.getX() - bp.x, dz = child.getZ() - bp.z;
             if (dx * dx + dz * dz <= REACH * REACH && now - g.lastKick >= BETWEEN) {
                 double dist = Math.sqrt((aim.x - bp.x) * (aim.x - bp.x) + (aim.z - bp.z) * (aim.z - bp.z));
-                double power = Mth.clamp(dist * 0.068, 0.18, 0.62) * (0.92 + r.nextDouble() * 0.16);
+                // [sports6] Weighted to roll to its feet on the turf (Aim), a child's touch heavy or light by a sixth; a long one lifted.
+                double power = Mth.clamp(com.jrpetty.mcassistant.sport.Aim.rollSpeed(com.jrpetty.mcassistant.sport.BallPhysics.FOOTBALL,
+                    com.jrpetty.mcassistant.sport.BallPhysics.Surface.TURF, dist, 0.05) * (dist > 8 ? 0.8 : 1.0), 0.16, 0.5) * (0.92 + r.nextDouble() * 0.16);
                 double off = (r.nextDouble() - 0.5) * 0.25;                       // a child's pass is not dead straight
                 Vec3 kick = new Vec3(dir.x * Math.cos(off) - dir.z * Math.sin(off), 0.0, dir.x * Math.sin(off) + dir.z * Math.cos(off));
-                ball.kick(new Vec3(kick.x * power, 0.06 + r.nextDouble() * 0.08 + (dist > 8 ? 0.12 : 0.0), kick.z * power), child);
+                ball.kick(new Vec3(kick.x * power, 0.02 + r.nextDouble() * 0.04 + (dist > 8 ? 0.14 : 0.0), kick.z * power), child);
                 child.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
                 g.lastKick = now;
                 g.passes++;

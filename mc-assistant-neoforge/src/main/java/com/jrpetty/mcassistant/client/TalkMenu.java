@@ -427,13 +427,17 @@ public final class TalkMenu {
         // Town: its ways, its people, its government, its law, its records.
         List.of(
             say("ways", Items.WHITE_BANNER, "What's this town like?"),
-            say("paper_news", Items.PAPER, "What's in the paper?", flag("paper")),     // [wpd] the paper, as this folk read it
             group("week_group", Items.CLOCK,                                  // [featlife] the week page: what's on, clubs, friends, a dinner
                 WHATS_ON,
                 say("join_club", Items.FISHING_ROD, "Can I join your club?", flag("club")),
                 say("my_friends", Items.POPPY, "Who are my friends here?"),
                 DINNER_YES,
-                DINNER_NO),
+                DINNER_NO,
+                group("sport_group", Items.SLIME_BALL,                       // [sports6] the week's games: a match to join, a team, the league
+                    say("sport_join", Items.SLIME_BALL, "Can I play in the match?"),
+                    say("sport_team", Items.WHITE_BANNER, "Will you play for my team?"),
+                    say("sport_league", Items.GOLD_NUGGET, "Who's top of the league?"),
+                    say("sport_next", Items.CLOCK, "When's the next game?"))),
             group("people_group", Items.PLAYER_HEAD,                          // who lives here, and what they make of you
                 ask("census", Items.ARMOR_STAND, TalkTopic.CENSUS),
                 ask("repute", Items.PLAYER_HEAD, TalkTopic.REPUTE)),
@@ -525,6 +529,7 @@ public final class TalkMenu {
                 PARDON),
             group("records", Items.CHISELED_BOOKSHELF,
                 special("board", Items.OAK_HANGING_SIGN, Kind.BOARD),
+                say("paper_news", Items.PAPER, "What's in the paper?", flag("paper")),  // [wpd] the paper, as this folk read it (in the records: Town had seven)
                 ask("ledger", Items.WRITABLE_BOOK, TalkTopic.LEDGER),
                 ask("chronicle", Items.WRITTEN_BOOK, TalkTopic.CHRONICLE),
                 say("fireworks", Items.FIREWORK_STAR, "When are the next fireworks?"),

@@ -162,6 +162,7 @@ public final class Pastimes {
         put(out, LeisureItems.LEATHER_FOOTBALL.get(), Kickabout.wanted(level, v));
         for (Map.Entry<Item, Integer> e : Lanterns.wanted(level, v).entrySet()) put(out, e.getKey(), e.getValue());
         put(out, LeisureItems.SLATE.get(), Slates.wanted(level, v));
+        for (Map.Entry<Item, Integer> e : SportGear.wanted(level, v).entrySet()) put(out, e.getKey(), e.getValue());   // [sports6]
         WANTS.put(v.id(), new Object[]{ now, out });
         return out;
     }
@@ -192,10 +193,10 @@ public final class Pastimes {
     /** Whose work each thing is: the tailor's cloth and leather, the shop's woodwork and slates (and the tailor's too, with none). */
     static boolean makes(UUID village, StationTask t, Item it) {
         boolean tailored = it == LeisureItems.QUILT_ITEM.get() || it == LeisureItems.KITE.get() || it == LeisureItems.LEATHER_FOOTBALL.get()
-            || LeisureItems.isLantern(new ItemStack(it));
+            || LeisureItems.isLantern(new ItemStack(it)) || SportGear.tailored(it);
         if (t == StationTask.TAILOR) return tailored;
         if (t == StationTask.SHOP) {
-            if (it == LeisureItems.QUILT_ITEM.get() || it == LeisureItems.LEATHER_FOOTBALL.get()) return !hasTrade(village, StationTask.TAILOR);
+            if (it == LeisureItems.QUILT_ITEM.get() || it == LeisureItems.LEATHER_FOOTBALL.get() || SportGear.tailored(it)) return !hasTrade(village, StationTask.TAILOR);
             return true;
         }
         return false;
@@ -274,6 +275,8 @@ public final class Pastimes {
         if (it == LeisureItems.KITE.get()) return "for the children's kites";
         if (it == LeisureItems.LEATHER_FOOTBALL.get()) return "for the kickabouts and the pitch";
         if (it == LeisureItems.SLATE.get()) return "for the school";
+        String sport = SportGear.why(it);                 // [sports6]
+        if (sport != null) return sport;
         return "for the festival's lanterns";
     }
 
@@ -409,6 +412,7 @@ public final class Pastimes {
         m = Kites.mood(f, day, m, why);
         m = Kickabout.mood(f, day, m, why);
         m = Lanterns.mood(f, day, m, why);
+        m = SportSkills.mood(f, day, m, why);           // [sports6] a match won, a hole in one
         return m;
     }
 
@@ -422,6 +426,7 @@ public final class Pastimes {
             case "kite" -> FolkTalk.pick(r, "My kite went ever so high!", "We flew kites in the park! Mine was the best.");
             case "kickabout" -> FolkTalk.pick(r, "We had a kickabout! I scored!", "Football in the park with everybody!");
             case "lanterns" -> FolkTalk.pick(r, "Wasn't the square lovely, all those lanterns?", "The lanterns at the festival — like stars, they were.");
+            case "matchwon", "matchdrawn", "matchlost", "holeinone" -> SportSkills.moodWords(f, key);   // [sports6]
             default -> "";
         };
     }
@@ -430,7 +435,7 @@ public final class Pastimes {
     @Nullable
     public static String cardLine(VillageFolkEntity f) {
         List<String> bits = new ArrayList<>();
-        for (String s : new String[]{ Quilts.card(f), Draughts.card(f), Kites.card(f), Lutes.card(f), Slates.card(f) }) {
+        for (String s : new String[]{ Quilts.card(f), Draughts.card(f), Kites.card(f), Lutes.card(f), Slates.card(f), SportSkills.title(f) }) {
             if (s != null && !s.isEmpty()) bits.add(s);
         }
         return bits.isEmpty() ? null : String.join("; ", bits);
@@ -468,7 +473,7 @@ public final class Pastimes {
     // ------------------------------------------------------------------ a town's ball left about
 
     /** A town's football nobody has played with for a minute: back into the stores it came out of. */
-    static void ballHome(ServerLevel level, FootballEntity ball) {
+    static void ballHome(ServerLevel level, SportBall ball) {
         Villages.Village v = Villages.get(ball.town());
         if (v == null) return;
         Crafts.store(level, v, ball.getItem().copy());
