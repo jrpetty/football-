@@ -8221,6 +8221,15 @@ public class VillageFolkEntity extends AssistantEntity {
         // again in two minutes, for ever. It goes up a pack at a time instead: BuildGoal lays what
         // the pack holds, and the next load picks up where that one ran out (blocksToLay).
         boolean fullLoad = packFull() && countCarried(BuildGoal::isBuildingBlock) >= FULL_LOAD;
+        // [soak6] A pack full of its own trade's goods has no room for the timber: banked at the stores first, and loaded the
+        // next look. A farmer leading the house, its seeds and crops in every slot, stood "carrying 75 of 132 blocks" for a
+        // day and a half with 256 logs and 409 stone in the stores.
+        if (blocksNow < least && !fullLoad && packFull() && countStashable(st -> !BuildGoal.isBuildingBlock(st)) >= 16) {
+            enqueue(storesDeposit());
+            buildNote("build: banking its pack to make room for the " + project);
+            madeAFixture = true;                                   // a few seconds' work: looked at again in thirty
+            return false;
+        }
         if (blocksNow < least && !fullLoad) buildNote("build: carrying " + blocksNow + " of " + blocks + " blocks");
         // [access-3] A building taken up again with a kind of block in its empty cells it has nothing for (BuildShort).
         if ((blocksNow >= least || fullLoad) && level() instanceof net.minecraft.server.level.ServerLevel server) {
