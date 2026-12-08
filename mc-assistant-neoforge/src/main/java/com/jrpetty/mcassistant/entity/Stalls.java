@@ -210,6 +210,21 @@ public final class Stalls {
         BlockPos c = v.centre();
         List<Stall> l = of(v.id());
         int n = l.size();
+        // [square6] A town with a market place: a stall of its own there, empty today, its counter the seller's (nothing put
+        // up, nothing taken down: it stands). Only with every stall there taken does a trestle go up round the square.
+        for (MarketPlace.Stall m : MarketPlace.stalls(v.id())) {
+            boolean taken = false;
+            for (Stall o : l) if (o.at.equals(m.counter())) { taken = true; break; }
+            if (taken) continue;
+            Stall s = new Stall(seller, name, m.counter(), m.front(), day, trader, AWNINGS[Math.floorMod(seller.hashCode(), AWNINGS.length)]);
+            for (ItemStack w : wares) {
+                s.wares.add(w.copy());
+                s.prices.add(price(level, v.id(), w));
+            }
+            l.add(s);
+            remember(v.id());
+            return s;
+        }
         for (int ring : new int[]{ 9, 12, 7, 15 }) {
             for (int k = 0; k < 16; k++) {
                 double a = Math.toRadians((k * 22.5) + (n * 37) % 360);
@@ -300,6 +315,8 @@ public final class Stalls {
 
     /** As takeDown, [organic] what it was made of given back to the town's stores it was lent out of. */
     static void takeDown(ServerLevel level, @Nullable Villages.Village v, BlockPos at, Direction front) {
+        Villages.Village town = v != null ? v : Villages.nearest(level, at, 200);
+        if (town != null && MarketPlace.within(town.id(), at)) return;          // [square6] the market place's own stall: it stands
         Direction side = front.getClockWise();
         List<BlockPos> ps = new ArrayList<>();
         ps.add(at);

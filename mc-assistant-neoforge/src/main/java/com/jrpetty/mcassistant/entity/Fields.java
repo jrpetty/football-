@@ -368,9 +368,19 @@ public final class Fields {
                 if (!level.hasChunk(x >> 4, zz >> 4)) continue;
                 BlockPos spot = torchSpot(level, x, c.getY(), zz);
                 if (spot == null || !TownBlocks.mayPlace(level, v, spot, TownBlocks.Why.LAMP)) continue;   // [integrity]
+                // [tidy6] In the town's growth line a field's light goes up on a post of the stores' fence (or two of their
+                // planks), so it looks meant: a torch stuck in the turf at a field's edge was the crew's to take up next morning.
+                boolean post = Tidy.inGrowthLine(level, spot);
+                if (post && (!level.getBlockState(spot.above()).isAir() || !TownBlocks.allows(level, v, spot.above(), TownBlocks.Why.LAMP)
+                        || Market.stock(level, v.id(), s -> s.is(net.minecraft.tags.ItemTags.WOODEN_FENCES)) == 0
+                            && Market.stock(level, v.id(), s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) < 2)) continue;
                 boolean have = f.removeMatching(s -> s.is(Items.TORCH), 1) == 1
                     || Crafts.take(level, v, s -> s.is(Items.TORCH), 1);
                 if (!have) return;
+                if (post && Crafts.fence(level, v)) {
+                    level.setBlockAndUpdate(spot, TownWood.local(level, v, Blocks.OAK_FENCE.defaultBlockState()));
+                    spot = spot.above();
+                }
                 level.setBlockAndUpdate(spot, Blocks.TORCH.defaultBlockState());
                 laid++;
             }

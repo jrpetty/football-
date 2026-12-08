@@ -11844,6 +11844,35 @@ town sends whatever hand it can spare for its works (couriers first). Worst firs
 Everything the crew takes up goes into the stores, and everything it lays comes out of them. When the stores have
 nothing to fill a hole with, the hole waits.
 
+**Kept clean at the source, and paid for** [tidy6]. A town founded on rough, wooded ground and grown for eight days was
+counted by an onlooker every half day (holes, pits, bare earth, pillars, floating and stray blocks, scaffolding, items
+lying, torches, floating leaves, stumps, saplings in the streets, spills, worn mud), and each mess traced to what made it:
+
+* **Torches stuck in the turf** were the commonest litter by far, a dozen or more a night. A guard's lighting pass on
+  its beat stood one every five blocks round the square every ten minutes, and any hand working after dark dropped one
+  at its feet. Now no village folk stands a torch on open ground anywhere inside its town's growth line; the streets
+  have their lamps. Underground and indoors it lights its work as ever.
+* **Saplings in the street.** A woodcutter replanted every stump it made, and a wild tree felled where the next ring's
+  street was to run came back as a sapling in the street. No wild stump is replanted on a street or the square of the
+  plan, laid out yet or not, nor in the town as it stands; the sapling stays in the pack for the wood.
+* **Potholes before a house.** The walk kept two blocks clear round every building's lot, the street in front of its
+  door included, so a pothole there stood all game. The street and the square are walked right up to the lot now (the
+  building itself is still never touched).
+* **Folk escaping a tight spot** no longer carve their way out through a player's build or a house wall: they climb out
+  on a block of their own instead.
+
+New on the walk: a **dent** a block deep in the turf; a **sapling in the street**; a **trunk left hanging in the air**,
+crown and all, when its foot was cut out (it comes down, the logs into the stores); and a **worn way**: mud or churned
+earth beside a street or a path, flattened into a path with the spade (mud dug out into the stores and the stores'
+gravel laid). The walk goes out to the **growth line**, the ground the town will grow over: a stray block or a stump
+there is in tomorrow's street. Those count for the crew, not against the town's looks.
+
+The crew sees to what is **most seen** first: a pit anywhere before anything else, but otherwise the square, then the
+streets, then the town's core, before the edges. And the **streets' purse** (the Services page) sets how hard it works:
+paid in full the crew goes out every five seconds, starved to a quarter only every twenty, and paid over its need two
+crews go out. A town that will not pay for its upkeep gets a little of it, slowly; the page says so ("the tidy crew
+seldom out").
+
 **The town's looks.** The town is scored out of a hundred:
 
 * tidiness, up to 40: the eyesores, grass inside buildings, and anything lying about;

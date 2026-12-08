@@ -124,7 +124,7 @@ public final class TownDigs {
 
     /**
      * May this hand cut this block (a gather of stone, earth, sand, gravel or ore)? A village's folk never in the
-     * town's ground, except in the town's mine; cane anywhere, timber anywhere but off the town's own trees (TownTrees), and
+     * town's ground, nor inside its growth line ([tidy6]), except in the town's mine; cane anywhere, timber anywhere but off the town's own trees (TownTrees), and
      * the player's own helpers as ever.
      */
     public static boolean mayCut(AssistantEntity a, GatherGoal.Kind kind, BlockPos p) {
@@ -137,6 +137,9 @@ public final class TownDigs {
         // [mine8] Nor in a mine's ground that has its works: the shaft, the landings and the drifts lie under it, and a hand
         // after stone at the surface there broke into the stair and fell down the works.
         if (MineWorks.keepsOff(level, p)) return false;
+        // [tidy6] Nor inside the town's growth line, however big the town has grown past its first plan: the ground it
+        // will grow over is tomorrow's streets and gardens (its mine's own ground aside, which is the mine's).
+        if (!MineGround.reserved(village, p.getX(), p.getZ()) && Tidy.inGrowthLine(level, p)) return false;
         return !inTownGround(level, village, heart, p, 0);
     }
 

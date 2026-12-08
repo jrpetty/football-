@@ -137,7 +137,7 @@ public final class Tidy {
     public static void tick(ServerLevel level, Villages.Village v) {
         long now = level.getGameTime();
         Crew c = crew(level, v.id());
-        boolean walk = now - c.walked >= WALK_EVERY || now < c.walked, work = now - c.looked >= EVERY || now < c.looked;
+        boolean walk = now - c.walked >= WALK_EVERY || now < c.walked, work = now - c.looked >= every(v.id()) || now < c.looked;
         if (!walk && !work) return;
         if (!level.isLoaded(v.centre())) return;
         try {
@@ -167,12 +167,48 @@ public final class Tidy {
         if (Raids.underAlarm(v.id())) return;
         c.leave.values().removeIf(until -> until < now);
         if (floors(level, v, c)) return;
-        int crews = TownLooks.cleanupDay(level, v.id()) ? CLEANUP_CREWS : 1;
+        int crews = TownLooks.cleanupDay(level, v.id()) ? CLEANUP_CREWS : crews(v.id());
         for (int k = 0; k < crews; k++) {
             if (!eyesore(level, v, c, k == 0 ? "tidy" : "tidy/" + (k + 1))) break;
         }
         TownLooks.Looks l = TownLooks.looks(v.id());
         if (l != null && l.score() >= TownLooks.PROUD && c.going.isEmpty()) proud(level, v, c);
+    }
+
+    /**
+     * [tidy6] How often the crew goes out, by what the streets' purse pays (Appropriations): five seconds paid in full,
+     * twenty starved (a quarter paid). A town that will not pay for its upkeep gets a little of it, slowly.
+     */
+    static long every(UUID village) {
+        double l = Appropriations.level(village, Appropriations.Dept.STREETS);
+        return Math.round(EVERY / Math.max(0.25, Math.min(1.25, l)));
+    }
+
+    /** [tidy6] Crews out on an ordinary day: a second once the streets are paid over their need. */
+    static int crews(UUID village) {
+        return Appropriations.level(village, Appropriations.Dept.STREETS) >= 1.1 ? 2 : 1;
+    }
+
+    /** [tidy6] Within a town's growth line (the ground it stands on and will grow over)? */
+    public static boolean inGrowthLine(net.minecraft.world.level.Level level, BlockPos p) {
+        Villages.Village v = Villages.nearest(level, p, Villages.VILLAGE_RANGE + TownPlan.PERIOD);
+        if (v == null) return false;
+        int d = Math.max(Math.abs(p.getX() - v.centre().getX()), Math.abs(p.getZ() - v.centre().getZ()));
+        return d <= Math.max(Villages.townReach(v.id()), Quarry.growthReach(v.id()));
+    }
+
+    /**
+     * [tidy6] No torch of a village hand's own stood here: out of doors inside its town's growth line, or inside one of
+     * the town's buildings (the streets have their lamps, the houses theirs). Underground it lights its work as ever.
+     * The torches folk stood about wherever they found it dark were the town's commonest litter by far.
+     */
+    public static boolean noTorchHere(AssistantEntity a, BlockPos p) {
+        if (!(a instanceof VillageFolkEntity) || !inGrowthLine(a.level(), p)) return false;
+        // Out of doors: nothing solid over it but leaves (a woodcutter's torch under the crowns lay in the open once the
+        // trees came down).
+        if (p.getY() >= a.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()) - 1) return true;
+        Villages.Village v = TownBlocks.townAt(a.level(), p);
+        return v != null && TownBlocks.buildingAt(a.level(), v, p) != null;
     }
 
     /** How much the crews (and the sweepers) have tidied in the town today. */
@@ -218,7 +254,7 @@ public final class Tidy {
         for (Map.Entry<UUID, Eyesores.Spot> e : BROOM.entrySet()) if (!e.getKey().equals(sweeper)) taken.add(e.getValue().pos().asLong());
         BlockPos h = v.centre();
         List<Eyesores.Spot> order = new ArrayList<>(w.spots);
-        order.sort(Comparator.comparingInt((Eyesores.Spot s) -> -s.kind().worst).thenComparingDouble(s -> s.pos().distSqr(h)));
+        order.sort(Comparator.comparingInt((Eyesores.Spot s) -> -seen(h, s)).thenComparingDouble(s -> s.pos().distSqr(h)));
         for (Eyesores.Spot s : order) {
             long k = s.pos().asLong();
             if (taken.contains(k) || c.leave.containsKey(k)) continue;
@@ -226,6 +262,20 @@ public final class Tidy {
             return s;
         }
         return null;
+    }
+
+    /**
+     * [tidy6] How much an eyesore spoils the town: how bad it is, and how much it is seen. The square and the streets
+     * first, the town's core before its edges: a torch in the turf by the well is seen to before a stump out past the
+     * last house, though a pit anywhere comes before either.
+     */
+    static int seen(BlockPos heart, Eyesores.Spot s) {
+        int dx = s.pos().getX() - heart.getX(), dz = s.pos().getZ() - heart.getZ(), d = Math.max(Math.abs(dx), Math.abs(dz));
+        int n = s.kind().worst - d / 4;
+        if (TownPlan.isSquare(dx, dz)) n += 20;
+        else if (TownPlan.isStreet(dx, dz)) n += 15;
+        if (d <= TownPlan.RING + TownPlan.PERIOD) n += 10;
+        return n;
     }
 
     /** One crew's piece of work on the town's eyesores. False if there is nothing for it. */
@@ -280,9 +330,11 @@ public final class Tidy {
             case SCAFFOLD -> "striking the scaffolding";
             case ROAD -> "mending the street";
             case STRAY -> "taking up a stray block";
+            case SAPLING -> "taking up a sapling out of the street";
             case HALF_TREE -> "finishing a half-felled tree, and replanting";
             case TORCH -> "seeing to a torch left on the ground";
             case SCAR -> "grassing over a scar";
+            case WORN -> "laying a worn way as a proper path";
             case LEAVES -> "clearing leaves left hanging";
         };
     }
@@ -518,6 +570,11 @@ public final class Tidy {
         Map<Eyesores.Kind, Integer> out = new java.util.EnumMap<>(Eyesores.Kind.class);
         out.putAll(crew(level, village).done);
         return out;
+    }
+
+    /** Tests: crews out on an ordinary day, by the streets' purse. */
+    public static int crewsForTests(UUID village) {
+        return crews(village);
     }
 
     public static int[] proudForTests(ServerLevel level, UUID village) {
