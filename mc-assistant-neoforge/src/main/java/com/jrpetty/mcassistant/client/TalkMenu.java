@@ -432,6 +432,11 @@ public final class TalkMenu {
                 say("my_friends", Items.POPPY, "Who are my friends here?"),
                 DINNER_YES,
                 DINNER_NO),
+            group("sport_group", Items.SLIME_BALL,                           // [sports6] the games: a match to join, a team, the league
+                say("sport_join", Items.SLIME_BALL, "Can I play in the match?"),
+                say("sport_team", Items.WHITE_BANNER, "Will you play for my team?"),
+                say("sport_league", Items.GOLD_NUGGET, "Who's top of the league?"),
+                say("sport_next", Items.CLOCK, "When's the next game?")),
             group("people_group", Items.PLAYER_HEAD,                          // who lives here, and what they make of you
                 ask("census", Items.ARMOR_STAND, TalkTopic.CENSUS),
                 ask("repute", Items.PLAYER_HEAD, TalkTopic.REPUTE)),

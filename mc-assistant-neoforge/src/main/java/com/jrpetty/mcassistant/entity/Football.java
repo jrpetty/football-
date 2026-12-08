@@ -415,6 +415,20 @@ public final class Football {
         return m == null ? "No ball in the stores: a leather football, a slime ball or a bit of leather." : null;
     }
 
+    /** [sports6] A player on to the side a man short in the match on now (its name), or null with none on. */
+    @Nullable
+    static String addPlayer(ServerLevel level, UUID village, net.minecraft.world.entity.player.Player p) {
+        Match m = MATCHES.get(village);
+        if (m == null) return null;
+        Side s = m.sideOf(p.getUUID());
+        if (s == null) {
+            s = m.home.players.size() <= m.away.players.size() ? m.home : m.away;
+            s.players.add(p.getUUID());
+            PLAYERS.put(p.getUUID(), m);
+        }
+        return s.name;
+    }
+
     /** [sports6] Is this folk in a match, so the ball's touches are its own play's (FootballPlay), not a body against it? */
     static boolean dribbler(VillageFolkEntity f) {
         return PLAYERS.containsKey(f.getUUID());
@@ -547,17 +561,19 @@ public final class Football {
         return judge(Ground.of(pitch), ball);
     }
 
-    /** [sports6] As above, on either pitch: in the cage, out only over the boards; on the full pitch, over any line. */
+    /**
+     * [sports6] As above, on either pitch: wholly over a line is out. (In the cage the boards stand on the lines, so a ball
+     * is only ever out there over the boards: off them it stays in play.)
+     */
     public static int judge(Ground g, Vec3 ball) {
         double[] uw = Pitch.local(g.b, ball);
         double u = uw[0], w = uw[1], h = ball.y - g.b.anchor().getY();
         double over = g.halfLong + 0.5 + FootballEntity.RADIUS;
         if (Math.abs(w) > over) {
             if (Math.abs(u) < g.mouth && h < g.bar && Math.abs(w) < g.halfLong + 2.6) return w > 0 ? 1 : -1;
-            if (!g.boards || Math.abs(w) > g.halfLong + 1.5 || Math.abs(u) > g.halfWide + 1.5) return 2;
+            return 2;
         }
-        double side = g.halfWide + 0.5 + (g.boards ? 1.0 : FootballEntity.RADIUS);
-        if (Math.abs(u) > side) return 2;
+        if (Math.abs(u) > g.halfWide + 0.5 + FootballEntity.RADIUS) return 2;
         if (h < -1.5 || h > (g.boards ? 3.5 : 8)) return 2;
         return 0;
     }

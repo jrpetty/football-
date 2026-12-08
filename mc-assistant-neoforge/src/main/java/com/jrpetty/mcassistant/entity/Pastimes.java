@@ -162,6 +162,7 @@ public final class Pastimes {
         put(out, LeisureItems.LEATHER_FOOTBALL.get(), Kickabout.wanted(level, v));
         for (Map.Entry<Item, Integer> e : Lanterns.wanted(level, v).entrySet()) put(out, e.getKey(), e.getValue());
         put(out, LeisureItems.SLATE.get(), Slates.wanted(level, v));
+        for (Map.Entry<Item, Integer> e : SportGear.wanted(level, v).entrySet()) put(out, e.getKey(), e.getValue());   // [sports6]
         WANTS.put(v.id(), new Object[]{ now, out });
         return out;
     }
@@ -192,10 +193,10 @@ public final class Pastimes {
     /** Whose work each thing is: the tailor's cloth and leather, the shop's woodwork and slates (and the tailor's too, with none). */
     static boolean makes(UUID village, StationTask t, Item it) {
         boolean tailored = it == LeisureItems.QUILT_ITEM.get() || it == LeisureItems.KITE.get() || it == LeisureItems.LEATHER_FOOTBALL.get()
-            || LeisureItems.isLantern(new ItemStack(it));
+            || LeisureItems.isLantern(new ItemStack(it)) || SportGear.tailored(it);
         if (t == StationTask.TAILOR) return tailored;
         if (t == StationTask.SHOP) {
-            if (it == LeisureItems.QUILT_ITEM.get() || it == LeisureItems.LEATHER_FOOTBALL.get()) return !hasTrade(village, StationTask.TAILOR);
+            if (it == LeisureItems.QUILT_ITEM.get() || it == LeisureItems.LEATHER_FOOTBALL.get() || SportGear.tailored(it)) return !hasTrade(village, StationTask.TAILOR);
             return true;
         }
         return false;
@@ -274,6 +275,8 @@ public final class Pastimes {
         if (it == LeisureItems.KITE.get()) return "for the children's kites";
         if (it == LeisureItems.LEATHER_FOOTBALL.get()) return "for the kickabouts and the pitch";
         if (it == LeisureItems.SLATE.get()) return "for the school";
+        String sport = SportGear.why(it);                 // [sports6]
+        if (sport != null) return sport;
         return "for the festival's lanterns";
     }
 

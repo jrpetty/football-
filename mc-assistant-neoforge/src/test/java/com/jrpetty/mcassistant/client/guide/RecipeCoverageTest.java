@@ -46,6 +46,10 @@ class RecipeCoverageTest {
         ISSUED.put("village_coin", "struck at the town's mint: gold ingots at a market stall's counter, eight coins each, or earned");
         ISSUED.put("memory_core", "forms when a companion falls, holding all it was; a made one would hold nobody");
         ISSUED.put("working_model", "the scholars build one as they finish an invention; it goes to the stores and the museum");
+        // [sports6] The venue kits: creative play only (the Sports Kit tab); in survival the town builds its own grounds.
+        for (String k : List.of("five_a_side", "full_pitch", "ball_court", "golf_hole", "golf_course")) {
+            ISSUED.put("venue_kit_" + k, "creative play only, in the Sports Kit tab; in survival the town builds its own grounds out of its stores");
+        }
     }
 
     /** Blocks with no item of their own, placed by one that has a recipe. */

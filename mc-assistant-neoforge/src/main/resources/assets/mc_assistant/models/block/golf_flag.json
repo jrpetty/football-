@@ -1,0 +1,75 @@
+{
+  "render_type": "minecraft:cutout",
+  "ambientocclusion": false,
+  "textures": {
+    "pole": "mc_assistant:block/golf_flag_pole",
+    "cloth": "mc_assistant:block/golf_flag_cloth",
+    "particle": "mc_assistant:block/golf_flag_cloth"
+  },
+  "elements": [
+    {
+      "from": [
+        7.5,
+        -4,
+        7.5
+      ],
+      "to": [
+        8.5,
+        30,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pole"
+        },
+        "south": {
+          "texture": "#pole"
+        },
+        "east": {
+          "texture": "#pole"
+        },
+        "west": {
+          "texture": "#pole"
+        },
+        "up": {
+          "texture": "#pole"
+        },
+        "down": {
+          "texture": "#pole"
+        }
+      }
+    },
+    {
+      "from": [
+        8.5,
+        22,
+        7.75
+      ],
+      "to": [
+        17,
+        29,
+        8.25
+      ],
+      "faces": {
+        "north": {
+          "texture": "#cloth"
+        },
+        "south": {
+          "texture": "#cloth"
+        },
+        "east": {
+          "texture": "#cloth"
+        },
+        "west": {
+          "texture": "#cloth"
+        },
+        "up": {
+          "texture": "#cloth"
+        },
+        "down": {
+          "texture": "#cloth"
+        }
+      }
+    }
+  ]
+}

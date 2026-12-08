@@ -125,6 +125,9 @@ public final class FolkTalk {
         // [wpd] Word and road: things at home with a spouse, the fence's offer, the paper and the coach (WordTalk).
         String word = typed || topic == TalkTopic.SAY ? WordTalk.talk(f, p, text) : null;
         if (word != null) return manner(f, word);
+        // [sports6] The games: a match to join, a team to play for, the league, the next game (SportTalk).
+        String sport = typed || topic == TalkTopic.SAY ? SportTalk.talk(f, p, text) : null;
+        if (sport != null) return manner(f, sport);
         // [featfolk] The courting buttons, the proposal, a baby, its name: said in words (PlayerFamily).
         String family = typed || topic == TalkTopic.SAY ? PlayerFamily.talk(f, p, text) : null;
         if (family != null) return manner(f, family);

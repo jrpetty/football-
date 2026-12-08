@@ -624,6 +624,20 @@ public final class Basketball {
         level.playSound(null, BlockPos.containing(at(g, 0, 0)), SoundEvents.NOTE_BLOCK_FLUTE.value(), SoundSource.NEUTRAL, 1.2F, 2.0F);
     }
 
+    /** A player on to the side a man short in the game on now (its name), or null with none on. */
+    @Nullable
+    static String addPlayer(ServerLevel level, UUID village, Player p) {
+        Game g = GAMES.get(village);
+        if (g == null) return null;
+        Side s = g.sideOf(p.getUUID());
+        if (s == null) {
+            s = g.home.players.size() <= g.away.players.size() ? g.home : g.away;
+            s.players.add(p.getUUID());
+            PLAYERS.put(p.getUUID(), g);
+        }
+        return s.name;
+    }
+
     /** A player's shot at a game: its side's. */
     static void playerShot(ServerLevel level, BasketballEntity ball, ServerPlayer p) {
         Game g = ball.town() == null ? null : GAMES.get(ball.town());
