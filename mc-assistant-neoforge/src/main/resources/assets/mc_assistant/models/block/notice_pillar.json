@@ -44,47 +44,80 @@
   {
    "from": [
     3,
-    2,
+    1.5,
     3
    ],
    "to": [
     13,
-    14,
+    2.5,
     13
+   ],
+   "faces": {
+    "north": {
+     "texture": "#cap"
+    },
+    "south": {
+     "texture": "#cap"
+    },
+    "east": {
+     "texture": "#cap"
+    },
+    "west": {
+     "texture": "#cap"
+    },
+    "up": {
+     "texture": "#cap"
+    },
+    "down": {
+     "texture": "#cap"
+    }
+   },
+   "name": "skirt"
+  },
+  {
+   "from": [
+    3,
+    2,
+    4.5
+   ],
+   "to": [
+    13,
+    14,
+    11.5
    ],
    "faces": {
     "north": {
      "texture": "#posters",
      "uv": [
       0,
-      8,
-      16,
+      4,
+      10,
       16
      ]
     },
     "south": {
      "texture": "#posters",
      "uv": [
-      8,
-      8,
-      16,
+      3,
+      4,
+      13,
       16
      ]
     },
     "east": {
      "texture": "#posters",
      "uv": [
-      0,
-      8,
-      8,
+      1,
+      4,
+      11,
       16
      ]
     },
     "west": {
      "texture": "#posters",
      "uv": [
+      2,
       4,
-      8,
       12,
       16
      ]
@@ -114,12 +147,12 @@
    "from": [
     3,
     14,
-    3
+    4.5
    ],
    "to": [
     13,
     26,
-    13
+    11.5
    ],
    "faces": {
     "north": {
@@ -127,35 +160,35 @@
      "uv": [
       0,
       0,
-      16,
-      8
+      10,
+      12
      ]
     },
     "south": {
      "texture": "#posters",
      "uv": [
-      8,
+      3,
       0,
-      16,
-      8
+      13,
+      12
      ]
     },
     "east": {
      "texture": "#posters",
      "uv": [
+      1,
       0,
-      0,
-      8,
-      8
+      11,
+      12
      ]
     },
     "west": {
      "texture": "#posters",
      "uv": [
-      4,
+      2,
       0,
       12,
-      8
+      12
      ]
     },
     "up": {
@@ -181,12 +214,12 @@
   },
   {
    "from": [
-    3,
+    4.5,
     2,
     3
    ],
    "to": [
-    13,
+    11.5,
     14,
     13
    ],
@@ -194,36 +227,36 @@
     "north": {
      "texture": "#posters",
      "uv": [
+      3,
       4,
-      8,
-      12,
+      10.0,
       16
      ]
     },
     "south": {
      "texture": "#posters",
      "uv": [
-      0,
-      8,
-      8,
+      6,
+      4,
+      13.0,
       16
      ]
     },
     "east": {
      "texture": "#posters",
      "uv": [
-      8,
-      8,
-      16,
+      4,
+      4,
+      11.0,
       16
      ]
     },
     "west": {
      "texture": "#posters",
      "uv": [
-      0,
-      8,
-      16,
+      5,
+      4,
+      12.0,
       16
      ]
     },
@@ -246,26 +279,16 @@
      ]
     }
    },
-   "name": "shaft",
-   "rotation": {
-    "origin": [
-     8,
-     14,
-     8
-    ],
-    "axis": "y",
-    "angle": 45,
-    "rescale": false
-   }
+   "name": "shaft"
   },
   {
    "from": [
-    3,
+    4.5,
     14,
     3
    ],
    "to": [
-    13,
+    11.5,
     26,
     13
    ],
@@ -273,37 +296,37 @@
     "north": {
      "texture": "#posters",
      "uv": [
-      4,
+      3,
       0,
-      12,
-      8
+      10.0,
+      12
      ]
     },
     "south": {
      "texture": "#posters",
      "uv": [
+      6,
       0,
-      0,
-      8,
-      8
+      13.0,
+      12
      ]
     },
     "east": {
      "texture": "#posters",
      "uv": [
-      8,
+      4,
       0,
-      16,
-      8
+      11.0,
+      12
      ]
     },
     "west": {
      "texture": "#posters",
      "uv": [
+      5,
       0,
-      0,
-      16,
-      8
+      12.0,
+      12
      ]
     },
     "up": {
@@ -325,22 +348,45 @@
      ]
     }
    },
-   "name": "shaft",
-   "rotation": {
-    "origin": [
-     8,
-     14,
-     8
-    ],
-    "axis": "y",
-    "angle": 45,
-    "rescale": false
-   }
+   "name": "shaft"
+  },
+  {
+   "from": [
+    2.5,
+    25.5,
+    2.5
+   ],
+   "to": [
+    13.5,
+    26.5,
+    13.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#cap"
+    },
+    "south": {
+     "texture": "#cap"
+    },
+    "east": {
+     "texture": "#cap"
+    },
+    "west": {
+     "texture": "#cap"
+    },
+    "up": {
+     "texture": "#cap"
+    },
+    "down": {
+     "texture": "#cap"
+    }
+   },
+   "name": "band"
   },
   {
    "from": [
     2,
-    26,
+    26.5,
     2
    ],
    "to": [

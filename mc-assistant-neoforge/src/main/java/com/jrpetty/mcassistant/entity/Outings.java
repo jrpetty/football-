@@ -342,7 +342,7 @@ public final class Outings {
         boolean evening = t >= 12000L, dark = t >= 13500L;
         // Whether it goes out at all: most free folk in a town with somewhere to go, fewer in a bare one; the sociable and
         // easygoing more, the shy and the hard-working less; fewer in winter and after dark.
-        int chance = 45 + Math.min(30, StreetAmenities.placed(v.id()) * 3 + amenities(v.id()) * 5);
+        int chance = 50 + Math.min(40, StreetAmenities.placed(v.id()) * 2 + amenities(v.id()) * 6);
         if (f.life().has(Social.Trait.SOCIABLE)) chance += 12;
         if (f.life().has(Social.Trait.EASYGOING)) chance += 8;
         if (f.life().has(Social.Trait.SHY)) chance -= 12;
@@ -350,6 +350,8 @@ public final class Outings {
         if (cold) chance -= 15;
         if (dark) chance -= 20;
         if (forced == null && r.nextInt(100) >= chance) return null;
+        // Its own pastime's night (Leisure: the angler, the gardener, the reader...) is kept: the outing is for another.
+        if (forced == null && evening && Leisure.hobbyNight(f, day)) return null;
         Map<Kind, Integer> w = new EnumMap<>(Kind.class);
         UUID village = v.id();
         boolean money = f.purse() >= 3 && coinTrade(village);
@@ -828,9 +830,10 @@ public final class Outings {
             Crafts.store(level, v, d);
             return false;
         }
-        Tavern.till(v.id(), price);
+        Ledger.addCoins(v.id(), price);                               // into the till, as the bar's own (Tavern.drink)
         Economy.spentInTown(v.id(), price);
         Stockroom.sold(level, v.id(), Stockroom.Seller.TAVERN, d, 1, price);
+        Tavern.book(v.id(), "tavern.takings", price);
         Cafe.Drink kind = Cafe.drinkFor(Cafe.drinkOf(d) == null ? "" : Cafe.drinkOf(d));
         if (kind != null) f.addEffect(new MobEffectInstance(kind.effect(), kind.ticks(), 0));
         empties(level, v, f, new ItemStack(Items.GLASS_BOTTLE));
@@ -1361,7 +1364,13 @@ public final class Outings {
         return p == null ? null : p.seat;
     }
 
-    /** For the tests: the drinks it has had on this outing. */
+    /** For the tests: what a player says to it, heard as FolkTalk hears it (null if it was not a treat). */
+    @Nullable
+    public static String talkForTests(VillageFolkEntity f, Player p, String text) {
+        return talk(f, p, text);
+    }
+
+        /** For the tests: the drinks it has had on this outing. */
     public static int drinksForTests(VillageFolkEntity f) {
         Plan p = PLANS.get(f.getUUID());
         return p == null ? 0 : p.drinks;

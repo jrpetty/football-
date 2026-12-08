@@ -73,6 +73,8 @@ public final class Seating {
 
     private static final Map<UUID, Sit> SITTING = new ConcurrentHashMap<>();
     private static final Map<Spot, UUID> CLAIMED = new ConcurrentHashMap<>();
+    /** Why a folk sits on its break (its sit, not an outing's). */
+    static final String BREAK = "on its break";
     /** The day each folk last sat on the furniture on its break (once a break). */
     private static final Map<UUID, Long> BREAK_DAY = new ConcurrentHashMap<>();
 
@@ -104,7 +106,7 @@ public final class Seating {
     }
 
     /** Every seat of a piece. */
-    static List<Spot> spots(ServerLevel level, BlockPos pos) {
+    public static List<Spot> spots(ServerLevel level, BlockPos pos) {
         BlockState st = level.getBlockState(pos);
         if (!(st.getBlock() instanceof FurnitureBlock fb)) return List.of();
         List<Spot> out = new ArrayList<>();
@@ -241,7 +243,7 @@ public final class Seating {
      * seat is claimed at once. False if it is taken, gone, or there is no way up to it.
      */
     public static boolean sit(VillageFolkEntity f, ServerLevel level, Spot s, int until, String why) {
-        if (f.isBaby() && !f.isAlive()) return false;
+        if (!f.isAlive()) return false;
         FurnitureBlock.Seat seat = seat(level, s);
         if (seat == null || taken(level, s, f)) return false;
         Sit was = SITTING.get(f.getUUID());
@@ -399,6 +401,7 @@ public final class Seating {
     static boolean onBreak(VillageFolkEntity f, ServerLevel level) {
         if (f.isBaby() || f.isSleeping() || f.ownerId() == null || f.isShowcase()) return false;
         Sit s = SITTING.get(f.getUUID());
+        if (s != null && !BREAK.equals(s.why)) return false;            // sat for its outing (Outings): that carries it on
         if (s != null) {
             if (!f.onItsBreak() || Assemblies.attending(f) || TownCalendar.busy(f) || TownJobs.busy(f)) {
                 stand(f, s);
@@ -420,7 +423,7 @@ public final class Seating {
                 if (who != null && f.life().affinity(who) >= Social.FRIEND) { pick = sp; break; }
             }
         }
-        return sit(f, level, pick, f.tickCount + 500 + f.getRandom().nextInt(600), "on its break");
+        return sit(f, level, pick, f.tickCount + 500 + f.getRandom().nextInt(600), BREAK);
     }
 
     // ------------------------------------------------------------------ a player

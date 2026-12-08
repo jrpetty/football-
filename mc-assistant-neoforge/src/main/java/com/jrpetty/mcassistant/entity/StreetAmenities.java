@@ -505,6 +505,7 @@ public final class StreetAmenities {
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
                 if (TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)) continue;
+                if (Math.max(Math.abs(dx), Math.abs(dz)) == TownPlan.PLAZA) continue;   // the square's wall line
                 Direction to = null;
                 for (Direction d : Direction.Plane.HORIZONTAL) {
                     int nx = dx + d.getStepX(), nz = dz + d.getStepZ();
