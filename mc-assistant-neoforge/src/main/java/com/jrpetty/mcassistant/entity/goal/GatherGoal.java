@@ -236,6 +236,8 @@ public class GatherGoal extends Goal {
             }
             if (crowded) continue;
             if (!com.jrpetty.mcassistant.entity.TownBlocks.mayPlace(assistant.level(), stump, com.jrpetty.mcassistant.entity.TownBlocks.Why.NATURE)) continue;   // [integrity] no tree in a road
+            if (assistant instanceof com.jrpetty.mcassistant.entity.VillageFolkEntity
+                    && com.jrpetty.mcassistant.entity.Woods.noStumpHere(assistant.level(), stump)) continue;   // [tidy6] nor in tomorrow's street
             boolean plantedHere = false;
             var inv = assistant.getInventoryItems();
             boolean done = false;

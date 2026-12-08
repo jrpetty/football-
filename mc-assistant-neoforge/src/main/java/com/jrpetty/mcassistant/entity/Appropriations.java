@@ -597,7 +597,9 @@ public final class Appropriations {
             case STREETS -> {
                 int posts = Lamplighter.postsKnown(village), sw = Sweepers.wantedAt(village);
                 yield (posts > 0 ? lampsAt(posts, l) + " of " + posts + " lamps lit; " : "") + (sw > 0 ? ServicesMath.posts(sw, l) + " of " + sw + " sweepers; " : "")
-                    + "the wells " + (l >= 0.9 ? "kept clean" : "left to silt");
+                    + "the wells " + (l >= 0.9 ? "kept clean" : "left to silt")
+                    + (l >= 1.1 ? "; two tidy crews out" : l >= 0.75 ? "; the tidy crew out" : l >= 0.4 ? "; the tidy crew out now and then"
+                        : "; the tidy crew seldom out");   // [tidy6] Tidy.every, Tidy.crews
             }
             case UPKEEP -> {
                 int bs = buildings(village), mend = coins * WEAR_PER_COIN, wears = bs * 7, w = wear(village);

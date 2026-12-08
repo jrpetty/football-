@@ -1,6 +1,7 @@
 package com.jrpetty.mcassistant.entity;
 
 import com.jrpetty.mcassistant.entity.AssistantEntity.StationTask;
+import com.jrpetty.mcassistant.village.TownPlan;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -321,6 +322,23 @@ public final class Woods {
         }
     }
 
+    /**
+     * [tidy6] No wild tree put back on its stump here: a street or the square of the town's plan (laid out yet or not:
+     * a wild tree felled where the next ring's street runs was replanted, and a sapling stood in the street), or the
+     * town's reach as it stands. The sapling goes back in the pack, for the wood.
+     */
+    public static boolean noStumpHere(net.minecraft.world.level.Level level, BlockPos p) {
+        if (!(level instanceof ServerLevel sl)) return false;
+        Villages.Village v = Villages.nearest(sl, p, Villages.VILLAGE_RANGE + TownPlan.PERIOD);
+        if (v == null) return false;
+        BlockPos c = v.centre();
+        int dx = p.getX() - c.getX(), dz = p.getZ() - c.getZ(), d = Math.max(Math.abs(dx), Math.abs(dz));
+        if (d <= Villages.townReach(v.id()) + 2) return true;
+        int plan = Math.max(TownDigs.PLAN_REACH, CityGrowth.reach(v.id()) + TownPlan.PERIOD);
+        return d <= plan && (TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)
+            || TownPlan.isStreet(dx + 1, dz) || TownPlan.isStreet(dx - 1, dz) || TownPlan.isStreet(dx, dz + 1) || TownPlan.isStreet(dx, dz - 1));
+    }
+
     /** The town's own ground (its reach, its fields, its building sites), never planted. */
     private static boolean townGround(VillageFolkEntity f, BlockPos p) {
         UUID id = f.ownerId();
@@ -381,7 +399,7 @@ public final class Woods {
                     if (!level.getBlockState(s).isAir() || !z.containsColumn(s)) stumps.remove(l);
                     continue;
                 }
-                if (!TownBlocks.allows(level, town, s, TownBlocks.Why.NATURE)) {
+                if (!TownBlocks.allows(level, town, s, TownBlocks.Why.NATURE) || noStumpHere(level, s)) {
                     stumps.remove(l);                                // a tree that stood in the street: not put back there
                     continue;
                 }
@@ -440,6 +458,10 @@ public final class Woods {
         for (BlockPos p : spots) {
             if (planted >= AT_A_GO) break;
             boolean stump = stumps.contains(p.asLong());
+            if (stump && noStumpHere(level, p)) {                    // [tidy6] tomorrow's street: not put back
+                stumps.remove(p.asLong());
+                continue;
+            }
             // Open ground only with saplings beyond the stumps' and while the wood is thin; a stump always.
             if (!stump && (room <= 0 || f.countCarried(s -> s.is(ItemTags.SAPLINGS)) <= KEEP || townGround(f, p))) continue;
             if (!plantable(level, p, stump)) {

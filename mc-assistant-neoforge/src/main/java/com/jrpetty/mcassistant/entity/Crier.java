@@ -111,6 +111,12 @@ public final class Crier {
         begin(level, v, day, now);
     }
 
+    /** [square6] Is the news being read out in the square just now (the crier there, its lines not done)? */
+    public static boolean reading(UUID village) {
+        Cry c = CRIES.get(village);
+        return c != null && c.arrived && !c.done;
+    }
+
     /** Is it noon in this town: its noon bell rung today, or, with no bell to wait for, the clock past twelve? */
     static boolean noon(UUID village, long dayTime) {
         if (TownBell.rung(village, TownBell.Peal.NOON, dayTime) != null) return true;

@@ -110,6 +110,9 @@ public final class Seats {
         }
         BlockPos seat = find(level, f, f.blockPosition(), REACH);
         if (seat == null) return false;
+        // [square6] The square's benches with nothing on there: for a few at a time, not the whole town's break.
+        if (f.villageCentre() != null && Square.within(seat, f.villageCentre(), Square.NEAR) && !Square.eventOn(level, f.ownerId())
+                && Square.loiterers(level, f.ownerId()) >= Square.CAP) return false;
         s = claim(f, level, seat, BREAK, f.tickCount + 500 + f.getRandom().nextInt(700));
         return drive(f, level, s);
     }

@@ -314,7 +314,11 @@ public final class TownBlocks {
         if (MineGround.reserved(v.id(), pos.getX(), pos.getZ()) && !MineGround.allows(why, h.owner != null)) return false;
         // [ground3] The plain's ground still to be levelled: nothing set on it till it is (it would stand on a pillar of earth
         // or in a pit once the rest is cut and filled round it), but the ground work, nature, and a building's own mending.
-        if (why != Why.TERRAFORM && why != Why.NATURE && why != Why.REPAIR && TownPlain.waits(v.id(), pos.getX(), pos.getZ(), pos.getX(), pos.getZ(), false)) return false;
+        // [tidy6] Nor the tidy crew's: a hole filled or a pillar taken down there is the plain's own work done early (the
+        // plain finds the column met when it gets to it), and on a big plain worked by few hands a pothole on the square
+        // waited days for it.
+        if (why != Why.TERRAFORM && why != Why.NATURE && why != Why.REPAIR && why != Why.TIDY
+                && TownPlain.waits(v.id(), pos.getX(), pos.getZ(), pos.getX(), pos.getZ(), false)) return false;
         Zone z = h.zone;
         switch (z) {
             case OPEN -> { return !onWallRing(v, pos, why); }
