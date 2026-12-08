@@ -740,4 +740,59 @@ public class EraGameTests {
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();
     }
+
+    // ============================================================ er14: outings' treats, the streets, the draw
+
+    /**
+     * A treat out with no coin (Outings' drink, café bite, shop window): in barter paid for with the folk's own goods into
+     * the stores; in the commons shared, one a day; on the collective road drawn on the work points, refused with none. The
+     * café's bite in the commons comes off the counter with no purse touched. The town's means for its street furniture
+     * count its goods where there is no coin, and the habitat's reckoning gives a commons town no less than the same town
+     * on the market.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "er14_treats")
+    public static void er14_treats(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1426000, StationTask.COOK, StationTask.FARM, StationTask.WOOD);
+        UUID id = t.village();
+        Kit.Expect ok = new Kit.Expect();
+        VillageFolkEntity f = t.folk().get(1);
+        f.getInventoryItems().clear();
+        f.insertItem(new ItemStack(Items.WHEAT, 32));
+        Kit.era(id, Stage.BARTER, null);
+        int w0 = held(level, t, Items.WHEAT), p0 = f.purse();
+        String swapped = Barter.payTreat(level, t.v(), f, new ItemStack(Items.COOKIE));
+        ok.that(swapped != null && swapped.contains("wheat") && held(level, t, Items.WHEAT) > w0 && f.countCarried(s -> s.is(Items.WHEAT)) < 32
+            && f.purse() == p0, "barter: a cookie for wheat into the stores: " + swapped);
+        Kit.era(id, Stage.COMMONS, null);
+        String shared = Barter.payTreat(level, t.v(), f, new ItemStack(Items.COOKIE));
+        String again = Barter.payTreat(level, t.v(), f, new ItemStack(Items.COOKIE));
+        ok.that("shared".equals(shared) && again == null, "the commons: shared, one a day: " + shared + " / " + again);
+        Kit.era(id, Stage.COIN, Route.COLLECTIVE);
+        Ledger.note(id, "plan.pts/" + f.getUUID(), "0");
+        String none = Barter.payTreat(level, t.v(), f, new ItemStack(Items.COOKIE));
+        Ledger.note(id, "plan.pts/" + f.getUUID(), "10");
+        String rationed = Barter.payTreat(level, t.v(), f, new ItemStack(Items.COOKIE));
+        ok.that(none == null && rationed != null && rationed.contains("points") && Collective.points(id, f.getUUID()) < 10,
+            "the collective: on the points, none without: " + none + " / " + rationed);
+
+        Kit.era(id, Stage.COMMONS, null);
+        stock(t, many(Items.BREAD, 576));
+        VillageFolkEntity g = t.folk().get(2);
+        int b0 = held(level, t, Items.BREAD), g0 = g.purse();
+        String bite = com.jrpetty.mcassistant.entity.Cafe.folkHasInKind(level, t.v(), g);
+        Villages.forgetStock();
+        ok.that(bite != null && bite.contains("shared") && held(level, t, Items.BREAD) == b0 - 1 && g.purse() == g0, "a bite at the café, shared: " + bite);
+
+        Ledger.note(id, "worth.stores", "1000");
+        ok.that(EconomyEra.meansCoins(id) >= 400, "the commons' means for its streets, in goods: " + EconomyEra.meansCoins(id));
+        Kit.era(id, Stage.CAPITAL, Route.MARKET);
+        ok.that(EconomyEra.meansCoins(id) == Ledger.coins(id), "a market town's, its coin: " + EconomyEra.meansCoins(id));
+        int market = com.jrpetty.mcassistant.entity.Attractiveness.read(level, t.v()).score();
+        Kit.era(id, Stage.COMMONS, null);
+        int commons = com.jrpetty.mcassistant.entity.Attractiveness.read(level, t.v()).score();
+        ok.that(commons >= market, "no worse a place to live for having no coin: commons " + commons + ", market " + market);
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
 }

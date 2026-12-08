@@ -389,6 +389,49 @@ public final class Cafe {
             || s.is(Items.IRON_CHESTPLATE) || s.is(Items.IRON_LEGGINGS) || s.is(Items.IRON_BOOTS);
     }
 
+    /**
+     * [eras] A bite at the café's counter where coin does not change hands (Outings): one of what the counter holds over the
+     * town's own reserve (Barter.treatSpare), shared in the commons, swapped for in barter, rationed on the collective's work
+     * points (Barter.payTreat), and had there and then. "Cookie, shared" and the like, or null (it goes back if not had).
+     */
+    @Nullable
+    public static String folkHasInKind(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
+        if (!open(v.id(), "cafe")) return null;
+        List<ItemStack> menu = Cuisine.ownFirst(v.id(), fromStores(level, v.id(), s -> (isDrink(s) || MENU.stream().anyMatch(s::is)
+            || Kitchen.onMenu(level, v.id(), s) || Cuisine.isDish(s)) && Barter.treatSpare(level, v, s.getItem()) > 0, true));
+        if (menu.isEmpty()) return null;
+        ItemStack pick = menu.get(f.getRandom().nextInt(menu.size())).copyWithCount(1);
+        if (!TownWork.take(level, v, s -> ItemStack.isSameItemSameComponents(s, pick), 1)) return null;
+        String how = Barter.payTreat(level, v, f, pick);
+        if (how == null) {
+            Crafts.store(level, v, pick.copy());
+            return null;
+        }
+        return hadThere(level, v, f, pick) + ", " + how;
+    }
+
+    /**
+     * [eras] Something off the shop's shelf on a look round the shops where coin does not change hands (Outings): what the
+     * shop would sell (shopWorthy, the town's spares), shared, swapped for or rationed (Barter.payTreat), and its own after.
+     */
+    @Nullable
+    public static String folkShopsInKind(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
+        if (!open(v.id(), "shop")) return null;
+        List<ItemStack> goods = fromStores(level, v.id(), s -> shopWorthy(s) && !s.isDamageableItem() && Budget.spare(level, v.id(), s) > 0, false);
+        if (goods.isEmpty()) return null;
+        ItemStack pick = goods.get(f.getRandom().nextInt(goods.size())).copyWithCount(1);
+        if (!TownWork.take(level, v, s -> ItemStack.isSameItemSameComponents(s, pick), 1)) return null;
+        String how = Barter.payTreat(level, v, f, pick);
+        if (how == null) {
+            Crafts.store(level, v, pick.copy());
+            return null;
+        }
+        Homes.keepsake(pick, f, Homes.Source.BOUGHT);
+        ItemStack left = f.insertItem(pick);
+        if (!left.isEmpty()) Crafts.store(level, v, left);
+        return pick.getHoverName().getString().toLowerCase(java.util.Locale.ROOT) + ", " + how;
+    }
+
     private static List<ItemStack> fromStores(ServerLevel level, UUID village, Predicate<ItemStack> what, boolean drinksFirst) {
         List<ItemStack> out = new ArrayList<>();
         for (BlockPos p : Villages.storeChests(level, village)) {
@@ -545,7 +588,11 @@ public final class Cafe {
         PriceIndex.bought(v.id(), pick, 1);
         price += FolkSkills.tip(v.id(), AssistantEntity.StationTask.COOK, f, Math.max(1, price));   // a Friendly Face at the counter
         Stockroom.sold(level, v.id(), Stockroom.Seller.CAFE, pick, 1, price);
-        // Had there and then: a drink does its little good, a bite fills it up.
+        return hadThere(level, v, f, pick);
+    }
+
+    /** Had there and then: a drink does its little good, a bite fills it up. Its name. */
+    private static String hadThere(ServerLevel level, Villages.Village v, VillageFolkEntity f, ItemStack pick) {
         if (Kitchen.had(level, v, f, pick)) return pick.getHoverName().getString();   // [kitchen] cider or tea, the bottle back
         String drink = drinkOf(pick);
         if (drink != null) {

@@ -191,9 +191,18 @@ public final class Outings {
         return live;
     }
 
-    /** The economic era's say (EconomyEra): may folk buy with coin here? A hook for the eras; till then, yes. */
+    /**
+     * The economic era's say (EconomyEra): may folk buy with coin here? From the coin era on, on the market's road. In the
+     * commons, barter and on the collective road the drink, the bite and the shop's treat are had in kind instead
+     * (Barter.payTreat: shared, swapped for, rationed on the work points).
+     */
     static boolean coinTrade(UUID village) {
-        return true;
+        return EconomyEra.market(village);
+    }
+
+    /** Can it have a treat out: coin enough in its purse where coin is the way, else always (in kind: shared, swapped, rationed). */
+    static boolean canTreat(VillageFolkEntity f, UUID village, int coins) {
+        return coinTrade(village) ? f.purse() >= coins : true;
     }
 
     // ------------------------------------------------------------------ what it is doing
@@ -424,7 +433,7 @@ public final class Outings {
         if (forced == null && evening && Leisure.hobbyNight(f, day)) return not("its pastime's night");
         Map<Kind, Integer> w = new EnumMap<>(Kind.class);
         UUID village = v.id();
-        boolean money = f.purse() >= 3 && coinTrade(village);
+        boolean money = canTreat(f, village, 3);                       // [eras] or in kind, where there is no coin
         VillageFolkEntity friend = friendFree(f, level);
         VillageFolkEntity partner = partnerFree(f, level);
         List<VillageFolkEntity> kids = childrenFree(f, level, t);
@@ -446,7 +455,7 @@ public final class Outings {
                 && !Appropriations.tavernShut(village, day) && !(evening && Tavern.goingTonight(f, day))) {
             w.put(Kind.DRINK, 3 + (f.life().has(Social.Trait.SOCIABLE) ? 2 : 0) + (f.life().has(Social.Trait.EASYGOING) ? 2 : 0) + (rain ? 3 : 0));
         }
-        if (f.purse() >= 2 && coinTrade(village) && cafe != null && Cafe.open(village, "cafe") && t < 13500L) {
+        if (canTreat(f, village, 2) && cafe != null && Cafe.open(village, "cafe") && t < 13500L) {
             w.put(Kind.BITE, 3 + (rain ? 3 : 0));
         }
         if (forced != null) {
@@ -815,27 +824,28 @@ public final class Outings {
         p.pauseUntil += 40;
         BlockPos shop = Villages.builtAt(v.id(), "shop");
         boolean atShop = shop != null && f.blockPosition().distSqr(shop) <= 12 * 12;
-        if (!p.bought && atShop && Cafe.open(v.id(), "shop") && f.purse() >= 3 && coinTrade(v.id())
+        if (!p.bought && atShop && Cafe.open(v.id(), "shop") && canTreat(f, v.id(), 3)
                 && !Confidence.holdsBack(f, Confidence.Spend.MARKET) && !TaxBook.holdsBack(f) && r.nextInt(3) != 0) {
             p.bought = true;
             int before = f.purse();
-            String got = Cafe.folkShops(level, v, f, false);
+            boolean coin = coinTrade(v.id());                         // [eras] in kind where there is no coin
+            String got = coin ? Cafe.folkShops(level, v, f, false) : Cafe.folkShopsInKind(level, v, f);
             if (got != null) {
                 spent(v.id(), p.day, before - f.purse());
-                FolkTalk.speak(f, OutingLines.bought(r, got));
+                FolkTalk.speak(f, coin ? OutingLines.bought(r, got) : Barter.treatWords(r, v.id(), got));
                 f.persona().remember(p.day, "I bought " + got + " looking round the shops", 1);
                 return;
             }
         }
         // A market day's stall (the stalls stand on the square: the market is the day's event).
-        if (!p.bought && Market.marketDay(v.id(), p.day) && Footways.square(v, f.getBlockX(), f.getBlockZ()) && f.purse() >= 2
-                && coinTrade(v.id()) && !Confidence.holdsBack(f, Confidence.Spend.MARKET) && r.nextInt(2) == 0) {
+        if (!p.bought && Market.marketDay(v.id(), p.day) && Footways.square(v, f.getBlockX(), f.getBlockZ()) && canTreat(f, v.id(), 2)
+                && !Confidence.holdsBack(f, Confidence.Spend.MARKET) && r.nextInt(2) == 0) {
             p.bought = true;
             int before = f.purse();
-            String got = Stalls.buy(level, v, f, p.day);
+            String got = Stalls.buy(level, v, f, p.day);                // [eras] a swap, a share or a ration where there is no coin
             if (got != null) {
                 spent(v.id(), p.day, before - f.purse());
-                FolkTalk.speak(f, OutingLines.bought(r, got));
+                FolkTalk.speak(f, coinTrade(v.id()) ? OutingLines.bought(r, got) : Barter.treatWords(r, v.id(), got));
                 return;
             }
         }
@@ -914,7 +924,7 @@ public final class Outings {
      * stout or the brewer's mead the first time of an evening, as the tavern pours them (Tavern.drink).
      */
     static boolean buyDrink(VillageFolkEntity f, ServerLevel level, Villages.Village v, Plan p) {
-        if (LawBook.dry(v.id()) || !coinTrade(v.id())) return false;
+        if (LawBook.dry(v.id())) return false;
         if (p.drinks == 0 && Confidence.holdsBack(f, Confidence.Spend.TAVERN)) return false;   // [wpb] wary: it nurses the evening
         ItemStack d = Tavern.pour(level, v, f.getRandom());
         if (d.isEmpty()) {
@@ -922,6 +932,13 @@ public final class Outings {
             Stockroom.missed(level, v.id(), Stockroom.Seller.TAVERN, Cafe.drink(usual));
             return false;
         }
+        if (!coinTrade(v.id())) {
+            // [eras] No coin over the bar: the commons pours it, barter takes something of its own for it, the plan rations it.
+            if (Barter.payTreat(level, v, f, d) == null) {
+                Crafts.store(level, v, d);
+                return false;
+            }
+        } else {
         int price = Math.max(1, Stockroom.asked(level, v.id(), d, 1, 1));
         if (!f.spend(price)) {
             Crafts.store(level, v, d);
@@ -931,6 +948,7 @@ public final class Outings {
         Economy.spentInTown(v.id(), price);
         Stockroom.sold(level, v.id(), Stockroom.Seller.TAVERN, d, 1, price);
         Tavern.book(v.id(), "tavern.takings", price);
+        }
         Cafe.Drink kind = Cafe.drinkFor(Cafe.drinkOf(d) == null ? "" : Cafe.drinkOf(d));
         if (kind != null) f.addEffect(new MobEffectInstance(kind.effect(), kind.ticks(), 0));
         empties(level, v, f, new ItemStack(Items.GLASS_BOTTLE));
@@ -944,11 +962,11 @@ public final class Outings {
 
     /** A bite at the café's counter, paid for (Cafe.folkBuys: the town's price, into the books). */
     static boolean buyBite(VillageFolkEntity f, ServerLevel level, Villages.Village v, Plan p) {
-        if (!coinTrade(v.id()) || Confidence.holdsBack(f, Confidence.Spend.CAFE) || TaxBook.holdsBack(f)) return false;
-        String had = Cafe.folkBuys(level, v, f);
+        if (Confidence.holdsBack(f, Confidence.Spend.CAFE) || TaxBook.holdsBack(f)) return false;
+        String had = coinTrade(v.id()) ? Cafe.folkBuys(level, v, f) : Cafe.folkHasInKind(level, v, f);   // [eras] in kind where there is no coin
         if (had == null) return false;
         p.bought = true;
-        FolkTalk.speak(f, OutingLines.bite(f.getRandom(), had));
+        FolkTalk.speak(f, coinTrade(v.id()) ? OutingLines.bite(f.getRandom(), had) : Barter.treatWords(f.getRandom(), v.id(), had));
         f.persona().remember(p.day, "I had " + had.toLowerCase(Locale.ROOT) + " at the café", 1);
         return true;
     }
@@ -1275,7 +1293,8 @@ public final class Outings {
             if (Villages.builtAt(village, "cafe") == null) return "There's no café here yet.";
             if (!Cafe.open(village, "cafe")) return "The café's got nobody behind the counter just now.";
         }
-        if (!coinTrade(village)) return "Nobody here takes coin for that. Not yet, anyway.";
+        if (!coinTrade(village)) return EconomyEra.collective(village) ? "Coin's for trade abroad here. The plan rations the rest."   // [eras]
+            : "Nobody here takes coin for that. Not yet, anyway.";
         if (busy(f) || !timeOnItsHands(f, level)) return OutingLines.busyNow(r);
         if (f.persona().affinity(p.getUUID()) < Friends.ACQUAINTANCE) return OutingLines.strangerTreat(r);
         if (Market.coinsHeld(p) < 2) return "That's kind, but you've not the coin on you. Next time.";

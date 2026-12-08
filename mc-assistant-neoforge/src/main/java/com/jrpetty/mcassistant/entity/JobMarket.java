@@ -512,6 +512,7 @@ public final class JobMarket {
     /** Can the town pay the wage? A town with no treasury yet pays from its first payday; one that pays short posts nothing. */
     static boolean canPay(UUID town, int wage) {
         if (!Ledger.hasTreasury(town)) return true;
+        if (EconomyEra.inKind(town)) return true;                     // [eras] a new hand kept from the stores, not paid: no wage to find
         int share = Market.lastShare(town);
         return Ledger.coins(town) >= wage * 3 || share < 0 || share >= 50;
     }

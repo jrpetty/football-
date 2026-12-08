@@ -287,6 +287,16 @@ public final class EconomyEra {
         return "goods to spare worth " + coins * MEANS_IN_GOODS + (collective(village) ? " in the common stores" : " in its stores");
     }
 
+    /**
+     * The town's means as so many coins: the treasury where coin is its measure, else its stores' goods to spare at
+     * {@link #MEANS_IN_GOODS} worth a coin, so a town in the commons, barter or the plan is not reckoned poor for having no coin.
+     */
+    public static int meansCoins(@Nullable UUID village) {
+        if (village == null) return 0;
+        if (!tracked(village) || market(village)) return Ledger.coins(village);
+        return storesSpare(village) / MEANS_IN_GOODS;
+    }
+
     /** "coin" where coin is the town's measure, "goods" where it is not. */
     public static String spareWord(@Nullable UUID village) {
         return village == null || !tracked(village) || market(village) ? "coin" : "goods";

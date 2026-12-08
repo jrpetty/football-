@@ -63,6 +63,7 @@ public final class Barter {
     private static final Map<UUID, Long> SWAPPED = new ConcurrentHashMap<>(), MISSED = new ConcurrentHashMap<>();
 
     static void resetForTests() {
+        SHARED.clear();
         TALLY.clear();
         LINES.clear();
         SWAPPED.clear();
@@ -737,6 +738,59 @@ public final class Barter {
         if (over > 0 && it.components().get(net.minecraft.core.component.DataComponents.FOOD) != null
             && Villages.stock(level, v.centre(), Villages.Task.FOOD, Villages.storesRadius(id)) < EconomyEra.FOOD_A_DAY * head * 2) return 0;
         return Math.max(0, over);
+    }
+
+    /** The day each folk last had its share of a treat in the commons (payTreat: one a day). */
+    private static final Map<UUID, Long> SHARED = new ConcurrentHashMap<>();
+
+    /**
+     * A treat had on an outing where coin does not change hands (Outings: a drink at the tavern, a bite at the café,
+     * something off the shop's shelf), already out of the stores: the commons shares it (one a day to a folk), barter takes
+     * one of its goods over, worth as much, into the stores (fair within half again), the collective draws it on its work
+     * points. How it was had ("shared", "for 2 wheat", "on my work points"), or null: the caller puts the treat back.
+     */
+    @Nullable
+    public static String payTreat(ServerLevel level, Villages.Village v, VillageFolkEntity f, ItemStack treat) {
+        UUID id = v.id();
+        long day = level.getDayTime() / 24000L;
+        double price = Math.max(0.1, worthOf(treat));
+        if (EconomyEra.collective(id)) {
+            int cost = (int) Math.max(1, Math.ceil(price));
+            if (Collective.points(id, f.getUUID()) < cost) return null;
+            Collective.points(id, f.getUUID(), -cost);
+            return "on my work points";
+        }
+        if (EconomyEra.commons(id)) {
+            if (SHARED.getOrDefault(f.getUUID(), -1L) == day) return null;
+            SHARED.put(f.getUUID(), day);
+            return "shared";
+        }
+        for (ItemStack mine : over(f)) {
+            if (ItemStack.isSameItemSameComponents(mine, treat)) continue;
+            double each = worth(mine);
+            int n = (int) Math.ceil(price / each);
+            if (n > mine.getCount() || n * each > price * 1.6 + 0.05) continue;
+            int took = f.removeMatching(s -> ItemStack.isSameItemSameComponents(s, mine), n);
+            if (took < n) { if (took > 0) f.insertItem(mine.copyWithCount(took)); continue; }
+            ItemStack back = Market.intoStores(level, id, mine.copyWithCount(took));
+            if (!back.isEmpty()) f.insertItem(back);
+            Villages.forgetStock();
+            SWAPPED.put(f.getUUID(), day);
+            return "for " + words(mine.copyWithCount(took));
+        }
+        return null;
+    }
+
+    /** What a folk says of a treat had without coin: shared, swapped for, drawn on its points. */
+    public static String treatWords(RandomSource r, UUID village, String what) {
+        if (EconomyEra.collective(village)) return EconomyEra.pick(r, what + ". On the points, fair and square.",
+            "My " + what + ", signed for.", "The plan stretches to " + what + " tonight.", what + ". I worked for that.",
+            "Rationed, but it's " + what + ".", "Points well spent: " + what + ".");
+        if (EconomyEra.commons(village)) return EconomyEra.pick(r, what + ". Everybody's, so mine as well.",
+            "My share today: " + what + ".", what + ". Nobody's counting.", "Out of the stores, " + what + ". Lovely.",
+            "The commons stretches to " + what + ".", what + ". I'll put something back tomorrow.");
+        return EconomyEra.pick(r, what + ". A fair swap.", "Swapped for it: " + what + ".", what + ". Worth what I gave.",
+            "Goods for goods: " + what + ".", what + ". I'd have given more.", "Couldn't leave it there: " + what + ".");
     }
 
     /** What a folk says of its market day where coin does not change hands: a swap at the fair, a share, a ration. */
