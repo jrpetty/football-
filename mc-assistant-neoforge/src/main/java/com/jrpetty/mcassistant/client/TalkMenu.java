@@ -317,6 +317,8 @@ public final class TalkMenu {
                 ask("hobby", Items.FISHING_ROD, TalkTopic.HOBBY),
                 ask("fashion", Items.LEATHER_CHESTPLATE, TalkTopic.FASHION),
                 MEAL,
+                say("treat_drink", Items.HONEY_BOTTLE, "Fancy a drink? My treat."),        // [social] Outings: to the tavern together
+                say("treat_bite", Items.PUMPKIN_PIE, "Let's get a bite at the café, my treat."),   // [social] Outings: to the café together
                 ask("dice", Items.RABBIT_FOOT, TalkTopic.DICE),
                 SORRY,
                 emote("emote_wave", Items.FEATHER, "wave"),                 // [anim] a gesture of the player's own

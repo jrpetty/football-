@@ -6,6 +6,8 @@
     "mc_assistant:ferry_bell",
     "mc_assistant:anchor",
     "mc_assistant:harbour_lamp",
-    "mc_assistant:coin_press"
+    "mc_assistant:coin_press",
+    "mc_assistant:drinking_fountain",
+    "mc_assistant:notice_pillar"
   ]
 }

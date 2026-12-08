@@ -1,0 +1,146 @@
+{
+ "parent": "minecraft:block/block",
+ "ambientocclusion": false,
+ "textures": {
+  "particle": "mc_assistant:block/litter",
+  "litter": "mc_assistant:block/litter"
+ },
+ "elements": [
+  {
+   "from": [
+    4.5,
+    1.5,
+    4.5
+   ],
+   "to": [
+    11.5,
+    12,
+    11.5
+   ],
+   "faces": {
+    "up": {
+     "texture": "#litter",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ]
+    },
+    "north": {
+     "texture": "#litter",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ]
+    },
+    "south": {
+     "texture": "#litter",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ]
+    },
+    "east": {
+     "texture": "#litter",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ]
+    },
+    "west": {
+     "texture": "#litter",
+     "uv": [
+      4,
+      4,
+      12,
+      12
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    6,
+    12,
+    6.5
+   ],
+   "to": [
+    9,
+    13.5,
+    9.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#litter",
+     "uv": [
+      0,
+      0,
+      6,
+      6
+     ]
+    },
+    "south": {
+     "texture": "#litter",
+     "uv": [
+      0,
+      0,
+      6,
+      6
+     ]
+    },
+    "east": {
+     "texture": "#litter",
+     "uv": [
+      0,
+      0,
+      6,
+      6
+     ]
+    },
+    "west": {
+     "texture": "#litter",
+     "uv": [
+      0,
+      0,
+      6,
+      6
+     ]
+    },
+    "up": {
+     "texture": "#litter",
+     "uv": [
+      0,
+      0,
+      6,
+      6
+     ]
+    },
+    "down": {
+     "texture": "#litter",
+     "uv": [
+      0,
+      0,
+      6,
+      6
+     ]
+    }
+   },
+   "rotation": {
+    "origin": [
+     7.5,
+     12,
+     8
+    ],
+    "axis": "y",
+    "angle": 22.5
+   }
+  }
+ ]
+}

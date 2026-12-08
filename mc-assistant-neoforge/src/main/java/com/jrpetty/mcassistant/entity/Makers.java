@@ -298,6 +298,17 @@ public final class Makers {
         }
         declare("cargo_crane", "the harbour's works", "when the town builds its stone quay", "Port.works");
         declare("harbour_lamp", "the harbour's works", "when the port becomes a deep-water port, in the lighthouse", "Port.open");
+        // [social] The street furniture (item/StreetItems): the town's bench at the storehouse makes what its streets want of the
+        // stores (a woodcutter's hand at the wood and the canvas, a mason's at the stone) and the same hand sets it out
+        // (StreetAmenities.make, StreetAmenities.setOut), the streets department's funding and the treasury saying how much.
+        for (String t : List.of("park_bench", "picnic_table", "cafe_table", "cafe_chair", "parasol", "planter_box", "litter_bin")) {
+            declare(t, "the town's bench at the storehouse (a woodcutter's hand)",
+                "while the town's streets, terraces and parks want more for its size, as the streets department is funded", "StreetAmenities.make");
+        }
+        declare("drinking_fountain", "the town's bench at the storehouse (a mason's hand)", "from the Stone Age: one at fifteen folk, another for every thirty",
+            "StreetAmenities.make");
+        declare("notice_pillar", "the town's bench at the storehouse (a mason's hand)", "at twenty folk, at a crossing, and one more for every sixty",
+            "StreetAmenities.make");
         declare("till", "the town's hands", "on each shop's and café's service counter, when the building is fitted out", "Tills.fitTill");
         for (String t : List.of("display_shelf", "display_case", "produce_crate", "price_board", "larder")) {
             declare(t, "the joiners, for a folk-run business", "when a business of the town's folk has coin to spare for its floor", "Fittings.furnish");

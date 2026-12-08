@@ -134,12 +134,14 @@ public final class WorksPages {
         switch (page) {
             case "Defences" -> { title = DefencesPage.build(rows, data.getCompound("defences")); }
             case "Parks" -> { title = ParksPage.build(rows, data.getCompound("greens")); }
+            case "Living" -> { title = LivingPage.build(rows, data.getCompound("living")); }   // [social]
             default -> { title = StonePage.build(rows, data.getCompound("stone")); }
         }
         if (rows.rows.isEmpty()) {
             String[] e = switch (page) {
                 case "Defences" -> new String[]{ "No word from the watch yet", "The Defences page fills in once the town has folk and a watch. Come back in a moment." };
                 case "Parks" -> new String[]{ "No parks or gardens yet", "A park comes at twenty folk; statue gardens once the town builds in stone and has somebody to honour." };
+                case "Living" -> new String[]{ "Not reckoned yet", "Why people want to live here is reckoned from the town as it stands. Come back in a moment." };
                 default -> new String[]{ "No quarry yet", "A quarry and a stone yard open once the town has ten folk and its storehouse." };
             };
             UiStyle.empty(g, font, e[0], e[1], x, y, w, h);

@@ -1,0 +1,100 @@
+{
+ "variants": {
+  "colour=white,on_table=false": {
+   "model": "mc_assistant:block/parasol_white"
+  },
+  "colour=white,on_table=true": {
+   "model": "mc_assistant:block/parasol_white_table"
+  },
+  "colour=orange,on_table=false": {
+   "model": "mc_assistant:block/parasol_orange"
+  },
+  "colour=orange,on_table=true": {
+   "model": "mc_assistant:block/parasol_orange_table"
+  },
+  "colour=magenta,on_table=false": {
+   "model": "mc_assistant:block/parasol_magenta"
+  },
+  "colour=magenta,on_table=true": {
+   "model": "mc_assistant:block/parasol_magenta_table"
+  },
+  "colour=light_blue,on_table=false": {
+   "model": "mc_assistant:block/parasol_light_blue"
+  },
+  "colour=light_blue,on_table=true": {
+   "model": "mc_assistant:block/parasol_light_blue_table"
+  },
+  "colour=yellow,on_table=false": {
+   "model": "mc_assistant:block/parasol_yellow"
+  },
+  "colour=yellow,on_table=true": {
+   "model": "mc_assistant:block/parasol_yellow_table"
+  },
+  "colour=lime,on_table=false": {
+   "model": "mc_assistant:block/parasol_lime"
+  },
+  "colour=lime,on_table=true": {
+   "model": "mc_assistant:block/parasol_lime_table"
+  },
+  "colour=pink,on_table=false": {
+   "model": "mc_assistant:block/parasol_pink"
+  },
+  "colour=pink,on_table=true": {
+   "model": "mc_assistant:block/parasol_pink_table"
+  },
+  "colour=gray,on_table=false": {
+   "model": "mc_assistant:block/parasol_gray"
+  },
+  "colour=gray,on_table=true": {
+   "model": "mc_assistant:block/parasol_gray_table"
+  },
+  "colour=light_gray,on_table=false": {
+   "model": "mc_assistant:block/parasol_light_gray"
+  },
+  "colour=light_gray,on_table=true": {
+   "model": "mc_assistant:block/parasol_light_gray_table"
+  },
+  "colour=cyan,on_table=false": {
+   "model": "mc_assistant:block/parasol_cyan"
+  },
+  "colour=cyan,on_table=true": {
+   "model": "mc_assistant:block/parasol_cyan_table"
+  },
+  "colour=purple,on_table=false": {
+   "model": "mc_assistant:block/parasol_purple"
+  },
+  "colour=purple,on_table=true": {
+   "model": "mc_assistant:block/parasol_purple_table"
+  },
+  "colour=blue,on_table=false": {
+   "model": "mc_assistant:block/parasol_blue"
+  },
+  "colour=blue,on_table=true": {
+   "model": "mc_assistant:block/parasol_blue_table"
+  },
+  "colour=brown,on_table=false": {
+   "model": "mc_assistant:block/parasol_brown"
+  },
+  "colour=brown,on_table=true": {
+   "model": "mc_assistant:block/parasol_brown_table"
+  },
+  "colour=green,on_table=false": {
+   "model": "mc_assistant:block/parasol_green"
+  },
+  "colour=green,on_table=true": {
+   "model": "mc_assistant:block/parasol_green_table"
+  },
+  "colour=red,on_table=false": {
+   "model": "mc_assistant:block/parasol_red"
+  },
+  "colour=red,on_table=true": {
+   "model": "mc_assistant:block/parasol_red_table"
+  },
+  "colour=black,on_table=false": {
+   "model": "mc_assistant:block/parasol_black"
+  },
+  "colour=black,on_table=true": {
+   "model": "mc_assistant:block/parasol_black_table"
+  }
+ }
+}
