@@ -41,6 +41,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <li><b>Half-felled trees</b>: a trunk or a stump with no crown, standing on its own; <b>leaves</b> left hanging in
  *     the air with no trunk.</li>
  * <li><b>Torches on the ground</b> (a folk working in the dark drops one at its feet).</li>
+ * <li><b>Worn ways</b> ([tidy6]): mud or churned earth beside a street or a path, where feet cut across.</li>
  * <li><b>Scars</b>: bare earth or rock in the town's turf where the ground was cut and never grassed over.</li>
  * <li><b>Camp beds</b> on the square once everybody has a bed in a house, and <b>chests</b> left out on the square or
  *     the streets once the storehouse stands.</li>
@@ -61,7 +62,7 @@ public final class Eyesores {
         SPILL("a spill", 100), HOLE("a hole", 90), PILLAR("a pillar", 80), CAMP_BED("a camp bed", 70),
         CHEST("a chest left out", 65), SCAFFOLD("scaffolding", 60), ROAD("a pothole in the street", 58), STRAY("a stray block", 55),
         SAPLING("a sapling in the street", 50), HALF_TREE("a half-felled tree", 45), TORCH("a torch on the ground", 30), SCAR("a scar in the turf", 25),
-        LEAVES("leaves hanging in the air", 15);
+        WORN("a path worn into the mud", 20), LEAVES("leaves hanging in the air", 15);
 
         public final String words;
         public final int worst;
@@ -376,6 +377,16 @@ public final class Eyesores {
             for (int ox = -1; ox <= 1; ox++) for (int oz = -1; oz <= 1; oz++) if ((ox != 0 || oz != 0) && top(level, x + ox, z + oz) >= y + 1) up++;
             if (up >= 6 && !st.is(Blocks.FARMLAND) && !st.is(Blocks.DIRT_PATH)) return new Spot(Kind.HOLE, at, "a dent, 1 deep");
         }
+        // [tidy6] A way worn into the mud beside a street or a path: feet cut across the corner and churned it.
+        if (!street && (st.is(Blocks.MUD) || st.is(Blocks.COARSE_DIRT)) && above.isAir()) {
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos n = new BlockPos(x + d.getStepX(), top(level, x + d.getStepX(), z + d.getStepZ()), z + d.getStepZ());
+                BlockState ns = level.getBlockState(n);
+                if (Math.abs(n.getY() - y) <= 1 && (ns.is(Blocks.DIRT_PATH) || ns.is(Blocks.GRAVEL) || ns.is(Blocks.COBBLESTONE) || ns.is(Blocks.STONE_BRICKS))) {
+                    return new Spot(Kind.WORN, at, name(st) + " beside the way");
+                }
+            }
+        }
         // A scar: bare earth or rock in the turf.
         if (!street && bare(st) && (above.isAir() || above.canBeReplaced() && above.getFluidState().isEmpty())) {
             int grass = 0;
@@ -451,6 +462,7 @@ public final class Eyesores {
                 : "a block set down and left (a folk's tower's foot, a builder's spare)";
             case HOLE -> "dug and left open (a miner's pit, a cut of the ground, a block taken for a tower)";
             case ROAD -> "a block of the street taken up and not put back";
+            case WORN -> "feet cutting across beside a street or a path, the ground churned";
             case SAPLING -> "a woodcutter replanted a wild tree's stump where a street was to run (GatherGoal, Woods)";
             case SCAR -> "ground cut (the founding's terraforming, a builder's levelling) and never grassed over";
             case HALF_TREE -> "a woodcutter (or a builder clearing its lot) left the trunk standing";

@@ -58,12 +58,18 @@ final class MessCensus {
 
     static final class Result {
         final List<Find> finds = new ArrayList<>();
-        final Map<Cat, Integer> all = new EnumMap<>(Cat.class), core = new EnumMap<>(Cat.class);
+        final Map<Cat, Integer> all = new EnumMap<>(Cat.class), core = new EnumMap<>(Cat.class), fringe = new EnumMap<>(Cat.class);
 
         void add(Find f) {
             finds.add(f);
             all.merge(f.cat(), 1, Integer::sum);
             if (f.core()) core.merge(f.cat(), 1, Integer::sum);
+            if (f.where().startsWith("fringe")) fringe.merge(f.cat(), 1, Integer::sum);
+        }
+
+        /** Within the town as it stands (the growth line's fringe left out). */
+        int town(Cat c) {
+            return all(c) - fringe.getOrDefault(c, 0);
         }
 
         int all(Cat c) {
@@ -76,7 +82,7 @@ final class MessCensus {
 
         String line() {
             StringBuilder sb = new StringBuilder();
-            for (Cat c : Cat.values()) sb.append(c.name().toLowerCase()).append(' ').append(all(c)).append('/').append(core(c)).append("  ");
+            for (Cat c : Cat.values()) sb.append(c.name().toLowerCase()).append(' ').append(all(c)).append('/').append(town(c)).append('/').append(core(c)).append("  ");
             return sb.toString().trim();
         }
     }
@@ -134,7 +140,8 @@ final class MessCensus {
     static Result count(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
         BlockPos c = v.centre();
-        int reach = Villages.townReach(id);
+        int built = Villages.townReach(id);
+        int reach = Math.max(built, com.jrpetty.mcassistant.entity.Quarry.growthReach(id));   // out to the growth line
         int side = 2 * reach + 1;
         boolean[] kept = new boolean[side * side];
         boolean[] work = new boolean[side * side];
@@ -165,6 +172,7 @@ final class MessCensus {
                 }
             }
         }
+        Eyesores.walkNow(level, v);                                   // the town's own walk, to say whether it sees the spot
         Result r = new Result();
         int coreR = TownPlan.RING + TownPlan.PERIOD;
         for (int dx = -reach; dx <= reach; dx++) {
@@ -179,9 +187,11 @@ final class MessCensus {
                 if (TownMine.inMine(id, at)) continue;
                 boolean street = TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz);
                 boolean core = Math.max(Math.abs(dx), Math.abs(dz)) <= coreR;
-                String where = (street ? "street" : "open") + (work[i] ? ", " + zoneTask.get(i) + "'s ground" : "") + " d" + Math.max(Math.abs(dx), Math.abs(dz));
                 Cat cat = classify(level, at, street);
-                if (cat != null) r.add(new Find(cat, cat == Cat.LEAVES ? leavesAt(level, x, z) : at, core, where, who(at)));
+                if (cat == null) continue;
+                String where = (Math.max(Math.abs(dx), Math.abs(dz)) > built ? "fringe " : "") + (street ? "street" : "open") + (work[i] ? ", " + zoneTask.get(i) + "'s ground" : "") + " d" + Math.max(Math.abs(dx), Math.abs(dz))
+                    + (Eyesores.open(id, dx, dz) ? "" : ", kept off the tidy walk") + ", on " + name(level.getBlockState(at));
+                r.add(new Find(cat, cat == Cat.LEAVES ? leavesAt(level, x, z) : at, core, where, who(at)));
             }
         }
         // Items lying two minutes and more on the town's open ground.
@@ -203,6 +213,10 @@ final class MessCensus {
                 kept[(z + reach) * side + x + reach] = true;
             }
         }
+    }
+
+    private static String name(BlockState st) {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath();
     }
 
     static int top(ServerLevel level, int x, int z) {
@@ -289,7 +303,7 @@ final class MessCensus {
 
     /** The census into the log: the counts, then the first so many of each kind with where and who. */
     static void log(String tag, String label, Result r) {
-        Kit.log(tag + " " + label + " MESS all/core: " + r.line());
+        Kit.log(tag + " " + label + " MESS growth-line/town/core: " + r.line());
         Map<Cat, Integer> shown = new EnumMap<>(Cat.class);
         for (Find f : r.finds) {
             int n = shown.merge(f.cat(), 1, Integer::sum);

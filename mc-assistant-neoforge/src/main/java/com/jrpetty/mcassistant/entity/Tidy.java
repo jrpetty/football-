@@ -232,7 +232,7 @@ public final class Tidy {
         for (Map.Entry<UUID, Eyesores.Spot> e : BROOM.entrySet()) if (!e.getKey().equals(sweeper)) taken.add(e.getValue().pos().asLong());
         BlockPos h = v.centre();
         List<Eyesores.Spot> order = new ArrayList<>(w.spots);
-        order.sort(Comparator.comparingInt((Eyesores.Spot s) -> -s.kind().worst).thenComparingDouble(s -> s.pos().distSqr(h)));
+        order.sort(Comparator.comparingInt((Eyesores.Spot s) -> -seen(h, s)).thenComparingDouble(s -> s.pos().distSqr(h)));
         for (Eyesores.Spot s : order) {
             long k = s.pos().asLong();
             if (taken.contains(k) || c.leave.containsKey(k)) continue;
@@ -240,6 +240,20 @@ public final class Tidy {
             return s;
         }
         return null;
+    }
+
+    /**
+     * [tidy6] How much an eyesore spoils the town: how bad it is, and how much it is seen. The square and the streets
+     * first, the town's core before its edges: a torch in the turf by the well is seen to before a stump out past the
+     * last house, though a pit anywhere comes before either.
+     */
+    static int seen(BlockPos heart, Eyesores.Spot s) {
+        int dx = s.pos().getX() - heart.getX(), dz = s.pos().getZ() - heart.getZ(), d = Math.max(Math.abs(dx), Math.abs(dz));
+        int n = s.kind().worst - d / 4;
+        if (TownPlan.isSquare(dx, dz)) n += 20;
+        else if (TownPlan.isStreet(dx, dz)) n += 15;
+        if (d <= TownPlan.RING + TownPlan.PERIOD) n += 10;
+        return n;
     }
 
     /** One crew's piece of work on the town's eyesores. False if there is nothing for it. */
@@ -298,6 +312,7 @@ public final class Tidy {
             case HALF_TREE -> "finishing a half-felled tree, and replanting";
             case TORCH -> "seeing to a torch left on the ground";
             case SCAR -> "grassing over a scar";
+            case WORN -> "laying a worn way as a proper path";
             case LEAVES -> "clearing leaves left hanging";
         };
     }
