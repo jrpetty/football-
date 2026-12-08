@@ -638,7 +638,7 @@ public final class StreetAmenities {
             for (Piece p : pieces(v.id())) if (p.kind().equals(TABLE) && p.pos().distSqr(b.anchor()) < 14 * 14) have++;
             int heads = Villages.headcount(v.id());
             if (have >= (heads >= 30 ? 2 : 1)) continue;
-            BlockPos door = Neighbourly.doorSpot(level, v.id(), b.anchor());
+            BlockPos door = frontOf(level, v, b);
             List<BlockPos> cells = new ArrayList<>();
             for (BlockPos q : BlockPos.betweenClosed(door.offset(-5, -1, -5), door.offset(5, 1, 5))) cells.add(q.immutable());
             cells.sort(Comparator.comparingDouble(q -> q.distSqr(door)));
@@ -653,7 +653,30 @@ public final class StreetAmenities {
         return null;
     }
 
-    /** A chair at a café table with fewer than two: on the open side of it, facing it. */
+    /** The way out of a building's front door (the cell outside it), else the middle of the open ground before its front. */
+    static BlockPos frontOf(ServerLevel level, Villages.Village v, Ledger.Building b) {
+        BlockPos door = Neighbourly.doorSpot(level, v.id(), b.anchor());
+        if (!door.equals(b.anchor())) return door;
+        for (BlockPos q : BlockPos.betweenClosed(b.anchor().offset(-8, -1, -8), b.anchor().offset(8, 2, 8))) {
+            BlockState st = level.getBlockState(q);
+            if (st.getBlock() instanceof net.minecraft.world.level.block.DoorBlock
+                    && st.getValue(net.minecraft.world.level.block.DoorBlock.HALF) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER) {
+                Direction d = st.getValue(net.minecraft.world.level.block.DoorBlock.FACING);
+                BlockPos a = q.relative(d), c = q.relative(d.getOpposite());
+                return (a.distSqr(b.anchor()) > c.distSqr(b.anchor()) ? a : c).immutable();
+            }
+        }
+        int[] fp = Footways.footprint(b, true);
+        Direction front = b.facing().getOpposite();
+        int x = (fp[0] + fp[1]) / 2, z = (fp[2] + fp[3]) / 2;
+        if (front == Direction.NORTH) z = fp[2] - 1;
+        else if (front == Direction.SOUTH) z = fp[3] + 1;
+        else if (front == Direction.WEST) x = fp[0] - 1;
+        else x = fp[1] + 1;
+        return new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+    }
+
+        /** A chair at a café table with fewer than two: on the open side of it, facing it. */
     @Nullable
     static Spot chairSpot(ServerLevel level, Villages.Village v) {
         for (Piece p : pieces(v.id())) {
