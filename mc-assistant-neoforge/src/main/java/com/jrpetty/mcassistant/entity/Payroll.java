@@ -32,8 +32,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>The old way paid every hand the living wage whatever came in: a town of a hundred owed six hundred a day against a
  * dozen coming in, paid every hand a few in the hundred of it, and the purses stayed empty.
  *
- * <p>Only where the market is at work in a coin town (MarketMaker.enabled, EconomyEra.market): the tests' plain towns keep
- * the old payday. Also the day's tally of what was owed and paid, by payer, for the books and the soaks.
+ * <p>Only where the market is at work in a coin town that keeps its eras (MarketMaker.enabled, EconomyEra.tracked and
+ * market): the tests' plain towns keep the old payday. Also the day's tally of what was owed and paid, by payer, for the books and the soaks.
  */
 public final class Payroll {
 
@@ -51,9 +51,12 @@ public final class Payroll {
 
     // ------------------------------------------------------------------ is it at work
 
-    /** Does this town pay its treasury's hands by its budget (a coin town on the market road, the market at work)? */
+    /**
+     * Does this town pay its treasury's hands by its budget: a coin town on the market road that keeps its eras (every town
+     * of a world being played), the market at work? The tests' plain towns, eras or no market, keep the old payday.
+     */
     public static boolean budgeted(@Nullable UUID village) {
-        return village != null && MarketMaker.enabled() && EconomyEra.market(village);
+        return village != null && MarketMaker.enabled() && EconomyEra.tracked(village) && EconomyEra.market(village);
     }
 
     // ------------------------------------------------------------------ the takings
