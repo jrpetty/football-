@@ -164,7 +164,7 @@ public final class CityCrossings {
             }
         }
         BridgeKit.Shape sh = going.shape();
-        BlockPos head = sh.at((sh.w0() + sh.w1()) / 2, 0, sh.deckY() + 1);
+        BlockPos head = BridgeKit.stand(level, sh, v.centre());
         if (!TownJobs.atWork(level, v, "streets", head, "laying a bridge over the water")) return;
         int before = going.cursor;
         String out = BridgeKit.lay(level, v, going, AT_A_VISIT_KIT, false);

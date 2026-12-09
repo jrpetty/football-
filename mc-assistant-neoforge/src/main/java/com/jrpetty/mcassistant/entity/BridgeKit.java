@@ -968,6 +968,22 @@ public final class BridgeKit {
         return false;
     }
 
+    /**
+     * [bridgefix] Where a hand stands to work on a bridge: on the bank at the end of it nearer {@code near} (the town), a few
+     * blocks out along its line, on dry ground (a stand out over the middle of a wide river was never reached).
+     */
+    static BlockPos stand(ServerLevel level, Shape sh, BlockPos near) {
+        BlockPos best = null;
+        for (int major : new int[]{ sh.w0() - 3, sh.w1() + 3 }) {
+            BlockPos col = sh.at(major, 0, 0);
+            Column g = column(level, col.getX(), col.getZ());
+            if (g == null || g.water()) continue;
+            BlockPos p = col.atY(g.y() + 1);
+            if (best == null || p.distSqr(near) < best.distSqr(near)) best = p;
+        }
+        return best != null ? best : sh.at((sh.w0() + sh.w1()) / 2, 0, sh.deckY() + 1);
+    }
+
     /** [bridgefix] Blocks of its finished bridges a town lays again in a day, at most. */
     static final int KEEP_A_DAY = 24;
 
@@ -980,8 +996,9 @@ public final class BridgeKit {
         int budget = KEEP_A_DAY;
         for (Plan p : BridgeBook.of(v.id(), "", true)) {
             if (!BridgeBook.done(v.id(), p.key)) continue;                // building: its builder lays it
-            BlockPos head = p.shape.at((p.shape.w0() + p.shape.w1()) / 2, 0, p.shape.deckY() + 1);
-            if (!level.isLoaded(head) || !wanting(level, p)) continue;
+            BlockPos mid = p.shape.at((p.shape.w0() + p.shape.w1()) / 2, 0, p.shape.deckY() + 1);
+            if (!level.isLoaded(mid) || !wanting(level, p)) continue;
+            BlockPos head = stand(level, p.shape, v.centre());
             Plan live = PLANS.getOrDefault(v.id() + "|" + p.key, p);
             live.cursor = 0;
             // A hand sent for: the mending waits for it (tried again at the town's next visit, not the next day).
@@ -1066,7 +1083,7 @@ public final class BridgeKit {
                 String done = "b18.done/" + plan.key;
                 if (!"1".equals(Ledger.note(r.a(), done))) {
                     // By a hand of the road gang at the bridge, as any road work.
-                    BlockPos head = plan.shape.at((plan.shape.w0() + plan.shape.w1()) / 2, 0, plan.shape.deckY() + 1);
+                    BlockPos head = stand(level, plan.shape, v.centre());           // [bridgefix] on the bank, not over the water
                     if (!TownJobs.atWork(level, v, "road/bridge/" + r.other(v.id()), head, "making over the bridge on the road to "
                         + Villages.name(r.other(v.id())), AssistantEntity.StationTask.HAUL)) return;
                     String out = lay(level, v, plan, budget, false);
