@@ -114,7 +114,8 @@ public final class MineDemand {
                 // The lightning rods, the smiths' copperware and the spyglasses.
                 case COPPER -> (age.ordinal() >= Villages.Age.STONE.ordinal() ? 16 + folk / 2 : 0) + InputWants.wanted(village, Items.COPPER_INGOT)
                     + InputWants.wanted(village, Items.RAW_COPPER);
-                case GOLD -> (iron ? 8 + folk / 4 : 0) + InputWants.wanted(village, Items.GOLD_INGOT) + InputWants.wanted(village, Items.RAW_GOLD);
+                case GOLD -> (iron ? 8 + folk / 4 : 0) + InputWants.wanted(village, Items.GOLD_INGOT) + InputWants.wanted(village, Items.RAW_GOLD)
+                    + EconomyEra.goldWanted(village);                    // [econ7] the press's gold, the mint's
                 case LAPIS -> (iron ? 8 + folk / 6 : 0) + InputWants.wanted(village, Items.LAPIS_LAZULI);
                 case REDSTONE -> (iron ? 8 + folk / 3 : 0) + InputWants.wanted(village, Items.REDSTONE);
                 case DIAMOND -> (diamond ? VillageMath.diamondsWanted(folk) : 0) + InputWants.wanted(village, Items.DIAMOND);

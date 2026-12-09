@@ -134,6 +134,20 @@ public final class LawBook {
 
     public static boolean bordersClosed(@Nullable UUID village) { return value(village, Law.BORDERS) == 1; }
 
+    /** [econ7] The fewest folk a town has before it can think of shutting its doors: a young town needs every comer. */
+    public static final int BORDER_HANDS = 40;
+
+    /**
+     * [econ7] Is the town still short of hands: under {@link #BORDER_HANDS} folk, or two trades or more well short of theirs
+     * (Villages.shortOfHands)? No council closes the borders then, whatever its mind: a closed town of thirty with its
+     * fields and woods unworked was voting its own growth down (soak6, run 3).
+     */
+    public static boolean shortOfHands(@Nullable UUID village) {
+        if (village == null) return false;
+        if (Villages.headcount(village) < BORDER_HANDS) return true;
+        return Villages.shortOfHands(village).size() >= 2;
+    }
+
     public static boolean dry(@Nullable UUID village) { return value(village, Law.DRINK) == 2; }
 
     public static boolean huntingReserved(@Nullable UUID village) { return value(village, Law.HUNTING) == 1; }
@@ -286,6 +300,8 @@ public final class LawBook {
     static void morning(ServerLevel level, Villages.Village v, Identity.Rec r, long day) {
         if (day < r.nextLawLook || PlayerLeader.leaderId(v.id()) != null) return;
         int[] want = desired(v.id(), r, day);
+        // [econ7] Never shut while the town wants hands, whoever rules: and a town founded shut is asked to open while it does.
+        if (shortOfHands(v.id())) want[Law.BORDERS.ordinal()] = 0;
         for (Law l : REVIEW) {
             int i = l.ordinal();
             if (want[i] == r.laws[i] || r.lawRefused.getOrDefault(i, -1L) > day) continue;
@@ -635,6 +651,14 @@ public final class LawBook {
         Identity.Rec r = Identity.rec(village);
         r.laws[l.ordinal()] = value;
         Identity.dirty();
+    }
+
+    /** [econ7] Tests: the morning's law review, due now (nothing refused), as the town's day would hold it. */
+    public static void reviewForTests(ServerLevel level, Villages.Village v, long day) {
+        Identity.Rec r = Identity.rec(v.id());
+        r.lawRefused.clear();
+        r.nextLawLook = day;
+        morning(level, v, r, day);
     }
 
     /** Tests: a change put to whoever decides, now. */

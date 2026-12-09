@@ -493,6 +493,7 @@ public final class Businesses {
         }
         int paid = (int) Math.min(due, b.till / 100);
         b.till -= paid * 100L;
+        if (!ownHand) Payroll.tally(v.id(), day, Payroll.Payer.FIRM, due, paid);   // [econ7] owed, and paid (an owner's drawings are not a wage)
         int taxed = Math.min(tax, paid);
         int net = paid - taxed;
         if (taxed > 0) toTreasury(v.id(), taxed * 100L);
@@ -565,7 +566,7 @@ public final class Businesses {
         if (raised < need && MarketMaker.live(village)) raised += bankLends(village, b, need - raised);
         if (raised < need) {
             long room = creditLimit(b, day) + Math.min(0, b.account);
-            long take = Math.min(need - raised, Math.max(0, room));
+            long take = Math.min(Math.min(need - raised, Math.max(0, room)), Payroll.lendable(village));   // [econ7] never the treasury's posts' wages
             long got = take > 0 ? fromTreasury(village, take) : 0;
             if (got > 0) {
                 b.till += got;

@@ -741,7 +741,16 @@ public final class Market {
             while (took < bars && TownWork.take(level, v, s -> s.is(Items.GOLD_INGOT), 1)) took++;
         }
         MarketMaker.mintBuys(level, id, took);
-        if (took > 0) Ledger.addCoins(id, took * COINS_PER_GOLD);
+        if (took <= 0) return 0;
+        // [econ7] Struck at the press, its tally kept with the rest of what it struck (the press's board line, the soaks):
+        // into the treasury, booked Flow.MINT (CoinPress.struck).
+        if (EconomyEra.tracked(id)) {
+            CoinPress.struck(id, took * COINS_PER_GOLD, took + " gold_ingot");
+            Villages.tell(id, level.getDayTime() / 24000L, "the mint struck " + took * COINS_PER_GOLD + " coins of " + took + " bar" + (took == 1 ? "" : "s")
+                + " of the stores' gold, the treasury being low");
+            return took * COINS_PER_GOLD;
+        }
+        Ledger.addCoins(id, took * COINS_PER_GOLD);
         CoinCensus.flow(id, CoinCensus.Flow.MINT, took * COINS_PER_GOLD);   // [business-books]
         return took * COINS_PER_GOLD;
     }
@@ -913,6 +922,7 @@ public final class Market {
         UUID id = v.id();
         List<VillageFolkEntity> hands = new ArrayList<>();
         List<Integer> wages = new ArrayList<>();
+        List<Boolean> civicOnly = new ArrayList<>();                      // [econ7] a firm's hand, owed only its offices' part
         int bill = 0;
         for (AssistantEntity a : Villages.folkOf(id)) {
             if (!(a instanceof VillageFolkEntity f) || f.isBaby() || f.stationTask() == AssistantEntity.StationTask.NONE) continue;
@@ -935,14 +945,41 @@ public final class Market {
             if (own < 0) w = IndustryWages.payFor(id, f, w);              // [mayormind] the leader's pay for its trade
             hands.add(f);
             wages.add(w);
+            civicOnly.add(own >= 0);
             bill += w;
         }
         int purse = Ledger.coins(id) - saved(id, level.getGameTime());
+        long today = level.getDayTime() / 24000L;
+        // [econ7] A market town pays its own hands out of what it takes in: as many whole wages as its budget buys, the rest
+        // on the commons, fed from the stores (Payroll). Nobody is paid short.
+        boolean budgeted = Payroll.budgeted(id);
+        if (budgeted) {
+            int budget = Payroll.budget(id, today, Math.max(0, purse));
+            boolean[] keep = Payroll.choose(level, id, hands, wages, civicOnly, budget, today);
+            List<VillageFolkEntity> posted = new ArrayList<>();
+            List<Integer> postedWages = new ArrayList<>();
+            List<VillageFolkEntity> commons = new ArrayList<>();
+            bill = 0;
+            for (int i = 0; i < keep.length; i++) {
+                if (keep[i]) { posted.add(hands.get(i)); postedWages.add(wages.get(i)); bill += wages.get(i); }
+                else if (!civicOnly.get(i)) commons.add(hands.get(i));
+            }
+            Payroll.spoken(level, v, posted, commons, today);
+            hands = posted;
+            wages = postedWages;
+        }
         TownBonds.payday(id, bill, Math.max(0, purse));        // [capital] the wage bill on the treasury, for the bonds it sells
-        if (bill <= 0) return 0;
+        if (bill <= 0) {
+            if (budgeted) {
+                payday(level, v, hands, wages, new int[0], 100);         // [econ7] nobody owed a coin it was not paid
+                Payroll.after(id, today);
+            }
+            return 0;
+        }
         if (purse <= 0) {
             // Nothing to pay with is a payday too: an empty treasury kept the last good morning's
             // "paid in full" on the books for days.
+            for (int w : wages) Payroll.tally(id, level.getDayTime() / 24000L, Payroll.Payer.TREASURY, w, 0);   // [econ7]
             payday(level, v, hands, wages, new int[hands.size()], 0);
             return 0;
         }
@@ -962,6 +999,7 @@ public final class Market {
         boolean taxing = purse < TAX_TILL_DAYS * bill;
         TAXING.put(id, taxing);
         for (int i = 0; i < due.length; i++) {
+            Payroll.tally(id, day, Payroll.Payer.TREASURY, wages.get(i), Math.max(0, due[i]));   // [econ7] owed, and paid
             if (due[i] <= 0) continue;
             int tax = taxing ? taxOn(hands.get(i), due[i]) : 0;
             int net = due[i] - tax;
@@ -995,6 +1033,7 @@ public final class Market {
         Economy.wages(id, paid + taxed - back);
         Economy.tax(id, taxed);
         payday(level, v, hands, wages, due, bill <= purse ? 100 : (int) Math.round(100.0 * Math.min(purse, bill) / bill));
+        if (budgeted) Payroll.after(id, today);                           // [econ7] the treasury after its payday: tomorrow's takings from here
         return paid;
     }
 

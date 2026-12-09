@@ -438,7 +438,7 @@ public final class Accounts {
                 if (paid < p) {
                     long short_ = p - paid;
                     // The town lends it what it can (its trade credit), the rest it owes the market.
-                    long lent = Businesses.fromTreasury(village, short_);
+                    long lent = Businesses.fromTreasury(village, Math.min(short_, Payroll.lendable(village)));   // [econ7] never its posts' wages
                     b.account -= lent;
                     paid += lent;
                     if (paid < p) owe(village, a, p - paid, what);
@@ -542,6 +542,16 @@ public final class Accounts {
         if (c == 0) ch.remove(k); else ch.putLong(k, c);
         if (paid < p) {
             long short_ = p - paid;
+            // [econ7] A hand on the commons (no paid post with the treasury this morning: Payroll) draws its food and fuel out
+            // of the stores it works for, as its keep: nothing paid for it, nothing owed, no coin out of the relief.
+            if ((why == Purpose.FOOD || why == Purpose.RELIEF || fuel(what)) && Payroll.onCommons(village, f) && reliefRoom(level, village, f)) {
+                CompoundTag r = sub(sub(town(village), "relief"), f.getUUID().toString());
+                r.putInt("n", r.getInt("n") + 1);
+                add(sub(town(village), "rationsAll"), "pence", short_);
+                add(sub(town(village), "rationsAll"), "count", 1);
+                dirty();
+                return paid;
+            }
             if ((why == Purpose.FOOD || why == Purpose.RELIEF || fuel(what)) && reliefRoom(level, village, f)) {
                 paid += relief(level, village, f, short_, what);
             }
@@ -584,6 +594,12 @@ public final class Accounts {
         add(sub(town(village), "reliefAll"), "pence", got);
         dirty();
         return got;
+    }
+
+    /** [econ7] The commons hands' keep drawn from the stores, all told: {pence at the ask, takes}. */
+    public static long[] rations(UUID village) {
+        CompoundTag r = sub(town(village), "rationsAll");
+        return new long[]{ r.getLong("pence"), r.getLong("count") };
     }
 
     /** A department's book: spent and received, today and all told. */

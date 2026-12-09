@@ -1431,6 +1431,7 @@ public final class LabourMarket {
     /** Poor relief for those out of work, out of the treasury: half the living wage a morning, means-tested. */
     static void relief(ServerLevel level, Villages.Village v, LabourBook.Town tw, List<VillageFolkEntity> folk, long day) {
         UUID id = v.id();
+        if (Payroll.budgeted(id)) return;                                  // [econ7] the out of work are fed in kind from the stores (Payroll.onCommons)
         int living = livingWage(id);
         int each = Math.max(1, (int) Math.round(living * reliefShare(id)));
         for (VillageFolkEntity f : folk) {

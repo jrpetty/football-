@@ -103,8 +103,12 @@ public final class EconomyEra {
 
     /** Food a head eats in a day, near enough (three meals), for the surplus's days. */
     public static final int FOOD_A_DAY = 3;
-    /** Days of food a head the stores must hold, mornings in a row, for barter. */
-    public static final int SURPLUS_DAYS = 5;
+    /** Days of food a head the town must hold (its stores and what its folk carry over their own two days), mornings in a
+     *  row, for barter. [econ7] Three: at five a growing town never got there, every new mouth it drew raising the bar
+     *  (a soak's town of a hundred held two days in its stores and four more in its packs on day eleven). */
+    public static final int SURPLUS_DAYS = 3;
+    /** [econ7] What a folk carries that is its own: two days' food. Over that, the town's surplus. */
+    static final int PACK_KEEP = 2 * FOOD_A_DAY;
     /** Timber to spare: so many logs, and so many more a head. */
     public static final int TIMBER_BASE = 24, TIMBER_A_HEAD = 2;
     /** Trades taken up (specialised) for barter, and for coin. */
@@ -467,10 +471,14 @@ public final class EconomyEra {
         try { return n == null || n.isEmpty() ? 0 : Integer.parseInt(n); } catch (NumberFormatException e) { return 0; }
     }
 
-    /** Days of food a head in the stores (steadied: a morning that missed the storehouse is not a famine). */
+    /** Days of food a head in the stores (steadied: a morning that missed the storehouse is not a famine), and in the
+     *  folk's packs over their own two days [econ7]: the founders' commons is everybody's, carried or stored. */
     public static int foodDays(ServerLevel level, Villages.Village v, long day) {
         int head = Math.max(1, Villages.headcount(v.id()));
         int food = Villages.steadyStock(level, v, Villages.Task.FOOD, day);
+        for (AssistantEntity a : Villages.folkOf(v.id())) {
+            if (a instanceof VillageFolkEntity f && !f.isBaby()) food += Math.max(0, f.countFood() - PACK_KEEP);
+        }
         return food / (head * FOOD_A_DAY);
     }
 
@@ -507,6 +515,29 @@ public final class EconomyEra {
     /** Gold ingots in the stores, smelted and waiting for the press. */
     public static int gold(ServerLevel level, UUID village) {
         return Market.stock(level, village, s -> s.is(Items.GOLD_INGOT));
+    }
+
+    /**
+     * [econ7] Gold the town's economy asks of its mine, ingots (0: none): a barter town with the folk for coin wants the
+     * first striking's gold (CoinPress.FIRST_MOST); a market town whose treasury is under what its mint keeps it at
+     * (Market.mint: a dozen coins a head) wants the bars to make it up, and a few for the smith. A town in the commons, or
+     * keeping its stores in common, wants none for coin. Before this the mine dug gold only from the Iron Age, for the
+     * smith, and a barter town waited on the two bars its press wanted for as long as it took a miner to meet a seam by
+     * chance: no gold was struck in sixteen days of a soak.
+     */
+    public static int goldWanted(@Nullable UUID village) {
+        if (village == null || !tracked(village)) return 0;
+        Stage s = stage(village);
+        if (s == Stage.BARTER) return Villages.headcount(village) >= COIN_FOLK - 2 ? CoinPress.FIRST_MOST : GOLD_TO_STRIKE;
+        if (!market(village)) return 0;
+        int want = 12 * Math.max(1, Villages.headcount(village)) - Ledger.coins(village);
+        return want <= 0 ? 0 : Math.min(24, (want + Market.COINS_PER_GOLD - 1) / Market.COINS_PER_GOLD + 2);
+    }
+
+    /** Is the town's economy asking for gold now (its mine sent for it, iron picks on the rack for it)? */
+    public static boolean wantsGold(ServerLevel level, @Nullable UUID village) {
+        int want = goldWanted(village);
+        return want > 0 && gold(level, village) < want;
     }
 
     /** Is the town ready for coin: barter a while, the folk and trades, smelted gold, and (if {@code press}) its press up? */

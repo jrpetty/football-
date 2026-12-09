@@ -129,10 +129,13 @@ public final class ValueAdded {
      * A made thing's going price against its worth: never under its makings, time and margin (scarce, over it by the town's
      * own reckoning), a glut taking it down a fifth at most. {@code indexed}: the town's price by supply and demand;
      * {@code factor}: today's price against the usual.
+     *
+     * <p>[econ7] The floor is the worth, eased under it by a glut and never pushed over it by scarcity: the worth is reckoned
+     * at its makings' going prices, scarcity and all, and {@code indexed} already carries the thing's own. The floor used to
+     * take the worth times the scarcity again, so a short larder priced bread at its dear wheat and then dear once more.
      */
     static double floor(double indexed, double worth, double factor) {
-        if (worth <= 0) return indexed;
-        return Math.max(indexed, worth * Math.max(GLUT_LEAST, factor));
+        return com.jrpetty.mcassistant.village.PayMath.costFloor(indexed, worth, factor, GLUT_LEAST);
     }
 
     private static long now() {

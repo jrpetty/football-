@@ -44,7 +44,8 @@ public final class DeepPicks {
         long now = level.getGameTime();
         long[] k = WANTED.get(village);
         if (k != null && now >= k[0] && now - k[0] < 1200) return k[1] != 0;
-        boolean on = Fuel.ageWants(level, village, Villages.Task.DIAMOND);
+        boolean on = Fuel.ageWants(level, village, Villages.Task.DIAMOND)
+            || EconomyEra.wantsGold(level, village);                       // [econ7] gold for the press: an iron pick's ore too
         WANTED.put(village, new long[]{ now, on ? 1 : 0 });
         return on;
     }

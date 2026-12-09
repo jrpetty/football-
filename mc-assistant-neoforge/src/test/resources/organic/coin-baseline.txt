@@ -327,7 +327,7 @@ TEST|com/jrpetty/mcassistant/entity/Luxuries.java|farmer.earn(150);|staging or a
 INFLOW|com/jrpetty/mcassistant/entity/Market.java|Ledger.addCoins(village, purse);|coin from outside the town, booked in the census
 TRANSFER|com/jrpetty/mcassistant/entity/Market.java|Ledger.paid(id, day);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
 INFLOW|com/jrpetty/mcassistant/entity/Market.java|else Ledger.addCoins(id, coins);|coin from outside the town, booked in the census
-MINT|com/jrpetty/mcassistant/entity/Market.java|if (took > 0) Ledger.addCoins(id, took * COINS_PER_GOLD);|struck from gold the town holds, booked Flow.MINT
+MINT|com/jrpetty/mcassistant/entity/Market.java|Ledger.addCoins(id, took * COINS_PER_GOLD);|struck from gold the town holds, booked Flow.MINT (a plain town; a town that keeps its eras strikes at its press, CoinPress.struck)
 INFLOW|com/jrpetty/mcassistant/entity/Market.java|else Ledger.addCoins(id, in);|coin from outside the town, booked in the census
 INFLOW|com/jrpetty/mcassistant/entity/Market.java|Ledger.addCoins(id, in);|coin from outside the town, booked in the census
 TRANSFER|com/jrpetty/mcassistant/entity/Market.java|hands.get(i).paid(got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above

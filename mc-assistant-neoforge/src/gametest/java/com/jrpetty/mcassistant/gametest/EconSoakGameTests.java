@@ -240,6 +240,7 @@ public class EconSoakGameTests {
         int births, arrivals, leavings, deaths, vanished, colonised;
         final Map<String, Integer> gone = new TreeMap<>();
         final List<String> curve = new ArrayList<>();
+        final List<String> table = new ArrayList<>();                        // [econ7] the summary's columns, a row a morning
         final double[] basket0 = new double[1];
         int worstHungry, worstNoBed;
         long sumDrift;
@@ -312,7 +313,7 @@ public class EconSoakGameTests {
             for (UUID u : new HashSet<>(known)) {
                 if (now.contains(u)) continue;
                 known.remove(u);
-                Seen s = seen.get(u);
+                Seen s = seen.remove(u);                                       // [econ7] let the gone go (the soak held every folk it ever saw)
                 VillageFolkEntity f = s == null ? null : s.f();
                 String how;
                 if (DIED.containsKey(u)) { deaths++; how = "died: " + DIED.get(u); }
@@ -431,6 +432,31 @@ public class EconSoakGameTests {
                 bread, planks, pick, cobble, ingot, pindex, wage, pindex > 0 ? wage / pindex : wage, cycle, grippe);
             curve.add(line);
             Kit.log("[ES] " + line);
+            // [econ7] The money's own line: the era, the gold and the press, the payday by payer, the market's cash.
+            final int fd = d;
+            final long fcoin = coin, ftown = townWorth;
+            final int ftreas = treasury, fheads = heads, ftents = tents;
+            final long fhouses = houses;
+            final double fidx = pindex, fwage = wage;
+            final List<Integer> fp = purses, fw = worths;
+            safe("money", () -> {
+                var era = com.jrpetty.mcassistant.entity.EconomyEra.label(id);
+                int gold = com.jrpetty.mcassistant.entity.EconomyEra.gold(level, id);
+                long struck = com.jrpetty.mcassistant.entity.CoinPress.struckInAll(id);
+                boolean press = com.jrpetty.mcassistant.entity.CoinPress.stands(level, id);
+                var pd = com.jrpetty.mcassistant.entity.Payroll.latest(id);
+                long[] o = pd == null ? new long[3] : pd.owed, pa = pd == null ? new long[3] : pd.paid, h = pd == null ? new long[3] : pd.hands;
+                String row = String.format(Locale.ROOT, "%3d %4d %3d %4d  %-16s %7.0f %6d %4d %6d %5d/%-5d %4d/%-4d %4d/%-4d %4d %4d %4d %5d %5d %5d %6d %5.2f %4.1f",
+                    fd, fheads, fhouses, ftents, era, fcoin / 100.0, struck, gold, ftreas, pa[0], o[0], pa[1], o[1], pa[2], o[2], h[0], h[1],
+                    pct(fp, 50), pct(fp, 90), pct(fw, 50), pct(fw, 90), ftown, fidx, fwage);
+                table.add(row);
+                Kit.log("[ES] ROW " + row);
+                return "day " + fd + " money: era " + era + " (" + com.jrpetty.mcassistant.entity.EconomyEra.daysLine(id) + "); gold stored " + gold + ", struck in all " + struck
+                    + ", press " + press + "; payday treasury " + pa[0] + "/" + o[0] + " (" + h[0] + " hands), firms " + pa[1] + "/" + o[1] + " (" + h[1] + "), market "
+                    + pa[2] + "/" + o[2] + " (" + h[2] + "); share " + Market.lastShare(id) + "%; nominal bill " + Market.wageBill(id)
+                    + "; market cash " + Businesses.pence(com.jrpetty.mcassistant.entity.MarketMaker.cash(id)) + ", store credit " + Businesses.pence(com.jrpetty.mcassistant.entity.MarketMaker.storeCredit(id))
+                    + "; next " + com.jrpetty.mcassistant.entity.EconomyEra.next(level, id).stream().map(w -> w.line()).toList();
+            });
             Kit.log("[ES] day " + d + " worth: the folk's " + worthParts[2] + ", the stores' " + worthParts[0] + ", the town's homes " + worthParts[1]
                 + ", the treasury " + treasury + ", the firms' " + worthFirms / 100 + "; purses p10/med/p90 " + pct(purses, 10) + "/" + pct(purses, 50) + "/" + pct(purses, 90)
                 + ", worth p10/med/p90 " + pct(worths, 10) + "/" + pct(worths, 50) + "/" + pct(worths, 90));
@@ -516,6 +542,8 @@ public class EconSoakGameTests {
         void finish(int d) {
             Kit.log("[ES] CURVE");
             for (String c : curve) Kit.log("[ES] | " + c);
+            Kit.log("[ES] TABLE day  pop hse tent  era                 coin minted gold  treas paidT/owedT paidF/owedF paidM/owedM hT  hF  pmed  p90  wmed  wp90  townW   idx wage");
+            for (String r : table) Kit.log("[ES] TABLE " + r);
             Kit.log("[ES] coin channels over the soak: " + channels + "; coin out of nothing on " + conjuredDays);
             Kit.log("[ES] drift days " + drifts + "; summed " + Businesses.pence(sumDrift) + "; gone " + gone + "; worst hungry " + worstHungry + ", worst without a bed " + worstNoBed);
             int heads = Villages.headcount(id);
@@ -575,6 +603,7 @@ public class EconSoakGameTests {
         com.jrpetty.mcassistant.entity.EconCycle.liveForTests(on);
         com.jrpetty.mcassistant.entity.Confidence.liveForTests(on);
         com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(on);
+        com.jrpetty.mcassistant.entity.EconomyEra.liveForTests(on);           // [econ7] the eras, as a world being played has them
         com.jrpetty.mcassistant.entity.EconRegion.liveForTests(on);
         com.jrpetty.mcassistant.entity.CivicLand.liveForTests(on);             // the taxes
         com.jrpetty.mcassistant.entity.Perks.liveForTests(on);

@@ -311,7 +311,7 @@ public final class MarketMaker {
         long got = Math.min(p, Math.max(0, b.till));
         b.till -= got;
         if (got < p) {
-            long lent = Businesses.fromTreasury(village, p - got);
+            long lent = Businesses.fromTreasury(village, Math.min(p - got, Payroll.lendable(village)));   // [econ7] never its posts' wages
             if (lent > 0) Accounts.add(market(village), "advanced", lent);
             got += lent;
         }
@@ -807,6 +807,15 @@ public final class MarketMaker {
         }
         if (firm != null && Businesses.sellsToStores(firm.type)) { SupplyTrace.in(village, s, n, trade.name().toLowerCase(Locale.ROOT) + " (" + firm.name + ")"); return; }   // its business's making, booked there [supply]
         if (firm != null && Enterprise.output(level, village, firm, s.copyWithCount((int) n))) return;   // [econ-1b] a firm keeps its catch to sell
+        // [econ7] A hand on the commons (the treasury had no paid post for it this morning: Payroll) works for the town's stores
+        // as the founders did: what it brings in goes into them without a coin changing hands, as its keep comes out of them.
+        if ((firm == null || firm.town()) && Payroll.onCommons(village, f)) {
+            Businesses.storesIn(village, s.copyWithCount(1), n, 0);
+            tally(village, "the commons' work", n);
+            SupplyTrace.in(village, s, n, trade.name().toLowerCase(Locale.ROOT) + " (the commons)");
+            OUTPUT_NOW.merge(village + "|" + key, n, Long::sum);
+            return;
+        }
         Account seller = firm != null && !firm.mirror() && !firm.id.equals("storehouse") ? Account.firm(firm) : Account.dept(Dept.WORKS);
         SupplyTrace.in(village, s, n, trade.name().toLowerCase(Locale.ROOT));    // [supply]
         buy(level, village, seller, s, n, "brought in");
@@ -891,6 +900,7 @@ public final class MarketMaker {
         long got = cashOut(v.id(), wage * 100L);
         int paid = (int) (got / 100);
         if (got % 100 > 0) cashIn(v.id(), got % 100);
+        Payroll.tally(v.id(), level.getDayTime() / 24000L, Payroll.Payer.MARKET, wage, paid);   // [econ7]
         int taxed = Math.min(tax, paid);
         if (taxed > 0) {
             Businesses.toTreasury(v.id(), taxed * 100L);

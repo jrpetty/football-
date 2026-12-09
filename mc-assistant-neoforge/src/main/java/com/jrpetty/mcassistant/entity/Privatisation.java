@@ -239,6 +239,23 @@ public final class Privatisation {
         leases(level, id, day);
         List<Business> sale = forSale(id);
         if (sale.isEmpty()) return;
+        // [econ7] A young town's newcomers to a producing trade take on their homesteads at once, as its founders did: a field,
+        // a holt or a boat the town keeps for a fortnight puts its hand on the treasury's payroll, and the treasury has wages
+        // for the watch, not for every newcomer's field.
+        if (p.getBoolean("homesteads")) {
+            boolean any = false;
+            for (Business b : sale) {
+                if (!producerType(b.type) || handOf(id, b) == null) continue;
+                String last = b.notes.isEmpty() ? "" : b.notes.get(b.notes.size() - 1);
+                if (last.startsWith(day + "|")) continue;
+                offer(level, id, b, day);
+                any = true;
+            }
+            if (any) {
+                sale = forSale(id);
+                if (sale.isEmpty()) { Accounts.dirty(); return; }
+            }
+        }
         long into = day - start;
         int today;
         if (into < DAYS) {
