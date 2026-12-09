@@ -215,4 +215,28 @@ public class AgeTrackGameTests {
         helper.assertTrue(crowded.indexOf("house") == 0, "a house first with twenty on the ground: " + crowded);
         helper.succeed();
     }
+
+    /** Past the last age: the Nether Age with its gateway lit shows the next great work and what it asks the stores for. */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "at04_nether_great_work")
+    public static void at04_nether_great_work(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 154400, z = 40000;
+        Kit.hold(level, x, z, 8);
+        Kit.prepare(level, x, z, 8);
+        BlockPos heart = Kit.surface(level, x, z);
+        UUID id = UUID.randomUUID();
+        Villages.restore(level, id, heart, Villages.Age.NETHER, List.of("storage", "shelter", "house", "well", "fortify", "smeltery", "hall",
+            "workshop", "watchtower", "market", "lighthouse", "chapel", "gateway"), 40);
+        AgeTrack.Track t = Villages.ageTrack(level, id);
+        Kit.log("at04 nether: " + shown(t) + " | " + t.waitingLine(0));
+        helper.assertTrue(t.next().isEmpty() && !t.greatWork().isEmpty(), "no age after it, a great work next: " + t);
+        helper.assertTrue(t.rows().size() == 4 && t.rows().get(3).kind() == AgeTrack.Kind.BUILDING, "the stores' three and the work itself: " + shown(t));
+        helper.assertTrue(t.waitingLine(0).startsWith("Waiting for " + t.greatWork() + " on: "), t.waitingLine(0));
+        String bad = matches(level, id, t);
+        helper.assertTrue(bad == null, "nether: " + bad);
+        bad = everywhere(level, id, t);
+        helper.assertTrue(bad == null, "nether: " + bad);
+        helper.succeed();
+    }
 }
