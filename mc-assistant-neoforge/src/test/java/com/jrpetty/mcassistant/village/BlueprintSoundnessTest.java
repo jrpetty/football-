@@ -762,6 +762,11 @@ class BlueprintSoundnessTest {
         "playhouse 5 5 5 5 front",              // [culture-wonders] the theatre under a roof (Theatre)
         "minster 5 10 5 10 front",              // [culture-wonders] the town's wonders (TownWonders)
         "belfry 3 4 3 4 front",                 // [culture-wonders]
+        // [bigdesign] the bigger premises, each trade's _large and _grand (tools/premises_design.py writes these lines)
+        // premises-begin
+        "shop_grand 11 10 12 10 back",
+        "shop_large 8 7 8 8 back",
+        // premises-end
         "amphitheatre 5 10 5 10 none"           // [culture-wonders]
     );
 
