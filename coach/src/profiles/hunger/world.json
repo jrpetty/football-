@@ -1,0 +1,1271 @@
+{
+  "game": "HUNGER",
+  "developer": "Good Fun Corporation",
+  "version": "Early Access (Dec 2026); Early Access launch build plus Hotfix 1 (5 Dec 2026). No later patch found as of reading.",
+  "readAt": "2026-12-09",
+  "maps": [
+    {
+      "id": "sarlat-farm",
+      "name": "Sarlat Farm",
+      "summary": "Open farmland expedition map with villages, windmills, chapels and a fort. Fan guides describe it as a farming village on the Dordogne overrun by the Hunger, and recommend it as the first map to learn on.",
+      "unlock": null,
+      "raidMinutes": null,
+      "players": "Parties of 1 to 3. Total players per expedition not published.",
+      "modes": [
+        "solo",
+        "duo",
+        "trio"
+      ],
+      "pois": [
+        {
+          "name": "Gunline Fort",
+          "kind": "fort",
+          "notes": "Ranked the top surface loot site on the map by one fan guide (about 68 containers). Also a dirigible extraction spot.",
+          "source": 12
+        },
+        {
+          "name": "Garnier's Windmill",
+          "kind": "mill",
+          "notes": "High container count; named as a good spot for Flour for the Making Dough quest.",
+          "source": 12
+        },
+        {
+          "name": "Garnier's Farm",
+          "kind": "farm",
+          "notes": "High container count. One fan guide says it is a good place for an Undercroft Key behind a bronze lock (low confidence).",
+          "source": 12
+        },
+        {
+          "name": "The Well of Stars",
+          "kind": "landmark",
+          "notes": "Named loot area; also a dirigible extraction spot.",
+          "source": 12
+        },
+        {
+          "name": "Chevalier's Remise",
+          "kind": "building",
+          "notes": "Named loot area (about 35 containers per one fan guide).",
+          "source": 12
+        },
+        {
+          "name": "Chapel of Weeping Virgins",
+          "kind": "church",
+          "notes": "East of the village on an escarpment in the woods per a quest guide. Used by the quest An Aristocratic Vice. One beginner guide calls it a one-exit chokepoint. Another fan site names a 'Chapel of the Buried Virgins'; naming unconfirmed.",
+          "source": 47
+        },
+        {
+          "name": "Sarlat",
+          "kind": "village",
+          "notes": "Village area named in fan POI lists.",
+          "source": 12
+        },
+        {
+          "name": "Dupont Farrier / Farrier's Crossing",
+          "kind": "farm",
+          "notes": "Named in fan POI lists; a quest strongbox for The Extractor's Cache is reported in a barn west of Dupont Farrier.",
+          "source": 39
+        },
+        {
+          "name": "Mr Sweet's Woodland Retreat",
+          "kind": "camp",
+          "notes": "Named in fan POI lists. One guide places the Undercroft entrance near it; another places it in a ravine south of the chapel (conflict).",
+          "source": 12
+        },
+        {
+          "name": "The Undercroft",
+          "kind": "dungeon",
+          "notes": "Key-gated dungeon under Sarlat Farm (Undercroft Key; some guides also mention generic keys). Fan guides report the boss arena is empty at launch.",
+          "source": 11
+        },
+        {
+          "name": "Other named places",
+          "kind": "various",
+          "notes": "Fan POI lists also name Sarlat Bridge, River Watch, Jeanne's Bridge, Sarlat Tithe Barn, Makeshift Camp and Scout Camp.",
+          "source": 12
+        }
+      ],
+      "extracts": [
+        {
+          "name": "South River Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Only some points are active each expedition (fan guides say about two).",
+          "source": 16
+        },
+        {
+          "name": "East Field Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 16
+        },
+        {
+          "name": "Broken Bridge Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 16
+        },
+        {
+          "name": "Farrier Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 16
+        },
+        {
+          "name": "Gunline Fort Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 16
+        },
+        {
+          "name": "Causeway Dirigible",
+          "how": "Balloon/dirigible extraction point near Makeshift Camp",
+          "conditions": "Active points vary per expedition.",
+          "source": 16
+        },
+        {
+          "name": "North Road Dirigible",
+          "how": "Balloon/dirigible extraction point near Sarlat Tithe Barn",
+          "conditions": "Active points vary per expedition.",
+          "source": 16
+        },
+        {
+          "name": "Southern Hill Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 16
+        },
+        {
+          "name": "Well of Stars Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 16
+        },
+        {
+          "name": "Forest Clearing Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 16
+        },
+        {
+          "name": "Sarlat Bridge Dirigible",
+          "how": "Balloon/dirigible extraction point near Garnier's Farm",
+          "conditions": "Active points vary per expedition.",
+          "source": 16
+        }
+      ],
+      "notes": "Map names come from fan sites; one careful fan site says official store text and Missives had not published the map names. Fan sites agree on 11 possible dirigible points here. The Sarlat Farm Map item (reward from Making Dough) must be studied in the Chateau to show this map in the M menu; this is the map sheet, not access to the area. Fan sites list about 21 trap spots. Container counts differ widely between fan sites.",
+      "sources": [
+        10,
+        12,
+        16,
+        11,
+        33,
+        43,
+        9
+      ]
+    },
+    {
+      "id": "jacques-bridge",
+      "name": "Jacques Bridge",
+      "summary": "Fortified river crossing around a 15th-century watchtower and bridge, where an Old Guard regiment reportedly made a failed last stand. Bluffs, wooded approaches and long sightlines; fan guides call it the most PvP-heavy launch map.",
+      "unlock": null,
+      "raidMinutes": null,
+      "players": "Parties of 1 to 3. Total players per expedition not published.",
+      "modes": [
+        "solo",
+        "duo",
+        "trio"
+      ],
+      "pois": [
+        {
+          "name": "Fort Sang Rouge",
+          "kind": "fort",
+          "notes": "Largest surface loot site on the map per fan guides and the main PvP hotspot. On a hill south-west of Bellefontaine. One fan site reports Pitchskin sightings on top of it (low confidence).",
+          "source": 46
+        },
+        {
+          "name": "Bellefontaine (village)",
+          "kind": "village",
+          "notes": "Largest residential area on the map per one fan guide (about 96 containers).",
+          "source": 45
+        },
+        {
+          "name": "Sleeping Eye Mill",
+          "kind": "mill",
+          "notes": "Water mill east of the central bridge. Good Flour spot. Used by Louis's quest Sleeping Eye Mill (inspect a body, a note and a banner).",
+          "source": 45
+        },
+        {
+          "name": "Camp Lazaret",
+          "kind": "camp",
+          "notes": "Infirmary camp in the south-east; fan guides point to medical loot here.",
+          "source": 13
+        },
+        {
+          "name": "The Gentle Hand Inn",
+          "kind": "inn",
+          "notes": "Roadside tavern with residential containers; used as a quest reference point.",
+          "source": 13
+        },
+        {
+          "name": "Gavroche Family Camp",
+          "kind": "camp",
+          "notes": "Quest location for The Gavroche Family; quest text says it is high in the hills due north of The Gentle Hand Inn.",
+          "source": 38
+        },
+        {
+          "name": "Eastern Gravesite",
+          "kind": "graveyard",
+          "notes": "One of two gravesites for a Piro daily quest; in woods east of Forlorn Hope per one guide.",
+          "source": 13
+        },
+        {
+          "name": "Forlorn Hope",
+          "kind": "area",
+          "notes": "Dangerous area with heavy infected presence including Brutes and Droolers per one fan guide; about 70 containers.",
+          "source": 44
+        },
+        {
+          "name": "Jacques Folly",
+          "kind": "dungeon",
+          "notes": "Key-gated dungeon under Jacques Bridge (Jacques Folly Key). Entrance in the northern hills near the Gavroche Family Camp per one guide. Fan sites call it the largest dungeon by container count.",
+          "source": 11
+        },
+        {
+          "name": "Piro's convoy",
+          "kind": "quest site",
+          "notes": "Piro's missing convoy (quest Remains of the Day and daily Return to the Convoy) is on this map per fan guides.",
+          "source": 27
+        }
+      ],
+      "extracts": [
+        {
+          "name": "West Road Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 14
+        },
+        {
+          "name": "West River Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 14
+        },
+        {
+          "name": "Jacques Bridge Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 14
+        },
+        {
+          "name": "Western Bluff Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 14
+        },
+        {
+          "name": "Rearguard Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 14
+        },
+        {
+          "name": "Camp Lazaret Dirigible",
+          "how": "Balloon/dirigible extraction point by Camp Lazaret",
+          "conditions": "Active points vary per expedition.",
+          "source": 14
+        },
+        {
+          "name": "Carriage House Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 14
+        },
+        {
+          "name": "Clifftop Road Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 14
+        },
+        {
+          "name": "Quarry Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 14
+        },
+        {
+          "name": "East Islet Dirigible",
+          "how": "Balloon/dirigible extraction point serving Sleeping Eye Mill and the east side",
+          "conditions": "Active points vary per expedition.",
+          "source": 14
+        },
+        {
+          "name": "River Crossing Dirigible",
+          "how": "Balloon/dirigible extraction point near Forlorn Hope",
+          "conditions": "Active points vary per expedition.",
+          "source": 14
+        },
+        {
+          "name": "Peat Bog Dirigible",
+          "how": "Balloon/dirigible extraction point near Forlorn Hope",
+          "conditions": "Active points vary per expedition.",
+          "source": 14
+        },
+        {
+          "name": "Southern Bluff Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 14
+        },
+        {
+          "name": "Lower Fort Dirigible",
+          "how": "Balloon/dirigible extraction point near Fort Sang Rouge",
+          "conditions": "Active points vary per expedition.",
+          "source": 14
+        }
+      ],
+      "notes": "Fan sites disagree on the number of dirigible points here (10, 11 or 14); the 14-name list is from one wiki. The river is called the Blanche in one fan source and the Veine in another; a fan-hosted patch-notes page says a 'Marette River' place name was removed in Playtest 5.0, so older directions using it may be stale. Fan sites list about 66 trap spots and 19 named locations.",
+      "sources": [
+        13,
+        14,
+        42,
+        44,
+        45,
+        46,
+        11,
+        51
+      ]
+    },
+    {
+      "id": "sombre-forest",
+      "name": "Sombre Forest",
+      "summary": "Pine-clad Alpine cliffs around a large lumbermill, with old industry, forts, quarries and quarantine camps. Steep, vertical terrain; fan guides say trees shorten gunfights and suit melee builds, and player reviews mention it is hard to navigate.",
+      "unlock": null,
+      "raidMinutes": null,
+      "players": "Parties of 1 to 3. Total players per expedition not published.",
+      "modes": [
+        "solo",
+        "duo",
+        "trio"
+      ],
+      "pois": [
+        {
+          "name": "Star Fort",
+          "kind": "fort",
+          "notes": "High-loot fort (about 78 containers per one fan guide). A Bronze Key opens its south-west barracks; near The Pit entrance.",
+          "source": 15
+        },
+        {
+          "name": "Cutter's Hamlet",
+          "kind": "village",
+          "notes": "Named among the top loot sites on this map by one fan guide.",
+          "source": 15
+        },
+        {
+          "name": "Outskirts Quarantine Camp",
+          "kind": "camp",
+          "notes": "About 61 containers; fan guides name it a top source of Crude Bloodbags and Physician's Bags. Holds a Down From Mount Sinai book (Codex Medicamentarius).",
+          "source": 15
+        },
+        {
+          "name": "Westway Stables",
+          "kind": "stables",
+          "notes": "About 51 containers; strong for medical loot per fan guides.",
+          "source": 15
+        },
+        {
+          "name": "Black Wood Mill",
+          "kind": "mill",
+          "notes": "Named lumbermill area; used by The Names on the Wall quest.",
+          "source": 15
+        },
+        {
+          "name": "Fusiliers Garrison",
+          "kind": "military camp",
+          "notes": "Named location; also a dirigible extraction spot.",
+          "source": 15
+        },
+        {
+          "name": "Basin Bridge Redoubt",
+          "kind": "fortification",
+          "notes": "Named location near the Lumbermill Basin dirigible.",
+          "source": 15
+        },
+        {
+          "name": "Deadcliff Camp",
+          "kind": "camp",
+          "notes": "Top centre of the map per one fan route guide; a strongbox for The Extractor's Cache is reported in a riverside hut north of it.",
+          "source": 39
+        },
+        {
+          "name": "Other named places",
+          "kind": "various",
+          "notes": "Fan lists also name Deepwood Camp, Pale Quarry and Aumont Lake.",
+          "source": 15
+        },
+        {
+          "name": "The Pit",
+          "kind": "dungeon",
+          "notes": "Key-gated dungeon under Sombre Forest (The Pit Key; one fan site says a Gold Key also works). Fan guides report the boss arena is empty at launch.",
+          "source": 11
+        }
+      ],
+      "extracts": [
+        {
+          "name": "Annecy Road Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 15
+        },
+        {
+          "name": "North Camp Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 15
+        },
+        {
+          "name": "Fusiliers Garrison Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 15
+        },
+        {
+          "name": "Lumbermill Basin Dirigible",
+          "how": "Balloon/dirigible extraction point near Basin Bridge Redoubt",
+          "conditions": "Active points vary per expedition.",
+          "source": 15
+        },
+        {
+          "name": "Eastern Shore Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 15
+        },
+        {
+          "name": "Blackwood Mill Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 15
+        },
+        {
+          "name": "Quarantine Camp Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 15
+        },
+        {
+          "name": "Cutting Camp Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 15
+        },
+        {
+          "name": "Clearing Dirigible",
+          "how": "Balloon/dirigible extraction point near Cutter's Hamlet",
+          "conditions": "Active points vary per expedition.",
+          "source": 15
+        },
+        {
+          "name": "West Road Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 15
+        },
+        {
+          "name": "Pit Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 15
+        },
+        {
+          "name": "Quarry Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 15
+        },
+        {
+          "name": "Basin Cliff Dirigible",
+          "how": "Balloon/dirigible extraction point",
+          "conditions": "Active points vary per expedition.",
+          "source": 15
+        }
+      ],
+      "notes": "Most fan sites list 13 dirigible points here; one says 12. One route guide calls Deadcliff Camp an extraction at the top centre, but it is not in the 13-name list (unclear). Fan sites list about 96 trap spots, the most of the three maps. Fan guides suggest playing it after Sarlat Farm and Jacques Bridge.",
+      "sources": [
+        15,
+        41,
+        10,
+        11,
+        8,
+        34
+      ]
+    }
+  ],
+  "extraction": [
+    "You leave an expedition by balloon (fan sites also say dirigible); there is no other confirmed way out. [src: 20, 49]",
+    "Entering an active Extraction Zone starts a 30-second timer (official, Missive XIII). [src: 2]",
+    "The zone only becomes active once the balloon has landed (Missive XIII, via fan relays). [src: 2, 49]",
+    "When the timer ends you are only eligible to leave; you must walk to the balloon and interact with it yourself. [src: 2, 20]",
+    "Stepping out of the zone does not reset the timer; it counts back at the same rate (one fan wiki says the rewind is gradual; the official post describes one-for-one). [src: 2, 49]",
+    "In a party the first player in starts a shared timer, but each player must use the balloon individually; one player leaving does not extract the others. [src: 2, 20]",
+    "Only some extraction points are active in each expedition; fan sites say about two standard balloons per run. [src: 16, 20]",
+    "Fan guides say the first balloon arrives roughly 5 to 10 minutes into a run; the developers say the second balloon's timing varies (low confidence on minutes). [src: 20, 49]",
+    "When the final balloon is live, Reynauld warns you and a 10-minute countdown starts; anyone still on the map at zero is lost (fan relays of official text). [src: 49, 20]",
+    "Red 'Deadsmoke' at a balloon warns that two or more separate parties are within about 100 metres; it is a warning, not a lock. Your own party does not trigger it. [src: 21, 20]",
+    "Hotfix 1 (5 Dec 2026) fixed Deadsmoke sometimes not triggering. [src: 4, 17]",
+    "One fan guide mentions a hidden third balloon visible only with a certain Mastery (single source, low confidence). [src: 21]",
+    "On death you lose what you carried except the Lockbox contents. The Silver Pocket lockbox (from Eloise's final Outer Ramparts quest) protects one non-quest item (fan guides). [src: 36, 20]",
+    "Fan guides say quests do not count unless you extract. [src: 49]",
+    "Reconnect: Missive XXIII added a reconnect option after a dropped connection; one fan site gives a 5-minute window. Leaving on purpose gives no reconnect. [src: 5, 17]",
+    "The developers say there are no forced wipes; progress persists. [src: 6]"
+  ],
+  "hub": {
+    "name": "The Chateau",
+    "services": [
+      "Stash run by Louis (Stashmaster); bag and stash expansion rises with Louis reputation",
+      "Expeditions start by talking to Reynauld (Expedition Master) at the balloon",
+      "Quest givers: Eloise, Louis, Piro, Mr Sweet, Reynauld",
+      "Traders with reputation levels (Neutral, Friendly, Honoured, Revered, Exalted per fan guides)",
+      "Profession trainers and stations: nine professions (three gathering, six crafting), two known at once",
+      "Studying map items to add them to the Compendium",
+      "Cauldron district: guilds, profession advancement, higher-tier vendors"
+    ],
+    "notes": "Official text calls it the Chateau hub world, a social hub where players meet, take quests and trade. Fan sites describe a persistent multiplayer space styled after Mont-Saint-Michel, in districts: Outer Ramparts (start), the Cauldron (unlocked by finishing Eloise's Outer Ramparts story, ending with Crossing The Threshold and Prelate Castiel at the Bridge), and the Galleries and Heavenly Reaches, which fan sites say are not open yet (Galleries planned for the market and auction house). Stash size conflicts between fan sites (70 general + 25 weapon slots vs 50 + 10 from an older Missive). No player auction house at launch per most fan sources.",
+    "sources": [
+      1,
+      7,
+      22,
+      23,
+      25,
+      18,
+      5
+    ]
+  },
+  "traders": [
+    {
+      "name": "Louis",
+      "role": "Stashmaster (Outer Ramparts), quest giver",
+      "sells": [
+        "keys (Bronze, Silver, Gold per fan guides)",
+        "stash/bag expansion"
+      ],
+      "notes": "Reputation with Louis opens extra stash slots.",
+      "sources": [
+        24,
+        52
+      ]
+    },
+    {
+      "name": "Eloise",
+      "role": "Main quest giver and cooking trainer (Outer Ramparts)",
+      "sells": [
+        "food",
+        "cooking recipes",
+        "cooking materials"
+      ],
+      "notes": "Her questline starts with A Warm Welcome and unlocks the Cauldron. Gives the Silver Pocket lockbox at the end.",
+      "sources": [
+        24,
+        25,
+        36
+      ]
+    },
+    {
+      "name": "Piro",
+      "role": "Merchant (Outer Ramparts), quest giver",
+      "sells": [
+        "medicine (ampoules, bloodbags)",
+        "ammunition",
+        "small expedition aids"
+      ],
+      "notes": "Has the most daily quests per fan counts.",
+      "sources": [
+        24,
+        27
+      ]
+    },
+    {
+      "name": "Reynauld",
+      "role": "Expedition Master (Outer Ramparts), quest giver",
+      "sells": [
+        "ammunition"
+      ],
+      "notes": "Starts expeditions at the balloon; his quest chain needs Making Dough. Also the in-run voice warning of the final balloon.",
+      "sources": [
+        18,
+        24,
+        28
+      ]
+    },
+    {
+      "name": "Mr Sweet",
+      "role": "Quest giver (Outer Ramparts)",
+      "sells": [
+        "oddities",
+        "map items (rotating stock)"
+      ],
+      "notes": "Long personal questline (for example A Touch of Bribery).",
+      "sources": [
+        24,
+        43,
+        52
+      ]
+    },
+    {
+      "name": "Filthy François",
+      "role": "Scavenger (Outer Ramparts)",
+      "sells": [],
+      "notes": "Stock not confirmed.",
+      "sources": [
+        52
+      ]
+    },
+    {
+      "name": "Henriette",
+      "role": "Naturalist (Outer Ramparts)",
+      "sells": [],
+      "notes": "Stock not confirmed; likely a profession trainer (unconfirmed).",
+      "sources": [
+        52
+      ]
+    },
+    {
+      "name": "Jean Fondeur",
+      "role": "Metallurgist (Outer Ramparts)",
+      "sells": [],
+      "notes": "Stock not confirmed.",
+      "sources": [
+        52
+      ]
+    },
+    {
+      "name": "Octave de Villiers",
+      "role": "Outfitter (Outer Ramparts)",
+      "sells": [],
+      "notes": "Stock not confirmed.",
+      "sources": [
+        52
+      ]
+    },
+    {
+      "name": "Bear",
+      "role": "Quest giver (Outer Ramparts)",
+      "sells": [],
+      "notes": "Listed on one fan NPC list only.",
+      "sources": [
+        52
+      ]
+    },
+    {
+      "name": "Castiel (Prelate Castiel)",
+      "role": "Resident at the Bridge",
+      "sells": [],
+      "notes": "Final step of the Cauldron unlock sends you to him.",
+      "sources": [
+        25,
+        52
+      ]
+    },
+    {
+      "name": "Doctor Lucien Moreau",
+      "role": "Physician (Cauldron)",
+      "sells": [
+        "medicine (ampoules, bloodbags)"
+      ],
+      "notes": "Cauldron vendor.",
+      "sources": [
+        22,
+        24
+      ]
+    },
+    {
+      "name": "Voyant the Rifleman",
+      "role": "Gunsmith (Cauldron)",
+      "sells": [
+        "firearms (rotating)",
+        "ammunition"
+      ],
+      "notes": "Stock rotates.",
+      "sources": [
+        22,
+        24
+      ]
+    },
+    {
+      "name": "Artilleryman Gustave",
+      "role": "Gunsmith",
+      "sells": [
+        "weapons",
+        "ammunition"
+      ],
+      "notes": "District not confirmed.",
+      "sources": [
+        24,
+        26
+      ]
+    },
+    {
+      "name": "René du Chêne",
+      "role": "Gunsmith",
+      "sells": [
+        "weapons (widest range per one site)",
+        "ammunition"
+      ],
+      "notes": "District not confirmed.",
+      "sources": [
+        24,
+        26
+      ]
+    }
+  ],
+  "quests": [
+    "Quests come from NPCs in the Chateau; quest items are gathered on expeditions and handed in after extraction. [src: 28]",
+    "Eloise's first quest, A Warm Welcome, is the entry point and opens the first quests from Louis, Piro and Mr Sweet. [src: 28, 40]",
+    "Making Dough (Eloise): bring Flour (10 in one guide, 20 in another); rewards include the Sarlat Farm Map item and access to professions. Garnier's Windmill and Sleeping Eye Mill are named Flour spots. [src: 9, 40]",
+    "Remains of the Day (Piro): find Piro's missing convoy on Jacques Bridge. [src: 28, 27]",
+    "The Gavroche Family (Eloise): find the Gavroche Family Camp on Jacques Bridge and search the body of Jean Paul Gavroche; it opens Eloise's repeatable quests. [src: 38, 40]",
+    "Sleeping Eye Mill (Louis): inspect three clues at the mill on Jacques Bridge. [src: 45]",
+    "Down From Mount Sinai: collect seven books spread across all three maps; part of the Cauldron unlock route. [src: 25, 40]",
+    "Crossing The Threshold (Eloise): last Outer Ramparts story quest; speak to Prelate Castiel at the Bridge to unlock the Cauldron. Rewards the Silver Pocket. [src: 25, 36]",
+    "The Extractor's Cache (Eloise, repeatable): three strongboxes, one per map, each needing a Robust Ampoule, Fresh Baguette and Boiled Water (single fan source). [src: 39]",
+    "Repeatable daily, weekly and monthly quests come from Eloise, Louis, Mr Sweet, Piro and Reynauld; fan counts say 51 in total (32 daily, 12 weekly, 7 monthly). Each giver's set opens after a set story quest. [src: 27]",
+    "Fan sources disagree on the number of Eloise story quests before the Cauldron (10 or 11). [src: 25, 40]",
+    "A short tutorial zone named Tidewatch reportedly teaches the basics and unlocks expeditions; loot there does not carry over (fan sources). [src: 34]"
+  ],
+  "enemies": [
+    {
+      "name": "Dreg",
+      "kind": "infected",
+      "behaviour": "The most common, weakest infected (about 85 HP per fan data); comes in groups.",
+      "weakness": "Headshots; back off so groups cannot surround you.",
+      "where": "All maps",
+      "sources": [
+        29,
+        30
+      ]
+    },
+    {
+      "name": "Waif",
+      "kind": "infected",
+      "behaviour": "Low-HP infected (about 50 HP) that stays low and goes for the legs.",
+      "weakness": "Downward and rising melee attacks; headshots.",
+      "where": "All maps",
+      "sources": [
+        29,
+        30
+      ]
+    },
+    {
+      "name": "Shambler",
+      "kind": "infected",
+      "behaviour": "Slow (about 160 HP); its hits apply Bleed.",
+      "weakness": "Headshots; stand still to stop Bleed damage.",
+      "where": "All maps",
+      "sources": [
+        29,
+        30,
+        37
+      ]
+    },
+    {
+      "name": "Bloat",
+      "kind": "infected",
+      "behaviour": "Bloated infected (about 60 HP) that explodes; body damage sets off the blast even when it dies. Fan guides say it kills players who melee it.",
+      "weakness": "A headshot kills it without the explosion; do not melee.",
+      "where": "All maps",
+      "sources": [
+        29,
+        30
+      ]
+    },
+    {
+      "name": "Drooler",
+      "kind": "infected",
+      "behaviour": "Special infected, fast and tough (about 450 HP); too fast to outrun.",
+      "weakness": "Climb onto a crate or barrel; repeated head hits can stun-lock it; guns or heavy weapons.",
+      "where": "All maps; fan sites note them around Forlorn Hope",
+      "sources": [
+        29,
+        30,
+        44
+      ]
+    },
+    {
+      "name": "Brute",
+      "kind": "infected",
+      "behaviour": "Slow heavy hitter (about 900 HP, hits for about 96).",
+      "weakness": "Keep distance, dodge the wind-up, punish misses, aim for the head.",
+      "where": "Surface and dungeons; fan sites note them around Forlorn Hope and in The Undercroft, The Pit and Forlorn Hope",
+      "sources": [
+        29,
+        30,
+        31
+      ]
+    },
+    {
+      "name": "Iron Dreg",
+      "kind": "infected",
+      "behaviour": "Elite Dreg with about double the health.",
+      "weakness": "Headshots.",
+      "where": null,
+      "sources": [
+        29,
+        31
+      ]
+    },
+    {
+      "name": "Iron Shambler",
+      "kind": "infected",
+      "behaviour": "Elite Shambler with about double the health.",
+      "weakness": "Headshots.",
+      "where": null,
+      "sources": [
+        29,
+        31
+      ]
+    },
+    {
+      "name": "Pale Lady",
+      "kind": "infected",
+      "behaviour": "Elite Drooler with about double the health; as fast as a Drooler.",
+      "weakness": "Headshots; elevation.",
+      "where": "Rare; one fan site lists dungeon spawns (low confidence).",
+      "sources": [
+        29,
+        31
+      ]
+    },
+    {
+      "name": "Pitchskin",
+      "kind": "infected",
+      "behaviour": "Elite Brute (about 1,800 HP per fan data); fan guides treat it as the nearest thing to a boss at launch.",
+      "weakness": "Keep distance; headshots.",
+      "where": "Rare in dungeons and on the surface per fan sites; spawn spots unconfirmed.",
+      "sources": [
+        29,
+        30,
+        32
+      ]
+    },
+    {
+      "name": "The Living (other players)",
+      "kind": "human",
+      "behaviour": "PvPvE: other player parties can fight you anywhere, notably at balloons and big loot sites such as Fort Sang Rouge.",
+      "weakness": null,
+      "where": "All maps",
+      "sources": [
+        6,
+        21
+      ]
+    },
+    {
+      "name": "Dungeon bosses",
+      "kind": "boss",
+      "behaviour": "The store page lists dungeons and boss encounters as endgame content; fan guides say no named dungeon bosses exist at launch and boss arenas are empty.",
+      "weakness": null,
+      "where": "Dungeons (planned)",
+      "sources": [
+        0,
+        32
+      ]
+    }
+  ],
+  "events": [
+    "Expedition routes rotate on 12-hour, 3-hour and 1-hour timers that refresh on the hour (Missive XII, via fan relays). [src: 3, 18]",
+    "At launch the rotation mostly changes conditions: time of day (sunrise, noon, sunset, night) and weather (clear, fog; some sites also mention rain). [src: 3]",
+    "Fog and night cut sightlines and make ambushes easier; fan guides say night runs can be quieter. [src: 3]",
+    "Missive XII says boss encounters, Trials, PvE activities and seasonal events will be added to the expedition map over time. [src: 3]",
+    "Traps at fixed spots: explosive, poison, bleed and explosive-bleed; whether each trap is present varies by run. Fan counts: about 21 on Sarlat Farm, 66 on Jacques Bridge, 96 on Sombre Forest. [src: 37]",
+    "Bleed deals damage while you move; standing still stops it. A Tourniquet stops bleeding (fan guides). [src: 37]",
+    "Noise attracts the infected; players can lure infected onto rivals (fan guides). [src: 30]",
+    "The plague is called the Bacterium; no place-based infection status for players was found. [src: 29]",
+    "There is no minimap; players use the M menu map once the map item has been studied (Game8 review, fan guides). [src: 8, 43]",
+    "Proximity voice chat works during expeditions (official). [src: 1]"
+  ],
+  "mapImages": "No official map image with a reuse licence was found. The in-game maps come from map items you study. Fan sites (MetaForge, HUNGER ATLAS at hunger.doctor-games.com, hungerguide.de, wikily.gg, gmtreks.com and others) host interactive maps built from game data; no reuse licence was seen on them, and they should be treated as all rights reserved. No HUNGER fandom wiki (CC BY-SA) was found. Steam store screenshots and press material are Good Fun Corporation copyright (HUNGER is a registered trademark of Good Fun Corporation Limited). No images were downloaded.",
+  "unknown": [
+    "Official map names: one fan site says store text and Missives I to XX did not publish them; names here come from fan sites and in-game text relayed by them. [src: 33]",
+    "Expedition length: fan sources give 20 to 35 minutes and beta observations of 15 to 27 minutes; no official number found. [src: 19, 50]",
+    "Total players or parties per expedition: not published. [src: 3]",
+    "Whether solos are matched only with solos: a fan write-up of Hotfix 1 says matchmaking is split by party size; another fan site says no solo-only queue was announced. The official Hotfix 1 text could not be opened. [src: 17, 19]",
+    "How each map is unlocked for play beyond the tutorial and rotation; no clear quest gate found. [src: 34]",
+    "Valon Marsh: several fan sites list it as a fourth map (marsh in the Veine delta, no extraction points); it is not in official launch text (three maps). Possibly datamined or unreleased. Update 1 (targeted Q2 2027 per fan relays) is said to add a new map. [src: 34, 35, 48]",
+    "Map sizes: one fan guide says about one square kilometre each; unverified. [src: 16]",
+    "Full trader stock lists and the exact trader count (fan sites say 18, 19 or 21). [src: 24, 26, 22]",
+    "Wild animals or AI human enemies (soldiers, bandits): none found. [src: 29]",
+    "Exact Lockbox rules and stash size at Early Access. [src: 36, 22]",
+    "Whether a hidden Mastery balloon exists. [src: 20]"
+  ],
+  "sources": [
+    {
+      "title": "HUNGER on Steam (store page, app 1752080) — seen via search snippets only",
+      "url": "https://store.steampowered.com/app/1752080",
+      "kind": "official",
+      "date": null,
+      "confidence": "high"
+    },
+    {
+      "title": "GOOD FUN CORP Launches HUNGER into Early Access on Steam (press release) — seen via search snippets only",
+      "url": "https://www.gamespress.com/GOOD-FUN-CORP-Launches-HUNGER-into-Early-Access-on-Steam",
+      "kind": "official",
+      "date": "2026-12-03",
+      "confidence": "high"
+    },
+    {
+      "title": "HUNGER - Missive XIII - Extraction + Development Update (Steam News) — seen via search snippets and fan relays",
+      "url": "https://store.steampowered.com/news/app/1752080/view/521987679886245897",
+      "kind": "official",
+      "date": "2026-09-04",
+      "confidence": "high"
+    },
+    {
+      "title": "Expeditions — Field Notes, unofficial HUNGER guide (relays Missive XII, The Expedition Map)",
+      "url": "https://hunger-expedition.com/systems/expeditions/",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "HUNGER - Hotfix 1 Deployed (Steam News) — seen via search snippets only",
+      "url": "https://store.steampowered.com/news/app/1752080/view/678516939583129258",
+      "kind": "official",
+      "date": "2026-12-05",
+      "confidence": "high"
+    },
+    {
+      "title": "HUNGER - Missive XXIII (Steam News, open beta changelog) — seen via search snippets only",
+      "url": "https://store.steampowered.com/news/app/1752080/view/678516304865396091",
+      "kind": "official",
+      "date": null,
+      "confidence": "high"
+    },
+    {
+      "title": "PC Gamer: Napoleonic extraction RPG Hunger, out now in early access",
+      "url": "https://www.pcgamer.com/games/fps/take-on-horrifying-undead-monsters-with-musket-and-saber-in-napoleonic-extraction-rpg-hunger-out-now-in-early-access/",
+      "kind": "review",
+      "date": null,
+      "confidence": "high"
+    },
+    {
+      "title": "Gematsu: HUNGER launches in Early Access on December 3",
+      "url": "https://www.gematsu.com/2026/11/hunger-launches-in-early-access-on-december-3",
+      "kind": "review",
+      "date": null,
+      "confidence": "high"
+    },
+    {
+      "title": "Game8: HUNGER Review [First Impressions]",
+      "url": "https://game8.co/reviews/hunger/hunger-review-early-access",
+      "kind": "review",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "Game Rant: Making Dough quest guide (Flour)",
+      "url": "https://gamerant.com/hunger-where-to-find-flour-making-dough-quest-guide/",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "MetaForge: HUNGER Maps Guide",
+      "url": "https://metaforge.app/hunger/hunger-maps-guide",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "MetaForge: HUNGER Dungeons Guide",
+      "url": "https://metaforge.app/hunger/hunger-dungeons-guide",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "GMTreks: Sarlat Farm named locations and POI map",
+      "url": "https://gmtreks.com/hunger/page/01M90EKMBNTH08E7DFCRCDQQC7",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "GMTreks: Jacques Bridge named locations and POI map",
+      "url": "https://gmtreks.com/hunger/page/01M90EY1XQHPC29GWWGG5GYPGH",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "wikily.gg: Jacques Bridge map, extracts and loot",
+      "url": "https://wikily.gg/hunger/maps/jacques-bridge",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "wikily.gg: Sombre Forest map, extracts and loot",
+      "url": "https://wikily.gg/hunger/maps/sombre-forest",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "MMOexp: HUNGER Maps Guide (loot, extraction points, keys)",
+      "url": "https://www.mmoexp.com/News/hunger-maps-guide-best-loot-locations-extraction-points-dungeon-keys.html",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "Timesaver: Hotfix 1 patch notes write-up (reconnect, matchmaking by party size)",
+      "url": "https://timesaver.gg/blog/hunger-hotfix-1-patch-notes-connection-lost-reconnect",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "Timesaver: How to play with friends (Reynauld, party leader, route rotation)",
+      "url": "https://timesaver.gg/blog/hunger-how-to-play-with-friends-invite-party",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "MetaForge: Solo, squads and party size",
+      "url": "https://metaforge.app/hunger/hunger-solo-squads-party-size",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "MetaForge: How to extract in HUNGER",
+      "url": "https://metaforge.app/hunger/hunger-how-to-extract",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "GMTreks: Deadsmoke explained",
+      "url": "https://gmtreks.com/hunger/page/01M90GJXHQKD2QQWNMWGJVZWA4",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "wikily.gg: The Chateau (stash, reputation, merchants)",
+      "url": "https://wikily.gg/hunger/chateau",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "hungerguide.de: Chateau hub, stash, merchants and quests",
+      "url": "https://hungerguide.de/en/chateau/",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "Timesaver: Vendors and reputation, all 19 Chateau traders",
+      "url": "https://timesaver.gg/blog/hunger-vendors-reputation-guide",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "Timesaver: How to unlock the Cauldron",
+      "url": "https://timesaver.gg/blog/hunger-how-to-unlock-the-cauldron",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "MetaForge: The Chateau, quest givers and traders",
+      "url": "https://metaforge.app/hunger/chateau",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "MetaForge: Daily, weekly and monthly quests",
+      "url": "https://metaforge.app/hunger/hunger-daily-weekly-monthly-quests",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "Space4Games: Hunger quest guide (main quests, givers, unlocks)",
+      "url": "https://space4games.com/en/games-en/hunger-quests-guide-all-quests-quest-givers-order/",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "MetaForge: Enemies",
+      "url": "https://metaforge.app/hunger/enemies",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "GMTreks: All 6 enemy types and how to beat them",
+      "url": "https://gmtreks.com/hunger/page/01M8Y5X51BPVH1WJT7PR5PPP04",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "HUNGER Companion: Monstrum Compendium (fan bestiary)",
+      "url": "https://hunger-companion.com/bestiary",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "hunger-guides.wiki: Bosses, what exists at Early Access",
+      "url": "http://hunger-guides.wiki/guides/hunger-bosses",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "Field Notes (unofficial): HUNGER maps, official names unpublished",
+      "url": "https://hunger-expedition.com/maps/",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "GMTreks: All maps compared (lists Valon Marsh and Tidewatch)",
+      "url": "https://gmtreks.com/hunger/page/01M90EWRK25FRF81T3R8B2MFBM",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "hungerguide.de: Valon Marsh map",
+      "url": "https://hungerguide.de/en/karte/valon-marsh/",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "GMTreks: Silver Pocket guide",
+      "url": "https://gmtreks.com/hunger/page/01M9A4PEQCZJ25N0M3RK5MYBJ6",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "GMTreks: Noise traps and environmental hazards",
+      "url": "https://gmtreks.com/hunger/page/01M90HE6N0YDDPGRHGBXMF4MSV",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "MetaForge: Gavroche Family Camp location",
+      "url": "https://metaforge.app/hunger/hunger-gavroche-family-camp",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "Space4Games: The Extractor's Cache, all 3 cache locations",
+      "url": "https://space4games.com/en/games-en/hunger-the-extractors-cache-locations-guide/",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "GMTreks: Eloise quest order and progression",
+      "url": "https://gmtreks.com/hunger/page/01M8V3RFDHFQ17SPZMECZMHNP4",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "hungerguide.de: Sombre Forest map",
+      "url": "https://hungerguide.de/en/karte/sombre-forest/",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "hungerguide.de: Jacques Bridge location entry",
+      "url": "https://hungerguide.de/en/datenbank/einsatzorte/jacques-bridge/",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "MetaForge: Sarlat Farm Map item",
+      "url": "https://metaforge.app/hunger/database/maps-and-notes/sarlat-farm-map",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "GMTreks: Jacques Bridge best loot spots and route",
+      "url": "https://gmtreks.com/hunger/page/01M8Y6A0ZSW3C38XK13TQFJ2WD",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "GMTreks: Sleeping Eye Mill location guide",
+      "url": "https://gmtreks.com/hunger/page/01M9A4BMD409H8EA18E9ZY35WV",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "GMTreks: Fort Sang Rouge location guide",
+      "url": "https://gmtreks.com/hunger/page/01M90HADSP29475W07DCGB1V48",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "MetaForge: An Aristocratic Vice quest",
+      "url": "https://metaforge.app/hunger/quests/an-aristocratic-vice",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "Timesaver: Roadmap, Update 1 in Q2 2027",
+      "url": "https://timesaver.gg/blog/hunger-roadmap-update-1-early-access",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "hunger.viki.gg: Extraction rules",
+      "url": "https://hunger.viki.gg/hunger-extraction-rules",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "MetaForge: How to play with friends",
+      "url": "https://metaforge.app/hunger/hunger-play-with-friends",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "HUNGER Companion: Playtest 5.0 patch notes (fan-hosted)",
+      "url": "https://hunger-companion.com/patch-notes/playtest-5-0-48920",
+      "kind": "forum",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "hungerguide.de: NPCs in the Chateau",
+      "url": "https://hungerguide.de/en/npc/",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "low"
+    }
+  ]
+}
