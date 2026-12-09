@@ -591,15 +591,24 @@ public final class BridgeSurvey {
      */
     public static List<String> towns(ServerLevel level, BlockPos at) {
         List<String> out = new ArrayList<>();
-        List<Site> found = sites(level, at, 96, 6, 20, 24);
+        List<Site> found = sites(level, at, 96, 8, 20, 24);
+        // A river town's river: square across, its banks low (a narrow one high in the hills makes towns on crags).
         Site best = null;
-        for (Site s : found) if ((s.dx() == 0 || s.dz() == 0) && (best == null || s.width() < best.width())) best = s;
+        int bestScore = Integer.MAX_VALUE;
+        for (Site s : found) {
+            if (s.dx() != 0 && s.dz() != 0) continue;
+            BridgeKit.Column w = BridgeKit.column(level, s.water().getX(), s.water().getZ());
+            BridgeKit.Column ca = BridgeKit.column(level, s.landA()[0], s.landA()[1]), cb = BridgeKit.column(level, s.landB()[0], s.landB()[1]);
+            if (w == null || ca == null || cb == null) continue;
+            int score = s.width() + 3 * (Math.abs(ca.y() - w.y()) + Math.abs(cb.y() - w.y()));
+            if (score < bestScore) { bestScore = score; best = s; }
+        }
         if (best == null && !found.isEmpty()) best = found.get(0);
         if (best == null) { out.add("TOWNS no river crossing near " + at.toShortString()); return out; }
         Direction d = cardinal(best);
         int[] a = best.landA(), b = best.landB();
-        BlockPos ha = new BlockPos(a[0] - d.getStepX() * 70, 0, a[1] - d.getStepZ() * 70);
-        BlockPos hb = new BlockPos(b[0] + d.getStepX() * 170, 0, b[1] + d.getStepZ() * 170);
+        BlockPos ha = dryOut(level, a, d.getOpposite(), 70), hb = dryOut(level, b, d, 170);
+        if (ha == null || hb == null) { out.add("TOWNS no dry ground for the towns either side of " + best.water().toShortString()); return out; }
         BlockPos ga = ground(level, ha), gb = ground(level, hb);
         Villages.Village va = BridgeStage.town(level, ga.getX(), ga.getZ(), ga.getY(), 9);
         Villages.Village vb = BridgeStage.town(level, gb.getX(), gb.getZ(), gb.getY(), 9);
@@ -607,13 +616,26 @@ public final class BridgeSurvey {
         for (Villages.Village v : new Villages.Village[]{ va, vb }) Villages.ageForTests(v.id(), Villages.Age.STONE);
         RoadWorks.setHalfForTests(va.id(), vb.id(), 0, 0, 40);
         RoadWorks.setHalfForTests(vb.id(), va.id(), 0, 0, 40);
-        BlockPos mine = new BlockPos(b[0] + d.getStepX() * 45, 0, b[1] + d.getStepZ() * 45);
+        BlockPos mine = dryOut(level, b, d, 45);
+        if (mine == null) mine = new BlockPos(b[0] + d.getStepX() * 45, 0, b[1] + d.getStepZ() * 45);
         Ledger.note(va.id(), "mine.site", mine.getX() + "," + mine.getZ());
         out.add("TOWNS the river at " + best.water().getX() + "," + best.water().getZ() + " (" + describe(level, best) + "); " + Villages.name(va.id())
             + " at " + ga.toShortString() + ", " + Villages.name(vb.id()) + " at " + gb.toShortString() + "; the mine of " + Villages.name(va.id())
             + " at " + mine.getX() + "," + mine.getZ());
         out.add("BOX " + Math.min(ga.getX(), gb.getX()) + " " + Math.min(ga.getZ(), gb.getZ()) + " " + Math.max(ga.getX(), gb.getX()) + " " + Math.max(ga.getZ(), gb.getZ()));
         return out;
+    }
+
+    /** Dry ground about so far out from a bank along a way (its chunks made first), a little further on if that is water. */
+    @Nullable
+    static BlockPos dryOut(ServerLevel level, int[] from, Direction d, int far) {
+        for (int k = far; k <= far + 60; k += 6) {
+            int x = from[0] + d.getStepX() * k, z = from[1] + d.getStepZ() * k;
+            level.getChunk(x >> 4, z >> 4);
+            BridgeKit.Column c = BridgeKit.column(level, x, z);
+            if (c != null && !c.water()) return new BlockPos(x, 0, z);
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------ the tests
