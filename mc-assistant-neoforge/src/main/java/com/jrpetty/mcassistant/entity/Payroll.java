@@ -106,13 +106,15 @@ public final class Payroll {
 
     /**
      * What the treasury may lend its market (short of cash to pay a producer) and the firms (their trade credit), pennies:
-     * half of what it holds over two days of its posts' wages, so a treasury with no posts yet keeps half its coin for the
-     * first. Lent without end, the market's buying emptied the treasury every morning before payday, and the posts it had
-     * could not be paid. Where the town is not budgeted: all it holds.
+     * half of what it holds over two days of its posts' wages (the posts it paid, or the offices', the watch's and the
+     * healer's if it paid fewer), so a treasury with no posts yet keeps its coin for the first. Lent without end, the
+     * market's buying emptied the treasury every morning before payday, and the posts it had could not be paid; kept for
+     * the posts it paid alone, a morning with none lent every tax it took to the market and paid none the next.
+     * Where the town is not budgeted: all it holds.
      */
     public static long lendable(@Nullable UUID village) {
         if (!budgeted(village)) return Long.MAX_VALUE;
-        long keep = KEEP_DAYS * BILL.getOrDefault(village, 0L) * 100L;
+        long keep = KEEP_DAYS * Math.max(BILL.getOrDefault(village, 0L), FIRST.getOrDefault(village, 0L)) * 100L;
         return Math.max(0, (Businesses.treasuryPence(village) - keep) / 2);
     }
 
@@ -122,6 +124,8 @@ public final class Payroll {
     private static final Map<UUID, Set<UUID>> HELD = new ConcurrentHashMap<>();
     /** The paid posts' bill at the last payday, coins, by town. */
     private static final Map<UUID, Long> BILL = new ConcurrentHashMap<>();
+    /** The wages of the posts that come first (the offices, the watch, the healer) at the last payday, paid or not, coins. */
+    private static final Map<UUID, Long> FIRST = new ConcurrentHashMap<>();
     /** The posts held before this morning's payday, by town (who lost one, who was given one). */
     private static final Map<UUID, Set<UUID>> WAS = new ConcurrentHashMap<>();
     /** The hands on the commons today, by town, and the day. */
@@ -171,6 +175,9 @@ public final class Payroll {
         WAS.put(village, held);
         HELD.put(village, now);
         BILL.put(village, (long) (budget - left));
+        long first = 0;
+        for (int i = 0; i < n; i++) if (rank(hands.get(i), civicOnly.get(i)) <= 1) first += w[i];
+        FIRST.put(village, first);
         COMMONS.put(village, commons);
         COMMONS_DAY.put(village, day);
         Ledger.note(village, POSTS, day + "|" + now.size() + "|" + commons.size());
@@ -325,6 +332,7 @@ public final class Payroll {
         WEEK.clear();
         WAS.clear();
         BILL.clear();
+        FIRST.clear();
         TODAY.clear();
         LAST.clear();
         HELD.clear();

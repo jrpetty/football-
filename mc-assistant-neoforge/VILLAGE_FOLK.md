@@ -16419,8 +16419,10 @@ A market town pays wages out of coin it really has. Nobody is paid short, and no
   place of coin relief. With more coin coming in, the treasury has more paid posts. The folk say so, drily, when they lose a
   post or gain one, and every third morning the elder tells the assembly how many wages the treasury paid.
 - **The treasury lends only what it can spare.** Its market (short of cash to pay a producer) and the firms (their trade
-  credit) may borrow half of what it holds over two days of its posts' wages. Lending without limit, the market's buying
-  emptied the treasury every morning before payday. What the market cannot pay it owes as store credit, as before.
+  credit) may borrow half of what it holds over two days of its posts' wages, or of the offices', the watch's and the
+  healer's wages if it paid fewer than those. Lending without limit, the market's buying emptied the treasury every
+  morning before payday; kept back for the posts it paid alone, a morning with none lent every tax it took to the market
+  and paid nobody the next. What the market cannot pay it owes as store credit, as before.
 - **Producers on their own account.** A young town's newcomers to a producing trade take on their homesteads at once, on a
   lease, and sell what they bring in to the market. A town founded in the commons that comes to coin later does the same at
   its Market Opening Day. The privatisation programme is for an old save's town-run trades.

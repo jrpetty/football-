@@ -202,6 +202,15 @@ public class WageEconomyGameTests {
                     ok.that(Accounts.owed(id, Accounts.Account.folk(c)) == owed, "and owes nothing for it");
                     ok.that(Ledger.coins(id) == treas, "and the treasury paid no relief for it: " + treas + " -> " + Ledger.coins(id));
                 }
+                // A morning with nothing to pay anybody: what comes in after is kept for the watch, not lent to the market.
+                Ledger.takeCoins(id, Ledger.coins(id));
+                Market.payWages(level, t.v());
+                long[] none = Payroll.lastPosts(id);
+                ok.that(none != null && none[1] == 0, "an empty treasury posts nobody: " + (none == null ? "-" : none[1]));
+                Ledger.addCoins(id, 20);                                         // staging: a day's takings
+                long lend = Payroll.lendable(id);
+                Kit.log("we01 an empty morning's posts " + (none == null ? "-" : none[1]) + "; 20 coins in after, lendable " + lend + "p");
+                ok.that(lend < 1000, "the watch's two days kept back from the market's loans: " + lend + "p of 2000p lendable");
             } finally {
                 MarketMaker.liveForTests(false);
             }
