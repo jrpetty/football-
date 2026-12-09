@@ -716,6 +716,20 @@ public final class MarketPlace {
         return true;
     }
 
+    /**
+     * [lifefix] Is this the drawn block as it was laid, in whatever wood: the drawing is made in the stores' wood of today
+     * (woodOf), and a place laid in spruce and taken down when the stores ran to oak left every fence, post and sign
+     * standing, the next layout's ground blocked by them for good (the leader's order for the market square never went up).
+     */
+    static boolean laid(BlockState now, BlockState was) {
+        if (now.getBlock() == was.getBlock()) return true;
+        if (now.getBlock() instanceof net.minecraft.world.level.block.FenceBlock && was.getBlock() instanceof net.minecraft.world.level.block.FenceBlock) return true;
+        if (now.getBlock() instanceof WallSignBlock && was.getBlock() instanceof WallSignBlock) return true;
+        if (now.is(net.minecraft.tags.BlockTags.WOODEN_SLABS) && was.is(net.minecraft.tags.BlockTags.WOODEN_SLABS)) return true;
+        if (now.is(net.minecraft.tags.BlockTags.LOGS) && was.is(net.minecraft.tags.BlockTags.LOGS)) return true;
+        return now.is(net.minecraft.tags.BlockTags.PLANKS) && was.is(net.minecraft.tags.BlockTags.PLANKS);
+    }
+
     /** [lifefix] What stands in a piece's way, in words (the log and the tests), or null. */
     @Nullable
     static String blocker(ServerLevel level, Piece p) {
@@ -911,12 +925,12 @@ public final class MarketPlace {
                 if (!level.isLoaded(at)) continue;
                 BlockState now = level.getBlockState(at), was = ps.get(k).blocks().get(at);
                 for (ItemFrame fr : level.getEntitiesOfClass(ItemFrame.class, new AABB(at))) if (fr.getTags().contains("mca_stall")) fr.discard();
-                if (now.getBlock() != was.getBlock()) continue;
+                if (!laid(now, was)) continue;                          // [lifefix] in whatever wood it went up in
                 if (level.getBlockEntity(at) instanceof net.minecraft.world.Container c) c.clearContent();
                 if (at.getY() < s.y()) continue;                          // the pavement stays: it is ground now
                 if (now.getBlock() instanceof TillBlock) Tills.forget(at);
                 level.setBlock(at, Blocks.AIR.defaultBlockState(), 3);
-                Crafts.giveBack(level, v, itemOf(was), 1);
+                Crafts.giveBack(level, v, itemOf(now), 1);
                 back++;
             }
         }
