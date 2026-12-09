@@ -229,13 +229,13 @@ layer 7
 layer 8
 .........................
 ..SZZZZZZZZZZZZZZZZZZZS..
-..Zj......>W..........Z..
-..Z....j.......j......Z..
-..ZWWWWWWWW...WWWWWWWWZ..
-..Z......j.WjWj.......Z..
+..Z.......>W..j.......Z..
+..Z..j...j............Z..
+..ZWWWWWWWW.j.WWWWWWWWZ..
+..Z......j.W.Wj.......Z..
 ..Z........W.W......j.Z..
 ..Z...j....W.W...j....Z..
-..ZWWWWWWWWW.WWWWWWWWWZ..
+..ZWWWWWWWWWjWWWWWWWWWZ..
 ..Z.......jW.Wj.......Z..
 ..Z........W.W......j.Z..
 ..Z..j.....W.W..j.....Z..
@@ -349,17 +349,17 @@ layer 12
 layer 13
 .........................
 ..SZZZZZZZZZZZZZZZZZZZS..
-..Z...........j......jZ..
-..Z........j......j...Z..
+..Z...............j...Z..
+..Zj..j.....j........jZ..
 ..ZWWWWWWWW...WWWWWWWWZ..
-..Z......j.W.Wj.......Z..
-..Z........W.W......j.Z..
-..Z...j....W.W...j....Z..
-..ZWWWWWWWWWjWWWWWWWWWZ..
-..Z.......jW.Wj.......Z..
+..Z........W.Wj.......Z..
+..Z.j......WjW........Z..
+..Z.....j..W.W.....j..Z..
+..ZWWWWWWWWW.WWWWWWWWWZ..
+..Z......j.WjW.j......Z..
 ..Z.j......W.W........Z..
 ..Z....j...W.W....j...Z..
-..ZWWWWWWWWWjWWWWWWWWWZ..
+..ZWWWWWWWWW.WWWWWWWWWZ..
 ..Z.......jW.Wj.......Z..
 ..Z.j......W.W........Z..
 ..Z.....j..W.W.....j..Z..

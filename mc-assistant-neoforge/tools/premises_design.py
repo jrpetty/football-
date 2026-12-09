@@ -1795,6 +1795,7 @@ def inn_grand():
         if c == "P" and y == 0 and b.get(x, y + 1, z) == "." and (b.get(x - 1, y, z) in "<>" or b.get(x + 1, y, z) in "<>"):
             b.set(x, y + 1, z, "X")
     guard_holes(b, keep={(0, 5, 9), (0, 10, 9), (-6, 5, 9)})
+    b.lamps(13, [(-9, 8), (-6, 8)])                               # the back hall's far end, beyond the stair's well
     auto_lamps(b, want=10, limit=160)
     return b
 
