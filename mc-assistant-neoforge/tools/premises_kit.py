@@ -208,6 +208,14 @@ class Building:
         for (x, y, z) in todo:
             self.set(x, y, z, "G" if (x, y, z) in windows else wall)
 
+    def chimney(self, x0, x1, z0, z1, y0, top):
+        """A brick stack over (x0..x1, z0..z1) from layer y0 up through whatever roof is there to `top`, its last
+        course dressed stone (the cap)."""
+        for x in range(x0, x1 + 1):
+            for z in range(z0, z1 + 1):
+                for y in range(y0, top + 1):
+                    self.set(x, y, z, "S" if y == top else "Z")
+
     # ------------------------------------------------------------------ lamps
 
     def lamps(self, y, spots):
@@ -325,6 +333,7 @@ class Building:
 # (as BlueprintSoundnessTest reads a drawing: kept in step with it, so a design can be lit before the test runs)
 
 FULLISH = set("#FwSZfWRL-|O") | set("TU123QKMNyo$Am")
+BLOCKS = set("#FwSZfWRL-|^v<>nu{}_=szkd")                 # the legend's Part.BLOCK marks
 LOW_STAIR = set("^v<>k")
 HIGH_STAIR = set("nu{}")
 LOW_SLAB = set("_sz")
@@ -482,18 +491,51 @@ def covered(b, x, y, z, top):
     return False
 
 
+WALLISH = set("GO") | set("WLSZFw#-|")
+ROOFISH_STYLE = set("^v<>nu{}_=R")
+
+
+def ring(b):
+    """The columns the walls of the ground storey stand in, under the lowest roof course at layer 2 or over (as the
+    test's ring())."""
+    eaves = min([y for (x, y, z), c in b.g.items() if y >= 2 and c in ROOFISH_STYLE] or [max(k[1] for k in b.g) + 1])
+    out = set()
+    for (x, y, z), c in b.g.items():
+        if 0 <= y < eaves and (c in WALLISH or c == "j" or c in "D8Y7"):
+            if c == "j":
+                continue
+            out.add((x, z))
+    return out
+
+
+def within(rng, x, z):
+    l = r = f = bk = False
+    for (rx, rz) in rng:
+        if rz == z and rx < x:
+            l = True
+        if rz == z and rx > x:
+            r = True
+        if rx == x and rz < z:
+            f = True
+        if rx == x and rz > z:
+            bk = True
+    return l and r and f and bk
+
+
 def dark_cells(b, want=8):
     """Every place a folk walks indoors (on a floor, a roof over it) with less than `want` light: the test's dark rooms,
     near enough (inside here is "under a roof, within the building's footprint")."""
     reach = walk(b)
     lit = light(b)
     top = max(k[1] for k in b.g)
+    rng = ring(b)
     out = []
     for (x, y, z) in reach:
-        if not covered(b, x, y, z, top):
+        if not covered(b, x, y, z, top) or not within(rng, x, z):
             continue
         under = b.g.get((x, y - 1, z))
-        if under is None or shape(under) != "FULL" or under in "TU123QKMNyo$Am":
+        # on a floor of the building (boards, stone, a step, a chair's seat), as the test has it; not on furniture
+        if under is None or under not in BLOCKS or not _floor(shape(under)):
             continue
         if _shape_at(b, x, y, z) == "LADDER":
             continue
@@ -502,10 +544,48 @@ def dark_cells(b, want=8):
     return out
 
 
+def door_lamps(b):
+    """A lamp by every door onto the street (the test's lit doorways): hung just inside it, over the way in, where
+    there is none within two places of its step."""
+    reach = walk(b)
+    added = []
+    for (x, y, z), c in list(b.g.items()):
+        if c not in "D8Y7":
+            continue
+        s = {"D": (0, 1), "8": (0, -1), "Y": (1, 0), "7": (-1, 0)}[c]
+        before, behind = (x - s[0], y, z - s[1]), (x + s[0], y, z + s[1])
+        outs = [p for p in (before, behind) if p in reach]
+        # a street door: one side out in the open (nothing over it but sky, or the lot's edge)
+        top = max(k[1] for k in b.g)
+        out = None
+        for p in (before, behind):
+            if not covered(b, p[0], p[1], p[2], top) or not within(ring(b), p[0], p[2]):
+                out = p
+        if out is None:
+            continue
+        inn = behind if out == before else before
+        lit = False
+        for (lx, ly, lz), lc in b.g.items():
+            if lc not in "ljth" or ly < y - 1 or ly > y + 3:
+                continue
+            if abs(lx - out[0]) <= 2 and abs(lz - out[2]) <= 2:
+                lit = True
+            if abs(lx - inn[0]) + abs(lz - inn[2]) <= 1:
+                lit = True
+        if lit:
+            continue
+        for ly in (y + 3, y + 2):
+            if b.get(inn[0], ly, inn[2]) == "." and (b.get(inn[0], ly + 1, inn[2]) in SOLID):
+                b.set(inn[0], ly, inn[2], "j")
+                added.append((inn[0], ly, inn[2]))
+                break
+    return added
+
+
 def auto_lamps(b, want=8, limit=40):
     """Lanterns hung under the ceilings until no floor walked indoors is dark: each time over the darkest place left,
     or as near it as a lantern will hang (from a whole block or a beam, over a body's head). Returns the lamps added."""
-    added = []
+    added = door_lamps(b)
     for _ in range(limit):
         dark = dark_cells(b, want)
         if not dark:
@@ -622,3 +702,35 @@ def check_tags(b):
         elif y <= 1 and (fx, y, fz) not in reach and (fx, y - 1, fz) not in reach:
             bad.append(((x, y, z), "nobody can come up to its tag side"))
     return bad
+
+
+def load(name, out_dir=OUT_DIR):
+    """A drawing read back from its file (for counting a base building's parts)."""
+    cells = {}
+    layer, rows = None, []
+
+    def flush():
+        depth = len(rows)
+        width = max((len(r) for r in rows), default=0)
+        for i, row in enumerate(rows):
+            for j, c in enumerate(row):
+                if c not in ". ":
+                    cells[(j - (width - 1) // 2, layer, (depth - 1) // 2 - i)] = c
+
+    for raw in open(os.path.join(out_dir, name + ".txt"), encoding="utf-8"):
+        line = raw.rstrip()
+        if line.startswith("#") or not line.strip() or line.startswith("name "):
+            continue
+        if line.startswith("layer "):
+            if layer is not None:
+                flush()
+            layer, rows = int(line[6:].strip()), []
+            continue
+        rows.append(line)
+    if layer is not None:
+        flush()
+    hw = max(abs(k[0]) for k in cells)
+    hd = max(abs(k[2]) for k in cells)
+    b = Building(name, hw, hd)
+    b.g = cells
+    return b
