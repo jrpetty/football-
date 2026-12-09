@@ -97,16 +97,22 @@ public final class AssistantNetwork {
                     new VillagePagePayload(title + " — economy", com.jrpetty.mcassistant.entity.Economy.page(level, v)));
                 return;
             }
-            // [ages7] The page opens on what the next age is waiting on, every want with what the town has and needs.
-            String ages = "";
-            try {
-                ages = com.jrpetty.mcassistant.village.AgeTrack.toText(com.jrpetty.mcassistant.entity.Villages.ageTrack(level, v.id()));
-            } catch (RuntimeException e) {
-                com.mojang.logging.LogUtils.getLogger().error("[ages7] the next age's wants left off the journal", e);
-            }
-            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
-                new VillagePagePayload(title, ages + com.jrpetty.mcassistant.VillageCommands.statusText(level, v)));
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new VillagePagePayload(title, journalText(level, v)));
         });
+    }
+
+    /**
+     * [ages7] The journal's Village page: what the next age is waiting on (every want with what the town has and needs, as
+     * village/AgeTrack writes it, for the screen's panel), then everything the village's status says.
+     */
+    public static String journalText(net.minecraft.server.level.ServerLevel level, com.jrpetty.mcassistant.entity.Villages.Village v) {
+        String ages = "";
+        try {
+            ages = com.jrpetty.mcassistant.village.AgeTrack.toText(com.jrpetty.mcassistant.entity.Villages.ageTrack(level, v.id()));
+        } catch (RuntimeException e) {
+            com.mojang.logging.LogUtils.getLogger().error("[ages7] the next age's wants left off the journal", e);
+        }
+        return ages + com.jrpetty.mcassistant.VillageCommands.statusText(level, v);
     }
 
     /** The town's books, sent to a player for the analytics screen. */

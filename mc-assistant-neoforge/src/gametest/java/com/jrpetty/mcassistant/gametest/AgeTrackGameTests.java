@@ -65,11 +65,13 @@ public class AgeTrackGameTests {
         return rows.equals(held) ? null : "the screens' unmet " + rows + " against the needs " + held;
     }
 
-    /** The journal's text, the books' tag and the board: each says the same as the track. */
+    /** The journal's text (as the J key's answer sends it), the books' tag and the board: each says the same as the track. */
     private static String everywhere(ServerLevel level, UUID id, AgeTrack.Track t) {
-        AgeTrack.Track text = AgeTrack.fromText(AgeTrack.toText(t) + "Village at 0, 0.");
+        String page = com.jrpetty.mcassistant.net.AssistantNetwork.journalText(level, Villages.get(id));
+        AgeTrack.Track text = AgeTrack.fromText(page);
         if (!t.equals(text)) return "the journal's text reads back " + text;
-        AgeTrack.Track tag = AgeTrackTag.fromTag(AgeTrackTag.toTag(t));
+        if (!AgeTrack.rest(page).startsWith("Village at ")) return "the journal's page under the panel: " + AgeTrack.rest(page);
+        AgeTrack.Track tag = AgeTrackTag.fromTag(com.jrpetty.mcassistant.entity.Annals.snapshot(level, Villages.get(id)).getCompound("ages"));
         if (!t.equals(tag)) return "the books' tag reads back " + tag;
         List<String> board = VillageBoards.compose(level, id);
         String waiting = t.waitingLine(6);
