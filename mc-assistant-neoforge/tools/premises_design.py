@@ -2527,6 +2527,431 @@ def store_grand():
     auto_lamps(b, limit=120)
     return b
 
+
+# ============================================================================ the bank
+
+@design
+def bank_large():
+    """A stone bank under a pediment on four columns: the banking hall, its counter and the clerks' desks, the vault;
+    the manager's office, the clerks' room and the board room upstairs."""
+    b = Building("bank_large", 8, 8)
+    b.header = [
+        "The large bank: a house of business in stone. Rough-dressed stone below, smooth above, tall windows; a portico",
+        "of four columns two storeys high before the door under a stone pediment, the roof running back from it; steps",
+        "up to the portico, lamps standing either side of the door.",
+        "Ground floor: the banking hall (the counter of six casks across it with the way through in the middle, three",
+        "clerks' desks behind it, the ledger's lectern before the counter's end for anybody to read) and, behind a wall",
+        "of dressed stone and its door, the vault (strongboxes round three walls). The stair up the right wall to the",
+        "manager's office (desk, books, chests), the clerks' room (two desks, chests) and the board room (a table, six",
+        "chairs).",
+        "Footprint: 13 wide x 15 deep on the ground (walls 13 x 12, the portico and steps), 15 x 16 with the eaves; two",
+        "storeys and the roof, 18 layers.",
+        "Needs: rough and dressed stone in quantity, glass, logs and planks.",
+    ]
+    b.footing(-6, 6, -7, 6)
+    for x in range(-3, 4):
+        b.set(x, -1, -8, "k")
+    for x in (-5, -2, 2, 5):                                      # the columns
+        for y in range(0, 9):
+            b.set(x, y, -7, "S")
+    b.set(-1, 0, -6, "l"); b.set(1, 0, -6, "l")
+    G = {"w": "wwww", "g": "wGGw", "d": "D.Gw", "8": "8.ww", "S": "SSSS"}
+    b.run_x(-5, -6, 0, sym("wgwgww", "d"), G)
+    b.run_x(6, -6, 0, sym("wgwgww", "w"), G)
+    b.run_z(-6, -4, 0, "gwgwwSwgwg", G)                           # z -4..5
+    b.run_z(6, -4, 0, "gwgwwSwgwg", G)
+    b.plan(0, inner(
+        "CCCCCCCCCCC",                                            # z 5: the vault's strongboxes
+        "...........",
+        ")........(.",
+        "SSSSS8SSSSS",                                            # z 2: the vault's wall
+        ".r..r..r...",
+        "...........",
+        ".QQQ...QQQ.",                                            # z -1: the counter
+        "...........",
+        "....5......",
+        "...........",
+        width=11), x0=-6, z1=5)
+    for y in (1, 2, 3):
+        for x in range(-5, 6):
+            if not (x == 0 and y == 1):
+                b.set(x, y, 2, "S")
+    holes = stair(b, 5, -3, 0, "B", 5, rail=False)
+    b.floor(4, -6, 6, -7, 6, corner="S", along_x="S", along_z="S", holes=set(holes))
+    for x in range(-6, 7):                                        # the portico's ceiling stays open to the columns
+        b.set(x, 4, -7, "." if x not in (-6, 6) else "S")
+        b.set(x, 4, -6, "." if x not in (-6, 6) else "S")
+    U = {"S": "SSSS", "g": "SGGS"}
+    b.run_x(-5, -6, 5, sym("SgSgSS", "g"), U)
+    b.run_x(6, -6, 5, sym("SgSgSS", "S"), U)
+    b.run_z(-6, -4, 5, "gSgSSSgSgS", U)
+    b.run_z(6, -4, 5, "gSgSSSgSgS", U)
+    b.plan(5, inner(
+        "KKK.W.<P>..",
+        "....W......",
+        ".r..W.<P>..",
+        "....Y......",
+        "WWWWW.<P>..",
+        "...........",
+        ".r..r......",
+        "...........",
+        "C..........",
+        "...........",
+        width=11), x0=-6, z1=5)
+    for y in (6, 7, 8):
+        for z in range(2, 6):
+            if not (z == 2 and y == 6):
+                b.set(-1, y, z, "W")
+        for x in range(-5, 0):
+            b.set(x, y, 1, "W")
+    for (x, y, z), c in list(b.g.items()):
+        if c == "P" and y == 5 and b.get(x, y + 1, z) == ".":
+            b.set(x, y + 1, z, "X")
+    b.floor(9, -6, 6, -7, 6, corner="S", along_x="S", along_z="S")
+    b.roof([("z", -6, 6, -7, 6, 9, 1)], wall="S", windows={(0, 11, -7), (0, 12, -7)})
+    b.chimney(-4, -3, 6, 6, 9, 15)
+    guard_holes(b, keep={(5, 5, 2)})
+    auto_lamps(b)
+    return b
+
+
+@design
+def bank_grand():
+    """The great bank: three storeys of stone behind a portico of six columns as high as the building under its
+    pediment; the banking hall and the vault, the clerks' hall, the directors' floor."""
+    b = Building("bank_grand", 12, 11)
+    b.header = [
+        "The grand bank: three storeys of stone, rough-dressed at the ground, smooth above, string courses at each",
+        "floor; a portico of six columns three storeys high across the front under a stone pediment with a window in",
+        "it, the hipped roof behind with two stacks; broad steps up to the portico, lamps standing at the door.",
+        "Ground floor: the banking hall (two counters of casks across it with the way through the middle, five clerks'",
+        "desks behind them, the ledger's lectern for anybody to read) and, behind a wall of dressed stone and its door,",
+        "the vault (strongboxes round its walls, two high). The stair climbs in the back corner, one flight over the",
+        "other. First floor: the clerks' hall (six desks, the ledger chests along the walls). Second floor: the board",
+        "room (a long table, chairs down both sides), the manager's office (desk, books, the strong chest), the",
+        "directors' rooms (desks, chests).",
+        "Footprint: 21 wide x 21 deep on the ground (walls 21 x 17, the portico and steps three deep in front), 23 x 22",
+        "with the eaves; three storeys and the roof, 24 layers.",
+        "Needs: rough and dressed stone in quantity, glass, logs and planks.",
+    ]
+    b.footing(-10, 10, -10, 9)
+    for x in (-1, 0, 1):
+        b.set(x, -1, -10, "k")
+    for x in (-7, -4, -2, 2, 4, 7):                               # the columns, the height of the building
+        for y in range(0, 14):
+            b.set(x, y, -10, "S")
+    b.set(-1, 0, -8, "l"); b.set(1, 0, -8, "l")
+    G = {"w": "wwww", "g": "wGGw", "d": "D.Gw", "8": "8.ww", "S": "SSSS"}
+    b.run_x(-7, -10, 0, sym("wgwgwgwgww", "d"), G)
+    b.run_x(9, -10, 0, sym("wgwgwgwgww", "8"), G)
+    for x in (-10, 10):
+        b.run_z(x, -6, 0, "gwgwgwwwgwgwgww", G)                   # z -6..8
+    b.plan(0, inner(
+        "CCCCCCCCC.CCCCCC..W",                                    # z 8: the vault's back wall of strongboxes
+        "..................W",
+        ")..............(...",
+        ")..............(...",
+        "SSSSSSSSS8SSSSSS...",                                    # z 4: the vault's wall
+        "...................",
+        ".r..r..r..r..r.....",                                    # z 2: the clerks' desks
+        "...................",
+        ".QQQQQQQ...QQQQQQQ.",                                    # z 0: the counter
+        "...................",
+        "...................",
+        "...5...............",
+        "...................",
+        "...................",
+        "...................",
+    ), x0=-10, z1=8)
+    for y in (1, 2, 3):
+        for x in range(-9, 7):
+            if not (x == 0 and y == 1):
+                b.set(x, y, 4, "S")
+        for z in range(5, 9):
+            b.set(7, y, z, "S")
+    for z in range(5, 9):
+        b.set(7, 0, z, "S")
+    for y in (1, 2, 3):
+        b.set(9, y, 8, "W")
+    # ---- the first floor: the clerks' hall
+    b.plan(5, inner(
+        "CCCCC.CCCCC.CCCC...",
+        "...................",
+        "...................",
+        ".r..r..r..r..r..r..",
+        "...................",
+        "...................",
+        "...................",
+        ")" + "." * 17 + "(",
+        ")" + "." * 17 + "(",
+        "...................",
+        "...................",
+        "...................",
+        "...................",
+        "...................",
+        "...................",
+    ), x0=-10, z1=8)
+    # ---- the second floor: the board room, the office, the directors' rooms
+    b.plan(10, inner(
+        "KKK.r.W.r..W.r.C...",
+        "......W....W.......",
+        ").....W....W.......",
+        "WWW8WWWWW8WWWW8WW..",                                    # z 5: the rooms' wall
+        "...................",
+        "...................",
+        "....<P><P><P><P>...",                                    # z 2: the board table
+        "...................",
+        "....<P><P><P><P>...",
+        "...................",
+        "...................",
+        "...................",
+        "...................",
+        "...................",
+        "...................",
+    ), x0=-10, z1=8)
+    for y in (11, 12, 13):
+        for x in range(-9, 8):
+            if not (x in (-6, 0, 5) and y == 11):
+                b.set(x, y, 5, "W")
+        for z in range(6, 9):
+            b.set(-3, y, z, "W"); b.set(2, y, z, "W")
+    for (x, y, z), c in list(b.g.items()):
+        if c == "P" and y == 10 and b.get(x, y + 1, z) == ".":
+            b.set(x, y + 1, z, "X")
+    U = {"S": "SSSS", "g": "SGGS"}
+    for y0 in (5, 10):
+        b.run_x(-7, -10, y0, sym("SgSgSgSgSS", "g"), U)
+        b.run_x(9, -10, y0, sym("SgSgSgSgSS", "S"), U)
+        for x in (-10, 10):
+            b.run_z(x, -6, y0, "gSgSgSSSgSgSgSS", U)
+    h4 = stair(b, 9, 3, 0, "B", 5, rail=False)
+    h9 = stair(b, 8, 7, 5, "F", 5, rail=False)
+    for y, holes in ((4, h4), (9, h9), (14, ())):
+        b.floor(y, -10, 10, -10, 9, corner="S", along_x="S", along_z="S", holes=set(holes))
+    for y in (4, 9):                                              # the portico open from the steps to its ceiling
+        for x in range(-9, 10):
+            for z in (-10, -9, -8):
+                if b.get(x, y, z) != "S" or x not in (-7, -4, -2, 2, 4, 7) or z != -10:
+                    b.set(x, y, z, ".")
+    for x in range(-10, 11):
+        for z in (-10, -9, -8):
+            if x in (-10, 10):
+                for y in range(0, 14):
+                    b.set(x, y, z, "S" if not (y in (1, 2, 6, 7, 11, 12) and z == -9) else "G")
+    b.roof([("hip", -10, 10, -7, 9, 14, 1), ("z", -8, 8, -10, -7, 14, 1)], wall="S",
+           windows={(0, 16, -10), (0, 17, -10), (-1, 16, -10), (1, 16, -10)})
+    b.chimney(-7, -6, 7, 7, 14, 22)
+    b.chimney(6, 7, 7, 7, 14, 22)
+    guard_holes(b, keep={(9, 5, 8), (8, 10, 2)})
+    auto_lamps(b, limit=120)
+    return b
+
+
+# ============================================================================ the post office
+
+@design
+def postoffice_large():
+    """A brick post office with its gable over the door: the public hall and its counter, the sorting room and its
+    pigeonholes behind, the postmaster's office, the letter store and the carriers' room upstairs."""
+    b = Building("postoffice_large", 8, 8)
+    b.header = [
+        "The large post office: brick with stone quoins and a stone string course, a gable over the door with a window",
+        "in it, the roof running across behind it, a stack at one end; steps and lamp posts at the door.",
+        "Ground floor: the public hall (the counter of eight casks across it, the way through in the middle, two clerks'",
+        "desks behind it) and through the partition the sorting room (the pigeonholes: casks two high round the walls;",
+        "two sorting benches, the post chests, the loading door at the back). The stair up the left wall to the",
+        "postmaster's office (desk, books, chest), the letter store (chests, casks two high) and the carriers' room",
+        "(two beds, a chest each).",
+        "Footprint: 13 wide x 14 deep on the ground (walls 13 x 13, the steps and lamps), 15 x 15 with the eaves; two",
+        "storeys and the roof, 17 layers.",
+        "Needs: brick and dressed stone, glass, logs and planks.",
+    ]
+    b.footing(-6, 6, -6, 6)
+    for x in (-1, 0, 1):
+        b.set(x, -1, -7, "k")
+    for x in (-2, 2):
+        b.set(x, 0, -7, "P"); b.set(x, 1, -7, "l")
+    G = {"S": "SSSS", "Z": "ZZZZ", "g": "ZGGZ", "d": "D.GZ", "8": "8.ZZ"}
+    b.run_x(-6, -6, 0, sym("SgZgZZ", "d"), G)
+    b.run_x(6, -6, 0, sym("SgZgZZ", "8"), G)
+    b.run_z(-6, -5, 0, "gZgZSZZgZgZ", G)                          # z -5..5
+    b.run_z(6, -5, 0, "gZgZSZZgZgZ", G)
+    b.plan(0, inner(
+        "QQQQ.....QQ",                                            # z 5: the pigeonholes
+        "...........",
+        "Q..TT.CC..Q",
+        "Q.........Q",
+        "WWW.WWWWWWW",                                            # z 1: the partition
+        "...r...r...",
+        "...........",
+        ".QQQQ.QQQQ.",                                            # z -2: the counter
+        "...........",
+        "...........",
+        "...........",
+        width=11), x0=-6, z1=5)
+    for (x, y, z), c in list(b.g.items()):
+        if c == "Q" and y == 0 and z >= 2:
+            b.set(x, 1, z, "Q")
+    for y in (1, 2, 3):
+        for x in range(-5, 6):
+            if not (x == -2 and y == 1):
+                b.set(x, y, 1, "W")
+    holes = stair(b, -5, -4, 0, "B", 5, rail=False)
+    b.floor(4, -6, 6, -6, 6, corner="S", along_x="S", along_z="S", holes=set(holes))
+    U = {"S": "SSSS", "Z": "ZZZZ", "g": "ZGGZ"}
+    b.run_x(-6, -6, 5, sym("SgZgZZ", "g"), U)
+    b.run_x(6, -6, 5, sym("SgZgZZ", "Z"), U)
+    b.run_z(-6, -5, 5, "gZgZSZZgZgZ", U)
+    b.run_z(6, -5, 5, "gZZZSZZZZgZ", U)
+    b.plan(5, inner(
+        "CC.QQ.W..].",
+        "......W....",
+        "......Y...(",
+        "......W....",
+        "WWWWW.W..].",
+        "...........",
+        "...........",
+        "...........",
+        ".......r...",
+        "?..........",
+        "?.......KK.",
+        width=11), x0=-6, z1=5)
+    for x in (-2, -1):
+        b.set(x, 6, 5, "Q")
+    for y in (6, 7, 8):
+        for z in range(1, 6):
+            if not (z == 3 and y == 6):
+                b.set(1, y, z, "W")
+        for x in range(-5, 0):
+            b.set(x, y, 1, "W")
+    b.floor(9, -6, 6, -6, 6, corner="S", along_x="S", along_z="S")
+    b.roof([("x", -6, 6, -6, 6, 9, 1), ("z", -2, 2, -6, -3, 9, 1)], wall="Z",
+           windows={(0, 10, -6), (0, 11, -6), (-6, 11, 0), (6, 11, 0)})
+    b.chimney(5, 5, 3, 3, 9, 16)
+    guard_holes(b, keep={(-5, 5, 1)})
+    auto_lamps(b)
+    return b
+
+
+@design
+def postoffice_grand():
+    """The general post office: three storeys of brick and stone with a tower over the door; the public hall and the
+    sorting room, the parcels floor, the postmaster's office and the carriers' dormitory."""
+    b = Building("postoffice_grand", 12, 11)
+    b.header = [
+        "The grand post office: the general post office. Three storeys of brick with stone quoins and string courses",
+        "under a hipped roof, a stack at the back; before the middle of the front a tower of brick and stone two storeys",
+        "higher than the roof's eaves, the door at its foot, windows up every face, its own hipped roof.",
+        "Ground floor: through the tower, the public hall (the counter of twelve casks across it, four clerks' desks",
+        "behind it) and through the partition the sorting room (the pigeonholes: casks two high round the walls; four",
+        "sorting benches, the post chests, the loading door at the back). The stair climbs at the front corner, one",
+        "flight over the other. First floor: the parcels floor (racks of casks two high, chests, three desks, four",
+        "benches). Second floor: the postmaster's office (two desks, books, chests), the meeting table, and the",
+        "carriers' dormitory along the back (six beds); the tower room over the door, open to the tower's roof.",
+        "Footprint: 19 wide x 19 deep on the ground (walls 19 x 15, the tower 5 x 5 before them), 21 x 21 with the",
+        "eaves; three storeys, the tower and its roof, 29 layers.",
+        "Needs: brick and dressed stone in quantity, glass, logs and planks.",
+    ]
+    b.footing(-9, 9, -6, 8)
+    b.footing(-2, 2, -10, -6)
+    # ---- the tower: brick, stone corners and courses, windows up every face, the door at its foot
+    for y in range(0, 24):
+        course = y in (4, 9, 14, 19)
+        for z in range(-10, -5):
+            for x in (-2, 2):
+                win = z in (-9, -8, -7) and z == -8 and y in (1, 2, 6, 7, 11, 12, 15, 16, 17, 20, 21, 22)
+                b.set(x, y, z, "S" if (z == -10 or course) else ("G" if win else "Z"))
+        for x in (-1, 0, 1):
+            win = x == 0 and y in (6, 7, 11, 12, 15, 16, 17, 20, 21, 22) or (x != 0 and y in (16, 17, 21, 22))
+            b.set(x, y, -10, "S" if course else ("G" if win else "Z"))
+    b.set(0, 0, -10, "D"); b.set(0, 1, -10, "."); b.set(0, 2, -10, "G")
+    # ---- the main block's walls
+    G = {"S": "SSSS", "Z": "ZZZZ", "g": "ZGGZ", "8": "8.ZZ", ".": "...S", "o": "..ZZ"}
+    b.run_x(-6, -9, 0, sym("SgZgZgZS.", "."), G)
+    b.run_x(8, -9, 0, sym("SgZgZgZgZ", "8"), G)
+    for x in (-9, 9):
+        b.run_z(x, -5, 0, "gZgZgZgZgZgZg", G)                    # z -5..7
+    for y0 in (5, 10):
+        b.run_x(-6, -9, y0, sym("SgZgZgZSZ", "o"), G)
+        b.run_x(8, -9, y0, sym("SgZgZgZZg", "g"), G)
+        for x in (-9, 9):
+            b.run_z(x, -5, y0, "gZgZgZgZgZgZg", G)
+    # ---- the ground floor
+    b.plan(0, inner(
+        "QQQQQQ.....QQQQQQ",                                      # z 7: the pigeonholes
+        ".................",
+        "Q..TT..CCC..TT..Q",
+        "Q...............Q",
+        "Q...............Q",
+        ".................",
+        "WWWW.WWWWWWW.WWWW",                                      # z 1: the partition
+        ".................",
+        ".r...r.....r...r.",                                      # z -1: the clerks' desks
+        ".................",
+        ".QQQQQQ...QQQQQQ.",                                      # z -3: the counter
+        ".................",
+        ".................",
+        width=17), x0=-9, z1=7)
+    for (x, y, z), c in list(b.g.items()):
+        if c == "Q" and y == 0 and z >= 3:
+            b.set(x, 1, z, "Q")
+    for y in (1, 2, 3):
+        for x in range(-8, 9):
+            if not (x in (-4, 4) and y == 1):
+                b.set(x, y, 1, "W")
+    # ---- the first floor: the parcels floor
+    b.plan(5, inner(
+        "CCCCCC.....CCCCCC",
+        ".................",
+        "..QQQQ.....QQQQ..",
+        ".................",
+        "..QQQQ.....QQQQ..",
+        ".................",
+        ".................",
+        "..?..r....r....r.",
+        "..?..............",
+        "?.?..TT.....TT...",
+        "?.?..............",
+        "?.?..............",
+        "....K.......K....",
+        width=17), x0=-9, z1=7)
+    for (x, y, z), c in list(b.g.items()):
+        if c == "Q" and y == 5 and z in (3, 5):
+            b.set(x, 6, z, "Q")
+    # ---- the second floor: the dormitory, the office, the meeting table
+    b.plan(10, inner(
+        ".................",
+        ".B.B.B.....B.B.B.",
+        ".................",
+        "C...............C",
+        ".................",
+        ".KKK.r.....r.KKK.",
+        ".................",
+        ".................",
+        "..?..............",
+        "..?....<P>.......",
+        "..?..............",
+        ".................",
+        ".................",
+        width=17), x0=-9, z1=7)
+    b.set(0, 11, -2, "X")
+    h4 = stair(b, -8, -1, 0, "F", 5, rail=False)
+    h9 = stair(b, -6, -4, 5, "B", 5, rail=False)
+    for y, holes in ((4, h4), (9, h9), (14, ())):
+        b.floor(y, -9, 9, -6, 8, corner="S", along_x="S", along_z="S", holes=set(holes))
+    for y in (4, 9):
+        b.floor(y, -2, 2, -10, -6, corner="S", along_x="S", along_z="S")
+    b.floor(24, -2, 2, -10, -6, corner="S", along_x="S", along_z="S")
+    for x in (-1, 0, 1):                                          # the tower room open up to the tower's roof
+        for z in (-9, -8, -7):
+            b.set(x, 14, z, ".")
+            b.set(x, 19, z, ".")
+    b.roof([("hip", -9, 9, -6, 8, 14, 1), ("hip", -2, 2, -10, -6, 24, 1)], wall="Z")
+    b.chimney(6, 7, 3, 3, 14, 21)
+    guard_holes(b, keep={(-7, 5, -5), (-6, 10, 1)})
+    auto_lamps(b, limit=120)
+    return b
+
 SOUNDNESS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "test", "java", "com", "jrpetty", "mcassistant",
                          "village", "BlueprintSoundnessTest.java")
 
