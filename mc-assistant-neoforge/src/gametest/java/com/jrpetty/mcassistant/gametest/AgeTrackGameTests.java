@@ -221,7 +221,10 @@ public class AgeTrackGameTests {
         Villages.request(crowd, "house");
         List<String> crowded = Villages.projectsWanted(crowd);
         Kit.log("at03 forty, twenty on the ground: " + crowded);
-        helper.assertTrue(crowded.indexOf("house") == 0, "a house first with twenty on the ground: " + crowded);
+        // The storehouse's units still head the list (Villages.storehouseFirst: nothing goes before them), then the house.
+        int shed = Math.max(crowded.indexOf("storage"), crowded.indexOf("storehouse"));
+        helper.assertTrue(crowded.indexOf("house") == shed + 1 && crowded.indexOf("house") < crowded.indexOf("well"),
+            "a house next with twenty on the ground, only the storehouse before it: " + crowded);
         helper.succeed();
     }
 
