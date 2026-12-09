@@ -1,0 +1,110 @@
+// The HUNGER companion's replies: the raid timer ("raid started", "how long
+// left"), raid notes ("two players at the mill", "what have I seen"), pins on
+// the player's own map picture ("chest in the barn", "where did I find gold
+// rings", "my pins"), and everything in the built-in reference, each with a
+// card for the Companion's screen.
+
+import type { Card } from '../dayz/companion.ts'
+import type { LookupKind } from '../policy/registry.ts'
+import { makePin, PIN_INFO, pinAgo, pinDraftIn, pinNamed, pinsLine, pinsWithLoot, type Pin, type PinDraft } from '../pins.ts'
+import { hungerAnswer } from './answers.ts'
+import { MAPS, norm, poiNamed } from './data.ts'
+import { isNotesQuestion, isRaidClockQuestion, notesLine, parseRaidClock, parseRaidNote, raidClockLine, type RaidClock, type RaidNote } from './raid.ts'
+
+export interface HungerCtx {
+  readonly now: number
+  /** The map being raided (its id), from the setting or a loading screen. */
+  readonly map: string
+  readonly raid: RaidClock | null
+  readonly raidMinutes: number | null
+  readonly notes: readonly RaidNote[]
+  /** The player's pins on this game's maps. */
+  readonly pins: readonly Pin[]
+  /** Whether the player has a picture of this map (pins need one to be seen). */
+  readonly hasPicture: boolean
+}
+
+/** Something the player said that changes what the coach keeps (timer, notes, pins). */
+export type HungerSaid =
+  | { readonly type: 'raid'; readonly clock: RaidClock | null; readonly text: string }
+  | { readonly type: 'note'; readonly note: RaidNote; readonly pin: Pin | null; readonly text: string }
+  | { readonly type: 'pin'; readonly pin: Pin; readonly text: string }
+  | { readonly type: 'place'; readonly draft: PinDraft; readonly text: string }
+
+export interface HungerReply {
+  readonly text: string
+  readonly card: Card | null
+  readonly lookup: LookupKind | null
+}
+
+const mapName = (id: string) => MAPS.find((m) => m.id === id)?.name ?? id
+
+/** What the player told the coach: a raid clock, a note, a pin. Null for questions. */
+export function hungerSaid(question: string, ctx: HungerCtx): HungerSaid | null {
+  const clock = parseRaidClock(question, ctx.now, ctx.raidMinutes)
+  if (clock === 'stop') return { type: 'raid', clock: null, text: ctx.raid ? 'Raid timer stopped.' : 'No raid timer was running.' }
+  if (clock) return { type: 'raid', clock, text: raidClockLine(clock, ctx.now) }
+  if (/^(raid started|i'?m in|starting a raid|start(?:ed)? (?:the )?timer)\b/i.test(question.trim()) && !ctx.raidMinutes) return { type: 'raid', clock: null, text: 'How long is the raid? Say "30 minutes left", or set the expedition length in Coach settings.' }
+  const onMap = ctx.pins.filter((p) => p.map === ctx.map)
+  // A sighting goes in the raid notes; on the map too when it names a place you pinned.
+  const note = parseRaidNote(question, ctx.now)
+  if (note && (note.kind === 'player' || note.kind === 'shots' || note.kind === 'danger')) {
+    const at = pinNamed(note.where, onMap)
+    const pin = at ? makePin('hunger', ctx.map, nudge(at.x), nudge(at.y), note.kind === 'player' ? 'player' : note.kind === 'shots' ? 'shots' : 'danger', note.text, ctx.now, { note: note.where }) : null
+    return { type: 'note', note, pin, text: `Noted: ${note.text.charAt(0).toLowerCase()}${note.text.slice(1)} at ${note.where}.${pin ? ' On your map too.' : ''}` }
+  }
+  const draft = pinDraftIn(question)
+  if (draft) {
+    const at = draft.where ? pinNamed(draft.where, onMap) : null
+    if (at) {
+      const pin = makePin('hunger', ctx.map, nudge(at.x), nudge(at.y), draft.kind, draft.label, ctx.now, { note: draft.where ?? undefined, loot: draft.loot })
+      return { type: 'pin', pin, text: `Pinned on ${mapName(ctx.map)}: ${draft.label.charAt(0).toLowerCase()}${draft.label.slice(1)} at ${draft.where}.` }
+    }
+    const poi = draft.where ? poiNamed(draft.where) : null
+    const where = poi ? poi.poi.name : draft.where
+    return {
+      type: 'place',
+      draft: { ...draft, where },
+      text: ctx.hasPicture
+        ? `Click where it is on your ${mapName(ctx.map)} map to pin ${draft.label.charAt(0).toLowerCase()}${draft.label.slice(1)}${where ? ` (${where})` : ''}.`
+        : `To pin it, add a picture of ${mapName(ctx.map)} on the Map tab (a screenshot of the in-game map), then click the spot. I have noted it${where ? ` at ${where}` : ''} for now.`,
+    }
+  }
+  if (note) return { type: 'note', note, pin: null, text: `Noted: ${note.text.charAt(0).toLowerCase()}${note.text.slice(1)} at ${note.where}.` }
+  return null
+}
+
+/** A little to one side, so a pin dropped at a named pin does not hide it. */
+const nudge = (v: number) => Math.min(1, Math.max(0, v + (Math.random() - 0.5) * 0.02))
+
+/** Questions: the timer, the notes, the pins, then the reference. */
+export function hungerReply(question: string, ctx: HungerCtx): HungerReply | null {
+  const q = question.toLowerCase().replace(/^coach[,\s]+/, '').trim()
+  if (isRaidClockQuestion(q)) return { text: raidClockLine(ctx.raid, ctx.now), card: null, lookup: null }
+  if (isNotesQuestion(q)) return { text: notesLine(ctx.notes, ctx.now), card: ctx.notes.length ? { type: 'list', title: 'This raid', rows: [...ctx.notes].reverse().map((n) => [`${n.text} at ${n.where}`, `${Math.max(0, Math.round((ctx.now - n.at) / 60_000))} min ago`]) } : null, lookup: null }
+  const onMap = ctx.pins.filter((p) => p.map === ctx.map)
+  const found = q.match(/\bwhere (?:did|have) (?:i|we) (?:find|found|get|got|see|seen)\s+(?:a |an |some |the |my )?(.+?)[?.!]*$/)?.[1]
+  if (found) {
+    const hits = pinsWithLoot(found, ctx.pins)
+    return {
+      text: hits.length ? `${found.charAt(0).toUpperCase() + found.slice(1)}: ${hits.slice(0, 5).map((p) => `${p.note ?? p.label} on ${mapName(p.map)}${p.hits ? ` (${p.hits + 1} times)` : ''}`).join('; ')}.` : `No pin says where you found ${found}. Say "found ${found} in the manor" next time and I will remember.`,
+      card: hits.length ? { type: 'list', title: `Where you found ${found}`, rows: hits.map((p) => [p.note ?? p.label, mapName(p.map)]) } : null,
+      lookup: null,
+    }
+  }
+  if (/\b(my pins|show (?:my )?pins|what (?:have i|did i) pin|pins on)\b/.test(q)) return { text: pinsLine(onMap, mapName(ctx.map), ctx.now), card: onMap.length ? { type: 'list', title: `Your pins: ${mapName(ctx.map)}`, rows: onMap.map((p) => [p.label, `${PIN_INFO[p.kind].label}${p.note ? ` · ${p.note}` : ''}${PIN_INFO[p.kind].sighting ? ` · ${pinAgo(p.at, ctx.now)}` : ''}`]) } : null, lookup: null }
+  // "Where's my chest / the extract I pinned".
+  if (/\b(where(?:'s| is| was)|take me to|how do i get to)\b.*\b(my|i pinned|i marked)\b/.test(q)) {
+    const p = pinNamed(q.replace(/\b(where'?s|where is|where was|take me to|how do i get to|my|i pinned|i marked|the)\b/g, ' '), onMap)
+    if (p) return { text: `${p.label}${p.note ? ` at ${p.note}` : ''}: it is pinned on your ${mapName(p.map)} map (Map tab).`, card: null, lookup: null }
+  }
+  const a = hungerAnswer(question)
+  return a ? { text: a.text, card: a.card, lookup: a.lookup } : null
+}
+
+/** The map id named on a loading screen or in the settings ("Sarlat Farm" → "sarlat-farm"). */
+export function mapIdFrom(name: string | null | undefined): string | null {
+  if (!name) return null
+  const n = norm(name)
+  return MAPS.find((m) => n.includes(norm(m.name)) || norm(m.name).includes(n))?.id ?? null
+}

@@ -16,6 +16,7 @@ import { policyFor } from './policy.ts'
 import { CoachSession, type SourceChoice } from './session.ts'
 import { AskView } from './views/AskView.tsx'
 import { DayzMapView, type MapFocus } from './views/DayzMapView.tsx'
+import { HungerMapView } from './views/HungerMapView.tsx'
 import { CompanionView } from './views/CompanionView.tsx'
 import { CoachView } from './views/CoachView.tsx'
 import { HistoryView } from './views/HistoryView.tsx'
@@ -119,10 +120,11 @@ export function App() {
   const alerts = spendAlerts(cloud.spend, cloud.settings)
 
   const profile = catalog.profiles.find((p) => p.id === settings.profileId) ?? catalog.profiles[0]
-  // The map tab exists for DayZ only.
+  // The map and companion tabs exist for DayZ and HUNGER.
+  const companionGame = profile.id === 'dayz' || profile.id === 'hunger'
   useEffect(() => {
-    if ((tab === 'map' || tab === 'companion') && profile.id !== 'dayz') setTab('coach')
-  }, [tab, profile.id])
+    if ((tab === 'map' || tab === 'companion') && !companionGame) setTab('coach')
+  }, [tab, companionGame])
   const policy = useMemo(() => policyFor(profile, settings), [profile, settings])
   const effective = effectiveMode(settings.mode, policy)
 
@@ -303,11 +305,11 @@ export function App() {
           {(
             [
               ['coach', 'Coach', capturing ? '●' : null],
-              ...(profile.id === 'dayz' ? ([['companion', 'Companion', state.conversation.filter((e) => e.card).length || null]] as const) : []),
+              ...(companionGame ? ([['companion', 'Companion', state.conversation.filter((e) => e.card).length || null]] as const) : []),
               ['insights', 'Insights', state.report?.insights.filter((i) => i.insight.grade !== 'insufficient').length || null],
               ['moments', 'Decisions', state.moments.length || null],
               ['ask', 'Ask the coach', state.conversation.length || null],
-              ...(profile.id === 'dayz' ? ([['map', 'Map', state.spot ? '◉' : null]] as const) : []),
+              ...(profile.id === 'dayz' ? ([['map', 'Map', state.spot ? '◉' : null]] as const) : profile.id === 'hunger' ? ([['map', 'Map', state.raidClock ? '◷' : null]] as const) : []),
               ['progress', 'Progress', state.progress.practice && session.progress.currentFocus() ? '◆' : null],
               ['history', 'History', state.history.length || null],
               ['review', 'Session timeline', state.timeline.filter((e) => e.type === 'message').length || null],
@@ -412,7 +414,7 @@ export function App() {
               }
             />
           )}
-          {tab === 'companion' && profile.id === 'dayz' && (
+          {tab === 'companion' && companionGame && (
             <CompanionView
               state={state}
               session={session}
@@ -426,6 +428,7 @@ export function App() {
             />
           )}
           {tab === 'map' && profile.id === 'dayz' && <DayzMapView state={state} settings={settings} policy={policy} capturing={capturing} session={session} focus={mapFocus} />}
+          {tab === 'map' && profile.id === 'hunger' && <HungerMapView state={state} session={session} settings={settings} capturing={capturing} />}
           {tab === 'progress' && <ProgressView session={session} profile={profile} settings={settings} onSettings={updateSettings} bridge={bridge} onTab={setTab} />}
           {tab === 'history' && <HistoryView state={state} session={session} profile={profile} settings={settings} onSettings={updateSettings} bridge={bridge} onTab={setTab} />}
           {tab === 'review' && <ReviewView state={state} />}

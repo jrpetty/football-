@@ -13,6 +13,10 @@ import type { DayzMapId } from '../core/dayz/places.ts'
 import { trailStep, type TrailLife } from '../core/dayz/trail.ts'
 import { mapPreference } from '../core/dayz/ask.ts'
 import { dueWarning, parseRestarts, warningText } from '../core/dayz/server.ts'
+import { hungerReply, hungerSaid, mapIdFrom, type HungerCtx } from '../core/hunger/companion.ts'
+import { MAPS as HUNGER_MAPS } from '../core/hunger/data.ts'
+import { raidWarningDue, raidWarningText, type RaidClock, type RaidNote } from '../core/hunger/raid.ts'
+import { isPinBook, livePins, makePin, pinCode, readPinCode, type Pin, type PinDraft, type PinKind } from '../core/pins.ts'
 import { lineHills } from '../core/dayz/heights.ts'
 import { getFootPace, setFootPace, straightSeconds } from '../core/dayz/travel.ts'
 import { distance } from '../core/dayz/places.ts'
@@ -171,6 +175,15 @@ export interface SessionState {
   readonly marks: readonly Mark[]
   /** DayZ: a mark told about without where: the next click on a map places it. */
   readonly pendingMark: (MarkDraft & { readonly map: DayzMapId }) | null
+  /** Pins the player put on their own map pictures (HUNGER and other packs without a built-in map). */
+  readonly pins: readonly Pin[]
+  /** A pin told about without where: the next click on the map places it. */
+  readonly pendingPin: (Omit<PinDraft, 'where'> & { readonly map: string; readonly where: string | null }) | null
+  /** Map pictures by map id (object URLs): saved ones, or held from the screen for this session. */
+  readonly mapPictures: Readonly<Record<string, { readonly url: string; readonly kept: boolean }>>
+  /** HUNGER: the raid clock the player started, and what they noted this raid. */
+  readonly raidClock: RaidClock | null
+  readonly raidNotes: readonly RaidNote[]
   /** DayZ: the last server restart warning (for the screen). */
   readonly restartNotice: { readonly text: string; readonly at: number } | null
   /** DayZ: the player's pace on foot against the estimate, one number per timed trip between spots. */
@@ -241,6 +254,11 @@ const INITIAL: SessionState = {
   pendingMark: null,
   pace: [],
   restartNotice: null,
+  pins: [],
+  pendingPin: null,
+  mapPictures: {},
+  raidClock: null,
+  raidNotes: [],
   overheads: {},
   overheadBusy: null,
   conversation: [],
@@ -376,6 +394,7 @@ export class CoachSession {
       profile.knowledge.maps?.length ? this.bridge.listOverheads(id).catch(() => []) : Promise.resolve([]),
     ])
     const book = id === 'dayz' ? await this.bridge.loadDoc('marks', id).catch(() => null) : null
+    if (id === 'hunger') void this.loadHunger()
     if (this.profile?.id !== id) return
     if (id === 'dayz') {
       const pace = isMarkBook(book) ? [...(book.pace ?? [])] : []
@@ -1004,6 +1023,7 @@ export class CoachSession {
     const now = new Date()
     this.restartCheckedAt = now
     const settings = this.settings
+    if (settings && this.profile?.id === 'hunger') this.checkRaidClock(prev.getTime(), now.getTime())
     if (!settings || this.profile?.id !== 'dayz') return
     const restarts = parseRestarts(String(settings.context.dayz?.restarts ?? ''))
     const due = dueWarning(restarts, prev, now)
@@ -1102,6 +1122,17 @@ export class CoachSession {
       const spot = this.companionContext().spot
       report = { ...report, context: { ...report.context, ...(spot ? { spotX: spot.x, spotY: spot.y, spotLabel: spot.label, spotMap: mapOf(spot).id } : {}), kit: this.state.kit.join(',') } }
     }
+    // HUNGER: the raid timer, raid notes and pins from what you said; then the reference, with a card.
+    if (profile.id === 'hunger') {
+      const ctx = this.hungerContext()
+      const told = hungerSaid(q, ctx)
+      if (told) {
+        this.applyHungerSaid(told)
+        this.patchQa(id, { status: 'answered', answer: told.text, author: 'template', note: 'From what you told the coach.', card: null })
+        if (via === 'voice' && !settings.muted && !settings.tournament && settings.mode !== 'silent') this.speech.enqueue({ id: `answer-${id}`, text: told.text, category: 'post_event', priority: 'normal', expiresAt: null })
+        return
+      }
+    }
     const intent = classify(q, profile)
     // Looking only when asked: a question about what is on screen right now takes one look first (the only spend).
     if (this.lookingOnlyWhenAsked() && needsScreen(q, profile)) {
@@ -1112,14 +1143,15 @@ export class CoachSession {
     }
     const local = answerLocally(intent, profile, report, history)
     // DayZ companion: its own reply (follow-ups, help, kit, the map) or the local answer, with a card for its screen.
-    const companion = profile.id === 'dayz' ? localReply(q, this.companionContext(), profile, this.topic, local) : null
+    const hunger = profile.id === 'hunger' ? hungerReply(q, this.hungerContext()) : null
+    const companion = profile.id === 'dayz' ? localReply(q, this.companionContext(), profile, this.topic, local) : hunger ? { text: hunger.text, card: hunger.card, topic: null } : null
     if (companion) {
       this.topic = companion.topic
       this.patchQa(id, { card: companion.card })
     }
     // A DayZ place, gun or survival answer from the built-in data alone (nothing read off the screen) is a look-up,
     // which the game's policy may allow during play like opening a map or a wiki.
-    const lookup = local ? (lookupKind(intent, profile, report.context) ?? undefined) : companion ? 'places' : undefined
+    const lookup = local ? (lookupKind(intent, profile, report.context) ?? undefined) : hunger ? (hunger.lookup ?? undefined) : companion ? 'places' : undefined
     let text: string
     let author: CoachingMessage['author'] = 'template'
     let costUsd = 0
@@ -1235,6 +1267,151 @@ export class CoachSession {
     const map = this.state.spot?.map ?? mapPreference({ ...(this.settings?.context.dayz ?? {}), ...context }) ?? 'chernarus'
     const prefs = this.settings?.context.dayz ?? {}
     return { spot: this.state.spot, kit: this.state.kit, map, marks: liveMarks(this.state.marks, now), now, beginner: prefs.level === 'New to DayZ', restarts: parseRestarts(String(prefs.restarts ?? '')) }
+  }
+
+  // --- HUNGER: raid clock, raid notes, pins and map pictures ---------------------------------
+
+  /** The map being raided: the one read on a loading screen, else the setting. */
+  hungerMap(): string {
+    const read = this.state.report?.profileId === 'hunger' ? this.state.report.context.mapName : undefined
+    const set = this.settings?.context.hunger?.map
+    return mapIdFrom(typeof read === 'string' ? read : null) ?? mapIdFrom(typeof set === 'string' ? set : null) ?? HUNGER_MAPS[0]?.id ?? 'map'
+  }
+
+  private hungerContext(): HungerCtx {
+    const map = this.hungerMap()
+    const minutes = Number(this.settings?.context.hunger?.raidMinutes ?? 25)
+    return { now: Date.now(), map, raid: this.state.raidClock, raidMinutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null, notes: this.state.raidNotes, pins: livePins(this.state.pins.filter((p) => p.game === 'hunger'), Date.now()), hasPicture: !!this.state.mapPictures[map] }
+  }
+
+  private applyHungerSaid(told: NonNullable<ReturnType<typeof hungerSaid>>): void {
+    if (told.type === 'raid') this.setRaidClock(told.clock)
+    else if (told.type === 'note') {
+      this.set({ raidNotes: [...this.state.raidNotes, told.note].slice(-50) })
+      if (told.pin) this.addPin(told.pin)
+    } else if (told.type === 'pin') this.addPin(told.pin)
+    else if (told.type === 'place') {
+      this.set({ pendingPin: { kind: told.draft.kind, label: told.draft.label, loot: told.draft.loot, where: told.draft.where, map: this.hungerMap() } })
+      if (told.draft.where) this.set({ raidNotes: [...this.state.raidNotes, { id: uid('note'), kind: 'note', where: told.draft.where, text: told.draft.label, at: Date.now() } as RaidNote].slice(-50) })
+    }
+  }
+
+  /** Start (or stop, with null) the raid clock; a new raid starts new notes. */
+  setRaidClock(clock: RaidClock | null): void {
+    this.set(clock && !this.state.raidClock ? { raidClock: clock, raidNotes: [] } : { raidClock: clock })
+  }
+
+  clearRaidNotes(): void {
+    this.set({ raidNotes: [] })
+  }
+
+  private checkRaidClock(prev: number, now: number): void {
+    const clock = this.state.raidClock
+    const settings = this.settings
+    if (!clock || !settings) return
+    if (now > clock.endsAt + 120_000) {
+      this.set({ raidClock: null })
+      return
+    }
+    const due = raidWarningDue(clock, prev, now)
+    if (due === null) return
+    const text = raidWarningText(due)
+    this.set({ restartNotice: { text, at: now } })
+    // A clock the player started, not anything read from the game: said unless muted or in a tournament.
+    if (!settings.muted && !settings.tournament) this.speech.enqueue({ id: uid('raid'), text, category: 'post_event', priority: 'high', expiresAt: null })
+  }
+
+  private async loadHunger(): Promise<void> {
+    const book = await this.bridge.loadDoc('pins', 'hunger').catch(() => null)
+    const pins = isPinBook(book) ? livePins(book.pins, Date.now()) : []
+    const pictures: Record<string, { url: string; kept: boolean }> = { ...this.state.mapPictures }
+    for (const m of HUNGER_MAPS) {
+      if (pictures[m.id]) continue
+      const png = await this.bridge.loadOverhead('hunger', m.id).catch(() => null)
+      if (png) pictures[m.id] = { url: URL.createObjectURL(new Blob([new Uint8Array(png)], { type: 'image/png' })), kept: true }
+    }
+    if (this.profile?.id === 'hunger') this.set({ pins: [...this.state.pins.filter((p) => p.game !== 'hunger'), ...pins], mapPictures: pictures })
+  }
+
+  private async savePins(game: string): Promise<void> {
+    await this.bridge.saveDoc('pins', game, { version: 1, pins: livePins(this.state.pins.filter((p) => p.game === game), Date.now()) }).catch(() => false)
+  }
+
+  addPin(p: Pin): void {
+    this.set({ pins: [...this.state.pins, p], pendingPin: null })
+    void this.savePins(p.game)
+  }
+
+  removePins(ids: readonly string[]): void {
+    const gone = this.state.pins.filter((p) => ids.includes(p.id))
+    if (!gone.length) return
+    this.set({ pins: this.state.pins.filter((p) => !ids.includes(p.id)) })
+    for (const g of new Set(gone.map((p) => p.game))) void this.savePins(g)
+  }
+
+  /** "Paid off again": count a visit to a loot pin. */
+  bumpPin(id: string): void {
+    const p = this.state.pins.find((x) => x.id === id)
+    if (!p) return
+    this.set({ pins: this.state.pins.map((x) => (x.id === id ? { ...x, hits: (x.hits ?? 0) + 1 } : x)) })
+    void this.savePins(p.game)
+  }
+
+  /** Start placing a pin of a kind (null cancels). */
+  startPin(kind: PinKind | null, label: string, map: string): void {
+    this.set({ pendingPin: kind ? { kind, label, loot: [], where: null, map } : null })
+  }
+
+  placePendingPin(game: string, x: number, y: number): Pin | null {
+    const d = this.state.pendingPin
+    if (!d) return null
+    const p = makePin(game, d.map, x, y, d.kind, d.label, Date.now(), { note: d.where ?? undefined, loot: d.loot })
+    this.addPin(p)
+    return p
+  }
+
+  pinsCode(ids: readonly string[]): string {
+    return pinCode(this.state.pins.filter((p) => ids.includes(p.id)))
+  }
+
+  importPins(code: string): number | null {
+    const got = readPinCode(code, Date.now())
+    if (!got) return null
+    const fresh = got.filter((g) => !this.state.pins.some((p) => p.game === g.game && p.map === g.map && Math.abs(p.x - g.x) < 0.002 && Math.abs(p.y - g.y) < 0.002 && p.kind === g.kind))
+    if (fresh.length) {
+      this.set({ pins: [...this.state.pins, ...fresh] })
+      for (const g of new Set(fresh.map((p) => p.game))) void this.savePins(g)
+    }
+    return fresh.length
+  }
+
+  /**
+   * A map picture: kept (saved on this PC) when it came from a file the player chose; held for
+   * this session only when it came from the screen (captured frames are never written to disk).
+   */
+  async setMapPicture(game: string, map: string, png: Blob, keep: boolean): Promise<boolean> {
+    if (keep) {
+      const ok = await this.bridge.saveOverhead(game, map, new Uint8Array(await png.arrayBuffer())).catch(() => false)
+      if (!ok) return false
+    }
+    const old = this.state.mapPictures[map]
+    if (old) URL.revokeObjectURL(old.url)
+    this.set({ mapPictures: { ...this.state.mapPictures, [map]: { url: URL.createObjectURL(png), kept: keep } } })
+    return true
+  }
+
+  async forgetMapPicture(game: string, map: string): Promise<void> {
+    const old = this.state.mapPictures[map]
+    if (old?.kept) await this.bridge.deleteOverhead(game, map).catch(() => undefined)
+    if (old) URL.revokeObjectURL(old.url)
+    const { [map]: _gone, ...rest } = this.state.mapPictures
+    this.set({ mapPictures: rest })
+  }
+
+  /** The current screen frame (while capturing), to crop the in-game map out of; kept in memory only. */
+  async screenFrame(): Promise<Blob | null> {
+    const shot = this.state.source?.kind === 'screen' ? await this.snapshot(2560) : null
+    return shot ? new Blob([shot.jpeg], { type: 'image/jpeg' }) : null
   }
 
   // --- DayZ map marks ------------------------------------------------------------------------

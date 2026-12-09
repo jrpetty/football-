@@ -17,6 +17,8 @@ import { useFollowGround } from './dayzGround.ts'
 import type { CoachSession, SessionState } from '../session.ts'
 
 interface Props {
+  /** Which game's welcome to show. */
+  readonly game?: 'dayz' | 'hunger'
   readonly card: Card | null
   readonly state: SessionState
   readonly session: CoachSession
@@ -26,8 +28,8 @@ interface Props {
   readonly question: string | null
 }
 
-export function CompanionScreen({ card, state, session, onAsk, onOpenMap, question }: Props) {
-  if (!card) return <Welcome onAsk={onAsk} />
+export function CompanionScreen({ card, state, session, onAsk, onOpenMap, question, game = 'dayz' }: Props) {
+  if (!card) return <Welcome onAsk={onAsk} game={game} />
   switch (card.type) {
     case 'map':
       return (
@@ -200,7 +202,7 @@ export function CompanionScreen({ card, state, session, onAsk, onOpenMap, questi
         </Frame>
       )
     case 'help':
-      return <Welcome onAsk={onAsk} />
+      return <Welcome onAsk={onAsk} game={game} />
     case 'guide':
       return (
         <Frame title={card.title} kicker="Step by step">
@@ -389,7 +391,38 @@ function ScreenMap(props: { mapId: DayzMapId; state: SessionState; session: Coac
   )
 }
 
-function Welcome({ onAsk }: { onAsk: (q: string) => void }) {
+const HUNGER_EXAMPLES = [
+  "I'm new, how do I start?",
+  'What should I bring to Sombre Forest?',
+  'Brown Betty vs Jager',
+  'How do I beat Pitchskin?',
+  'Best loot on Sarlat Farm',
+  'How do I extract?',
+  'What do I lose when I die?',
+  'How does bleeding work?',
+  'Who sells keys?',
+  'How do I craft crude ammunition?',
+  'Raid started',
+  'Two players at Gunline Fort',
+  'What does rat mean?',
+]
+
+function Welcome({ onAsk, game = 'dayz' }: { onAsk: (q: string) => void; game?: 'dayz' | 'hunger' }) {
+  if (game === 'hunger')
+    return (
+      <div className="comp-frame comp-welcome">
+        <span className="comp-kicker">Companion</span>
+        <h2>Ask me anything about HUNGER</h2>
+        <p className="small muted">Weapons and how they compare, the Hunger and its bosses, maps, places and balloon extracts, the Chateau's traders, crafting, rules, what to bring. Start a raid timer, tell me what you see, and pin loot spots on your map (Map tab).</p>
+        <div className="suggestions">
+          {HUNGER_EXAMPLES.map((q) => (
+            <button key={q} type="button" className="chip" onClick={() => onAsk(q)}>
+              {q}
+            </button>
+          ))}
+        </div>
+      </div>
+    )
   return (
     <div className="comp-frame comp-welcome">
       <span className="comp-kicker">Companion</span>

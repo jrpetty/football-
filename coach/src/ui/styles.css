@@ -5677,3 +5677,9 @@ td > .swatch {
 .crop-area { position: relative; cursor: crosshair; touch-action: none; max-width: 100%; }
 .crop-area img { display: block; max-width: 100%; user-select: none; pointer-events: none; }
 .crop-box { position: absolute; border: 2px solid var(--accent, #ffb02e); background: rgba(255, 176, 46, 0.12); }
+/* HUNGER map tab. */
+.hm-empty { padding: 12px; border: 1px dashed var(--border, rgba(255, 255, 255, 0.2)); border-radius: 10px; }
+.hm-places { display: flex; flex-wrap: wrap; gap: 6px; }
+.hm-places .chip.on { border-color: var(--ok, #4fd18b); }
+.hm-selected { margin: 8px 0; padding: 8px; border-radius: 8px; background: var(--surface-2, rgba(255, 255, 255, 0.04)); }
+.raid-clock { font-size: 1.4rem; display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
