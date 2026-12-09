@@ -16521,17 +16521,15 @@ A market town pays wages out of coin it really has. Nobody is paid short, and no
   food) at the coin price and a quarter over. The chronicle says what it took.
 - **The first harvest.** A farmer, fisher or hunter with no ration in its pack works on: its work is the food
   (AssistantEntity.worksHungry). It used to down tools, and a young town whose packs ran out the day before its first
-  harvest left three hundred ripe crops in its fields while nearly everyone went hungry. The well (forty blocks) goes up
-  ahead of the shelter and the first house, so every farmer can water its field from it.
-- **Builders.** A building's lead draws solid blocks enough to begin on for the cells only a solid block fills. It used to
-  count its roof's stairs and slabs toward its load, draw no planks or stone, and have the build turned down for want of a
-  wall block, for days on end. It takes what it needs to begin, not a full pack of them: the crafts work from the same
-  timber.
+  harvest left three hundred ripe crops in its fields while nearly everyone went hungry.
+- **Food where a meal can reach it.** A folk with no house keeps its own food on it: the camp chest is nobody's larder (a
+  meal comes out of a pack, a house's larder or the stores, never the camp's), and a founding party used to put its own
+  loaves in it on its first morning and go hungry at supper beside them. A working hand banks all its food but a day's
+  (three, whatever the kinds; it kept eight of every kind, and the stores read nought for days); a hand that eats rations at
+  its work keeps its rations, and the evening's restock tops up to the same number, so nothing is walked to and fro.
 - **Smaller fixes.** A made thing's cost floor counts scarcity once (PayMath.costFloor): the worth already carries its
   makings' scarcity. The council's law review never shuts the borders while the town is short of hands (under forty folk,
-  or two trades well short), and opens borders its founding shut. In a town's first four days, or with its larder low, its
-  farmers and fishers stay at their own
-  work, the levelling of the town's ground included.
+  or two trades well short), and opens borders its founding shut.
 - **Where you see it.** On the treasury screen, hovering over the economy's stage shows the wages line. The week's book
   counts the treasury's hands at what it paid them. The chronicle records each striking of the mint.
 - Tests: PayMathTest (the cost floor, the budget, the posts); WageEconomyGameTests (we01 a thin treasury pays whole wages,
