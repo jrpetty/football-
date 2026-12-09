@@ -55,13 +55,13 @@ class AgeRulesTest {
     }
 
     @Test
-    @DisplayName("the Wood Age's timber is what the houses it still asks for are made of, and a house's worth over")
+    @DisplayName("the Wood Age's timber is what the houses it still asks for are made of, and a working stock over")
     void timber() {
-        assertEquals(144, VillageMath.woodAgeTimber(30, 0));
-        assertEquals(96, VillageMath.woodAgeTimber(30, 1));
-        assertEquals(48, VillageMath.woodAgeTimber(110, 2));
-        assertEquals(48, VillageMath.woodAgeTimber(250, 9), "a working stock, however many homes");
-        assertEquals(96, VillageMath.woodAgeTimber(8, 0), "a hamlet's one house");
+        assertEquals(128, VillageMath.woodAgeTimber(30, 0));
+        assertEquals(80, VillageMath.woodAgeTimber(30, 1));
+        assertEquals(32, VillageMath.woodAgeTimber(110, 2));
+        assertEquals(32, VillageMath.woodAgeTimber(250, 9), "a working stock, however many homes");
+        assertEquals(80, VillageMath.woodAgeTimber(8, 0), "a hamlet's one house");
         assertTrue(VillageMath.woodAgeTimber(30, 0) < VillageMath.timberWanted(24), "less than the six houses' it asked for");
     }
 
