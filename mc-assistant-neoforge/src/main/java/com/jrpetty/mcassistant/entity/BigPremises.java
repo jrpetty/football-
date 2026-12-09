@@ -1030,11 +1030,11 @@ public final class BigPremises {
         pr.orderId = res.orderId();
         r.project = pr;
         r.invested += q.deposit * 100L;
-        String what = BuildOrders.title(o.drawing()).replaceFirst("^an? ", "");
+        String what = BuildOrders.title(o.drawing());
         history(r, day, "commissioned " + BuildOrders.title(o.drawing()) + " " + pr.place + " for " + q.total + " coins" + (byPlayer ? "" : " (" + r.lastWhy + ")"));
         b.note(day, "commissioned " + BuildOrders.title(o.drawing()) + " " + pr.place + ": " + q.total + " coins all told, " + q.deposit + " down"
             + (q.eta == null ? "" : ", " + q.eta.words()));
-        Villages.tell(id, day, pick(day + b.id.hashCode(), COMMISSIONED, b.name, what, pr.place));
+        Villages.tell(id, day, pick(day + b.id.hashCode(), COMMISSIONED, capitalise(BusinessBooks.called(b)), what, pr.place));
         VillageFolkEntity owner = ownerFolk(id, b);
         if (owner != null && !byPlayer) {
             owner.persona().remember(day, "I commissioned " + BuildOrders.title(o.drawing()) + " for " + b.name, 4);
@@ -1163,7 +1163,7 @@ public final class BigPremises {
         String where = pr == null ? PropertyMarket.where(id, at) : pr.place;
         history(r, day, "opened " + tierOf(drawing).words + " " + where);
         b.note(day, "moved into its " + tierOf(drawing).words + " " + where + ": " + capacity(drawing).words());
-        Villages.tell(id, day, pick(day * 7 + b.id.hashCode(), OPENED, b.name, tierOf(drawing).word, where));
+        Villages.tell(id, day, pick(day * 7 + b.id.hashCode(), OPENED, capitalise(BusinessBooks.called(b)), tierOf(drawing).word, where));
         VillageFolkEntity owner = ownerFolk(id, b);
         if (owner != null) {
             owner.persona().remember(day, b.name + " opened in its " + tierOf(drawing).words, 5);
@@ -1205,7 +1205,7 @@ public final class BigPremises {
         Rec r = rec(id, b.id);
         history(r, day, "moved into the " + tierOf(drawing).words + " " + o.site().words());
         b.note(day, "moved into the " + tierOf(drawing).words + " " + PropertyMarket.where(id, to.anchor()) + " (the removal " + Businesses.pence(fee) + ")");
-        Villages.tell(id, day, pick(day * 7 + b.id.hashCode(), OPENED, b.name, tierOf(drawing).word, PropertyMarket.where(id, to.anchor())));
+        Villages.tell(id, day, pick(day * 7 + b.id.hashCode(), OPENED, capitalise(BusinessBooks.called(b)), tierOf(drawing).word, PropertyMarket.where(id, to.anchor())));
         dirty();
         PLANS.clear();
         return b.name + " moved into the " + tierOf(drawing).words + " " + PropertyMarket.where(id, to.anchor()) + ".";
@@ -1432,7 +1432,7 @@ public final class BigPremises {
         b.at = site.anchor().immutable();
         history(r, day, "put up to " + tierOf(drawing).words + " " + site.words() + " by the operator");
         b.note(day, "its " + tierOf(drawing).words + " put up " + site.words() + " (staged): " + capacity(drawing).words());
-        Villages.tell(id, day, pick(day * 7 + b.id.hashCode(), OPENED, b.name, tierOf(drawing).word, site.words()));
+        Villages.tell(id, day, pick(day * 7 + b.id.hashCode(), OPENED, capitalise(BusinessBooks.called(b)), tierOf(drawing).word, site.words()));
         Businesses.dirty();
         dirty();
         PLANS.clear();
@@ -1605,7 +1605,7 @@ public final class BigPremises {
     static String talkLine(ServerLevel level, UUID village, Business b, long day) {
         if (!grows(village, b)) return "";
         Rec r = rec(village, b.id);
-        if (r.project != null) return pick(day, BUILDING, BuildOrders.title(r.project.drawing).replaceFirst("^an? ", ""), r.project.place, "");
+        if (r.project != null) return pick(day, BUILDING, BuildOrders.title(r.project.drawing), r.project.place, "");
         Ledger.Building at = buildingOf(village, b);
         for (int i = r.history.size() - 1; i >= 0; i--) {
             String h = r.history.get(i);
@@ -1660,9 +1660,9 @@ public final class BigPremises {
 
     /** Talk while the works go on: the building, where. */
     static final String[] BUILDING = {
-        "The new place is going up %2$s. %1$s. I go and look at it most evenings.",
+        "The new place is going up %2$s: %1$s. I go and look at it most evenings.",
         "We're building %1$s %2$s. Busy enough to need it, I hope busy enough to pay for it.",
-        "Ask me again when %1$s is finished. The builders say soon. Builders do.",
+        "Ask me again when the new place is finished. The builders say soon. Builders do.",
     };
 
     /** Talk in the new place: its tier's words. */
