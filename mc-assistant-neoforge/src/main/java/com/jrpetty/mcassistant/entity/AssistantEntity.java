@@ -1591,6 +1591,8 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
                 >= com.jrpetty.mcassistant.AssistantConfig.foodInterval() * traitUpkeepPercent() / 100) {             // ~2.5 minutes of work
             if (eatBestFood()) {
                 upkeepFoodTick = tickCount;
+            } else if (worksHungry()) {
+                upkeepFoodTick = tickCount;                    // [econ7] its work is the food: it works on, and eats of the harvest
             } else {
                 ok = false;
                 if (tickCount - stationWarnTick > 2400) {
@@ -3009,6 +3011,15 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
      * eat the steak, so what it runs on is decided by what you stock, not by
      * which slot the stack happened to land in.
      */
+    /**
+     * [econ7] Does this hand work on with no ration in its pack? A town's farmers and fishers do: their work is the food. A
+     * young town whose packs ran out the day before its first harvest had its farmers down tools for want of a ration and
+     * stand at the heart, three hundred crops ripe in their fields, until the whole town was hungry.
+     */
+    protected boolean worksHungry() {
+        return false;
+    }
+
     private boolean eatBestFood() {
         java.util.function.Predicate<ItemStack> isFood =
             s -> s.get(DataComponents.FOOD) != null;

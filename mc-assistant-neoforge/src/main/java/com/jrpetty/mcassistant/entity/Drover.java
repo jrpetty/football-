@@ -277,13 +277,21 @@ public final class Drover {
         LOOKED.put(f.getUUID(), today);
         // Nothing wild for fifty blocks: the drover's pair, once — bought out of the treasury.
         if (Ledger.note(village, "kit.drove") != null) return false;
-        if (Ledger.coins(village) < DROVER_PRICE) {
+        String paidIn = null;
+        if (EconomyEra.moneyless(village) && EconomyEra.tracked(village)) {
+            // [econ7] No coin in the town: the drover takes goods for the pair, out of the stores.
+            Villages.Village v = Villages.get(village);
+            paidIn = v == null ? null : Barter.payPedlar(level, v, DROVER_PRICE);
+            if (paidIn == null) return false;
+        } else if (Ledger.coins(village) < DROVER_PRICE) {
             Market.saveFor(village, "drover", DROVER_PRICE, level.getGameTime());       // the wages leave it put by
             return false;
         }
         Market.bought(village, "drover");
-        CoinCensus.flow(village, CoinCensus.Flow.IMPORT, Ledger.takeCoins(village, DROVER_PRICE));   // [econ-1a] the drover's coin leaves town
-        Economy.spent(village, DROVER_PRICE);
+        if (paidIn == null) {
+            CoinCensus.flow(village, CoinCensus.Flow.IMPORT, Ledger.takeCoins(village, DROVER_PRICE));   // [econ-1a] the drover's coin leaves town
+            Economy.spent(village, DROVER_PRICE);
+        }
         Ledger.note(village, "kit.drove", Long.toString(today));
         int put = 0;
         for (EntityType<? extends Animal> type : List.<EntityType<? extends Animal>>of(EntityType.SHEEP, EntityType.SHEEP,
@@ -299,7 +307,8 @@ public final class Drover {
         }
         if (put == 0) return false;
         Villages.tell(village, today, "A drover came by and sold " + Villages.name(village)
-            + " a pair of sheep and a pair of hens for " + DROVER_PRICE + " coin: there was nothing wild to be had for miles.");
+            + " a pair of sheep and a pair of hens for " + (paidIn != null ? paidIn + " out of the stores" : DROVER_PRICE + " coin")
+            + ": there was nothing wild to be had for miles.");
         FolkTalk.speak(f, "No wild animals for miles, so I bought a drover's pair. Sheep and hens!");
         f.brain("bought the drover's pair");
         return true;

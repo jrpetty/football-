@@ -5352,6 +5352,13 @@ public class VillageFolkEntity extends AssistantEntity {
 
     private int rationAheadTick = -100000;
 
+    /** [econ7] A town's farmers, fishers and hunters work on without a ration: their work is the food (AssistantEntity.payUpkeep). */
+    @Override
+    protected boolean worksHungry() {
+        StationTask t = stationTask();
+        return ownerId() != null && (t == StationTask.FARM || t == StationTask.FISH || t == StationTask.HUNT);
+    }
+
     /** Does this hand's trade eat rations at its work (JobSpec)? Not the trades whose work is the food. */
     private boolean eatsRations() {
         StationTask t = stationTask();

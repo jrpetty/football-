@@ -47,6 +47,7 @@ import java.util.UUID;
  * <li>we03: a played town (eras at work) in barter wants gold of its mine for its press; its press strikes the first coin;
  *     a market town short of coin strikes more of the stores' gold at its press, booked as struck, every coin counted.</li>
  * <li>we04: a closed-minded town still short of hands never votes its borders shut.</li>
+ * <li>we05: a town with no coin pays the pedlar for its farmer's buckets in kind, out of its stores' timber.</li>
  * </ul>
  * x 1,420,000-1,426,000, z 73000.
  */
@@ -130,6 +131,15 @@ public class WageEconomyGameTests {
         }
         if (n > 0) throw new IllegalStateException("the test's stores are full");
         Villages.forgetStock();
+    }
+
+    /** What the stores hold of what a pedlar takes (hides, wool, timber, stone), at what each is worth in a swap. */
+    private static double goodsWorth(ServerLevel level, UUID id) {
+        double w = 0;
+        for (Item it : new Item[]{ Items.LEATHER, Items.WHITE_WOOL, Items.OAK_LOG, Items.COBBLESTONE, Items.STONE }) {
+            w += Market.stock(level, id, s -> s.is(it)) * com.jrpetty.mcassistant.entity.Barter.worth(new ItemStack(it));
+        }
+        return w;
     }
 
     private static int purses(Town t) {
@@ -284,6 +294,45 @@ public class WageEconomyGameTests {
                 CoinCensus.morning(level, t.v(), day + 1);
                 ok.that(CoinCensus.lastDrift(id) == 0, "every coin accounted for: drift " + CoinCensus.lastDrift(id) + "; " + CoinCensus.line(id));
                 ok.that(purses(t) > 0, "the folk had their share of the first coin");
+            } finally {
+                EconomyEra.liveForTests(false);
+            }
+            helper.assertTrue(ok.clean(), ok.summary());
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ we05: the pedlar paid in kind where there is no coin
+
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "we05_pedlar_in_kind")
+    public static void we05_pedlar_in_kind(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1_428_000, StationTask.FARM, StationTask.FARM, StationTask.WOOD, StationTask.MINE);
+        UUID id = t.village();
+        helper.runAtTickTime(10, () -> {
+            Kit.Expect ok = new Kit.Expect();
+            EconomyEra.liveForTests(true);
+            try {
+                Kit.era(id, Stage.COMMONS, null);
+                VillageFolkEntity farmer = t.folk().get(0);
+                farmer.removeMatching(s -> s.is(Items.WATER_BUCKET) || s.is(Items.BUCKET), 64);
+                long before = CoinCensus.count(id);
+                ok.that(!com.jrpetty.mcassistant.entity.Trades.buckets(farmer), "empty stores: nothing to pay the pedlar with");
+                stock(t, Items.OAK_LOG, 64);
+                int treasury = Ledger.coins(id);
+                double worth0 = goodsWorth(level, id);
+                boolean got = com.jrpetty.mcassistant.entity.Trades.buckets(farmer);
+                int buckets = farmer.countCarried(s -> s.is(Items.WATER_BUCKET));
+                double worth1 = goodsWorth(level, id);
+                boolean told = false;
+                for (com.jrpetty.mcassistant.village.Chronicle.Entry e : com.jrpetty.mcassistant.village.Chronicle.of(id))
+                    if (e.text().contains("two buckets") && e.text().contains("out of the stores")) told = true;
+                Kit.log("we05 the commons' farmer: buckets " + buckets + "; the stores' hides, wool, timber and stone worth "
+                    + String.format(java.util.Locale.ROOT, "%.2f -> %.2f", worth0, worth1) + "; treasury " + treasury + " -> " + Ledger.coins(id));
+                ok.that(got && buckets >= 2, "a commons farmer has its two buckets of the pedlar: " + buckets);
+                ok.that(worth1 < worth0 && told, "paid for out of the stores' goods, and the chronicle says so: " + worth0 + " -> " + worth1);
+                ok.that(EconomyEra.timber(level, t.v())[0] >= EconomyEra.TIMBER_BASE + t.folk().size(), "the woodpile kept");
+                ok.that(Ledger.coins(id) == treasury && CoinCensus.count(id) == before, "and not a coin in it");
             } finally {
                 EconomyEra.liveForTests(false);
             }

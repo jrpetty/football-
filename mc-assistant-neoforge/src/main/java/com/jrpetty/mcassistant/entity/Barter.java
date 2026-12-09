@@ -306,6 +306,55 @@ public final class Barter {
         try { return s == null || s.isEmpty() ? 0 : Long.parseLong(s); } catch (NumberFormatException e) { return 0; }
     }
 
+    // ------------------------------------------------------------------ [econ7] the pedlar, in kind
+
+    /** [econ7] What the pedlar asks over a thing's coin price, taking goods for it: its carriage and its trouble. */
+    static final double PEDLAR_OVER = 1.25;
+
+    /** [econ7] What the pedlar takes, in the order it takes it, and what the town keeps back of each (fixed, and a head). */
+    private record Kind(Predicate<ItemStack> what, net.minecraft.world.item.Item like, int keep, int keepHead) {}
+
+    private static final List<Kind> PEDLAR_TAKES = List.of(
+        new Kind(s -> s.is(Items.LEATHER), Items.LEATHER, 0, 0),
+        new Kind(s -> s.is(net.minecraft.tags.ItemTags.WOOL), Items.WHITE_WOOL, 8, 0),
+        new Kind(s -> s.is(net.minecraft.tags.ItemTags.LOGS), Items.OAK_LOG, EconomyEra.TIMBER_BASE, 1),
+        new Kind(s -> s.is(Items.COBBLESTONE), Items.COBBLESTONE, 32, 0),
+        new Kind(s -> s.is(Items.STONE), Items.STONE, 32, 0));
+
+    /**
+     * [econ7] A town with no coin pays a pedlar in kind (a farmer's buckets, a trade's kit, the drover's pair): goods out of
+     * its stores worth the coin price and a quarter over, hides and wool first, then timber over a small woodpile (two dozen
+     * and a log a head), then stone over its heap; never food, which the town lives on. All or nothing. Returns what it gave, in words, or null
+     * if its stores could not spare it. Before this a town founded in the commons could buy nothing a pedlar sells: its
+     * farmers tilled their fields dry for want of a bucket, and its crops came up at a third of the pace.
+     */
+    @Nullable
+    public static String payPedlar(ServerLevel level, Villages.Village v, double coins) {
+        if (coins <= 0) return "";
+        UUID id = v.id();
+        int head = Math.max(1, Villages.headcount(id));
+        double want = coins * PEDLAR_OVER, can = 0;
+        int[] take = new int[PEDLAR_TAKES.size()];
+        for (int i = 0; i < PEDLAR_TAKES.size() && can < want; i++) {
+            Kind k = PEDLAR_TAKES.get(i);
+            double each = worth(new ItemStack(k.like()));
+            int spare = Market.stock(level, id, k.what()) - k.keep() - k.keepHead() * head;
+            if (spare <= 0 || each <= 0) continue;
+            int n = (int) Math.min(spare, Math.ceil((want - can) / each));
+            take[i] = n;
+            can += n * each;
+        }
+        if (can < want) return null;
+        List<String> gave = new ArrayList<>();
+        for (int i = 0; i < take.length; i++) {
+            if (take[i] <= 0) continue;
+            Kind k = PEDLAR_TAKES.get(i);
+            if (!TownWork.take(level, v, k.what(), take[i])) return gave.isEmpty() ? null : String.join(", ", gave);
+            gave.add(take[i] + " " + new ItemStack(k.like()).getHoverName().getString().toLowerCase(Locale.ROOT));
+        }
+        return String.join(", ", gave);
+    }
+
     // ------------------------------------------------------------------ the passing traders, in kind
 
     /**

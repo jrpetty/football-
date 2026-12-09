@@ -454,19 +454,27 @@ public final class Trades {
         if (Ledger.note(village, key) != null) return false;
         if (f.countCarried(Mint::vessel) >= BUCKETS) return false;
         int price = BUCKETS;
-        if (Ledger.coins(village) < price) {
+        String paidIn = null;
+        if (EconomyEra.moneyless(village) && EconomyEra.tracked(village)) {
+            // [econ7] No coin in the town (the commons, barter): the pedlar takes goods for them, out of the stores.
+            Villages.Village v = Villages.get(village);
+            paidIn = v == null ? null : Barter.payPedlar(level, v, price);
+            if (paidIn == null) return false;
+        } else if (Ledger.coins(village) < price) {
             Market.saveFor(village, key, price, level.getGameTime());
             return false;
         }
         Market.bought(village, key);
-        CoinCensus.flow(village, CoinCensus.Flow.IMPORT, Ledger.takeCoins(village, price));   // [econ-1a] the pedlar's coin leaves town
-        Economy.spent(village, price);
+        if (paidIn == null) {
+            CoinCensus.flow(village, CoinCensus.Flow.IMPORT, Ledger.takeCoins(village, price));   // [econ-1a] the pedlar's coin leaves town
+            Economy.spent(village, price);
+        }
         Ledger.note(village, key, Long.toString(level.getGameTime() / 24000L));
         for (int i = 0; i < BUCKETS; i++) Mint.kit(f, new ItemStack(Items.WATER_BUCKET));   // [organic3] a farmer's gear, capped at the pack's two
         f.brain("two buckets of water for the field");
         FolkTalk.speak(f, "Two buckets, filled at the well. A field wants water through it.");
         Villages.tell(village, level.getGameTime() / 24000L, "a pedlar sold " + f.displayNameCap() + " two buckets for the fields, for "
-            + price + " coin");
+            + (paidIn != null ? paidIn + " out of the stores" : price + " coin"));
         return true;
     }
 
@@ -525,7 +533,12 @@ public final class Trades {
         // its treasury (which only fills by selling what it makes). No coin, no kit — yet.
         int price = 0;
         for (ItemStack s : kit) price += priceOf(s);
-        if (!kit.isEmpty() && Ledger.coins(village) < price) {
+        String paidIn = null;
+        if (!kit.isEmpty() && EconomyEra.moneyless(village) && EconomyEra.tracked(village)) {
+            // [econ7] No coin in the town: the pedlar takes goods for the kit, out of the stores.
+            paidIn = Barter.payPedlar(level, v, price);
+            if (paidIn == null) return false;
+        } else if (!kit.isEmpty() && Ledger.coins(village) < price) {
             Market.saveFor(village, "kit." + t.name(), price, level.getGameTime());   // the wages leave it put by
             return false;
         }
@@ -533,8 +546,10 @@ public final class Trades {
         GIVEN.computeIfAbsent(village, k -> new ConcurrentHashMap<>()).put(t.name(), today);
         Ledger.note(village, "kit." + t.name(), Long.toString(today));
         if (kit.isEmpty()) return false;
-        CoinCensus.flow(village, CoinCensus.Flow.IMPORT, Ledger.takeCoins(village, price));   // [econ-1a] the pedlar's coin leaves town
-        Economy.spent(village, price);
+        if (paidIn == null) {
+            CoinCensus.flow(village, CoinCensus.Flow.IMPORT, Ledger.takeCoins(village, price));   // [econ-1a] the pedlar's coin leaves town
+            Economy.spent(village, price);
+        }
         List<String> words = new ArrayList<>();
         for (ItemStack s : kit) {
             words.add(isSwarm(s) ? "a hive with a swarm in it" : Crafts.named(s));
@@ -543,7 +558,7 @@ public final class Trades {
         String what = String.join(", ", words);
         f.brain("brought " + what);
         Villages.tell(village, today, "a pedlar sold the village " + what + " for the " + t.title.toLowerCase(Locale.ROOT)
-            + "'s work, for " + price + " coin: things it could not have made");
+            + "'s work, for " + (paidIn != null ? paidIn + " out of the stores" : price + " coin") + ": things it could not have made");
         FolkTalk.speak(f, broughtLine(t));
         return true;
     }
