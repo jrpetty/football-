@@ -76,13 +76,13 @@ public final class Basketball {
         final long start;
         long endAt, phaseAt, possAt, lastShot;
         int phase = JUMP, throwsLeft;
-        @Nullable UUID ball, handler, shooter;
+        @Nullable UUID ball, handler, shooter, passTo;
         @Nullable Side possSide, inbounds;
         final Map<UUID, Long> lastTry = new HashMap<>();
         final Map<UUID, Long> pathAt = new HashMap<>();
         int shots, baskets, threes, steals, blocks, rebounds, fouls, dunks, freeThrows, passes;
         /** When the last free throw left the hand (its basket is one point, whatever the play has gone on to). */
-        long ftAt = -1;
+        long ftAt = -1, passAt = -1;
         @Nullable ServerBossEvent bar;
         final java.util.Set<UUID> barSeen = new java.util.HashSet<>();
         final Map<UUID, Long> spoke = new HashMap<>();
@@ -343,29 +343,38 @@ public final class Basketball {
         }
     }
 
-    /** A loose ball (a rebound, a tip): the nearest of each side goes for it; within reach and low enough, it is taken. */
+    /**
+     * A loose ball (a rebound, a tip, a pass in the air): the man it was passed to takes it if it reaches him (a defender
+     * nearer the ball now and then cuts it out); else whoever is nearest it, of either side, within reach and low enough.
+     */
     static void loose(ServerLevel level, Game g, BasketballEntity ball, long now) {
         if (now - ball.lastKickAt() < 6) return;
         Vec3 bc = ball.centre();
+        VillageFolkEntity best = null, meant = null;
+        double bd = 0.9 * 0.9, md = 0;
         for (Side s : new Side[]{ g.home, g.away }) {
             for (UUID u : s.players) {
                 VillageFolkEntity f = Football.live(level, u);
                 if (f == null) continue;
-                double dx = f.getX() - bc.x, dz = f.getZ() - bc.z, h = bc.y - f.getY();
-                if (dx * dx + dz * dz < 0.9 * 0.9 && h < 2.6 && h > -0.5) {
-                    if (h > 1.6) f.getJumpControl().jump();
-                    ball.hold(f);
-                    if (ball.shotAt() == g.lastShot && now - g.lastShot < 80) {        // off a shot (not a pass gone astray)
-                        g.rebounds++;
-                        SportSkills.gain(f, SportSkills.BASKETBALL, 1);
-                    }
-                    g.handler = u;
-                    g.possSide = s;
-                    g.possAt = now;
-                    return;
-                }
+                double dx = f.getX() - bc.x, dz = f.getZ() - bc.z, h = bc.y - f.getY(), d2 = dx * dx + dz * dz;
+                if (d2 >= 0.9 * 0.9 || h >= 2.6 || h <= -0.5) continue;
+                if (u.equals(g.passTo) && ball.shotAt() == g.passAt) { meant = f; md = d2; }   // the pass still in the air
+                if (d2 < bd) { bd = d2; best = f; }
             }
         }
+        VillageFolkEntity f = meant != null && (best == meant || bd > md * 0.5 || level.getRandom().nextInt(4) != 0) ? meant : best;
+        if (f == null) return;
+        Side s = g.sideOf(f.getUUID());
+        if (bc.y - f.getY() > 1.6) f.getJumpControl().jump();
+        ball.hold(f);
+        if (ball.shotAt() == g.lastShot && now - g.lastShot < 80) {        // off a shot (not a pass gone astray)
+            g.rebounds++;
+            SportSkills.gain(f, SportSkills.BASKETBALL, 1);
+        }
+        g.passTo = null;
+        g.handler = f.getUUID();
+        g.possSide = s;
+        g.possAt = now;
     }
 
     /**
@@ -512,6 +521,8 @@ public final class Basketball {
         }
         if (best == null) return false;
         g.passes++;
+        g.passTo = best.getUUID();
+        g.passAt = now;
         FolkAction.play(f, FolkAction.Act.CHEST_PASS, 12);
         Vec3 from = ball.centre();
         Vec3 to = best.position().add(0, best.getBbHeight() * 0.6, 0).add(best.getDeltaMovement().scale(6));
@@ -725,6 +736,16 @@ public final class Basketball {
             // On the dribble toward the hoop, a step off it to shoot.
             to = rim == null ? f.position() : new Vec3(rim.x, f.getY(), rim.z).add(f.position().subtract(rim.x, f.getY(), rim.z).normalize().scale(1.2));
             speed = rim != null && Math.hypot(rim.x - f.getX(), rim.z - f.getZ()) > 6.0 ? 1.25 : 1.0;   // pushed up the court, then patient
+        } else if (g.phase == INBOUND && g.inbounds == s) {
+            // Taking it in from under its own hoop: out to an outlet near it, to be found.
+            int i = s.players.indexOf(f.getUUID());
+            to = at(g, (i % 3 - 1) * 2.6, -s.attack * (HALF_LONG - 3.5 - (i % 2) * 1.5));
+            speed = 1.2;
+        } else if (g.phase == INBOUND) {
+            // It just scored: back down the court to defend its own end.
+            int i = s.players.indexOf(f.getUUID());
+            to = at(g, (i % 3 - 1) * 2.0, -s.attack * (HALF_LONG - 3.0 - (i % 2) * 1.2));
+            speed = 1.2;
         } else if (holder == null) {
             to = ball.position().add(ball.getDeltaMovement().scale(5));
             speed = 1.3;
@@ -744,6 +765,8 @@ public final class Basketball {
                 Vec3 m = man.position();
                 Vec3 toHoop = new Vec3(own.x - m.x, 0, own.z - m.z).normalize();
                 to = m.add(toHoop.scale(1.1));
+                double[] q = uw(g, to);
+                if (q[1] * s.attack > 1.0) to = at(g, q[0], s.attack * 1.0);   // picked up at half court, not pressed the length of it
             }
             speed = 1.15;
         }
