@@ -187,7 +187,7 @@ public final class Pitch {
             for (int y = floor + 2; y >= floor; y--) {
                 BlockPos p = new BlockPos(t.getX(), y, t.getZ());
                 BlockState s = level.getBlockState(p);
-                if (ParkGround.cuts(s) && !s.is(Blocks.BEDROCK)) proud.add(p);
+                if (ParkGround.cuts(s) && !s.is(Blocks.BEDROCK) || y == floor && SportVenues.litter(s)) proud.add(p);   // [sportfix] a torch stuck in the field
             }
         }
         if (!proud.isEmpty()) {
@@ -196,7 +196,7 @@ public final class Pitch {
             for (BlockPos p : proud) {
                 if (n >= budget) break;
                 BlockState s = level.getBlockState(p);
-                if (!ParkGround.cuts(s)) continue;
+                if (!ParkGround.cuts(s) && !SportVenues.litter(s)) continue;
                 for (ItemStack d : Block.getDrops(s, level, p, null)) Crafts.store(level, v, d);
                 level.removeBlock(p, false);
                 n++;
