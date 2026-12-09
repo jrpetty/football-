@@ -396,6 +396,9 @@ public final class Outings {
             p.withName = s.friendName();
         }
         start(f, level, v, p);
+        // [lifefix] Off to it now, the seat claimed: begun and then left to whatever part of its brain came next, half these
+        // were let go two hundred ticks later never having taken a step (Outings.round), the seat never sat on.
+        drive(f, level, v, p, level.getDayTime() % 24000L);
         return true;
     }
 
@@ -462,13 +465,13 @@ public final class Outings {
         if (dark) chance -= 20;
         // The tavern's own nights (Tavern.evening, which comes after an evening out is chosen): a regular's every evening, and
         // the whole town's when the bard or a busker is playing there.
-        // [lifefix] A night with music at the tavern takes most of the town there, not all of it: every night had a busker in
-        // a real town of forty, and not one folk sat out on a bench or a café chair of an evening. A third keep to their own
-        // evenings out (the tavern likelier for them too: a drink and a seat on its terrace).
+        // [lifefix] A night with music at the tavern takes half the town there, not all of it: every night had a busker in a
+        // real town of forty, and not one folk sat out on a bench or a café chair of an evening. The other half keep to their
+        // own evenings out: a bench, a stroll, a bite, a friend.
         boolean music = evening && Tavern.of(v.id()) != null && LawBook.tavernOpen(v.id(), t)
             && (Bard.playing(level, v.id()) || Buskers.tavernTonight(level, v.id()));
         if (forced == null && evening && Tavern.of(v.id()) != null && LawBook.tavernOpen(v.id(), t)
-                && (Habits.regular(f) || music && Math.floorMod(day * 31 + f.getUUID().hashCode(), 3) != 0)) return not("the tavern's night");
+                && (Habits.regular(f) || music && Math.floorMod(day * 31 + f.getUUID().hashCode(), 2) != 0)) return not("the tavern's night");
         if (forced == null && r.nextInt(100) >= chance) return not("stays in");
         // Its own pastime's night (Leisure: the angler, the gardener, the reader...) is kept: the outing is for another.
         if (forced == null && evening && Leisure.hobbyNight(f, day)) return not("its pastime's night");
@@ -493,7 +496,7 @@ public final class Outings {
             }
             // [lifefix] A while sat out on a bench, a picnic table or in the gazebo, near home or the park: the quiet evening.
             if (!sitOutSeats(level, v, f).isEmpty()) {
-                w.put(Kind.SIT, 4 + (f.isOld() ? 3 : 0) + (f.life().has(Social.Trait.SHY) ? 2 : 0) + (f.life().has(Social.Trait.EASYGOING) ? 2 : 0)
+                w.put(Kind.SIT, 4 + (evening ? 3 : 0) + (f.isOld() ? 3 : 0) + (f.life().has(Social.Trait.SHY) ? 2 : 0) + (f.life().has(Social.Trait.EASYGOING) ? 2 : 0)
                     + (f.persona().rolled() && f.persona().hobby() == Persona.Hobby.READING ? 2 : 0));
             }
         }
@@ -502,7 +505,7 @@ public final class Outings {
             // Its night for the tavern (Tavern.goingTonight): the tavern most likely, a walk or a bench with a friend instead some
             // nights (and the tavern after, Tavern.evening, once that is done).
             w.put(Kind.DRINK, 3 + (f.life().has(Social.Trait.SOCIABLE) ? 2 : 0) + (f.life().has(Social.Trait.EASYGOING) ? 2 : 0) + (rain ? 3 : 0)
-                + (evening && Tavern.goingTonight(f, day) ? 6 : 0) + (music ? 4 : 0));
+                + (evening && Tavern.goingTonight(f, day) ? 6 : 0));                  // [lifefix] the music's crowd went already: not these
         }
         if (canTreat(f, village, 2) && cafe != null && Cafe.open(village, "cafe") && t < 13500L) {
             w.put(Kind.BITE, 3 + (rain ? 3 : 0));

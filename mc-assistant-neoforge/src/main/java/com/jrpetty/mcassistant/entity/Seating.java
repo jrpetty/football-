@@ -291,6 +291,13 @@ public final class Seating {
             Seats.stepTo(f, s.at);
             return true;
         }
+        // [lifefix] Close, its walk done or stalled a step or two short (the bench's own end in the way of the path's last half
+        // block): the last steps straight at the seat. Folk stood a block off their bench till they gave up on it.
+        boolean byStand = s.stand == null || f.position().distanceToSqr(s.stand.getX() + 0.5, f.getY(), s.stand.getZ() + 0.5) <= 1.8 * 1.8;
+        if (flat <= 3.0 * 3.0 && byStand && Math.abs(s.at.y - f.getY()) <= 1.2 && (f.getNavigation().isDone() || f.tickCount - s.moveTick > 40)) {
+            Seats.stepTo(f, s.at);
+            if (f.tickCount - s.started <= WALK) return true;
+        }
         if (f.tickCount - s.started > WALK) {
             ROSE.put(f.getUUID(), "on its way: never got there (" + (int) Math.sqrt(flat) + " blocks off)");
             stand(f, s);
