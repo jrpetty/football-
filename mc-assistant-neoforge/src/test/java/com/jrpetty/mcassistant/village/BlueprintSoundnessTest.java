@@ -788,6 +788,8 @@ class BlueprintSoundnessTest {
         "store_large 7 8 8 8 back",
         "tavern_grand 10 10 11 11 left",
         "tavern_large 8 8 8 8 back",
+        "tradingpost_grand 9 10 10 10 back",
+        "tradingpost_large 7 7 7 7 back",
         "workshop_grand 10 10 11 10 right",
         "workshop_large 6 7 7 8 back",
         // premises-end

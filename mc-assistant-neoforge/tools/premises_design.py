@@ -3136,6 +3136,201 @@ def market_grand():
     auto_lamps(b, limit=150)
     return b
 
+
+# ============================================================================ the trading post
+
+def log_walls(b, x0, x1, z0, z1, y0, front, back, side):
+    """A storey of log walls (y0..y0+3) round x0..x1, z0..z1: logs laid along each wall, upright posts at the corners;
+    `front`, `back` and `side` are the window/door marks along each (one character a place between the corners:
+    '-' log, 'g' window, 'd' door, '8' back door)."""
+    def col(c, lay):
+        return {"-": lay * 4, "g": lay + "GG" + lay, "d": "D." + lay + lay, "8": "8." + lay + lay}[c]
+    for i, c in enumerate(front):
+        for k, ch in enumerate(col(c, "-")):
+            b.set(x0 + 1 + i, y0 + k, z0, ch)
+    for i, c in enumerate(back):
+        for k, ch in enumerate(col(c, "-")):
+            b.set(x0 + 1 + i, y0 + k, z1, ch)
+    for x in (x0, x1):
+        for i, c in enumerate(side):
+            for k, ch in enumerate(col(c, "|")):
+                b.set(x, y0 + k, z0 + 1 + i, ch)
+    for x in (x0, x1):
+        for z in (z0, z1):
+            for y in range(y0, y0 + 4):
+                b.set(x, y, z, "L")
+
+
+@design
+def tradingpost_large():
+    """A log trading house: the trading counter, the trader's desks and the goods store; the trader's room, the
+    ledger room and the goods loft upstairs."""
+    b = Building("tradingpost_large", 8, 8)
+    b.header = [
+        "The large trading post: a trading house of logs laid along its walls on a stone footing, upright logs at the",
+        "corners, a gabled porch on two posts at the door with a lamp under it, a steep roof with a stack at the end.",
+        "Ground floor: the trading floor (the counter of six casks across it with room for their tags, two traders'",
+        "desks behind it with the trading books) and through the partition the goods store (chests round the walls,",
+        "casks two high, the back door). The stair up the right wall to the trader's room (bed, chest), the ledger room",
+        "(desk, books, chests) and the goods loft (chests, casks two high).",
+        "Footprint: 13 wide x 14 deep on the ground (walls 13 x 12, the porch before them), 15 x 15 with the eaves; two",
+        "storeys and the roof, 17 layers.",
+        "Needs: logs in quantity, stone (the footing), glass, planks.",
+    ]
+    b.footing(-6, 6, -5, 6)
+    porch(b, -7, 2)
+    log_walls(b, -6, 6, -5, 6, 0, "-g-g--d--g-g-", "-g-g--8--g-g-", "g-g--g-g-g")
+    b.plan(0, inner(
+        "CCCC...CCCC",                                            # z 5: the goods store
+        "...........",
+        ").QQ...QQ.(",
+        "...........",
+        "WWWW.WWWWWW",                                            # z 1: the partition
+        "...........",
+        "..r....r...",
+        "...........",
+        ".QQQ..QQQ..",                                            # z -3: the counter
+        "...........",
+        width=11), x0=-6, z1=5)
+    for x in (-3, -2, 2, 3):
+        b.set(x, 1, 3, "Q")
+    for y in (1, 2, 3):
+        for x in range(-5, 6):
+            if not (x == -1 and y == 1):
+                b.set(x, y, 1, "W")
+    holes = stair(b, 5, 0, 0, "F", 5, rail=False)
+    b.floor(4, -6, 6, -5, 6, holes=set(holes))
+    log_walls(b, -6, 6, -5, 6, 5, "-g-g--g--g-g-", "-g-g-----g-g-", "g-g--g-g-g")
+    b.plan(5, inner(
+        "CC.QQ.W..].",
+        "......W....",
+        "......Y...(",
+        "......W....",
+        "WWWWWWW....",
+        "...........",
+        "...........",
+        ".r.........",
+        "...........",
+        "KK.........",
+        width=11), x0=-6, z1=5)
+    for x in (-2, -1):
+        b.set(x, 6, 5, "Q")
+    for y in (6, 7, 8):
+        for z in range(1, 6):
+            if not (z == 3 and y == 6):
+                b.set(1, y, z, "W")
+        for x in range(-5, 1):
+            b.set(x, y, 1, "W")
+    b.floor(9, -6, 6, -5, 6)
+    b.roof([("x", -6, 6, -5, 6, 9, 1)], wall="|", windows={(-6, 11, 0), (6, 11, 0), (-6, 11, 1), (6, 11, 1)})
+    b.set(-7, -1, 3, "F")
+    b.chimney(-7, -7, 3, 3, 0, 16)
+    guard_holes(b, keep={(5, 5, -5)})
+    auto_lamps(b)
+    return b
+
+
+@design
+def tradingpost_grand():
+    """The trading house: a stone ground storey and two storeys of logs over it; the trading floor and the goods
+    store, the counting house, the traders' lodgings."""
+    b = Building("tradingpost_grand", 12, 11)
+    b.header = [
+        "The grand trading post: the trading house. A ground storey of dressed stone, two storeys of logs laid along",
+        "the walls over it with upright logs at the corners, a steep roof with a gable over the door, a gabled porch on",
+        "two posts with a lamp under it, the stack up the back wall.",
+        "Ground floor: the trading floor (two counters of casks across it, every one with room for its tags, four",
+        "traders' desks behind them with the trading books) and through the partition the goods store (chests round the",
+        "walls, racks of casks two high, the back door). The stair climbs in the back corner, one flight over the other.",
+        "First floor: the counting house (six desks, four tables with a chair either side, books, chests). Second floor:",
+        "the traders' lodgings (five beds, chests) and their sitting room (two tables, a desk, books).",
+        "Footprint: 19 wide x 19 deep on the ground (walls 19 x 17, the porch, the stack), 21 x 19 with the eaves; three",
+        "storeys and the roof, 25 layers.",
+        "Needs: logs in quantity, dressed stone, glass, planks.",
+    ]
+    b.footing(-9, 9, -8, 8)
+    porch(b, -10, 2)
+    G = {"S": "SSSS", "g": "SGGS", "d": "D.SS", "8": "8.SS"}
+    b.run_x(-8, -9, 0, sym("SgSgSgSgS", "d"), G)
+    b.run_x(8, -9, 0, sym("SgSgSgSgS", "8"), G)
+    for x in (-9, 9):
+        b.run_z(x, -7, 0, "gSgSgSgSgSgSgSg", G)                   # z -7..7
+    for y0 in (5, 10):
+        log_walls(b, -9, 9, -8, 8, y0, "-g-g-g-g-g-g-g-g-", "g-g-g-g-g-g-g-g-g", "g-g-g-g-g-g-g-g")
+    b.plan(0, inner(
+        "CCCCCC...CCCC....",                                      # z 7: the goods store
+        "................?",
+        ".QQQ.QQQ.QQQ....?",
+        "................?",
+        ".QQQ.QQQ.QQQ....?",
+        "................?",
+        "WWWW.WWWWWWW.WW..",                                      # z 1: the partition
+        ".r...r.....r...r.",
+        ".................",
+        ".QQQQQQ...QQQQQQ.",                                      # z -2: the back counter
+        ".................",
+        ".................",
+        ".QQQQQQ...QQQQQQ.",                                      # z -5: the front counter
+        ".................",
+        ".................",
+        width=17), x0=-9, z1=7)
+    for (x, y, z), c in list(b.g.items()):
+        if c == "Q" and y == 0 and z in (3, 5):
+            b.set(x, 1, z, "Q")
+    for y in (1, 2, 3):
+        for x in range(-8, 7):
+            if not (x in (-4, 4) and y == 1):
+                b.set(x, y, 1, "W")
+    b.plan(5, inner(
+        "KKKK.CCCC.CCCC...",
+        "..............." + "?.",
+        "..r...r...r...." + "??",
+        "..............." + "??",
+        "..r...r...r...." + "??",
+        "..............." + "?.",
+        ".................",
+        ".<P>.<P>.<P>.<P>.",
+        ".................",
+        ".................",
+        ".<P>.<P>.<P>.<P>.",
+        ".................",
+        ".................",
+        ")" + "." * 15 + "(",
+        ".................",
+        width=17), x0=-9, z1=7)
+    b.plan(10, inner(
+        ".................",
+        ".B.B.B.B.B.......",
+        "..............." + "?.",
+        "C.C.C.C........" + "?.",
+        "..............." + "?.",
+        ".................",
+        ".................",
+        ".................",
+        ".................",
+        ".<P>.<P>.........",
+        ".................",
+        ".................",
+        "KKK.r............",
+        ".................",
+        ".................",
+        width=17), x0=-9, z1=7)
+    h4 = stair(b, 8, 2, 0, "B", 5, rail=False)
+    h9 = stair(b, 7, 6, 5, "F", 5, rail=False)
+    for y, holes in ((4, h4), (9, h9), (14, ())):
+        b.floor(y, -9, 9, -8, 8, holes=set(holes))
+    for (x, y, z), c in list(b.g.items()):
+        if c == "P" and y in (5, 10) and b.get(x, y + 1, z) == ".":
+            b.set(x, y + 1, z, "X")
+    b.roof([("x", -9, 9, -8, 8, 14, 1), ("z", -2, 2, -8, -5, 14, 1)], wall="W",
+           windows={(0, 15, -8), (0, 16, -8), (-9, 16, 0), (9, 16, 0)})
+    for x in (-5, -4):
+        b.set(x, -1, 9, "F")
+    b.chimney(-5, -4, 9, 9, 0, 24)
+    guard_holes(b, keep={(8, 5, 7), (7, 10, 1), (6, 10, 2), (8, 10, 2)})
+    auto_lamps(b, limit=120)
+    return b
+
 SOUNDNESS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "test", "java", "com", "jrpetty", "mcassistant",
                          "village", "BlueprintSoundnessTest.java")
 
