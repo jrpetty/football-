@@ -669,6 +669,7 @@ public class BusinessScreen extends Screen {
             case "out" -> "runs out";
             case "stopped" -> "stopped selling";
             case "dropped" -> "no longer ordered";
+            case "makings" -> "its makings";
             default -> f;
         };
     }
@@ -677,7 +678,7 @@ public class BusinessScreen extends Screen {
         return switch (f) {
             case "best" -> UiStyle.SUCCESS;
             case "out", "worst" -> UiStyle.WARNING;
-            case "stopped", "dropped" -> UiStyle.TEXT_FAINT;
+            case "stopped", "dropped", "makings" -> UiStyle.TEXT_FAINT;
             default -> UiStyle.TEXT;
         };
     }

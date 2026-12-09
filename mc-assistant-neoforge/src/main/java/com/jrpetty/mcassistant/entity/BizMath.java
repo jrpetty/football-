@@ -313,7 +313,8 @@ public final class BizMath {
             long[] by = l.by.clone();
             by[UNKNOWN] += l.revenue - l.byTotal();
             r.with("by", by).with("pm", pl.revenue > 0 ? (int) Math.round((pl.revenue - pl.cogs) * 100.0 / pl.revenue) : -999);
-            String flag = b.dropped.contains(k) ? "dropped" : l.units == 0 && pl.units > 0 && left == 0 ? "stopped" : l.missed > 0 ? "out" : "";
+            String flag = b.dropped.contains(k) ? "dropped" : l.units == 0 && pl.units > 0 && left == 0 ? "stopped" : l.missed > 0 ? "out"
+                : l.units == 0 && l.revenue == 0 && (l.used > 0 || pl.used > 0) ? "makings" : "";
             r.put("flag", flag);
             wares.add(r);
             long g = l.revenue - l.cogs;
