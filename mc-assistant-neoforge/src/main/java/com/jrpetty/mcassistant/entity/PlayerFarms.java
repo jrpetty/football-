@@ -504,6 +504,7 @@ public final class PlayerFarms extends SavedData {
         d.line(key).units += got;
         d.line(key).revenue += coins * 100L;
         b.allTime.revenue += coins * 100L;
+        Businesses.took(b, d, outlet.equals("stores") ? Business.Payer.TOWN : Business.Payer.FIRM);   // [biz7] who bought it
         d.trans++;
         rollWeek(f, level.getDayTime() / 24000L);
         f.outletWeek.merge(outlet, coins * 100L, Long::sum);
@@ -644,6 +645,7 @@ public final class PlayerFarms extends SavedData {
                 Market.intoStores(level, f.town, one.copyWithCount(n));
                 b.till += coins * 100L;
                 b.today(Businesses.today(level)).revenue += coins * 100L;
+                Businesses.took(b, b.today(Businesses.today(level)), Business.Payer.TOWN);   // [biz7] sold to the stores
                 b.allTime.revenue += coins * 100L;
                 f.outletWeek.merge("stores", coins * 100L, Long::sum);
                 f.outletAll.merge("stores", coins * 100L, Long::sum);

@@ -1207,6 +1207,12 @@ public final class Commissions {
                 if (b != null) {
                     b.till += p;
                     b.today(today(level)).revenue += p;
+                    Businesses.took(b, b.today(today(level)), switch (Payer.valueOf(j.getString("payer"))) {   // [biz7] who commissioned it
+                        case PLAYER -> Business.Payer.PLAYER;
+                        case FOLK -> Business.Payer.FOLK;
+                        case FIRM -> Business.Payer.FIRM;
+                        default -> Business.Payer.TOWN;
+                    });
                     Businesses.dirty();
                 } else Businesses.toTreasury(village, p);
             }

@@ -196,6 +196,8 @@ public final class Policies {
         Businesses.toTreasury(village, paid);
         Business.Day d = b.today(day);
         d.taxes += all;
+        d.spent("taxes", "sales tax", tax);                                 // [biz7]
+        d.spent("taxes", "luxury tax", luxTax);
         b.allTime.taxes += all;
         if (tax > 0) { TownBudget.in(village, "sales tax", Math.min(paid, tax)); bookPence(village, "tax.sales", Math.min(paid, tax)); }
         if (luxTax > 0) { TownBudget.in(village, "luxury tax", Math.max(0, paid - tax)); bookPence(village, "tax.luxury", Math.max(0, paid - tax)); }
@@ -614,6 +616,7 @@ public final class Policies {
                 long paid = Businesses.payOut(level, id, b, lic * 100L, day);
                 Businesses.toTreasury(id, paid);
                 if (paid > 0) {
+                    b.today(day).spent("taxes", "trade licence", paid);    // [biz7]
                     b.today(day).taxes += paid;
                     TownBudget.in(id, "licences", paid);
                     bookPence(id, "licence", paid);

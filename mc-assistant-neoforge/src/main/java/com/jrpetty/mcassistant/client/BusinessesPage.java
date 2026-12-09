@@ -51,6 +51,12 @@ public final class BusinessesPage {
                 // [econ-1b] A firm its own folk opened: how it stands, its share of its market, why it closed.
                 if (r.contains("status")) lines.add(Component.literal(cap(r.getString("status")) + String.format(java.util.Locale.ROOT, ", %.0f%% of its market", r.getDouble("share") * 100)));
                 if (!r.getString("why").isEmpty()) lines.add(Component.literal("Closed: " + r.getString("why")));
+                // [biz7] what it sells, the share of each sale it keeps, which way it is going, and why
+                if (!r.getString("wares").isEmpty()) lines.add(Component.literal("Sells mostly " + r.getString("wares").toLowerCase(Locale.ROOT)
+                    + (r.contains("margin") && r.getInt("margin") >= 0 ? ", keeping " + r.getInt("margin") + "% of each sale" : "")));
+                if (r.contains("trend") && r.getInt("trend") != 0) lines.add(Component.literal((r.getInt("trend") > 0 ? "Doing better" : "Doing worse") + " than last week (net "
+                    + p(r.getLong("netPrev")) + ")"));
+                if (!r.getString("line").isEmpty()) lines.add(Component.literal("Why: " + r.getString("line")));
                 lines.add(Component.literal("Click for its books"));
                 tip = lines;
             }
@@ -60,7 +66,8 @@ public final class BusinessesPage {
             TaxesPage.small(g, font, Integer.toString(r.getInt("staff")), x + 2 + cols[2], cy, Ui.MUTED);
             TaxesPage.small(g, font, p(r.getLong("rev7")), x + 2 + cols[3], cy, Ui.INK);
             long net = r.getLong("net7");
-            TaxesPage.small(g, font, p(net), x + 2 + cols[4], cy, net >= 0 ? Ui.GOOD : Ui.BAD);
+            int trend = r.getInt("trend");                                  // [biz7] which way it is going
+            TaxesPage.small(g, font, p(net) + (trend > 0 ? " \u25B2" : trend < 0 ? " \u25BC" : ""), x + 2 + cols[4], cy, net >= 0 ? Ui.GOOD : Ui.BAD);
             TaxesPage.small(g, font, r.getBoolean("mirror") ? "own books" : p(r.getLong("till")), x + 2 + cols[5], cy, Ui.MUTED);
             String id = r.getString("id");
             clicks.add(x, cy - 1, x + w, cy + 9, () -> {

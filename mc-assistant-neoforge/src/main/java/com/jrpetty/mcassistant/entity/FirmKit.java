@@ -74,6 +74,7 @@ public final class FirmKit {
         if (fetched > 0) {
             Business.Day d = b.today(day);
             d.losses += loss;
+            d.spent("losses", "kit lost or sold under its book value", loss);   // [biz7]
             b.allTime.losses += loss;
             b.note(day, "its kit sold to the market: " + String.join(", ", what) + (pieces > what.size() ? " and more" : "") + ", for "
                 + Businesses.pence(fetched) + " (it stood at " + Businesses.pence(book) + ")");

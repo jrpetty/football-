@@ -1150,6 +1150,7 @@ public final class Enterprise {
                 Businesses.toTreasury(id, paid);
                 TownBudget.in(id, "fees", paid);
                 bd.other += stall;
+                bd.spent("other", "its stall's fee", stall);                // [biz7]
                 b.allTime.other += stall;
             }
             r.putLong("fixtures", stall);
@@ -1860,6 +1861,7 @@ public final class Enterprise {
                 b.allTime.cogs += cost;
                 d.revenue += p;
                 b.allTime.revenue += p;
+                Businesses.took(b, d, Business.Payer.TOWN);                 // [biz7] its stock sold to the town's stores
             }
         }
         b.stock.clear();

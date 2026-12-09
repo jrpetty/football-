@@ -65,6 +65,7 @@ public final class BusinessBooks {
             r.putLong("netAll", b.allTime.net());
             r.putLong("till", b.town() ? Businesses.treasuryPence(village) : b.till);
             if (Enterprise.isFirm(b)) Enterprise.pageRow(level, village, b, r);   // [econ-1b] its trade, how it stands, its share
+            r.merge(BizReckon.row(b, day, BizReckon::wareName));               // [biz7] its main wares, margin, trend and why
             rows.add(r);
         }
         out.put("rows", rows);
@@ -118,7 +119,11 @@ public final class BusinessBooks {
         }
         t.put("staff", staff);
         t.put("week", period(week));
-        if (!full) return t;
+        if (!full) {
+            t.put("earnRow", BizReckon.row(b, day, BizReckon::wareName));        // [biz7] what anybody may know: its wares and its week in a line
+            return t;
+        }
+        t.put("earn", BizReckon.page(level, village, b));                   // [biz7] how it earns: the why, the wares, the costs
         t.put("today", period(today));
         t.put("all", period(b.allTime));
         t.putLong("till", b.town() ? Businesses.treasuryPence(village) : b.till);
@@ -299,6 +304,9 @@ public final class BusinessBooks {
             int bar = n.indexOf('|');
             sb.append("  ").append(bar >= 0 ? "day " + (Long.parseLong(n.substring(0, bar)) + 1) + ": " + n.substring(bar + 1) : n).append("\n");
         }
+        CompoundTag earn = BizReckon.page(level, village, b);              // [biz7] how it earns, and its costs
+        sb.append("\n").append(BizReckon.words(b.name, earn));
+        if (!earn.contains("note")) sb.append("\n").append(BizReckon.costWords(earn));
         return sb.toString().trim();
     }
 
@@ -357,6 +365,10 @@ public final class BusinessBooks {
         String said = w.revenue <= 0 ? "Quiet so far. Nothing through " + mine + b.name.toLowerCase(Locale.ROOT) + "'s till this week yet."
             : "This week " + mine + b.name.toLowerCase(Locale.ROOT) + " took " + Businesses.pence(w.revenue) + "; after the stock, the wages and the rent, "
               + (w.net() >= 0 ? Businesses.pence(w.net()) + " to the good." : Businesses.pence(-w.net()) + " short. We'll have to do better.");
+        if (w.revenue > 0 && !b.mirror()) {                                // [biz7] and why, in a line of its books
+            net.minecraft.nbt.ListTag v = BizReckon.page(level, village, b).getList("v", net.minecraft.nbt.Tag.TAG_STRING);
+            if (v.size() > 1) said += " " + v.getString(1);
+        }
         if (books && p instanceof ServerPlayer sp) {
             show(sp, village, b);
             return said + (Businesses.mayRead(level, village, b, p) ? " Here, the books — have a look." : " You can see the summary; the rest is for friends of the town.");
