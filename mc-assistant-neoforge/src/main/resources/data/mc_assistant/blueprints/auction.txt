@@ -1,11 +1,13 @@
-# The auction house: the market day's auction under a roof, once a town of the Iron Age has held a few on its square
-# (entity/Auctions). A timber hall on a stone footing under a steep roof that runs from the gable over the door to the
-# back, tall windows down both sides. At the back the barrels the lots wait in, a bookshelf of the sales books either
-# side with a lantern standing on each; before them the auctioneer's rostrum (a lectern), the auctioneer behind it;
-# open floor where the lot is held up, and three rows of benches either side of the aisle for the bidders, twelve
-# places in all. A lamp hung flush under the ceiling over the benches by each wall.
-# [build-looks] Its roof hipped back from the street (the academy and the infirmary, on the same frame, show a gable),
-# and the lots waiting for the hammer out by the door: casks and a bale.
+# The auction house: the market day's auction under a roof, once a town of the Iron Age has held a few on its
+# square (entity/Auctions). A brick hall on a stone plinth, its roof carrying a timber clerestory along the ridge
+# with windows down both sides, tall windows down the walls and a tall window over the door; the lots waiting for
+# the hammer out by the door: casks and a bale. At the back the barrels the lots wait in, a bookshelf of the sales
+# books either side with a lantern standing on each; before them the auctioneer's rostrum (a lectern), the
+# auctioneer behind it; open floor where the lot is held up, and three rows of benches either side of the aisle
+# for the bidders, twelve places in all. A lamp hung flush under the ceiling over the benches by each wall.
+# Footprint: 9 x 11 (walls 7 x 9, the step and the lots before them, the eaves round them); one storey and the
+# roof, 12 layers.
+# Needs: brick, dressed stone, logs and planks, glass, hay.
 # Rows run from the back of the building (top) to the front (bottom, the door).
 name auction
 layer -1
@@ -22,52 +24,52 @@ layer -1
 .FF.k.FF.
 layer 0
 .........
-.LwwwwwL.
-.wKQQQKw.
-.wK...Kw.
-.w..r..w.
-.w.....w.
-.wvv.vvw.
-.wvv.vvw.
-.wvv.vvw.
-.LwwDwwL.
+.SSSSSSS.
+.SKQQQKS.
+.SK...KS.
+.S..r..S.
+.S.....S.
+.Svv.vvS.
+.Svv.vvS.
+.Svv.vvS.
+.SSSDSSS.
 .QQ...yQ.
 layer 1
 .........
-.LwwwwwL.
-.wl...lw.
-.w.....w.
+.SZZZZZS.
+.Zl...lZ.
+.Z.....Z.
 .G.....G.
-.w.....w.
+.Z.....Z.
 .G.....G.
-.w.....w.
+.Z.....Z.
 .G.....G.
-.LGw.wGL.
+.SGZ.ZGS.
 .........
 layer 2
 .........
-.LWWWWWL.
-.W.....W.
-.W.....W.
+.SZZZZZS.
+.Z.....Z.
+.Z.....Z.
 .G.....G.
-.W.....W.
+.Z.....Z.
 .G.....G.
-.W.....W.
+.Z.....Z.
 .G.....G.
-.LWWLWWL.
-....j....
+.SZZGZZS.
+.........
 layer 3
 .........
-.LWWWWWL.
-.W.....W.
-.W.....W.
-.W.....W.
-.W.....W.
-.Wj...jW.
-.W.....W.
-.W.....W.
-.LWWLWWL.
-....|....
+.SZZZZZS.
+.Z.....Z.
+.Z.....Z.
+.Z.....Z.
+.Z.....Z.
+.Z.....Z.
+.Z.....Z.
+.Z..j..Z.
+.SZZGZZS.
+.........
 layer 4
 >.......<
 >L-----L<
@@ -79,44 +81,68 @@ layer 4
 >|fffff|<
 >|fffff|<
 >L-----L<
->^^^^^^^<
+>.......<
 layer 5
 .>.....<.
-.>WWWWW<.
+.>Z...Z<.
+.>Z...Z<.
+.>Z...Z<.
+.>Z...Z<.
+.>Z...Z<.
+.>Z...Z<.
+.>Z...Z<.
+.>Z...Z<.
+.>Z...Z<.
 .>.....<.
-.>.....<.
-.>.....<.
-.>.....<.
-.>.....<.
-.>.....<.
-.>.....<.
-.>^^^^^<.
-.........
 layer 6
-..>...<..
-..>WWW<..
-..>...<..
-..>...<..
-..>...<..
-..>...<..
-..>...<..
-..>...<..
-..>^^^<..
 .........
+..Z...Z..
+..Z...Z..
+..Z...Z..
+..Z...Z..
+..Z...Z..
+..Z...Z..
+..Z...Z..
+..Z...Z..
+..Z...Z..
 .........
 layer 7
-...>.<...
-...>W<...
-...>.<...
-...>.<...
-...>.<...
-...>.<...
-...>.<...
-...>^<...
 .........
-.........
+..Z...Z..
+..Z...Z..
+..Z...Z..
+..Z...Z..
+..Z...Z..
+..Z...Z..
+..Z...Z..
+..Z...Z..
+..Z...Z..
 .........
 layer 8
+..>...<..
+..>WZW<..
+..>...<..
+..>...<..
+..>...<..
+..>...<..
+..>...<..
+..>...<..
+..>...<..
+..>WZW<..
+..>...<..
+layer 9
+...>.<...
+...>Z<...
+...>.<...
+...>.<...
+...>.<...
+...>.<...
+...>.<...
+...>.<...
+...>.<...
+...>Z<...
+...>.<...
+layer 10
 ...._....
 ...._....
 ...._....
@@ -124,7 +150,7 @@ layer 8
 ...._....
 ...._....
 ...._....
-.........
-.........
-.........
-.........
+...._....
+...._....
+...._....
+...._....

@@ -1,9 +1,13 @@
-# The inn: a long timber house by the road into town, for whoever is passing through. Two rooms at
-# the back with a partition between them, two beds in each and a chest between them; at the front the common room, a bar of
-# casks along one wall and the guest book on its lectern by the other. Its sign goes up by the door
-# once there is an innkeeper to let the rooms (entity/Inn), and a lantern hangs over the way in.
-# [build-looks] A gable to the road over the door, its tall window looking up the street: the inn is known from the
-# road by it, as the long house with its gable out.
+# The inn: a house of two storeys by the road into town, for whoever is passing through. A stone ground storey,
+# the timber storey over it jettied out over the street on its beam ends, a gable to the road over the door with
+# the lantern hung under the jetty; the hearth's stack up the back wall. Downstairs the common room: a bar of
+# casks by the side wall with the casks behind it, the guest book on its lectern, two tables by the fire with a
+# chair each, the hearth; a stair up the side wall. Upstairs the guest rooms: four beds with their heads to the
+# back wall and a chest between each pair, two more along the side wall with a chest between them, a rail round
+# the stair's well and lamps hung from the beams. Its sign goes up by the door once there is an innkeeper to let
+# the rooms (entity/Inn).
+# Footprint: 9 x 11 (walls 9 x 9, the jetty a block over the street); two storeys and the roof, 15 layers.
+# Needs: rough and dressed stone (the ground storey, the stack), logs and planks, glass.
 # Rows run from the back of the building (top) to the front (bottom, the door).
 name inn
 layer -1
@@ -20,107 +24,167 @@ FFFFFFFFF
 .........
 layer 0
 .........
-LwwwwwwwL
-w.C.w.C.w
-wB.BwB.Bw
-w...w...w
-w.......w
-wQQ....rw
-w.......w
-w.......w
-LwwwDwwwL
+LSSShSSSL
+wC....QQw
+w..<P...w
+wW......w
+wW...<P.w
+wW......w
+wW...QQrw
+w^......w
+LSSSDSSSL
 .........
 layer 1
 .........
-LwwwwwwwL
-w...W...w
-G...W...G
-w...W...w
-G.......G
+LSSSSSSSL
 w.......w
-G.......G
+G...X...G
+wW......w
+GW....X.G
+wW......w
+G^......G
 w.......w
-LGGw.wGGL
+LGGS.SGGL
 .........
 layer 2
 .........
-LWWWWWWWL
-W...W...W
-W...W...W
-W.j.W.j.W
+LSSSSSSSL
+S.......S
+G.......G
+SW......S
+GW......G
+S^......S
+G.......G
+S.......S
+LGGSSSGGL
+.........
+layer 3
+.........
+LSSSSSSSL
+S.......S
+S.......S
+SW......S
+S^......S
+S......jS
+S.......S
+S.......S
+LSSSSSSSL
+....j....
+layer 4
+.........
+L---S---L
+|fffffff|
+|fffffff|
+|fffffff|
+|.ffffff|
+|.ffffff|
+|.ffffff|
+|fffffff|
+|fffffff|
+|---|---|
+layer 5
+.........
+LWWWSWWWL
+W.C...C.W
+WB.B.B.BW
 W.......W
+L.......L
+W.....].W
+W.P....(W
+WP....].W
+W.......W
+LWGGWGGWL
+layer 6
+.........
+LWWWSWWWL
+W.......W
+G.......G
+W.......W
+L.......L
+G.......G
+W.......W
+W.......W
+W.......W
+LWGGWGGWL
+layer 7
+.........
+LWWWSWWWL
 W...j...W
 W.......W
 W.......W
-LWWWLWWWL
-....j....
-layer 3
-vvvvvvvvv
+L.......L
+Wj......W
+W.......W
+W......jW
+W.......W
 L-------L
-|fffffff|
-|fffffff|
-|fffffff|
-|fffffff|
-|fffffff|
-|fffffff|
-|fffffff|
-L-------L
-^^^^^^^^^
-layer 4
-.........
-vvvvvvvvv
-W.......W
-W.......W
-W.......W
-W.......W
-W.......W
-W.......W
-W.......W
-^>WWGWW<^
-.>.....<.
-layer 5
-.........
-.........
-vvvvvvvvv
-W.......W
-W.......W
-W.......W
-W.......W
-W.......W
-^^>...<^^
-..>WGW<..
-..>...<..
-layer 6
-.........
-.........
-.........
-vvvvvvvvv
-W.......W
-W.......W
-W.......W
-^^^>.<^^^
-...>.<...
-...>W<...
-...>.<...
-layer 7
-.........
-.........
-.........
-.........
-vvvvvvvvv
-W.......W
-^^^^_^^^^
-...._....
-...._....
-...._....
-...._....
 layer 8
 .........
+vvvvSvvvv
+|fffffff|
+|fffffff|
+|fffffff|
+|fffffff|
+|fffffff|
+|fffffff|
+|fffffff|
+|fffffff|
+^^^---^^^
+layer 9
+.........
+....S....
+vvvvvvvvv
+W.......W
+W.......W
+W.......W
+W.......W
+W.......W
+W.......W
+^^^^W^^^^
+...>G<...
+layer 10
+.........
+....S....
+.........
+vvvvvvvvv
+W.......W
+W.......W
+W.......W
+W.......W
+^^^^^^^^^
+...._....
+...._....
+layer 11
+.........
+....S....
+.........
+.........
+vvvvvvvvv
+W.......W
+W.......W
+^^^^^^^^^
+.........
+.........
+.........
+layer 12
+.........
+....S....
+.........
+.........
+.........
+vvvvvvvvv
+^^^^^^^^^
 .........
 .........
 .........
 .........
-_________
+layer 13
+.........
+....S....
+.........
+.........
+.........
+.........
 .........
 .........
 .........

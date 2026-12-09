@@ -726,7 +726,7 @@ public final class Auctions {
     static void stand(ServerLevel level, Villages.Village v, Sale s) {
         Ledger.Building house = house(v.id());
         if (house != null && level.isLoaded(house.anchor())) {
-            int[] l = rostrumCell();
+            int[] l = rostrumCell(house);
             s.house = house;
             s.rostrum = inHouse(house, l[0], 0, l[1] + 1);
             s.facing = house.facing().getOpposite();
@@ -763,9 +763,10 @@ public final class Auctions {
         return b.anchor().relative(right, dx).relative(back, dz).above(h);
     }
 
-    /** Where the rostrum (the lectern) stands in the drawing: {dx, dz}. */
-    private static int[] rostrumCell() {
-        for (com.jrpetty.mcassistant.entity.goal.Blueprints.Cell c : com.jrpetty.mcassistant.entity.goal.Blueprints.cells("auction")) {
+    /** Where the rostrum (the lectern) stands in the drawing that stands there (an auction house of the first drawing
+     *  its own: BigPremises.drawingOf): {dx, dz}. */
+    private static int[] rostrumCell(Ledger.Building b) {
+        for (com.jrpetty.mcassistant.entity.goal.Blueprints.Cell c : com.jrpetty.mcassistant.entity.goal.Blueprints.cells(BigPremises.drawingOf(b))) {
             if (c.h() == 0 && c.key().part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.LECTERN) return new int[]{ c.dx(), c.dz() };
         }
         return new int[]{ 0, 1 };
@@ -774,7 +775,7 @@ public final class Auctions {
     /** The bidders' benches (the stairs on the floor), the nearest the rostrum first. */
     static List<BlockPos> benches(Ledger.Building b) {
         List<int[]> cells = new ArrayList<>();
-        for (com.jrpetty.mcassistant.entity.goal.Blueprints.Cell c : com.jrpetty.mcassistant.entity.goal.Blueprints.cells("auction")) {
+        for (com.jrpetty.mcassistant.entity.goal.Blueprints.Cell c : com.jrpetty.mcassistant.entity.goal.Blueprints.cells(BigPremises.drawingOf(b))) {   // [basedesign]
             if (c.h() == 0 && c.key().part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BLOCK
                     && c.key().style() == com.jrpetty.mcassistant.entity.goal.Blueprints.Style.ROOF_STAIR) cells.add(new int[]{ c.dx(), c.dz() });
         }
@@ -1781,7 +1782,7 @@ public final class Auctions {
 
     /** Tests: the auction house's rostrum (where the auctioneer stands) and its benches. */
     public static BlockPos rostrumForTests(Ledger.Building b) {
-        int[] l = rostrumCell();
+        int[] l = rostrumCell(b);
         return inHouse(b, l[0], 0, l[1] + 1);
     }
 
