@@ -321,7 +321,9 @@ public class AgeTrackGameTests {
             if (level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.BedBlock) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
         for (var f : folk) f.forgetBed();
         for (BlockPos p : Villages.storeChests(level, id)) if (level.getBlockEntity(p) instanceof Container c) { c.clearContent(); c.setChanged(); }
-        chestAt(level, heart.offset(3, 0, 3), new ItemStack(Items.RED_BED, 3), new ItemStack(Items.BLUE_BED, 2));
+        // A bed does not stack: five of them, one to a slot.
+        chestAt(level, heart.offset(3, 0, 3), new ItemStack(Items.RED_BED), new ItemStack(Items.RED_BED), new ItemStack(Items.RED_BED),
+            new ItemStack(Items.BLUE_BED), new ItemStack(Items.BLUE_BED));
         com.jrpetty.mcassistant.entity.Settlers.liveForTests(true, -1);
         try {
             int before = com.jrpetty.mcassistant.entity.Market.stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.BEDS));
