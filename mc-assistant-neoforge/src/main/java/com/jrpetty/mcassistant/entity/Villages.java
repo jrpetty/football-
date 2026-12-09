@@ -2015,7 +2015,7 @@ public final class Villages {
         "fortify", "smeltery", "hall", "workshop", "watchtower", "market", "lighthouse", "chapel", "gateway");
 
     /**
-     * In a big town where all but a few have a bed, the age's own buildings go up before the next house.
+     * In a town where all but a few have a bed, the age's own buildings go up before the next house.
      * A town having children faster than it can house them always wants one more: a mountain town of
      * seventy-seven, every day of its third week with "a new house, the meeting hall" at the head of its
      * list, was nineteen days in the Stone Age for want of a hall. Short of beds for more than a few,
@@ -2023,7 +2023,20 @@ public final class Villages {
      */
     static List<String> ageBeforeTheHouse(UUID villageId, List<String> out) {
         int folk = headcount(villageId);
-        if (age(villageId) == Age.WOOD || folk < AGE_FOLK || folk - housing(villageId) > 4) return out;
+        int unbedded = folk - housing(villageId);
+        // [ages7] The Wood Age's well, once its first houses stand and all but one in ten have a bed: the house for the tents at
+        // the edge was wanted every day the town drew a household, and a town with one crew raised house after house while
+        // the age waited on its well.
+        if (age(villageId) == Age.WOOD) {
+            if (homesBuilt(villageId) < com.jrpetty.mcassistant.village.VillageMath.woodAgeHouses(folk)
+                    || unbedded > com.jrpetty.mcassistant.village.VillageMath.unbeddedAllowed(folk)) return out;
+            int house = out.indexOf("house"), well = out.indexOf("well");
+            if (house >= 0 && well > house) out.add(house, out.remove(well));
+            return out;
+        }
+        // [ages7] Whatever its size, now a bed in a tent is a bed: a town of twenty in tents wanted a house every day and, with
+        // one crew, never got to its wall.
+        if (unbedded > Math.max(4, com.jrpetty.mcassistant.village.VillageMath.unbeddedAllowed(folk))) return out;
         int house = out.indexOf("house");
         if (house < 0) return out;
         int lastAge = -1;
