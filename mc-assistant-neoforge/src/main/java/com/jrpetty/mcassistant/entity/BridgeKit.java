@@ -439,7 +439,21 @@ public final class BridgeKit {
             boolean wet = g.water();
             // Over water the ramp's foot is a block over it (the fill comes up from the bed).
             int ground = wet ? g.y() + 2 : g.y() + 1;
-            if (ground == walk && !wet) break;
+            if (ground == walk && !wet) {
+                // [bridgefix] The ground met: the way off the foot cleared too, two columns of it (a tree standing at the foot of a
+                // ramp, its trunk where the first step off it goes, left the bridge with no way off that end).
+                for (int j = 0; j <= 1; j++) {
+                    for (int c = -h + 1; c <= h - 1; c++) {
+                        BlockPos at = s.at(m + step * j, c, 0);
+                        Column u = column(level, at.getX(), at.getZ(), !f.wood());
+                        if (u == null || u.water()) continue;
+                        int top = u.y() + 3;
+                        while (top < u.y() + 16 && level.getBlockState(at.atY(top + 1)).is(BlockTags.LOGS)) top++;
+                        for (int q = top; q > u.y(); q--) pieces.add(new Piece(at.atY(q), Blocks.AIR.defaultBlockState(), 'C'));
+                    }
+                }
+                break;
+            }
             boolean rest = run >= LANDING_EVERY && Math.abs(ground - walk) > 1;      // a landing in a long flight
             boolean level_ = rest || ground == walk;                                // or level over the water to the land
             int y;

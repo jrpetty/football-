@@ -313,12 +313,24 @@ public final class BridgeStairAudit {
      * or down onto a full block: a step with no stair.
      */
     static void end(ServerLevel level, BlockPos last, Direction out, Counts c) {
+        bankAt(level, last, out, c);
+    }
+
+    /** [bridgefix] Where walking out from a deck's end along its line first meets the bank (the feet's place), or null if it
+     *  never does (counted in {@code c} as end() counts). */
+    @javax.annotation.Nullable
+    public static BlockPos bank(ServerLevel level, BlockPos last, Direction out) {
+        return bankAt(level, last, out, new Counts());
+    }
+
+    @javax.annotation.Nullable
+    private static BlockPos bankAt(ServerLevel level, BlockPos last, Direction out, Counts c) {
         BlockPos at = last.above();
         if (!stand(level, at)) {
             // The deck's own end has no room on it (a bank's earth over it): stood on what is there, if anything.
             BlockPos up = standUp(level, at);
-            if (up == null) { c.endGaps++; c.atEnd("end shut", at); return; }
-            if (up.getY() - at.getY() >= 2) { c.endGaps++; c.atEnd("end shut " + (up.getY() - at.getY()), up); return; }
+            if (up == null) { c.endGaps++; c.atEnd("end shut", at); return null; }
+            if (up.getY() - at.getY() >= 2) { c.endGaps++; c.atEnd("end shut " + (up.getY() - at.getY()), up); return null; }
             at = up;
         }
         int flat = 0;
@@ -333,10 +345,10 @@ public final class BridgeStairAudit {
                 boolean water = wet(level, col) || wet(level, col.below()) || wet(level, col.below(2));
                 c.endGaps++;
                 c.atEnd(water ? "end in water" : "end gap", col);
-                return;
+                return null;
             }
             int dy = next.getY() - at.getY();
-            if (Math.abs(dy) >= 2) { c.endGaps++; c.atEnd("end step " + dy, next); return; }
+            if (Math.abs(dy) >= 2) { c.endGaps++; c.atEnd("end step " + dy, next); return null; }
             if (dy != 0) {
                 BlockPos hi = (dy > 0 ? next : at).below(), lo = (dy > 0 ? at : next).below();
                 if (!eased(level.getBlockState(hi)) && !lowSlab(level.getBlockState(lo))) { c.noStairs++; c.atEnd("end full step", hi); }
@@ -345,14 +357,15 @@ public final class BridgeStairAudit {
                 BlockState f = level.getBlockState(next.below());
                 boolean bridge = f.getBlock() instanceof StairBlock || f.getBlock() instanceof SlabBlock || overWater(level, next);
                 flat = bridge ? 0 : flat + 1;
-                if (flat >= 3) return;
+                if (flat >= 3) return next;
             }
             // The world's own ground underfoot (the bank, or a road of earth or gravel on it): the end meets it.
-            if (BridgeKit.earth(level.getBlockState(next.below())) && !overWater(level, next)) return;
+            if (BridgeKit.earth(level.getBlockState(next.below())) && !overWater(level, next)) return next;
             at = next;
         }
         c.endGaps++;
         c.atEnd("no bank", at);
+        return null;
     }
 
     /** The place to stand nearest above a shut place (up to three). */

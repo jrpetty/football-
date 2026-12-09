@@ -121,6 +121,12 @@ public final class BridgeSurvey {
         return ground(level, end.relative(way, out));
     }
 
+    /** A few blocks on from where an end met its bank, on the ground there (or the bank itself where the ground goes off). */
+    static BlockPos onFrom(ServerLevel level, BlockPos bank, Direction out) {
+        BlockPos q = ground(level, bank.relative(out, 3));
+        return Math.abs(q.getY() - bank.getY()) <= 2 ? q : bank;
+    }
+
     /** A bridge audited: its deck's floor, its ends, the walk between the roads out past them; the box round it all. */
     static BridgeStairAudit.Counts audit(ServerLevel level, List<BlockPos> deck, BlockPos endA, Direction outA, BlockPos endB, Direction outB) {
         java.util.Set<Long> foot = new java.util.HashSet<>(), made = new java.util.HashSet<>();
@@ -136,12 +142,19 @@ public final class BridgeSurvey {
 
     static BridgeStairAudit.Counts audit(ServerLevel level, List<BlockPos> deck, BlockPos endA, Direction outA, BlockPos endB, Direction outB,
                                          java.util.Set<Long> foot, java.util.Set<Long> made, @Nullable BlockPos[] roads) {
-        BlockPos roadA = road(level, endA, outA, OUT), roadB = road(level, endB, outB, OUT);
+        // The walk on and off from the bank each end meets (a few blocks on past where the ramp comes down onto the ground):
+        // a place thirty blocks out on the world's own hills says more of the hills than of the bridge. Where the bridge's road
+        // is known, its own nearest place to that, if it is near (the deck meets the road).
+        BlockPos bankA = BridgeStairAudit.bank(level, endA, outA), bankB = BridgeStairAudit.bank(level, endB, outB);
+        BlockPos roadA = bankA != null ? onFrom(level, bankA, outA) : road(level, endA, outA, OUT);
+        BlockPos roadB = bankB != null ? onFrom(level, bankB, outB) : road(level, endB, outB, OUT);
         if (roads != null) {
-            // The road's own places, whichever bank each is on (the line may run either way over the bridge).
-            boolean swap = roads[0].distSqr(endA) > roads[0].distSqr(endB);
-            roadA = swap ? roads[1] : roads[0];
-            roadB = swap ? roads[0] : roads[1];
+            for (int k = 0; k < 2; k++) {
+                BlockPos near = k == 0 ? roadA : roadB;
+                BlockPos best = null;
+                for (BlockPos q : roads) if (q.distSqr(near) <= 24 * 24 && (best == null || q.distSqr(near) < best.distSqr(near))) best = q;
+                if (best != null) { if (k == 0) roadA = best; else roadB = best; }
+            }
         }
         int x0 = Math.min(roadA.getX(), roadB.getX()), x1 = Math.max(roadA.getX(), roadB.getX());
         int z0 = Math.min(roadA.getZ(), roadB.getZ()), z1 = Math.max(roadA.getZ(), roadB.getZ());
@@ -186,8 +199,11 @@ public final class BridgeSurvey {
         } catch (RuntimeException ignored) { }
         BlockPos[] roads = null;
         if (line != null && s.a() >= 0 && s.b() < line.size()) {
-            int[] pa = line.get(Math.max(0, s.a() - OUT)), pb = line.get(Math.min(line.size() - 1, s.b() + OUT));
-            roads = new BlockPos[]{ ground(level, new BlockPos(pa[0], 0, pa[1])), ground(level, new BlockPos(pb[0], 0, pb[1])) };
+            // The road's own places out past the crossing either way (the nearest to where each end comes ashore is the one).
+            List<BlockPos> on = new ArrayList<>();
+            for (int i = Math.max(0, s.a() - 40); i <= s.a(); i++) on.add(ground(level, new BlockPos(line.get(i)[0], 0, line.get(i)[1])));
+            for (int i = s.b(); i <= Math.min(line.size() - 1, s.b() + 40); i++) on.add(ground(level, new BlockPos(line.get(i)[0], 0, line.get(i)[1])));
+            roads = on.toArray(new BlockPos[0]);
         }
         return kitFound(level, road.startsWith("road/") ? "road" : road, base, plan, finished, roads);
     }
