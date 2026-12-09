@@ -222,6 +222,12 @@ public final class Pitch {
             }
             if (n > 0) return "filled in the pitch";
         }
+        // [sportfix] The nets, as soon as the goals stand and the stores have them, not only once every line is laid: a cage
+        // whose lines waited on wool stood all game with bare fences behind its goals.
+        if (TownWood.can(level, v, com.jrpetty.mcassistant.item.SportsItems.GOAL_NET.get().defaultBlockState())) {
+            String hung = nets(level, v, b);
+            if (hung != null) return hung;
+        }
         // The builder's stone fill, or a rock, in the turf: earth over it, the stone into the stores.
         java.util.Set<BlockPos> lineCells = new java.util.HashSet<>(lines(b));
         List<BlockPos> bare = new ArrayList<>();
@@ -285,7 +291,15 @@ public final class Pitch {
         for (BlockPos p : netCells(b)) {
             BlockState s = level.getBlockState(p);
             if (s.getBlock() instanceof com.jrpetty.mcassistant.block.GoalNetBlock || !(s.getBlock() instanceof net.minecraft.world.level.block.FenceBlock)) continue;
-            if (!TownWood.can(level, v, net)) return null;
+            if (!TownWood.can(level, v, net)) {
+                // [sportfix] Said, so the tailor knots them (and spins the string for them out of the stores' wool): the want had
+                // gone unspoken here, and a cage could wait on its nets for ever.
+                int short_ = 0;
+                for (BlockPos q : netCells(b)) if (!(level.getBlockState(q).getBlock() instanceof com.jrpetty.mcassistant.block.GoalNetBlock)) short_++;
+                InputWants.want(v.id(), com.jrpetty.mcassistant.item.SportsItems.GOAL_NET_ITEM.get(), short_);
+                InputWants.want(v.id(), Items.STRING, (short_ + 3) / 4 * 5);
+                return null;
+            }
             if (!TownJobs.atWork(level, v, WORKS, p, "netting the goals")) return null;
             Crafts.store(level, v, new ItemStack(s.getBlock().asItem()));
             if (!TownWood.lay(level, v, p, net, "the pitch's nets")) return null;

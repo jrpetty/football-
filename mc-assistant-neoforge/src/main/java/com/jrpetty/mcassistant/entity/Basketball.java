@@ -37,13 +37,14 @@ import java.util.concurrent.ConcurrentHashMap;
  * their colours; and any team's match against another (SportTeams).
  *
  * <p><b>The play.</b> A jump ball at the middle to start. The one with the ball dribbles it (the ball down to the floor and
- * back to its hand, BasketballEntity.carried, in time with its arm: the BOUNCE act) up toward the hoop it attacks; its side
- * spreads out; the other side guards man for man, goal-side, the nearest pressing the ball. Open and in range it takes a jump
- * shot (the arc solved for the rim, BallPhysics, off by its hand at the game); close in a lay-up, and one who is good
- * enough dunks it; pressed and with a man free it passes (a chest pass). A shot can be blocked, a dribble stolen; a miss off
+ * back to its hand, BasketballEntity.carried, in time with its arm: the BOUNCE act) up to the top of the arc and works it
+ * round; its side spreads into a set (the wings, a corner, the low post, a cut through the key now and then: SET); the other
+ * side guards man for man, goal-side, tight on the ball and sagging off the far side. Worked and open in range it takes a
+ * jump shot (the arc solved for the rim, BallPhysics, off by its hand at the game); through a gap it drives for a lay-up, and
+ * one who is good enough dunks it; pressed and with a man free it passes (a chest pass). A shot can be blocked, a dribble stolen; a miss off
  * the rim or the board is anybody's (the rebound). A basket is two, three from beyond the arc; after it the other side takes
  * it in from under its own hoop. A foul (now and then a steal that is a slap at the arm) is two free throws. Twenty-four
- * seconds to shoot (the shot clock, a tenth of a game's length), or the ball goes over.
+ * seconds to shoot (the shot clock, running on through the passes), or the ball goes over.
  */
 public final class Basketball {
 
@@ -406,10 +407,10 @@ public final class Basketball {
     }
 
     /**
-     * The one with the ball, every few ticks: close in, a lay-up (or a dunk); in range and open, the jump shot; in range and
-     * guarded, a shot over the hand now and then, else on to the rim on the dribble, or the ball moved on to a man more open;
-     * out of range, on up the court, a pass ahead to a man nearer the hoop. The shot clock running down, it shoots.
-     * (A pick-up game's rate: a shot every couple of seconds of a set offence, most of them inside the arc.)
+     * The one with the ball, a look every LOOK ticks: up the court first (a pass ahead now and then); worked round the top and
+     * the wings for a while, the ball moved on; then, open in range, the jump shot; close and guarded, a shot over the hand
+     * now and then; a gap to the rim, a drive and the lay-up (or a dunk); else the ball moved on to a man more open. The
+     * shot clock running down, it shoots. (A possession of some seconds, as a side plays it: not a lay-up every three.)
      */
     static void handle(ServerLevel level, Game g, BasketballEntity ball, VillageFolkEntity f, long now) {
         Side s = g.sideOf(f.getUUID());
