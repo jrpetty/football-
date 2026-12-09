@@ -3393,6 +3393,7 @@ public final class Villages {
             SiteWhy.begin();                                            // [econ32b] why each lot is passed over
             int enough = project.equals("lighthouse") ? 24 : 6;         // [econ32b] the lighthouse looks further for the water's edge
             boolean takenOver = CivicSites.takenOver(villageId);        // [convert]
+            int[] shedWaits = null;                                     // [ages7] the storehouse's best lot by the heart, its ground still to level
             for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : places) {
                 if (valid >= enough) break;
                 SiteWhy.lot(half[0] <= lot.halfAcross() && half[1] <= lot.halfDeep());   // [econ32d] the big enough lots' reasons too
@@ -3442,7 +3443,13 @@ public final class Villages {
                 if (ground == null) { SiteWhy.count("ground (wet, cliff, height, built)"); continue; }
                 // [ground3] Never on the plain's graded edge; on the plain itself, not till its patch is levelled (asked for next).
                 if (TownPlain.onEdge(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)) { SiteWhy.count("the plain's graded edge"); continue; }
-                if (TownPlain.waits(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1, false)) { waiting = true; SiteWhy.count("its ground still being levelled"); continue; }
+                if (TownPlain.waits(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1, false)) {
+                    waiting = true;
+                    SiteWhy.count("its ground still being levelled");
+                    if (shedWaits == null && project.equals("storage") && Math.max(Math.abs(lot.x()), Math.abs(lot.z())) <= Storehouses.REACH)
+                        shedWaits = new int[]{ x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1 };
+                    continue;
+                }
                 // [convert] In a village taken over from the villagers: never on their houses, paths or fields, nor against them.
                 if (takenOver && CivicSites.lotOnTheirGround(level, x, z, hx + 1, hz + 1) != null) { SiteWhy.count("the villagers' houses or fields"); continue; }
                 if (Floods.lowGround(villageId, ground)) { SiteWhy.count("flood ground"); continue; }     // [disasters] not on the low ground the river came over
@@ -3460,6 +3467,15 @@ public final class Villages {
                     best = lot;
                     site = new Site(ground, back, 0);
                 }
+            }
+            // [ages7] The storehouse waits for its ground by the heart rather than going up past the town's reach: a lot on the
+            // plain still being levelled by hand was passed over, and a small party's shed went up sixty-six blocks out on its
+            // first day, out of the stores' reach. Its columns are asked for next, and the shed goes there once they are level.
+            if (shedWaits != null && (best == null || Math.max(Math.abs(best.x()), Math.abs(best.z())) > Storehouses.REACH)) {
+                TownPlain.waits(villageId, shedWaits[0], shedWaits[1], shedWaits[2], shedWaits[3], true);
+                SiteWhy.count("waiting for its ground by the heart");
+                site = null;
+                best = null;
             }
             SiteWhy.end(villageId, project, site != null, places.size());     // [econ32b]
             CityPlan.looked(villageId, site != null, offWalk && !waiting);     // [city9]
