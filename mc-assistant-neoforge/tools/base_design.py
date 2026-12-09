@@ -149,7 +149,7 @@ def store():
         "floor to the loft: the stockroom's overflow at the back, and the stock keeper's office (its desk with a lamp on",
         "it, the stock book on its lectern, a shelf of books). The furnace's stack up the back wall. (entity/Store,",
         "ShopStock, StockKeeper.)",
-        "Footprint: 13 x 21 (walls 11 x 17, the steps and boxes before them, the eaves); two storeys and the roof, 17",
+        "Footprint: 13 x 21 (walls 11 x 17, the steps and boxes before them, the eaves); two storeys and the roof, 18",
         "layers.",
         "Needs: rough and dressed stone, logs and planks, glass, a little earth and wool (the boxes, the canopy).",
     ]
@@ -344,7 +344,7 @@ def restaurant():
         "pass is a counter of casks with a gap for the waiters (the service counter goes in beside it), under a lantern.",
         "The dining room has six tables with white cloths, each with its own chair, in pairs along the windows like",
         "booths, lanterns hung low over them.",
-        "Footprint: 11 x 11 (walls 9 x 9, the step, the boxes and the eaves round them); one storey and the roof, 10",
+        "Footprint: 11 x 11 (walls 9 x 9, the step, the boxes and the eaves round them); one storey and the roof, 13",
         "layers.",
         "Needs: rough stone (the plinth), brick (the stack), logs and planks, glass, wool (the canopy, the cloths).",
     ]
@@ -419,7 +419,7 @@ def cafe():
         "room where the cook serves (a gap in the middle to get behind it), and behind it the way along to the smoker,",
         "the bench and the chests against the back wall; little tables with cloths in the window either side of the",
         "door, a chair at each, lanterns overhead; the smoker's stack up the back corner and out through the roof.",
-        "Footprint: 9 x 9 (walls 7 x 7, the tables out front and the eaves round them); one storey and the roof, 9",
+        "Footprint: 9 x 9 (walls 7 x 7, the tables out front and the eaves round them); one storey and the roof, 10",
         "layers.",
         "Needs: rough stone (the plinth), stone (the stack), logs and planks, glass in quantity, wool (the awning, the",
         "cloths).",
@@ -500,7 +500,7 @@ def tavern():
         "big stone hearth at the back with its fire, a bar of casks down one side with the barrels behind it, tables",
         "with cloths and benches for the evening, a corner for the music with its note blocks, lanterns hung low, and",
         "a lamp either side of the door.",
-        "Footprint: 11 x 11 (walls 9 x 9, the step, the benches and the eaves round them); one storey and the roof, 10",
+        "Footprint: 11 x 11 (walls 9 x 9, the step, the benches and the eaves round them); one storey and the roof, 12",
         "layers.",
         "Needs: rough and dressed stone (the plinth, the hearth and its stack), logs and planks, glass, wool (the cloths).",
     ]
@@ -581,7 +581,7 @@ def inn():
         "back wall and a chest between each pair, two more along the side wall with a chest between them, a rail round",
         "the stair's well and lamps hung from the beams. Its sign goes up by the door once there is an innkeeper to let",
         "the rooms (entity/Inn).",
-        "Footprint: 9 x 11 (walls 9 x 9, the jetty a block over the street); two storeys and the roof, 14 layers.",
+        "Footprint: 9 x 11 (walls 9 x 9, the jetty a block over the street); two storeys and the roof, 15 layers.",
         "Needs: rough and dressed stone (the ground storey, the stack), logs and planks, glass.",
     ]
     b.footing(-4, 4, -4, 4)
@@ -693,11 +693,11 @@ def bakery():
     b.header = [
         "The bakery: a brick bakehouse on a dressed stone plinth with its gable to the street, the gable timber-framed",
         "over the brick with a loft window; the ovens' brick stack up the outside of the side wall from the back of the",
-        "ovens and out over the eaves, smoking while they work. At the back, two ovens (furnaces), the baker's table, a",
+        "ovens and out past the eaves. At the back, two ovens (furnaces), the baker's table, a",
         "barrel of flour and a chest; across the middle a counter of casks with a gap to come through; at the front the",
         "shop, big windows on the street, lanterns overhead and one over the door. What it bakes, and from what, is the",
         "baker's business (entity/Bakery): bread, cookies, pumpkin pie and cake, by the game's own recipes.",
-        "Footprint: 9 x 9 (walls 7 x 7, the stack and the eaves round them); one storey and the roof, 10 layers.",
+        "Footprint: 9 x 9 (walls 7 x 7, the stack and the eaves round them); one storey and the roof, 11 layers.",
         "Needs: brick in quantity, dressed stone, logs and planks, glass.",
     ]
     b.footing(-3, 3, -3, 3)
@@ -758,7 +758,7 @@ def bakery():
 @design
 def brewery():
     """A timber still-house with its malt kiln: a square brick-capped tower over the back corner under a pyramid roof,
-    the kiln's stack smoking out of its top; a cask of the brew by the door."""
+    the kiln's stack smoking out of its top; a cask of the brew by the side wall."""
     b = Building("brewery", 4, 4)
     b.header = [
         "The brewery: a timber still-house on a stone plinth, and over its back corner the malt kiln, a square tower",
@@ -824,7 +824,7 @@ def smithy():
         "under a brick hood whose stack climbs through the roof and stands high over the ridge, smoking while the smith",
         "works; the anvil before them, a grindstone, a quenching tub (a cauldron), the smith's bench and its chest of",
         "finished tools.",
-        "Footprint: 9 x 9 (walls 7 x 7, the eaves round them); one storey and the roof, 12 layers.",
+        "Footprint: 9 x 9 (walls 7 x 7, the eaves round them); one storey and the roof, 13 layers.",
         "Needs: dressed stone, brick (the hood and its stack), logs and planks.",
     ]
     b.footing(-3, 3, -3, 3)
@@ -1055,7 +1055,7 @@ def postoffice():
         "goes on the sign by the door (TownLife), and a player posts a letter there (Post). The letter cask by the door,",
         "where the post is left, and a tall post lamp at the corner.",
         "Footprint: 9 x 9 (walls 7 x 7, the step, the cask, the lamp and the eaves round them); one storey and the roof,",
-        "12 layers.",
+        "13 layers.",
         "Needs: rough and dressed stone, logs and planks, glass.",
     ]
     for x in range(-3, 4):
@@ -1195,18 +1195,19 @@ def auction():
 
 @design
 def tradingpost():
-    """The emerald trader's stall as a little log cabin under a steep gable to the street: log sides with a window,
-    the counter of barrels across the open front, the goods along the back under a log lintel, a lantern on a bracket
-    out under the gable."""
+    """The emerald trader's stall as a little log cabin with a false front: a tall square board over the open stall,
+    log sides with a window, the counter of barrels across the front, the goods along the back under a log lintel, a
+    lantern on a bracket out under the board."""
     b = Building("tradingpost", 3, 3)
     b.header = [
         "[emerald] The Trading Post: the emerald trader's stall (entity/EmeraldTrader), where it sets out for the",
         "villagers' villages in the morning and comes home to with the emeralds. A little log cabin on a stone footing",
-        "under a steep roof with its gable to the street: its sides laid in logs over a low stone wall with a window in",
-        "each, its front open over a counter of barrels with a gap to come in by, and its back open over the goods under a",
-        "log lintel: the trader's chest between two barrels. The lectern with the trading book (the villages it knows and",
-        "what their villagers sell) against the left wall; a lantern hung from a beam end out under the gable.",
-        "Footprint: 7 x 7 (walls 5 x 5, the eaves round them); one storey and the roof, 8 layers.",
+        "under a steep roof, a tall square board standing over its front for its sign with a window in it; its sides",
+        "laid in logs over a low stone wall with a window in each, its front open over a counter of barrels with a gap",
+        "to come in by, and its back open over the goods under a log lintel: the trader's chest between two barrels. The",
+        "lectern with the trading book (the villages it knows and what their villagers sell) against the left wall; a",
+        "lantern hung from a beam end out under the board.",
+        "Footprint: 7 x 7 (walls 5 x 5, the eaves round them); one storey and the roof, 9 layers.",
         "Needs: logs, rough stone, planks, glass.",
     ]
     for x in range(-2, 3):
@@ -1240,7 +1241,16 @@ def tradingpost():
         |...|
         L---L
     """, x0=-2, z1=2)
-    b.roof([("z", -2, 2, -2, 2, 3, 1)], windows={(0, 4, 2)})
+    b.roof([("z", -2, 2, -2, 2, 3, 1)], windows={(0, 4, 2)}, open_cells={(x, -3) for x in range(-3, 4)})
+    # the false front: a tall board over the stall, square-topped above the gable, a slab along its head
+    for x in range(-2, 3):
+        for y in range(4, 7):
+            b.set(x, y, -2, "W")
+        b.set(x, 7, -2, "_")
+    for y in (4, 5, 6):
+        b.set(-2, y, -2, "L")
+        b.set(2, y, -2, "L")
+    b.set(0, 5, -2, "G")
     b.set(0, 3, -3, "|")
     b.set(0, 2, -3, "j")
     auto_lamps(b)
@@ -1260,7 +1270,7 @@ def market():
         "hall. Stalls along both sides with their goods out (hay, barrels, the chests of the traders), a bench and a",
         "furnace for whatever needs making on the spot, lanterns hung from the beams.",
         "Footprint: 11 x 11 (the hall 9 x 9 on its posts, the awnings and the eaves round it); one storey and the roof,",
-        "12 layers.",
+        "13 layers.",
         "Needs: logs and planks, rough and dressed stone (the floor and the curb), wool (the awnings).",
     ]
     for x in range(-4, 5):

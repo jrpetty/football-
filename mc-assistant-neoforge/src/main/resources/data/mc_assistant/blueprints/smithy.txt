@@ -3,7 +3,7 @@
 # under a brick hood whose stack climbs through the roof and stands high over the ridge, smoking while the smith
 # works; the anvil before them, a grindstone, a quenching tub (a cauldron), the smith's bench and its chest of
 # finished tools.
-# Footprint: 9 x 9 (walls 7 x 7, the eaves round them); one storey and the roof, 12 layers.
+# Footprint: 9 x 9 (walls 7 x 7, the eaves round them); one storey and the roof, 13 layers.
 # Needs: dressed stone, brick (the hood and its stack), logs and planks.
 # Rows run from the back of the building (top) to the front (bottom, the door).
 name smithy

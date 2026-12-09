@@ -1,10 +1,11 @@
 # [emerald] The Trading Post: the emerald trader's stall (entity/EmeraldTrader), where it sets out for the
 # villagers' villages in the morning and comes home to with the emeralds. A little log cabin on a stone footing
-# under a steep roof with its gable to the street: its sides laid in logs over a low stone wall with a window in
-# each, its front open over a counter of barrels with a gap to come in by, and its back open over the goods under a
-# log lintel: the trader's chest between two barrels. The lectern with the trading book (the villages it knows and
-# what their villagers sell) against the left wall; a lantern hung from a beam end out under the gable.
-# Footprint: 7 x 7 (walls 5 x 5, the eaves round them); one storey and the roof, 8 layers.
+# under a steep roof, a tall square board standing over its front for its sign with a window in it; its sides
+# laid in logs over a low stone wall with a window in each, its front open over a counter of barrels with a gap
+# to come in by, and its back open over the goods under a log lintel: the trader's chest between two barrels. The
+# lectern with the trading book (the villages it knows and what their villagers sell) against the left wall; a
+# lantern hung from a beam end out under the board.
+# Footprint: 7 x 7 (walls 5 x 5, the eaves round them); one storey and the roof, 9 layers.
 # Needs: logs, rough stone, planks, glass.
 # Rows run from the back of the building (top) to the front (bottom, the door).
 name tradingpost
@@ -47,28 +48,36 @@ layer 3
 >|...|<
 >|...|<
 >L---L<
->..|..<
+...|...
 layer 4
 .>...<.
 .>WGW<.
 .>...<.
 .>...<.
 .>...<.
-.>WWW<.
-.>...<.
+.LWWWL.
+.......
 layer 5
 ..>.<..
 ..>W<..
 ..>.<..
 ..>.<..
 ..>.<..
-..>W<..
-..>.<..
+.LWGWL.
+.......
 layer 6
 ..._...
 ..._...
 ..._...
 ..._...
 ..._...
-..._...
-..._...
+.LWWWL.
+.......
+layer 7
+.......
+.......
+.......
+.......
+.......
+._____.
+.......

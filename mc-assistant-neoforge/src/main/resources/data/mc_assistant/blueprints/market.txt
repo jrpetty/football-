@@ -3,7 +3,7 @@
 # hall. Stalls along both sides with their goods out (hay, barrels, the chests of the traders), a bench and a
 # furnace for whatever needs making on the spot, lanterns hung from the beams.
 # Footprint: 11 x 11 (the hall 9 x 9 on its posts, the awnings and the eaves round it); one storey and the roof,
-# 12 layers.
+# 13 layers.
 # Needs: logs and planks, rough and dressed stone (the floor and the curb), wool (the awnings).
 # Rows run from the back of the building (top) to the front (bottom, the door).
 name market

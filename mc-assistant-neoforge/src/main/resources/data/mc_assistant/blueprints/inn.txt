@@ -6,7 +6,7 @@
 # back wall and a chest between each pair, two more along the side wall with a chest between them, a rail round
 # the stair's well and lamps hung from the beams. Its sign goes up by the door once there is an innkeeper to let
 # the rooms (entity/Inn).
-# Footprint: 9 x 11 (walls 9 x 9, the jetty a block over the street); two storeys and the roof, 14 layers.
+# Footprint: 9 x 11 (walls 9 x 9, the jetty a block over the street); two storeys and the roof, 15 layers.
 # Needs: rough and dressed stone (the ground storey, the stack), logs and planks, glass.
 # Rows run from the back of the building (top) to the front (bottom, the door).
 name inn

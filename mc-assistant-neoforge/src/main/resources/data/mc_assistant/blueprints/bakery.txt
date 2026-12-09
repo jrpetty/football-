@@ -1,10 +1,10 @@
 # The bakery: a brick bakehouse on a dressed stone plinth with its gable to the street, the gable timber-framed
 # over the brick with a loft window; the ovens' brick stack up the outside of the side wall from the back of the
-# ovens and out over the eaves, smoking while they work. At the back, two ovens (furnaces), the baker's table, a
+# ovens and out past the eaves. At the back, two ovens (furnaces), the baker's table, a
 # barrel of flour and a chest; across the middle a counter of casks with a gap to come through; at the front the
 # shop, big windows on the street, lanterns overhead and one over the door. What it bakes, and from what, is the
 # baker's business (entity/Bakery): bread, cookies, pumpkin pie and cake, by the game's own recipes.
-# Footprint: 9 x 9 (walls 7 x 7, the stack and the eaves round them); one storey and the roof, 10 layers.
+# Footprint: 9 x 9 (walls 7 x 7, the stack and the eaves round them); one storey and the roof, 11 layers.
 # Needs: brick in quantity, dressed stone, logs and planks, glass.
 # Rows run from the back of the building (top) to the front (bottom, the door).
 name bakery

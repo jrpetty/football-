@@ -4,7 +4,7 @@
 # big stone hearth at the back with its fire, a bar of casks down one side with the barrels behind it, tables
 # with cloths and benches for the evening, a corner for the music with its note blocks, lanterns hung low, and
 # a lamp either side of the door.
-# Footprint: 11 x 11 (walls 9 x 9, the step, the benches and the eaves round them); one storey and the roof, 10
+# Footprint: 11 x 11 (walls 9 x 9, the step, the benches and the eaves round them); one storey and the roof, 12
 # layers.
 # Needs: rough and dressed stone (the plinth, the hearth and its stack), logs and planks, glass, wool (the cloths).
 # Rows run from the back of the building (top) to the front (bottom, the door).

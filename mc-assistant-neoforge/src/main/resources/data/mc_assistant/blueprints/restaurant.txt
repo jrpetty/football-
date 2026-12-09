@@ -6,7 +6,7 @@
 # pass is a counter of casks with a gap for the waiters (the service counter goes in beside it), under a lantern.
 # The dining room has six tables with white cloths, each with its own chair, in pairs along the windows like
 # booths, lanterns hung low over them.
-# Footprint: 11 x 11 (walls 9 x 9, the step, the boxes and the eaves round them); one storey and the roof, 10
+# Footprint: 11 x 11 (walls 9 x 9, the step, the boxes and the eaves round them); one storey and the roof, 13
 # layers.
 # Needs: rough stone (the plinth), brick (the stack), logs and planks, glass, wool (the canopy, the cloths).
 # Rows run from the back of the building (top) to the front (bottom, the door).

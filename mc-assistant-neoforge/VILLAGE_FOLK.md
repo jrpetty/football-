@@ -11740,6 +11740,9 @@ short at night. The household stays: it is the same house on the same ground. On
 an age or a style behind is the ages' make-over's and the style's dressers', as before.
 A building with no stamp (an older save) is looked over for its design only; its
 materials are left as they are. The chronicle says when a building is renovated.
+A business standing in small premises from before they were drawn afresh is not out of
+date: it keeps the drawing it was built to (see the bigger premises' "small premises
+drawn afresh").
 
 | Test | What it proves |
 |---|---|
@@ -16520,3 +16523,26 @@ Tests: GrowthMathTest (the decision, a drawing's capacity, rent and costs scalin
 (bg01 a busy shop grows to large, built out of the stores and paid from its till; bg02 a struggling one and a roomy one
 stay; bg03 a player expands from the Premises tab and calls it off; bg04 the operator's biz grow, large then grand; bg05
 the works and the tiers over a save and a load).
+
+### The small premises drawn afresh (basedesign)
+Every trade's small building is drawn anew on the ground it always had (tools/base_design.py), so that it sits beside its
+large and grand ones as one family and is known for its trade from the street: the shop's eaves along the street with a
+gable over the door, cloth awnings over its windows and flower boxes under them; the store's crow-stepped stone gable and
+canopy; the restaurant's hipped roof with a gable to the street, a canopy and the kitchen's brick stack; the café's glass
+front under an awning with two tables out on the pavement; the tavern's half-hipped roof, its benches by the door and its
+lantern on a bracket; the inn's two storeys, jettied over the street, with the guest rooms upstairs; the bakery's brick and
+the ovens' stack up its side; the brewery's malt kiln; the smithy's stone forge open on two sides under its stack; the
+workshop's barn roof, hoist and loft door; the bank's pediment on four columns; the post office's clock turret and flagpole;
+the auction house's brick and clerestory; the trading post's false front; the market's cupola and stall awnings. Each holds
+at least what it held (counters, stock, tables and chairs, ovens, beds, desks) and less than its large one.
+
+**What already stands keeps its drawing.** A town's business standing when a world is first opened with the new drawings
+is written down as standing to the drawing it was built to (kept as `<trade>_old`), its renovation stamp carried over to it:
+its repairs, its renovation, its make-overs, its counters, tables, beds, lamps and chimneys and its Iron Age storey all go
+by the building that stands, and nothing is pulled down, rebuilt or flagged half built for the new look. So are a roadside
+inn the town put up and the trades' premises on the estate's books. Once per world (the register remembers it); a business
+built after goes up to the new drawing. It grows into large and grand premises as any other.
+
+Tests: BlueprintSoundnessTest and BigPremisesTest (the drawings, their footprints, their parts against the large ones);
+BaseDesignGameTests (bd01 every trade's old premises with the new drawings: unsorted every one would be queued, sorted
+none is, over a save and a load, and a new one stands to the new drawing; bd02 the new premises stood up and looked over).

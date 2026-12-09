@@ -10,7 +10,7 @@
 # floor to the loft: the stockroom's overflow at the back, and the stock keeper's office (its desk with a lamp on
 # it, the stock book on its lectern, a shelf of books). The furnace's stack up the back wall. (entity/Store,
 # ShopStock, StockKeeper.)
-# Footprint: 13 x 21 (walls 11 x 17, the steps and boxes before them, the eaves); two storeys and the roof, 17
+# Footprint: 13 x 21 (walls 11 x 17, the steps and boxes before them, the eaves); two storeys and the roof, 18
 # layers.
 # Needs: rough and dressed stone, logs and planks, glass, a little earth and wool (the boxes, the canopy).
 # Rows run from the back of the building (top) to the front (bottom, the door).
