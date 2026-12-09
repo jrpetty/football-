@@ -271,7 +271,8 @@ public final class BizReckon {
             }
         }
         f.rentDay = b.town() || b.mirror() ? 0 : Businesses.rent(village, b);
-        f.premises = b.type.size == Business.Size.YARD ? "" : b.type.size.name().toLowerCase(Locale.ROOT) + " premises";
+        f.premises = BigPremises.premisesWords(village, b);                   // [biggrow] "large premises", "medium premises"
+        BigPremises.facts(level, village, b, f);                               // [biggrow] turned away, the idle room, room to grow
         if (b.at != null && centre != null) f.walk = (int) Math.round(Math.sqrt(b.at.distSqr(centre)));
         if (v != null && centre != null) f.townWalk = (int) Math.round(Math.sqrt(Sellers.counter(level, v).distSqr(centre)));
         f.rep = firm ? Sellers.reputation(village, b) : -1;

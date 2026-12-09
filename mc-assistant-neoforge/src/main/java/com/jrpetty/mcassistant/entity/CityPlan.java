@@ -239,6 +239,13 @@ public final class CityPlan {
         return reached(net(level, v), f, lot.back());
     }
 
+    /** [biggrow] Is the street before a building's door reached from the heart: its street cell straight out from the
+     *  middle of its front ({@code fx, fz}, offsets from the heart), the front along x for a building whose back is north or
+     *  south (TownPlan's way round), a step or two either side. A building bigger than a lot has no lot to ask by. */
+    public static boolean frontReached(ServerLevel level, Villages.Village v, int fx, int fz, int back) {
+        return reached(net(level, v), new int[]{ fx, fz }, back);
+    }
+
     private static boolean reached(Net n, int[] f, int back) {
         boolean alongX = back == TownPlan.NORTH || back == TownPlan.SOUTH;     // the front runs along x
         for (int k = -2; k <= 2; k++) {

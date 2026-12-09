@@ -36,10 +36,10 @@ import java.util.Locale;
  */
 public class BusinessScreen extends Screen {
 
-    private static final String[] TABS = { "Summary", "How it earns", "Wares", "Costs", "Stock & orders", "Notes" };
-    private static final String[] TABS_SHORT = { "Summary", "Earns", "Wares", "Costs", "Stock", "Notes" };
+    private static final String[] TABS = { "Summary", "How it earns", "Wares", "Costs", "Stock & orders", "Premises", "Notes" };
+    private static final String[] TABS_SHORT = { "Summary", "Earns", "Wares", "Costs", "Stock", "Room", "Notes" };
     private static final int PAD = 8, HEAD = 34;
-    private static final int T_SUMMARY = 0, T_EARNS = 1, T_WARES = 2, T_COSTS = 3, T_STOCK = 4;
+    private static final int T_SUMMARY = 0, T_EARNS = 1, T_WARES = 2, T_COSTS = 3, T_STOCK = 4, T_ROOM = 5;
     /** [biz7] Who paid, by entity/Business.Payer's order: its colour. */
     private static final int[] PAYER_FILL = { UiStyle.SUCCESS_FILL, UiStyle.INFO_FILL, 0xFF8A5FB8, UiStyle.WARNING_FILL, 0xFF3F9E9A, 0xFF9A9A9A };
     /** [biz7] A ware's colour in the takings bar, by its place. */
@@ -106,7 +106,7 @@ public class BusinessScreen extends Screen {
 
     /** [biz7] Does this tab scroll by the pixel? */
     private boolean pixelTab() {
-        return list() || tab == T_EARNS || tab == T_WARES || tab == T_COSTS;
+        return list() || tab == T_EARNS || tab == T_WARES || tab == T_COSTS || tab == T_ROOM;
     }
 
     // ------------------------------------------------------------------ drawing
@@ -126,7 +126,8 @@ public class BusinessScreen extends Screen {
             small(g, "Click a business for its books, a heading to sort. Every coin is counted: " + data.getString("census"), x, top + 20, UiStyle.TEXT_MUTED, inner - 48);
             drawList(g, x, top + HEAD, inner, mx, my);
         } else {
-            String title = data.getString("name") + (data.getBoolean("open") ? "" : " (closed)");
+            String title = data.getString("name") + (data.getString("tier").isEmpty() ? "" : " · " + data.getString("tier") + " premises")
+                + (data.getBoolean("open") ? "" : " (closed)");
             UiStyle.title(g, font, UiStyle.clip(font, title, inner - 84), x, top + 6);
             small(g, data.getString("type") + " of " + data.getString("town") + " · owned by " + data.getString("ownersWords") + " · since day "
                 + data.getLong("opened"), x, top + 18, UiStyle.TEXT_MUTED, inner - 78);
@@ -150,6 +151,8 @@ public class BusinessScreen extends Screen {
             int y = top + HEAD + 12;
             if (!data.getBoolean("full") && tab == T_EARNS) {
                 earnsPublic(g, x, y, inner);
+            } else if (tab == T_ROOM) {
+                scrolling(g, x, y, inner, mx, my, this::room);                  // [biggrow] its premises, for anybody to see
             } else if (!data.getBoolean("full") && tab > 0) {
                 small(g, "The full books are for the owners, the town's citizens and its friends.", x, y, UiStyle.TEXT_MUTED, inner);
             } else {
@@ -234,7 +237,8 @@ public class BusinessScreen extends Screen {
                 boolean ov = over(mx, my, x, ry - 1, inner, rh - 1);
                 if (ov) g.fill(x - 2, ry - 1, x + inner, ry + rh - 2, UiStyle.TILE_HOVER);
                 String status = r.getBoolean("open") ? (r.contains("status") ? " (" + r.getString("status") + ")" : "") : " (" + (r.contains("status") ? r.getString("status") : "closed") + ")";
-                small(g, r.getString("name") + status, x + cols[0], ry, UiStyle.TEXT, cols[1] - 5);
+                String tier = r.getString("tier").isEmpty() ? "" : " · " + r.getString("tier");   // [biggrow] its premises' size
+                small(g, r.getString("name") + tier + status, x + cols[0], ry, UiStyle.TEXT, cols[1] - 5);
                 small(g, p(r.getLong("rev7")), x + cols[1], ry, UiStyle.TEXT, cols[2] - cols[1] - 3);
                 long net = r.getLong("net7");
                 small(g, p(net), x + cols[2], ry, net >= 0 ? UiStyle.SUCCESS : UiStyle.DANGER, cols[3] - cols[2] - 3);
@@ -303,6 +307,15 @@ public class BusinessScreen extends Screen {
             small(g, "Stock " + data.getLong("stockUnits") + " at cost " + p(data.getLong("stockCost")) + " · rent " + p(data.getLong("rent")) + " a day · markup "
                 + Math.round(data.getDouble("markup") * 100) + "% · worth " + p(data.getLong("worth")), x, ry, UiStyle.TEXT_MUTED, half + 20);
             ry += 9;
+            CompoundTag room = data.getCompound("room");                       // [biggrow] its premises in a line: the Premises tab has the rest
+            if (room.getBoolean("has")) {
+                String works = room.contains("project") ? " · " + room.getCompound("project").getString("what") + " going up"
+                    + (room.getCompound("project").contains("percent") ? " (" + room.getCompound("project").getInt("percent") + "%)" : "") : "";
+                small(g, room.getString("words") + works, x, ry, UiStyle.TEXT_MUTED, half + 20);
+                ry += 9;
+                small(g, room.getString("peak"), x, ry, room.contains("verdict") ? UiStyle.DANGER : UiStyle.TEXT_FAINT, half + 20);
+                ry += 9;
+            }
             // [biz7] its first verdict, a pointer to the rest
             ListTag v = data.getCompound("earn").getList("v", Tag.TAG_STRING);
             if (!v.isEmpty()) {
@@ -389,6 +402,95 @@ public class BusinessScreen extends Screen {
                 setTooltipForNextRenderPass(Component.literal("Day " + d.getLong("day") + ": took " + p(d.getLong("rev")) + ", net " + p(net)));
             }
         }
+    }
+
+    // ------------------------------------------------------------------ [biggrow] its premises
+
+    /** Its premises: what it has and how full it gets, why it would grow, the next size up with its price, the works. */
+    private int room(GuiGraphics g, int x, int y, int inner, int mx, int my) {
+        CompoundTag r = data.getCompound("room");
+        if (!r.getBoolean("has")) {
+            return text(g, r.getString("words").isEmpty() ? "No premises to speak of." : r.getString("words"), x, y, inner, UiStyle.TEXT_MUTED);
+        }
+        int hgt = lines(r.getString("words"), inner - 12) * 8 + lines(r.getString("holds"), inner - 12) * 8 + 12;
+        if (seen(y, hgt)) UiStyle.card(g, x, y, inner, hgt, r.getString("tier").equals("small") ? UiStyle.INFO_FILL : UiStyle.SUCCESS_FILL);
+        int cy = text(g, r.getString("words"), x + 7, y + 5, inner - 12, UiStyle.TEXT);
+        text(g, r.getString("holds"), x + 7, cy, inner - 12, UiStyle.TEXT_MUTED);
+        y += hgt + 6;
+        y = section(g, "At its busiest", x, y, inner);
+        y = text(g, r.getString("peak"), x, y, inner, UiStyle.TEXT_MUTED);
+        y = text(g, r.getString("fortnight"), x, y, inner, UiStyle.TEXT_MUTED);
+        if (r.contains("verdict")) y = text(g, capitalFirst(r.getString("verdict")) + ".", x, y, inner, UiStyle.DANGER);
+        y = text(g, r.getString("costs"), x, y, inner, UiStyle.TEXT_FAINT) + 4;
+        if (r.contains("project")) {
+            CompoundTag pj = r.getCompound("project");
+            y = section(g, "The works: " + pj.getString("what"), x, y, inner);
+            if (pj.contains("percent")) {
+                if (seen(y, 8)) {
+                    UiStyle.well(g, x, y, inner, 7);
+                    g.fill(x + 1, y + 1, x + 1 + (inner - 2) * Math.min(100, pj.getInt("percent")) / 100, y + 6, UiStyle.SUCCESS_FILL);
+                }
+                y += 10;
+            }
+            ListTag pl = pj.getList("lines", Tag.TAG_STRING);
+            for (int i = 0; i < pl.size(); i++) y = text(g, pl.getString(i), x, y, inner, UiStyle.TEXT_MUTED);
+            if (pj.contains("waiting")) y = text(g, "Waiting: " + pj.getString("waiting"), x, y, inner, UiStyle.WARNING);
+            if (r.getBoolean("act")) {
+                y += 3;
+                if (seen(y, 14)) button(g, "Call it off", x, y, font.width("Call it off") + 12, mx, my, () -> command("village business grow " + quoted(data.getString("id")) + " cancel"));
+                y += 18;
+            }
+        } else if (r.contains("next")) {
+            CompoundTag nx = r.getCompound("next");
+            y = section(g, "Expand premises" + (nx.contains("title") ? ": " + nx.getString("title") : " (" + nx.getString("tier") + ")"), x, y, inner);
+            if (nx.contains("whyNot")) {
+                y = text(g, "Not now: " + nx.getString("whyNot") + ".", x, y, inner, UiStyle.TEXT_MUTED);
+            } else {
+                y = text(g, nx.getString("size") + ". Holds " + nx.getString("holds") + ".", x, y, inner, UiStyle.TEXT);
+                y = text(g, "Where: " + nx.getString("where") + ".", x, y, inner, UiStyle.TEXT_MUTED);
+                y = text(g, capitalFirst(nx.getString("how")) + ".", x, y, inner, UiStyle.TEXT_MUTED);
+                if (!nx.getString("money").isEmpty()) y = text(g, nx.getString("money") + ".", x, y, inner, UiStyle.TEXT);
+                if (!nx.getString("time").isEmpty()) y = text(g, "Build time: " + nx.getString("time") + ".", x, y, inner, UiStyle.TEXT_MUTED);
+                ListTag mats = nx.getList("materials", Tag.TAG_STRING);
+                if (!mats.isEmpty()) {
+                    List<String> m = new ArrayList<>();
+                    for (int i = 0; i < mats.size(); i++) m.add(mats.getString(i));
+                    y = text(g, "Out of the stores: " + String.join(", ", m) + ", and the rest.", x, y, inner, UiStyle.TEXT_FAINT);
+                }
+                y = text(g, nx.getString("after") + ".", x, y, inner, UiStyle.TEXT_MUTED);
+                if (!nx.getString("others").isEmpty()) y = text(g, nx.getString("others"), x, y, inner, UiStyle.TEXT_FAINT);
+                if (r.getBoolean("act")) {
+                    y += 3;
+                    String l = "Expand premises (" + nx.getLong("outlay") + "c now, " + nx.getLong("cost") + "c all told)";
+                    if (seen(y, 14)) button(g, l, x, y, font.width(l) + 12, mx, my, () -> command("village business grow " + quoted(data.getString("id")) + " confirm"));
+                    y += 18;
+                } else if (!r.getBoolean("player") && !r.getString("why").isEmpty()) {
+                    y = text(g, "Its owners' view: " + r.getString("why") + ".", x, y, inner, UiStyle.TEXT_FAINT);
+                }
+            }
+        } else if (!r.getString("why").isEmpty()) {
+            y = section(g, "Room to grow", x, y, inner);
+            y = text(g, "Its owners' view: " + r.getString("why") + ".", x, y, inner, UiStyle.TEXT_MUTED);
+        }
+        ListTag h = r.getList("history", Tag.TAG_STRING);
+        if (!h.isEmpty()) {
+            y = section(g, "Its premises over time", x, y + 2, inner);
+            for (int i = h.size() - 1; i >= 0; i--) {
+                String s = h.getString(i);
+                int bar = s.indexOf('|');
+                String line = bar > 0 ? "Day " + (parseLong(s.substring(0, bar)) + 1) + ": " + s.substring(bar + 1) : s;
+                y = text(g, line, x, y, inner, UiStyle.TEXT_FAINT);
+            }
+        }
+        return y;
+    }
+
+    private static long parseLong(String s) {
+        try { return Long.parseLong(s.trim()); } catch (NumberFormatException e) { return 0; }
+    }
+
+    private static String capitalFirst(String s) {
+        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
     // ------------------------------------------------------------------ [biz7] how it earns

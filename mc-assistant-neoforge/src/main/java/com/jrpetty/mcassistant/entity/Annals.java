@@ -533,6 +533,7 @@ public final class Annals {
         safely(() -> out.put("homes", homes(level, id, folk)));
         safely(() -> out.put("now", now(level, v, folk)));
         safely(() -> out.put("era", EconomyEra.snapshot(level, id)));          // [eras] the economy's stage and road
+        safely(() -> out.put("ages", com.jrpetty.mcassistant.village.AgeTrackTag.toTag(Villages.ageTrack(level, id))));   // [ages7] the next age's wants
         safely(() -> out.put("news", strings(news(id))));
         out.putString("board_title", out.getString("name"));
         out.putString("board", "Some of the town's books could not be made just now, so only the essentials are here (People, the "
@@ -559,6 +560,7 @@ public final class Annals {
         out.putLong("today", today);
         out.putString("look", Palettes.line(id));
         safely(() -> out.put("era", EconomyEra.snapshot(level, id)));          // [eras] the economy's stage and road, its bars, what is locked
+        safely(() -> out.put("ages", com.jrpetty.mcassistant.village.AgeTrackTag.toTag(Villages.ageTrack(level, id))));   // [ages7] the next age's wants, met or not
         // The series.
         List<Day> days = days(id);
         ListTag keys = new ListTag();

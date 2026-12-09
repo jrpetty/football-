@@ -155,6 +155,7 @@ public final class Diners {
         if (f.persona().mood() < 30) chance /= 2;
         if (Confidence.holdsBack(f, Confidence.Spend.DINE)) return false;           // [wpb] wary of the weeks ahead: it eats at home
         chance += Confidence.more(f, Confidence.Spend.DINE);                        // [wpb] a good week: a meal out more often
+        chance += BigPremises.diningPull(f.ownerId());                              // [biggrow] a grand dining room draws a few more
         int roll = Math.floorMod((int) (day * 73L) ^ f.getUUID().hashCode() * 31, 100);
         return roll < chance;
     }
@@ -174,7 +175,10 @@ public final class Diners {
             if (only != null && p != only) continue;
             if (!ServicePoints.HOURS_OFF_FOR_TESTS && !p.kind.role.hours.isOpen(t)) continue;
             Table free = freeTable(level, p, null);
-            if (free == null) continue;
+            if (free == null) {
+                if (!p.tables.isEmpty()) BigPremises.noTable(level, id, p);  // [biggrow] open, and every table taken: turned away
+                continue;
+            }
             best = p;
             table = free;
             break;                                                    // the restaurant first (DiningPlaces.of's order)
@@ -182,6 +186,9 @@ public final class Diners {
         if (best == null) return null;
         Diner d = new Diner(best.building, table.number(), level.getGameTime());
         DINERS.put(f.getUUID(), d);
+        int taken = 0;                                                    // [biggrow] the tables in use there now, for its busiest
+        for (Diner x : DINERS.values()) if (x.place.equals(best.building)) taken++;
+        BigPremises.tablesInUse(level, id, best, Math.min(taken, best.tables.size()));
         f.brain("out to dinner at " + best.words());
         FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "I'm eating out tonight.", "Dinner at " + best.words() + ", I think.",
             "No cooking for me tonight!"));

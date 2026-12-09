@@ -223,6 +223,61 @@ public final class VillageMath {
         return Math.max(0, folk) * MEALS_PER_DAY;
     }
 
+    /** [ages7] The headcount an age's stock is sized to, at most (Villages.ageWants). */
+    public static final int AGE_FOLK = 24;
+
+    /**
+     * [ages7] The food an age asks to see in the stores before the next: a day's meals for a town of up to {@link #AGE_FOLK}
+     * ({@link #foodWanted}), and half a day's for every mouth past that. A day's meals for everybody climbed away from a
+     * town that was drawing households faster than its fields widened (each newcomer four more, and the road open while
+     * nobody went hungry); the larder before a child stays a full day's ({@link #larderForBirth}).
+     */
+    public static int ageFood(int folk) {
+        int sized = Math.min(Math.max(0, folk), AGE_FOLK);
+        return foodWanted(sized) + Math.max(0, folk - AGE_FOLK) * MEALS_PER_DAY / 2;
+    }
+
+    /**
+     * [ages7] The timber the Wood Age asks to see put by: what the houses it still asks for are made of (forty-eight a house,
+     * {@link #timberWanted}'s measure) and half a stack of logs over as a working stock. It asked for six houses' timber for a
+     * town of twenty-four or more (two hundred and eighty-eight) while its builders spent every log on the next house for the
+     * tents at the edge and its smelters burnt the rest for charcoal: two real-ground towns, every other want met, held
+     * under it from their fourth day to their sixteenth, one with nine houses up. A survival player out of the Wood Age has
+     * a roof and a pile of logs, not a year's.
+     */
+    /** [ages7] The timber a town keeps by it once its first house stands: a hundred and twenty-eight planks' worth. */
+    public static final int WOOD_STOCK = 32;
+
+    public static int woodAgeTimber(int folk, int homesBuilt) {
+        return WOOD_STOCK + 48 * Math.max(0, woodAgeHouses(folk) - Math.max(0, homesBuilt));
+    }
+
+    /**
+     * [ages7] The homes the Wood Age asks to see standing before the Stone Age: its first house, whatever its size (the beds
+     * for the rest are {@link #unbeddedAllowed}'s). Two for a town of a dozen held a growth soak's town in the Wood Age from its
+     * fourth day with everything else met: its builders could not pay for a second house out of a thinned wood.
+     */
+    public static int woodAgeHouses(int folk) {
+        return 1;
+    }
+
+    /**
+     * [ages7] How much slower word of the work gets about while the town has folk sleeping in tents at the edge (Settlers.drawGap):
+     * not at all while a quarter of the town or fewer are in tents; twice as slow at half; three times at three quarters and
+     * more. A real-ground town of a hundred and nine drawn by the work had seventy-two in tents and two houses: households
+     * kept coming to a town with nowhere to put them. It still grows, at the pace its builders can house it.
+     */
+    public static double tentScale(int tents, int folk) {
+        if (folk <= 0 || tents <= 0) return 1.0;
+        double share = Math.min(1.0, tents / (double) folk);
+        return share <= 0.25 ? 1.0 : Math.min(3.0, 1.0 + (share - 0.25) * 4.0);
+    }
+
+    /** [ages7] The most folk an age lets go without a bed before it waits on houses: one in ten, and never fewer than two. */
+    public static int unbeddedAllowed(int folk) {
+        return Math.max(2, Math.max(0, folk) / 10);
+    }
+
     /** Iron to put a full set of armour on every watchman — the first call on
      *  a settlement's metal, because they are the ones walking at things in
      *  the dark. */

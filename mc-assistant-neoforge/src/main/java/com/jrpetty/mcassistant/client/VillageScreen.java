@@ -21,6 +21,10 @@ import static com.jrpetty.mcassistant.client.UiStyle.*;
  * tabs under it (the village, its wages, its economy, and the town's books, which open their own screen), the page in a
  * recessed well with a scroll bar (the wheel, the arrow keys, Page Up and Down), and the foot: the pace of time, the
  * one going now marked (the same as the [ ] \ keys), and Close. A list the server wrote raw ("[]") reads as words.
+ *
+ * <p>[ages7] The Village page opens on what the next age is waiting on (village/AgeTrack, the age's own reckoning): the age
+ * and the next, a line to each want with a tick or a cross, a bar and what the town has against what it needs, and how far
+ * along it is over all; at the Nether Age, the next great work and what it needs. The wants met show too, ticked.
  */
 public class VillageScreen extends Screen {
 
@@ -33,13 +37,22 @@ public class VillageScreen extends Screen {
     private static int asked = 0;
 
     private final String text;
+    /** [ages7] The next age's wants, from the head of the Village page (null on the other pages). */
+    @javax.annotation.Nullable
+    private final com.jrpetty.mcassistant.village.AgeTrack.Track track;
     private final List<FormattedCharSequence> lines = new ArrayList<>();
+    /** [ages7] The panel's rows, by line: a want's row at its line, the head and the total as their own (null: a plain line). */
+    private final List<Object> panel = new ArrayList<>();
+    /** [ages7] The want under the mouse, for its words. */
+    @javax.annotation.Nullable
+    private com.jrpetty.mcassistant.village.AgeTrack.Row hovered;
     private final int page;
     private int left, top, w, h, scroll;
 
     public VillageScreen(String title, String text) {
         super(Component.literal(title));
-        this.text = text;
+        this.track = com.jrpetty.mcassistant.village.AgeTrack.fromText(text);
+        this.text = com.jrpetty.mcassistant.village.AgeTrack.rest(text);
         this.page = asked;
     }
 
@@ -77,7 +90,9 @@ public class VillageScreen extends Screen {
         this.left = (this.width - w) / 2;
         this.top = (this.height - h) / 2;
         lines.clear();
+        panel.clear();
         int wrap = w - 2 * S2 - 2 * S1 - 6;
+        if (track != null) agePanel();
         if (text.contains("\n")) {
             // A list page (the wages, the economy): a line to each entry, as the server wrote it.
             for (String part : text.split("\n", -1)) {
@@ -107,6 +122,7 @@ public class VillageScreen extends Screen {
             }
             if (!lines.isEmpty()) lines.remove(lines.size() - 1);
         }
+        while (panel.size() < lines.size()) panel.add(null);
         scroll = Math.max(0, Math.min(maxScroll(), scroll));
         // The pages, as tabs under the header.
         int tx = left + S2;
@@ -146,6 +162,59 @@ public class VillageScreen extends Screen {
                     : "Time runs " + f + " times faster, to watch the village grow"))).build(b2 -> new Speed(b2, f));
             this.addRenderableWidget(b);
         }
+    }
+
+    /** [ages7] The panel's head, total and wants, each a line of the page (drawn in render), then a gap before the rest. */
+    private void agePanel() {
+        var t = track;
+        panel.add(new Head(t.greatWork().isEmpty() ? t.age() : "Every age reached",
+            t.greatWork().isEmpty() ? (t.next().isEmpty() ? "no age after it" : "next: " + t.next()) : "next great work: " + t.greatWork()));
+        lines.add(FormattedCharSequence.EMPTY);
+        for (var r : t.rows()) {
+            panel.add(r);
+            lines.add(FormattedCharSequence.EMPTY);
+        }
+        panel.add(new Total(t.metCount(), t.rows().size(), t.progress()));
+        lines.add(FormattedCharSequence.EMPTY);
+        panel.add(null);
+        lines.add(FormattedCharSequence.EMPTY);
+    }
+
+    /** [ages7] The panel's head: the age, and what it is waiting for. */
+    private record Head(String age, String next) {}
+
+    /** [ages7] The panel's foot: how many met of how many, and how far along over all. */
+    private record Total(int met, int of, float progress) {}
+
+    /** [ages7] A line of the panel, drawn across the well at {@code y}. */
+    private void drawPanelLine(GuiGraphics g, Object o, int x, int y, int w, int mx, int my) {
+        if (o instanceof Head hd) {
+            String head = hd.age().toUpperCase(java.util.Locale.ROOT);
+            g.drawString(font, head, x, y, ACCENT, false);
+            g.drawString(font, "  \u2192  " + hd.next(), x + font.width(head), y, TEXT, false);
+            return;
+        }
+        if (o instanceof Total tt) {
+            String words = tt.met() + " of " + tt.of() + " done";
+            g.drawString(font, words, x, y, tt.met() == tt.of() ? SUCCESS : TEXT_MUTED, false);
+            int bx = x + font.width(words) + S2, bw = Math.max(20, w - (bx - x) - 36);
+            bar(g, bx, y + 2, bw, 4, tt.progress(), tt.met() == tt.of() ? SUCCESS_FILL : ACCENT_FILL);
+            String pct = Math.round(tt.progress() * 100) + "%";
+            g.drawString(font, pct, x + w - font.width(pct), y, TEXT_MUTED, false);
+            return;
+        }
+        if (!(o instanceof com.jrpetty.mcassistant.village.AgeTrack.Row r)) return;
+        boolean met = r.met();
+        boolean going = "going up".equals(r.state());
+        g.drawString(font, met ? "\u2714" : going ? "\u25D0" : "\u2718", x, y, met ? SUCCESS : going ? WARNING : DANGER, false);
+        String amounts = r.amounts();
+        int aw = font.width(amounts);
+        int barW = Math.min(48, w / 6);
+        int barX = x + w - aw - S1 - barW;
+        g.drawString(font, clip(font, r.label(), barX - x - 12 - S1), x + 11, y, TEXT, false);
+        bar(g, barX, y + 2, barW, 4, r.progress(), met ? SUCCESS_FILL : going ? WARNING_FILL : DANGER_FILL);
+        g.drawString(font, amounts, x + w - aw, y, met ? TEXT_MUTED : TEXT, false);
+        if (mx >= x && mx < x + w && my >= y - 1 && my < y + font.lineHeight) hovered = r;
     }
 
     /** A raw list as the server writes it ("Built: []", "[a, b]") in words. */
@@ -197,8 +266,11 @@ public class VillageScreen extends Screen {
         int bx = left + S2, by = bodyTop(), bw = w - 2 * S2, bh = bodyBottom() - by;
         well(g, bx, by, bw, bh, PAGE);
         int y = by + S1;
+        hovered = null;
         for (int i = scroll; i < Math.min(lines.size(), scroll + visible()); i++) {
-            g.drawString(this.font, lines.get(i), bx + S1 + 1, y, TEXT, false);
+            Object o = i < panel.size() ? panel.get(i) : null;
+            if (o != null) drawPanelLine(g, o, bx + S1 + 1, y, bw - 2 * S1 - 8, mouseX, mouseY);
+            else g.drawString(this.font, lines.get(i), bx + S1 + 1, y, TEXT, false);
             y += this.font.lineHeight + 1;
         }
         if (lines.isEmpty()) empty(g, font, "Nothing written here yet", "Walk into a village and press J again.", bx, by, bw, bh);
@@ -208,6 +280,14 @@ public class VillageScreen extends Screen {
         g.fill(left + 1, fy, left + w - 1, fy + 1, EDGE_SOFT);
         g.fill(left + 1, fy + 1, left + w - 1, fy + 2, HI);
         g.drawString(this.font, "Time", left + S2, fy + 7, TimeSpeedClient.factor() > 1 ? ACCENT : TEXT_MUTED, false);
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.render(g, mouseX, mouseY, partialTick);
+        var r = hovered;
+        if (r != null) tooltip(g, font, r.label() + ": " + (r.met() ? "done (" + r.amounts() + ")" : "still to do, " + r.toDo()
+            + (r.kind() == com.jrpetty.mcassistant.village.AgeTrack.Kind.BUILDING ? "" : " (" + r.amounts() + ")")), mouseX, mouseY, 220);
     }
 
     @Override

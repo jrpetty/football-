@@ -613,3 +613,8 @@ TRANSFER|com/jrpetty/mcassistant/entity/CoinPress.java|f.earn(got);|[eras6] the 
 TRANSFER|com/jrpetty/mcassistant/entity/TownMint.java|smith.earn(got);|[econ7-mint] the smith's day for making the press, out of the treasury (Ledger.takeCoins) on the mint's account
 TRANSFER|com/jrpetty/mcassistant/entity/TownMint.java|Ledger.addCoins(id, (int) Math.min(Integer.MAX_VALUE, r));|[econ7-mint] Coin Day: the mint's sealed reserve (a counted holder, struck of gold and booked Flow.MINT when struck) let out into the treasury
 TRANSFER|com/jrpetty/mcassistant/entity/TownMint.java|f.earn(got);|[econ7-mint] Coin Day: a grown folk's purse out of the treasury (Ledger.takeCoins), the reserve just let into it
+TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|b.till += raised;|[biggrow] its folk owners' savings put in toward new premises (f.spend just above)
+TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|if (pence > 0) Businesses.toTreasury(village, pence);|[biggrow] the builders' unspent escrow, the business gone: to the town
+TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|b.till += pence;|[biggrow] the builders' unspent escrow back into the business's till
+TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|Businesses.toTreasury(id, paid);|[biggrow] a removal paid out of its till (Businesses.payOut just above)
+TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|b.till += k * 100L;|[biggrow] the town buys back premises a business owned, out of the treasury (Ledger.takeCoins just above)

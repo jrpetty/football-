@@ -1656,7 +1656,7 @@ public final class VillageCommands {
             sb.append(' ').append(t.name().toLowerCase()).append(' ').append(
                 Villages.stock(level, v.centre(), t, Villages.storesRadius(v.id())));
         }
-        sb.append(". Built: ").append(Villages.builtList(v.id()));
+        sb.append(". Built: ").append(Villages.builtWords(v.id()));                          // [ages7] each kind once, counted
         String mineGround = com.jrpetty.mcassistant.entity.MineGround.line(v.id());              // [mine7]
         if (mineGround != null) sb.append(". Mine: ").append(mineGround);
         String works = com.jrpetty.mcassistant.entity.MineWorks.line(level, v.id());                // [mine8]

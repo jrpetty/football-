@@ -227,6 +227,23 @@ public final class Blueprints {
     /** The mark of a building with a second storey on it. */
     public static final String TALL = "_tall";
 
+    /** [bigdesign] The marks of a trade's larger premises, drawn after its base building: "shop", then "shop_large" (at
+     *  most seventeen by seventeen, two storeys), then "shop_grand" (at most twenty-five by twenty-three, up to four). */
+    public static final String LARGE = "_large", GRAND = "_grand";
+
+    /** [bigdesign] The base building a tier of premises is drawn from ("restaurant" for "restaurant_grand"); the name
+     *  itself for anything else. */
+    public static String baseOf(String name) {
+        if (name.endsWith(LARGE)) return name.substring(0, name.length() - LARGE.length());
+        if (name.endsWith(GRAND)) return name.substring(0, name.length() - GRAND.length());
+        return name;
+    }
+
+    /** [bigdesign] Is this one of a trade's larger tiers ("bakery_large", "inn_grand")? */
+    public static boolean tiered(String name) {
+        return !baseOf(name).equals(name);
+    }
+
     private static boolean roofish(Style s) {
         return s == Style.ROOF_STAIR || s == Style.ROOF_STAIR_TOP || s == Style.ROOF_SLAB || s == Style.ROOF_SLAB_TOP
             || s == Style.ROOF_BLOCK;

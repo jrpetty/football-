@@ -168,6 +168,7 @@ public class GrowthSoakGameTests {
                         + Villages.housing(v) + "; food in the stores " + food + "; food carried " + carried + "; the books " + books(v) + "; hungry " + hungry + ", no bed " + noBed + ", no trade "
                         + noTrade + "; contentment " + com.jrpetty.mcassistant.entity.Contentment.score(v) + "; growth: " + Villages.growthNote(level, v)
                         + "; " + com.jrpetty.mcassistant.entity.Settlers.drawLine(level, town) + "; trades " + trades + "; built " + Villages.builtList(v));
+                    AgeSoakGameTests.logAges("[GS]", level, v, d);                     // [ages7] the age and what it waits on
                     java.util.Map<String, Integer> chests = Kit.chestContents(level, town.centre().getX(), town.centre().getZ(), 140);
                     java.util.Map<String, Integer> packs = new java.util.TreeMap<>();
                     for (AssistantEntity a : Villages.folkOf(v))

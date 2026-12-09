@@ -254,6 +254,11 @@ public final class Cafe {
 
     private static final Map<Ledger.Building, List<BlockPos>> COUNTERS = new ConcurrentHashMap<>();
 
+    /** [biggrow] Counters read again: a building stands to a new drawing (BigPremises). */
+    static void forgetCounters() {
+        COUNTERS.clear();
+    }
+
     public static void resetForTests() {
         COUNTERS.clear();
         Stockroom.resetForTests();

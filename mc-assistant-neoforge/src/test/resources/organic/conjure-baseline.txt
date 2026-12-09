@@ -3,6 +3,7 @@
 # place not listed here: route it through Mint.make(reason, ...) or list it with its reason. Reasons: CRAFT_FROM_INPUTS,
 # HARVEST, DROP, RETURN (the vessel of a thing used, a thing lent or taken up given back), STARTING_GEAR, BOUGHT, VISITOR,
 # OPERATOR, TEST, CREATIVE, COIN (ledger coin paid out), MOB (a hostile mob's own gear). Format: reason|path|line text.
+RETURN|com/jrpetty/mcassistant/entity/Settlers.java|Market.intoStores(level, id, new ItemStack(bed.asItem())); // [ages7] the bed just taken out of the stores
 RETURN|com/jrpetty/mcassistant/entity/Misdeeds.java|Crafts.store(level, v, new ItemStack(net.minecraft.world.item.Items.BARREL));
 RETURN|com/jrpetty/mcassistant/entity/BorderMarkers.java|Crafts.store(level, v, new ItemStack(below.getBlock().asItem())); // [organic4] the post's own log
 COIN|com/jrpetty/mcassistant/entity/Dealings.java|if (n > 0) give(p, new ItemStack(McAssistantMod.VILLAGE_COIN.get(), n));
@@ -464,3 +465,5 @@ RETURN|com/jrpetty/mcassistant/entity/Quarry.java|if (payer != null && st.getBlo
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/siege/SiegeWorks.java|SiegeTown.store(level, town, new ItemStack(SiegeRegistry.partItem(p), p.made));
 RETURN|com/jrpetty/mcassistant/entity/SportVenues.java|Crafts.store(level, v, new ItemStack(was.is(BlockTags.DIRT) ? Items.DIRT : was.getBlock().asItem()));
 RETURN|com/jrpetty/mcassistant/entity/Pitch.java|Crafts.store(level, v, new ItemStack(s.getBlock().asItem()));
+RETURN|com/jrpetty/mcassistant/entity/BigPremises.java|Crafts.store(level, v, new ItemStack(e.getKey(), k));
+RETURN|com/jrpetty/mcassistant/entity/BigPremises.java|if (it != Items.AIR && !BuildGoal.isWildPlant(st)) Crafts.store(level, v, new ItemStack(it));

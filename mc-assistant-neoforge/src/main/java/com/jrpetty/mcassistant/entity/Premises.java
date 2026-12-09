@@ -58,6 +58,7 @@ public final class Premises implements PlayerLife.Page {
     static String kindOf(String structure) {
         return switch (structure) {
             case "shop", "store", "restaurant", "cafe", "tavern", "bakery", "brewery" -> "shop";
+            case BigPremises.VACANT -> "shop";                             // [biggrow] premises a business moved out of, to let
             case "workshop", "smithy", "fletcher", "wheelwright" -> "workshop";
             case "storage", "granary", "storehouse" -> "warehouse";
             default -> null;
@@ -88,10 +89,12 @@ public final class Premises implements PlayerLife.Page {
         Zone z = zone(village, heart, at);
         double wage = Math.max(0.5, Wealth.standing(village) / 10.0);
         double index = MarketMaker.live(village) ? Math.min(2.0, Math.sqrt(Math.max(0.25, LandTitles.index(village)))) : 1.0;   // the land index, damped
-        int value = (int) Math.max(10, Math.round(base(kind) * wage * z.price() * index));
+        BigPremises.Tier tier = BigPremises.tierAt(at);                  // [biggrow] large and grand premises: their floor's worth
+        double size = BigPremises.sizeFactorAt(at);
+        int value = (int) Math.max(10, Math.round(base(kind) * wage * z.price() * index * size));
         int rent = (int) Math.max(1, Math.round(value * RENT_PERMILLE / 1000.0 * z.footfall()));
         String words = capital(kind) + " " + base(kind) + "c × wages " + fmt(wage) + (index != 1.0 ? " × land " + fmt(index) : "") + " × " + z.name() + " " + fmt(z.price())
-            + " = " + value + "c. Rent: 1.5% × footfall " + fmt(z.footfall()) + " = " + rent + "c a week.";
+            + (size > 1.0 ? " × " + tier.words + " " + fmt(size) : "") + " = " + value + "c. Rent: 1.5% × footfall " + fmt(z.footfall()) + " = " + rent + "c a week.";
         return new Price(value, rent, words);
     }
 
@@ -141,7 +144,7 @@ public final class Premises implements PlayerLife.Page {
             if (used) continue;
             Zone z = zone(id, heart, b.anchor());
             out.add(new Listing(pid, b.structure(), kind, b.anchor(), price(id, heart, b.anchor(), kind), z,
-                capital(BuildOrders.title(b.structure()).replaceFirst("^an? ", "")) + " " + PropertyMarket.where(id, b.anchor())));
+                capital(BigPremises.listingName(b)) + " " + PropertyMarket.where(id, b.anchor())));   // [biggrow] "large bakery", "empty premises (a café)"
         }
         out.sort((a, c) -> Integer.compare(c.price().rent(), a.price().rent()));
         return out;

@@ -201,6 +201,19 @@ public final class Hospitality {
         if (restaurant) w.put(Role.LINE_COOK, folk / FOLK_PER_LINE_COOK);
         int hands = kitchenHands(folk, anyKitchen);                                       // [roles-c]
         if (hands > 0) w.put(Role.KITCHEN_HAND, hands);
+        // [biggrow] A bigger building finds work for more hands (BigPremises: counted off its drawing), through the job market.
+        int rx = restaurant ? BigPremises.extraHands(village, DiningPlaces.RESTAURANT) : 0;
+        int cx = (cafe ? BigPremises.extraHands(village, "cafe") : 0) + (tavern ? BigPremises.extraHands(village, "tavern") : 0);
+        int bx = DiningPlaces.stands(village, "bakery") ? BigPremises.extraHands(village, "bakery") : 0;
+        if (rx > 0) {
+            w.merge(Role.WAITER, (rx + 1) / 2, Integer::sum);
+            w.merge(Role.LINE_COOK, rx / 2, Integer::sum);
+        }
+        if (cx > 0) {
+            w.merge(Role.WAITER, (cx + 1) / 2, Integer::sum);
+            w.merge(Role.KITCHEN_HAND, cx / 2, Integer::sum);
+        }
+        if (bx > 0) w.merge(Role.BAKER, Math.min(2, bx), Integer::sum);
         return w;
     }
 

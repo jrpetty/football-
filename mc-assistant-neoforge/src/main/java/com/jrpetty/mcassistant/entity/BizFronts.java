@@ -38,6 +38,11 @@ public final class BizFronts {
 
     private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
 
+    /** [bigdesign] The trade a building is for: a larger tier's ("shop_grand") is its base building's ("shop"). */
+    static String trade(Ledger.Building b) {
+        return com.jrpetty.mcassistant.entity.goal.Blueprints.baseOf(b.structure());
+    }
+
     /** A sign at this building's front already (any sign, board or banner within two of its walls). */
     static boolean signed(ServerLevel level, Ledger.Building b) {
         int[] box = box(b);
@@ -74,7 +79,7 @@ public final class BizFronts {
      * {@code free}. Whether it has one now.
      */
     public static boolean board(ServerLevel level, UUID village, BlockPos heart, Ledger.Building b, @Nullable Villages.Village v, boolean free) {
-        if (!BuildingAudit.BUSINESSES.contains(b.structure())) return true;
+        if (!BuildingAudit.BUSINESSES.contains(trade(b))) return true;
         if (!free && v == null) return false;
         if (signed(level, b)) return true;
         int[] box = box(b);
@@ -225,7 +230,7 @@ public final class BizFronts {
      * stores (what they lack is left out) unless {@code free}. How many pieces went up.
      */
     public static int frontage(ServerLevel level, UUID village, Ledger.Building b, @Nullable Villages.Village v, boolean free) {
-        if (!BuildingAudit.BUSINESSES.contains(b.structure()) || !free && v == null) return 0;
+        if (!BuildingAudit.BUSINESSES.contains(trade(b)) || !free && v == null) return 0;
         int[] box = box(b);
         if (box == null) return 0;
         Direction front = b.facing().getOpposite();
@@ -253,7 +258,7 @@ public final class BizFronts {
         int done = 0;
         // The cloth: on the front wall a step or two from the door, at the door's head.
         net.minecraft.world.level.block.Block banner = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
-            net.minecraft.resources.ResourceLocation.withDefaultNamespace(colourOf(b.structure()).getName() + "_wall_banner"));
+            net.minecraft.resources.ResourceLocation.withDefaultNamespace(colourOf(trade(b)).getName() + "_wall_banner"));
         boolean hung = false;
         for (BlockPos q : BlockPos.betweenClosed(door.offset(-3, 1, -3), door.offset(3, 3, 3))) {
             if (level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.WallBannerBlock) { hung = true; break; }
@@ -275,7 +280,7 @@ public final class BizFronts {
             }
         }
         // Its things against the front wall, either side of the way in (two or more cells from the door's line).
-        java.util.List<Piece> pieces = piecesOf(b.structure());
+        java.util.List<Piece> pieces = piecesOf(trade(b));
         int n = 0;
         for (int k : new int[]{ -2, 2, -3, 3 }) {
             if (n >= pieces.size()) break;
@@ -321,8 +326,8 @@ public final class BizFronts {
      * only where the wall above the door stands to hold it. How many went up (0 or 3).
      */
     static int awning(ServerLevel level, @Nullable Villages.Village v, Ledger.Building b, BlockPos door, Direction front, Direction side, Set<Long> planned, boolean free) {
-        if (!AWNINGS.contains(b.structure())) return 0;
-        net.minecraft.world.item.DyeColor col = colourOf(b.structure());
+        if (!AWNINGS.contains(trade(b))) return 0;
+        net.minecraft.world.item.DyeColor col = colourOf(trade(b));
         net.minecraft.world.item.DyeColor stripe = col == net.minecraft.world.item.DyeColor.WHITE ? net.minecraft.world.item.DyeColor.LIGHT_GRAY : net.minecraft.world.item.DyeColor.WHITE;
         // over the door's head, or higher where a lamp hangs there or an open front's beam stands higher (the smithy's)
         List<BlockPos> cells = null;
@@ -365,7 +370,7 @@ public final class BizFronts {
      * back half of the building), where nobody walks and its smoke shows over the street. One at most; 1 if it went up.
      */
     static int chimney(ServerLevel level, @Nullable Villages.Village v, Ledger.Building b, int[] box, Set<Long> planned, boolean free) {
-        if (!CHIMNEYS.contains(b.structure())) return 0;
+        if (!CHIMNEYS.contains(trade(b))) return 0;
         List<BlockPos> roof = new ArrayList<>();
         int top = Integer.MIN_VALUE;
         for (long l : planned) {
@@ -439,7 +444,7 @@ public final class BizFronts {
      * the shop set out their own. How many changed.
      */
     public static int display(ServerLevel level, UUID village, Ledger.Building b) {
-        String s = b.structure();
+        String s = trade(b);
         if (s.equals("cafe") || s.equals("shop") || s.equals(Store.STRUCTURE) || !BuildingAudit.BUSINESSES.contains(s)) return 0;   // (theirs set out by Cafe, StoreFloor)
         java.util.List<net.minecraft.world.item.Item> shows = showsOf(s);
         if (shows.isEmpty()) return 0;
@@ -496,7 +501,7 @@ public final class BizFronts {
     public static boolean round(ServerLevel level, UUID village, BlockPos heart, Ledger.Building b, Villages.Village v) {
         if (PENDING.containsKey(village)) return false;                      // one at a time: the one waiting first
         boolean up = board(level, village, heart, b, v, false);
-        if (!up && BuildingAudit.BUSINESSES.contains(b.structure())) {
+        if (!up && BuildingAudit.BUSINESSES.contains(trade(b))) {
             PENDING.put(village, b);
             LOG.info("[MCA-BUILD] [biz30] {}: the {} at {} wants a name board: a hand sent for it", Villages.name(village), b.structure(), b.anchor().toShortString());
         }

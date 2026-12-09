@@ -315,6 +315,7 @@ public class BuildGoal extends Goal {
 
     /** Every block of a building, laid out at an anchor facing a way: for the showcase and the tests. */
     public static List<Placement> plan(String structure, BlockPos anchor, Direction facing, int radius) {
+        structure = com.jrpetty.mcassistant.entity.BigPremises.standing(structure, anchor);   // [biggrow] the drawing that stands there
         List<Placement> out = new ArrayList<>();
         layout(structure, anchor, facing, true, Math.max(4, Math.min(16, radius)), out);
         return out;
@@ -608,7 +609,10 @@ public class BuildGoal extends Goal {
         layout(drawing, base, facing, centered, perimeterRadius, plan);
         // A village with its storehouse standing (raised on an earlier run of this building, or
         // anywhere on its square) lays no second one: the cube's cells are left be.
-        if (assistant.isSettler() && assistant.ownerId() != null
+        // [ages7] Not the "storehouse" itself, the cube and nothing else: it is only asked for while no store stands
+        // (Villages.projectsWantedInOrder), and stripped it was "Looks already built" and went down as built with not a unit
+        // laid (bl01/bl03, the shed's own store counted since soak6's Storehouses.inOwnShed).
+        if (assistant.isSettler() && assistant.ownerId() != null && !"storehouse".equals(structure)
                 && com.jrpetty.mcassistant.entity.Storehouses.stands(assistant.ownerId())) {
             plan.removeIf(p -> p.part() == Part.STOREHOUSE);
         }
@@ -933,6 +937,7 @@ public class BuildGoal extends Goal {
 
     /** [house34b] As span, turned to its facing and set at its anchor: {minX, maxX, minZ, maxZ} in the world. */
     public static int[] box(String structure, BlockPos anchor, Direction facing, boolean full) {
+        structure = com.jrpetty.mcassistant.entity.BigPremises.standing(structure, anchor);   // [biggrow] a bigger building's own ground
         return Blueprints.turn(span(structure, full), anchor.getX(), anchor.getZ(), facing);
     }
 

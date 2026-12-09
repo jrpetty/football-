@@ -212,7 +212,13 @@ own, and each step is there for a reason the village can see.
    materials → houses → room → children) is what makes it grow, and because
    children come out of a surplus, the larder each age asks for is there too.
 5. **A well** at the middle marks the camp as a village, and the Wood Age asks for it
-   with timber, food in the stores, the storehouse, the shelter and enough houses.
+   with timber, food in the stores, the storehouse, the shelter, its first house and a bed
+   for all but one in ten (a bed in a tent at the edge counts). The timber it wants is what the houses it still asks for are made of, and half
+   a stack of logs over: a roof and a pile of logs, not six houses' timber put by while the
+   builders spend every log on the next house. Once the first houses stand, the well goes up before
+   the next house. Press J: the journal's Village page opens on every want of the next age,
+   ticked when met, with what the town has against what it needs; the board in the square and
+   the town's books (Overview, Next age) say the same.
 6. **The Stone Age:** quarry stone and coal, a **wall** round the village (it follows
    the ground and goes round the houses, fields and ponds already there), houses
    enough that no more than one in ten goes without a bed (a growing town is always a
@@ -1185,9 +1191,11 @@ bricks put by and whatever is quarried past the age's need, so a growing town is
 out of the Iron Age by its own new walls.
 
 **What an age asks for.** The stock an age wants before the next (timber in the Wood Age,
-stone and coal in the Stone Age) is sized to a village of up to twenty-four folk; the larder
-still grows with every mouth. A village that grows faster than it gathers is not left chasing a
-mark that keeps moving. The leader does not keep the village on "steady as we go" while it is
+stone and coal in the Stone Age, iron, diamonds) is sized to a village of up to twenty-four folk;
+the larder is a day's meals for twenty-four and half a day's for every mouth past that. A village
+that grows faster than it gathers is not left chasing a mark that keeps moving. While many of a
+town sleep in tents at the edge, households come to it more slowly (twice as slowly with half the
+town in tents, three times at three quarters): it still grows, at the pace it can house. The leader does not keep the village on "steady as we go" while it is
 short of something it could go and get, and once a famine is over it sends the extra field
 hands back to their own work the same morning.
 
@@ -16547,3 +16555,82 @@ into its purses, wages, prices and shops only on **Coin Day**, once enough of it
   reserve, no drift), we07 (no gold, no Coin Day), we08 (a player's bar at forty-nine, a gift that fills the reserve), we09
   (nothing struck in the commons, the reserve only in barter, the treasury after, the lever stopped), we10 (coin past need,
   dearer prices, easing back); EraGameTests er03, er05; ItemAuditGameTests (the player's bars melted into the coin).
+
+## Bigger premises: large and grand (biggrow)
+
+A business that does well in a building too small for its trade grows into a bigger one: a **large** building (drawings
+`<base>_large`, at most 17 by 17, two storeys) from the Stone Age, and a **grand** one (`<base>_grand`, at most 25 by 23,
+up to four storeys) from the Iron Age in a town of fifty. Every trading building can have them: the shop and the store, the
+restaurant, the café, the tavern, the bakery, the brewery, the inn and the rest, as the drawings come; a kind with no
+bigger drawing yet simply stays as it is (entity/BigPremises, GrowthMath).
+
+### Why a business grows
+- **The watch on its premises.** Every day it keeps what its room held it back by: customers turned away (a diner who came
+  and found every table taken, a customer who gave up on the line at the counter), the most of its seats or counters in
+  use at once, the longest line, its share of the stores full when it went to order while sales were missed, its hands as
+  many as the room has work for, and for a maker (the bakery, the brewery) the town's counters short of its wares while
+  its ovens and benches were at full work (four batches a station). A day with enough of that is a day **short of room**.
+- **The decision**, each morning, for a business a folk owns: two profitable weeks with a margin worth borrowing against
+  (six in the hundred) and no run of losses; short of room on ten days of the last fourteen; the money to hand (its till
+  over half a float, half its owners' savings, what its lender judges it good for: four fifths of the price, all of it for
+  a cautious owner, three fifths for a bold one); and the place paying for itself within thirty weeks at its profit and the
+  trade it turns away. Its owner's character moves it (Temperament): a bold one goes on eight days and a forty-week
+  payback, a cautious one waits for twelve and twenty. A struggling or a merely middling business never grows. A player's
+  business waits for its player's word.
+- **In its books:** How it earns has the premises as a cost ("Turned away 14 at lunch: the room's full (about 3.20c of
+  margin)") and, when it bites, as a verdict; "Room to grow" in the rest that bears on it; and a big place running at under
+  half its room at its busiest is named too ("The large premises ran at 30% at its busiest: rent and keep for room it
+  doesn't use: 6.30c a week over the small place").
+
+### How it grows
+- The cheapest of what can be had: **a move** into an empty bigger building of the town's (a removal, and the bigger rent);
+  **a rebuild on its own ground**, with the free ground beside it if its lot is too small (the trade it loses while shut is
+  reckoned in); or **a new building** on a free block, the square's frontage and the high street first, and a move when it
+  stands (it trades from the old place meanwhile).
+- The works are a **commission** to the town's builders (BuildOrders), quoted and paid as a player's are: the deposit (the
+  land, the fees and three tenths of the works), a stage payment at three tenths laid, the balance at the end. Each comes
+  out of its till; short, out of half its folk owners' savings and then a real loan from the bank or the savings club. No
+  coin from nothing: every coin moves from a counted holder (the census drifts by nothing).
+- The builders lay every block **out of the stores** (the town's gathered materials), in the town's stone or brick where
+  the stores have it, else its timber; a block the stores lack holds the works up till it is made or brought in. A building
+  rebuilt is **taken down first**: its blocks, and what its chests and casks held, go into the stores.
+- When it stands, the business moves in (the register keeps it as its kind, "shop", standing to its new drawing,
+  "shop_large", which every look-up by its anchor reads), the board has it, and the old building (on a move) stands empty,
+  to let on the Premises page (the town buys it back at four fifths of its value if the business owned it).
+- A business that paid for its building **owns** it: no rent, but its repairs, its lights and its rates as before.
+
+### What a bigger building does
+- **Its capacity is its drawing's**, counted off it: counters (a cask with nothing on it), seats (a chair at a table, a
+  stool at the bar), tables, ovens and benches, beds, shelves, and the hands it has work for. More counters serve more at
+  once; more tables seat more diners (the waiters follow the tables); its share of the stores grows with its shelves; the
+  restaurant, the café, the tavern, the bakery and the shop want more hands (Hospitality, StoreStaff), taken on through the
+  job market. A bigger dining room draws a few more evenings out (a point in the hundred for a large one, three for a grand).
+- **Its costs grow with its floor**, a little slower than the floor (its floor over the small one's to the seven tenths, at
+  most six times): the rent (or, owned, the rent it would let for), the repairs (a tenth of that a day), a torch more each
+  night for each step up in size, the business rates, and its value and rent on the Premises page ("large premises").
+
+### Players and the operator
+- **The Premises tab** of a business's books: its premises (the small, large or grand; its own or rented; its size), what it
+  holds, its busiest moment and its fortnight (short of room so many days, turned away so many), its costs, and **Expand
+  premises**: the next size up (its size and what it holds), where, how, the builders' price and stages, what the stores
+  must give (the biggest lines), the build time, and its rent and keep after; a button to go ahead (your own coin makes up
+  what its till is short of), then the works' progress and a button to call them off (the unspent back into the till).
+  The summary has its premises in a line, the town's list its size. The buttons run `/village business grow <id>
+  [confirm|cancel]` through the screen, not the chat.
+- **The operator:** `/village admin biz grow <business>` (the panel's Economy area) puts a business's building up a size
+  at once for staging: on its own ground if it can be, else the best free block (a grand building too big for any block
+  over the edge of its street), the old one's blocks into the stores, nothing charged.
+
+### In town
+- **The board:** "Wren's Bakery has commissioned a large bakery on its own ground and the free ground beside it. The builders
+  have been told; the bank has been told more", and when it opens: "The shop moved into large premises on the high street.
+  The old ones were too small, which is a good problem to have had" (seven ways of saying it).
+- **"How's business?"** Its owner or a hand mentions the new place ("Since we moved into the large premises, nobody waits
+  at the door. Well, fewer."), the works ("We're building a large shop on its own ground. Busy enough to need it, I hope
+  busy enough to pay for it.") or the old place outgrown ("We've outgrown the place. 12 turned away this week; I'm pricing
+  up something bigger.").
+
+Tests: GrowthMathTest (the decision, a drawing's capacity, rent and costs scaling, the rough price); BigGrowGameTests
+(bg01 a busy shop grows to large, built out of the stores and paid from its till; bg02 a struggling one and a roomy one
+stay; bg03 a player expands from the Premises tab and calls it off; bg04 the operator's biz grow, large then grand; bg05
+the works and the tiers over a save and a load).

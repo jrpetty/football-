@@ -342,6 +342,13 @@ public final class AdminActions {
                     : Done.said(com.jrpetty.mcassistant.entity.BusinessBooks.words(level, v.id(), b));
             }
             case "economy.audit" -> Done.said(com.jrpetty.mcassistant.entity.CoinCensus.page(v.id()));
+            case "economy.grow" -> {                                            // [biggrow] staging: the next tier at once
+                com.jrpetty.mcassistant.entity.Businesses.ensure(level, v.id());
+                com.jrpetty.mcassistant.entity.Business b = com.jrpetty.mcassistant.entity.Businesses.of(v.id(), a.word(0, "shop"));
+                if (b == null) yield Done.no("No business called " + a.word(0, "shop") + " in " + Villages.name(v.id()) + " (/village business lists them).");
+                String said = com.jrpetty.mcassistant.entity.BigPremises.adminGrow(level, v, b);
+                yield said.startsWith("!") ? Done.no(said.substring(1)) : Done.ok(said, b.name + "'s premises were put up a size");
+            }
             // ---- [civic-land] the taxes, the unrest, the knights
             case "economy.tax" -> {
                 com.jrpetty.mcassistant.entity.TaxBook.Lever l = com.jrpetty.mcassistant.entity.TaxBook.Lever.named(a.word(0, ""));

@@ -39,7 +39,7 @@ public class CityScreen extends Screen {
     private static final String NO_BOOKS_TITLE = "The town's books are written each morning",
         NO_BOOKS_HINT = "Come back tomorrow. Overview, Folk, Society, Leader and News have today's figures already.";
     /** The pages that read today's figures, not the books (so they show from the first day). */
-    private static final java.util.Set<String> TODAY_PAGES = java.util.Set.of("Defences", "Parks", "Stone", "Living", "Families", "Apprentices", "Respect", "Careers", "Overview", "Folk", "Society", "Leader", "Buildings", "Why", "News", "Board",
+    private static final java.util.Set<String> TODAY_PAGES = java.util.Set.of("Next age", "Defences", "Parks", "Stone", "Living", "Families", "Apprentices", "Respect", "Careers", "Overview", "Folk", "Society", "Leader", "Buildings", "Why", "News", "Board",
         "Shops", "Homes", "Stock", "Research", "School", "Museum", "Culture", "Prices", "Trade", "War map", "War", "War room", "Caves",
         "Fashion",                                                                                    // [fashion]
         "Cases",                                                                                      // [crime]
@@ -351,6 +351,7 @@ public class CityScreen extends Screen {
             com.mojang.blaze3d.vertex.PoseStack.Pose pageMark = BoardGuard.mark(g);   // [ui53] a page that fails costs the page
             try { switch (page()) {
                 case "Overview" -> overview(g, x, y, cw, ch, mouseX, mouseY);
+                case "Next age" -> nextAge(g, x, y, cw, ch, mouseX, mouseY);       // [ages7] what the next age waits on
                 case "Growth" -> growth(g, x, y, cw, ch, mouseX, mouseY);
                 case "Money" -> money(g, x, y, cw, ch, mouseX, mouseY);
                 case "Production" -> production(g, x, y, cw, ch, mouseX, mouseY);
@@ -756,7 +757,9 @@ public class CityScreen extends Screen {
      */
     private void overview(GuiGraphics g, int x, int y, int cw, int ch, int mx, int my) {
         if (kpis.isEmpty()) readKpis();
-        int cols = cw >= 420 ? 6 : 3, rows = (kpis.size() + cols - 1) / cols, gap = UiStyle.S1;
+        // [ages7] Six across only where each tile has room for its value and its trend beside it; else three across, in two
+        // rows: six across a 490-wide page clipped "10.0 days" to "10.0 d…" and "100/100" to "100/1…".
+        int gap = UiStyle.S1, cols = (cw - 5 * gap) / 6 >= 112 ? 6 : 3, rows = (kpis.size() + cols - 1) / cols;
         int kw = (cw - (cols - 1) * gap) / cols, kh = rows * (40 + gap) > ch / 2 ? 28 : 40;   // a short window: the cards without their note
         for (int i = 0; i < kpis.size(); i++) {
             int kx = x + (i % cols) * (kw + gap), ky = y + (i / cols) * (kh + gap);
@@ -765,6 +768,7 @@ public class CityScreen extends Screen {
         int top2 = y + rows * (kh + gap) + UiStyle.S1;
         int bottom = y + ch;
         top2 = eraStrip(g, x, top2, cw, mx, my);                           // [eras] the economy's stage and road, a strip across the page
+        top2 = ageStrip(g, x, top2, cw, mx, my);                           // [ages7] the next age and what it waits on
         boolean wide = cw >= 360;
         int lw = wide ? (cw - UiStyle.S3) / 2 : cw, rx = wide ? x + lw + UiStyle.S3 : x;
         // What needs attention now.
@@ -817,7 +821,7 @@ public class CityScreen extends Screen {
             ny += 12;
             for (String d : strings("drivers")) {
                 if (ny > bottom - 9) break;
-                ny = driverLine(g, d, rx, ny, lw, 1);
+                ny = driverLine(g, d, rx, ny, lw, Math.min(2, (bottom - ny) / 10));   // [ages7] two lines each while there is room
             }
         }
     }
@@ -844,11 +848,107 @@ public class CityScreen extends Screen {
         return y + 13 + UiStyle.S1;
     }
 
+    /**
+     * [ages7] A strip across the Overview: the age and what it is waiting for, how many of its wants are met with a bar, and
+     * the first still to do; a click opens Overview \u203A Next age, every want laid out.
+     */
+    private int ageStrip(GuiGraphics g, int x, int y, int cw, int mx, int my) {
+        CompoundTag tag = data.getCompound("ages");
+        if (tag.isEmpty()) return y;
+        com.jrpetty.mcassistant.village.AgeTrack.Track t = com.jrpetty.mcassistant.village.AgeTrackTag.fromTag(tag);
+        if (t.rows().isEmpty()) return y;
+        boolean all = t.metCount() == t.rows().size();
+        int fill = all ? UiStyle.SUCCESS_FILL : UiStyle.ACCENT_FILL;
+        g.fill(x, y, x + cw, y + 13, UiStyle.CARD);
+        g.fill(x, y, x + 3, y + 13, fill);
+        String head = capital(t.age()) + " \u2192 " + t.goal();
+        if (font.width(head) + 6 > cw / 2) head = "Next: " + t.goal();                 // a narrow page: the goal alone
+        int bw = UiStyle.badge(g, font, UiStyle.clip(font, head, cw / 2), x + 6, y + 1, fill);
+        String count = t.metCount() + " of " + t.rows().size() + " \u203A";
+        int cwid = font.width(count), barW = cw >= 300 ? Math.min(60, cw / 6) : 0, rx = x + cw - 4;
+        g.drawString(font, count, rx - cwid, y + 3, UiStyle.ACCENT, false);
+        if (barW > 0) UiStyle.bar(g, rx - cwid - 4 - barW, y + 5, barW, 4, t.progress(), fill);
+        String first = "";
+        for (com.jrpetty.mcassistant.village.AgeTrack.Row r : t.rows()) if (!r.met()) { first = r.toDo(); break; }
+        UiStyle.text(g, font, all ? "everything in hand" : "waiting on " + first, x + bw + 10, y + 3, rx - cwid - 8 - barW - (x + bw + 10),
+            all ? UiStyle.SUCCESS : UiStyle.TEXT);
+        if (in(mx, my, x, y, cw, 13)) {
+            tip(t.waitingLine(0) + "\nClick for every want, met and not.", mx, my);
+            zones.add(new Zone(x, y, x + cw, y + 13, () -> openPage(pageNumber("Next age"))));
+        }
+        return y + 13 + UiStyle.S1;
+    }
+
+    /**
+     * [ages7] Overview \u203A Next age: what the age the town is in asks for before the next, every want with a tick or a cross,
+     * what the town has against what it needs and a bar; how far along over all; and what is still to do in words. In the
+     * Nether Age with the gateway lit, the next great work and what it needs. The same reckoning the age itself waits on.
+     */
+    private void nextAge(GuiGraphics g, int x, int y, int cw, int ch, int mx, int my) {
+        CompoundTag tag = data.getCompound("ages");
+        if (tag.isEmpty()) {
+            UiStyle.empty(g, font, "Not reckoned yet", "What the next age waits on is reckoned when the books open. Come back in a moment.", x, y, cw, 60);
+            return;
+        }
+        com.jrpetty.mcassistant.village.AgeTrack.Track t = com.jrpetty.mcassistant.village.AgeTrackTag.fromTag(tag);
+        boolean all = t.metCount() == t.rows().size();
+        int fill = all ? UiStyle.SUCCESS_FILL : UiStyle.ACCENT_FILL;
+        // The head: the age, the next, how far along.
+        UiStyle.card(g, x, y, cw, 34, fill);
+        String head = t.greatWork().isEmpty() ? capital(t.age()) + "  \u2192  " + (t.next().isEmpty() ? "no age after it" : t.next())
+            : "Every age reached  \u2192  the next great work: " + t.greatWork();
+        UiStyle.title(g, font, UiStyle.clip(font, head, cw - 12), x + 7, y + 5);
+        String sum = t.metCount() + " of " + t.rows().size() + " done, " + Math.round(t.progress() * 100) + "% of the way";
+        g.drawString(font, sum, x + 7, y + 19, all ? UiStyle.SUCCESS : UiStyle.TEXT_MUTED, false);
+        int sw = font.width(sum);
+        UiStyle.bar(g, x + 7 + sw + UiStyle.S2, y + 21, Math.max(20, cw - sw - 24), 5, t.progress(), fill);
+        int ry = y + 34 + UiStyle.S1;
+        // A row to each want.
+        int rows = Math.max(1, t.rows().size());
+        int rowH = Math.max(14, Math.min(22, (ch - 34 - 46) / rows));
+        for (com.jrpetty.mcassistant.village.AgeTrack.Row r : t.rows()) {
+            boolean met = r.met(), going = "going up".equals(r.state());
+            int ink = met ? UiStyle.SUCCESS : going ? UiStyle.WARNING : UiStyle.DANGER;
+            int rfill = met ? UiStyle.SUCCESS_FILL : going ? UiStyle.WARNING_FILL : UiStyle.DANGER_FILL;
+            boolean over = in(mx, my, x, ry, cw, rowH - 2);
+            UiStyle.tile(g, x, ry, cw, rowH - 2, over ? UiStyle.State.HOVER : UiStyle.State.NORMAL);
+            g.fill(x + 1, ry + 1, x + 3, ry + rowH - 3, rfill);
+            g.drawString(font, met ? "\u2714" : going ? "\u25D0" : "\u2718", x + 7, ry + 3, ink, false);
+            String amounts = r.amounts();
+            int aw = font.width(amounts);
+            g.drawString(font, UiStyle.clip(font, r.label(), cw - aw - 34), x + 18, ry + 3, UiStyle.TEXT, false);
+            g.drawString(font, amounts, x + cw - aw - 5, ry + 3, met ? UiStyle.TEXT_MUTED : UiStyle.TEXT, false);
+            if (rowH >= 18) UiStyle.bar(g, x + 18, ry + rowH - 7, cw - 24, 3, r.progress(), rfill);
+            if (over) tip(r.label() + ": " + (met ? "done (" + amounts + ")" : "still to do, " + r.toDo()
+                + (r.kind() == com.jrpetty.mcassistant.village.AgeTrack.Kind.BUILDING ? "" : " (" + amounts + ")")), mx, my);
+            ry += rowH;
+        }
+        // In words: what is still to do, and how the age counts.
+        ry += UiStyle.S1;
+        for (FormattedCharSequence l : TextCache.split(font, t.waitingLine(0), cw)) {
+            if (ry > y + ch - 9) break;
+            g.drawString(font, l, x, ry, all ? UiStyle.SUCCESS : UiStyle.TEXT, false);
+            ry += UiStyle.LINE;
+        }
+        if (ry <= y + ch - 18) {
+            ry += 2;
+            for (FormattedCharSequence l : TextCache.split(font, "The stores are counted over the town's whole reach, the watch's armour and the ore at the smelters as iron; "
+                    + "a bed in a tent at the edge of town is a bed. The town reckons it again whenever its hands look for work.", cw)) {
+                if (ry > y + ch - 9) break;
+                small(g, l, x, ry, UiStyle.TEXT_FAINT);
+                ry += 8;
+            }
+        }
+    }
+
     /** One reading's card: name, value, its move with a trend mark, and its sparkline or gauge; its words under the mouse. */
     private void kpiCard(GuiGraphics g, Kpi k, int x, int y, int w, int h, int mx, int my) {
         UiStyle.card(g, x, y, w, h, k.colour());
         g.drawString(font, UiStyle.clip(font, k.label().toUpperCase(Locale.ROOT), w - 8), x + 6, y + 4, UiStyle.TEXT_FAINT, false);
-        int sw = Math.min(40, w / 3), sx = x + w - sw - 4;
+        // [ages7] The trend beside the value gives way to the value: narrower, or left out when there is no room for both.
+        int sw = Math.min(40, Math.max(0, w - UiStyle.titleWidth(font, k.value()) - (h < 36 ? 30 : 20)));   // the short card's trend sits beside it
+        if (sw < 14) sw = 0;
+        int sx = x + w - sw - 4;
         // [ui29] the value clipped short of the gauge or the trend beside it (they were drawn over its last digits)
         UiStyle.title(g, font, UiStyle.clip(font, k.value(), h < 36 ? sx - x - 18 : sx - x - 9), x + 6, y + 15);
         if (h < 36) {                                           // the short card: no note, the trend beside the value
@@ -859,8 +959,8 @@ public class CityScreen extends Screen {
         int tx = x + 6;
         if (k.gauge() < 0) tx += UiStyle.trend(g, font, k.delta(), k.upIsGood(), tx, y + h - 11) + 2;
         small(g, UiStyle.clip(font, k.note(), (int) ((w - (tx - x) - 4) / 0.75)), tx, y + h - 10, UiStyle.TEXT_MUTED);
-        if (k.gauge() >= 0) UiStyle.bar(g, sx, y + 18, sw, 4, k.gauge() / 100F, k.colour());
-        else UiStyle.sparkline(g, sx, y + 14, sw, 12, k.spark(), RANGES[range] == 0 ? k.spark().length : RANGES[range], k.colour());
+        if (sw > 0 && k.gauge() >= 0) UiStyle.bar(g, sx, y + 18, sw, 4, k.gauge() / 100F, k.colour());
+        else if (sw > 0) UiStyle.sparkline(g, sx, y + 14, sw, 12, k.spark(), RANGES[range] == 0 ? k.spark().length : RANGES[range], k.colour());
         if (in(mx, my, x, y, w, h)) tip(k.label() + ": " + k.value() + "\n" + k.tip(), mx, my);
     }
 
@@ -3680,9 +3780,15 @@ public class CityScreen extends Screen {
             default -> "•";
         };
         g.drawString(font, sym, x, y, colour, false);
-        int n = 0;
-        for (FormattedCharSequence line : TextCache.split(font, text, cw - 12)) {
-            if (n++ >= maxLines) break;
+        // [ages7] Wrapped to its lines, and the last of them cut with an ellipsis when the words run on past it: the
+        // Overview's drivers stopped mid-sentence ("Room for 551 more (631 beds made up): the").
+        List<String> rows = new ArrayList<>();
+        for (net.minecraft.network.chat.FormattedText f : font.getSplitter().splitLines(text, Math.max(20, cw - 12), net.minecraft.network.chat.Style.EMPTY))
+            rows.add(f.getString());
+        int shown = Math.min(rows.size(), Math.max(1, maxLines));
+        for (int i = 0; i < shown; i++) {
+            String line = rows.get(i);
+            if (i == shown - 1 && rows.size() > shown) line = UiStyle.clip(font, String.join(" ", rows.subList(i, rows.size())), cw - 12);
             g.drawString(font, line, x + 10, y, mark == '!' ? colour : Ui.INK, false);
             y += 10;
         }

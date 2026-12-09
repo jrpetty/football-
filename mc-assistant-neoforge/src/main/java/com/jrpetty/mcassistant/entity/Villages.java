@@ -770,6 +770,19 @@ public final class Villages {
         return new ArrayList<>(BUILT.getOrDefault(id, List.of()));
     }
 
+    /**
+     * [ages7] The village's buildings in words, each kind once with how many, in the order the first of each went up:
+     * "storage, storehouse, shelter, terrace \u00d737, well". The journal's Village page listed "terrace" thirty-seven times.
+     */
+    public static String builtWords(UUID id) {
+        Map<String, Integer> n = new java.util.LinkedHashMap<>();
+        for (String s : BUILT.getOrDefault(id, List.of())) n.merge(s, 1, Integer::sum);
+        if (n.isEmpty()) return "nothing yet";
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : n.entrySet()) out.add(e.getValue() > 1 ? e.getKey() + " \u00d7" + e.getValue() : e.getKey());
+        return String.join(", ", out);
+    }
+
     /** Everyone alive who belongs to this settlement. */
     public static List<AssistantEntity> folkOf(@Nullable UUID villageId) {
         if (villageId == null) return List.of();
@@ -1353,56 +1366,80 @@ public final class Villages {
     }
 
     private static List<Need> wantsFor(net.minecraft.server.level.ServerLevel level, UUID villageId) {
+        List<Need> wants = new ArrayList<>();
+        for (AgeWant w : ageWants(level, villageId)) if (!w.row().met()) wants.add(w.need());
+        return wants;
+    }
+
+    /**
+     * [ages7] One thing the age asks for before the next, met or not, and the kind of work that gets it: the row the screens
+     * show (com.jrpetty.mcassistant.village.AgeTrack) and, while it is unmet, the Need the village works on.
+     */
+    public record AgeWant(com.jrpetty.mcassistant.village.AgeTrack.Row row, Task task) {
+        /** The Need it is while unmet: the shortfall of a stock, one for anything to build. */
+        public Need need() {
+            return new Need(row.what(), task, task == Task.BUILD ? 1 : row.shortBy());
+        }
+    }
+
+    /**
+     * [ages7] Everything the age asks for before the next, met or not, in the age's own order: what wantsFor works from and
+     * what advance waits on, and the one list the journal, the town's books and the board read (ageTrack). The unmet are
+     * the village's needs.
+     *
+     * <p>Everything is worked out from the mouths and hands the place has (VillageMath), and the stock an age asks for is
+     * sized to a village of up to AGE_FOLK: past that, a village growing faster than it gathers chased a mark that moved
+     * away from it (a hamlet of forty-six, still in the Wood Age at day sixteen, wanted five hundred and twenty-eight logs
+     * put by). The larder grows with the town past that at half the rate (VillageMath.ageFood).
+     */
+    public static List<AgeWant> ageWants(net.minecraft.server.level.ServerLevel level, UUID villageId) {
         Village v = get(villageId);
+        List<AgeWant> out = new ArrayList<>();
+        if (v == null) return out;
         int folk = headcount(villageId);
         Age at = age(villageId);
-
-        List<Need> wants = new ArrayList<>();
-        if (v == null) return wants;
-        // Everything below is worked out from how many mouths and hands the
-        // place actually has — see VillageMath. These were flat numbers, and a
-        // flat sixty-four food is a fortnight's larder for ten people and
-        // twenty minutes' eating for a hundred: a town would have declared
-        // itself well fed and then starved with the plan saying nothing.
-        int foodNow = com.jrpetty.mcassistant.village.VillageMath.foodWanted(folk);
-        // The stock an age asks for before the next is sized to a village of up to AGE_FOLK: past
-        // that, a village growing faster than it gathers chased a mark that moved away from it
-        // (a hamlet of forty-six, still in the Wood Age at day sixteen, wanted five hundred and
-        // twenty-eight logs put by). The larder still grows with every mouth.
         int ageFolk = Math.min(folk, AGE_FOLK);
+        int food = com.jrpetty.mcassistant.village.VillageMath.ageFood(folk);
         switch (at) {
             case WOOD -> {
                 // Timber, a roof, and food coming in. Everything a place needs
                 // before it can afford to think about stone.
-                need(wants, level, v, "food in the stores", Task.FOOD, foodNow);
-                if (built(villageId, "storage") < 1) wants.add(new Need("somewhere to store things", Task.BUILD, 1));
-                need(wants, level, v, "timber", Task.LOGS,
-                    com.jrpetty.mcassistant.village.VillageMath.timberWanted(ageFolk));
-                if (built(villageId, "shelter") < 1) wants.add(new Need("a shelter", Task.BUILD, 1));
-                // Houses are measured the way they are used: room for everybody, and some to spare.
-                if (built(villageId, "house") < 1 || folk >= housing(villageId) - 2) {
-                    wants.add(new Need("houses", Task.BUILD, 1));
-                }
-                if (built(villageId, "well") < 1) wants.add(new Need("a well", Task.BUILD, 1));
+                stockWant(out, level, v, "Food in the stores", "food in the stores", Task.FOOD, food);
+                buildingWant(out, villageId, "storage", "Somewhere to store things", "somewhere to store things");
+                stockWant(out, level, v, "Timber", "timber", Task.LOGS,
+                    com.jrpetty.mcassistant.village.VillageMath.woodAgeTimber(folk, homesBuilt(villageId)));   // [ages7] less what stands in its homes
+                buildingWant(out, villageId, "shelter", "A shelter", "a shelter");
+                // [ages7] Houses, and a bed for everybody. It asked for room for everybody and three to spare (folk >= room - 2),
+                // and a town drawing households faster than it builds never had it: every newcomer laid a bed in a tent and
+                // took it, every child took a spare, and a real-ground town of two hundred and fifty with nine houses was still
+                // in the Wood Age on its eighteenth day. Now: its first house standing (VillageMath.woodAgeHouses), and nobody
+                // sleeping on the ground but one in ten. A bed in a tent at the edge is a bed (Settlers slows the road
+                // while too many sleep in tents).
+                int houses = Math.min(homesBuilt(villageId), com.jrpetty.mcassistant.village.VillageMath.woodAgeHouses(folk));
+                boolean houseUp = houses < com.jrpetty.mcassistant.village.VillageMath.woodAgeHouses(folk) && sitesOf(villageId).containsKey("house");
+                out.add(new AgeWant(new com.jrpetty.mcassistant.village.AgeTrack.Row("Houses", "houses",
+                    com.jrpetty.mcassistant.village.AgeTrack.Kind.COUNT, houses, com.jrpetty.mcassistant.village.VillageMath.woodAgeHouses(folk), folk,
+                    houseUp ? "going up" : ""), Task.BUILD));
+                bedsWant(out, villageId, folk, "more houses");
+                buildingWant(out, villageId, "well", "A well", "a well");
             }
             case STONE -> {
                 // Quarry, wall, and a fire to work by.
-                need(wants, level, v, "stone", Task.STONE,
-                    com.jrpetty.mcassistant.village.VillageMath.stoneWanted(ageFolk));
-                need(wants, level, v, "coal", Task.COAL,
-                    com.jrpetty.mcassistant.village.VillageMath.coalWanted(ageFolk));
-                if (built(villageId, "fortify") < 1) wants.add(new Need("a wall around the village", Task.BUILD, 1));
+                stockWant(out, level, v, "Stone", "stone", Task.STONE, com.jrpetty.mcassistant.village.VillageMath.stoneWanted(ageFolk));
+                stockWant(out, level, v, "Coal", "coal", Task.COAL, com.jrpetty.mcassistant.village.VillageMath.coalWanted(ageFolk));
+                // [ages7] The ring round the square, or the town's own castle wall round all of it, standing (CastleWall.stands).
+                if (built(villageId, "fortify") < 1 && CastleWall.stands(villageId)) out.add(new AgeWant(new com.jrpetty.mcassistant.village.AgeTrack.Row(
+                    "A wall around the village", "a wall around the village", com.jrpetty.mcassistant.village.AgeTrack.Kind.BUILDING, 1, 1, 0, "built"), Task.BUILD));
+                else buildingWant(out, villageId, "fortify", "A wall around the village", "a wall around the village");
                 // A growing town is always a few beds behind its births, and its houses are planned for them all the
                 // same (projectsWantedInOrder). Asking for five beds to spare before the Iron Age held a town of sixty,
                 // with its wall, smeltery and hall built and stone and coal enough, in the Stone Age from day 23 to
                 // day 44 and on: every new house filled before the next one went up. The age waits on houses only
                 // when more than one in ten has no bed.
-                if (folk - housing(villageId) > Math.max(2, folk / 10)) {
-                    wants.add(new Need("more houses", Task.BUILD, 1));
-                }
-                if (built(villageId, "smeltery") < 1) wants.add(new Need("a smeltery", Task.BUILD, 1));
-                if (built(villageId, "hall") < 1) wants.add(new Need("a meeting hall", Task.BUILD, 1));
-                need(wants, level, v, "food in the stores", Task.FOOD, foodNow);
+                bedsWant(out, villageId, folk, "more houses");
+                buildingWant(out, villageId, "smeltery", "A smeltery", "a smeltery");
+                buildingWant(out, villageId, "hall", "A meeting hall", "a meeting hall");
+                stockWant(out, level, v, "Food in the stores", "food in the stores", Task.FOOD, food);
             }
             case IRON -> {
                 // Enough metal to put the watch in armour and a decent tool in
@@ -1411,50 +1448,95 @@ public final class Villages {
                 // [econ32d] Sized to a town of AGE_FOLK, as the timber and the stone are: the watch of a town of twenty-four in
                 // armour and the smith's stock (sixty-four bars at most). Sized to the whole town it climbed away from the
                 // miners as the town grew (a Diamond Age town of fifty-five wanted 208, of sixty-two 234).
-                need(wants, level, v, "iron", Task.IRON,
-                    com.jrpetty.mcassistant.village.VillageMath.ironWanted(ageFolk));
-                if (built(villageId, "workshop") < 1) wants.add(new Need("a workshop", Task.BUILD, 1));
-                if (built(villageId, "watchtower") < 1) wants.add(new Need("a watchtower", Task.BUILD, 1));
-                if (built(villageId, "market") < 1) wants.add(new Need("a market", Task.BUILD, 1));
-                need(wants, level, v, "food in the stores", Task.FOOD, foodNow);
+                stockWant(out, level, v, "Iron", "iron", Task.IRON, com.jrpetty.mcassistant.village.VillageMath.ironWanted(ageFolk));
+                buildingWant(out, villageId, "workshop", "A workshop", "a workshop");
+                buildingWant(out, villageId, "watchtower", "A watchtower", "a watchtower");
+                buildingWant(out, villageId, "market", "A market", "a market");
+                stockWant(out, level, v, "Food in the stores", "food in the stores", Task.FOOD, food);
             }
             case DIAMOND -> {
-                need(wants, level, v, "diamonds", Task.DIAMOND,
-                    com.jrpetty.mcassistant.village.VillageMath.diamondsWanted(folk));
+                // [ages7] Sized to a town of AGE_FOLK as the iron is: a pickaxe for each crew of a town of twenty-four (eight).
+                stockWant(out, level, v, "Diamonds", "diamonds", Task.DIAMOND, com.jrpetty.mcassistant.village.VillageMath.diamondsWanted(ageFolk));
                 // Twice the Iron Age's metal. It asked for armour for EVERYBODY (twenty-four
                 // a head, nine hundred and sixty for a village of forty), which is a wall and
                 // not a goal: the best real-terrain village held nine.
-                need(wants, level, v, "iron", Task.IRON,
-                    2 * com.jrpetty.mcassistant.village.VillageMath.ironWanted(ageFolk));   // [econ32d] 128 bars at most
-                if (built(villageId, "lighthouse") < 1) wants.add(new Need("a lighthouse", Task.BUILD, 1));
-                if (built(villageId, "chapel") < 1) wants.add(new Need("a chapel", Task.BUILD, 1));
-                need(wants, level, v, "food in the stores", Task.FOOD, foodNow);
+                stockWant(out, level, v, "Iron", "iron", Task.IRON, 2 * com.jrpetty.mcassistant.village.VillageMath.ironWanted(ageFolk));   // [econ32d] 128 bars at most
+                buildingWant(out, villageId, "lighthouse", "A lighthouse", "a lighthouse");
+                buildingWant(out, villageId, "chapel", "A chapel", "a chapel");
+                stockWant(out, level, v, "Food in the stores", "food in the stores", Task.FOOD, food);
             }
             case NETHER -> {
                 // The last thing a settlement builds for itself is a way out
                 // of the world it started in...
                 if (built(villageId, "gateway") < 1) {
-                    need(wants, level, v, "obsidian", Task.OBSIDIAN,
-                        com.jrpetty.mcassistant.village.VillageMath.obsidianWanted(folk));
-                    need(wants, level, v, "diamonds", Task.DIAMOND,
-                        2 * com.jrpetty.mcassistant.village.VillageMath.diamondsWanted(folk));
-                    wants.add(new Need("a gateway", Task.BUILD, 1));
-                    need(wants, level, v, "food in the stores", Task.FOOD, foodNow);
+                    stockWant(out, level, v, "Obsidian", "obsidian", Task.OBSIDIAN, com.jrpetty.mcassistant.village.VillageMath.obsidianWanted(folk));
+                    stockWant(out, level, v, "Diamonds", "diamonds", Task.DIAMOND, 2 * com.jrpetty.mcassistant.village.VillageMath.diamondsWanted(ageFolk));
+                    buildingWant(out, villageId, "gateway", "A gateway", "a gateway");
+                    stockWant(out, level, v, "Food in the stores", "food in the stores", Task.FOOD, food);
                     break;
                 }
                 // ...and after that it never stops: every great work raised asks the
                 // stores for a quarter more of everything before the next.
                 int r = greatWorks(villageId);
                 int more = 4 + r;                        // in quarters
-                need(wants, level, v, "food in the stores", Task.FOOD, foodNow * more / 4);
-                need(wants, level, v, "stone", Task.STONE,
-                    com.jrpetty.mcassistant.village.VillageMath.stoneWanted(folk) * more / 4);
-                need(wants, level, v, "iron", Task.IRON,
-                    com.jrpetty.mcassistant.village.VillageMath.ironWanted(folk) * more / 4);
-                wants.add(new Need("a " + nextGreatWork(villageId), Task.BUILD, 1));
+                stockWant(out, level, v, "Food in the stores", "food in the stores", Task.FOOD,
+                    com.jrpetty.mcassistant.village.VillageMath.foodWanted(folk) * more / 4);
+                stockWant(out, level, v, "Stone", "stone", Task.STONE, com.jrpetty.mcassistant.village.VillageMath.stoneWanted(folk) * more / 4);
+                stockWant(out, level, v, "Iron", "iron", Task.IRON, com.jrpetty.mcassistant.village.VillageMath.ironWanted(folk) * more / 4);
+                String work = nextGreatWork(villageId);
+                out.add(new AgeWant(new com.jrpetty.mcassistant.village.AgeTrack.Row(capitalised(spoken(work)), "a " + work,
+                    com.jrpetty.mcassistant.village.AgeTrack.Kind.BUILDING, 0, 1, 0, sitesOf(villageId).containsKey(work) ? "going up" : "not begun"), Task.BUILD));
             }
         }
-        return wants;
+        return out;
+    }
+
+    /** [ages7] A stock the age asks for, met or not: counted as the age counts it (the iron with the watch's armour and the ore at the smelters). */
+    private static void stockWant(List<AgeWant> out, net.minecraft.server.level.ServerLevel level, Village v, String label, String what, Task task, int amount) {
+        int have = stock(level, v.centre(), task, storesRadius(v.id()));
+        if (task == Task.IRON) have += WatchKit.ironCredit(level, v.id());   // [guard-kit] the watch's armour is iron the age asked for
+        if (task == Task.IRON) have += IronInHand.held(level, v.id());       // [growth24] and the ore at its smelters
+        out.add(new AgeWant(new com.jrpetty.mcassistant.village.AgeTrack.Row(label, what, com.jrpetty.mcassistant.village.AgeTrack.Kind.STOCK,
+            have, amount, 0, ""), task));
+    }
+
+    /** [ages7] A building the age asks for: standing, going up, or not begun. */
+    private static void buildingWant(List<AgeWant> out, UUID villageId, String structure, String label, String what) {
+        boolean up = built(villageId, structure) > 0;
+        String state = up ? "built" : sitesOf(villageId).containsKey(structure) ? "going up" : "not begun";
+        out.add(new AgeWant(new com.jrpetty.mcassistant.village.AgeTrack.Row(label, what, com.jrpetty.mcassistant.village.AgeTrack.Kind.BUILDING,
+            up ? 1 : 0, 1, 0, state), Task.BUILD));
+    }
+
+    /** [ages7] A bed for everybody but one in ten (VillageMath.unbeddedAllowed): the beds made up, at the camp and the tents too (housing). */
+    private static void bedsWant(List<AgeWant> out, UUID villageId, int folk, String what) {
+        out.add(new AgeWant(new com.jrpetty.mcassistant.village.AgeTrack.Row("Beds", what, com.jrpetty.mcassistant.village.AgeTrack.Kind.AT_MOST,
+            Math.max(0, folk - housing(villageId)), com.jrpetty.mcassistant.village.VillageMath.unbeddedAllowed(folk), folk, ""), Task.BUILD));
+    }
+
+    /** [ages7] The homes the village has built: houses, manors, blocks of flats and terraces. */
+    public static int homesBuilt(UUID villageId) {
+        int n = 0;
+        for (String s : BUILT.getOrDefault(villageId, List.of())) {
+            if (s.equals("house") || s.equals("manor") || s.startsWith(Flats.BLOCK) || TerraceRows.isRow(s)) n++;
+        }
+        return n;
+    }
+
+    private static String capitalised(String s) {
+        return s == null || s.isEmpty() ? "" : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    /**
+     * [ages7] What the village's next age is waiting on, every want met or not, for the screens and the board: the same list
+     * advance waits on (ageWants). In the Nether Age with its gateway lit, the great work it is gathering for.
+     */
+    public static com.jrpetty.mcassistant.village.AgeTrack.Track ageTrack(net.minecraft.server.level.ServerLevel level, UUID villageId) {
+        Age at = age(villageId);
+        List<com.jrpetty.mcassistant.village.AgeTrack.Row> rows = new ArrayList<>();
+        for (AgeWant w : ageWants(level, villageId)) rows.add(w.row());
+        String work = at == Age.NETHER && built(villageId, "gateway") > 0 ? spoken(nextGreatWork(villageId)) : "";
+        return new com.jrpetty.mcassistant.village.AgeTrack.Track(at.label, at == Age.NETHER ? "" : at.next().label, rows, work);
     }
 
     /**
@@ -1480,15 +1562,6 @@ public final class Villages {
         for (net.minecraft.server.level.ServerPlayer p : level.players()) {
             p.sendSystemMessage(line);
         }
-    }
-
-    /** Add a stores requirement only if the stores actually fall short. */
-    private static void need(List<Need> wants, net.minecraft.server.level.ServerLevel level,
-                             Village v, String what, Task task, int amount) {
-        int have = stock(level, v.centre(), task, storesRadius(v.id()));
-        if (task == Task.IRON) have += WatchKit.ironCredit(level, v.id());   // [guard-kit] the watch's armour is iron the age asked for
-        if (task == Task.IRON) have += IronInHand.held(level, v.id());       // [growth24] and the ore at its smelters
-        if (have < amount) wants.add(new Need(what, task, amount - have));
     }
 
     /** What the settlement holds, counted from the chests around its heart —
@@ -1824,8 +1897,13 @@ public final class Villages {
 
     private static final Map<UUID, Long> FOUNDED = new ConcurrentHashMap<>();
 
-    /** How long the storehouse has first call on a new village's planks, stone and chests. */
-    private static final long STOREHOUSE_FIRST = 36000L;       // half an hour
+    /**
+     * How long the storehouse has first call on a new village's planks, stone and chests. [ages7] Three game days (it was a
+     * day and a half): the storehouse guard's town of twenty on rolling ground, its shed "cannot afford 86 of 162" on its
+     * second day, watched its logs go from forty-two to none the day the reservation ran out, every hand making itself
+     * spares out of the shed's timber, and its shed was not raised till its fourth day.
+     */
+    private static final long STOREHOUSE_FIRST = 72000L;       // an hour
 
     /**
      * Is the storehouse still to be raised, in a village young enough that the
@@ -1838,9 +1916,9 @@ public final class Villages {
      * meant to be made of them (four chests, seventy blocks) could then not be
      * afforded for three game days on a map with few trees. The builder draws
      * on the stores directly and is not asked to wait; everyone else leaves the
-     * timber, the stone and the chests alone until the storehouse stands — or ten
-     * minutes go by, so that a village which cannot build one is not starved of
-     * planks for ever.
+     * timber, the stone and the chests alone until the storehouse stands — or
+     * STOREHOUSE_FIRST goes by (three game days), so that a village which cannot
+     * build one is not starved of planks for ever.
      */
     /** [fixes14] Tests: this town founded long enough ago that its stores are no longer kept for the storehouse. */
     public static void storehouseFirstDoneForTests(UUID villageId) {
@@ -1878,6 +1956,12 @@ public final class Villages {
     private static final Map<UUID, Map<String, String>> DEFER_WHY = new ConcurrentHashMap<>();
 
     /** The projects the village wants that are set aside just now, each with why; "" if none. */
+    /** [ages7] Why this project is set aside just now, in the builders' words ("cannot afford it yet"), or "waiting its turn". */
+    public static String setAsideWhy(UUID villageId, String project) {
+        String why = DEFER_WHY.getOrDefault(villageId, Map.of()).get(project);
+        return why == null || why.isEmpty() ? "waiting its turn" : why;
+    }
+
     public static String setAside(UUID villageId) {
         Map<String, Long> d = DEFERRED.get(villageId);
         if (d == null) return "";
@@ -1949,10 +2033,49 @@ public final class Villages {
         // [batchF] and, after everything else, the post office and the statue its own people paid for (Civics.wanted);
         // [war-prep] and on a war footing, the defences at the head of the list (WarWorks)
         // [perks] and a wonder whose dues are laid by, before the next great work (Wonders.wanted)
-        return requestedFirst(villageId, WarWorks.wanted(villageId,
+        return storehouseFirst(villageId, requestedFirst(villageId, WarWorks.wanted(villageId,
             KnightManors.wanted(villageId, Civics.wanted(villageId, Wonders.wanted(villageId, Flats.wanted(villageId,   // [civic-land] a knight's manor
                 TerraceRows.wanted(villageId,                                                                       // [house34] a terrace before the house
-                ageBeforeTheHouse(villageId, projectsWantedInOrder(villageId)))))))));
+                ageBeforeTheHouse(villageId, projectsWantedInOrder(villageId))))))))));
+    }
+
+    /**
+     * [ages7] The storehouse shed and its units at the head of the list while either is still to come, whatever else was
+     * asked for: every party come for the work asked for a house, and the house asked for went ahead of the shed (a real-
+     * ground town's list read "house, storage, shelter, well" on its first day, and its storehouse stood on its sixth). Set
+     * aside for want of a lot, the next on the list goes up meanwhile; set aside for want of its timber and stone, nothing
+     * else is offered till it looks again, so nothing else draws on them and the idle hands go and fetch more (a party of
+     * twelve read "cannot afford the storage: 104 of 114" and then 87 of it, its builders raising the shelter and a house
+     * out of the shed's timber).
+     */
+    static List<String> storehouseFirst(UUID villageId, List<String> out) {
+        for (String s : new String[]{ "storehouse", "storage" }) {
+            int i = out.indexOf(s);
+            if (i > 0) out.add(0, out.remove(i));
+        }
+        for (String s : new String[]{ "storage", "storehouse" }) {
+            if (out.contains(s) && setAsideNow(villageId, s)
+                    && "cannot afford it yet".equals(DEFER_WHY.getOrDefault(villageId, Map.of()).get(s))) {
+                List<String> only = new ArrayList<>();
+                only.add(s);
+                return only;
+            }
+        }
+        return out;
+    }
+
+    /** [ages7] The buildings the Wood Age asks for, in the order they go up. */
+    private static final List<String> WOOD_BUILDINGS = List.of("storage", "shelter", "well");
+
+    /**
+     * [ages7] Do the age's own buildings go up before another house: while all but a few have a bed (one in ten in the Wood
+     * Age, never fewer than four after it), whatever the town's size. A bed in a tent at the edge is a bed: a town of twenty
+     * in tents wanted a house every day and, with one crew, never got to its wall.
+     */
+    static boolean ageBuildingsFirst(UUID villageId) {
+        int folk = headcount(villageId);
+        int allowed = com.jrpetty.mcassistant.village.VillageMath.unbeddedAllowed(folk);
+        return folk - housing(villageId) <= (age(villageId) == Age.WOOD ? allowed : Math.max(4, allowed));
     }
 
     /** The buildings an age asks for before the next (Villages.needs): the wall, the smeltery and the hall;
@@ -1961,21 +2084,28 @@ public final class Villages {
         "fortify", "smeltery", "hall", "workshop", "watchtower", "market", "lighthouse", "chapel", "gateway");
 
     /**
-     * In a big town where all but a few have a bed, the age's own buildings go up before the next house.
+     * In a town where all but a few have a bed, the age's own buildings go up before the next house.
      * A town having children faster than it can house them always wants one more: a mountain town of
      * seventy-seven, every day of its third week with "a new house, the meeting hall" at the head of its
      * list, was nineteen days in the Stone Age for want of a hall. Short of beds for more than a few,
      * the house still comes first (nobody sleeps on the ground for a hall).
+     *
+     * <p>[ages7] One of the age's buildings at a time, then the house: the next of them, then the house, then the rest. All of
+     * them ahead of it, a real-ground town with one crew and its wall and smeltery at "cannot afford" by turns raised no
+     * house for six days and put fifty-seven of its hundred and seven in tents. With the one ahead set aside, or a second
+     * crew, the house goes up meanwhile. In the Wood Age the storehouse, shelter and well count as the age's (the house for
+     * the tents at the edge was wanted every day the town drew a household, asked for first by every party that came, and a
+     * real-ground town of forty-four with one crew had not begun its well by its ninth day).
      */
     static List<String> ageBeforeTheHouse(UUID villageId, List<String> out) {
-        int folk = headcount(villageId);
-        if (age(villageId) == Age.WOOD || folk < AGE_FOLK || folk - housing(villageId) > 4) return out;
+        if (!ageBuildingsFirst(villageId)) return out;
+        java.util.Set<String> own = age(villageId) == Age.WOOD ? new java.util.HashSet<>(WOOD_BUILDINGS) : AGE_BUILDINGS;
         int house = out.indexOf("house");
         if (house < 0) return out;
-        int lastAge = -1;
-        for (int i = house + 1; i < out.size(); i++) if (AGE_BUILDINGS.contains(out.get(i))) lastAge = i;
-        if (lastAge < 0) return out;
-        out.add(lastAge, out.remove(house));          // just after the last of the age's buildings
+        for (int i = 0; i < house; i++) if (own.contains(out.get(i))) return out;      // one of them ahead of it already
+        for (int i = house + 1; i < out.size(); i++) {
+            if (own.contains(out.get(i))) { out.add(i, out.remove(house)); return out; }   // just after the next of them
+        }
         return out;
     }
 
@@ -2159,8 +2289,18 @@ public final class Villages {
     /** The building asked for, to the front of the list, if the village would build it at all. */
     private static List<String> requestedFirst(UUID villageId, List<String> out) {
         String asked = REQUESTED.get(villageId);
+        // [ages7] A house asked for (a party come for the work, a petition) waits behind the age's own buildings while all but
+        // a few have a bed (ageBeforeTheHouse put it there): asked for by every party, it stood at the head of the list for good.
+        if ("house".equals(asked) && ageBuildingsFirst(villageId) && ageBuildingBefore(out, "house")) return out;
         if (asked != null && out.remove(asked)) out.add(0, asked);
         return out;
+    }
+
+    /** [ages7] Does a building the age asks for stand on the list ahead of this one? */
+    private static boolean ageBuildingBefore(List<String> out, String project) {
+        int at = out.indexOf(project);
+        for (int i = 0; i < at; i++) if (AGE_BUILDINGS.contains(out.get(i)) || WOOD_BUILDINGS.contains(out.get(i))) return true;
+        return false;
     }
 
     /**
@@ -2216,13 +2356,16 @@ public final class Villages {
     }
 
     /** The headcount the ages' stock is sized to, at most (wantsFor). */
-    public static final int AGE_FOLK = 24;
+    public static final int AGE_FOLK = com.jrpetty.mcassistant.village.VillageMath.AGE_FOLK;
 
     /** Count the beds afresh next time (a house just made up, or a test that has just built one). */
     public static void recountBeds(UUID villageId) { MADE_UP.remove(villageId); }
 
     /** [growth5] The tents at the edge of town at the last count of its beds (bedsMadeUp). */
     private static final Map<UUID, Integer> TENTED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** [ages7] The tents at the edge of town at the last count of its beds (bedsMadeUp): a bed each, its folk not yet housed. */
+    public static int tented(UUID villageId) { return TENTED.getOrDefault(villageId, 0); }
 
     /** Tests: so many beds made up, as if just counted. */
     public static void bedsForTests(UUID villageId, long now, int beds) { MADE_UP.put(villageId, new long[]{ now, beds, 0 }); }
@@ -2779,6 +2922,11 @@ public final class Villages {
         LOT_TAKEN.remove(villageId);
     }
 
+    /** [biggrow] A business moved into new premises of its kind (entity/BigPremises): they are where its kind stands now. */
+    public static void movedTo(UUID villageId, String structure, BlockPos at) {
+        BUILT_AT.computeIfAbsent(villageId, k -> new ConcurrentHashMap<>()).put(structure, at.immutable());
+    }
+
     /** Tests: say where a building stands. */
     public static void builtAtForTests(UUID villageId, String structure, BlockPos at) {
         BUILT_AT.computeIfAbsent(villageId, k -> new ConcurrentHashMap<>()).put(structure, at.immutable());
@@ -3276,6 +3424,7 @@ public final class Villages {
             SiteWhy.begin();                                            // [econ32b] why each lot is passed over
             int enough = project.equals("lighthouse") ? 24 : 6;         // [econ32b] the lighthouse looks further for the water's edge
             boolean takenOver = CivicSites.takenOver(villageId);        // [convert]
+            int[] shedWaits = null;                                     // [ages7] the storehouse's best lot by the heart, its ground still to level
             for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : places) {
                 if (valid >= enough) break;
                 SiteWhy.lot(half[0] <= lot.halfAcross() && half[1] <= lot.halfDeep());   // [econ32d] the big enough lots' reasons too
@@ -3325,7 +3474,13 @@ public final class Villages {
                 if (ground == null) { SiteWhy.count("ground (wet, cliff, height, built)"); continue; }
                 // [ground3] Never on the plain's graded edge; on the plain itself, not till its patch is levelled (asked for next).
                 if (TownPlain.onEdge(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)) { SiteWhy.count("the plain's graded edge"); continue; }
-                if (TownPlain.waits(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1, false)) { waiting = true; SiteWhy.count("its ground still being levelled"); continue; }
+                if (TownPlain.waits(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1, false)) {
+                    waiting = true;
+                    SiteWhy.count("its ground still being levelled");
+                    if (shedWaits == null && project.equals("storage") && Math.max(Math.abs(lot.x()), Math.abs(lot.z())) <= Storehouses.REACH)
+                        shedWaits = new int[]{ x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1 };
+                    continue;
+                }
                 // [convert] In a village taken over from the villagers: never on their houses, paths or fields, nor against them.
                 if (takenOver && CivicSites.lotOnTheirGround(level, x, z, hx + 1, hz + 1) != null) { SiteWhy.count("the villagers' houses or fields"); continue; }
                 if (Floods.lowGround(villageId, ground)) { SiteWhy.count("flood ground"); continue; }     // [disasters] not on the low ground the river came over
@@ -3343,6 +3498,15 @@ public final class Villages {
                     best = lot;
                     site = new Site(ground, back, 0);
                 }
+            }
+            // [ages7] The storehouse waits for its ground by the heart rather than going up past the town's reach: a lot on the
+            // plain still being levelled by hand was passed over, and a small party's shed went up sixty-six blocks out on its
+            // first day, out of the stores' reach. Its columns are asked for next, and the shed goes there once they are level.
+            if (shedWaits != null && (best == null || Math.max(Math.abs(best.x()), Math.abs(best.z())) > Storehouses.REACH)) {
+                TownPlain.waits(villageId, shedWaits[0], shedWaits[1], shedWaits[2], shedWaits[3], true);
+                SiteWhy.count("waiting for its ground by the heart");
+                site = null;
+                best = null;
             }
             SiteWhy.end(villageId, project, site != null, places.size());     // [econ32b]
             CityPlan.looked(villageId, site != null, offWalk && !waiting);     // [city9]
