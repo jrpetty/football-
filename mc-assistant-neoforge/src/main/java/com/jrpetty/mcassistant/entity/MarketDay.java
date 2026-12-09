@@ -50,7 +50,7 @@ public final class MarketDay {
         final UUID village;
         final int stall;
         final long day;
-        int walked = -1000, since, calledAt;
+        int walked = -1000, since, calledAt, near = -1;
         boolean in;
 
         Keep(UUID village, int stall, long day, int now) {
@@ -285,12 +285,23 @@ public final class MarketDay {
             // crate, then the last steps straight on.
             Direction side = st.front().getClockWise();
             BlockPos entry = st.keeper().relative(side, -2);
-            boolean close = flat <= 2.6 * 2.6 && Math.abs(spot.y - f.getY()) < 1.5;
+            boolean close = flat <= 3.6 * 3.6 && Math.abs(spot.y - f.getY()) < 1.5;
             if (close) {
+                // A walk stops a block or so short of where it was sent: the last steps straight in over the crate, and from the
+                // stall's side after a few seconds of it, a step up and over (as a keeper climbs in behind its counter).
+                if (k.near < 0) k.near = f.tickCount;
+                if (f.tickCount - k.near > 100 && flat <= 2.6 * 2.6) {
+                    f.getNavigation().stop();
+                    f.moveTo(spot.x, spot.y, spot.z, yaw, 0.0F);
+                    return true;
+                }
                 Seats.stepTo(f, spot);
-            } else if (f.getNavigation().isDone() || f.tickCount - k.walked > 60) {
-                f.walkTo(entry, 0.9D);
-                k.walked = f.tickCount;
+            } else {
+                k.near = -1;
+                if (f.getNavigation().isDone() || f.tickCount - k.walked > 60) {
+                    f.walkTo(entry, 0.9D);
+                    k.walked = f.tickCount;
+                }
             }
             return f.tickCount - k.since < 2400;                              // two minutes and not there: somebody else's
         }
@@ -435,6 +446,20 @@ public final class MarketDay {
         long[] t = TODAY.get(village);
         boolean today = t != null && t[0] == day;
         return new int[]{ in, coming, round, today ? (int) t[1] : 0, today ? (int) t[2] : 0 };
+    }
+
+    /** Tests: each keeper, its stall, behind its counter or how far off, what it is about. */
+    public static List<String> keepersForTests(ServerLevel level, UUID village) {
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<UUID, Keep> e : KEEPING.entrySet()) {
+            Keep k = e.getValue();
+            MarketPlace.Stall st = stall(village, k.stall);
+            if (!k.village.equals(village) || st == null || !(level.getEntity(e.getKey()) instanceof VillageFolkEntity f)) continue;
+            out.add(f.displayNameCap() + " at stall " + k.stall + (k.in ? " in" : String.format(java.util.Locale.ROOT, " %.1f off, at %s, nav %s", Math.sqrt(f.position()
+                .distanceToSqr(Vec3.atBottomCenterOf(st.keeper()))), f.blockPosition().toShortString(), f.getNavigation().isDone() ? "done" : "going"))
+                + " (spot " + st.keeper().toShortString() + ", facing " + st.front() + ")");
+        }
+        return out;
     }
 
     /** Tests: the town's round now (keepers called). */

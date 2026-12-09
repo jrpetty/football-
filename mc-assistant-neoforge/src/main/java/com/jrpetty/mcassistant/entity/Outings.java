@@ -1340,10 +1340,10 @@ public final class Outings {
         if (!live) return;
         Villages.Village v = Villages.nearest(level, spot.pos(), 96);
         if (v == null) return;
-        List<Seating.Spot> free = new ArrayList<>();
-        for (Seating.Spot b : Seating.beside(level, spot)) if (!Seating.taken(level, b, null)) free.add(b);
-        if (free.isEmpty()) return;
+        List<Seating.Spot> beside = Seating.beside(level, spot), free = new ArrayList<>();
+        for (Seating.Spot b : beside) if (!Seating.taken(level, b, null)) free.add(b);
         VillageFolkEntity best = null;
+        Seating.Spot already = null;
         int warmest = Friends.FRIEND - 1;
         for (VillageFolkEntity f : level.getEntitiesOfClass(VillageFolkEntity.class, new net.minecraft.world.phys.AABB(spot.pos()).inflate(24.0),
                 f -> f.isAlive() && !f.isBaby() && v.id().equals(f.ownerId()))) {
@@ -1351,15 +1351,20 @@ public final class Outings {
             if (a <= warmest || busy(f) || !timeOnItsHands(f, level)) continue;
             Plan was = PLANS.get(f.getUUID());
             if (was != null && was.kind != Kind.STROLL && was.kind != Kind.SUN && was.kind != Kind.SIT) continue;
+            // [lifefix] Sat (or sitting down) beside it already on a sit of its own: it stays, for the player's company.
+            Seating.Spot mine = Seating.spotOf(f);
+            boolean there = mine != null && beside.contains(mine);
+            if (!there && free.isEmpty()) continue;
             best = f;
             warmest = a;
+            already = there ? mine : null;
         }
         if (best == null) return;
         Plan was = PLANS.remove(best.getUUID());
-        if (was != null) end(best, was, false);
+        if (was != null && already == null) end(best, was, false);
         long day = level.getDayTime() / 24000L;
         Plan q = new Plan(Kind.BESIDE, day, best.tickCount, 1800);
-        q.seat = free.get(0);
+        q.seat = already != null ? already : free.get(0);
         q.player = p.getUUID();
         q.with = p.getUUID();
         q.withName = p.getName().getString();
