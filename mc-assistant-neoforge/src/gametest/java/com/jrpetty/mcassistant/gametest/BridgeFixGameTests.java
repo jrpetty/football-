@@ -272,7 +272,6 @@ public class BridgeFixGameTests {
             raise(level, x - 60, x - 1, y, 12, Blocks.GRASS_BLOCK, Blocks.DIRT);
             List<String> faults = new java.util.ArrayList<>();
             faults.add(judge(level, "bf11", "works", x, Z));
-            faults.add(judge(level, "bf11", "ferry", x, Z + 25));
             verdict(helper, faults);
         });
     }

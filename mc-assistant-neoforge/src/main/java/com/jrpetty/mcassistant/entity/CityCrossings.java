@@ -225,7 +225,11 @@ public final class CityCrossings {
         String key = STREET + c.from().getX() + "," + c.from().getZ() + "/" + f.name();
         List<BridgeKit.Piece> pieces = new ArrayList<>();
         for (BridgeKit.Piece p : BridgeKit.pieces(level, sh, f, List.of())) {
-            if (TownBlocks.allows(level, v, p.pos(), TownBlocks.Why.ROAD)) pieces.add(p);
+            // Over open water or the world's own ground anywhere (a railing over the water off a lot's edge); on anything the
+            // town has built only where the gate lets a road go.
+            BlockState there = level.getBlockState(p.pos());
+            boolean open = there.isAir() || there.canBeReplaced() || !there.getFluidState().isEmpty() || BridgeKit.earth(there) || BridgeKit.wild(there);
+            if (open || TownBlocks.allows(level, v, p.pos(), TownBlocks.Why.ROAD)) pieces.add(p);
         }
         BridgeKit.Plan plan = new BridgeKit.Plan(key, sh, f, pieces);
         BridgeBook.put(v.id(), plan);

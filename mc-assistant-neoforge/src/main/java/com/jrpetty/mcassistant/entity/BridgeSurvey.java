@@ -464,6 +464,7 @@ public final class BridgeSurvey {
                 return kitFound(level, kind, road, plan, left == null);
             }
             case "mineway" -> {
+                road = MineWay.ROAD + "/" + road;
                 BridgeKit.Span span = BridgeKit.spanOver(level, SURVEY, road, s.line(), s.wetFrom() - 1, s.wetTo() + 1, 1, MineWay.RISE);
                 if (span == null) return null;
                 Ledger.note(SURVEY, "b18.fam/" + road + "/" + span.a() + "/w", BridgeKit.PLANKS.name());

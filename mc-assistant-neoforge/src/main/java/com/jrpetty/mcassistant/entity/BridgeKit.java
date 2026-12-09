@@ -387,6 +387,7 @@ public final class BridgeKit {
                 BlockPos col = s.at(m, c, deck);
                 Column g = m <= e0 + 1 || m >= e1 - 1 ? column(level, col.getX(), col.getZ(), !f.wood()) : null;
                 int top = g == null || g.water() ? deck + 3 : Math.max(deck + 3, g.y());
+                while (top < deck + 16 && level.getBlockState(col.atY(top + 1)).is(BlockTags.LOGS)) top++;      // a trunk standing there with it
                 for (int y = top; y >= deck + 1; y--) out.add(new Piece(col.atY(y), Blocks.AIR.defaultBlockState(), 'C'));
             }
         }
@@ -887,7 +888,7 @@ public final class BridgeKit {
             Plan kept = BridgeBook.get(owner, key);
             if (kept != null) return kept;
             List<Piece> drawn = pieces(level, s.shape(), ff, oldDeck(level, line, s, alongX(line, Math.max(0, line.size() / 2)), perStep));
-            if (!road.equals(MineWay.ROAD)) approach(level, s.shape(), drawn, line, s);
+            if (!road.startsWith(MineWay.ROAD)) approach(level, s.shape(), drawn, line, s);   // (the miners are led by their own way)
             Plan p = new Plan(key, s.shape(), ff, drawn);
             if (!BridgeSurvey.SURVEY.equals(owner)) BridgeBook.put(owner, p);
             return p;
@@ -975,7 +976,7 @@ public final class BridgeKit {
      * stores had none of when it was laid, a railing knocked out, a step a creeper took) laid again out of the stores by a
      * hand at the works, a couple of dozen blocks a day. Only its own bridges (the book's), on ground that is awake.
      */
-    static void keep(ServerLevel level, Villages.Village v) {
+    static boolean keep(ServerLevel level, Villages.Village v) {
         int budget = KEEP_A_DAY;
         for (Plan p : BridgeBook.of(v.id(), "", true)) {
             if (!BridgeBook.done(v.id(), p.key)) continue;                // building: its builder lays it
@@ -983,11 +984,13 @@ public final class BridgeKit {
             if (!level.isLoaded(head) || !wanting(level, p)) continue;
             Plan live = PLANS.getOrDefault(v.id() + "|" + p.key, p);
             live.cursor = 0;
-            if (!TownJobs.atWork(level, v, "bridge/keep", head, "mending the town's bridge", AssistantEntity.StationTask.HAUL)) return;
+            // A hand sent for: the mending waits for it (tried again at the town's next visit, not the next day).
+            if (!TownJobs.atWork(level, v, "bridge/keep", head, "mending the town's bridge", AssistantEntity.StationTask.HAUL)) return false;
             String out = lay(level, v, live, budget, false);
             LOG.info("[MCA-BRIDGE] {}: the bridge {} mended ({})", Villages.name(v.id()), p.key, out == null ? "whole again" : out);
-            return;                                                       // one a day
+            return true;                                                  // one a day
         }
+        return true;
     }
 
     /**
@@ -1044,8 +1047,9 @@ public final class BridgeKit {
         if (last != null && last.equals(Long.toString(day))) return;
         String working = Ledger.note(v.id(), RoadWorks.WORKING);
         if (working != null && !working.isEmpty()) return;               // the gang is out on a road: it bridges as it goes
-        Ledger.note(v.id(), k, Long.toString(day));
-        keep(level, v);                                                   // [bridgefix] its finished bridges kept up
+        // [bridgefix] Its finished bridges kept up; and the day is only marked done once a hand has come (a hand sent for at the
+        // day's first look was never used: the look was marked done for the day, and the next day sent for another).
+        if (!keep(level, v)) return;
         int budget = 48;
         for (RoadWorks.Road r : RoadWorks.roads(v.id())) {
             int grade = RoadWorks.halfState(v.id(), r.other(v.id()))[0];
@@ -1066,7 +1070,7 @@ public final class BridgeKit {
                     if (!TownJobs.atWork(level, v, "road/bridge/" + r.other(v.id()), head, "making over the bridge on the road to "
                         + Villages.name(r.other(v.id())), AssistantEntity.StationTask.HAUL)) return;
                     String out = lay(level, v, plan, budget, false);
-                    if (out != null) return;                         // more another day, or the stores short
+                    if (out != null) { Ledger.note(v.id(), k, Long.toString(day)); return; }   // more another day, or the stores short
                     finished(r.a(), plan);
                     budget -= 16;
                 }
@@ -1074,5 +1078,6 @@ public final class BridgeKit {
                 n = Math.max(n, past);
             }
         }
+        Ledger.note(v.id(), k, Long.toString(day));
     }
 }
