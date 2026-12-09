@@ -434,8 +434,16 @@ public class SocialGameTests {
         VillageFolkEntity f = t.folk().get(1);
         f.persona().feelFor(p.getUUID(), p.getName().getString(), 45);
         moveTo(f, row.get(1).north(4));
+        // The rest of the town over the far side, out of reach of this bench for an evening sit of their own.
+        for (VillageFolkEntity g : t.folk()) if (g != f) moveTo(g, Kit.surface(level, t.heart().getX() - 30, t.heart().getZ() - 30));
         boolean[] sat = { false };
         helper.runAtTickTime(2, () -> {
+            // Whatever the town began of its own evening in its first ticks (a sit on this, the only bench) set aside: the
+            // player's seat and the one beside it are what is under test.
+            for (VillageFolkEntity g : t.folk()) {
+                Outings.forceForTests(g, null);
+                Seating.stand(g);
+            }
             sat[0] = Seating.playerSitsForTests(level, p, new Seating.Spot(row.get(0), 0));
             helper.assertTrue(sat[0] && p.isPassenger(), "the player sat on the bench");
             helper.assertTrue(Seating.playerSpot(level, p) != null, "on the bench's seat");

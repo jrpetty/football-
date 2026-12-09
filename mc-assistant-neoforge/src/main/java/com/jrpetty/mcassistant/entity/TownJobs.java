@@ -383,6 +383,7 @@ public final class TownJobs {
             boolean idleHand = Busywork.spare(f);                         // [life28] nothing at all to do just now
             if (RESTING.containsKey(f.getUUID()) && !idleHand) continue; // had its turn: somebody else's now (unless it stands idle)
             if (PostStints.busy(f)) continue;                            // [roles-e] at its post's work: the wagon, the town's plans
+            if (Seating.sitting(f) || Outings.underWay(f) || MarketDay.keeping(f) || MarketDay.shopping(f)) continue;   // [lifefix] sat out, out for the evening, at the market
             // [city9] The streets' hands, past the eighth, are never a post's holder (its stints would wait on the streets).
             if (streetsWork(works) && (f == Wheelwrights.holder(v.id()) || f == TownPlanner.holder(v.id()))) continue;
             if (idleOnly && !idleHand) continue;

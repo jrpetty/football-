@@ -110,7 +110,7 @@ public final class TownLook {
             case BAKERY -> "a bakery: bread, cookies, pies and cakes for the café, the shop and the feasts, now there are " + folk + " to feed";
             case INN -> "an inn by the road into town: rooms for the caravans, the envoys, the folk on the road and any player passing through";
             case ORCHARD -> "an orchard by the fields: oaks for apples, and the timber and saplings that come of picking them";
-            case ALLOTMENTS -> "allotments by the fields, for the " + Allotments.gardenless(village) + " households with no garden of their own";
+            case ALLOTMENTS -> "allotments by the fields, for the " + Allotments.gardenless(village) + (Allotments.gardenless(village) == 1 ? " household" : " households") + " with no garden of their own";
             default -> "the " + project;
         };
     }

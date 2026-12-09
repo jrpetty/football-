@@ -324,6 +324,9 @@ public final class Polls {
             BlockPos col = board.offset((int) Math.round(Math.cos(ang) * rad), 0, (int) Math.round(Math.sin(ang) * rad));
             BlockPos signAt = outdoors(level, col, ref);
             if (signAt == null || Math.abs(signAt.getY() - ref) > 6 || nearPoster(saved, signAt)) continue;
+            // [lifefix] Not on ground set aside for building (the market place's lots, a yard's): a poster stood on the market's
+            // site kept its baker's stall from going up till the election was over.
+            if (SiteClaims.meets(id, signAt.getX() - 1, signAt.getZ() - 1, signAt.getX() + 1, signAt.getZ() + 1, 0) != null) continue;
             Direction toBoard = Direction.getNearest(board.getX() - signAt.getX(), 0, board.getZ() - signAt.getZ());
             if (toBoard.getAxis() == Direction.Axis.Y) toBoard = Direction.NORTH;
             BlockPos bannerAt = outdoors(level, signAt.relative(toBoard.getClockWise()), signAt.getY());
@@ -622,11 +625,20 @@ public final class Polls {
         td.load(t);
     }
 
-    /** The town's notice gone. */
-    static void clearNotice(ServerLevel level, UUID village) {
-        UUID n = NOTICE.remove(village);
+    /**
+     * The town's notice gone: the one it put up, and [lifefix] any of its notices standing over the box, which a restart
+     * leaves behind unknown (the notice is saved with its chunk, the note of which one it was is not): a turnout of day ten
+     * stood over the box on day twenty.
+     */
+    static void clearNotice(ServerLevel level, Villages.Village v) {
+        UUID n = NOTICE.remove(v.id());
         Entity e = n == null ? null : level.getEntity(n);
         if (e != null) e.discard();
+        BlockPos box = Regimes.parse(Ledger.note(v.id(), "polls.box"));
+        if (box == null || !level.isLoaded(box)) return;
+        for (Display.TextDisplay d : level.getEntitiesOfClass(Display.TextDisplay.class, new AABB(box).inflate(4))) {
+            if (d.getTags().contains(TAG)) d.discard();
+        }
     }
 
     /** Once a session: notices left from before (a restart) cleared, so there is only ever the one. */
@@ -815,6 +827,11 @@ public final class Polls {
         Market.assemblyNews(id, Regimes.capital(line) + ".");
     }
 
+    /** [lifefix] Tests: the morning's round now (the posters, the notice over the box). */
+    public static void morningForTests(ServerLevel level, Villages.Village v, long day) {
+        morning(level, v, day);
+    }
+
     /** Each morning: the winner's posters down the day after, and the notice over the box put away. */
     static void morning(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
@@ -823,9 +840,12 @@ public final class Polls {
         Elections.Campaign c = Elections.campaign(id);
         if (when >= 0 && day >= when && (c == null || c.counted)) {
             tearDown(level, v, k -> true, null);
-            clearNotice(level, id);
+            clearNotice(level, v);
             COUNTING.remove(id);
             Ledger.note(id, "polls.downAfter", "");
+        } else if (when < 0 && (c == null || c.counted) || c != null && !c.counted && day > c.voteDay + 1) {
+            // [lifefix] No election on (or its count missed and long past): no turnout notice over the box.
+            if (!COUNTING.containsKey(id)) clearNotice(level, v);
         }
     }
 

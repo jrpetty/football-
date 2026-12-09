@@ -56,6 +56,7 @@ public class FashionLayer extends RenderLayer<VillageFolkEntity, FolkModel> {
     public static boolean hatOn(VillageFolkEntity folk) {
         long p = folk.clientStyle();
         return p != 0 && Style.hatOn(p) && Style.hatShape(p) > 0 && !folk.isBaby() && folk.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
+            && folk.clientKit() == 0                                                   // [sportfix] its own hat off for a match too
             && !com.jrpetty.mcassistant.entity.Regalia.crowned(folk.clientRegalia());   // [regalia19] its crown, its circlet instead
     }
 

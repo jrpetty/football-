@@ -64,8 +64,16 @@ public final class BridgeKit {
     public static final String MORE = "more of the bridge to lay";
     /** Blocks laid a step. */
     static final int PER_STEP = 12;
-    /** The longest ramp, a landing in it every so many steps, and the deepest pier. */
-    static final int MOST_RAMP = 9, LANDING_EVERY = 4, MOST_DEPTH = 24;
+    /** The longest ramp, a landing in it every so many steps, and the deepest pier. [bridgefix] A ramp nine long stopped short
+     *  of a bank lower or higher than that, its foot in the air or its head in a wall of earth; a pier twenty-four deep stood
+     *  short of a deep river's bed. */
+    static final int MOST_RAMP = 24, LANDING_EVERY = 4, MOST_DEPTH = 48;
+    /** [bridgefix] A road bridge's deck at most this far over the water (the ramps take it up or down to its banks): a ravine's
+     *  bridge at the height of its sides, not down by the water with a stair cut a dozen deep into each side. */
+    static final int ROAD_RISE = 12;
+    /** [bridgefix] Land no wider than this along the bridge between the water and more water (a sandbar, a swamp's islet, a
+     *  strip of beach before a pool): the bridge goes on over it, rather than ending on it with its ramp in the water. */
+    static final int STRIP = 4;
 
     /** One bridge's materials. */
     public record Family(String name, boolean wood, Block deck, Block beam, Block post, Block stairs, Block slab, Block rail, Item item) {
@@ -115,6 +123,15 @@ public final class BridgeKit {
             || st.is(BlockTags.FLOWERS) || st.is(Blocks.SNOW) || st.is(Blocks.LADDER);
     }
 
+    /** [bridgefix] What grows up out of the ground or the water and is no ground to build a ramp's foot on: a giant mushroom,
+     *  mangrove roots over the water, bamboo, a cactus, cane, an azalea, a dripleaf (read as the bank, a ramp stopped at the
+     *  height of a mushroom's cap, three over the ground). */
+    static boolean growth(BlockState st) {
+        return st.is(Blocks.BROWN_MUSHROOM_BLOCK) || st.is(Blocks.RED_MUSHROOM_BLOCK) || st.is(Blocks.MUSHROOM_STEM) || st.is(Blocks.MANGROVE_ROOTS)
+            || st.is(Blocks.BAMBOO) || st.is(Blocks.CACTUS) || st.is(Blocks.SUGAR_CANE) || st.is(Blocks.AZALEA) || st.is(Blocks.FLOWERING_AZALEA)
+            || st.is(Blocks.BIG_DRIPLEAF) || st.is(Blocks.BIG_DRIPLEAF_STEM) || st.is(Blocks.COCOA) || st.is(Blocks.MANGROVE_PROPAGULE);
+    }
+
     /** The world's own ground (no tree). */
     static boolean earth(BlockState st) {
         return Railways.natural(st) && !st.is(BlockTags.LOGS) && !st.is(BlockTags.LEAVES) && !st.canBeReplaced();
@@ -138,7 +155,7 @@ public final class BridgeKit {
         for (; y > floor; y--) {
             BlockState st = level.getBlockState(new BlockPos(x, y, z));
             if (!st.getFluidState().isEmpty()) return st.getFluidState().is(FluidTags.WATER) ? new Column(y, true) : null;
-            if (partial(st) || st.is(BlockTags.LOGS) || throughTimber && st.is(BlockTags.PLANKS)) continue;
+            if (partial(st) || st.is(BlockTags.LOGS) || growth(st) || throughTimber && st.is(BlockTags.PLANKS)) continue;
             if (earth(st)) return new Column(y, false);
             // A made block: on the earth (a road, a fill) it is the ground; over water (a deck) the water is.
             int top = y;
@@ -250,7 +267,7 @@ public final class BridgeKit {
      */
     @Nullable
     static Shape shape(ServerLevel level, List<int[]> line, int a, int b, int half) {
-        return shape(level, line, a, b, half, 6);
+        return shape(level, line, a, b, half, ROAD_RISE);
     }
 
     /** As above, the deck at most {@code rise} over the water. */
@@ -272,8 +289,32 @@ public final class BridgeKit {
         // The water runs on past the line's own ends where the road meets the river slantwise: the bridge's strip with it.
         while (w0 > lo - 6 && wet(level, alongX, minor, w0 - 1, half, waterY)) w0--;
         while (w1 < hi + 6 && wet(level, alongX, minor, w1 + 1, half, waterY)) w1++;
+        // [bridgefix] And on over a strip of land with more water past it (a sandbar, a swamp's islet): one bridge over both; but
+        // never on across a whole swamp (no more than STRETCH past the road's own banks, and only over ground that is loaded).
+        for (boolean more = true; more; ) {
+            more = false;
+            for (int k = 2; k <= STRIP + 1 && !more && w1 + k <= hi + STRETCH; k++) {
+                if (loadedAt(level, alongX, minor, w1 + k) && wet(level, alongX, minor, w1 + k, half, waterY)) { w1 += k; more = true; }
+            }
+            while (more && w1 < hi + STRETCH && loadedAt(level, alongX, minor, w1 + 1) && wet(level, alongX, minor, w1 + 1, half, waterY)) w1++;
+        }
+        for (boolean more = true; more; ) {
+            more = false;
+            for (int k = 2; k <= STRIP + 1 && !more && w0 - k >= lo - STRETCH; k++) {
+                if (loadedAt(level, alongX, minor, w0 - k) && wet(level, alongX, minor, w0 - k, half, waterY)) { w0 -= k; more = true; }
+            }
+            while (more && w0 > lo - STRETCH && loadedAt(level, alongX, minor, w0 - 1) && wet(level, alongX, minor, w0 - 1, half, waterY)) w0--;
+        }
         int wy = waterY[0];
         return new Shape(alongX, minor, w0, w1, wy, deckY(level, alongX, minor, w0, w1, wy, rise), half);
+    }
+
+    /** [bridgefix] How far past the road's own banks a crossing may run on over sandbars and islets. */
+    static final int STRETCH = 16;
+
+    private static boolean loadedAt(ServerLevel level, boolean alongX, int minor, int m) {
+        int x = alongX ? m : minor, z = alongX ? minor : m;
+        return level.hasChunk(x >> 4, z >> 4);
     }
 
     /** Is there water under any of the strip's columns at this step along it (its top kept, the highest)? */
@@ -357,9 +398,16 @@ public final class BridgeKit {
             if (m != e0 && m != e1 && !lamps.contains(m)) continue;
             for (int c : new int[]{ -h, h }) out.add(new Piece(s.at(m, c, deck + 2), Blocks.LANTERN.defaultBlockState(), 'Q'));
         }
-        // Room over the deck: plants and leaves off it.
+        // Room over the deck: plants and leaves off it (from the top down: nothing left to fall onto it).
         for (int m = e0; m <= e1; m++) {
-            for (int c = -h + 1; c <= h - 1; c++) for (int y = 1; y <= 3; y++) out.add(new Piece(s.at(m, c, deck + y), Blocks.AIR.defaultBlockState(), 'C'));
+            for (int c = -h + 1; c <= h - 1; c++) {
+                // [bridgefix] An end let into a bank higher than the deck: the bank over it cleared to the sky, not left as a lip.
+                BlockPos col = s.at(m, c, deck);
+                Column g = m <= e0 + 1 || m >= e1 - 1 ? column(level, col.getX(), col.getZ(), !f.wood()) : null;
+                int top = g == null || g.water() ? deck + 3 : Math.max(deck + 3, g.y());
+                while (top < deck + 16 && level.getBlockState(col.atY(top + 1)).is(BlockTags.LOGS)) top++;      // a trunk standing there with it
+                for (int y = top; y >= deck + 1; y--) out.add(new Piece(col.atY(y), Blocks.AIR.defaultBlockState(), 'C'));
+            }
         }
         // The old bridge's blocks that the new one does not cover, taken up.
         Set<BlockPos> mine = new HashSet<>();
@@ -368,12 +416,18 @@ public final class BridgeKit {
         return out;
     }
 
-    /** The first block of the river bed under this place (the lowest block a pier stands in). */
+    /**
+     * The first block of the river bed under this place (the lowest block a pier stands in). [bridgefix] Anything solid under
+     * the water is the bed (a river on the world's floor stands on its bedrock), and never below the bottom of the world: a
+     * pier was drawn on down through the bedrock into nothing, every one of its blocks out of the world paid for out of the
+     * stores and never seen, and a road gang short of planks for it was left waiting with its bridge half built.
+     */
     private static int bed(ServerLevel level, BlockPos top) {
         int y = top.getY();
-        for (int d = 0; d < MOST_DEPTH; d++) {
+        int floor = level.getMinBuildHeight() + 1;
+        for (int d = 0; d < MOST_DEPTH && y > floor; d++) {
             BlockState st = level.getBlockState(new BlockPos(top.getX(), y - 1, top.getZ()));
-            if (earth(st) && st.getFluidState().isEmpty()) break;
+            if (st.getFluidState().isEmpty() && (earth(st) || st.is(Blocks.BEDROCK) || !st.isAir() && !st.canBeReplaced() && !made(st))) break;
             y--;
         }
         return y;
@@ -382,6 +436,13 @@ public final class BridgeKit {
     /**
      * A ramp out from the end at {@code end}, going {@code out}: a stair a block, down onto (or up into) the ground at the
      * road's width, a landing every few steps, a cheek block either side; the fill under it and the bank cut over it.
+     *
+     * <p>[bridgefix] However far the bank lies under or over the deck (to {@link #MOST_RAMP} steps): a ramp nine long left a
+     * bank lower than that a drop off its foot, and a bank higher a wall of earth at its head. Up into a bank, the cutting is
+     * open to the sky (no lip of earth over the steps for a block of sand to fall from) and its sides benched back a block a
+     * block, as the stairs up a bank are (bankStair). Over a dip with water in it at the foot of the bank, the ramp goes on,
+     * filled up from the bed, down to a block over the water and level from there to the land. A light hangs over the cheek at
+     * each landing.
      */
     private static void ramp(ServerLevel level, Shape s, Family f, int end, Direction out, List<Piece> pieces) {
         int h = s.half();
@@ -390,14 +451,32 @@ public final class BridgeKit {
         Direction.Axis along = s.alongX() ? Direction.Axis.X : Direction.Axis.Z;
         for (int k = 1; k <= MOST_RAMP; k++) {
             int m = end + step * k;
-            Column g = column(level, s.at(m, 0, 0).getX(), s.at(m, 0, 0).getZ(), !f.wood());
-            if (g == null || g.water()) break;
-            int ground = g.y() + 1;
-            if (ground == walk) break;
-            boolean landing = run >= LANDING_EVERY && Math.abs(ground - walk) > 1;
+            BlockPos mid = s.at(m, 0, 0);
+            Column g = column(level, mid.getX(), mid.getZ(), !f.wood());
+            if (g == null) break;
+            boolean wet = g.water();
+            // Over water the ramp's foot is a block over it (the fill comes up from the bed).
+            int ground = wet ? g.y() + 2 : g.y() + 1;
+            if (ground == walk && !wet) {
+                // [bridgefix] The ground met: the way off the foot cleared too, two columns of it (a tree standing at the foot of a
+                // ramp, its trunk where the first step off it goes, left the bridge with no way off that end).
+                for (int j = 0; j <= 1; j++) {
+                    for (int c = -h + 1; c <= h - 1; c++) {
+                        BlockPos at = s.at(m + step * j, c, 0);
+                        Column u = column(level, at.getX(), at.getZ(), !f.wood());
+                        if (u == null || u.water()) continue;
+                        int top = u.y() + 3;
+                        while (top < u.y() + 16 && (level.getBlockState(at.atY(top + 1)).is(BlockTags.LOGS) || growth(level.getBlockState(at.atY(top + 1))))) top++;
+                        for (int q = top; q > u.y(); q--) pieces.add(new Piece(at.atY(q), Blocks.AIR.defaultBlockState(), 'C'));
+                    }
+                }
+                break;
+            }
+            boolean rest = run >= LANDING_EVERY && Math.abs(ground - walk) > 1;      // a landing in a long flight
+            boolean level_ = rest || ground == walk;                                // or level over the water to the land
             int y;
             BlockState tread;
-            if (landing) {
+            if (level_) {
                 y = walk - 1;
                 tread = f.deck().defaultBlockState();
                 run = 0;
@@ -415,13 +494,35 @@ public final class BridgeKit {
             for (int c = -h; c <= h; c++) {
                 boolean cheek = Math.abs(c) == h;
                 BlockPos at = s.at(m, c, y);
-                Column under = cheek ? column(level, at.getX(), at.getZ(), !f.wood()) : g;
-                int base = under == null || under.water() ? g.y() : under.y();
+                Column under = c != 0 ? column(level, at.getX(), at.getZ(), !f.wood()) : g;
+                int base = under == null ? g.y() : under.water() ? bed(level, at.atY(under.y())) - 1 : under.y();
                 for (int q = base + 1; q < y; q++) pieces.add(new Piece(at.atY(q), f.deck().defaultBlockState(), 'A'));
-                pieces.add(new Piece(at, cheek ? pillar(f.beam(), along) : tread, cheek ? 'A' : (landing ? 'L' : 'S')));
+                pieces.add(new Piece(at, cheek ? pillar(f.beam(), along) : tread, cheek ? 'A' : (level_ ? 'L' : 'S')));
                 // The railing carried down the ramp on its cheeks: nobody steps up onto the side of it.
                 if (cheek) pieces.add(new Piece(at.above(), f.rail().defaultBlockState(), 'R'));
-                for (int q = y + (cheek ? 2 : 1); q <= y + 3; q++) pieces.add(new Piece(at.atY(q), Blocks.AIR.defaultBlockState(), 'C'));
+                if (cheek && rest) pieces.add(new Piece(at.above(2), Blocks.LANTERN.defaultBlockState(), 'Q'));
+                // Room over the tread; up into a bank, the whole cutting open to the sky (and a tree's trunk on it with it).
+                // From the top down, so nothing over a cleared block is left to fall into the cutting (a sand bank).
+                int top = under == null || under.water() ? y + 3 : Math.max(y + 3, under.y());
+                int trunk = top;
+                while (trunk < top + 12 && level.getBlockState(at.atY(trunk + 1)).is(BlockTags.LOGS)) trunk++;
+                for (int q = trunk; q >= y + (cheek ? 2 : 1); q--) pieces.add(new Piece(at.atY(q), Blocks.AIR.defaultBlockState(), 'C'));
+            }
+            // A cutting's sides benched back: the column a block out from the cheek no more than a block over the tread's
+            // headroom, a block more each block out, till it meets the bank (never into a tree's foot).
+            if (!wet && g.y() > y) {
+                for (int sgn = -1; sgn <= 1; sgn += 2) {
+                    for (int j = 1; j <= TUNNEL_OVER + 3; j++) {
+                        BlockPos at = s.at(m, sgn * (h + j), y);
+                        Column sc = column(level, at.getX(), at.getZ(), !f.wood());
+                        int allowed = y + 2 + j;
+                        if (sc == null || sc.water() || sc.y() <= allowed) break;
+                        boolean trunk = false;
+                        for (int q = allowed + 1; q <= sc.y() + 1 && !trunk; q++) trunk = level.getBlockState(at.atY(q)).is(BlockTags.LOGS);
+                        if (trunk) break;
+                        for (int q = sc.y(); q > allowed; q--) pieces.add(new Piece(at.atY(q), Blocks.AIR.defaultBlockState(), 'C'));
+                    }
+                }
             }
         }
     }
@@ -432,6 +533,19 @@ public final class BridgeKit {
 
     public static void resetForTests() {
         PLANS.clear();
+        BridgeBook.resetForTests();                                       // [bridgefix]
+    }
+
+    /** [bridgefix] Tests: what a restart forgets (the plans drawn this run), the book kept with the world read back. */
+    public static void forgetForTests() {
+        PLANS.clear();
+        BridgeBook.roundTripForTests();
+    }
+
+    /** [bridgefix] The plan drawn for this owner's bridge (its key: road/a/family), if drawn this run. */
+    @Nullable
+    static Plan drawn(UUID owner, String key) {
+        return PLANS.get(owner + "|" + key);
     }
 
     /** Is this piece of the bridge there already? */
@@ -439,8 +553,9 @@ public final class BridgeKit {
         BlockState want = p.state();
         if (p.kind() == 'X') return st.isAir() || !made(st) || st.hasBlockEntity();
         if (p.kind() == 'C') return st.isAir() || !(st.canBeReplaced() || st.is(BlockTags.LEAVES) || st.is(BlockTags.FLOWERS) || st.is(Blocks.SNOW)
-            || earth(st) || st.is(BlockTags.LOGS)) || !st.getFluidState().isEmpty();
+            || earth(st) || st.is(BlockTags.LOGS) || wild(st) && !st.hasBlockEntity()) || !st.getFluidState().isEmpty();
         if (p.kind() == 'Q') return st.getBlock() instanceof LanternBlock || st.is(Blocks.TORCH);
+        if (p.kind() == 'W') return !turf(st);                            // [bridgefix] trodden to a path, or a road on it since
         if (st.getBlock() != want.getBlock()) return false;
         if (want.getBlock() instanceof StairBlock) {
             return st.getValue(StairBlock.FACING) == want.getValue(StairBlock.FACING) && st.getValue(StairBlock.HALF) == want.getValue(StairBlock.HALF);
@@ -453,7 +568,19 @@ public final class BridgeKit {
     static boolean theirs(BlockState st) {
         if (st.isAir() || st.canBeReplaced() || !st.getFluidState().isEmpty()) return false;
         if (st.hasBlockEntity()) return true;
-        return !(made(st) || Railways.natural(st));
+        return !(made(st) || Railways.natural(st) || wild(st));
+    }
+
+    /** [bridgefix] What else the world grows on a river's banks and in its water (a swamp's mangrove roots, a dark wood's giant
+     *  mushrooms, a lily pad, kelp): nobody's, and no reason to leave a hole in a deck or a step out of a ramp. */
+    static boolean wild(BlockState st) {
+        return st.is(Blocks.MANGROVE_ROOTS) || st.is(Blocks.MUDDY_MANGROVE_ROOTS) || st.is(Blocks.LILY_PAD) || st.is(Blocks.KELP)
+            || st.is(Blocks.KELP_PLANT) || st.is(Blocks.BROWN_MUSHROOM_BLOCK) || st.is(Blocks.RED_MUSHROOM_BLOCK) || st.is(Blocks.MUSHROOM_STEM)
+            || st.is(Blocks.MOSS_CARPET) || st.is(Blocks.AZALEA) || st.is(Blocks.FLOWERING_AZALEA) || st.is(Blocks.BIG_DRIPLEAF)
+            || st.is(Blocks.BIG_DRIPLEAF_STEM) || st.is(Blocks.SMALL_DRIPLEAF) || st.is(Blocks.MANGROVE_PROPAGULE) || st.is(Blocks.COCOA)
+            || st.is(Blocks.CALCITE) || st.is(Blocks.POINTED_DRIPSTONE) || st.is(Blocks.DRIPSTONE_BLOCK) || st.is(Blocks.PACKED_ICE)
+            || st.is(Blocks.BLUE_ICE) || st.is(Blocks.POWDER_SNOW) || st.is(BlockTags.CORALS) || st.is(BlockTags.CORAL_BLOCKS)
+            || st.is(BlockTags.WALL_CORALS) || st.is(Blocks.SEA_PICKLE) || st.is(Blocks.BAMBOO) || st.is(BlockTags.BASE_STONE_OVERWORLD);
     }
 
     /** What comes up out of a block taken out of the way, into the stores. */
@@ -472,7 +599,7 @@ public final class BridgeKit {
 
     /** [tp46] What a piece costs in planks (a wooden bridge's: a railing two, a log beam none, any other block one). */
     static int planksFor(Family f, Piece p) {
-        if (!f.wood() || p.kind() == 'Q' || p.state().isAir()) return 0;
+        if (!f.wood() || p.kind() == 'Q' || p.kind() == 'W' || p.state().isAir()) return 0;
         Block b = p.state().getBlock();
         if (b == f.rail()) return 2;
         if (f.logs() && (b == f.beam() || b == f.post())) return 0;
@@ -505,6 +632,7 @@ public final class BridgeKit {
             if (light == null) return null;
             return light.defaultBlockState();
         }
+        if (p.kind() == 'W') return want;                                 // [bridgefix] a path trodden: nothing paid
         int cost = planksFor(f, p);
         if (purse != null && cost > 0 && purse[0] >= cost) {
             purse[0] -= cost;
@@ -542,6 +670,7 @@ public final class BridgeKit {
         String[] why = { null };
         while (plan.cursor < plan.pieces.size()) {
             Piece p = plan.pieces.get(plan.cursor);
+            if (level.isOutsideBuildHeight(p.pos())) { plan.cursor++; continue; }   // [bridgefix] nothing laid (or paid for) out of the world
             if (!level.isLoaded(p.pos())) level.getChunk(p.pos());
             BlockState was = level.getBlockState(p.pos());
             if (done(was, p) || theirs(was)) {
@@ -560,14 +689,18 @@ public final class BridgeKit {
             } else {
                 put = pay(level, v, plan.family, p, why, plan.purse);
                 if (put == null) {
-                    if (p.kind() == 'Q') {               // no light to hand: the bridge goes on without it for now
+                    if (p.kind() == 'Q') {               // no light to hand: the bridge goes on without it for now (kept up after: keep)
+                        InputWants.want(v.id(), Items.LANTERN, 1);
                         plan.cursor++;
                         continue;
                     }
+                    // [bridgefix] What it waits on is wanted of the town's makers, not only said in the books.
+                    InputWants.want(v.id(), plan.family.wood() ? (p.state().getBlock() == plan.family.beam() && plan.family.logs()
+                        ? Items.SPRUCE_LOG : Items.SPRUCE_PLANKS) : plan.family.item(), 8);
                     return why[0] == null ? "stone for the bridge" : why[0];
                 }
             }
-            if (!free && v != null) {
+            if (!free && v != null && p.kind() != 'W') {
                 Item up = back(was);
                 // [tp46] A stair's cutting gives its stone back; [ground3] and its earth, into the stores as dug earth (never spread out of being).
                 if (up != Items.AIR) Crafts.giveBack(level, v, up, 1);
@@ -593,7 +726,7 @@ public final class BridgeKit {
     /** The road's crossings as noted: {a, b} land indices with their shape. */
     record Span(int a, int b, Shape shape) {}
 
-    private static List<Span> spans(UUID owner, String road) {
+    static List<Span> spans(UUID owner, String road) {
         List<Span> out = new ArrayList<>();
         String s = Ledger.note(owner, SPANS + road);
         if (s == null || s.isEmpty()) return out;
@@ -789,8 +922,136 @@ public final class BridgeKit {
         Family ff = f;
         // [tp47] Drawn once for each town: two towns' crossings at the same step of a road of the same name (each town's way to
         // its mine) are two bridges, and a town was handed another's bridge to build, a world away.
-        return PLANS.computeIfAbsent(owner + "|" + key, k -> new Plan(key, s.shape(), ff, pieces(level, s.shape(), ff,
-            oldDeck(level, line, s, alongX(line, Math.max(0, line.size() / 2)), perStep))));
+        return PLANS.computeIfAbsent(owner + "|" + key, k -> {
+            // [bridgefix] As it was drawn when it was begun, if it was (a restart drew it again over its own half-laid blocks).
+            Plan kept = BridgeBook.get(owner, key);
+            if (kept != null) return kept;
+            List<Piece> drawn = pieces(level, s.shape(), ff, oldDeck(level, line, s, alongX(line, Math.max(0, line.size() / 2)), perStep));
+            if (!road.startsWith(MineWay.ROAD)) approach(level, s.shape(), drawn, line, s);   // (the miners are led by their own way)
+            Plan p = new Plan(key, s.shape(), ff, drawn);
+            if (!BridgeSurvey.SURVEY.equals(owner)) {
+                // The crossing's bridge drawn before in another material (a timber bridge a stone road makes over): forgotten, so
+                // nothing keeps it up over the new one.
+                for (Plan was : BridgeBook.of(owner, base + "/", true)) if (!was.key.equals(key)) BridgeBook.forget(owner, was.key);
+                BridgeBook.put(owner, p);
+            }
+            return p;
+        });
+    }
+
+    /** [bridgefix] The longest way laid from a ramp's foot to its road. */
+    static final int MOST_APPROACH = 24;
+
+    /**
+     * [bridgefix] The road brought to each end of its bridge: the bridge runs square along the way the road mostly goes, so
+     * where the road meets the river slantwise its line comes ashore a few blocks aside of the ramp's foot; from the foot to
+     * the road's nearest place out past it, a worn path three wide over the turf (the grass trodden to a path, as a road's
+     * first grade is: nothing paid, nothing carried), the plants off it.
+     */
+    static void approach(ServerLevel level, Shape sh, List<Piece> pieces, List<int[]> line, Span s) {
+        Set<Long> taken = new HashSet<>();
+        for (Piece p : pieces) taken.add(BlockPos.asLong(p.pos().getX(), 0, p.pos().getZ()));
+        for (int end = 0; end < 2; end++) {
+            int e = end == 0 ? sh.w0() - 1 : sh.w1() + 1, step = end == 0 ? -1 : 1;
+            int k = 1;
+            while (k < MOST_RAMP + 4) {
+                BlockPos c = sh.at(e + step * k, 0, 0);
+                if (!taken.contains(BlockPos.asLong(c.getX(), 0, c.getZ()))) break;
+                k++;
+            }
+            BlockPos foot = sh.at(e + step * k, 0, 0);
+            int footMajor = e + step * k;
+            int[] best = null;
+            long bd = Long.MAX_VALUE;
+            int from = end == 0 ? 0 : Math.min(line.size() - 1, s.b()), to = end == 0 ? Math.max(0, s.a()) : line.size() - 1;
+            for (int i = from; i <= to; i++) {
+                int[] q = line.get(i);
+                if (((sh.alongX() ? q[0] : q[1]) - footMajor) * step < 0) continue;
+                long d = (long) (q[0] - foot.getX()) * (q[0] - foot.getX()) + (long) (q[1] - foot.getZ()) * (q[1] - foot.getZ());
+                if (d < bd) { bd = d; best = q; }
+            }
+            if (best == null || bd <= 2 || bd > (long) MOST_APPROACH * MOST_APPROACH) continue;
+            List<int[]> path = Roads.bresenham(foot.getX(), foot.getZ(), best[0], best[1]);
+            boolean ax = Math.abs(best[0] - foot.getX()) >= Math.abs(best[1] - foot.getZ());
+            for (int[] c : path) {
+                for (int o = -1; o <= 1; o++) {
+                    int x = ax ? c[0] : c[0] + o, z = ax ? c[1] + o : c[1];
+                    if (!taken.add(BlockPos.asLong(x, 0, z))) continue;
+                    Column g = column(level, x, z);
+                    if (g == null || g.water()) continue;
+                    BlockPos top = new BlockPos(x, g.y(), z);
+                    if (!turf(level.getBlockState(top))) continue;
+                    BlockState over = level.getBlockState(top.above());
+                    if (!over.isAir() && !over.canBeReplaced()) continue;
+                    if (!over.isAir()) pieces.add(new Piece(top.above(), Blocks.AIR.defaultBlockState(), 'C'));
+                    pieces.add(new Piece(top, Blocks.DIRT_PATH.defaultBlockState(), 'W'));
+                }
+            }
+        }
+    }
+
+    /** Turf a path is trodden into. */
+    static boolean turf(BlockState st) {
+        return st.is(Blocks.GRASS_BLOCK) || st.is(Blocks.DIRT) || st.is(Blocks.COARSE_DIRT) || st.is(Blocks.PODZOL) || st.is(Blocks.MYCELIUM)
+            || st.is(Blocks.ROOTED_DIRT);
+    }
+
+    /** [bridgefix] A bridge laid to its last block: so noted (the road's step goes on past it) and in the book (kept up after). */
+    static void finished(UUID owner, Plan plan) {
+        Ledger.note(owner, "b18.done/" + plan.key, "1");
+        BridgeBook.done(owner, plan.key, true);
+    }
+
+    /** [bridgefix] Is anything of this bridge that should stand not standing (a light it could not hang, a railing gone)? */
+    static boolean wanting(ServerLevel level, Plan plan) {
+        for (Piece p : plan.pieces) {
+            if ("PAHDSLREQ".indexOf(p.kind()) < 0 || level.isOutsideBuildHeight(p.pos()) || !level.isLoaded(p.pos())) continue;
+            BlockState st = level.getBlockState(p.pos());
+            if (!done(st, p) && !theirs(st)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * [bridgefix] Where a hand stands to work on a bridge: on the bank at the end of it nearer {@code near} (the town), a few
+     * blocks out along its line, on dry ground (a stand out over the middle of a wide river was never reached).
+     */
+    static BlockPos stand(ServerLevel level, Shape sh, BlockPos near) {
+        BlockPos best = null;
+        for (int major : new int[]{ sh.w0() - 3, sh.w1() + 3 }) {
+            BlockPos col = sh.at(major, 0, 0);
+            Column g = column(level, col.getX(), col.getZ());
+            if (g == null || g.water()) continue;
+            BlockPos p = col.atY(g.y() + 1);
+            if (best == null || p.distSqr(near) < best.distSqr(near)) best = p;
+        }
+        return best != null ? best : sh.at((sh.w0() + sh.w1()) / 2, 0, sh.deckY() + 1);
+    }
+
+    /** [bridgefix] Blocks of its finished bridges a town lays again in a day, at most. */
+    static final int KEEP_A_DAY = 24;
+
+    /**
+     * [bridgefix] A town's finished bridges kept up, once a day: whatever of one should stand and does not (the lights the
+     * stores had none of when it was laid, a railing knocked out, a step a creeper took) laid again out of the stores by a
+     * hand at the works, a couple of dozen blocks a day. Only its own bridges (the book's), on ground that is awake.
+     */
+    static boolean keep(ServerLevel level, Villages.Village v) {
+        int budget = KEEP_A_DAY;
+        for (Plan p : BridgeBook.of(v.id(), "", true)) {
+            if (!BridgeBook.done(v.id(), p.key)) continue;                // building: its builder lays it
+            BlockPos mid = p.shape.at((p.shape.w0() + p.shape.w1()) / 2, 0, p.shape.deckY() + 1);
+            if (!level.isLoaded(mid) || !wanting(level, p)) continue;
+            BlockPos head = stand(level, p.shape, v.centre());
+            Plan live = PLANS.getOrDefault(v.id() + "|" + p.key, p);
+            live.cursor = 0;
+            // A hand sent for: the mending waits for it (tried again at the town's next visit, not the next day).
+            if (!TownJobs.atWork(level, v, "bridge/keep", head, "mending the town's bridge", AssistantEntity.StationTask.HAUL)) return false;
+            String out = lay(level, v, live, budget, false);
+            LOG.info("[MCA-BRIDGE] {}: the bridge {} mended ({})", Villages.name(v.id()), p.key, out == null ? "whole again" : out);
+            return true;                                                  // one a day
+        }
+        return true;
     }
 
     /**
@@ -811,7 +1072,7 @@ public final class BridgeKit {
         if ("1".equals(Ledger.note(owner, done))) return null;
         String out = lay(level, v, plan, PER_STEP, false);
         if (out == null) {
-            Ledger.note(owner, done, "1");
+            finished(owner, plan);
             Villages.tell(v.id(), level.getDayTime() / 24000L, "a " + plan.family.name() + " bridge was finished on the road to "
                 + Villages.name(r.other(v.id())));
         }
@@ -831,7 +1092,7 @@ public final class BridgeKit {
         String done = "b18.done/" + plan.key;
         if ("1".equals(Ledger.note(colony, done))) return null;
         String out = lay(level, mother, plan, PER_STEP, false);
-        if (out == null) Ledger.note(colony, done, "1");
+        if (out == null) finished(colony, plan);
         return out;
     }
 
@@ -847,7 +1108,9 @@ public final class BridgeKit {
         if (last != null && last.equals(Long.toString(day))) return;
         String working = Ledger.note(v.id(), RoadWorks.WORKING);
         if (working != null && !working.isEmpty()) return;               // the gang is out on a road: it bridges as it goes
-        Ledger.note(v.id(), k, Long.toString(day));
+        // [bridgefix] Its finished bridges kept up; and the day is only marked done once a hand has come (a hand sent for at the
+        // day's first look was never used: the look was marked done for the day, and the next day sent for another).
+        if (!keep(level, v)) return;
         int budget = 48;
         for (RoadWorks.Road r : RoadWorks.roads(v.id())) {
             int grade = RoadWorks.halfState(v.id(), r.other(v.id()))[0];
@@ -864,17 +1127,18 @@ public final class BridgeKit {
                 String done = "b18.done/" + plan.key;
                 if (!"1".equals(Ledger.note(r.a(), done))) {
                     // By a hand of the road gang at the bridge, as any road work.
-                    BlockPos head = plan.shape.at((plan.shape.w0() + plan.shape.w1()) / 2, 0, plan.shape.deckY() + 1);
+                    BlockPos head = stand(level, plan.shape, v.centre());           // [bridgefix] on the bank, not over the water
                     if (!TownJobs.atWork(level, v, "road/bridge/" + r.other(v.id()), head, "making over the bridge on the road to "
                         + Villages.name(r.other(v.id())), AssistantEntity.StationTask.HAUL)) return;
                     String out = lay(level, v, plan, budget, false);
-                    if (out != null) return;                         // more another day, or the stores short
-                    Ledger.note(r.a(), done, "1");
+                    if (out != null) { Ledger.note(v.id(), k, Long.toString(day)); return; }   // more another day, or the stores short
+                    finished(r.a(), plan);
                     budget -= 16;
                 }
                 int past = v.id().equals(r.a()) ? s.b() : r.length() - 1 - s.a();
                 n = Math.max(n, past);
             }
         }
+        Ledger.note(v.id(), k, Long.toString(day));
     }
 }

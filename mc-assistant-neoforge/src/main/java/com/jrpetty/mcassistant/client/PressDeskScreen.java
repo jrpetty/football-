@@ -220,7 +220,7 @@ public class PressDeskScreen extends Screen {
                 String[][] rows = {
                     { "Editor", page.getString("editor") }, { "Reporter", page.getString("reporter").isEmpty() ? "none yet" : page.getString("reporter") },
                     { "Its line", page.getString("leanWords") }, { "Price", page.getInt("fee") + "c a copy" },
-                    { "Subscribers", page.getInt("circ") + " households" }, { "Sold this morning", page.getInt("sold") + " copies" },
+                    { "Subscribers", page.getInt("circ") + (page.getInt("circ") == 1 ? " household" : " households") }, { "Sold this morning", page.getInt("sold") + " copies" },
                     { "Read by", page.getInt("readers") + " folk" }, { "Issues", String.valueOf(page.getInt("issues")) },
                     { "This week", page.getLong("week") + " copies, takings " + coins(page.getLong("revenue7")) + ", net " + coins(page.getLong("net7")) } };
                 for (String[] r : rows) {

@@ -528,7 +528,7 @@ public final class Allotments {
 
     static String line(ServerLevel level, Villages.Village v) {
         List<Ledger.Building> all = allotments(v.id());
-        if (all.isEmpty()) return gardenless(v.id()) + " households with no garden; no allotments yet";
+        if (all.isEmpty()) return gardenless(v.id()) + (gardenless(v.id()) == 1 ? " household" : " households") + " with no garden; no allotments yet";
         int let = 0, growing = 0;
         for (Ledger.Building b : all) {
             for (int i = 0; i < PLOTS.length; i++) {

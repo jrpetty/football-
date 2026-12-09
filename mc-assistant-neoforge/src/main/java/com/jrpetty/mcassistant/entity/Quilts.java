@@ -416,8 +416,9 @@ public final class Quilts {
             Long n = NIGHT.get(a.getUUID());
             if (n != null && n == day) slept++;
         }
-        return quilts + " of " + beds + " beds have a quilt; " + slept + " slept under one last night; " + buyers(level, v).size()
-            + " households could buy one";
+        int could = buyers(level, v).size();
+        return quilts + " of " + beds + (beds == 1 ? " bed has a quilt; " : " beds have a quilt; ") + slept + " slept under one last night; " + could
+            + (could == 1 ? " household could buy one" : " households could buy one");
     }
 
     // ------------------------------------------------------------------ tests

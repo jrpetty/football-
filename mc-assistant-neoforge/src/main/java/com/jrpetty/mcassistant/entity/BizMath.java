@@ -281,6 +281,9 @@ public final class BizMath {
         for (Map.Entry<String, Lot> e : stock.entrySet()) if (e.getValue().qty() > 0) keys.add(e.getKey());
         for (Map.Entry<String, Line> e : pw.lines.entrySet()) if (e.getValue().units > 0) keys.add(e.getKey());
         List<Node> wares = new ArrayList<>();
+        boolean makes = false;                                              // [lifefix] it made something this week or last
+        for (Line l : w.lines.values()) makes |= l.made > 0;
+        for (Line l : pw.lines.values()) makes |= l.made > 0;
         String bestKey = null, worstKey = null, missKey = null, underKey = null;
         long bestGross = Long.MIN_VALUE, missedAll = 0, lostAll = 0, lostGrossAll = 0, missMost = 0, premium = 0, underLoss = 0;
         double worstMargin = Double.MAX_VALUE;
@@ -320,7 +323,7 @@ public final class BizMath {
             by[UNKNOWN] += l.revenue - l.byTotal();
             r.with("by", by).with("pm", pl.revenue > 0 ? (int) Math.round((pl.revenue - pl.cogs) * 100.0 / pl.revenue) : -999);
             String flag = b.dropped.contains(k) ? "dropped" : l.units == 0 && pl.units > 0 && left == 0 ? "stopped" : l.missed > 0 ? "out"
-                : l.units == 0 && l.revenue == 0 && (l.used > 0 || pl.used > 0) ? "makings" : "";
+                : l.units == 0 && l.revenue == 0 && (l.used > 0 || pl.used > 0 || makes && pl.units == 0 && l.made == 0 && pl.made == 0 && left > 0) ? "makings" : "";
             r.put("flag", flag);
             wares.add(r);
             long g = l.revenue - l.cogs;

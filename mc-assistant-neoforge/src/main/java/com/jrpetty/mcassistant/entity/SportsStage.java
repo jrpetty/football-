@@ -57,7 +57,9 @@ public final class SportsStage {
                 return "A caged five-a-side pitch at " + ground.toShortString() + (v != null && Pitch.of(v.id()) == b ? ", " + Villages.name(v.id()) + "'s." : ".");
             }
             case FULL_PITCH -> {
-                SportVenues.Plan plan = SportVenues.fullPitch(ground, facing, false);
+                // [sportfix] Its benches too: the plan the town keeps it to (FullPitch.plan) has them, and without them it read as
+                // "98% laid" from the day it went down.
+                SportVenues.Plan plan = SportVenues.fullPitch(ground, facing, true);
                 stamp(level, plan);
                 if (v != null && FullPitch.of(v.id()) == null) Ledger.built(v.id(), FullPitch.STRUCTURE, ground, facing);
                 ball(level, Pitch.point(new Ledger.Building(FullPitch.STRUCTURE, ground, facing), 0, 0), new ItemStack(LeisureItems.LEATHER_FOOTBALL.get()));
@@ -67,7 +69,8 @@ public final class SportsStage {
                 stamp(level, SportVenues.court(ground, facing));
                 if (v != null && SportVenues.court(v.id()) == null) Ledger.built(v.id(), SportVenues.COURT, ground, facing);
                 var c = Pitch.point(new Ledger.Building(SportVenues.COURT, ground, facing), 0, 0);
-                BasketballEntity.setDown(level, c.x, c.y + 0.1, c.z, new ItemStack(SportsItems.BASKETBALL.get()), null);
+                BasketballEntity bb = BasketballEntity.setDown(level, c.x, c.y + 0.1, c.z, new ItemStack(SportsItems.BASKETBALL.get()), null);
+                if (bb != null) bb.addTag(SportVenues.KIT_BALL);                // [sportfix] the town's game takes it up
                 return "A basketball court at " + ground.toShortString() + (v != null ? " (" + Villages.name(v.id()) + ")" : "") + ".";
             }
             case GOLF_HOLE -> {
@@ -78,8 +81,9 @@ public final class SportsStage {
                 stamp(level, Golf.plan(h, true));
                 Golf.greens(h);
                 if (v != null) Ledger.built(v.id(), Golf.HOLE, ground, facing);
-                GolfBallEntity.setDown(level, ground.getX() + 0.5, ground.getY() + 0.01, ground.getZ() + 0.5, new ItemStack(SportsItems.GOLF_BALL.get()),
-                    by == null ? null : by.getUUID(), null);
+                GolfBallEntity gb = GolfBallEntity.setDown(level, ground.getX() + 0.5, ground.getY() + 0.01, ground.getZ() + 0.5,
+                    new ItemStack(SportsItems.GOLF_BALL.get()), by == null ? null : by.getUUID(), null);
+                if (gb != null) gb.addTag(SportVenues.KIT_BALL);                // [sportfix]
                 return "A golf hole at " + ground.toShortString() + ": par " + h.par + ", " + h.length + " blocks to the flag.";
             }
             case GOLF_COURSE -> {
@@ -91,8 +95,9 @@ public final class SportsStage {
                     if (book) Ledger.built(v.id(), Golf.HOLE, h.tee, h.facing);
                 }
                 Golf.Hole first = holes.get(0);
-                GolfBallEntity.setDown(level, first.tee.getX() + 0.5, first.tee.getY() + 0.01, first.tee.getZ() + 0.5, new ItemStack(SportsItems.GOLF_BALL.get()),
-                    by == null ? null : by.getUUID(), null);
+                GolfBallEntity gb = GolfBallEntity.setDown(level, first.tee.getX() + 0.5, first.tee.getY() + 0.01, first.tee.getZ() + 0.5,
+                    new ItemStack(SportsItems.GOLF_BALL.get()), by == null ? null : by.getUUID(), null);
+                if (gb != null) gb.addTag(SportVenues.KIT_BALL);                // [sportfix]
                 int par = 0;
                 for (Golf.Hole h : holes) par += h.par;
                 return "A nine-hole golf course from " + ground.toShortString() + ", par " + par + ": the first tee is under your feet.";
@@ -154,6 +159,7 @@ public final class SportsStage {
     }
 
     static void ball(ServerLevel level, net.minecraft.world.phys.Vec3 at, ItemStack stack) {
-        FootballEntity.setDown(level, at.x, at.y + 0.1, at.z, stack, null);
+        FootballEntity fb = FootballEntity.setDown(level, at.x, at.y + 0.1, at.z, stack, null);
+        if (fb != null) fb.addTag(SportVenues.KIT_BALL);                        // [sportfix] the town's match takes it up: one ball, not two
     }
 }

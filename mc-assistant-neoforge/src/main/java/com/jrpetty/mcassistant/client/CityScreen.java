@@ -3074,7 +3074,7 @@ public class CityScreen extends Screen {
         cy += 12;
         String[] fam = {
             so.getInt("couples") + " couples, " + so.getInt("single") + " single",
-            so.getInt("households") + " households, " + String.format(Locale.ROOT, "%.1f", so.getInt("household_avg10") / 10.0)
+            so.getInt("households") + (so.getInt("households") == 1 ? " household, " : " households, ") + String.format(Locale.ROOT, "%.1f", so.getInt("household_avg10") / 10.0)
                 + " to a house (at most " + so.getInt("household_max") + ")",
             plural(so.getInt("friendships"), "friendship") + ", " + plural(so.getInt("rivalries"), "rivalry", "rivalries") };
         for (String f : fam) {

@@ -3377,8 +3377,8 @@ public final class Pets {
         if (dogs + cats + young + strays + merchants == 0) {
             out.add("No pets in town yet." + (homes > 0 ? " A stray turns up now and then while a household wants one." : ""));
         } else {
-            out.add((dogs + cats) + " household pets in " + homes + " homes (" + dogs + (dogs == 1 ? " dog, " : " dogs, ") + cats + (cats == 1 ? " cat" : " cats")
-                + "); the town keeps " + cap(village) + " at most, all told." + (young > 0 ? " " + young + " young looking for homes." : "")
+            out.add((dogs + cats) + (dogs + cats == 1 ? " household pet in " : " household pets in ") + homes + (homes == 1 ? " home (" : " homes (") + dogs + (dogs == 1 ? " dog, " : " dogs, ") + cats + (cats == 1 ? " cat" : " cats")
+                + "); the town keeps " + cap(village) + " at most, all told." + (young > 0 ? " " + young + (young == 1 ? " young one looking for a home." : " young looking for homes.") : "")
                 + (strays > 0 ? " " + strays + (strays == 1 ? " stray" : " strays") + " about the town." : "")
                 + (merchants > 0 ? " The merchant has one for sale." : ""));
             if (dogs + cats > 0) out.add("Fed today: " + fed + " of " + (dogs + cats) + ". Bowls " + bowls + ", beds " + beds + ", collars " + collars + ".");

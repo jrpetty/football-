@@ -1,9 +1,13 @@
-# The shop: a timber-framed shop with its gable to the street, a wide window either
-# side of the door and a lantern hung from a beam end over it, a window in the gable. Inside, a rug
-# from the door to the counter of casks across the room (the day's goods laid out on it, a gap in the
-# middle to get behind), a cask either side of the door with more goods on it, and behind the counter
+# The shop: a timber-framed shop on a rough stone plinth with its gable to the street, a tall ground storey for
+# its display windows. A window either side of the door with a cloth awning over it and a flower box under it;
+# a fanlight over the door, the shop's lantern hung from a beam end over the step, the loft window in the
+# gable. Inside, a rug from the door to the counter of casks across the room (the day's goods laid out on it, a
+# gap in the middle to get behind), a cask either side of the door with more goods on it, and behind the counter
 # the shelves: a cask on a cask, a chest either side of the hands' bench (Workshop) with a lamp on it.
-# Every chest can be opened and every cask got at. Lanterns hung from the loft over the floor.
+# Every chest can be opened and every cask got at.
+# Footprint: 9 x 9 (walls 7 x 7, the eaves, the awnings and the flower boxes round them); one storey and the
+# roof, 10 layers.
+# Needs: rough stone (the plinth), logs and planks, glass, a little earth and wool (the boxes, the awnings).
 # Rows run from the back of the building (top) to the front (bottom, the door).
 name shop
 layer -1
@@ -28,71 +32,81 @@ layer 0
 .........
 layer 1
 .........
-.LwwGwwL.
+.LwwwwwL.
 .wQ.l..w.
-.G.....G.
 .w.....w.
-.G.....G.
+.L.....L.
 .w.....w.
-.LGG.GGL.
-.........
+.w.....w.
+.Lww.wwL.
+..dd.dd..
 layer 2
 .........
-.LWWWWWL.
+.LWWGWWL.
 .W.....W.
-.W..j..W.
+.G.....G.
+.L.....L.
+.G.....G.
 .W.....W.
-.Wj...jW.
-.W.....W.
-.LWWLWWL.
-....j....
+.LGGGGGL.
+..**.**..
 layer 3
->.......<
->L-----L<
->|fffff|<
->|fffff|<
->|fffff|<
->|fffff|<
->|fffff|<
->L-----L<
->...|...<
+.........
+.L--L--L.
+.|.....|.
+.Gj....G.
+.L.....L.
+.G.....G.
+.|.....|.
+.LGG-GGL.
+....j....
 layer 4
-.>.....<.
-.>WWWWW<.
-.>.....<.
-.>.....<.
-.>.....<.
-.>.....<.
-.>.....<.
-.>WWGWW<.
-.>.....<.
+vvvvvvvvv
+.L-----L.
+.|fffff|.
+.|fffff|.
+.|fffff|.
+.|fffff|.
+.|fffff|.
+.L-----L.
+___.|.___
 layer 5
-..>...<..
-..>WWW<..
-..>...<..
-..>...<..
-..>...<..
-..>...<..
-..>...<..
-..>WWW<..
-..>...<..
+.........
+vvvvvvvvv
+.W.....W.
+.W.....W.
+.W.....W.
+.W.....W.
+.W.....W.
+^^^WWW^^^
+XX>...<XX
 layer 6
-...>.<...
-...>W<...
-...>.<...
-...>.<...
-...>.<...
-...>.<...
-...>.<...
-...>W<...
+.........
+.........
+vvvvvvvvv
+.W.....W.
+.G.....G.
+.W.....W.
+^^^^W^^^^
+...>G<...
 ...>.<...
 layer 7
+.........
+.........
+.........
+vvvvvvvvv
+.W.....W.
+^^^^^^^^^
 ...._....
 ...._....
 ...._....
-...._....
-...._....
-...._....
-...._....
-...._....
-...._....
+layer 8
+.........
+.........
+.........
+.........
+_________
+.........
+.........
+.........
+.........

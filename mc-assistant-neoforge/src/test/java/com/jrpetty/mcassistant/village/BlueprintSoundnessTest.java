@@ -762,6 +762,22 @@ class BlueprintSoundnessTest {
         "playhouse 5 5 5 5 front",              // [culture-wonders] the theatre under a roof (Theatre)
         "minster 5 10 5 10 front",              // [culture-wonders] the town's wonders (TownWonders)
         "belfry 3 4 3 4 front",                 // [culture-wonders]
+        // [basedesign] the trades' small premises as first drawn, kept for the ones standing (BigPremises.keepOldBases)
+        "auction_old 3 5 4 5 front",
+        "bakery_old 4 3 4 4 front",
+        "bank_old 3 4 4 5 front",
+        "brewery_old 4 3 4 4 front",
+        "cafe_old 4 4 4 4 front",
+        "inn_old 4 4 4 5 front",
+        "market_old 4 4 5 5 none",
+        "postoffice_old 3 4 4 4 front",
+        "restaurant_old 4 5 5 5 front",
+        "shop_old 3 3 4 4 front",
+        "smithy_old 3 3 4 4 none",
+        "store_old 5 9 6 9 front",
+        "tavern_old 4 5 5 5 front",
+        "tradingpost_old 2 2 3 3 none",
+        "workshop_old 3 3 4 4 none",
         // [bigdesign] the bigger premises, each trade's _large and _grand (tools/premises_design.py writes these lines)
         // premises-begin
         "auction_grand 9 9 10 9 back",
@@ -1618,6 +1634,7 @@ class BlueprintSoundnessTest {
      */
     static final Set<String> NATURAL_INDOORS = Set.of(
         "market 0 0 0 the well in its stone curb in the middle of the market hall",
+        "market_old 0 0 0 the well in the market hall as first drawn",                // [basedesign]
         "skygarden 0 0 3 the fountain in the grotto under the first terrace",
         "stable -3 -1 -3 the horses' trough, sunk in the floor by the door");
 

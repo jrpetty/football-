@@ -778,6 +778,35 @@ public final class Park {
      * does, until it is time to get up, it is called away or its free time is over; between the
      * brain's looks, the walk round the park goes on.
      */
+    /**
+     * [lifefix] Sat on a park bench on its visit: held there (VillageFolkEntity.aiStep, before the rest of its brain) till the
+     * sit or the visit is over or it is called away, its visit carried on from here; not stood up the next tick because some
+     * other part of its brain sent it a walk (as the street furniture's sitters were: Seating.hold). True while it is.
+     */
+    public static boolean hold(VillageFolkEntity f) {
+        Visit vis = VISITS.get(f.getUUID());
+        if (vis == null || vis.over || !vis.seated || vis.spot == null || !(f.level() instanceof ServerLevel level)) return false;
+        if (f.tickCount > vis.until || f.getTarget() != null || f.hurtTime > 0 || f.isSleeping() || f.isPassenger()) return false;
+        if (f.tickCount % 10 == 0 && !free(f, level, vis.kind)) return false;     // its tick stands it up and ends the visit
+        f.getNavigation().stop();
+        double d = f.position().distanceToSqr(vis.spot);
+        if (d > 1.0) return false;
+        if (d > 1.0E-4) f.setPos(vis.spot.x, vis.spot.y, vis.spot.z);
+        f.setDeltaMovement(Vec3.ZERO);
+        f.hobbyNow = vis.doing;                                                  // its own again, whoever wrote over it
+        if (f.getPose() != Pose.SITTING) f.setPose(Pose.SITTING);
+        f.setYBodyRot(vis.yaw);
+        f.lastLeisureTick = f.tickCount;
+        if ((f.tickCount + f.getId()) % 20 == 0) drive(f, level, vis);
+        return VISITS.get(f.getUUID()) == vis && vis.seated;
+    }
+
+    /** [lifefix] Sat on a park bench just now (VillageFolkEntity.isImmobile, travel: still). */
+    public static boolean heldStill(VillageFolkEntity f) {
+        Visit vis = VISITS.get(f.getUUID());
+        return vis != null && !vis.over && vis.seated && vis.spot != null;
+    }
+
     static void tick(VillageFolkEntity f) {
         if (Culture.seated(f) || Library.seated(f)) return;    // [batchD] sat on a bench at the theatre (Culture): left sat; [library] at a desk
         if (Draughts.seated(f)) return;                         // [leisure] sat at a draughts board

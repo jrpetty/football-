@@ -117,6 +117,7 @@ public final class Quarry {
     }
 
     public static void resetForTests() {
+        TREAD.clear();                                                   // [sportfix]
         MEN_STATE.clear();
         LOOKED.clear();
         CURSOR.clear();
@@ -2168,6 +2169,15 @@ public final class Quarry {
         return s.deep() > 0 && f.getY() < head(s) - 0.5 ? LOAD * 3 : LOAD;
     }
 
+    /**
+     * [sportfix] Footfalls on the grass out past the growth line, by block: grass is worn to a path only where the quarrymen's
+     * feet pass again and again (their way to the yard), never by one walk across it (a single path block left in a field
+     * wherever a hand once stepped, and a dozen across the town's pitch).
+     */
+    private static final Map<Long, Integer> TREAD = new ConcurrentHashMap<>();
+    /** Footfalls a block of grass takes before it is a path (a few more here and there, so the track's edge is ragged). */
+    static final int WORN_AFTER = 6;
+
     /** The worn track: grass under a quarryman's feet out past the growth line worn to a path, a little at a time. */
     private static void wear(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
         if (!f.onGround() || f.getDeltaMovement().horizontalDistanceSqr() < 1.0E-4 || f.tickCount % 5 != 0) return;
@@ -2176,7 +2186,11 @@ public final class Quarry {
         int dx = under.getX() - v.centre().getX(), dz = under.getZ() - v.centre().getZ();
         if (Math.max(Math.abs(dx), Math.abs(dz)) <= growthReach(v.id())) return;
         if (Villages.onFarmland(v.id(), dx, dz, 1, 1)) return;
-        if ((noise(under.getX(), under.getZ(), v.centre()) & 1) != 0) return;
+        if (SportVenues.onGround(level, under)) return;                 // [sportfix] never across a pitch or a fairway
+        if (TREAD.size() > 50_000) TREAD.clear();
+        int trod = TREAD.merge(under.asLong(), 1, Integer::sum);
+        if (trod < WORN_AFTER + (noise(under.getX(), under.getZ(), v.centre()) % 3)) return;
+        TREAD.remove(under.asLong());
         if (!level.getBlockState(under.above()).isAir()) level.setBlock(under.above(), Blocks.AIR.defaultBlockState(), 3);
         level.setBlock(under, Blocks.DIRT_PATH.defaultBlockState(), 3);
     }

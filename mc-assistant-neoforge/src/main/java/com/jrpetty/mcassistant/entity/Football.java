@@ -124,6 +124,8 @@ public final class Football {
         long gatherFrom, kickOff = -1, endAt;
         @Nullable UUID ball;
         ItemStack ballStack = ItemStack.EMPTY;
+        /** [sportfix] The ball lying on the pitch already (a venue kit's) taken up for the match, put on the spot at kick-off. */
+        @Nullable UUID adopted;
         long pauseUntil, lastKick = -1000;
         /** Who may kick in the pause: the side kicking off (its attack), or 0 for nobody. */
         int kickOffBy;
@@ -302,7 +304,7 @@ public final class Football {
         return f.isAlive() && !f.isBaby() && !f.isOld() && !f.isShowcase() && !f.isHired() && !f.isSleeping()
             && f.trip() == null && f.expedition() == null && !Nether.away(f) && !Drover.busy(f)
             && f.stationTask() != StationTask.GUARD && f.getTarget() == null && !Sport.busyElsewhere(f, "football")
-            && f.talkPartner() == null;
+            && f.talkPartner() == null && !Visitors.is(f);                // [sportfix] a visitor passing through plays for nobody here
     }
 
     /** A day's turn for a folk, the same all day: who of an end plays this week, and in what order. */
@@ -335,13 +337,16 @@ public final class Football {
         }
         Map<String, List<VillageFolkEntity>> ends = new LinkedHashMap<>();
         List<VillageFolkEntity> all = new ArrayList<>();
-        for (AssistantEntity a : Villages.folkOf(v.id())) {
-            if (!(a instanceof VillageFolkEntity f) || !canPlay(f)) continue;
-            if (f.distanceToSqr(Pitch.point(pitch, 0, 0)) > 120.0 * 120.0) continue;
-            String end = teamOf(f);
-            if (end == null) continue;
-            ends.computeIfAbsent(end, k -> new ArrayList<>()).add(f);
-            all.add(f);
+        Map<String, Integer> off = new java.util.TreeMap<>();
+        turnOut(v, pitch, ends, all, off);
+        // [sportfix] Too few near the big pitch: the cage, if the town has one and more of its folk are near that.
+        Ledger.Building cage = Pitch.of(v.id());
+        if (all.size() < 2 * LEAST && cage != null && pitch != cage && Land.areaLoaded(level, cage.anchor(), 14)) {
+            Map<String, List<VillageFolkEntity>> e2 = new LinkedHashMap<>();
+            List<VillageFolkEntity> a2 = new ArrayList<>();
+            Map<String, Integer> o2 = new java.util.TreeMap<>();
+            turnOut(v, cage, e2, a2, o2);
+            if (a2.size() > all.size()) { pitch = cage; ends = e2; all = a2; off = o2; }
         }
         List<String> able = new ArrayList<>();
         for (Map.Entry<String, List<VillageFolkEntity>> e : ends.entrySet()) if (e.getValue().size() >= LEAST) able.add(e.getKey());
@@ -367,7 +372,12 @@ public final class Football {
             for (VillageFolkEntity f : pick(ends.get(best[1]), day, most)) away.players.add(f.getUUID());
             league = true;
         } else {
-            if (all.size() < 2 * LEAST) return "too few to play: " + all.size();
+            if (all.size() < 2 * LEAST) {
+                // [sportfix] Why, in a word or two each, so a town with no side to put out is not a mystery ("too few to play: 0").
+                StringBuilder why = new StringBuilder();
+                for (Map.Entry<String, Integer> e : off.entrySet()) why.append(why.length() == 0 ? "" : ", ").append(e.getValue()).append(' ').append(e.getKey());
+                return "too few to play: " + all.size() + (why.length() == 0 ? "" : " (the rest: " + why + ")");
+            }
             List<VillageFolkEntity> turnOut = pick(all, day, 2 * Ground.of(pitch).most());
             home = new Side("the Greens", v.id());
             away = new Side("the Golds", v.id());
@@ -376,6 +386,32 @@ public final class Football {
         }
         Match m = start(level, v, pitch, home, away, league, null);
         return m == null ? "no ball in the stores" : "the sides are out: " + home.name + " and " + away.name;
+    }
+
+    /** [sportfix] How far from a pitch a folk can be and still walk out to it before the match goes on without it. */
+    static final double TURN_OUT = 160.0;
+
+    /**
+     * [sportfix] Who of the town can turn out on this pitch, by end ({@code ends}, and all of them in {@code all}); and of the
+     * rest, how many are kept off by what ({@code off}: asleep, the watch, too young...), for the books when no side can be
+     * raised.
+     */
+    static void turnOut(Villages.Village v, Ledger.Building pitch, Map<String, List<VillageFolkEntity>> ends, List<VillageFolkEntity> all,
+                        Map<String, Integer> off) {
+        Vec3 c = Pitch.point(pitch, 0, 0);
+        for (AssistantEntity a : Villages.folkOf(v.id())) {
+            if (!(a instanceof VillageFolkEntity f)) continue;
+            String end = canPlay(f) ? teamOf(f) : null;
+            if (end != null && f.distanceToSqr(c) <= TURN_OUT * TURN_OUT) {
+                ends.computeIfAbsent(end, k -> new ArrayList<>()).add(f);
+                all.add(f);
+                continue;
+            }
+            String why = f.isBaby() ? "too young" : f.isOld() ? "too old" : f.isSleeping() ? "asleep" : f.stationTask() == StationTask.GUARD ? "on watch"
+                : f.trip() != null || f.expedition() != null || Nether.away(f) ? "away" : f.isHired() ? "hired" : Sport.busyElsewhere(f, "football") ? "at another game"
+                : f.getTarget() != null ? "fighting" : end == null && canPlay(f) ? "of no end" : canPlay(f) ? "too far off" : "busy";
+            off.merge(why, 1, Integer::sum);
+        }
     }
 
     /**
@@ -486,7 +522,10 @@ public final class Football {
     @Nullable
     static Match start(ServerLevel level, Villages.Village v, Ledger.Building pitch, Side home, Side away, boolean league,
                        @Nullable Friendlies.Tour tour) {
-        ItemStack ball = takeBall(level, v);
+        // [sportfix] A ball lying on the pitch (its kit's) is the match ball: never a second one out of the stores beside it.
+        Ground ground = Ground.of(pitch);
+        FootballEntity lying = SportVenues.kitBall(level, FootballEntity.class, SportVenues.box(pitch, ground.halfWide + 3, ground.halfLong + 4));
+        ItemStack ball = lying != null ? lying.getItem().copy() : takeBall(level, v);
         long day = level.getDayTime() / 24000L;
         if (ball.isEmpty()) {
             Villages.tell(v.id(), day, "no football today: not a leather football, a slime ball or a bit of leather in the stores for a ball");
@@ -499,6 +538,7 @@ public final class Football {
         Match m = new Match(v.id(), level.dimension(), pitch, home, away, league, tour);
         FootballPlay.begin(level, m);
         m.ballStack = ball;
+        m.adopted = lying == null ? null : lying.getUUID();
         m.gatherFrom = level.getGameTime();
         MATCHES.put(v.id(), m);
         for (Side s : new Side[]{ home, away }) {
@@ -509,6 +549,7 @@ public final class Football {
                 f.clearQueue();
                 f.getNavigation().stop();
                 SportTeams.dress(f, s.colour, s.players.indexOf(u) + 1);          // [sports6] in its side's colours
+                SportHands.putBy(f, true);                                      // [sportfix] its tool put by, its hat off: the bib shows
             }
         }
         VillageFolkEntity first = live(level, home.players.isEmpty() ? null : home.players.get(0));
@@ -619,7 +660,16 @@ public final class Football {
     static void kickOff(ServerLevel level, Match m) {
         long now = level.getGameTime();
         Vec3 c = Pitch.point(m.pitch, 0, 0);
-        if (Kickabout.isFootball(m.ballStack)) {
+        FootballEntity lying = m.adopted != null && level.getEntity(m.adopted) instanceof FootballEntity f0 && f0.isAlive() && !f0.held() ? f0 : null;
+        if (lying != null) {
+            // [sportfix] The ball that was lying on the pitch, put on the centre spot: now the town's.
+            lying.removeTag(SportVenues.KIT_BALL);
+            lying.setTown(m.village);
+            lying.moveTo(c.x, c.y + 0.1, c.z);
+            lying.setDeltaMovement(Vec3.ZERO);
+            lying.addTag(Sport.BALL);
+            m.ball = lying.getUUID();
+        } else if (Kickabout.isFootball(m.ballStack)) {
             // [leisure] The town's leather football: a real ball on the centre spot, the town's (it goes home by itself if a
             // match is ever left without its whistle).
             FootballEntity fb = FootballEntity.setDown(level, c.x, c.y + 0.1, c.z, m.ballStack.copy(), m.village);
@@ -665,7 +715,9 @@ public final class Football {
         for (Side s : new Side[]{ m.home, m.away }) {
             for (UUID u : s.players) {
                 PLAYERS.remove(u, m);
-                SportTeams.undress(live(level, u));                          // [sports6] its own clothes again
+                VillageFolkEntity f = live(level, u);
+                SportTeams.undress(f);                                       // [sports6] its own clothes again
+                if (f != null) SportHands.handBack(f);                       // [sportfix] its tool and its hat back
             }
         }
         FootballPlay.finish(level, m);                                        // [sports6] the bar down, the referee home
@@ -676,7 +728,7 @@ public final class Football {
             ItemStack back = stackOf(ball).copy();
             ball.discard();
             if (v != null && !back.isEmpty()) Crafts.store(level, v, back);
-        } else if (m.stage == GATHERING && v != null) {
+        } else if (m.stage == GATHERING && v != null && !(m.adopted != null && level.getEntity(m.adopted) instanceof FootballEntity f0 && f0.isAlive())) {
             Crafts.store(level, v, m.ballStack);                            // never kicked: still in hand, back it goes
         }
         if (v == null) return;

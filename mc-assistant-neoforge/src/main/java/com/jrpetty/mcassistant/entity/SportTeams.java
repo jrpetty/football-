@@ -216,6 +216,13 @@ public final class SportTeams extends SavedData {
         if (e.contains("west")) return 0x2E8B3A;
         if (e.contains("green")) return 0x4CAF50;
         if (e.contains("gold")) return 0xD4A017;
+        // [sportfix] A side named for its colour wears it (the Reds in red, not grey).
+        if (e.contains("red")) return 0xC0302C;
+        if (e.contains("blue")) return 0x2F58C8;
+        if (e.contains("white")) return 0xF0F0F0;
+        if (e.contains("black")) return 0x202020;
+        if (e.contains("orange")) return 0xE07020;
+        if (e.contains("purple")) return 0x7A3DB0;
         return 0x8A8A8A;
     }
 
@@ -295,6 +302,11 @@ public final class SportTeams extends SavedData {
         if (t == null || !p.getUUID().equals(t.owner)) return "You have no team of your own to ask it onto.";
         if (t.has(f.getUUID())) return f.displayNameCap() + " plays for you already.";
         if (teamOf(f.getUUID()) != null) return f.displayNameCap() + " plays for another team.";
+        if (!recruitable(f, Villages.nearest(p.serverLevel(), p.blockPosition(), Villages.VILLAGE_RANGE * 3))) {
+            return FolkTalk.pick(f.getRandom(), "I'm only passing through.", "I'm not from round here. Ask one of the locals.",
+                "I'll be on the road by then.", "Your town's teams are for your town's folk.", "I don't stop long enough to play for anybody.",
+                "Ask me where I live. It isn't here.");
+        }
         if (f.isBaby() || f.isOld() || f.stationTask() == AssistantEntity.StationTask.GUARD) {
             return FolkTalk.pick(f.getRandom(), "Me? I'm past all that.", "The watch doesn't play. Somebody has to keep an eye on things.",
                 "Ask me again in a few years.", "Not with my knees.", "I'll watch, thank you.", "My running days are behind me.");
@@ -312,6 +324,14 @@ public final class SportTeams extends SavedData {
         f.persona().remember(f.level().getDayTime() / 24000L, "I said I'd play for " + t.name, 2);
         return FolkTalk.pick(f.getRandom(), "Go on, then. Put me down.", "I'm in. Where do you want me?", "Why not. I could do with the running.",
             "Count me in. I'll bring my own boots.", "For you? All right.", "I'll play. Don't put me in goal.");
+    }
+
+    /**
+     * [sportfix] One of the town's own, to be asked onto a team: it lives here (the town's folk, not a bard or a merchant
+     * passing through, nor a neighbour's visiting a friend), and it is not somebody's hired hand.
+     */
+    static boolean recruitable(VillageFolkEntity f, @Nullable Villages.Village v) {
+        return v != null && v.id().equals(f.ownerId()) && !Visitors.is(f) && !FriendVisits.away(f) && !f.isHired() && !f.isShowcase();
     }
 
     /** A player asked onto a team by its owner: on the invitation list till it accepts on its own sheet. */
@@ -415,9 +435,11 @@ public final class SportTeams extends SavedData {
         }
         for (Team x : teams().values()) if (x.invited.contains(p.getUUID())) b.append("I|").append(x.id).append('|').append(clean(x.name)).append('\n');
         ServerLevel level = p.serverLevel();
+        Villages.Village v = Villages.nearest(level, p.blockPosition(), Villages.VILLAGE_RANGE * 3);
         int n = 0;
         for (VillageFolkEntity f : level.getEntitiesOfClass(VillageFolkEntity.class, p.getBoundingBox().inflate(24))) {
             if (n >= 12 || f.isBaby() || t != null && t.has(f.getUUID())) continue;
+            if (!recruitable(f, v)) continue;                              // [sportfix] the town's own folk: no bard or merchant passing through
             int like = f.persona().affinity(p.getUUID());
             b.append("F|").append(f.getUUID()).append('|').append(clean(f.displayNameCap())).append('|').append(like).append('\n');
             n++;
@@ -426,10 +448,10 @@ public final class SportTeams extends SavedData {
             if (o == p || o.distanceToSqr(p) > 64 * 64 || t != null && t.has(o.getUUID())) continue;
             b.append("P|").append(o.getUUID()).append('|').append(clean(o.getName().getString())).append('\n');
         }
-        Villages.Village v = Villages.nearest(level, p.blockPosition(), Villages.VILLAGE_RANGE * 3);
         for (Team x : league(v == null ? null : v.id())) {
-            b.append("L|").append(clean(x.name)).append('|').append(x.played).append('|').append(x.won).append('|').append(x.drawn).append('|')
-                .append(x.lost).append('|').append(x.scored).append('|').append(x.conceded).append('|').append(x.points()).append('|').append(x.colour).append('\n');
+            // [sportfix] The row's fields in the order both ends know (sport/TeamRows): the sheet once read one past its end.
+            b.append(com.jrpetty.mcassistant.sport.TeamRows.league(new com.jrpetty.mcassistant.sport.TeamRows.League(x.name, x.played, x.won, x.drawn,
+                x.lost, x.scored, x.conceded, x.points(), x.colour))).append('\n');
         }
         if (v != null) {
             for (String end : List.of("the North End", "the South End", "the East End", "the West End")) {

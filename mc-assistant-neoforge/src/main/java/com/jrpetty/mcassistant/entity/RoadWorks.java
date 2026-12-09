@@ -453,7 +453,7 @@ public final class RoadWorks {
         boolean[] dry = { false };
         String bridged = BridgeKit.roadStep(level, v, r, i, grade, dry);
         if (!dry[0]) return bridged;
-        boolean nearBridge = BridgeKit.nearBridge(r.a(), "road/" + r.b(), i, 8);
+        boolean nearBridge = BridgeKit.nearBridge(r.a(), "road/" + r.b(), i, BridgeKit.MOST_RAMP + 2);   // [bridgefix] its ramps' length
         Roads.Ground g = Roads.ground(level, p[0], p[1]);
         if (g == null) return null;
         boolean alongX = r.alongX(i);                                    // [links12] the way it runs here

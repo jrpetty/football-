@@ -383,6 +383,10 @@ public final class FolkAction {
         if (ride instanceof net.minecraft.world.entity.animal.horse.AbstractHorse || ride instanceof net.minecraft.world.entity.animal.Animal) return Act.RIDE;
         if (ride != null) return Act.SIT;
         if (f.isShowcase()) return Act.NONE;                    // stood up to be looked at: only what it is told to do
+        // [sportfix] At play (a match, the court, a round, the referee's whistle): only the game's own moves (played by the game),
+        // never its trade's. A footballer stood waiting for a restart went at the turf with its pick, an axe or a hoe drawn in its
+        // empty hands (FolkActionLayer).
+        if (Sport.busy(f) || FootballPlay.referee(f)) return Act.NONE;
         if (f.onClimbable() && !f.onGround()) return Act.CLIMB;
         if (f.isInWater() && !f.onGround() || f.isSwimming()) return Act.SWIM;
         Pose pose = f.getPose();

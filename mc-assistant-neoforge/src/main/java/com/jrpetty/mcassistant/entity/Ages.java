@@ -79,12 +79,13 @@ public final class Ages {
         DONE.remove(anchor.asLong());
     }
 
-    /** The drawing standing at this building now (a grown house is a house2). */
+    /** The drawing standing at this building now (a grown house is a house2; a bigger or an older business's own:
+     *  BigPremises.standing, so its renovation stamp is the building that stands, "bakery_large" or "shop_old"). */
     static String drawing(UUID village, Ledger.Building b) {
         // [styles] The town's theme's own drawing of it, if its theme has one (Themes.design).
         if (b.structure().equals("house") && Ledger.grown(village, b.anchor())) return Themes.design(village, "house2");
-        if (Grow.tall(village, b.anchor())) return Themes.design(village, b.structure() + Blueprints.TALL);
-        return Themes.design(village, b.structure());
+        if (Grow.tall(village, b.anchor())) return BigPremises.standing(Themes.design(village, b.structure() + Blueprints.TALL), b.anchor());
+        return BigPremises.standing(Themes.design(village, b.structure()), b.anchor());   // [basedesign]
     }
 
     // ------------------------------------------------------------------ the looks of the ages

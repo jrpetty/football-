@@ -6,6 +6,9 @@ Each base drawing keeps its footprint and every part it has; only the dress of i
 sits beside its _large and _grand: the ground courses of its outer walls become rough stone (a plinth, 'w', what any
 town has from its first quarry) where they were plain wall, and the front wall over them takes an upright post in its
 middle (the timber frame the larger tiers carry). Run once over a drawing; running it again changes nothing.
+
+Superseded by tools/base_design.py, which draws the bases afresh with their plinths and timbers (this pass over them
+changes nothing).
 """
 import os
 import sys

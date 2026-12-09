@@ -132,12 +132,22 @@ public final class Stalls {
         return null;
     }
 
-    /** The front of one stall (somewhere a buyer stands), or null. */
+    /**
+     * The front of one stall (somewhere a buyer stands), or null: a neighbour's blanket stall, or [lifefix] one of the town's
+     * market place stalls (MarketPlace), a step either side of its counter so a crowd spreads along it. Market-day shoppers
+     * were sent to the middle of the square, a hundred blocks from the market, while no neighbour had a stall up.
+     */
     @Nullable
     static BlockPos frontOfOne(UUID village, RandomSource r) {
         List<Stall> l = of(village);
-        if (l.isEmpty()) return null;
-        return l.get(r.nextInt(l.size())).before();
+        List<MarketPlace.Stall> town = MarketPlace.stalls(village);
+        int n = l.size() + town.size();
+        if (n == 0) return null;
+        int k = r.nextInt(n);
+        if (k < l.size()) return l.get(k).before();
+        MarketPlace.Stall st = town.get(k - l.size());
+        int side = r.nextInt(3) - 1;
+        return st.counter().relative(st.front()).relative(st.front().getClockWise(), side);
     }
 
     // ------------------------------------------------------------------ what a folk has spare
@@ -401,8 +411,15 @@ public final class Stalls {
         }
         BlockPos stand = s.behind();
         if (f.blockPosition().distSqr(stand) > 2) {
-            if (f.getNavigation().isDone() || f.tickCount - s.called > 80) {
-                f.walkTo(stand, 0.8D);
+            // [lifefix] A market place stall is walled in by its counter and barrels: in over its low crate, the last steps
+            // straight on (MarketDay's keepers come in the same way), not stood outside it all morning.
+            boolean walled = false;
+            for (MarketPlace.Stall m : MarketPlace.stalls(v.id())) if (m.counter().equals(s.at)) { walled = true; break; }
+            net.minecraft.world.phys.Vec3 spot = net.minecraft.world.phys.Vec3.atBottomCenterOf(stand);
+            double dx = spot.x - f.getX(), dz = spot.z - f.getZ();
+            if (walled && dx * dx + dz * dz <= 2.6 * 2.6 && Math.abs(spot.y - f.getY()) < 1.5) Seats.stepTo(f, spot);
+            else if (f.getNavigation().isDone() || f.tickCount - s.called > 80) {
+                f.walkTo(walled ? stand.relative(s.front.getClockWise(), -2) : stand, 0.8D);
                 s.called = f.tickCount;
             }
             f.hobbyNow = "on its way to its stall";

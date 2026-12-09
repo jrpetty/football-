@@ -94,6 +94,8 @@ public final class Assemblies {
         final Set<UUID> chatted = new HashSet<>();
         final Map<UUID, Long> lingerUntil = new HashMap<>();
         final Map<UUID, Integer> pathAt = new HashMap<>();
+        /** [lifefix] Places of their own round the edge, for those who came when the shape was full. */
+        final Map<UUID, BlockPos> edge = new HashMap<>();
         int expected;
         long lastStep = -1;
         /** [fireworks] Its display: 0 not yet asked for, 1 under way (FireworkShows), 99 none (no rockets put by: a bonfire's glow). */
@@ -505,7 +507,35 @@ public final class Assemblies {
         if (a.principals.contains(f.getUUID())) return true;
         if (Fears.shunsCrowd(f, a.kind.name())) return false;      // [individual] uneasy in a crowd: not the feast
         if (a.invited != null && !a.invited.contains(f.getUUID())) return false;
+        if (!turnsOut(a, f)) return false;
         return f.blockPosition().distSqr(a.focus) < 128 * 128;
+    }
+
+    /** [lifefix] From how many folk a town's gatherings are not everybody's evening. */
+    static final int TURNOUT_FROM = 16;
+
+    /**
+     * [lifefix] Is this one of tonight's crowd? A hamlet's wedding or feast is everybody's; a town of forty's is its friends'
+     * and family's and about half the rest (the sociable more, the shy less), the others out on their own evening: a bench,
+     * a drink, a bite at the café. A town of forty-odd stood in the square every evening, a wedding one night and a festival
+     * the next, one body in another, and not a soul ever sat out on the benches.
+     */
+    static boolean turnsOut(Assembly a, VillageFolkEntity f) {
+        int share = switch (a.kind) {
+            case FOUNDING -> 85;
+            case FEAST -> 75;
+            case FESTIVAL -> 70;
+            case CELEBRATION, HONOUR, VIGIL -> 60;
+            case WEDDING -> 55;
+            case OPENING, COMING_OF_AGE -> 50;
+            default -> 100;
+        };
+        if (share >= 100 || Villages.headcount(a.village) < TURNOUT_FROM) return true;
+        for (UUID p : a.principals) if (p.equals(f.life().partner()) || f.life().affinity(p) >= 30) return true;
+        if (a.host != null && f.life().affinity(a.host) >= 30) return true;
+        if (f.life().has(Social.Trait.SOCIABLE)) share += 20;
+        if (f.life().has(Social.Trait.SHY)) share -= 20;
+        return Math.floorMod(java.util.Objects.hash(f.getUUID(), a.day, a.kind.ordinal()), 100) < share;
     }
 
     /**
@@ -548,7 +578,10 @@ public final class Assemblies {
                     if (seat != null) a.seated.put(me, seat);
                 }
             }
-            spot = seat == null ? approach(a) : a.seats.get(seat);
+            // [lifefix] The shape full (a town of forty in a square with its stores and its board in the way): a place of its own
+            // round the edge, not the one spot behind the last rows the whole overflow walked to and stood in, one body in another.
+            spot = seat != null ? a.seats.get(seat) : f.blockPosition().distSqr(a.focus) < (rowsDepth(a) + 8) * (rowsDepth(a) + 8)
+                ? edgeSpot(level, a, f) : approach(a);
         }
         // [townlife] A seat taken by its place (Seats): the seat is its place now.
         boolean onASeat = !isHost && Seats.atGatheringNear(f, spot, AT_A_SEAT);
@@ -666,6 +699,58 @@ public final class Assemblies {
         return a.host != null && level.getEntity(a.host) instanceof VillageFolkEntity h && h.isAlive() ? h : null;
     }
 
+    /**
+     * [lifefix] A place for one who came when every place in the shape was taken: round its edge, a row or two further out, at
+     * an angle of its own (on the crowd's side of the speaker for the rows and the aisle), on open ground, a block from any
+     * other's place. Kept while the gathering lasts.
+     */
+    static BlockPos edgeSpot(ServerLevel level, Assembly a, VillageFolkEntity f) {
+        BlockPos kept = a.edge.get(f.getUUID());
+        if (kept != null) return kept;
+        Set<Long> used = new HashSet<>();
+        for (BlockPos p : a.seats) used.add(p.asLong());
+        for (BlockPos p : a.edge.values()) used.add(p.asLong());
+        Direction fwd = a.audience, right = fwd.getClockWise();
+        boolean all = a.layout == Layout.RING || a.layout == Layout.CIRCLE;
+        double base = rowsDepth(a) + 1.6;
+        int h = f.getUUID().hashCode();
+        for (int tries = 0; tries < 40; tries++) {
+            double turn = Math.toRadians(Math.floorMod(h + tries * 137, 360));
+            double ang = all ? turn : (turn / Math.PI - 1.0) * Math.toRadians(80);   // the rows' side: within eighty degrees of the middle
+            double rad = base + (tries / 8) * 1.4;
+            double across = rad * Math.sin(ang), out = rad * Math.cos(ang);
+            double x = a.focus.getX() + 0.5 + fwd.getStepX() * out + right.getStepX() * across;
+            double z = a.focus.getZ() + 0.5 + fwd.getStepZ() * out + right.getStepZ() * across;
+            BlockPos stand = standable(level, BlockPos.containing(x, a.focus.getY(), z), a.focus.getY());
+            if (stand == null || used.contains(stand.asLong())) continue;
+            a.edge.put(f.getUUID(), stand);
+            return stand;
+        }
+        return approach(a);
+    }
+
+    /**
+     * [lifefix] Tests: a gathering of this layout laid out round this spot with every place in it taken, and the places round
+     * its edge these folk then go to; the last of the list is the spot behind the rows the overflow all made for before.
+     */
+    public static List<BlockPos> edgeSpotsForTests(ServerLevel level, UUID village, BlockPos focus, Direction audience, String layout,
+                                                   List<VillageFolkEntity> folk) {
+        Assembly a = new Assembly(village, Kind.FEAST, "test", level.getDayTime() / 24000L, focus, audience, Layout.valueOf(layout));
+        Set<Long> used = new HashSet<>();
+        Direction right = audience.getClockWise();
+        for (double[] o : offsets(a.layout)) {
+            double x = focus.getX() + 0.5 + audience.getStepX() * o[1] + right.getStepX() * o[0];
+            double z = focus.getZ() + 0.5 + audience.getStepZ() * o[1] + right.getStepZ() * o[0];
+            BlockPos stand = standable(level, BlockPos.containing(x, focus.getY(), z), focus.getY());
+            if (stand != null && used.add(stand.asLong())) a.seats.add(stand);
+        }
+        for (int i = 0; i < a.seats.size(); i++) a.seated.put(new UUID(7, i), i);
+        List<BlockPos> out = new ArrayList<>();
+        for (VillageFolkEntity f : folk) out.add(edgeSpot(level, a, f));
+        out.add(approach(a));
+        return out;
+    }
+
     /** Where those who come to it gather before they find a place: behind the last rows. */
     private static BlockPos approach(Assembly a) {
         if (a.seats.isEmpty()) return a.focus;
@@ -674,8 +759,8 @@ public final class Assemblies {
 
     private static double rowsDepth(Assembly a) {
         return switch (a.layout) {
-            case ARC -> 3.0 + 1.6 * 6;
-            case RING -> 4.5 + 1.8 * 3;
+            case ARC -> 3.0 + 1.7 * 7;
+            case RING -> 4.5 + 1.9 * 4;
             case AISLE -> 3.0 + 1.4 * 7;
             case CIRCLE -> 4.0;
         };
@@ -759,9 +844,10 @@ public final class Assemblies {
         List<double[]> out = new ArrayList<>();
         switch (layout) {
             case ARC -> {
-                for (int row = 0; row < 7; row++) {
-                    double rad = 3.0 + 1.6 * row, span = Math.toRadians(62);
-                    int n = Math.max(3, (int) (2 * rad * Math.sin(span) / 1.25) + 1);
+                // [lifefix] A body and a half apart along a row, the rows a step and a bit apart: room to stand, not a crush.
+                for (int row = 0; row < 8; row++) {
+                    double rad = 3.0 + 1.7 * row, span = Math.toRadians(62);
+                    int n = Math.max(3, (int) (2 * rad * Math.sin(span) / 1.5) + 1);
                     List<double[]> rowSeats = new ArrayList<>();
                     for (int i = 0; i < n; i++) {
                         double ang = -span + 2 * span * i / (n - 1);
@@ -772,9 +858,9 @@ public final class Assemblies {
                 }
             }
             case RING -> {
-                for (int ring = 0; ring < 4; ring++) {
-                    double rad = 4.5 + 1.8 * ring;
-                    int n = (int) (2 * Math.PI * rad / 1.35);
+                for (int ring = 0; ring < 5; ring++) {
+                    double rad = 4.5 + 1.9 * ring;
+                    int n = (int) (2 * Math.PI * rad / 1.6);
                     for (int i = 0; i < n; i++) {
                         double ang = 2 * Math.PI * i / n;
                         out.add(new double[]{ rad * Math.sin(ang), rad * Math.cos(ang) });
