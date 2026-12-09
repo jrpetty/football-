@@ -185,7 +185,7 @@ public class AgeTrackGameTests {
     }
 
     /**
-     * The Wood Age's own buildings before the next house while all but one in ten have a bed, even with a house asked for
+     * The Wood Age's own buildings, one at a time, before the next house while all but one in ten have a bed, even with a house asked for
      * by the party that came (Newcomers asks for one): a real-ground town of forty-four with one crew, a house always at the
      * head of its list, had not begun its well by its ninth day. With a crowd on the ground the house still comes first.
      */
@@ -199,15 +199,24 @@ public class AgeTrackGameTests {
         BlockPos heart = Kit.surface(level, x, z);
         long now = level.getGameTime();
         UUID id = UUID.randomUUID();
-        Villages.restore(level, id, heart, Villages.Age.WOOD, List.of("storage", "house"), 40);
+        Villages.restore(level, id, heart, Villages.Age.WOOD, List.of("storage", "shelter", "house"), 40);
         Villages.bedsForTests(id, now, 40);                              // a bed each, most in tents
         Villages.request(id, "house");                                   // asked for by the party that came
         List<String> list = Villages.projectsWanted(id);
         Kit.log("at03 forty, a bed each, a house asked for: " + list);
-        helper.assertTrue(list.indexOf("shelter") >= 0 && list.indexOf("well") >= 0 && list.indexOf("house") > list.indexOf("well")
-            && list.indexOf("shelter") < list.indexOf("well"), "the shelter and the well before the house: " + list);
+        helper.assertTrue(list.indexOf("well") >= 0 && list.indexOf("house") == list.indexOf("well") + 1,
+            "the well, then the house: " + list);
+        // One of the age's buildings at a time: with the shelter still to build, the shelter, then the house, then the well.
+        UUID young = UUID.randomUUID();
+        Villages.restore(level, young, heart.offset(-300, 0, 0), Villages.Age.WOOD, List.of("storage", "house"), 40);
+        Villages.bedsForTests(young, now, 40);
+        Villages.request(young, "house");
+        List<String> first = Villages.projectsWanted(young);
+        Kit.log("at03 forty, no shelter yet: " + first);
+        helper.assertTrue(first.indexOf("shelter") < first.indexOf("house") && first.indexOf("house") < first.indexOf("well"),
+            "the shelter, the house, then the well: " + first);
         UUID crowd = UUID.randomUUID();
-        Villages.restore(level, crowd, heart.offset(300, 0, 0), Villages.Age.WOOD, List.of("storage", "house"), 40);
+        Villages.restore(level, crowd, heart.offset(300, 0, 0), Villages.Age.WOOD, List.of("storage", "shelter", "house"), 40);
         Villages.bedsForTests(crowd, now, 20);                           // twenty on the ground
         Villages.request(crowd, "house");
         List<String> crowded = Villages.projectsWanted(crowd);

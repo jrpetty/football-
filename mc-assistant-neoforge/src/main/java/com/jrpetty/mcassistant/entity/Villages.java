@@ -2053,27 +2053,23 @@ public final class Villages {
      * seventy-seven, every day of its third week with "a new house, the meeting hall" at the head of its
      * list, was nineteen days in the Stone Age for want of a hall. Short of beds for more than a few,
      * the house still comes first (nobody sleeps on the ground for a hall).
+     *
+     * <p>[ages7] One of the age's buildings at a time, then the house: the next of them, then the house, then the rest. All of
+     * them ahead of it, a real-ground town with one crew and its wall and smeltery at "cannot afford" by turns raised no
+     * house for six days and put fifty-seven of its hundred and seven in tents. With the one ahead set aside, or a second
+     * crew, the house goes up meanwhile. In the Wood Age the storehouse, shelter and well count as the age's (the house for
+     * the tents at the edge was wanted every day the town drew a household, asked for first by every party that came, and a
+     * real-ground town of forty-four with one crew had not begun its well by its ninth day).
      */
     static List<String> ageBeforeTheHouse(UUID villageId, List<String> out) {
         if (!ageBuildingsFirst(villageId)) return out;
-        // [ages7] The Wood Age's storehouse, shelter and well before another house while all but one in ten have a bed: the
-        // house for the tents at the edge was wanted every day the town drew a household (and asked for first by every
-        // party that came), and a real-ground town of forty-four with one crew had not begun its well by its ninth day.
-        if (age(villageId) == Age.WOOD) {
-            int house = out.indexOf("house");
-            if (house < 0) return out;
-            for (String s : WOOD_BUILDINGS) {
-                int i = out.indexOf(s);
-                if (i > house) { out.remove(i); out.add(house, s); house++; }
-            }
-            return out;
-        }
+        java.util.Set<String> own = age(villageId) == Age.WOOD ? new java.util.HashSet<>(WOOD_BUILDINGS) : AGE_BUILDINGS;
         int house = out.indexOf("house");
         if (house < 0) return out;
-        int lastAge = -1;
-        for (int i = house + 1; i < out.size(); i++) if (AGE_BUILDINGS.contains(out.get(i))) lastAge = i;
-        if (lastAge < 0) return out;
-        out.add(lastAge, out.remove(house));          // just after the last of the age's buildings
+        for (int i = 0; i < house; i++) if (own.contains(out.get(i))) return out;      // one of them ahead of it already
+        for (int i = house + 1; i < out.size(); i++) {
+            if (own.contains(out.get(i))) { out.add(i, out.remove(house)); return out; }   // just after the next of them
+        }
         return out;
     }
 
