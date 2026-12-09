@@ -648,6 +648,31 @@ Then press **Choose the game window**, play, and listen.
     screen. No screenshots are sent for this. On public servers, Claude's
     replies wait for the end of the life like any other answer; the cards
     from the app's own data show at once.
+- **HUNGER** (Good Fun Corporation's extraction game, Early Access): a
+  **Companion** you ask anything ("Brown Betty vs Jager", "how do I beat
+  Pitchskin", "best loot on Sarlat Farm", "how do I extract", "what do I
+  lose when I die", "who sells keys", "how do I craft crude ammunition",
+  "what should I bring to Sombre Forest", "I'm new, how do I start?",
+  "what does rat mean"), each answer with a card: weapons and
+  comparisons, enemies and bosses with their weaknesses, the three maps
+  with their places and balloon extracts, the Chateau's traders,
+  recipes, rules, rarity, money, tips. **Party size** (Solo, Duo, Trio):
+  one tap on the Companion, in Coach settings, or "I'm solo" / "we're a
+  duo"; advice changes with it. **Raid timer**: "raid started" or "30
+  minutes left", warnings at 10, 5, 2 and 1 minutes. **Raid notes**: "two
+  players at Gunline Fort", "heard shots by the mill", "what have I
+  seen". **Map** tab: your own picture of each map (import a screenshot
+  of the in-game map and crop it; or take it from the screen for the
+  session), with your **pins**: loot spots, chests, keys, bosses,
+  enemies, extracts, traders, quests, resources, danger, players seen.
+  Pin the named places once and what you say lands on the map; "found a
+  gold ring in the manor" remembers where; "where did I find gold rings";
+  "paid off again" counts a good spot; squad share codes. Screen reading
+  of the HUD (health, armour, bleed, poison, Maim, the extraction
+  countdown) is for reviewing after each expedition: HUNGER's EULA bars
+  third-party software working with the game, so nothing live is said
+  during an expedition (see POLICY_REGISTRY.md). No map pictures are
+  built in: they belong to Good Fun Corporation.
   - **Survival assistant (Chernarus).** Tell it where you are ("Coach,
     I'm at Turovo", "I'm at 135 012", or click "I'm here" on the map) and
     what you have ("Coach, I found a knife and some rags", or tick your

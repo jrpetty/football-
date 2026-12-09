@@ -335,3 +335,14 @@ Use a fresh user profile for steps 1–3. The data folder is
 | 23.18 | On Livonia say "I'm at" a town, then "what now?" and "where do I find a canteen"; on Sakhal ask for the nearest water. | Answers and the map use Livonia; Sakhal says there are no pumps and what to do instead. |
 | 23.19 | Turn on beginner mode; ask "I'm new, where do I start?", "what does KOS mean", "where do I find a canteen". | The first-hour card; the glossary answer; jargon explained in brackets. |
 | 23.20 | Paste two traders under Your marks; ask "take me to" one by name. | Both on the map; the way and time to the one named. |
+
+## 24. HUNGER
+
+| # | Step | Expected |
+|---|---|---|
+| 24.1 | Pick HUNGER. On the Companion ask "Brown Betty vs Jager", "how do I beat Pitchskin", "best loot on Sarlat Farm", "how do I extract", "who sells keys", "I'm new, how do I start?". | Each answer with its card; note anything that differs from the game. |
+| 24.2 | Tap Duo, then say "I'm solo"; ask "what should I bring to Sombre Forest". | The party buttons follow; the answer says solo and its advice. |
+| 24.3 | Say "raid started" at the start of an expedition. | A countdown on the Companion and Map; warnings at 10, 5, 2 and 1 minutes (spoken unless muted); "how long left" answers. |
+| 24.4 | Take a screenshot of the in-game map (F12 in Steam), import it on the Map tab and crop it; pin Gunline Fort from Named places; say "two players at Gunline Fort" and "chest in the barn". | The picture is kept after a restart; the sighting lands next to the fort; the chest asks for a click; pins line up with the game's map. |
+| 24.5 | Capture an expedition and die or extract. | Nothing is said during the expedition; afterwards the review lists bleeds, poison, low health; the match records extracted or died. |
+
