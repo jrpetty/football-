@@ -482,9 +482,13 @@ public final class EconomyEra {
         return food / (head * FOOD_A_DAY);
     }
 
+    /** [econ7] The heads the timber's surplus is reckoned for, at most: a town growing by a family a day puts its timber into
+     *  its houses as fast as it is felled, and two logs a head kept a town of sixty out of barter with a thousand food in store. */
+    static final int TIMBER_HEADS = 30;
+
     /** Logs in the stores, and the timber the surplus wants. */
     public static int[] timber(ServerLevel level, Villages.Village v) {
-        int head = Math.max(1, Villages.headcount(v.id()));
+        int head = Math.max(1, Math.min(TIMBER_HEADS, Villages.headcount(v.id())));
         int logs = Villages.stock(level, v.centre(), Villages.Task.LOGS, Villages.storesRadius(v.id()));
         return new int[]{ logs, TIMBER_BASE + TIMBER_A_HEAD * head };
     }

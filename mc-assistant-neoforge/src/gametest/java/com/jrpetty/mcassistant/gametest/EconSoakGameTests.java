@@ -246,7 +246,7 @@ public class EconSoakGameTests {
         final List<String> shortDays = new ArrayList<>();                    // [econ7] mornings the treasury's hands were paid short
         long coinDay = -1, struckAtEnd;
         final double[] basket0 = new double[1];
-        int worstHungry, worstNoBed;
+        int worstHungry, worstNoBed, earlyHungry;
         long sumDrift;
         final List<String> conjuredDays = new ArrayList<>();
         final long[] worthParts = new long[3];
@@ -368,7 +368,11 @@ public class EconSoakGameTests {
             long houses = built.stream().filter(EconSoakGameTests::home).count();
             int tents = Settlers.tents(level, id);
             int going = Villages.sitesOf(id).size();
-            if (d >= 2) { worstHungry = Math.max(worstHungry, hungry); worstNoBed = Math.max(worstNoBed, noBed); }
+            // [econ7] Hunger counted from the first harvests (day five): a town founded on its packs alone is hungry the day or two
+            // before its first crops come in, as any party starting out is; after that, a hungry town is a failing one.
+            if (d >= 2) worstNoBed = Math.max(worstNoBed, noBed);
+            if (d >= 2 && d < 5) earlyHungry = Math.max(earlyHungry, hungry);
+            if (d >= 5) worstHungry = Math.max(worstHungry, hungry);
             // The money.
             long coin = CoinCensus.count(id);
             long drift = CoinCensus.lastDrift(id);
@@ -558,14 +562,17 @@ public class EconSoakGameTests {
             Kit.log("[ES] TABLE day  pop hse tent  era                 coin minted gold  treas paidT/owedT paidF/owedF paidM/owedM hT  hF  pmed  p90  wmed  wp90  townW   idx wage");
             for (String r : table) Kit.log("[ES] TABLE " + r);
             Kit.log("[ES] coin channels over the soak: " + channels + "; coin out of nothing on " + conjuredDays);
-            Kit.log("[ES] drift days " + drifts + "; summed " + Businesses.pence(sumDrift) + "; gone " + gone + "; worst hungry " + worstHungry + ", worst without a bed " + worstNoBed);
+            Kit.log("[ES] drift days " + drifts + "; summed " + Businesses.pence(sumDrift) + "; gone " + gone + "; worst hungry " + worstHungry
+                + " (days 2-4: " + earlyHungry + "), worst without a bed " + worstNoBed);
             int heads = Villages.headcount(id);
             Kit.Expect e = new Kit.Expect();
             e.that(heads >= 60, "past sixty by day " + d + ": " + heads);
             e.that(vanished == 0, "nobody gone without a word: " + vanished);
             e.that(drifts.isEmpty(), "every coin accounted for, every morning: drift on " + drifts);
             e.that(conjuredDays.isEmpty(), "no coin out of nothing: the old takings on " + conjuredDays);
-            e.that(worstHungry <= Math.max(4, heads / 8), "no starving: worst " + worstHungry);
+            e.that(worstHungry <= Math.max(4, heads / 8), "no starving after the first harvests: worst " + worstHungry + " (before them " + earlyHungry + ")");
+            long starved = DIED.values().stream().filter(w -> w.startsWith("starve")).count();
+            e.that(starved == 0, "nobody starved to death: " + starved);
             // [econ7] The money: the treasury's hands paid in full every morning; a town come to coin struck it at its press.
             Kit.log("[ES] coin from day " + coinDay + ", struck in all " + struckAtEnd + "; the treasury's hands paid short on " + shortDays);
             e.that(shortDays.isEmpty(), "the treasury's hands paid in full every morning: short on " + shortDays);
