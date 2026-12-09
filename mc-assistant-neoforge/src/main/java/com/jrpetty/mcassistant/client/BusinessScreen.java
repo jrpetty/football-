@@ -550,7 +550,8 @@ public class BusinessScreen extends Screen {
                     int bh = (int) Math.round((hgt - 10) * dow[i] / (double) most);
                     int bx = x + i * bw;
                     g.fill(bx + 1, y + 9 + (hgt - 10) - bh, bx + bw - 2, y + 9 + (hgt - 10), UiStyle.INFO_FILL);
-                    small(g, i < names.size() ? names.getString(i).substring(0, 1) : "", bx + bw / 2 - 2, y + hgt, UiStyle.TEXT_FAINT, 8);
+                    String dn = i < names.size() ? names.getString(i) : "";
+                    small(g, dn.isEmpty() ? "" : dn.substring(0, 1), bx + bw / 2 - 2, y + hgt, UiStyle.TEXT_FAINT, 8);
                     if (over(mx, my, bx, y + 9, bw, hgt)) tooltip(List.of(Component.literal((i < names.size() ? names.getString(i) : "") + ": " + p(dow[i]) + " on an average day")));
                 }
                 // its sales by the clock, six in the morning to midnight
@@ -990,7 +991,7 @@ public class BusinessScreen extends Screen {
 
     /** [biz7] Words wrapped to a width at the small size, drawn where they are in view; returns the y under them. */
     private int text(GuiGraphics g, String s, int x, int y, int bw, int colour) {
-        for (FormattedCharSequence line : font.split(Component.literal(s), Math.max(20, (int) (bw / 0.75F)))) {
+        for (FormattedCharSequence line : TextCache.splitPlain(font, s, Math.max(20, (int) (bw / 0.75F)))) {   // wrapped once, not every frame
             if (seen(y, 8)) smallSeq(g, line, x, y, colour);
             y += 8;
         }
@@ -999,7 +1000,7 @@ public class BusinessScreen extends Screen {
 
     /** [biz7] How many lines these words wrap to at a width. */
     private int lines(String s, int bw) {
-        return Math.max(1, font.split(Component.literal(s), Math.max(20, (int) (bw / 0.75F))).size());
+        return Math.max(1, TextCache.splitPlain(font, s, Math.max(20, (int) (bw / 0.75F))).size());
     }
 
     /** [biz7] A section heading in the scrolling page; returns the y under it. */
