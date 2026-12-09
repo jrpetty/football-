@@ -259,6 +259,9 @@ public class AgeTrackGameTests {
         int folk = 200;
         Villages.restore(level, id, heart, Villages.Age.WOOD, List.of("storage", "shelter", "house", "house", "well"), folk);
         Villages.bedsForTests(id, now, folk);
+        helper.assertTrue(Villages.builtWords(id).equals("storage, shelter, house \u00d72, well"), "the journal counts its houses: " + Villages.builtWords(id));
+        helper.assertTrue(com.jrpetty.mcassistant.VillageCommands.statusText(level, Villages.get(id)).contains("Built: storage, shelter, house \u00d72, well"),
+            "and its page says so");
         int a = Math.min(folk, Villages.AGE_FOLK);
         chestAt(level, heart.offset(2, 0, 0), stacks(Items.BREAD, VillageMath.ageFood(folk)));
         chestAt(level, heart.offset(-2, 0, 0), stacks(Items.OAK_LOG, VillageMath.woodAgeTimber(folk, 2)));
