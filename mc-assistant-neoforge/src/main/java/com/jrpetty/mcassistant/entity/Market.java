@@ -1033,7 +1033,10 @@ public final class Market {
         Economy.wages(id, paid + taxed - back);
         Economy.tax(id, taxed);
         payday(level, v, hands, wages, due, bill <= purse ? 100 : (int) Math.round(100.0 * Math.min(purse, bill) / bill));
-        if (budgeted) Payroll.after(id, today);                           // [econ7] the treasury after its payday: tomorrow's takings from here
+        if (budgeted) {
+            Payroll.after(id, today);                                     // [econ7] the treasury after its payday: tomorrow's takings from here
+            Payroll.paidToday(id, today, paid + taxed - back);
+        }
         return paid;
     }
 

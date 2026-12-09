@@ -16401,3 +16401,43 @@ works' round, instead of only when a load will not go in (then the load went on 
 - Tests: PropertyRiskGameTests (pr01 premiums from the risk, pr02 a fire's claim and the owner's commission, pr03 an uninsured
   owner's purse or a ruin, pr04 an insurer gone bust, pr05 buy to let and the weekly rent, pr06 the rent cap, pr07 land by the
   square and a tannery, pr08 a lost load paid by the insurer).
+
+## Wages out of what a town takes in (econ7)
+
+A market town pays wages out of coin it really has. Nobody is paid short, and nobody goes hungry for want of a wage.
+
+- **The treasury's posts (Payroll).** The treasury pays its own hands: the watch, the healer, the storehouse's staff its
+  market does not pay, the crafts it runs, and the trades it still runs. Its budget each morning is what it gained since
+  the last payday (taxes, rents, fees, its market's surplus, the mint's coin, net of what the departments spent), smoothed
+  over a few days, of which the posts may take seventeen twentieths, plus a seventh of what it holds. That buys so many
+  whole wages, never under the living wage or the council's minimum. The offices, the watch and the healer are paid first,
+  then the market's staff, then the crafts, then the trades the town runs. A hand already in a post comes before a new one
+  at the same work, and the more skilled before the less. Every post is paid in full.
+- **On the commons.** A hand with no post this morning works its trade for the town's stores, as the founders did. What it
+  brings in goes into the stores without a coin changing hands, and it draws its food and fuel out of them as its keep (two
+  meals and a coal a day): nothing paid, nothing owed, no coin out of the relief. The out of work are fed the same way, in
+  place of coin relief. With more coin coming in, the treasury has more paid posts. The folk say so, drily, when they lose a
+  post or gain one, and every third morning the elder tells the assembly how many wages the treasury paid.
+- **The treasury lends only what it can spare.** Its market (short of cash to pay a producer) and the firms (their trade
+  credit) may borrow only what it holds over two days of its posts' wages. Lending without limit, the market's buying
+  emptied the treasury every morning before payday. What the market cannot pay it owes as store credit, as before.
+- **Producers on their own account.** A young town's newcomers to a producing trade take on their homesteads at once, on a
+  lease, and sell what they bring in to the market. A town founded in the commons that comes to coin later does the same at
+  its Market Opening Day. The privatisation programme is for an old save's town-run trades.
+- **Money grows by real channels only.** A barter town with the folk for coin asks its mine for the first striking's gold.
+  A market town whose treasury is under a dozen coins a head asks for the bars to make it up (EconomyEra.goldWanted: the
+  mine's wants, iron picks on the rack). Where there is no smith, a miner makes its own iron pick at the bench out of the
+  stores' iron. The mint strikes at the press, and the press keeps its tally. Exports to the passing traders and a player's
+  coin are the other ways in.
+- **Barter sooner.** The town's surplus for barter counts the food its folk carry beyond two days' worth each, at three days
+  a head. At five days, counting the stores alone, a growing town never got there: each new mouth it drew raised the bar.
+- **Smaller fixes.** A made thing's cost floor counts scarcity once (PayMath.costFloor): the worth already carries its
+  makings' scarcity. The council's law review never shuts the borders while the town is short of hands (under forty folk,
+  or two trades well short). In a town's first four days, or with its larder low, its farmers and fishers stay at their own
+  work, the levelling of the town's ground included.
+- **Where you see it.** On the treasury screen, hovering over the economy's stage shows the wages line. The week's book
+  counts the treasury's hands at what it paid them. The chronicle records each striking of the mint.
+- Tests: PayMathTest (the cost floor, the budget, the posts); WageEconomyGameTests (we01 a thin treasury pays whole wages,
+  the watch first, the rest fed in kind; we02 more coming in buys more posts; we03 gold wanted, the first coin and the mint at
+  the press in a played town; we04 the borders stay open while the town wants hands); EconSoakGameTests es01 (the eras on,
+  the money's own line and table each morning, the treasury's hands paid in full every morning).

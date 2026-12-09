@@ -241,6 +241,8 @@ public class EconSoakGameTests {
         final Map<String, Integer> gone = new TreeMap<>();
         final List<String> curve = new ArrayList<>();
         final List<String> table = new ArrayList<>();                        // [econ7] the summary's columns, a row a morning
+        final List<String> shortDays = new ArrayList<>();                    // [econ7] mornings the treasury's hands were paid short
+        long coinDay = -1, struckAtEnd;
         final double[] basket0 = new double[1];
         int worstHungry, worstNoBed;
         long sumDrift;
@@ -457,6 +459,9 @@ public class EconSoakGameTests {
                     pct(fp, 50), pct(fp, 90), pct(fw, 50), pct(fw, 90), ftown, fidx, fwage);
                 table.add(row);
                 Kit.log("[ES] ROW " + row);
+                if (pd != null && pd.day == level.getDayTime() / 24000L && pa[0] < o[0]) shortDays.add("d" + fd + ":" + pa[0] + "/" + o[0]);
+                if (coinDay < 0 && com.jrpetty.mcassistant.entity.EconomyEra.coin(id)) coinDay = fd;
+                struckAtEnd = struck;
                 return "day " + fd + " money: era " + era + " (" + com.jrpetty.mcassistant.entity.EconomyEra.daysLine(id) + "); gold stored " + gold + ", struck in all " + struck
                     + ", press " + press + "; payday treasury " + pa[0] + "/" + o[0] + " (" + h[0] + " hands), firms " + pa[1] + "/" + o[1] + " (" + h[1] + "), market "
                     + pa[2] + "/" + o[2] + " (" + h[2] + "); share " + Market.lastShare(id) + "%; nominal bill " + Market.wageBill(id)
@@ -559,6 +564,10 @@ public class EconSoakGameTests {
             e.that(drifts.isEmpty(), "every coin accounted for, every morning: drift on " + drifts);
             e.that(conjuredDays.isEmpty(), "no coin out of nothing: the old takings on " + conjuredDays);
             e.that(worstHungry <= Math.max(4, heads / 8), "no starving: worst " + worstHungry);
+            // [econ7] The money: the treasury's hands paid in full every morning; a town come to coin struck it at its press.
+            Kit.log("[ES] coin from day " + coinDay + ", struck in all " + struckAtEnd + "; the treasury's hands paid short on " + shortDays);
+            e.that(shortDays.isEmpty(), "the treasury's hands paid in full every morning: short on " + shortDays);
+            e.that(coinDay < 0 || struckAtEnd > 0, "a coin town's coin struck at its press: " + struckAtEnd);
             end(helper, level, e.clean() ? null : e.summary());
         }
     }

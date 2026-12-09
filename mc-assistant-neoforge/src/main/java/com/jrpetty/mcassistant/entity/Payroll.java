@@ -248,6 +248,27 @@ public final class Payroll {
         d.hands[by.ordinal()]++;
     }
 
+    /** The treasury's wages paid (before the tax) by day, the last seven paydays, by town: {day, coins} pairs. */
+    private static final Map<UUID, java.util.ArrayDeque<long[]>> WEEK = new ConcurrentHashMap<>();
+
+    /** The treasury's wages today, for the week's book. */
+    static void paidToday(UUID village, long day, long coins) {
+        java.util.ArrayDeque<long[]> q = WEEK.computeIfAbsent(village, k -> new java.util.ArrayDeque<>());
+        long[] last = q.peekLast();
+        if (last != null && last[0] == day) last[1] += coins;
+        else q.addLast(new long[]{ day, coins });
+        while (q.size() > 7) q.removeFirst();
+    }
+
+    /** The treasury's wages over the last seven days, coins (the treasury page's book). */
+    public static int paidWeek(UUID village, long today) {
+        java.util.ArrayDeque<long[]> q = WEEK.get(village);
+        if (q == null) return 0;
+        long n = 0;
+        for (long[] e : q) if (today - e[0] < 7) n += e[1];
+        return (int) n;
+    }
+
     /** The latest payday's tally (today's if it has been, else the last), or null. */
     @Nullable
     public static Day latest(UUID village) {
@@ -297,6 +318,7 @@ public final class Payroll {
     }
 
     public static void resetForTests() {
+        WEEK.clear();
         WAS.clear();
         BILL.clear();
         TODAY.clear();

@@ -80,6 +80,7 @@ public final class TreasuryPage {
         t.putString("leader", PlayerLeader.leaderId(id) != null ? PlayerLeader.leaderName(id) : Policy.of(id) != null ? Policy.of(id).who() : "");
         t.putString("form", Identity.known(id) == null ? "" : Government.of(id).words);
         t.put("era", EconomyEra.snapshot(level, id));                       // [eras] the stage, the road, what is locked
+        t.putString("payroll", Payroll.budgeted(id) ? Payroll.line(id) : "");   // [econ7] the town's hands paid by its budget
         t.putInt("treasury", Ledger.coins(id));
         t.putInt("debt", (int) ((Accounts.debts(id) + TownBonds.outstanding(id)) / 100));
         t.putInt("bondRoom", (int) (TownBonds.room(id) / 100));
@@ -157,7 +158,9 @@ public final class TreasuryPage {
             svc += Appropriations.spentWeek(id, d);
             if (d != Appropriations.Dept.RELIEF) posts += Appropriations.postsWeek(id, d);
         }
-        out.putInt("Wages (the town's hands)", Math.max(0, Market.wageBill(id) * 7 - posts));
+        // [econ7] A town that pays its hands by its budget: what it paid them this week, not what every hand would cost.
+        int handsWeek = Payroll.budgeted(id) ? Payroll.paidWeek(id, day) : Market.wageBill(id) * 7;
+        out.putInt("Wages (the town's hands)", Math.max(0, handsWeek - posts));
         int depts = (int) Math.max(0, TownBudget.spent7(id) / 100 - Appropriations.bookedWeek(id));
         if (depts > 0) out.putInt("Departments (goods, posts)", depts);
         if (svc > 0) out.putInt("The services (six departments)", svc);

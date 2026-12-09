@@ -153,6 +153,8 @@ public class TreasuryScreen extends Screen {
                 tip.add(Component.literal(era.getString("banner") + "."));
                 if (!locked.isEmpty()) tip.add(Component.literal("Locked at this stage:"));
                 for (int i = 0; i < locked.size(); i++) tip.add(Component.literal("  \u2022 " + locked.getString(i)));
+                String payroll = data.getString("payroll");                // [econ7] the hands it pays by its budget, the rest on the commons
+                if (!payroll.isEmpty()) tip.add(Component.literal("Wages: " + payroll + "."));
             }
         }
         small(g, sub, x, top + 16, UiStyle.TEXT_MUTED, bx - x - 8);
