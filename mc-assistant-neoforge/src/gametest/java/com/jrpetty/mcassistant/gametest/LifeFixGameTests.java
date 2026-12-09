@@ -418,22 +418,31 @@ public class LifeFixGameTests {
         stock(t, join(many(Items.BREAD, 64), many(Items.COOKIE, 64), many(Items.APPLE, 64), many(Items.PUMPKIN_PIE, 32)));
         for (VillageFolkEntity f : t.folk()) f.earn(20);
         level.setDayTime(day * 24000L + 3000L);
-        VillageFolkEntity shopper = t.folk().get(t.folk().size() - 1);
+        VillageFolkEntity[] who = { t.folk().get(t.folk().size() - 1) };
         int[] start = { 0, 0 }, keptAt = { -1 };
         boolean[] went = { false };
+        StringBuilder notFree = new StringBuilder();
         helper.runAtTickTime(5, () -> MarketDay.roundForTests(level, t.v()));
         helper.onEachTick(() -> {
             if (helper.getTick() == 300) {
-                start[0] = shopper.purse();
+                // A folk with its time its own goes round (one kept at a stall, called to the town's work or sat on its
+                // break does not): the first such from the back of the town's list.
                 start[1] = Ledger.coins(t.id());
-                went[0] = MarketDay.browseForTests(shopper);
+                for (int i = t.folk().size() - 1; i >= 1 && !went[0]; i--) {
+                    VillageFolkEntity g = t.folk().get(i);
+                    if (MarketDay.keeping(g)) continue;
+                    int purse = g.purse();
+                    if (MarketDay.browseForTests(g)) { who[0] = g; start[0] = purse; went[0] = true; }
+                    else if (notFree.length() < 300) notFree.append(g.displayNameCap()).append(" (").append(g.hobbyNow()).append(") ");
+                }
             }
             if (keptAt[0] < 0 && MarketDay.census(level, t.id())[0] >= 3) keptAt[0] = (int) helper.getTick();
         });
         helper.succeedWhen(() -> {
             int[] c = MarketDay.census(level, t.id());
             helper.assertTrue(c[0] >= 3, "keepers behind their counters: " + c[0] + " in, " + c[1] + " on their way: " + MarketDay.keepersForTests(level, t.id()));
-            helper.assertTrue(helper.getTick() > 300 && went[0], "a shopper off round the stalls");
+            VillageFolkEntity shopper = who[0];
+            helper.assertTrue(helper.getTick() > 300 && went[0], "a shopper off round the stalls; none free: " + notFree);
             helper.assertTrue(shopper.purse() < start[0], "it bought something with its own coin: " + shopper.purse() + " of " + start[0] + "; " + shopper.hobbyNow());
             // Each keeper on its stall's own spot, behind its counter.
             int onSpot = 0;
