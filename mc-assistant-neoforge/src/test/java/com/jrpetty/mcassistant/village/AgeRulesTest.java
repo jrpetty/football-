@@ -40,7 +40,7 @@ class AgeRulesTest {
         // But not with a crowd sleeping on the ground, nor before any house stands.
         assertFalse(woodHousesMet(40, 20, 3), "twenty on the ground");
         assertFalse(woodHousesMet(30, 40, 0), "no house yet");
-        assertFalse(woodHousesMet(30, 40, 1), "a town of thirty wants two");
+        assertTrue(woodHousesMet(30, 40, 1), "its first house, whatever its size");
         assertTrue(woodHousesMet(10, 12, 1), "a hamlet of ten, one house");
     }
 
@@ -57,8 +57,8 @@ class AgeRulesTest {
     @Test
     @DisplayName("the Wood Age's timber is what the houses it still asks for are made of, and a working stock over")
     void timber() {
-        assertEquals(128, VillageMath.woodAgeTimber(30, 0));
-        assertEquals(80, VillageMath.woodAgeTimber(30, 1));
+        assertEquals(80, VillageMath.woodAgeTimber(30, 0));
+        assertEquals(32, VillageMath.woodAgeTimber(30, 1));
         assertEquals(32, VillageMath.woodAgeTimber(110, 2));
         assertEquals(32, VillageMath.woodAgeTimber(250, 9), "a working stock, however many homes");
         assertEquals(80, VillageMath.woodAgeTimber(8, 0), "a hamlet's one house");
@@ -82,7 +82,7 @@ class AgeRulesTest {
             new AgeTrack.Row("Food in the stores", "food in the stores", AgeTrack.Kind.STOCK, 96, 120, 0, ""),
             new AgeTrack.Row("Somewhere to store things", "somewhere to store things", AgeTrack.Kind.BUILDING, 1, 1, 0, "built"),
             new AgeTrack.Row("Timber", "timber", AgeTrack.Kind.STOCK, 140, 288, 0, ""),
-            new AgeTrack.Row("Houses", "houses", AgeTrack.Kind.COUNT, 1, 2, 31, ""),
+            new AgeTrack.Row("Houses", "houses", AgeTrack.Kind.COUNT, 1, 2, 31, ""),      // (a count of two, as a later age might ask)
             new AgeTrack.Row("Beds", "houses", AgeTrack.Kind.AT_MOST, 14, 3, 31, ""),
             new AgeTrack.Row("A well", "a well", AgeTrack.Kind.BUILDING, 0, 1, 0, "going up"));
         AgeTrack.Track t = new AgeTrack.Track("the Wood Age", "the Stone Age", rows, "");

@@ -1399,11 +1399,11 @@ public final class Villages {
                 // [ages7] Houses, and a bed for everybody. It asked for room for everybody and three to spare (folk >= room - 2),
                 // and a town drawing households faster than it builds never had it: every newcomer laid a bed in a tent and
                 // took it, every child took a spare, and a real-ground town of two hundred and fifty with nine houses was still
-                // in the Wood Age on its eighteenth day. Now: its first houses standing (two in a town of a dozen and more), and
-                // nobody sleeping on the ground but one in ten. A bed in a tent at the edge is a bed (Settlers slows the road
+                // in the Wood Age on its eighteenth day. Now: its first house standing (VillageMath.woodAgeHouses), and nobody
+                // sleeping on the ground but one in ten. A bed in a tent at the edge is a bed (Settlers slows the road
                 // while too many sleep in tents).
                 out.add(new AgeWant(new com.jrpetty.mcassistant.village.AgeTrack.Row("Houses", "houses",
-                    com.jrpetty.mcassistant.village.AgeTrack.Kind.COUNT, homesBuilt(villageId),
+                    com.jrpetty.mcassistant.village.AgeTrack.Kind.COUNT, Math.min(homesBuilt(villageId), com.jrpetty.mcassistant.village.VillageMath.woodAgeHouses(folk)),
                     com.jrpetty.mcassistant.village.VillageMath.woodAgeHouses(folk), folk, ""), Task.BUILD));
                 bedsWant(out, villageId, folk, "more houses");
                 buildingWant(out, villageId, "well", "A well", "a well");

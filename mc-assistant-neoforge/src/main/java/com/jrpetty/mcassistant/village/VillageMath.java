@@ -245,16 +245,20 @@ public final class VillageMath {
      * under it from their fourth day to their sixteenth, one with nine houses up. A survival player out of the Wood Age has
      * a roof and a pile of logs, not a year's.
      */
-    /** [ages7] The timber a town keeps by it once its first houses stand: a hundred and twenty-eight planks' worth. */
+    /** [ages7] The timber a town keeps by it once its first house stands: a hundred and twenty-eight planks' worth. */
     public static final int WOOD_STOCK = 32;
 
     public static int woodAgeTimber(int folk, int homesBuilt) {
         return WOOD_STOCK + 48 * Math.max(0, woodAgeHouses(folk) - Math.max(0, homesBuilt));
     }
 
-    /** [ages7] The homes the Wood Age asks to see standing before the Stone Age: one in a hamlet, two in a town of a dozen. */
+    /**
+     * [ages7] The homes the Wood Age asks to see standing before the Stone Age: its first house, whatever its size (the beds
+     * for the rest are {@link #unbeddedAllowed}'s). Two for a town of a dozen held a growth soak's town in the Wood Age from its
+     * fourth day with everything else met: its builders could not pay for a second house out of a thinned wood.
+     */
     public static int woodAgeHouses(int folk) {
-        return folk >= 12 ? 2 : 1;
+        return 1;
     }
 
     /**

@@ -212,9 +212,8 @@ own, and each step is there for a reason the village can see.
    materials → houses → room → children) is what makes it grow, and because
    children come out of a surplus, the larder each age asks for is there too.
 5. **A well** at the middle marks the camp as a village, and the Wood Age asks for it
-   with timber, food in the stores, the storehouse, the shelter, its first houses (two in a
-   town of a dozen or more) and a bed for all but one in ten (a bed in a tent at the edge
-   counts). The timber it wants is what the houses it still asks for are made of, and half
+   with timber, food in the stores, the storehouse, the shelter, its first house and a bed
+   for all but one in ten (a bed in a tent at the edge counts). The timber it wants is what the houses it still asks for are made of, and half
    a stack of logs over: a roof and a pile of logs, not six houses' timber put by while the
    builders spend every log on the next house. Once the first houses stand, the well goes up before
    the next house. Press J: the journal's Village page opens on every want of the next age,

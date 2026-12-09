@@ -82,7 +82,7 @@ public class AgeTrackGameTests {
     }
 
     /**
-     * A Wood Age town of thirty: its storehouse and shelter up, timber put by, one house, no well, no food; then all of it,
+     * A Wood Age town of thirty: its storehouse and shelter up, timber put by, no house, no well, no food; then all of it,
      * and the Stone Age; then the Stone Age's wants, some met (the stone) and some not (the coal, the wall, the smeltery,
      * the hall), shown and held back alike.
      */
@@ -97,7 +97,7 @@ public class AgeTrackGameTests {
         long now = level.getGameTime();
         UUID id = UUID.randomUUID();
         int folk = 30;
-        Villages.restore(level, id, heart, Villages.Age.WOOD, List.of("storage", "shelter", "house"), folk);
+        Villages.restore(level, id, heart, Villages.Age.WOOD, List.of("storage", "shelter"), folk);
         Villages.bedsForTests(id, now, folk);                          // a bed each (tents and the camp)
         chestAt(level, heart.offset(2, 0, 0), stacks(Items.OAK_LOG, VillageMath.timberWanted(Math.min(folk, Villages.AGE_FOLK)) + 10));
         AgeTrack.Track wood = Villages.ageTrack(level, id);
@@ -110,16 +110,16 @@ public class AgeTrackGameTests {
         boolean[] met = new boolean[wood.rows().size()];
         for (int i = 0; i < met.length; i++) met[i] = wood.rows().get(i).met();
         helper.assertTrue(!met[0] && met[1] && met[2] && met[3] && !met[4] && met[5] && !met[6],
-            "food, a second house and the well unmet; the rest met (shown ticked): " + shown(wood));
+            "food, the first house and the well unmet; the rest met (shown ticked): " + shown(wood));
         helper.assertTrue(wood.rows().get(0).need() == VillageMath.ageFood(folk) && wood.rows().get(0).have() == 0, "the food's figures: " + wood.rows().get(0));
-        helper.assertTrue(wood.rows().get(4).have() == 1 && wood.rows().get(4).need() == 2, "one house of two: " + wood.rows().get(4));
+        helper.assertTrue(wood.rows().get(4).have() == 0 && wood.rows().get(4).need() == 1, "no house of one: " + wood.rows().get(4));
         String bad = matches(level, id, wood);
         helper.assertTrue(bad == null, "wood: " + bad);
         bad = everywhere(level, id, wood);
         helper.assertTrue(bad == null, "wood: " + bad);
         helper.assertTrue(Villages.ageOf(id) == Villages.Age.WOOD, "still in the Wood Age with three wants unmet");
 
-        // The well and a second house go up and the larder fills: nothing left, and the Stone Age at the next reckoning.
+        // The well and the first house go up and the larder fills: nothing left, and the Stone Age at the next reckoning.
         Villages.noteProject(id, "well", now);
         Villages.noteProject(id, "house", now);
         chestAt(level, heart.offset(-2, 0, 0), stacks(Items.BREAD, VillageMath.ageFood(folk)));
@@ -151,7 +151,7 @@ public class AgeTrackGameTests {
     /**
      * The Wood Age's houses as the town outgrows them. A town of a hundred and ten drawn by the work, two houses standing and
      * every newcomer in a tent with a bed of its own (room for exactly the headcount): the old rule (room for everybody and
-     * three spare) held it in the Wood Age; now it is met. Twenty on the ground, or a town of thirty with one house, is not.
+     * three spare) held it in the Wood Age; now it is met. Twenty on the ground, or a town of thirty with no house, is not.
      */
     @GameTest(template = EMPTY, timeoutTicks = 100, batch = "at02_wood_houses_as_it_grows")
     public static void at02_wood_houses_as_it_grows(GameTestHelper helper) {
@@ -167,7 +167,7 @@ public class AgeTrackGameTests {
         int[][] cases = { { 110, 110, 1 }, { 40, 20, 0 }, { 30, 30, 0 } };   // folk, beds, met?
         for (int i = 0; i < cases.length; i++) {
             UUID id = UUID.randomUUID();
-            List<String> b = i == 2 ? List.of("storage", "shelter", "house", "well") : built;
+            List<String> b = i == 2 ? List.of("storage", "shelter", "well") : built;
             Villages.restore(level, id, heart.offset(i * 300, 0, 0), Villages.Age.WOOD, b, cases[i][0]);
             Villages.bedsForTests(id, now, cases[i][1]);
             AgeTrack.Track t = Villages.ageTrack(level, id);
