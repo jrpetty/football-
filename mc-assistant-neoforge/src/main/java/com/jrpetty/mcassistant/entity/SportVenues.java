@@ -470,8 +470,9 @@ public final class SportVenues {
                 return null;
             }
             if (!TownJobs.atWork(level, v, WORKS, c.pos, "fitting out " + what)) return null;
+            List<ItemStack> was = intoFloor ? Block.getDrops(now, level, c.pos, null) : List.of();   // what it takes the place of
             if (!TownWood.lay(level, v, c.pos, c.want, "sports ground fitting")) return null;
-            if (intoFloor) Crafts.store(level, v, new ItemStack(now.is(BlockTags.DIRT) ? Items.DIRT : now.getBlock().asItem()));   // what it took the place of
+            for (ItemStack d : was) Crafts.store(level, v, d);
             level.playSound(null, c.pos, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.8F, 1.0F);
             return "put up a fitting of " + what;
         }

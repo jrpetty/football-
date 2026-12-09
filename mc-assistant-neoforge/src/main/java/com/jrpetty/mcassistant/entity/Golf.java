@@ -666,6 +666,13 @@ public final class Golf {
             return;
         }
         Hole h = r.hole();
+        // [sportfix] A kit's ball left on this tee: taken in to the stores as the golfers come to it, not left lying by theirs.
+        GolfBallEntity left = SportVenues.kitBall(level, GolfBallEntity.class, new net.minecraft.world.phys.AABB(h.tee).inflate(4, 2, 4));
+        Villages.Village home = Villages.get(r.village);
+        if (left != null && home != null) {
+            Crafts.store(level, home, left.getItem().copy());
+            left.discard();
+        }
         int i = 0;
         for (Golfer g : r.golfers) {
             g.holed = false;
