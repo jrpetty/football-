@@ -61,12 +61,12 @@ public final class Basketball {
      * drive at the rim lasting DRIVE. All six had been in one knot under a hoop, a lay-up every three seconds (10-8 in half a
      * minute): the ball-handler drove at the rim the moment it had the ball, and everybody ran at a loose ball.
      */
-    static final int LOOK = 14, CATCH = 12, WORK = 90, DRIVE = 40;
+    static final int LOOK = 14, CATCH = 12, WORK = 60, DRIVE = 40;
     /**
      * [sportfix] The set the side with the ball spreads into, across the court (u) and along it toward the hoop it attacks (w,
      * the hoop at eight): the top of the arc, the two wings, a corner, the low post.
      */
-    static final double[][] SET = { { 0, 3.0 }, { 3.4, 5.0 }, { -3.4, 5.0 }, { 3.5, 7.4 }, { -1.9, 6.6 } };
+    static final double[][] SET = { { 0, 2.6 }, { 3.5, 4.4 }, { -3.5, 4.4 }, { 3.5, 7.3 }, { -1.9, 6.4 } };
     static final int JUMP = 0, PLAY = 1, INBOUND = 2, FREE_THROW = 3;
 
     static final class Side {
@@ -94,6 +94,9 @@ public final class Basketball {
         /** [sportfix] Who is driving at the rim and till when, and when the man with the ball got it. */
         @Nullable UUID driver;
         long driveUntil, caughtAt;
+        /** [sportfix] The tests' tally of the ball-handler's looks: at the rim, clock, bringing up, driving, working, shot, drive,
+         *  pass, held; then ticks in each phase (jump, play, inbound, free throws), and shot clocks run out. */
+        final int[] looks = new int[15];
         @Nullable Side possSide, inbounds;
         final Map<UUID, Long> lastTry = new HashMap<>();
         final Map<UUID, Long> pathAt = new HashMap<>();
@@ -324,6 +327,7 @@ public final class Basketball {
         ball.inUse(now);
         if (now >= g.endAt) { end(level, g, null); return; }
         if (now % 10 == 0) bar(level, g, now);
+        g.looks[9 + Math.min(3, g.phase)]++;
         Entity holder = ball.holder();
         if (holder != null) {
             if (!holder.getUUID().equals(g.handler)) {
@@ -370,6 +374,7 @@ public final class Basketball {
                 else if (holder instanceof VillageFolkEntity f) handle(level, g, ball, f, now);
                 defence(level, g, ball, now);
                 if (holder != null && g.possSide != null && now - g.possAt > SHOT_CLOCK) {
+                    g.looks[13]++;
                     whistle(level, g);
                     inbound(level, g, ball, g.other(g.possSide), 0, 0);
                 }
@@ -429,6 +434,7 @@ public final class Basketball {
         if (rim == null) return;
         RandomSource r = level.getRandom();
         double d = Math.hypot(rim.x - f.getX(), rim.z - f.getZ());
+        int[] k = g.looks;
         double press = nearestOpponent(level, g, s, f.position());
         int lvl = SportSkills.level(f.getUUID(), SportSkills.BASKETBALL);
         long worked = now - g.possAt;
@@ -437,31 +443,46 @@ public final class Basketball {
         boolean back = uw(g, f.position())[1] * s.attack < 0.5;           // still in its own half: bringing it up
         int roll = r.nextInt(100);
         if (d < 2.4 && (driving || press > 1.0 || roll < 35)) {           // at the rim: the lay-up (a floater off the far side of it)
+            k[0]++;
             g.driver = null;
             if (lvl >= 25 && d < 1.7 && r.nextInt(3) == 0) dunk(level, g, ball, f, s, rim, now);
             else layup(level, g, ball, f, s, rim, now, press);
             return;
         }
         if (clock) {                                                      // the shot clock running down: up with it
+            k[1]++;
             if (d < 7.5 || !pass(level, g, ball, f, s, now)) shoot(level, g, ball, f, s, rim, now, press);
             return;
         }
         if (back) {                                                       // up the court: a pass ahead now and then
+            k[2]++;
             if (roll < 8) pass(level, g, ball, f, s, now);
             return;
         }
-        if (driving) return;                                              // on its way in to the rim
+        if (driving) { k[3]++; return; }                                  // on its way in to the rim
         if (worked < WORK) {                                              // worked round the top and the wings first
+            k[4]++;
             if (roll < 28) pass(level, g, ball, f, s, now);
             return;
         }
-        boolean open = press > 1.5;
-        if (d < 6.2 && open && roll < (d > THREE ? 22 : 38)) shoot(level, g, ball, f, s, rim, now, press);
-        else if (d < 5.0 && press > 1.0 && roll < 10) shoot(level, g, ball, f, s, rim, now, press);   // a shot over the hand
-        else if (laneOpen(level, g, s, f, rim) && roll < 30) {
-            g.driver = f.getUUID();                                       // a gap: at the rim with it
+        // [sportfix] In range, a shot as often as the defence allows: open, more; a hand in the face, less (no hard line, or a
+        // man marked at arm's length never shot at all and the sides passed it about till the clock ran out).
+        // A drive at the rim: often through a gap, now and then at the man in the way all the same (the lay-up is the easy
+        // basket; a novice makes few jump shots).
+        int shot = d < 6.2 ? shotChance(d, press) : 0;
+        if (roll < shot) { k[5]++; shoot(level, g, ball, f, s, rim, now, press); }
+        else if (roll < shot + (laneOpen(level, g, s, f, rim) ? 30 : 12)) {
+            k[6]++;
+            g.driver = f.getUUID();
             g.driveUntil = now + DRIVE;
-        } else if (roll < 62) pass(level, g, ball, f, s, now);
+        } else if (roll < 60) { k[7]++; pass(level, g, ball, f, s, now); }
+        else k[8]++;
+    }
+
+    /** [sportfix] In a hundred, a jump shot taken at a look: from inside the arc more than beyond it; open, more; tight, less. */
+    static int shotChance(double d, double press) {
+        int base = d > THREE ? 11 : 18;
+        return press > 1.5 ? base * 17 / 10 : press < 0.9 ? base / 2 : base;
     }
 
     /** [sportfix] Nobody of the other side in the way to the rim (within a body of the line, short of the hoop)? */
@@ -839,7 +860,7 @@ public final class Basketball {
                 speed = 1.3;
             } else {
                 int end = uw(g, ball.position())[1] >= 0 ? 1 : -1;
-                double[][] box = { { -1.9, 6.2 }, { 1.9, 6.2 }, { 0, 4.6 }, { -3.2, 5.0 }, { 3.2, 5.0 } };
+                double[][] box = { { -2.6, 6.0 }, { 2.6, 6.0 }, { 0, 3.4 }, { -3.4, 4.2 }, { 3.4, 4.2 } };
                 double[] sp = box[Math.floorMod(i + (s.attack == end ? 0 : 2), box.length)];
                 to = at(g, sp[0] * (s.attack == end ? 1 : -1), end * (s.attack == end ? sp[1] : sp[1] - 0.8));
                 speed = 1.1;
@@ -854,14 +875,19 @@ public final class Basketball {
             if (man == null || own == null) to = at(g, 0, -s.attack * 4);
             else {
                 Vec3 m = man.position();
-                Vec3 toHoop = new Vec3(own.x - m.x, 0, own.z - m.z).normalize();
                 boolean onBall = man == holder;
-                to = m.add(toHoop.scale(onBall ? 1.2 : 2.0));
-                if (!onBall && man.distanceTo(holder) > 5.0) {
-                    Vec3 key = at(g, 0, -s.attack * 5.5);
-                    to = to.scale(0.7).add(key.scale(0.3));
+                double[] q;
+                if (onBall) {
+                    Vec3 toHoop = new Vec3(own.x - m.x, 0, own.z - m.z).normalize();
+                    to = m.add(toHoop.scale(1.3));
+                } else {
+                    // [sportfix] Off the ball: a step and a half back toward its own baseline from its man, kept out on his side
+                    // of the court (drawn a little in to the key only when he is far from the ball), not all in the lane.
+                    double[] mq = uw(g, m);
+                    double in = man.distanceTo(holder) > 5.0 ? 0.6 : 0.85;
+                    to = at(g, mq[0] * in, mq[1] - s.attack * 1.6);
                 }
-                double[] q = uw(g, to);
+                q = uw(g, to);
                 if (q[1] * s.attack > 1.0) to = at(g, q[0], s.attack * 1.0);   // picked up at half court, not pressed the length of it
                 q = uw(g, to);                                                // [sportfix] and never off the court after its man
                 to = at(g, Mth.clamp(q[0], -HALF_WIDE - 0.5, HALF_WIDE + 0.5), Mth.clamp(q[1], -HALF_LONG, HALF_LONG));
@@ -1031,6 +1057,7 @@ public final class Basketball {
         if (g == null) return null;
         StringBuilder b = new StringBuilder(String.format(java.util.Locale.ROOT, "phase %d; passes %d, steals %d, blocks %d, rebounds %d, fouls %d, free throws %d",
             g.phase, g.passes, g.steals, g.blocks, g.rebounds, g.fouls, g.freeThrows));
+        b.append("; looks ").append(java.util.Arrays.toString(g.looks));
         for (Side s : new Side[]{ g.home, g.away }) {
             for (UUID u : s.players) {
                 LivingEntity e = FootballPlay.body(level, u);
