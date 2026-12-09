@@ -54,10 +54,14 @@ public class AgeSoakGameTests {
     static final int SHED_BY = 3, SHED_NEAR = 40;
 
     /** The lie of the land: how much it rolls by the heart, how far out the woods start, how many woods and trees. */
-    record Terrain(String name, double roll, int woods, int perWood, int scatter, int clear, int woodsFrom) {}
+    record Terrain(String name, double roll, int woods, int perWood, int scatter, int clear, int woodsFrom, double tilt, int lake) {}
 
-    static final Terrain ROLLING = new Terrain("rolling", 1.0, 7, 25, 160, 50, 70);
-    static final Terrain FOREST = new Terrain("forest hills", 2.6, 12, 40, 420, 28, 34);
+    static final Terrain ROLLING = new Terrain("rolling", 1.0, 7, 25, 160, 50, 70, 0, 0);
+    static final Terrain FOREST = new Terrain("forest hills", 2.6, 12, 40, 420, 28, 34, 0, 0);
+    /** [ages7] A hillside: the ground rising a block in every six across the town, rolling as well. */
+    static final Terrain SLOPE = new Terrain("hillside", 1.4, 7, 25, 160, 50, 70, 1.7, 0);
+    /** [ages7] By water: a lake fourteen across, its near shore thirty blocks from the heart. */
+    static final Terrain WATER = new Terrain("lakeside", 1.0, 7, 25, 160, 50, 70, 0, 38);
 
     @GameTest(template = "empty", timeoutTicks = 24000 * (DAYS + 3), batch = "as01_rolling_twenty", required = false)
     public static void as01_rolling_twenty(GameTestHelper helper) {
@@ -83,6 +87,28 @@ public class AgeSoakGameTests {
     @GameTest(template = "empty", timeoutTicks = 24000 * (SHED_BY + 2), batch = "as04_storehouse_rolling")
     public static void as04_storehouse_rolling(GameTestHelper helper) {
         Soak s = run(helper, "shed20", 19_300_000, 20, ROLLING, 6301);
+        s.days = SHED_BY;
+        s.shedOnly = true;
+    }
+
+    /** [ages7] The storehouse guard on a hillside, in hilly woods (a thinned wood near the heart), and by a lake: optional. */
+    @GameTest(template = "empty", timeoutTicks = 24000 * (SHED_BY + 2), batch = "as05_storehouse_hillside", required = false)
+    public static void as05_storehouse_hillside(GameTestHelper helper) {
+        Soak s = run(helper, "shedslope", 19_900_000, 20, SLOPE, 9104);
+        s.days = SHED_BY;
+        s.shedOnly = true;
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 24000 * (SHED_BY + 2), batch = "as06_storehouse_forest", required = false)
+    public static void as06_storehouse_forest(GameTestHelper helper) {
+        Soak s = run(helper, "shedwood", 20_500_000, 12, FOREST, 9205);
+        s.days = SHED_BY;
+        s.shedOnly = true;
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 24000 * (SHED_BY + 2), batch = "as07_storehouse_lakeside", required = false)
+    public static void as07_storehouse_lakeside(GameTestHelper helper) {
+        Soak s = run(helper, "shedlake", 21_100_000, 20, WATER, 9306);
         s.days = SHED_BY;
         s.shedOnly = true;
     }
@@ -137,7 +163,7 @@ public class AgeSoakGameTests {
                 double roll = t.roll() * (1.6 * Math.sin(dx / 15.0 + p1) * Math.cos(dz / 19.0 + p2) + 0.8 * Math.sin((dx - dz) / 9.0 + p3));
                 double far = Math.max(0, d - 70) / 106.0;
                 double knolls = far * (5 + 5 * Math.sin(dx / 23.0 + p2) * Math.sin(dz / 21.0 + p1));
-                int h = b + (int) Math.round(roll + knolls);
+                int h = b + (int) Math.round(roll + knolls + t.tilt() * dx / 10.0);
                 hs[dx + r][dz + r] = h;
                 int sx = dz - 110 - (int) Math.round(9 * Math.sin(dx / 17.0));
                 boolean stream = Math.abs(sx) <= 1 && dx > -r + 4;
@@ -158,10 +184,12 @@ public class AgeSoakGameTests {
                 }
             }
         }
-        int[][] ponds = { { 64, -58 }, { -82, 30 }, { 20, 92 }, { -40, -120 } };
+        int[][] ponds = t.lake() > 0 ? new int[][]{ { 64, -58 }, { -82, 30 }, { 20, 92 }, { -40, -120 }, { t.lake(), 0 } }
+            : new int[][]{ { 64, -58 }, { -82, 30 }, { 20, 92 }, { -40, -120 } };
         for (int[] p : ponds) {
-            for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
-                if (dx * dx + dz * dz > 22) continue;
+            int pr = t.lake() > 0 && p[0] == t.lake() && p[1] == 0 ? 8 : 5;          // the lake by the heart, the rest ponds
+            for (int dx = -pr; dx <= pr; dx++) for (int dz = -pr; dz <= pr; dz++) {
+                if (dx * dx + dz * dz > pr * pr - 3) continue;
                 int x = p[0] + dx, z = p[1] + dz;
                 if (Math.abs(x) > r || Math.abs(z) > r) continue;
                 int h = hs[x + r][z + r];
