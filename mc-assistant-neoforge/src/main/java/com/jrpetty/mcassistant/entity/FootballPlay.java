@@ -120,6 +120,7 @@ final class FootballPlay {
             if (d < bd) { bd = d; best = f; }
         }
         m.referee = best == null ? null : best.getUUID();
+        if (best != null) SportHands.putBy(best, false);              // [sportfix] the whistle in its hand, not its pickaxe
         m.bar = new ServerBossEvent(Component.literal(m.home.name + " v " + m.away.name), BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.NOTCHED_10);
         m.bar.setProgress(0.0F);
     }
@@ -131,6 +132,7 @@ final class FootballPlay {
         }
         VillageFolkEntity ref = Football.live(level, m.referee);
         if (ref != null) ref.getNavigation().stop();
+        if (ref != null) SportHands.handBack(ref);                    // [sportfix]
         Entity ball = Football.ball(level, m);
         if (ball instanceof FootballEntity fb && fb.held()) fb.hold(null);
     }
@@ -1187,6 +1189,7 @@ final class FootballPlay {
         Side s = m.sideOf(f.getUUID());
         if (s == null) return;
         boolean keeper = f.getUUID().equals(s.keeper);
+        SportHands.keepClear(f);                                      // [sportfix] nothing in its hands on the pitch
         f.hobbyNow = (m.tour != null ? "playing football for " + s.name + " against " + m.other(s).name
             : "playing football for " + s.name + (keeper ? ", in goal" : m.ground.full ? " on the big pitch" : " in the cage"));
         f.lastLeisureTick = f.tickCount;

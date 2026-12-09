@@ -355,12 +355,15 @@ public final class Golf {
             g.ball = b.getUUID();
             r.golfers.add(g);
             GOLFERS.put(f.getUUID(), r);
+            SportHands.putBy(f, false);                                  // [sportfix] its tool put by: the club in its hands at the swing
             f.clearQueue();
             f.getNavigation().stop();
         }
         if (r.golfers.size() < (who.size() == 1 ? 1 : 2)) {
             for (Golfer g : r.golfers) {
                 GOLFERS.remove(g.id);
+                VillageFolkEntity back = Football.live(level, g.id);
+                if (back != null) SportHands.handBack(back);             // [sportfix]
                 GolfBallEntity b = ballOf(level, g);
                 if (b != null) { Crafts.store(level, v, b.getItem().copy()); b.discard(); }
             }
@@ -621,6 +624,7 @@ public final class Golf {
         for (Golfer g : r.golfers) if (g.id.equals(f.getUUID())) me = g;
         if (me == null) return false;
         f.hobbyNow = "playing golf, the " + TownCalendar.ordinal(r.hole + 1) + " hole";
+        SportHands.keepClear(f);                                         // [sportfix]
         f.lastLeisureTick = f.tickCount;
         GolfBallEntity b = ballOf(level, me);
         Vec3 cup = GolfHoleBlock.cup(r.hole().cup.below());
@@ -663,6 +667,8 @@ public final class Golf {
         int bestScore = Integer.MAX_VALUE;
         for (Golfer g : r.golfers) {
             GOLFERS.remove(g.id);
+            VillageFolkEntity back = Football.live(level, g.id);
+            if (back != null) SportHands.handBack(back);                 // [sportfix]
             GolfBallEntity b = ballOf(level, g);
             if (b != null) {
                 if (v != null) Crafts.store(level, v, b.getItem().copy());

@@ -509,6 +509,7 @@ public final class Football {
                 f.clearQueue();
                 f.getNavigation().stop();
                 SportTeams.dress(f, s.colour, s.players.indexOf(u) + 1);          // [sports6] in its side's colours
+                SportHands.putBy(f, true);                                      // [sportfix] its tool put by, its hat off: the bib shows
             }
         }
         VillageFolkEntity first = live(level, home.players.isEmpty() ? null : home.players.get(0));
@@ -665,7 +666,9 @@ public final class Football {
         for (Side s : new Side[]{ m.home, m.away }) {
             for (UUID u : s.players) {
                 PLAYERS.remove(u, m);
-                SportTeams.undress(live(level, u));                          // [sports6] its own clothes again
+                VillageFolkEntity f = live(level, u);
+                SportTeams.undress(f);                                       // [sports6] its own clothes again
+                if (f != null) SportHands.handBack(f);                       // [sportfix] its tool and its hat back
             }
         }
         FootballPlay.finish(level, m);                                        // [sports6] the bar down, the referee home

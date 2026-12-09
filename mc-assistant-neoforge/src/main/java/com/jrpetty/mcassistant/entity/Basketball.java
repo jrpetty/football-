@@ -257,6 +257,7 @@ public final class Basketball {
                 f.clearQueue();
                 f.getNavigation().stop();
                 SportTeams.dress(f, s.colour, s.players.indexOf(u) + 4);
+                SportHands.putBy(f, true);                                   // [sportfix] its tool put by, its hat off: the ball in its hands
             }
         }
         level.playSound(null, BlockPos.containing(c), SoundEvents.NOTE_BLOCK_FLUTE.value(), SoundSource.NEUTRAL, 1.0F, 1.7F);
@@ -729,6 +730,7 @@ public final class Basketball {
         Side s = g.sideOf(f.getUUID());
         if (s == null) return false;
         f.hobbyNow = "playing basketball for " + s.name;
+        SportHands.keepClear(f);                                             // [sportfix]
         f.lastLeisureTick = f.tickCount;
         BasketballEntity ball = ball(level, g);
         if (ball == null) return true;
@@ -816,7 +818,9 @@ public final class Basketball {
         if (g.bar != null) g.bar.removeAllPlayers();
         for (Side s : new Side[]{ g.home, g.away }) for (UUID u : s.players) {
             PLAYERS.remove(u, g);
-            SportTeams.undress(Football.live(level, u));
+            VillageFolkEntity pf = Football.live(level, u);
+            SportTeams.undress(pf);
+            if (pf != null) SportHands.handBack(pf);                         // [sportfix]
         }
         BasketballEntity ball = ball(level, g);
         Villages.Village v = Villages.get(g.village);

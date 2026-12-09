@@ -77,6 +77,8 @@ public final class Sport {
      * contest, the butts. True while one of them has it in hand.
      */
     public static boolean hold(VillageFolkEntity f, ServerLevel level) {
+        // [sportfix] Something still put by from a game it is no longer in (the server stopped mid-match): back to it now.
+        if (SportHands.holding(f) && !busy(f) && !refereeing(f)) SportHands.handBack(f);
         if (f.isShowcase() || f.ownerId() == null || f.isHired()) return false;
         return Football.hold(f, level) || Friendlies.hold(f, level) || Contests.hold(f, level) || Archery.hold(f, level)
             || Basketball.hold(f, level) || Golf.hold(f, level) || refereeing(f);
