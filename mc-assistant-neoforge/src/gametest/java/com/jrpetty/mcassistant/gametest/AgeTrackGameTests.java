@@ -300,4 +300,38 @@ public class AgeTrackGameTests {
         helper.assertTrue(Villages.ageOf(id) == Villages.Age.NETHER, "into the Nether Age: " + walk);
         helper.succeed();
     }
+
+    /**
+     * Folk with no bed and bedding in the stores (a big founding party's bedding chests): a bed each out of the stores,
+     * laid by the heart and claimed, four at a go; the stores' beds go down by as many.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "at06_bedding_out_of_the_stores")
+    public static void at06_bedding_out_of_the_stores(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<com.jrpetty.mcassistant.entity.VillageFolkEntity> folk = MineSiteGameTests.town(level, 156000, 24,
+            6, com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.FARM);
+        helper.assertTrue(folk.size() == 6, "the town");
+        UUID id = folk.get(0).ownerId();
+        Villages.Village v = Villages.get(id);
+        BlockPos heart = v.centre();
+        for (BlockPos p : BlockPos.betweenClosed(heart.offset(-20, -4, -20), heart.offset(20, 4, 20)))
+            if (level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.BedBlock) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+        for (var f : folk) f.forgetBed();
+        for (BlockPos p : Villages.storeChests(level, id)) if (level.getBlockEntity(p) instanceof Container c) { c.clearContent(); c.setChanged(); }
+        chestAt(level, heart.offset(3, 0, 3), new ItemStack(Items.RED_BED, 3), new ItemStack(Items.BLUE_BED, 2));
+        com.jrpetty.mcassistant.entity.Settlers.liveForTests(true, -1);
+        try {
+            int before = com.jrpetty.mcassistant.entity.Market.stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.BEDS));
+            com.jrpetty.mcassistant.entity.Settlers.pitchForTests(level, v);
+            int after = com.jrpetty.mcassistant.entity.Market.stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.BEDS));
+            int bedded = 0;
+            for (var f : folk) if (f.bedPos() != null && level.getBlockState(f.bedPos()).getBlock() instanceof net.minecraft.world.level.block.BedBlock) bedded++;
+            Kit.log("at06 beds in the stores " + before + " -> " + after + "; folk with a bed " + bedded + " of " + folk.size());
+            helper.assertTrue(before == 5 && after == 1, "four beds out of the stores: " + before + " -> " + after);
+            helper.assertTrue(bedded == 4, "four folk with a bed of their own, laid in the world: " + bedded);
+        } finally {
+            com.jrpetty.mcassistant.entity.Settlers.liveForTests(false, -1);
+        }
+        helper.succeed();
+    }
 }

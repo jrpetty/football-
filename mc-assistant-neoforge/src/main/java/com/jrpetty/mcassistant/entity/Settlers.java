@@ -383,6 +383,12 @@ public final class Settlers {
         }
     }
 
+    /** [ages7] Tests: the town's turn to pitch its stored bedding for folk with none, now. */
+    public static void pitchForTests(ServerLevel level, Villages.Village v) {
+        PITCHED.remove(v.id());
+        pitchStoredBedding(level, v);
+    }
+
     // ------------------------------------------------------------------ [growth5] drawn by the work
 
     /** Folk drawn here on the road now (set out, not yet taken in). */
