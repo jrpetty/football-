@@ -105,7 +105,7 @@ public final class PlayerFinance {
     public static void book(@Nullable Player p, @Nullable UUID village, long coins, Cat cat, String what) {
         if (p == null || coins == 0) return;
         if (coins < 0 && cat == Cat.PURCHASES && p.level() instanceof net.minecraft.server.level.ServerLevel sl) {
-            Businesses.payerHint(sl, village, Business.Payer.PLAYER);       // [biz7] the counter's sale that follows is a player's
+            Businesses.payerHint(sl, village, Business.Payer.PLAYER, -coins * 100L);   // [biz7] the counter's sale that follows is a player's
         }
         record(p.getUUID(), p.getName().getString(), village, coins * 100L, cat, what, true);
     }

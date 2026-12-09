@@ -250,7 +250,7 @@ public final class Tourists {
         Ledger.addCoins(id, price);
         Economy.spentInTown(id, price);
         PriceIndex.bought(id, pick, 1);
-        Businesses.payerHint(level, id, Business.Payer.VISITOR);           // [biz7] a visitor's coin, for the seller's books
+        Businesses.payerHint(level, id, Business.Payer.VISITOR, price * 100L);   // [biz7] a visitor's coin, for the seller's books
         Stockroom.sold(level, id, cafe ? Stockroom.Seller.CAFE : Stockroom.Seller.SHOP, pick, 1, price);
         ItemStack one = pick.copyWithCount(1);
         if (cafe) {

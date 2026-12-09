@@ -717,26 +717,32 @@ public final class Businesses {
     }
 
     /**
-     * [biz7] Who is paying in a sale about to be booked here, when the counter knows no name for the buyer: a player's
-     * purchase (PlayerFinance), a visitor's (Tourists). Good for this town in this tick only (a counter books a basket's
-     * pieces one by one); a named folk buyer comes first.
+     * [biz7] Who is paying in the sales about to be booked here, when the counter knows no name for the buyer: a player's
+     * purchase (PlayerFinance), a visitor's (Tourists), {@code pence} of it. Good in this town in this tick only, for so many
+     * pennies of takings (a counter books a basket's pieces one by one; a folk's sale after it is the folk's); a named buyer
+     * comes first.
      */
-    public static void payerHint(ServerLevel level, @Nullable UUID village, Business.Payer who) {
+    public static void payerHint(ServerLevel level, @Nullable UUID village, Business.Payer who, long pence) {
         hintVillage = village;
         hintTick = level.getGameTime();
         hint = who;
+        hintLeft = Math.max(1, pence);
     }
 
     @Nullable private static UUID hintVillage;
-    private static long hintTick = -1;
+    private static long hintTick = -1, hintLeft;
     @Nullable private static Business.Payer hint;
 
-    /** [biz7] Who paid for the sale being booked: the player or folk named at the counter, the town's market, the hint. */
-    static Business.Payer payerNow(ServerLevel level, @Nullable UUID village) {
+    /** [biz7] Who paid for the sale being booked ({@code pence} of takings): the player or folk named at the counter, the
+     *  town's market, else the hint while it lasts. */
+    static Business.Payer payerNow(ServerLevel level, @Nullable UUID village, long pence) {
         if (nextPlayer) return Business.Payer.PLAYER;
         if (nextWho != null && nextWho.startsWith("the town")) return Business.Payer.TOWN;
         if (nextWho != null && !nextWho.isEmpty()) return Business.Payer.FOLK;
-        if (hint != null && village != null && village.equals(hintVillage) && hintTick == level.getGameTime()) return hint;
+        if (hint != null && hintLeft > 0 && village != null && village.equals(hintVillage) && hintTick == level.getGameTime()) {
+            hintLeft -= Math.max(1, pence);
+            return hint;
+        }
         return Business.Payer.FOLK;
     }
 
@@ -752,7 +758,9 @@ public final class Businesses {
 
     /** [biz7] The same, in its town (a hint of who paid holds there). */
     static void trade(ServerLevel level, Business b, Day d, @Nullable UUID village) {
-        d.attribute(payerNow(level, village));                          // [biz7] who paid it
+        long seen = 0;                                                  // [biz7] who paid it: the takings not yet put down to anybody
+        for (long x : d.from) seen += x;
+        d.attribute(payerNow(level, village, d.revenue - seen));
         long trans = d.trans, cust = d.customers, pl = d.players, rep = d.repeats;
         b.buyer(d, nextWho, nextPlayer);
         b.allTime.trans += d.trans - trans;
