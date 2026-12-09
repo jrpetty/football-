@@ -128,6 +128,7 @@ public final class Settlers {
             letGoOfSpot(level, v, town);
             return;
         }
+        pitchStoredBedding(level, v);                                       // [ages7] nobody on their feet with beds in the chests
         if (!boosting(id)) {
             draw(level, v, town);                                           // [growth5] past the base: drawn by the work
             return;
@@ -324,6 +325,62 @@ public final class Settlers {
             }
         }
         return null;
+    }
+
+    // ------------------------------------------------------------------ [ages7] the bedding in the stores
+
+    /** [ages7] When each town last pitched bedding out of its stores (game time). */
+    private static final java.util.Map<UUID, Long> PITCHED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Every colour of bed, for finding one in the stores. */
+    private static final Block[] ANY_BED = { Blocks.WHITE_BED, Blocks.ORANGE_BED, Blocks.MAGENTA_BED, Blocks.LIGHT_BLUE_BED, Blocks.YELLOW_BED,
+        Blocks.LIME_BED, Blocks.PINK_BED, Blocks.GRAY_BED, Blocks.LIGHT_GRAY_BED, Blocks.CYAN_BED, Blocks.PURPLE_BED, Blocks.BLUE_BED,
+        Blocks.BROWN_BED, Blocks.GREEN_BED, Blocks.RED_BED, Blocks.BLACK_BED };
+
+    /**
+     * [ages7] Grown folk with no bed while the town's stores hold bedding: a bed each out of the stores, laid at the camp by
+     * the heart while the town has no houses (or the camp's ground has room), else at the edge of town as a tent till their
+     * house is built, as a household drawn by the work pitches its own. The camp lays twelve; a founding party of thirty-two
+     * had sixteen on their feet for five days with their beds in its bedding chests, no room for a child, and its Wood Age
+     * waiting on beds. A few at a time, once a minute; a bed that finds no ground goes back into the stores.
+     */
+    static void pitchStoredBedding(ServerLevel level, Villages.Village v) {
+        UUID id = v.id();
+        long now = level.getGameTime();
+        Long last = PITCHED.get(id);
+        if (last != null && now - last < 1200L && now >= last) return;
+        PITCHED.put(id, now);
+        java.util.List<VillageFolkEntity> without = new java.util.ArrayList<>();
+        for (AssistantEntity a : Villages.folkOf(id)) {
+            if (a instanceof VillageFolkEntity f && !f.isBaby() && !f.isShowcase() && !Newcomers.is(f) && f.bedPos() == null) without.add(f);
+        }
+        if (without.isEmpty() || Market.stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.BEDS)) <= 0) return;
+        boolean housed = Square.housed(id);
+        BlockPos edge = housed ? Square.campEdge(level, v, without) : null;
+        int pitched = 0;
+        for (VillageFolkEntity f : without) {
+            if (pitched >= 4) break;
+            Block bed = null;
+            for (Block b : ANY_BED) {
+                net.minecraft.world.item.Item item = b.asItem();
+                if (Market.stock(level, id, s -> s.is(item)) > 0 && TownWork.take(level, v, s -> s.is(item), 1)) { bed = b; break; }
+            }
+            if (bed == null) break;
+            BlockPos at = null;
+            if (!housed && layBed(level, v.centre(), bed)) at = v.centre();
+            else if (edge != null && (at = layNear(level, edge, bed, 1, 7)) != null) tent(id, at);
+            if (at == null) {                                                // no ground for it: back into the stores
+                Market.intoStores(level, id, new ItemStack(bed.asItem()));     // [ages7] the bed just taken out of the stores
+                break;
+            }
+            f.claimBedNear(at);
+            pitched++;
+        }
+        if (pitched > 0) {
+            Villages.recountBeds(id);
+            Villages.bedsMadeUp(level, id);
+            LOG.info("[MCA-SETTLERS] {}: {} beds out of the stores for folk with none ({} were without)", Villages.name(id), pitched, without.size());
+        }
     }
 
     // ------------------------------------------------------------------ [growth5] drawn by the work

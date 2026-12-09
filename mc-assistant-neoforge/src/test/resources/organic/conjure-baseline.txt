@@ -3,6 +3,7 @@
 # place not listed here: route it through Mint.make(reason, ...) or list it with its reason. Reasons: CRAFT_FROM_INPUTS,
 # HARVEST, DROP, RETURN (the vessel of a thing used, a thing lent or taken up given back), STARTING_GEAR, BOUGHT, VISITOR,
 # OPERATOR, TEST, CREATIVE, COIN (ledger coin paid out), MOB (a hostile mob's own gear). Format: reason|path|line text.
+RETURN|com/jrpetty/mcassistant/entity/Settlers.java|Market.intoStores(level, id, new ItemStack(bed.asItem())); // [ages7] the bed just taken out of the stores
 RETURN|com/jrpetty/mcassistant/entity/Misdeeds.java|Crafts.store(level, v, new ItemStack(net.minecraft.world.item.Items.BARREL));
 RETURN|com/jrpetty/mcassistant/entity/BorderMarkers.java|Crafts.store(level, v, new ItemStack(below.getBlock().asItem())); // [organic4] the post's own log
 COIN|com/jrpetty/mcassistant/entity/Dealings.java|if (n > 0) give(p, new ItemStack(McAssistantMod.VILLAGE_COIN.get(), n));
