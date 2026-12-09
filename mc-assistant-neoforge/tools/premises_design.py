@@ -3569,4 +3569,7 @@ def main(names):
 
 
 if __name__ == "__main__":
+    if os.environ.get("PYTHONHASHSEED") != "0":                   # the same drawings every run (the lamps' search
+        os.environ["PYTHONHASHSEED"] = "0"                        # breaks ties in set order)
+        os.execv(sys.executable, [sys.executable] + sys.argv)
     main(sys.argv[1:])

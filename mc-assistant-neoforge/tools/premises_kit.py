@@ -220,7 +220,7 @@ class Building:
                     continue
                 exposed = False
                 for nx, nz in ((x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)):
-                    c = self.get(x, y, nz if nx == x else z) if False else self.get(nx, y, nz)
+                    c = self.get(nx, y, nz)
                     if c in SOLID or c in "G":
                         continue
                     if roofspace(nx, y, nz):
@@ -657,8 +657,6 @@ def guard_holes(b, keep=()):
     well, an atrium's gallery): on the floor at the hole's edge, never on the `keep` cells (a stair's head)."""
     reach = walk(b)
     rails = set()
-    for (x, y, z), c in list(b.g.items()):
-        pass
     ys = sorted({k[1] for k in b.g})
     xs = [k[0] for k in b.g]
     zs = [k[2] for k in b.g]
