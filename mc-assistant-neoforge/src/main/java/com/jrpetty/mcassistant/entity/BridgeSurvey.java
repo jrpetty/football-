@@ -123,8 +123,7 @@ public final class BridgeSurvey {
 
     /** A few blocks on from where an end met its bank, on the ground there (or the bank itself where the ground goes off). */
     static BlockPos onFrom(ServerLevel level, BlockPos bank, Direction out) {
-        BlockPos q = ground(level, bank.relative(out, 3));
-        return Math.abs(q.getY() - bank.getY()) <= 2 ? q : bank;
+        return bank;                                                      // (a step further on may be over a channel or an islet)
     }
 
     /** A bridge audited: its deck's floor, its ends, the walk between the roads out past them; the box round it all. */
@@ -546,6 +545,9 @@ public final class BridgeSurvey {
         return Math.abs(s.dx()) >= Math.abs(s.dz()) ? (s.dx() >= 0 ? Direction.EAST : Direction.WEST) : (s.dz() >= 0 ? Direction.SOUTH : Direction.NORTH);
     }
 
+    /** As BigWorks.setNext: a bridge's piece laid into any of the world's own ground. */
+    static final boolean WILD = true;
+
     /** A great work's pieces set as its hands set them (BigWorks.setNext): a place taken by anything built passed over. */
     static void placeWorks(ServerLevel level, List<WorksPlans.Piece> pieces, WorksPlans.Family f) {
         for (WorksPlans.Piece p : pieces) {
@@ -557,11 +559,12 @@ public final class BridgeSurvey {
                 here = Blocks.AIR.defaultBlockState();
             }
             // [/cut]
+            boolean wild = (BridgeKit.earth(here) || BridgeKit.wild(here)) && !here.hasBlockEntity();
             if (p.part() == WorksPlans.Part.DIG) {
-                if (WorksPlans.openGround(here)) level.setBlock(p.pos(), Blocks.AIR.defaultBlockState(), 3);
+                if (WorksPlans.openGround(here) || WILD && wild) level.setBlock(p.pos(), Blocks.AIR.defaultBlockState(), 3);
                 continue;
             }
-            boolean ground = p.ground() && WorksPlans.openGround(here);
+            boolean ground = p.ground() && (WorksPlans.openGround(here) || WILD && wild);
             if (!WorksPlans.room(here) && !ground) continue;
             BlockState st = switch (p.part()) {
                 case STAIRS -> f.stairs.defaultBlockState().setValue(StairBlock.FACING, p.facing()).setValue(StairBlock.HALF, Half.BOTTOM);

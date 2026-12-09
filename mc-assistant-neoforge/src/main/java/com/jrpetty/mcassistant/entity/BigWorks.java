@@ -723,9 +723,12 @@ public final class BigWorks {
                 level.setBlock(p.pos(), Blocks.AIR.defaultBlockState(), 3);
                 here = Blocks.AIR.defaultBlockState();
             }
+            // [bridgefix] A bridge cuts and lays into any of the world's own ground (moss, mud, packed ice, a mushroom), as the kit's
+            // other bridges do: a step passed over there was a hole in the ramp.
+            boolean wild = kind == Work.BRIDGE && (BridgeKit.earth(here) || BridgeKit.wild(here)) && !here.hasBlockEntity();
             if (p.part() == WorksPlans.Part.DIG) {
                 next++;
-                if (WorksPlans.openGround(here)) {
+                if (WorksPlans.openGround(here) || wild) {
                     level.setBlock(p.pos(), Blocks.AIR.defaultBlockState(), 3);
                     w.putInt("next", next);
                     swing(level, f, p.pos(), here);
@@ -733,7 +736,7 @@ public final class BigWorks {
                 }
                 continue;
             }
-            boolean ground = p.ground() && WorksPlans.openGround(here);
+            boolean ground = p.ground() && (WorksPlans.openGround(here) || wild);
             if (!WorksPlans.room(here) && !ground) {
                 w.putInt("spared", w.getInt("spared") + 1);
                 next++;
