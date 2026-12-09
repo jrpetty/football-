@@ -115,6 +115,8 @@ class BigPremisesTest {
         GROWS.put("brewery", List.of("brewing", "cauldrons", "stock"));
         GROWS.put("inn", List.of("beds", "tables", "seats"));
         GROWS.put("smithy", List.of("ovens", "anvils", "grindstones", "cauldrons"));
+        GROWS.put("workshop", List.of("looms", "benches", "stock", "ovens", "cauldrons"));
+        GROWS.put("store", List.of("counters", "stock", "benches"));
     }
 
     static Map<String, BlueprintSoundnessTest.Drawing> byName() throws IOException {
@@ -186,6 +188,17 @@ class BigPremisesTest {
             int w = d.maxX - d.minX + 1, deep = d.maxZ - d.minZ + 1;
             int wMax = large ? 17 : 25, dMax = large ? 17 : 23;
             if (w > wMax || deep > dMax) faults.add(d.name + ": " + w + " x " + deep + ", over " + wMax + " x " + dMax);
+            // on the ground (its footing, steps, yard, lamps: layers -1 and 0) a _grand fits a block of the town's plan,
+            // twenty-one each way; its eaves and anything upstairs may reach out over that
+            int gx0 = Integer.MAX_VALUE, gx1 = Integer.MIN_VALUE, gz0 = Integer.MAX_VALUE, gz1 = Integer.MIN_VALUE;
+            for (long k : d.cells.keySet()) {
+                int dx = (int) (k >> 40), h = (int) ((k >> 20) & 0xfffff), dz = (int) (k & 0xfffff);
+                dx = dx << 12 >> 12; h = h << 12 >> 12; dz = dz << 12 >> 12;
+                if (h > 0) continue;
+                gx0 = Math.min(gx0, dx); gx1 = Math.max(gx1, dx); gz0 = Math.min(gz0, dz); gz1 = Math.max(gz1, dz);
+            }
+            int gw = gx1 - gx0 + 1, gd = gz1 - gz0 + 1, gMax = large ? 17 : 21;
+            if (gw > gMax || gd > gMax) faults.add(d.name + ": " + gw + " x " + gd + " on the ground, over " + gMax + " x " + gMax);
             int s = storeys(d);
             if (large && (s < 2 || s > 2)) faults.add(d.name + ": " + s + " storeys, a _large has two");
             if (grand && (s < 2 || s > 4)) faults.add(d.name + ": " + s + " storeys, a _grand has two to four");

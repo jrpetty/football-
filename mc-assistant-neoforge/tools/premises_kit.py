@@ -80,6 +80,34 @@ class Building:
                     continue
                 self.set(x0 + j, y, z1 - i, c)
 
+    def squeeze(self, drop_x=(), drop_z=()):
+        """Take out whole columns (the x's in drop_x) and rows (the z's in drop_z) of what is drawn so far, closing up
+        what is beyond each toward the middle: how a drawing made for a wider lot is brought onto a narrower one. Done
+        before the roof, which is then drawn over the closed-up walls. Afterward m(x) and mz(z) give where a place of
+        the old drawing went."""
+        def mapper(drop):
+            drop = set(drop)
+            def f(v):
+                if v in drop:
+                    return None
+                n = sum(1 for d in drop if (0 < d < v) or (v < d < 0))
+                return v - n if v > 0 else v + n
+            return f
+        fx, fz = mapper(drop_x), mapper(drop_z)
+        old = self.g
+        self.g = {}
+        for (x, y, z), c in old.items():
+            nx, nz = fx(x), fz(z)
+            if nx is not None and nz is not None:
+                self.g[(nx, y, nz)] = c
+        self.m, self.mz = fx, fz
+        if hasattr(self, "rails"):
+            self.rails = [(fx(x), y, fz(z)) for (x, y, z) in self.rails if fx(x) is not None and fz(z) is not None]
+
+    def shift(self, dx=0, dz=0):
+        """Move everything drawn so far over by (dx, dz): to centre a drawing on its lot."""
+        self.g = {(x + dx, y, z + dz): c for (x, y, z), c in self.g.items()}
+
     # ------------------------------------------------------------------ the shell
 
     def footing(self, x0, x1, z0, z1, y=-1, edge="F", inner="f"):
