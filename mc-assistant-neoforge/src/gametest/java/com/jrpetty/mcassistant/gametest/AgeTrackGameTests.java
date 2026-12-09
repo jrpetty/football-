@@ -239,4 +239,53 @@ public class AgeTrackGameTests {
         helper.assertTrue(bad == null, "nether: " + bad);
         helper.succeed();
     }
+
+    /**
+     * A town of two hundred, every bed in a tent but a few houses' worth, walked through every age: with each age's
+     * buildings up and the stock it asks for put by, it comes into the next, and none of the marks grew past what a town
+     * gathers (the stocks are sized to twenty-four, the larder half a day past it). The old Wood Age wanted room for two
+     * hundred and three; the old Diamond and Nether Ages' diamonds grew with the miners.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "at05_big_town_every_age")
+    public static void at05_big_town_every_age(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 155200, z = 40000;
+        Kit.hold(level, x, z, 16);
+        Kit.prepare(level, x, z, 16);
+        BlockPos heart = Kit.surface(level, x, z);
+        long now = level.getGameTime();
+        UUID id = UUID.randomUUID();
+        int folk = 200;
+        Villages.restore(level, id, heart, Villages.Age.WOOD, List.of("storage", "shelter", "house", "house", "well"), folk);
+        Villages.bedsForTests(id, now, folk);
+        int a = Math.min(folk, Villages.AGE_FOLK);
+        chestAt(level, heart.offset(2, 0, 0), stacks(Items.BREAD, VillageMath.ageFood(folk)));
+        chestAt(level, heart.offset(-2, 0, 0), stacks(Items.OAK_LOG, VillageMath.woodAgeTimber(folk, 2)));
+        String[][] buildings = { {}, { "fortify", "smeltery", "hall" }, { "workshop", "watchtower", "market" }, { "lighthouse", "chapel" }, { "gateway" } };
+        int[] dx = { 0, 4, 6, 8, 10 };
+        List<String> walk = new ArrayList<>();
+        for (int step = 0; step < 4; step++) {
+            Villages.Age at = Villages.ageOf(id);
+            switch (at) {
+                case STONE -> {
+                    chestAt(level, heart.offset(0, 0, dx[1]), stacks(Items.COBBLESTONE, VillageMath.stoneWanted(a)));
+                    chestAt(level, heart.offset(0, 0, -dx[1]), stacks(Items.COAL, VillageMath.coalWanted(a)));
+                }
+                case IRON -> chestAt(level, heart.offset(0, 0, dx[2]), stacks(Items.IRON_INGOT, 2 * VillageMath.ironWanted(a)));
+                case DIAMOND -> chestAt(level, heart.offset(0, 0, -dx[2]), stacks(Items.DIAMOND, 2 * VillageMath.diamondsWanted(a)));
+                default -> { }
+            }
+            for (String b : buildings[at.ordinal()]) Villages.noteProject(id, b, now);
+            Villages.bedsForTests(id, now, folk);
+            Villages.forgetStock();
+            AgeTrack.Track t = Villages.ageTrack(level, id);
+            walk.add(at.label + ": " + shown(t));
+            Villages.needs(level, id);
+            Kit.log("at05 " + at.label + " -> " + Villages.ageOf(id).label + ": " + shown(t));
+            helper.assertTrue(Villages.ageOf(id).ordinal() == at.ordinal() + 1, "a town of two hundred comes out of " + at.label + ": " + shown(t));
+        }
+        helper.assertTrue(Villages.ageOf(id) == Villages.Age.NETHER, "into the Nether Age: " + walk);
+        helper.succeed();
+    }
 }
