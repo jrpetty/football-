@@ -238,15 +238,15 @@ public final class VillageMath {
     }
 
     /**
-     * [ages7] The timber the Wood Age asks to see put by: what the houses still to build on its list are made of
-     * ({@link #timberWanted}: forty-eight a house, for a town of up to {@link #AGE_FOLK}), less the homes already standing,
-     * whose timber is in their walls; never under a working stock of ninety-six. Asked for the whole list's timber while its
-     * builders spent every log on the next house for the tents at the edge, a real-ground town held under two hundred and
-     * eighty-eight from its fourth day to its sixteenth with nine houses up.
+     * [ages7] The timber the Wood Age asks to see put by: what the houses it still asks for are made of (forty-eight a house,
+     * {@link #timberWanted}'s measure) and a house's worth over as a working stock. It asked for six houses' timber for a
+     * town of twenty-four or more (two hundred and eighty-eight) while its builders spent every log on the next house for the
+     * tents at the edge and its smelters burnt the rest for charcoal: two real-ground towns, every other want met, held
+     * under it from their fourth day to their sixteenth, one with nine houses up. A survival player out of the Wood Age has
+     * a roof and a pile of logs, not a year's.
      */
     public static int woodAgeTimber(int folk, int homesBuilt) {
-        int sized = Math.min(Math.max(0, folk), AGE_FOLK);
-        return Math.max(96, Math.min(timberWanted(sized), (housesWanted(sized, false) - Math.max(0, homesBuilt)) * 48));
+        return 48 * (1 + Math.max(0, woodAgeHouses(folk) - Math.max(0, homesBuilt)));
     }
 
     /** [ages7] The homes the Wood Age asks to see standing before the Stone Age: one in a hamlet, two in a town of a dozen. */
