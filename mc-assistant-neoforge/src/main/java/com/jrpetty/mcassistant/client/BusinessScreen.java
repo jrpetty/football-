@@ -754,6 +754,7 @@ public class BusinessScreen extends Screen {
             y += 10;
             if (open) y = wareDetail(g, r, item(items, k), x + 8, y + 1, inner - 10) + 4;
         }
+        if (e.getInt("waresMore") > 0) y = text(g, "And " + e.getInt("waresMore") + " more wares with less trade.", x, y + 2, inner, UiStyle.TEXT_FAINT);
         y = text(g, "Price is what it took a piece this week; going is the town's going price today; margin what it kept over what the piece cost it. "
             + "The bars are units sold a day, the last seven days.", x, y + 4, inner, UiStyle.TEXT_FAINT);
         return y;

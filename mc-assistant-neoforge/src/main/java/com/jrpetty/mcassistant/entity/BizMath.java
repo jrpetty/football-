@@ -51,6 +51,8 @@ public final class BizMath {
 
     /** The walk: so much dearer in the hundred for every sixteen blocks (Sellers.WALK). */
     static final double WALK = 0.02;
+    /** Wares on the page at most (a store holds hundreds): the rest are counted. */
+    static final int MOST_WARES = 60;
 
     // ================================================================== a plain copy of the books
 
@@ -326,6 +328,11 @@ public final class BizMath {
             if (!r.s("flag").isEmpty()) continue;
             if (r.s("k").equals(bestKey)) r.put("flag", "best");
             else if (r.s("k").equals(worstKey)) r.put("flag", "worst");
+        }
+        if (wares.size() > MOST_WARES) {                                    // the stores' hundreds: its biggest by takings, then by stock
+            wares.sort(Comparator.comparingLong((Node r) -> -r.l("rev")).thenComparingLong(r -> -r.l("left")));
+            t.put("waresMore", wares.size() - MOST_WARES);
+            wares = new ArrayList<>(wares.subList(0, MOST_WARES));
         }
         t.put("wares", wares);
 
