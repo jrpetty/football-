@@ -34,7 +34,7 @@ import java.util.UUID;
  * between a high bank and a low one; and the bridges' finishing: the way to a mine taken up after a restart, and a bridge's
  * lights hung once the stores have them. Each built bridge is audited as a player meets it (BridgeStairAudit.bridge): no
  * piece missing, each end meeting the ground, no full step, the deck walked onto from both banks, and the walk's own faults
- * nought. Scenes at x 4,830,000 and on, z 90000.
+ * nought. Scenes at x 4,830,000 and on, z 90000. (bf12: a road gang's own bridge up a high bank, the road coming slantwise.)
  */
 @GameTestHolder("mc_assistant")
 @PrefixGameTestTemplate(false)
@@ -378,6 +378,45 @@ public class BridgeFixGameTests {
                 if (f.counts().unlit > 0 || f.missing() > 0) faults.add("still dark or short: unlit " + f.counts().unlit + ", missing " + f.missing()
                     + " (unlit when laid " + unlitBefore + ")");
             }
+            verdict(helper, faults);
+        });
+    }
+
+    // ============================================================ bf12: a road's own bridge up a high bank, slantwise
+
+    /**
+     * Two towns' road made a path by their own gangs out of their stores (the stage's decree: every step laid, the stores paying),
+     * the road meeting a river slantwise with its far bank ten over the water and the far town up on the high ground: the
+     * bridge finished, its ramp all the way up the bank, and the deck walked onto from the road's own line on both banks.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1600, batch = "bf12_road_high_bank")
+    public static void bf12_road_high_bank(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 4852000;
+        fresh(helper);
+        hold(level, x - 40, x + 260, Z - 60, Z + 90);
+        int y = Kit.surface(level, x, Z).getY();
+        helper.runAtTickTime(5, () -> {
+            BridgeStage.flat(level, x - 30, x + 250, Z - 50, Z + 84, y);
+            int rx = x + 106;
+            BridgeStage.river(level, rx, rx + 8, Z - 50, Z + 84, y);
+            BridgeStage.box(level, rx + 9, x + 250, y, y + 8, Z - 50, Z + 84, Blocks.DIRT.defaultBlockState());
+            BridgeStage.box(level, rx + 9, x + 250, y + 9, y + 9, Z - 50, Z + 84, Blocks.GRASS_BLOCK.defaultBlockState());
+            Villages.Village a = BridgeStage.town(level, x, Z, y, 7), b = BridgeStage.town(level, x + 220, Z + 30, y + 10, 7);
+            helper.assertTrue(a != null && b != null, "two towns");
+            BridgeStage.grade(level, a, b, 1, Villages.Age.STONE);
+            UUID owner = RoadWorks.firstForTests(a.id(), b.id());
+            List<BridgeSurvey.Found> all = BridgeSurvey.censusForTests(level, owner);
+            List<String> faults = new java.util.ArrayList<>();
+            if (all.isEmpty()) faults.add("no bridge on the road");
+            for (BridgeSurvey.Found f : all) {
+                Kit.log("[VT] bf12 " + f.line());
+                faults.add(fault(f.kind() + " " + f.name(), f.counts(), f.missing()));
+                if (!f.finished()) faults.add(f.name() + " not finished");
+            }
+            faults.add(RoadWorks.halfForTests(a.id(), b.id())[0] == 1 && RoadWorks.halfForTests(b.id(), a.id())[0] == 1 ? ""
+                : "both halves a path: " + java.util.Arrays.toString(RoadWorks.halfForTests(a.id(), b.id())) + " "
+                + java.util.Arrays.toString(RoadWorks.halfForTests(b.id(), a.id())));
             verdict(helper, faults);
         });
     }
