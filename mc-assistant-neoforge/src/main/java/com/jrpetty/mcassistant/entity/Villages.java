@@ -1916,9 +1916,9 @@ public final class Villages {
      * meant to be made of them (four chests, seventy blocks) could then not be
      * afforded for three game days on a map with few trees. The builder draws
      * on the stores directly and is not asked to wait; everyone else leaves the
-     * timber, the stone and the chests alone until the storehouse stands — or ten
-     * minutes go by, so that a village which cannot build one is not starved of
-     * planks for ever.
+     * timber, the stone and the chests alone until the storehouse stands — or
+     * STOREHOUSE_FIRST goes by (three game days), so that a village which cannot
+     * build one is not starved of planks for ever.
      */
     /** [fixes14] Tests: this town founded long enough ago that its stores are no longer kept for the storehouse. */
     public static void storehouseFirstDoneForTests(UUID villageId) {
