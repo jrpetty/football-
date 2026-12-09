@@ -1355,9 +1355,9 @@ public final class Businesses {
             d.spent("other", "lights", torch);                              // [biz7]
             b.allTime.other += torch;
         }
-        // Its repairs: a tenth of its rent, to the town's builders ([biggrow] of the rent its building would let for: one it
-        // owns is kept up all the same).
-        other += keepRent(village, b) / 10;
+        // Its repairs: a tenth of its rent, to the town's builders ([biggrow] a bigger building it paid for, at no rent, is
+        // kept up all the same: a tenth of what it would let for).
+        other += (rent == 0 && BigPremises.owns(village, b) ? keepRent(village, b) : rent) / 10;
         payTown(level, village, b, other, day);
         d.other += other;
         d.spent("other", "repairs", other);                                 // [biz7]
