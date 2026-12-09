@@ -397,9 +397,9 @@ public final class Basketball {
         int lvl = SportSkills.level(f.getUUID(), SportSkills.BASKETBALL);
         boolean clock = now - g.possAt > SHOT_CLOCK - 80;
         int roll = r.nextInt(100);
-        if (d < 1.9) {
-            if (lvl >= 25 && r.nextInt(3) == 0) dunk(level, g, ball, f, s, rim, now);
-            else layup(level, g, ball, f, s, rim, now);
+        if (d < 2.4) {                                           // at the rim: the lay-up (a floater off the far side of it)
+            if (lvl >= 25 && d < 1.7 && r.nextInt(3) == 0) dunk(level, g, ball, f, s, rim, now);
+            else layup(level, g, ball, f, s, rim, now, press);
             return;
         }
         if (clock && d < 8) {
@@ -407,7 +407,7 @@ public final class Basketball {
             return;
         }
         if (d < 3.2) {                                           // the paint: up with it, or on to the rim
-            if (press < 0.8 ? roll < 25 : roll < 60) shoot(level, g, ball, f, s, rim, now, press);
+            if (press < 0.8 ? roll < 20 : roll < 50) shoot(level, g, ball, f, s, rim, now, press);
             else if (press < 0.8 && roll < 60) pass(level, g, ball, f, s, now);
             return;
         }
@@ -417,6 +417,11 @@ public final class Basketball {
             return;
         }
         if (roll < 25) pass(level, g, ball, f, s, now);          // up the court: a pass ahead, now and then
+    }
+
+    /** How much a defender's hand puts a shooter off: a hand in the face, half as much again; close by, a quarter. */
+    static double contested(double press) {
+        return press < 0.8 ? 1.6 : press < 1.2 ? 1.25 : 1.0;
     }
 
     static double nearestOpponent(ServerLevel level, Game g, Side s, Vec3 at) {
@@ -433,7 +438,7 @@ public final class Basketball {
         FolkAction.play(f, FolkAction.Act.JUMP_SHOT, 22);
         f.getJumpControl().jump();
         f.getLookControl().setLookAt(rim);
-        double error = SportSkills.spread(f, SportSkills.BASKETBALL) * (press < 1.2 ? 1.6 : 1.0);
+        double error = SportSkills.spread(f, SportSkills.BASKETBALL) * contested(press);
         ball.setPos(f.getX(), f.getY() + 2.15 - BallPhysicsRadius(), f.getZ());
         if (blocked(level, g, ball, f, s, now)) return;
         ball.folkShoot(f, rim, error);
@@ -450,7 +455,7 @@ public final class Basketball {
     }
 
     /** A lay-up: in under the rim, off one foot, laid up soft off the board. */
-    static void layup(ServerLevel level, Game g, BasketballEntity ball, VillageFolkEntity f, Side s, Vec3 rim, long now) {
+    static void layup(ServerLevel level, Game g, BasketballEntity ball, VillageFolkEntity f, Side s, Vec3 rim, long now, double press) {
         FolkAction.play(f, FolkAction.Act.LAYUP, 20);
         f.getJumpControl().jump();
         // Off one foot a stride out in front of the rim (never from under it: the ball would meet the rim from below), the
@@ -461,7 +466,7 @@ public final class Basketball {
         if (from.length() < 1.1) from = from.normalize().scale(1.15);
         ball.setPos(rim.x + from.x, f.getY() + 2.7 - BallPhysicsRadius(), rim.z + from.z);
         if (blocked(level, g, ball, f, s, now)) return;
-        ball.folkShoot(f, rim, SportSkills.spread(f, SportSkills.BASKETBALL) * 0.6);
+        ball.folkShoot(f, rim, SportSkills.spread(f, SportSkills.BASKETBALL) * 0.6 * contested(press));
         g.shots++;
         g.shooter = f.getUUID();
         g.lastShot = now;
