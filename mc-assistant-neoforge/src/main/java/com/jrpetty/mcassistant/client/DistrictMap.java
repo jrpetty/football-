@@ -33,6 +33,7 @@ final class DistrictMap {
             case "Crafts" -> 0xFF8C3B26;
             case "Homes" -> 0xFF2E6FBF;
             case "Fields" -> 0xFF4F8A2E;
+            case "Sport" -> 0xFF1F9E8A;                                 // [sportfix] the games' grounds
             default -> 0xFF7D3C98;
         };
     }

@@ -532,6 +532,7 @@ public class FolkModel extends HierarchicalModel<VillageFolkEntity> implements A
         int regalia = folk.clientRegalia();                 // [regalia19] a ruler's crown instead of its trade's hat
         ownHat |= com.jrpetty.mcassistant.entity.Regalia.crowned(regalia) && !young;
         boolean bare = com.jrpetty.mcassistant.entity.Manner.bareOf(folk.clientManner());   // [individual] its work hat off of an evening
+        bare |= folk.clientKit() != 0;                      // [sportfix] in its side's bib for a match: hat off, the colours seen
         long mine = 1L << outfit;
         for (int i = 0; i < worn.length; i++) {
             // [individual] The beard and the hair's own boxes are the folk's own picture's to show or leave clear

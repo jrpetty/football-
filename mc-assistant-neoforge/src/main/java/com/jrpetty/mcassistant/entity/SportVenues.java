@@ -40,6 +40,109 @@ public final class SportVenues {
 
     private SportVenues() {}
 
+    /**
+     * [sportfix] The tag a venue kit's ball carries (put down on the ground "for the trying"): when the town plays there it
+     * takes that ball up for its game rather than bringing a second one out of the stores, so one ball is in play and none
+     * sits by it all match.
+     */
+    public static final String KIT_BALL = "mca_kit_ball";
+
+    /** [sportfix] A kit's ball lying loose in this box (not held), to be taken up for the game; null if none. */
+    @Nullable
+    static <T extends SportBall> T kitBall(ServerLevel level, Class<T> kind, net.minecraft.world.phys.AABB box) {
+        for (T b : level.getEntitiesOfClass(kind, box, e -> e.isAlive() && !e.held() && e.getTags().contains(KIT_BALL))) return b;
+        return null;
+    }
+
+    /**
+     * [sportfix] Is this spot on one of the towns' sports grounds: a ground's claim (the full pitch, the court, a hole of the
+     * course, a block round each), or the cage's own field? A folk's torch stuck in the turf after dark, a worn track, belong
+     * nowhere on a pitch: the ground is its keepers' to lay and to keep (SportVenues.lay, Pitch.tendOne).
+     */
+    public static boolean onGround(net.minecraft.world.level.Level level, BlockPos p) {
+        for (Villages.Village v : Villages.every()) {
+            if (!v.dim().equals(level.dimension())) continue;
+            for (SiteClaims.Claim c : SiteClaims.own(v.id())) {
+                if (CLAIMS.contains(c.kind()) && p.getX() >= c.x0() && p.getX() <= c.x1() && p.getZ() >= c.z0() && p.getZ() <= c.z1()) return true;
+            }
+            Ledger.Building cage = Pitch.of(v.id());
+            if (cage != null && Math.abs(p.getY() - cage.anchor().getY()) <= 4) {
+                double[] uw = Pitch.local(cage, net.minecraft.world.phys.Vec3.atCenterOf(p));
+                if (Math.abs(uw[0]) <= Pitch.HALF_WIDE + 2 && Math.abs(uw[1]) <= Pitch.HALF_LONG + 3) return true;
+            }
+        }
+        return false;
+    }
+
+    /** [sportfix] A line cell painted in white (a pitch's or a court's markings), not a thing set into the floor (a hole's cup). */
+    static boolean painted(Cell c) {
+        return c.want().is(Blocks.WHITE_WOOL);
+    }
+
+    /** [sportfix] Litter on a ground that is nobody's fitting: a torch stuck in the turf, a lantern set on it, scaffolding left. */
+    static boolean litter(BlockState s) {
+        return s.is(Blocks.TORCH) || s.is(Blocks.WALL_TORCH) || s.is(Blocks.SOUL_TORCH) || s.is(Blocks.SOUL_WALL_TORCH) || s.is(Blocks.SCAFFOLDING)
+            || s.is(Blocks.COBWEB) || s.is(Blocks.LANTERN) && !s.getValue(net.minecraft.world.level.block.LanternBlock.HANGING);
+    }
+
+    /** [sportfix] The quarter the games' grounds are filed under in the town's books (the Buildings page), whatever is round them. */
+    public static final String QUARTER_LABEL = "Sport", QUARTER_WORDS = "the sports grounds";
+
+    /** [sportfix] Is this kind of building one of the games' grounds (the cage, the full pitch, the court, a hole, the range)? */
+    public static boolean isGround(String structure) {
+        return structure.equals(Pitch.STRUCTURE) || structure.equals(FullPitch.STRUCTURE) || structure.equals(COURT) || structure.equals(Golf.HOLE)
+            || structure.equals("range");
+    }
+
+    /**
+     * [sportfix] Is this ground of the town's still being laid out (claimed, and its goals, hoops or cup not in yet)? The books
+     * show it as going up: a hole the town has claimed for its course is listed from the day it is claimed, and read as a
+     * hole too many while nothing of it was down.
+     */
+    public static boolean layingOut(ServerLevel level, UUID village, Ledger.Building b) {
+        if (!level.isLoaded(b.anchor())) return false;
+        String s = b.structure();
+        if (s.equals(FullPitch.STRUCTURE)) return !FullPitch.ready(level, b);
+        if (s.equals(COURT)) return !Basketball.ready(level, b);
+        if (s.equals(Golf.HOLE)) {
+            Golf.Course c = Golf.course(village);
+            if (c != null) for (Golf.Hole h : c.holes) if (h.tee.equals(b.anchor())) return level.isLoaded(h.cup) && !Golf.ready(level, h);
+        }
+        return false;
+    }
+
+    /**
+     * [sportfix] Does the ground there serve for what the plan wants: the block itself, or, where it wants moss (a green, a
+     * fairway's mown band), mown grass, for a town with no moss to lay (the moss goes down when the stores have some: mossAt).
+     */
+    static boolean serves(BlockState want, BlockState now) {
+        return now.is(want.getBlock()) || want.is(Blocks.MOSS_BLOCK) && now.is(Blocks.GRASS_BLOCK);
+    }
+
+    /**
+     * [sportfix] As serves, with what stands on it: under a bench (a stair's full foot over it) grass cannot live and goes to
+     * bare earth, as anywhere; earth there serves. The full pitch read "98% laid" for ever, its keepers turfing the ground
+     * under its benches again and again as it died back.
+     */
+    static boolean serves(ServerLevel level, BlockPos at, BlockState want, BlockState now) {
+        if (serves(want, now)) return true;
+        if (!(want.is(Blocks.GRASS_BLOCK) || want.is(Blocks.MOSS_BLOCK)) || !now.is(BlockTags.DIRT)) return false;
+        BlockState over = level.getBlockState(at.above());
+        return !over.isAir() && over.isFaceSturdy(level, at.above(), net.minecraft.core.Direction.DOWN);
+    }
+
+    /** [sportfix] Grass standing in for moss where the stores have moss now to lay in its place. */
+    static boolean mossAt(ServerLevel level, Villages.Village v, BlockState want, BlockState now) {
+        return want.is(Blocks.MOSS_BLOCK) && now.is(Blocks.GRASS_BLOCK) && Market.stock(level, v.id(), st -> st.is(Items.MOSS_BLOCK)) > 0;
+    }
+
+    /** [sportfix] A ground's box on the level of its floor: so far across (u) and along (w) each way, from its anchor. */
+    static net.minecraft.world.phys.AABB box(Ledger.Building b, double halfU, double halfW) {
+        net.minecraft.world.phys.Vec3 a = Pitch.point(b, -halfU, -halfW), c = Pitch.point(b, halfU, halfW);
+        return new net.minecraft.world.phys.AABB(Math.min(a.x, c.x), b.anchor().getY() - 2, Math.min(a.z, c.z), Math.max(a.x, c.x), b.anchor().getY() + 4,
+            Math.max(a.z, c.z));
+    }
+
     /** The court and the golf course; the full pitch is FullPitch's. */
     public static final String COURT = "ballcourt", COURSE = "golfcourse";
     public static final int COURT_FOLK = 30, COURT_COINS = 40, FULL_FOLK = 60, FULL_COINS = 150, GOLF_FOLK = 70, GOLF_COINS = 250, GOLF_WEALTHY = 4;
@@ -258,7 +361,7 @@ public final class SportVenues {
                 if (fit.contains(BlockPos.asLong(x, y, z))) continue;
                 BlockState s = level.getBlockState(m.set(x, y, z));
                 if (s.isAir() || s.liquid() && y > floor) continue;
-                if (ParkGround.cuts(s) || Terraform.growth(s) || s.canBeReplaced()) proud.add(new BlockPos(x, y, z));
+                if (ParkGround.cuts(s) || Terraform.growth(s) || s.canBeReplaced() || litter(s)) proud.add(new BlockPos(x, y, z));   // [sportfix] a torch left on it
                 if (proud.size() >= budget) break;
             }
             if (proud.size() >= budget) break;
@@ -306,7 +409,7 @@ public final class SportVenues {
             BlockState s = level.getBlockState(p);
             if (plan.water.contains(e.getKey())) {
                 if (!s.is(Blocks.WATER)) bare.add(p);
-            } else if (!s.is(e.getValue().getBlock())) bare.add(p);
+            } else if (!serves(level, p, e.getValue(), s) || mossAt(level, v, e.getValue(), s)) bare.add(p);
             if (bare.size() >= budget) break;
         }
         if (!bare.isEmpty()) {
@@ -334,7 +437,7 @@ public final class SportVenues {
         }
         // The lines: white wool (a town short of beds keeps its wool), else birch planks.
         List<Cell> lines = new ArrayList<>();
-        for (Cell c : plan.cells) if (c.stage == LINES && !Pitch.lineLaid(level.getBlockState(c.pos))) lines.add(c);
+        for (Cell c : plan.cells) if (c.stage == LINES && painted(c) && !Pitch.lineLaid(level.getBlockState(c.pos))) lines.add(c);
         if (!lines.isEmpty()) {
             boolean wool = Market.bedsShort(v.id()) == 0 && Market.stock(level, v.id(), st -> st.is(Items.WHITE_WOOL)) > 0;
             if (!TownJobs.atWork(level, v, WORKS, lines.get(0).pos.above(), "marking out " + what)) return null;
@@ -354,18 +457,22 @@ public final class SportVenues {
             }
             return null;
         }
-        // The fittings: each the stores' own.
+        // The fittings: each the stores' own. [sportfix] With them what is set into the floor and is no painted line (a hole's
+        // cup): the lines' pass had laid white wool where a cup was to go, over the kit's own cup too, and no cup ever came.
         for (Cell c : plan.cells) {
-            if (c.stage != FITTINGS) continue;
+            if (c.stage != FITTINGS && (c.stage != LINES || painted(c))) continue;
             BlockState now = level.getBlockState(c.pos);
             if (now.getBlock() == c.want.getBlock() || now.getBlock() == TownWood.local(level, v, c.want).getBlock()) continue;
-            if (!now.isAir() && !now.canBeReplaced()) continue;
+            boolean intoFloor = c.stage == LINES && (now.is(BlockTags.DIRT) || Pitch.lineLaid(now) || now.is(Blocks.SAND));
+            if (!now.isAir() && !now.canBeReplaced() && !intoFloor) continue;
             if (!TownWood.can(level, v, c.want)) {
                 InputWants.want(v.id(), c.want.getBlock().asItem(), 1);
                 return null;
             }
             if (!TownJobs.atWork(level, v, WORKS, c.pos, "fitting out " + what)) return null;
+            List<ItemStack> was = intoFloor ? Block.getDrops(now, level, c.pos, null) : List.of();   // what it takes the place of
             if (!TownWood.lay(level, v, c.pos, c.want, "sports ground fitting")) return null;
+            for (ItemStack d : was) Crafts.store(level, v, d);
             level.playSound(null, c.pos, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.8F, 1.0F);
             return "put up a fitting of " + what;
         }
@@ -379,12 +486,13 @@ public final class SportVenues {
             BlockPos p = new BlockPos(Plan.kx(e.getKey()), plan.floor - 1, Plan.kz(e.getKey()));
             if (plan.isLine(p)) continue;
             all++;
-            if (level.getBlockState(p).is(plan.water.contains(e.getKey()) ? Blocks.WATER : e.getValue().getBlock())) done++;
+            BlockState now = level.getBlockState(p);
+            if (plan.water.contains(e.getKey()) ? now.is(Blocks.WATER) : serves(level, p, e.getValue(), now)) done++;
         }
         for (Cell c : plan.cells) {
             all++;
             BlockState s = level.getBlockState(c.pos);
-            if (c.stage == LINES ? Pitch.lineLaid(s) : s.getBlock() == c.want.getBlock() || c.want.is(BlockTags.FENCES) && s.is(BlockTags.FENCES)
+            if (c.stage == LINES && painted(c) ? Pitch.lineLaid(s) : s.getBlock() == c.want.getBlock() || c.want.is(BlockTags.FENCES) && s.is(BlockTags.FENCES)
                 || c.want.is(BlockTags.STAIRS) && s.is(BlockTags.STAIRS)) done++;
         }
         return new int[]{ done, all };

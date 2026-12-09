@@ -195,15 +195,24 @@ public class SportsGameTests {
             "the cage's boards down both sides: " + level.getBlockState(Pitch.at(b, -5, 0)));
         helper.assertTrue(level.getBlockState(Pitch.at(b, 0, 9)).getBlock() instanceof GoalNetBlock, "a net behind the goal");
         chestAt(level, heart.offset(3, 0, -3), new ItemStack(LeisureItems.LEATHER_FOOTBALL.get()));
+        // [sportfix] A miner's pickaxe in one player's fist and a helmet on another's head: off for the match, back after it.
+        folk.get(0).setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_PICKAXE));
+        folk.get(6).setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        folk.get(6).setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_HOE));
         String on = Football.startForTests(level, v, folk.subList(0, 5), "the North End", folk.subList(5, 10), "the South End", true);
         helper.assertTrue(on != null, "a match begun");
+        helper.assertTrue(folk.get(0).getMainHandItem().isEmpty() && folk.get(6).getMainHandItem().isEmpty()
+            && folk.get(6).getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).isEmpty(),
+            "the tools out of their hands and the helmet off for the match: " + com.jrpetty.mcassistant.entity.SportHands.keptForTests(folk.get(6)));
         Set<Act> seen = EnumSet.noneOf(Act.class);
         final int[][] last = { null };
         final int[] score = { 0, 0 };
+        final int[] handsFull = { 0 };
         helper.onEachTick(() -> {
             long t = helper.getTick();
             if (t == 30) helper.assertTrue(Football.kickOffForTests(level, id), "the kick-off");
             if (t < 30) return;
+            for (VillageFolkEntity f : folk) if (Football.scoreForTests(id) != null && !f.getMainHandItem().isEmpty()) handsFull[0]++;
             acts(folk, seen);
             int[] s = Football.scoreForTests(id);
             if (s != null) {
@@ -230,6 +239,10 @@ public class SportsGameTests {
             helper.assertTrue(st[8] >= 2 && st[13] == 2, "kick-offs again (after a goal, at half time) and a second half: " + st[8] + ", half " + st[13]);
             helper.assertTrue(seen.contains(Act.KICK) && seen.contains(Act.DRIBBLE), "the kicks and touches on the players' bodies: " + seen);
             helper.assertTrue(stock(level, id, LeisureItems.LEATHER_FOOTBALL.get()) == 1, "the ball back in the stores");
+            helper.assertTrue(handsFull[0] == 0, "nothing in a player's hands all match: " + handsFull[0] + " looks with something");
+            helper.assertTrue(folk.get(0).getMainHandItem().is(Items.IRON_PICKAXE) && folk.get(6).getMainHandItem().is(Items.IRON_HOE)
+                && folk.get(6).getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(Items.IRON_HELMET)
+                && !com.jrpetty.mcassistant.entity.SportHands.holding(folk.get(6)), "the pickaxe, the hoe and the helmet back where they were, one of each");
             helper.succeed();
         });
     }
@@ -301,6 +314,7 @@ public class SportsGameTests {
         String on = Basketball.startForTests(level, v, folk.subList(0, 3), folk.subList(3, 6));
         helper.assertTrue(on != null, "a game begun");
         final int[][] last = { null };
+        final int[] knots = { 0, 0 };                                     // [sportfix] samples, and those with five or six in a heap
         Set<Act> seen = EnumSet.noneOf(Act.class);
         helper.onEachTick(() -> {
             long t = helper.getTick();
@@ -308,6 +322,17 @@ public class SportsGameTests {
             int[] s = Basketball.scoreForTests(id);
             if (s != null) {
                 last[0] = s;
+                if (t > 200 && t % 20 == 0) {
+                    // [sportfix] The most players within two blocks of any one of them: all six in one knot is what the camera saw.
+                    int most = 0;
+                    for (VillageFolkEntity a : folk) {
+                        int near = 0;
+                        for (VillageFolkEntity b : folk) if (Math.hypot(a.getX() - b.getX(), a.getZ() - b.getZ()) < 2.0) near++;
+                        most = Math.max(most, near);
+                    }
+                    knots[0]++;
+                    if (most >= 5) knots[1]++;
+                }
                 if (t == 300) shot(level, "basketball_game", court.anchor(), 7, 11);
                 if (t % 200 == 0) {
                     net.minecraft.world.entity.Entity bb = Basketball.ballForTests(level, id);
@@ -321,8 +346,13 @@ public class SportsGameTests {
             String result = Basketball.lastForTests(id);
             Kit.log("ss03 the final whistle: " + result + "; " + java.util.Arrays.toString(st) + "; acts " + seen);
             Basketball.quickForTests(false);
+            Kit.log("ss03 heaped up (five or six within two blocks) in " + knots[1] + " of " + knots[0] + " looks");
             helper.assertTrue(st != null && st[2] >= 4, "shots: " + (st == null ? 0 : st[2]));
             helper.assertTrue(st[3] >= 2 && st[0] + st[1] >= 4, "baskets scored: " + st[3] + ", points " + st[0] + "-" + st[1]);
+            // [sportfix] A believable score for a minute and a half of three-a-side (it was 10-8 in half a minute), and the players
+            // spread over the court, not one knot under a hoop.
+            helper.assertTrue(st[0] + st[1] <= 24, "points at a believable pace: " + st[0] + "-" + st[1] + " in " + t + " ticks");
+            helper.assertTrue(knots[1] * 5 <= knots[0], "spread out, not in a heap: heaped in " + knots[1] + " of " + knots[0] + " looks");
             helper.assertTrue(seen.contains(Act.BOUNCE) && (seen.contains(Act.JUMP_SHOT) || seen.contains(Act.LAYUP)), "the dribble and the shot on their bodies: " + seen);
             helper.assertTrue(result != null && result.contains("basketball court"), "the result: " + result);
             helper.succeed();
@@ -349,14 +379,23 @@ public class SportsGameTests {
         chestAt(level, heart.offset(3, 0, -3), new ItemStack(SportsItems.GOLF_BALL.get(), 4));
         int holed0 = Golf.holedForTests;
         Golf.strokesForTests.clear();
+        folk.get(0).setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_PICKAXE));   // [sportfix]
         String on = Golf.startForTests(level, v, folk.subList(0, 2));
         helper.assertTrue(on != null, "a round begun: " + on);
+        helper.assertTrue(folk.get(0).getMainHandItem().isEmpty(), "its pickaxe put by for the round: the club drawn at the swing");
         Set<Act> seen = EnumSet.noneOf(Act.class);
+        final long t0 = helper.getTick();
+        final int[] close = { 0, 0 };
         helper.onEachTick(() -> {
             long t = helper.getTick();
             acts(folk, seen);
             int[] r = Golf.roundForTests(id);
             if (r != null) {
+                if (t % 10 == 0) {
+                    close[0]++;
+                    VillageFolkEntity a = folk.get(0), b = folk.get(1);
+                    if (Math.hypot(a.getX() - b.getX(), a.getZ() - b.getZ()) < 0.7) close[1]++;     // [sportfix] stood inside each other
+                }
                 if (t == 200) shot(level, "golf_round", heart.offset(0, 0, 20 + Golf.LENGTHS[0] / 2), 10, Golf.LENGTHS[0] / 2 + 10);
                 if (t % 200 == 0) Kit.log("ss04 tick " + t + ": " + java.util.Arrays.toString(r) + "; acts " + seen);
                 return;
@@ -364,7 +403,11 @@ public class SportsGameTests {
             String line = Golf.lastForTests(id);
             Kit.log("ss04 the round over: " + line + "; holed " + (Golf.holedForTests - holed0) + "; acts " + seen);
             for (String st : Golf.strokesForTests) Kit.log("ss04   " + st);
-            helper.assertTrue(line != null && line.contains("round of golf"), "the round in the chronicle: " + line);
+            helper.assertTrue(line != null && line.contains("golf") && line.contains("(+") || line != null && line.contains("level par")
+                || line != null && line.contains("(-"), "the round in the chronicle, each score against par: " + line);
+            helper.assertTrue(t - t0 >= 1200, "a hole played at a walk, each shot lined up (it was over in forty seconds): " + (t - t0) + " ticks");
+            helper.assertTrue(close[1] <= 2, "the golfers kept apart: within a body of each other in " + close[1] + " of " + close[0] + " looks");
+            helper.assertTrue(folk.get(0).getMainHandItem().is(Items.IRON_PICKAXE), "the pickaxe back after the round");
             helper.assertTrue(Golf.holedForTests - holed0 >= 1, "a ball holed");
             helper.assertTrue(seen.contains(Act.GOLF_SWING) && seen.contains(Act.PUTT), "the swing and the putt on their bodies: " + seen);
             helper.assertTrue(stock(level, id, SportsItems.GOLF_BALL.get()) >= 3, "the balls back in the stores");
@@ -624,6 +667,121 @@ public class SportsGameTests {
         helper.assertTrue(p[0] == p[1], "every cell laid: " + p[0] + " of " + p[1]);
         helper.assertTrue(Basketball.ready(level, new Ledger.Building(SportVenues.COURT, anchor, Direction.NORTH)), "its hoops up");
         helper.assertTrue(stone0 - stone1 > 100 && hoops0 - hoops1 == 2, "out of the stores: the floor's stone and the two hoops");
+        helper.succeed();
+    }
+
+    // ============================================================ [sportfix] ss08: a kit's ball is the match ball
+
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "ss08_kit_ball_one")
+    public static void ss08_kit_ball_one(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 23_444_000;
+        start(level, x, 48);
+        BlockPos heart = flat(level, x, Z, 40, 40);
+        morning(level);
+        List<VillageFolkEntity> folk = raise(helper, level, heart, 6);
+        UUID id = folk.get(0).ownerId();
+        Villages.Village v = Villages.get(id);
+        SportsStage.place(level, VenueKitItem.Venue.FIVE_A_SIDE, heart.offset(0, 0, 24), Direction.NORTH, null);
+        Ledger.Building b = Pitch.of(id);
+        helper.assertTrue(b != null, "the kit's cage the town's");
+        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(b.anchor()).inflate(9, 4, 13);
+        int lying = level.getEntitiesOfClass(FootballEntity.class, box).size();
+        helper.assertTrue(lying == 1, "the kit's ball on the centre spot: " + lying);
+        chestAt(level, heart.offset(3, 0, -3), new ItemStack(LeisureItems.LEATHER_FOOTBALL.get()));
+        Football.quickForTests(true);
+        String on = Football.startForTests(level, v, folk.subList(0, 3), "the North End", folk.subList(3, 6), "the South End", false);
+        helper.assertTrue(on != null, "a match begun");
+        helper.assertTrue(stock(level, id, LeisureItems.LEATHER_FOOTBALL.get()) == 1, "the stores' ball left in the stores: the kit's taken up for the match");
+        final int[] most = { 0 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t == 20) Football.kickOffForTests(level, id);
+            if (t < 20) return;
+            if (Football.scoreForTests(id) != null) {
+                most[0] = Math.max(most[0], level.getEntitiesOfClass(FootballEntity.class, box).size());
+                return;
+            }
+            Football.quickForTests(false);
+            int left = level.getEntitiesOfClass(FootballEntity.class, box).size(), stores = stock(level, id, LeisureItems.LEATHER_FOOTBALL.get());
+            Kit.log("ss08 most balls on the pitch at once " + most[0] + "; after: " + left + " on it, " + stores + " in the stores; " + Football.lastForTests(id));
+            helper.assertTrue(most[0] == 1, "one ball in play all match: " + most[0]);
+            helper.assertTrue(left == 0, "no stray ball left on the pitch: " + left);
+            helper.assertTrue(stores == 2, "the kit's ball the town's now, in the stores with its own: " + stores);
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ [sportfix] ss09: the grounds kept whole, no torches, no worn tracks
+
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "ss09_venue_keep_off")
+    public static void ss09_venue_keep_off(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 23_448_000;
+        start(level, x, 80);
+        BlockPos heart = flat(level, x, Z, 30, 30);
+        flatAt(level, x, Z + 56, 22, 30, heart.getY());
+        morning(level);
+        List<VillageFolkEntity> folk = raise(helper, level, heart, 2);
+        UUID id = folk.get(0).ownerId();
+        Villages.Village v = Villages.get(id);
+        SportsStage.place(level, VenueKitItem.Venue.FULL_PITCH, heart.offset(0, 0, 56), Direction.NORTH, null);
+        Ledger.Building b = FullPitch.of(id);
+        helper.assertTrue(b != null, "the full pitch the town's");
+        int[] p0 = SportVenues.progress(level, FullPitch.plan(b));
+        helper.assertTrue(p0[0] == p0[1], "the kit's pitch whole as the town keeps it, benches and all: " + p0[0] + " of " + p0[1]);
+        BlockPos spot = Pitch.at(b, 4, 6), trod = Pitch.at(b, -3, -9).below();
+        helper.assertTrue(SportVenues.onGround(level, spot) && !SportVenues.onGround(level, heart), "the pitch known as a ground, the town's heart not");
+        helper.assertTrue(com.jrpetty.mcassistant.entity.Tidy.noTorchHere(folk.get(0), spot), "no folk's torch to go down on the pitch");
+        // Litter as the camera found it: a torch stuck in the field, a path worn across it.
+        level.setBlock(spot, Blocks.TORCH.defaultBlockState(), 3);
+        level.setBlock(trod, Blocks.DIRT_PATH.defaultBlockState(), 3);
+        chestAt(level, heart.offset(3, 0, -3), new ItemStack(Items.DIRT, 32));
+        int torches0 = stock(level, id, Items.TORCH);
+        int[] p1 = SportVenues.progress(level, FullPitch.plan(b));
+        TownJobs.instantForTests(true);
+        List<String> did = new ArrayList<>();
+        String done;
+        while (did.size() < 60 && (done = SportVenues.lay(level, v, FullPitch.plan(b), "the big football pitch", 32)) != null) did.add(done);
+        TownJobs.instantForTests(false);
+        int[] p2 = SportVenues.progress(level, FullPitch.plan(b));
+        Kit.log("ss09 the pitch " + p1[0] + " of " + p1[1] + " before its keepers, " + p2[0] + " of " + p2[1] + " after " + did);
+        helper.assertTrue(level.getBlockState(spot).isAir(), "the torch taken up: " + level.getBlockState(spot));
+        helper.assertTrue(stock(level, id, Items.TORCH) == torches0 + 1, "into the stores");
+        helper.assertTrue(level.getBlockState(trod).is(Blocks.GRASS_BLOCK), "the worn path turfed over: " + level.getBlockState(trod));
+        helper.assertTrue(p2[0] == p2[1], "the pitch whole again: " + p2[0] + " of " + p2[1]);
+        helper.succeed();
+    }
+
+    // ============================================================ [sportfix] ss10: the books' names, and only the town's own on a team
+
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "ss10_books_recruits")
+    public static void ss10_books_recruits(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        final int x = 23_452_000;
+        start(level, x, 48);
+        BlockPos heart = flat(level, x, Z, 30, 30);
+        morning(level);
+        List<VillageFolkEntity> folk = raise(helper, level, heart, 3);
+        UUID id = folk.get(0).ownerId();
+        net.minecraft.nbt.CompoundTag row = new net.minecraft.nbt.CompoundTag();
+        com.jrpetty.mcassistant.entity.Quarters.describe(id, heart, new Ledger.Building(FullPitch.STRUCTURE, heart.offset(0, 0, 40), Direction.NORTH), row);
+        helper.assertTrue("Sport".equals(row.getString("district")), "the full pitch filed under Sport: " + row.getString("district"));
+        helper.assertTrue(Villages.spoken("ballcourt").equals("the basketball court") && Villages.spoken("fullpitch").contains("football pitch"),
+            "the grounds by their names: " + Villages.spoken("ballcourt") + ", " + Villages.spoken("fullpitch"));
+        ServerPlayer p = helper.makeMockServerPlayerInLevel();
+        p.teleportTo(heart.getX() + 0.5, heart.getY(), heart.getZ() + 2.5);
+        SportTeams.act(p, "create|The Wanderers|" + 0x3352C0 + "|football");
+        SportTeams.Team team = SportTeams.teamOf(p.getUUID());
+        helper.assertTrue(team != null, "the team started");
+        VillageFolkEntity bard = folk.get(1), local = folk.get(2);
+        bard.addTag(com.jrpetty.mcassistant.entity.Visitors.TAG);                // a bard passing through
+        for (VillageFolkEntity f : List.of(bard, local)) f.persona().feelFor(p.getUUID(), p.getName().getString(), 30);
+        SportTeams.act(p, "folk|" + bard.getUUID());
+        SportTeams.act(p, "folk|" + local.getUUID());
+        Kit.log("ss10 the team: " + team.members.size());
+        helper.assertTrue(!team.has(bard.getUUID()), "a visitor is not the town's to put on a team");
+        helper.assertTrue(team.has(local.getUUID()), "the town's own friend is");
         helper.succeed();
     }
 }

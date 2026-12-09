@@ -120,6 +120,7 @@ final class FootballPlay {
             if (d < bd) { bd = d; best = f; }
         }
         m.referee = best == null ? null : best.getUUID();
+        if (best != null) SportHands.putBy(best, false);              // [sportfix] the whistle in its hand, not its pickaxe
         m.bar = new ServerBossEvent(Component.literal(m.home.name + " v " + m.away.name), BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.NOTCHED_10);
         m.bar.setProgress(0.0F);
     }
@@ -131,6 +132,7 @@ final class FootballPlay {
         }
         VillageFolkEntity ref = Football.live(level, m.referee);
         if (ref != null) ref.getNavigation().stop();
+        if (ref != null) SportHands.handBack(ref);                    // [sportfix]
         Entity ball = Football.ball(level, m);
         if (ball instanceof FootballEntity fb && fb.held()) fb.hold(null);
     }
@@ -1187,6 +1189,7 @@ final class FootballPlay {
         Side s = m.sideOf(f.getUUID());
         if (s == null) return;
         boolean keeper = f.getUUID().equals(s.keeper);
+        SportHands.keepClear(f);                                      // [sportfix] nothing in its hands on the pitch
         f.hobbyNow = (m.tour != null ? "playing football for " + s.name + " against " + m.other(s).name
             : "playing football for " + s.name + (keeper ? ", in goal" : m.ground.full ? " on the big pitch" : " in the cage"));
         f.lastLeisureTick = f.tickCount;
@@ -1210,8 +1213,8 @@ final class FootballPlay {
             if (!(ball instanceof FootballEntity fb && fb.holder() == f)) f.getLookControl().setLookAt(ball, 30.0F, 30.0F);
         }
         double d = f.position().distanceToSqr(to.x, f.getY(), to.z);
-        if (d > 0.3 && (now - m.pathAt.getOrDefault(f.getUUID(), -1000L) >= 6 || f.getNavigation().isDone())) {
-            f.getNavigation().moveTo(to.x, to.y, to.z, speed);
+        if (d > 0.3 && (now - m.pathAt.getOrDefault(f.getUUID(), -1000L) >= 6 || f.getNavigation().isDone() || Sport.ledAway(f, to))) {
+            Sport.walk(f, to, speed);                                // [sportfix] in stretches from far off
             m.pathAt.put(f.getUUID(), now);
         } else if (d <= 0.3) {
             f.getNavigation().stop();

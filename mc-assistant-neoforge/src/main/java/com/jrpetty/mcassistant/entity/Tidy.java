@@ -203,7 +203,9 @@ public final class Tidy {
      * The torches folk stood about wherever they found it dark were the town's commonest litter by far.
      */
     public static boolean noTorchHere(AssistantEntity a, BlockPos p) {
-        if (!(a instanceof VillageFolkEntity) || !inGrowthLine(a.level(), p)) return false;
+        if (!(a instanceof VillageFolkEntity)) return false;
+        if (SportVenues.onGround(a.level(), p)) return true;          // [sportfix] never on a pitch, a court or a hole, in town or out of it
+        if (!inGrowthLine(a.level(), p)) return false;
         // Out of doors: nothing solid over it but leaves (a woodcutter's torch under the crowns lay in the open once the
         // trees came down).
         if (p.getY() >= a.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()) - 1) return true;

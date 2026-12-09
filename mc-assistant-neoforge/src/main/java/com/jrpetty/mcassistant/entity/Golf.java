@@ -103,6 +103,8 @@ public final class Golf {
     private static final Map<UUID, String> LAST = new ConcurrentHashMap<>();
     /** Green columns (x/z keys), every course's: the grass of a green rolls as a green. */
     private static final java.util.Set<Long> GREENS = ConcurrentHashMap.newKeySet();
+    /** [sportfix] The fairways' mown bands of moss (x/z keys): moss there rolls as the turf it stands for, not as a green. */
+    private static final java.util.Set<Long> FAIRWAYS = ConcurrentHashMap.newKeySet();
 
     public static void resetForTests() {
         ROUNDS.clear();
@@ -112,6 +114,7 @@ public final class Golf {
         TENDED.clear();
         LAST.clear();
         GREENS.clear();
+        FAIRWAYS.clear();
     }
 
     /** Is this column part of a green (the ball rolls on it as on a green)? */
@@ -119,10 +122,34 @@ public final class Golf {
         return !GREENS.isEmpty() && GREENS.contains(SportVenues.Plan.key(x, z));
     }
 
+    /** [sportfix] Is this column one of a fairway's mown bands (its moss rolls as turf)? */
+    public static boolean fairwayAt(int x, int z) {
+        return !FAIRWAYS.isEmpty() && FAIRWAYS.contains(SportVenues.Plan.key(x, z));
+    }
+
     static void greens(Hole h) {
         for (int dx = -GREEN; dx <= GREEN; dx++) for (int dz = -GREEN; dz <= GREEN; dz++) {
             if (dx * dx + dz * dz <= GREEN * GREEN + 1) GREENS.add(SportVenues.Plan.key(h.cup.getX() + dx, h.cup.getZ() + dz));
         }
+        for (int w = BANDS_FROM; w <= bandsTo(h); w++) {
+            if (!band(w)) continue;
+            for (int u = -FAIRWAY; u <= FAIRWAY; u++) {
+                BlockPos c = SportVenues.at(h.tee, h.facing, u, w);
+                FAIRWAYS.add(SportVenues.Plan.key(c.getX(), c.getZ()));
+            }
+        }
+    }
+
+    /** [sportfix] The fairway's half width, and where its mown bands run from and to (along the hole from its tee). */
+    static final int FAIRWAY = 3, BANDS_FROM = 3, BAND = 3;
+
+    static int bandsTo(Hole h) {
+        return h.length - GREEN - 2;
+    }
+
+    /** [sportfix] Is this row of the fairway (so far along from the tee) one of its darker mown bands? */
+    static boolean band(int w) {
+        return Math.floorMod((w - BANDS_FROM) / BAND, 2) == 0;
     }
 
     /** The town's course (its holes booked in its ledger, in order), or null with none. */
@@ -156,21 +183,25 @@ public final class Golf {
     // ------------------------------------------------------------------ a hole's plan
 
     /**
-     * A hole: a three-by-three tee with its two markers; the fairway seven wide from the tee to the green; a green of moss
-     * (or the town's mown grass) round the cup, the hole and its flag; a bunker by the green and, on a long hole, one in the
-     * landing; and on every third hole a pond across the fairway to carry.
+     * A hole: a three-by-three tee with its two markers; the fairway seven wide from the tee to the green, mown in bands (moss
+     * and grass by turns, so it reads from the tee as a fairway and not a field); a green of moss round the cup, the hole and
+     * its flag; a bunker by the green and, on a long hole, one in the landing; and on every third hole a pond across the
+     * fairway to carry. [sportfix] The moss is the stores' (a town with none keeps its fairway and green in mown grass, which
+     * serves: SportVenues.serves), the kit's for nothing; {@code moss} is kept for the callers and changes nothing now: the
+     * plan is the same for the kit and the town, so the town's keepers never take the kit's green up again.
      */
     public static SportVenues.Plan plan(Hole h, boolean moss) {
         SportVenues.Plan p = new SportVenues.Plan("hole " + h.n + " of the golf course", h.tee.getY());
         p.clear = 3;
         Direction f = h.facing;
         net.minecraft.world.level.block.state.BlockState grass = Blocks.GRASS_BLOCK.defaultBlockState(),
-            green = (moss ? Blocks.MOSS_BLOCK : Blocks.GRASS_BLOCK).defaultBlockState(), sand = Blocks.SAND.defaultBlockState();
+            green = Blocks.MOSS_BLOCK.defaultBlockState(), sand = Blocks.SAND.defaultBlockState();
         for (int w = -2; w <= h.length + GREEN + 2; w++) {
-            int half = w <= 2 ? 2 : w >= h.length - GREEN - 1 ? GREEN + 1 : 3;
+            int half = w <= 2 ? 2 : w >= h.length - GREEN - 1 ? GREEN + 1 : FAIRWAY;
+            boolean banded = w >= BANDS_FROM && w <= bandsTo(h) && band(w);
             for (int u = -half; u <= half; u++) {
                 BlockPos c = SportVenues.at(h.tee, f, u, w);
-                p.column(c.getX(), c.getZ(), grass);
+                p.column(c.getX(), c.getZ(), banded ? green : grass);
             }
         }
         for (int dx = -GREEN; dx <= GREEN; dx++) for (int dz = -GREEN; dz <= GREEN; dz++) {
@@ -278,7 +309,16 @@ public final class Golf {
         Course c = course(village);
         if (c == null) return "No golf course yet (a wealthy Iron Age town of " + SportVenues.GOLF_FOLK + " lays one out).";
         List<String> book = SportTeams.golfMap().getOrDefault(village, List.of());
-        return "The golf course: " + c.holes.size() + " holes, par " + c.par() + (book.isEmpty() ? "" : "; " + book.get(0)) + ".";
+        // [sportfix] The holes laid and in play, and any the town is still laying out (a claimed hole read as one too many).
+        int laid = 0, par = 0;
+        for (Hole h : c.holes) {
+            if (level.isLoaded(h.cup) && !ready(level, h)) continue;
+            laid++;
+            par += h.par;
+        }
+        int going = c.holes.size() - laid;
+        return "The golf course: " + laid + (laid == 1 ? " hole" : " holes") + ", par " + par + (going > 0 ? ", " + going + " more being laid out" : "")
+            + (book.isEmpty() ? "" : "; best: " + book.get(0)) + ".";
     }
 
     // ------------------------------------------------------------------ the folk's round
@@ -307,6 +347,8 @@ public final class Golf {
         long started, lastStroke;
         @Nullable Golfer turn, turnFor;
         long turnSince;
+        /** [sportfix] When the one to play got to its ball and stood to it (lining the shot up), or -1 while it walks there. */
+        long addressAt = -1;
         final Map<UUID, Long> pathAt = new HashMap<>();
 
         Round(UUID village, Course course, long started) {
@@ -342,12 +384,28 @@ public final class Golf {
     @Nullable
     static Round start(ServerLevel level, Villages.Village v, Course c, List<VillageFolkEntity> who) {
         Round r = new Round(v.id(), c, level.getGameTime());
+        // [sportfix] A ball lying on the first tee (its kit's) is the first golfer's: not one more out of the stores beside it.
+        BlockPos t0 = c.holes.get(0).tee;
+        GolfBallEntity lying = SportVenues.kitBall(level, GolfBallEntity.class, new net.minecraft.world.phys.AABB(t0).inflate(4, 2, 4));
         for (VillageFolkEntity f : who) {
-            ItemStack ball = Crafts.takeOne(level, v, st -> st.is(SportsItems.GOLF_BALL.get()));
-            if (ball.isEmpty()) break;
             Golfer g = new Golfer(f.getUUID());
             Vec3 tee = teeSpot(c.holes.get(0), r.golfers.size());
-            GolfBallEntity b = GolfBallEntity.setDown(level, tee.x, tee.y + 0.01, tee.z, ball, f.getUUID(), v.id());
+            GolfBallEntity b;
+            ItemStack ball;
+            if (lying != null) {
+                lying.removeTag(SportVenues.KIT_BALL);
+                lying.setGolfer(f.getUUID());
+                lying.setTown(v.id());
+                lying.moveTo(tee.x, tee.y + 0.01, tee.z);
+                lying.setDeltaMovement(Vec3.ZERO);
+                b = lying;
+                ball = lying.getItem().copy();
+                lying = null;
+            } else {
+                ball = Crafts.takeOne(level, v, st -> st.is(SportsItems.GOLF_BALL.get()));
+                if (ball.isEmpty()) break;
+                b = GolfBallEntity.setDown(level, tee.x, tee.y + 0.01, tee.z, ball, f.getUUID(), v.id());
+            }
             if (b == null) {
                 Crafts.store(level, v, ball);
                 break;
@@ -355,12 +413,15 @@ public final class Golf {
             g.ball = b.getUUID();
             r.golfers.add(g);
             GOLFERS.put(f.getUUID(), r);
+            SportHands.putBy(f, false);                                  // [sportfix] its tool put by: the club in its hands at the swing
             f.clearQueue();
             f.getNavigation().stop();
         }
         if (r.golfers.size() < (who.size() == 1 ? 1 : 2)) {
             for (Golfer g : r.golfers) {
                 GOLFERS.remove(g.id);
+                VillageFolkEntity back = Football.live(level, g.id);
+                if (back != null) SportHands.handBack(back);             // [sportfix]
                 GolfBallEntity b = ballOf(level, g);
                 if (b != null) { Crafts.store(level, v, b.getItem().copy()); b.discard(); }
             }
@@ -425,6 +486,7 @@ public final class Golf {
                 g.strokes.set(r.hole, g.strokes.get(r.hole) + 1);
                 g.swingAt = -1;
                 r.lastStroke = now;
+                r.turnFor = null;                                        // [sportfix] its next shot walked to afresh, not teleported to
                 SportSkills.gain(f, SportSkills.GOLF, 1);
                 if (g.strokes.get(r.hole) >= MAX_STROKES && !g.holed) {
                     g.holed = true;
@@ -439,7 +501,7 @@ public final class Golf {
             GolfBallEntity b = ballOf(level, g);
             if (b != null && !g.holed && !b.resting() && now - r.lastStroke < 400) return;
         }
-        if (now - r.lastStroke < 25) return;
+        if (now - r.lastStroke < SETTLE) return;
         // The hole done: on to the next, or the round over.
         boolean all = true;
         for (Golfer g : r.golfers) all &= g.holed;
@@ -470,15 +532,21 @@ public final class Golf {
         if (r.turnFor != next) {
             r.turnFor = next;
             r.turnSince = now;
+            r.addressAt = -1;
         }
         if (f.position().distanceToSqr(stand) > 2.25) {
-            if (now - r.turnSince < 400) return;                 // still walking there (hold)
+            if (now - r.turnSince < WALK_FOR) return;            // still walking there (hold)
             f.teleportTo(stand.x, stand.y, stand.z);             // a long walk round something: there at last
         }
         f.getNavigation().stop();
         f.getLookControl().setLookAt(cup.x, cup.y, cup.z);
         BallPhysics.Surface lie = lieOf(level, b);
         Aim.Club club = Aim.clubFor(dist, lie);
+        // [sportfix] Stood to the ball, it lines the shot up before it swings: a look down the fairway, a long look at a putt
+        // (its line read from behind the ball). A round was over in forty seconds, the balls struck the moment they stopped.
+        if (r.addressAt < 0) r.addressAt = now;
+        if (now - r.addressAt < (club == Aim.Club.PUTTER ? LINE_UP_PUTT + Math.min(40, (long) (dist * 6)) : LINE_UP)) return;
+        r.addressAt = -1;
         double sp = SportSkills.spread(f, SportSkills.GOLF);
         RandomSource rnd = level.getRandom();
         double power, heading = Math.atan2(toCup.z, toCup.x);
@@ -592,11 +660,19 @@ public final class Golf {
 
     static void nextHole(ServerLevel level, Round r) {
         r.hole++;
-        if (r.hole >= r.course.holes.size()) {
+        // [sportfix] Only the holes laid and their cups in: a hole the town has claimed but not yet laid is no hole to play.
+        if (r.hole >= r.course.holes.size() || !ready(level, r.course.holes.get(r.hole))) {
             end(level, r, null);
             return;
         }
         Hole h = r.hole();
+        // [sportfix] A kit's ball left on this tee: taken in to the stores as the golfers come to it, not left lying by theirs.
+        GolfBallEntity left = SportVenues.kitBall(level, GolfBallEntity.class, new net.minecraft.world.phys.AABB(h.tee).inflate(4, 2, 4));
+        Villages.Village home = Villages.get(r.village);
+        if (left != null && home != null) {
+            Crafts.store(level, home, left.getItem().copy());
+            left.discard();
+        }
         int i = 0;
         for (Golfer g : r.golfers) {
             g.holed = false;
@@ -610,6 +686,7 @@ public final class Golf {
             i++;
         }
         r.turn = null;
+        r.addressAt = -1;
         r.lastStroke = level.getGameTime();
     }
 
@@ -621,30 +698,66 @@ public final class Golf {
         for (Golfer g : r.golfers) if (g.id.equals(f.getUUID())) me = g;
         if (me == null) return false;
         f.hobbyNow = "playing golf, the " + TownCalendar.ordinal(r.hole + 1) + " hole";
+        SportHands.keepClear(f);                                         // [sportfix]
         f.lastLeisureTick = f.tickCount;
         GolfBallEntity b = ballOf(level, me);
         Vec3 cup = GolfHoleBlock.cup(r.hole().cup.below());
+        int i = r.golfers.indexOf(me);
         Vec3 to;
         if (me.holed || b == null) {
-            to = cup.add(2.5, 0, 1.5);
+            to = aside(r, i, cup);                                   // [sportfix] off the green, each in a place of its own
         } else {
             Vec3 bp = b.position();
             Vec3 toCup = new Vec3(cup.x - bp.x, 0, cup.z - bp.z);
             if (toCup.lengthSqr() < 1.0E-4) toCup = new Vec3(1, 0, 0);
             Vec3 side = new Vec3(-toCup.z, 0, toCup.x).normalize();
-            to = r.turn == me ? bp.subtract(toCup.normalize().scale(0.9)).add(side.scale(0.45)) : bp.add(side.scale(2.5));
+            if (r.turn == me) to = bp.subtract(toCup.normalize().scale(0.9)).add(side.scale(0.45));
+            else if (toCup.length() < GREEN + 1.5) to = aside(r, i, cup);   // [sportfix] its turn to wait: off the green, out of the line
+            else to = bp.add(side.scale(i % 2 == 0 ? 2.5 : -2.5)).subtract(toCup.normalize().scale(1.5));
         }
+        if (r.turn != me) to = apart(level, r, me, to);                    // [sportfix] the one to play keeps its place; the rest stand off
         long now = level.getGameTime();
         if (r.turn == me && me.swingAt > 0) {
             f.getNavigation().stop();
             return true;
         }
-        if (f.position().distanceToSqr(to) > 0.5 && (now - r.pathAt.getOrDefault(f.getUUID(), -1000L) > 20 || f.getNavigation().isDone())) {
-            f.getNavigation().moveTo(to.x, to.y, to.z, 1.0);
+        if (f.position().distanceToSqr(to) > 0.5 && (now - r.pathAt.getOrDefault(f.getUUID(), -1000L) > 20 || f.getNavigation().isDone() || Sport.ledAway(f, to))) {
+            Sport.walk(f, to, 0.85);                                     // [sportfix] a stroll, not a run, between the shots
             r.pathAt.put(f.getUUID(), now);
         }
         if (b != null) f.getLookControl().setLookAt(b, 30.0F, 30.0F);
         return true;
+    }
+
+    /** [sportfix] The pace of a round: a beat after the balls stop, the time to line up a shot and a putt, the longest walk to a ball. */
+    static final long SETTLE = 50, LINE_UP = 40, LINE_UP_PUTT = 50, WALK_FOR = 600;
+
+    /**
+     * [sportfix] Where a golfer waits off the green (holed, or a putt to wait for): a place of its own just off the green, to
+     * one side of the way the hole plays, so none stands on another or in a putt's line. Two had ended up stood inside each
+     * other on the cup.
+     */
+    static Vec3 aside(Round r, int i, Vec3 cup) {
+        Direction f = r.hole().facing;
+        double base = Math.atan2(f.getStepZ(), f.getStepX());               // the way the hole plays
+        double[] off = { 100, -100, 70, -70 };
+        double a = base + Math.toRadians(off[i % 4]);
+        double rr = GREEN + 1.5 + (i / 4) * 1.5;
+        return new Vec3(cup.x + Math.cos(a) * rr, cup.y, cup.z + Math.sin(a) * rr);
+    }
+
+    /** [sportfix] A spot moved off any other golfer of the round it would put this one on (a body's width and a half apart). */
+    static Vec3 apart(ServerLevel level, Round r, Golfer me, Vec3 to) {
+        for (Golfer o : r.golfers) {
+            if (o == me) continue;
+            VillageFolkEntity of = Football.live(level, o.id);
+            if (of == null) continue;
+            double dx = to.x - of.getX(), dz = to.z - of.getZ(), d = Math.hypot(dx, dz);
+            if (d >= 1.4) continue;
+            if (d < 1.0E-3) { dx = 1; dz = 0; d = 1; }
+            to = new Vec3(of.getX() + dx / d * 1.5, to.y, of.getZ() + dz / d * 1.5);
+        }
+        return to;
     }
 
     static boolean busy(VillageFolkEntity f) {
@@ -659,10 +772,13 @@ public final class Golf {
         int holes = Math.min(r.course.holes.size(), r.hole + (why == null ? 0 : 1));
         int par = 0;
         for (int i = 0; i < holes && i < r.course.holes.size(); i++) par += r.course.holes.get(i).par;
+        final int roundPar = par;
         String best = null;
         int bestScore = Integer.MAX_VALUE;
         for (Golfer g : r.golfers) {
             GOLFERS.remove(g.id);
+            VillageFolkEntity back = Football.live(level, g.id);
+            if (back != null) SportHands.handBack(back);                 // [sportfix]
             GolfBallEntity b = ballOf(level, g);
             if (b != null) {
                 if (v != null) Crafts.store(level, v, b.getItem().copy());
@@ -672,7 +788,7 @@ public final class Golf {
             for (int i = 0; i < Math.min(holes, g.strokes.size()); i++) total += g.strokes.get(i);
             VillageFolkEntity f = Football.live(level, g.id);
             String name = f == null ? "a golfer" : f.displayNameCap();
-            scores.add(name + " " + total);
+            scores.add(name + " " + total + " (" + toPar(total - roundPar) + ")");      // [sportfix] the score against par, said
             if (total > 0 && total < bestScore) { bestScore = total; best = name; }
             if (f != null && holes > 0) {
                 f.persona().remember(day, "I went round the golf course in " + total + " (par " + par + ")", 2);
@@ -680,12 +796,49 @@ public final class Golf {
             }
         }
         if (v == null || holes == 0) return;
-        String line = "a round of golf over " + holes + (holes == 1 ? " hole" : " holes") + " (par " + par + "): " + String.join(", ", scores)
-            + (why == null ? "" : " (stopped: " + why + ")");
+        String line = roundLine(holes, par, holes == 1 ? r.course.holes.get(0).n : 0, scores, day) + (why == null ? "" : " (stopped: " + why + ")");
         LAST.put(r.village, line);
         Villages.tell(r.village, day, line);
         Pastimes.news(r.village, day, "football:" + line);
-        if (best != null && why == null) book(r.village, best + " " + bestScore + " over " + holes + " on day " + day);
+        if (best != null && why == null) {
+            // [sportfix] The course's book: "Juniper 6 over 2" read as six over par at the second; now what it was, plainly.
+            book(r.village, holes == 1 ? best + " took " + bestScore + " at the par-" + par + " " + TownCalendar.ordinal(r.course.holes.get(0).n)
+                + " (" + toPar(bestScore - par) + "), day " + day
+                : best + " went round " + holes + " holes in " + bestScore + " (par " + par + ", " + toPar(bestScore - par) + "), day " + day);
+        }
+    }
+
+    /** [sportfix] A score against par as golfers say it: "level par", "+2", "-1". */
+    static String toPar(int over) {
+        return over == 0 ? "level par" : over > 0 ? "+" + over : Integer.toString(over);
+    }
+
+    /**
+     * [sportfix] The round in the chronicle and the gazette: the hole or the holes, the par, each golfer's strokes and its
+     * score against par, said one of six ways (by the day). "Juniper 6 over 2" was taken for six over par at the second.
+     */
+    static String roundLine(int holes, int par, int holeNo, List<String> scores, long day) {
+        String who = String.join(", ", scores);
+        int k = (int) Math.floorMod(day * 31 + holes * 7 + who.length(), 6L);
+        if (holes == 1) {
+            String ord = TownCalendar.ordinal(holeNo);
+            return switch (k) {
+                case 0 -> "golf at the par-" + par + " " + ord + ": " + who;
+                case 1 -> "a hole of golf, the par-" + par + " " + ord + ": " + who;
+                case 2 -> "the golfers played the par-" + par + " " + ord + ": " + who;
+                case 3 -> "one hole of golf, the " + ord + " (par " + par + "): " + who;
+                case 4 -> "golf on the " + ord + " hole, a par " + par + ": " + who;
+                default -> "the par-" + par + " " + ord + " played: " + who;
+            };
+        }
+        return switch (k) {
+            case 0 -> "a round of golf over " + holes + " holes (par " + par + "): " + who;
+            case 1 -> holes + " holes of golf, par " + par + ": " + who;
+            case 2 -> "the golfers went round " + holes + " holes (par " + par + "): " + who;
+            case 3 -> "golf, " + holes + " holes at par " + par + ": " + who;
+            case 4 -> "a round on the golf course, " + holes + " holes, par " + par + ": " + who;
+            default -> "the golf course played over " + holes + " holes (par " + par + "): " + who;
+        };
     }
 
     static void book(UUID village, String line) {

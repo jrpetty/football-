@@ -101,6 +101,7 @@ public class VillageFolkEntity extends AssistantEntity {
     // it is never lifted out (MineSafety.climbInstead).
     @Override
     protected boolean rescueToPlot() {
+        if (Sport.busy(this)) return false;                    // [sportfix] at a game it is where it means to be
         return MineSafety.climbInstead(this) || Quarry.climbInstead(this) || super.rescueToPlot();
     }
 
@@ -537,6 +538,10 @@ public class VillageFolkEntity extends AssistantEntity {
         if (level() instanceof net.minecraft.server.level.ServerLevel runs && NetherRuns.hold(this, runs)) return;
         if (level() instanceof net.minecraft.server.level.ServerLevel crewing && com.jrpetty.mcassistant.entity.siege.SiegeCrews.hold(this, crewing)) return;   // [siege] on an engine's crew
         if (level() instanceof net.minecraft.server.level.ServerLevel field && Armies.hold(this, field)) return;   // [war] in an army: its place in the ranks
+        // [sportfix] At play (a match, a game on the court, a round, the butts): the game is its day till the whistle, ahead of any
+        // errand of its own. Half a basketball side had gone off mid-game to move house or put its things away, the rest
+        // played on in a knot.
+        if (level() instanceof net.minecraft.server.level.ServerLevel game && Sport.busy(this) && Sport.hold(this, game)) return;
         if (tickCount % 20 == 17) Aboard.step(this);           // [mine-safety] out of a boat it never meant to board
         if (tickCount % 20 == 11) MineWay.keepOff(this);       // [tp43] not over the water to a mine cut off by it
         if (tickCount % 20 == 11) backToTheMine();             // [minersdry] the way open: off the town's building, back to the mine
@@ -1940,6 +1945,7 @@ public class VillageFolkEntity extends AssistantEntity {
     @Override
     public void die(net.minecraft.world.damagesource.DamageSource cause) {
         if (!level().isClientSide && WarDress.dressed(this)) WarDress.undress(this);   // [war-polish] the battle dress back before anything falls
+        if (!level().isClientSide) SportHands.handBack(this);           // [sportfix] its tool and hat back from a game, to fall with its things
         if (!level().isClientSide) WarAndPeace.died(this, cause, level().getDayTime() / 24000L);   // [war-peace] lost to the war (before its errand is let go)
         if (!level().isClientSide) NetherRuns.fell(this, cause);         // [nether] lost on a Nether run: the team and the town know where
         if (!level().isClientSide) Fashion.died(this);                   // [fashion] what it wore falls where it fell, with its pack
@@ -5215,7 +5221,8 @@ public class VillageFolkEntity extends AssistantEntity {
             || Divers.busy(this)                       // [diver] on a dive: the water and the shed are its ground
             || Engineers.abroad(this)                  // [redstone] the engineer at a machine, a guard sent to the gate's lever
             || Dining.busy(this)                       // [dining] a plate to carry, a dish to cook, a runner out in town
-            || OutdoorBases.abroad(this) || OutdoorTalk.partying(this);   // [roles-d] to the lodge or the barn; hunting with a player
+            || OutdoorBases.abroad(this) || OutdoorTalk.partying(this)    // [roles-d] to the lodge or the barn; hunting with a player
+            || Sport.busy(this);                       // [sportfix] at a game: never "put on its plot" from the court mid-match
     }
 
     /** What it just drew out of the Village Storehouse: one request, served by the storekeeper at the

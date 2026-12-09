@@ -73,6 +73,7 @@ public final class BallWorld implements BallPhysics.World {
     /** What this block is to a ball. */
     public Surface surface(BlockState st, int x, int y, int z) {
         if (st.getBlock() instanceof GoalNetBlock) return Surface.NET;
+        if (st.is(Blocks.MOSS_BLOCK) && Golf.fairwayAt(x, z)) return Surface.TURF;   // [sportfix] a fairway's mown band, not a green
         if (st.getBlock() instanceof GolfHoleBlock || st.is(Blocks.MOSS_BLOCK) || st.is(Blocks.MOSS_CARPET)) return Surface.GREEN;
         if (st.is(Blocks.GRASS_BLOCK)) {
             if (Golf.greenAt(x, z)) return Surface.GREEN;               // a course's green of mown grass
