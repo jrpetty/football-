@@ -551,7 +551,7 @@ Everything the folk can mine, grow, catch or make has a price in village coin, a
 paid for all of it:
 
 * **The market's board names a price** for what it deals in: a log 0.25, a cobblestone 0.04, an
-  iron ingot 1.5, a gold ingot 9, a diamond 24. For anything made, that is never under its
+  iron ingot 1.5, a gold ingot 50 (the mint's fifty), a diamond 24. For anything made, that is never under its
   makings and the work: a loaf is at least its three wheat and the baker's time (0.39). The
   board, the shop and the wages never disagree (see *The town economy*, at the end).
 * **Everything gathered** is on a base list: every ore (in the block and out of it), every
@@ -9175,8 +9175,9 @@ things) follow the same rule, each in its own section above, and the game test i
 
 **What the audit changed.**
 * **The village coin is struck at the town's mint** (it had a furnace recipe once; since the market, see "The market"
-  at the end, coin is made nowhere else). The town mints from the Iron Age, while its treasury runs low, bars of gold it
-  buys of its own market, nine coins a bar (the mint, on the morning's business). The coin you are paid is always the treasury's, and a coin is
+  at the end, coin is made nowhere else). A town that keeps its eras strikes coin at the press its council funded, by its
+  minter, fifty coins a bar of the stores' gold (see *The town's mint and Coin Day*); a plain town mints from the Iron Age,
+  while its treasury runs low, bars of gold it buys of its own market, fifty coins a bar. The coin you are paid is always the treasury's, and a coin is
   worth a coin, whatever minting it took.
 * **The memory core** has no recipe, and never will. It forms only when a companion falls, and holds everything that
   companion was; a core made at a bench would hold nobody. It is worth nothing on the price list: a friend is not for
@@ -9255,7 +9256,7 @@ and its dye, for a garment), rounded. The ages are the ones the makers keep to (
 | Ferry Bell | two planks, a stick, a copper ingot | Stone | ~0.7 | the ferry's builders, at each landing | rung by folk waiting at a landing | ring it to call the ferry |
 | Storehouse Unit | four planks and four sticks | Wood | ~0.7 | the builders, twenty-seven to a storehouse | the town's store | build your own store |
 | Village Board | five signs, two planks and a book | Stone | ~3.7 | the founders; then the town's hands, whenever it has been taken down | says what the town is doing; the books | put one up anywhere; read it |
-| Village Coin | none: struck only at the mint, eight to a gold ingot brought to a market stall's counter (the mint keeps the ninth) | Iron | 1 | the mint: from the Iron Age, nine to a bar it buys of the market; and anybody's gold at a stall's counter, from the Stone Age | wages, purses, stalls, rents | buy and sell in town |
+| Village Coin | none: struck only at the mint, forty-nine to a gold ingot brought to the press or a market stall's counter (the mint keeps the fiftieth) | Iron | 1 | the town's minter at its press, fifty to a bar of the stores' gold (into the sealed reserve till Coin Day, then as the town needs it); and anybody's gold at the press or a stall's counter | wages, purses, stalls, rents | buy and sell in town |
 | Village Charter | paper, bread, a gold ingot, seeds and a chest | Iron | ~12 | the shop's workshop, on your order | founds a town of its own | found a town |
 | Village Folk Spawner | eight bread round a gold ingot | Iron | ~13 | the shop's workshop, on your order | founds a town, or adds a settler | as it says |
 | Job Board | eight oak planks round a book | Stone | ~3 | the shop's workshop, on your order | the crew's board: roster and preset | right-click it |
@@ -11656,7 +11657,7 @@ One worth for everything, one price for everybody, and coin that holds its value
   little a part at the table, the fuel in a furnace, next to nothing at the stonecutter), less what the recipe
   gives back (a cake's three buckets). The market's board names a price for what it deals in; for a made good
   that is never under its makings and the work, and the town's books say which were raised. The emerald is
-  worth what a villager gives one for (twenty wheat, six loaves: 2.5 coins); a gold ingot is its nine coins.
+  worth what a villager gives one for (twenty wheat, six loaves: 2.5 coins); a gold ingot is its fifty coins (the mint's).
 * **What it costs in a town.** Each town's price is that worth times a factor of how its stock stands against
   what it wants (sold, asked for and not there, drawn, used up, and what it is short of for its next age),
   between half and three times, moving a little a day with eight days' history. The gold bar never moves; the
@@ -12224,7 +12225,7 @@ done) bring a warning; three lose a standing job for three days. A town that can
   fee into escrow on accepting, a deposit for the load at the neighbour's storehouse (the goods out of its stores as a
   hand-carried shipment), and on delivery the fee and the deposit back, the goods paid for town to town. Not delivered
   by its day: the load goes back, the fee to the town.
-- The bank (BankCounter): the money changer swaps gold at the mint's rate both ways (nine coins a bar), emeralds and
+- The bank (BankCounter): the money changer swaps gold at the mint's rate (fifty coins a bar both ways; a nugget five in, six out), emeralds and
   diamonds at the town's spread; collect the rent your tenants have paid; sell a house you own outright back to the
   town for four fifths of its price (its tenants stay on).
 
@@ -13360,7 +13361,7 @@ by what it sells.
   can pay the rest), else **at auction** to the folk with the means, else kept and offered again in a month. The chronicle
   has each sale. A business that loses money for a fortnight with its credit gone is wound up and offered again.
 - **The mint.** Coin is struck only at the town's mint: the furnace recipe is gone. Bring gold ingots to a market stall's
-  counter from the Stone Age on and the mint strikes them, **eight coins to the ingot** (it keeps the ninth). The town's own
+  counter from the Stone Age on and the mint strikes them, **forty-nine coins to the ingot** (it keeps the fiftieth: econ7). The town's own
   minting buys its gold of the market. The old upkeep that burnt a fat treasury's coin is retired, and the town no longer
   turns its output into coin out of nothing: output earns money only when the market buys it.
 - **Where you see it.** The town's books, **Market** page (in Economy): where the market stands (the commons or open, its
@@ -13434,7 +13435,8 @@ the producers' pay and the town's budget.
 - **The mint.** The town's mint bought its gold at the market's ask (nine coins and more a bar) and struck nine coins of
   it, so every bar it minted lost money. Gold now goes at the mint's price, eight coins a bar at any town's price level
   (the mint will always buy at it: a gold standard); the town's mint pays that for its bars and strikes nine, its
-  seigniorage a coin a bar to the treasury, as a player's bar at the counter comes back as eight coins.
+  seigniorage a coin a bar to the treasury, as a player's bar at the counter comes back as eight coins. (econ7: fifty coins
+  a bar, forty-nine the mint's price.)
 - **The town's budget.** The council taxes the businesses' profits (the **profits tax**, a fifth lever on the Taxes page:
   a tenth from Market Opening Day, up to three tenths), taken at each business's weekly reckoning before its owners draw.
   The market is the town's own enterprise: each morning the IOUs the town wrote it are set against what it holds over its
@@ -16460,3 +16462,56 @@ A market town pays wages out of coin it really has. Nobody is paid short, and no
   the press in a played town; we04 the borders stay open while the town wants hands; we05 the pedlar paid in kind);
   EconSoakGameTests es01 (eighteen days, the eras on,
   the money's own line and table each morning, the treasury's hands paid in full every morning).
+
+## The town's mint and Coin Day (econ7)
+
+Coin is cheaper to make and dearer to let out. A gold ingot strikes **fifty coins** (a nugget five, a block four hundred and
+fifty), and the press that strikes it is the town government's, worked by a minter it appoints. A town's coin goes out
+into its purses, wages, prices and shops only on **Coin Day**, once enough of it has been struck to go round.
+
+- **The press, funded.** In barter the council has a coin press put to it, with its cost: five iron, a furnace and three
+  smooth stone out of the stores, and the smith's keep for the making (four meals). The morning after, it funds it if the
+  stores hold the makings, and the smith makes the press at the bench and sets it out by the hall; while they do not, it
+  waits on them a morning at a time. A town that already has coin (an old save, or a press taken down after Coin Day)
+  pays out of the treasury on the mint's account: the makings at the market's prices, the smith a day's wage. Nothing
+  makes a press on its own any more. A player may still make one and set it down in a town.
+- **The minter.** Once the press stands the town appoints a minter (an office, paid an allowance: a smelter or a smith
+  first, never the watch, the healer or the elder). Each working morning it walks to the press and strikes the stores'
+  gold, never more than they hold. Before Coin Day it is kept in kind, a meal out of the stores a striking day; after it,
+  its allowance is the treasury's, paid out of coin that already exists.
+- **The sealed reserve.** Before Coin Day every coin struck goes into the mint's reserve: no purse, wage, price, shop or tax
+  sees it, nobody can spend it, and the town goes on bartering. The census counts it as struck and held, so the morning's
+  count balances. The reserve's mark is the town's own: a starting purse for every grown folk (three coins, half a day's
+  living wage), three days' wages for the posts the treasury keeps first (the offices, the watch, the healer, the
+  market's staff; a post for every ten folk at the least) and a coin a head for the market's change (twenty at the least),
+  counting sixty grown folk and twenty posts at the most. The board's Economy section and the town's economy screen show
+  it as a bar: "the mint's reserve: 240 of 680 coins struck; coin goes out when it is full", with the minter, what it
+  struck today and the gold in the stores. **No gold, no coin**: the town stays in barter until its miners bring some home
+  or it trades for some; its mine is sent for the bars the reserve is short of.
+- **Coin Day.** The reserve full, and the town otherwise ready (three days of barter, ten folk, five trades), the reserve is
+  let out: on the market road every grown folk has a purse for its share of the commons (half the reserve at the most) and
+  the treasury keeps the rest as working coin; wages, prices, shops, rent and taxes come on. It is told in the chronicle
+  and the gazette, at the assembly, and the board says the town "became a market town on day N". On the collective road
+  it all stays in the treasury, for trade with other towns.
+- **After Coin Day** the mint stays a department. The minter strikes the stores' gold into the treasury as the town needs
+  it, by a lever the leader sets (the Treasury's policies, Fiscal: *The mint*): stopped, careful, as the town needs (a
+  dozen coins a head about the town), free-handed, flooding. The treasury pays the market the mint's price for the gold it
+  took (forty-nine a bar) out of what it struck. The Accounts page shows the estimate for the step it is on: coin struck a
+  day, the bars it takes, the gold left and what it does to prices. Coin past what the town needs (more than a quarter over
+  a dozen a head) pushes every price up a little each morning, through the price index; under the dozen it eases back.
+  Gold itself is the mint's measure and never moves.
+- **Players' gold.** At the press, a gold ingot in hand is struck for you: forty-nine coins to the bar, the mint keeping the
+  fiftieth (before Coin Day the fiftieth goes into the reserve, and nobody in the town will take your coin yet). Crouch and
+  use it to give the gold to the mint instead: before Coin Day the whole fifty go toward the reserve's mark (your gift can
+  be the one that fills it), after it into the treasury. Struck gold is melted into the coin: none of it goes back into the
+  stores. (It used to go into the stores as the mint's bullion as well, to be struck a second time.)
+- **Gold's price.** Gold's price on the board is its fifty, and the ores, raw gold and everything made of gold are priced
+  from it, so nobody gains by buying gold to strike it. The bank's changer swaps a bar at fifty both ways and a nugget at
+  five in, six out, so nine nuggets never come to more than the bar they make.
+- **Old saves.** A town that already had coin is treated as launched. A barter town follows the new path: the council has
+  the press put to it (a press already standing is its press), a minter is appointed, and its reserve fills from there.
+- Tests: WageEconomyGameTests we03 (gold wanted, Coin Day, the mint after it at fifty a bar), we06 (the council's press
+  made of the stores, the sealed reserve with no coin anywhere, Coin Day exactly at the mark, purses and treasury the
+  reserve, no drift), we07 (no gold, no Coin Day), we08 (a player's bar at forty-nine, a gift that fills the reserve), we09
+  (nothing struck in the commons, the reserve only in barter, the treasury after, the lever stopped), we10 (coin past need,
+  dearer prices, easing back); EraGameTests er03, er05; ItemAuditGameTests (the player's bars melted into the coin).

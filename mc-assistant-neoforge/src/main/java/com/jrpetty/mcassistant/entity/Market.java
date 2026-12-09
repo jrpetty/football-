@@ -38,7 +38,7 @@ import java.util.function.Predicate;
  *
  * <ul>
  * <li><b>Coin.</b> A village is founded with a purse of coin in its treasury. From the
- *     Iron Age it mints more from the gold in its stores (nine coins a bar) whenever the
+ *     Iron Age it mints more from the gold in its stores (fifty coins a bar) whenever the
  *     treasury runs low.</li>
  * <li><b>Wages.</b> Every morning the treasury pays every working folk a wage — more to
  *     an old hand — out of what it holds beyond what it is saving for (a trade's kit, the
@@ -87,7 +87,7 @@ public final class Market {
 
     /** Open a new village's treasury with its founders' savings (once: an open treasury is left alone). */
     public static void openTreasury(UUID village, int folk) {
-        // [eras] A town founded in the commons brings no coin: its first coin is struck at its press (CoinPress.firstCoin).
+        // [eras] A town founded in the commons brings no coin: its first coin is the mint's reserve, let out on Coin Day (TownMint).
         if (!EconomyEra.coin(village) || EconomyEra.how(village).equals("founded")) return;
         if (!Ledger.hasTreasury(village)) {
             int purse = foundingPurse(folk);
@@ -95,8 +95,9 @@ public final class Market {
             CoinCensus.flow(village, CoinCensus.Flow.FOUNDERS, purse);   // [econ-1a] the founders' own coin, brought with them
         }
     }
-    /** Coins minted from one gold ingot. */
-    public static final int COINS_PER_GOLD = 9;
+    /** Coins minted from one gold ingot. [econ7-mint] Fifty: a bar is a fortnight of a hamlet's wages, and the press the
+     *  government's (TownMint). Gold's price on the board is the same fifty, so nobody gains by buying gold to strike it. */
+    public static final int COINS_PER_GOLD = 50;
 
     /** One kind of thing the market deals in: what it is called, what it matches, the price the board names for one
      *  (its anchor), how many make a lot, and the village need it answers. */
@@ -729,29 +730,21 @@ public final class Market {
     /** From the Iron Age: gold from the stores into coin, while the treasury is low. Returns the coin minted. */
     public static int mint(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
-        // [eras] A town that keeps its eras mints at its coin press, once it has coin (CoinPress); the rest from the Iron Age.
-        if (EconomyEra.tracked(id) ? !EconomyEra.coin(id) || !CoinPress.stands(level, id) : Villages.ageOf(id).ordinal() < Villages.Age.IRON.ordinal()) return 0;
+        // [econ7-mint] A town that keeps its eras strikes at its press, by its minter (TownMint); the rest from the Iron Age.
+        if (EconomyEra.tracked(id) || Villages.ageOf(id).ordinal() < Villages.Age.IRON.ordinal()) return 0;
         int want = 12 * Math.max(1, Villages.headcount(id));
         int have = Ledger.coins(id);
         if (have >= want) return 0;
-        int bars = Math.min(3, (want - have + COINS_PER_GOLD - 1) / COINS_PER_GOLD);
+        int bars = (want - have + COINS_PER_GOLD - 1) / COINS_PER_GOLD;   // [econ7-mint] the cap in coin: what the treasury is short of
         int took = 0;
         // [econ-1a] Once the market is open the mint buys its gold of it at the ask (paid out of the treasury), as anybody would.
         try (Accounts.Scope bought = MarketMaker.live(id) ? Accounts.free("the mint's gold, bought below") : Accounts.as(Accounts.Dept.MINT, Accounts.Purpose.WORK)) {
             while (took < bars && TownWork.take(level, v, s -> s.is(Items.GOLD_INGOT), 1)) took++;
         }
-        MarketMaker.mintBuys(level, id, took);
         if (took <= 0) return 0;
-        // [econ7] Struck at the press, its tally kept with the rest of what it struck (the press's board line, the soaks):
-        // into the treasury, booked Flow.MINT (CoinPress.struck).
-        if (EconomyEra.tracked(id)) {
-            CoinPress.struck(id, took * COINS_PER_GOLD, took + " gold_ingot");
-            Villages.tell(id, level.getDayTime() / 24000L, "the mint struck " + took * COINS_PER_GOLD + " coins of " + took + " bar" + (took == 1 ? "" : "s")
-                + " of the stores' gold, the treasury being low");
-            return took * COINS_PER_GOLD;
-        }
         Ledger.addCoins(id, took * COINS_PER_GOLD);
         CoinCensus.flow(id, CoinCensus.Flow.MINT, took * COINS_PER_GOLD);   // [business-books]
+        MarketMaker.mintBuys(level, id, took);                              // [econ7-mint] the market paid for its gold out of what was struck
         return took * COINS_PER_GOLD;
     }
 

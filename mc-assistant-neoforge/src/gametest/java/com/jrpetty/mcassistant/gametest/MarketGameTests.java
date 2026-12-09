@@ -194,7 +194,7 @@ public class MarketGameTests {
         helper.assertTrue(under.isEmpty(), "every made thing worth at least its makings: " + under);
         helper.assertTrue(board.isEmpty(), "the board's goods at the engine's worth: " + board);
         helper.assertTrue(Prices.each(Items.BREAD) >= 3 * Prices.each(Items.WHEAT), "a loaf at least its three wheat");
-        helper.assertTrue(Math.abs(Prices.each(Items.GOLD_INGOT) - Market.COINS_PER_GOLD) < 1e-9, "a gold bar is its nine coins");
+        helper.assertTrue(Math.abs(Prices.each(Items.GOLD_INGOT) - Market.COINS_PER_GOLD) < 1e-9, "a gold bar is its fifty coins");
         helper.succeed();
     }
 

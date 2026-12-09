@@ -419,6 +419,17 @@ public final class PolicyBook {
             .words(v -> v == 0 ? "none" : coins(v) + " kept back").outcome("reserve").model((k, v, n) -> k.reserve = v)
             .paper((s, n, t) -> new Cost(0, 0, "no coin spent: " + coins(Math.max(0, t - n)) + " held back from the wages and the works"))
             .enact(PolicyBook::labSet));
+        // [econ7-mint] How hard the town's mint strikes after Coin Day: a mark of coin a head it strikes the stores' gold toward
+        // (TownMint). Past a dozen a head and a quarter, every price climbs a little each morning; the Accounts page has the estimate.
+        register(lever("mint.rate", "The mint", Group.FISCAL, 0, TownMint.LEVELS.length - 1, 1, TownMint.AS_NEEDED)
+            .steps(TownMint.LEVELS).does("How much of the stores' gold the minter strikes into coin: a mark of coin a head in the town")
+            .words(v -> TownMint.LEVELS[Math.max(0, Math.min(TownMint.LEVELS.length - 1, v))] + (v <= 0 ? "" : " (to " + TownMint.perHead(v) + " coins a head)"))
+            .current(TownMint::level).outcome("treasury")
+            .barred(v -> !EconomyEra.coin(v) ? "no coin yet: the mint's reserve is sealed till Coin Day" : EconomyEra.collective(v)
+                ? "a collective strikes only for its dealings abroad" : null)
+            .paper((s, n, t) -> new Cost(0, 0, "no coin spent: " + TownMint.LEVELS[Math.max(0, Math.min(TownMint.LEVELS.length - 1, t))]
+                + (t > TownMint.AS_NEEDED ? "; prices climb once coin passes a dozen a head and a quarter" : "") + " (the estimate is on the Accounts page)"))
+            .enact(TownMint::setLevel));
         register(lever("bond", "Bond issue", Group.FISCAL, 0, 300, 10, 0).action().does("Bonds offered now: the savings club, the firms and the careful folk buy them")
             .words(v -> v == 0 ? "none" : coins(v) + " of bonds").outcome("debt").model((k, v, n) -> k.bondIssue = v)
             .barred(v -> TownBonds.room(v) < 1000 ? "no room for more bonds" : null)

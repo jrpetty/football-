@@ -464,8 +464,11 @@ public class EconSoakGameTests {
                 boolean press = com.jrpetty.mcassistant.entity.CoinPress.stands(level, id);
                 var pd = com.jrpetty.mcassistant.entity.Payroll.latest(id);
                 long[] o = pd == null ? new long[3] : pd.owed, pa = pd == null ? new long[3] : pd.paid, h = pd == null ? new long[3] : pd.hands;
-                String row = String.format(Locale.ROOT, "%3d %4d %3d %4d  %-16s %7.0f %6d %4d %6d %5d/%-5d %4d/%-4d %4d/%-4d %4d %4d %4d %5d %5d %5d %6d %5.2f %4.1f",
-                    fd, fheads, fhouses, ftents, era, fcoin / 100.0, struck, gold, ftreas, pa[0], o[0], pa[1], o[1], pa[2], o[2], h[0], h[1],
+                // [econ7-mint] coin: about the town (the census less the mint's sealed reserve); rsv/mark: the reserve and its mark
+                long rsv = com.jrpetty.mcassistant.entity.TownMint.reserve(id);
+                int mark = com.jrpetty.mcassistant.entity.EconomyEra.barter(id) ? com.jrpetty.mcassistant.entity.TownMint.target(id) : 0;
+                String row = String.format(Locale.ROOT, "%3d %4d %3d %4d  %-16s %7.0f %5d/%-5d %6d %4d %6d %5d/%-5d %4d/%-4d %4d/%-4d %4d %4d %4d %5d %5d %5d %6d %5.2f %4.1f",
+                    fd, fheads, fhouses, ftents, era, fcoin / 100.0 - rsv, rsv, mark, struck, gold, ftreas, pa[0], o[0], pa[1], o[1], pa[2], o[2], h[0], h[1],
                     pct(fp, 50), pct(fp, 90), pct(fw, 50), pct(fw, 90), ftown, fidx, fwage);
                 table.add(row);
                 Kit.log("[ES] ROW " + row);
@@ -473,7 +476,11 @@ public class EconSoakGameTests {
                 if (coinDay < 0 && com.jrpetty.mcassistant.entity.EconomyEra.coin(id)) coinDay = fd;
                 struckAtEnd = struck;
                 return "day " + fd + " money: era " + era + " (" + com.jrpetty.mcassistant.entity.EconomyEra.daysLine(id) + "); gold stored " + gold + ", struck in all " + struck
-                    + ", press " + press + "; payday treasury " + pa[0] + "/" + o[0] + " (" + h[0] + " hands), firms " + pa[1] + "/" + o[1] + " (" + h[1] + "), market "
+                    + ", press " + press + ", reserve " + rsv + (mark > 0 ? " of " + mark : "") + ", minter " + com.jrpetty.mcassistant.entity.TownMint.minterName(id)
+                    + ", mint " + com.jrpetty.mcassistant.entity.TownMint.LEVELS[com.jrpetty.mcassistant.entity.TownMint.level(id)]
+                    + ", price factor " + String.format(Locale.ROOT, "%.3f", com.jrpetty.mcassistant.entity.TownMint.priceFactor(id))
+                    + (com.jrpetty.mcassistant.entity.TownMint.proposal(id) != null && !press ? ", the press " + com.jrpetty.mcassistant.entity.TownMint.proposal(id) : "")
+                    + "; payday treasury " + pa[0] + "/" + o[0] + " (" + h[0] + " hands), firms " + pa[1] + "/" + o[1] + " (" + h[1] + "), market "
                     + pa[2] + "/" + o[2] + " (" + h[2] + "); share " + Market.lastShare(id) + "%; nominal bill " + Market.wageBill(id)
                     + "; market cash " + Businesses.pence(com.jrpetty.mcassistant.entity.MarketMaker.cash(id)) + ", store credit " + Businesses.pence(com.jrpetty.mcassistant.entity.MarketMaker.storeCredit(id))
                     + "; next " + com.jrpetty.mcassistant.entity.EconomyEra.next(level, id).stream().map(w -> w.line()).toList();
@@ -563,7 +570,7 @@ public class EconSoakGameTests {
         void finish(int d) {
             Kit.log("[ES] CURVE");
             for (String c : curve) Kit.log("[ES] | " + c);
-            Kit.log("[ES] TABLE day  pop hse tent  era                 coin minted gold  treas paidT/owedT paidF/owedF paidM/owedM hT  hF  pmed  p90  wmed  wp90  townW   idx wage");
+            Kit.log("[ES] TABLE day  pop hse tent  era                 coin  rsv/mark  minted gold  treas paidT/owedT paidF/owedF paidM/owedM hT  hF  pmed  p90  wmed  wp90  townW   idx wage");
             for (String r : table) Kit.log("[ES] TABLE " + r);
             Kit.log("[ES] coin channels over the soak: " + channels + "; coin out of nothing on " + conjuredDays);
             Kit.log("[ES] drift days " + drifts + "; summed " + Businesses.pence(sumDrift) + "; gone " + gone + "; worst hungry " + worstHungry

@@ -194,8 +194,8 @@ public final class Mint {
     // ------------------------------------------------------------------ [eras] coin, struck of metal
 
     /**
-     * [eras] The one door new money comes through: so many of a metal (gold: an ingot nine coins, a nugget one, a block
-     * eighty-one) out of the town's stores, struck at its coin press into its treasury and booked in the census as struck
+     * [eras] The one door new money comes through: so many of a metal (gold: an ingot fifty coins, a nugget five, a block
+     * four hundred and fifty) out of the town's stores, struck at its coin press into its treasury and booked in the census as struck
      * (CoinCensus.Flow.MINT). A town that keeps its eras must have its press standing. Returns the coins struck (0: no
      * press, not a metal the press takes, or the stores short of it). See CoinPress.
      */

@@ -401,8 +401,9 @@ public class ItemAuditGameTests {
             long cash1 = MarketMaker.cash(id);
             Kit.log("ia02 the mint: " + minted + " coin struck of " + (gold0 - gold1) + " bars bought at " + String.format(Locale.ROOT, "%.2f", ask)
                 + " each; treasury " + coins0 + " -> " + coins1 + ", the market's cash " + cash0 + " -> " + cash1 + "p");
-            helper.assertTrue(minted == 3 * Market.COINS_PER_GOLD && gold0 - gold1 == 3,
-                "three bars of the stores' gold struck into twenty-seven coin: " + minted + ", " + (gold0 - gold1) + " bars");
+            // [econ7-mint] The cap in coin: the treasury short twenty-six of its thirty-six, one bar's fifty makes it up.
+            helper.assertTrue(minted == Market.COINS_PER_GOLD && gold0 - gold1 == 1,
+                "one bar of the stores' gold struck into fifty coin, what the treasury was short of wanting no more: " + minted + ", " + (gold0 - gold1) + " bars");
             // The gold is paid for out of the treasury (what it cannot pay it owes the market), into the market's cash: the
             // treasury and the market together are richer by the coin struck, and by no more.
             helper.assertTrue(cash1 > cash0, "the market was paid for its gold: " + (cash1 - cash0) + "p");
@@ -419,12 +420,11 @@ public class ItemAuditGameTests {
             Kit.log("ia02 a player's two bars at the counter: \"" + said + "\"; " + got + " coins; treasury " + treasury0 + " -> " + treasury1
                 + "; the stores' gold " + stock0 + " -> " + stock1 + "; the market's cash " + market0 + " -> " + market1 + "p");
             helper.assertTrue(got == 2 * (Market.COINS_PER_GOLD - 1) && you.getInventory().countItem(Items.GOLD_INGOT) == 0,
-                "two bars struck into sixteen coins: " + got + " (" + said + ")");
-            // The ninth coin of each bar is the town's (the mint's), and the bars its bullion, sold on to the market at its bid:
-            // the treasury the richer by both, the market's cash the poorer by the bullion, the town by the two coins kept.
-            helper.assertTrue(stock1 - stock0 == 2 && treasury1 - treasury0 >= 2
-                && Math.abs((treasury1 - treasury0) + (market1 - market0) / 100.0 - 2) <= 1.0,
-                "the mint keeps a coin a bar, and the bars go into the stores: treasury " + (treasury1 - treasury0) + ", the market "
+                "two bars struck into ninety-eight coins: " + got + " (" + said + ")");
+            // [econ7-mint] The fiftieth coin of each bar is the town's (the mint's), and the bars are melted into the coin: none
+            // goes into the stores to be struck again.
+            helper.assertTrue(stock1 == stock0 && treasury1 - treasury0 == 2 && market1 == market0,
+                "the mint keeps a coin a bar, and the bars are melted into the coin: treasury " + (treasury1 - treasury0) + ", the market "
                 + (market1 - market0) + "p, the stores' gold " + (stock1 - stock0));
             // No mint before the Stone Age.
             Villages.ageForTests(id, Villages.Age.WOOD);

@@ -21,6 +21,7 @@ import com.jrpetty.mcassistant.entity.ShopStock;
 import com.jrpetty.mcassistant.entity.SportVenues;
 import com.jrpetty.mcassistant.entity.Stalls;
 import com.jrpetty.mcassistant.entity.TaxBook;
+import com.jrpetty.mcassistant.entity.TownMint;
 import com.jrpetty.mcassistant.entity.Values;
 import com.jrpetty.mcassistant.entity.VillageBoards;
 import com.jrpetty.mcassistant.entity.VillageFolkEntity;
@@ -271,9 +272,10 @@ public class EraGameTests {
 
     /**
      * A barter town of ten at seven trades, three days into barter, with four gold ingots in its stores, makes no coin until
-     * its press stands; with it, the press strikes the four bars into thirty-six coins: the stores' gold gone, the treasury
-     * and the folk's purses holding exactly what was struck, booked as struck, and the next count finds no drift. The town
-     * is a market town from today, its banner says so, and its wages are paid.
+     * its press stands (the council has one put to it); with it, its minter strikes the bars its reserve's mark wants, fifty
+     * coins each, and Coin Day lets the reserve out: the treasury and the folk's purses holding exactly what was struck,
+     * booked as struck, and the next count finds no drift. The town is a market town from today, its banner says so, and
+     * its wages are paid. [econ7-mint]
      */
     @GameTest(template = EMPTY, timeoutTicks = 300, batch = "er03_first_coin")
     public static void er03_first_coin(GameTestHelper helper) {
@@ -289,13 +291,17 @@ public class EraGameTests {
         long before = CoinCensus.count(id);
         EconomyEra.morning(level, t.v(), day);
         ok.that(EconomyEra.stage(id) == Stage.BARTER && Ledger.coins(id) == 0, "no press, no coin: " + EconomyEra.stage(id));
+        ok.that(TownMint.proposal(id) != null, "the council has a press put to it: " + TownMint.proposal(id));
         press(level, t);
         EconomyEra.morning(level, t.v(), day);
+        int mark = TownMint.target(id);
+        TownMint.strikeForTests(level, t.v(), day);
         long struck = CoinPress.struckInAll(id);
         ok.that(EconomyEra.stage(id) == Stage.COIN && EconomyEra.route(id) == Route.MARKET && EconomyEra.market(id),
-            "the press up: coin, on the market road: " + EconomyEra.label(id));
-        ok.that(struck == 4L * Market.COINS_PER_GOLD && held(level, t, Items.GOLD_INGOT) == 0,
-            "the four bars struck into thirty-six coins: " + struck + ", gold left " + held(level, t, Items.GOLD_INGOT));
+            "the press up and the reserve full: coin, on the market road: " + EconomyEra.label(id));
+        int bars = (mark + Market.COINS_PER_GOLD - 1) / Market.COINS_PER_GOLD;
+        ok.that(struck == (long) bars * Market.COINS_PER_GOLD && held(level, t, Items.GOLD_INGOT) == 4 - bars,
+            "the bars the reserve's mark of " + mark + " wanted struck, fifty coins each: " + struck + ", gold left " + held(level, t, Items.GOLD_INGOT));
         long now = CoinCensus.count(id);
         ok.that(now - before == struck * 100L && Ledger.coins(id) + purses(t) == struck,
             "the treasury and the purses hold exactly what was struck: " + Ledger.coins(id) + " + " + purses(t) + " of " + struck);
@@ -305,7 +311,7 @@ public class EraGameTests {
         CoinCensus.morning(level, t.v(), day + 1);
         ok.that(CoinCensus.lastDrift(id) == 0, "the next count: every coin accounted for: drift " + CoinCensus.lastDrift(id) + "; " + CoinCensus.line(id));
         Ledger.addCoins(id, 300);                                               // staging: a treasury with a fortnight's wages in it
-        ok.that(chronicled(id, "became a market town") && chronicled(id, "the press struck"), "the chronicle has the first coin");
+        ok.that(chronicled(id, "became a market town") && chronicled(id, "coin day"), "the chronicle has the first coin");
         ok.that(EconomyEra.banner(id).contains("became a market town on day " + (day + 1)), "the banner: " + EconomyEra.banner(id));
         int purse0 = purses(t);
         int paid = Market.payWages(level, t.v());
@@ -363,6 +369,7 @@ public class EraGameTests {
         press(level, t);
         int lean = Collective.lean(id);
         EconomyEra.morning(level, t.v(), morning(level, day));
+        TownMint.strikeForTests(level, t.v(), day);                            // [econ7-mint] the reserve struck, and Coin Day
         ok.that(EconomyEra.stage(id) == Stage.COIN && EconomyEra.collective(id), "the collective road at the switch (lean " + lean + "): " + EconomyEra.label(id));
         ok.that(purses(t) == 0 && Ledger.coins(id) == CoinPress.struckInAll(id) && Ledger.coins(id) > 0,
             "the coin the treasury's alone, for trade with other towns: " + Ledger.coins(id) + ", purses " + purses(t));

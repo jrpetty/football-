@@ -155,6 +155,8 @@ public class TreasuryScreen extends Screen {
                 for (int i = 0; i < locked.size(); i++) tip.add(Component.literal("  \u2022 " + locked.getString(i)));
                 String payroll = data.getString("payroll");                // [econ7] the hands it pays by its budget, the rest on the commons
                 if (!payroll.isEmpty()) tip.add(Component.literal("Wages: " + payroll + "."));
+                String mint = data.getString("mint");                      // [econ7-mint] the town's mint
+                if (!mint.isEmpty()) tip.add(Component.literal(mint));
             }
         }
         small(g, sub, x, top + 16, UiStyle.TEXT_MUTED, bx - x - 8);
@@ -255,6 +257,12 @@ public class TreasuryScreen extends Screen {
             for (int i = 0; i < war.size(); i++) w.append(i == 0 ? "" : "  ").append(war.getString(i));
             ly += 11;
             small(g, w.toString(), x, ly, UiStyle.TEXT_MUTED, bw);
+        }
+        String mint = data.getString("mint");                                  // [econ7-mint] the press, the minter, the reserve, the estimate
+        if (!mint.isEmpty()) {
+            ly += 11;
+            small(g, mint, x, ly, UiStyle.TEXT_MUTED, bw);
+            if (mx >= x && mx < x + bw && my >= ly && my < ly + 10) tip.add(Component.literal(mint));
         }
         // the weeks, stacked: in above the line, out below
         ListTag weeks = a.getList("weeks", Tag.TAG_COMPOUND);

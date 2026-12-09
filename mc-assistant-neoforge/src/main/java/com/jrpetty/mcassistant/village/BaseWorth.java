@@ -42,7 +42,7 @@ public final class BaseWorth {
      * (F food, T timber, S stone and earth, O ore, metal and gems, A from animals and monsters,
      * P plants, C curiosities and finds). What is made from these is priced from its recipe.
      * Anchored on the market's board: a loaf 0.3, a log 0.25, a cobblestone 0.04, an iron ingot
-     * 1.5, a gold ingot 9, a diamond 24.
+     * 1.5, a gold ingot 50 (the mint's fifty: [econ7-mint]), a diamond 24.
      */
     public static final String[] LIST = {
         // ---- stone, earth and sand: the quarry and the spade
@@ -51,7 +51,7 @@ public final class BaseWorth {
         "pointed_dripstone 0.1 S", "dirt 0.01 S", "coarse_dirt 0.02 S", "rooted_dirt 0.03 S", "grass_block 0.03 S",
         "podzol 0.04 S", "mycelium 0.1 S", "mud 0.03 S", "clay_ball 0.05 S", "clay 0.2 S", "gravel 0.03 S",
         "sand 0.05 S", "red_sand 0.06 S", "snowball 0.01 S", "ice 0.05 S", "flint 0.2 S", "netherrack 0.02 S",
-        "soul_sand 0.5 S", "soul_soil 0.3 S", "basalt 0.05 S", "blackstone 0.05 S", "gilded_blackstone 1.2 S",
+        "soul_sand 0.5 S", "soul_soil 0.3 S", "basalt 0.05 S", "blackstone 0.05 S", "gilded_blackstone 4.0 S",
         "magma_block 0.3 S", "end_stone 0.1 S", "obsidian 3.0 S", "crying_obsidian 4.0 S", "glowstone_dust 0.3 S",
         "amethyst_shard 0.5 S", "amethyst_cluster 1.0 S", "small_amethyst_bud 0.2 S", "medium_amethyst_bud 0.3 S",
         "large_amethyst_bud 0.5 S", "prismarine_shard 0.4 S", "prismarine_crystals 0.5 S", "packed_mud 0.05 S",
@@ -64,11 +64,11 @@ public final class BaseWorth {
         "oxidized_copper 3.6 O", "bee_nest 1.0 A", "firework_rocket 0.3 C",
         // ---- ores in the block (cut whole), and what they give
         "coal_ore 0.5 O", "deepslate_coal_ore 0.55 O", "iron_ore 1.1 O", "deepslate_iron_ore 1.15 O",
-        "copper_ore 0.5 O", "deepslate_copper_ore 0.55 O", "gold_ore 8.0 O", "deepslate_gold_ore 8.2 O",
-        "nether_gold_ore 2.0 O", "redstone_ore 1.5 O", "deepslate_redstone_ore 1.6 O", "lapis_ore 2.5 O",
+        "copper_ore 0.5 O", "deepslate_copper_ore 0.55 O", "gold_ore 47.0 O", "deepslate_gold_ore 47.5 O",
+        "nether_gold_ore 18.0 O", "redstone_ore 1.5 O", "deepslate_redstone_ore 1.6 O", "lapis_ore 2.5 O",
         "deepslate_lapis_ore 2.6 O", "emerald_ore 2.7 O", "deepslate_emerald_ore 2.8 O", "diamond_ore 25.0 O",
         "deepslate_diamond_ore 25.5 O", "nether_quartz_ore 0.6 O", "ancient_debris 40.0 O",
-        "coal 0.4 O", "raw_iron 1.0 O", "raw_copper 0.3 O", "raw_gold 7.0 O", "redstone 0.3 O", "lapis_lazuli 0.5 O",
+        "coal 0.4 O", "raw_iron 1.0 O", "raw_copper 0.3 O", "raw_gold 46.0 O", "redstone 0.3 O", "lapis_lazuli 0.5 O",
         // [market] The emerald at the villagers' own rate (twenty wheat, six loaves or four apples for one): the coin the
         // game's villagers trade in, not a treasure; at six it bought a player three coins for a coin's wheat.
         "quartz 0.5 O", "diamond 24.0 O", "emerald 2.5 O", "echo_shard 10.0 O",
@@ -94,7 +94,7 @@ public final class BaseWorth {
         "phantom_membrane 1.5 A", "ender_pearl 2.0 A", "blaze_rod 4.0 A", "breeze_rod 4.0 A", "ghast_tear 4.0 A",
         "magma_cream 1.5 A", "shulker_shell 15.0 A", "turtle_scute 3.0 A", "armadillo_scute 1.5 A",
         "nautilus_shell 5.0 A", "goat_horn 8.0 A", "saddle 6.0 A", "name_tag 5.0 A",
-        "iron_horse_armor 8.0 A", "golden_horse_armor 10.0 A", "diamond_horse_armor 30.0 A",
+        "iron_horse_armor 8.0 A", "golden_horse_armor 60.0 A", "diamond_horse_armor 30.0 A",
         "skeleton_skull 10.0 A", "zombie_head 10.0 A", "creeper_head 10.0 A", "piglin_head 10.0 A",
         "wither_skeleton_skull 30.0 A", "dragon_head 100.0 A", "dragon_breath 5.0 A", "sniffer_egg 20.0 A",
         "turtle_egg 2.0 A", "milk_bucket 5.3 A", "water_bucket 5.05 S", "lava_bucket 5.3 S", "powder_snow_bucket 5.1 S",
@@ -120,7 +120,7 @@ public final class BaseWorth {
         "dead_bubble_coral_block 0.1 S", "dead_fire_coral_block 0.1 S", "dead_horn_coral_block 0.1 S",
         // ---- the rare finds: treasure, the deep places, the End
         "heart_of_the_sea 50.0 C", "trident 40.0 C", "nether_star 200.0 C", "elytra 150.0 C", "dragon_egg 500.0 C",
-        "totem_of_undying 60.0 C", "enchanted_golden_apple 100.0 F", "heavy_core 60.0 C", "trial_key 5.0 C",
+        "totem_of_undying 60.0 C", "enchanted_golden_apple 480.0 F", "heavy_core 60.0 C", "trial_key 5.0 C",
         "ominous_trial_key 10.0 C", "ominous_bottle 5.0 C", "disc_fragment_5 3.0 C", "experience_bottle 2.0 C",
         "netherite_upgrade_smithing_template 40.0 C", "sentry_armor_trim_smithing_template 10.0 C",
         "dune_armor_trim_smithing_template 10.0 C", "coast_armor_trim_smithing_template 10.0 C",
@@ -183,14 +183,14 @@ public final class BaseWorth {
         "mc_assistant:forged_coin 0.1 C",
         // [interviews] A letter of application: its sheet of paper and its ink, and a little for the hand that wrote it.
         "mc_assistant:letter_of_application 0.3 C",
-        // [police] The Constable's Badge: its iron ingot and four gold nuggets (a coin and a half, and four), and the smith's hand.
-        "mc_assistant:constable_badge 6.5 C",
+        // [police] The Constable's Badge: its iron ingot and four gold nuggets (a coin and a half, and twenty-two), and the smith's hand.
+        "mc_assistant:constable_badge 25.0 C",
         // [war-after] A Wanted Poster: its sheet of paper, its ink and its red, and a little for the hand that wrote it.
         "mc_assistant:wanted_poster 0.4 C",
         // [mayor] A campaign poster (three to a making): its paper, ink, a third of a sign and a dye, and the lettering;
         // the Seal of Office: a gold ingot, wax, a red ribbon, and the engraver's day.
-        "mc_assistant:campaign_poster 0.6 C", "mc_assistant:seal_of_office 12.0 C",
-        // [itemaudit] The town's coin is worth a coin, whatever its minting took (a ninth of a bar of gold and the fire);
+        "mc_assistant:campaign_poster 0.6 C", "mc_assistant:seal_of_office 53.0 C",
+        // [itemaudit] The town's coin is worth a coin, whatever its minting took (a fiftieth of a bar of gold and the fire);
         // and a companion's memory core is nobody's to buy or sell: it is a friend, and nothing makes another.
         "mc_assistant:village_coin 1.0 C", "mc_assistant:memory_core 0 C",
         "mc_assistant:coin_press 9.0 C",                              // [eras] five iron, a furnace, three smooth stone, and the fitting
@@ -199,9 +199,9 @@ public final class BaseWorth {
         "mc_assistant:deed 0.3 C",                                   // [recipes] its paper and ink; written by the register with a purchase, never sold
         // [till] The till: two iron bars, a chest, redstone and a nugget for its bell, and the joiner's afternoon; the kiosk a
         // till in a glazed stand; the fittings their planks and slabs, the case its glass, the crate its hay, the larder its bars.
-        "mc_assistant:till 6.0 C", "mc_assistant:self_service_kiosk 8.0 C", "mc_assistant:display_shelf 1.2 C",
-        "mc_assistant:display_case 2.5 C", "mc_assistant:produce_crate 1.5 C", "mc_assistant:price_board 0.8 C",
-        "mc_assistant:basket_stand 0.6 C", "mc_assistant:larder 2.6 C", "mc_assistant:clothes_rack 1.0 C",
+        "mc_assistant:till 10.6 C", "mc_assistant:self_service_kiosk 8.0 C", "mc_assistant:display_shelf 1.2 C",
+        "mc_assistant:display_case 7.1 C", "mc_assistant:produce_crate 1.5 C", "mc_assistant:price_board 0.8 C",
+        "mc_assistant:basket_stand 0.6 C", "mc_assistant:larder 2.6 C", "mc_assistant:clothes_rack 5.6 C",
         // [siege] The engines: their parts by the bill, and a carpenter's day to put them together (a trebuchet's sling, arm,
         // counterweight, two frames, axle, windlass and two wheels; a cannon's barrel of fifteen bars); the shot each by its
         // makings (a stone two cobbles, a bolt half a nugget, a stick and a feather, a ball an iron bar and a quarter coal, a pot
@@ -218,8 +218,8 @@ public final class BaseWorth {
         "mc_assistant:cannonball 1.6 C", "mc_assistant:fire_pot 0.8 C",
         // [harbour] The ship's wheel: planks, sticks and a gold nugget for its hub; a furled sail its wool and spar; the anchor five
         // bars of iron; the masthead its log and planks; the crane its timber, iron and stone; the lens its gold and glass.
-        "mc_assistant:ship_wheel 1.4 C", "mc_assistant:furled_sail 1.0 C", "mc_assistant:anchor 8.0 C", "mc_assistant:masthead 1.0 C",
-        "mc_assistant:cargo_crane 6.0 C", "mc_assistant:harbour_lamp 14.0 C",
+        "mc_assistant:ship_wheel 6.0 C", "mc_assistant:furled_sail 1.0 C", "mc_assistant:anchor 8.0 C", "mc_assistant:masthead 1.0 C",
+        "mc_assistant:cargo_crane 6.0 C", "mc_assistant:harbour_lamp 178.0 C",
         // [social] The street furniture (item/StreetItems): a little over what goes into each by its recipe, so the board, the
         // shop and the makers agree on it: a bench half of three planks, three slabs and two sticks; a picnic table five slabs, a
         // plank and two sticks; a café table three slabs, a stick and a plank; a chair half of three sticks and two slabs; a

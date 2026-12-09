@@ -23,29 +23,26 @@ import java.util.UUID;
 /**
  * [eras] The coin press: the town's mint, and the one honest way money is made. A screw press of iron over a little
  * furnace, on a stone footing ({@code mc_assistant:coin_press}): gold goes in, coin comes out, so many to the metal
- * (nine to an ingot, one to a nugget, eighty-one to a block), into the treasury and booked in the census as struck
+ * ([econ7-mint] fifty to an ingot, five to a nugget, four hundred and fifty to a block), booked in the census as struck
  * (CoinCensus.Flow.MINT). Nothing else in the town makes coin.
  *
- * <p><b>Setting one up.</b> A barter town with the folk, the trades and smelted gold for coin makes its press at the bench
- * out of the stores (five iron, a furnace, three smooth stone) and sets it out before its hall or board; a player may make
- * one and set it down in a town (it is then that town's press). Taken down, the town has no mint until it sets out another.
+ * <p><b>Setting one up.</b> [econ7-mint] The town's government funds it (TownMint: a proposal to the council with its
+ * cost, then the smith makes it of the stores' iron and stone, or the mint's department pays for it where there is coin);
+ * a player may make one and set it down in a town (it is then that town's press). Taken down, the town has no mint until
+ * it funds or sets out another.
  *
- * <p><b>The first coin</b> ({@link #firstCoin}): the morning a barter town is ready and its press stands, the press strikes
- * the stores' gold, the town takes its route (EconomyEra, Collective), and on the market route the treasury pays every
- * grown folk a purse of it for its share of the commons: real coin, struck of real gold, every penny in the census. After
- * that the town's mint strikes more of the stores' gold whenever the treasury runs low (Market.mint), and a player's gold
- * brought to the press or a stall's counter is struck for it, the press keeping a coin a bar (MarketMaker.mintForPlayer).
+ * <p><b>The coin.</b> The town's minter strikes the stores' gold (TownMint): into a sealed reserve until Coin Day, when the
+ * reserve goes out as purses and the treasury's working coin; into the treasury after it, as the town needs it. A
+ * player's gold brought to the press is struck for it at forty-nine coins to the bar, the mint keeping the fiftieth
+ * (MarketMaker.mintForPlayer; before Coin Day the fiftieth goes to the reserve), or given to the mint whole (crouching).
+ * Struck gold is melted into the coin: none of it goes back into the stores.
  */
 public final class CoinPress {
 
     private CoinPress() {}
 
-    /** The town's notes: where its press stands ("x,y,z"), and the day it last tried to make one. */
-    static final String AT = "press.at", TRIED = "press.tried";
-    /** The most of the stores' gold the first striking takes (the rest kept for the smith and the next striking). */
-    static final int FIRST_MOST = 8;
-    /** Of the first coin, the share paid out to the folk as their purses (the rest the treasury's to start the market). */
-    static final double FIRST_TO_FOLK = 0.5;
+    /** The town's notes: where its press stands ("x,y,z"). */
+    static final String AT = "press.at";
 
     static void resetForTests() { }
 
@@ -85,27 +82,6 @@ public final class CoinPress {
         Villages.tell(v.id(), level.getDayTime() / 24000L, "the town's coin press was taken down: no coin can be struck till another stands");
     }
 
-    /**
-     * A barter town ready for coin but for its press (EconomyEra.morning): the town makes one at the bench out of its
-     * stores and sets it out before its hall, else out from its board, else by its heart. Once a day at most.
-     */
-    static void raise(ServerLevel level, Villages.Village v, long day) {
-        UUID id = v.id();
-        if (stands(level, id)) return;
-        String tried = Ledger.note(id, TRIED);
-        if (tried != null && tried.equals(Long.toString(day))) return;
-        Ledger.note(id, TRIED, Long.toString(day));
-        BlockPos spot = spot(level, v);
-        if (spot == null) return;
-        if (!TownWork.makeOrTake(level, v, McAssistantMod.COIN_PRESS_ITEM.get())) return;   // [organic] made of the stores, or one they hold
-        Direction face = VillageBoards.facingOf(id) != null ? VillageBoards.facingOf(id) : Direction.SOUTH;
-        level.setBlock(spot, McAssistantMod.COIN_PRESS.get().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, face), Block.UPDATE_ALL);
-        Mint.placed("CoinPress.raise", true);
-        Ledger.note(id, AT, spot.getX() + "," + spot.getY() + "," + spot.getZ());
-        level.sendParticles(ParticleTypes.HAPPY_VILLAGER, spot.getX() + 0.5, spot.getY() + 1.0, spot.getZ() + 0.5, 8, 0.3, 0.3, 0.3, 0.0);
-        Villages.tell(id, day, "the smith made a coin press of the stores' iron, and it was set out by the hall: " + Villages.name(id) + " has a mint");
-    }
-
     /** Where a new press goes: out of doors, a few steps off the hall's door or the board, clear of the ballot box. */
     @Nullable
     static BlockPos spot(ServerLevel level, Villages.Village v) {
@@ -138,10 +114,13 @@ public final class CoinPress {
     /** Coins to one of this metal (0: the press takes nothing else). */
     public static int coinsFor(Item metal) {
         if (metal == Items.GOLD_INGOT) return Market.COINS_PER_GOLD;
-        if (metal == Items.GOLD_NUGGET) return 1;
+        if (metal == Items.GOLD_NUGGET) return COINS_PER_NUGGET;
         if (metal == Items.GOLD_BLOCK) return Market.COINS_PER_GOLD * 9;
         return 0;
     }
+
+    /** [econ7-mint] A nugget's coins: a tenth of a bar's fifty, rounded down (nine nuggets strike under the bar they make). */
+    public static final int COINS_PER_NUGGET = 5;
 
     /**
      * Strike coin of the town's own metal: {@code count} of {@code metal} out of its stores (all or nothing), so many coins
@@ -152,7 +131,7 @@ public final class CoinPress {
         int each = coinsFor(metal);
         Villages.Village v = Villages.get(village);
         if (each <= 0 || count <= 0 || v == null) return 0;
-        if (EconomyEra.tracked(village) && !stands(level, village)) return 0;
+        if (EconomyEra.tracked(village) && (!stands(level, village) || !EconomyEra.coin(village))) return 0;   // [econ7-mint] before Coin Day: the reserve's (TownMint)
         if (!TownWork.take(level, v, s -> s.is(metal) && s.isComponentsPatchEmpty(), count)) return 0;
         return struck(village, each * count, count + " " + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(metal).getPath());
     }
@@ -162,10 +141,16 @@ public final class CoinPress {
         if (coins <= 0) return 0;
         Ledger.addCoins(village, coins);
         CoinCensus.flow(village, CoinCensus.Flow.MINT, coins);
+        tally(village, coins, of);
+        return coins;
+    }
+
+    /** [econ7-mint] Coin struck, on the press's tally (the caller put it where it goes and booked it): the total, the last striking. */
+    static void tally(UUID village, int coins, String of) {
+        if (coins <= 0) return;
         long all = parse(Ledger.note(village, EconomyEra.STRUCK)) + coins;
         Ledger.note(village, EconomyEra.STRUCK, Long.toString(all));
         Ledger.note(village, "press.last", EconomyEra.today() + "|" + coins + "|" + of);
-        return coins;
     }
 
     /** Coins the town's press has struck, all told. */
@@ -175,49 +160,6 @@ public final class CoinPress {
 
     private static long parse(@Nullable String s) {
         try { return s == null || s.isEmpty() ? 0 : Long.parseLong(s); } catch (NumberFormatException e) { return 0; }
-    }
-
-    // ------------------------------------------------------------------ the first coin
-
-    /**
-     * The market switch (EconomyEra.morning, a barter town ready with its press standing): the route taken, the stores'
-     * gold struck (up to eight bars, all but none kept), the town come to coin, and on the market route half the coin paid
-     * out to the grown folk, an equal purse each, for their share of the commons (the rest the treasury's, the market's
-     * float to come). Every coin struck of the stores' gold, every purse out of the treasury: the census balances.
-     */
-    static void firstCoin(ServerLevel level, Villages.Village v, long day) {
-        UUID id = v.id();
-        int bars = Math.min(FIRST_MOST, EconomyEra.gold(level, id));
-        if (bars <= 0) return;
-        EconomyEra.Route route = Collective.decide(id) ? EconomyEra.Route.COLLECTIVE : EconomyEra.Route.MARKET;
-        int coins = strike(level, id, Items.GOLD_INGOT, bars);
-        if (coins <= 0) return;
-        int paid = 0, each = 0, folkPaid = 0;
-        List<VillageFolkEntity> grown = new ArrayList<>();
-        for (AssistantEntity a : Villages.folkOf(id)) if (a instanceof VillageFolkEntity f && !f.isBaby()) grown.add(f);
-        if (route == EconomyEra.Route.MARKET && !grown.isEmpty()) {
-            each = Math.max(1, (int) Math.floor(coins * FIRST_TO_FOLK / grown.size()));
-            int share = (int) Math.floor(coins * FIRST_TO_FOLK);
-            for (VillageFolkEntity f : grown) {
-                if (paid + each > Math.max(each, share)) break;            // [econ7] half to the folk, as said: a coin each to the first
-                int got = Ledger.takeCoins(id, each);
-                if (got <= 0) break;
-                f.earn(got);
-                paid += got;
-                folkPaid++;
-            }
-        }
-        Ledger.note(id, EconomyEra.FIRST, day + "|" + coins + "|" + bars + "|" + paid + "|" + grown.size() + "|" + each);
-        EconomyEra.advance(level, v, EconomyEra.Stage.COIN, route, day);
-        BlockPos p = at(id);
-        if (p != null && level.isLoaded(p)) {
-            level.playSound(null, p, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1.0F, 1.2F);
-            level.sendParticles(ParticleTypes.WAX_ON, p.getX() + 0.5, p.getY() + 1.0, p.getZ() + 0.5, 16, 0.4, 0.4, 0.4, 0.0);
-        }
-        Villages.tell(id, day, "the press struck " + coins + " coins of " + bars + " bars of the stores' gold"
-            + (paid > 0 ? "; " + folkPaid + " folk had " + each + " each for their share of the commons" : "; the treasury keeps them for dealings with other towns"));
-        com.mojang.logging.LogUtils.getLogger().info("[eras] {} struck its first coin on day {}: {} of {} bars, {} paid to {} folk ({})",
-            Villages.name(id), day + 1, coins, bars, paid, grown.size(), route.cap);
     }
 
     // ------------------------------------------------------------------ the board, the player
@@ -245,7 +187,10 @@ public final class CoinPress {
         return null;
     }
 
-    /** Used by a player: gold in hand struck for it (a coin town), else what the press has done. */
+    /**
+     * Used by a player: gold in hand struck for it (forty-nine coins to the bar), or, crouching, given to the mint whole
+     * (TownMint.playerGold); with nothing in hand, what the press has done and a word from its minter.
+     */
     public static void use(ServerLevel level, BlockPos pos, ServerPlayer p) {
         Villages.Village v = Villages.nearest(level, pos, Villages.VILLAGE_RANGE);
         if (v == null) {
@@ -256,14 +201,14 @@ public final class CoinPress {
         if (!pos.equals(at(id))) placedByHand(level, pos);
         ItemStack hand = p.getMainHandItem();
         String said;
-        if (hand.is(Items.GOLD_INGOT) && EconomyEra.coin(id)) said = MarketMaker.mintForPlayer(level, v, p);
+        if (hand.is(Items.GOLD_INGOT) && (EconomyEra.tracked(id) || EconomyEra.coin(id))) said = TownMint.playerGold(level, v, p, p.isShiftKeyDown());
         else {
-            String first = Ledger.note(id, EconomyEra.FIRST);
+            String mint = TownMint.boardLines(level, id).isEmpty() ? "" : TownMint.boardLines(level, id).get(0) + " ";
             said = "The coin press of " + Villages.name(id) + ": " + struckInAll(id) + " coins struck in all; the stores hold "
-                + EconomyEra.gold(level, id) + " gold ingots. " + (EconomyEra.coin(id)
-                    ? "Bring a gold ingot in hand to have it struck (eight coins to the bar; the press keeps one)."
-                    : "The town has struck no coin yet: " + EconomyEra.banner(id) + ".")
-                + (first == null || first.isEmpty() ? "" : "");
+                + EconomyEra.gold(level, id) + " gold ingots. " + mint + (EconomyEra.commons(id)
+                    ? "The town has no use for coin yet: " + EconomyEra.banner(id) + "."
+                    : "Bring a gold ingot in hand to have it struck (forty-nine coins to the bar; the mint keeps one), or crouch to give it to the mint.");
+            if (TownMint.minterId(id) != null && !EconomyEra.commons(id)) said += " The minter: \"" + TownMint.minterSays(level, id, p.getRandom()) + "\"";
         }
         p.displayClientMessage(net.minecraft.network.chat.Component.literal(said), false);
     }
@@ -273,8 +218,15 @@ public final class CoinPress {
         Ledger.note(village, AT, at.getX() + "," + at.getY() + "," + at.getZ());
     }
 
-    /** Tests: the first coin, now (the stage's checks not asked). */
+    /** Tests: the first coin, now: the stores' gold struck into the mint's reserve (a press's morning at the most), and Coin Day. */
     public static void firstCoinForTests(ServerLevel level, Villages.Village v, long day) {
-        firstCoin(level, v, day);
+        int bars = Math.min(TownMint.BARS_A_DAY, EconomyEra.gold(level, v.id()));
+        if (bars > 0 && TownWork.take(level, v, s -> s.is(Items.GOLD_INGOT) && s.isComponentsPatchEmpty(), bars)) {
+            int coins = bars * Market.COINS_PER_GOLD;
+            TownMint.reserveForTests(v.id(), TownMint.reserve(v.id()) + coins);
+            CoinCensus.flow(v.id(), CoinCensus.Flow.MINT, coins);
+            tally(v.id(), coins, bars + " gold_ingot");
+        }
+        TownMint.coinDayForTests(level, v, day);
     }
 }

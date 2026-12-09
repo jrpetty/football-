@@ -146,7 +146,10 @@ public final class PriceIndex {
         if (what.isEmpty()) return 0.0;
         ItemStack one = what.copyWithCount(1);
         double f = factor(village, one);
-        return Policies.priceCap(village, one, ValueAdded.floor(usual(one) * f, ValueAdded.worth(village, one), f), usual(one));   // [econ-1e] a made thing: its makings, time and margin; [policylab] the bread cap, the guilds' floor
+        // [econ7-mint] Coin struck past what the town needs pushes every price up (TownMint.priceFactor); gold and coin are the
+        // mint's own measure, never priced by it.
+        double coin = one.is(Items.GOLD_INGOT) || one.is(Items.GOLD_NUGGET) || one.is(Items.GOLD_BLOCK) || Market.isCoin(one) ? 1.0 : TownMint.priceFactor(village);
+        return coin * Policies.priceCap(village, one, ValueAdded.floor(usual(one) * f, ValueAdded.worth(village, one), f), usual(one));   // [econ-1e] a made thing: its makings, time and margin; [policylab] the bread cap, the guilds' floor
     }
 
     /** One of this item, in coin, in this town today. */
@@ -157,7 +160,8 @@ public final class PriceIndex {
     /** [econ-prices] One of a good on the board, in coin, in this town today (where only the good is known: what the
      *  town buys, what the traders take). */
     public static double each(ServerLevel level, UUID village, Market.Good g) {
-        return g.value() * factor(village, "g:" + g.name());
+        double coin = g.name().equals("Gold") ? 1.0 : TownMint.priceFactor(village);   // [econ7-mint] coin past need (gold is the mint's fifty)
+        return g.value() * factor(village, "g:" + g.name()) * coin;
     }
 
     /** What this thing is usually worth, anywhere: what a buyer expects to pay before it sees the price. [market] Its
@@ -471,7 +475,7 @@ public final class PriceIndex {
     }
 
     /**
-     * [market] A narrower band for what is money more than goods: the gold bar is the coin's own standard (nine coins, by
+     * [market] A narrower band for what is money more than goods: the gold bar is the coin's own standard (fifty coins, by
      * the mint and the furnace) and does not move at all; the emerald, the villagers' coin, only a little. Null: the
      * usual band.
      */

@@ -29,10 +29,11 @@ import java.util.concurrent.ConcurrentHashMap;
  *     swap goods with one another at what they are worth (Barter: the worth list, BaseWorth by way of Prices), the
  *     market day a barter fair. Still no coin: a swap needs two folk who each want what the other has, and the misses
  *     are counted, because that is what money is for.</li>
- * <li><b>Coin</b> ({@link Stage#COIN}), the market switch: the town has smelted gold, set up a coin press (CoinPress),
- *     and has the folk and the trades to need it. The press strikes the first coin out of the stores' gold (the one
- *     honest way money is made), the treasury pays every folk a purse for its share of the commons, and wages, shops and
- *     stalls, the market, rent, taxes, fees and commissions for coin all come on. A market town's day is on the board.</li>
+ * <li><b>Coin</b> ({@link Stage#COIN}), the market switch: [econ7-mint] the council has funded a coin press, its minter
+ *     has struck the stores' gold into the mint's sealed reserve (fifty coins to the bar) until there is enough to go
+ *     round, and the town has the folk and the trades to need it (TownMint). On Coin Day the reserve goes out: every folk
+ *     a purse for its share of the commons, the treasury the rest, and wages, shops and stalls, the market, rent, taxes,
+ *     fees and commissions for coin all come on. A market town's day is on the board.</li>
  * <li><b>Capital</b> ({@link Stage#CAPITAL}), once a bank stands and coin has gone round a week: loans and mortgages,
  *     shares and the bourse, insurance, landlords, firms with hands of their own, the full fiscal tools.</li>
  * </ul>
@@ -119,8 +120,6 @@ public final class EconomyEra {
     public static final int STEADY_MORNINGS = 3;
     /** Days of barter before coin, and of coin before capital. */
     public static final int BARTER_DAYS = 3, COIN_DAYS = 7;
-    /** Gold ingots in the stores, smelted and waiting, before the press strikes the first coin. */
-    public static final int GOLD_TO_STRIKE = 2;
 
     // ------------------------------------------------------------------ the notes
 
@@ -156,6 +155,7 @@ public final class EconomyEra {
         Barter.resetForTests();
         Collective.resetForTests();
         CoinPress.resetForTests();
+        TownMint.resetForTests();
     }
 
     /** Does this town keep a stage of its own (eras at work, or a test set it)? A plain test town does not. */
@@ -394,6 +394,7 @@ public final class EconomyEra {
     /** Tests: the town's era forgotten altogether (a town of an old save, before its first look). */
     public static void forgetForTests(UUID village) {
         for (String k : List.of(STAGE, ROUTE, HOW, STEADY, STRUCK, FIRST, NEWS, LEAN)) Ledger.forget(village, k);
+        TownMint.forgetForTests(village);
         for (Stage t : Stage.values()) Ledger.forget(village, ON + t.name());
         Ledger.forget(village, ON + "route");
         STAGES.remove(village);
@@ -428,14 +429,12 @@ public final class EconomyEra {
             case COMMONS -> {
                 if (barterReady(level, v)) advance(level, v, Stage.BARTER, null, day);
             }
-            case BARTER -> {
-                if (coinReady(level, v, day, true)) CoinPress.firstCoin(level, v, day);
-                else if (coinReady(level, v, day, false)) CoinPress.raise(level, v, day);      // all but the press: the town makes one
-            }
+            case BARTER -> TownMint.barterMorning(level, v, day);        // [econ7-mint] the press funded, the reserve struck, Coin Day
             case COIN -> {
+                TownMint.coinMorning(level, v, day);
                 if (route(id) == Route.MARKET && capitalReady(id, day)) advance(level, v, Stage.CAPITAL, null, day);
             }
-            case CAPITAL -> { }
+            case CAPITAL -> TownMint.coinMorning(level, v, day);
         }
         if (coin(id)) Collective.weigh(level, v, day);
         if (barter(id)) Barter.morning(level, v, day);
@@ -454,8 +453,8 @@ public final class EconomyEra {
             case BARTER -> name + " took to barter: the stores ran ahead of the mouths, and folk began keeping a share of their work "
                 + "and swapping it, goods for goods";
             case COIN -> route(id) == Route.COLLECTIVE
-                ? name + " struck its first coin, and kept it in the treasury for trade with other towns: at home it keeps its stores in common"
-                : name + " became a market town: it struck its first coin, and wages, shops and the market came on";
+                ? name + " let its first coin out of the mint's reserve, and kept it in the treasury for trade with other towns: at home it keeps its stores in common"
+                : name + " became a market town on Coin Day: the mint's reserve went out, and wages, shops and the market came on";
             case CAPITAL -> name + " came to capital: its bank lends, its firms take on hands, shares change hands";
         };
         Villages.tell(id, day, line);
@@ -539,20 +538,25 @@ public final class EconomyEra {
     }
 
     /**
-     * [econ7] Gold the town's economy asks of its mine, ingots (0: none): a barter town with the folk for coin wants the
-     * first striking's gold (CoinPress.FIRST_MOST); a market town whose treasury is under what its mint keeps it at
-     * (Market.mint: a dozen coins a head) wants the bars to make it up, and a few for the smith. A town in the commons, or
-     * keeping its stores in common, wants none for coin. Before this the mine dug gold only from the Iron Age, for the
-     * smith, and a barter town waited on the two bars its press wanted for as long as it took a miner to meet a seam by
-     * chance: no gold was struck in sixteen days of a soak.
+     * [econ7] Gold the town's economy asks of its mine, ingots (0: none). [econ7-mint] A barter town wants the bars its
+     * mint's reserve is short of its mark (TownMint.target), once it has a press funded or proposed; a market town the bars
+     * its coin a head is short of the mint's lever; a collective a few for its treasury's dealings abroad; a town in the
+     * commons none. Before this the mine dug gold only from the Iron Age, for the smith, and a barter town waited on its
+     * bars for as long as it took a miner to meet a seam by chance: no gold was struck in sixteen days of a soak.
      */
     public static int goldWanted(@Nullable UUID village) {
         if (village == null || !tracked(village)) return 0;
         Stage s = stage(village);
-        if (s == Stage.BARTER) return Villages.headcount(village) >= COIN_FOLK - 2 ? CoinPress.FIRST_MOST : GOLD_TO_STRIKE;
-        if (!market(village)) return 0;
-        int want = 12 * Math.max(1, Villages.headcount(village)) - Ledger.coins(village);
-        return want <= 0 ? 0 : Math.min(24, (want + Market.COINS_PER_GOLD - 1) / Market.COINS_PER_GOLD + 2);
+        int per = Market.COINS_PER_GOLD;
+        if (s == Stage.BARTER) {
+            long shortBy = TownMint.target(village) - TownMint.reserve(village);
+            return shortBy <= 0 ? 0 : (int) Math.min(24, (shortBy + per - 1) / per);
+        }
+        if (!coin(village)) return 0;
+        int head = Math.max(1, Villages.headcount(village));
+        long want = collective(village) ? (long) TownMint.COLLECTIVE_A_HEAD * head - Ledger.coins(village)
+            : (long) TownMint.perHead(TownMint.level(village)) * head - TownMint.circulating(village);
+        return want <= 0 ? 0 : (int) Math.min(24, (want + per - 1) / per + 1);
     }
 
     /** Is the town's economy asking for gold now (its mine sent for it, iron picks on the rack for it)? */
@@ -561,14 +565,15 @@ public final class EconomyEra {
         return want > 0 && gold(level, village) < want;
     }
 
-    /** Is the town ready for coin: barter a while, the folk and trades, smelted gold, and (if {@code press}) its press up? */
-    static boolean coinReady(ServerLevel level, Villages.Village v, long day, boolean press) {
+    /**
+     * [econ7-mint] Is the town ready for Coin Day but for its reserve: barter a while, and the folk and the trades to need
+     * coin (the reserve's mark and its press are TownMint's to see).
+     */
+    static boolean launchReady(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
         long since = on(id, Stage.BARTER);
         if (since >= 0 && day - since < BARTER_DAYS) return false;
-        if (Villages.headcount(id) < COIN_FOLK || trades(id).size() < COIN_TRADES) return false;
-        if (gold(level, id) < GOLD_TO_STRIKE) return false;
-        return !press || CoinPress.stands(level, id);
+        return Villages.headcount(id) >= COIN_FOLK && trades(id).size() >= COIN_TRADES;
     }
 
     static boolean capitalReady(UUID village, long day) {
@@ -620,9 +625,10 @@ public final class EconomyEra {
             case BARTER -> {
                 long since = on(village, Stage.BARTER);
                 out.add(new Want("days of barter", since < 0 ? BARTER_DAYS : (int) Math.max(0, day - since), BARTER_DAYS, ""));
-                out.add(new Want("gold smelted and stored", gold(level, village), GOLD_TO_STRIKE, "ingots"));
                 boolean press = CoinPress.stands(level, village);
-                out.add(new Want(press ? "a coin press" : "a coin press (5 iron, a furnace, 3 smooth stone)", press ? 1 : 0, 1, ""));
+                out.add(new Want(press ? "the council's coin press" : "the council's coin press (5 iron, a furnace, 3 smooth stone, the smith's keep)", press ? 1 : 0, 1, ""));
+                out.add(new Want("a minter at the press", TownMint.minterId(village) != null ? 1 : 0, 1, ""));
+                out.add(new Want("the mint's reserve", (int) Math.min(Integer.MAX_VALUE, TownMint.reserve(village)), TownMint.target(village), "coins struck"));
                 out.add(new Want("folk", head, COIN_FOLK, ""));
                 out.add(new Want("trades taken up", trades(village).size(), COIN_TRADES, ""));
             }
@@ -723,6 +729,7 @@ public final class EconomyEra {
             case COIN, CAPITAL -> collective(village) ? Collective.boardLine(level, village) : CoinPress.boardLine(village);
         };
         if (own != null) out.add("RN|" + own);
+        for (String m : TownMint.boardLines(level, village)) out.add("RN|" + m);   // [econ7-mint] the press, the minter, the reserve
         return out;
     }
 
@@ -758,7 +765,10 @@ public final class EconomyEra {
             case BARTER -> nz(Barter.boardLine(village));
             case COIN, CAPITAL -> collective(village) ? nz(Collective.boardLine(level, village)) : nz(CoinPress.boardLine(village));
         };
+        for (String m : TownMint.boardLines(level, village)) own = own.isEmpty() ? m : own + "  " + m;   // [econ7-mint]
         t.putString("own", own);
+        t.putLong("mint_reserve", TownMint.reserve(village));
+        t.putInt("mint_target", s == Stage.BARTER ? TownMint.target(village) : 0);
         t.putInt("lean", Collective.lean(village));
         return t;
     }

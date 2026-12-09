@@ -1586,7 +1586,11 @@ public class VillageGameTests {
         Kit.log("t30 the treasury opened with " + opened + "; minted " + minted + " from gold; paid " + paid
             + " in wages; " + folk.displayNameCap() + " has " + folk.purse() + "; treasury " + com.jrpetty.mcassistant.village.Ledger.coins(village));
         helper.assertTrue(opened == com.jrpetty.mcassistant.entity.Market.FOUNDING_PURSE, "a new village has the founders' purse");
-        helper.assertTrue(minted == 18 && ((ItemStack) box.getItem(3)).getCount() == 2, "two bars of gold minted into eighteen coins");
+        // [econ7-mint] Fifty coins a bar, as many bars as the treasury is short of its dozen a head.
+        int wantBars = Math.min(4, (12 * Math.max(1, Villages.headcount(village)) + com.jrpetty.mcassistant.entity.Market.COINS_PER_GOLD - 1)
+            / com.jrpetty.mcassistant.entity.Market.COINS_PER_GOLD);
+        helper.assertTrue(minted == wantBars * com.jrpetty.mcassistant.entity.Market.COINS_PER_GOLD && ((ItemStack) box.getItem(3)).getCount() == 4 - wantBars,
+            "gold minted into fifty coins a bar, as many as the treasury wanted: " + minted + ", bars left " + ((ItemStack) box.getItem(3)).getCount());
         // [econ-wages] Its wage by what its job is worth, never under the living wage (JobWorth), at the leader's rate.
         int due = com.jrpetty.mcassistant.entity.JobWorth.atLeadersRate(village, com.jrpetty.mcassistant.entity.Wealth.wage(folk));
         helper.assertTrue(paid >= 1 && paid == due && folk.purse() == paid, "a working folk is paid its wage: " + paid + " of " + due);

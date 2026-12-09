@@ -15,8 +15,8 @@ import java.util.UUID;
 /**
  * [earning] The bank's other two counters, on its screen beside the account and the mortgage:
  * <ul>
- * <li><b>The money changer.</b> Gold for coin and coin for gold at the mint's own rate (nine coins a bar, one a nugget:
- *     both ways the same, so nothing is made or lost changing it), emeralds and diamonds at the town's one spread
+ * <li><b>The money changer.</b> Gold for coin and coin for gold at the mint's own rate (fifty coins a bar both ways; a
+ *     nugget five in and six out, so nine of them never come to more than a bar: nothing is made changing it), emeralds and diamonds at the town's one spread
  *     (its paying price to buy, its asking price to sell). Coin out of the treasury, the stones into the stores; and
  *     back.</li>
  * <li><b>Property.</b> The rent a player's tenants have paid (kept for it by the town: Homes.payday) collected here; and a
@@ -28,11 +28,14 @@ final class BankCounter {
 
     private BankCounter() {}
 
-    /** What the changer deals in: the thing, and whether it goes at the mint's rate (gold) or the spread. */
-    record Coinage(Item item, int mintCoins) {}
+    /** What the changer deals in: the thing, and the mint's rate it buys and sells it at (gold), or 0: the spread. */
+    record Coinage(Item item, int mintCoins, int mintSells) {}
 
-    static final List<Coinage> CHANGER = List.of(new Coinage(Items.GOLD_INGOT, Market.COINS_PER_GOLD), new Coinage(Items.GOLD_NUGGET, 1),
-        new Coinage(Items.EMERALD, 0), new Coinage(Items.DIAMOND, 0));
+    /** [econ7-mint] A bar at the mint's fifty both ways; a nugget bought at five and sold at six, so nine of them never make a
+     *  bar's worth more than the changer paid for them, either way. */
+    static final List<Coinage> CHANGER = List.of(new Coinage(Items.GOLD_INGOT, Market.COINS_PER_GOLD, Market.COINS_PER_GOLD),
+        new Coinage(Items.GOLD_NUGGET, CoinPress.COINS_PER_NUGGET, CoinPress.COINS_PER_NUGGET + 1),
+        new Coinage(Items.EMERALD, 0, 0), new Coinage(Items.DIAMOND, 0, 0));
     /** A house sold back to the town fetches this share of its price. */
     static final double HOUSE_BACK = 0.8;
 
@@ -43,7 +46,7 @@ final class BankCounter {
 
     /** What the changer asks for one: gold at the mint's rate, a stone at the town's asking price. */
     static int sells(ServerLevel level, UUID village, Coinage c) {
-        return c.mintCoins() > 0 ? c.mintCoins() : Market.askLot(level, village, new ItemStack(c.item()), 1);
+        return c.mintSells() > 0 ? c.mintSells() : Market.askLot(level, village, new ItemStack(c.item()), 1);
     }
 
     static void sections(DeskRows d, ServicePoints.Visit visit) {
@@ -52,7 +55,8 @@ final class BankCounter {
         ServerLevel level = visit.level();
         UUID id = visit.village().id();
         d.section("The money changer");
-        d.line("Gold at the mint's rate both ways (" + Market.COINS_PER_GOLD + " coins a bar); emeralds and diamonds at the town's prices. The treasury holds "
+        d.line("Gold at the mint's rate (" + Market.COINS_PER_GOLD + " coins a bar both ways; a nugget " + CoinPress.COINS_PER_NUGGET + " in, "
+            + (CoinPress.COINS_PER_NUGGET + 1) + " out); emeralds and diamonds at the town's prices. The treasury holds "
             + Ledger.coins(id) + "c.");
         int held = Market.coinsHeld(p);
         for (Coinage c : CHANGER) {

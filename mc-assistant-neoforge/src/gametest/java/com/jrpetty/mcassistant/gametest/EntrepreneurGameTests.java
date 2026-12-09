@@ -776,8 +776,12 @@ public class EntrepreneurGameTests {
         int struck;
         try (Accounts.Scope m = Accounts.as(Accounts.Dept.MINT, Accounts.Purpose.WORK)) { struck = com.jrpetty.mcassistant.entity.Market.mint(level, v); }
         Kit.log("ent09 mint: struck " + struck + ", treasury " + tre0 + " -> " + Businesses.treasuryPence(id) + ", IOUs " + debts0 + " -> " + Accounts.debts(id) + ", gold ask " + goldAsk);
-        ok.that(struck == 27 && Businesses.treasuryPence(id) == tre0 + 300 && Accounts.debts(id) == debts0,
-            "the town's mint strikes 27 of 3 bars bought at 8 each: the treasury 3 coins to the good, no IOU: " + tre0 + " -> " + Businesses.treasuryPence(id));
+        // [econ7-mint] Fifty coins a bar, as many bars as the treasury is short of; each bought of the market at the mint's price
+        // (forty-nine) out of what was struck: the treasury a coin a bar to the good, no IOU.
+        int bars = struck / com.jrpetty.mcassistant.entity.Market.COINS_PER_GOLD;
+        ok.that(struck > 0 && struck % com.jrpetty.mcassistant.entity.Market.COINS_PER_GOLD == 0 && Businesses.treasuryPence(id) >= tre0 + bars * 100L
+            && Accounts.debts(id) == debts0,
+            "the town's mint strikes fifty a bar and pays the market for the gold out of it: the treasury to the good, no IOU: " + tre0 + " -> " + Businesses.treasuryPence(id));
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();
     }

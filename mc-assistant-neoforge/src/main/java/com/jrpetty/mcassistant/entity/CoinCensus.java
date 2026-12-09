@@ -353,6 +353,7 @@ public final class CoinCensus {
         out.put("bounties the watch holds", Outlaws.held(village) * 100L);   // [health] on outlaws' heads, and won, not yet claimed
         out.put("the savings club's chest", FolkCredit.clubCash(village));   // [capital] the folk's savings not lent
         out.put("coupons, rents and sales waiting for players at the hall", TownBonds.playersDue(village));   // [capital]
+        out.put("the mint's sealed reserve (struck, not yet let out)", TownMint.reserve(village) * 100L);   // [econ7-mint] till Coin Day
         return out;
     }
 

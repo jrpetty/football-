@@ -56,7 +56,8 @@ public final class Offices {
         PLANNER("the town planner", 0.35),
         WHEELWRIGHT("the wheelwright", 0.30),
         WATCH_CAPTAIN("the captain of the watch", 0.30),
-        SERGEANT("a sergeant of the watch", 0.20);
+        SERGEANT("a sergeant of the watch", 0.20),
+        MINTER("the town's minter", 0.30);                               // [econ7-mint] the coin press's hand (TownMint)
 
         public final String words;
         public final double share;
@@ -136,6 +137,7 @@ public final class Offices {
         UUID captain = Police.captainId(id);
         if (captain != null && Inquiry.constable(id) == null) give(out, captain, Office.WATCH_CAPTAIN);
         for (UUID s : WatchRanks.sergeants(id)) give(out, s, Office.SERGEANT);
+        give(out, TownMint.minterId(id), Office.MINTER);                    // [econ7-mint]
         return out;
     }
 

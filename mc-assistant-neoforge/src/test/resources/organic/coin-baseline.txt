@@ -610,3 +610,6 @@ PLAYER|com/jrpetty/mcassistant/entity/WorkShifts.java|Ledger.addCoins(s.village,
 TRANSFER|com/jrpetty/mcassistant/entity/Outings.java|Ledger.addCoins(v.id(), price); // into the till, as the bar's own (Tavern.drink)|[social6] an outing's drink: f.spend(price) out of the purse the line before
 MINT|com/jrpetty/mcassistant/entity/CoinPress.java|Ledger.addCoins(village, coins);|[eras6] the coin press: coin struck from metal taken out of the stores, booked Flow.MINT
 TRANSFER|com/jrpetty/mcassistant/entity/CoinPress.java|f.earn(got);|[eras6] the coin press pays a folk out of the treasury (Ledger.takeCoins) for what it brought
+TRANSFER|com/jrpetty/mcassistant/entity/TownMint.java|smith.earn(got);|[econ7-mint] the smith's day for making the press, out of the treasury (Ledger.takeCoins) on the mint's account
+TRANSFER|com/jrpetty/mcassistant/entity/TownMint.java|Ledger.addCoins(id, (int) Math.min(Integer.MAX_VALUE, r));|[econ7-mint] Coin Day: the mint's sealed reserve (a counted holder, struck of gold and booked Flow.MINT when struck) let out into the treasury
+TRANSFER|com/jrpetty/mcassistant/entity/TownMint.java|f.earn(got);|[econ7-mint] Coin Day: a grown folk's purse out of the treasury (Ledger.takeCoins), the reserve just let into it

@@ -16,6 +16,8 @@ import com.jrpetty.mcassistant.entity.Market;
 import com.jrpetty.mcassistant.entity.MarketMaker;
 import com.jrpetty.mcassistant.entity.MineDemand;
 import com.jrpetty.mcassistant.entity.Payroll;
+import com.jrpetty.mcassistant.entity.PriceIndex;
+import com.jrpetty.mcassistant.entity.TownMint;
 import com.jrpetty.mcassistant.entity.VillageFolkEntity;
 import com.jrpetty.mcassistant.entity.Villages;
 import com.jrpetty.mcassistant.entity.ZoneChests;
@@ -142,6 +144,39 @@ public class WageEconomyGameTests {
         return w;
     }
 
+    /** [econ7-mint] Ten at the trades a town needs for coin, a smith to make the press and a smelter to work it. */
+    private static final StationTask[] MINTERS = { StationTask.FARM, StationTask.WOOD, StationTask.MINE, StationTask.FISH, StationTask.RANCH,
+        StationTask.SMELT, StationTask.SMITH, StationTask.FARM, StationTask.WOOD, StationTask.COOK };
+
+    /** A press set down by the heart (a player's), the town's books told it is its press. */
+    private static BlockPos press(ServerLevel level, Town t) {
+        BlockPos at = t.heart().north(5).west(4);
+        level.setBlock(at, McAssistantMod.COIN_PRESS.get().defaultBlockState(), 3);
+        CoinPress.registerForTests(t.village(), at);
+        return at;
+    }
+
+    private static int held(ServerLevel level, Town t, Item it) {
+        return Market.stock(level, t.village(), s -> s.is(it));
+    }
+
+    private static boolean chronicled(UUID village, String words) {
+        for (com.jrpetty.mcassistant.village.Chronicle.Entry e : com.jrpetty.mcassistant.village.Chronicle.of(village)) {
+            if (e.text().toLowerCase(java.util.Locale.ROOT).contains(words)) return true;
+        }
+        return false;
+    }
+
+    /** The coin the town's first ticks (a plain test town before the test set its era) may have come by, taken back: staging. */
+    private static void noCoin(Town t) {
+        Ledger.takeCoins(t.village(), Ledger.coins(t.village()));
+        for (VillageFolkEntity f : t.folk()) if (f.purse() > 0) f.spend(f.purse());
+    }
+
+    private static int coinsOn(net.minecraft.world.entity.player.Player p) {
+        return p.getInventory().countItem(McAssistantMod.VILLAGE_COIN.get());
+    }
+
     private static int purses(Town t) {
         int n = 0;
         for (VillageFolkEntity f : t.folk()) n += f.purse();
@@ -264,8 +299,7 @@ public class WageEconomyGameTests {
     @GameTest(template = EMPTY, timeoutTicks = 300, batch = "we03_mint_played_town")
     public static void we03_mint_played_town(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        Town t = town(helper, 1_424_000, StationTask.FARM, StationTask.WOOD, StationTask.MINE, StationTask.FISH, StationTask.RANCH,
-            StationTask.SMELT, StationTask.SMITH, StationTask.FARM, StationTask.WOOD, StationTask.COOK);
+        Town t = town(helper, 1_424_000, MINTERS);
         UUID id = t.village();
         helper.runAtTickTime(10, () -> {
             Kit.Expect ok = new Kit.Expect();
@@ -273,32 +307,34 @@ public class WageEconomyGameTests {
             try {
                 long day = level.getDayTime() / 24000L;
                 Kit.era(id, Stage.BARTER, null);
+                noCoin(t);
                 Ledger.note(id, "era.on.BARTER", Long.toString(day - 5));
                 int want = EconomyEra.goldWanted(id);
                 int need = MineDemand.wants(level, id).get(MineDemand.Ore.GOLD).need();
-                Kit.log("we03 barter: gold wanted " + want + ", the mine's want of gold " + need);
-                ok.that(want > 0 && need >= want, "a barter town with the folk for coin sends its mine for gold: " + want + ", " + need);
+                Kit.log("we03 barter: gold wanted " + want + " (the reserve's mark " + TownMint.target(id) + "), the mine's want of gold " + need);
+                ok.that(want > 0 && need >= want, "a barter town sends its mine for its reserve's gold: " + want + ", " + need);
                 stock(t, Items.BREAD, 192);
                 stock(t, Items.OAK_LOG, 96);
-                stock(t, Items.GOLD_INGOT, 4);
-                BlockPos at = t.heart().north(5).west(4);
-                level.setBlock(at, McAssistantMod.COIN_PRESS.get().defaultBlockState(), 3);
-                CoinPress.registerForTests(id, at);
+                stock(t, Items.GOLD_INGOT, 6);
+                press(level, t);
                 CoinCensus.morning(level, t.v(), day);
                 long before = CoinCensus.count(id);
-                EconomyEra.morning(level, t.v(), day);
+                TownMint.morningForTests(level, t.v(), day);
+                TownMint.strikeForTests(level, t.v(), day);
                 long first = CoinPress.struckInAll(id);
-                ok.that(EconomyEra.market(id) && first == 4L * Market.COINS_PER_GOLD, "the first coin struck: " + EconomyEra.label(id) + ", " + first);
-                // A market town short of coin, gold in its stores again: the mint strikes it at the press.
-                ok.that(EconomyEra.goldWanted(id) > 0, "a treasury under its mint's mark wants gold: " + EconomyEra.goldWanted(id) + " (treasury " + Ledger.coins(id) + ")");
-                stock(t, Items.GOLD_INGOT, 3);
+                ok.that(EconomyEra.market(id) && first > 0 && first % Market.COINS_PER_GOLD == 0, "Coin Day, the reserve struck at fifty a bar: "
+                    + EconomyEra.label(id) + ", " + first);
+                // A market town short of coin, gold in its stores again: the minter strikes it into the treasury.
+                ok.that(EconomyEra.goldWanted(id) > 0, "a town under its mint's mark wants gold: " + EconomyEra.goldWanted(id) + " (coin about " + TownMint.circulating(id) + ")");
+                int gold0 = EconomyEra.gold(level, id);
                 int treasury = Ledger.coins(id);
-                int minted = Market.mint(level, t.v());
+                int minted = TownMint.strikeForTests(level, t.v(), day + 1);
                 long all = CoinPress.struckInAll(id);
-                Kit.log("we03 the mint: struck " + minted + " (in all " + all + "); treasury " + treasury + " -> " + Ledger.coins(id)
-                    + "; gold left " + EconomyEra.gold(level, id) + "; census " + CoinCensus.line(id));
-                ok.that(minted == 3 * Market.COINS_PER_GOLD && all == first + minted, "three bars struck at the press, tallied: " + minted + ", " + all);
-                ok.that(Ledger.coins(id) == treasury + minted && EconomyEra.gold(level, id) == 0, "into the treasury, out of the stores' gold");
+                int bars = gold0 - EconomyEra.gold(level, id);
+                Kit.log("we03 the mint: struck " + minted + " of " + bars + " bars (in all " + all + "); treasury " + treasury + " -> " + Ledger.coins(id)
+                    + "; census " + CoinCensus.line(id));
+                ok.that(minted > 0 && minted == bars * Market.COINS_PER_GOLD && all == first + minted, "bars struck at the press, tallied: " + minted + ", " + all);
+                ok.that(Ledger.coins(id) == treasury + minted, "into the treasury, exactly fifty a bar: " + treasury + " -> " + Ledger.coins(id));
                 ok.that(CoinCensus.count(id) - before == (first + minted) * 100L, "the coin is what was struck: " + (CoinCensus.count(id) - before));
                 CoinCensus.morning(level, t.v(), day + 1);
                 ok.that(CoinCensus.lastDrift(id) == 0, "every coin accounted for: drift " + CoinCensus.lastDrift(id) + "; " + CoinCensus.line(id));
@@ -372,6 +408,260 @@ public class WageEconomyGameTests {
             LawBook.setForTests(id, LawBook.Law.BORDERS, 1);
             LawBook.reviewForTests(level, t.v(), day + 15);
             ok.that(!LawBook.bordersClosed(id), "a town shut and short of hands opens its borders at the next review");
+            helper.assertTrue(ok.clean(), ok.summary());
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ we06: the government's press, the sealed reserve, Coin Day
+
+    /**
+     * [econ7-mint] A barter town of ten: the council has a coin press put to it with its cost, funds it the morning after,
+     * and its smith makes it of the stores (five iron gone); a minter is appointed. With no gold nothing is struck. Gold a
+     * bar short of the reserve's mark is struck into the sealed reserve: still barter, no treasury coin, no purse, no wage,
+     * nobody takes coin, the census counting the reserve and nothing else, no drift. The last bar fills it and Coin Day comes
+     * the same moment: purses and treasury together are the reserve, and the next count finds no drift.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "we06_mint_reserve_launch")
+    public static void we06_mint_reserve_launch(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1_428_000, MINTERS);
+        UUID id = t.village();
+        helper.runAtTickTime(10, () -> {
+            Kit.Expect ok = new Kit.Expect();
+            EconomyEra.liveForTests(true);
+            try {
+                long day = level.getDayTime() / 24000L;
+                Kit.era(id, Stage.BARTER, null);
+                noCoin(t);
+                Ledger.note(id, "era.on.BARTER", Long.toString(day - 5));
+                stock(t, Items.BREAD, 192);
+                stock(t, Items.OAK_LOG, 64);
+                stock(t, Items.IRON_INGOT, 40);
+                stock(t, Items.FURNACE, 1);
+                stock(t, Items.SMOOTH_STONE, 8);
+                stock(t, Items.CRAFTING_TABLE, 1);
+                CoinCensus.morning(level, t.v(), day);
+                TownMint.morningForTests(level, t.v(), day);
+                String prop = TownMint.proposal(id);
+                ok.that(prop != null && prop.contains("iron") && !CoinPress.stands(level, id), "the council has a press put to it, with its cost: " + prop);
+                int iron0 = held(level, t, Items.IRON_INGOT);
+                TownMint.morningForTests(level, t.v(), day + 1);
+                int iron1 = held(level, t, Items.IRON_INGOT);
+                Kit.log("we06 funded: press " + CoinPress.stands(level, id) + " at " + CoinPress.at(id) + "; iron " + iron0 + " -> " + iron1 + "; minter "
+                    + TownMint.minterName(id) + "; mark " + TownMint.target(id));
+                ok.that(CoinPress.stands(level, id) && iron0 - iron1 == 5, "funded the morning after, made of the stores' iron: " + (iron0 - iron1));
+                ok.that(TownMint.minterId(id) != null, "a minter appointed to the press: " + TownMint.minterName(id));
+                ok.that(chronicled(id, "has a mint"), "the chronicle has the press");
+                ok.that(TownMint.strikeForTests(level, t.v(), day + 1) == 0 && TownMint.reserve(id) == 0 && EconomyEra.barter(id), "no gold, no coin");
+                int mark = TownMint.target(id);
+                int bars = (mark + Market.COINS_PER_GOLD - 1) / Market.COINS_PER_GOLD;
+                if (bars > 1) stock(t, Items.GOLD_INGOT, bars - 1);
+                int struck1 = TownMint.strikeForTests(level, t.v(), day + 2);
+                Kit.log("we06 a bar short: struck " + struck1 + "; reserve " + TownMint.reserve(id) + " of " + mark + "; treasury " + Ledger.coins(id)
+                    + "; purses " + purses(t) + "; census " + CoinCensus.count(id) + "p");
+                ok.that(struck1 == (bars - 1) * Market.COINS_PER_GOLD && TownMint.reserve(id) == struck1, "struck into the sealed reserve: " + struck1);
+                ok.that(EconomyEra.barter(id) && Ledger.coins(id) == 0 && purses(t) == 0, "still barter: no treasury coin, no purse");
+                ok.that(Market.payWages(level, t.v()) == 0 && EconomyEra.refusesCoin(id) != null, "no wages, and nobody takes coin");
+                ok.that(CoinCensus.count(id) == TownMint.reserve(id) * 100L, "the census counts the reserve as struck and held: " + CoinCensus.count(id));
+                CoinCensus.morning(level, t.v(), day + 2);
+                ok.that(CoinCensus.lastDrift(id) == 0, "no drift while sealed: " + CoinCensus.line(id));
+                stock(t, Items.GOLD_INGOT, 1);
+                int struck2 = TownMint.strikeForTests(level, t.v(), day + 3);
+                long all = struck1 + struck2;
+                Kit.log("we06 Coin Day: struck " + struck2 + "; " + EconomyEra.label(id) + "; reserve " + TownMint.reserve(id) + "; treasury " + Ledger.coins(id)
+                    + " + purses " + purses(t) + " = " + (Ledger.coins(id) + purses(t)) + " of " + all);
+                ok.that(EconomyEra.market(id) && TownMint.reserve(id) == 0, "Coin Day the moment the mark was met: " + EconomyEra.label(id));
+                ok.that(struck1 < mark && all >= mark && struck2 == Market.COINS_PER_GOLD, "launched exactly when the reserve met its mark: " + struck1 + " < " + mark + " <= " + all);
+                ok.that(Ledger.coins(id) + purses(t) == all, "purses and treasury are the reserve: " + (Ledger.coins(id) + purses(t)) + " of " + all);
+                ok.that(purses(t) > 0 && purses(t) <= all / 2, "the folk a share, the treasury the rest: " + purses(t));
+                CoinCensus.morning(level, t.v(), day + 3);
+                ok.that(CoinCensus.lastDrift(id) == 0, "no drift on Coin Day: " + CoinCensus.line(id));
+                ok.that(chronicled(id, "coin day") && EconomyEra.banner(id).contains("became a market town on day"), "told: " + EconomyEra.banner(id));
+            } finally {
+                EconomyEra.liveForTests(false);
+            }
+            helper.assertTrue(ok.clean(), ok.summary());
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ we07: no gold, no Coin Day
+
+    /** [econ7-mint] A barter town with a press and a minter but no gold stays in barter, morning after morning, sending its mine for gold. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "we07_no_gold_no_launch")
+    public static void we07_no_gold_no_launch(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1_430_000, MINTERS);
+        UUID id = t.village();
+        helper.runAtTickTime(10, () -> {
+            Kit.Expect ok = new Kit.Expect();
+            EconomyEra.liveForTests(true);
+            try {
+                long day = level.getDayTime() / 24000L;
+                Kit.era(id, Stage.BARTER, null);
+                noCoin(t);
+                Ledger.note(id, "era.on.BARTER", Long.toString(day - 5));
+                stock(t, Items.BREAD, 192);
+                press(level, t);
+                for (int d = 0; d < 5; d++) {
+                    TownMint.morningForTests(level, t.v(), day + d);
+                    TownMint.strikeForTests(level, t.v(), day + d);
+                }
+                int need = MineDemand.wants(level, id).get(MineDemand.Ore.GOLD).need();
+                Kit.log("we07 five mornings, no gold: " + EconomyEra.label(id) + "; reserve " + TownMint.reserve(id) + "; minter " + TownMint.minterName(id)
+                    + "; gold wanted " + EconomyEra.goldWanted(id) + ", the mine's want " + need);
+                ok.that(EconomyEra.barter(id) && TownMint.reserve(id) == 0 && Ledger.coins(id) == 0, "still barter, nothing struck: " + EconomyEra.label(id));
+                ok.that(TownMint.minterId(id) != null, "a minter at an idle press");
+                ok.that(EconomyEra.goldWanted(id) > 0 && need >= EconomyEra.goldWanted(id), "the mine sent for gold: " + EconomyEra.goldWanted(id) + ", " + need);
+            } finally {
+                EconomyEra.liveForTests(false);
+            }
+            helper.assertTrue(ok.clean(), ok.summary());
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ we08: a player's gold at the press
+
+    /**
+     * [econ7-mint] Before Coin Day a player's bar struck for it is forty-nine coins to it and one to the reserve; bars given
+     * to the reserve count toward its mark whole, and the gift that fills it brings Coin Day. After it a player's bar is
+     * forty-nine coins again, the treasury keeping one. Every coin booked: no drift.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "we08_player_gold")
+    public static void we08_player_gold(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1_432_000, MINTERS);
+        UUID id = t.village();
+        helper.runAtTickTime(10, () -> {
+            Kit.Expect ok = new Kit.Expect();
+            EconomyEra.liveForTests(true);
+            try {
+                long day = level.getDayTime() / 24000L;
+                Kit.era(id, Stage.BARTER, null);
+                noCoin(t);
+                Ledger.note(id, "era.on.BARTER", Long.toString(day - 5));
+                stock(t, Items.BREAD, 192);
+                press(level, t);
+                TownMint.morningForTests(level, t.v(), day);
+                CoinCensus.morning(level, t.v(), day);
+                net.minecraft.server.level.ServerPlayer you = (net.minecraft.server.level.ServerPlayer) helper.makeMockServerPlayerInLevel();
+                you.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.GOLD_INGOT, 1));
+                String said = TownMint.playerGold(level, t.v(), you, false);
+                Kit.log("we08 a bar struck before Coin Day: \"" + said + "\"; coins " + coinsOn(you) + "; reserve " + TownMint.reserve(id));
+                ok.that(coinsOn(you) == 49 && TownMint.reserve(id) == 1 && EconomyEra.barter(id), "forty-nine to the player, one to the reserve: " + coinsOn(you));
+                int mark = TownMint.target(id);
+                int give = (int) ((mark - TownMint.reserve(id) + Market.COINS_PER_GOLD - 1) / Market.COINS_PER_GOLD);
+                you.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.GOLD_INGOT, give));
+                long before = TownMint.reserve(id) + (long) give * Market.COINS_PER_GOLD;
+                said = TownMint.playerGold(level, t.v(), you, true);
+                Kit.log("we08 " + give + " bars given to the reserve (mark " + mark + "): \"" + said + "\"; " + EconomyEra.label(id) + "; treasury "
+                    + Ledger.coins(id) + " + purses " + purses(t));
+                ok.that(EconomyEra.market(id) && Ledger.coins(id) + purses(t) == before, "the gift counted toward the mark, and filled it: Coin Day, "
+                    + (Ledger.coins(id) + purses(t)) + " of " + before);
+                CoinCensus.morning(level, t.v(), day + 1);
+                ok.that(CoinCensus.lastDrift(id) == 0, "no drift: " + CoinCensus.line(id));
+                int treasury = Ledger.coins(id), coins0 = coinsOn(you);
+                you.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.GOLD_INGOT, 2));
+                said = TownMint.playerGold(level, t.v(), you, false);
+                Kit.log("we08 two bars struck after Coin Day: \"" + said + "\"; coins " + coins0 + " -> " + coinsOn(you) + "; treasury " + treasury + " -> " + Ledger.coins(id));
+                ok.that(coinsOn(you) - coins0 == 98 && Ledger.coins(id) - treasury == 2, "forty-nine a bar to the player, one to the treasury");
+                CoinCensus.morning(level, t.v(), day + 2);
+                ok.that(CoinCensus.lastDrift(id) == 0, "no drift: " + CoinCensus.line(id));
+            } finally {
+                EconomyEra.liveForTests(false);
+            }
+            helper.assertTrue(ok.clean(), ok.summary());
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ we09: no press, minter or striking before its time
+
+    /**
+     * [econ7-mint] In the commons a press standing and gold in the stores strike nothing, and the council has no press put
+     * to it; in barter the minter strikes into the reserve, never the treasury, and the old door (Mint.strike) strikes
+     * nothing; after Coin Day the minter strikes into the treasury, exactly fifty a bar, and the lever stopped strikes none.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "we09_mint_era_gating")
+    public static void we09_mint_era_gating(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1_434_000, MINTERS);
+        UUID id = t.village();
+        helper.runAtTickTime(10, () -> {
+            Kit.Expect ok = new Kit.Expect();
+            EconomyEra.liveForTests(true);
+            try {
+                long day = level.getDayTime() / 24000L;
+                Kit.era(id, Stage.COMMONS, null);
+                noCoin(t);
+                stock(t, Items.BREAD, 192);
+                stock(t, Items.GOLD_INGOT, 12);
+                press(level, t);
+                TownMint.morningForTests(level, t.v(), day);
+                int c = TownMint.strikeForTests(level, t.v(), day);
+                int m = com.jrpetty.mcassistant.entity.Mint.strike(level, id, Items.GOLD_INGOT, 1);
+                ok.that(c == 0 && m == 0 && TownMint.reserve(id) == 0 && Ledger.coins(id) == 0 && TownMint.proposal(id) == null && TownMint.minterId(id) == null,
+                    "the commons: no proposal, no minter, nothing struck: " + c + ", " + m);
+                Kit.era(id, Stage.BARTER, null);
+                Ledger.note(id, "era.on.BARTER", Long.toString(day - 1));       // too early in barter for Coin Day
+                TownMint.morningForTests(level, t.v(), day);
+                int b = TownMint.strikeForTests(level, t.v(), day);
+                int m2 = com.jrpetty.mcassistant.entity.Mint.strike(level, id, Items.GOLD_INGOT, 1);
+                ok.that(b > 0 && TownMint.reserve(id) == b && Ledger.coins(id) == 0 && m2 == 0 && EconomyEra.barter(id),
+                    "barter: into the sealed reserve, never the treasury: " + b + ", the old door " + m2);
+                Kit.era(id, Stage.COIN, Route.MARKET);
+                TownMint.reserveForTests(id, 0);
+                CoinCensus.morning(level, t.v(), day + 1);
+                int gold0 = EconomyEra.gold(level, id), treasury = Ledger.coins(id);
+                int struck = TownMint.strikeForTests(level, t.v(), day + 1);
+                int bars = gold0 - EconomyEra.gold(level, id);
+                Kit.log("we09 coin: struck " + struck + " of " + bars + " bars; treasury " + treasury + " -> " + Ledger.coins(id));
+                ok.that(struck > 0 && struck == bars * Market.COINS_PER_GOLD && Ledger.coins(id) - treasury == struck, "after Coin Day into the treasury, exactly fifty a bar");
+                CoinCensus.morning(level, t.v(), day + 2);
+                ok.that(CoinCensus.lastDrift(id) == 0, "no drift: " + CoinCensus.line(id));
+                TownMint.setLevel(level, t.v(), 0, "the test");
+                ok.that(TownMint.strikeForTests(level, t.v(), day + 2) == 0, "the lever stopped: nothing struck");
+            } finally {
+                EconomyEra.liveForTests(false);
+            }
+            helper.assertTrue(ok.clean(), ok.summary());
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ we10: coin past need, dearer prices
+
+    /** [econ7-mint] A market town with three times the coin a head it needs: each morning prices climb a little; under it they ease back. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "we10_mint_prices")
+    public static void we10_mint_prices(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1_436_000, MINTERS);
+        UUID id = t.village();
+        helper.runAtTickTime(10, () -> {
+            Kit.Expect ok = new Kit.Expect();
+            EconomyEra.liveForTests(true);
+            try {
+                long day = level.getDayTime() / 24000L;
+                Kit.era(id, Stage.COIN, Route.MARKET);
+                stock(t, Items.BREAD, 64);
+                press(level, t);
+                double bread0 = PriceIndex.each(level, id, new ItemStack(Items.BREAD));
+                Ledger.addCoins(id, 36 * t.folk().size());                     // staging: three times the dozen a head
+                for (int d = 0; d < 5; d++) TownMint.morningForTests(level, t.v(), day + d);
+                double f = TownMint.priceFactor(id), bread1 = PriceIndex.each(level, id, new ItemStack(Items.BREAD));
+                double gold = PriceIndex.each(level, id, new ItemStack(Items.GOLD_INGOT));
+                Kit.log("we10 coin " + TownMint.circulating(id) + " for " + t.folk().size() + " folk: price factor " + f + "; bread " + bread0 + " -> " + bread1
+                    + "; gold " + gold + "; " + TownMint.estimate(level, id, 4));
+                ok.that(f > 1.0 && bread1 > bread0 * 1.01, "coin past need: prices up: " + f + ", bread " + bread0 + " -> " + bread1);
+                ok.that(TownMint.estimate(level, id, 4).contains("prices up"), "the lever's flooding step warns of it: " + TownMint.estimate(level, id, 4));
+                Ledger.takeCoins(id, Ledger.coins(id));
+                for (int d = 5; d < 10; d++) TownMint.morningForTests(level, t.v(), day + d);
+                ok.that(TownMint.priceFactor(id) < f, "under need: easing back: " + TownMint.priceFactor(id));
+            } finally {
+                EconomyEra.liveForTests(false);
+            }
             helper.assertTrue(ok.clean(), ok.summary());
             helper.succeed();
         });

@@ -26,10 +26,10 @@ import javax.annotation.Nullable;
 
 /**
  * [eras] The coin press: a town's mint (entity/CoinPress). An iron screw press over a little furnace on a smooth stone
- * footing. A town ready for coin makes one of its stores and sets it out by its hall; one set down by hand in a town is
- * that town's press. Used empty-handed, it says what it has struck; with a gold ingot in hand, in a town that has coin, it
- * strikes it (eight coins to the bar, the press keeping the ninth). Made of five iron ingots, a furnace and three smooth
- * stone.
+ * footing. [econ7-mint] A town's council funds one and its smith makes it of the stores (TownMint), and sets it out by its
+ * hall; one set down by hand in a town is that town's press. Used empty-handed, it says what it has struck and its minter
+ * has a word; with a gold ingot in hand it strikes it (forty-nine coins to the bar, the mint keeping the fiftieth), or,
+ * crouching, takes it as a gift to the mint. Made of five iron ingots, a furnace and three smooth stone.
  */
 public class CoinPressBlock extends HorizontalDirectionalBlock {
 

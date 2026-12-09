@@ -264,14 +264,14 @@ public final class Makers {
         declare("storehouse_unit", "the builders", "as the storehouse goes up: twenty-seven to a store", "VillageFolkEntity.madeFromStores");
         declare("village_board", "the town's hands", "whenever the town's board has been taken down (the founders bring the first)",
             "VillageBoards.keep");
-        declare("village_coin", "the mint", "struck at the town's coin press of the stores' gold: its first coin when a barter town "
-            + "comes to coin (CoinPress.firstCoin), then while the treasury runs low, nine coins to a bar of gold it buys of the market", "Market.mint");
-        // [eras] The press itself: the smith makes one of the stores when a barter town is ready for coin, and sets it out by its hall.
-        declare("coin_press", "the shop's workshop (the smith at the bench)", "when a barter town has the folk, the trades and the gold for "
-            + "coin and no press: one, set out by its hall; and to a player's order", "CoinPress.raise");
-        // [health] And anybody's gold, brought to a market stall's counter from the Stone Age: eight coins to the ingot.
-        declare("village_coin", "the mint, for whoever brings gold", "gold ingots brought to a market stall's counter, from the "
-            + "Stone Age: eight coins to the ingot, the mint keeping the ninth", "MarketMaker.mintForPlayer");
+        declare("village_coin", "the mint (the town's minter at its press)", "struck of the stores' gold, fifty coins to the bar: into the "
+            + "mint's sealed reserve until Coin Day, then as the town needs it by the leader's lever", "TownMint.strike");
+        // [econ7-mint] The press itself: the council funds it (a proposal with its cost), the smith makes it of the stores.
+        declare("coin_press", "the shop's workshop (the smith at the bench)", "when the council funds a press for the town (a barter town "
+            + "out of its stores, a coin town on the mint's account), set out by its hall; and to a player's order", "TownMint.fund");
+        // [health] And anybody's gold, brought to the press or a market stall's counter: forty-nine coins to the ingot.
+        declare("village_coin", "the mint, for whoever brings gold", "gold ingots brought to the press or a market stall's counter: "
+            + "forty-nine coins to the ingot, the mint keeping the fiftieth", "MarketMaker.mintForPlayer");
         uncrafted("village_coin", "coin is struck only at the town's mint (since the market there is no furnace recipe): money "
             + "anybody could fire for themselves would be worth nothing");
         // The player's own tools: the shop's workshop makes them to a player's order, out of the stores.

@@ -1174,13 +1174,13 @@ public final class MarketMaker {
     // ------------------------------------------------------------------ the mint
 
     /**
-     * The town mints gold it has bought (Market.mint): the mint buys the ingot at the market's ask out of the treasury,
-     * and strikes nine coins of it into the treasury. Returns the pennies it paid the market.
+     * The town mints gold it has bought (TownMint.strike, Market.mint): the mint pays the market for the ingot out of the
+     * treasury, at the mint's price, out of the fifty coins it struck of it. Returns the pennies it paid the market.
      */
     public static long mintBuys(ServerLevel level, UUID village, int bars) {
         if (bars <= 0 || !live(village)) return 0;
         ItemStack gold = new ItemStack(Items.GOLD_INGOT);
-        // [econ-1b] At the mint's price, never more: it strikes nine coins of a bar and paid the market's ask for it (nine
+        // [econ-1b] At the mint's price, never more: it strikes fifty coins of a bar and paid the market's ask for it (fifty
         // coins and more), so every bar the town minted lost it money and a short treasury owed the market the rest.
         long p = Math.round(Math.min(ask(level, village, gold), MINT_PRICE) * 100 * bars);
         long got = Accounts.debit(level, village, Account.dept(Dept.MINT), p, Purpose.WORK, bars + " gold ingot" + (bars == 1 ? "" : "s"));
@@ -1189,20 +1189,20 @@ public final class MarketMaker {
         return got;
     }
 
-    /** What the mint gives for a gold ingot brought to it, and keeps: nine coins struck, one the mint's (seigniorage). */
+    /** What the mint gives for a gold ingot brought to it, and keeps: fifty coins struck, one the mint's (seigniorage). */
     public static final int STRUCK = Market.COINS_PER_GOLD, SEIGNIORAGE = 1;
     /**
-     * [econ-1b] The mint's price for a gold ingot, coins: what it strikes of it less what it keeps (eight). The mint will
+     * [econ-1b] The mint's price for a gold ingot, coins: what it strikes of it less what it keeps (forty-nine). The mint will
      * always buy gold at it, so gold fetches it, no more and no less, at any town's price level: the market buys it of the
      * miners about it and sells it to the mint and the smiths about it. Each bar the town mints brings the treasury its
-     * seigniorage (nine coins struck for eight paid), as each a player brings to the counter does.
+     * seigniorage (fifty coins struck for forty-nine paid), as each a player brings to the counter does.
      */
     public static final double MINT_PRICE = STRUCK - SEIGNIORAGE;
 
     /**
-     * Free coinage: anybody (a player at the town's counter) brings gold and has it struck into coin, nine to the ingot,
-     * the mint keeping one. The ingots are the mint's (into the stores, the market's stock at what the mint paid); the
-     * coin struck is new money, booked as the mint's. Returns the coins handed over.
+     * Free coinage: anybody (a player at the town's counter) brings gold and has it struck into coin, fifty to the ingot,
+     * the mint keeping one. The coin struck is new money, booked as the mint's; [econ7-mint] the ingots are melted into it
+     * (they went into the stores as well, and the mint struck them a second time). Returns the coins handed over.
      */
     public static int strike(ServerLevel level, UUID village, int ingots) {
         if (ingots <= 0) return 0;
@@ -1217,8 +1217,8 @@ public final class MarketMaker {
     }
 
     /**
-     * A player brings gold to the town's counter: the mint (in the hall, from the Stone Age) strikes it, eight coins to the
-     * ingot for the player and one for the mint; the ingots are the mint's bullion, sold to the market at its bid.
+     * A player brings gold to the town's counter: the mint (in the hall, from the Stone Age) strikes it, forty-nine coins to
+     * the ingot for the player and one for the mint; the ingots are melted into the coin.
      */
     public static String mintForPlayer(ServerLevel level, Villages.Village v, net.minecraft.server.level.ServerPlayer p) {
         UUID id = v.id();
@@ -1230,13 +1230,9 @@ public final class MarketMaker {
         ItemStack hand = p.getMainHandItem();
         int n = hand.getCount();
         if (n <= 0 || !hand.is(Items.GOLD_INGOT)) return "Bring gold ingots to have them struck.";
-        ItemStack bars = hand.copyWithCount(n);
         hand.shrink(n);
         int coins = strike(level, id, n);
-        try (Accounts.Scope mint = Accounts.as(Dept.MINT, Purpose.WORK)) {
-            ItemStack left = Market.intoStores(level, id, bars);
-            if (!left.isEmpty()) net.minecraft.world.level.block.Block.popResource(level, v.centre().above(), left);
-        }
+        CoinPress.tally(id, n * STRUCK, n + " gold_ingot, a player's");
         ItemStack c = new ItemStack(com.jrpetty.mcassistant.McAssistantMod.VILLAGE_COIN.get(), coins);
         if (!p.getInventory().add(c)) p.drop(c, false);
         PlayerFinance.book(p, id, coins, PlayerFinance.Cat.SALES, "gold struck into coin at the mint");   // [purse20] (counted in strike)
