@@ -224,7 +224,7 @@ public final class Roads {
         boolean[] dry = { false };
         String bridged = BridgeKit.colonyStep(level, mother, colony.id(), line(mother, colony), index, dry);
         if (!dry[0]) return bridged == null ? lastY : BridgeKit.MORE.equals(bridged) ? MORE : UNPAID;
-        boolean nearBridge = BridgeKit.nearBridge(colony.id(), "colony", index, 10);
+        boolean nearBridge = BridgeKit.nearBridge(colony.id(), "colony", index, BridgeKit.MOST_RAMP + 2);   // [bridgefix] its ramps' length
         Ground g = ground(level, x, z);
         if (g == null) return lastY;
         // [bridges18] On the bridge's ramp: the ramp is the way here, and its height is not the road's to follow.

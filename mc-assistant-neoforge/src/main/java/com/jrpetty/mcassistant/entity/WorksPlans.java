@@ -287,6 +287,55 @@ final class WorksPlans {
         int x = c.x(), z = c.z();
         Direction d = c.d();
         int a = c.i0() - 1, b = c.i1() + 1;
+        // [bridgefix] Drawn by the road gangs' kit (BridgeKit), in the work's stone: the deck a clear block over the water or level
+        // with its banks, its ramps up or down to the land however far it lies (a bank higher than the deck had no ramp at all,
+        // and one lower than eight steps a drop off the ramp's foot), each three wide between a cheek and a parapet, landings in
+        // a long flight, the cutting into a high bank open and benched; the bank's height as the ground's, never a tree's (a
+        // tree on the bank drew a deck at the height of its crown).
+        boolean alongX = d.getAxis() == Direction.Axis.X;
+        BlockPos p0 = at(x, z, d, c.i0(), 0, 0), p1 = at(x, z, d, c.i1(), 0, 0);
+        int m0 = alongX ? p0.getX() : p0.getZ(), m1 = alongX ? p1.getX() : p1.getZ();
+        int w0 = Math.min(m0, m1), w1 = Math.max(m0, m1), minor = alongX ? z : x;
+        int deck = BridgeKit.deckY(level, alongX, minor, w0, w1, c.surface(), BridgeKit.ROAD_RISE);
+        BridgeKit.Shape shape = new BridgeKit.Shape(alongX, minor, w0, w1, c.surface(), deck, 2);
+        List<Piece> pieces = new ArrayList<>();
+        for (BridgeKit.Piece k : BridgeKit.pieces(level, shape, BridgeKit.BRICK, List.of())) {
+            BlockState st = k.state();
+            Direction face = st.hasProperty(net.minecraft.world.level.block.StairBlock.FACING) ? st.getValue(net.minecraft.world.level.block.StairBlock.FACING) : d;
+            Part part = switch (k.kind()) {
+                case 'H' -> Part.STAIRS_TOP;
+                case 'S' -> Part.STAIRS;
+                case 'R' -> Part.WALL;
+                case 'Q' -> Part.LANTERN;
+                case 'C' -> Part.DIG;
+                case 'X' -> null;
+                default -> Part.BLOCK;                              // piers, abutments, deck, landings, cheeks, end posts
+            };
+            if (part == null) continue;
+            pieces.add(new Piece(k.pos(), part, face, part != Part.LANTERN));
+        }
+        List<BlockPos> ribbon = new ArrayList<>();
+        for (int off = -1; off <= 1; off++) ribbon.add(at(x, z, d, a, off, deck + 1));
+        Direction.Axis axis = d.getClockWise().getAxis();
+        int back = a - 3;
+        BlockPos focus = at(x, z, d, a - 1, 0, Math.max(walkAt(level, x, z, d, a - 1, 0), deck + 1));
+        List<BlockPos> stands = new ArrayList<>();
+        stands.add(at(x, z, d, back, 0, walkAt(level, x, z, d, back, 0)));
+        stands.add(at(x, z, d, back, -2, walkAt(level, x, z, d, back, -2)));
+        stands.add(at(x, z, d, back, 2, walkAt(level, x, z, d, back, 2)));
+        String brings = c.rank() == 3 ? "the fields across the river without the long way round, and dry feet at harvest"
+            : c.rank() == 2 ? "a dry crossing on the road to our neighbours, for trade and visits"
+            : "a way across the river for everybody, and room for the town to grow beyond it";
+        return new Plan(BigWorks.Work.BRIDGE, pieces, ribbon, axis, focus, d.getOpposite(), stands, c.where(), brings,
+            at(x, z, d, (a + b) / 2, 0, deck));
+    }
+
+    /** [bridgefix] The stone bridge as the great works drew it before the kit (no cheeks down its ramps, which RampWalls walls
+     *  up): the tests' old bridge (RampWalls.stageOldBridgeForTests). */
+    static Plan oldBridge(ServerLevel level, Crossing c) {
+        int x = c.x(), z = c.z();
+        Direction d = c.d();
+        int a = c.i0() - 1, b = c.i1() + 1;
         int la = walkAt(level, x, z, d, a, 0), lb = walkAt(level, x, z, d, b, 0);
         int deck = Math.max(c.surface() + 2, Math.max(la, lb) - 1);
         List<Piece> pieces = new ArrayList<>();
@@ -334,8 +383,8 @@ final class WorksPlans {
             for (int off : new int[]{ -2, 2 }) pieces.add(new Piece(at(x, z, d, i, off, deck + 1), Part.WALL, d, false));
         }
         // A ramp of steps down to each bank, three wide, where the deck stands over the ground.
-        ramp(level, pieces, x, z, d, a, -1, deck);
-        ramp(level, pieces, x, z, d, b, 1, deck);
+        oldRamp(level, pieces, x, z, d, a, -1, deck);
+        oldRamp(level, pieces, x, z, d, b, 1, deck);
         // A lantern on the parapet at each end, and in the middle of a long one.
         for (int off : new int[]{ -2, 2 }) {
             pieces.add(new Piece(at(x, z, d, a, off, deck + 2), Part.LANTERN, d, false));
@@ -359,7 +408,7 @@ final class WorksPlans {
     }
 
     /** Steps from the deck's end down to the ground, outward from the end at {@code from} (side -1: back toward the town). */
-    private static void ramp(ServerLevel level, List<Piece> pieces, int x, int z, Direction d, int from, int side, int deck) {
+    private static void oldRamp(ServerLevel level, List<Piece> pieces, int x, int z, Direction d, int from, int side, int deck) {
         Direction up = side < 0 ? d : d.getOpposite();           // the steps climb toward the bridge
         for (int off = -1; off <= 1; off++) {
             int cur = deck;
