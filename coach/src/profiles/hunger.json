@@ -46,6 +46,18 @@
       "help": "The map you are raiding, for answers about places and extracts and for your pins. A map name read from a loading screen wins."
     },
     {
+      "id": "party",
+      "label": "Party size",
+      "kind": "choice",
+      "options": [
+        "Solo",
+        "Duo",
+        "Trio"
+      ],
+      "default": "Solo",
+      "help": "Playing alone, as a duo or a trio (up to 3). The coach uses it for advice, extraction and what to bring. Also on the Companion screen, or say \"I'm solo\" / \"we're a duo\"."
+    },
+    {
       "id": "level",
       "label": "Your HUNGER experience",
       "kind": "choice",

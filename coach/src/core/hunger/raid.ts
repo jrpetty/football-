@@ -32,7 +32,7 @@ export function parseRaidClock(question: string, now: number, raidMinutes: numbe
     const m = Number(left[1] ?? left[2])
     if (m > 0 && m < 240) return { endsAt: now + m * 60_000, setAt: now }
   }
-  if (/\b(raid (?:has )?started|starting (?:a |the )?raid|start(?:ed)? (?:the )?(?:raid )?timer|just (?:loaded|spawned) in|i'?m in(?: the raid)?)\b/.test(q)) {
+  if (/\b(raid (?:has )?started|starting (?:a |the )?raid|start(?:ed)? (?:the )?(?:raid )?timer|just (?:loaded|spawned) in)\b|^i'?m in(?: the raid)?[.!]*$/.test(q)) {
     const said = q.match(/\b(\d{1,3})\s*(?:min(?:ute)?s?|m)\b/)
     const m = said ? Number(said[1]) : raidMinutes
     if (m && m > 0 && m < 240) return { endsAt: now + m * 60_000, setAt: now }
@@ -110,4 +110,39 @@ export function notesLine(notes: readonly RaidNote[], now: number): string {
 
 export function isNotesQuestion(q: string): boolean {
   return /\b(what (?:have|did) i (?:see|seen|note|hear|heard)|my notes|raid notes|who(?:'s| is) around|any players)\b/i.test(q)
+}
+
+// --- Party size ----------------------------------------------------------------------------------
+
+export type Party = 1 | 2 | 3
+export const PARTY_NAMES: Readonly<Record<Party, string>> = { 1: 'Solo', 2: 'Duo', 3: 'Trio' }
+
+/** "I'm solo", "we're a duo", "playing as a trio", "party of 3", "me and a friend": the party size, or null. */
+export function parseParty(question: string): Party | null {
+  const q = question.toLowerCase().replace(/^coach[,\s]+/, '').trim()
+  if (/\?\s*$/.test(q) || /^(what|how|is|are|should|can|which|where)\b/.test(q)) return null
+  if (/\b(trio|three of us|party of (?:3|three)|squad of (?:3|three)|3[- ]?(?:stack|man|person)|me and two (?:friends|mates|others))\b/.test(q)) return 3
+  if (/\b(duo|two of us|party of (?:2|two)|squad of (?:2|two)|2[- ]?(?:stack|man|person)|me and (?:a|my) (?:friend|mate|buddy|partner))\b/.test(q)) return 2
+  if (/\b(solo|by myself|on my own|alone|just me|solo queue|1[- ]?man)\b/.test(q) && /\b(i'?m|i am|going|playing|play|queue|queuing|it'?s|im|now|set|party)\b/.test(q)) return 1
+  return null
+}
+
+/** Party size from the setting ("Solo", "Duo", "Trio"). */
+export function partyFrom(v: unknown): Party {
+  const s = String(v ?? '').toLowerCase()
+  return s.startsWith('trio') || s === '3' ? 3 : s.startsWith('duo') || s === '2' ? 2 : 1
+}
+
+/** What changes with party size, for answers. */
+export function partyAdvice(p: Party): string[] {
+  if (p === 1)
+    return [
+      'Solo: since Hotfix 1 solos are matched with other solos. Nobody covers your reload or revives you, so fight from cover and disengage early.',
+      'Carry your own healing for every fight and an escape route; take the quieter route to the balloon.',
+    ]
+  return [
+    `${p === 2 ? 'Duo' : 'Trio'}: queues are split by party size, so you meet parties of your size. Split roles (one ranged, ${p === 3 ? 'two' : 'one'} melee or a second gun), and stagger reloads so someone is always loaded.`,
+    'At the balloon the first player in starts a shared timer, but each of you must use the balloon yourself: one leaving does not take the others.',
+    'Carry a spare dressing and an ampoule for a teammate; call out bleeds and poison early.',
+  ]
 }

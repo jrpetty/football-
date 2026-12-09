@@ -17,6 +17,7 @@
 //   npm run build && node e2e/app.e2e.mjs [output folder]
 // Linux needs xdotool and an X display (xvfb-run -a node e2e/app.e2e.mjs).
 
+import zlib from 'node:zlib'
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -378,6 +379,62 @@ await check('DayZ companion: chat on one side, its screen on the other: your spo
   await win.screenshot({ path: join(out, 'dayz-marks.png') })
   return { steps, time, marks, listed }
 })
+
+await check('HUNGER companion: answers with cards, a raid timer, your own map picture with pins, a sighting landing on a pinned place', async () => {
+  await settings({ profileId: 'hunger', profileModeId: 'expedition', context: { hunger: { map: 'Sarlat Farm', raidMinutes: 25 } } })
+  await win.click('nav >> text=Companion')
+  await win.waitForSelector('.comp-welcome >> text=Ask me anything about HUNGER', { timeout: 5_000 })
+  const say = async (q) => {
+    await win.fill('.comp-chat input[aria-label="Ask the coach"]', q)
+    await win.press('.comp-chat input[aria-label="Ask the coach"]', 'Enter')
+  }
+  await say('Brown Betty vs Jager')
+  await win.waitForSelector('.comp-screen .comp-kicker >> text=Side by side', { timeout: 5_000 })
+  await say('how do I beat Pitchskin')
+  await win.waitForSelector('.comp-screen h2 >> text=Pitchskin', { timeout: 5_000 })
+  await say('raid started')
+  await win.waitForSelector('.comp-chips >> text=/Raid: 2[45] min left/', { timeout: 5_000 })
+  // A map picture of your own (a made-up screenshot here), cropped, then a named place pinned.
+  await win.click('nav >> text=Map')
+  await win.waitForSelector('text=Import a screenshot', { timeout: 5_000 })
+  const shot = join(out, 'hunger-map-test.png')
+  writeFileSync(shot, solidPng(640, 480))
+  await win.setInputFiles('.hunger-map input[type=file]', shot)
+  await win.click('text=Use the whole picture')
+  await win.waitForSelector('.pin-map img', { timeout: 5_000 })
+  await win.click('.hm-places >> text=Gunline Fort')
+  const box = await win.locator('.pin-map').boundingBox()
+  await win.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await win.waitForSelector('.pin-map .pin-loot', { timeout: 5_000 })
+  await win.click('nav >> text=Companion')
+  await say('two players at Gunline Fort')
+  await win.waitForSelector('.comp-msg:has(.comp-you:text-is("two players at Gunline Fort")) .comp-bot >> text=/On your map too/', { timeout: 5_000 })
+  await win.click('nav >> text=Map')
+  await win.waitForSelector('.pin-map .pin-player', { timeout: 5_000 })
+  const pins = await win.locator('.pin-map .pin').count()
+  await win.screenshot({ path: join(out, 'hunger-map.png') })
+  return { pins }
+})
+
+/** A plain PNG (for the map-picture test): one colour, w × h. */
+function solidPng(w, h) {
+  const row = Buffer.alloc(1 + w * 3)
+  for (let x = 0; x < w; x++) row.set([40, 60 + (x % 80), 30], 1 + x * 3)
+  const raw = Buffer.concat(Array.from({ length: h }, () => row))
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4)
+    len.writeUInt32BE(data.length)
+    const td = Buffer.concat([Buffer.from(type), data])
+    const crc = Buffer.alloc(4)
+    crc.writeUInt32BE(zlib.crc32(td) >>> 0)
+    return Buffer.concat([len, td, crc])
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(w, 0)
+  ihdr.writeUInt32BE(h, 4)
+  ihdr.set([8, 2, 0, 0, 0], 8)
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
+}
 
 await app.close()
 rmSync(userData, { recursive: true, force: true })

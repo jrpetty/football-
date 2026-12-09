@@ -143,6 +143,10 @@ export function App() {
     },
     [bridge, session],
   )
+  // The session can ask for a settings change (a party size said out loud).
+  useEffect(() => {
+    session.settingsPatcher = updateSettings
+  }, [session, updateSettings])
 
   const start = useCallback(
     (kind: SourceChoice, speed = 1) => {

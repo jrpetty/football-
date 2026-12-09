@@ -50,7 +50,7 @@ test('answers: weapons, comparisons, classes, enemies, maps, places, extraction,
   assert.match(ask('how do I craft crude ammunition').text, /^Crude Ammunition: 1 Fresh Gunpowder/)
   assert.match(ask('what does rat mean').text, /^Rat \/ ratting:/)
   assert.equal(ask("I'm new, how do I start").card?.type, 'guide')
-  assert.match(ask('what should I bring to Sombre Forest').text, /^For Sombre Forest:/)
+  assert.match(ask('what should I bring to Sombre Forest').text, /^For Sombre Forest \(solo\):/)
   assert.equal(hungerAnswer('what is the capital of France'), null)
   for (const q of ['tell me about the Brown Betty', 'how do I beat the Pale Lady', 'Sarlat Farm', 'how do I extract', 'tips', "I'm new, how do I start"]) assert.doesNotMatch(ask(q).text, BANNED_CLAIMS, q)
   // Each answer is tagged as a look-up of the built-in data.
@@ -96,7 +96,7 @@ test('pins: kept checked, found by place or by what was found there, shared by c
 
 test('the companion: said things land on the map at a named pin; questions about the raid, pins and the reference', () => {
   const fort = makePin('hunger', 'sarlat-farm', 0.4, 0.5, 'loot', 'Gunline Fort', NOW)
-  const ctx: HungerCtx = { now: NOW, map: 'sarlat-farm', raid: null, raidMinutes: 25, notes: [], pins: [fort], hasPicture: true }
+  const ctx: HungerCtx = { now: NOW, map: 'sarlat-farm', raid: null, raidMinutes: 25, notes: [], pins: [fort], hasPicture: true, party: 1 }
   const seen = hungerSaid('two players at Gunline Fort', ctx)!
   assert.equal(seen.type, 'note')
   assert.ok(seen.type === 'note' && seen.pin?.kind === 'player')
@@ -110,4 +110,24 @@ test('the companion: said things land on the map at a named pin; questions about
   assert.match(hungerReply('my pins', ctx)!.text, /^Your pins on Sarlat Farm: 1 good loot/)
   assert.match(hungerReply('Brown Betty vs Jager', ctx)!.text, /^Brown Betty or Jager/)
   assert.equal(mapIdFrom('SOMBRE FOREST'), 'sombre-forest')
+})
+
+test('party size: said out loud, set as a preset, and used in the answers', async () => {
+  const { parseParty, partyFrom } = await import('../src/core/hunger/raid.ts')
+  assert.equal(parseParty("I'm solo"), 1)
+  assert.equal(parseParty("we're a duo"), 2)
+  assert.equal(parseParty('playing as a trio'), 3)
+  assert.equal(parseParty('party of 3'), 3)
+  assert.equal(parseParty('me and a friend'), 2)
+  assert.equal(parseParty('should I play solo?'), null)
+  assert.equal(parseParty("I'm in the raid"), null)
+  assert.equal(partyFrom('Duo'), 2)
+  assert.equal(partyFrom(undefined), 1)
+  const ctx: HungerCtx = { now: NOW, map: 'sarlat-farm', raid: null, raidMinutes: 25, notes: [], pins: [], hasPicture: false, party: 1 }
+  const said = hungerSaid("we're a trio", ctx)!
+  assert.ok(said.type === 'party' && said.party === 3)
+  assert.match(hungerReply('what should I bring to Sombre Forest', { ...ctx, party: 2 })!.text, /^For Sombre Forest \(duo\):/)
+  assert.match(hungerReply('how do I extract', { ...ctx, party: 3 })!.card?.type === 'guide' ? 'guide' : '', /guide/)
+  assert.match(hungerReply('tips for playing duo', ctx)!.text, /^Duo: queues are split by party size/)
+  assert.ok(hungerAnswer("I'm new, how do I start", 1)!.card?.type === 'guide')
 })

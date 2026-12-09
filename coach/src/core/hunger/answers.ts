@@ -41,6 +41,7 @@ import {
   type HungerMap,
   type Weapon,
 } from './data.ts'
+import { PARTY_NAMES, partyAdvice, type Party } from './raid.ts'
 
 export interface HungerAnswer {
   readonly text: string
@@ -218,15 +219,15 @@ const TOPICS: readonly (readonly [RegExp, (m: { topic: string; text: string }) =
   [/\b(raid|expedition|timer|how long|countdown|time limit|deadsmoke)\b/, (m) => m.topic === 'raid', 'Expeditions'],
 ]
 
-function mechanicsAnswer(q: string): HungerAnswer | null {
+function mechanicsAnswer(q: string, party: Party): HungerAnswer | null {
   if (/\b(extract|extraction|balloon|dirigible|exfil|get out|leave the (?:map|raid))\b/.test(q)) {
     const m = mapNamed(q)
-    const lines = [...EXTRACTION, ...(m ? [`${m.name} balloon points: ${m.extracts.map((x) => x.name.replace(/ Dirigible$/, '')).join(', ')}.`] : [])]
+    const lines = [...EXTRACTION, ...(m ? [`${m.name} balloon points: ${m.extracts.map((x) => x.name.replace(/ Dirigible$/, '')).join(', ')}.`] : []), ...(party > 1 ? [partyAdvice(party)[1]] : [])]
     return { text: `Extracting: ${said(EXTRACTION, 4)}${m ? ` On ${m.name}: ${m.extracts.length} balloon points, only some active each run.` : ''}`, card: guide(m ? `Extracting on ${m.name}` : 'How extraction works', lines), lookup: 'survival' }
   }
   const t = TOPICS.find(([re]) => re.test(q))
   if (!t) return null
-  const lines = [...MECHANICS.filter(t[1]).map((m) => m.text), ...(t[2] === 'Death and what you keep' ? INVENTORY : []), ...(t[2] === 'Stamina and energy' ? COMBAT.filter((c) => /stamina|energy|block|feint|dodge|parry/i.test(c)) : [])]
+  const lines = [...(t[2] === 'Squads and matchmaking' ? partyAdvice(party) : []), ...MECHANICS.filter(t[1]).map((m) => m.text), ...(t[2] === 'Death and what you keep' ? INVENTORY : []), ...(t[2] === 'Stamina and energy' ? COMBAT.filter((c) => /stamina|energy|block|feint|dodge|parry/i.test(c)) : [])]
   if (!lines.length) return null
   const uniq = [...new Set(lines)]
   return { text: `${t[2]}: ${said(uniq, 3)}`, card: guide(t[2], uniq), lookup: 'survival' }
@@ -245,7 +246,7 @@ export function isNewPlayer(q: string): boolean {
 }
 
 /** The first expedition, step by step, from the reference. */
-export function firstRunSteps(): { title: string; line: string }[] {
+export function firstRunSteps(party: Party = 1): { title: string; line: string }[] {
   const pick = (re: RegExp) => TIPS.find((t) => re.test(t))
   return [
     { title: 'The loop', line: 'Pick an expedition at the balloon in the Chateau, loot, survive the Hunger and other players, and leave by balloon before time runs out. Gear you carry is lost if you die; your Stash and levels stay.' },
@@ -256,12 +257,13 @@ export function firstRunSteps(): { title: string; line: string }[] {
     { title: 'Extract', line: EXTRACTION[1] ?? 'Step into an active extraction zone, wait out the timer, then use the balloon.' },
     { title: 'Do not overstay', line: pick(/overstay|extract with/i) ?? 'Leave with what you have rather than chase full value.' },
     { title: 'Protect the best thing', line: INVENTORY.find((l) => /lockbox/i.test(l)) ?? 'Keep your most valuable small item in the Lockbox.' },
+    { title: party === 1 ? 'Playing solo' : `Playing as a ${PARTY_NAMES[party].toLowerCase()}`, line: partyAdvice(party)[0] },
     { title: 'Let me help', line: 'Say "raid started" for a timer that warns before the end; tell me what you see ("two players at the mill") or find ("chest in the barn") and I note or pin it.' },
   ]
 }
 
 /** "What should I bring to Sombre Forest?": healing for what hurts there, a weapon for what lives there, and the extracts. */
-function loadoutAnswer(q: string): HungerAnswer | null {
+function loadoutAnswer(q: string, party: Party): HungerAnswer | null {
   if (!/\b(bring|take|pack|loadout|kit|prepare|ready for|gear for)\b/.test(q)) return null
   const m = mapNamed(q)
   const foes = ENEMIES.filter((e) => e.where && (m ? norm(e.where).includes(norm(m.name).trim()) : false))
@@ -272,19 +274,24 @@ function loadoutAnswer(q: string): HungerAnswer | null {
     'Armour you can repair (tongs or plates) and a valuable in the Lockbox.',
     ...(foes.length ? [`On ${m!.name}: ${foes.map((e) => `${e.name}${e.weakness ? ` (weak to ${e.weakness.toLowerCase()})` : ''}`).join('; ')}.`] : []),
     ...(m ? [`Extracts on ${m.name}: ${m.extracts.length} balloon points, only some active: check the map at the start.`] : []),
+    ...partyAdvice(party).slice(party === 1 ? 1 : 2),
   ]
-  return { text: `For ${m ? m.name : 'an expedition'}: ${lines.slice(0, 3).join(' ')}`, card: guide(m ? `What to bring: ${m.name}` : 'What to bring', lines), lookup: 'survival' }
+  return { text: `For ${m ? m.name : 'an expedition'} (${PARTY_NAMES[party].toLowerCase()}): ${lines.slice(0, 3).join(' ')}`, card: guide(m ? `What to bring: ${m.name} (${PARTY_NAMES[party]})` : `What to bring (${PARTY_NAMES[party]})`, lines), lookup: 'survival' }
 }
 
 // --- The router ---------------------------------------------------------------------------------------------
 
 /** An answer from the reference, or null when the question is not one it knows. */
-export function hungerAnswer(question: string): HungerAnswer | null {
+export function hungerAnswer(question: string, party: Party = 1): HungerAnswer | null {
   const q = question.toLowerCase().replace(/^coach[,\s]+/, '').trim()
   const word = glossaryAnswer(q)
   if (word) return word
-  if (isNewPlayer(q)) return { text: `Your first expedition: ${firstRunSteps().map((s, n) => `${n + 1}. ${s.title}`).join('; ')}. The steps are on the screen.`, card: { type: 'guide', title: 'Your first expedition', steps: firstRunSteps() }, lookup: 'survival' }
-  const loadout = loadoutAnswer(q)
+  if (isNewPlayer(q)) return { text: `Your first expedition: ${firstRunSteps(party).map((s, n) => `${n + 1}. ${s.title}`).join('; ')}. The steps are on the screen.`, card: { type: 'guide', title: 'Your first expedition', steps: firstRunSteps(party) }, lookup: 'survival' }
+  if (/\b(solo|duo|trio|party|squad|team ?mates?|partner)\b/.test(q) && /\b(tips?|advice|how|what|different|play|playing|should)\b/.test(q) && !/\b(extract|balloon)\b/.test(q)) {
+    const p: Party = /\btrio\b/.test(q) ? 3 : /\bduo\b/.test(q) ? 2 : /\bsolo\b/.test(q) ? 1 : party
+    return { text: partyAdvice(p).join(' '), card: guide(`Playing ${PARTY_NAMES[p].toLowerCase()}`, partyAdvice(p)), lookup: 'survival' }
+  }
+  const loadout = loadoutAnswer(q, party)
   if (loadout) return loadout
   const rc = recipeAnswer(q)
   if (rc) return rc
@@ -312,7 +319,7 @@ export function hungerAnswer(question: string): HungerAnswer | null {
     const it = itemAnswer(q)
     if (it) return it
   }
-  const mech = mechanicsAnswer(q)
+  const mech = mechanicsAnswer(q, party)
   if (mech) return mech
   const m = mapNamed(q)
   const ex = extractNamed(q)

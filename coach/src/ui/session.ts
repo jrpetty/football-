@@ -15,7 +15,7 @@ import { mapPreference } from '../core/dayz/ask.ts'
 import { dueWarning, parseRestarts, warningText } from '../core/dayz/server.ts'
 import { hungerReply, hungerSaid, mapIdFrom, type HungerCtx } from '../core/hunger/companion.ts'
 import { MAPS as HUNGER_MAPS } from '../core/hunger/data.ts'
-import { raidWarningDue, raidWarningText, type RaidClock, type RaidNote } from '../core/hunger/raid.ts'
+import { partyFrom, PARTY_NAMES, raidWarningDue, raidWarningText, type Party, type RaidClock, type RaidNote } from '../core/hunger/raid.ts'
 import { isPinBook, livePins, makePin, pinCode, readPinCode, type Pin, type PinDraft, type PinKind } from '../core/pins.ts'
 import { lineHills } from '../core/dayz/heights.ts'
 import { getFootPace, setFootPace, straightSeconds } from '../core/dayz/travel.ts'
@@ -1133,6 +1133,7 @@ export class CoachSession {
         return
       }
     }
+    if (profile.id === 'hunger') report = { ...report, context: { ...report.context, party: PARTY_NAMES[partyFrom(settings.context.hunger?.party)] } }
     const intent = classify(q, profile)
     // Looking only when asked: a question about what is on screen right now takes one look first (the only spend).
     if (this.lookingOnlyWhenAsked() && needsScreen(q, profile)) {
@@ -1281,11 +1282,21 @@ export class CoachSession {
   private hungerContext(): HungerCtx {
     const map = this.hungerMap()
     const minutes = Number(this.settings?.context.hunger?.raidMinutes ?? 25)
-    return { now: Date.now(), map, raid: this.state.raidClock, raidMinutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null, notes: this.state.raidNotes, pins: livePins(this.state.pins.filter((p) => p.game === 'hunger'), Date.now()), hasPicture: !!this.state.mapPictures[map] }
+    return { now: Date.now(), map, raid: this.state.raidClock, raidMinutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null, notes: this.state.raidNotes, pins: livePins(this.state.pins.filter((p) => p.game === 'hunger'), Date.now()), hasPicture: !!this.state.mapPictures[map], party: partyFrom(this.settings?.context.hunger?.party) }
+  }
+
+  /** The app saves settings; the session asks it to (a party size said out loud). */
+  settingsPatcher: ((patch: Partial<CoachSettings>) => void) | null = null
+
+  /** HUNGER: solo, duo or trio (the Companion's buttons, Coach settings, or said out loud). */
+  setParty(p: Party): void {
+    const ctx = this.settings?.context ?? {}
+    this.settingsPatcher?.({ context: { ...ctx, hunger: { ...(ctx.hunger ?? {}), party: PARTY_NAMES[p] } } })
   }
 
   private applyHungerSaid(told: NonNullable<ReturnType<typeof hungerSaid>>): void {
-    if (told.type === 'raid') this.setRaidClock(told.clock)
+    if (told.type === 'party') this.setParty(told.party)
+    else if (told.type === 'raid') this.setRaidClock(told.clock)
     else if (told.type === 'note') {
       this.set({ raidNotes: [...this.state.raidNotes, told.note].slice(-50) })
       if (told.pin) this.addPin(told.pin)

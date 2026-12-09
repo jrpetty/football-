@@ -9,7 +9,7 @@ import type { LookupKind } from '../policy/registry.ts'
 import { makePin, PIN_INFO, pinAgo, pinDraftIn, pinNamed, pinsLine, pinsWithLoot, type Pin, type PinDraft } from '../pins.ts'
 import { hungerAnswer } from './answers.ts'
 import { MAPS, norm, poiNamed } from './data.ts'
-import { isNotesQuestion, isRaidClockQuestion, notesLine, parseRaidClock, parseRaidNote, raidClockLine, type RaidClock, type RaidNote } from './raid.ts'
+import { isNotesQuestion, isRaidClockQuestion, notesLine, PARTY_NAMES, partyAdvice, parseParty, parseRaidClock, parseRaidNote, raidClockLine, type Party, type RaidClock, type RaidNote } from './raid.ts'
 
 export interface HungerCtx {
   readonly now: number
@@ -22,10 +22,13 @@ export interface HungerCtx {
   readonly pins: readonly Pin[]
   /** Whether the player has a picture of this map (pins need one to be seen). */
   readonly hasPicture: boolean
+  /** Solo, duo or trio, as the player set it. */
+  readonly party: Party
 }
 
 /** Something the player said that changes what the coach keeps (timer, notes, pins). */
 export type HungerSaid =
+  | { readonly type: 'party'; readonly party: Party; readonly text: string }
   | { readonly type: 'raid'; readonly clock: RaidClock | null; readonly text: string }
   | { readonly type: 'note'; readonly note: RaidNote; readonly pin: Pin | null; readonly text: string }
   | { readonly type: 'pin'; readonly pin: Pin; readonly text: string }
@@ -41,6 +44,8 @@ const mapName = (id: string) => MAPS.find((m) => m.id === id)?.name ?? id
 
 /** What the player told the coach: a raid clock, a note, a pin. Null for questions. */
 export function hungerSaid(question: string, ctx: HungerCtx): HungerSaid | null {
+  const party = parseParty(question)
+  if (party) return { type: 'party', party, text: `Got it: ${PARTY_NAMES[party].toLowerCase()}${party > 1 ? ` (${party} of you)` : ''}. ${partyAdvice(party)[0]}` }
   const clock = parseRaidClock(question, ctx.now, ctx.raidMinutes)
   if (clock === 'stop') return { type: 'raid', clock: null, text: ctx.raid ? 'Raid timer stopped.' : 'No raid timer was running.' }
   if (clock) return { type: 'raid', clock, text: raidClockLine(clock, ctx.now) }
@@ -98,7 +103,7 @@ export function hungerReply(question: string, ctx: HungerCtx): HungerReply | nul
     const p = pinNamed(q.replace(/\b(where'?s|where is|where was|take me to|how do i get to|my|i pinned|i marked|the)\b/g, ' '), onMap)
     if (p) return { text: `${p.label}${p.note ? ` at ${p.note}` : ''}: it is pinned on your ${mapName(p.map)} map (Map tab).`, card: null, lookup: null }
   }
-  const a = hungerAnswer(question)
+  const a = hungerAnswer(question, ctx.party)
   return a ? { text: a.text, card: a.card, lookup: a.lookup } : null
 }
 

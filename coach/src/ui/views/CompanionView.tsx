@@ -10,7 +10,7 @@ import type { GameProfile } from '../../core/profile/schema.ts'
 import type { CoachSettings } from '../../core/settings.ts'
 import { KIT } from '../../core/dayz/assistant.ts'
 import { nextRestart, parseRestarts } from '../../core/dayz/server.ts'
-import { minutesLeft } from '../../core/hunger/raid.ts'
+import { minutesLeft, partyFrom, PARTY_NAMES, type Party } from '../../core/hunger/raid.ts'
 import { MAPS as HUNGER_MAPS } from '../../core/hunger/data.ts'
 import { AskBox } from '../components/ask.tsx'
 import { CompanionScreen } from '../components/companionScreen.tsx'
@@ -65,6 +65,13 @@ export function CompanionView({ state, session, profile, settings, cloud, onOpen
         <div className="comp-chips">
           {hunger ? (
             <>
+              <span className="segmented sm comp-party" role="radiogroup" aria-label="Party size">
+                {([1, 2, 3] as Party[]).map((p) => (
+                  <button key={p} type="button" role="radio" aria-checked={partyFrom(settings.context.hunger?.party) === p} onClick={() => session.setParty(p)} title={`${p} player${p > 1 ? 's' : ''}`}>
+                    {PARTY_NAMES[p]}
+                  </button>
+                ))}
+              </span>
               <span className="badge neutral">Map: {HUNGER_MAPS.find((m) => m.id === session.hungerMap())?.name ?? '—'}</span>
               {state.raidClock && minutesLeft(state.raidClock, Date.now()) > 0 ? <span className={`badge ${minutesLeft(state.raidClock, Date.now()) <= 5 ? 'warn' : 'info'}`}>Raid: {Math.ceil(minutesLeft(state.raidClock, Date.now()))} min left</span> : <span className="badge neutral">No raid timer</span>}
               <span className="badge neutral">Notes {state.raidNotes.length}</span>
