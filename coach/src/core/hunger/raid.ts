@@ -91,7 +91,7 @@ export function parseRaidNote(question: string, now: number): RaidNote | null {
   if (!where) return null
   const id = `note-${now.toString(36)}`
   if (/\b(heard|hear)\b.*\b(shots?|shooting|gunfire|fight|musket)\b/.test(l)) return { id, kind: 'shots', where, text: 'Shots heard', at: now }
-  const people = l.match(/\b(?:saw|seen|spotted|there'?s|there (?:is|are)|ran into|got shot (?:at )?by)\b(?:\s+(?:a|an|one|two|three|four|\d+|a couple of|a group of|a squad of))?\s*(players?|guys?|people|someone|squad|team|duo|group|rats?)\b/)
+  const people = l.match(/\b(?:saw|seen|spotted|there'?s|there (?:is|are)|ran into|got shot (?:at )?by)\b(?:\s+(?:a|an|one|two|three|four|\d+|a couple of|a group of|a squad of))?\s*(players?|guys?|people|someone|squad|team|duo|group|rats?)\b/) ?? l.match(/^(?:a|one|two|three|four|\d+|a couple of|a group of|a squad of|a)\s+(players?|guys?|people|squad|team|duo|group|rats?)\b/)
   if (people) {
     const n = l.match(/\b(two|three|four|\d+|couple|group|squad|duo)\b/)?.[1]
     const text = `${n ? (({ two: '2', three: '3', four: '4', couple: '2', duo: '2', group: 'A group of', squad: 'A squad of' }) as Record<string, string>)[n] ?? n : 'A'} ${n && !['group', 'squad'].includes(n) ? 'players' : n ? 'players' : 'player'}`.replace(/^A players/, 'Players')

@@ -69,7 +69,7 @@ export function makePin(game: string, map: string, x: number, y: number, kind: P
 
 const KIND_WORDS: readonly (readonly [RegExp, PinKind])[] = [
   [/\b(heard|hear)\b.*\b(shots?|shooting|gunfire|fight|musket)\b/, 'shots'],
-  [/\b(saw|seen|spotted|there'?s|there (?:is|are)|ran into)\b.*\b(players?|guys?|people|someone|squad|team|duo|group|rats?)\b/, 'player'],
+  [/\b(saw|seen|spotted|there'?s|there (?:is|are)|ran into)\b.*\b(players?|guys?|people|someone|squad|team|duo|group|rats?)\b|^(?:a|one|two|three|four|\d+|a couple of|a group of|a squad of)\s+(?:players?|guys?|people|squad|team|duo|group|rats?)\b/, 'player'],
   [/\b(boss|pale lady|pitchskin|mini ?boss|elite)\b/, 'boss'],
   [/\b(camper|ambush|trap|sniper|got shot)\b/, 'danger'],
   [/\b(key|keys) (?:spawn|spot|is|was|here)\b|\bfound (?:a |the )?key\b/, 'key'],
@@ -96,7 +96,9 @@ export function pinDraftIn(question: string): PinDraft | null {
   if (/^(where|what|any|how|is|are|did|do|does|can|should|take|show|list|clear|remove|delete)\b/.test(l) || /\?\s*$/.test(l)) return null
   const kind = KIND_WORDS.find(([re]) => re.test(l))?.[1]
   if (!kind) return null
-  if (!/^(mark|pin|note|save|add|i |we |there|found|saw|heard|got|chest|key|boss|extract|good|great|lots|loot)/.test(l)) return null
+  // A pin starts like an order or a report ("mark…", "found…", "chest in…", "Pitchskin in…"), not a question.
+  const reportish = /^(mark|pin|note|save|add|i |we |there|found|saw|heard|got|good|great|lots|loot|a |an |one |two |three |four |\d)/.test(l) || ['boss', 'chest', 'key', 'extract', 'trader', 'resource', 'enemy'].includes(kind)
+  if (!reportish) return null
   const where = q.match(/\b(?:at|in|by|near|inside|behind|under|on top of|next to|outside)\s+(?:the\s+)?([A-Za-z][\w' -]{1,40}?)[.!]*$/i)?.[1]?.trim() ?? null
   const found = l.match(/\bfound\s+(?:a |an |some |the )?(.+?)(?:\s+(?:at|in|by|near|inside|behind|under|on|next to|outside)\b.*)?$/)?.[1]
   const loot = kind === 'loot' && found && !/^(loot|good loot|a key|the key)$/.test(found) ? [found.replace(/^(a|an|some|the)\s+/, '').trim()] : []
