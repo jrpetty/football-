@@ -608,7 +608,10 @@ public class BuildGoal extends Goal {
         layout(drawing, base, facing, centered, perimeterRadius, plan);
         // A village with its storehouse standing (raised on an earlier run of this building, or
         // anywhere on its square) lays no second one: the cube's cells are left be.
-        if (assistant.isSettler() && assistant.ownerId() != null
+        // [ages7] Not the "storehouse" itself, the cube and nothing else: it is only asked for while no store stands
+        // (Villages.projectsWantedInOrder), and stripped it was "Looks already built" and went down as built with not a unit
+        // laid (bl01/bl03, the shed's own store counted since soak6's Storehouses.inOwnShed).
+        if (assistant.isSettler() && assistant.ownerId() != null && !"storehouse".equals(structure)
                 && com.jrpetty.mcassistant.entity.Storehouses.stands(assistant.ownerId())) {
             plan.removeIf(p -> p.part() == Part.STOREHOUSE);
         }

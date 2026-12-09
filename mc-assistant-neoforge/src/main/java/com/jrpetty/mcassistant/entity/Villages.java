@@ -2022,7 +2022,7 @@ public final class Villages {
         // [batchF] and, after everything else, the post office and the statue its own people paid for (Civics.wanted);
         // [war-prep] and on a war footing, the defences at the head of the list (WarWorks)
         // [perks] and a wonder whose dues are laid by, before the next great work (Wonders.wanted)
-        return storehouseFirst(requestedFirst(villageId, WarWorks.wanted(villageId,
+        return storehouseFirst(villageId, requestedFirst(villageId, WarWorks.wanted(villageId,
             KnightManors.wanted(villageId, Civics.wanted(villageId, Wonders.wanted(villageId, Flats.wanted(villageId,   // [civic-land] a knight's manor
                 TerraceRows.wanted(villageId,                                                                       // [house34] a terrace before the house
                 ageBeforeTheHouse(villageId, projectsWantedInOrder(villageId))))))))));
@@ -2032,12 +2032,23 @@ public final class Villages {
      * [ages7] The storehouse shed and its units at the head of the list while either is still to come, whatever else was
      * asked for: every party come for the work asked for a house, and the house asked for went ahead of the shed (a real-
      * ground town's list read "house, storage, shelter, well" on its first day, and its storehouse stood on its sixth). Set
-     * aside (no lot, or not yet afforded), the next on the list goes up meanwhile, as ever.
+     * aside for want of a lot, the next on the list goes up meanwhile; set aside for want of its timber and stone, nothing
+     * else is offered till it looks again, so nothing else draws on them and the idle hands go and fetch more (a party of
+     * twelve read "cannot afford the storage: 104 of 114" and then 87 of it, its builders raising the shelter and a house
+     * out of the shed's timber).
      */
-    static List<String> storehouseFirst(List<String> out) {
+    static List<String> storehouseFirst(UUID villageId, List<String> out) {
         for (String s : new String[]{ "storehouse", "storage" }) {
             int i = out.indexOf(s);
             if (i > 0) out.add(0, out.remove(i));
+        }
+        for (String s : new String[]{ "storage", "storehouse" }) {
+            if (out.contains(s) && setAsideNow(villageId, s)
+                    && "cannot afford it yet".equals(DEFER_WHY.getOrDefault(villageId, Map.of()).get(s))) {
+                List<String> only = new ArrayList<>();
+                only.add(s);
+                return only;
+            }
         }
         return out;
     }
