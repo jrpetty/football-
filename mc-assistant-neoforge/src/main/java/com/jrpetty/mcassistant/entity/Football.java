@@ -304,7 +304,7 @@ public final class Football {
         return f.isAlive() && !f.isBaby() && !f.isOld() && !f.isShowcase() && !f.isHired() && !f.isSleeping()
             && f.trip() == null && f.expedition() == null && !Nether.away(f) && !Drover.busy(f)
             && f.stationTask() != StationTask.GUARD && f.getTarget() == null && !Sport.busyElsewhere(f, "football")
-            && f.talkPartner() == null;
+            && f.talkPartner() == null && !Visitors.is(f);                // [sportfix] a visitor passing through plays for nobody here
     }
 
     /** A day's turn for a folk, the same all day: who of an end plays this week, and in what order. */
@@ -337,13 +337,16 @@ public final class Football {
         }
         Map<String, List<VillageFolkEntity>> ends = new LinkedHashMap<>();
         List<VillageFolkEntity> all = new ArrayList<>();
-        for (AssistantEntity a : Villages.folkOf(v.id())) {
-            if (!(a instanceof VillageFolkEntity f) || !canPlay(f)) continue;
-            if (f.distanceToSqr(Pitch.point(pitch, 0, 0)) > 120.0 * 120.0) continue;
-            String end = teamOf(f);
-            if (end == null) continue;
-            ends.computeIfAbsent(end, k -> new ArrayList<>()).add(f);
-            all.add(f);
+        Map<String, Integer> off = new java.util.TreeMap<>();
+        turnOut(v, pitch, ends, all, off);
+        // [sportfix] Too few near the big pitch: the cage, if the town has one and more of its folk are near that.
+        Ledger.Building cage = Pitch.of(v.id());
+        if (all.size() < 2 * LEAST && cage != null && pitch != cage && Land.areaLoaded(level, cage.anchor(), 14)) {
+            Map<String, List<VillageFolkEntity>> e2 = new LinkedHashMap<>();
+            List<VillageFolkEntity> a2 = new ArrayList<>();
+            Map<String, Integer> o2 = new java.util.TreeMap<>();
+            turnOut(v, cage, e2, a2, o2);
+            if (a2.size() > all.size()) { pitch = cage; ends = e2; all = a2; off = o2; }
         }
         List<String> able = new ArrayList<>();
         for (Map.Entry<String, List<VillageFolkEntity>> e : ends.entrySet()) if (e.getValue().size() >= LEAST) able.add(e.getKey());
@@ -369,7 +372,12 @@ public final class Football {
             for (VillageFolkEntity f : pick(ends.get(best[1]), day, most)) away.players.add(f.getUUID());
             league = true;
         } else {
-            if (all.size() < 2 * LEAST) return "too few to play: " + all.size();
+            if (all.size() < 2 * LEAST) {
+                // [sportfix] Why, in a word or two each, so a town with no side to put out is not a mystery ("too few to play: 0").
+                StringBuilder why = new StringBuilder();
+                for (Map.Entry<String, Integer> e : off.entrySet()) why.append(why.length() == 0 ? "" : ", ").append(e.getValue()).append(' ').append(e.getKey());
+                return "too few to play: " + all.size() + (why.length() == 0 ? "" : " (the rest: " + why + ")");
+            }
             List<VillageFolkEntity> turnOut = pick(all, day, 2 * Ground.of(pitch).most());
             home = new Side("the Greens", v.id());
             away = new Side("the Golds", v.id());
@@ -378,6 +386,32 @@ public final class Football {
         }
         Match m = start(level, v, pitch, home, away, league, null);
         return m == null ? "no ball in the stores" : "the sides are out: " + home.name + " and " + away.name;
+    }
+
+    /** [sportfix] How far from a pitch a folk can be and still walk out to it before the match goes on without it. */
+    static final double TURN_OUT = 160.0;
+
+    /**
+     * [sportfix] Who of the town can turn out on this pitch, by end ({@code ends}, and all of them in {@code all}); and of the
+     * rest, how many are kept off by what ({@code off}: asleep, the watch, too young...), for the books when no side can be
+     * raised.
+     */
+    static void turnOut(Villages.Village v, Ledger.Building pitch, Map<String, List<VillageFolkEntity>> ends, List<VillageFolkEntity> all,
+                        Map<String, Integer> off) {
+        Vec3 c = Pitch.point(pitch, 0, 0);
+        for (AssistantEntity a : Villages.folkOf(v.id())) {
+            if (!(a instanceof VillageFolkEntity f)) continue;
+            String end = canPlay(f) ? teamOf(f) : null;
+            if (end != null && f.distanceToSqr(c) <= TURN_OUT * TURN_OUT) {
+                ends.computeIfAbsent(end, k -> new ArrayList<>()).add(f);
+                all.add(f);
+                continue;
+            }
+            String why = f.isBaby() ? "too young" : f.isOld() ? "too old" : f.isSleeping() ? "asleep" : f.stationTask() == StationTask.GUARD ? "on watch"
+                : f.trip() != null || f.expedition() != null || Nether.away(f) ? "away" : f.isHired() ? "hired" : Sport.busyElsewhere(f, "football") ? "at another game"
+                : f.getTarget() != null ? "fighting" : end == null && canPlay(f) ? "of no end" : canPlay(f) ? "too far off" : "busy";
+            off.merge(why, 1, Integer::sum);
+        }
     }
 
     /**

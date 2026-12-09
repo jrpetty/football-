@@ -299,7 +299,11 @@ public final class Basketball {
     static void tick(ServerLevel level) {
         if (GAMES.isEmpty()) return;
         for (Game g : new ArrayList<>(GAMES.values())) {
-            if (!level.isLoaded(g.court.anchor())) continue;
+            if (!level.isLoaded(g.court.anchor())) {
+                // [sportfix] Its time up even with the court out of sight: never a game that holds its players for ever.
+                if (level.getGameTime() >= g.endAt) end(level, g, "nobody was near to see it out");
+                continue;
+            }
             try {
                 step(level, g);
             } catch (RuntimeException e) {
@@ -782,7 +786,14 @@ public final class Basketball {
 
     static boolean hold(VillageFolkEntity f, ServerLevel level) {
         Game g = PLAYERS.get(f.getUUID());
-        if (g == null || !level.isLoaded(g.court.anchor())) return false;
+        if (g == null) return false;
+        if (!level.isLoaded(g.court.anchor())) {
+            // [sportfix] The court's corner out of sight for a moment: still a player, kept to the court, not off to its own day
+            // (half a side had wandered back to town mid-game and the rest played on in a knot).
+            Vec3 c = Pitch.point(g.court, 0, 0);
+            if (f.distanceToSqr(c) > 64 && f.getNavigation().isDone()) f.getNavigation().moveTo(c.x, c.y, c.z, 1.0);
+            return true;
+        }
         Side s = g.sideOf(f.getUUID());
         if (s == null) return false;
         f.hobbyNow = "playing basketball for " + s.name;
