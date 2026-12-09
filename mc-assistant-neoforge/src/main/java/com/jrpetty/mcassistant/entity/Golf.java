@@ -342,12 +342,28 @@ public final class Golf {
     @Nullable
     static Round start(ServerLevel level, Villages.Village v, Course c, List<VillageFolkEntity> who) {
         Round r = new Round(v.id(), c, level.getGameTime());
+        // [sportfix] A ball lying on the first tee (its kit's) is the first golfer's: not one more out of the stores beside it.
+        BlockPos t0 = c.holes.get(0).tee;
+        GolfBallEntity lying = SportVenues.kitBall(level, GolfBallEntity.class, new net.minecraft.world.phys.AABB(t0).inflate(4, 2, 4));
         for (VillageFolkEntity f : who) {
-            ItemStack ball = Crafts.takeOne(level, v, st -> st.is(SportsItems.GOLF_BALL.get()));
-            if (ball.isEmpty()) break;
             Golfer g = new Golfer(f.getUUID());
             Vec3 tee = teeSpot(c.holes.get(0), r.golfers.size());
-            GolfBallEntity b = GolfBallEntity.setDown(level, tee.x, tee.y + 0.01, tee.z, ball, f.getUUID(), v.id());
+            GolfBallEntity b;
+            ItemStack ball;
+            if (lying != null) {
+                lying.removeTag(SportVenues.KIT_BALL);
+                lying.setGolfer(f.getUUID());
+                lying.setTown(v.id());
+                lying.moveTo(tee.x, tee.y + 0.01, tee.z);
+                lying.setDeltaMovement(Vec3.ZERO);
+                b = lying;
+                ball = lying.getItem().copy();
+                lying = null;
+            } else {
+                ball = Crafts.takeOne(level, v, st -> st.is(SportsItems.GOLF_BALL.get()));
+                if (ball.isEmpty()) break;
+                b = GolfBallEntity.setDown(level, tee.x, tee.y + 0.01, tee.z, ball, f.getUUID(), v.id());
+            }
             if (b == null) {
                 Crafts.store(level, v, ball);
                 break;

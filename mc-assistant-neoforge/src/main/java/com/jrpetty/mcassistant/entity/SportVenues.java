@@ -40,6 +40,79 @@ public final class SportVenues {
 
     private SportVenues() {}
 
+    /**
+     * [sportfix] The tag a venue kit's ball carries (put down on the ground "for the trying"): when the town plays there it
+     * takes that ball up for its game rather than bringing a second one out of the stores, so one ball is in play and none
+     * sits by it all match.
+     */
+    public static final String KIT_BALL = "mca_kit_ball";
+
+    /** [sportfix] A kit's ball lying loose in this box (not held), to be taken up for the game; null if none. */
+    @Nullable
+    static <T extends SportBall> T kitBall(ServerLevel level, Class<T> kind, net.minecraft.world.phys.AABB box) {
+        for (T b : level.getEntitiesOfClass(kind, box, e -> e.isAlive() && !e.held() && e.getTags().contains(KIT_BALL))) return b;
+        return null;
+    }
+
+    /**
+     * [sportfix] Is this spot on one of the towns' sports grounds: a ground's claim (the full pitch, the court, a hole of the
+     * course, a block round each), or the cage's own field? A folk's torch stuck in the turf after dark, a worn track, belong
+     * nowhere on a pitch: the ground is its keepers' to lay and to keep (SportVenues.lay, Pitch.tendOne).
+     */
+    public static boolean onGround(net.minecraft.world.level.Level level, BlockPos p) {
+        for (Villages.Village v : Villages.every()) {
+            if (!v.dim().equals(level.dimension())) continue;
+            for (SiteClaims.Claim c : SiteClaims.own(v.id())) {
+                if (CLAIMS.contains(c.kind()) && p.getX() >= c.x0() && p.getX() <= c.x1() && p.getZ() >= c.z0() && p.getZ() <= c.z1()) return true;
+            }
+            Ledger.Building cage = Pitch.of(v.id());
+            if (cage != null && Math.abs(p.getY() - cage.anchor().getY()) <= 4) {
+                double[] uw = Pitch.local(cage, net.minecraft.world.phys.Vec3.atCenterOf(p));
+                if (Math.abs(uw[0]) <= Pitch.HALF_WIDE + 2 && Math.abs(uw[1]) <= Pitch.HALF_LONG + 3) return true;
+            }
+        }
+        return false;
+    }
+
+    /** [sportfix] Litter on a ground that is nobody's fitting: a torch stuck in the turf, a lantern set on it, scaffolding left. */
+    static boolean litter(BlockState s) {
+        return s.is(Blocks.TORCH) || s.is(Blocks.WALL_TORCH) || s.is(Blocks.SOUL_TORCH) || s.is(Blocks.SOUL_WALL_TORCH) || s.is(Blocks.SCAFFOLDING)
+            || s.is(Blocks.COBWEB) || s.is(Blocks.LANTERN) && !s.getValue(net.minecraft.world.level.block.LanternBlock.HANGING);
+    }
+
+    /** [sportfix] The quarter the games' grounds are filed under in the town's books (the Buildings page), whatever is round them. */
+    public static final String QUARTER_LABEL = "Sport", QUARTER_WORDS = "the sports grounds";
+
+    /** [sportfix] Is this kind of building one of the games' grounds (the cage, the full pitch, the court, a hole, the range)? */
+    public static boolean isGround(String structure) {
+        return structure.equals(Pitch.STRUCTURE) || structure.equals(FullPitch.STRUCTURE) || structure.equals(COURT) || structure.equals(Golf.HOLE)
+            || structure.equals("range");
+    }
+
+    /**
+     * [sportfix] Is this ground of the town's still being laid out (claimed, and its goals, hoops or cup not in yet)? The books
+     * show it as going up: a hole the town has claimed for its course is listed from the day it is claimed, and read as a
+     * hole too many while nothing of it was down.
+     */
+    public static boolean layingOut(ServerLevel level, UUID village, Ledger.Building b) {
+        if (!level.isLoaded(b.anchor())) return false;
+        String s = b.structure();
+        if (s.equals(FullPitch.STRUCTURE)) return !FullPitch.ready(level, b);
+        if (s.equals(COURT)) return !Basketball.ready(level, b);
+        if (s.equals(Golf.HOLE)) {
+            Golf.Course c = Golf.course(village);
+            if (c != null) for (Golf.Hole h : c.holes) if (h.tee.equals(b.anchor())) return level.isLoaded(h.cup) && !Golf.ready(level, h);
+        }
+        return false;
+    }
+
+    /** [sportfix] A ground's box on the level of its floor: so far across (u) and along (w) each way, from its anchor. */
+    static net.minecraft.world.phys.AABB box(Ledger.Building b, double halfU, double halfW) {
+        net.minecraft.world.phys.Vec3 a = Pitch.point(b, -halfU, -halfW), c = Pitch.point(b, halfU, halfW);
+        return new net.minecraft.world.phys.AABB(Math.min(a.x, c.x), b.anchor().getY() - 2, Math.min(a.z, c.z), Math.max(a.x, c.x), b.anchor().getY() + 4,
+            Math.max(a.z, c.z));
+    }
+
     /** The court and the golf course; the full pitch is FullPitch's. */
     public static final String COURT = "ballcourt", COURSE = "golfcourse";
     public static final int COURT_FOLK = 30, COURT_COINS = 40, FULL_FOLK = 60, FULL_COINS = 150, GOLF_FOLK = 70, GOLF_COINS = 250, GOLF_WEALTHY = 4;
@@ -258,7 +331,7 @@ public final class SportVenues {
                 if (fit.contains(BlockPos.asLong(x, y, z))) continue;
                 BlockState s = level.getBlockState(m.set(x, y, z));
                 if (s.isAir() || s.liquid() && y > floor) continue;
-                if (ParkGround.cuts(s) || Terraform.growth(s) || s.canBeReplaced()) proud.add(new BlockPos(x, y, z));
+                if (ParkGround.cuts(s) || Terraform.growth(s) || s.canBeReplaced() || litter(s)) proud.add(new BlockPos(x, y, z));   // [sportfix] a torch left on it
                 if (proud.size() >= budget) break;
             }
             if (proud.size() >= budget) break;

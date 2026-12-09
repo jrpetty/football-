@@ -228,7 +228,9 @@ public final class Basketball {
     /** A game begun: the town's basketball out of the stores and up at the middle for the jump. Null with no ball. */
     @Nullable
     static Game start(ServerLevel level, Villages.Village v, Ledger.Building court, Side home, Side away) {
-        ItemStack stack = Crafts.takeOne(level, v, st -> st.is(SportsItems.BASKETBALL.get()));
+        // [sportfix] The ball lying on the court (its kit's) is the game's: not a second one out of the stores beside it.
+        BasketballEntity lying = SportVenues.kitBall(level, BasketballEntity.class, SportVenues.box(court, HALF_WIDE + 2, HALF_LONG + 3));
+        ItemStack stack = lying != null ? lying.getItem().copy() : Crafts.takeOne(level, v, st -> st.is(SportsItems.BASKETBALL.get()));
         if (stack.isEmpty()) {
             Villages.tell(v.id(), level.getDayTime() / 24000L, "no basketball today: not a basketball in the stores");
             return null;
@@ -238,7 +240,13 @@ public final class Basketball {
         home.attack = 1;
         away.attack = -1;
         Vec3 c = at(g, 0, 0);
-        BasketballEntity ball = BasketballEntity.setDown(level, c.x, c.y + 2.2, c.z, stack, v.id());
+        BasketballEntity ball;
+        if (lying != null) {
+            lying.removeTag(SportVenues.KIT_BALL);
+            lying.setTown(v.id());
+            lying.moveTo(c.x, c.y + 2.2, c.z);
+            ball = lying;
+        } else ball = BasketballEntity.setDown(level, c.x, c.y + 2.2, c.z, stack, v.id());
         if (ball == null) {
             Crafts.store(level, v, stack);
             return null;

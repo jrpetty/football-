@@ -124,6 +124,8 @@ public final class Football {
         long gatherFrom, kickOff = -1, endAt;
         @Nullable UUID ball;
         ItemStack ballStack = ItemStack.EMPTY;
+        /** [sportfix] The ball lying on the pitch already (a venue kit's) taken up for the match, put on the spot at kick-off. */
+        @Nullable UUID adopted;
         long pauseUntil, lastKick = -1000;
         /** Who may kick in the pause: the side kicking off (its attack), or 0 for nobody. */
         int kickOffBy;
@@ -486,7 +488,10 @@ public final class Football {
     @Nullable
     static Match start(ServerLevel level, Villages.Village v, Ledger.Building pitch, Side home, Side away, boolean league,
                        @Nullable Friendlies.Tour tour) {
-        ItemStack ball = takeBall(level, v);
+        // [sportfix] A ball lying on the pitch (its kit's) is the match ball: never a second one out of the stores beside it.
+        Ground ground = Ground.of(pitch);
+        FootballEntity lying = SportVenues.kitBall(level, FootballEntity.class, SportVenues.box(pitch, ground.halfWide + 3, ground.halfLong + 4));
+        ItemStack ball = lying != null ? lying.getItem().copy() : takeBall(level, v);
         long day = level.getDayTime() / 24000L;
         if (ball.isEmpty()) {
             Villages.tell(v.id(), day, "no football today: not a leather football, a slime ball or a bit of leather in the stores for a ball");
@@ -499,6 +504,7 @@ public final class Football {
         Match m = new Match(v.id(), level.dimension(), pitch, home, away, league, tour);
         FootballPlay.begin(level, m);
         m.ballStack = ball;
+        m.adopted = lying == null ? null : lying.getUUID();
         m.gatherFrom = level.getGameTime();
         MATCHES.put(v.id(), m);
         for (Side s : new Side[]{ home, away }) {
@@ -620,7 +626,16 @@ public final class Football {
     static void kickOff(ServerLevel level, Match m) {
         long now = level.getGameTime();
         Vec3 c = Pitch.point(m.pitch, 0, 0);
-        if (Kickabout.isFootball(m.ballStack)) {
+        FootballEntity lying = m.adopted != null && level.getEntity(m.adopted) instanceof FootballEntity f0 && f0.isAlive() && !f0.held() ? f0 : null;
+        if (lying != null) {
+            // [sportfix] The ball that was lying on the pitch, put on the centre spot: now the town's.
+            lying.removeTag(SportVenues.KIT_BALL);
+            lying.setTown(m.village);
+            lying.moveTo(c.x, c.y + 0.1, c.z);
+            lying.setDeltaMovement(Vec3.ZERO);
+            lying.addTag(Sport.BALL);
+            m.ball = lying.getUUID();
+        } else if (Kickabout.isFootball(m.ballStack)) {
             // [leisure] The town's leather football: a real ball on the centre spot, the town's (it goes home by itself if a
             // match is ever left without its whistle).
             FootballEntity fb = FootballEntity.setDown(level, c.x, c.y + 0.1, c.z, m.ballStack.copy(), m.village);
@@ -679,7 +694,7 @@ public final class Football {
             ItemStack back = stackOf(ball).copy();
             ball.discard();
             if (v != null && !back.isEmpty()) Crafts.store(level, v, back);
-        } else if (m.stage == GATHERING && v != null) {
+        } else if (m.stage == GATHERING && v != null && !(m.adopted != null && level.getEntity(m.adopted) instanceof FootballEntity f0 && f0.isAlive())) {
             Crafts.store(level, v, m.ballStack);                            // never kicked: still in hand, back it goes
         }
         if (v == null) return;
