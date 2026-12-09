@@ -1897,8 +1897,13 @@ public final class Villages {
 
     private static final Map<UUID, Long> FOUNDED = new ConcurrentHashMap<>();
 
-    /** How long the storehouse has first call on a new village's planks, stone and chests. */
-    private static final long STOREHOUSE_FIRST = 36000L;       // half an hour
+    /**
+     * How long the storehouse has first call on a new village's planks, stone and chests. [ages7] Three game days (it was a
+     * day and a half): the storehouse guard's town of twenty on rolling ground, its shed "cannot afford 86 of 162" on its
+     * second day, watched its logs go from forty-two to none the day the reservation ran out, every hand making itself
+     * spares out of the shed's timber, and its shed was not raised till its fourth day.
+     */
+    private static final long STOREHOUSE_FIRST = 72000L;       // an hour
 
     /**
      * Is the storehouse still to be raised, in a village young enough that the
