@@ -285,7 +285,7 @@ public final class Seating {
         }
         if (f.getNavigation().isDone() || f.tickCount - s.moveTick > 60) {
             BlockPos to = s.stand != null ? s.stand : s.spot.pos();
-            f.walkTo(to, 0.8D);
+            f.walkTo(Outings.roundTheSquare(f, to), 0.8D);           // round the square by the ring street, not across it
             s.moveTick = f.tickCount;
         }
         return true;
