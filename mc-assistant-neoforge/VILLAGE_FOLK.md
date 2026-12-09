@@ -15321,6 +15321,39 @@ next and nothing is patched together from whatever the stores had that day.
   bridge, bs03 a colony road's bridge, bs04 a stone road over a stepped hill, bs05 doors one, two and three blocks off
   the ground and one sunk); the pictures' stage is /village region stage bridges (operators).
 
+## Bridges finished, met at both ends and walked onto, on real ground [bridgefix]
+
+On generated worlds the folk's bridges were left half built, did not meet the road or the bank, and had no steps up to
+a deck that stood over the bank. The staged rivers of the tests had flat banks a block over the water; the world's own
+rivers have banks far higher or lower than the deck, ravines, sandbars, swamps, trees and sand at the water's edge. So:
+
+- **One kit for every bridge** (entity/BridgeKit): the road gangs', the colonies' and the ways to the mines as before,
+  and now the streets a town carries over its water (CityCrossings), the great works' bridges (WorksPlans) and the
+  ferries' stone bridges (Bridges) are drawn by it too, each in its own material.
+- **Ramps to any bank.** A ramp goes all the way down or up to the ground (up to twenty-four steps, a lit landing every
+  four, its cheeks railed). Up into a high bank the cutting is cleared from the top down, open to the sky and benched
+  back a block a block, so no sand falls onto the steps. Over a dip with water at the foot of a bank the ramp goes on,
+  filled up from the bed. Over a sandbar or a swamp's islet the bridge goes on rather than ending on it. A road bridge
+  over a ravine spans it high, at the height of its sides (up to twelve over the water). A street's bridge has steps up
+  or down to each bank: no more decks laid flush at one bank's height that met the other with a wall.
+- **The road meets it.** Where a road comes at the river slantwise, a path is trodden from each ramp's foot to the road.
+- **Nothing in the way left as a hole.** A tree on the bank is cut (its logs to the stores); the bank's height is the
+  ground's, never a tree crown's. Mangrove roots, giant mushrooms, lily pads and the like are the world's, not somebody's.
+- **Finished, always.** Each bridge (and each stair cut on the way to a mine) is kept with the world as drawn
+  (BridgeBook), so a restart takes up a half-laid bridge where it was left, never draws it again over its own half. A
+  street crossing begun is finished whether or not the town still wants the lots past it. Once a day a town lays again
+  whatever of its finished bridges should stand and does not (the lights its stores had none of when it was laid, a
+  railing knocked out), a couple of dozen blocks a day by a hand standing on the bank. What a bridge waits on is asked
+  of the town's makers; a great work's bridge waits a week for its own stone before it goes on in another.
+- **Checked** by entity/BridgeStairAudit.bridge: besides the walk's faults, the pieces or deck cells not standing, an
+  end that does not meet the ground (a step of two, a hole, water), a full block to climb at an end, and a bank from
+  which the deck cannot be walked onto. Operators: /village region bridges audit (every town's bridges, audited),
+  survey <n> [kind] (each kind of bridge built at once over the real rivers round you, and audited) and towns (two
+  towns raised across a river near you, their road and a mine over the water wanted, for a soak). Game tests:
+  BridgeFixGameTests (bf01 a bank twelve over the water, bf02 a ravine, bf03 a sandbar, bf04 a sand bank, bf06 a tree
+  at the water's edge, bf08 a street between banks of two heights, bf09 the way to a mine after a restart, bf10 a
+  bridge's lights hung once there are lights, bf11 a great work between a high bank and a low one).
+
 ## Your finances: what a player has, earns, spends and owes (purse-20)
 
 A player's money is spread across the towns it deals with: coin in its pack, savings at a bank, a savings club or a
