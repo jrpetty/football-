@@ -16446,8 +16446,8 @@ bigger drawing yet simply stays as it is (entity/BigPremises, GrowthMath).
 - **The watch on its premises.** Every day it keeps what its room held it back by: customers turned away (a diner who came
   and found every table taken, a customer who gave up on the line at the counter), the most of its seats or counters in
   use at once, the longest line, its share of the stores full when it went to order while sales were missed, its hands as
-  many as the room has work for, and for a maker (the bakery, the brewery) the town's counters short of its wares while it
-  baked. A day with enough of that is a day **short of room**.
+  many as the room has work for, and for a maker (the bakery, the brewery) the town's counters short of its wares while
+  its ovens and benches were at full work (four batches a station). A day with enough of that is a day **short of room**.
 - **The decision**, each morning, for a business a folk owns: two profitable weeks with a margin worth borrowing against
   (six in the hundred) and no run of losses; short of room on ten days of the last fourteen; the money to hand (its till
   over half a float, half its owners' savings, what its lender judges it good for: four fifths of the price, all of it for
