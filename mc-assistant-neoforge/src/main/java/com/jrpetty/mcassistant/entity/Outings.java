@@ -49,6 +49,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * <li><b>The old</b> sit on a bench in the sun.</li>
  * <li><b>The young</b> (thirteen and over) hang about together at the edge of the green, of a late afternoon.</li>
  * </ul>
+ * Of an evening the outing is chosen before the tavern's own evening (VillageFolkEntity.eveningSocial): a folk whose night
+ * it is for the tavern goes most likely for a drink, as an outing (a seat on the terrace, a friend), a walk or a bench some
+ * nights; a regular, and everybody on a night the bard or a busker plays, is left to the tavern's evening.
  * Rain sends everybody under a roof (the tavern, the café, home). None of it is on the square, which is for market days and
  * the town's gatherings: the outings go out across the town to its streets, parks, terraces, shops and waterfront. A folk
  * stood about the square with nothing on is offered one before it is sent home or elsewhere (Square.tick:
@@ -428,6 +431,10 @@ public final class Outings {
         if (f.life().has(Social.Trait.HARDWORKING)) chance -= 8;
         if (cold) chance -= 15;
         if (dark) chance -= 20;
+        // The tavern's own nights (Tavern.evening, which comes after an evening out is chosen): a regular's every evening, and
+        // the whole town's when the bard or a busker is playing there.
+        if (forced == null && evening && Tavern.of(v.id()) != null && LawBook.tavernOpen(v.id(), t)
+                && (Habits.regular(f) || Bard.playing(level, v.id()) || Buskers.tavernTonight(level, v.id()))) return not("the tavern's night");
         if (forced == null && r.nextInt(100) >= chance) return not("stays in");
         // Its own pastime's night (Leisure: the angler, the gardener, the reader...) is kept: the outing is for another.
         if (forced == null && evening && Leisure.hobbyNight(f, day)) return not("its pastime's night");
@@ -452,8 +459,11 @@ public final class Outings {
             }
         }
         if (money && tavern != null && t >= 9000L && LawBook.tavernOpen(village, t) && !LawBook.dry(village)
-                && !Appropriations.tavernShut(village, day) && !(evening && Tavern.goingTonight(f, day))) {
-            w.put(Kind.DRINK, 3 + (f.life().has(Social.Trait.SOCIABLE) ? 2 : 0) + (f.life().has(Social.Trait.EASYGOING) ? 2 : 0) + (rain ? 3 : 0));
+                && !Appropriations.tavernShut(village, day)) {
+            // Its night for the tavern (Tavern.goingTonight): the tavern most likely, a walk or a bench with a friend instead some
+            // nights (and the tavern after, Tavern.evening, once that is done).
+            w.put(Kind.DRINK, 3 + (f.life().has(Social.Trait.SOCIABLE) ? 2 : 0) + (f.life().has(Social.Trait.EASYGOING) ? 2 : 0) + (rain ? 3 : 0)
+                + (evening && Tavern.goingTonight(f, day) ? 6 : 0));
         }
         if (canTreat(f, village, 2) && cafe != null && Cafe.open(village, "cafe") && t < 13500L) {
             w.put(Kind.BITE, 3 + (rain ? 3 : 0));
@@ -1479,6 +1489,17 @@ public final class Outings {
     public static Seating.Spot seatForTests(VillageFolkEntity f) {
         Plan p = PLANS.get(f.getUUID());
         return p == null ? null : p.seat;
+    }
+
+    /** For the tests: has it chosen (an outing or none) this evening already? */
+    public static boolean choseTonightForTests(VillageFolkEntity f, long day) {
+        Long k = DECIDED.get(f.getUUID());
+        return k != null && k == day * 4 + 3;
+    }
+
+    /** For the tests: busy with what the town has it at, so no outing is chosen (Outings.busy). */
+    public static boolean busyForTests(VillageFolkEntity f) {
+        return busy(f);
     }
 
     /** For the tests: why folk chose no outing, how many times each. */

@@ -3042,8 +3042,10 @@ public class VillageFolkEntity extends AssistantEntity {
         if (isBaby()) return false;
         if (Diners.evening(this, t)) return true;             // [dining] out to dinner at the café, the tavern, the restaurant
         if (familySupper(t)) return true;
+        // [social] An evening out across the town (Outings), chosen before the tavern's own evening: its night for the tavern is
+        // most likely a drink there as an outing; a regular, and the bard's or a busker's night, are left to the tavern.
+        if (Outings.evening(this, t)) return true;
         if (Tavern.evening(this, t)) return true;
-        if (Outings.evening(this, t)) return true;            // [social] an evening out across the town (Outings)
         if (Allotments.evening(this, t)) return true;         // [batchE] some evenings, the household's allotment (Allotments)
         if (Park.evening(this, t)) return true;               // some evenings, an hour in the park (Park)
         if (Leisure.evening(this, t)) return true;
