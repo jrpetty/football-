@@ -486,6 +486,7 @@ public final class Golf {
                 g.strokes.set(r.hole, g.strokes.get(r.hole) + 1);
                 g.swingAt = -1;
                 r.lastStroke = now;
+                r.turnFor = null;                                        // [sportfix] its next shot walked to afresh, not teleported to
                 SportSkills.gain(f, SportSkills.GOLF, 1);
                 if (g.strokes.get(r.hole) >= MAX_STROKES && !g.holed) {
                     g.holed = true;
@@ -707,7 +708,7 @@ public final class Golf {
             else if (toCup.length() < GREEN + 1.5) to = aside(r, i, cup);   // [sportfix] its turn to wait: off the green, out of the line
             else to = bp.add(side.scale(i % 2 == 0 ? 2.5 : -2.5)).subtract(toCup.normalize().scale(1.5));
         }
-        to = apart(level, r, me, to);
+        if (r.turn != me) to = apart(level, r, me, to);                    // [sportfix] the one to play keeps its place; the rest stand off
         long now = level.getGameTime();
         if (r.turn == me && me.swingAt > 0) {
             f.getNavigation().stop();
@@ -725,14 +726,15 @@ public final class Golf {
     static final long SETTLE = 50, LINE_UP = 40, LINE_UP_PUTT = 50, WALK_FOR = 600;
 
     /**
-     * [sportfix] Where a golfer waits off the green (holed, or a putt to wait for): a place of its own on a ring just off the
-     * green, behind the cup from the way the hole plays, so none stands on another or in a putt's line. Two had ended up stood
-     * inside each other on the cup.
+     * [sportfix] Where a golfer waits off the green (holed, or a putt to wait for): a place of its own just off the green, to
+     * one side of the way the hole plays, so none stands on another or in a putt's line. Two had ended up stood inside each
+     * other on the cup.
      */
     static Vec3 aside(Round r, int i, Vec3 cup) {
         Direction f = r.hole().facing;
-        double base = Math.atan2(f.getStepZ(), f.getStepX());               // the way the hole plays: past the cup
-        double a = base + Math.toRadians(-60 + 40 * (i % 4));
+        double base = Math.atan2(f.getStepZ(), f.getStepX());               // the way the hole plays
+        double[] off = { 100, -100, 70, -70 };
+        double a = base + Math.toRadians(off[i % 4]);
         double rr = GREEN + 1.5 + (i / 4) * 1.5;
         return new Vec3(cup.x + Math.cos(a) * rr, cup.y, cup.z + Math.sin(a) * rr);
     }

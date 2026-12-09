@@ -449,9 +449,9 @@ public final class Basketball {
             if (roll < 28) pass(level, g, ball, f, s, now);
             return;
         }
-        boolean open = press > 1.8;
+        boolean open = press > 1.5;
         if (d < 6.2 && open && roll < (d > THREE ? 22 : 38)) shoot(level, g, ball, f, s, rim, now, press);
-        else if (d < 4.0 && press > 1.1 && roll < 12) shoot(level, g, ball, f, s, rim, now, press);   // a shot over the hand
+        else if (d < 5.0 && press > 1.0 && roll < 10) shoot(level, g, ball, f, s, rim, now, press);   // a shot over the hand
         else if (laneOpen(level, g, s, f, rim) && roll < 30) {
             g.driver = f.getUUID();                                       // a gap: at the rim with it
             g.driveUntil = now + DRIVE;
