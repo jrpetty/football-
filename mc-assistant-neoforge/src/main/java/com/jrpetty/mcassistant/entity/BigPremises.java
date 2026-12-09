@@ -369,8 +369,7 @@ public final class BigPremises {
      * as asked.
      */
     public static String standing(String name, BlockPos anchor) {
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        if (server != null && loadedFor != server && server.overworld() != null) data();
+        loaded();
         if (INDEX.isEmpty()) return name;
         Stand s = INDEX.get(anchor.asLong());
         if (s == null) return name;
@@ -382,8 +381,15 @@ public final class BigPremises {
         return slash > 0 ? name.substring(0, slash + 1) + s.drawing() : s.drawing();
     }
 
+    /** The register read in for this server, once (it is the world's: a look-up before anything else asked for it). */
+    static void loaded() {
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (server != null && loadedFor != server && server.overworld() != null) data();
+    }
+
     /** The drawing a town's building stands to: its stand's, else its register name's. */
     public static String drawingOf(Ledger.Building b) {
+        loaded();
         Stand s = INDEX.get(b.anchor().asLong());
         return s != null && (s.structure().equals(b.structure()) || baseOf(s.drawing()).equals(b.structure())) ? s.drawing() : b.structure();
     }
@@ -395,12 +401,14 @@ public final class BigPremises {
 
     /** The tier of whatever stands at an anchor (the small one if nothing is written down there). */
     public static Tier tierAt(BlockPos anchor) {
+        loaded();
         Stand s = INDEX.get(anchor.asLong());
         return s == null ? Tier.BASE : tierOf(s.drawing());
     }
 
     /** The size factor of whatever stands at an anchor (Premises: its value and rent). */
     public static double sizeFactorAt(BlockPos anchor) {
+        loaded();
         Stand s = INDEX.get(anchor.asLong());
         return s == null ? 1.0 : sizeFactor(s.drawing());
     }
@@ -709,7 +717,14 @@ public final class BigPremises {
                 "build new " + fresh.words() + " and move when it stands: " + q.total + " coins", null));
         }
         out.sort(Comparator.comparingLong(Option::cost));
-        String why = out.isEmpty() ? "no ground for a " + next.word + " " + BuildOrders.title(base).replaceFirst("^an? ", "") + ": its own lot is hemmed in and no block stands free" : "";
+        String why = "";
+        if (out.isEmpty()) {
+            int[] e = BuildGoal.span(drawing, false);
+            int w = e[1] - e[0] + 1, d = e[3] - e[2] + 1;
+            String what = next.word + " " + BuildOrders.title(base).replaceFirst("^an? ", "");
+            why = Math.min(w, d) > BLOCK ? "a " + what + " is " + w + " by " + d + " on the ground, and no block of the town's plan is bigger than "
+                + BLOCK + " by " + BLOCK + " between its streets" : "no ground for a " + what + ": its own lot is hemmed in and no block stands free";
+        }
         return new Plan(at, now, next, drawing, why, out);
     }
 
@@ -729,14 +744,17 @@ public final class BigPremises {
     static Site ownSite(ServerLevel level, Villages.Village v, Ledger.Building at, String drawing) {
         Direction f = at.facing();
         int[] old = BuildGoal.box(at.structure(), at.anchor(), f, false);
+        int[] eaves = BuildGoal.box(at.structure(), at.anchor(), f, true);    // its roof's overhang: its own, coming down with it
         for (int r = 0; r <= 9; r++) {
             for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
                 if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
                 BlockPos a = at.anchor().offset(dx, 0, dz);
                 int[] nb = BuildGoal.box(drawing, a, f, false);
                 if (nb[0] > old[0] || nb[1] < old[1] || nb[2] > old[2] || nb[3] < old[3]) continue;
-                if (!BuildOrders.plotProblem(level, v, drawing, a, f, at.anchor()).isEmpty()) continue;
-                if (!groundProblem(level, v, nb, a.getY(), old).isEmpty()) continue;
+                String pp = BuildOrders.plotProblem(level, v, drawing, a, f, at.anchor());
+                if (!pp.isEmpty()) { why("own: " + pp); continue; }
+                String gp = groundProblem(level, v, nb, a.getY(), eaves, at.anchor());
+                if (!gp.isEmpty()) { why("own: " + gp); continue; }
                 boolean more = (nb[1] - nb[0] + 1) * (nb[3] - nb[2] + 1) > (old[1] - old[0] + 1) * (old[3] - old[2] + 1);
                 return new Site(a, f, "on its own ground" + (more ? " and the free ground beside it" : ""), true);
             }
@@ -744,44 +762,127 @@ public final class BigPremises {
         return null;
     }
 
-    /** A free block for a new building, the square's frontage and the high street first: its centre, its front to the heart. */
+    /** A free block for a new building, the square's frontage and the high street first: its middle, its door to the street
+     *  nearer the heart. */
     @Nullable
     static Site newSite(ServerLevel level, Villages.Village v, String drawing) {
         UUID id = v.id();
         BlockPos c = v.centre();
-        Set<Long> seen = new HashSet<>();
-        List<BlockPos> tries = new ArrayList<>();
-        for (TownPlan.Lot lot : TownPlan.lots()) {
-            if (lot.kind() != TownPlan.Kind.LOT || !CityGrowth.laidOut(id, lot)) continue;
-            int[] offs = { -6, -5, 0, 5, 6 };
-            for (int ox : offs) for (int oz : offs) {
-                BlockPos a = new BlockPos(c.getX() + lot.x() + ox, c.getY(), c.getZ() + lot.z() + oz);
-                if (seen.add(BlockPos.asLong(a.getX(), 0, a.getZ()))) tries.add(a);
-            }
-        }
-        // The best street first: the square, then the high street, then the rest; nearer the heart first.
-        tries.sort(Comparator.comparingDouble((BlockPos a) -> -Premises.zone(id, c, a).footfall()).thenComparingDouble(a -> a.distSqr(c)));
         int looked = 0;
-        for (BlockPos a0 : tries) {
-            if (looked > 240) break;
+        for (BlockPos a0 : blockMiddles(v)) {
+            if (looked > 160) break;
             if (!level.isLoaded(a0)) continue;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, a0.getX(), a0.getZ());
             BlockPos a = new BlockPos(a0.getX(), y, a0.getZ());
-            Direction f = BuildPlots.toward(a, c);
-            looked++;
-            int[] box = BuildGoal.box(drawing, a, f, false);
-            int hx = Math.max(a.getX() - box[0], box[1] - a.getX()), hz = Math.max(a.getZ() - box[2], box[3] - a.getZ());
-            if (Villages.builtOver(id, a.getX() - c.getX(), a.getZ() - c.getZ(), hx, hz)) continue;
-            if (!BuildOrders.plotProblem(level, v, drawing, a, f, null).isEmpty()) continue;
-            if (!groundProblem(level, v, box, y, null).isEmpty()) continue;
-            Premises.Zone z = Premises.zone(id, c, a);
-            return new Site(a, f, z.name() + ", " + PropertyMarket.where(id, a), false);
+            for (Direction f : backs(a, c)) {
+                looked++;
+                int[] box = BuildGoal.box(drawing, a, f, false);
+                int hx = Math.max(a.getX() - box[0], box[1] - a.getX()), hz = Math.max(a.getZ() - box[2], box[3] - a.getZ());
+                if (Villages.builtOver(id, a.getX() - c.getX(), a.getZ() - c.getZ(), hx, hz)) { why("new: lots spoken for"); continue; }
+                String pp = BuildOrders.plotProblem(level, v, drawing, a, f, null);
+                if (!pp.isEmpty()) { why("new: " + pp); continue; }
+                String gp = groundProblem(level, v, box, y, null, null);
+                if (!gp.isEmpty()) { why("new: " + gp); continue; }
+                if (!streetBefore(level, v, a, box, f)) { why("new: no street walked before its door"); continue; }   // its door onto a street the town walks
+                Premises.Zone z = Premises.zone(id, c, a);
+                return new Site(a, f, z.name() + ", " + PropertyMarket.where(id, a), false);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The middles of the plan's blocks (two lots by two between its streets, BLOCK across) out to the rings laid out, the
+     * busiest street first (the square's frontage, then the high street), nearer the heart first: either side of each
+     * block's middle line, for a drawing an odd or an even number across.
+     */
+    static List<BlockPos> blockMiddles(Villages.Village v) {
+        BlockPos c = v.centre();
+        int reach = CityGrowth.reach(v.id());
+        List<Integer> lines = new ArrayList<>();
+        for (int k = 0; k < TownPlan.MAX_RINGS; k++) {
+            int lo = TownPlan.RING + TownPlan.STREET + k * TownPlan.PERIOD;
+            if (lo + BLOCK - 1 > reach) break;
+            int mid = lo + BLOCK / 2;
+            for (int m : new int[]{ mid - 1, mid }) { lines.add(m); lines.add(-m); }
+        }
+        List<BlockPos> out = new ArrayList<>();
+        for (int x : lines) for (int z : lines) out.add(new BlockPos(c.getX() + x, c.getY(), c.getZ() + z));
+        out.sort(Comparator.comparingDouble((BlockPos a) -> -Premises.zone(v.id(), c, a).footfall()).thenComparingDouble(a -> a.distSqr(c)));
+        return out;
+    }
+
+    /** The ways a building on a block may stand, its back away from the heart: along the nearer axis first. */
+    static List<Direction> backs(BlockPos a, BlockPos c) {
+        int dx = a.getX() - c.getX(), dz = a.getZ() - c.getZ();
+        Direction ax = dx >= 0 ? Direction.EAST : Direction.WEST, az = dz >= 0 ? Direction.SOUTH : Direction.NORTH;
+        return Math.abs(dx) <= Math.abs(dz) ? List.of(ax, az) : List.of(az, ax);
+    }
+
+    /** Is there a street before the building's door, a few blocks out from the middle of its front, that the town walks to
+     *  (CityPlan)? */
+    static boolean streetBefore(ServerLevel level, Villages.Village v, BlockPos a, int[] box, Direction facing) {
+        Direction out = facing.getOpposite();
+        int x = out.getStepX() > 0 ? box[1] + 1 : out.getStepX() < 0 ? box[0] - 1 : a.getX();
+        int z = out.getStepZ() > 0 ? box[3] + 1 : out.getStepZ() < 0 ? box[2] - 1 : a.getZ();
+        BlockPos c = v.centre();
+        int back = switch (facing) {
+            case EAST -> TownPlan.EAST;
+            case SOUTH -> TownPlan.SOUTH;
+            case WEST -> TownPlan.WEST;
+            default -> TownPlan.NORTH;
+        };
+        for (int k = 0; k <= 6; k++) {
+            int dx = x + out.getStepX() * k - c.getX(), dz = z + out.getStepZ() * k - c.getZ();
+            if (TownPlan.isSquare(dx, dz)) return true;
+            if (TownPlan.isStreet(dx, dz)) return CityPlan.frontReached(level, v, dx, dz, back);
+        }
+        return false;
+    }
+
+    /** Why the sites looked at would not do, counted (the tests' and the log's). */
+    private static final Map<String, Integer> WHY = new ConcurrentHashMap<>();
+
+    static void why(String reason) {
+        if (WHY.size() < 64) WHY.merge(reason, 1, Integer::sum);
+    }
+
+    /** A block of the town's plan between its streets, blocks across (two lots and their backs: TownPlan). */
+    static final int BLOCK = 2 * TownPlan.LOT;
+
+    /**
+     * [staging] The operator's ground for a building too big for any block: the best free block, the building's outer row
+     * let over the edge of its streets (never the square, never a building). For the operator's "biz grow" only.
+     */
+    @Nullable
+    static Site stagingSite(ServerLevel level, Villages.Village v, String drawing) {
+        UUID id = v.id();
+        BlockPos c = v.centre();
+        int looked = 0;
+        for (BlockPos a0 : blockMiddles(v)) {
+            if (looked > 160 || !level.isLoaded(a0)) continue;
+            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, a0.getX(), a0.getZ());
+            BlockPos a = new BlockPos(a0.getX(), y, a0.getZ());
+            for (Direction f : backs(a, c)) {
+                looked++;
+                int[] box = BuildGoal.box(drawing, a, f, false);
+                boolean bad = false;
+                for (int x = box[0]; x <= box[1] && !bad; x++) for (int z = box[2]; z <= box[3] && !bad; z++) {
+                    int ox = x - c.getX(), oz = z - c.getZ();
+                    boolean edge = x == box[0] || x == box[1] || z == box[2] || z == box[3];
+                    if (TownPlan.isSquare(ox, oz) || TownPlan.isStreet(ox, oz) && !edge) bad = true;
+                }
+                if (bad) continue;
+                for (Ledger.Building b : Ledger.buildings(id)) if (BuildOrders.overlaps(b.structure(), b.anchor(), b.facing(), box)) { bad = true; break; }
+                if (bad || !groundProblem(level, v, box, y, null, null).isEmpty()) continue;
+                return new Site(a, f, Premises.zone(id, c, a).name() + ", " + PropertyMarket.where(id, a) + " (over the street's edge)", false);
+            }
         }
         return null;
     }
 
     /** Why this ground will not do for a building ("" if it will): not loaded, steep, wet, built on, not open ground. */
-    static String groundProblem(ServerLevel level, Villages.Village v, int[] box, int y, @Nullable int[] ignore) {
+    static String groundProblem(ServerLevel level, Villages.Village v, int[] box, int y, @Nullable int[] ignore, @Nullable BlockPos ignoreAnchor) {
         int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
         for (int x = box[0]; x <= box[1]; x++) {
             for (int z = box[2]; z <= box[3]; z++) {
@@ -789,7 +890,8 @@ public final class BigPremises {
                 if (!level.isLoaded(col)) return "the ground isn't loaded";
                 boolean old = ignore != null && x >= ignore[0] && x <= ignore[1] && z >= ignore[2] && z <= ignore[3];
                 if (old) continue;
-                if (TownBlocks.buildingAt(level, v, col) != null) return "a building stands there";
+                Ledger.Building there = TownBlocks.buildingAt(level, v, col);
+                if (there != null && (ignoreAnchor == null || !there.anchor().equals(ignoreAnchor))) return "a building stands there";
                 int h = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
                 lo = Math.min(lo, h);
                 hi = Math.max(hi, h);
@@ -875,6 +977,7 @@ public final class BigPremises {
         r.lastWhy = verdict.why();
         if (!verdict.grow()) return;
         String said = commission(level, v, b, best, false);
+        if (said.startsWith("!")) r.lastWhy = said.substring(1);
         LOG.info("[MCA-GROW] {}: {} decided to grow ({}): {}", Villages.name(id), b.name, verdict.why(), said);
     }
 
@@ -1145,6 +1248,24 @@ public final class BigPremises {
         dirty();
     }
 
+    /**
+     * A building going on the register under a tier's name ("shop_large": stood up by the operator, a player's commission,
+     * anything): written down as its trade's ("shop"), its drawing kept by its anchor. Returns the name it goes by.
+     */
+    public static String registered(UUID village, String name, BlockPos at, Direction facing) {
+        if (tierOf(name) == Tier.BASE || !Blueprints.has(plain(name))) return name;
+        String base = baseOf(name);
+        Stand s = new Stand(base, plain(name), false, "");
+        town(village).stands.put(at.asLong(), s);
+        INDEX.put(at.asLong(), s);
+        Ledger.note(village, "tall/" + at.asLong(), "1");
+        int[] half = BuildGoal.footprint(plain(name));
+        Villages.holdLot(village, at, half[0], half[1], facing);
+        forgetLayouts();
+        dirty();
+        return base;
+    }
+
     static void forgetStand(UUID village, BlockPos at) {
         town(village).stands.remove(at.asLong());
         INDEX.remove(at.asLong());
@@ -1289,6 +1410,7 @@ public final class BigPremises {
         Site site = ownSite(level, v, at, drawing);
         boolean own = site != null;
         if (site == null) site = newSite(level, v, drawing);
+        if (site == null) site = stagingSite(level, v, drawing);               // staging: a building too big for any block
         if (site == null) return "!No ground for " + drawing + ": its lot is hemmed in and no free block will take it.";
         Rec r = rec(id, b.id);
         if (r.project != null && !r.project.orderId.isEmpty()) {
@@ -1600,10 +1722,32 @@ public final class BigPremises {
 
     public static String planForTests(ServerLevel level, Villages.Village v, Business b) {
         PLANS.clear();
+        WHY.clear();
         Plan p = plan(level, v, b);
-        StringBuilder sb = new StringBuilder(p.now() + "->" + p.next() + " " + p.drawing() + (p.whyNot().isEmpty() ? "" : " (" + p.whyNot() + ")"));
+        StringBuilder sb = new StringBuilder(p.now() + "->" + p.next() + " " + p.drawing() + (p.whyNot().isEmpty() ? "" : " (" + p.whyNot() + ")") + " sites passed over " + WHY);
         for (Option o : p.options()) sb.append(" | ").append(o.kind()).append(" ").append(o.cost() / 100).append(": ").append(o.words());
         return sb.toString();
+    }
+
+    /** Tests: the cheapest option's quote now (null for none or a move), and how ("rebuild", "new", "move"). */
+    @Nullable
+    public static BuildOrders.Quote bestQuoteForTests(ServerLevel level, Villages.Village v, Business b) {
+        PLANS.clear();
+        Option o = plan(level, v, b).best();
+        return o == null ? null : o.quote();
+    }
+
+    public static String bestKindForTests(ServerLevel level, Villages.Village v, Business b) {
+        Option o = plan(level, v, b).best();
+        return o == null ? "" : o.kind();
+    }
+
+    public static String whyForTests(UUID village, Business b) {
+        return rec(village, b.id).lastWhy;
+    }
+
+    public static long investedForTests(UUID village, Business b) {
+        return rec(village, b.id).invested;
     }
 
     public static void standForTests(ServerLevel level, Villages.Village v, String structure, String drawing, BlockPos at, Direction facing, boolean owned, String firm) {

@@ -97,6 +97,7 @@ public final class GrowthMath {
         int x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z0 = Integer.MAX_VALUE, z1 = Integer.MIN_VALUE;
         Set<Long> ground = new HashSet<>();
         Map<Integer, Integer> floors = new HashMap<>(), walls = new HashMap<>();
+        Set<Long> casks = new HashSet<>();
         for (Spot s : cells) {
             if (s.h() <= 0) {
                 ground.add(((long) s.dx() << 32) ^ (s.dz() & 0xffffffffL));
@@ -107,7 +108,9 @@ public final class GrowthMath {
             if (wallish(s)) walls.merge(s.h(), 1, Integer::sum);
             switch (s.part()) {
                 case "BARREL" -> {
-                    if (!at.containsKey(key(s.dx(), s.h() + 1, s.dz()))) counters++;
+                    if (!at.containsKey(key(s.dx(), s.h() + 1, s.dz()))
+                        && (open(at, s.dx(), s.h(), s.dz() + 1) && open(at, s.dx(), s.h(), s.dz() - 1)
+                            || open(at, s.dx() + 1, s.h(), s.dz()) && open(at, s.dx() - 1, s.h(), s.dz()))) casks.add(key(s.dx(), s.h(), s.dz()));
                     else stock++;
                 }
                 case "CHEST", "STOREHOUSE" -> stock++;
@@ -132,6 +135,22 @@ public final class GrowthMath {
             }
             if (byTable && !at.containsKey(key(s.dx(), s.h() + 1, s.dz()))) seats++;
         }
+        // A counter: a run of casks served across (nothing on them, floor before and behind), however long.
+        Set<Long> seen = new HashSet<>();
+        for (Spot s : cells) {
+            long k = key(s.dx(), s.h(), s.dz());
+            if (!s.part().equals("BARREL") || !casks.contains(k) || !seen.add(k)) continue;
+            counters++;
+            java.util.ArrayDeque<int[]> todo = new java.util.ArrayDeque<>();
+            todo.add(new int[]{ s.dx(), s.dz() });
+            while (!todo.isEmpty()) {
+                int[] c = todo.poll();
+                for (int[] d : new int[][]{ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) {
+                    long n = key(c[0] + d[0], s.h(), c[1] + d[1]);
+                    if (casks.contains(n) && seen.add(n)) todo.add(new int[]{ c[0] + d[0], c[1] + d[1] });
+                }
+            }
+        }
         int width = x0 == Integer.MAX_VALUE ? 0 : x1 - x0 + 1, depth = z0 == Integer.MAX_VALUE ? 0 : z1 - z0 + 1;
         // The storeys: the ground floor, and every floor of boards with a room's walls round it (half the ring, not a loft's
         // gables).
@@ -144,6 +163,12 @@ public final class GrowthMath {
         }
         int staff = Math.max(1, Math.min(MOST_HANDS, ceil(counters, 2) + ceil(stations, 2) + ceil(tables, 4) + ceil(beds, 6)));
         return new Capacity(counters, seats, tables, stations, beds, stock, staff, ground.size(), storeys, width, depth);
+    }
+
+    /** Room to stand: nothing there, or only a rug, a light or a flower. */
+    private static boolean open(Map<Long, Spot> at, int dx, int h, int dz) {
+        Spot s = at.get(key(dx, h, dz));
+        return s == null || s.part().equals("CARPET") || s.part().equals("TORCH") || s.part().equals("LANTERN") || s.part().equals("FLOWER");
     }
 
     /** The most hands any one building finds work for. */

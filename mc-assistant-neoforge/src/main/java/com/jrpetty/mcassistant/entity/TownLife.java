@@ -216,7 +216,7 @@ public final class TownLife {
             BlockPos door = null;
             // [bigdesign] A larger tier has a back door for its deliveries, drawn (back rows first) before its street door:
             // of the doors on its lowest floor, the street door is the one furthest to the front.
-            boolean tier = Blueprints.tiered(k.structure());
+            boolean tier = Blueprints.tiered(BigPremises.drawingOf(k));   // [biggrow] the drawing that stands (a large shop is the register's "shop")
             Direction front = k.facing().getOpposite();
             List<BlockPos> chimneys = new ArrayList<>();
             for (BuildGoal.Placement p : plan) {

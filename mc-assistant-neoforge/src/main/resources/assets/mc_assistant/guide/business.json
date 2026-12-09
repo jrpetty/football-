@@ -199,7 +199,22 @@
       "more": ["A business works from your own shop (checked against its kind), a stall on the square (its own once paid for), a room the town lets in its trade's building (a weekly rent), a building the town builds you (a gallery of drawings with quotes, times and a plot), or a building bought on the property market."],
       "controls": ["[U] → Start a business → 2. Premises"],
       "tips": ["A firm that does well takes larger premises.", "A firm on your own shop pays the town no rent."],
-      "related": ["biz_start", "build_property_office", "biz_stall"],
+      "related": ["biz_start", "build_property_office", "biz_stall", "biz_bigger_premises"],
+      "covers": []
+    },
+    {
+      "id": "biz_bigger_premises",
+      "title": "Bigger premises: a large or a grand shop",
+      "icon": "minecraft:barrel",
+      "kind": "howto",
+      "q": ["how do i make my shop bigger", "can my business get bigger premises", "expand my shop", "bigger restaurant", "large shop", "grand shop", "why did the bakery move", "my business is turning customers away", "too many customers not enough room", "how do businesses grow"],
+      "kw": ["expand", "bigger", "large", "grand", "grow", "turned"],
+      "answer": "A business with a building of its own can grow into large premises (from the Stone Age), then grand ones (the Iron Age and a town of fifty). Open its books, the Premises tab, and press Expand premises.",
+      "more": ["The Premises tab shows what its building holds (counters, seats, ovens, shelves, the hands it has work for), how full it got at its busiest, the customers it turned away this fortnight, and the next size up: where it would go, what it costs (a deposit, a stage payment, the balance), what the builders need from the stores and how long it takes.", "The cheapest way is chosen: an empty bigger building of the town's, a rebuild on its own ground (with the free ground beside it), or a new building on a free block on the square or the high street.", "Villager businesses decide for themselves: two good weeks, short of room most days of a fortnight, and the money to hand (their till, their owners' savings, a loan). A struggling or middling one never grows."],
+      "steps": ["Open the business's books (Your businesses, or ask its owner \"Could I see your books?\").", "Go to the Premises tab: check the next size up, its price and its build time.", "Press Expand premises: the deposit comes out of its till (your own coin makes up what the till is short of).", "The town's builders put it up out of the stores; the tab shows how far they have got. Call it off there if you change your mind."],
+      "controls": ["[U] → Your businesses → Books → Premises"],
+      "tips": ["A bigger place pays more rent and keeps more lights and repairs: it only pays if it is busy.", "A business that paid for its own building pays no rent, but keeps it up all the same.", "How it earns names the customers it turned away, and says when a big place runs half empty."],
+      "related": ["biz_premises", "biz_books", "biz_run"],
       "covers": []
     },
     {

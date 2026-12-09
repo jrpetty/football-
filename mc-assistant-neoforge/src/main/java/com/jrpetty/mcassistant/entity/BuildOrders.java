@@ -154,6 +154,8 @@ public final class BuildOrders {
     /** "a family house", "a bakery": what the drawing is called. */
     public static String title(String drawing) {
         String base = drawing.endsWith(Blueprints.TALL) ? drawing.substring(0, drawing.length() - Blueprints.TALL.length()) : drawing;
+        String tier = base.endsWith("_large") ? "large " : base.endsWith("_grand") ? "grand " : "";   // [biggrow] a trade's larger premises
+        if (!tier.isEmpty()) base = base.substring(0, base.length() - 6);
         String w = switch (base) {
             case "house" -> "cottage";
             case "house2" -> "family house";
@@ -165,6 +167,7 @@ public final class BuildOrders {
             default -> base;
         };
         if (drawing.endsWith(Blueprints.TALL)) w = "two-storey " + w;
+        w = tier + w;
         return ("aeiou".indexOf(w.charAt(0)) >= 0 ? "an " : "a ") + w;
     }
 

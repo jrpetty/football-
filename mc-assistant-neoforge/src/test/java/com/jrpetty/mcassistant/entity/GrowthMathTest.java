@@ -150,8 +150,8 @@ class GrowthMathTest {
     @Test
     void theShopsCountersAndShelves() throws IOException {
         GrowthMath.Capacity c = GrowthMath.capacity(read(Files.readAllLines(blueprints().resolve("shop.txt"), StandardCharsets.UTF_8)));
-        assertTrue(c.counters() >= 4, "the counter of casks: " + c);
-        assertTrue(c.stock() >= 3, "the chests and the cask on a cask: " + c);
+        assertEquals(2, c.counters(), "the counter of casks across the room, a gap in the middle to get behind: " + c);
+        assertTrue(c.stock() >= 5, "the chests, the casks on casks and the casks by the walls: " + c);
         assertEquals(0, c.seats(), "no chairs in a shop: " + c);
     }
 

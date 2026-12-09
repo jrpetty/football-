@@ -84,6 +84,8 @@ public final class Ledger extends SavedData {
     public static void built(UUID village, String structure, BlockPos anchor, Direction facing) {
         Ledger l = of();
         if (l == null) return;
+        // [biggrow] A trade's larger premises ("shop_large") go by their trade's name, their drawing kept by where they stand.
+        structure = com.jrpetty.mcassistant.entity.BigPremises.registered(village, structure, anchor, facing);
         List<Building> all = l.buildings.computeIfAbsent(village, k -> new ArrayList<>());
         for (Building b : all) {
             if (b.anchor().equals(anchor) && b.structure().equals(structure)) return;
