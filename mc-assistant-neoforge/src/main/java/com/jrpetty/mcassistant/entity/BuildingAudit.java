@@ -333,7 +333,7 @@ public final class BuildingAudit {
         r.add(name, "door_extra", extra, at(xW));
 
         // ---- its front: a business's sign; scaffolding round it
-        if (BUSINESSES.contains(structure) && !signed(level, x0, x1, z0, z1, minY)) r.add(name, "no_sign", 1, "");
+        if (BUSINESSES.contains(Blueprints.baseOf(structure)) && !signed(level, x0, x1, z0, z1, minY)) r.add(name, "no_sign", 1, "");
         int scaff = 0;
         for (BlockPos q : BlockPos.betweenClosed(x0 - 3, minY - 1, z0 - 3, x1 + 3, maxY + 2, z1 + 3)) {
             if (level.isLoaded(q) && level.getBlockState(q).is(Blocks.SCAFFOLDING)) scaff++;

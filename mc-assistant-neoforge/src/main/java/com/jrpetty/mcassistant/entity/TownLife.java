@@ -209,6 +209,10 @@ public final class TownLife {
             List<BlockPos> windows = new ArrayList<>();
             List<BlockPos> insides = new ArrayList<>();
             BlockPos door = null;
+            // [bigdesign] A larger tier has a back door for its deliveries, drawn (back rows first) before its street door:
+            // of the doors on its lowest floor, the street door is the one furthest to the front.
+            boolean tier = Blueprints.tiered(k.structure());
+            Direction front = k.facing().getOpposite();
             List<BlockPos> chimneys = new ArrayList<>();
             for (BuildGoal.Placement p : plan) {
                 if (p.part() == BuildGoal.Part.WINDOW) {
@@ -224,9 +228,11 @@ public final class TownLife {
                     insides.add(best);
                 } else if (p.part() == BuildGoal.Part.DOOR) {
                     if (door == null || p.pos().getY() < door.getY()) door = p.pos();
+                    else if (tier && p.pos().getY() == door.getY()
+                        && (p.pos().getX() - door.getX()) * front.getStepX() + (p.pos().getZ() - door.getZ()) * front.getStepZ() > 0) door = p.pos();
                 }
             }
-            if (HEARTHS.contains(k.structure())) {
+            if (HEARTHS.contains(Blueprints.baseOf(k.structure()))) {
                 for (BlockPos m : masonry) {
                     if (m.getY() < k.anchor().getY() + 4) continue;
                     if (planned.contains(m.above())) continue;              // not the top
@@ -916,6 +922,7 @@ public final class TownLife {
 
     /** A building's name over its door. */
     static String title(String structure) {
+        structure = Blueprints.baseOf(structure);                        // [bigdesign] the larger premises go by their trade's name
         return switch (structure) {
             case "storage" -> "The Storehouse";
             case "hall" -> "The Meeting Hall";
