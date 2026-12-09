@@ -74,9 +74,16 @@ import java.util.concurrent.ConcurrentHashMap;
  * anchor goes through {@link #standing} (BuildGoal.plan, BuildGoal.box), so the town's makers-over, furnishers, firemen and
  * planners all see the building that stands. Kept with the world (saved data "mc_assistant_bigpremises").
  */
+@net.neoforged.fml.common.EventBusSubscriber(modid = com.jrpetty.mcassistant.McAssistantMod.MODID)
 public final class BigPremises {
 
     private BigPremises() {}
+
+    /** [basedesign] A world opened: its standing businesses sorted to the small premises' drawings, once (sortBases). */
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void onServerStarted(net.neoforged.neoforge.event.server.ServerStartedEvent event) {
+        com.jrpetty.mcassistant.Guard.run("the small premises sorted", () -> sortBases(event.getServer()));
+    }
 
     private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
 
@@ -111,12 +118,34 @@ public final class BigPremises {
         return Tier.BASE;
     }
 
-    /** The building a drawing is of ("bakery" for "bakery_large", "shop" for "medieval/shop_tall"). */
+    /** The building a drawing is of ("bakery" for "bakery_large", "shop" for "medieval/shop_tall", "inn" for "inn_old"). */
     public static String baseOf(String drawing) {
         String p = plain(drawing);
         if (p.endsWith(Blueprints.TALL)) p = p.substring(0, p.length() - Blueprints.TALL.length());
         for (Tier t : new Tier[]{ Tier.GRAND, Tier.LARGE }) if (p.endsWith(t.suffix)) return p.substring(0, p.length() - t.suffix.length());
+        if (old(p)) return p.substring(0, p.length() - OLD.length());
         return p;
+    }
+
+    /**
+     * [basedesign] The trades whose small premises were drawn afresh, each with its large and grand tiers. One that stood
+     * before the new drawings keeps the drawing it was built to, kept as "<trade>_old" (keepOldBases).
+     */
+    public static final Set<String> TRADES = Set.of("shop", "store", "restaurant", "cafe", "tavern", "inn", "bakery", "brewery",
+        "smithy", "workshop", "bank", "postoffice", "auction", "tradingpost", "market");
+    /** [basedesign] The mark of a trade's small premises as first drawn, before the new drawings ("shop_old"). */
+    public static final String OLD = "_old";
+    /** [basedesign] Which drawing of the small premises a world's standing businesses have been sorted to (Ledger.basesDrawn). */
+    public static final int BASES = 1;
+
+    /** [basedesign] Is this (plain, without its storey) a trade's small premises as first drawn ("shop_old")? */
+    public static boolean old(String plain) {
+        return plain.endsWith(OLD) && TRADES.contains(plain.substring(0, plain.length() - OLD.length()));
+    }
+
+    /** [basedesign] A trade's small premises as first drawn: "shop_old" for "shop". */
+    public static String oldOf(String trade) {
+        return trade + OLD;
     }
 
     /** Without its theme's folder. */
@@ -163,8 +192,11 @@ public final class BigPremises {
 
     /** Its size against the small building of its kind, for its rent and running costs (GrowthMath.sizeFactor). */
     public static double sizeFactor(String drawing) {
-        String base = baseOf(drawing);
-        if (base.equals(plain(drawing)) || !Blueprints.has(base)) return 1.0;
+        String base = baseOf(drawing), p = plain(drawing);
+        // [basedesign] The small premises as first drawn are small premises: measured against themselves, not today's.
+        String bare = p.endsWith(Blueprints.TALL) ? p.substring(0, p.length() - Blueprints.TALL.length()) : p;
+        if (old(bare)) base = bare;
+        if (base.equals(p) || !Blueprints.has(base)) return 1.0;
         return GrowthMath.sizeFactor(capacity(drawing).floor(), capacity(base).floor());
     }
 
@@ -374,11 +406,101 @@ public final class BigPremises {
         Stand s = INDEX.get(anchor.asLong());
         if (s == null) return name;
         String p = plain(name);
-        if (p.endsWith(Blueprints.TALL)) p = p.substring(0, p.length() - Blueprints.TALL.length());
+        boolean tall = p.endsWith(Blueprints.TALL);
+        if (tall) p = p.substring(0, p.length() - Blueprints.TALL.length());
         if (!p.equals(s.structure()) && !p.equals(baseOf(s.drawing()))) return name;
         if (p.equals(s.drawing())) return name;
+        String d = s.drawing();
+        // [basedesign] Old small premises raised a storey in the Iron Age: the old drawing raised ("shop_old_tall").
+        if (tall && old(d)) d += Blueprints.TALL;
         int slash = name.indexOf('/');
-        return slash > 0 ? name.substring(0, slash + 1) + s.drawing() : s.drawing();
+        return slash > 0 ? name.substring(0, slash + 1) + d : d;
+    }
+
+    // ================================================================== [basedesign] the small premises as first drawn
+
+    /**
+     * [basedesign] A world opened for the first time since the trades' small premises were drawn afresh: every one of
+     * its towns' businesses standing in small premises keeps the drawing it was built to (keepOldBases). Once per world
+     * (Ledger.basesDrawn); a new world's register starts sorted, so nothing built in it is ever taken for an old one.
+     */
+    public static void sortBases(MinecraftServer server) {
+        if (server == null || server.overworld() == null) return;
+        int was = Ledger.basesDrawn();
+        if (was >= BASES) return;
+        int kept = 0;
+        for (UUID village : Ledger.towns()) kept += keepOldBases(village);
+        Ledger.basesDrawn(BASES);
+        LOG.info("[MCA-BASES] small premises drawn afresh: {} standing business(es) kept to the drawing they were built to", kept);
+    }
+
+    /**
+     * [basedesign] A town's businesses standing in small premises built before they were drawn afresh, kept as they stand: each is written down
+     * here as standing to its trade's old drawing ("shop_old", raised as "shop_old_tall" if the Iron Age put a storey on it),
+     * so its repairs, its renovation, its make-overs, its counters, tables, beds, lamps and chimneys all go by the building
+     * that is there, and none is pulled down or rebuilt to the new look. Its renovation stamp is carried over to the old
+     * drawing's name (the same design: not out of date). An empty building left standing (VACANT) with a small drawing keeps
+     * the old one too, and a larger tier's stamp is its own drawing's. Returns how many were kept.
+     */
+    public static int keepOldBases(UUID village) {
+        int n = 0;
+        Town town = town(village);
+        for (Ledger.Building b : Ledger.buildings(village)) {
+            long key = b.anchor().asLong();
+            Stand s = town.stands.get(key);
+            String trade = b.structure();
+            if (s == null && TRADES.contains(trade) && Blueprints.has(oldOf(trade))) {
+                s = new Stand(trade, oldOf(trade), false, "");
+                town.stands.put(key, s);
+                INDEX.put(key, s);
+                n++;
+            } else if (s != null && tierOf(s.drawing()) == Tier.BASE && !old(stripTall(plain(s.drawing())))
+                    && TRADES.contains(stripTall(plain(s.drawing()))) && Blueprints.has(oldOf(stripTall(plain(s.drawing()))))) {
+                // an empty shop (or one moved into) whose drawing was written down as the small one: the old small one
+                String p = plain(s.drawing()), d = oldOf(stripTall(p)) + (p.endsWith(Blueprints.TALL) ? Blueprints.TALL : "");
+                s = new Stand(s.structure(), d, s.owned(), s.firm());
+                town.stands.put(key, s);
+                INDEX.put(key, s);
+                n++;
+            }
+            if (s == null) continue;
+            Renovation.Stamp was = Renovation.stamp(village, b.anchor());
+            if (was == null) continue;
+            if (old(stripTall(plain(s.drawing())))) {
+                // the same design under its kept name: "shop" -> "shop_old", "shop_tall" -> "shop_old_tall"
+                String bare = stripTall(Themes.bare(was.drawing()));
+                if (!bare.equals(baseOf(s.drawing()))) continue;
+                String to = Themes.design(village, oldOf(bare) + (was.drawing().endsWith(Blueprints.TALL) ? Blueprints.TALL : ""));
+                if (!to.equals(was.drawing())) {
+                    Renovation.stampAs(village, b.anchor(), new Renovation.Stamp(was.version(), to, was.theme(), was.age(), was.style(), was.day()));
+                }
+            } else if (tierOf(s.drawing()) != Tier.BASE) {
+                // a larger tier stands as it was built: stamped with its own drawing, not its trade's small one
+                Renovation.Stamp now = Renovation.current(village, b, was.day());
+                if (now.version() != was.version() || !now.drawing().equals(was.drawing())) {
+                    Renovation.stampAs(village, b.anchor(), new Renovation.Stamp(now.version(), now.drawing(), was.theme(), was.age(), was.style(), was.day()));
+                }
+            }
+        }
+        if (n > 0) {
+            forgetLayouts();
+            dirty();
+        }
+        return n;
+    }
+
+    /**
+     * [basedesign] A business going on the register in small premises built now: to today's drawing, whatever an old
+     * building on the same ground was written down as.
+     */
+    public static void builtNew(UUID village, String structure, BlockPos at) {
+        if (!TRADES.contains(structure)) return;
+        Stand s = INDEX.get(at.asLong());
+        if (s != null && s.structure().equals(structure) && old(stripTall(plain(s.drawing())))) forgetStand(village, at);
+    }
+
+    private static String stripTall(String p) {
+        return p.endsWith(Blueprints.TALL) ? p.substring(0, p.length() - Blueprints.TALL.length()) : p;
     }
 
     /** The register read in for this server, once (it is the world's: a look-up before anything else asked for it). */

@@ -1,8 +1,11 @@
-# The bakery: a timber bakehouse on a stone footing, its brick chimney up the outside of the wall.
-# At the back, two ovens (furnaces), the baker's table, a barrel of flour and a chest; across the
-# middle a counter of casks with a gap to come through; at the front the shop, big windows on the
-# street, lanterns overhead and one over the door. What it bakes, and from what, is the baker's
-# business (entity/Bakery): bread, cookies, pumpkin pie and cake, by the game's own recipes.
+# The bakery: a brick bakehouse on a dressed stone plinth with its gable to the street, the gable timber-framed
+# over the brick with a loft window; the ovens' brick stack up the outside of the side wall from the back of the
+# ovens and out over the eaves, smoking while they work. At the back, two ovens (furnaces), the baker's table, a
+# barrel of flour and a chest; across the middle a counter of casks with a gap to come through; at the front the
+# shop, big windows on the street, lanterns overhead and one over the door. What it bakes, and from what, is the
+# baker's business (entity/Bakery): bread, cookies, pumpkin pie and cake, by the game's own recipes.
+# Footprint: 9 x 9 (walls 7 x 7, the stack and the eaves round them); one storey and the roof, 10 layers.
+# Needs: brick in quantity, dressed stone, logs and planks, glass.
 # Rows run from the back of the building (top) to the front (bottom, the door).
 name bakery
 layer -1
@@ -17,80 +20,100 @@ layer -1
 .........
 layer 0
 .........
-.LwwwwwL.
-.wUUTQCw.
-.w.....w.
-.wQQ.QQw.
-.w.....w.
-.w.....w.
-.LwwDwwL.
+.SSSSSSS.
+.SCQTUUSZ
+.S.....S.
+.SQQ.QQS.
+.S.....S.
+.S.....S.
+.SSSDSSS.
 .........
 layer 1
 .........
-.LwwwwwL.
-.w.Z...w.
+.SZZZZZS.
+.Z.....ZZ
 .G.....G.
-.w.....w.
+.Z.....Z.
 .G.....G.
-.w.....w.
-.LGG.GGL.
+.Z.....Z.
+.SGG.GGS.
 .........
 layer 2
 .........
-.LWWWWWL.
-.W.Z...W.
-.W..j..W.
-.W.....W.
-.W.j.j.W.
-.W.....W.
-.LWWLWWL.
+.SZZZZZS.
+.Z.....ZZ
+.G.....G.
+.Z.....Z.
+.G.....G.
+.Z.....Z.
+.SGGZGGS.
 ....j....
 layer 3
-vvvvvvvvv
-.L-----L.
-.|fZfff|.
-.|fffff|.
-.|fffff|.
-.|fffff|.
-.|fffff|.
-.L-----L.
-^^^^^^^^^
+.........
+.SZZZZZS.
+.Z.....ZZ
+.Zj....Z.
+.Z.....Z.
+.Z.....Z.
+.Z.....Z.
+.SZZZZZS.
+....|....
 layer 4
-.........
-vvvvvvvvv
-.W.Z...W.
-.W.....W.
-.W.....W.
-.W.....W.
-.W.....W.
-^^^^^^^^^
-.........
+>.......<
+>L-----L<
+>|fffff|Z
+>|fffff|<
+>|fffff|<
+>|fffff|<
+>|fffff|<
+>L-----L<
+>.......<
 layer 5
-.........
-.........
-vvvZvvvvv
-.W.....W.
-.W.....W.
-.W.....W.
-^^^^^^^^^
-.........
-.........
+.>.....<.
+.>LWWWL<.
+.>.....<Z
+.>.....<.
+.>.....<.
+.>.....<.
+.>.....<.
+.>LWGWL<.
+.>.....<.
 layer 6
-.........
-.........
-...Z.....
-vvvvvvvvv
-.W.....W.
-^^^^^^^^^
-.........
-.........
-.........
+..>...<..
+..>WWW<..
+..>...<.Z
+..>...<..
+..>...<..
+..>...<..
+..>...<..
+..>WGW<..
+..>...<..
 layer 7
+...>.<...
+...>W<...
+...>.<..Z
+...>.<...
+...>.<...
+...>.<...
+...>.<...
+...>W<...
+...>.<...
+layer 8
+...._....
+...._....
+...._...Z
+...._....
+...._....
+...._....
+...._....
+...._....
+...._....
+layer 9
 .........
 .........
-...Z.....
+........S
 .........
-_________
+.........
 .........
 .........
 .........

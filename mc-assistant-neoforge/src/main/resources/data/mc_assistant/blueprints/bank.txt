@@ -1,13 +1,15 @@
-# The bank: a stone house of business. A counter across the room with a lantern on its far
-# end, the banker behind it; the lectern before the counter's end, where the bank's ledger
-# lies open for anybody to read; and at the back the vault, walled in dressed stone, its
-# strongboxes along the back wall. The vault's front is left open in the middle and over the
-# counter side: the banker sets iron bars there, made of the village's own iron (Bank), so the
-# gate and the grille are bars, and the coin can be seen and not touched. The two hanging
-# lanterns hang flush under the ceiling, one over the counter and one over the strongboxes:
-# never over a walkway, never at head height.
-# [build-looks] Its front stands a row back behind a portico of four stone columns under the stone gable, the lamp
-# hung from the lintel over the door: the bank is known by it. The ledger's lectern is turned to the room.
+# The bank: a house of business in dressed stone on a rough stone plinth, a storey of tall rooms. Its front
+# stands a row back behind a portico of four tall stone columns carrying a stone ledge and over it the pediment,
+# a round window in its middle; the roof is hipped back from it. The lamp hangs from the portico's ceiling over
+# the door. A counter across the room with a lantern on its far end, the banker behind it; the lectern before the
+# counter's end, where the bank's ledger lies open for anybody to read, turned to the room; and at the back the
+# vault, walled in dressed stone, its strongboxes along the back wall. The vault's front is left open in the
+# middle and over the counter side: the banker sets iron bars there, made of the village's own iron (Bank), so
+# the gate and the grille are bars, and the coin can be seen and not touched. The hanging lanterns hang flush
+# under the ceiling: never over a walkway, never at head height.
+# Footprint: 9 x 11 (walls 7 x 7 behind the portico, the ledge and the eaves round them); one storey and the roof,
+# 10 layers.
+# Needs: dressed stone in quantity, rough stone, logs and planks, glass.
 # Rows run from the back of the building (top) to the front (bottom, the door).
 name bank
 layer -1
@@ -24,14 +26,14 @@ layer -1
 .........
 layer 0
 .........
-.SSSSSSS.
-.SQQ.QQS.
-.S.....S.
+.wwwwwww.
+.wQQ.QQw.
+.w.....w.
 .SSS.SSS.
-.S.....S.
-.S.SSSSS.
-.S....5S.
-.SSSDSSS.
+.w.....w.
+.w.SSSSw.
+.w....5w.
+.wwwDwww.
 .S.S.S.S.
 .........
 layer 1
@@ -49,6 +51,18 @@ layer 1
 layer 2
 .........
 .SSSSSSS.
+.S.....S.
+.S.....S.
+.SSSSSSS.
+.G.....G.
+.S.....S.
+.G.....G.
+.SGGSGGS.
+.S.S.S.S.
+.........
+layer 3
+.........
+.SSSSSSS.
 .S.j...S.
 .S.....S.
 .SSSSSSS.
@@ -58,59 +72,59 @@ layer 2
 .SSSSSSS.
 .S.SjS.S.
 .........
-layer 3
->.......<
->L-----L<
->|fffff|<
->|fffff|<
->|fffff|<
->|fffff|<
->|fffff|<
->|fffff|<
->|fffff|<
->L-----L<
->.......<
 layer 4
-.>.....<.
-.>SSSSS<.
-.>.....<.
-.>.....<.
-.>.....<.
-.>.....<.
-.>.....<.
-.>.....<.
-.>.....<.
-.>SSSSS<.
-.>.....<.
+vvvvvvvvv
+>SSSSSSS<
+>SfffffS<
+>SfffffS<
+>SfffffS<
+>SfffffS<
+>SfffffS<
+>SfffffS<
+>SfffffS<
+>SSSSSSS<
+^kkkkkkk^
 layer 5
-..>...<..
-..>SSS<..
-..>...<..
-..>...<..
-..>...<..
-..>...<..
-..>...<..
-..>...<..
-..>...<..
-..>SSS<..
-..>...<..
+.........
+.vvvvvvv.
+.>.....<.
+.>.....<.
+.>.....<.
+.>.....<.
+.>.....<.
+.>.....<.
+.>.....<.
+.^SSSSS^.
+.>.....<.
 layer 6
-...>.<...
-...>S<...
-...>.<...
-...>.<...
-...>.<...
-...>.<...
-...>.<...
-...>.<...
-...>.<...
-...>S<...
-...>.<...
+.........
+.........
+..vvvvv..
+..>...<..
+..>...<..
+..>...<..
+..>...<..
+..>...<..
+..^S.S^..
+..>SOS<..
+..>...<..
 layer 7
-...._....
-...._....
-...._....
-...._....
+.........
+.........
+.........
+...vvv...
+...>.<...
+...>.<...
+...>.<...
+...^S^...
+...>.<...
+...>S<...
+...>.<...
+layer 8
+.........
+.........
+.........
+.........
 ...._....
 ...._....
 ...._....

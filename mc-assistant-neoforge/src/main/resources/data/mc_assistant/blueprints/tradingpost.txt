@@ -1,8 +1,11 @@
-# [emerald] The Trading Post: the emerald trader's stall (entity/EmeraldTrader), where it sets out for the villagers'
-# villages in the morning and comes home to with the emeralds. An open-fronted timber stall on a stone footing under a
-# pitched roof: the trader's chest between two barrels of goods along the back, a low wall down the right side, the
-# lectern with the trading book (the villages it knows and what their villagers sell) against the left, a counter of
-# barrels across the front with a gap to come in by, and a lantern hung from the ridge beam.
+# [emerald] The Trading Post: the emerald trader's stall (entity/EmeraldTrader), where it sets out for the
+# villagers' villages in the morning and comes home to with the emeralds. A little log cabin on a stone footing
+# under a steep roof with its gable to the street: its sides laid in logs over a low stone wall with a window in
+# each, its front open over a counter of barrels with a gap to come in by, and its back open over the goods under a
+# log lintel: the trader's chest between two barrels. The lectern with the trading book (the villages it knows and
+# what their villagers sell) against the left wall; a lantern hung from a beam end out under the gable.
+# Footprint: 7 x 7 (walls 5 x 5, the eaves round them); one storey and the roof, 8 layers.
+# Needs: logs, rough stone, planks, glass.
 # Rows run from the back of the building (top) to the front (bottom, the door).
 name tradingpost
 layer -1
@@ -24,48 +27,48 @@ layer 0
 layer 1
 .......
 .L...L.
-.......
-.......
-.......
+.|...|.
+.G...G.
+.|...|.
 .L...L.
 .......
 layer 2
 .......
-.L.j.L.
-.......
-.......
-.......
-.L...L.
-.......
+.L---L.
+.|...|.
+.|...|.
+.|...|.
+.L---L.
+...j...
 layer 3
-vvvvvvv
-.L---L.
-.|...|.
-.|...|.
-.|...|.
-.L---L.
-^^^^^^^
+>.....<
+>L---L<
+>|...|<
+>|...|<
+>|...|<
+>L---L<
+>..|..<
 layer 4
-.......
-vvvvvvv
-.W...W.
-.W...W.
-.W...W.
-^^^^^^^
-.......
+.>...<.
+.>WGW<.
+.>...<.
+.>...<.
+.>...<.
+.>WWW<.
+.>...<.
 layer 5
-.......
-.......
-vvvvvvv
-.W...W.
-^^^^^^^
-.......
-.......
+..>.<..
+..>W<..
+..>.<..
+..>.<..
+..>.<..
+..>W<..
+..>.<..
 layer 6
-.......
-.......
-.......
-_______
-.......
-.......
-.......
+..._...
+..._...
+..._...
+..._...
+..._...
+..._...
+..._...

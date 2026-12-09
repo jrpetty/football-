@@ -1,5 +1,11 @@
-# The workshop: a long timber workroom with a wide door to the street, a
-# bench and the tailor's loom, a furnace, the stores of the trade, barrels and a hayloft above.
+# The workshop: a long timber workroom on a stone plinth under a barn's roof (steep below, easier above) with its
+# gable to the street, the gable's timbers showing; the wide doorway open under a beam, and over it in the gable
+# the hayloft's door with the hoist beam out over the street and a lantern under it. Inside, the bench and the
+# tailor's loom, a furnace, the stores of the trade (a chest, barrels), a cauldron, a bale, and the ladder up the
+# back wall to the hayloft and its bales.
+# Footprint: 9 x 9 (walls 7 x 7, the hoist and the eaves round them); one storey, the loft and the roof, 10
+# layers.
+# Needs: rough stone (the plinth), logs and planks, glass, hay.
 # Rows run from the back of the building (top) to the front (bottom, the door).
 name workshop
 layer -1
@@ -15,80 +21,90 @@ layer -1
 layer 0
 .........
 .LwwwwwL.
-.wTNUC.w.
+.wTNH.Uw.
 .w.....w.
-.wJ...Qw.
-.w....Qw.
+.w)...Qw.
+.L....QL.
 .wy...&w.
 .Lw...wL.
 .........
 layer 1
 .........
-.LwGwGwL.
-.w.....w.
-.G.....G.
-.wJ....w.
+.LGwwwGL.
+.w..H..w.
 .G.....G.
 .w.....w.
+.L.....L.
+.G.....G.
 .Lw...wL.
 .........
 layer 2
 .........
 .LWWWWWL.
-.W..j..W.
+.W..H..W.
+.Gj....G.
 .W.....W.
-.WJ....W.
-.W.....W.
-.W.....W.
+.L.....L.
+.G.....G.
 .LW---WL.
-..j...j..
+.........
 layer 3
-vvvvvvvvv
-.L-----L.
-.|fffff|.
-.|fffff|.
-.|Jffff|.
-.|fffff|.
-.|fffff|.
-.L-----L.
-^^^^^^^^^
+>.......<
+>L-----L<
+>|ffHff|<
+>|fffff|<
+>|fffff|<
+>|fffff|<
+>|fffff|<
+>L-----L<
+>.......<
 layer 4
-.........
-vvvvvvvvv
-.Wyy..yW.
-.W.....W.
-.W.....W.
-.W.....W.
-.W.....W.
-^^^^^^^^^
-.........
+.R.....R.
+.RLWWWLR.
+.R.y.y.R.
+.R.....R.
+.R.....R.
+.R.....R.
+.Ry....R.
+.RLWgWLR.
+.R.....R.
 layer 5
-.........
-.........
-vvvvvvvvv
-.W.....W.
-.W.....W.
-.W.....W.
-^^^^^^^^^
-.........
-.........
+.>.....<.
+.>LWGWL<.
+.>.....<.
+.>.....<.
+.>.....<.
+.>.....<.
+.>.....<.
+.>LWWWL<.
+.>.....<.
 layer 6
-.........
-.........
-.........
-vvvvvvvvv
-.W..j..W.
-^^^^^^^^^
-.........
-.........
-.........
+..>...<..
+..>WGW<..
+..>...<..
+..>...<..
+..>j..<..
+..>...<..
+..>...<..
+..>W-W<..
+..>.j.<..
 layer 7
-.........
-.........
-.........
-.........
-_________
-.........
-.........
-.........
-.........
+...>.<...
+...>W<...
+...>.<...
+...>.<...
+...>.<...
+...>.<...
+...>.<...
+...>W<...
+...>|<...
+layer 8
+...._....
+...._....
+...._....
+...._....
+...._....
+...._....
+...._....
+...._....
+...._....

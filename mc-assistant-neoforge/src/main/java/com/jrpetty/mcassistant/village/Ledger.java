@@ -66,6 +66,13 @@ public final class Ledger extends SavedData {
     /** The houses whose old roof is off, their second storey going up (by anchor). */
     private final Map<UUID, java.util.Set<Long>> raising = new HashMap<>();
 
+    /**
+     * [basedesign] Which drawing of the trades' small premises this world's standing businesses have been sorted to
+     * (entity/BigPremises.sortBases): a new register starts sorted; one saved before they were drawn afresh reads as 0, and its businesses
+     * are kept to the drawing they were built to when the world is next opened.
+     */
+    private int bases = com.jrpetty.mcassistant.entity.BigPremises.BASES;
+
     /** Without a server (a plain unit test) the register is kept here instead. */
     private static Ledger loose;
 
@@ -91,6 +98,7 @@ public final class Ledger extends SavedData {
             if (b.anchor().equals(anchor) && b.structure().equals(structure)) return;
         }
         com.jrpetty.mcassistant.entity.Flats.built(village, structure, anchor);   // [flats-access] a block of flats to the drawing of now
+        com.jrpetty.mcassistant.entity.BigPremises.builtNew(village, structure, anchor);   // [basedesign] small premises to the drawing of now
         all.add(new Building(structure, anchor.immutable(), facing));
         l.setDirty();
         com.jrpetty.mcassistant.entity.Renovation.built(village, structure, anchor.immutable(), facing);   // [styles] what it was built to
@@ -128,6 +136,25 @@ public final class Ledger extends SavedData {
             l.setDirty();
             com.jrpetty.mcassistant.entity.TownBlocks.ledgerChanged(village);
         }
+    }
+
+    /** [basedesign] Every town with a building on the register. */
+    public static java.util.Set<UUID> towns() {
+        Ledger l = of();
+        return l == null ? java.util.Set.of() : new java.util.HashSet<>(l.buildings.keySet());
+    }
+
+    /** [basedesign] Which drawing of the trades' small premises the world's standing businesses are sorted to (BigPremises). */
+    public static int basesDrawn() {
+        Ledger l = of();
+        return l == null ? com.jrpetty.mcassistant.entity.BigPremises.BASES : l.bases;
+    }
+
+    public static void basesDrawn(int to) {
+        Ledger l = of();
+        if (l == null || l.bases == to) return;
+        l.bases = to;
+        l.setDirty();
     }
 
     /** Everything this village has built, in the order it went up. */
@@ -452,6 +479,7 @@ public final class Ledger extends SavedData {
 
     public static Ledger load(CompoundTag tag, HolderLookup.Provider registries) {
         Ledger l = new Ledger();
+        l.bases = tag.getInt("Bases");                      // [basedesign] 0 in a register saved before the new drawings
         for (Tag t : tag.getList("Villages", Tag.TAG_COMPOUND)) {
             CompoundTag v = (CompoundTag) t;
             if (!v.hasUUID("Id")) continue;
@@ -601,6 +629,7 @@ public final class Ledger extends SavedData {
         CompoundTag rel = new CompoundTag();
         for (Map.Entry<String, Integer> e : relations.entrySet()) rel.putInt(e.getKey(), e.getValue());
         tag.put("Relations", rel);
+        tag.putInt("Bases", bases);                         // [basedesign]
         return tag;
     }
 }
