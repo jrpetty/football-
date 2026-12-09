@@ -757,8 +757,47 @@ public final class Outings {
         if (f.position().distanceToSqr(to.getX() + 0.5, to.getY(), to.getZ() + 0.5) <= near * near) return true;
         if (f.tickCount - p.legStart > 900) return true;
         if (f.getNavigation().isDone() || f.tickCount - p.walkTick > 80) {
-            f.walkTo(to, speed);
+            f.walkTo(roundTheSquare(f, to), speed);
             p.walkTick = f.tickCount;
+        }
+        return false;
+    }
+
+    /**
+     * Where to make for next on the way there without cutting across the square (the market's and the gatherings', not a
+     * short cut): the corner of the ring street round it to go by, while the straight way would cross it; the place itself
+     * once it would not. A folk already on the square, or going to it, goes straight.
+     */
+    static BlockPos roundTheSquare(VillageFolkEntity f, BlockPos to) {
+        UUID id = f.ownerId();
+        Villages.Village v = id == null ? null : Villages.get(id);
+        if (v == null) return to;
+        BlockPos c = v.centre();
+        int fx = f.getBlockX() - c.getX(), fz = f.getBlockZ() - c.getZ(), tx = to.getX() - c.getX(), tz = to.getZ() - c.getZ();
+        if (com.jrpetty.mcassistant.village.TownPlan.isSquare(fx, fz) || com.jrpetty.mcassistant.village.TownPlan.isSquare(tx, tz)
+                || !crossesSquare(fx, fz, tx, tz)) return to;
+        int ring = com.jrpetty.mcassistant.village.TownPlan.RING;
+        int bx = 0, bz = 0;
+        double bd = Double.MAX_VALUE;
+        for (int sx = -1; sx <= 1; sx += 2) {
+            for (int sz = -1; sz <= 1; sz += 2) {
+                int kx = sx * ring, kz = sz * ring;
+                if (Math.abs(kx - fx) <= 2 && Math.abs(kz - fz) <= 2) continue;          // there already: on from it
+                if (crossesSquare(fx, fz, kx, kz)) continue;                             // not to be had without crossing either
+                double d = Math.hypot(kx - fx, kz - fz) + Math.hypot(tx - kx, tz - kz);
+                if (d < bd) { bd = d; bx = kx; bz = kz; }
+            }
+        }
+        if (bd == Double.MAX_VALUE) return to;
+        BlockPos g = f.surfaceAt(c.getX() + bx, c.getZ() + bz);
+        return g == null ? to : g;
+    }
+
+    /** Does the straight way between these two (from the heart) cross the square? */
+    static boolean crossesSquare(int ax, int az, int bx, int bz) {
+        int n = Math.max(Math.abs(bx - ax), Math.abs(bz - az));
+        for (int i = 1; i < n; i++) {
+            if (com.jrpetty.mcassistant.village.TownPlan.isSquare(ax + (bx - ax) * i / n, az + (bz - az) * i / n)) return true;
         }
         return false;
     }

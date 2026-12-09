@@ -485,6 +485,7 @@ public class SocialGameTests {
         }
         int[] samples = { 0 }, inSquare = { 0 }, adults = { 0 }, out = { 0 }, outInSquare = { 0 };
         java.util.Set<String> doing = new java.util.TreeSet<>();
+        List<String> seen = new ArrayList<>();
         helper.onEachTick(() -> {
             long tick = helper.getTick();
             // From when the day's shifts are over (dark: Level.isNight) to the first of them in bed.
@@ -511,7 +512,11 @@ public class SocialGameTests {
                 else if (!what.isEmpty()) doing.add(what);
                 if (Outings.now(f) != null) {
                     out[0]++;
-                    if (square) outInSquare[0]++;
+                    if (square) {
+                        outInSquare[0]++;
+                        if (seen.size() < 24) seen.add(f.displayNameCap() + "@" + (f.getBlockX() - t.heart().getX()) + "," + (f.getBlockZ() - t.heart().getZ())
+                            + (f.getNavigation().isDone() ? " still" : " walking") + " " + Outings.doing(f) + "/" + f.hobbyNow());
+                    }
                 }
             }
             samples[0]++;
@@ -523,7 +528,7 @@ public class SocialGameTests {
                 + " out on an outing in the square (" + Math.round(share * 100) + "%); all the folk: " + inSquare[0] + " of " + adults[0]
                 + " (the rest keep to their own evenings: a hobby, company, the fallback stroll at the heart); outings " + kinds + "; spent "
                 + Outings.spentToday(t.id()) + "; no outing: " + Outings.whyNotForTests() + "; the town about " + doing
-                + "; coin trade " + com.jrpetty.mcassistant.entity.EconomyEra.market(t.id()));
+                + "; coin trade " + com.jrpetty.mcassistant.entity.EconomyEra.market(t.id()) + "; out in the square: " + seen);
             helper.assertTrue(out[0] * 6 >= adults[0], "a good part of the town out of an evening: " + out[0] + " of " + adults[0] + " folk-looks");
             helper.assertTrue(share <= 0.15, "the outings spread over the town, not the square: " + Math.round(share * 100) + "%");
             helper.assertTrue(kinds.size() >= 2 && doing.size() >= 4, "several kinds of outing, and the evening's other doings besides: " + kinds + " " + doing);
