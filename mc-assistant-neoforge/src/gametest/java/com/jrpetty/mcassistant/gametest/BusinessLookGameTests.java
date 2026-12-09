@@ -954,8 +954,12 @@ public class BusinessLookGameTests {
             f.setJob(i < 2 ? t.work() : com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.FARM);
             if (i < 2) f.tradeXpForTests(t.work(), 20000);                // an old hand at it, as a town's own makers are
             if (i < 2) Kit.log("[VT] " + kind + " " + f.displayNameCap() + " at " + f.stationTask() + " busy " + com.jrpetty.mcassistant.entity.TownJobs.busy(f));
+            // Buyers with the means of the wealthy (Wealth.WEALTHY_WORTH). A dear ware sells only to them: a weaver's wool,
+            // woven of four string, is asked at the most a firm may ask (three fifths over the going price), and only a
+            // wealthy folk with a free hand pays that for a luxury (Purchases.willing). Its worth is its own: its purse and
+            // its own things, not the town's kit in its pack (a farmer's ten buckets of water once made 200 coins wealthy).
             f.spend(f.purse());
-            f.earn(200);
+            f.earn(com.jrpetty.mcassistant.entity.Wealth.WEALTHY_WORTH + 50);
             folk.add(f);
         }
         UUID id = folk.get(0).ownerId();
@@ -1076,6 +1080,7 @@ public class BusinessLookGameTests {
             ok.that(stocked > 0, "4b. stock in: " + stocked + " (" + said.get(said.size() - 1) + "; " + com.jrpetty.mcassistant.entity.Enterprise.debugLineForTests(level, id, b) + ")");
             // 5. A folk buys at the counter.
             String sold = null;
+            String asked = "";
             long tillBefore = b.till;
             long units0 = 0;
             for (com.jrpetty.mcassistant.entity.Business.Line l : b.allTime.lines.values()) units0 += l.units;
@@ -1103,17 +1108,21 @@ public class BusinessLookGameTests {
                 }
                 Villages.forgetStores(id);
                 said.add("the town's own besides the firm's: " + spare + " left over");
+                ItemStack one = com.jrpetty.mcassistant.entity.Stockroom.sampleForTests(key);
+                asked = String.format(java.util.Locale.ROOT, " (asked %.2fc, the going price %.2fc)", com.jrpetty.mcassistant.entity.Sellers.priceOf(level, id, b, one),
+                    com.jrpetty.mcassistant.entity.Market.askEach(level, id, one));
                 for (int i = 2; i < folk.size() && sold == null; i++) {
                     VillageFolkEntity buyer = folk.get(i);
                     if (hands.contains(buyer)) continue;
+                    String means = com.jrpetty.mcassistant.entity.Wealth.tier(buyer).label;
                     int got = com.jrpetty.mcassistant.entity.Purchases.get(level, buyer, is, 1, need(t));
-                    if (got > 0) sold = buyer.displayNameCap() + " bought " + key;
+                    if (got > 0) sold = buyer.displayNameCap() + ", " + means + ", bought " + key;
                 }
             }
             com.jrpetty.mcassistant.entity.Purchases.openForTests(id, null);
             long units1 = 0;
             for (com.jrpetty.mcassistant.entity.Business.Line l : b.allTime.lines.values()) units1 += l.units;
-            ok.that(sold != null && units1 > units0 && b.till > tillBefore, "5. a folk bought at its counter: " + sold + "; units " + units0 + " -> " + units1
+            ok.that(sold != null && units1 > units0 && b.till > tillBefore, "5. a folk bought at its counter: " + sold + asked + "; units " + units0 + " -> " + units1
                 + ", till " + tillBefore + " -> " + b.till);
             // 6. Its books add up: the till is what came in less what went out.
             String booksPage;
