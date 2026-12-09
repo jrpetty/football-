@@ -244,7 +244,7 @@ public class BusinessScreen extends Screen {
                 small(g, tr > 0 ? "▲" : tr < 0 ? "▼" : "▸", x + cols[4], ry, tr == 0 ? UiStyle.TEXT_FAINT : tr > 0 ? UiStyle.SUCCESS : UiStyle.DANGER, 10);
                 // the second line: who owns it, what it sells, and why it stands as it does
                 String owner = r.getBoolean("town") ? "the town" : r.getString("owner");
-                String sells = r.getString("wares").isEmpty() ? "" : " · sells " + r.getString("wares");
+                String sells = r.getString("wares").isEmpty() ? "" : " · sells: " + r.getString("wares");
                 String why = r.getString("line").isEmpty() ? "" : " · " + r.getString("line");
                 small(g, owner + " · " + r.getInt("staff") + (r.getInt("staff") == 1 ? " hand" : " hands") + sells + why, x + 6, ry + 9, UiStyle.TEXT_FAINT, inner - 8);
                 if (ov) {

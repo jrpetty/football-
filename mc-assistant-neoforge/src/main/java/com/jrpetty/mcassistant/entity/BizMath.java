@@ -325,8 +325,9 @@ public final class BizMath {
             lostGrossAll += lostGross;
             if (l.missed > missMost) { missMost = l.missed; missKey = k; }
         }
+        long selling = wares.stream().filter(r -> r.l("u") > 0).count();
         for (Node r : wares) {
-            if (!r.s("flag").isEmpty()) continue;
+            if (!r.s("flag").isEmpty() || selling < 2) continue;              // best and worst only among two or more
             if (r.s("k").equals(bestKey)) r.put("flag", "best");
             else if (r.s("k").equals(worstKey)) r.put("flag", "worst");
         }
@@ -592,7 +593,8 @@ public final class BizMath {
         else if (a < 0 && cm > 0 && fixed > 0) line = BizLines.pick(seed, BizLines.SHORT_THIN, (int) Math.min(99, Math.round(w.revenue * cm * 100.0 / fixed)));
         else if (missKey != null && missMost >= 3) line = BizLines.pick(seed, BizLines.SHORT_MISSED, plainPlural(names.apply(missKey)), missMost);
         else if (!sold.isEmpty() && sold.get(0).getValue().revenue * 100 / w.revenue >= 40) {
-            line = BizLines.pick(seed, BizLines.SHORT_CARRIES, names.apply(sold.get(0).getKey()), (int) (sold.get(0).getValue().revenue * 100 / w.revenue));
+            String n = names.apply(sold.get(0).getKey());
+            line = BizLines.pick(seed, BizLines.SHORT_CARRIES, n, (int) (sold.get(0).getValue().revenue * 100 / w.revenue), plainPlural(n));
         } else line = BizLines.pick(seed, BizLines.SHORT_STEADY, c(Math.max(0, a) / daysOpen(b, today)));
         return r.with("line", line);
     }

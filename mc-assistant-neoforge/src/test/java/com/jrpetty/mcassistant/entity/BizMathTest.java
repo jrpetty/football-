@@ -246,7 +246,7 @@ class BizMathTest {
         assertTrue(bottom.toLowerCase().contains("candle"), bottom);
         assertTrue(bottom.contains("1.40c") && bottom.contains("0.80c"), "its cost and its price: " + bottom);
         assertEquals(-1, e.node("be").l("need"), "no amount of trade breaks even under cost");
-        assertEquals("best", ware(e, "minecraft:candle").s("flag"), "its only ware is its best, however bad");
+        assertEquals("", ware(e, "minecraft:candle").s("flag"), "its only ware is neither its best nor its worst");
     }
 
     @Test

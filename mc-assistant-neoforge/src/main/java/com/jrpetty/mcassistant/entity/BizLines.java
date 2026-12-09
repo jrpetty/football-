@@ -93,22 +93,22 @@ final class BizLines {
 
     /** One ware carries it. 1 the ware, 2 its share of takings, 3 its margin, 4 the ware (plural, lower case). */
     static final String[] CARRIES = {
-        "%1$s pays the wages: %2$d%% of takings at a %3$d%% margin.",
+        "%1$s pays the wages: %2$d%% of takings at %3$d%% margin.",
         "%1$s carries it: %2$d%% of what comes in, at %3$d%% margin.",
         "Most of the till is %4$s: %2$d%% of takings, %3$d%% of each sale kept.",
-        "%1$s is the trade here: %2$d%% of takings at a %3$d%% margin.",
+        "%1$s is the trade here: %2$d%% of takings at %3$d%% margin.",
         "Take away the %4$s and there's little left: %2$d%% of takings, at %3$d%% margin.",
-        "It lives on %4$s: %2$d%% of takings at a %3$d%% margin.",
+        "It lives on %4$s: %2$d%% of takings at %3$d%% margin.",
     };
 
     /** It sells one thing. 1 the ware (plural, lower case), 2 its margin, 3 its takings. */
     static final String[] SOLE = {
-        "It sells %1$s and little else: %3$s this week at a %2$d%% margin.",
+        "It sells %1$s and little else: %3$s this week at %2$d%% margin.",
         "A one-line trade: %1$s, %3$s of takings, %2$d%% kept on each.",
-        "All of it is %1$s: %3$s taken at a %2$d%% margin.",
+        "All of it is %1$s: %3$s taken at %2$d%% margin.",
         "Nothing on the books but %1$s: %3$s, at %2$d%% margin.",
         "%3$s of %1$s this week and nothing else; it keeps %2$d%% of each sale.",
-        "Its whole trade is %1$s: %3$s at a %2$d%% margin.",
+        "Its whole trade is %1$s: %3$s at %2$d%% margin.",
     };
 
     /** No one ware carries it. 1 the first, 2 the second (plural, lower case), 3 their share together. */
@@ -175,14 +175,14 @@ final class BizLines {
 
     // ------------------------------------------------------------------ the town's list
 
-    /** The list's why: one ware. 1 the ware, 2 its share. */
+    /** The list's why: one ware. 1 the ware, 2 its share, 3 the ware (plural, lower case). */
     static final String[] SHORT_CARRIES = {
         "%1$s pays for it: %2$d%% of takings",
-        "Lives on %1$s (%2$d%%)",
+        "Lives on %3$s (%2$d%%)",
         "%1$s is %2$d%% of the till",
-        "Mostly %1$s: %2$d%% of takings",
+        "Mostly %3$s: %2$d%% of takings",
         "%1$s carries it, %2$d%%",
-        "%2$d%% of takings from %1$s",
+        "%2$d%% of takings from %3$s",
     };
 
     /** The list's why: wages over the margin. 1 the ratio. */
