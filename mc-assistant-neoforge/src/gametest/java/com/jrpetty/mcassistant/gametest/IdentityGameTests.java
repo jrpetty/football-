@@ -403,6 +403,14 @@ public class IdentityGameTests {
             int after = Market.stock(level, a.id(), s -> s.is(Items.COOKED_COD));
             Kit.log("id04 the smoked fish fair: " + fair + " coin, the cod " + before + " -> " + after + ", the treasury " + coins + " -> " + Ledger.coins(a.id()));
             helper.assertTrue(fair > 0 && after < before && Ledger.coins(a.id()) == coins + fair, "the fair sells the stores' fish for coin");
+            // [econ7-mint] A town with no coin out yet sells nothing at its fair for coin: coin comes in on Coin Day.
+            Kit.era(a.id(), com.jrpetty.mcassistant.entity.EconomyEra.Stage.BARTER, null);
+            int before2 = Market.stock(level, a.id(), s -> s.is(Items.COOKED_COD)), coins2 = Ledger.coins(a.id());
+            int fair2 = Fame.fairForTests(level, a);
+            Villages.forgetStock();
+            Kit.log("id04 a barter town's fair: " + fair2 + " coin, the cod " + before2 + " -> " + Market.stock(level, a.id(), s -> s.is(Items.COOKED_COD)));
+            helper.assertTrue(fair2 == 0 && Ledger.coins(a.id()) == coins2 && Market.stock(level, a.id(), s -> s.is(Items.COOKED_COD)) == before2,
+                "a barter town's fair takes no coin and sells nothing: " + fair2);
             helper.succeed();
         });
     }

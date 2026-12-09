@@ -461,6 +461,13 @@ public final class Caravans {
                 // here. Between pact towns, the price is halfway between the two towns' own (TradeDeals.pactPrice).
                 double unit = t.back ? 0.0 : t.trade && other != null ? TradeDeals.pactPrice(level, here.id(), other.id(), s.copyWithCount(1))
                     : g.value() * rate;
+                // [econ7-mint] Neither side sells for coin while either has none out yet (Coin Day): the load goes home unsold.
+                if (other != null && unit > 0 && (EconomyEra.tracked(here.id()) && !EconomyEra.coin(here.id())
+                        || f.ownerId() != null && EconomyEra.tracked(f.ownerId()) && !EconomyEra.coin(f.ownerId()))) {
+                    refused += move;
+                    if (!t.back) t.unsold.add(s.copyWithCount(move));
+                    continue;
+                }
                 if (other != null && unit > 0) {
                     int afford = (int) Math.floor(Ledger.coins(here.id()) / unit);
                     if (afford < move) {

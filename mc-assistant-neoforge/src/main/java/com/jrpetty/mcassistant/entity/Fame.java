@@ -260,6 +260,14 @@ public final class Fame {
         UUID id = v.id();
         if (r.fame.isEmpty()) return 0;
         Product p = r.fame.keySet().iterator().next();
+        // [econ7-mint] A town with no coin out yet sells nothing at its fair for coin: the buyers look, and keep their purses
+        // (coin comes into a town on Coin Day, out of its own mint's reserve: TownMint). A commons town took seven coin at
+        // its fair on a soak's eleventh day, into a treasury with nothing to spend it on.
+        if (EconomyEra.tracked(id) && !EconomyEra.coin(id)) {
+            r.lastFair = day;
+            r.change(day, "the " + p.bare() + " fair was a showing, not a sale: " + Villages.name(id) + " keeps no coin yet");
+            return 0;
+        }
         Predicate<ItemStack> what = p::matches;
         // [econ32d] Not the diamonds the age asks for (AgeOres.diamondsKept): a gem town's fair sold half its diamonds every
         // season while its Diamond Age waited on four.
