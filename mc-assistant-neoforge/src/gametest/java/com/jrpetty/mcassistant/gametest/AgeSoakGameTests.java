@@ -313,6 +313,7 @@ public class AgeSoakGameTests {
             if (t >= 5000 && t < 9000 && day != midLogged) {
                 midLogged = day;
                 EconSoakGameTests.safe("builders", () -> name + " day " + (day - day0) + " " + builders());
+                if (shedOnly) Kit.log("[AS] " + name + " day " + (day - day0) + " midday " + storehouseLine(level, id));
             }
             if (t >= 1200 && day != lastDay) {
                 lastDay = day;
@@ -438,8 +439,12 @@ public class AgeSoakGameTests {
         BlockPos where = at != null ? at : site != null ? site.anchor() : null;
         int dist = where == null ? -1 : (int) Math.round(Math.sqrt(Math.pow(where.getX() - v.centre().getX(), 2) + Math.pow(where.getZ() - v.centre().getZ(), 2)));
         boolean formed = com.jrpetty.mcassistant.entity.Storehouses.storeFor(level, id) != null;
+        // [ages7] While it has no lot, why (each lot passed over, by reason) and how the plain's levelling stands.
+        String why = site == null && at == null ? "; its last look: " + com.jrpetty.mcassistant.entity.SiteWhy.last(id, "storage")
+            + "; " + com.jrpetty.mcassistant.entity.TownPlain.status(id) : "";
+        String aside = Villages.setAsideWhy(id, "storage");
         return "storehouse " + state + (dist >= 0 ? " " + dist + " blocks from the heart" : "") + ", store " + (formed ? "formed" : "not formed")
-            + ", units " + EconSoakGameTests.units(level, id);
+            + ", units " + EconSoakGameTests.units(level, id) + (state.equals("built") ? "" : "; last set aside: " + aside) + why;
     }
 
     /** [ages7] A soak's morning line on the town's age: the age, every want of it met or not with its figures, and what it waits on. */

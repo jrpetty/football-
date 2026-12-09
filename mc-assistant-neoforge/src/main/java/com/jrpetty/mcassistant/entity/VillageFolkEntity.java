@@ -7997,6 +7997,12 @@ public class VillageFolkEntity extends AssistantEntity {
      */
     private int beginShare(String project) {
         UUID village = ownerId();
+        // [ages7] And two for the town's first storehouse till it stands: the lakeside guard's shed (217 blocks) read "cannot
+        // afford the storage: 158 of 162" on its second day with the lead carrying 152 of them, and stood "going up" till its
+        // fourth; begun on half, the rest comes in while its walls go up, as a home's does. (Till the shed stands, not till a
+        // store does: its own units form one before its walls are done, and a shed taken up again then waited on three parts
+        // in four of what was left.)
+        if (village != null && project.equals("storage") && !Villages.hasBuilt(village, "storage")) return 2;
         if (village == null || !Homes.isHome(project) && !project.equals("shelter") && !project.startsWith("terrace")) return 3;
         return Villages.headcount(village) - Villages.housing(village) > 0 ? 2 : 3;
     }
