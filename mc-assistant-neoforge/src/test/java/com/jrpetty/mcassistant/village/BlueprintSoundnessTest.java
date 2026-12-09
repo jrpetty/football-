@@ -764,6 +764,8 @@ class BlueprintSoundnessTest {
         "belfry 3 4 3 4 front",                 // [culture-wonders]
         // [bigdesign] the bigger premises, each trade's _large and _grand (tools/premises_design.py writes these lines)
         // premises-begin
+        "auction_grand 9 9 10 9 back",
+        "auction_large 6 7 7 7 back",
         "bakery_grand 10 10 11 10 back",
         "bakery_large 7 6 8 7 back",
         "bank_grand 10 10 11 11 back",

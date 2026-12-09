@@ -3331,6 +3331,207 @@ def tradingpost_grand():
     auto_lamps(b, limit=120)
     return b
 
+
+# ============================================================================ the auction house
+
+@design
+def auction_large():
+    """A stone and timber auction house, its gable to the street: the sale room with the rostrum and the lots, the
+    viewing room, the lot store and the auctioneer's office upstairs."""
+    b = Building("auction_large", 8, 8)
+    b.header = [
+        "The large auction house: a ground storey of dressed stone with tall windows, a timber-framed storey over it,",
+        "the steep roof running back from the gable over the door with a window in it; steps and lamp posts at the door.",
+        "Ground floor: the sale room (the auctioneer's rostrum at the back between two clerks' desks, the lots waiting",
+        "in casks two high along the back wall and down one side, six tables with a chair either side for the",
+        "bidders), the back door. The stair up the left wall to the viewing room (four tables, chairs, chests), the lot",
+        "store (chests, casks two high) and the auctioneer's office (desk, books).",
+        "Footprint: 13 wide x 14 deep on the ground (walls 13 x 13, the steps and lamps), 15 x 15 with the eaves; two",
+        "storeys and the roof, 18 layers.",
+        "Needs: dressed stone, logs and planks, glass.",
+    ]
+    b.footing(-6, 6, -6, 6)
+    for x in (-1, 0, 1):
+        b.set(x, -1, -7, "k")
+    for x in (-2, 2):
+        b.set(x, 0, -7, "P"); b.set(x, 1, -7, "l")
+    G = {"S": "SSSS", "g": "SGGS", "d": "D.GS", "8": "8.SS"}
+    b.run_x(-6, -6, 0, sym("SgSgSS", "d"), G)
+    b.run_x(6, -6, 0, sym("SgSgSS", "8"), G)
+    for x in (-6, 6):
+        b.run_z(x, -5, 0, "gSgSgSgSgSg", G)                       # z -5..5
+    b.plan(0, inner(
+        "QQQQ...QQQQ",                                            # z 5: the lots
+        "...r.r.r...",                                            # z 4: the rostrum and the clerks
+        "...........",
+        ".<P>...<P>.",
+        "...........",
+        "?<P>...<P>.",
+        "?.........Q",
+        "?<P>...<P>.",
+        "?.........Q",
+        "?.........Q",
+        "...........",
+        width=11), x0=-6, z1=5)
+    for x in (-5, -4, -3, -2, 2, 3, 4, 5):
+        b.set(x, 1, 5, "Q")
+    holes = stair(b, -5, -4, 0, "B", 5, rail=False)
+    b.floor(4, -6, 6, -6, 6, holes=set(holes))
+    U = {"L": "LLLL", "W": "WWWW", "g": "WGGW"}
+    b.run_x(-6, -6, 5, sym("LggLgg", "L"), U)
+    b.run_x(6, -6, 5, sym("LggLgg", "L"), U)
+    for x in (-6, 6):
+        b.run_z(x, -5, 5, "gWgLgWgLgWg", U)
+    b.plan(5, inner(
+        "CC.QQ.W.KKK",
+        "......W....",
+        "......Y..r.",
+        "......W....",
+        "......WWWWW",
+        "...........",
+        "?.<P>.<P>..",
+        "?..........",
+        "?.<P>.<P>..",
+        "...........",
+        ")........(.",
+        width=11), x0=-6, z1=5)
+    for x in (-2, -1):
+        b.set(x, 6, 5, "Q")
+    for y in (6, 7, 8):
+        for z in range(1, 6):
+            if not (z == 3 and y == 6):
+                b.set(1, y, z, "W")
+        for x in range(2, 6):
+            b.set(x, y, 1, "W")
+    for (x, y, z), c in list(b.g.items()):
+        if c == "P" and y in (0, 5) and b.get(x, y + 1, z) == "." and z > -7:
+            b.set(x, y + 1, z, "X")
+    b.floor(9, -6, 6, -6, 6)
+    b.roof([("z", -6, 6, -6, 6, 9, 1)], wall="W", windows={(0, 10, -6), (0, 11, -6), (0, 12, -6)})
+    b.chimney(4, 4, 6, 6, 9, 16)
+    guard_holes(b, keep={(-5, 5, 1), (-4, 5, 0)})
+    auto_lamps(b)
+    return b
+
+
+@design
+def auction_grand():
+    """The auction rooms: three storeys of stone and brick under a hipped roof with a gable over the door; the great
+    sale room, the small sale room and the lot store, the offices."""
+    b = Building("auction_grand", 12, 11)
+    b.header = [
+        "The grand auction house: the auction rooms. A ground storey of dressed stone with tall windows, two storeys of",
+        "brick with stone quoins and string courses over it, a hipped roof with a gable over the door and a stack at the",
+        "back; steps and lamp posts at the door.",
+        "Ground floor: the great sale room (the rostrum between four clerks' desks at the back, twelve tables with a",
+        "chair either side for the bidders) and, through the partition, the lots waiting in racks of casks two high and",
+        "chests, the back door. The stair climbs in the back corner, one flight over the other. First floor: the small",
+        "sale room (rostrum, two desks, eight tables) and the lot store (racks of casks two high, chests). Second floor:",
+        "the auctioneer's and the clerks' offices (four desks, books, chests), the viewing room (tables, chairs).",
+        "Footprint: 19 wide x 18 deep on the ground (walls 19 x 17, the steps and lamps), 21 x 19 with the eaves;",
+        "three storeys and the roof, 23 layers.",
+        "Needs: dressed stone and brick in quantity, glass, logs and planks.",
+    ]
+    b.footing(-9, 9, -8, 8)
+    for x in (-1, 0, 1):
+        b.set(x, -1, -9, "k")
+    for x in (-2, 2):
+        b.set(x, 0, -9, "P"); b.set(x, 1, -9, "l")
+    G = {"S": "SSSS", "g": "SGGG", "d": "D.GS", "8": "8.SS", "Q": "SSSS", "Z": "ZZZZ", "w": "ZGGZ"}
+    b.run_x(-8, -9, 0, sym("SgSgSgSgS", "d"), G)
+    b.run_x(8, -9, 0, sym("SgSgSgSgS", "8"), G)
+    for x in (-9, 9):
+        b.run_z(x, -7, 0, "gSgSgSgSgSgSgSg", G)                   # z -7..7
+    for y0 in (5, 10):
+        b.run_x(-8, -9, y0, sym("QwZwZwZwZ", "w"), G)
+        b.run_x(8, -9, y0, sym("QwZwZwZwZ", "Z"), G)
+        for x in (-9, 9):
+            b.run_z(x, -7, y0, "wZwZwZwZwZwZwZw", G)
+    b.plan(0, inner(
+        "CCCCCC...CCCC....",                                      # z 7: the lots
+        "................?",
+        ".QQQ.QQQ.QQQ....?",
+        "................?",
+        ".QQQ.QQQ.QQQ....?",
+        "................?",
+        "WWWW.WWWWWWW.WW..",                                      # z 1: the partition
+        "....r.r.r.r......",                                      # z 0: the rostrum, the clerks
+        ".................",
+        ".<P>.<P>.<P>.<P>.",
+        ".................",
+        ".<P>.<P>.<P>.<P>.",
+        ".................",
+        ".<P>.<P>.<P>.<P>.",
+        ".................",
+        width=17), x0=-9, z1=7)
+    for (x, y, z), c in list(b.g.items()):
+        if c == "Q" and y == 0 and z in (3, 5):
+            b.set(x, 1, z, "Q")
+    for y in (1, 2, 3):
+        for x in range(-8, 7):
+            if not (x in (-4, 4) and y == 1):
+                b.set(x, y, 1, "W")
+    b.plan(5, inner(
+        "CCCC.QQQQ.CCCC...",
+        "..............." + "?.",
+        ".QQQ.QQQ.QQQ..." + "??",
+        "..............." + "??",
+        ".QQQ.QQQ.QQQ..." + "??",
+        "..............." + "?.",
+        "WWWW.WWWWWWW.WW..",
+        ".....r.r.r.......",
+        ".................",
+        ".<P>.<P>.<P>.<P>.",
+        ".................",
+        ".<P>.<P>.<P>.<P>.",
+        ".................",
+        ".................",
+        ".................",
+        width=17), x0=-9, z1=7)
+    for (x, y, z), c in list(b.g.items()):
+        if c == "Q" and y == 5 and z in (3, 5):
+            b.set(x, 6, z, "Q")
+    for y in (6, 7, 8):
+        for x in range(-8, 7):
+            if not (x in (-4, 4) and y == 6):
+                b.set(x, y, 1, "W")
+    b.plan(10, inner(
+        "KKK.r.W.r.W.r....",
+        "......W...W......",
+        ").....W...W....?.",
+        "WW8WWWWW8WWW8W.?.",
+        "...............?.",
+        ".................",
+        ".................",
+        ".<P>.<P>.<P>.....",
+        ".................",
+        ".<P>.<P>.<P>.....",
+        ".................",
+        "KKK..r...........",
+        ".................",
+        ".................",
+        ".................",
+        width=17), x0=-9, z1=7)
+    for y in (11, 12, 13):
+        for x in range(-8, 6):
+            if not (x in (-6, 0, 4) and y == 11):
+                b.set(x, y, 4, "W")
+        for z in range(5, 8):
+            b.set(-2, y, z, "W"); b.set(2, y, z, "W")
+    h4 = stair(b, 8, 2, 0, "B", 5, rail=False)
+    h9 = stair(b, 7, 6, 5, "F", 5, rail=False)
+    for y, holes in ((4, h4), (9, h9), (14, ())):
+        b.floor(y, -9, 9, -8, 8, corner="S", along_x="S", along_z="S", holes=set(holes))
+    for (x, y, z), c in list(b.g.items()):
+        if c == "P" and y in (0, 5, 10) and b.get(x, y + 1, z) == "." and z > -9:
+            b.set(x, y + 1, z, "X")
+    b.roof([("hip", -9, 9, -8, 8, 14, 1), ("z", -3, 3, -8, -5, 14, 1)], wall="Z",
+           windows={(0, 15, -8), (0, 16, -8), (-1, 15, -8), (1, 15, -8)})
+    b.chimney(-5, -4, 7, 7, 14, 22)
+    guard_holes(b, keep={(8, 5, 7), (7, 10, 1), (6, 10, 2), (8, 10, 2)})
+    auto_lamps(b, limit=120)
+    return b
+
 SOUNDNESS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "test", "java", "com", "jrpetty", "mcassistant",
                          "village", "BlueprintSoundnessTest.java")
 
