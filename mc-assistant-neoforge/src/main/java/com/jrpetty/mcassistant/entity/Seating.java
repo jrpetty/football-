@@ -75,6 +75,10 @@ public final class Seating {
     private static final Map<Spot, UUID> CLAIMED = new ConcurrentHashMap<>();
     /** Why a folk sits on its break (its sit, not an outing's). */
     static final String BREAK = "on its break";
+    /** Why a folk sits for the tests and the staging: held only by its time, a threat, the bell, sleep. */
+    static final String TEST = "for the test";
+    /** [lifefix] How far a folk walks on its break to a seat of the town's (blocks). */
+    static final int BREAK_WALK = 32;
     /** The day each folk last sat on the furniture on its break (once a break). */
     private static final Map<UUID, Long> BREAK_DAY = new ConcurrentHashMap<>();
 
@@ -308,6 +312,7 @@ public final class Seating {
 
     static void stand(VillageFolkEntity f, @Nullable Sit s) {
         if (s == null) return;
+        f.setDeltaMovement(Vec3.ZERO);
         if (s.seated && f.getPose() == Pose.SITTING) {
             f.setPose(Pose.STANDING);
             // Up and a step off the seat, onto the open cell it came from (not stood up inside a picnic table's top).
@@ -320,28 +325,96 @@ public final class Seating {
     }
 
     /**
-     * Every tick (VillageFolkEntity.aiStep): a folk sat down stays sat, facing its seat's way, till its time is up or it is
-     * moved; on its way to a seat, the walk goes on between the brain's looks.
+     * [lifefix] Every tick, early in its day (VillageFolkEntity.aiStep, before the rest of its brain looks): a folk on its
+     * way to a seat or sat on one is held to it. True while it is, and the rest of its tick is skipped.
+     *
+     * <p>A sit used to be no more than a note the brain was asked to respect, and every other part of the brain walked
+     * the folk off its seat within a tick or two: in a real town of forty, sat down on the café's terrace of an evening,
+     * one folk was walked to the stores by its deposit, one home before dark, one to its usual stool, two to the pub quiz
+     * and two into the tavern's queue, all inside a second (the game tests' bare towns have none of those, and passed).
+     * Now the sit holds the folk, its body held still on the seat (VillageFolkEntity.isImmobile, travel), till a reason
+     * to get up comes ({@link #rise}): its time up, a threat or the bell, the town's gathering or its work called, rain on
+     * an open seat, its break over or its bedtime. Its outing is carried on from here (its talk, another drink), and it
+     * passes the time of day with whoever sits beside it.
      */
-    public static void tick(VillageFolkEntity f) {
+    public static boolean hold(VillageFolkEntity f) {
         Sit s = SITTING.get(f.getUUID());
-        if (s == null || !(f.level() instanceof ServerLevel level)) return;
-        if (f.tickCount > s.until || !f.isAlive() || f.isSleeping() || f.getTarget() != null || f.isPassenger()
-                || f.tickCount % 20 == 0 && seat(level, s.spot) == null) {
+        if (s == null || !(f.level() instanceof ServerLevel level)) return false;
+        if (rise(f, level, s) != null) {
             stand(f, s);
-            return;
+            return false;
         }
         if (!s.seated) {
-            if (f.tickCount % 10 == 0) drive(f, level, s);
-            return;
+            if ((f.tickCount + f.getId()) % 10 == 0 && !drive(f, level, s)) return false;
+            if ((f.tickCount + f.getId()) % 20 == 0) company(f, level, s);
+            return SITTING.get(f.getUUID()) == s;
         }
-        if (f.position().distanceToSqr(s.at) > 0.5 || f.getNavigation().isInProgress()) {
-            stand(f, s);
-            return;
-        }
+        f.getNavigation().stop();
+        if (f.position().distanceToSqr(s.at) > 1.0E-4) f.setPos(s.at.x, s.at.y, s.at.z);
+        f.setDeltaMovement(Vec3.ZERO);
         if (f.getPose() != Pose.SITTING) f.setPose(Pose.SITTING);
         f.setYBodyRot(s.yaw);
         f.lastLeisureTick = f.tickCount;
+        if ((f.tickCount + f.getId()) % 20 == 0) company(f, level, s);
+        return SITTING.get(f.getUUID()) == s;
+    }
+
+    /** Why it gets up now, or null: it stays. */
+    @Nullable
+    static String rise(VillageFolkEntity f, ServerLevel level, Sit s) {
+        if (f.tickCount > s.until) return "its time up";
+        if (!f.isAlive() || f.isSleeping() || f.isPassenger()) return "not about";
+        if (f.getTarget() != null || f.hurtTime > 0) return "a threat";
+        if (Raids.underAlarm(f.ownerId())) return "the bell";
+        if (f.companionPlayer() != null || f.guidePlayer() != null || f.isHired()) return "a player's";
+        if ((f.tickCount + f.getId()) % 20 != 0) return null;
+        if (seat(level, s.spot) == null) return "the seat gone";
+        if (TEST.equals(s.why)) return null;                            // the tests' and the staging's: only the above
+        if (Assemblies.attending(f) || TownCalendar.busy(f) || Culture.busy(f) || TownJobs.busy(f)) return "the town's";
+        if (Health.laidUp(f)) return "ill";
+        if (!dry(level, s.spot.pos())) return "rain";
+        if (BREAK.equals(s.why)) return f.onItsBreak() ? null : "its break over";
+        long t = level.getDayTime() % 24000L;
+        // Up in time to be in bed at its hour, however far its bed is (as its evening reckons it: VillageFolkEntity.eveningSocial).
+        BlockPos bed = f.bedPos();
+        long bedtime = f.bedtimeTick() - (bed == null ? 0L : Math.min(2000L, (long) (Math.sqrt(bed.distSqr(f.blockPosition())) * 8.0)));
+        if (t >= 12000L && t >= bedtime) return "bedtime";
+        if (t < 12000L && f.onShift() && !f.onItsBreak() && !WeekendLife.free(f)) return "its work";
+        return null;
+    }
+
+    /** Sat (or on its way): its outing carried on (its talk, another drink), or a word with whoever is sat beside it. */
+    private static void company(VillageFolkEntity f, ServerLevel level, Sit s) {
+        if (Outings.underWay(f)) {
+            Outings.free(f, level);
+            return;
+        }
+        if (!s.seated || f.tickCount - f.lastSmalltalk <= 1200 || f.getRandom().nextInt(4) != 0) return;
+        for (Entity e : besideMe(level, f)) {
+            if (e instanceof VillageFolkEntity g && Smalltalk.chat(f, g, level)) {
+                face(f, g);
+                face(g, f);
+                f.lastSmalltalk = f.tickCount;
+                g.lastSmalltalk = g.tickCount;
+                break;
+            }
+        }
+    }
+
+    /** Its head turned to whoever it talks to, as far as a neck turns (sat still, its look is not steered: isImmobile). */
+    static void face(VillageFolkEntity f, Entity to) {
+        double dx = to.getX() - f.getX(), dz = to.getZ() - f.getZ();
+        if (dx * dx + dz * dz < 1.0E-4) return;
+        float want = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+        float body = f.yBodyRot;
+        float turn = net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(want - body), -70.0F, 70.0F);
+        f.setYHeadRot(body + turn);
+    }
+
+    /** Held on a seat this tick: its body still (VillageFolkEntity.travel, isImmobile, isPushable). */
+    public static boolean heldStill(VillageFolkEntity f) {
+        Sit s = SITTING.get(f.getUUID());
+        return s != null && s.seated;
     }
 
     /** On its way to a seat of the furniture, or on one. */
@@ -402,28 +475,18 @@ public final class Seating {
         if (f.isBaby() || f.isSleeping() || f.ownerId() == null || f.isShowcase()) return false;
         Sit s = SITTING.get(f.getUUID());
         if (s != null && !BREAK.equals(s.why)) return false;            // sat for its outing (Outings): that carries it on
-        if (s != null) {
-            if (!f.onItsBreak() || Assemblies.attending(f) || TownCalendar.busy(f) || TownJobs.busy(f)) {
-                stand(f, s);
-                return false;
-            }
-            if (s.seated && f.tickCount - f.lastSmalltalk > 1200 && f.getRandom().nextInt(40) == 0) {
-                // A word with whoever is sat beside it, a folk at a time (Smalltalk: what is really going on).
-                for (Entity e : besideMe(level, f)) {
-                    if (e instanceof VillageFolkEntity g && Smalltalk.chat(f, g, level)) {
-                        f.lastSmalltalk = f.tickCount;
-                        g.lastSmalltalk = g.tickCount;
-                        break;
-                    }
-                }
-            }
-            return drive(f, level, s);
-        }
+        if (s != null) return true;                                     // on it, or on its way: held there (hold)
         if (Park.doing(f) != null || Seats.sitting(f)) return false;
         long day = Math.floorDiv(level.getDayTime(), 24000L);
         Long looked = BREAK_DAY.put(f.getUUID(), day);
         if (looked != null && looked == day || !Seats.sitsToday(f, day)) return false;
-        List<Spot> free = near(level, f.blockPosition(), 12, f);
+        // [lifefix] The town's benches, café chairs and picnic tables within a short walk (its lunch out on a bench), or any
+        // furniture right by it; off the square, which is for market days and the gatherings.
+        Villages.Village v = Villages.get(f.ownerId());
+        List<Spot> free = new ArrayList<>();
+        for (Spot sp : v == null ? near(level, f.blockPosition(), 12, f) : StreetAmenities.freeSeats(level, v, f.blockPosition(), BREAK_WALK, f)) {
+            if (v == null || !Footways.square(v, sp.pos().getX(), sp.pos().getZ())) free.add(sp);
+        }
         if (free.isEmpty()) return false;
         // A seat beside somebody it knows, if there is one; else the nearest.
         Spot pick = free.get(0);
@@ -433,7 +496,7 @@ public final class Seating {
                 if (who != null && f.life().affinity(who) >= Social.FRIEND) { pick = sp; break; }
             }
         }
-        return sit(f, level, pick, f.tickCount + 500 + f.getRandom().nextInt(600), BREAK);
+        return sit(f, level, pick, f.tickCount + 1200 + f.getRandom().nextInt(1800), BREAK);   // the rest of its break, mostly
     }
 
     // ------------------------------------------------------------------ a player
@@ -483,7 +546,7 @@ public final class Seating {
 
     /** For the tests: sat straight down on this seat (no walk), for so long. */
     public static boolean sitNowForTests(VillageFolkEntity f, Spot s, int ticks) {
-        if (!(f.level() instanceof ServerLevel level) || !sit(f, level, s, f.tickCount + ticks, "for the test")) return false;
+        if (!(f.level() instanceof ServerLevel level) || !sit(f, level, s, f.tickCount + ticks, TEST)) return false;
         Sit sit = SITTING.get(f.getUUID());
         if (sit != null && !sit.seated) down(f, sit);
         return true;

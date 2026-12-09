@@ -132,12 +132,22 @@ public final class Stalls {
         return null;
     }
 
-    /** The front of one stall (somewhere a buyer stands), or null. */
+    /**
+     * The front of one stall (somewhere a buyer stands), or null: a neighbour's blanket stall, or [lifefix] one of the town's
+     * market place stalls (MarketPlace), a step either side of its counter so a crowd spreads along it. Market-day shoppers
+     * were sent to the middle of the square, a hundred blocks from the market, while no neighbour had a stall up.
+     */
     @Nullable
     static BlockPos frontOfOne(UUID village, RandomSource r) {
         List<Stall> l = of(village);
-        if (l.isEmpty()) return null;
-        return l.get(r.nextInt(l.size())).before();
+        List<MarketPlace.Stall> town = MarketPlace.stalls(village);
+        int n = l.size() + town.size();
+        if (n == 0) return null;
+        int k = r.nextInt(n);
+        if (k < l.size()) return l.get(k).before();
+        MarketPlace.Stall st = town.get(k - l.size());
+        int side = r.nextInt(3) - 1;
+        return st.counter().relative(st.front()).relative(st.front().getClockWise(), side);
     }
 
     // ------------------------------------------------------------------ what a folk has spare
