@@ -37,6 +37,8 @@ const results = []
 let failed = 0
 
 async function check(name, fn) {
+  // E2E_ONLY=<words> runs only the checks whose name contains them (for working on one).
+  if (process.env.E2E_ONLY && !name.includes(process.env.E2E_ONLY)) return
   const t0 = Date.now()
   try {
     const detail = await fn()
@@ -400,11 +402,38 @@ await check('HUNGER companion: answers with cards, a raid timer, your own map pi
   const shot = join(out, 'hunger-map-test.png')
   writeFileSync(shot, solidPng(640, 480))
   await win.setInputFiles('.hunger-map input[type=file]', shot)
-  await win.click('text=Use the whole picture')
-  await win.waitForSelector('.pin-map img', { timeout: 5_000 })
-  await win.click('.hm-places >> text=Gunline Fort')
-  const box = await win.locator('.pin-map').boundingBox()
-  await win.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await win.waitForSelector('.crop-area img', { timeout: 5_000 })
+  await win.click('button:has-text("Use the whole picture")')
+  try {
+    await win.waitForSelector('.pin-map img', { timeout: 8_000 })
+  } catch (e) {
+    await win.screenshot({ path: join(out, 'hunger-map-fail.png') })
+    const probe = await win.evaluate(async () => {
+      const img = document.querySelector('.crop-area img')
+      if (!img) return 'no crop image'
+      const out = { src: img.src.slice(0, 30), complete: img.complete, w: img.naturalWidth, h: img.naturalHeight }
+      try {
+        await img.decode()
+        out.decoded = true
+      } catch (err) {
+        out.decodeError = String(err)
+      }
+      const c = document.createElement('canvas')
+      c.width = 10
+      c.height = 10
+      try {
+        c.getContext('2d').drawImage(img, 0, 0, 10, 10)
+        out.blob = await new Promise((r) => c.toBlob((b) => r(b ? b.size : null), 'image/png'))
+      } catch (err) {
+        out.drawError = String(err)
+      }
+      return JSON.stringify(out)
+    })
+    throw new Error(`${e.message}\nProbe: ${probe}\nLogs: ${logs.slice(-5).join(' | ')}`)
+  }
+  await win.click('.hm-places button:text-is("Gunline Fort")')
+  await win.waitForSelector('.pin-map.placing', { timeout: 5_000 })
+  await win.locator('.pin-map').click()
   await win.waitForSelector('.pin-map .pin-loot', { timeout: 5_000 })
   await win.click('nav >> text=Companion')
   await say('two players at Gunline Fort')

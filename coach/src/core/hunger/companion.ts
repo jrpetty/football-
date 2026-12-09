@@ -80,7 +80,7 @@ export function hungerSaid(question: string, ctx: HungerCtx): HungerSaid | null 
 }
 
 /** A little to one side, so a pin dropped at a named pin does not hide it. */
-const nudge = (v: number) => Math.min(1, Math.max(0, v + (Math.random() - 0.5) * 0.02))
+const nudge = (v: number) => Math.min(1, Math.max(0, v + 0.014 + Math.random() * 0.008))
 
 /** Questions: the timer, the notes, the pins, then the reference. */
 export function hungerReply(question: string, ctx: HungerCtx): HungerReply | null {
