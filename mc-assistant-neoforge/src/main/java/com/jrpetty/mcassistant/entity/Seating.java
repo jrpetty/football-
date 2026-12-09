@@ -530,7 +530,7 @@ public final class Seating {
         double bd = Double.MAX_VALUE;
         for (int i = 0; i < seats.size(); i++) {
             Spot s = new Spot(pos.immutable(), i);
-            if (taken(level, s, p)) continue;
+            if (taken(level, s, p) && !onlyWalkingTo(level, s)) continue;
             double d = at(s, seats.get(i)).distanceToSqr(hit);
             if (d < bd) { bd = d; best = s; }
         }
@@ -538,11 +538,32 @@ public final class Seating {
             p.displayClientMessage(Component.literal("Somebody's sitting there."), true);
             return false;
         }
+        // [lifefix] A folk only on its way to this seat gives it up to the player sat on it, and takes the next one free (or
+        // none): a player at the bench was told somebody was sitting there with nobody on it.
+        UUID walking = CLAIMED.get(best);
+        if (walking != null && onlyWalkingTo(level, best) && level.getEntity(walking) instanceof VillageFolkEntity g) {
+            Sit was = SITTING.get(walking);
+            stand(g, was);
+            for (Spot b : beside(level, best)) if (!taken(level, b, g) && sit(g, level, b, was.until, was.why)) break;
+        }
         FurnitureBlock.Seat seat = seats.get(best.index());
         Vec3 at = at(best, seat);
         DiningSeat.sitAt(level, p, at.x, at.y, at.z, seat.looks().toYRot());
         Outings.playerSat(level, p, best);
         return true;
+    }
+
+    /** Claimed by a folk still on its way to it, nobody on it yet. */
+    static boolean onlyWalkingTo(ServerLevel level, Spot s) {
+        UUID who = CLAIMED.get(s);
+        Sit sit = who == null ? null : SITTING.get(who);
+        if (sit == null || sit.seated || !sit.spot.equals(s)) return false;
+        FurnitureBlock.Seat seat = seat(level, s);
+        if (seat == null) return false;
+        Vec3 at = at(s, seat);
+        AABB box = new AABB(at.x - 0.3, at.y - 0.9, at.z - 0.3, at.x + 0.3, at.y + 0.6, at.z + 0.3);
+        return level.getEntitiesOfClass(DiningSeat.class, box, d -> !d.getPassengers().isEmpty()).isEmpty()
+            && level.getEntitiesOfClass(VillageFolkEntity.class, box.inflate(0.1), o -> o.getPose() == Pose.SITTING).isEmpty();
     }
 
     /** The furniture seat a player is sat on now, or null. */

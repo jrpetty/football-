@@ -453,7 +453,7 @@ public final class Outings {
         boolean rain = level.isRaining();
         Seasons.Season season = Seasons.season(v.id(), day);
         boolean cold = season == Seasons.Season.WINTER;
-        boolean evening = t >= 12000L, dark = t >= 13500L;
+        boolean evening = t >= 12000L, dark = t >= 14000L;              // [lifefix] the first hour of the night still out: the lamps are lit
         // Whether it goes out at all: most free folk in a town with somewhere to go, fewer in a bare one; the sociable and
         // easygoing more, the shy and the hard-working less; fewer in winter and after dark.
         int chance = 60 + Math.min(30, StreetAmenities.placed(v.id()) * 2 + amenities(v.id()) * 6);
@@ -487,7 +487,8 @@ public final class Outings {
         if (outdoorOk) {
             w.put(Kind.STROLL, 3 + (f.persona().rolled() && f.persona().hobby() == Persona.Hobby.WALKING ? 4 : 0)
                 + (f.life().has(Social.Trait.CURIOUS) ? 2 : 0));
-            if (friend != null) w.put(Kind.FRIENDS, 4 + (f.life().has(Social.Trait.SOCIABLE) ? 3 : 0) - (f.life().has(Social.Trait.SHY) ? 2 : 0));
+            // [lifefix] Supper over on a fine night: a friend and a bench, the evening's likeliest.
+            if (friend != null) w.put(Kind.FRIENDS, 4 + (evening ? 4 : 0) + (f.life().has(Social.Trait.SOCIABLE) ? 3 : 0) - (f.life().has(Social.Trait.SHY) ? 2 : 0));
             if (partner != null) w.put(Kind.COUPLE, 4);
             if (!kids.isEmpty() && t < 12500L) w.put(Kind.FAMILY, 7);
             if (f.isOld() && t < 11500L && !cold) w.put(Kind.SUN, 9);
@@ -507,8 +508,8 @@ public final class Outings {
             w.put(Kind.DRINK, 3 + (f.life().has(Social.Trait.SOCIABLE) ? 2 : 0) + (f.life().has(Social.Trait.EASYGOING) ? 2 : 0) + (rain ? 3 : 0)
                 + (evening && Tavern.goingTonight(f, day) ? 6 : 0));                  // [lifefix] the music's crowd went already: not these
         }
-        if (canTreat(f, village, 2) && cafe != null && Cafe.open(village, "cafe") && t < 13500L) {
-            w.put(Kind.BITE, 3 + (rain ? 3 : 0));
+        if (canTreat(f, village, 2) && cafe != null && Cafe.open(village, "cafe") && t < 14000L) {
+            w.put(Kind.BITE, 3 + (rain ? 3 : 0) + (evening && !rain ? 3 : 0));    // [lifefix] of an evening, a drink at a café table
         }
         if (forced != null) {
             w.clear();
