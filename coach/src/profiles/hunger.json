@@ -1,0 +1,608 @@
+{
+  "schemaVersion": 2,
+  "id": "hunger",
+  "version": "1.0.0",
+  "name": "HUNGER",
+  "depth": "pack",
+  "game": {
+    "title": "HUNGER",
+    "publisher": "Good Fun Corporation",
+    "patch": "Early Access, Hotfix 1 (Dec 2026)",
+    "languages": [
+      "en"
+    ]
+  },
+  "validation": {
+    "status": "unverified",
+    "notes": "The reference (maps, places, extracts, traders, enemies, weapons, items, recipes, rules) comes from the Steam page, the studio's Missives and fan guides, each fact with its sources in src/profiles/hunger/; many numbers are community measurements from the first week of Early Access and may change. Screen reading of the HUD is not yet checked against live captures."
+  },
+  "health": "experimental",
+  "capture": {
+    "aspectRatio": null,
+    "notes": "Capture the HUNGER window. The app only sees screen pixels, like a stream: it never reads the game's memory, sends input or draws over the game (HUNGER uses kernel-level Easy Anti-Cheat).",
+    "windowTitleHints": [
+      "HUNGER"
+    ]
+  },
+  "modes": [
+    {
+      "id": "expedition",
+      "label": "Expeditions (online PvPvE, the only mode at launch)",
+      "multiplayer": true,
+      "competitive": true
+    }
+  ],
+  "playerContext": [
+    {
+      "id": "map",
+      "label": "Map",
+      "kind": "choice",
+      "options": [
+        "Sarlat Farm",
+        "Jacques Bridge",
+        "Sombre Forest"
+      ],
+      "default": "Sarlat Farm",
+      "help": "The map you are raiding, for answers about places and extracts and for your pins. A map name read from a loading screen wins."
+    },
+    {
+      "id": "level",
+      "label": "Your HUNGER experience",
+      "kind": "choice",
+      "options": [
+        "Experienced",
+        "New to HUNGER"
+      ],
+      "default": "Experienced",
+      "help": "New to HUNGER: plainer answers, and \"I'm new, how do I start?\" walks you through your first expedition."
+    },
+    {
+      "id": "raidMinutes",
+      "label": "Expedition length (minutes)",
+      "kind": "number",
+      "default": 25,
+      "help": "How long your expeditions last, for the raid timer when you say \"raid started\". Not published officially; fan guides give 20 to 35 minutes. Saying \"30 minutes left\" sets it exactly."
+    }
+  ],
+  "signals": [],
+  "events": [],
+  "vision": {
+    "purpose": "HUNGER (first-person PvPvE extraction game, Napoleonic era). Read only what is plainly on the player's own HUD: the red health bar's fill, the armour bars, the two stamina/energy bars, the status effect icons for bleeding, poison and Maim (with their light/mid/heavy level when shown), the extraction countdown when the player stands in an extraction zone, the name of the weapon in hand when the HUD shows it, any place name shown on screen, and the map named on a loading screen. Report phase 'menu' in the Chateau, menus, the inventory, the map screen and loading screens; 'round' during an expedition; 'match_end' on the death screen (visibleOutcome failure) or the extraction success screen (visibleOutcome success). Never report other players' positions or anything not visible in this frame.",
+    "sampleIntervalMs": 4000,
+    "lookWhenAsked": true,
+    "maxLatencyMs": 15000,
+    "maxWidth": 1280,
+    "state": [
+      {
+        "key": "health",
+        "label": "Health",
+        "type": "enum",
+        "options": [
+          "ok",
+          "low",
+          "very_low",
+          "critical"
+        ],
+        "ttlMs": 15000,
+        "description": "The red health bar: more than half = ok, a quarter to a half = low, a tenth to a quarter = very_low, under a tenth or flashing = critical. Omit when the bar is not visible."
+      },
+      {
+        "key": "armour",
+        "label": "Armour",
+        "type": "enum",
+        "options": [
+          "full",
+          "damaged",
+          "broken",
+          "none"
+        ],
+        "ttlMs": 20000,
+        "description": "The armour bars next to health: all filled = full, some empty = damaged, all empty = broken, no armour bars = none. Omit when not visible."
+      },
+      {
+        "key": "bleeding",
+        "label": "Bleeding",
+        "type": "enum",
+        "options": [
+          "none",
+          "light",
+          "mid",
+          "heavy"
+        ],
+        "ttlMs": 10000,
+        "description": "The bleed status icon and its level (light, mid or heavy) when shown; none only when the status area is visible and there is no bleed icon."
+      },
+      {
+        "key": "poisoned",
+        "label": "Poisoned",
+        "type": "enum",
+        "options": [
+          "none",
+          "light",
+          "mid",
+          "heavy"
+        ],
+        "ttlMs": 10000,
+        "description": "The poison status icon and its level when shown; none only when the status area is visible and there is no poison icon."
+      },
+      {
+        "key": "maimed",
+        "label": "Maimed",
+        "type": "boolean",
+        "ttlMs": 15000,
+        "description": "True when the Maim status icon shows (a crippled limb); false when the status area is visible without it."
+      },
+      {
+        "key": "extractCountdown",
+        "label": "Extraction countdown",
+        "type": "number",
+        "min": 0,
+        "max": 60,
+        "ttlMs": 6000,
+        "description": "The seconds left on the extraction zone countdown when the player stands in an active extraction zone (it starts at 30). Omit when no countdown shows."
+      },
+      {
+        "key": "placeName",
+        "label": "Place",
+        "type": "string",
+        "maxLength": 60,
+        "ttlMs": 120000,
+        "description": "A place name shown on screen (an area banner or the map screen's marker label), exactly as written. Omit otherwise."
+      },
+      {
+        "key": "weaponInHands",
+        "label": "Weapon in hand",
+        "type": "string",
+        "maxLength": 40,
+        "ttlMs": 120000,
+        "description": "The name of the weapon in the player's hands as the HUD writes it (e.g. Brown Betty, Jager, Sabre). Only when readable."
+      },
+      {
+        "key": "mapName",
+        "label": "Map",
+        "type": "string",
+        "maxLength": 40,
+        "ttlMs": 600000,
+        "description": "The map named on a loading or expedition screen: Sarlat Farm, Jacques Bridge or Sombre Forest."
+      }
+    ],
+    "events": [
+      {
+        "type": "extracted",
+        "label": "Extracted",
+        "category": "outcome",
+        "description": "The screen shows the player has left the expedition by balloon (an extraction success screen).",
+        "dedupeMs": 60000
+      }
+    ],
+    "detail": {
+      "keys": [
+        "placeName",
+        "mapName",
+        "weaponInHands"
+      ]
+    }
+  },
+  "mistakes": [
+    {
+      "id": "bleeding",
+      "label": "Bleeding",
+      "when": [
+        {
+          "key": "bleeding",
+          "op": "!=",
+          "value": "none"
+        }
+      ],
+      "forMs": 8000,
+      "phases": [
+        "round",
+        "combat"
+      ],
+      "liveTip": "You're bleeding. Dress it now.",
+      "summary": "Bled for a while {count} times, {total} in total.",
+      "severity": "high",
+      "tags": [
+        "health",
+        "bleeding"
+      ],
+      "playbook": "stop-the-bleed"
+    },
+    {
+      "id": "poisoned",
+      "label": "Poisoned",
+      "when": [
+        {
+          "key": "poisoned",
+          "op": "!=",
+          "value": "none"
+        }
+      ],
+      "forMs": 10000,
+      "phases": [
+        "round",
+        "combat"
+      ],
+      "liveTip": "Poisoned. Use an antidote.",
+      "summary": "Stayed poisoned {count} times, {total} in total.",
+      "severity": "medium",
+      "tags": [
+        "health",
+        "poison"
+      ],
+      "playbook": "poison-and-bloats"
+    },
+    {
+      "id": "health-critical",
+      "label": "Health critical",
+      "when": [
+        {
+          "key": "health",
+          "op": "==",
+          "value": "critical"
+        }
+      ],
+      "forMs": 6000,
+      "phases": [
+        "round",
+        "combat"
+      ],
+      "liveTip": "Health critical. Heal behind cover.",
+      "summary": "Health was critical {count} times, {total} in total.",
+      "severity": "high",
+      "tags": [
+        "health"
+      ],
+      "playbook": "heal-between-fights"
+    },
+    {
+      "id": "maimed",
+      "label": "Maimed",
+      "when": [
+        {
+          "key": "maimed",
+          "op": "==",
+          "value": true
+        }
+      ],
+      "forMs": 12000,
+      "phases": [
+        "round",
+        "combat"
+      ],
+      "liveTip": "Maimed. Brace it.",
+      "summary": "Moved maimed {count} times, {total} in total.",
+      "severity": "medium",
+      "tags": [
+        "health",
+        "maim"
+      ],
+      "playbook": "heal-between-fights"
+    },
+    {
+      "id": "armour-broken",
+      "label": "Armour broken",
+      "when": [
+        {
+          "key": "armour",
+          "op": "==",
+          "value": "broken"
+        }
+      ],
+      "forMs": 20000,
+      "phases": [
+        "round",
+        "combat"
+      ],
+      "liveTip": "Armour broken. Repair it.",
+      "summary": "Fought on with broken armour {count} times, {total} in total.",
+      "severity": "medium",
+      "tags": [
+        "armour"
+      ],
+      "playbook": "heal-between-fights"
+    }
+  ],
+  "episodes": [],
+  "liveCues": [],
+  "liveFreshnessMs": 15000,
+  "commentary": {
+    "extracted": "Extracted",
+    "bleeding": "Bleeding",
+    "poisoned": "Poisoned",
+    "health-critical": "Health critical",
+    "maimed": "Maimed",
+    "armour-broken": "Armour broken"
+  },
+  "commentaryChanges": [
+    {
+      "key": "placeName",
+      "text": "Place: {placeName}."
+    },
+    {
+      "key": "weaponInHands",
+      "text": "In hand: {weaponInHands}."
+    }
+  ],
+  "contextKeys": [
+    "mapName",
+    "placeName",
+    "weaponInHands"
+  ],
+  "knowledge": {
+    "concepts": [
+      {
+        "id": "extract-first",
+        "title": "Extracting is winning",
+        "summary": "Gear you carry is lost when you die; what you bring home counts. Leave with what you have rather than chase full value, and know which balloon points are active.",
+        "good": [
+          "Check the active balloon points at the start",
+          "Head out with time to spare",
+          "Keep the best small item in the Lockbox"
+        ],
+        "bad": [
+          "Looting until the last minute",
+          "Fighting at the extract with full bags",
+          "Carrying gear you cannot afford to lose"
+        ],
+        "tags": [
+          "extraction"
+        ]
+      },
+      {
+        "id": "energy-discipline",
+        "title": "Melee runs on Energy",
+        "summary": "Swings and blocks spend Energy; a block with an empty bar breaks. Short, timed blocks cost less than holding block, and a feint costs nothing.",
+        "good": [
+          "Block briefly and on time",
+          "Back off to recover Energy",
+          "Feint to bait a block"
+        ],
+        "bad": [
+          "Holding block until the bar empties",
+          "Swinging with no Energy left"
+        ],
+        "tags": [
+          "combat"
+        ]
+      },
+      {
+        "id": "powder-patience",
+        "title": "Black powder is slow",
+        "summary": "Guns hit hard but reload slowly. Fire from cover, then get out of sight to reload; gunfire carries and draws the Hunger and players.",
+        "good": [
+          "Shoot from cover",
+          "Reload out of sight",
+          "Shoot only when needed"
+        ],
+        "bad": [
+          "Reloading in the open",
+          "Firing at everything"
+        ],
+        "tags": [
+          "combat",
+          "noise"
+        ]
+      },
+      {
+        "id": "status-first",
+        "title": "Treat it before it kills you",
+        "summary": "Bleeding hurts you while you move, poison drains health, Maim slows you. Treat them behind cover before you loot on.",
+        "good": [
+          "Dress a bleed at once",
+          "Antidote after a Bloat or poison grenade",
+          "Brace a Maim"
+        ],
+        "bad": [
+          "Sprinting while bleeding",
+          "Meleeing a Bloat"
+        ],
+        "tags": [
+          "health"
+        ]
+      }
+    ],
+    "prohibitedAdvice": [
+      "Other players' positions or anything not visible on the player's own screen",
+      "Exploits, bugs or glitches for an advantage (the Code of Conduct counts them as cheating)",
+      "Cheats, scripts, macros or any third-party tool that interacts with the game"
+    ],
+    "terminology": {
+      "Living": "A playable survivor character (six at launch).",
+      "the Hunger": "The infected creatures that most people turned into; the AI enemies.",
+      "Expedition": "A match or raid on one of the maps.",
+      "Chateau": "The social hub between Expeditions.",
+      "Balloon": "The extraction point; stand in its zone, then interact to leave.",
+      "Deadsmoke": "Community name for red smoke at a balloon when another party is in the zone.",
+      "Lockbox": "Container that keeps its contents when you die.",
+      "Stash": "Safe storage in the hub, run by Louis the Stashmaster.",
+      "Mastery": "Talent from one of five shared trees: Cunning, Physiology, Survival, Martial, Arms.",
+      "Tactical / Ultimate": "A Living's two active abilities (default Q and E).",
+      "Missive": "The studio's numbered development posts on Steam.",
+      "First Helpings": "Free launch DLC with three Rare Cosmetic Schemas, claimable until 17 December 2026.",
+      "Ordeals (Trials)": "Planned PvE challenge mode, not live yet.",
+      "Battlegrounds": "Planned PvP mode, not live yet.",
+      "MMR": "Matchmaking rating; in HUNGER the bracket follows the highest-level party member.",
+      "PvPvE": "Players fight both other players and AI enemies in the same match.",
+      "Extract / exfil": "Leave the match alive with your loot.",
+      "Extract camper": "A player who waits at an extraction point to kill people leaving.",
+      "Rat / ratting": "Playing passively, avoiding fights, looting quietly and slipping out.",
+      "Chad": "A fully kitted, confident player who wins on gear.",
+      "Timmy": "An undergeared or inexperienced player.",
+      "Third party": "Joining a fight late while two other groups wear each other down.",
+      "Gear fear": "Reluctance to use good gear in case you lose it.",
+      "Wipe": "A periodic reset of all progress in some extraction games; HUNGER has no forced wipes."
+    },
+    "playbook": [
+      {
+        "id": "stop-the-bleed",
+        "title": "Stop the bleed",
+        "principle": "Bleed damages you while you move, more the faster you go; dress it behind cover.",
+        "good": [
+          "Carry a Sterile Dressing or Tourniquet",
+          "Stop moving and treat it"
+        ],
+        "bad": [
+          "Sprinting while bleeding"
+        ],
+        "signals": [
+          "Bleed icon on the HUD"
+        ],
+        "fix": "Get behind cover and use a dressing or tourniquet as soon as the bleed icon shows.",
+        "sources": [
+          {
+            "url": "https://store.steampowered.com/app/1752080/HUNGER/",
+            "title": "HUNGER on Steam",
+            "kind": "official"
+          },
+          {
+            "url": "https://hunger-companion.com/guide",
+            "title": "Game guide (HUNGER Companion)",
+            "kind": "guide"
+          },
+          {
+            "url": "https://hunger-companion.com/effects",
+            "title": "Status effects (HUNGER Companion)",
+            "kind": "guide"
+          }
+        ],
+        "tags": [
+          "health",
+          "bleeding"
+        ]
+      },
+      {
+        "id": "poison-and-bloats",
+        "title": "Poison and Bloats",
+        "principle": "Poison drains health over time; Bloats explode when hit in the body and poison those nearby.",
+        "good": [
+          "Shoot a Bloat in the head from range",
+          "Carry an antidote"
+        ],
+        "bad": [
+          "Meleeing a Bloat"
+        ],
+        "signals": [
+          "Poison icon on the HUD"
+        ],
+        "fix": "Use an antidote, and kill Bloats with a headshot from a distance.",
+        "sources": [
+          {
+            "url": "https://store.steampowered.com/app/1752080/HUNGER/",
+            "title": "HUNGER on Steam",
+            "kind": "official"
+          }
+        ],
+        "tags": [
+          "health",
+          "poison"
+        ]
+      },
+      {
+        "id": "heal-between-fights",
+        "title": "Heal and repair between fights",
+        "principle": "Health returns only through medicine; armour stays broken until repaired with tongs or plates.",
+        "good": [
+          "Ampoules for a burst, blood bags for slow healing",
+          "Repair armour before the next fight"
+        ],
+        "bad": [
+          "Fighting on at low health with broken armour"
+        ],
+        "signals": [
+          "Low health bar",
+          "Empty armour bars"
+        ],
+        "fix": "Break line of sight, heal, repair armour, then move on.",
+        "sources": [
+          {
+            "url": "https://store.steampowered.com/app/1752080/HUNGER/",
+            "title": "HUNGER on Steam",
+            "kind": "official"
+          },
+          {
+            "url": "https://hunger-companion.com/guide",
+            "title": "Game guide (HUNGER Companion)",
+            "kind": "guide"
+          },
+          {
+            "url": "https://hunger-companion.com/guide",
+            "title": "Game guide (HUNGER Companion)",
+            "kind": "guide"
+          }
+        ],
+        "tags": [
+          "health",
+          "armour"
+        ]
+      }
+    ],
+    "reference": [
+      {
+        "id": "overview",
+        "items": [
+          {
+            "name": "What HUNGER is",
+            "detail": "A PvPvE extraction RPG by Good Fun Corporation set in plague-ravaged Napoleonic Europe: pick an expedition in the Chateau, loot, fight the Hunger and other players with melee and black-powder guns, and leave by balloon. Early Access since 3 December 2026."
+          },
+          {
+            "name": "Maps at launch",
+            "detail": "Sarlat Farm, Jacques Bridge, Sombre Forest"
+          },
+          {
+            "name": "Extraction",
+            "detail": "You leave an expedition by balloon (fan sites also say dirigible); there is no other confirmed way out. Entering an active Extraction Zone starts a 30-second timer (official, Missive XIII). The zone only becomes active once the balloon has landed (Missive XIII, via fan relays)."
+          },
+          {
+            "name": "Death",
+            "detail": "Dying on an Expedition loses the gear you carry: equipped weapons and armour, bags, loot and quest items. You keep your experience, level and everything in your Stash after death."
+          }
+        ]
+      }
+    ],
+    "referenceCheckedAt": "2026-12-09",
+    "referenceSources": [
+      {
+        "url": "https://store.steampowered.com/app/1752080/HUNGER/",
+        "title": "HUNGER on Steam (store page)"
+      },
+      {
+        "url": "https://store.steampowered.com/eula/1752080_eula_0",
+        "title": "Hunger EULA (Steam, version 4) - text not retrieved"
+      },
+      {
+        "url": "https://store.steampowered.com/news/app/1752080/view/526488194423718482",
+        "title": "Missive X - The Stash + Development Update"
+      },
+      {
+        "url": "https://store.steampowered.com/news/app/1752080/view/687509549434798576",
+        "title": "HUNGER Tech Test 3 - 29th June - Patch Notes"
+      },
+      {
+        "url": "https://store.steampowered.com/news/app/1752080/view/678516939583129258",
+        "title": "Hotfix 1 Deployed"
+      },
+      {
+        "url": "https://store.steampowered.com/news/app/1752080/view/678516304865397741",
+        "title": "Missive XXIV - Early Access is now LIVE!"
+      },
+      {
+        "url": "https://store.steampowered.com/news/app/1752080/view/678516304865394742",
+        "title": "Missive XXI - Pricing, Editions, and Cosmetic Schemas"
+      },
+      {
+        "url": "https://store.steampowered.com/app/5430490/HUNGER_First_Helpings/",
+        "title": "HUNGER - First Helpings (Steam DLC)"
+      }
+    ]
+  },
+  "limitations": [
+    "An expedition is the 'match': it ends on the death or extraction screen.",
+    "The reference is from the first week of Early Access: names, numbers and maps may change with patches; community numbers are marked as such.",
+    "No official map images with a reuse licence exist: you supply your own map picture (a screenshot of the in-game map) for pins."
+  ],
+  "failClosed": [
+    "HUD bars not visible: no health or status tips.",
+    "No place read: 'where am I' is not answered from guesswork."
+  ]
+}

@@ -465,6 +465,36 @@
         "decidedBy": "the player (owner decision: places, guns and survival 2026-11-14; item spawns with the assistant, 2026-11-14)",
         "decidedAt": "2026-11-14"
       }
+    },
+    {
+      "id": "hunger/online",
+      "publisher": "Good Fun Corporation",
+      "game": "HUNGER",
+      "gameIds": [
+        "hunger"
+      ],
+      "modes": [
+        "*"
+      ],
+      "status": "needs_publisher_review",
+      "basis": "publisher",
+      "sources": [
+        {
+          "url": "https://store.steampowered.com/eula/1752080_eula_0",
+          "title": "HUNGER End User Licence Agreement (Steam, version 4)",
+          "excerpt": "4.2.5: you will not \"combine, integrate or align, any third-party software, components or add-on features with the Software, in any manner whatsoever.\" Code of Conduct 18: \"You must not cheat when playing the Game. Examples of cheating include but are not limited to: 18.1 the use of any program, script, macro, or client-side hack\".",
+          "verification": "direct"
+        },
+        {
+          "url": "https://store.steampowered.com/app/1752080/HUNGER/",
+          "title": "HUNGER on Steam",
+          "excerpt": "\"Uses Kernel Level Anti-Cheat\" (Easy Anti-Cheat per SteamDB); online only; no offline, private or practice mode at launch.",
+          "verification": "search-excerpt"
+        }
+      ],
+      "reviewedAt": "2026-12-09",
+      "reviewer": "Sightline build (EULA read directly; must be confirmed by a person)",
+      "notes": "The EULA bars combining, integrating or aligning third-party software with the game and counts any program, script or macro as cheating. Sightline never touches the game (screen pixels only, no memory, input or overlay), but live tips during an expedition could still be read as an advantage from a program, so screen reading is for reviewing after each expedition only, and look-ups wait while capturing. Answers from the built-in reference when not capturing are like reading a wiki. Ask Good Fun Corporation before relying on anything live."
     }
   ]
 }

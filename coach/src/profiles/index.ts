@@ -10,6 +10,7 @@ import dayzPack from './dayz.json' with { type: 'json' }
 import dayzWeapons from './dayz/weapons.json' with { type: 'json' }
 import eaFc from './ea-fc.json' with { type: 'json' }
 import generic from './generic.json' with { type: 'json' }
+import hunger from './hunger.json' with { type: 'json' }
 import syntheticArena from './synthetic-arena.json' with { type: 'json' }
 
 function load(raw: unknown): GameProfile {
@@ -22,7 +23,7 @@ function load(raw: unknown): GameProfile {
 const dayz = { ...dayzPack, knowledge: { ...dayzPack.knowledge, arsenal: dayzWeapons.items } }
 
 /** Generic last: it is the fallback when no specific pack matches. */
-export const BUILT_IN_PROFILES: readonly GameProfile[] = [load(codMw4), load(cs2), load(dayz), load(aoe4), load(eaFc), load(aoe2), load(syntheticArena), load(generic)]
+export const BUILT_IN_PROFILES: readonly GameProfile[] = [load(codMw4), load(cs2), load(dayz), load(hunger), load(aoe4), load(eaFc), load(aoe2), load(syntheticArena), load(generic)]
 
 export function builtInProfile(id: string): GameProfile {
   const p = BUILT_IN_PROFILES.find((x) => x.id === id)
