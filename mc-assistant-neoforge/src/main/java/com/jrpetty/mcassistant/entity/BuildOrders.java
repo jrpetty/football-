@@ -242,10 +242,14 @@ public final class BuildOrders {
             if (st == null || st.isAir()) continue;
             Block b = st.getBlock();
             if (skipBase != null && base.contains(p.pos().asLong() + "|" + b)) continue;
+            // [basedesign] A flower box's earth is earth (a town has no grass block to lay: it is dirt, and it greens over),
+            // and it is a finishing touch: laid after the walls, never holding up a course of them (decorative).
+            boolean soil = p.part() == BuildGoal.Part.BLOCK && p.style() == Blueprints.Style.SOIL;
+            if (soil) b = Blocks.DIRT;
             Item it = itemOf(b);
             if (it == Items.AIR) continue;
             Trade t = tradeFor(p, b);
-            Cell c = new Cell(p.pos(), p, b, it, t, minutes(t, p.pos().getY() - anchor.getY()), fitting(p.part()));
+            Cell c = new Cell(p.pos(), p, b, it, t, minutes(t, p.pos().getY() - anchor.getY()), soil || fitting(p.part()));
             (c.fitting() ? things : walls).add(c);
         }
         walls.sort(Comparator.comparingInt(c -> c.pos().getY()));
@@ -1242,10 +1246,20 @@ public final class BuildOrders {
                 askNext(o);
                 if (o.getInt("due") > 0 && !collect(level, id, o)) { shortOf = "your next payment"; break; }
             }
+            BlockState standIn = null;
             if (c.item() != Items.AIR && !own) {
                 boolean had;
-                try (Accounts.Scope paid = Accounts.free("a player's commission, paid by the block")) { had = takeOne(level, v, c); }
+                try (Accounts.Scope paid = Accounts.free("a player's commission, paid by the block")) {
+                    had = takeOne(level, v, c);
+                    if (!had) {                                                       // [basedesign] brick and dressed stone make do
+                        Block b = standIn(level, v, c);
+                        if (b != null) { had = true; standIn = b.defaultBlockState(); }
+                    }
+                }
                 if (!had) {
+                    // [basedesign] A finishing touch the stores cannot pay for is left out, never waited on: a flower box's earth, its
+                    // flowers, an awning's cloth or a rug (a table's cloth is waited on: the table is no table without it).
+                    if (optionalNow(level, c, lay)) { laid.set(i); o.putInt("leftOut", o.getInt("leftOut") + 1); continue; }
                     if (c.fitting() && left(o, day)) { laid.set(i); o.putInt("leftOut", o.getInt("leftOut") + 1); continue; }
                     if (shortOf.isEmpty() && StoneYard.yardWork(c.item()) && StoneYard.has(id))             // [quarry2] the site waits: the quarry's cart comes
                         StoneYard.waitAt(level, id, c.item(), remainingOf(seq, laid, c.item(), i), o.getString("buyerName") + "'s " + o.getString("name"), anchor);
@@ -1262,7 +1276,8 @@ public final class BuildOrders {
             laidNow++;
             if (c.block() == null) clearCell(level, v, c.pos());
             else if (c.placement() == null) explicitLay.put(c.pos(), c);
-            else lay.put(c.pos(), stateFor(c, o.getString("style")));
+            else if (flowerWithoutEarth(level, c) && !lay.containsKey(c.pos().below())) { laid.set(i); o.putInt("leftOut", o.getInt("leftOut") + 1); }
+            else lay.put(c.pos(), standIn != null ? standIn : stateFor(c, o.getString("style")));
         }
         if (!lay.isEmpty()) {
             for (BlockPos p : lay.keySet()) clearCell(level, v, p);
@@ -1323,13 +1338,51 @@ public final class BuildOrders {
     }
 
     static BlockState stateFor(Cell c, String style) {
+        if (decorative(c)) return c.block().defaultBlockState();                      // [basedesign] the box's earth as it was got
         BlockState st = Showcase.painter(palette(style)).apply(c.placement());
         return st == null ? c.block().defaultBlockState() : st;
+    }
+
+    /** [basedesign] A flower box's earth: a finishing touch, any earth will do, and the building is finished without it. */
+    static boolean decorative(Cell c) {
+        return c.placement() != null && c.placement().part() == BuildGoal.Part.BLOCK && c.placement().style() == Blueprints.Style.SOIL;
+    }
+
+    /** [basedesign] Earth of any kind, as a builder takes it for a flower box. */
+    static boolean earth(ItemStack s) {
+        return s.is(Items.DIRT) || s.is(Items.COARSE_DIRT) || s.is(Items.ROOTED_DIRT) || s.is(Items.GRASS_BLOCK) || s.is(Items.PODZOL)
+            || s.is(Items.MUD) || s.is(Items.MYCELIUM);
+    }
+
+    /**
+     * [basedesign] What stands in for a block the stores are short of, as the town's own builders make do (BuildGoal: a builder
+     * short of the right thing uses what it has): brick by dressed stone and then rough stone, dressed stone by rough stone,
+     * a stone step or slab by a cobble one.
+     * Taken out of the stores; null when there is nothing to stand in (the work waits, as before).
+     */
+    @Nullable
+    static Block standIn(ServerLevel level, Villages.Village v, Cell c) {
+        if (c.placement() == null || c.placement().part() != BuildGoal.Part.BLOCK) return null;
+        Block[] by = switch (c.placement().style()) {
+            case BRICK -> new Block[]{ Blocks.STONE_BRICKS, Blocks.COBBLESTONE, Blocks.STONE };
+            case MASONRY -> new Block[]{ Blocks.COBBLESTONE, Blocks.STONE };
+            case STONE_SLAB -> new Block[]{ Blocks.COBBLESTONE_SLAB, Blocks.STONE_SLAB, Blocks.SMOOTH_STONE_SLAB };
+            case STONE_STAIR -> new Block[]{ Blocks.COBBLESTONE_STAIRS, Blocks.STONE_STAIRS };
+            default -> new Block[0];
+        };
+        for (Block b : by) {
+            if (b == c.block()) continue;
+            Map<Block, Integer> want = new LinkedHashMap<>();
+            want.put(b, 1);
+            if (HousingMarket.takeBlocks(level, v, want) || Crafts.take(level, v, s -> s.is(b.asItem()), 1)) return b;
+        }
+        return null;
     }
 
     /** One block's makings out of the stores: timber in planks, stone and brick made if need be, the fittings as the folk's houses take them. */
     static boolean takeOne(ServerLevel level, Villages.Village v, Cell c) {
         if (c.block() == null) return true;
+        if (decorative(c)) return Crafts.take(level, v, BuildOrders::earth, 1);    // [basedesign] any earth
         if (c.placement() != null && HousingMarket.furnishing(c.placement().part())) {
             BlockState st = HousingMarket.takeThing(level, v, c.placement(), HousingMarket.Design.COTTAGE);
             if (st != null) return true;
@@ -1343,6 +1396,23 @@ public final class BuildOrders {
         // [featbuild] A cut stone (stairs, slabs, walls) the stores are short of: its blocks carted from the yard, then cut.
         if (StoneYard.feedStores(level, v, c.item(), "a commission")) return HousingMarket.takeBlocks(level, v, want) || Crafts.take(level, v, s -> s.is(c.item()), 1);
         return false;
+    }
+
+    /** [basedesign] A cell left out rather than waited on when the stores cannot pay for it: decoration only. */
+    static boolean optionalNow(ServerLevel level, Cell c, Map<BlockPos, BlockState> lay) {
+        if (decorative(c) || c.placement() == null) return decorative(c);
+        BuildGoal.Part part = c.placement().part();
+        if (part == BuildGoal.Part.FLOWER) return true;
+        if (part != BuildGoal.Part.CARPET) return false;
+        BlockState under = lay.containsKey(c.pos().below()) ? lay.get(c.pos().below()) : level.getBlockState(c.pos().below());
+        return !(under.getBlock() instanceof net.minecraft.world.level.block.FenceBlock);
+    }
+
+    /** [basedesign] A flower drawn on a flower box whose earth was left out: nothing to plant it in. */
+    static boolean flowerWithoutEarth(ServerLevel level, Cell c) {
+        if (c.placement() == null || c.placement().part() != BuildGoal.Part.FLOWER) return false;
+        BlockState under = level.getBlockState(c.pos().below());
+        return !under.is(net.minecraft.tags.BlockTags.DIRT) && !under.is(Blocks.FARMLAND);
     }
 
     static void clearCell(ServerLevel level, Villages.Village v, BlockPos at) {
