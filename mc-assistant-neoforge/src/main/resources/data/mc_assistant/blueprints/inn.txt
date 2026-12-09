@@ -32,15 +32,15 @@ LwwwDwwwL
 .........
 layer 1
 .........
-LWWWWWWWL
-W...W...W
+LwwwwwwwL
+w...W...w
 G...W...G
-W...W...W
+w...W...w
 G.......G
-W.......W
+w.......w
 G.......G
-W.......W
-LGGW.WGGL
+w.......w
+LGGw.wGGL
 .........
 layer 2
 .........
@@ -52,7 +52,7 @@ W.......W
 W...j...W
 W.......W
 W.......W
-LWWWWWWWL
+LWWWLWWWL
 ....j....
 layer 3
 vvvvvvvvv

@@ -27,12 +27,12 @@ layer 0
 .........
 layer 1
 .........
-.LWWWWWL.
-.W.Z...W.
+.LwwwwwL.
+.w.Z...w.
 .G.....G.
-.W.....W.
+.w.....w.
 .G.....G.
-.W.....W.
+.w.....w.
 .LGG.GGL.
 .........
 layer 2
@@ -43,7 +43,7 @@ layer 2
 .W.....W.
 .W.j.j.W.
 .W.....W.
-.LWWWWWL.
+.LWWLWWL.
 ....j....
 layer 3
 vvvvvvvvv

@@ -558,9 +558,9 @@ def dark_cells(b, want=8, box=False):
     for (x, y, z) in reach:
         if not covered(b, x, y, z, top):
             continue
-        # indoors: inside the ground storey's walls, as the soundness test has it; or (box) anywhere over the
-        # footing, as the game's look-over has it for a floor walled round upstairs over an open ground storey
-        if not (x0 <= x <= x1 and z0 <= z <= z1 if box else within(rng, x, z)):
+        # indoors: on the ground, inside the ground storey's walls; upstairs (or with box) anywhere over the footing,
+        # as the soundness test and the game's look-over both have it for a floor walled round over an open storey
+        if not (x0 <= x <= x1 and z0 <= z <= z1 if (box or y >= 2) else within(rng, x, z)):
             continue
         under = b.g.get((x, y - 1, z))
         # on a floor of the building (boards, stone, a step, a chair's seat), as the test has it; not on furniture
