@@ -310,6 +310,33 @@ public final class Outings {
     }
 
     /**
+     * [lifefix] Its break (VillageFolkEntity.resting), about one day in three: a bite at the café, bought at the counter out
+     * of its own purse (in kind where there is no coin) and eaten at a café table on the terrace, if the café is open and a
+     * short walk off. Its break over, it is back to work (Seating.rise). True while it is about it.
+     */
+    static boolean lunch(VillageFolkEntity f, ServerLevel level) {
+        if (!live || f.isBaby()) return false;
+        Plan p = PLANS.get(f.getUUID());
+        if (p != null) return p.kind == Kind.BITE && go(f, level, level.getDayTime() % 24000L);
+        Villages.Village v = f.ownerId() == null ? null : Villages.get(f.ownerId());
+        if (v == null || busy(f) || level.isRaining()) return false;
+        BlockPos cafe = Villages.builtAt(v.id(), "cafe");
+        if (cafe == null || !Cafe.open(v.id(), "cafe") || cafe.distSqr(f.blockPosition()) > LUNCH_WALK * LUNCH_WALK) return false;
+        long day = level.getDayTime() / 24000L, key = day * 4;
+        if (Math.floorMod(day * 13 + f.getUUID().hashCode(), 3) != 0 || Long.valueOf(key).equals(DECIDED.get(f.getUUID()))) return false;
+        if (!canTreat(f, v.id(), 2) || Confidence.holdsBack(f, Confidence.Spend.CAFE) || TaxBook.holdsBack(f)) return false;
+        DECIDED.put(f.getUUID(), key);
+        Plan lunch = new Plan(Kind.BITE, day, f.tickCount, (int) Math.max(600L, f.breakLength()));
+        lunch.at = cafe;
+        lunch.where = "the café";
+        start(f, level, v, lunch);
+        return drive(f, level, v, lunch, level.getDayTime() % 24000L);
+    }
+
+    /** [lifefix] How far a folk goes on its break for a bite at the café (blocks). */
+    static final int LUNCH_WALK = 64;
+
+    /**
      * [square6] A folk stood about the square with nothing on, about to be sent elsewhere (Square.tick): an outing instead,
      * if it fancies one this part of its day (chosen once in each, as ever) and is not bedtime. True when one is begun:
      * its socialising carries it on from there (VillageFolkEntity.socialise: an outing under way first).
@@ -369,6 +396,9 @@ public final class Outings {
             p.withName = s.friendName();
         }
         start(f, level, v, p);
+        // [lifefix] Off to it now, the seat claimed: begun and then left to whatever part of its brain came next, half these
+        // were let go two hundred ticks later never having taken a step (Outings.round), the seat never sat on.
+        drive(f, level, v, p, level.getDayTime() % 24000L);
         return true;
     }
 
@@ -435,8 +465,13 @@ public final class Outings {
         if (dark) chance -= 20;
         // The tavern's own nights (Tavern.evening, which comes after an evening out is chosen): a regular's every evening, and
         // the whole town's when the bard or a busker is playing there.
+        // [lifefix] A night with music at the tavern takes half the town there, not all of it: every night had a busker in a
+        // real town of forty, and not one folk sat out on a bench or a café chair of an evening. The other half keep to their
+        // own evenings out: a bench, a stroll, a bite, a friend.
+        boolean music = evening && Tavern.of(v.id()) != null && LawBook.tavernOpen(v.id(), t)
+            && (Bard.playing(level, v.id()) || Buskers.tavernTonight(level, v.id()));
         if (forced == null && evening && Tavern.of(v.id()) != null && LawBook.tavernOpen(v.id(), t)
-                && (Habits.regular(f) || Bard.playing(level, v.id()) || Buskers.tavernTonight(level, v.id()))) return not("the tavern's night");
+                && (Habits.regular(f) || music && Math.floorMod(day * 31 + f.getUUID().hashCode(), 2) != 0)) return not("the tavern's night");
         if (forced == null && r.nextInt(100) >= chance) return not("stays in");
         // Its own pastime's night (Leisure: the angler, the gardener, the reader...) is kept: the outing is for another.
         if (forced == null && evening && Leisure.hobbyNight(f, day)) return not("its pastime's night");
@@ -459,13 +494,18 @@ public final class Outings {
             if (money && t < 12500L && (Villages.builtAt(village, "shop") != null || Market.marketDay(village, day))) {
                 w.put(Kind.SHOPS, 2 + (Values.top(f) == Values.Value.WEALTH ? 3 : 0));
             }
+            // [lifefix] A while sat out on a bench, a picnic table or in the gazebo, near home or the park: the quiet evening.
+            if (!sitOutSeats(level, v, f).isEmpty()) {
+                w.put(Kind.SIT, 4 + (evening ? 3 : 0) + (f.isOld() ? 3 : 0) + (f.life().has(Social.Trait.SHY) ? 2 : 0) + (f.life().has(Social.Trait.EASYGOING) ? 2 : 0)
+                    + (f.persona().rolled() && f.persona().hobby() == Persona.Hobby.READING ? 2 : 0));
+            }
         }
         if (money && tavern != null && t >= 9000L && LawBook.tavernOpen(village, t) && !LawBook.dry(village)
                 && !Appropriations.tavernShut(village, day)) {
             // Its night for the tavern (Tavern.goingTonight): the tavern most likely, a walk or a bench with a friend instead some
             // nights (and the tavern after, Tavern.evening, once that is done).
             w.put(Kind.DRINK, 3 + (f.life().has(Social.Trait.SOCIABLE) ? 2 : 0) + (f.life().has(Social.Trait.EASYGOING) ? 2 : 0) + (rain ? 3 : 0)
-                + (evening && Tavern.goingTonight(f, day) ? 6 : 0));
+                + (evening && Tavern.goingTonight(f, day) ? 6 : 0));                  // [lifefix] the music's crowd went already: not these
         }
         if (canTreat(f, village, 2) && cafe != null && Cafe.open(village, "cafe") && t < 13500L) {
             w.put(Kind.BITE, 3 + (rain ? 3 : 0));
@@ -539,6 +579,14 @@ public final class Outings {
                 p.seat = seats.get(0);
                 p.where = Seating.on(level, p.seat);
                 p.until = f.tickCount + 2400 + r.nextInt(1200);
+            }
+            case SIT -> {
+                List<Seating.Spot> seats = sitOutSeats(level, v, f);
+                if (seats.isEmpty()) return not("no seat to sit out on");
+                // One of the few nearest, not always the nearest: the town's seats shared out, not one bench for everybody.
+                p.seat = seats.get(r.nextInt(Math.min(4, seats.size())));
+                p.where = Seating.on(level, p.seat);
+                p.until = f.tickCount + LINGER_MIN + r.nextInt(LINGER_MAX - LINGER_MIN);
             }
             default -> { return null; }
         }
@@ -719,6 +767,23 @@ public final class Outings {
             if (d < bd) { bd = d; best = b; }
         }
         return best == null ? null : best.anchor();
+    }
+
+    /** [lifefix] How long a folk sits out on the furniture (ticks): a minute to four. */
+    static final int LINGER_MIN = 1200, LINGER_MAX = 4800;
+
+    /**
+     * [lifefix] Seats to sit out on a while: the town's benches, picnic tables and the gazebo's bench (StreetAmenities), off the
+     * square, near its home or where it is, nearest first. Not a café chair: that is had with a bite bought at the café.
+     */
+    static List<Seating.Spot> sitOutSeats(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
+        BlockPos home = f.bedPos() != null && f.bedPos().distSqr(f.blockPosition()) < 64 * 64 ? f.bedPos() : f.blockPosition();
+        List<Seating.Spot> out = new ArrayList<>();
+        for (Seating.Spot s : StreetAmenities.freeSeats(level, v, home, 40, f)) {
+            if (!offSquare(v, s.pos()) || level.getBlockState(s.pos()).getBlock() instanceof com.jrpetty.mcassistant.block.CafeChairBlock) continue;
+            out.add(s);
+        }
+        return out;
     }
 
     /** Seats out in the open, in the sun, near its home or the park: the old's. */
@@ -1278,10 +1343,10 @@ public final class Outings {
         if (!live) return;
         Villages.Village v = Villages.nearest(level, spot.pos(), 96);
         if (v == null) return;
-        List<Seating.Spot> free = new ArrayList<>();
-        for (Seating.Spot b : Seating.beside(level, spot)) if (!Seating.taken(level, b, null)) free.add(b);
-        if (free.isEmpty()) return;
+        List<Seating.Spot> beside = Seating.beside(level, spot), free = new ArrayList<>();
+        for (Seating.Spot b : beside) if (!Seating.taken(level, b, null)) free.add(b);
         VillageFolkEntity best = null;
+        Seating.Spot already = null;
         int warmest = Friends.FRIEND - 1;
         for (VillageFolkEntity f : level.getEntitiesOfClass(VillageFolkEntity.class, new net.minecraft.world.phys.AABB(spot.pos()).inflate(24.0),
                 f -> f.isAlive() && !f.isBaby() && v.id().equals(f.ownerId()))) {
@@ -1289,15 +1354,20 @@ public final class Outings {
             if (a <= warmest || busy(f) || !timeOnItsHands(f, level)) continue;
             Plan was = PLANS.get(f.getUUID());
             if (was != null && was.kind != Kind.STROLL && was.kind != Kind.SUN && was.kind != Kind.SIT) continue;
+            // [lifefix] Sat (or sitting down) beside it already on a sit of its own: it stays, for the player's company.
+            Seating.Spot mine = Seating.spotOf(f);
+            boolean there = mine != null && beside.contains(mine);
+            if (!there && free.isEmpty()) continue;
             best = f;
             warmest = a;
+            already = there ? mine : null;
         }
         if (best == null) return;
         Plan was = PLANS.remove(best.getUUID());
-        if (was != null) end(best, was, false);
+        if (was != null && already == null) end(best, was, false);
         long day = level.getDayTime() / 24000L;
         Plan q = new Plan(Kind.BESIDE, day, best.tickCount, 1800);
-        q.seat = free.get(0);
+        q.seat = already != null ? already : free.get(0);
         q.player = p.getUUID();
         q.with = p.getUUID();
         q.withName = p.getName().getString();

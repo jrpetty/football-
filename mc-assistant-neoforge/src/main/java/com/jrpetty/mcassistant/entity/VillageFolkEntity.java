@@ -486,12 +486,30 @@ public class VillageFolkEntity extends AssistantEntity {
     @Override
     public void travel(net.minecraft.world.phys.Vec3 input) {
         if (!level().isClientSide && lyingInStep()) return;              // [tp46] drawing itself up into its bed from the foot
+        if (!level().isClientSide && heldStill()) return;      // [lifefix] sat, or behind its stall: still
         if (!level().isClientSide && Stroll.step(this)) return;          // [tp43] led along a way, a step a tick
         if (!level().isClientSide && FolkLod.rests(this, input)) return;
         // [tp49] Never a step begun from a body a hair into a block: it would walk on into it (ClearOfWalls). Not a rider in
         // the cage, whose glide is its own.
         if (!level().isClientSide && !isPassenger() && !isSleeping() && !noPhysics && MineLift.state(getUUID()) != MineLift.State.RIDING) ClearOfWalls.clear(this);
         super.travel(input);
+    }
+
+    /** [lifefix] Sat on the furniture (Seating.hold), or behind its stall on market day (MarketDay): its goals and its legs rest. */
+    @Override
+    public boolean isImmobile() {
+        return super.isImmobile() || !level().isClientSide && heldStill();
+    }
+
+    /** [lifefix] Sat on the furniture: nobody shoves it off its seat. */
+    @Override
+    public boolean isPushable() {
+        return super.isPushable() && (level().isClientSide || !heldStill());
+    }
+
+    /** [lifefix] Held still this tick: sat on the furniture or a park bench, or behind its stall on market day. */
+    private boolean heldStill() {
+        return Seating.heldStill(this) || MarketDay.heldStill(this) || Park.heldStill(this);
     }
 
     /** [scale] Out of everybody's sight, the shoving between folk worked out every other tick (FolkLod). */
@@ -544,6 +562,11 @@ public class VillageFolkEntity extends AssistantEntity {
             Fleet.tick(quay, ownerId());
             Auctions.tick(quay, ownerId());
         }
+        // [lifefix] On a bench, a café chair, a picnic table, or on its way to one: held there till a reason to get up comes
+        // (Seating.hold), not walked off it by the rest of its brain a tick later.
+        if (Seating.hold(this)) return;
+        if (MarketDay.hold(this)) return;                      // [lifefix] market day: behind its stall's counter, or round the stalls
+        if (Park.hold(this)) return;                           // [lifefix] sat on a park bench on its visit
         Leisure.tick(this);
         if (tickCount % 20 == 11) LifeTick.tick(this);          // [featlife] its week counted; a service, a funeral, a club, a dinner
         Busywork.tick(this);                                   // [life28] stood about with nothing to do: something to do (Busywork)
@@ -561,7 +584,6 @@ public class VillageFolkEntity extends AssistantEntity {
         if (tickCount % 20 == 17) Footholds.passBy(this);      // [mines] its own steps and pillars taken down as it passes
         Park.tick(this);                                       // sat on a park bench, or on its way round the park
         Seats.tick(this);                                      // [townlife] sat down on its break or at a gathering (Seats)
-        Seating.tick(this);                                    // [social] sat on a bench, a café chair, a picnic table (Seating)
         if (tickCount % 20 == 13) NightLight.tick(this);       // [townlife] a light in its hand out of doors after dark (NightLight)
         if (hiredBy != null && tickCount % 20 == 0 && level() instanceof net.minecraft.server.level.ServerLevel out) Hire.tick(this, out);
         if (tickCount % 160 == 80) CityTree.tend(this);          // the town's research on it: roads, drills, healers
@@ -2863,6 +2885,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // halfway, every tick, till the trip ran out of time with nothing bought and the larder at home still bare.
         if (ShoppingTrips.underWay(this) && ShoppingTrips.errand(this, server)) return;
         if (Outings.underWay(this) && Outings.free(this, server)) return;   // [social] an outing once begun is seen through
+        if (MarketDay.browse(this, server)) return;   // [lifefix] market day, the day's event: round the stalls first
         if (Courtship.walk(this, server)) return;      // [featfolk] walking out: the day's walk with the other
         // [folk-ui] Its needs first (FolkNeeds): lonely, it goes looking for company before anything it would do on its
         // own; short of comfort, its savings go on its home before its favourite spot.
@@ -7785,7 +7808,8 @@ public class VillageFolkEntity extends AssistantEntity {
         if (!breakNow()) return false;
         // [townlife] Most breaks, a sit down on a bench, a step or a chair near it first (Seats).
         if (level() instanceof net.minecraft.server.level.ServerLevel seatLevel
-                && (Seating.onBreak(this, seatLevel) || Seats.onBreak(this, seatLevel))) return true;   // [social] a bench of the town's first
+                && (MarketDay.browse(this, seatLevel) || Outings.lunch(this, seatLevel) || Seating.onBreak(this, seatLevel)
+                    || Seats.onBreak(this, seatLevel))) return true;   // [lifefix] market day's stalls, the café some days; [social] a bench of the town's first
         socialise();
         return true;
     }

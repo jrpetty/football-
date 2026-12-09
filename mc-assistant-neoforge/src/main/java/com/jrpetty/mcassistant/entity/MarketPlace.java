@@ -68,6 +68,8 @@ public final class MarketPlace {
 
     /** The ledger's notes: the site, the pieces built, what is held back for the next piece, the old corner stalls cleared. */
     static final String SITE = "market.place", BUILT = "market.built", HELD = "market.held", CHOICE = "market.choice", OLD = "market.oldstalls";
+    /** [lifefix] The ground kept for it to grow into (a bigger layout's box from its first lot). */
+    static final String ROOM = "market.room";
     /** The register's kind for its ground. */
     public static final String CLAIM = "market place";
 
@@ -278,7 +280,9 @@ public final class MarketPlace {
         if (s == null) return false;
         int h = TownPlan.LOT / 2;
         int x = heart.getX() + lot.x(), z = heart.getZ() + lot.z();
-        return x + h >= s.x0() && x - h <= s.x1() && z + h >= s.z0() && z - h <= s.z1();
+        if (x + h >= s.x0() && x - h <= s.x1() && z + h >= s.z0() && z - h <= s.z1()) return true;
+        Site r = Site.read(Ledger.note(village, ROOM));                      // [lifefix] and the room kept for it to grow into
+        return r != null && x + h >= r.x0() && x - h <= r.x1() && z + h >= r.z0() && z - h <= r.z1();
     }
 
     /** Is this spot on the town's market place's ground? */
@@ -498,8 +502,8 @@ public final class MarketPlace {
     // ------------------------------------------------------------------ its ground
 
     /** The box a layout would take on the plan's lots round this lot (its first), or null if they do not make one. */
-    @Nullable
-    static Site fit(ServerLevel level, Villages.Village v, Layout l, TownPlan.Lot first, @Nullable Site old) {
+    /** [lifefix] The box a layout takes on the plan from this lot (its first), with its entrance's side: geometry only. */
+    static Site box(Villages.Village v, Layout l, TownPlan.Lot first) {
         BlockPos heart = v.centre();
         int h = TownPlan.LOT / 2;
         // The entrance faces the street the lot faces (its door); the layout runs back from it, and across to one side.
@@ -510,8 +514,27 @@ public final class MarketPlace {
         // The entrance's left corner of the first lot.
         BlockPos corner = new BlockPos(cx, 0, cz).relative(door, h).relative(across, -h);
         BlockPos far = corner.relative(in, dp - 1).relative(across, w - 1);
-        int x0 = Math.min(corner.getX(), far.getX()), x1 = Math.max(corner.getX(), far.getX());
-        int z0 = Math.min(corner.getZ(), far.getZ()), z1 = Math.max(corner.getZ(), far.getZ());
+        return new Site(l, Math.min(corner.getX(), far.getX()), Math.min(corner.getZ(), far.getZ()), Math.max(corner.getX(), far.getX()),
+            Math.max(corner.getZ(), far.getZ()), door, 0);
+    }
+
+    /** [lifefix] Is this box off the streets and the square, every column of it? */
+    static boolean offTheWays(BlockPos heart, Site b) {
+        for (int x = b.x0(); x <= b.x1(); x++) {
+            for (int z = b.z0(); z <= b.z1(); z++) {
+                int dx = x - heart.getX(), dz = z - heart.getZ();
+                if (TownPlan.isStreet(dx, dz) || TownPlan.isSquare(dx, dz)) return false;
+            }
+        }
+        return true;
+    }
+
+    @Nullable
+    static Site fit(ServerLevel level, Villages.Village v, Layout l, TownPlan.Lot first, @Nullable Site old) {
+        BlockPos heart = v.centre();
+        Site geo = box(v, l, first);
+        Direction door = geo.front();
+        int x0 = geo.x0(), x1 = geo.x1(), z0 = geo.z0(), z1 = geo.z1();
         // Every column of it off the streets and the square, every lot under it free.
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
@@ -581,12 +604,34 @@ public final class MarketPlace {
     @Nullable
     static Site choose(ServerLevel level, Villages.Village v, Layout l, @Nullable Site old) {
         WHY_NOT.clear();
+        // [lifefix] By the square or along its avenues: the first ring of lots, the second at most. A grown town's market
+        // went up a hundred and ten blocks out, three rings off, every lot nearer taken: market day nobody walked to.
         for (TownPlan.Lot lot : TownPlan.lots()) {
-            if (lot.kind() != TownPlan.Kind.LOT || TownPlan.ringOf(lot) > 3) continue;   // (nearest the square first)
+            if (lot.kind() != TownPlan.Kind.LOT || TownPlan.ringOf(lot) > RINGS_OUT) continue;   // (nearest the square first)
             Site s = fit(level, v, l, lot, old);
-            if (s != null) return s;
+            if (s != null) {
+                room(v, lot);
+                return s;
+            }
         }
         return null;
+    }
+
+    /** [lifefix] How far out its ground may be: the plan's first two rings of lots (TownPlan.ringOf). */
+    static final int RINGS_OUT = 1;
+
+    /**
+     * [lifefix] Room kept for it to grow into: the biggest layout's box from the same first lot, where that box is off the
+     * streets (else the next biggest), kept off for the builders like its ground (Villages.lotKeptOff: reserved), so the
+     * covered market and the hall go up where the row of stalls stood, by the square, and not out at the edge.
+     */
+    static void room(Villages.Village v, TownPlan.Lot first) {
+        for (int i = Layout.values().length - 1; i >= 0; i--) {
+            Site b = box(v, Layout.values()[i], first);
+            if (!offTheWays(v.centre(), b)) continue;
+            Ledger.note(v.id(), ROOM, b.write());
+            return;
+        }
     }
 
     // ------------------------------------------------------------------ the work
@@ -597,10 +642,13 @@ public final class MarketPlace {
         clearOldStalls(level, v);
         Layout want = wanted(id);
         Site s = site(id);
-        if (s != null && s.layout() != want && want.ordinal() > s.layout().ordinal() && allBuilt(id, s)) {
+        // Up as the town grows; [lifefix] and to the layout its leader ordered, smaller or bigger (ordering the market square in
+        // a town of forty had the covered market go on standing).
+        boolean ordered = Ledger.note(id, CHOICE) != null && !Ledger.note(id, CHOICE).isEmpty() && want.name().equals(Ledger.note(id, CHOICE));
+        if (s != null && s.layout() != want && (ordered || want.ordinal() > s.layout().ordinal() && allBuilt(id, s))) {
             Site next = choose(level, v, want, s);
             if (next != null) {
-                takeDown(level, v, s, "moving up to " + want.label);
+                takeDown(level, v, s, (want.ordinal() > s.layout().ordinal() ? "moving up to " : "making way for ") + want.label);
                 s = next;
                 adopt(level, v, s);
             }
@@ -617,7 +665,11 @@ public final class MarketPlace {
             if (done.contains(k)) continue;
             Piece p = ps.get(k);
             if (!level.isLoaded(p.blocks().keySet().iterator().next())) return;
-            if (!clear(level, p)) return;                           // something set down in its way since: it waits
+            if (!clear(level, p)) {                                 // something set down in its way since: it waits
+                String in = blocker(level, p);
+                if (in != null) WHY_NOT.merge(("in the way of " + p.name() + ": " + in).substring(0, Math.min(90, ("in the way of " + p.name() + ": " + in).length())), 1, Integer::sum);
+                return;
+            }
             if (!TownJobs.atWork(level, v, "market", s.at(s.width() / 2, s.depth() / 2, 0), "building the market place: " + p.name())) return;
             java.util.Set<Item> later = pay(level, v, p);
             if (later == null) return;                              // not to be had yet: it waits, nothing of it laid
@@ -664,6 +716,31 @@ public final class MarketPlace {
         return true;
     }
 
+    /**
+     * [lifefix] Is this the drawn block as it was laid, in whatever wood: the drawing is made in the stores' wood of today
+     * (woodOf), and a place laid in spruce and taken down when the stores ran to oak left every fence, post and sign
+     * standing, the next layout's ground blocked by them for good (the leader's order for the market square never went up).
+     */
+    static boolean laid(BlockState now, BlockState was) {
+        if (now.getBlock() == was.getBlock()) return true;
+        if (now.getBlock() instanceof net.minecraft.world.level.block.FenceBlock && was.getBlock() instanceof net.minecraft.world.level.block.FenceBlock) return true;
+        if (now.getBlock() instanceof WallSignBlock && was.getBlock() instanceof WallSignBlock) return true;
+        if (now.is(net.minecraft.tags.BlockTags.WOODEN_SLABS) && was.is(net.minecraft.tags.BlockTags.WOODEN_SLABS)) return true;
+        if (now.is(net.minecraft.tags.BlockTags.LOGS) && was.is(net.minecraft.tags.BlockTags.LOGS)) return true;
+        return now.is(net.minecraft.tags.BlockTags.PLANKS) && was.is(net.minecraft.tags.BlockTags.PLANKS);
+    }
+
+    /** [lifefix] What stands in a piece's way, in words (the log and the tests), or null. */
+    @Nullable
+    static String blocker(ServerLevel level, Piece p) {
+        for (Map.Entry<BlockPos, BlockState> e : p.blocks().entrySet()) {
+            BlockState now = level.getBlockState(e.getKey());
+            if (now.getBlock() == e.getValue().getBlock() || clearable(level, e.getKey(), now) || floor(now)) continue;
+            return now.getBlock().getDescriptionId().replace("block.minecraft.", "").replace("block.mc_assistant.", "") + " at " + e.getKey().toShortString();
+        }
+        return null;
+    }
+
     /** Is this in the way only as a plant, a torch or a loose leaf is (taken up into the stores as the piece is laid)? */
     static boolean clearable(ServerLevel level, BlockPos p, BlockState st) {
         if (st.isAir() || st.canBeReplaced() || st.is(net.minecraft.tags.BlockTags.LEAVES)) return true;
@@ -701,7 +778,10 @@ public final class MarketPlace {
         Bench.Hand hand = Bench.handOf(level, v, null, "workshop");
         // First, can the whole of it be had? If not, nothing more is taken: the stores are not stripped for a piece that
         // cannot go up yet (and the beds' wool comes first, as ever).
-        if (Market.bedsShort(v.id()) > 0 && bill.keySet().stream().anyMatch(it -> new ItemStack(it).is(net.minecraft.tags.ItemTags.WOOL))) return null;
+        if (Market.bedsShort(v.id()) > 0 && bill.keySet().stream().anyMatch(it -> new ItemStack(it).is(net.minecraft.tags.ItemTags.WOOL))) {
+            SHORT.put(v.id(), "wool, the beds' first, for " + p.name());       // [lifefix] said, not a silent wait
+            return null;
+        }
         for (Map.Entry<Item, Integer> e : bill.entrySet()) {
             Item it = e.getKey();
             int need = e.getValue() - held.getOrDefault(it, 0);
@@ -848,12 +928,12 @@ public final class MarketPlace {
                 if (!level.isLoaded(at)) continue;
                 BlockState now = level.getBlockState(at), was = ps.get(k).blocks().get(at);
                 for (ItemFrame fr : level.getEntitiesOfClass(ItemFrame.class, new AABB(at))) if (fr.getTags().contains("mca_stall")) fr.discard();
-                if (now.getBlock() != was.getBlock()) continue;
+                if (!laid(now, was)) continue;                          // [lifefix] in whatever wood it went up in
                 if (level.getBlockEntity(at) instanceof net.minecraft.world.Container c) c.clearContent();
                 if (at.getY() < s.y()) continue;                          // the pavement stays: it is ground now
                 if (now.getBlock() instanceof TillBlock) Tills.forget(at);
                 level.setBlock(at, Blocks.AIR.defaultBlockState(), 3);
-                Crafts.giveBack(level, v, itemOf(was), 1);
+                Crafts.giveBack(level, v, itemOf(now), 1);
                 back++;
             }
         }

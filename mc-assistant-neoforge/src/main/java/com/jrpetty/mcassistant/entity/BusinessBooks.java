@@ -64,7 +64,11 @@ public final class BusinessBooks {
             r.putLong("net7", w.net());
             r.putLong("revAll", b.allTime.revenue);
             r.putLong("netAll", b.allTime.net());
-            r.putLong("till", b.town() ? Businesses.treasuryPence(village) : b.till);
+            // [lifefix] A town business keeps no till of its own: its takings go into the treasury (the town's account). Each of
+            // the town's farms and mines showed the whole treasury as its till.
+            r.putLong("till", b.till);
+            r.putBoolean("townAccount", b.town());
+            if (b.town()) r.putLong("treasury", Businesses.treasuryPence(village));
             if (Enterprise.isFirm(b)) Enterprise.pageRow(level, village, b, r);   // [econ-1b] its trade, how it stands, its share
             r.merge(BizReckon.row(b, day, BizReckon::wareName));               // [biz7] its main wares, margin, trend and why
             rows.add(r);
@@ -129,7 +133,20 @@ public final class BusinessBooks {
         t.put("earn", BizReckon.page(level, village, b));                   // [biz7] how it earns: the why, the wares, the costs
         t.put("today", period(today));
         t.put("all", period(b.allTime));
-        t.putLong("till", b.town() ? Businesses.treasuryPence(village) : b.till);
+        t.putLong("till", b.till);
+        t.putBoolean("townAccount", b.town());                                 // [lifefix] its takings go to the treasury
+        if (b.town()) t.putLong("treasury", Businesses.treasuryPence(village));
+        // [lifefix] No coin in the town (the commons, barter, the collective): the page reads in goods, and any coin booked is
+        // what came in from outside it (visitors, traders, players), said so.
+        if (EconomyEra.moneyless(village) || EconomyEra.collective(village)) {
+            t.putBoolean("noCoin", true);
+            long outside = week.from[Business.Payer.PLAYER.ordinal()] + week.from[Business.Payer.VISITOR.ordinal()] + week.from[Business.Payer.FIRM.ordinal()];
+            t.putLong("coinOutside", outside);
+            long made = 0, out = 0;
+            for (Business.Line l : week.lines.values()) { made += l.made; out += l.units; }
+            t.putLong("madeWeek", made);
+            t.putLong("outWeek", out);
+        }
         t.putLong("account", b.account);
         t.putLong("loan", b.loan);
         t.putString("lender", b.lender);

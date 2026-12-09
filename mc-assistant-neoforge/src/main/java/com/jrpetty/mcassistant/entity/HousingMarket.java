@@ -2030,7 +2030,7 @@ public final class HousingMarket {
         int house = Homes.priceForTests(village, "house"), rent = Homes.rentForTests(village, "house");
         int[] book = councilBook(village);
         out.add("The housing market: index " + indexWords(village) + "; a house " + house + "c, its rent " + rent + "c a day; " + m[0]
-            + " households waiting and " + m[1] + " outgrowing their homes, against " + m[3] + " empty"
+            + (m[0] == 1 ? " household waiting and " : " households waiting and ") + m[1] + " outgrowing their homes, against " + m[3] + " empty"
             + (book[0] > 0 ? "; the council's " + book[0] + " houses cost the treasury " + (book[1] + book[2]) + "c to build (blocks " + book[1]
                 + ", labour " + book[2] + ")" : ""));
         Commission c = load(village);

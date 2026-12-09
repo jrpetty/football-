@@ -1877,7 +1877,7 @@ public final class Homes {
             int r = rent(village, h);
             let.append(let.length() == 0 ? "" : ", ").append(h.structure).append(' ').append(r).append("c a day");
         }
-        return c[0] + " households housed (" + (c[2] > 0 ? c[2] + " given, " : "") + c[3] + " owned, " + c[4] + " rented"
+        return c[0] + (c[0] == 1 ? " household housed (" : " households housed (") + (c[2] > 0 ? c[2] + " given, " : "") + c[3] + " owned, " + c[4] + " rented"
             + (c[8] > 0 ? ", " + c[8] + " of them saving to buy" : "") + (c[13] > 0 ? ", " + c[13] + " founders' rent-free" : "") + ")"
             + (c[5] > 0 ? ", " + c[5] + " players'" : "") + ", " + c[1] + " waiting"
             + (c.length > 14 && c[14] > 0 ? " (" + c[14] + " folk lodging in spare beds meanwhile)" : "") + "; " + c[6] + " empty"

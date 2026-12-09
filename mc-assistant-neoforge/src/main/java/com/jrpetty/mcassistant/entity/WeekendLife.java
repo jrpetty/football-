@@ -126,6 +126,8 @@ public final class WeekendLife {
         if (!(f.level() instanceof ServerLevel level) || !free(f)) return false;
         Villages.Village v = Villages.get(f.ownerId());
         if (v == null || f.villageCentre() == null) return false;
+        // [lifefix] Market day at the market place: a day off starts round its stalls (MarketDay), the town's day out.
+        if (MarketDay.browse(f, level)) return true;
         long dt = level.getDayTime(), day = dt / 24000L, t = dt % 24000L;
         int slot = t < NOON ? 0 : 1;
         Plan p = PLANS.get(f.getUUID());

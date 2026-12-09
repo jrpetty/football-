@@ -219,8 +219,27 @@ public final class StreetAmenities {
             for (Seating.Spot s : Seating.spots(level, p.pos())) if (!Seating.taken(level, s, me)) out.add(s);
         }
         for (Seating.Spot s : Seating.near(level, near, Math.min(r, 8), me)) if (!out.contains(s)) out.add(s);
+        // [lifefix] The gazebo's bench too (built, not set out as a piece): sat in as any bench of the town's.
+        BlockPos gazebo = gazeboAt(v.id());
+        if (gazebo != null && gazebo.distSqr(near) <= (double) r * r && level.isLoaded(gazebo)) {
+            for (Seating.Spot s : Seating.near(level, gazebo, 2, me)) if (!out.contains(s)) out.add(s);
+        }
         out.sort(Comparator.comparingDouble(s -> s.pos().distSqr(near)));
         return out;
+    }
+
+    /** [lifefix] The middle of the town's gazebo, if it has one finished. */
+    @Nullable
+    static BlockPos gazeboAt(UUID village) {
+        if (!gazeboDone(village)) return null;
+        String note = Ledger.note(village, "street.gazebo");
+        if (note == null || note.isEmpty()) return null;
+        try {
+            String[] p = note.split(",");
+            return new BlockPos(Integer.parseInt(p[0].trim()), Integer.parseInt(p[1].trim()), Integer.parseInt(p[2].trim()));
+        } catch (RuntimeException bad) {
+            return null;
+        }
     }
 
     /** Into a litter bin near here (within four blocks) with room, if there is one: true if it went in. */

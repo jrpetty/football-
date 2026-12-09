@@ -1,0 +1,637 @@
+package com.jrpetty.mcassistant.gametest;
+
+import com.jrpetty.mcassistant.McAssistantMod;
+import com.jrpetty.mcassistant.Showcase;
+import com.jrpetty.mcassistant.block.CafeChairBlock;
+import com.jrpetty.mcassistant.block.FurnitureBlock;
+import com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock;
+import com.jrpetty.mcassistant.entity.Assemblies;
+import com.jrpetty.mcassistant.entity.Business;
+import com.jrpetty.mcassistant.entity.BusinessBooks;
+import com.jrpetty.mcassistant.entity.Businesses;
+import com.jrpetty.mcassistant.entity.Cafe;
+import com.jrpetty.mcassistant.entity.EconomyEra;
+import com.jrpetty.mcassistant.entity.Gatherings;
+import com.jrpetty.mcassistant.entity.Market;
+import com.jrpetty.mcassistant.entity.MarketDay;
+import com.jrpetty.mcassistant.entity.MarketPlace;
+import com.jrpetty.mcassistant.entity.Outings;
+import com.jrpetty.mcassistant.entity.Polls;
+import com.jrpetty.mcassistant.entity.Seating;
+import com.jrpetty.mcassistant.entity.StreetAmenities;
+import com.jrpetty.mcassistant.entity.TownJobs;
+import com.jrpetty.mcassistant.entity.VillageFolkEntity;
+import com.jrpetty.mcassistant.entity.WeddingDecor;
+import com.jrpetty.mcassistant.entity.Villages;
+import com.jrpetty.mcassistant.entity.ZoneChests;
+import com.jrpetty.mcassistant.entity.goal.BuildGoal;
+import com.jrpetty.mcassistant.item.StreetItems;
+import com.jrpetty.mcassistant.village.Ledger;
+import com.jrpetty.mcassistant.village.TownPlan;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * [lifefix] What the camera found in a real town that the bare test towns hid.
+ * <ul>
+ * <li><b>lf01</b>: a folk sat out on a bench of an evening is not walked off it by the rest of its brain (its deposit, its
+ *     usual stool, the pub quiz, the tavern's queue each sent it a walk in the real town, and it got up within a tick):
+ *     sat, it stays sat for its while, on the seat to a hair.</li>
+ * <li><b>lf02</b>: an evening in a town with benches and a picnic table: several folk sit out of their own accord, and some
+ *     of them a good while.</li>
+ * <li><b>lf03</b>: a bite at the café, paid for out of its purse into the till, eaten sat at a café table, and it stays sat.</li>
+ * <li><b>lf04</b>: market day at the market place: a keeper behind each of several stalls, there and still, and a shopper
+ *     going round who buys with its own coin, handed over by the stall's keeper.</li>
+ * <li><b>lf05</b>: the market place by the square (the plan's first rings), room kept round it to grow; a smaller layout the
+ *     leader orders is honoured (the market square for the covered market).</li>
+ * <li><b>lf06</b>: a gathering's overflow (every place in its shape taken) each gets a place of its own round the edge, a
+ *     block or more from any other, not the one spot behind the rows.</li>
+ * <li><b>lf07</b>: the books: a town business shows the town's account, not the treasury as its till; in a town with no
+ *     coin the books read in goods; what a business makes with is its makings, not a ware.</li>
+ * <li><b>lf08</b>: the polling station's notice gone once no election is on (a restart left one up ten days).</li>
+ * <li><b>lf10</b>: a town of twenty's feast is most of the town, not all of it (the rest keep their own evening); a hamlet's is
+ *     everybody's.</li>
+ * <li><b>lf09</b>: a grand wedding's arch with no leaves in the stores puts no coloured glass up in the air (the pink and white
+ *     box over the square); with leaves and plain glass the arch is of what the stores gave; after a restart it all comes down.</li>
+ * </ul>
+ * x 13,400,000 to 13,430,000 on z 52,812.
+ */
+@GameTestHolder("mc_assistant")
+@PrefixGameTestTemplate(false)
+public class LifeFixGameTests {
+
+    private static final String EMPTY = "empty";
+    private static final int Z = 52812;
+
+    // ------------------------------------------------------------------ the ground and the town
+
+    private record Town(UUID id, Villages.Village v, BlockPos heart, List<Container> stores, List<VillageFolkEntity> folk) {}
+
+    private static BlockPos flat(ServerLevel level, int cx, int cz, int r) {
+        BlockPos mid = Kit.surface(level, cx, cz);
+        int y = mid.getY();
+        for (int x = cx - r; x <= cx + r; x++) {
+            for (int z = cz - r; z <= cz + r; z++) {
+                for (int dy = -3; dy < 0; dy++) {
+                    level.setBlock(new BlockPos(x, y + dy, z), dy == -1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.DIRT.defaultBlockState(), 2 | 16);
+                }
+                for (int dy = 0; dy < 24; dy++) {
+                    BlockPos p = new BlockPos(x, y + dy, z);
+                    if (!level.getBlockState(p).isAir()) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+                }
+            }
+        }
+        return new BlockPos(cx, y, cz);
+    }
+
+    private static Town town(GameTestHelper helper, int x, int n, Villages.Age age, long time) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        Kit.noLeftoverPlayers(level);
+        level.setDayTime(time);
+        level.updateSkyBrightness();
+        level.setWeatherParameters(24000, 0, false, false);
+        Kit.hold(level, x, Z, 72);
+        Kit.prepare(level, x, Z, 72);
+        BlockPos heart = flat(level, x, Z, 56);
+        List<VillageFolkEntity> folk = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, i == 0 ? heart : heart.south(2 + i % 6).east(i / 6), 0.0F);
+            helper.assertTrue(f != null && (folk.isEmpty() || folk.get(0).ownerId().equals(f.ownerId())), "folk " + i + " of the town");
+            f.ensurePersona();
+            folk.add(f);
+        }
+        UUID id = folk.get(0).ownerId();
+        for (BlockPos p : Villages.storeChests(level, id)) {
+            if (level.getBlockEntity(p) instanceof Container c) {
+                c.clearContent();
+                c.setChanged();
+            }
+        }
+        List<Container> stores = new ArrayList<>();
+        for (int k = 0; k < 6; k++) {
+            BlockPos at = new BlockPos(heart.getX() + 4 + 2 * (k % 3), heart.getY(), heart.getZ() - 4 - 2 * (k / 3));
+            level.setBlock(at, Blocks.CHEST.defaultBlockState(), 3);
+            ZoneChests.mark(level, at);
+            stores.add((Container) level.getBlockEntity(at));
+        }
+        Villages.forgetStores(id);
+        Villages.forgetStock();
+        Villages.ageForTests(id, age);
+        return new Town(id, Villages.get(id), heart, stores, folk);
+    }
+
+    private static void stock(Town t, ItemStack... goods) {
+        int g = 0;
+        for (Container c : t.stores()) {
+            for (int i = 0; i < c.getContainerSize() && g < goods.length; i++) {
+                if (!c.getItem(i).isEmpty()) continue;
+                c.setItem(i, goods[g++].copy());
+            }
+            c.setChanged();
+        }
+        if (g < goods.length) throw new IllegalStateException("the test's stores are full: " + (goods.length - g) + " over");
+        Villages.forgetStock();
+    }
+
+    private static ItemStack[] many(Item it, int n) {
+        List<ItemStack> out = new ArrayList<>();
+        while (n > 0) {
+            int k = Math.min(n, it.getDefaultMaxStackSize());
+            out.add(new ItemStack(it, k));
+            n -= k;
+        }
+        return out.toArray(new ItemStack[0]);
+    }
+
+    private static ItemStack[] join(ItemStack[]... parts) {
+        List<ItemStack> out = new ArrayList<>();
+        for (ItemStack[] p : parts) out.addAll(List.of(p));
+        return out.toArray(new ItemStack[0]);
+    }
+
+    private static Ledger.Building building(ServerLevel level, UUID village, String structure, BlockPos at) {
+        BlockPos p = Kit.surface(level, at.getX(), at.getZ());
+        BuildGoal.stamp(level, structure, p, Direction.NORTH, 13, Showcase.painter(Showcase.OAK));
+        Ledger.built(village, structure, p, Direction.NORTH);
+        return new Ledger.Building(structure, p, Direction.NORTH);
+    }
+
+    private static List<BlockPos> bench(ServerLevel level, Town t, BlockPos at, int n, Direction facing) {
+        List<BlockPos> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            BlockPos p = Kit.surface(level, at.getX() + i, at.getZ());
+            level.setBlock(p, StreetItems.PARK_BENCH.get().defaultBlockState().setValue(FurnitureBlock.FACING, facing), Block.UPDATE_ALL);
+            out.add(p);
+        }
+        for (BlockPos p : out) {
+            level.setBlock(p, Block.updateFromNeighbourShapes(level.getBlockState(p), level, p), Block.UPDATE_ALL);
+            StreetAmenities.addForTests(t.id(), StreetAmenities.BENCH, p);
+        }
+        return out;
+    }
+
+    private static void moveTo(VillageFolkEntity f, BlockPos at) {
+        f.getNavigation().stop();
+        f.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+    }
+
+    /** The rest of its brain sending it off somewhere: what its deposit, its usual stool, the quiz and the tavern did. */
+    private static void distract(VillageFolkEntity f, BlockPos far) {
+        f.walkTo(far, 0.9D);
+        f.getNavigation().moveTo(far.getX() + 0.5, far.getY(), far.getZ() + 0.5, 0.9D);
+    }
+
+    // ============================================================ lf01 held on the seat
+
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "lf01_held_on_the_seat")
+    public static void lf01_held_on_the_seat(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 13_400_000, 4, Villages.Age.STONE, 12100);
+        Outings.standDownForTests(false);
+        building(level, t.id(), "tavern", t.heart().offset(26, 0, -26));
+        List<BlockPos> row = bench(level, t, t.heart().offset(18, 0, 18), 3, Direction.NORTH);
+        // The one up latest of an evening: a seat held through to its bedtime is right, and not what this looks for.
+        VillageFolkEntity late = t.folk().get(1);
+        for (VillageFolkEntity g : t.folk().subList(1, t.folk().size())) if (g.bedtimeTick() > late.bedtimeTick()) late = g;
+        VillageFolkEntity f = late;
+        moveTo(f, row.get(1).north(4));
+        BlockPos far = t.heart().offset(-30, 0, -30);
+        int[] seatedAt = { -1 }, stood = { -1 };
+        Vec3[] seatPos = { null };
+        double[] drift = { 0 };
+        helper.runAtTickTime(2, () -> {
+            Outings.forceForTests(f, null);                                      // whatever it began in the first ticks set aside
+            Outings.SeatOut so = Outings.seatOut(level, f);
+            helper.assertTrue(so != null, "a bench to sit out on: busy " + Outings.busyForTests(f) + ", seats "
+                + StreetAmenities.freeSeats(level, t.v(), f.blockPosition(), 40, f).size() + ", out " + Outings.doing(f));
+            helper.assertTrue(Outings.sitOut(level, f, so), "off to sit on it");
+        });
+        helper.onEachTick(() -> {
+            long tick = helper.getTick();
+            if (tick < 3) return;
+            boolean sat = Seating.seated(f);
+            if (sat && seatedAt[0] < 0) { seatedAt[0] = (int) tick; seatPos[0] = f.position(); }
+            if (seatedAt[0] >= 0 && stood[0] < 0) {
+                if (!sat) stood[0] = (int) tick;
+                else {
+                    drift[0] = Math.max(drift[0], f.position().distanceTo(seatPos[0]));
+                    if (tick % 10 == 0) distract(f, far);                         // every half second, as the real town did
+                }
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(seatedAt[0] >= 0, "it sat down: " + f.hobbyNow() + " / " + Outings.doing(f));
+            helper.assertTrue(stood[0] < 0, "walked off its seat after " + (stood[0] - seatedAt[0]) + " ticks: " + Seating.roseForTests(f)
+                + " (its bedtime " + f.bedtimeTick() + ", now " + level.getDayTime() % 24000L + ")");
+            helper.assertTrue(helper.getTick() - seatedAt[0] >= 900, "sat a while yet: " + (helper.getTick() - seatedAt[0]));
+            helper.assertTrue(drift[0] < 0.05, "still on its seat, not edged off it: " + drift[0]);
+            Kit.log("[VT] lf01 " + f.displayNameCap() + " sat from tick " + seatedAt[0] + " to " + helper.getTick() + " through "
+                + (helper.getTick() - seatedAt[0]) / 10 + " walks sent; drift " + String.format("%.3f", drift[0]) + "; " + f.hobbyNow());
+        });
+    }
+
+    // ============================================================ lf02 an evening on the benches
+
+    @GameTest(template = EMPTY, timeoutTicks = 3200, batch = "lf02_evening_benches")
+    public static void lf02_evening_benches(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 13_403_000, 12, Villages.Age.STONE, 12000);
+        Outings.standDownForTests(false);
+        for (int i = 0; i < 4; i++) bench(level, t, t.heart().offset(16 + (i % 2) * 8, 0, 16 + (i / 2) * 9), 3, Direction.NORTH);
+        bench(level, t, t.heart().offset(-24, 0, 18), 3, Direction.SOUTH);
+        bench(level, t, t.heart().offset(18, 0, -24), 3, Direction.SOUTH);
+        stock(t, many(Items.BREAD, 64));
+        for (VillageFolkEntity f : t.folk()) f.earn(10);
+        for (int i = 2; i < t.folk().size(); i++) {
+            double a = Math.PI * 2 * i / t.folk().size();
+            BlockPos at = Kit.surface(level, t.heart().getX() + (int) Math.round(Math.cos(a) * 22), t.heart().getZ() + (int) Math.round(Math.sin(a) * 22));
+            t.folk().get(i).moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0.0F, 0.0F);
+        }
+        for (int i = 2; i + 1 < t.folk().size(); i += 2) {
+            VillageFolkEntity a = t.folk().get(i), b = t.folk().get(i + 1);
+            a.life().feel(b.getUUID(), b.displayNameCap(), 40);
+            b.life().feel(a.getUUID(), a.displayNameCap(), 40);
+        }
+        Map<UUID, int[]> stints = new java.util.HashMap<>();                     // {sat since, longest}
+        int[] most = { 0 };
+        helper.onEachTick(() -> {
+            if (helper.getTick() % 20 != 0) return;
+            int now = 0;
+            for (VillageFolkEntity f : t.folk()) {
+                int[] s = stints.computeIfAbsent(f.getUUID(), k -> new int[]{ -1, 0 });
+                if (Seating.seated(f)) {
+                    now++;
+                    if (s[0] < 0) s[0] = (int) helper.getTick();
+                    s[1] = Math.max(s[1], (int) helper.getTick() - s[0]);
+                } else s[0] = -1;
+            }
+            most[0] = Math.max(most[0], now);
+        });
+        helper.runAtTickTime(3000, () -> {
+            int sat = 0, longest = 0;
+            for (int[] s : stints.values()) { if (s[1] > 0) sat++; longest = Math.max(longest, s[1]); }
+            Map<String, Integer> rose = new java.util.TreeMap<>();
+            for (VillageFolkEntity f : t.folk()) rose.merge(Seating.roseForTests(f).replaceAll("\\(.*\\)", "").trim(), 1, Integer::sum);
+            Kit.log("[VT] lf02 " + sat + " of " + t.folk().size() + " folk sat out; most at once " + most[0] + "; longest " + longest
+                + " ticks; outings " + Outings.today(t.id()) + "; no outing: " + Outings.whyNotForTests() + "; last up because " + rose);
+            helper.assertTrue(sat >= 3, "several folk sat out of their own accord: " + sat);
+            helper.assertTrue(longest >= 600, "and some a good while: " + longest + " ticks");
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ lf03 a bite at the café, sat at its table
+
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "lf03_cafe_table")
+    public static void lf03_cafe_table(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 13_406_000, 3, Villages.Age.STONE, 12600);
+        Outings.standDownForTests(false);
+        Ledger.Building cafe = building(level, t.id(), "cafe", t.heart().offset(-26, 0, -26));
+        List<ItemStack> goods = new ArrayList<>();
+        for (int i = 0; i < 6; i++) goods.add(Cafe.drink(Cafe.DRINKS.get(i % Cafe.DRINKS.size())));
+        for (ItemStack s : many(Items.BREAD, 32)) goods.add(s);
+        for (ItemStack s : many(Items.COOKIE, 32)) goods.add(s);
+        stock(t, goods.toArray(new ItemStack[0]));
+        // A café table with two chairs on its terrace, a few steps from its door.
+        BlockPos table = terrace(level, cafe.anchor());
+        helper.assertTrue(table != null, "open ground by the café for its terrace");
+        level.setBlock(table, StreetItems.CAFE_TABLE.get().defaultBlockState(), Block.UPDATE_ALL);
+        StreetAmenities.addForTests(t.id(), StreetAmenities.TABLE, table);
+        for (Direction d : new Direction[]{ Direction.EAST, Direction.WEST }) {
+            BlockPos chair = table.relative(d);
+            level.setBlock(chair, StreetItems.CAFE_CHAIR.get().defaultBlockState().setValue(FurnitureBlock.FACING, d.getOpposite()), Block.UPDATE_ALL);
+            StreetAmenities.addForTests(t.id(), StreetAmenities.CHAIR, chair);
+        }
+        VillageFolkEntity f = t.folk().get(1);
+        f.earn(12);
+        moveTo(f, cafe.anchor());
+        // Its cook, at the café, to serve (a café with nobody behind the counter is shut: ServicePoints).
+        VillageFolkEntity cook = t.folk().get(2);
+        cook.setStation(cafe.anchor(), com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.COOK);
+        moveTo(cook, cafe.anchor().east(2));
+        int[] start = { 0, 0 }, seatedAt = { -1 }, stood = { -1 };
+        helper.runAtTickTime(2, () -> {
+            start[0] = f.purse();
+            start[1] = Ledger.coins(t.id());
+            Outings.forceForTests(f, Outings.Kind.BITE);
+            Outings.goForTests(f);
+        });
+        BlockPos far = t.heart().offset(30, 0, 30);
+        helper.onEachTick(() -> {
+            if (helper.getTick() % 100 == 0 && cook.distanceToSqr(cafe.anchor().getX(), cafe.anchor().getY(), cafe.anchor().getZ()) > 12 * 12) moveTo(cook, cafe.anchor().east(2));
+            if (helper.getTick() < 3) return;
+            boolean sat = Seating.seated(f);
+            if (sat && seatedAt[0] < 0) seatedAt[0] = (int) helper.getTick();
+            if (seatedAt[0] >= 0 && stood[0] < 0 && !sat) stood[0] = (int) helper.getTick();
+            if (sat && helper.getTick() % 20 == 0) distract(f, far);
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(f.purse() < start[0], "paid for its bite: " + f.purse() + " of " + start[0] + "; " + f.hobbyNow());
+            helper.assertTrue(seatedAt[0] >= 0, "sat at the café table: " + f.hobbyNow());
+            Seating.Spot s = Seating.spotOf(f);
+            helper.assertTrue(stood[0] < 0, "got up after " + (stood[0] - seatedAt[0]) + " ticks: " + Seating.roseForTests(f));
+            helper.assertTrue(s != null && level.getBlockState(s.pos()).getBlock() instanceof CafeChairBlock, "on a café chair: " + s);
+            helper.assertTrue(helper.getTick() - seatedAt[0] >= 500, "a while at it: " + (helper.getTick() - seatedAt[0]));
+            int paid = start[0] - f.purse(), took = Ledger.coins(t.id()) - start[1];
+            Kit.log("[VT] lf03 " + f.displayNameCap() + " paid " + paid + " (the till took " + took + "), sat from tick " + seatedAt[0] + ": " + f.hobbyNow());
+            helper.assertTrue(took == paid, "into the till: " + paid + " / " + took);
+        });
+    }
+
+    /** Open ground at the café's own level a few steps out (off its roof and out of its walls), room for a chair each side. */
+    private static BlockPos terrace(ServerLevel level, BlockPos anchor) {
+        for (int r = 6; r <= 9; r++) {
+            for (int k = 0; k < 16; k++) {
+                double a = Math.PI * 2 * k / 16;
+                int x = anchor.getX() + (int) Math.round(Math.cos(a) * r), z = anchor.getZ() + (int) Math.round(Math.sin(a) * r);
+                boolean ok = true;
+                for (int dx = -2; dx <= 2 && ok; dx++) {
+                    BlockPos g = Kit.surface(level, x + dx, z);
+                    ok = g.getY() == anchor.getY() && level.canSeeSky(g) && level.getBlockState(g.below()).isSolid();
+                    for (int dz = -1; dz <= 1 && ok; dz += 2) ok = Kit.surface(level, x + dx, z + dz).getY() == anchor.getY();
+                }
+                if (ok) return Kit.surface(level, x, z);
+            }
+        }
+        return null;
+    }
+
+    // ============================================================ lf04 market day: keepers and shoppers
+
+    private static boolean standing(UUID village) {
+        MarketPlace.Site s = MarketPlace.site(village);
+        return s != null && MarketPlace.stalls(village).size() == s.layout().stalls && MarketPlace.line(village).contains("standing");
+    }
+
+    /** The market place of this layout built now, out of the stores (its whole bill put there first: a test town has no masons). */
+    private static void market(ServerLevel level, Town t, MarketPlace.Layout l) {
+        MarketPlace.chooseForTests(t.id(), l.name());
+        MarketPlace.anySizeForTests = true;
+        TownJobs.instantForTests(true);
+        try {
+            for (int i = 0; i < 40 && !(standing(t.id()) && MarketPlace.site(t.id()).layout() == l); i++) {
+                SquareGameTests.stockFor(level, t.v(), l);
+                MarketPlace.tickForTests(level, t.v());
+            }
+        } finally {
+            MarketPlace.anySizeForTests = false;
+            TownJobs.instantForTests(false);
+        }
+    }
+
+    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "lf04_market_keepers")
+    public static void lf04_market_keepers(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        long day = 5;
+        while (!Market.marketDay(new UUID(0, 0), day)) day++;
+        Town t = town(helper, 13_409_000, 20, Villages.Age.IRON, day * 24000L + 3000L);
+        market(level, t, MarketPlace.Layout.SQUARE);
+        helper.assertTrue(standing(t.id()), "the market place standing: " + MarketPlace.line(t.id()));
+        stock(t, join(many(Items.BREAD, 64), many(Items.COOKIE, 64), many(Items.APPLE, 64), many(Items.PUMPKIN_PIE, 32)));
+        for (VillageFolkEntity f : t.folk()) f.earn(20);
+        level.setDayTime(day * 24000L + 3000L);
+        VillageFolkEntity shopper = t.folk().get(t.folk().size() - 1);
+        int[] start = { 0, 0 }, keptAt = { -1 };
+        boolean[] went = { false };
+        helper.runAtTickTime(5, () -> MarketDay.roundForTests(level, t.v()));
+        helper.onEachTick(() -> {
+            if (helper.getTick() == 300) {
+                start[0] = shopper.purse();
+                start[1] = Ledger.coins(t.id());
+                went[0] = MarketDay.browseForTests(shopper);
+            }
+            if (keptAt[0] < 0 && MarketDay.census(level, t.id())[0] >= 3) keptAt[0] = (int) helper.getTick();
+        });
+        helper.succeedWhen(() -> {
+            int[] c = MarketDay.census(level, t.id());
+            helper.assertTrue(c[0] >= 3, "keepers behind their counters: " + c[0] + " in, " + c[1] + " on their way: " + MarketDay.keepersForTests(level, t.id()));
+            helper.assertTrue(helper.getTick() > 300 && went[0], "a shopper off round the stalls");
+            helper.assertTrue(shopper.purse() < start[0], "it bought something with its own coin: " + shopper.purse() + " of " + start[0] + "; " + shopper.hobbyNow());
+            // Each keeper on its stall's own spot, behind its counter.
+            int onSpot = 0;
+            for (MarketPlace.Stall st : MarketPlace.stalls(t.id())) {
+                for (VillageFolkEntity f : t.folk()) {
+                    if (MarketDay.keeping(f) && f.position().distanceTo(Vec3.atBottomCenterOf(st.keeper())) < 0.3) onSpot++;
+                }
+            }
+            helper.assertTrue(onSpot >= 3, "keepers stood on their stalls' spots: " + onSpot);
+            int took = Ledger.coins(t.id()) - start[1];
+            Kit.log("[VT] lf04 " + MarketPlace.line(t.id()) + ": " + c[0] + " keepers behind their counters (from tick " + keptAt[0] + "), " + onSpot
+                + " on their spots; " + shopper.displayNameCap() + " paid " + (start[0] - shopper.purse()) + ", the till took " + took);
+        });
+    }
+
+    // ============================================================ lf05 the market place by the square; the order honoured
+
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "lf05_market_siting")
+    public static void lf05_market_siting(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 13_412_000, 40, Villages.Age.IRON, 3000L);
+        market(level, t, MarketPlace.Layout.ROW);
+        MarketPlace.Site row = MarketPlace.site(t.id());
+        helper.assertTrue(row != null && standing(t.id()), "the row of stalls: " + MarketPlace.line(t.id()));
+        int d = Math.max(Math.abs((row.x0() + row.x1()) / 2 - t.heart().getX()), Math.abs((row.z0() + row.z1()) / 2 - t.heart().getZ()));
+        helper.assertTrue(d <= TownPlan.RING + TownPlan.PERIOD + TownPlan.LOT, "by the square: " + d + " blocks out");
+        market(level, t, MarketPlace.Layout.COVERED);
+        MarketPlace.Site cov = MarketPlace.site(t.id());
+        helper.assertTrue(cov != null && cov.layout() == MarketPlace.Layout.COVERED && standing(t.id()), "the covered market: " + MarketPlace.line(t.id()));
+        int d2 = Math.max(Math.abs((cov.x0() + cov.x1()) / 2 - t.heart().getX()), Math.abs((cov.z0() + cov.z1()) / 2 - t.heart().getZ()));
+        helper.assertTrue(d2 <= TownPlan.RING + 2 * TownPlan.PERIOD, "still by the square: " + d2 + " blocks out");
+        // The leader orders the market square: smaller, and honoured.
+        market(level, t, MarketPlace.Layout.SQUARE);
+        MarketPlace.Site sq = MarketPlace.site(t.id());
+        Kit.log("[VT] lf05 row " + d + " out, covered " + d2 + " out, then " + MarketPlace.line(t.id()) + "; why not " + MarketPlace.whyNotForTests());
+        helper.assertTrue(sq != null && sq.layout() == MarketPlace.Layout.SQUARE && standing(t.id()), "the market square ordered, and standing: " + MarketPlace.line(t.id()));
+        helper.succeed();
+    }
+
+    // ============================================================ lf06 a gathering's overflow spread round its edge
+
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "lf06_gathering_spread")
+    public static void lf06_gathering_spread(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 13_415_000, 24, Villages.Age.STONE, 12500L);
+        BlockPos focus = t.heart().offset(0, 0, 20);
+        for (String layout : new String[]{ "RING", "ARC" }) {
+            List<BlockPos> spots = Assemblies.edgeSpotsForTests(level, t.id(), focus, Direction.SOUTH, layout, t.folk());
+            BlockPos behind = spots.remove(spots.size() - 1);
+            Set<Long> cells = new HashSet<>();
+            double closest = Double.MAX_VALUE;
+            for (int i = 0; i < spots.size(); i++) {
+                cells.add(spots.get(i).asLong());
+                for (int j = i + 1; j < spots.size(); j++) closest = Math.min(closest, Math.sqrt(spots.get(i).distSqr(spots.get(j))));
+            }
+            long atBehind = spots.stream().filter(p -> p.equals(behind)).count();
+            Kit.log("[VT] lf06 " + layout + ": " + spots.size() + " folk over, " + cells.size() + " places, closest two " + String.format("%.2f", closest)
+                + " apart, " + atBehind + " at the spot behind the rows");
+            helper.assertTrue(cells.size() == spots.size(), layout + ": a place each, not one for all: " + cells.size() + " of " + spots.size());
+            helper.assertTrue(closest >= 1.0, layout + ": a block or more apart: " + closest);
+            helper.assertTrue(atBehind <= 1, layout + ": not all at the spot behind the rows: " + atBehind);
+        }
+        helper.succeed();
+    }
+
+    // ============================================================ lf07 the books
+
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "lf07_books")
+    public static void lf07_books(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 13_418_000, 6, Villages.Age.IRON, 3000L);
+        building(level, t.id(), "cafe", t.heart().offset(-26, 0, -26));
+        stock(t, join(many(Items.WHEAT, 128), many(Items.BREAD, 32)));
+        Ledger.addCoins(t.id(), 500);
+        Businesses.ensure(level, t.id());
+        Business cafe = Businesses.of(t.id(), "cafe");
+        helper.assertTrue(cafe != null, "the café's books");
+        Map<String, ItemStack> samples = Map.of("minecraft:wheat", new ItemStack(Items.WHEAT), "minecraft:bread", new ItemStack(Items.BREAD));
+        for (int i = 0; i < 4; i++) Businesses.madeForTests(level, t.id(), cafe, Map.of("minecraft:wheat", 3L), Map.of("minecraft:bread", 1L), samples);
+        // A town business: the town's account, not the treasury, on its line.
+        CompoundTag list = BusinessBooks.list(level, t.id());
+        long treasury = Businesses.treasuryPence(t.id());
+        int townRows = 0;
+        for (Tag x : list.getList("rows", Tag.TAG_COMPOUND)) {
+            CompoundTag r = (CompoundTag) x;
+            if (!r.getBoolean("town")) continue;
+            townRows++;
+            helper.assertTrue(r.getBoolean("townAccount") && (treasury == 0 || r.getLong("till") != treasury), "a town business's till is not the treasury: "
+                + r.getString("name") + " " + r.getLong("till") + " / " + treasury);
+        }
+        // The café's wheat: its makings, not a ware.
+        CompoundTag books = BusinessBooks.books(level, t.id(), cafe, null);
+        String wheatFlag = "?";
+        for (Tag x : books.getCompound("earn").getList("wares", Tag.TAG_COMPOUND)) {
+            CompoundTag r = (CompoundTag) x;
+            if (r.getString("k").equals("minecraft:wheat")) wheatFlag = r.getString("flag");
+        }
+        // A town with no coin: its books read in goods.
+        EconomyEra.setForTests(t.id(), EconomyEra.Stage.COMMONS, null);
+        CompoundTag commons = BusinessBooks.books(level, t.id(), cafe, null);
+        EconomyEra.setForTests(t.id(), EconomyEra.Stage.COIN, EconomyEra.Route.MARKET);
+        Kit.log("[VT] lf07 " + townRows + " town businesses on the town's account; the café's wheat: " + wheatFlag + "; the commons' books: noCoin "
+            + commons.getBoolean("noCoin") + ", made " + commons.getLong("madeWeek") + ", out " + commons.getLong("outWeek") + ", outside coin " + commons.getLong("coinOutside"));
+        helper.assertTrue(wheatFlag.equals("makings") || wheatFlag.equals("?"), "the wheat is its makings: " + wheatFlag);
+        helper.assertTrue(commons.getBoolean("noCoin") && commons.getLong("madeWeek") > 0, "the commons' books in goods: " + commons.getLong("madeWeek"));
+        helper.succeed();
+    }
+
+    // ============================================================ lf08 the polling station's notice put away
+
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "lf08_polls_notice")
+    public static void lf08_polls_notice(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 13_421_000, 4, Villages.Age.STONE, 3000L);
+        BlockPos box = t.heart().offset(3, 0, 6);
+        level.setBlock(box, McAssistantMod.BALLOT_BOX.get().defaultBlockState(), Block.UPDATE_ALL);
+        Ledger.note(t.id(), "polls.box", box.getX() + "," + box.getY() + "," + box.getZ());
+        // A notice left from before a restart: nobody's note of it, the election long past.
+        Display.TextDisplay td = EntityType.TEXT_DISPLAY.create(level);
+        helper.assertTrue(td != null, "a notice");
+        td.addTag(Polls.TAG);
+        td.moveTo(box.getX() + 0.5, box.getY() + 1.9, box.getZ() + 0.5);
+        level.addFreshEntity(td);
+        Ledger.note(t.id(), "polls.downAfter", "");
+        Polls.morningForTests(level, t.v(), level.getDayTime() / 24000L);
+        List<Display.TextDisplay> left = level.getEntitiesOfClass(Display.TextDisplay.class, new AABB(box).inflate(4), d -> d.getTags().contains(Polls.TAG) && !d.isRemoved());
+        Kit.log("[VT] lf08 notices over the box after the morning: " + left.size());
+        helper.assertTrue(left.isEmpty(), "the stale notice gone: " + left.size());
+        helper.succeed();
+    }
+
+    // ============================================================ lf09 a wedding arch never hung in the air
+
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "lf09_wedding_arch")
+    public static void lf09_wedding_arch(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 13_424_000, 4, Villages.Age.STONE, 3000L);
+        VillageFolkEntity a = t.folk().get(1), b = t.folk().get(2);
+        a.life().widowed();
+        b.life().widowed();
+        a.life().setParents("Nobody", "Here");
+        b.life().setParents("Someone", "Else");
+        Gatherings.pledged(t.id(), a, b, level.getDayTime() / 24000L);
+        Ledger.addCoins(t.id(), 2000);
+        a.earn(80);
+        b.earn(80);
+        // Glass in the stores, but no leaves for the arch's sides.
+        stock(t, new ItemStack(Items.PINK_STAINED_GLASS, 8), new ItemStack(Items.LANTERN, 8), new ItemStack(Items.RED_CARPET, 12));
+        WeddingDecor.dressNowForTests(level, t.v());
+        List<String> what = WeddingDecor.placedForTests(t.id());
+        int glassLeft = com.jrpetty.mcassistant.entity.Market.stock(level, t.id(), s -> s.is(Items.PINK_STAINED_GLASS));
+        Kit.log("[VT] lf09 no leaves: " + WeddingDecor.tierForTests(t.id()) + " " + what + "; glass left in the stores " + glassLeft);
+        helper.assertTrue(WeddingDecor.tierForTests(t.id()) == WeddingDecor.Tier.GRAND, "a grand wedding");
+        helper.assertTrue(!what.contains("coloured glass") && glassLeft == 8, "no glass up without the arch's sides: " + what + ", " + glassLeft + " left");
+        WeddingDecor.tidyNowForTests(level, t.v());
+        // Oak leaves and plain glass: the arch of those, not of flowering azalea and pink glass out of nowhere.
+        for (Container c : t.stores()) {
+            for (int i = 0; i < c.getContainerSize(); i++) if (c.getItem(i).is(Items.PINK_STAINED_GLASS)) c.setItem(i, ItemStack.EMPTY);
+            c.setChanged();
+        }
+        stock(t, new ItemStack(Items.OAK_LEAVES, 8), new ItemStack(Items.GLASS, 8));
+        WeddingDecor.dressNowForTests(level, t.v());
+        what = WeddingDecor.placedForTests(t.id());
+        List<BlockPos> at = WeddingDecor.placedAtForTests(t.id());
+        int glass = 0, pink = 0, azalea = 0;
+        for (BlockPos p : at) {
+            BlockState st = level.getBlockState(p);
+            if (st.is(Blocks.GLASS)) glass++;
+            if (st.is(Blocks.PINK_STAINED_GLASS) || st.is(Blocks.WHITE_STAINED_GLASS)) pink++;
+            if (st.is(Blocks.FLOWERING_AZALEA_LEAVES)) azalea++;
+        }
+        Kit.log("[VT] lf09 with leaves: " + what + "; plain glass " + glass + ", stained " + pink + ", azalea " + azalea);
+        helper.assertTrue(what.contains("coloured glass") && glass > 0, "the arch's top of the glass the stores gave: " + what);
+        helper.assertTrue(azalea == 0, "the leaves the stores gave, not flowering azalea: " + azalea);
+        // A restart: the plans gone from memory, the things still down; the note of them brings them in.
+        WeddingDecor.forgetPlansForTests();
+        int n = WeddingDecor.tidyNowForTests(level, t.v());
+        int still = 0;
+        for (BlockPos p : at) if (!level.getBlockState(p).isAir()) still++;
+        Kit.log("[VT] lf09 after a restart: " + n + " taken up, " + still + " still down");
+        helper.assertTrue(n == at.size() && still == 0, "all taken up after a restart: " + n + " of " + at.size() + ", " + still + " still down");
+        helper.succeed();
+    }
+
+    // ============================================================ lf10 a big town's gathering is not everybody's evening
+
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "lf10_turnout")
+    public static void lf10_turnout(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 13_427_000, 20, Villages.Age.STONE, 12200L);
+        Assemblies.resetForTests();
+        helper.assertTrue(Assemblies.startNow(level, t.v(), Assemblies.Kind.FEAST), "the feast is called");
+        int[] p = Assemblies.progress(t.id());
+        int grown = 0;
+        for (VillageFolkEntity f : t.folk()) if (!f.isBaby()) grown++;
+        Kit.log("[VT] lf10 a town of " + t.folk().size() + ": " + (p == null ? "no feast" : p[2] + " expected at the feast of " + grown + " grown"));
+        helper.assertTrue(p != null && p[2] > grown / 3 && p[2] < t.folk().size(), "most of the town, not all of it: " + (p == null ? -1 : p[2]) + " of " + t.folk().size());
+        Assemblies.resetForTests();
+        helper.succeed();
+    }
+}
