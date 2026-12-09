@@ -98,7 +98,6 @@ public final class Ledger extends SavedData {
             if (b.anchor().equals(anchor) && b.structure().equals(structure)) return;
         }
         com.jrpetty.mcassistant.entity.Flats.built(village, structure, anchor);   // [flats-access] a block of flats to the drawing of now
-        com.jrpetty.mcassistant.entity.BigPremises.builtNew(village, structure, anchor);   // [basedesign] small premises to the drawing of now
         all.add(new Building(structure, anchor.immutable(), facing));
         l.setDirty();
         com.jrpetty.mcassistant.entity.Renovation.built(village, structure, anchor.immutable(), facing);   // [styles] what it was built to

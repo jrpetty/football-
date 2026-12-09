@@ -482,6 +482,26 @@ public final class BigPremises {
                 }
             }
         }
+        // Off the register: the roadside inns the town has put up (Roadside), and its folk's and players' own premises on
+        // the estate's books (PropertyMarket), which come onto the register if the town takes them back.
+        for (Map.Entry<String, String> e : Ledger.notes(village).entrySet()) {
+            if (!e.getKey().startsWith(Roadside.NOTE)) continue;
+            Roadside.House h;
+            try {
+                h = Roadside.House.decode(village, UUID.fromString(e.getKey().substring(Roadside.NOTE.length())), e.getValue());
+            } catch (IllegalArgumentException bad) {
+                continue;
+            }
+            if (h == null || "paying".equals(h.state)) continue;                 // not begun: it goes up to today's drawing
+            n += keepOld(town, Roadside.DRAWING, h.anchor);
+        }
+        CompoundTag estate = PropertyMarket.estate(village);
+        for (String k : estate.getAllKeys()) {
+            CompoundTag t = estate.getCompound(k);
+            String d = t.getString("drawing");
+            if (!TRADES.contains(d) || "plot".equals(t.getString("use"))) continue;
+            n += keepOld(town, d, BlockPos.of(t.getLong("anchor")));
+        }
         if (n > 0) {
             forgetLayouts();
             dirty();
@@ -489,14 +509,14 @@ public final class BigPremises {
         return n;
     }
 
-    /**
-     * [basedesign] A business going on the register in small premises built now: to today's drawing, whatever an old
-     * building on the same ground was written down as.
-     */
-    public static void builtNew(UUID village, String structure, BlockPos at) {
-        if (!TRADES.contains(structure)) return;
-        Stand s = INDEX.get(at.asLong());
-        if (s != null && s.structure().equals(structure) && old(stripTall(plain(s.drawing())))) forgetStand(village, at);
+    /** [basedesign] A trade's small premises off the register kept to its old drawing where nothing is written down. */
+    private static int keepOld(Town town, String trade, BlockPos at) {
+        long key = at.asLong();
+        if (town.stands.containsKey(key) || INDEX.containsKey(key) || !Blueprints.has(oldOf(trade))) return 0;
+        Stand s = new Stand(trade, oldOf(trade), false, "");
+        town.stands.put(key, s);
+        INDEX.put(key, s);
+        return 1;
     }
 
     private static String stripTall(String p) {
