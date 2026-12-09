@@ -1405,7 +1405,7 @@ public final class Villages {
                 out.add(new AgeWant(new com.jrpetty.mcassistant.village.AgeTrack.Row("Houses", "houses",
                     com.jrpetty.mcassistant.village.AgeTrack.Kind.COUNT, homesBuilt(villageId),
                     com.jrpetty.mcassistant.village.VillageMath.woodAgeHouses(folk), folk, ""), Task.BUILD));
-                bedsWant(out, villageId, folk, "houses");
+                bedsWant(out, villageId, folk, "more houses");
                 buildingWant(out, villageId, "well", "A well", "a well");
             }
             case STONE -> {

@@ -212,7 +212,13 @@ own, and each step is there for a reason the village can see.
    materials → houses → room → children) is what makes it grow, and because
    children come out of a surplus, the larder each age asks for is there too.
 5. **A well** at the middle marks the camp as a village, and the Wood Age asks for it
-   with timber, food in the stores, the storehouse, the shelter and enough houses.
+   with timber, food in the stores, the storehouse, the shelter, its first houses (two in a
+   town of a dozen or more) and a bed for all but one in ten (a bed in a tent at the edge
+   counts). The timber it wants is what the houses still to build are made of: the homes
+   standing have theirs in their walls. Once the first houses stand, the well goes up before
+   the next house. Press J: the journal's Village page opens on every want of the next age,
+   ticked when met, with what the town has against what it needs; the board in the square and
+   the town's books (Overview, Next age) say the same.
 6. **The Stone Age:** quarry stone and coal, a **wall** round the village (it follows
    the ground and goes round the houses, fields and ponds already there), houses
    enough that no more than one in ten goes without a bed (a growing town is always a
@@ -1185,9 +1191,11 @@ bricks put by and whatever is quarried past the age's need, so a growing town is
 out of the Iron Age by its own new walls.
 
 **What an age asks for.** The stock an age wants before the next (timber in the Wood Age,
-stone and coal in the Stone Age) is sized to a village of up to twenty-four folk; the larder
-still grows with every mouth. A village that grows faster than it gathers is not left chasing a
-mark that keeps moving. The leader does not keep the village on "steady as we go" while it is
+stone and coal in the Stone Age, iron, diamonds) is sized to a village of up to twenty-four folk;
+the larder is a day's meals for twenty-four and half a day's for every mouth past that. A village
+that grows faster than it gathers is not left chasing a mark that keeps moving. While many of a
+town sleep in tents at the edge, households come to it more slowly (twice as slowly with half the
+town in tents, three times at three quarters): it still grows, at the pace it can house. The leader does not keep the village on "steady as we go" while it is
 short of something it could go and get, and once a famine is over it sends the extra field
 hands back to their own work the same morning.
 
