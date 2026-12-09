@@ -1013,7 +1013,9 @@ public final class MarketMaker {
         Villages.tell(id, day, "Market Opening Day: the storehouse opened as the town's market, buying what every producer brings and selling to all;"
             + " the treasury put up " + Businesses.pence(put) + " to start it" + (commons > 0 ? ", and the commons' stock, " + commons
             + " things taken free since the founding, is the market's now" : ""));
-        if (young <= OPENS_BY) Privatisation.homesteads(level, v, day);
+        // [econ7] A town founded in the commons that grew into coin is a young town still, however many days it took: its
+        // producers take their homesteads, as founders do. The programme is for an old save's town-run trades.
+        if (young <= OPENS_BY || EconomyEra.how(id).equals("founded")) Privatisation.homesteads(level, v, day);
         else Privatisation.begin(level, v, day);
         // [econ-1b] The town's money is made in its businesses now: the council taxes their profits, a tenth to start.
         if (TaxBook.rate(id, TaxBook.Lever.PROFITS) == 0) TaxBook.set(level, v, TaxBook.Lever.PROFITS, 1, "the council, on Market Opening Day");

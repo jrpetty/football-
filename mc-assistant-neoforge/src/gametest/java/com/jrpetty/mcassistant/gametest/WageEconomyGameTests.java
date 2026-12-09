@@ -113,6 +113,7 @@ public class WageEconomyGameTests {
         Villages.forgetStores(id);
         Villages.forgetStock();
         Ledger.takeCoins(id, Ledger.coins(id));
+        Ledger.paid(id, level.getDayTime() / 24000L);                          // the town's own morning done: the test pays
         Payroll.resetForTests();
         return new Town(id, Villages.get(id), heart, stores, folk);
     }
@@ -152,6 +153,9 @@ public class WageEconomyGameTests {
             MarketMaker.liveForTests(true);
             try {
                 Kit.era(id, Stage.COIN, Route.MARKET);
+                Payroll.resetForTests();
+                Ledger.takeCoins(id, Ledger.coins(id));
+                for (VillageFolkEntity f : t.folk()) if (f.purse() > 0) f.spend(f.purse());
                 ok.that(Payroll.budgeted(id), "a coin town on the market road pays by its budget");
                 Ledger.addCoins(id, 70);                                         // staging: a thin treasury, a week of a few wages
                 long before = CoinCensus.count(id);

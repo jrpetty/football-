@@ -5473,6 +5473,45 @@ public class VillageFolkEntity extends AssistantEntity {
         }
     }
 
+    /**
+     * [econ7] The soaks: the farmland's first squares and why each is or is not a field for this folk now (the first test of
+     * farmlandPlot's that turns it down), nearest first, so many of them.
+     */
+    public String fieldSquaresReport(int most) {
+        UUID town = ownerId();
+        BlockPos heart = villageCentre != null ? villageCentre : blockPosition();
+        if (town == null) return "no town";
+        int side = Villages.fieldsSide(town);
+        if (side < 0) return "no fields side yet";
+        Reach walk = level() instanceof net.minecraft.server.level.ServerLevel sl ? Reach.of(sl, town, heart) : null;
+        StringBuilder sb = new StringBuilder("side " + side + ":");
+        neighbours = Villages.folkOf(town);
+        try {
+            int k = 0;
+            for (int[] f : Villages.fieldSquares(side)) {
+                if (k++ >= most) break;
+                BlockPos p = surfaceAt(heart.getX() + f[0], heart.getZ() + f[1]);
+                String why = LandUse.released(town, Villages.along(side, f[0], f[1])) ? "released"
+                    : walk != null && !walk.fieldReaches(heart.offset(f[0], 0, f[1]), FIELD_MOST / 2) ? "not walked to"
+                    : p == null ? "not loaded"
+                    : Math.abs(p.getY() - heart.getY()) > FIELD_CLIMB ? "a climb of " + Math.abs(p.getY() - heart.getY())
+                    : taken(p, FIELD_MOST) ? "somebody's plot"
+                    : Bonds.overBorder(town, heart, p, FIELD_MOST) ? "over the border"
+                    : Villages.builtOver(town, f[0], f[1], FIELD_MOST, FIELD_MOST) ? "built over"
+                    : buildingNear(town, p, FIELD_MOST + 4) ? "a building near"
+                    : CastleWall.fieldKeptOff(town, f[0], f[1], FIELD_MOST) ? "the wall"
+                    : MineGround.anyMeets(p.getX() - FIELD_MOST - 1, p.getZ() - FIELD_MOST - 1, p.getX() + FIELD_MOST + 1, p.getZ() + FIELD_MOST + 1) ? "the mine's ground"
+                    : SiteClaims.meets(town, p.getX() - FIELD_MOST, p.getZ() - FIELD_MOST, p.getX() + FIELD_MOST, p.getZ() + FIELD_MOST, 1, "plot", "plaza", "wall", "field") != null
+                        ? "claimed: " + SiteClaims.meets(town, p.getX() - FIELD_MOST, p.getZ() - FIELD_MOST, p.getX() + FIELD_MOST, p.getZ() + FIELD_MOST, 1, "plot", "plaza", "wall", "field")
+                    : !(soilField(p) || farmable(p)) ? "no soil" : "free";
+                sb.append(" (").append(f[0]).append(',').append(f[1]).append(") ").append(why).append(';');
+            }
+        } finally {
+            neighbours = null;
+        }
+        return sb.toString();
+    }
+
     /** [fixes14] For Fields14: is this ground a field could go on, and free of anybody's plot? */
     boolean fieldGroundFor14(BlockPos p, int radius) {
         neighbours = Villages.folkOf(ownerId());

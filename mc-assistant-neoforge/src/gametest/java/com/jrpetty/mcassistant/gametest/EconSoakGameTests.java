@@ -275,6 +275,12 @@ public class EconSoakGameTests {
                 midLogged = day;
                 safe("idle", () -> "day " + (day - day0) + " morning: " + com.jrpetty.mcassistant.entity.IdleCensus.count(level, id).line());
                 safe("builders", this::builders);
+                for (AssistantEntity a : Villages.folkOf(id)) {                   // [econ7] why the near farmland is or is not farmed
+                    if (a instanceof VillageFolkEntity f && !f.isBaby() && f.stationTask() == AssistantEntity.StationTask.FARM) {
+                        safe("squares", () -> "day " + (day - day0) + " farmland squares: " + f.fieldSquaresReport(8));
+                        break;
+                    }
+                }
                 int k = 0;
                 for (AssistantEntity a : Villages.folkOf(id)) {
                     if (!(a instanceof VillageFolkEntity f) || f.isBaby() || f.stationTask() != AssistantEntity.StationTask.FARM || k++ >= 6) continue;

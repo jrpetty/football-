@@ -34,6 +34,7 @@ public final class DeepPicks {
     private static final Map<UUID, Long> SMITH = new ConcurrentHashMap<>();
 
     public static void resetForTests() {
+        BENCH.clear();
         WANTED.clear();
         SMITH.clear();
     }
@@ -91,11 +92,37 @@ public final class DeepPicks {
         return made;
     }
 
+    /** [econ7] The day a town's miner last made its own iron pick at the bench, by town. */
+    private static final Map<UUID, Long> BENCH = new ConcurrentHashMap<>();
+
+    /**
+     * [econ7] A town with no smith (a founding party has none) whose economy asks for gold: the miner setting out makes its
+     * iron pick at the bench of the stores' iron and sticks (Bench, into the stores, off the rack in a moment), one a day a
+     * town at most, and only while the stores hold the iron for it over the press's five bars. A barter town waiting on two
+     * bars for its press otherwise waited for a smith to arrive before anybody could dig gold at all.
+     */
+    static boolean benchPick(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
+        UUID id = v.id();
+        int keep = CoinPress.stands(level, id) ? 0 : 5;                          // the press's own five bars kept for it
+        if (!EconomyEra.wantsGold(level, id) || Market.stock(level, id, Toolrack.IRON) < Toolrack.Tool.PICKAXE.head + keep) return false;
+        for (AssistantEntity a : Villages.folkOf(id)) if (a.stationTask() == AssistantEntity.StationTask.SMITH) return false;   // the smith's work
+        long day = level.getDayTime() / 24000L;
+        Long last = BENCH.get(id);
+        if (last != null && last == day) return false;
+        BENCH.put(id, day);
+        Bench.Hand hand = Bench.handOf(level, v, f, null);
+        Bench.Plan plan = Bench.plan(level, v, Items.IRON_PICKAXE, 1, hand);
+        if (!plan.ok() || Bench.make(level, v, plan, f, hand).isEmpty()) return false;
+        f.brain("made an iron pick at the bench for the gold");
+        return true;
+    }
+
     /** A miner setting out with no iron pick while the age asks for diamonds: one off the rack, its own handed in. */
     public static boolean beforeShift(ServerLevel level, VillageFolkEntity f) {
         UUID id = f.ownerId();
         Villages.Village v = id == null ? null : Villages.get(id);
-        if (v == null || f.pickTierCarried() >= 3 || !wanted(level, id) || ironOnRack(level, id) <= 0) return false;
+        if (v == null || f.pickTierCarried() >= 3 || !wanted(level, id)) return false;
+        if (ironOnRack(level, id) <= 0 && !benchPick(level, v, f)) return false;     // [econ7] none on the rack and no smith: its own
         ItemStack got = Toolrack.issue(level, v, f, Toolrack.Tool.PICKAXE);
         if (got.isEmpty()) return false;
         if (Toolrack.metal(got) < 3) {                      // the best on the rack was not iron after all: back it goes
