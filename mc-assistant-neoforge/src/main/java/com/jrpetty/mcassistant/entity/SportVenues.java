@@ -106,6 +106,19 @@ public final class SportVenues {
         return false;
     }
 
+    /**
+     * [sportfix] Does the ground there serve for what the plan wants: the block itself, or, where it wants moss (a green, a
+     * fairway's mown band), mown grass, for a town with no moss to lay (the moss goes down when the stores have some: mossAt).
+     */
+    static boolean serves(BlockState want, BlockState now) {
+        return now.is(want.getBlock()) || want.is(Blocks.MOSS_BLOCK) && now.is(Blocks.GRASS_BLOCK);
+    }
+
+    /** [sportfix] Grass standing in for moss where the stores have moss now to lay in its place. */
+    static boolean mossAt(ServerLevel level, Villages.Village v, BlockState want, BlockState now) {
+        return want.is(Blocks.MOSS_BLOCK) && now.is(Blocks.GRASS_BLOCK) && Market.stock(level, v.id(), st -> st.is(Items.MOSS_BLOCK)) > 0;
+    }
+
     /** [sportfix] A ground's box on the level of its floor: so far across (u) and along (w) each way, from its anchor. */
     static net.minecraft.world.phys.AABB box(Ledger.Building b, double halfU, double halfW) {
         net.minecraft.world.phys.Vec3 a = Pitch.point(b, -halfU, -halfW), c = Pitch.point(b, halfU, halfW);
@@ -379,7 +392,7 @@ public final class SportVenues {
             BlockState s = level.getBlockState(p);
             if (plan.water.contains(e.getKey())) {
                 if (!s.is(Blocks.WATER)) bare.add(p);
-            } else if (!s.is(e.getValue().getBlock())) bare.add(p);
+            } else if (!serves(e.getValue(), s) || mossAt(level, v, e.getValue(), s)) bare.add(p);
             if (bare.size() >= budget) break;
         }
         if (!bare.isEmpty()) {
@@ -452,7 +465,8 @@ public final class SportVenues {
             BlockPos p = new BlockPos(Plan.kx(e.getKey()), plan.floor - 1, Plan.kz(e.getKey()));
             if (plan.isLine(p)) continue;
             all++;
-            if (level.getBlockState(p).is(plan.water.contains(e.getKey()) ? Blocks.WATER : e.getValue().getBlock())) done++;
+            BlockState now = level.getBlockState(p);
+            if (plan.water.contains(e.getKey()) ? now.is(Blocks.WATER) : serves(e.getValue(), now)) done++;
         }
         for (Cell c : plan.cells) {
             all++;
