@@ -434,4 +434,26 @@ public class AdminGameTests {
         helper.assertTrue(logged, "the log says it was cancelled: " + AdminLog.last(5));
         helper.succeed();
     }
+
+    /** [admin-mayor] The panel's "make me mayor" seats the operator in office at once; "stand down" hands the town to its steward. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "ad14_mayor_me")
+    public static void ad14_mayor_me(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        reset(level);
+        Villages.Village v = town(level, 1926000, 8);
+        helper.assertTrue(v != null, "a town");
+        net.minecraft.server.level.ServerPlayer you = helper.makeMockServerPlayerInLevel();
+        String said = com.jrpetty.mcassistant.entity.PlayerLeader.appointByAdmin(level, v, you);
+        Kit.log("ad14 made mayor: " + said);
+        helper.assertTrue(said != null && com.jrpetty.mcassistant.entity.PlayerLeader.leads(v.id(), you.getUUID()), "the player leads the town: " + said);
+        helper.assertTrue(you.getUUID().equals(Villages.elder(v.id())), "and is its elder");
+        helper.assertTrue(com.jrpetty.mcassistant.entity.PlayerLeader.appointByAdmin(level, v, you) == null, "asked again: already in office");
+        String down = com.jrpetty.mcassistant.entity.PlayerLeader.standDownByAdmin(level, v, you);
+        Kit.log("ad14 stood down: " + down);
+        helper.assertTrue(down != null && !com.jrpetty.mcassistant.entity.PlayerLeader.leads(v.id(), you.getUUID()), "stood down: " + down);
+        UUID elder = Villages.elder(v.id());
+        helper.assertTrue(elder != null && !elder.equals(you.getUUID()), "a folk of the town leads again: " + elder);
+        helper.assertTrue(com.jrpetty.mcassistant.entity.PlayerLeader.standDownByAdmin(level, v, you) == null, "nothing to stand down from now");
+        helper.succeed();
+    }
 }
