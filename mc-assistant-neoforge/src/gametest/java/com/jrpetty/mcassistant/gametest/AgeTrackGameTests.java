@@ -183,4 +183,36 @@ public class AgeTrackGameTests {
         }
         helper.succeed();
     }
+
+    /**
+     * The Wood Age's own buildings before the next house while all but one in ten have a bed, even with a house asked for
+     * by the party that came (Newcomers asks for one): a real-ground town of forty-four with one crew, a house always at the
+     * head of its list, had not begun its well by its ninth day. With a crowd on the ground the house still comes first.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "at03_wood_well_before_the_house")
+    public static void at03_wood_well_before_the_house(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 153600, z = 40000;
+        Kit.hold(level, x, z, 8);
+        Kit.prepare(level, x, z, 8);
+        BlockPos heart = Kit.surface(level, x, z);
+        long now = level.getGameTime();
+        UUID id = UUID.randomUUID();
+        Villages.restore(level, id, heart, Villages.Age.WOOD, List.of("storage", "house"), 40);
+        Villages.bedsForTests(id, now, 40);                              // a bed each, most in tents
+        Villages.request(id, "house");                                   // asked for by the party that came
+        List<String> list = Villages.projectsWanted(id);
+        Kit.log("at03 forty, a bed each, a house asked for: " + list);
+        helper.assertTrue(list.indexOf("shelter") >= 0 && list.indexOf("well") >= 0 && list.indexOf("house") > list.indexOf("well")
+            && list.indexOf("shelter") < list.indexOf("well"), "the shelter and the well before the house: " + list);
+        UUID crowd = UUID.randomUUID();
+        Villages.restore(level, crowd, heart.offset(300, 0, 0), Villages.Age.WOOD, List.of("storage", "house"), 40);
+        Villages.bedsForTests(crowd, now, 20);                           // twenty on the ground
+        Villages.request(crowd, "house");
+        List<String> crowded = Villages.projectsWanted(crowd);
+        Kit.log("at03 forty, twenty on the ground: " + crowded);
+        helper.assertTrue(crowded.indexOf("house") == 0, "a house first with twenty on the ground: " + crowded);
+        helper.succeed();
+    }
 }

@@ -2013,6 +2013,20 @@ public final class Villages {
                 ageBeforeTheHouse(villageId, projectsWantedInOrder(villageId)))))))));
     }
 
+    /** [ages7] The buildings the Wood Age asks for, in the order they go up. */
+    private static final List<String> WOOD_BUILDINGS = List.of("storage", "shelter", "well");
+
+    /**
+     * [ages7] Do the age's own buildings go up before another house: while all but a few have a bed (one in ten in the Wood
+     * Age, never fewer than four after it), whatever the town's size. A bed in a tent at the edge is a bed: a town of twenty
+     * in tents wanted a house every day and, with one crew, never got to its wall.
+     */
+    static boolean ageBuildingsFirst(UUID villageId) {
+        int folk = headcount(villageId);
+        int allowed = com.jrpetty.mcassistant.village.VillageMath.unbeddedAllowed(folk);
+        return folk - housing(villageId) <= (age(villageId) == Age.WOOD ? allowed : Math.max(4, allowed));
+    }
+
     /** The buildings an age asks for before the next (Villages.needs): the wall, the smeltery and the hall;
      *  the workshop, the watchtower and the market; the lighthouse and the chapel; the gateway. */
     private static final java.util.Set<String> AGE_BUILDINGS = java.util.Set.of(
@@ -2026,21 +2040,19 @@ public final class Villages {
      * the house still comes first (nobody sleeps on the ground for a hall).
      */
     static List<String> ageBeforeTheHouse(UUID villageId, List<String> out) {
-        int folk = headcount(villageId);
-        int unbedded = folk - housing(villageId);
-        // [ages7] The Wood Age's well, once its first houses stand and all but one in ten have a bed: the house for the tents at
-        // the edge was wanted every day the town drew a household, and a town with one crew raised house after house while
-        // the age waited on its well.
+        if (!ageBuildingsFirst(villageId)) return out;
+        // [ages7] The Wood Age's storehouse, shelter and well before another house while all but one in ten have a bed: the
+        // house for the tents at the edge was wanted every day the town drew a household (and asked for first by every
+        // party that came), and a real-ground town of forty-four with one crew had not begun its well by its ninth day.
         if (age(villageId) == Age.WOOD) {
-            if (homesBuilt(villageId) < com.jrpetty.mcassistant.village.VillageMath.woodAgeHouses(folk)
-                    || unbedded > com.jrpetty.mcassistant.village.VillageMath.unbeddedAllowed(folk)) return out;
-            int house = out.indexOf("house"), well = out.indexOf("well");
-            if (house >= 0 && well > house) out.add(house, out.remove(well));
+            int house = out.indexOf("house");
+            if (house < 0) return out;
+            for (String s : WOOD_BUILDINGS) {
+                int i = out.indexOf(s);
+                if (i > house) { out.remove(i); out.add(house, s); house++; }
+            }
             return out;
         }
-        // [ages7] Whatever its size, now a bed in a tent is a bed: a town of twenty in tents wanted a house every day and, with
-        // one crew, never got to its wall.
-        if (unbedded > Math.max(4, com.jrpetty.mcassistant.village.VillageMath.unbeddedAllowed(folk))) return out;
         int house = out.indexOf("house");
         if (house < 0) return out;
         int lastAge = -1;
@@ -2226,8 +2238,18 @@ public final class Villages {
     /** The building asked for, to the front of the list, if the village would build it at all. */
     private static List<String> requestedFirst(UUID villageId, List<String> out) {
         String asked = REQUESTED.get(villageId);
+        // [ages7] A house asked for (a party come for the work, a petition) waits behind the age's own buildings while all but
+        // a few have a bed (ageBeforeTheHouse put it there): asked for by every party, it stood at the head of the list for good.
+        if ("house".equals(asked) && ageBuildingsFirst(villageId) && ageBuildingBefore(out, "house")) return out;
         if (asked != null && out.remove(asked)) out.add(0, asked);
         return out;
+    }
+
+    /** [ages7] Does a building the age asks for stand on the list ahead of this one? */
+    private static boolean ageBuildingBefore(List<String> out, String project) {
+        int at = out.indexOf(project);
+        for (int i = 0; i < at; i++) if (AGE_BUILDINGS.contains(out.get(i)) || WOOD_BUILDINGS.contains(out.get(i))) return true;
+        return false;
     }
 
     /**
