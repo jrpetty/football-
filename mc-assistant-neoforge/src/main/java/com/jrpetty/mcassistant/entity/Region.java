@@ -275,6 +275,19 @@ public final class Region {
         return Commands.literal("region")
             .executes(Region::cmdPage)
             .then(Commands.literal("books").executes(Region::cmdBooks))
+            // [bridgefix] Operators and the real-ground soak: every bridge the towns built, audited; and the survey (each kind of
+            // bridge built at once over the real rivers round where you stand, and audited).
+            .then(Commands.literal("bridges").requires(src -> src.hasPermission(2))
+                .then(Commands.literal("audit").executes(ctx -> {
+                    List<String> out = BridgeSurvey.lines(ctx.getSource().getLevel(), null);
+                    out.forEach(l -> com.mojang.logging.LogUtils.getLogger().info("[MCA-BRIDGE] {}", l));
+                    ctx.getSource().sendSuccess(() -> Component.literal(String.join("\n", out)), false);
+                    return out.size();
+                }))
+                .then(Commands.literal("survey")
+                    .then(Commands.argument("max", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 40)).executes(ctx -> survey(ctx, null))
+                        .then(Commands.argument("kind", com.mojang.brigadier.arguments.StringArgumentType.word())
+                            .executes(ctx -> survey(ctx, com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "kind")))))))
             .then(Commands.literal("stage").requires(src -> src.hasPermission(2)).executes(ctx -> {
                 List<String> out = RegionStage.stage(ctx.getSource().getLevel(), BlockPos.containing(ctx.getSource().getPosition()));
                 ctx.getSource().sendSuccess(() -> Component.literal(String.join("\n", out)), false);
@@ -292,6 +305,15 @@ public final class Region {
                 ctx.getSource().sendSuccess(() -> Component.literal(String.join("\n", out)), false);
                 return out.size();
             })));
+    }
+
+    /** [bridgefix] /village region bridges survey max [kind]: the rivers round here bridged at once and audited. */
+    private static int survey(CommandContext<CommandSourceStack> ctx, @Nullable String kind) {
+        int max = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "max");
+        List<String> out = BridgeSurvey.survey(ctx.getSource().getLevel(), BlockPos.containing(ctx.getSource().getPosition()), 192, max, kind);
+        out.forEach(l -> com.mojang.logging.LogUtils.getLogger().info("[MCA-BRIDGE] {}", l));
+        ctx.getSource().sendSuccess(() -> Component.literal(String.join("\n", out)), false);
+        return out.size();
     }
 
     @Nullable

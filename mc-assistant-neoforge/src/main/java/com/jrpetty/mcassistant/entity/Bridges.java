@@ -475,7 +475,7 @@ public final class Bridges {
     }
 
     /** Is this block of the bridge there already? */
-    private static boolean done(ServerLevel level, Place p, boolean bricks) {
+    static boolean done(ServerLevel level, Place p, boolean bricks) {
         BlockState st = level.getBlockState(p.pos());
         return switch (p.what()) {
             case 'S', 'R' -> st.is(bricks ? Blocks.STONE_BRICK_STAIRS : Blocks.COBBLESTONE_STAIRS);
@@ -499,10 +499,16 @@ public final class Bridges {
         // [bridges18] Only the bridge's own stone: the stores short of it, the bridge waits for it.
         boolean bricks = bricks(level, v);
         if (!free && take(level, v, bricks) == null) return null;
+        return state(p, bricks);
+    }
+
+    /** The block a place of the bridge takes, in its stone (a lantern for a light). */
+    static BlockState state(Place p, boolean bricks) {
         return switch (p.what()) {
             case 'S', 'R' -> (bricks ? Blocks.STONE_BRICK_STAIRS : Blocks.COBBLESTONE_STAIRS).defaultBlockState()
                 .setValue(StairBlock.FACING, p.facing()).setValue(StairBlock.HALF, p.what() == 'S' ? Half.TOP : Half.BOTTOM);
             case 'W' -> (bricks ? Blocks.STONE_BRICK_WALL : Blocks.COBBLESTONE_WALL).defaultBlockState();
+            case 'L' -> Blocks.LANTERN.defaultBlockState();
             default -> (bricks ? Blocks.STONE_BRICKS : Blocks.COBBLESTONE).defaultBlockState();
         };
     }

@@ -434,6 +434,12 @@ public final class BridgeKit {
         PLANS.clear();
     }
 
+    /** [bridgefix] The plan drawn for this owner's bridge (its key: road/a/family), if drawn this run. */
+    @Nullable
+    static Plan drawn(UUID owner, String key) {
+        return PLANS.get(owner + "|" + key);
+    }
+
     /** Is this piece of the bridge there already? */
     static boolean done(BlockState st, Piece p) {
         BlockState want = p.state();
@@ -593,7 +599,7 @@ public final class BridgeKit {
     /** The road's crossings as noted: {a, b} land indices with their shape. */
     record Span(int a, int b, Shape shape) {}
 
-    private static List<Span> spans(UUID owner, String road) {
+    static List<Span> spans(UUID owner, String road) {
         List<Span> out = new ArrayList<>();
         String s = Ledger.note(owner, SPANS + road);
         if (s == null || s.isEmpty()) return out;

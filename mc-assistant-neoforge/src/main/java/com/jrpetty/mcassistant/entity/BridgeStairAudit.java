@@ -39,6 +39,15 @@ import java.util.Set;
  * <li><b>landings</b>: flights of more than six steps with no level place;</li>
  * <li><b>unlit</b>: places on the walk over the water more than seven blocks from a light.</li>
  * </ul>
+ * [bridgefix] And, for a bridge as a player meets it on real ground ({@link #bridge}):
+ * <ul>
+ * <li><b>incomplete</b>: cells of the deck (or pieces of the bridge as drawn) that do not stand;</li>
+ * <li><b>endGaps</b>: an end that does not meet the ground: walking out from the deck's end along the bridge, a step of two
+ *     blocks or more up or down, a hole or water before the bank is reached;</li>
+ * <li><b>noStairs</b>: a full block to climb at an end (the bank higher or lower than the deck, and no stair or slab to take
+ *     the step);</li>
+ * <li><b>unreachable</b>: a bank from which a walk on foot (a block up at a time, never swimming) never gets onto the deck.</li>
+ * </ul>
  */
 public final class BridgeStairAudit {
 
@@ -46,6 +55,9 @@ public final class BridgeStairAudit {
 
     public static final class Counts {
         public int mixed, gaps, rails, uneven, fullSteps, drops, wrongStairs, landings, unlit, walk, overWater;
+        /** [bridgefix] The bridge as a player meets it: cells not standing, ends not meeting the ground, full-block steps at an
+         *  end, banks the deck cannot be walked onto from. */
+        public int incomplete, endGaps, noStairs, unreachable;
         public boolean walked;
         public final List<String> families = new ArrayList<>();
         /** Where the first few faults are, to find them by. */
@@ -55,19 +67,24 @@ public final class BridgeStairAudit {
             if (where.size() < 6) where.add(what + "@" + p.toShortString());
         }
 
-        public int faults() { return mixed + gaps + rails + uneven + fullSteps + drops + wrongStairs + landings + unlit; }
+        public int faults() { return mixed + gaps + rails + uneven + fullSteps + drops + wrongStairs + landings + unlit + ends(); }
+
+        /** [bridgefix] What the user saw: half built, not meeting the bank, no steps up, no way on. */
+        public int ends() { return incomplete + endGaps + noStairs + unreachable; }
 
         public void add(Counts o) {
             mixed += o.mixed; drops += o.drops; gaps += o.gaps; rails += o.rails; uneven += o.uneven; fullSteps += o.fullSteps;
             wrongStairs += o.wrongStairs; landings += o.landings; unlit += o.unlit; walk += o.walk; overWater += o.overWater;
+            incomplete += o.incomplete; endGaps += o.endGaps; noStairs += o.noStairs; unreachable += o.unreachable;
             walked &= o.walked;
         }
 
         @Override
         public String toString() {
             return "mixed " + mixed + " " + families + ", gaps " + gaps + ", rails " + rails + ", uneven " + uneven + ", fullSteps " + fullSteps + ", drops " + drops
-                + ", wrongStairs " + wrongStairs + ", landings " + landings + ", unlit " + unlit + " (walk " + walk + ", over water " + overWater
-                + ", dry " + walked + ")" + (where.isEmpty() ? "" : " " + where);
+                + ", wrongStairs " + wrongStairs + ", landings " + landings + ", unlit " + unlit
+                + ", incomplete " + incomplete + ", endGaps " + endGaps + ", noStairs " + noStairs + ", unreachable " + unreachable
+                + " (walk " + walk + ", over water " + overWater + ", dry " + walked + ")" + (where.isEmpty() ? "" : " " + where);
         }
     }
 
@@ -228,5 +245,126 @@ public final class BridgeStairAudit {
             }
         }
         return c;
+    }
+
+    // ------------------------------------------------------------------ [bridgefix] a bridge as a player meets it
+
+    /**
+     * [bridgefix] A bridge audited as a player meets it on real ground: the walk from the road on one bank to the road on the
+     * other inside the box ({@link #audit}); every cell of the deck standing ({@code deck}: its floor blocks); each end met by
+     * the ground (walked out from the deck's last block on its middle line, {@code endA} going {@code outA}, till the bank is
+     * reached: no step of two, no hole, no water, no full block to climb); and the deck walked onto from each bank's road.
+     */
+    public static Counts bridge(ServerLevel level, BlockPos roadA, BlockPos roadB, List<BlockPos> deck, BlockPos endA, Direction outA,
+                                BlockPos endB, Direction outB, int x0, int x1, int y0, int y1, int z0, int z1) {
+        Counts c = audit(level, roadA, roadB, x0, x1, y0, y1, z0, z1);
+        for (BlockPos p : deck) {
+            if (!Footways.floor(level, p) || wet(level, p)) { c.incomplete++; c.at("hole", p); }
+        }
+        end(level, endA, outA, c);
+        end(level, endB, outB, c);
+        java.util.Set<Long> on = new HashSet<>();
+        for (BlockPos p : deck) on.add(p.above().asLong());
+        if (!reaches(level, roadA, on, x0, x1, y0, y1, z0, z1)) { c.unreachable++; c.at("no way on", roadA); }
+        if (!reaches(level, roadB, on, x0, x1, y0, y1, z0, z1)) { c.unreachable++; c.at("no way on", roadB); }
+        return c;
+    }
+
+    /** Most columns walked out from a deck's end looking for the bank. */
+    static final int END_PROBE = 32;
+
+    /**
+     * [bridgefix] One end of a bridge walked out along its middle line from the deck's last block: each column the nearest
+     * place to stand to the last (level first, then a block up, a block down, then further), till three level places off the
+     * bridge in a row (the bank, or the road on it). A column with nowhere to stand within two up or three down (a wall of
+     * earth, a hole, the water), a step of two or more, or no bank within reach: the end does not meet the ground. A block up
+     * or down onto a full block: a step with no stair.
+     */
+    static void end(ServerLevel level, BlockPos last, Direction out, Counts c) {
+        BlockPos at = last.above();
+        if (!stand(level, at)) {
+            // The deck's own end has no room on it (a bank's earth over it): stood on what is there, if anything.
+            BlockPos up = standUp(level, at);
+            if (up == null) { c.endGaps++; c.at("end shut", at); return; }
+            if (up.getY() - at.getY() >= 2) { c.endGaps++; c.at("end shut " + (up.getY() - at.getY()), up); return; }
+            at = up;
+        }
+        int flat = 0;
+        for (int k = 1; k <= END_PROBE; k++) {
+            BlockPos col = at.relative(out);
+            BlockPos next = null;
+            for (int dy : new int[]{ 0, 1, -1, 2, -2, -3 }) {
+                BlockPos q = col.above(dy);
+                if (stand(level, q)) { next = q; break; }
+            }
+            if (next == null) {
+                boolean water = wet(level, col) || wet(level, col.below()) || wet(level, col.below(2));
+                c.endGaps++;
+                c.at(water ? "end in water" : "end gap", col);
+                return;
+            }
+            int dy = next.getY() - at.getY();
+            if (Math.abs(dy) >= 2) { c.endGaps++; c.at("end step " + dy, next); return; }
+            if (dy != 0) {
+                BlockPos hi = (dy > 0 ? next : at).below(), lo = (dy > 0 ? at : next).below();
+                if (!eased(level.getBlockState(hi)) && !lowSlab(level.getBlockState(lo))) { c.noStairs++; c.at("end full step", hi); }
+                flat = 0;
+            } else {
+                BlockState f = level.getBlockState(next.below());
+                boolean bridge = f.getBlock() instanceof StairBlock || f.getBlock() instanceof SlabBlock || overWater(level, next);
+                flat = bridge ? 0 : flat + 1;
+                if (flat >= 3) return;
+            }
+            at = next;
+        }
+        c.endGaps++;
+        c.at("no bank", at);
+    }
+
+    /** The place to stand nearest above a shut place (up to three). */
+    private static BlockPos standUp(ServerLevel level, BlockPos at) {
+        for (int dy = 1; dy <= 3; dy++) if (stand(level, at.above(dy))) return at.above(dy);
+        return null;
+    }
+
+    private static boolean eased(BlockState st) {
+        return st.getBlock() instanceof StairBlock || st.getBlock() instanceof SlabBlock && st.getValue(SlabBlock.TYPE) == SlabType.BOTTOM;
+    }
+
+    private static boolean lowSlab(BlockState st) {
+        return st.getBlock() instanceof SlabBlock && st.getValue(SlabBlock.TYPE) == SlabType.BOTTOM;
+    }
+
+    /**
+     * [bridgefix] Can a walk on foot from this place (a block up at a time with room to jump, down three at most, never into
+     * the water) get onto any of these places, inside the box?
+     */
+    static boolean reaches(ServerLevel level, BlockPos from, java.util.Set<Long> goal, int x0, int x1, int y0, int y1, int z0, int z1) {
+        BlockPos start = Footways.standNear(level, from, 4, 6);
+        if (start == null || wet(level, start)) return false;
+        java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>();
+        Set<Long> seen = new HashSet<>();
+        q.add(start);
+        seen.add(start.asLong());
+        while (!q.isEmpty() && seen.size() < 80000) {
+            BlockPos at = q.poll();
+            if (goal.contains(at.asLong())) return true;
+            boolean jump = passable(level, at.above(2));
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos n = at.relative(d);
+                if (n.getX() < x0 || n.getX() > x1 || n.getZ() < z0 || n.getZ() > z1 || n.getY() < y0 - 4 || n.getY() > y1 + 4) continue;
+                if (jump && stand(level, n.above()) && seen.add(n.above().asLong())) q.add(n.above());
+                if (!passable(level, n) || !passable(level, n.above())) continue;
+                for (int dy = 0; dy <= Footways.DROP; dy++) {
+                    BlockPos m = n.below(dy);
+                    if (!passable(level, m) || wet(level, m)) break;
+                    if (stand(level, m)) {
+                        if (seen.add(m.asLong())) q.add(m);
+                        break;
+                    }
+                }
+            }
+        }
+        return false;
     }
 }

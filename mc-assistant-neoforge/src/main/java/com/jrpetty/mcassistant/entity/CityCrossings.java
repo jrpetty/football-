@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import javax.annotation.Nullable;
 
 /**
  * [fixes14] A town's streets carried over its water: the crossings laid before a house goes up on the far bank.
@@ -171,6 +172,7 @@ public final class CityCrossings {
                 LAID.merge(id, 1, Integer::sum);
             }
         }
+        if (laid > 0 || all) note(v, c, all);                          // [bridgefix] in the town's books, for the census
         if (all) {
             // The deck down: the walk goes over it now, and the next crossing is looked for.
             PLANS.remove(id);
@@ -178,6 +180,123 @@ public final class CityCrossings {
             Villages.tell(id, level.getDayTime() / 24000L, "the town laid a bridge over the water at " + c.from().getX() + ", " + c.from().getZ()
                 + ": its street goes on to the far bank");
         }
+    }
+
+    // ------------------------------------------------------------------ [bridgefix] the books of what was laid
+
+    /** A street crossing as laid: its deck's floor blocks, its two ends (the deck's last block on its middle line) and the ways
+     *  out of them, where it was carried from, and whether it is finished. */
+    public record Built(BlockPos from, List<BlockPos> deck, BlockPos endA, net.minecraft.core.Direction outA, BlockPos endB,
+                        net.minecraft.core.Direction outB, boolean finished) {}
+
+    static final String BUILT = "cc.built/";
+
+    /** The town's street crossings begun (kept in its notes: x,z,y,dx,dz,cells...;done). */
+    public static List<Built> built(UUID village) {
+        List<Built> out = new ArrayList<>();
+        for (Map.Entry<String, String> n : com.jrpetty.mcassistant.village.Ledger.notes(village).entrySet()) {
+            if (!n.getKey().startsWith(BUILT)) continue;
+            Built b = decode(n.getValue());
+            if (b != null) out.add(b);
+        }
+        return out;
+    }
+
+    /** A crossing written down: its from, its way, its height, its deck cells (absolute x,z), finished or not. */
+    static String encode(BlockPos from, int dx, int dz, int y, List<BlockPos> deck, boolean done) {
+        StringBuilder b = new StringBuilder();
+        b.append(from.getX()).append(',').append(from.getZ()).append(',').append(y).append(',').append(dx).append(',').append(dz).append(',').append(done ? 1 : 0);
+        for (BlockPos p : deck) b.append(';').append(p.getX()).append(',').append(p.getZ()).append(',').append(p.getY());
+        return b.toString();
+    }
+
+    @Nullable
+    static Built decode(String s) {
+        try {
+            String[] parts = s.split(";");
+            String[] h = parts[0].split(",");
+            int fx = Integer.parseInt(h[0]), fz = Integer.parseInt(h[1]), y = Integer.parseInt(h[2]), dx = Integer.parseInt(h[3]), dz = Integer.parseInt(h[4]);
+            boolean done = "1".equals(h[5]);
+            List<BlockPos> deck = new ArrayList<>();
+            for (int i = 1; i < parts.length; i++) {
+                String[] c = parts[i].split(",");
+                deck.add(new BlockPos(Integer.parseInt(c[0]), Integer.parseInt(c[2]), Integer.parseInt(c[1])));
+            }
+            if (deck.isEmpty()) return null;
+            net.minecraft.core.Direction out = net.minecraft.core.Direction.getNearest(dx, 0, dz);
+            // The ends: the deck's cells furthest back and furthest on along the way, on the line out from where it was carried from.
+            BlockPos a = null, b = null;
+            long ka = Long.MAX_VALUE, kb = Long.MIN_VALUE;
+            for (BlockPos p : deck) {
+                long along = (long) (p.getX() - fx) * dx + (long) (p.getZ() - fz) * dz;
+                long across = Math.abs((long) (p.getX() - fx) * dz - (long) (p.getZ() - fz) * dx);
+                long ka2 = along * 64 + across, kb2 = along * 64 - across;
+                if (ka2 < ka) { ka = ka2; a = p; }
+                if (kb2 > kb) { kb = kb2; b = p; }
+            }
+            return new Built(new BlockPos(fx, y, fz), deck, a, out.getOpposite(), b, out, done);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * [bridgefix] The survey (BridgeSurvey): a three-wide street carried over a real river as the town carries one, out from
+     * the land at one end of the crossing along the square way nearest it; laid at once, for nothing. Null if the town would
+     * not carry a street over it (no landing within its span).
+     */
+    @Nullable
+    static Built survey(ServerLevel level, BridgeSurvey.Site site, net.minecraft.core.Direction d) {
+        int[] a = site.landA();
+        int h = floorNear(level, a[0], a[1]);
+        if (h == CityPlan.NONE || h == CityPlan.WET) return null;
+        List<BlockPos> deck = new ArrayList<>();
+        boolean landed = false;
+        for (int k = 1; k <= SPAN + 1; k++) {
+            int x = a[0] + d.getStepX() * k, z = a[1] + d.getStepZ() * k;
+            int f = CityPlan.floorNear(level, x, z, h, 2, 3);
+            if (f == CityPlan.WET) {
+                for (int c = -1; c <= 1; c++) deck.add(new BlockPos(x + d.getClockWise().getStepX() * c, h, z + d.getClockWise().getStepZ() * c));
+                continue;
+            }
+            landed = f != CityPlan.NONE && !deck.isEmpty();
+            break;
+        }
+        if (!landed) return null;
+        for (BlockPos at : deck) {
+            BlockState there = level.getBlockState(at);
+            if (!there.getFluidState().isEmpty() || there.isAir() || there.canBeReplaced()) {
+                level.setBlockAndUpdate(at, Blocks.OAK_PLANKS.defaultBlockState());
+                for (int up = 1; up <= 2; up++) {
+                    BlockPos o = at.above(up);
+                    if (!level.getFluidState(o).isEmpty() && level.getBlockState(o).canBeReplaced()) level.setBlockAndUpdate(o, Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        return decode(encode(new BlockPos(a[0], h, a[1]), d.getStepX(), d.getStepZ(), h, deck, true));
+    }
+
+    /** The floor a street stands on at a column (the top block under room to stand), for the survey. */
+    private static int floorNear(ServerLevel level, int x, int z) {
+        int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        return CityPlan.floorNear(level, x, z, top - 1, 2, 4);
+    }
+
+    /** [bridgefix] A crossing begun (or finished) written in the town's notes. */
+    private static void note(Villages.Village v, Crossing c, boolean done) {
+        List<BlockPos> deck = new ArrayList<>();
+        for (long[] cell : c.cells()) deck.add(new BlockPos(v.centre().getX() + (int) cell[0], c.y(), v.centre().getZ() + (int) cell[1]));
+        int[] way = way(v, c);
+        com.jrpetty.mcassistant.village.Ledger.note(v.id(), BUILT + c.from().getX() + "," + c.from().getZ(), encode(c.from(), way[0], way[1], c.y(), deck, done));
+    }
+
+    /** The way a crossing runs from where it was carried from: toward its cells' middle, square. */
+    private static int[] way(Villages.Village v, Crossing c) {
+        double sx = 0, sz = 0;
+        for (long[] cell : c.cells()) { sx += v.centre().getX() + cell[0]; sz += v.centre().getZ() + cell[1]; }
+        sx = sx / c.cells().size() - c.from().getX();
+        sz = sz / c.cells().size() - c.from().getZ();
+        return Math.abs(sx) >= Math.abs(sz) ? new int[]{ sx >= 0 ? 1 : -1, 0 } : new int[]{ 0, sz >= 0 ? 1 : -1 };
     }
 
     /** What a deck is laid in: the town's own planks while the stores keep the builders' timber, else cobblestone (taken). */
