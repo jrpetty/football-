@@ -2022,10 +2022,24 @@ public final class Villages {
         // [batchF] and, after everything else, the post office and the statue its own people paid for (Civics.wanted);
         // [war-prep] and on a war footing, the defences at the head of the list (WarWorks)
         // [perks] and a wonder whose dues are laid by, before the next great work (Wonders.wanted)
-        return requestedFirst(villageId, WarWorks.wanted(villageId,
+        return storehouseFirst(requestedFirst(villageId, WarWorks.wanted(villageId,
             KnightManors.wanted(villageId, Civics.wanted(villageId, Wonders.wanted(villageId, Flats.wanted(villageId,   // [civic-land] a knight's manor
                 TerraceRows.wanted(villageId,                                                                       // [house34] a terrace before the house
-                ageBeforeTheHouse(villageId, projectsWantedInOrder(villageId)))))))));
+                ageBeforeTheHouse(villageId, projectsWantedInOrder(villageId))))))))));
+    }
+
+    /**
+     * [ages7] The storehouse shed and its units at the head of the list while either is still to come, whatever else was
+     * asked for: every party come for the work asked for a house, and the house asked for went ahead of the shed (a real-
+     * ground town's list read "house, storage, shelter, well" on its first day, and its storehouse stood on its sixth). Set
+     * aside (no lot, or not yet afforded), the next on the list goes up meanwhile, as ever.
+     */
+    static List<String> storehouseFirst(List<String> out) {
+        for (String s : new String[]{ "storehouse", "storage" }) {
+            int i = out.indexOf(s);
+            if (i > 0) out.add(0, out.remove(i));
+        }
+        return out;
     }
 
     /** [ages7] The buildings the Wood Age asks for, in the order they go up. */

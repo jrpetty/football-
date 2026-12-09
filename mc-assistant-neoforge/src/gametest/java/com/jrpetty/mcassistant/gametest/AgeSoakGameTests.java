@@ -50,6 +50,9 @@ public class AgeSoakGameTests {
     /** Mornings a want may stand unmet with no headway before it counts as stuck. */
     static final int STUCK_DAYS = 5;
 
+    /** [ages7] The storehouse guard: standing, its store formed, by this morning, and sited within so many blocks of the heart. */
+    static final int SHED_BY = 3, SHED_NEAR = 40;
+
     /** The lie of the land: how much it rolls by the heart, how far out the woods start, how many woods and trees. */
     record Terrain(String name, double roll, int woods, int perWood, int scatter, int clear, int woodsFrom) {}
 
@@ -71,7 +74,20 @@ public class AgeSoakGameTests {
         run(helper, "big32", 18_700_000, 32, ROLLING, 8803);
     }
 
-    static void run(GameTestHelper helper, String name, int cx, int folk, Terrain t, long seed) {
+    /**
+     * [ages7] The storehouse guard: a town of twenty founded with its packs on the rolling ground, three mornings at speed. Its
+     * storehouse must be begun by the first morning, standing with its store formed (the twenty-seven units joined) by the
+     * third, and sited by the heart: on r5 a real-ground town's list read "house, storage, shelter, well" on its first day
+     * (every party come for the work asked for a house, and the house went first) and its storehouse stood on its sixth.
+     */
+    @GameTest(template = "empty", timeoutTicks = 24000 * (SHED_BY + 2), batch = "as04_storehouse_rolling")
+    public static void as04_storehouse_rolling(GameTestHelper helper) {
+        Soak s = run(helper, "shed20", 19_300_000, 20, ROLLING, 6301);
+        s.days = SHED_BY;
+        s.shedOnly = true;
+    }
+
+    static Soak run(GameTestHelper helper, String name, int cx, int folk, Terrain t, long seed) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
         Founding.resetForTests(level.getServer());
@@ -97,6 +113,7 @@ public class AgeSoakGameTests {
                 end(helper, level, "threw " + ex);
             }
         });
+        return s;
     }
 
     // ------------------------------------------------------------------ the ground
@@ -229,6 +246,12 @@ public class AgeSoakGameTests {
         /** The worst stretch any want stood with no headway, and which. */
         int worstStuck;
         String worstWant = "";
+        /** [ages7] The morning the storehouse was first seen begun, built, and its store formed (-1: not yet); how far out. */
+        int shedBegun = -1, shedBuilt = -1, shedFormed = -1, shedDist = -1;
+        /** The mornings the soak runs (its own, or DAYS). */
+        int days = DAYS;
+        /** [ages7] Fail on the storehouse alone (the storehouse guard), not the ages. */
+        boolean shedOnly;
         final List<String> curve = new ArrayList<>();
 
         Soak(GameTestHelper helper, ServerLevel level, BlockPos heart, String name) {
@@ -267,7 +290,7 @@ public class AgeSoakGameTests {
                 lastDay = day;
                 int d = (int) (day - day0);
                 morning(town, d);
-                if (d >= DAYS) finish(d);
+                if (d >= days) finish(d);
             }
         }
 
@@ -323,6 +346,22 @@ public class AgeSoakGameTests {
             Kit.log("[AS] " + name + " day " + d + " built " + built + "; going up " + Villages.sitesOf(id).keySet() + "; list " + Villages.projectsWanted(id)
                 + "; crews " + Villages.crewsReport(id, level.getGameTime()));
             EconSoakGameTests.safe("growth", () -> name + " day " + d + " growth: " + Villages.growthNote(level, id) + "; " + Settlers.drawLine(level, town));
+            Kit.log("[AS] " + name + " day " + d + " " + storehouseLine(level, id));
+            trackStorehouse(d);
+        }
+
+        /** [ages7] When the storehouse was begun, built and its store formed, by the morning. */
+        void trackStorehouse(int d) {
+            BlockPos at = Villages.builtAt(id, "storage");
+            Villages.Site site = Villages.sitesOf(id).get("storage");
+            BlockPos where = at != null ? at : site != null ? site.anchor() : null;
+            if (where != null) {
+                Villages.Village v = Villages.get(id);
+                shedDist = (int) Math.round(Math.sqrt(Math.pow(where.getX() - v.centre().getX(), 2) + Math.pow(where.getZ() - v.centre().getZ(), 2)));
+                if (shedBegun < 0) shedBegun = d;
+            }
+            if (Villages.hasBuilt(id, "storage") && shedBuilt < 0) shedBuilt = d;
+            if (com.jrpetty.mcassistant.entity.Storehouses.storeFor(level, id) != null && shedFormed < 0) shedFormed = d;
         }
 
         /** Who leads the build and why the rest do not. */
@@ -343,7 +382,17 @@ public class AgeSoakGameTests {
             StringBuilder ages = new StringBuilder();
             for (Map.Entry<Villages.Age, Integer> e : reached.entrySet()) ages.append(ages.length() == 0 ? "" : ", ").append(e.getKey().label).append(" day ").append(e.getValue());
             Kit.log("[AS] " + name + " AGES " + ages + "; worst want with no headway: " + worstStuck + " mornings, " + worstWant);
+            Kit.log("[AS] " + name + " STOREHOUSE begun on morning " + shedBegun + ", built " + shedBuilt + ", store formed " + shedFormed + ", "
+                + shedDist + " blocks from the heart");
             Kit.Expect e = new Kit.Expect();
+            if (shedOnly) {
+                e.that(shedBegun >= 0 && shedBegun <= 1, "the storehouse begun by the first morning: " + (shedBegun < 0 ? "never" : "morning " + shedBegun));
+                e.that(shedBuilt >= 0 && shedBuilt <= SHED_BY, "the storehouse standing by morning " + SHED_BY + ": " + (shedBuilt < 0 ? "never" : "morning " + shedBuilt));
+                e.that(shedFormed >= 0 && shedFormed <= SHED_BY, "its store formed by morning " + SHED_BY + ": " + (shedFormed < 0 ? "never" : "morning " + shedFormed));
+                e.that(shedDist >= 0 && shedDist <= SHED_NEAR, "sited by the heart (" + SHED_NEAR + " blocks at most): " + shedDist);
+                end(helper, level, e.clean() ? null : e.summary());
+                return;
+            }
             Integer stone = reached.get(Villages.Age.STONE);
             e.that(stone != null && stone <= STONE_BY, "out of the Wood Age by day " + STONE_BY + ": " + (stone == null ? "never" : "day " + stone));
             e.that(worstStuck <= STUCK_DAYS, "no want stuck more than " + STUCK_DAYS + " mornings: " + worstStuck + ", " + worstWant);
@@ -351,9 +400,24 @@ public class AgeSoakGameTests {
         }
     }
 
+    /** [ages7] The storehouse as it stands: begun, going up or built, how far from the heart, and whether its store has formed. */
+    static String storehouseLine(ServerLevel level, UUID id) {
+        Villages.Village v = Villages.get(id);
+        if (v == null) return "storehouse: no town";
+        BlockPos at = Villages.builtAt(id, "storage");
+        Villages.Site site = Villages.sitesOf(id).get("storage");
+        String state = Villages.hasBuilt(id, "storage") ? "built" : site != null ? "going up" : "not begun";
+        BlockPos where = at != null ? at : site != null ? site.anchor() : null;
+        int dist = where == null ? -1 : (int) Math.round(Math.sqrt(Math.pow(where.getX() - v.centre().getX(), 2) + Math.pow(where.getZ() - v.centre().getZ(), 2)));
+        boolean formed = com.jrpetty.mcassistant.entity.Storehouses.storeFor(level, id) != null;
+        return "storehouse " + state + (dist >= 0 ? " " + dist + " blocks from the heart" : "") + ", store " + (formed ? "formed" : "not formed")
+            + ", units " + EconSoakGameTests.units(level, id);
+    }
+
     /** [ages7] A soak's morning line on the town's age: the age, every want of it met or not with its figures, and what it waits on. */
     static void logAges(String tag, ServerLevel level, UUID id, int d) {
         try {
+            Kit.log(tag + " day " + d + " " + storehouseLine(level, id));
             com.jrpetty.mcassistant.village.AgeTrack.Track track = Villages.ageTrack(level, id);
             StringBuilder tr = new StringBuilder();
             for (com.jrpetty.mcassistant.village.AgeTrack.Row r : track.rows())
