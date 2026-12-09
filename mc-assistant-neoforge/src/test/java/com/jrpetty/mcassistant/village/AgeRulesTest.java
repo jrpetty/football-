@@ -95,6 +95,9 @@ class AgeRulesTest {
         assertEquals("Waiting for the Stone Age on: 24 food in the stores, 148 timber and 3 more.", t.waitingLine(2));
         assertEquals("Done: somewhere to store things.", t.doneLine());
         assertEquals(0.5F, rows.get(5).progress(), 1e-6);
+        AgeTrack.Row upHouse = new AgeTrack.Row("Houses", "houses", AgeTrack.Kind.COUNT, 0, 1, 31, "going up");
+        assertEquals(0.5F, upHouse.progress(), 1e-6);
+        assertEquals("0 / 1 built, one going up", upHouse.amounts());
         assertTrue(rows.get(4).progress() > 0.5F && rows.get(4).progress() < 0.7F);
         // The journal's text: the block reads back as written, and the page under it is left as it was.
         String text = AgeTrack.toText(t) + "Village at 1, 2 (Redhurst) — 31 folk.";

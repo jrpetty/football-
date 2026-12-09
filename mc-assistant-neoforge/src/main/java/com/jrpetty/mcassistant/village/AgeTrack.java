@@ -24,7 +24,8 @@ public final class AgeTrack {
     /**
      * One want. {@code have} and {@code need}: for a stock, what is in the stores and the mark; for a building, 1 or 0 of
      * 1; for a count, how many are built of how many; for at-most, how many are over (folk without a bed) and the most
-     * allowed, of {@code of} (the folk). {@code state}: a building's "built", "going up" or "not begun"; else empty.
+     * allowed, of {@code of} (the folk). {@code state}: a building's "built", "going up" or "not begun"; a count's "going up"
+     * while one more is going up; else empty.
      */
     public record Row(String label, String what, Kind kind, int have, int need, int of, String state) {
 
@@ -46,7 +47,8 @@ public final class AgeTrack {
         public float progress() {
             if (met()) return 1F;
             return switch (kind) {
-                case STOCK, COUNT -> need <= 0 ? 1F : Math.max(0F, Math.min(1F, have / (float) need));
+                case STOCK -> need <= 0 ? 1F : Math.max(0F, Math.min(1F, have / (float) need));
+                case COUNT -> need <= 0 ? 1F : Math.max(0F, Math.min(1F, (have + ("going up".equals(state) ? 0.5F : 0F)) / need));
                 case AT_MOST -> of - need <= 0 ? 0F : Math.max(0F, Math.min(1F, (of - have) / (float) (of - need)));
                 case BUILDING -> "going up".equals(state) ? 0.5F : 0F;
             };
@@ -57,7 +59,7 @@ public final class AgeTrack {
             return switch (kind) {
                 case STOCK -> have + " / " + need;
                 case BUILDING -> state.isEmpty() ? (met() ? "built" : "not begun") : state;
-                case COUNT -> have + " / " + need + " built";
+                case COUNT -> have + " / " + need + " built" + ("going up".equals(state) ? ", one going up" : "");
                 case AT_MOST -> have + " of " + of + " without a bed (" + need + " at most)";
             };
         }

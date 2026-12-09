@@ -1402,9 +1402,11 @@ public final class Villages {
                 // in the Wood Age on its eighteenth day. Now: its first house standing (VillageMath.woodAgeHouses), and nobody
                 // sleeping on the ground but one in ten. A bed in a tent at the edge is a bed (Settlers slows the road
                 // while too many sleep in tents).
+                int houses = Math.min(homesBuilt(villageId), com.jrpetty.mcassistant.village.VillageMath.woodAgeHouses(folk));
+                boolean houseUp = houses < com.jrpetty.mcassistant.village.VillageMath.woodAgeHouses(folk) && sitesOf(villageId).containsKey("house");
                 out.add(new AgeWant(new com.jrpetty.mcassistant.village.AgeTrack.Row("Houses", "houses",
-                    com.jrpetty.mcassistant.village.AgeTrack.Kind.COUNT, Math.min(homesBuilt(villageId), com.jrpetty.mcassistant.village.VillageMath.woodAgeHouses(folk)),
-                    com.jrpetty.mcassistant.village.VillageMath.woodAgeHouses(folk), folk, ""), Task.BUILD));
+                    com.jrpetty.mcassistant.village.AgeTrack.Kind.COUNT, houses, com.jrpetty.mcassistant.village.VillageMath.woodAgeHouses(folk), folk,
+                    houseUp ? "going up" : ""), Task.BUILD));
                 bedsWant(out, villageId, folk, "more houses");
                 buildingWant(out, villageId, "well", "A well", "a well");
             }
