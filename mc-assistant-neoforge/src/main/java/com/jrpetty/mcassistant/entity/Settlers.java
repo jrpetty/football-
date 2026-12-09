@@ -532,7 +532,7 @@ public final class Settlers {
         String why = drawGate(level, v);
         if (why == null) return "newcomers drawn by the work: " + road + " on the road, one household every "
             + String.format(java.util.Locale.ROOT, "%.1f", drawGap(v.id()) / 1000.0) + " hours"
-            + (tentScale(v.id()) > 1.0 ? " (fewer while " + Villages.tented(v.id()) + " of its folk sleep in tents)" : "");
+            + (tentScale(v.id()) > 1.0 ? " (fewer while " + Villages.tented(v.id()) + " of its beds are tents at the edge)" : "");
         return "no newcomers drawn: " + why + (road > 0 ? " (" + road + " still on the road)" : "");
     }
 
