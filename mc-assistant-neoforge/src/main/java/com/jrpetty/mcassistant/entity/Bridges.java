@@ -126,7 +126,7 @@ public final class Bridges {
     /** Has the town the stone for the bridge, over what its builders keep back? */
     static boolean richEnough(ServerLevel level, Villages.Village v, Ferries.Crossing c) {
         if (Villages.ageOf(v.id()).ordinal() < Villages.Age.STONE.ordinal()) return false;
-        int need = c.bridgeA == null ? (c.width + 6) * 9 + 40 : stones(plan(level, c));
+        int need = c.bridgeA == null ? (c.width + 6) * 9 + 40 : stones(plan(level, v.id(), c));
         return stone(level, v.id()) >= need + Math.max(Masonry.BUILDERS_STONE, Villages.stoneHeldBack(v.id()));
     }
 
@@ -322,8 +322,32 @@ public final class Bridges {
     /** The stone work: P a pier block, D deck, A an abutment, S an arch's shoulder (an upside-down stair), W the wall, R a ramp's stair, L a lantern;
      *  [bridgefix] C room cut over a step (the bank's earth, a plant). */
     static List<Place> plan(ServerLevel level, Ferries.Crossing c) {
-        List<Place> out = new ArrayList<>();
-        if (c.bridgeA == null || c.bridgeB == null) return out;
+        BridgeKit.Plan k = kit(level, c);
+        return k == null ? new ArrayList<>() : places(k, c.way);
+    }
+
+    /**
+     * [bridgefix] The bridge as drawn when it was begun, for this town (BridgeBook), else drawn now and written down: drawn again
+     * after a restart over its own half-built ramp, the kit took the ramp's fill for the bank and the steps' cutting for the
+     * ground, and drew a different bridge over the half that stood.
+     */
+    static List<Place> plan(ServerLevel level, UUID village, Ferries.Crossing c) {
+        if (c.bridgeA == null || c.bridgeB == null) return new ArrayList<>();
+        String key = "ferry/" + c.bridgeA.getX() + "," + c.bridgeA.getZ();
+        BridgeKit.Plan kept = BridgeBook.get(village, key);
+        if (kept == null) {
+            kept = kit(level, c);
+            if (kept == null) return new ArrayList<>();
+            kept = new BridgeKit.Plan(key, kept.shape(), kept.family(), kept.pieces);
+            BridgeBook.put(village, kept);
+        }
+        return places(kept, c.way);
+    }
+
+    /** The kit's drawing of the bridge (BridgeKit) in stone, from bank to bank beside the ferry, its deck two over the water. */
+    @Nullable
+    static BridgeKit.Plan kit(ServerLevel level, Ferries.Crossing c) {
+        if (c.bridgeA == null || c.bridgeB == null) return null;
         // [bridgefix] Drawn by the road gangs' kit (BridgeKit) in stone, from bank to bank beside the ferry, its deck two over
         // the water: its piers and arches, its walls and lights as before, and its ramps down (or up) to the ground however far
         // it lies, three wide between a cheek and a wall, with landings (four steps at most, down only, left a drop or a wall).
@@ -332,12 +356,18 @@ public final class Bridges {
         int ma = alongX ? c.bridgeA.getX() : c.bridgeA.getZ(), mb = alongX ? c.bridgeB.getX() : c.bridgeB.getZ();
         int minor = alongX ? c.bridgeA.getZ() : c.bridgeA.getX();
         int w0 = Math.min(ma, mb) + 1, w1 = Math.max(ma, mb) - 1;
-        if (w1 < w0) return out;
+        if (w1 < w0) return null;
         BridgeKit.Shape shape = new BridgeKit.Shape(alongX, minor, w0, w1, c.surface, c.surface + 2, 2);
-        for (BridgeKit.Piece k : BridgeKit.pieces(level, shape, BridgeKit.BRICK, List.of())) {
-            BlockState st = k.state();
+        return new BridgeKit.Plan("ferry", shape, BridgeKit.BRICK, BridgeKit.pieces(level, shape, BridgeKit.BRICK, List.of()));
+    }
+
+    /** The kit's pieces as the stone work's places. */
+    static List<Place> places(BridgeKit.Plan k, Direction way) {
+        List<Place> out = new ArrayList<>();
+        for (BridgeKit.Piece p : k.pieces) {
+            BlockState st = p.state();
             Direction face = st.hasProperty(StairBlock.FACING) ? st.getValue(StairBlock.FACING) : way;
-            char what = switch (k.kind()) {
+            char what = switch (p.kind()) {
                 case 'H' -> 'S';
                 case 'S' -> 'R';
                 case 'R' -> 'W';
@@ -345,10 +375,10 @@ public final class Bridges {
                 case 'E' -> 'P';
                 case 'L' -> 'D';
                 case 'C' -> 'C';
-                case 'X' -> 0;
-                default -> k.kind();                                       // P, A, D
+                case 'X', 'W' -> 0;
+                default -> p.kind();                                       // P, A, D
             };
-            if (what != 0) out.add(new Place(k.pos(), what, face));
+            if (what != 0) out.add(new Place(p.pos(), what, face));
         }
         return out;
     }
@@ -361,7 +391,7 @@ public final class Bridges {
      * The last of it laid, the bridge opens and the ferry retires. Returns blocks laid.
      */
     static int build(ServerLevel level, Villages.Village v, Ferries.Crossing c, int steps, boolean free) {
-        List<Place> plan = PLANS.computeIfAbsent(v.id(), k -> plan(level, c));
+        List<Place> plan = PLANS.computeIfAbsent(v.id(), k -> plan(level, v.id(), c));   // [bridgefix] as begun
         if (plan.isEmpty()) return 0;
         chooseStone(level, v, plan.size(), free);                     // [bridges18] the bridge's one stone, chosen once
         int laid = 0;
@@ -563,7 +593,7 @@ public final class Bridges {
     /** Tests: the bridge's blocks. */
     public static int planSizeForTests(ServerLevel level, Villages.Village v) {
         Ferries.Crossing c = Ferries.crossing(v.id());
-        return c == null ? 0 : stones(PLANS.computeIfAbsent(v.id(), k -> plan(level, c)));
+        return c == null ? 0 : stones(PLANS.computeIfAbsent(v.id(), k -> plan(level, v.id(), c)));
     }
 
     /** The showcase: the bridge built at once, for nothing. */

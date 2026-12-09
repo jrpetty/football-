@@ -85,7 +85,7 @@ public final class BridgeSurvey {
         Ferries.Crossing c = Ferries.crossing(id);
         if (c != null && c.bridgeA != null && c.bridgeB != null && (c.bridge == Bridges.Stage.BUILDING || c.bridge == Bridges.Stage.OPEN)
             && !Bridges.byTheWorks(id)) {
-            Found f = ferry(level, c, Bridges.bricks(level, v), c.bridge == Bridges.Stage.OPEN);
+            Found f = ferry(level, Bridges.plan(level, id, c), c, Bridges.bricks(level, v), c.bridge == Bridges.Stage.OPEN);
             if (f != null) out.add(f);
         }
         // The streets carried over the water: the kit's (the book's), and the decks laid flush before it (the town's notes).
@@ -319,8 +319,7 @@ public final class BridgeSurvey {
 
     /** The ferry's stone bridge by its plan (Bridges.plan): the deck five wide between its walls, its stairs at each end. */
     @Nullable
-    static Found ferry(ServerLevel level, Ferries.Crossing c, boolean bricks, boolean finished) {
-        List<Bridges.Place> plan = Bridges.plan(level, c);
+    static Found ferry(ServerLevel level, List<Bridges.Place> plan, Ferries.Crossing c, boolean bricks, boolean finished) {
         if (plan.isEmpty()) return null;
         int deckY = c.surface + 2;
         int span = (int) Math.round(Math.sqrt(c.bridgeA.atY(0).distSqr(c.bridgeB.atY(0))));
@@ -518,7 +517,7 @@ public final class BridgeSurvey {
                     if (Bridges.done(level, p, true)) continue;
                     level.setBlock(p.pos(), Bridges.state(p, true), 3);
                 }
-                return ferry(level, c, true, true);
+                return ferry(level, plan, c, true, true);
             }
             case "street" -> {
                 CityCrossings.Built b = CityCrossings.survey(level, s, cardinal(s));

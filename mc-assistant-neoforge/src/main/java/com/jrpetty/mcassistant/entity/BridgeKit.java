@@ -123,6 +123,15 @@ public final class BridgeKit {
             || st.is(BlockTags.FLOWERS) || st.is(Blocks.SNOW) || st.is(Blocks.LADDER);
     }
 
+    /** [bridgefix] What grows up out of the ground or the water and is no ground to build a ramp's foot on: a giant mushroom,
+     *  mangrove roots over the water, bamboo, a cactus, cane, an azalea, a dripleaf (read as the bank, a ramp stopped at the
+     *  height of a mushroom's cap, three over the ground). */
+    static boolean growth(BlockState st) {
+        return st.is(Blocks.BROWN_MUSHROOM_BLOCK) || st.is(Blocks.RED_MUSHROOM_BLOCK) || st.is(Blocks.MUSHROOM_STEM) || st.is(Blocks.MANGROVE_ROOTS)
+            || st.is(Blocks.BAMBOO) || st.is(Blocks.CACTUS) || st.is(Blocks.SUGAR_CANE) || st.is(Blocks.AZALEA) || st.is(Blocks.FLOWERING_AZALEA)
+            || st.is(Blocks.BIG_DRIPLEAF) || st.is(Blocks.BIG_DRIPLEAF_STEM) || st.is(Blocks.COCOA) || st.is(Blocks.MANGROVE_PROPAGULE);
+    }
+
     /** The world's own ground (no tree). */
     static boolean earth(BlockState st) {
         return Railways.natural(st) && !st.is(BlockTags.LOGS) && !st.is(BlockTags.LEAVES) && !st.canBeReplaced();
@@ -146,7 +155,7 @@ public final class BridgeKit {
         for (; y > floor; y--) {
             BlockState st = level.getBlockState(new BlockPos(x, y, z));
             if (!st.getFluidState().isEmpty()) return st.getFluidState().is(FluidTags.WATER) ? new Column(y, true) : null;
-            if (partial(st) || st.is(BlockTags.LOGS) || throughTimber && st.is(BlockTags.PLANKS)) continue;
+            if (partial(st) || st.is(BlockTags.LOGS) || growth(st) || throughTimber && st.is(BlockTags.PLANKS)) continue;
             if (earth(st)) return new Column(y, false);
             // A made block: on the earth (a road, a fill) it is the ground; over water (a deck) the water is.
             int top = y;
@@ -280,23 +289,32 @@ public final class BridgeKit {
         // The water runs on past the line's own ends where the road meets the river slantwise: the bridge's strip with it.
         while (w0 > lo - 6 && wet(level, alongX, minor, w0 - 1, half, waterY)) w0--;
         while (w1 < hi + 6 && wet(level, alongX, minor, w1 + 1, half, waterY)) w1++;
-        // [bridgefix] And on over a strip of land with more water past it (a sandbar, a swamp's islet): one bridge over both.
+        // [bridgefix] And on over a strip of land with more water past it (a sandbar, a swamp's islet): one bridge over both; but
+        // never on across a whole swamp (no more than STRETCH past the road's own banks, and only over ground that is loaded).
         for (boolean more = true; more; ) {
             more = false;
-            for (int k = 2; k <= STRIP + 1 && !more; k++) {
-                if (wet(level, alongX, minor, w1 + k, half, waterY)) { w1 += k; more = true; }
+            for (int k = 2; k <= STRIP + 1 && !more && w1 + k <= hi + STRETCH; k++) {
+                if (loadedAt(level, alongX, minor, w1 + k) && wet(level, alongX, minor, w1 + k, half, waterY)) { w1 += k; more = true; }
             }
-            while (more && w1 < hi + 40 && wet(level, alongX, minor, w1 + 1, half, waterY)) w1++;
+            while (more && w1 < hi + STRETCH && loadedAt(level, alongX, minor, w1 + 1) && wet(level, alongX, minor, w1 + 1, half, waterY)) w1++;
         }
         for (boolean more = true; more; ) {
             more = false;
-            for (int k = 2; k <= STRIP + 1 && !more; k++) {
-                if (wet(level, alongX, minor, w0 - k, half, waterY)) { w0 -= k; more = true; }
+            for (int k = 2; k <= STRIP + 1 && !more && w0 - k >= lo - STRETCH; k++) {
+                if (loadedAt(level, alongX, minor, w0 - k) && wet(level, alongX, minor, w0 - k, half, waterY)) { w0 -= k; more = true; }
             }
-            while (more && w0 > lo - 40 && wet(level, alongX, minor, w0 - 1, half, waterY)) w0--;
+            while (more && w0 > lo - STRETCH && loadedAt(level, alongX, minor, w0 - 1) && wet(level, alongX, minor, w0 - 1, half, waterY)) w0--;
         }
         int wy = waterY[0];
         return new Shape(alongX, minor, w0, w1, wy, deckY(level, alongX, minor, w0, w1, wy, rise), half);
+    }
+
+    /** [bridgefix] How far past the road's own banks a crossing may run on over sandbars and islets. */
+    static final int STRETCH = 16;
+
+    private static boolean loadedAt(ServerLevel level, boolean alongX, int minor, int m) {
+        int x = alongX ? m : minor, z = alongX ? minor : m;
+        return level.hasChunk(x >> 4, z >> 4);
     }
 
     /** Is there water under any of the strip's columns at this step along it (its top kept, the highest)? */
@@ -448,7 +466,7 @@ public final class BridgeKit {
                         Column u = column(level, at.getX(), at.getZ(), !f.wood());
                         if (u == null || u.water()) continue;
                         int top = u.y() + 3;
-                        while (top < u.y() + 16 && level.getBlockState(at.atY(top + 1)).is(BlockTags.LOGS)) top++;
+                        while (top < u.y() + 16 && (level.getBlockState(at.atY(top + 1)).is(BlockTags.LOGS) || growth(level.getBlockState(at.atY(top + 1))))) top++;
                         for (int q = top; q > u.y(); q--) pieces.add(new Piece(at.atY(q), Blocks.AIR.defaultBlockState(), 'C'));
                     }
                 }
