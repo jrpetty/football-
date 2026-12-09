@@ -757,7 +757,9 @@ public class CityScreen extends Screen {
      */
     private void overview(GuiGraphics g, int x, int y, int cw, int ch, int mx, int my) {
         if (kpis.isEmpty()) readKpis();
-        int cols = cw >= 420 ? 6 : 3, rows = (kpis.size() + cols - 1) / cols, gap = UiStyle.S1;
+        // [ages7] Six across only where each tile has room for its value and its trend beside it; else three across, in two
+        // rows: six across a 490-wide page clipped "10.0 days" to "10.0 d…" and "100/100" to "100/1…".
+        int gap = UiStyle.S1, cols = (cw - 5 * gap) / 6 >= 112 ? 6 : 3, rows = (kpis.size() + cols - 1) / cols;
         int kw = (cw - (cols - 1) * gap) / cols, kh = rows * (40 + gap) > ch / 2 ? 28 : 40;   // a short window: the cards without their note
         for (int i = 0; i < kpis.size(); i++) {
             int kx = x + (i % cols) * (kw + gap), ky = y + (i / cols) * (kh + gap);
@@ -819,7 +821,7 @@ public class CityScreen extends Screen {
             ny += 12;
             for (String d : strings("drivers")) {
                 if (ny > bottom - 9) break;
-                ny = driverLine(g, d, rx, ny, lw, 1);
+                ny = driverLine(g, d, rx, ny, lw, Math.min(2, (bottom - ny) / 10));   // [ages7] two lines each while there is room
             }
         }
     }
@@ -859,11 +861,13 @@ public class CityScreen extends Screen {
         int fill = all ? UiStyle.SUCCESS_FILL : UiStyle.ACCENT_FILL;
         g.fill(x, y, x + cw, y + 13, UiStyle.CARD);
         g.fill(x, y, x + 3, y + 13, fill);
-        int bw = UiStyle.badge(g, font, capital(t.age()) + " \u2192 " + t.goal(), x + 6, y + 1, fill);
+        String head = capital(t.age()) + " \u2192 " + t.goal();
+        if (font.width(head) + 6 > cw / 2) head = "Next: " + t.goal();                 // a narrow page: the goal alone
+        int bw = UiStyle.badge(g, font, UiStyle.clip(font, head, cw / 2), x + 6, y + 1, fill);
         String count = t.metCount() + " of " + t.rows().size() + " \u203A";
-        int cwid = font.width(count), barW = Math.min(60, cw / 6), rx = x + cw - 4;
+        int cwid = font.width(count), barW = cw >= 300 ? Math.min(60, cw / 6) : 0, rx = x + cw - 4;
         g.drawString(font, count, rx - cwid, y + 3, UiStyle.ACCENT, false);
-        UiStyle.bar(g, rx - cwid - 4 - barW, y + 5, barW, 4, t.progress(), fill);
+        if (barW > 0) UiStyle.bar(g, rx - cwid - 4 - barW, y + 5, barW, 4, t.progress(), fill);
         String first = "";
         for (com.jrpetty.mcassistant.village.AgeTrack.Row r : t.rows()) if (!r.met()) { first = r.toDo(); break; }
         UiStyle.text(g, font, all ? "everything in hand" : "waiting on " + first, x + bw + 10, y + 3, rx - cwid - 8 - barW - (x + bw + 10),
@@ -941,7 +945,10 @@ public class CityScreen extends Screen {
     private void kpiCard(GuiGraphics g, Kpi k, int x, int y, int w, int h, int mx, int my) {
         UiStyle.card(g, x, y, w, h, k.colour());
         g.drawString(font, UiStyle.clip(font, k.label().toUpperCase(Locale.ROOT), w - 8), x + 6, y + 4, UiStyle.TEXT_FAINT, false);
-        int sw = Math.min(40, w / 3), sx = x + w - sw - 4;
+        // [ages7] The trend beside the value gives way to the value: narrower, or left out when there is no room for both.
+        int sw = Math.min(40, Math.max(0, w - UiStyle.titleWidth(font, k.value()) - (h < 36 ? 30 : 20)));   // the short card's trend sits beside it
+        if (sw < 14) sw = 0;
+        int sx = x + w - sw - 4;
         // [ui29] the value clipped short of the gauge or the trend beside it (they were drawn over its last digits)
         UiStyle.title(g, font, UiStyle.clip(font, k.value(), h < 36 ? sx - x - 18 : sx - x - 9), x + 6, y + 15);
         if (h < 36) {                                           // the short card: no note, the trend beside the value
@@ -952,8 +959,8 @@ public class CityScreen extends Screen {
         int tx = x + 6;
         if (k.gauge() < 0) tx += UiStyle.trend(g, font, k.delta(), k.upIsGood(), tx, y + h - 11) + 2;
         small(g, UiStyle.clip(font, k.note(), (int) ((w - (tx - x) - 4) / 0.75)), tx, y + h - 10, UiStyle.TEXT_MUTED);
-        if (k.gauge() >= 0) UiStyle.bar(g, sx, y + 18, sw, 4, k.gauge() / 100F, k.colour());
-        else UiStyle.sparkline(g, sx, y + 14, sw, 12, k.spark(), RANGES[range] == 0 ? k.spark().length : RANGES[range], k.colour());
+        if (sw > 0 && k.gauge() >= 0) UiStyle.bar(g, sx, y + 18, sw, 4, k.gauge() / 100F, k.colour());
+        else if (sw > 0) UiStyle.sparkline(g, sx, y + 14, sw, 12, k.spark(), RANGES[range] == 0 ? k.spark().length : RANGES[range], k.colour());
         if (in(mx, my, x, y, w, h)) tip(k.label() + ": " + k.value() + "\n" + k.tip(), mx, my);
     }
 
@@ -3773,9 +3780,15 @@ public class CityScreen extends Screen {
             default -> "•";
         };
         g.drawString(font, sym, x, y, colour, false);
-        int n = 0;
-        for (FormattedCharSequence line : TextCache.split(font, text, cw - 12)) {
-            if (n++ >= maxLines) break;
+        // [ages7] Wrapped to its lines, and the last of them cut with an ellipsis when the words run on past it: the
+        // Overview's drivers stopped mid-sentence ("Room for 551 more (631 beds made up): the").
+        List<String> rows = new ArrayList<>();
+        for (net.minecraft.network.chat.FormattedText f : font.getSplitter().splitLines(text, Math.max(20, cw - 12), net.minecraft.network.chat.Style.EMPTY))
+            rows.add(f.getString());
+        int shown = Math.min(rows.size(), Math.max(1, maxLines));
+        for (int i = 0; i < shown; i++) {
+            String line = rows.get(i);
+            if (i == shown - 1 && rows.size() > shown) line = UiStyle.clip(font, String.join(" ", rows.subList(i, rows.size())), cw - 12);
             g.drawString(font, line, x + 10, y, mark == '!' ? colour : Ui.INK, false);
             y += 10;
         }

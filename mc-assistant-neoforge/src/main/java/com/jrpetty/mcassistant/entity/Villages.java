@@ -770,6 +770,19 @@ public final class Villages {
         return new ArrayList<>(BUILT.getOrDefault(id, List.of()));
     }
 
+    /**
+     * [ages7] The village's buildings in words, each kind once with how many, in the order the first of each went up:
+     * "storage, storehouse, shelter, terrace \u00d737, well". The journal's Village page listed "terrace" thirty-seven times.
+     */
+    public static String builtWords(UUID id) {
+        Map<String, Integer> n = new java.util.LinkedHashMap<>();
+        for (String s : BUILT.getOrDefault(id, List.of())) n.merge(s, 1, Integer::sum);
+        if (n.isEmpty()) return "nothing yet";
+        List<String> out = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : n.entrySet()) out.add(e.getValue() > 1 ? e.getKey() + " \u00d7" + e.getValue() : e.getKey());
+        return String.join(", ", out);
+    }
+
     /** Everyone alive who belongs to this settlement. */
     public static List<AssistantEntity> folkOf(@Nullable UUID villageId) {
         if (villageId == null) return List.of();
