@@ -473,6 +473,7 @@ public final class TownBudget {
         Businesses.toTreasury(village, paid);
         Business.Day d = b.today(day);
         d.taxes += tax;
+        d.spent("taxes", "profits tax", tax);                          // [biz7]
         b.allTime.taxes += tax;
         b.note(day, "paid " + Businesses.pence(tax) + " profits tax (" + pct + "% of the week's " + Businesses.pence(weekNet) + ")");
         CompoundTag bk = books(village);
@@ -513,6 +514,7 @@ public final class TownBudget {
         instalments(village).putLong(b.id, paid + pay);
         Business.Day d = b.today(day);
         d.taxes += pay;
+        d.spent("taxes", "profits tax", pay);                          // [biz7]
         b.allTime.taxes += pay;
         CompoundTag bk = books(village);
         long carry = bk.getLong("profitsCarry") + pay;
@@ -542,6 +544,7 @@ public final class TownBudget {
         Businesses.toTreasury(village, paid);
         Business.Day d = b.today(day);
         d.taxes += due;
+        d.spent("taxes", "business rates", due);                          // [biz7]
         b.allTime.taxes += due;
         b.note(day, "paid " + Businesses.pence(due) + " in business rates");
         TaxBook.book(village, day, "rates", (int) (paid / 100));

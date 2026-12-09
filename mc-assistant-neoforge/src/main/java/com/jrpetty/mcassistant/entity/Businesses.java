@@ -685,6 +685,7 @@ public final class Businesses {
             if (toll > 0) {
                 payTown(level, village, b, toll, day);
                 d.taxes += toll;
+                d.spent("taxes", "market toll", toll);                  // [biz7] what it was for
                 b.allTime.taxes += toll;
             }
             if (CivicLand.live()) Policies.salesTax(level, village, b, what, p, day);   // [policylab] the sales and luxury taxes
@@ -700,7 +701,7 @@ public final class Businesses {
         all.units += n;
         all.revenue += p;
         all.cogs += cogs;
-        trade(level, b, d);                                              // [biz30] who bought, and when
+        trade(level, b, d, village);                                     // [biz30] who bought, and when
         dirty();
     }
 
@@ -715,8 +716,43 @@ public final class Businesses {
         nextPlayer = player;
     }
 
+    /**
+     * [biz7] Who is paying in a sale about to be booked here, when the counter knows no name for the buyer: a player's
+     * purchase (PlayerFinance), a visitor's (Tourists). Good for this town in this tick only (a counter books a basket's
+     * pieces one by one); a named folk buyer comes first.
+     */
+    public static void payerHint(ServerLevel level, @Nullable UUID village, Business.Payer who) {
+        hintVillage = village;
+        hintTick = level.getGameTime();
+        hint = who;
+    }
+
+    @Nullable private static UUID hintVillage;
+    private static long hintTick = -1;
+    @Nullable private static Business.Payer hint;
+
+    /** [biz7] Who paid for the sale being booked: the player or folk named at the counter, the town's market, the hint. */
+    static Business.Payer payerNow(ServerLevel level, @Nullable UUID village) {
+        if (nextPlayer) return Business.Payer.PLAYER;
+        if (nextWho != null && nextWho.startsWith("the town")) return Business.Payer.TOWN;
+        if (nextWho != null && !nextWho.isEmpty()) return Business.Payer.FOLK;
+        if (hint != null && village != null && village.equals(hintVillage) && hintTick == level.getGameTime()) return hint;
+        return Business.Payer.FOLK;
+    }
+
+    /** [biz7] Takings just booked (by a sale that names no buyer at a counter) put down to who paid them. */
+    public static void took(Business b, Day d, Business.Payer who) {
+        d.attribute(who);
+    }
+
     /** [biz30] A sale's buyer and hour on today's book and the all-time book; the buyer set for it let go. */
     static void trade(ServerLevel level, Business b, Day d) {
+        trade(level, b, d, null);
+    }
+
+    /** [biz7] The same, in its town (a hint of who paid holds there). */
+    static void trade(ServerLevel level, Business b, Day d, @Nullable UUID village) {
+        d.attribute(payerNow(level, village));                          // [biz7] who paid it
         long trans = d.trans, cust = d.customers, pl = d.players, rep = d.repeats;
         b.buyer(d, nextWho, nextPlayer);
         b.allTime.trans += d.trans - trans;
@@ -773,6 +809,7 @@ public final class Businesses {
         sale(level, s.village, b, what, Stockroom.key(what), n, coins * 100L, false);
         if (toll > 0) {
             Day d = b.today(today(level));
+            d.spent("taxes", "market toll", toll * 100L);              // [biz7]
             d.taxes += toll * 100L;
             b.allTime.taxes += toll * 100L;
         }
@@ -801,8 +838,8 @@ public final class Businesses {
         long p = coins * 100L;
         switch (what) {
             case "wage" -> { d.wages += p; b.allTime.wages += p; if (s.keeper != null) { d.staffPay.merge(s.keeper, p, Long::sum); d.staffNames.put(s.keeper, s.keeperName); } }
-            case "rates" -> { d.taxes += p; b.allTime.taxes += p; }
-            default -> { d.other += p; b.allTime.other += p; }
+            case "rates" -> { d.taxes += p; b.allTime.taxes += p; d.spent("taxes", "business rates", p); }
+            default -> { d.other += p; b.allTime.other += p; d.spent("other", what, p); }
         }
         b.till = s.till * 100L;
         dirty();
@@ -851,6 +888,7 @@ public final class Businesses {
         sale(level, village, b, what, Stockroom.key(what), n, coins * 100L, false);
         if (toll > 0) {
             Day d = b.today(today(level));
+            d.spent("taxes", "market toll", toll * 100L);              // [biz7]
             d.taxes += toll * 100L;
             b.allTime.taxes += toll * 100L;
         }
@@ -961,6 +999,7 @@ public final class Businesses {
             ol.cogs += cost;
             o.allTime.revenue += price;
             o.allTime.cogs += cost;
+            took(o, od, Business.Payer.FIRM);                               // [biz7] sold to another business
             bought(level, village, b, key, one, k, price, o.name, Math.round(price * 100.0 / k), 0, day);
             n -= k;
             if (n <= 0) return;
@@ -989,6 +1028,7 @@ public final class Businesses {
         l.cogs += cogs;
         s.allTime.revenue += p;
         s.allTime.cogs += cogs;
+        took(s, d, Business.Payer.FIRM);                                    // [biz7] the stores' sale to a business
         d.toTown += 0;
         s.note(day, "sold " + n + " " + nameOf(key).toLowerCase(Locale.ROOT) + " to " + to + " for " + pence(p));
         dirty();
@@ -1279,11 +1319,13 @@ public final class Businesses {
     static void overheads(ServerLevel level, UUID village, Business b, long day) {
         Day d = b.today(day);
         long rent = rent(village, b);
-        if (!LandTitles.toLandlord(level, village, b, rent, day)) {          // [capital] a player holding its title has its rent
+        boolean landlord = LandTitles.toLandlord(level, village, b, rent, day);
+        if (!landlord) {                                                    // [capital] a player holding its title has its rent
             payTown(level, village, b, rent, day);
             TownBudget.in(village, "rents", rent);                          // [econ-1b] the town's budget
         }
         d.rent += rent;
+        d.spent("rent", landlord ? "rent to its landlord" : "rent to the town for its premises", rent);   // [biz7]
         b.allTime.rent += rent;
         long other = 0;
         Villages.Village v = Villages.get(village);
@@ -1293,12 +1335,14 @@ public final class Businesses {
             long torch = Math.round(storesEach(level, village, new ItemStack(Items.TORCH)) * 100);
             MarketMaker.inOrTreasury(village, payOut(level, village, b, torch, day));   // [econ-1a] the torch is the market's to sell
             d.other += torch;
+            d.spent("other", "lights", torch);                              // [biz7]
             b.allTime.other += torch;
         }
         // Its repairs: a tenth of its rent, to the town's builders.
         other += rent / 10;
         payTown(level, village, b, other, day);
         d.other += other;
+        d.spent("other", "repairs", other);                                 // [biz7]
         b.allTime.other += other;
     }
 
@@ -1324,11 +1368,13 @@ public final class Businesses {
             long i = Math.max(1, b.loan * b.rateBp / 10000 / 7);
             b.loan += i;
             due += i;
+            d.spent("interest", "on its loan from the " + (b.lender.isEmpty() ? "bank" : b.lender), i);   // [biz7]
         }
         if (b.account < 0 && creditDays(b, day) > CREDIT_FREE_DAYS) {
             long i = Math.max(1, -b.account * CREDIT_BP_A_DAY / 10000);
             b.account -= i;
             due += i;
+            d.spent("interest", "on its credit at the stores", i);          // [biz7]
         }
         d.interest += due;
         b.allTime.interest += due;
@@ -1389,6 +1435,7 @@ public final class Businesses {
             long gone = Math.max(1, (lot.qty - keep) / 20);
             long cost = lot.take(gone);
             d.losses += cost;
+            d.spent("losses", "stale stock", cost);                         // [biz7]
             b.allTime.losses += cost;
             if (cost >= 100) b.note(day, gone + " " + nameOf(e.getKey()).toLowerCase(Locale.ROOT) + " went stale (" + pence(cost) + ")");
         }
@@ -1678,6 +1725,8 @@ public final class Businesses {
             payTown(level, village, b, repairs, day);
             Day d = b.today(day);
             d.losses += lost + repairs;
+            d.spent("losses", "fire: stock spoilt", lost);                  // [biz7]
+            d.spent("losses", "fire: repairs", repairs);
             b.allTime.losses += lost + repairs;
             b.note(day, "fire: " + pence(lost) + " of stock spoilt and " + pence(repairs) + " of repairs (" + line + ")");
         }
@@ -1730,6 +1779,7 @@ public final class Businesses {
                     b.allTime.revenue += price;
                     b.allTime.cogs += cost;
                     b.allTime.toTown += price;
+                    took(b, d, Business.Payer.TOWN);                        // [biz7] the town used it: its sale to the town
                     over -= k;
                 }
                 claimed = have;

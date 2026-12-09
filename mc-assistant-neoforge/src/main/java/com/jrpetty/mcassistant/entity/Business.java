@@ -158,11 +158,42 @@ public final class Business {
         }
     }
 
+    /**
+     * [biz7] Who paid a business its takings: the town's own folk, a player, a visitor or trader from away, another business
+     * (or a commission let to it), the town itself (its market buying its output, its stores, the council's orders); or not
+     * known (takings booked before the books kept it). Booked with every sale (Businesses.trade, Businesses.took).
+     */
+    public enum Payer {
+        FOLK("Village folk"), PLAYER("Players"), VISITOR("Visitors and traders"), FIRM("Businesses and contracts"), TOWN("The town"),
+        UNKNOWN("Not recorded");
+
+        public final String words;
+
+        Payer(String words) {
+            this.words = words;
+        }
+    }
+
     /** One line of a day's sales: units, revenue, cost of goods (pennies). */
     public static final class Line {
         public long units, revenue, cogs, used, made;
         /** [biz30] Units into its stock (bought in or made) and sales missed for want of it on the shelf. */
         public long in, missed;
+        /** [biz7] Its takings by who paid them (Payer, pennies); null till a sale of it is booked to a payer. */
+        @Nullable public long[] by;
+
+        /** [biz7] Its takings by payer, opened if need be. */
+        public long[] by() {
+            if (by == null) by = new long[Payer.values().length];
+            return by;
+        }
+
+        /** [biz7] Its takings booked to a payer so far. */
+        public long byTotal() {
+            long n = 0;
+            if (by != null) for (long x : by) n += x;
+            return n;
+        }
     }
 
     /** A day's books (pennies). */
@@ -180,6 +211,26 @@ public final class Business {
         public final int[] hours = new int[24];
         /** [biz30] Today's buyers (a hash of each name), to count each once and know a returning one. */
         public final java.util.Set<Integer> buyers = new java.util.HashSet<>();
+        /** [biz7] Its takings by who paid them (Payer, pennies): they come to its revenue. */
+        public final long[] from = new long[Payer.values().length];
+        /** [biz7] What its costs were for, itemised where they are paid ("taxes|market toll", "rent|rent"): pennies. */
+        public final Map<String, Long> spent = new LinkedHashMap<>();
+
+        /** [biz7] A cost itemised: its heading in the books (rent, other, taxes, losses, interest) and what it was for. */
+        public void spent(String heading, String what, long p) {
+            if (p != 0) spent.merge(heading + "|" + what, p, Long::sum);
+        }
+
+        /** [biz7] Takings not yet put down to a payer, put down to this one: the day's and each ware's. */
+        public void attribute(Payer who) {
+            long seen = 0;
+            for (long x : from) seen += x;
+            if (revenue != seen) from[who.ordinal()] += revenue - seen;
+            for (Line l : lines.values()) {
+                long got = l.byTotal();
+                if (l.revenue != got) l.by()[who.ordinal()] += l.revenue - got;
+            }
+        }
 
         /** What is left when every cost is met. */
         public long net() {
@@ -200,6 +251,8 @@ public final class Business {
             losses += d.losses; interest += d.interest; drawings += d.drawings; capital += d.capital; bought += d.bought; toTown += d.toTown;
             trans += d.trans; customers += d.customers; players += d.players; repeats += d.repeats; openMin += d.openMin; keptMin += d.keptMin;
             for (int i = 0; i < 24; i++) hours[i] += d.hours[i];
+            for (int i = 0; i < from.length; i++) from[i] += d.from[i];   // [biz7]
+            d.spent.forEach((k, v) -> spent.merge(k, v, Long::sum));
             for (Map.Entry<String, Line> e : d.lines.entrySet()) {
                 Line l = line(e.getKey());
                 l.units += e.getValue().units;
@@ -209,6 +262,10 @@ public final class Business {
                 l.made += e.getValue().made;
                 l.in += e.getValue().in;
                 l.missed += e.getValue().missed;
+                if (e.getValue().by != null) {                              // [biz7]
+                    long[] b = l.by();
+                    for (int i = 0; i < b.length; i++) b[i] += e.getValue().by[i];
+                }
             }
         }
 
@@ -219,10 +276,23 @@ public final class Business {
             CompoundTag ls = new CompoundTag();
             for (Map.Entry<String, Line> e : lines.entrySet()) {
                 Line l = e.getValue();
-                ls.putLongArray(e.getKey(), l.in == 0 && l.missed == 0 ? new long[]{ l.units, l.revenue, l.cogs, l.used, l.made }
-                    : new long[]{ l.units, l.revenue, l.cogs, l.used, l.made, l.in, l.missed });
+                long[] a = l.in == 0 && l.missed == 0 && l.by == null ? new long[]{ l.units, l.revenue, l.cogs, l.used, l.made }
+                    : new long[]{ l.units, l.revenue, l.cogs, l.used, l.made, l.in, l.missed };
+                if (l.by != null) {                                         // [biz7] who paid for it, after the seven
+                    a = java.util.Arrays.copyOf(a, 7 + l.by.length);
+                    System.arraycopy(l.by, 0, a, 7, l.by.length);
+                }
+                ls.putLongArray(e.getKey(), a);
             }
             t.put("l", ls);
+            boolean anyFrom = false;                                        // [biz7] who paid, only when it took anything
+            for (long x : from) if (x != 0) { anyFrom = true; break; }
+            if (anyFrom) t.putLongArray("f", from.clone());
+            if (!spent.isEmpty()) {
+                CompoundTag c = new CompoundTag();
+                spent.forEach(c::putLong);
+                t.put("c", c);
+            }
             // [biz30] its trade, only when it had any (a quiet day costs nothing to keep)
             if (trans != 0 || openMin != 0 || keptMin != 0) t.putLongArray("t", new long[]{ trans, customers, players, repeats, openMin, keptMin });
             boolean anyHour = false;
@@ -248,11 +318,22 @@ public final class Business {
             d.revenue = m[0]; d.cogs = m[1]; d.wages = m[2]; d.rent = m[3]; d.other = m[4]; d.taxes = m[5]; d.losses = m[6];
             d.interest = m[7]; d.drawings = m[8]; d.capital = m[9]; d.bought = m[10]; d.toTown = m[11]; d.cashEnd = m[12];
             CompoundTag ls = t.getCompound("l");
+            int payers = Payer.values().length;
             for (String k : ls.getAllKeys()) {
-                long[] a = java.util.Arrays.copyOf(ls.getLongArray(k), 7);
+                long[] raw = ls.getLongArray(k);
+                long[] a = java.util.Arrays.copyOf(raw, 7);
                 Line l = d.line(k);
                 l.units = a[0]; l.revenue = a[1]; l.cogs = a[2]; l.used = a[3]; l.made = a[4]; l.in = a[5]; l.missed = a[6];
+                if (raw.length > 7) {                                       // [biz7] who paid for it
+                    long[] b = l.by();
+                    for (int i = 0; i < payers && 7 + i < raw.length; i++) b[i] = raw[7 + i];
+                }
             }
+            long[] f = t.getLongArray("f");                                 // [biz7] who paid; a day booked before, not recorded
+            for (int i = 0; i < Math.min(f.length, payers); i++) d.from[i] = f[i];
+            d.attribute(Payer.UNKNOWN);
+            CompoundTag c = t.getCompound("c");
+            for (String k : c.getAllKeys()) d.spent.put(k, c.getLong(k));
             long[] tr = java.util.Arrays.copyOf(t.getLongArray("t"), 6);
             d.trans = tr[0]; d.customers = tr[1]; d.players = tr[2]; d.repeats = tr[3]; d.openMin = tr[4]; d.keptMin = tr[5];
             int[] hs = t.getIntArray("h");
