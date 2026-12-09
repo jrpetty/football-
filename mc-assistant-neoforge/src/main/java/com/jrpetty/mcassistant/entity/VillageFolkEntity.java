@@ -8274,9 +8274,11 @@ public class VillageFolkEntity extends AssistantEntity {
         // [econ7] The cells only a solid block fills (the walls, the floor, the footing): the roof's stairs and slabs count
         // toward the load, but none of them lays a wall. A shelter's lead with forty-four oak stairs in its pack counted itself
         // stocked, drew no planks, and BuildGoal turned the build down for want of a building block, every two minutes for
-        // two days, with 165 stone and 91 logs in the stores.
+        // two days, with 165 stone and 91 logs in the stores. Solid blocks enough to begin on (least), not a full pack of
+        // them: the rest of the load may be roof, and the town's crafts draw on the same timber.
         java.util.Map<BuildGoal.Part, Integer> left = still == null || still.isEmpty() ? need : still;
-        int solidShort = Math.max(0, Math.min(left.getOrDefault(BuildGoal.Part.BLOCK, 0), FULL_LOAD) - countCarried(BUILT_OF));
+        int solidShort = Math.max(0, Math.min(left.getOrDefault(BuildGoal.Part.BLOCK, 0), Math.min(Math.max(1, least), FULL_LOAD))
+            - countCarried(BUILT_OF));
         int toDraw = Math.max(blocks - carriedNow, solidShort);
         if (toDraw > 0) {
             // The cheapest first: stone before planks, planks before logs.
