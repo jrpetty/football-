@@ -385,7 +385,13 @@ public final class Settlers {
         double size = 1.0 + Villages.headcount(village) / 80.0;
         double fed = Leader.plan(village) == Leader.Plan.PLENTY ? 0.6 : 1.0;   // a town with food to spare is talked of further
         double habitat = Attractiveness.drawScale(village);                  // [social] why people want to live here
-        return Math.max(600L, (long) (DRAW_EVERY * mood * fed * habitat / size / GrowthPace.speed()));
+        double tents = tentScale(village);                                   // [ages7] word of a town in tents
+        return Math.max(600L, (long) (DRAW_EVERY * mood * fed * habitat * tents / size / GrowthPace.speed()));
+    }
+
+    /** [ages7] How much slower households are drawn for the folk in tents at the edge of town (VillageMath.tentScale). */
+    public static double tentScale(UUID village) {
+        return com.jrpetty.mcassistant.village.VillageMath.tentScale(Villages.tented(village), Villages.headcount(village));
     }
 
     /**
@@ -525,7 +531,8 @@ public final class Settlers {
         int road = drawnOnTheRoad(v.id());
         String why = drawGate(level, v);
         if (why == null) return "newcomers drawn by the work: " + road + " on the road, one household every "
-            + String.format(java.util.Locale.ROOT, "%.1f", drawGap(v.id()) / 1000.0) + " hours";
+            + String.format(java.util.Locale.ROOT, "%.1f", drawGap(v.id()) / 1000.0) + " hours"
+            + (tentScale(v.id()) > 1.0 ? " (fewer while " + Villages.tented(v.id()) + " of its folk sleep in tents)" : "");
         return "no newcomers drawn: " + why + (road > 0 ? " (" + road + " still on the road)" : "");
     }
 

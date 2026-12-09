@@ -1,0 +1,184 @@
+package com.jrpetty.mcassistant.gametest;
+
+import com.jrpetty.mcassistant.entity.VillageBoards;
+import com.jrpetty.mcassistant.entity.Villages;
+import com.jrpetty.mcassistant.entity.ZoneChests;
+import com.jrpetty.mcassistant.village.AgeTrack;
+import com.jrpetty.mcassistant.village.AgeTrackTag;
+import com.jrpetty.mcassistant.village.VillageMath;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * [ages7] What the next age waits on, as the journal, the town's books and the board show it (Villages.ageTrack): every
+ * want of the age, met and unmet, with the same figures the age itself goes by, so the unmet are exactly the needs that
+ * hold advance back and the age comes the moment the last is met. And the Wood Age's houses as a town outgrows its beds:
+ * its first houses standing and a bed (a tent's will do) for all but one in ten, not room for everybody and three spare.
+ */
+@GameTestHolder("mc_assistant")
+@PrefixGameTestTemplate(false)
+public class AgeTrackGameTests {
+
+    private static final String EMPTY = "empty";
+
+    /** A marked store chest at this spot, filled with these. */
+    private static void chestAt(ServerLevel level, BlockPos at, ItemStack... goods) {
+        level.setBlock(at, Blocks.CHEST.defaultBlockState(), 3);
+        ZoneChests.mark(level, at);
+        Container box = (Container) level.getBlockEntity(at);
+        for (int i = 0; i < goods.length; i++) box.setItem(i, goods[i]);
+        box.setChanged();
+        Villages.forgetStock();
+    }
+
+    private static ItemStack[] stacks(net.minecraft.world.item.Item item, int count) {
+        List<ItemStack> out = new ArrayList<>();
+        for (int left = count; left > 0; left -= 64) out.add(new ItemStack(item, Math.min(64, left)));
+        return out.toArray(new ItemStack[0]);
+    }
+
+    /** The track's rows as "label:met", for the log and the checks. */
+    private static String shown(AgeTrack.Track t) {
+        StringBuilder sb = new StringBuilder();
+        for (AgeTrack.Row r : t.rows()) sb.append(sb.length() == 0 ? "" : ", ").append(r.label()).append(r.met() ? " ✔ " : " ✘ ").append(r.amounts());
+        return sb.toString();
+    }
+
+    /** Every unmet row is a need, with the same words and shortfall; every need is an unmet row; in the same order. */
+    private static String matches(ServerLevel level, UUID id, AgeTrack.Track t) {
+        List<Villages.Need> needs = new ArrayList<>(Villages.needs(level, id));
+        List<String> rows = new ArrayList<>(), held = new ArrayList<>();
+        for (AgeTrack.Row r : t.rows()) if (!r.met()) rows.add(r.what() + (r.kind() == AgeTrack.Kind.STOCK ? " " + r.shortBy() : ""));
+        for (Villages.Need n : needs) held.add(n.what() + (n.task() == Villages.Task.BUILD ? "" : " " + n.amount()));
+        return rows.equals(held) ? null : "the screens' unmet " + rows + " against the needs " + held;
+    }
+
+    /** The journal's text, the books' tag and the board: each says the same as the track. */
+    private static String everywhere(ServerLevel level, UUID id, AgeTrack.Track t) {
+        AgeTrack.Track text = AgeTrack.fromText(AgeTrack.toText(t) + "Village at 0, 0.");
+        if (!t.equals(text)) return "the journal's text reads back " + text;
+        AgeTrack.Track tag = AgeTrackTag.fromTag(AgeTrackTag.toTag(t));
+        if (!t.equals(tag)) return "the books' tag reads back " + tag;
+        List<String> board = VillageBoards.compose(level, id);
+        String waiting = t.waitingLine(6);
+        if (board.stream().noneMatch(l -> l.contains(waiting))) return "the board has no line " + waiting + ": " + board;
+        if (t.metCount() > 0 && t.metCount() < t.rows().size() && board.stream().noneMatch(l -> l.contains(t.doneLine())))
+            return "the board has no line " + t.doneLine();
+        return null;
+    }
+
+    /**
+     * A Wood Age town of thirty: its storehouse and shelter up, timber put by, one house, no well, no food; then all of it,
+     * and the Stone Age; then the Stone Age's wants, some met (the stone) and some not (the coal, the wall, the smeltery,
+     * the hall), shown and held back alike.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "at01_track_wood_and_stone")
+    public static void at01_track_wood_and_stone(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 152000, z = 40000;
+        Kit.hold(level, x, z, 16);
+        Kit.prepare(level, x, z, 16);
+        BlockPos heart = Kit.surface(level, x, z);
+        long now = level.getGameTime();
+        UUID id = UUID.randomUUID();
+        int folk = 30;
+        Villages.restore(level, id, heart, Villages.Age.WOOD, List.of("storage", "shelter", "house"), folk);
+        Villages.bedsForTests(id, now, folk);                          // a bed each (tents and the camp)
+        chestAt(level, heart.offset(2, 0, 0), stacks(Items.OAK_LOG, VillageMath.timberWanted(Math.min(folk, Villages.AGE_FOLK)) + 10));
+        AgeTrack.Track wood = Villages.ageTrack(level, id);
+        Kit.log("at01 wood: " + shown(wood) + " | " + wood.waitingLine(0));
+        helper.assertTrue(wood.age().equals("the Wood Age") && wood.next().equals("the Stone Age"), "the Wood Age, next the Stone: " + wood);
+        List<String> labels = new ArrayList<>();
+        for (AgeTrack.Row r : wood.rows()) labels.add(r.label());
+        helper.assertTrue(labels.equals(List.of("Food in the stores", "Somewhere to store things", "Timber", "A shelter", "Houses", "Beds", "A well")),
+            "every want of the Wood Age, in its order: " + labels);
+        boolean[] met = new boolean[wood.rows().size()];
+        for (int i = 0; i < met.length; i++) met[i] = wood.rows().get(i).met();
+        helper.assertTrue(!met[0] && met[1] && met[2] && met[3] && !met[4] && met[5] && !met[6],
+            "food, a second house and the well unmet; the rest met (shown ticked): " + shown(wood));
+        helper.assertTrue(wood.rows().get(0).need() == VillageMath.ageFood(folk) && wood.rows().get(0).have() == 0, "the food's figures: " + wood.rows().get(0));
+        helper.assertTrue(wood.rows().get(4).have() == 1 && wood.rows().get(4).need() == 2, "one house of two: " + wood.rows().get(4));
+        String bad = matches(level, id, wood);
+        helper.assertTrue(bad == null, "wood: " + bad);
+        bad = everywhere(level, id, wood);
+        helper.assertTrue(bad == null, "wood: " + bad);
+        helper.assertTrue(Villages.ageOf(id) == Villages.Age.WOOD, "still in the Wood Age with three wants unmet");
+
+        // The well and a second house go up and the larder fills: nothing left, and the Stone Age at the next reckoning.
+        Villages.noteProject(id, "well", now);
+        Villages.noteProject(id, "house", now);
+        chestAt(level, heart.offset(-2, 0, 0), stacks(Items.BREAD, VillageMath.ageFood(folk)));
+        AgeTrack.Track ready = Villages.ageTrack(level, id);
+        helper.assertTrue(ready.metCount() == ready.rows().size(), "every want met: " + shown(ready));
+        helper.assertTrue(ready.waitingLine(0).startsWith("Everything the Stone Age asks for is in hand"), ready.waitingLine(0));
+        List<Villages.Need> left = Villages.needs(level, id);
+        helper.assertTrue(left.isEmpty() && Villages.ageOf(id) == Villages.Age.STONE, "into the Stone Age the moment the last is met: "
+            + Villages.ageOf(id) + ", left " + left);
+
+        // The Stone Age: the stone in hand, the rest not.
+        chestAt(level, heart.offset(0, 0, 2), stacks(Items.COBBLESTONE, VillageMath.stoneWanted(Math.min(folk, Villages.AGE_FOLK))));
+        AgeTrack.Track stone = Villages.ageTrack(level, id);
+        Kit.log("at01 stone: " + shown(stone) + " | " + stone.waitingLine(0));
+        labels.clear();
+        for (AgeTrack.Row r : stone.rows()) labels.add(r.label());
+        helper.assertTrue(labels.equals(List.of("Stone", "Coal", "A wall around the village", "Beds", "A smeltery", "A meeting hall", "Food in the stores")),
+            "every want of the Stone Age, in its order: " + labels);
+        helper.assertTrue(stone.next().equals("the Iron Age") && stone.rows().get(0).met() && !stone.rows().get(1).met() && !stone.rows().get(2).met()
+                && stone.rows().get(3).met() && !stone.rows().get(4).met() && !stone.rows().get(5).met() && stone.rows().get(6).met(),
+            "the stone, the beds and the food met; the coal, the wall, the smeltery and the hall not: " + shown(stone));
+        bad = matches(level, id, stone);
+        helper.assertTrue(bad == null, "stone: " + bad);
+        bad = everywhere(level, id, stone);
+        helper.assertTrue(bad == null, "stone: " + bad);
+        helper.succeed();
+    }
+
+    /**
+     * The Wood Age's houses as the town outgrows them. A town of a hundred and ten drawn by the work, two houses standing and
+     * every newcomer in a tent with a bed of its own (room for exactly the headcount): the old rule (room for everybody and
+     * three spare) held it in the Wood Age; now it is met. Twenty on the ground, or a town of thirty with one house, is not.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "at02_wood_houses_as_it_grows")
+    public static void at02_wood_houses_as_it_grows(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 152800, z = 40000;
+        Kit.hold(level, x, z, 8);
+        Kit.prepare(level, x, z, 8);
+        BlockPos heart = Kit.surface(level, x, z);
+        long now = level.getGameTime();
+        List<String> built = List.of("storage", "shelter", "house", "house", "well");
+        String[] report = new String[3];
+        int[][] cases = { { 110, 110, 1 }, { 40, 20, 0 }, { 30, 30, 0 } };   // folk, beds, met?
+        for (int i = 0; i < cases.length; i++) {
+            UUID id = UUID.randomUUID();
+            List<String> b = i == 2 ? List.of("storage", "shelter", "house", "well") : built;
+            Villages.restore(level, id, heart.offset(i * 300, 0, 0), Villages.Age.WOOD, b, cases[i][0]);
+            Villages.bedsForTests(id, now, cases[i][1]);
+            AgeTrack.Track t = Villages.ageTrack(level, id);
+            boolean houses = false;
+            for (AgeTrack.Row r : t.rows()) if (r.label().equals("Houses") || r.label().equals("Beds")) houses = r.met() && (houses || r.label().equals("Houses"));
+            List<String> shortOf = new ArrayList<>();
+            for (Villages.Need n : Villages.needs(level, id)) shortOf.add(n.what());
+            report[i] = cases[i][0] + " folk, " + cases[i][1] + " beds, " + b + ": " + shown(t) + "; short of " + shortOf;
+            Kit.log("at02 " + report[i]);
+            boolean want = cases[i][2] == 1;
+            helper.assertTrue(houses == want, (want ? "met: " : "not met: ") + report[i]);
+            helper.assertTrue(shortOf.contains("houses") || shortOf.contains("more houses") ? !want : want, "the needs agree: " + report[i]);
+        }
+        helper.succeed();
+    }
+}

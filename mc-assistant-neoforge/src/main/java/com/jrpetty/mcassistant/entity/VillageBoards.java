@@ -791,15 +791,16 @@ public final class VillageBoards {
 
         // ---- what we're working towards
         out.add("FH|What we're working towards");
-        List<String> toAge = new ArrayList<>();
-        for (Villages.Need n : Villages.needs(level, id)) {
-            toAge.add(n.amount() > 1 && n.task() != Villages.Task.BUILD ? n.amount() + " " + n.what() : n.what());
-            if (toAge.size() >= 5) break;
-        }
-        if (age != Villages.Age.NETHER) {
-            out.add("FN|To come into " + nextAge(age).label + ": " + (toAge.isEmpty() ? "nearly there!" : String.join(", ", toAge)) + ".");
-        } else {
-            out.add("FN|Every age reached. Now: great works, colonies and renown.");
+        // [ages7] What the next age waits on, the age's own reckoning (Villages.ageTrack), every want: the ones still to do
+        // with how far short each is, then the ones done. It said only "To come into the Stone Age: houses." of a town with
+        // two houses, room for thirty-one and fourteen sleeping on the ground.
+        com.jrpetty.mcassistant.village.AgeTrack.Track track = Villages.ageTrack(level, id);
+        if (age == Villages.Age.NETHER && !track.greatWork().isEmpty()) out.add("FN|Every age reached. Now: great works, colonies and renown.");
+        if (!track.rows().isEmpty()) {
+            boolean all = track.metCount() == track.rows().size();
+            out.add((all ? "FG|" : "FN|") + track.waitingLine(6) + " (" + track.metCount() + " of " + track.rows().size() + " done)");
+            String done = track.doneLine();
+            if (!done.isEmpty() && !all) out.add("FM|" + done);
         }
         out.add("FN|To be " + Villages.nextRankNote(id) + ".");
         // The city's research (CityTree): what the leader has the town studying, how far on, why, and what is done.
@@ -859,11 +860,6 @@ public final class VillageBoards {
             else page.append(words).append('\n');
         }
         return new String[]{ title, page.toString().trim() };
-    }
-
-    private static Villages.Age nextAge(Villages.Age a) {
-        Villages.Age[] all = Villages.Age.values();
-        return all[Math.min(all.length - 1, a.ordinal() + 1)];
     }
 
     private static String capital(String s) {

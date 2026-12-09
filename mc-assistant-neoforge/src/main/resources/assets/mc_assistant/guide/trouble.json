@@ -120,8 +120,8 @@
       "kind": "trouble",
       "q": ["my town is stuck in the stone age", "why wont my village reach the iron age", "stuck in an age", "not enough iron for the next age", "how do i help my town advance"],
       "kw": ["stuck", "age", "advance", "iron", "next"],
-      "answer": "Each age needs things in the stores and buildings standing. Press J to see what's short, then bring it.",
-      "more": ["Press J for what the town is short of, then help: deliver the Wanted orders, sell it iron or stone, take its quests, or bring its errands ('Can I help?' asks for what the next age needs)."],
+      "answer": "Each age needs things in the stores and buildings standing. Press J: the Village page says what the next age is waiting on, then bring it.",
+      "more": ["The board in the square and the town's books (Overview → Next age) say the same: every want, met or not, with how far short. Press J for what the town is short of, then help: deliver the Wanted orders, sell it iron or stone, take its quests, or bring its errands ('Can I help?' asks for what the next age needs)."],
       "controls": ["[J]", "Store counter → Sell → Deliver", "[Right-click] a folk → Ask → Can I help?"],
       "related": ["progress_ages", "money_wanted", "talk_errands"],
       "covers": []

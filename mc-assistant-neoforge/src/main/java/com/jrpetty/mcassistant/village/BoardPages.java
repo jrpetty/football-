@@ -93,14 +93,16 @@ public final class BoardPages {
         // [careers] Who holds the senior posts, the ranks by track, the promotions lately (FolkLinesPages), last.
         "Careers",
         // [social] Why people want to live here: the habitat part by part, the outings, the streets' furniture (LivingPage), last.
-        "Living" };
+        "Living",
+        // [ages7] What the next age is waiting on: every want of the age, met or not, with what the town has and needs, last.
+        "Next age" };
 
     /** One of the board's sections: its name, its icon, what it holds, and its pages by name. */
     public record Section(String name, Item icon, String tip, String... pages) {}
 
     public static final Section[] SECTIONS = {
         new Section("Overview", Items.COMPASS, "The town at a glance: its readings, what needs attention, today's news",
-            "Overview", "News", "Why", "Board"),
+            "Overview", "Next age", "News", "Why", "Board"),   // [ages7] Next age
         new Section("People", Items.PLAYER_HEAD, "Every folk, how they live together, their homes and schooling",
             "Folk", "Society", "Families", "Apprentices", "Careers", "Growth", "Living", "Homes", "School", "Interviews"),   // [featfolk] [careers] [social]
         new Section("Economy", Items.EMERALD, "Money, what is made and sold, the prices, the jobs and the stores",
