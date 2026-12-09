@@ -482,9 +482,11 @@ public final class EconomyEra {
         return food / (head * FOOD_A_DAY);
     }
 
-    /** [econ7] The heads the timber's surplus is reckoned for, at most: a town growing by a family a day puts its timber into
-     *  its houses as fast as it is felled, and two logs a head kept a town of sixty out of barter with a thousand food in store. */
-    static final int TIMBER_HEADS = 30;
+    /** [econ7] The heads the materials' surplus is reckoned for, at most: what a growing town fells and quarries goes into its
+     *  houses as fast as it comes in, and a woodpile and a heap (three dozen logs' worth) are its surplus. Two logs a head
+     *  kept a soak's town of sixty out of barter with a thousand food in store, and at fifty it sat at 23 of 84, building
+     *  every day. */
+    static final int TIMBER_HEADS = 6;
 
     /** [econ7] Stone blocks to a log's worth of building, for the materials to spare. */
     static final int STONE_A_LOG = 4;

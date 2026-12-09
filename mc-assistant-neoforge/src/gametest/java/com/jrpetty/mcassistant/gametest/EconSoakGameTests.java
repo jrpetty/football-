@@ -56,7 +56,10 @@ public class EconSoakGameTests {
     private static final int X = 16_300_000, Z = 94000, R = 176;
     static final int DAYS = Integer.getInteger("es.days", 18);                // [econ7] eighteen: the eras take their time
 
-    @GameTest(template = "empty", timeoutTicks = 24000 * (18 + 3), batch = "es01_town_soak")
+    /** [econ7] Days past {@link #DAYS} the soak runs on, at most, while the town has had coin for under five. */
+    static final int COIN_DAYS_MORE = 4;
+
+    @GameTest(template = "empty", timeoutTicks = 24000 * (18 + 4 + 3), batch = "es01_town_soak")
     public static void es01_town_soak(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
@@ -298,7 +301,8 @@ public class EconSoakGameTests {
                 lastDay = day;
                 int d = (int) (day - day0);
                 morning(town, d);
-                if (d >= DAYS) finish(d);
+                // [econ7] A town come to coin late runs on a few days, so the curves have coin days to show.
+                if (d >= DAYS && (coinDay < 0 || d - coinDay >= 5 || d >= DAYS + COIN_DAYS_MORE)) finish(d);
             }
         }
 

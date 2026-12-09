@@ -16431,6 +16431,9 @@ A market town pays wages out of coin it really has. Nobody is paid short, and no
   and the press keeps its tally. Exports to the passing traders and a player's coin are the other ways in.
 - **Barter sooner.** The town's surplus for barter counts the food its folk carry beyond two days' worth each, at three days
   a head. At five days, counting the stores alone, a growing town never got there: each new mouth it drew raised the bar.
+  Its materials to spare count stone as well as timber (four stone to a log) and the logs folk carry over their working
+  stock, against a woodpile and a heap of three dozen logs' worth however big the town: a town building every day puts
+  what it fells into its houses, and two logs a head kept a soak's town of sixty out of barter for good.
 - **A town with no coin pays the pedlar in kind.** A farmer's two buckets, a trade's kit and the drover's pair used to wait
   on treasury coin a commons town does not have, and its fields were tilled dry. Where there is no coin the pedlar takes
   goods for them out of the stores (Barter.payPedlar: hides and wool, then timber over a small woodpile, then stone; never
