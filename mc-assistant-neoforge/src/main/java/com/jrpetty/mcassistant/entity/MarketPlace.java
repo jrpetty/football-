@@ -778,7 +778,10 @@ public final class MarketPlace {
         Bench.Hand hand = Bench.handOf(level, v, null, "workshop");
         // First, can the whole of it be had? If not, nothing more is taken: the stores are not stripped for a piece that
         // cannot go up yet (and the beds' wool comes first, as ever).
-        if (Market.bedsShort(v.id()) > 0 && bill.keySet().stream().anyMatch(it -> new ItemStack(it).is(net.minecraft.tags.ItemTags.WOOL))) return null;
+        if (Market.bedsShort(v.id()) > 0 && bill.keySet().stream().anyMatch(it -> new ItemStack(it).is(net.minecraft.tags.ItemTags.WOOL))) {
+            SHORT.put(v.id(), "wool, the beds' first, for " + p.name());       // [lifefix] said, not a silent wait
+            return null;
+        }
         for (Map.Entry<Item, Integer> e : bill.entrySet()) {
             Item it = e.getKey();
             int need = e.getValue() - held.getOrDefault(it, 0);

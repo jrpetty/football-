@@ -324,6 +324,9 @@ public final class Polls {
             BlockPos col = board.offset((int) Math.round(Math.cos(ang) * rad), 0, (int) Math.round(Math.sin(ang) * rad));
             BlockPos signAt = outdoors(level, col, ref);
             if (signAt == null || Math.abs(signAt.getY() - ref) > 6 || nearPoster(saved, signAt)) continue;
+            // [lifefix] Not on ground set aside for building (the market place's lots, a yard's): a poster stood on the market's
+            // site kept its baker's stall from going up till the election was over.
+            if (SiteClaims.meets(id, signAt.getX() - 1, signAt.getZ() - 1, signAt.getX() + 1, signAt.getZ() + 1, 0) != null) continue;
             Direction toBoard = Direction.getNearest(board.getX() - signAt.getX(), 0, board.getZ() - signAt.getZ());
             if (toBoard.getAxis() == Direction.Axis.Y) toBoard = Direction.NORTH;
             BlockPos bannerAt = outdoors(level, signAt.relative(toBoard.getClockWise()), signAt.getY());
