@@ -176,7 +176,8 @@ public final class BizReckon {
             sb.append(String.format(Locale.ROOT, "    %-16s %-10s %3dc/day  paid %9s  %d days, %d hours  %3d%% of the work  ~%9s of takings, %d pieces%s%n",
                 clip(r.getString("n"), 16), clip(r.getString("job"), 10), r.getInt("wage"), BizMath.c(r.getLong("pay")), r.getLong("days"), r.getLong("hrs"),
                 Math.round(r.getDouble("share") * 100), BizMath.c(r.getLong("take")), r.getLong("out"),
-                (r.getLong("hired") >= 0 ? "  (taken on day " + (r.getLong("hired") + 1) + ")" : "") + (r.getBoolean("short") ? " (short time)" : "")
+                (r.getInt("skill") >= 0 ? "  level " + r.getInt("skill") : "") + (r.getLong("hired") >= 0 ? "  (taken on day " + (r.getLong("hired") + 1) + ")" : "")
+                    + (r.getBoolean("short") ? " (short time)" : "")
                     + (r.getBoolean("now") ? "" : " (gone)")));
         }
         sb.append("  Bought from:\n");
@@ -259,12 +260,13 @@ public final class BizReckon {
         boolean shop = b.id.startsWith("shop:");
         if (!shop) {
             for (VillageFolkEntity h : BizData.handsOf(village, b)) {
-                f.hands.add(new BizMath.Hand(h.getUUID(), h.displayNameCap(), JobWorth.postOf(h).noun(), Wealth.wage(h), b.shortTime.contains(h.getUUID())));
+                f.hands.add(new BizMath.Hand(h.getUUID(), h.displayNameCap(), JobWorth.postOf(h).noun(), Wealth.wage(h), b.shortTime.contains(h.getUUID()),
+                    h.tradeLevel(h.stationTask())));
             }
         } else {
             for (PlayerShops.Shop s : PlayerShops.all(village)) {
                 if (!b.id.equals("shop:" + s.key()) || s.keeper == null) continue;
-                f.hands.add(new BizMath.Hand(s.keeper, s.keeperName, "keeper", 0, false));
+                f.hands.add(new BizMath.Hand(s.keeper, s.keeperName, "keeper", 0, false, -1));
             }
         }
         f.rentDay = b.town() || b.mirror() ? 0 : Businesses.rent(village, b);

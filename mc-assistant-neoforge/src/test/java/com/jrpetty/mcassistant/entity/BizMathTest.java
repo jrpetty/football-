@@ -91,7 +91,7 @@ class BizMathTest {
         f.premises = "small premises";
         f.tollPct = 5;
         f.till = 4000;
-        f.hands.add(new BizMath.Hand(ANNA, "Anna", "baker", 9, false));
+        f.hands.add(new BizMath.Hand(ANNA, "Anna", "baker", 9, false, 4));
         f.wares.put("minecraft:bread", new BizMath.Ware(1.05, 1.05, 1.00, 0, "", List.of(new BizMath.Rival("Tam's Ovens", 0.85, 30))));
         return f;
     }

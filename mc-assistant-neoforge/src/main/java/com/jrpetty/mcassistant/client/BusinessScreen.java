@@ -853,7 +853,7 @@ public class BusinessScreen extends Screen {
             for (int i = 0; i < hands.size(); i++) {
                 CompoundTag r = hands.getCompound(i);
                 if (seen(y, 9)) {
-                    String name = r.getString("n") + (r.getString("job").isEmpty() ? "" : " (" + r.getString("job") + ")");
+                    String name = r.getString("n") + (r.getString("job").isEmpty() ? "" : " (" + r.getString("job") + (r.getInt("skill") > 0 ? " " + r.getInt("skill") : "") + ")");
                     String[] cells = wide ? new String[]{ name, r.getInt("wage") + "c/day", p(r.getLong("pay")), Long.toString(r.getLong("days")), Long.toString(r.getLong("hrs")),
                         Math.round(r.getDouble("share") * 100) + "%", p(r.getLong("take")), Long.toString(r.getLong("out")) }
                         : new String[]{ name, p(r.getLong("pay")), Long.toString(r.getLong("days")), Math.round(r.getDouble("share") * 100) + "%", p(r.getLong("take")) };

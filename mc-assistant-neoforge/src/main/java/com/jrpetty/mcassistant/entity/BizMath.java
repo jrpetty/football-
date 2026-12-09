@@ -147,8 +147,8 @@ public final class BizMath {
      *  why it is dear or cheap (PriceIndex.hint), and who else sells it, cheapest first. Coin each. */
     public record Ware(double going, double town, double asks, int trend, String why, List<Rival> rivals) {}
 
-    /** A hand working there: who, its job, its wage a day (coin), on short time. */
-    public record Hand(UUID id, String name, String job, int wage, boolean shortTime) {}
+    /** A hand working there: who, its job, its wage a day (coin), on short time, its level at its trade (-1 not known). */
+    public record Hand(UUID id, String name, String job, int wage, boolean shortTime, int skill) {}
 
     /** What the books alone do not hold. A unit test fills it by hand; BizReckon.facts from the world. */
     public static final class Facts {
@@ -363,7 +363,7 @@ public final class BizMath {
             Node r = new Node().with("n", h != null ? h.name() : names.getOrDefault(u, "?")).with("job", h != null ? h.job() : "")
                 .with("wage", h != null ? h.wage() : a[1] > 0 ? (int) (a[0] / 100 / a[1]) : 0).with("pay", a[0]).with("days", a[1])
                 .with("hrs", a[1] * f.openHours).with("share", sh).with("take", Math.round(w.revenue * sh)).with("out", Math.round(work * sh))
-                .with("hired", hired).with("now", h != null).with("short", h != null && h.shortTime());
+                .with("hired", hired).with("now", h != null).with("short", h != null && h.shortTime()).with("skill", h != null ? h.skill() : -1);
             hl.add(r);
             if (hired >= 0 && hired > newDay) { newDay = hired; newHand = r.s("n"); }
         }
@@ -510,6 +510,10 @@ public final class BizMath {
         }
         long units = 0;
         for (Line l : w.lines.values()) units += l.units;
+        int skilled = 0, levels = 0;
+        for (Hand h : f.hands) if (h.skill() >= 0) { skilled++; levels += h.skill(); }
+        if (skilled > 0) ctx.add((skilled == 1 ? "Its hand is" : "Its " + skilled + " hands are") + " level " + (skilled == 1 ? levels : String.format(Locale.ROOT, "%.1f on average", levels / (double) skilled))
+            + " at the trade" + (levels / skilled >= 10 ? ": a skilled house." : levels / skilled <= 2 ? ": still learning it." : "."));
         if (handDays > 0 && units > 0) ctx.add("Each hand-day sold " + String.format(Locale.ROOT, "%.1f", units / (double) handDays) + " pieces and took "
             + c(w.revenue / handDays) + (w.wages > 0 ? ", for " + c(w.wages / handDays) + " of pay" : "") + ".");
         if (upKey != null && upPct >= 5) ctx.add(BizLines.pick(seed + 3, BizLines.INPUT_UP, name(f, upKey), upPct, cc(each(inp, upKey, 0)), cc(each(inp, upKey, 2))));
