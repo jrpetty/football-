@@ -203,8 +203,8 @@ public final class AdminSpec {
             Param.num("couples", 1, 50, 1));
         add("people.births", Area.PEOPLE, "people births", T, "A child born to each of so many couples.", "people births 2", Param.num("births", 1, 50, 1));
         add("people.leader", Area.PEOPLE, "people leader", F, "Make a folk the town's leader.", "people leader folk:Ada");
-        add("people.mayorme", Area.PEOPLE, "people mayor me", T, "Make yourself the town's mayor (its leader), at once: the office, the desk, the seal.", "people mayor me");
-        add("people.standdown", Area.PEOPLE, "people mayor stand down", T, "Stand down as the town's mayor; its steward leads until the next election.", "people mayor stand down");
+        add("people.mayorme", Area.PEOPLE, "people mayorme", T, "Make yourself the town's mayor (its leader), at once: the office, the desk, the seal.", "people mayorme");
+        add("people.standdown", Area.PEOPLE, "people standdown", T, "Stand down as the town's mayor; its steward leads until the next election.", "people standdown");
         add("people.election", Area.PEOPLE, "people election", T, "Call an election, the vote today.", "people election");
         // [civic-land] the taxes' temper, and the town's knights
         add("people.protest", Area.PEOPLE, "people protest", T, "The angry gather before the hall now to protest the taxes; the council answers.",
