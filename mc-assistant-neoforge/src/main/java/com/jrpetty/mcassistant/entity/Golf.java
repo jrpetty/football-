@@ -715,7 +715,7 @@ public final class Golf {
             return true;
         }
         if (f.position().distanceToSqr(to) > 0.5 && (now - r.pathAt.getOrDefault(f.getUUID(), -1000L) > 20 || f.getNavigation().isDone())) {
-            f.getNavigation().moveTo(to.x, to.y, to.z, 0.85);           // [sportfix] a stroll, not a run, between the shots
+            Sport.walk(f, to, 0.85);                                     // [sportfix] a stroll, not a run, between the shots
             r.pathAt.put(f.getUUID(), now);
         }
         if (b != null) f.getLookControl().setLookAt(b, 30.0F, 30.0F);

@@ -216,6 +216,13 @@ public final class SportTeams extends SavedData {
         if (e.contains("west")) return 0x2E8B3A;
         if (e.contains("green")) return 0x4CAF50;
         if (e.contains("gold")) return 0xD4A017;
+        // [sportfix] A side named for its colour wears it (the Reds in red, not grey).
+        if (e.contains("red")) return 0xC0302C;
+        if (e.contains("blue")) return 0x2F58C8;
+        if (e.contains("white")) return 0xF0F0F0;
+        if (e.contains("black")) return 0x202020;
+        if (e.contains("orange")) return 0xE07020;
+        if (e.contains("purple")) return 0x7A3DB0;
         return 0x8A8A8A;
     }
 

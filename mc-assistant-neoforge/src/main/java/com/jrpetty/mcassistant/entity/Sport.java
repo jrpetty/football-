@@ -79,9 +79,26 @@ public final class Sport {
     public static boolean hold(VillageFolkEntity f, ServerLevel level) {
         // [sportfix] Something still put by from a game it is no longer in (the server stopped mid-match): back to it now.
         if (SportHands.holding(f) && !busy(f) && !refereeing(f)) SportHands.handBack(f);
+        if (f.isSleeping() && (Football.busy(f) || Basketball.busy(f) || Golf.busy(f))) f.stopSleeping();   // [sportfix] no nap mid-game
         if (f.isShowcase() || f.ownerId() == null || f.isHired()) return false;
         return Football.hold(f, level) || Friendlies.hold(f, level) || Contests.hold(f, level) || Archery.hold(f, level)
             || Basketball.hold(f, level) || Golf.hold(f, level) || refereeing(f);
+    }
+
+    /**
+     * [sportfix] A player sent somewhere on the ground: straight there when it is near, and from far off (a court a hundred
+     * blocks from the houses it was called from) in stretches the pathfinder can find, never a path asked for that it cannot
+     * find and so never walked.
+     */
+    static void walk(VillageFolkEntity f, net.minecraft.world.phys.Vec3 to, double speed) {
+        double dx = to.x - f.getX(), dz = to.z - f.getZ(), d = Math.hypot(dx, dz);
+        if (d <= 40.0) {
+            f.getNavigation().moveTo(to.x, to.y, to.z, speed);
+            return;
+        }
+        double sx = f.getX() + dx / d * 32.0, sz = f.getZ() + dz / d * 32.0;
+        int y = f.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(sx), (int) Math.floor(sz));
+        f.getNavigation().moveTo(sx, y, sz, speed);
     }
 
     /** Is this folk playing, on an away day, in a contest or at the butts? (The town's works leave it be: TownJobs.) */

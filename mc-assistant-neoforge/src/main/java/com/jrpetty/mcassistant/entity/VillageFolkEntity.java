@@ -519,6 +519,10 @@ public class VillageFolkEntity extends AssistantEntity {
         if (level() instanceof net.minecraft.server.level.ServerLevel runs && NetherRuns.hold(this, runs)) return;
         if (level() instanceof net.minecraft.server.level.ServerLevel crewing && com.jrpetty.mcassistant.entity.siege.SiegeCrews.hold(this, crewing)) return;   // [siege] on an engine's crew
         if (level() instanceof net.minecraft.server.level.ServerLevel field && Armies.hold(this, field)) return;   // [war] in an army: its place in the ranks
+        // [sportfix] At play (a match, a game on the court, a round, the butts): the game is its day till the whistle, ahead of any
+        // errand of its own. Half a basketball side had gone off mid-game to move house or put its things away, the rest
+        // played on in a knot.
+        if (level() instanceof net.minecraft.server.level.ServerLevel game && Sport.busy(this) && Sport.hold(this, game)) return;
         if (tickCount % 20 == 17) Aboard.step(this);           // [mine-safety] out of a boat it never meant to board
         if (tickCount % 20 == 11) MineWay.keepOff(this);       // [tp43] not over the water to a mine cut off by it
         if (tickCount % 20 == 11) backToTheMine();             // [minersdry] the way open: off the town's building, back to the mine

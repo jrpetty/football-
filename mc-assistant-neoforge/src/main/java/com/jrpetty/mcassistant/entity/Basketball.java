@@ -66,7 +66,7 @@ public final class Basketball {
      * [sportfix] The set the side with the ball spreads into, across the court (u) and along it toward the hoop it attacks (w,
      * the hoop at eight): the top of the arc, the two wings, a corner, the low post.
      */
-    static final double[][] SET = { { 0, 2.6 }, { 3.2, 4.4 }, { -3.2, 4.4 }, { 3.4, 7.1 }, { -1.8, 6.4 } };
+    static final double[][] SET = { { 0, 2.2 }, { 3.5, 4.0 }, { -3.5, 4.0 }, { 3.5, 7.3 }, { -1.9, 6.4 } };
     static final int JUMP = 0, PLAY = 1, INBOUND = 2, FREE_THROW = 3;
 
     static final class Side {
@@ -97,6 +97,8 @@ public final class Basketball {
         @Nullable Side possSide, inbounds;
         final Map<UUID, Long> lastTry = new HashMap<>();
         final Map<UUID, Long> pathAt = new HashMap<>();
+        /** [sportfix] Where each player was last told to go (the tests' and the books' look at the spacing). */
+        final Map<UUID, Vec3> aims = new HashMap<>();
         int shots, baskets, threes, steals, blocks, rebounds, fouls, dunks, freeThrows, passes;
         /** When the last free throw left the hand (its basket is one point, whatever the play has gone on to). */
         long ftAt = -1, passAt = -1;
@@ -791,7 +793,7 @@ public final class Basketball {
             // [sportfix] The court's corner out of sight for a moment: still a player, kept to the court, not off to its own day
             // (half a side had wandered back to town mid-game and the rest played on in a knot).
             Vec3 c = Pitch.point(g.court, 0, 0);
-            if (f.distanceToSqr(c) > 64 && f.getNavigation().isDone()) f.getNavigation().moveTo(c.x, c.y, c.z, 1.0);
+            if (f.distanceToSqr(c) > 64 && f.getNavigation().isDone()) Sport.walk(f, c, 1.0);
             return true;
         }
         Side s = g.sideOf(f.getUUID());
@@ -844,7 +846,7 @@ public final class Basketball {
             }
         } else if (g.possSide == s) {
             to = setSpot(g, s, f, holder, now);                              // [sportfix] spread into the set, a cut now and then
-            speed = 1.0;
+            speed = 1.15;
         } else {
             // Man to man, goal-side: tight on the ball, a step off a man without it, sagging into the key from the far side.
             Side o = g.other(s);
@@ -854,21 +856,24 @@ public final class Basketball {
                 Vec3 m = man.position();
                 Vec3 toHoop = new Vec3(own.x - m.x, 0, own.z - m.z).normalize();
                 boolean onBall = man == holder;
-                to = m.add(toHoop.scale(onBall ? 1.1 : 1.7));
+                to = m.add(toHoop.scale(onBall ? 1.2 : 2.0));
                 if (!onBall && man.distanceTo(holder) > 5.0) {
                     Vec3 key = at(g, 0, -s.attack * 5.5);
                     to = to.scale(0.7).add(key.scale(0.3));
                 }
                 double[] q = uw(g, to);
                 if (q[1] * s.attack > 1.0) to = at(g, q[0], s.attack * 1.0);   // picked up at half court, not pressed the length of it
+                q = uw(g, to);                                                // [sportfix] and never off the court after its man
+                to = at(g, Mth.clamp(q[0], -HALF_WIDE - 0.5, HALF_WIDE + 0.5), Mth.clamp(q[1], -HALF_LONG, HALF_LONG));
             }
             speed = 1.15;
         }
         if (holder != f) f.getLookControl().setLookAt(ball, 30.0F, 30.0F);
         else if (rim != null) f.getLookControl().setLookAt(rim.x, rim.y, rim.z);
+        g.aims.put(f.getUUID(), to);
         double d = f.position().distanceToSqr(to.x, f.getY(), to.z);
         if (d > 0.25 && (now - g.pathAt.getOrDefault(f.getUUID(), -1000L) >= 6 || f.getNavigation().isDone())) {
-            f.getNavigation().moveTo(to.x, to.y, to.z, speed);
+            Sport.walk(f, to, speed);                                        // [sportfix] in stretches from far off
             g.pathAt.put(f.getUUID(), now);
         } else if (d <= 0.25) {
             f.getNavigation().stop();
@@ -1032,6 +1037,11 @@ public final class Basketball {
                 if (e == null) { b.append("; (gone)"); continue; }
                 double[] q = uw(g, e.position());
                 b.append(String.format(java.util.Locale.ROOT, "; %s %.1f,%.1f", e.getName().getString(), q[0], q[1]));
+                Vec3 aim = g.aims.get(u);
+                if (aim != null) {
+                    double[] a = uw(g, aim);
+                    b.append(String.format(java.util.Locale.ROOT, ">%.1f,%.1f", a[0], a[1]));
+                }
                 if (e instanceof VillageFolkEntity f) b.append(' ').append(FolkAction.now(f))
                     .append(f.hobbyNow != null && f.hobbyNow.startsWith("playing basketball") ? "" : " [" + f.hobbyNow + "]");
             }
