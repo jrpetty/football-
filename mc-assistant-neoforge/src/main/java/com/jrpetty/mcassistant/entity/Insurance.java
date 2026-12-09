@@ -565,6 +565,7 @@ public final class Insurance {
             b.till -= got;
             Business.Day d = b.today(Businesses.today(level));
             d.other += got;
+            d.spent("other", "claims it paid out", got);                               // [biz7]
             b.allTime.other += got;
             b.note(Businesses.today(level), "a claim met: " + Businesses.pence(got) + " to " + pol.getString("holderName"));
             Businesses.dirty();
@@ -838,6 +839,7 @@ public final class Insurance {
         b.till -= got;
         Business.Day d = b.today(Businesses.today(level));
         d.other += got;
+        d.spent("other", "claims it paid out", got);                                   // [biz7]
         b.allTime.other += got;
         Businesses.toTreasury(home, got);
         Businesses.dirty();

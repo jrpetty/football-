@@ -13244,8 +13244,40 @@ own books and shows on the list.
     made: its last batch's ingredients and their cost, and the standard cost with its labour;
   - its stock at cost, what it bought from whom at what price, and why its prices moved.
   Anybody can see the summary. The full books are for the owners, the town's citizens and its friends, and admins.
+- **How it earns** (the books' second tab, [biz7]): why the business makes or loses money, read off its own books when
+  they are opened (entity/BizMath, BizReckon; nothing is modelled on the side, and nothing runs on the tick):
+  - a few dry verdicts, the most telling first: the bottom line a day at a time with its cause ("Losing 4.20c a day: wages
+    are 1.4× the gross margin since Ben was taken on", "Losing 1.10c a day: candle costs it 1.40c and sells for 0.80c",
+    "Making 9.80c a day, most of it on bread"), what carries it ("Bread pays the wages: 61% of takings at a 48% margin"),
+    and the sharpest trouble (sales missed for want of stock, a rival under its price, an input gone dearer);
+  - where the money comes from: the week's takings by ware (each one's share of the takings and of the margin) and by who
+    paid (village folk, players, visitors and traders, other businesses and contracts, the town), both to the penny of the
+    takings; when it sells (its days of the week over four weeks, its sales by the hour, market days against the rest);
+  - why: what's helping and what's hurting, ranked by coin a week: each ware's margin in, each cost out (they come to its
+    net), what changed since last week (more or fewer sold at last week's prices, dearer or cheaper, its stock a piece),
+    the margin missed on empty shelves; and the rest that bears on it: the cheapest rival on its main ware, the walk from
+    the square, its name, the town's mood, its buyers, and what each hand-day sold and took;
+  - the trend (fourteen days of takings, costs and profit; this week against last), the outlook (next week at this week's
+    rate, how many days its till and credit last at a loss), and break-even (its fixed costs over the share of each sale
+    it keeps after its stock and the toll, and its margin of safety).
+  To know who paid, every sale's takings are put down to its payer as they are booked (Business.Payer, on each day and
+  each ware: a named buyer at the counter, a player's purchase from their own books, a visitor's, the market, a business
+  buying stock, a commission's payer); and every cost is itemised where it is paid (rent, lights, repairs, the toll, the
+  sales and luxury taxes, a licence, the profits tax, the rates, interest, stale stock, fire, tools' wear, adverts). Days
+  booked before that say "not recorded".
+- **Wares** ware by ware: units and units a day, its price against the town's going price, what one cost, the margin a
+  piece and in the hundred, what is left and how many days it lasts, sales missed, the last seven days in bars; sort by
+  takings, profit, margin or units; click one for who buys it, its price day by day, its margin then and now, what it
+  sold of what it had, the going price and why, who else sells it at what, and how it is made (its last batch, its
+  standard cost, its full cost there).
+- **Costs**: each hand's wage, pay, days and hours this week, its share of the work and (by days worked: the books do not
+  say who sold what) of the takings and pieces, who was taken on lately; what it bought from whom; its inputs a piece
+  against last week; and each rent, tax and fee with what it is for.
+- A town still in the commons or at barter, or keeping its stores in common, has no takings to read: the page says so.
 - **The town's books:** the **Businesses** page (under Economy) lists every business with its owner, staff, the week's
-  takings and net, and its till. Click one to open its books. Under the list is the town's coin, counted to the penny.
+  takings and net (with which way it is going), and its till; hover for what it sells, its margin and a line why. Click
+  one to open its books. Under the list is the town's coin, counted to the penny. The books' own list ("All") shows the
+  same with each one's main wares, margin, trend and why under its name, sortable by any column.
 - **A folk's card:** a proprietor's card shows the business it owns and what it has drawn; a hand's card shows its
   employer and who pays it.
 - **You in the economy:** a citizen or friend of the town can buy a business (`/village business buy <id>`): the town's
@@ -13262,7 +13294,7 @@ own books and shows on the list.
 - **Admin:** `/village admin economy books <id>` and `/village admin economy audit`.
 
 Smoke: `business_books_stage` in tools/realworld/smoke.py (`/village business stage`). Tests: BusinessBooksGameTests
-(bb01 to bb06).
+(bb01 to bb06); BusinessEarnsGameTests (be01 to be03) and BizMathTest for How it earns.
 
 ## Every folk furnishes its own home
 

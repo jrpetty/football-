@@ -223,6 +223,7 @@ final class CoreHub {
                 if (b.till < ADVERT * 100L) return "!Its till needs " + ADVERT + "c.";
                 b.till -= ADVERT * 100L;
                 b.today(day).other += ADVERT * 100L;
+                b.today(day).spent("other", "an advert on the board", ADVERT * 100L);   // [biz7]
                 b.allTime.other += ADVERT * 100L;
                 Businesses.toTreasury(v.id(), ADVERT * 100L);
                 r.putLong("advertUntil", day + 7);

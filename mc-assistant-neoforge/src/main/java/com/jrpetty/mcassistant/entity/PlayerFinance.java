@@ -104,6 +104,9 @@ public final class PlayerFinance {
     /** [purse20] A booked flow of coin: {@code coins} into the player's pack (over nought) or out of it (under). */
     public static void book(@Nullable Player p, @Nullable UUID village, long coins, Cat cat, String what) {
         if (p == null || coins == 0) return;
+        if (coins < 0 && cat == Cat.PURCHASES && p.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+            Businesses.payerHint(sl, village, Business.Payer.PLAYER, -coins * 100L);   // [biz7] the counter's sale that follows is a player's
+        }
         record(p.getUUID(), p.getName().getString(), village, coins * 100L, cat, what, true);
     }
 

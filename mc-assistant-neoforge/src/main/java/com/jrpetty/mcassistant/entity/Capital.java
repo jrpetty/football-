@@ -74,6 +74,7 @@ public final class Capital {
         book(village).putLong(b.id, has - off);
         Business.Day d = b.today(day);
         d.other += off;
+        d.spent("other", "wear on its tools", off);                         // [biz7]
         b.allTime.other += off;
         Accounts.add(Accounts.sub(book(village), "worn"), b.id, off);
         Accounts.dirty();

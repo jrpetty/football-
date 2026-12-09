@@ -672,6 +672,7 @@ public final class Press {
             f.till -= fee * 100L;
             Business.Day d = f.today(day);
             d.other += fee * 100L;
+            d.spent("other", "an advert in the paper", fee * 100L);             // [biz7]
             f.allTime.other += fee * 100L;
             f.note(day, "an advert in " + paper.name + " for a week: " + fee + "c");
             paper.till += fee * 100L;
