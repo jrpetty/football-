@@ -38,6 +38,9 @@ public final class MineHands {
             Villages.Task t = n.task();
             if (t == Villages.Task.IRON || t == Villages.Task.DIAMOND) { on = true; break; }
         }
+        // [econ7] And while the town's economy waits on the mine's gold: the press's first striking, or a market town's coin
+        // run short (EconomyEra.goldWanted). Two founders' miners met a seam of gold once in a fortnight.
+        if (!on && EconomyEra.wantsGold(level, village)) on = true;
         KEPT.put(village, new long[]{ now, on ? 1 : 0 });
         return on;
     }

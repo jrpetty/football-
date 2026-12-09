@@ -300,8 +300,16 @@ public final class LawBook {
     static void morning(ServerLevel level, Villages.Village v, Identity.Rec r, long day) {
         if (day < r.nextLawLook || PlayerLeader.leaderId(v.id()) != null) return;
         int[] want = desired(v.id(), r, day);
-        // [econ7] Never shut while the town wants hands, whoever rules: and a town founded shut is asked to open while it does.
-        if (shortOfHands(v.id())) want[Law.BORDERS.ordinal()] = 0;
+        // [econ7] Never shut while the town wants hands, whoever rules; and a town founded shut opens while it does: its fields
+        // and its woods want working, and nobody votes for a town of thirty to stay thirty.
+        if (shortOfHands(v.id())) {
+            want[Law.BORDERS.ordinal()] = 0;
+            if (r.laws[Law.BORDERS.ordinal()] == 1) {
+                enact(level, v, r, Law.BORDERS, 0, day, "the town is short of hands, and takes in who comes");
+                r.nextLawLook = day + 1;
+                return;
+            }
+        }
         for (Law l : REVIEW) {
             int i = l.ordinal();
             if (want[i] == r.laws[i] || r.lawRefused.getOrDefault(i, -1L) > day) continue;

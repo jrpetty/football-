@@ -46,7 +46,7 @@ import java.util.UUID;
  *     paid hands as the takings grow, paid in full every morning, the treasury never emptied.</li>
  * <li>we03: a played town (eras at work) in barter wants gold of its mine for its press; its press strikes the first coin;
  *     a market town short of coin strikes more of the stores' gold at its press, booked as struck, every coin counted.</li>
- * <li>we04: a closed-minded town still short of hands never votes its borders shut.</li>
+ * <li>we04: a closed-minded town still short of hands never votes its borders shut, and one founded shut opens them.</li>
  * <li>we05: a town with no coin pays the pedlar for its farmer's buckets in kind, out of its stores' timber.</li>
  * </ul>
  * x 1,420,000-1,426,000, z 73000.
@@ -359,6 +359,10 @@ public class WageEconomyGameTests {
             for (int k = 0; k < 14; k++) LawBook.reviewForTests(level, t.v(), day + k);
             Kit.log("we04 after a fortnight of reviews: " + LawBook.notice(id, 12));
             ok.that(!LawBook.bordersClosed(id), "fourteen reviews, and the borders still open");
+            // A town founded shut opens them at its next review while it is short of hands.
+            LawBook.setForTests(id, LawBook.Law.BORDERS, 1);
+            LawBook.reviewForTests(level, t.v(), day + 15);
+            ok.that(!LawBook.bordersClosed(id), "a town shut and short of hands opens its borders at the next review");
             helper.assertTrue(ok.clean(), ok.summary());
             helper.succeed();
         });

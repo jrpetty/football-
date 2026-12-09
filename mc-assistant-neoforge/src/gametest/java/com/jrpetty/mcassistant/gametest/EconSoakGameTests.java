@@ -54,9 +54,9 @@ import java.util.function.Supplier;
 public class EconSoakGameTests {
 
     private static final int X = 16_300_000, Z = 94000, R = 176;
-    static final int DAYS = Integer.getInteger("es.days", 16);
+    static final int DAYS = Integer.getInteger("es.days", 18);                // [econ7] eighteen: the eras take their time
 
-    @GameTest(template = "empty", timeoutTicks = 24000 * (16 + 3), batch = "es01_town_soak")
+    @GameTest(template = "empty", timeoutTicks = 24000 * (18 + 3), batch = "es01_town_soak")
     public static void es01_town_soak(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
@@ -120,10 +120,12 @@ public class EconSoakGameTests {
                 }
                 if (Math.abs(sx) == 2) top = sand;
                 TerraformGameTests.column(l, cx + dx, cz + dz, base, h, top, top == stone ? stone : dirt, stone);
-                // Ore in the stone under the earth: coal and iron common, copper, gold rare.
+                // Ore in the stone under the earth: coal and iron common, copper, gold rare (a little more of it in the deepest
+                // ten blocks, as the deep stone of a world has it: [econ7]).
                 for (int y = base + 1; y < h - 3; y++) {
                     int roll2 = rnd.nextInt(1000);
-                    Block ore = roll2 < 14 ? Blocks.COAL_ORE : roll2 < 22 ? Blocks.IRON_ORE : roll2 < 27 ? Blocks.COPPER_ORE : roll2 < 28 ? Blocks.GOLD_ORE : null;
+                    int gold = y < base + 11 ? 31 : 28;
+                    Block ore = roll2 < 14 ? Blocks.COAL_ORE : roll2 < 22 ? Blocks.IRON_ORE : roll2 < 27 ? Blocks.COPPER_ORE : roll2 < gold ? Blocks.GOLD_ORE : null;
                     if (ore != null) l.put(cx + dx, y, cz + dz, ore.defaultBlockState());
                 }
             }
