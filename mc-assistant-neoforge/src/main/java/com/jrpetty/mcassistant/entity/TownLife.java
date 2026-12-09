@@ -187,6 +187,11 @@ public final class TownLife {
 
     private static final Map<Ledger.Building, Fittings> FITTINGS = new ConcurrentHashMap<>();
 
+    /** [biggrow] Read again: a building stands to a new drawing (BigPremises). */
+    static void forgetFittings() {
+        FITTINGS.clear();
+    }
+
     /** Buildings with a hearth in them: their chimney tops smoke. */
     private static final Set<String> HEARTHS = Set.of("house", "guesthouse", "smeltery", "workshop", "hall",
         "barracks", "granary", "shelter", "storage", "market", "chapel", "smithy", "brewery", "cafe",
@@ -211,7 +216,7 @@ public final class TownLife {
             BlockPos door = null;
             // [bigdesign] A larger tier has a back door for its deliveries, drawn (back rows first) before its street door:
             // of the doors on its lowest floor, the street door is the one furthest to the front.
-            boolean tier = Blueprints.tiered(k.structure());
+            boolean tier = Blueprints.tiered(BigPremises.drawingOf(k));   // [biggrow] the drawing that stands (a large shop is the register's "shop")
             Direction front = k.facing().getOpposite();
             List<BlockPos> chimneys = new ArrayList<>();
             for (BuildGoal.Placement p : plan) {
@@ -240,7 +245,7 @@ public final class TownLife {
                     chimneys.add(m);
                 }
             }
-            int[] half = BuildGoal.footprint(k.structure());
+            int[] half = BuildGoal.footprint(BigPremises.drawingOf(k));        // [biggrow] a bigger building's own
             return new Fittings(List.copyOf(windows), Collections.unmodifiableList(insides), door, List.copyOf(chimneys), half);
         });
     }
@@ -330,7 +335,7 @@ public final class TownLife {
     static void putOutStrayFires(ServerLevel level, Ledger.Building b) {
         java.util.Set<BlockPos> fires = new HashSet<>();
         for (BlockPos top : fittings(b).chimneys()) fires.add(top.above());
-        int[] half = BuildGoal.footprint(b.structure());
+        int[] half = BuildGoal.footprint(BigPremises.drawingOf(b));   // [biggrow]
         int r = Math.max(half[0], half[1]) + 2;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int dx = -r; dx <= r; dx++) {

@@ -270,6 +270,9 @@ public final class AdminSpec {
             "economy books cafe", Param.of("business", Kind.WORD).opt().or("cafe"));
         add("economy.audit", Area.ECONOMY, "economy audit", T, "Count the town's coin to the penny, holder by holder, against the day's booked flows.",
             "economy audit");
+        // [biggrow] a business's building put up to its next tier at once (large, then grand), for staging
+        add("economy.grow", Area.ECONOMY, "biz grow", T, "Put a business's building up to its next tier now (large, then grand), the old one's blocks into the stores.",
+            "biz grow bakery", Param.of("business", Kind.WORD).opt().or("shop"));
         // [civic-land] the council's taxes
         add("economy.tax", Area.ECONOMY, "economy tax", T, "Set a tax: the head tax, the share of wages (the tithe), the market toll or the war levy, 0 to 3.",
             "economy tax head 2", Param.words("lever", "head", "wage", "toll", "levy"), Param.num("rate", 0, 3, 1));

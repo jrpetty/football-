@@ -315,6 +315,7 @@ public class BuildGoal extends Goal {
 
     /** Every block of a building, laid out at an anchor facing a way: for the showcase and the tests. */
     public static List<Placement> plan(String structure, BlockPos anchor, Direction facing, int radius) {
+        structure = com.jrpetty.mcassistant.entity.BigPremises.standing(structure, anchor);   // [biggrow] the drawing that stands there
         List<Placement> out = new ArrayList<>();
         layout(structure, anchor, facing, true, Math.max(4, Math.min(16, radius)), out);
         return out;
@@ -936,6 +937,7 @@ public class BuildGoal extends Goal {
 
     /** [house34b] As span, turned to its facing and set at its anchor: {minX, maxX, minZ, maxZ} in the world. */
     public static int[] box(String structure, BlockPos anchor, Direction facing, boolean full) {
+        structure = com.jrpetty.mcassistant.entity.BigPremises.standing(structure, anchor);   // [biggrow] a bigger building's own ground
         return Blueprints.turn(span(structure, full), anchor.getX(), anchor.getZ(), facing);
     }
 

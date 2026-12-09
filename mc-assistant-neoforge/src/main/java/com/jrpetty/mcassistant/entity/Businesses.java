@@ -950,8 +950,9 @@ public final class Businesses {
         String key = Stockroom.key(one);
         int spare = SPARE_ALL_FOR_TESTS ? Market.stock(level, village, Stockroom.matcher(key)) : Budget.spare(level, village, one.copyWithCount(1));
         if (spare <= 0) return new OrderResult(false, 0, 0, 0, "The stores can't spare any " + nameOf(key).toLowerCase(Locale.ROOT) + ": the town needs it.");
-        long room = ROOM.get(b.type.size) - b.stockUnits();
+        long room = room(village, b) - b.stockUnits();
         long n = Math.min(qty, Math.min(spare, Math.max(0, room)));
+        if (room <= 0) BigPremises.stockFull(level, village, b);              // [biggrow] its room full: noted against its premises
         if (n <= 0) return new OrderResult(false, 0, 0, 0, "No room for more: its share of the stores is full.");
         double each = storesEach(level, village, one);
         long[] cost = orderCost(each, n);
@@ -965,6 +966,11 @@ public final class Businesses {
         storesSold(level, village, key, one, n, cost[0], b.name);
         return new OrderResult(true, n, cost[0], cost[1], "Bought " + n + " " + nameOf(key).toLowerCase(Locale.ROOT) + " at "
             + coins(each) + (cost[1] > 0 ? ", " + discount(n) + "% off" : "") + ": " + pence(cost[0]) + ".");
+    }
+
+    /** [biggrow] What it may hold at most (units): its size's share of the stores, more in a bigger building (its shelves). */
+    static long room(UUID village, Business b) {
+        return Math.round(ROOM.get(b.type.size) * BigPremises.stockFactor(village, b));
     }
 
     /** Stock in, at what it cost: into the lot, the day's purchases and the order book. */
@@ -1320,6 +1326,7 @@ public final class Businesses {
         }
         Enterprise.morning(level, v, day);                                  // [econ-1b] the entrepreneurs' firms, and the town's wants
         owners(level, v, day);
+        BigPremises.morning(level, v, day);                                 // [biggrow] premises outgrown, and the works for bigger ones
         dirty();
     }
 
@@ -1337,17 +1344,20 @@ public final class Businesses {
         b.allTime.rent += rent;
         long other = 0;
         Villages.Village v = Villages.get(village);
-        // Its lights: a torch of an evening out of the stores, while they have plenty, at the stores' price.
-        if (v != null && b.type.size != Business.Size.YARD && Market.stock(level, village, s -> s.is(Items.TORCH)) > 32
-            && takeLights(level, v)) {
+        // Its lights: a torch of an evening out of the stores, while they have plenty, at the stores' price ([biggrow] a torch
+        // more for each step up in the size of its building).
+        int torches = GrowthMath.lights(BigPremises.sizeFactor(village, b));
+        for (int i = 0; i < torches; i++) {
+            if (v == null || b.type.size == Business.Size.YARD || Market.stock(level, village, s -> s.is(Items.TORCH)) <= 32 || !takeLights(level, v)) break;
             long torch = Math.round(storesEach(level, village, new ItemStack(Items.TORCH)) * 100);
             MarketMaker.inOrTreasury(village, payOut(level, village, b, torch, day));   // [econ-1a] the torch is the market's to sell
             d.other += torch;
             d.spent("other", "lights", torch);                              // [biz7]
             b.allTime.other += torch;
         }
-        // Its repairs: a tenth of its rent, to the town's builders.
-        other += rent / 10;
+        // Its repairs: a tenth of its rent, to the town's builders ([biggrow] a bigger building it paid for, at no rent, is
+        // kept up all the same: a tenth of what it would let for).
+        other += (rent == 0 && BigPremises.owns(village, b) ? keepRent(village, b) : rent) / 10;
         payTown(level, village, b, other, day);
         d.other += other;
         d.spent("other", "repairs", other);                                 // [biz7]
@@ -1365,7 +1375,19 @@ public final class Businesses {
     static long rent(UUID village, Business b) {
         if (BizGuide.ownPremises(village, b)) return 0;                    // [biz25] trading from its owner's own shop: no rent to the town
         if (Enterprise.isFirm(b)) return Enterprise.rentPence(village, b);  // [econ-1b] a stall, a room, larger premises
+        if (BigPremises.owns(village, b)) return 0;                         // [biggrow] the building it paid for: no rent, kept up all the same
+        return keepRent(village, b);
+    }
+
+    /** [biggrow] Its size's rent at what the place is, before a bigger building: the small premises' rent. */
+    static long baseRent(UUID village, Business b) {
         return (long) b.type.size.rentPence * Wealth.standing(village) / 10;
+    }
+
+    /** [biggrow] The rent its building would let for: the small premises' by its size (BigPremises.sizeFactor). */
+    static long keepRent(UUID village, Business b) {
+        if (Enterprise.isFirm(b)) return Enterprise.rentPence(village, b);
+        return GrowthMath.rent(baseRent(village, b), BigPremises.sizeFactor(village, b));
     }
 
     /** Interest: the bank's on its loan (a week's rate a day at a time), the stores' on credit owed past a week. */

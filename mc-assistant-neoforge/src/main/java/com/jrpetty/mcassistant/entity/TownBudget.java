@@ -539,6 +539,7 @@ public final class TownBudget {
         if (coins <= 0) return 0;
         CompoundTag r = Enterprise.rec(village, b.id);
         if (r != null && r.getInt("premises") > 0) coins *= 2;
+        coins = (int) Math.round(coins * BigPremises.sizeFactor(village, b));   // [biggrow] rated on the floor it trades from
         long due = coins * 100L;
         long paid = Businesses.payOut(level, village, b, due, day);
         Businesses.toTreasury(village, paid);

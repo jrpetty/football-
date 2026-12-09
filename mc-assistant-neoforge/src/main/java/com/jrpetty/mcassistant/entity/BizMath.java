@@ -177,6 +177,12 @@ public final class BizMath {
         public String era = "";
         /** Its till and the credit it has left at the stores (pennies). */
         public long till, credit;
+        /** [biggrow] Its premises (BigPremises): the customers it turned away this week and why ("Turned away 14 at lunch: the
+         *  room's full"); a bigger place that runs half empty, and what its room costs a week over the small one's; and a line on
+         *  its room to grow. Empty when there is nothing to say. */
+        public int roomTurned;
+        public String roomWhy = "", roomIdle = "", roomGrow = "";
+        public long roomIdleCost;
         public LongPredicate marketDay = d -> Math.floorMod(d, 7) == 5;
         public LongToIntFunction dow = d -> (int) Math.floorMod(d, 7L);
         public String[] dayNames = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
@@ -475,6 +481,11 @@ public final class BizMath {
         if (w.losses > 0) hurt.add(new Driver("Losses (stale stock, fire, kit)", -w.losses));
         if (w.interest > 0) hurt.add(new Driver("Interest on what it owes", -w.interest));
         if (lostGrossAll > 0) hurt.add(new Driver("Ran out: " + missedAll + " sales missed, about " + c(lostAll) + " of takings (" + c(lostGrossAll) + " of margin)", -lostGrossAll));
+        if (!f.roomWhy.isEmpty()) {                                         // [biggrow] the premises: customers turned away, at what they'd have left
+            long perSale = w.trans > 0 ? Math.max(0, gross) / w.trans : 0;
+            hurt.add(new Driver(f.roomWhy + (perSale > 0 ? " (about " + c(perSale * f.roomTurned) + " of margin)" : ""), -perSale * f.roomTurned));
+        }
+        if (!f.roomIdle.isEmpty()) hurt.add(new Driver(f.roomIdle + (f.roomIdleCost > 0 ? ": " + c(f.roomIdleCost) + " a week over the small place" : ""), -f.roomIdleCost));
         if (older && pw.revenue + pw.wages + pw.rent > 0) {
             long[] ch = changes(w, pw);                                     // volume, price, input; the ware that moved most
             String volKey = ch[3] < 0 ? null : new ArrayList<>(both(w, pw)).get((int) ch[3]);
@@ -529,6 +540,7 @@ public final class BizMath {
         if (upKey != null && upPct >= 5) ctx.add(cap(BizLines.pick(seed + 3, BizLines.INPUT_UP, many(f, upKey), upPct, cc(each(inp, upKey, 0)), cc(each(inp, upKey, 2)))));
         if (downKey != null && downPct <= -5) ctx.add(cap(BizLines.pick(seed + 4, BizLines.INPUT_DOWN, many(f, downKey), -downPct, cc(each(inp, downKey, 0)),
             cc(each(inp, downKey, 2)))));
+        if (!f.roomGrow.isEmpty()) ctx.add(f.roomGrow);                      // [biggrow] room to grow
         t.put("ctx", ctx);
 
         // --- trend and outlook
@@ -559,7 +571,9 @@ public final class BizMath {
             Line ml = w.lines.get(missKey);
             double pr = ml != null && ml.units > 0 ? ml.revenue / 100.0 / ml.units : f.wares.containsKey(missKey) ? f.wares.get(missKey).asks() : 0;
             v.add(BizLines.pick(seed + 1, BizLines.MISSED, many(f, missKey), missMost, c(Math.round(missMost * pr * 100))));
-        } else if (rivalLine != null) v.add(rivalLine);
+        } else if (!f.roomWhy.isEmpty() && f.roomTurned >= 5) v.add(f.roomWhy + ".");   // [biggrow] the premises hold it back
+        else if (!f.roomIdle.isEmpty()) v.add(f.roomIdle + ".");
+        else if (rivalLine != null) v.add(rivalLine);
         else if (upKey != null && upPct >= 10) v.add(cap(BizLines.pick(seed + 3, BizLines.INPUT_UP, many(f, upKey), upPct, cc(each(inp, upKey, 0)), cc(each(inp, upKey, 2)))));
         t.put("v", v.size() > 3 ? v.subList(0, 3) : v);
         return t;

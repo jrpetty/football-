@@ -265,7 +265,7 @@ public final class Quarters {
             if (st.hasProperty(AbstractFurnaceBlock.LIT) && st.getValue(AbstractFurnaceBlock.LIT)) return true;
             if (st.getBlock() instanceof CampfireBlock && st.getValue(CampfireBlock.LIT)) return true;
         }
-        int[] half = BuildGoal.footprint(b.structure());
+        int[] half = BuildGoal.footprint(BigPremises.drawingOf(b));
         int r = Math.max(half[0], half[1]) + 6;
         for (AssistantEntity a : Villages.folkOf(village)) {
             if (!(a instanceof VillageFolkEntity f) || f.isBaby() || f.offWorkNow()) continue;
@@ -420,7 +420,7 @@ public final class Quarters {
         c.putString("quarter", d.words);
         c.putInt("dx", b.anchor().getX() - heart.getX());
         c.putInt("dz", b.anchor().getZ() - heart.getZ());
-        int[] half = BuildGoal.footprint(b.structure());
+        int[] half = BuildGoal.footprint(BigPremises.drawingOf(b));
         boolean turned = b.facing().getAxis() == net.minecraft.core.Direction.Axis.X;
         c.putInt("hx", turned ? half[1] : half[0]);
         c.putInt("hz", turned ? half[0] : half[1]);
@@ -503,7 +503,7 @@ public final class Quarters {
 
     private static String residents(UUID village, Ledger.Building b) {
         List<String> names = new ArrayList<>();
-        int[] half = BuildGoal.footprint(b.structure());
+        int[] half = BuildGoal.footprint(BigPremises.drawingOf(b));
         int r = Math.max(half[0], half[1]);
         for (AssistantEntity a : Villages.folkOf(village)) {
             BlockPos bed = a.bedPos();

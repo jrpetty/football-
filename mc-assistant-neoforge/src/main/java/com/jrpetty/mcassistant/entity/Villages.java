@@ -2918,6 +2918,11 @@ public final class Villages {
         LOT_TAKEN.remove(villageId);
     }
 
+    /** [biggrow] A business moved into new premises of its kind (entity/BigPremises): they are where its kind stands now. */
+    public static void movedTo(UUID villageId, String structure, BlockPos at) {
+        BUILT_AT.computeIfAbsent(villageId, k -> new ConcurrentHashMap<>()).put(structure, at.immutable());
+    }
+
     /** Tests: say where a building stands. */
     public static void builtAtForTests(UUID villageId, String structure, BlockPos at) {
         BUILT_AT.computeIfAbsent(villageId, k -> new ConcurrentHashMap<>()).put(structure, at.immutable());

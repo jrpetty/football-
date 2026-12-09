@@ -1714,7 +1714,7 @@ public final class Families {
             if (Math.max(Math.abs(p.getX() - h.anchor.getX()), Math.abs(p.getZ() - h.anchor.getZ())) <= r) return null;
             for (Ledger.Building o : Ledger.buildings(village)) {
                 if (o.anchor().equals(h.anchor)) continue;
-                int[] oh = BuildGoal.footprint(o.structure());
+                int[] oh = BuildGoal.footprint(BigPremises.drawingOf(o));   // [biggrow]
                 int or = Math.max(oh[0], oh[1]) + (tree ? 3 : 1);
                 if (Math.abs(p.getX() - o.anchor().getX()) <= or && Math.abs(p.getZ() - o.anchor().getZ()) <= or
                         && Math.abs(p.getY() - o.anchor().getY()) <= 12) return null;

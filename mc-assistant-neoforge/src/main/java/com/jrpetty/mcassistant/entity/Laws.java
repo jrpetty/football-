@@ -206,7 +206,7 @@ public final class Laws {
         for (Ledger.Building b : Ledger.buildings(v.id())) {
             if (b.structure().equals("guesthouse")) continue;           // a guest's house is the guest's own
             if (KnightManors.inAManor(v.id(), b.anchor())) continue;     // [civic-land] and a knight's manor the knight's
-            int[] half = com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(b.structure());
+            int[] half = com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(BigPremises.drawingOf(b));   // [biggrow]
             int r = b.structure().equals("fortify") ? Watch.R : Math.max(half[0], half[1]);
             int dx = Math.abs(pos.getX() - b.anchor().getX()), dz = Math.abs(pos.getZ() - b.anchor().getZ());
             int dy = pos.getY() - b.anchor().getY();

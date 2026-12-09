@@ -598,7 +598,7 @@ public final class Heraldry {
         if (b == null) return null;
         List<Blueprints.Cell> doors = new ArrayList<>();
         int low = Integer.MAX_VALUE, front = Integer.MAX_VALUE;
-        for (Blueprints.Cell c : Blueprints.cells(Ages.drawing(village, b))) {
+        for (Blueprints.Cell c : Blueprints.cells(BigPremises.tierAt(b) != BigPremises.Tier.BASE ? BigPremises.drawingOf(b) : Ages.drawing(village, b))) {   // [biggrow]
             if (c.key().part() != BuildGoal.Part.DOOR || c.h() < 0) continue;
             doors.add(c);
             low = Math.min(low, c.h());

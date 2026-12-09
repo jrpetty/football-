@@ -180,7 +180,7 @@ public final class AgeSites {
         List<com.jrpetty.mcassistant.village.Ledger.Building> built = com.jrpetty.mcassistant.village.Ledger.buildings(id);
         for (com.jrpetty.mcassistant.village.Ledger.Building b : built) {
             if (Footways.skip(b.structure())) continue;                   // the wall, the storehouse in its shed, the colonies far off
-            int[] h = com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(b.structure());
+            int[] h = com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(BigPremises.drawingOf(b));
             double d = Math.sqrt(b.anchor().distSqr(new BlockPos(c.getX(), b.anchor().getY(), c.getZ())));
             if (d > 3 * Villages.VILLAGE_RANGE) continue;
             reach = Math.max(reach, (int) Math.ceil(d) + Math.max(h[0], h[1]));
@@ -201,7 +201,7 @@ public final class AgeSites {
                 boolean clear = true;
                 for (com.jrpetty.mcassistant.village.Ledger.Building b : built) {
                     if (Footways.skip(b.structure())) continue;
-                    int[] h = com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(b.structure());
+                    int[] h = com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(BigPremises.drawingOf(b));
                     if (Math.abs(b.anchor().getX() - x) <= h[0] + hx + 4 && Math.abs(b.anchor().getZ() - z) <= h[1] + hz + 4) { clear = false; break; }
                 }
                 for (Map.Entry<String, Villages.Site> o : others.entrySet()) {

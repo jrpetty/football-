@@ -64,6 +64,11 @@ public final class Interiors {
     /** Each building's age once it is furnished for it (by anchor), so it is not looked at again. */
     private static final Map<Long, Integer> DONE = new HashMap<>();
 
+    /** [biggrow] Plans worked out again: a building stands to a new drawing (BigPremises). */
+    static synchronized void forgetPlans() {
+        PLANS.clear();
+    }
+
     public static synchronized void resetForTests() {
         PLANS.clear();
         DONE.clear();

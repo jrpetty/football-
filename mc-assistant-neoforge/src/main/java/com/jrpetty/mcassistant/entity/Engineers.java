@@ -1226,7 +1226,7 @@ public final class Engineers {
     /** Is this spot within a building of the town's (with a margin), or another of its machines? */
     static boolean taken(ServerLevel level, Villages.Village v, BlockPos p) {
         for (Ledger.Building bl : Ledger.buildings(v.id())) {
-            int[] h = com.jrpetty.mcassistant.entity.goal.Blueprints.fullHalf(bl.structure());
+            int[] h = com.jrpetty.mcassistant.entity.goal.Blueprints.fullHalf(BigPremises.drawingOf(bl));
             int r = Math.max(h[0], h[1]) + 3;
             if (Math.abs(bl.anchor().getX() - p.getX()) <= Math.max(r, 6) && Math.abs(bl.anchor().getZ() - p.getZ()) <= Math.max(r, 6)) return true;
         }

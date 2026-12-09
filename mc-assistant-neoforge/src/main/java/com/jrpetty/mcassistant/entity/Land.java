@@ -337,7 +337,7 @@ public final class Land {
                 if (d >= Watch.R - 1 && d <= Watch.R + 1) return true;
                 continue;
             }
-            int[] half = com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(b.structure());
+            int[] half = com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(BigPremises.drawingOf(b));   // [biggrow]
             int r = Math.max(half[0], half[1]) + 1;
             if (Math.abs(at.getX() - b.anchor().getX()) <= r && Math.abs(at.getZ() - b.anchor().getZ()) <= r) return true;
         }
