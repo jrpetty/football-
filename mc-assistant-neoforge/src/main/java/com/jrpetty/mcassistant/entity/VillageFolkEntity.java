@@ -101,6 +101,7 @@ public class VillageFolkEntity extends AssistantEntity {
     // it is never lifted out (MineSafety.climbInstead).
     @Override
     protected boolean rescueToPlot() {
+        if (Sport.busy(this)) return false;                    // [sportfix] at a game it is where it means to be
         return MineSafety.climbInstead(this) || Quarry.climbInstead(this) || super.rescueToPlot();
     }
 
@@ -5197,7 +5198,8 @@ public class VillageFolkEntity extends AssistantEntity {
             || Divers.busy(this)                       // [diver] on a dive: the water and the shed are its ground
             || Engineers.abroad(this)                  // [redstone] the engineer at a machine, a guard sent to the gate's lever
             || Dining.busy(this)                       // [dining] a plate to carry, a dish to cook, a runner out in town
-            || OutdoorBases.abroad(this) || OutdoorTalk.partying(this);   // [roles-d] to the lodge or the barn; hunting with a player
+            || OutdoorBases.abroad(this) || OutdoorTalk.partying(this)    // [roles-d] to the lodge or the barn; hunting with a player
+            || Sport.busy(this);                       // [sportfix] at a game: never "put on its plot" from the court mid-match
     }
 
     /** What it just drew out of the Village Storehouse: one request, served by the storekeeper at the

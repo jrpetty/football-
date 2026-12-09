@@ -1213,7 +1213,7 @@ final class FootballPlay {
             if (!(ball instanceof FootballEntity fb && fb.holder() == f)) f.getLookControl().setLookAt(ball, 30.0F, 30.0F);
         }
         double d = f.position().distanceToSqr(to.x, f.getY(), to.z);
-        if (d > 0.3 && (now - m.pathAt.getOrDefault(f.getUUID(), -1000L) >= 6 || f.getNavigation().isDone())) {
+        if (d > 0.3 && (now - m.pathAt.getOrDefault(f.getUUID(), -1000L) >= 6 || f.getNavigation().isDone() || Sport.ledAway(f, to))) {
             Sport.walk(f, to, speed);                                // [sportfix] in stretches from far off
             m.pathAt.put(f.getUUID(), now);
         } else if (d <= 0.3) {

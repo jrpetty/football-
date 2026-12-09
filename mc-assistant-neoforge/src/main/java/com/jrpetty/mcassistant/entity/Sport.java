@@ -101,6 +101,18 @@ public final class Sport {
         f.getNavigation().moveTo(sx, y, sz, speed);
     }
 
+    /**
+     * [sportfix] Has an errand of its own (its trade's walk, asked for by a goal each tick ahead of the game's hold) set it
+     * off somewhere further from where the game wants it than it stands? The game's walk is given again at once, or the
+     * errand had five ticks in six and a player wandered off the court mid-match.
+     */
+    static boolean ledAway(VillageFolkEntity f, net.minecraft.world.phys.Vec3 to) {
+        net.minecraft.core.BlockPos t = f.getNavigation().getTargetPos();
+        if (t == null || f.getNavigation().isDone()) return false;
+        double there = Math.hypot(t.getX() + 0.5 - to.x, t.getZ() + 0.5 - to.z), here = Math.hypot(f.getX() - to.x, f.getZ() - to.z);
+        return there > here + 2.0;
+    }
+
     /** Is this folk playing, on an away day, in a contest or at the butts? (The town's works leave it be: TownJobs.) */
     public static boolean busy(VillageFolkEntity f) {
         return Football.busy(f) || Friendlies.busy(f) || Contests.busy(f) || Archery.busy(f) || Basketball.busy(f) || Golf.busy(f);

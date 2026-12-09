@@ -721,7 +721,7 @@ public final class Golf {
             f.getNavigation().stop();
             return true;
         }
-        if (f.position().distanceToSqr(to) > 0.5 && (now - r.pathAt.getOrDefault(f.getUUID(), -1000L) > 20 || f.getNavigation().isDone())) {
+        if (f.position().distanceToSqr(to) > 0.5 && (now - r.pathAt.getOrDefault(f.getUUID(), -1000L) > 20 || f.getNavigation().isDone() || Sport.ledAway(f, to))) {
             Sport.walk(f, to, 0.85);                                     // [sportfix] a stroll, not a run, between the shots
             r.pathAt.put(f.getUUID(), now);
         }

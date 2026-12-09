@@ -471,7 +471,7 @@ public final class Basketball {
         // basket; a novice makes few jump shots).
         int shot = d < 6.2 ? shotChance(d, press) : 0;
         if (roll < shot) { k[5]++; shoot(level, g, ball, f, s, rim, now, press); }
-        else if (roll < shot + (laneOpen(level, g, s, f, rim) ? 30 : 12)) {
+        else if (roll < shot + (laneOpen(level, g, s, f, rim) ? 26 : 10)) {
             k[6]++;
             g.driver = f.getUUID();
             g.driveUntil = now + DRIVE;
@@ -481,7 +481,7 @@ public final class Basketball {
 
     /** [sportfix] In a hundred, a jump shot taken at a look: from inside the arc more than beyond it; open, more; tight, less. */
     static int shotChance(double d, double press) {
-        int base = d > THREE ? 11 : 18;
+        int base = d > THREE ? 9 : 15;
         return press > 1.5 ? base * 17 / 10 : press < 0.9 ? base / 2 : base;
     }
 
@@ -898,7 +898,7 @@ public final class Basketball {
         else if (rim != null) f.getLookControl().setLookAt(rim.x, rim.y, rim.z);
         g.aims.put(f.getUUID(), to);
         double d = f.position().distanceToSqr(to.x, f.getY(), to.z);
-        if (d > 0.25 && (now - g.pathAt.getOrDefault(f.getUUID(), -1000L) >= 6 || f.getNavigation().isDone())) {
+        if (d > 0.25 && (now - g.pathAt.getOrDefault(f.getUUID(), -1000L) >= 6 || f.getNavigation().isDone() || Sport.ledAway(f, to))) {
             Sport.walk(f, to, speed);                                        // [sportfix] in stretches from far off
             g.pathAt.put(f.getUUID(), now);
         } else if (d <= 0.25) {

@@ -195,6 +195,9 @@ public class FolkNavigation extends GroundPathNavigation {
     private boolean travel(double x, double y, double z, double speed) {
         if (!(this.mob instanceof VillageFolkEntity f) || f.ownerId() == null || f.isHired() || f.getTarget() != null
                 || f.isPassenger() || f.isLeashed() || f.isInWaterOrBubble() || !f.onGround()) return false;
+        // [sportfix] Never at a game: its own errand's walk, asked for under the game and stopped by it each tick, had its time
+        // run on till the player was set down at home mid-match, a hundred blocks from the court.
+        if (Sport.busy(f)) return false;
         // Asked again for where it is already going (a goal re-issues its walk every tick): the travel goes on.
         if (travelling() && (this.travelGoal != null ? this.travelGoal.distanceToSqr(x, y, z) : this.travelTo.distToCenterSqr(x, y, z)) <= 3.0) {
             this.speedModifier = speed;
