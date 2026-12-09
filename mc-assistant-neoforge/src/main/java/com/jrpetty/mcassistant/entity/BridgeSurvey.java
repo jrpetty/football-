@@ -211,10 +211,13 @@ public final class BridgeSurvey {
         BridgeStairAudit.Counts counts = audit(level, deck, sh.at(e0, 0, d), fwd.getOpposite(), sh.at(e1, 0, d), fwd, foot, made, roads);
         int planned = 0, missing = 0;
         for (BridgeKit.Piece p : plan.pieces) {
-            if ("PAHDSLRE".indexOf(p.kind()) < 0) continue;
+            if ("PAHDSLRE".indexOf(p.kind()) < 0 || level.isOutsideBuildHeight(p.pos())) continue;
             planned++;
             BlockState st = level.getBlockState(p.pos());
-            if (!BridgeKit.done(st, p) && !(BridgeKit.theirs(st) && "DSL".indexOf(p.kind()) < 0)) missing++;
+            if (!BridgeKit.done(st, p) && !(BridgeKit.theirs(st) && "DSL".indexOf(p.kind()) < 0)) {
+                missing++;
+                counts.atEnd("missing " + p.kind() + " (" + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath() + ")", p.pos());
+            }
         }
         counts.incomplete = missing;
         return new Found(kind, name, sh.at((e0 + e1) / 2, 0, d), planned, missing, finished, counts);

@@ -398,12 +398,18 @@ public final class BridgeKit {
         return out;
     }
 
-    /** The first block of the river bed under this place (the lowest block a pier stands in). */
+    /**
+     * The first block of the river bed under this place (the lowest block a pier stands in). [bridgefix] Anything solid under
+     * the water is the bed (a river on the world's floor stands on its bedrock), and never below the bottom of the world: a
+     * pier was drawn on down through the bedrock into nothing, every one of its blocks out of the world paid for out of the
+     * stores and never seen, and a road gang short of planks for it was left waiting with its bridge half built.
+     */
     private static int bed(ServerLevel level, BlockPos top) {
         int y = top.getY();
-        for (int d = 0; d < MOST_DEPTH; d++) {
+        int floor = level.getMinBuildHeight() + 1;
+        for (int d = 0; d < MOST_DEPTH && y > floor; d++) {
             BlockState st = level.getBlockState(new BlockPos(top.getX(), y - 1, top.getZ()));
-            if (earth(st) && st.getFluidState().isEmpty()) break;
+            if (st.getFluidState().isEmpty() && (earth(st) || st.is(Blocks.BEDROCK) || !st.isAir() && !st.canBeReplaced() && !made(st))) break;
             y--;
         }
         return y;
@@ -632,6 +638,7 @@ public final class BridgeKit {
         String[] why = { null };
         while (plan.cursor < plan.pieces.size()) {
             Piece p = plan.pieces.get(plan.cursor);
+            if (level.isOutsideBuildHeight(p.pos())) { plan.cursor++; continue; }   // [bridgefix] nothing laid (or paid for) out of the world
             if (!level.isLoaded(p.pos())) level.getChunk(p.pos());
             BlockState was = level.getBlockState(p.pos());
             if (done(was, p) || theirs(was)) {
@@ -966,7 +973,7 @@ public final class BridgeKit {
     /** [bridgefix] Is anything of this bridge that should stand not standing (a light it could not hang, a railing gone)? */
     static boolean wanting(ServerLevel level, Plan plan) {
         for (Piece p : plan.pieces) {
-            if ("PAHDSLREQ".indexOf(p.kind()) < 0 || !level.isLoaded(p.pos())) continue;
+            if ("PAHDSLREQ".indexOf(p.kind()) < 0 || level.isOutsideBuildHeight(p.pos()) || !level.isLoaded(p.pos())) continue;
             BlockState st = level.getBlockState(p.pos());
             if (!done(st, p) && !theirs(st)) return true;
         }
