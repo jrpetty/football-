@@ -880,7 +880,7 @@ public class BusinessScreen extends Screen {
         if (sup.isEmpty()) y = text(g, "Nothing bought in this week.", x, y, inner, UiStyle.TEXT_FAINT);
         for (int i = 0; i < sup.size(); i++) {
             CompoundTag r = sup.getCompound(i);
-            y = text(g, r.getString("n") + ": " + p(r.getLong("total")) + " for " + r.getLong("qty") + " (" + r.getString("items") + ")", x, y, inner, UiStyle.TEXT_MUTED) + 1;
+            y = text(g, cap(r.getString("n")) + ": " + p(r.getLong("total")) + " for " + r.getLong("qty") + " (" + r.getString("items") + ")", x, y, inner, UiStyle.TEXT_MUTED) + 1;
         }
         ListTag inp = e.getList("inp", Tag.TAG_COMPOUND);
         if (!inp.isEmpty()) {

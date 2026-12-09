@@ -295,7 +295,7 @@ public final class BizMath {
                 long under = l.units > 0 && mk.going() > 0 && avg < mk.going() ? Math.round((mk.going() - avg) * 100 * l.units) : 0;
                 if (under > underLoss) { underLoss = under; underKey = k; }
             }
-            r.with("left", left).with("dl", l.units > 0 ? left * days / (double) l.units : -1.0)
+            r.with("left", left).with("dl", l.units > 0 && left > 0 ? left * days / (double) l.units : -1.0)
                 .with("st", l.units + left > 0 ? l.units / (double) (l.units + left) : 0.0).with("miss", l.missed);
             double price = avg > 0 ? avg : mk != null && mk.asks() > 0 ? mk.asks() : 0;
             long lost = Math.round(l.missed * price * 100), lostGross = Math.round(l.missed * Math.max(0, price - each) * 100);
@@ -459,9 +459,9 @@ public final class BizMath {
                 -w.wages));
         }
         if (w.rent > 0) hurt.add(new Driver("Rent: " + (f.rentDay > 0 ? c(f.rentDay) + " a day" : c(w.rent)) + (f.premises.isEmpty() ? "" : " for " + f.premises)
-            + (w.revenue > 0 ? ", " + pct(w.rent, w.revenue) + "% of takings" : ""), -w.rent));
-        if (w.other > 0) hurt.add(new Driver("Running costs (lights, repairs and the rest)" + (w.revenue > 0 ? ": " + pct(w.other, w.revenue) + "% of takings" : ""), -w.other));
-        if (w.taxes > 0) hurt.add(new Driver("Taxes and fees" + (w.revenue > 0 ? ": " + pct(w.taxes, w.revenue) + "% of takings" : ""), -w.taxes));
+            + (w.revenue > 0 ? ", " + ofTakings(w.rent, w.revenue) : ""), -w.rent));
+        if (w.other > 0) hurt.add(new Driver("Running costs (lights, repairs and the rest)" + (w.revenue > 0 ? ": " + ofTakings(w.other, w.revenue) : ""), -w.other));
+        if (w.taxes > 0) hurt.add(new Driver("Taxes and fees" + (w.revenue > 0 ? ": " + ofTakings(w.taxes, w.revenue) : ""), -w.taxes));
         if (w.losses > 0) hurt.add(new Driver("Losses (stale stock, fire, kit)", -w.losses));
         if (w.interest > 0) hurt.add(new Driver("Interest on what it owes", -w.interest));
         if (lostGrossAll > 0) hurt.add(new Driver("Ran out: " + missedAll + " sales missed, about " + c(lostAll) + " of takings (" + c(lostGrossAll) + " of margin)", -lostGrossAll));
@@ -681,8 +681,9 @@ public final class BizMath {
         }
         if (bestDow >= 0) {
             long mean = n == 0 ? 0 : all / n;
-            words.add("Its best day is " + f.dayNames[bestDow] + ": " + c(dowAvg[bestDow]) + " on average"
-                + (mean > 0 && n > 1 ? ", against " + c(mean) + " a day across the week" : "") + ".");
+            words.add(n > 1 && dowAvg[bestDow] * 10 < mean * 11 ? "Much the same takings every day of the week: about " + c(mean) + "."
+                : "Its best day is " + f.dayNames[bestDow] + ": " + c(dowAvg[bestDow]) + " on average" + (mean > 0 && n > 1 ? ", against " + c(mean)
+                + " a day across the week" : "") + ".");
         }
         int[] hrs = month.hours;
         int bestHour = -1, sales = 0;
@@ -697,7 +698,8 @@ public final class BizMath {
         }
         if (mktDays > 0 && otherDays > 0 && mkt + other > 0) {
             long a = mkt / mktDays, o = other / otherDays;
-            words.add("Market days take " + c(a) + " a day against " + c(o) + " on the others" + (o > 0 ? " (" + signedPct(a, o) + ")" : "") + ".");
+            words.add(Math.abs(a - o) * 20 <= o ? "Market days take about what the others do (" + c(a) + " a day)."
+                : "Market days take " + c(a) + " a day against " + c(o) + " on the others" + (o > 0 ? " (" + signedPct(a, o) + ")" : "") + ".");
         }
         return new Node().with("dow", dowAvg).with("names", List.of(f.dayNames)).with("hours", hrs.clone()).with("words", words);
     }
@@ -861,6 +863,12 @@ public final class BizMath {
 
     static int pct(long part, long whole) {
         return whole == 0 ? 0 : (int) Math.round(part * 100.0 / whole);
+    }
+
+    /** A cost as a share of the takings: "9% of takings", "under 1% of takings". */
+    static String ofTakings(long part, long whole) {
+        int p = pct(part, whole);
+        return (p == 0 && part > 0 ? "under 1%" : p + "%") + " of takings";
     }
 
     static String signedPct(long now, long was) {
