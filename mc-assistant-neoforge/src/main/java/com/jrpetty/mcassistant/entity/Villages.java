@@ -2046,7 +2046,10 @@ public final class Villages {
      * aside for want of a lot, the next on the list goes up meanwhile; set aside for want of its timber and stone, nothing
      * else is offered till it looks again, so nothing else draws on them and the idle hands go and fetch more (a party of
      * twelve read "cannot afford the storage: 104 of 114" and then 87 of it, its builders raising the shelter and a house
-     * out of the shed's timber).
+     * out of the shed's timber), nor for want of a part to make for it. And once begun (its lot taken) in the town's first
+     * days (storehouseFirst), it is offered alone till it stands: the hillside and lakeside guards' sheds, four parts in five
+     * laid, had their lead taken off them for the night, and by morning a second hand had the shelter going with the two
+     * hundred stone come in for the shed; the shed stood "going up" on the fourth morning.
      */
     static List<String> storehouseFirst(UUID villageId, List<String> out) {
         for (String s : new String[]{ "storehouse", "storage" }) {
@@ -2054,8 +2057,13 @@ public final class Villages {
             if (i > 0) out.add(0, out.remove(i));
         }
         for (String s : new String[]{ "storage", "storehouse" }) {
-            if (out.contains(s) && setAsideNow(villageId, s)
-                    && "cannot afford it yet".equals(DEFER_WHY.getOrDefault(villageId, Map.of()).get(s))) {
+            if (!out.contains(s)) continue;
+            String why = DEFER_WHY.getOrDefault(villageId, Map.of()).get(s);
+            boolean aside = setAsideNow(villageId, s);
+            boolean wanting = aside && ("cannot afford it yet".equals(why) || "a part nobody can make yet".equals(why));
+            Map<String, Site> pending = SITES.get(villageId);
+            boolean begun = !aside && pending != null && pending.containsKey(s) && storehouseFirst(villageId, CLOCK);
+            if (wanting || begun) {
                 List<String> only = new ArrayList<>();
                 only.add(s);
                 return only;
@@ -2878,6 +2886,22 @@ public final class Villages {
      *  mountainside is not left without a storehouse for ever. */
     private static final Map<UUID, Integer> LAPS = new ConcurrentHashMap<>();
 
+    /** [ages7] Since when the storehouse shed has looked for a lot and found none (siteFor): half a day, then it takes its
+     *  lot by the heart whose ground the plain is still levelling, and waits on that ground there. */
+    private static final Map<UUID, Long> SHED_LOOKING = new ConcurrentHashMap<>();
+    static final long SHED_PATIENCE = 12000L;
+
+    /** [ages7] How much earth the plain has still to move on a box: each other column's distance from the plain's level. */
+    private static int plainWork(net.minecraft.server.level.ServerLevel level, UUID villageId, int x0, int z0, int x1, int z1) {
+        int work = 0;
+        for (int x = x0; x <= x1; x += 2) for (int z = z0; z <= z1; z += 2) {
+            int t = TownPlain.targetAt(villageId, x, z);
+            if (t == Integer.MIN_VALUE || !level.hasChunk(x >> 4, z >> 4)) continue;
+            work += Math.abs(com.jrpetty.mcassistant.entity.goal.BuildGoal.groundTop(level, x, z) - 1 - t);
+        }
+        return work;
+    }
+
     // ---- the stores ----
 
     /** Where the first of each kind of building went up (the storehouse, the smeltery). Memory
@@ -3420,7 +3444,10 @@ public final class Villages {
             SiteWhy.begin();                                            // [econ32b] why each lot is passed over
             int enough = project.equals("lighthouse") ? 24 : 6;         // [econ32b] the lighthouse looks further for the water's edge
             boolean takenOver = CivicSites.takenOver(villageId);        // [convert]
-            int[] shedWaits = null;                                     // [ages7] the storehouse's best lot by the heart, its ground still to level
+            int[] shedWaits = null;                                     // [ages7] the storehouse's lot by the heart, its ground still to level
+            com.jrpetty.mcassistant.village.TownPlan.Lot shedLot = null;  // (the one wanting least earth moved)
+            net.minecraft.core.Direction shedBack = null;
+            int shedWork = Integer.MAX_VALUE;
             for (com.jrpetty.mcassistant.village.TownPlan.Lot lot : places) {
                 if (valid >= enough) break;
                 SiteWhy.lot(half[0] <= lot.halfAcross() && half[1] <= lot.halfDeep());   // [econ32d] the big enough lots' reasons too
@@ -3452,6 +3479,28 @@ public final class Villages {
                 // of chunks round a new village comes in over its first minute, and every lot
                 // looked at before that used to be written off for good.
                 if (!lotLoaded(level, x, z, hx, hz)) { waiting = true; SiteWhy.count("not loaded"); continue; }
+                // [ages7] The storehouse shed's lots by the heart, on the plain still to be levelled there, are judged by the level
+                // the plain cuts them to, not by the slope they lie on today: on a hillside every lot by the heart big enough for
+                // the shed read "built on or rocky" (the hill's earth above the floor) before the plain's hands got to it, and the
+                // shed found no lot for three days while the shelter, a house and the well went up sixty and seventy blocks out.
+                // The one wanting least earth moved, for how near the heart it is, is waited on and its columns asked for next
+                // (below): by earth alone the lakeside guard's shed went forty blocks out, where its builder, back to finish it,
+                // was "too far from the heart" to take it up again.
+                if (project.equals("storage") && Math.max(Math.abs(lot.x()), Math.abs(lot.z())) <= Storehouses.REACH
+                        && !TownPlain.onEdge(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)
+                        && TownPlain.waits(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1, false)) {
+                    waiting = true;
+                    SiteWhy.count("its ground still being levelled");
+                    int work = plainWork(level, villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)
+                        + 4 * Math.max(Math.abs(lot.x()), Math.abs(lot.z()));
+                    if (work < shedWork) {
+                        shedWork = work;
+                        shedWaits = new int[]{ x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1, x, z };
+                        shedLot = lot;
+                        shedBack = back;
+                    }
+                    continue;
+                }
                 // [city9] Only where the street before its door is walked from the heart (CityPlan): never a lot over the
                 // water or up a cliff from the town, until a few looks have found nothing else (an island town).
                 // [fixes14] And never over the water, however hungry: a lot there waits for its street's crossing (CityCrossings).
@@ -3473,8 +3522,6 @@ public final class Villages {
                 if (TownPlain.waits(villageId, x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1, false)) {
                     waiting = true;
                     SiteWhy.count("its ground still being levelled");
-                    if (shedWaits == null && project.equals("storage") && Math.max(Math.abs(lot.x()), Math.abs(lot.z())) <= Storehouses.REACH)
-                        shedWaits = new int[]{ x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1 };
                     continue;
                 }
                 // [convert] In a village taken over from the villagers: never on their houses, paths or fields, nor against them.
@@ -3498,12 +3545,22 @@ public final class Villages {
             // [ages7] The storehouse waits for its ground by the heart rather than going up past the town's reach: a lot on the
             // plain still being levelled by hand was passed over, and a small party's shed went up sixty-six blocks out on its
             // first day, out of the stores' reach. Its columns are asked for next, and the shed goes there once they are level.
+            // Not for ever: half a day on, that lot is the shed's all the same, at the plain's level, and its builder waits on its
+            // ground (GroundCrew.lotReady asks for it again) instead of the shed finding no lot day after day.
             if (shedWaits != null && (best == null || Math.max(Math.abs(best.x()), Math.abs(best.z())) > Storehouses.REACH)) {
                 TownPlain.waits(villageId, shedWaits[0], shedWaits[1], shedWaits[2], shedWaits[3], true);
-                SiteWhy.count("waiting for its ground by the heart");
-                site = null;
-                best = null;
+                int floor = TownPlain.targetAt(villageId, shedWaits[4], shedWaits[5]);
+                long since = SHED_LOOKING.computeIfAbsent(villageId, k -> level.getGameTime());
+                if (level.getGameTime() - since < SHED_PATIENCE || floor == Integer.MIN_VALUE) {
+                    SiteWhy.count("waiting for its ground by the heart");
+                    site = null;
+                    best = null;
+                } else {
+                    site = new Site(new BlockPos(shedWaits[4], floor + 1, shedWaits[5]), shedBack, 0);
+                    best = shedLot;
+                }
             }
+            if (project.equals("storage") && site == null) SHED_LOOKING.putIfAbsent(villageId, level.getGameTime());
             SiteWhy.end(villageId, project, site != null, places.size());     // [econ32b]
             CityPlan.looked(villageId, site != null, offWalk && !waiting);     // [city9]
             // [econ32b] an age's building keeps its own count; [econ32d] a look with a lot still loading counts all the same (a
