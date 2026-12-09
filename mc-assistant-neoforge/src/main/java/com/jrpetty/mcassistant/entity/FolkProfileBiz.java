@@ -115,7 +115,7 @@ public final class FolkProfileBiz {
         Ledger.Building in = null;
         long best = Long.MAX_VALUE;
         for (Ledger.Building b : Ledger.buildings(village)) {
-            int half = com.jrpetty.mcassistant.entity.goal.BuildGoal.halfOf(b.structure());
+            int half = com.jrpetty.mcassistant.entity.goal.BuildGoal.halfOf(BigPremises.drawingOf(b));   // [biggrow]
             if (half > 12 || b.structure().contains("wall") || b.structure().equals("fortify") || b.structure().equals("court")) continue;
             int dx = Math.abs(b.anchor().getX() - at.getX()), dz = Math.abs(b.anchor().getZ() - at.getZ());
             if (dx > half + 1 || dz > half + 1) continue;

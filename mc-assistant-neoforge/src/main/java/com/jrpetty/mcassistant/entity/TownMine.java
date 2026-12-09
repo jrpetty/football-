@@ -387,8 +387,8 @@ public final class TownMine {
             int half;
             try {
                 int[] h = com.jrpetty.mcassistant.entity.goal.Blueprints.has(b.structure())
-                    ? com.jrpetty.mcassistant.entity.goal.Blueprints.fullHalf(b.structure())
-                    : com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(b.structure());
+                    ? com.jrpetty.mcassistant.entity.goal.Blueprints.fullHalf(BigPremises.drawingOf(b))
+                    : com.jrpetty.mcassistant.entity.goal.BuildGoal.footprint(BigPremises.drawingOf(b));
                 half = Math.max(h[0], h[1]) + 2;
             } catch (RuntimeException e) {
                 half = 8;

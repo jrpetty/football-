@@ -128,7 +128,8 @@ public final class DoorWays {
         List<Door> out = new ArrayList<>();
         int half;
         try {
-            int[] h = Blueprints.has(b.structure()) ? Blueprints.fullHalf(b.structure()) : BuildGoal.footprint(b.structure());
+            String d = BigPremises.drawingOf(b);                                   // [biggrow] a bigger building's doors too
+            int[] h = Blueprints.has(d) ? Blueprints.fullHalf(d) : BuildGoal.footprint(d);
             half = Math.max(h[0], h[1]) + 1;
         } catch (RuntimeException e) {
             half = 6;

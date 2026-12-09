@@ -108,7 +108,7 @@ public final class KnightManors {
         List<Ledger.Building> built = Ledger.buildings(id);
         for (Ledger.Building b : built) {
             if (b.structure().equals("fortify")) { reach = Math.max(reach, Watch.R + 4); continue; }
-            int[] h = BuildGoal.footprint(b.structure());
+            int[] h = BuildGoal.footprint(BigPremises.drawingOf(b));
             double d = Math.sqrt(b.anchor().distSqr(new BlockPos(c.getX(), b.anchor().getY(), c.getZ())));
             reach = Math.max(reach, (int) Math.ceil(d) + Math.max(h[0], h[1]));
         }
@@ -132,7 +132,7 @@ public final class KnightManors {
                 boolean clear = true;
                 for (Ledger.Building b : built) {
                     if (b.structure().equals("fortify")) continue;
-                    int[] h = BuildGoal.footprint(b.structure());
+                    int[] h = BuildGoal.footprint(BigPremises.drawingOf(b));
                     if (Math.abs(b.anchor().getX() - x) <= h[0] + hx + 4 && Math.abs(b.anchor().getZ() - z) <= h[1] + hz + 4) { clear = false; break; }
                 }
                 for (BlockPos p : plots) if (Math.abs(p.getX() - x) <= 2 * mine + 6 && Math.abs(p.getZ() - z) <= 2 * mine + 6) clear = false;

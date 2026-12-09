@@ -245,7 +245,7 @@ public final class TownLife {
                     chimneys.add(m);
                 }
             }
-            int[] half = BuildGoal.footprint(k.structure());
+            int[] half = BuildGoal.footprint(BigPremises.drawingOf(k));        // [biggrow] a bigger building's own
             return new Fittings(List.copyOf(windows), Collections.unmodifiableList(insides), door, List.copyOf(chimneys), half);
         });
     }
@@ -335,7 +335,7 @@ public final class TownLife {
     static void putOutStrayFires(ServerLevel level, Ledger.Building b) {
         java.util.Set<BlockPos> fires = new HashSet<>();
         for (BlockPos top : fittings(b).chimneys()) fires.add(top.above());
-        int[] half = BuildGoal.footprint(b.structure());
+        int[] half = BuildGoal.footprint(BigPremises.drawingOf(b));   // [biggrow]
         int r = Math.max(half[0], half[1]) + 2;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int dx = -r; dx <= r; dx++) {

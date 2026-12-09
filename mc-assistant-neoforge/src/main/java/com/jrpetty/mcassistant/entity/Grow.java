@@ -355,7 +355,7 @@ public final class Grow {
         }
         for (Ledger.Building o : Ledger.buildings(village)) {
             if (o == b || o.anchor().equals(b.anchor())) continue;
-            int[] half = BuildGoal.footprint(o.structure());
+            int[] half = BuildGoal.footprint(BigPremises.drawingOf(o));   // [biggrow] a bigger building's own
             int r = o.structure().equals("fortify") ? 0 : Math.max(half[0], half[1]) + 1;
             if (r > 0 && Math.abs(at.getX() - o.anchor().getX()) <= r && Math.abs(at.getZ() - o.anchor().getZ()) <= r) return false;
         }
