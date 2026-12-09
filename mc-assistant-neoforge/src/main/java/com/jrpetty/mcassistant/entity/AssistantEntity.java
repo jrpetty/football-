@@ -5057,8 +5057,42 @@ public class AssistantEntity extends PathfinderMob implements RangedAttackMob {
         // Without this a miner stashes the very redstone its core charge is
         // about to need — and a farmer the food it eats — then immediately digs
         // it back out of the chest again.
-        int upkeep = s.is(Items.REDSTONE) ? 4 : (s.get(DataComponents.FOOD) != null ? 8 : 0);
+        int upkeep = s.is(Items.REDSTONE) ? 4 : (s.get(DataComponents.FOOD) != null ? foodKeep(s) : 0);
         return Math.max(job, upkeep);
+    }
+
+    /** [econ7] Food a working hand keeps back in all, whatever the kinds: a day's meals. The rest is the town's, in its
+     *  stores, where whoever is short draws on it. */
+    public static final int FOOD_KEEP = 3;
+
+    /** [econ7] The food it keeps back in all (a village hand that eats rations at its work keeps its rations: VillageFolkEntity). */
+    protected int foodKeepTotal() {
+        return FOOD_KEEP;
+    }
+
+    /**
+     * [econ7] What a working hand keeps of this kind of food: its share of a day's meals in all ({@link #FOOD_KEEP}), its
+     * main food first (the kind it carries most of), the rest after. Eight of every kind it carried was the old keep: a
+     * founding party with bread, carrots and potatoes in every pack kept twenty-four apiece, banked nothing, and its stores
+     * read nought for days while four of its hands had nothing to eat (GrowthBoostGameTests gb01).
+     */
+    protected int foodKeep(ItemStack s) {
+        java.util.Map<net.minecraft.world.item.Item, Integer> n = new java.util.HashMap<>();
+        for (ItemStack x : getInventoryItems()) {
+            if (x.isEmpty() || x.get(DataComponents.FOOD) == null || Homes.isKeepsake(x)) continue;
+            n.merge(x.getItem(), x.getCount(), Integer::sum);
+        }
+        java.util.List<java.util.Map.Entry<net.minecraft.world.item.Item, Integer>> kinds = new java.util.ArrayList<>(n.entrySet());
+        kinds.sort((a, b) -> a.getValue().equals(b.getValue())
+            ? net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(a.getKey()).compareTo(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(b.getKey()))
+            : Integer.compare(b.getValue(), a.getValue()));
+        int left = foodKeepTotal();
+        for (java.util.Map.Entry<net.minecraft.world.item.Item, Integer> k : kinds) {
+            int take = Math.min(left, k.getValue());
+            if (k.getKey() == s.getItem()) return take;
+            left -= take;
+        }
+        return 0;
     }
 
     /**

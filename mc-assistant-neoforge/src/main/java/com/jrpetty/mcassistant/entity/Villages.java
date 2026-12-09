@@ -2129,10 +2129,6 @@ public final class Villages {
         // (A village that took over a vanilla one counts the vanilla stores as its shed: its
         // storehouse goes up on a lot of its own on the square.)
         else if (built(villageId, "storehouse") < 1 && !Storehouses.stands(villageId)) out.add("storehouse");
-        // [econ7] The well before the first roof: forty blocks of stone and posts, and every farmer waters its field from it
-        // (FieldWater.fromTheTown) where it had to wait for a bucket of the pedlar's. A young town's crops came up at a
-        // third of the pace on dry farmland while the well waited behind the shelter and the first house.
-        if (built(villageId, "well") < 1 && at == Age.WOOD) out.add("well");
         if (built(villageId, "shelter") < 1) out.add("shelter");
         // Room before anything else: a village with every home full stops growing, and
         // growing is the whole of how it gets the hands for everything after this. A leader
@@ -2144,7 +2140,7 @@ public final class Villages {
         boolean house = folk >= housing(villageId) - spare || built(villageId, "house") < 1 || HOUSE_WANTED.getOrDefault(villageId, false)
             || TENTED.getOrDefault(villageId, 0) > 0;                   // [growth5] folk in tents at the edge want houses
         if (house) out.add("house");
-        if (built(villageId, "well") < 1 && !out.contains("well")) out.add("well");
+        if (built(villageId, "well") < 1) out.add("well");
         // [war-after] Prisoners of war the cells will not take (or no cells at all): a stockade, from the Wood Age (Prisoners).
         if (Prisoners.stockadeWanted(villageId)) out.add(Prisoners.STOCKADE);
         // [wpe] The jailhouse and the courthouse, late: the Iron Age, and a constable or folk enough (Jail, Assize).

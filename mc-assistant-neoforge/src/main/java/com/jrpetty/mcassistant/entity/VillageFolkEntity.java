@@ -3483,7 +3483,9 @@ public class VillageFolkEntity extends AssistantEntity {
         // village reads its larder (and decides to raise children) from the stores. A hand whose plot
         // is a long walk from them takes a few days' (rationsWanted), the less to walk in for.
         // [homes4] One who eats at home (its breakfast and its supper out of the larder) carries a day's bite, no more.
-        int want = eatsRations() ? rationsWanted() : Possessions.housed(this) ? PackedLunch.DAY : 8;
+        // [econ7] And no more than it keeps back when it banks its pack (foodKeepTotal): eight taken of an evening and
+        // five of them put back in the stores the next morning, a camp's founders walked their loaves to and fro.
+        int want = foodKeepTotal();
         if (have >= want - 2) return false;
         int radius = Math.min(112, Math.max(32, Villages.storesRadius(village)));
         if (findChestWithNear(heart,
@@ -5351,6 +5353,13 @@ public class VillageFolkEntity extends AssistantEntity {
     static final int RATIONS_LOW = 4;
 
     private int rationAheadTick = -100000;
+
+    /** [econ7] What it keeps back of food when it banks its pack: a hand that eats rations at its work, its rations
+     *  (rationsWanted); anybody else, a day's bite (the evening's restock tops it up to the same). */
+    @Override
+    protected int foodKeepTotal() {
+        return eatsRations() ? rationsWanted() : FOOD_KEEP;
+    }
 
     /** [econ7] A town's farmers, fishers and hunters work on without a ration: their work is the food (AssistantEntity.payUpkeep). */
     @Override
@@ -8277,22 +8286,13 @@ public class VillageFolkEntity extends AssistantEntity {
         // Then the bulk of it, timber and stone, into whatever room the pack has left once the
         // fixtures and the finishing are in it (see above).
         int carriedNow = countCarried(BUILT_OF) + roofPiecesCarried();
-        // [econ7] The cells only a solid block fills (the walls, the floor, the footing): the roof's stairs and slabs count
-        // toward the load, but none of them lays a wall. A shelter's lead with forty-four oak stairs in its pack counted itself
-        // stocked, drew no planks, and BuildGoal turned the build down for want of a building block, every two minutes for
-        // two days, with 165 stone and 91 logs in the stores. Solid blocks enough to begin on (least), not a full pack of
-        // them: the rest of the load may be roof, and the town's crafts draw on the same timber.
-        java.util.Map<BuildGoal.Part, Integer> left = still == null || still.isEmpty() ? need : still;
-        int solidShort = Math.max(0, Math.min(left.getOrDefault(BuildGoal.Part.BLOCK, 0), Math.min(Math.max(1, least), FULL_LOAD))
-            - countCarried(BUILT_OF));
-        int toDraw = Math.max(blocks - carriedNow, solidShort);
-        if (toDraw > 0) {
+        if (carriedNow < blocks) {
             // The cheapest first: stone before planks, planks before logs.
             int got = 0;
             // [econ-1d] A town careful of its money builds of the cheapest stone and timber the market has, not its bricks.
             final double dear = level() instanceof net.minecraft.server.level.ServerLevel sl && MarketMaker.live(village)
                 ? (TownBudget.frugal(village) ? TownBudget.dearBlock(sl, village) : TownBudget.dearestBlock(sl, village)) : Double.MAX_VALUE;   // [econ-1e] (at ease too)
-            for (int tier = 0; tier <= 2 && got < toDraw; tier++) {
+            for (int tier = 0; tier <= 2 && got < blocks - carriedNow; tier++) {
                 final int cost = tier;
                 // [soak6] Never the town's own timber: a log is four planks, not a dear block (priced one a block against the
                 // cheapest plank, a careful town's builder left 595 logs in its stores and stood "carrying 100 of 294").
@@ -8301,7 +8301,7 @@ public class VillageFolkEntity extends AssistantEntity {
                             || MarketMaker.ask((net.minecraft.server.level.ServerLevel) level(), village, st) <= dear)
                         && !Restore.earthyItem(st)                                     // [integrity] no wall of earth
                         && !st.is(net.minecraft.tags.ItemTags.WOOL),                   // [access-3] nor of the tailor's wool (the school's blackboard)
-                    toDraw - got, buildStoresRadius());
+                    blocks - carriedNow - got, buildStoresRadius());
             }
             if (got > 0) { Villages.leadProgress(village, getUUID(), now); drewForBuild = true; }
         }
@@ -8335,11 +8335,6 @@ public class VillageFolkEntity extends AssistantEntity {
                 buildNote("build: nothing to lay its " + none + " with");
                 return false;
             }
-        }
-        // [econ7] And a solid block to lay where the drawing wants one, if it wants any (BuildGoal will not begin without).
-        if ((blocksNow >= least || fullLoad) && left.getOrDefault(BuildGoal.Part.BLOCK, 0) > 0 && countCarried(BuildGoal::isBuildingBlock) == 0) {
-            buildNote("build: carrying no building block for the " + project + "'s walls");
-            return false;
         }
         return blocksNow >= least || fullLoad;
     }

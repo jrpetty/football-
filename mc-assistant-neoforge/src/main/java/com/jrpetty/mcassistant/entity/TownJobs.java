@@ -366,11 +366,6 @@ public final class TownJobs {
         // (Not the works everything else waits on: the plain, the beds, the stores, a lot's ground.)
         Leader.Plan plan = Leader.plan(v.id());
         boolean hungry = (plan == Leader.Plan.SHORT || plan == Leader.Plan.FAMINE) && !essential(works) && !MINEWAY.equals(works);
-        // [econ7] A young town's first harvests: in its first days, or with its larder low, its farmers and fishers stay at
-        // their fields and waters whatever the work (the plain's levelling too), unless one stands idle with its own work done.
-        // A soak's founders' nine farmers were called to level the town's ground on the second morning, their fields a
-        // hundred blocks out never tilled, and the town ate its packs.
-        boolean firstHarvests = firstHarvests(level, v.id());
         VillageFolkEntity best = null;
         double bestScore = -Double.MAX_VALUE;
         java.util.Map<String, Integer> passed = new java.util.TreeMap<>();   // [life28] why the idle hands were passed over (the log)
@@ -392,8 +387,6 @@ public final class TownJobs {
             if (streetsWork(works) && (f == Wheelwrights.holder(v.id()) || f == TownPlanner.holder(v.id()))) continue;
             if (idleOnly && !idleHand) continue;
             if (hungry && feeds(f.stationTask()) && !(idleHand && f.workedOut())) continue;   // [growth5] the fields first
-            if (firstHarvests && (f.stationTask() == AssistantEntity.StationTask.FARM || f.stationTask() == AssistantEntity.StationTask.FISH)
-                && !(idleHand && f.workedOut())) continue;                                   // [econ7] the first harvests first
             if (over != null && !spare(f, over) && !idleHand) continue;  // past the eighth: only a hand standing idle
             AssistantEntity.StationTask trade = f.stationTask();
             // [growth24] the age waits on the mine; [tp43] but its miners are the first hands for the bridge out to it
@@ -448,16 +441,6 @@ public final class TownJobs {
     }
 
     /** [growth5] The trades that put food in the stores. */
-    /** [econ7] The days a new town's farmers and fishers are kept at their own work whatever the town's works want. */
-    static final long FIRST_HARVEST_DAYS = 4;
-
-    /** [econ7] Is the town in its first days, or its larder low this morning (Market.hungry)? Its feeders stay at it. */
-    static boolean firstHarvests(ServerLevel level, UUID village) {
-        if (Market.hungry(village)) return true;
-        long founded = FoundingDay.founded(village);
-        return founded >= 0 && level.getDayTime() / 24000L - founded < FIRST_HARVEST_DAYS;
-    }
-
     static boolean feeds(AssistantEntity.StationTask t) {
         return t == AssistantEntity.StationTask.FARM || t == AssistantEntity.StationTask.FISH
             || t == AssistantEntity.StationTask.HUNT || t == AssistantEntity.StationTask.RANCH;

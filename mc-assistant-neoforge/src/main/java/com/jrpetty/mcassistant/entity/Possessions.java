@@ -166,9 +166,15 @@ public final class Possessions {
         int foodLeft = 2;
         for (ItemStack s : pack) if (!s.isEmpty() && food(s) && !seed(f, s) && !Homes.isKeepsake(s)) foodLeft -= s.getCount();
         boolean tool = false;
+        // [econ7] No house yet: its own food stays on it. The camp chest is nobody's larder (Meals draws on a pack, a
+        // house's larder and the stores, never the camp's), and a founding party put its loaves in it on its first
+        // morning and went hungry at supper beside them (GrowthBoostGameTests gb01).
+        UUID town = f.ownerId();
+        boolean camping = town == null || Homes.homeOf(town, f.getUUID()) == null;
         for (int i = 0; i < pack.size(); i++) {
             ItemStack s = pack.get(i);
             if (s.isEmpty() || !Homes.ownedBy(s, f) || Keepsakes.isCarried(s) || s.is(Items.ITEM_FRAME) || Crime.stolenCase(s) > 0) continue;
+            if (camping && food(s)) continue;
             boolean watch = f.stationTask() == StationTask.GUARD;
             if (f.isTradeTool(s) && !tool && (!evening || watch)) { tool = true; continue; }
             if (arms(f, s) && (!evening || watch)) continue;
