@@ -116,6 +116,33 @@ public final class CoinPress {
                 return p;
             }
         }
+        // [econ7] A crowded square (stalls, tents, a fountain at every one of those places): the nearest open, flat ground
+        // further out, ring by ring, round the treasury or hall first.
+        for (BlockPos[] b : bases) {
+            for (int r = 3; r <= 16; r++) {
+                for (int dx = -r; dx <= r; dx++) {
+                    for (int dz = -r; dz <= r; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                        BlockPos p = ground(level, b[0].offset(dx, 0, dz), b[0].getY());
+                        if (p == null || (box != null && p.closerThan(box, 2.5))) continue;
+                        if (Villages.onFarmland(v.id(), p.getX(), p.getZ(), 1, 1)) continue;
+                        return p;
+                    }
+                }
+            }
+        }
+        // Last of all the old look (the top of what stands in the column), but never above the base's own ground.
+        for (BlockPos[] b : bases) {
+            for (int[] o : new int[][]{ { 2, 4 }, { 2, -4 }, { 4, 6 }, { 5, 2 }, { 6, 4 }, { 7, 0 } }) {
+                Direction face = Direction.getNearest(b[1].getX(), 0, b[1].getZ());
+                if (face.getAxis() == Direction.Axis.Y) face = Direction.SOUTH;
+                BlockPos p = Polls.outdoors(level, b[0].relative(face, o[0]).relative(face.getClockWise(), o[1]), b[0].getY());
+                if (p == null || p.getY() > b[0].getY() + 1 || (box != null && p.closerThan(box, 2.5))) continue;
+                net.minecraft.world.level.block.state.BlockState below = level.getBlockState(p.below());
+                if (below.is(net.minecraft.tags.BlockTags.WALLS) || below.is(net.minecraft.tags.BlockTags.FENCES)) continue;
+                return p;
+            }
+        }
         return null;
     }
 

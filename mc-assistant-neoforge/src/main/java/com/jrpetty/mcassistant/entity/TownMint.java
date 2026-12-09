@@ -339,7 +339,11 @@ public final class TownMint {
     static boolean fund(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
         BlockPos spot = CoinPress.spot(level, v);
-        if (spot == null) return false;
+        if (spot == null) {
+            if (!Long.toString(day).equals(Ledger.note(id, WAITED))) LOG.info("[mint] {}: the council's press has nowhere to stand near the hall, the board or the heart", Villages.name(id));
+            Ledger.note(id, WAITED, Long.toString(day));
+            return false;
+        }
         boolean coin = EconomyEra.coin(id);
         VillageFolkEntity maker = maker(id);
         boolean made;
@@ -352,6 +356,7 @@ public final class TownMint {
         }
         if (!made) {
             if (!Long.toString(day).equals(Ledger.note(id, WAITED))) {
+                LOG.info("[mint] {}: the council's press waits on its makings (the stores' iron, a furnace, smooth stone)", Villages.name(id));
                 if (Ledger.note(id, WAITED) == null) Villages.tell(id, day, "the council voted the coin press its funds, but the stores lack its makings"
                     + " (five iron, a furnace, three smooth stone): the smith waits on them");
                 Ledger.note(id, WAITED, Long.toString(day));
@@ -390,6 +395,7 @@ public final class TownMint {
         Ledger.note(id, CoinPress.AT, spot.getX() + "," + spot.getY() + "," + spot.getZ());
         Ledger.note(id, FUNDED, Long.toString(day));
         Ledger.forget(id, WAITED);
+        LOG.info("[mint] {}: the council's press made and set out at {} on day {}", Villages.name(id), spot.toShortString(), day + 1);
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, spot.getX() + 0.5, spot.getY() + 1.0, spot.getZ() + 0.5, 8, 0.3, 0.3, 0.3, 0.0);
         String line = who + " made the coin press the council funded, " + (coin ? "on the mint's account" : "of the stores' iron and stone")
             + ", and set it out by the hall: " + Villages.name(id) + " has a mint" + paid;
