@@ -237,6 +237,20 @@ public final class AdminActions {
                 Villages.electElder(v.id(), f, level.getDayTime() / 24000L);
                 yield Done.ok(f.displayNameCap() + " leads " + Villages.name(v.id()), f.displayNameCap() + " was made leader");
             }
+            case "people.mayorme" -> {                                              // [admin-mayor] the operator takes the office
+                ServerPlayer you = c.src().getPlayer();
+                if (you == null) yield Done.no("Only a player can be made mayor: use the panel in game.");
+                String said = com.jrpetty.mcassistant.entity.PlayerLeader.appointByAdmin(level, v, you);
+                yield said == null ? Done.said("You already lead " + Villages.name(v.id()) + ".")
+                    : Done.ok(said, you.getGameProfile().getName() + " was made leader");
+            }
+            case "people.standdown" -> {
+                ServerPlayer you = c.src().getPlayer();
+                if (you == null) yield Done.no("Only a player in office can stand down: use the panel in game.");
+                String said = com.jrpetty.mcassistant.entity.PlayerLeader.standDownByAdmin(level, v, you);
+                yield said == null ? Done.no("You don't lead " + Villages.name(v.id()) + ".")
+                    : Done.ok(said, you.getGameProfile().getName() + " stood down as leader");
+            }
             case "people.election" -> AdminTools.event(level, v, "election", "", RNG);
             // ---- army and war
             case "army.kit" -> {

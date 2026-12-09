@@ -155,6 +155,41 @@ public final class PlayerLeader {
         MayorDesk.tookOffice(level, v, player, name, again, day);         // [mayor] the term counted, the oath, the seal
     }
 
+    /**
+     * [admin-mayor] The admin panel's "make me mayor": the operator takes the town's office at once, as an election won
+     * with no promises would seat it (the elder, the office, the desk, the steward). Whoever held it before leaves it.
+     * Returns the panel's line, or null if the player already leads the town.
+     */
+    @Nullable
+    public static String appointByAdmin(ServerLevel level, Villages.Village v, ServerPlayer p) {
+        UUID id = v.id();
+        if (leads(id, p.getUUID())) return null;
+        long day = level.getDayTime() / 24000L;
+        UUID was = officeHolder(id);
+        if (was != null && !was.equals(p.getUUID())) leave(level, v, day, "were replaced by order of the server");
+        String name = p.getGameProfile().getName();
+        Villages.electElder(id, p.getUUID(), name, day, null);
+        take(level, v, p.getUUID(), name, List.of(), day);
+        return "You are now " + Homeland.leaderTitle(id) + " of " + Villages.name(id) + ".";
+    }
+
+    /**
+     * [admin-mayor] The admin panel's "stand down": the player leaves the office, and the town's steward (or the council's
+     * first) leads until the next election. Returns the panel's line, or null if the player does not lead the town.
+     */
+    @Nullable
+    public static String standDownByAdmin(ServerLevel level, Villages.Village v, ServerPlayer p) {
+        UUID id = v.id();
+        if (!leads(id, p.getUUID())) return null;
+        long day = level.getDayTime() / 24000L;
+        VillageFolkEntity next = steward(id);
+        if (next == null) next = chooseSteward(id, p.getUUID());
+        leave(level, v, day, "stood down");
+        if (next != null) Villages.electElder(id, next, day);
+        return "You stood down as " + Homeland.leaderTitle(id) + " of " + Villages.name(id)
+            + (next != null ? "; " + next.displayNameCap() + " leads until the next election." : ".");
+    }
+
     /** The term is over (lost, or recalled): the town's rates go back to its own, and the record is kept. */
     static void leave(ServerLevel level, Villages.Village v, long day, String why) {
         UUID id = v.id();
