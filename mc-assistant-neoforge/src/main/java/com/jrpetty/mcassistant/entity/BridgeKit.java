@@ -890,7 +890,12 @@ public final class BridgeKit {
             List<Piece> drawn = pieces(level, s.shape(), ff, oldDeck(level, line, s, alongX(line, Math.max(0, line.size() / 2)), perStep));
             if (!road.startsWith(MineWay.ROAD)) approach(level, s.shape(), drawn, line, s);   // (the miners are led by their own way)
             Plan p = new Plan(key, s.shape(), ff, drawn);
-            if (!BridgeSurvey.SURVEY.equals(owner)) BridgeBook.put(owner, p);
+            if (!BridgeSurvey.SURVEY.equals(owner)) {
+                // The crossing's bridge drawn before in another material (a timber bridge a stone road makes over): forgotten, so
+                // nothing keeps it up over the new one.
+                for (Plan was : BridgeBook.of(owner, base + "/", true)) if (!was.key.equals(key)) BridgeBook.forget(owner, was.key);
+                BridgeBook.put(owner, p);
+            }
             return p;
         });
     }
