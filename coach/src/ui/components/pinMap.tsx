@@ -142,6 +142,9 @@ export function MapCropper({ src, onDone, onCancel }: { src: string; onDone: (pn
   const use = async () => {
     const el = img.current
     if (!el) return
+    // The picture may still be loading when the button is pressed.
+    await el.decode().catch(() => undefined)
+    if (!el.naturalWidth || !el.naturalHeight) return
     const b = box && Math.abs(box.x1 - box.x0) > 0.05 && Math.abs(box.y1 - box.y0) > 0.05 ? box : { x0: 0, y0: 0, x1: 1, y1: 1 }
     const sx = Math.min(b.x0, b.x1) * el.naturalWidth
     const sy = Math.min(b.y0, b.y1) * el.naturalHeight
