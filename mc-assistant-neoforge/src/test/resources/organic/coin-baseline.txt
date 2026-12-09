@@ -608,3 +608,5 @@ TRANSFER|com/jrpetty/mcassistant/entity/Wonders.java|Ledger.addCoins(v.id(), d.n
 PLAYER|com/jrpetty/mcassistant/entity/WorkShifts.java|Ledger.addCoins(s.village, t.deposit - back);|paid out of a player's coin items
 PLAYER|com/jrpetty/mcassistant/entity/WorkShifts.java|Ledger.addCoins(s.village, t.deposit);|paid out of a player's coin items
 TRANSFER|com/jrpetty/mcassistant/entity/Outings.java|Ledger.addCoins(v.id(), price); // into the till, as the bar's own (Tavern.drink)|[social6] an outing's drink: f.spend(price) out of the purse the line before
+MINT|com/jrpetty/mcassistant/entity/CoinPress.java|Ledger.addCoins(village, coins);|[eras6] the coin press: coin struck from metal taken out of the stores, booked Flow.MINT
+TRANSFER|com/jrpetty/mcassistant/entity/CoinPress.java|f.earn(got);|[eras6] the coin press pays a folk out of the treasury (Ledger.takeCoins) for what it brought
