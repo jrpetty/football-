@@ -57,7 +57,7 @@ public final class Premises implements PlayerLife.Page {
     @Nullable
     static String kindOf(String structure) {
         return switch (structure) {
-            case "shop", "store", "restaurant", "cafe", "tavern", "bakery", "brewery", "inn" -> "shop";
+            case "shop", "store", "restaurant", "cafe", "tavern", "bakery", "brewery" -> "shop";
             case BigPremises.VACANT -> "shop";                             // [biggrow] premises a business moved out of, to let
             case "workshop", "smithy", "fletcher", "wheelwright" -> "workshop";
             case "storage", "granary", "storehouse" -> "warehouse";

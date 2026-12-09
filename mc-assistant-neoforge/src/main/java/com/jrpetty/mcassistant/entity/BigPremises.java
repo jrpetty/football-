@@ -517,8 +517,11 @@ public final class BigPremises {
     // ================================================================== the evidence
 
     /** A day's evidence: turned away; the longest line; most in use at once and the room then; its stock room full; its
-     *  hands at the room's most; its wares missed in the town; and the turned away by the part of the day. */
-    static final int TURNED = 0, QUEUE = 1, INUSE = 2, CAP = 3, STOCKFULL = 4, STAFFFULL = 5, MISSED = 6, PART = 7, FIELDS = 11;
+     *  hands at the room's most; its wares missed in the town; the turned away by the part of the day; and a maker's ovens
+     *  and benches at full work. */
+    static final int TURNED = 0, QUEUE = 1, INUSE = 2, CAP = 3, STOCKFULL = 4, STAFFFULL = 5, MISSED = 6, PART = 7, MAKERFULL = 11, FIELDS = 12;
+    /** Batches a day an oven or a bench turns out at full work, for a maker's (a loaf, a cask). */
+    static final int A_STATION_A_DAY = 4;
     static final String[] PARTS = { "in the morning", "at lunch", "in the afternoon", "of an evening" };
     /** The line at a counter folk stand in (ServiceQueue.LINE): longer, and the line is out of the door. */
     static final int LINE = 5;
@@ -592,7 +595,7 @@ public final class BigPremises {
     /** Was this day short of room? */
     static boolean shortOfRoom(int[] d, boolean maker) {
         return d[TURNED] >= 2 || d[QUEUE] >= LINE || d[CAP] > 0 && d[INUSE] >= d[CAP] || d[STOCKFULL] > 0 && d[MISSED] > 0
-            || d[STAFFFULL] > 0 && (d[TURNED] > 0 || d[MISSED] > 0) || maker && d[MISSED] >= 3;
+            || d[STAFFFULL] > 0 && d[TURNED] > 0 || maker && d[MAKERFULL] > 0 && d[MISSED] >= 3;
     }
 
     /** Days of the last {@code n} before {@code today} that were short of room. */
@@ -619,6 +622,7 @@ public final class BigPremises {
             s[STOCKFULL] += d[STOCKFULL];
             s[STAFFFULL] += d[STAFFFULL];
             s[MISSED] += d[MISSED];
+            s[MAKERFULL] += d[MAKERFULL];
             for (int i = 0; i < PARTS.length; i++) s[PART + i] += d[PART + i];
         }
         return s;
@@ -641,6 +645,9 @@ public final class BigPremises {
             for (Map.Entry<String, Business.Line> e : y.lines.entrySet()) if (mine.contains(e.getKey())) missed += (int) Math.min(1000, e.getValue().missed);
         }
         d[MISSED] = Math.max(d[MISSED], missed);
+        long made = 0;                                                        // a maker's ovens and benches at full work
+        for (Business.Line l : b.last(day - 1, 1).lines.values()) made += l.made;
+        if (c.stations() > 0 && made >= (long) A_STATION_A_DAY * c.stations()) d[MAKERFULL] = 1;
         dirty();
     }
 
