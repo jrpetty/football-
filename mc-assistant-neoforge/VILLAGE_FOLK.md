@@ -16442,9 +16442,10 @@ A market town pays wages out of coin it really has. Nobody is paid short, and no
   (AssistantEntity.worksHungry). It used to down tools, and a young town whose packs ran out the day before its first
   harvest left three hundred ripe crops in its fields while nearly everyone went hungry. The well (forty blocks) goes up
   ahead of the shelter and the first house, so every farmer can water its field from it.
-- **Builders.** A building's lead draws solid blocks for the cells only a solid block fills. It used to count its roof's
-  stairs and slabs toward its load, draw no planks or stone, and have the build turned down for want of a wall block, for
-  days on end.
+- **Builders.** A building's lead draws solid blocks enough to begin on for the cells only a solid block fills. It used to
+  count its roof's stairs and slabs toward its load, draw no planks or stone, and have the build turned down for want of a
+  wall block, for days on end. It takes what it needs to begin, not a full pack of them: the crafts work from the same
+  timber.
 - **Smaller fixes.** A made thing's cost floor counts scarcity once (PayMath.costFloor): the worth already carries its
   makings' scarcity. The council's law review never shuts the borders while the town is short of hands (under forty folk,
   or two trades well short), and opens borders its founding shut. In a town's first four days, or with its larder low, its
