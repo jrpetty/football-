@@ -8,6 +8,7 @@ import worldData from '../../profiles/hunger/world.json' with { type: 'json' }
 import arsenalData from '../../profiles/hunger/arsenal.json' with { type: 'json' }
 import itemsData from '../../profiles/hunger/items.json' with { type: 'json' }
 import rulesData from '../../profiles/hunger/rules.json' with { type: 'json' }
+import { rangeOf, type WeaponRange } from '../range.ts'
 
 export interface Source {
   readonly title: string
@@ -222,3 +223,6 @@ export function extractNamed(text: string): { map: HungerMap; extract: Extract }
   const all = MAPS.flatMap((map) => map.extracts.map((extract) => ({ map, extract })))
   return findNamed(text, all, (x) => x.extract.name, 5)
 }
+
+/** Guns with their full-damage range (community measurements), for the range finder. */
+export const WEAPON_RANGES: readonly WeaponRange[] = WEAPONS.filter((w) => ['rifle', 'pistol', 'blunderbuss'].includes(w.class) || /belier/i.test(w.name)).map((w) => rangeOf(w.name, w.class, w.range))

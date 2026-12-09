@@ -5683,3 +5683,16 @@ td > .swatch {
 .hm-places .chip.on { border-color: var(--ok, #4fd18b); }
 .hm-selected { margin: 8px 0; padding: 8px; border-radius: 8px; background: var(--surface-2, rgba(255, 255, 255, 0.04)); }
 .raid-clock { font-size: 1.4rem; display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+/* Range finder over a map picture. */
+.range-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.range-ring { fill: rgba(79, 209, 139, 0.06); stroke: #4fd18b; stroke-dasharray: 6 4; }
+.range-ring.ring-1 { fill: none; stroke: #ffb02e; }
+.range-ring-label { fill: #e8fff2; stroke: rgba(0, 0, 0, 0.85); stroke-width: 3px; paint-order: stroke; font-weight: 700; }
+.range-line { stroke: #fff; stroke-dasharray: 8 5; }
+.range-you { fill: #4cc3ff; stroke: #000; }
+.range-target { fill: #ff5d5d; stroke: #000; }
+.range-label { fill: #fff; stroke: rgba(0, 0, 0, 0.9); stroke-width: 4px; paint-order: stroke; font-weight: 800; }
+.range-calib { fill: #f5e04f; stroke: #000; }
+.range-calib-line { stroke: #f5e04f; }
+.range-readout { display: grid; gap: 4px; padding: 8px; border-radius: 8px; background: var(--surface-2, rgba(255, 255, 255, 0.04)); }
+.range-readout .big { font-size: 1.3rem; font-weight: 800; }

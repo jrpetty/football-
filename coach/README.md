@@ -667,7 +667,16 @@ Then press **Choose the game window**, play, and listen.
   enemies, extracts, traders, quests, resources, danger, players seen.
   Pin the named places once and what you say lands on the map; "found a
   gold ring in the manor" remembers where; "where did I find gold rings";
-  "paid off again" counts a good spot; squad share codes. Screen reading
+  "paid off again" counts a good spot; squad share codes. **Range
+  finder**: set each picture's scale once (click two points you know the
+  distance between, or type its width), click where you are and click
+  the target (or a pin): the distance in metres, the compass direction,
+  and rings at your weapon's full-damage range (Brown Betty 50 m,
+  Louisville and Kompas 70 m, Jager no falloff…; community
+  measurements) with whether you reach. Out loud too: "I'm at Gunline
+  Fort", then "how far is the windmill". **Open the official press kit**
+  opens Good Fun Corporation's press kit in your browser to save a map
+  image from. Screen reading
   of the HUD (health, armour, bleed, poison, Maim, the extraction
   countdown) is for reviewing after each expedition: HUNGER's EULA bars
   third-party software working with the game, so nothing live is said

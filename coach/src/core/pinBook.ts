@@ -29,6 +29,10 @@ export interface Pin {
 export interface PinBook {
   readonly version: 1
   readonly pins: readonly Pin[]
+  /** Each map picture's full width in metres (set by the player), by map id. */
+  readonly scales?: Readonly<Record<string, number>>
+  /** Where the player last put themselves on each map (fractions of the picture). */
+  readonly me?: Readonly<Record<string, { readonly x: number; readonly y: number }>>
 }
 
 export function isPin(v: unknown): v is Pin {
@@ -59,6 +63,9 @@ export function isPin(v: unknown): v is Pin {
 
 export function isPinBook(v: unknown): v is PinBook {
   if (!v || typeof v !== 'object') return false
-  const b = v as { version?: unknown; pins?: unknown }
-  return b.version === 1 && Array.isArray(b.pins) && b.pins.length <= 5000 && b.pins.every(isPin)
+  const b = v as { version?: unknown; pins?: unknown; scales?: unknown; me?: unknown }
+  if (b.version !== 1 || !Array.isArray(b.pins) || b.pins.length > 5000 || !b.pins.every(isPin)) return false
+  const okMap = (o: unknown, f: (x: unknown) => boolean) => o === undefined || (typeof o === 'object' && o !== null && !Array.isArray(o) && Object.keys(o).length <= 50 && Object.entries(o).every(([k, x]) => /^[a-z0-9][a-z0-9_-]{0,63}$/.test(k) && f(x)))
+  const okPoint = (x: unknown) => typeof x === 'object' && x !== null && typeof (x as { x?: unknown }).x === 'number' && typeof (x as { y?: unknown }).y === 'number' && (x as { x: number }).x >= 0 && (x as { x: number }).x <= 1 && (x as { y: number }).y >= 0 && (x as { y: number }).y <= 1
+  return okMap(b.scales, (x) => typeof x === 'number' && x > 1 && x < 100_000) && okMap(b.me, okPoint)
 }

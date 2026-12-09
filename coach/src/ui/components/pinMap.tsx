@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent, type WheelEvent } from 'react'
 import { PIN_INFO, pinAgo, pinFaded, type Pin } from '../../core/pins.ts'
+import { metres, metresText, ringPixels, type PicPoint, type PicSize } from '../../core/range.ts'
 
 interface Props {
   readonly src: string
@@ -17,9 +18,15 @@ interface Props {
   readonly selected?: string | null
   /** A pin to fly to when it changes. */
   readonly focus?: { readonly id: string; readonly nonce: number } | null
+  /** The range finder: your spot, the target, rings (metres) round you, and the picture's width in metres. */
+  readonly range?: { readonly you: PicPoint | null; readonly target: PicPoint | null; readonly rings: readonly { readonly m: number; readonly label: string }[]; readonly widthM: number | null; readonly calib?: readonly PicPoint[] } | null
+  /** A click on the map when not placing a pin (range finder, scale). */
+  readonly onMapClick?: (x: number, y: number, shift: boolean) => void
+  /** The picture's size in pixels, once loaded. */
+  readonly onSize?: (s: PicSize) => void
 }
 
-export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, focus }: Props) {
+export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, focus, range, onMapClick, onSize }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [view, setView] = useState({ k: 1, x: 0, y: 0 })
   const [size, setSize] = useState({ w: 1, h: 1 })
@@ -37,6 +44,7 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
     const img = new Image()
     img.onload = () => {
       setSize({ w: img.naturalWidth, h: img.naturalHeight })
+      onSize?.({ w: img.naturalWidth, h: img.naturalHeight })
       fit(img.naturalWidth, img.naturalHeight)
     }
     img.src = src
@@ -78,18 +86,21 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
   const onUp = (e: PointerEvent) => {
     const d = drag.current
     drag.current = null
-    if (!d || d.moved || !placing) return
+    if (!d || d.moved || (!placing && !onMapClick)) return
     const { cx, cy } = local(e)
     const x = (cx - view.x) / (view.k * size.w)
     const y = (cy - view.y) / (view.k * size.h)
-    if (x >= 0 && x <= 1 && y >= 0 && y <= 1) onPlace(x, y)
+    if (x < 0 || x > 1 || y < 0 || y > 1) return
+    if (placing) onPlace(x, y)
+    else onMapClick?.(x, y, e.shiftKey)
   }
 
   return (
     <div className="pin-map-wrap">
-      <div ref={box} className={`pin-map${placing ? ' placing' : ''}`} onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} role="application" aria-label="Your map: drag to move, wheel to zoom">
+      <div ref={box} className={`pin-map${placing || onMapClick ? ' placing' : ''}`} onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} role="application" aria-label="Your map: drag to move, wheel to zoom">
         <div className="pin-layer" style={{ transform: `translate(${view.x}px, ${view.y}px)`, width: size.w * view.k, height: size.h * view.k }}>
           <img src={src} alt="Your map picture" draggable={false} style={{ width: '100%', height: '100%' }} />
+          {range ? <RangeOverlay range={range} size={size} k={view.k} /> : null}
           {pins.map((p) => (
             <button
               key={p.id}
@@ -188,5 +199,43 @@ export function MapCropper({ src, onDone, onCancel }: { src: string; onDone: (pn
         </button>
       </div>
     </div>
+  )
+}
+
+/** The range finder drawn over the picture: rings round you, the line to the target and its distance. */
+function RangeOverlay({ range, size, k }: { range: NonNullable<Props['range']>; size: PicSize; k: number }) {
+  const px = 1 / k
+  const { you, target, rings, widthM, calib } = range
+  const P = (p: PicPoint) => ({ x: p.x * size.w, y: p.y * size.h })
+  const d = you && target && widthM ? metres(you, target, size, widthM) : null
+  return (
+    <svg className="range-overlay" viewBox={`0 0 ${size.w} ${size.h}`} preserveAspectRatio="none" aria-hidden="true">
+      {you && widthM
+        ? rings.map((r, i) => (
+            <g key={r.label}>
+              <circle cx={P(you).x} cy={P(you).y} r={ringPixels(r.m, size, widthM)} className={`range-ring ring-${i}`} strokeWidth={2 * px} />
+              <text x={P(you).x + ringPixels(r.m, size, widthM) * 0.71 + 4 * px} y={P(you).y - ringPixels(r.m, size, widthM) * 0.71} fontSize={12 * px} className="range-ring-label">
+                {r.label}
+              </text>
+            </g>
+          ))
+        : null}
+      {you && target ? <line x1={P(you).x} y1={P(you).y} x2={P(target).x} y2={P(target).y} className="range-line" strokeWidth={2.5 * px} /> : null}
+      {you ? <circle cx={P(you).x} cy={P(you).y} r={7 * px} className="range-you" strokeWidth={2 * px} /> : null}
+      {target ? (
+        <g>
+          <circle cx={P(target).x} cy={P(target).y} r={7 * px} className="range-target" strokeWidth={2 * px} />
+          {d !== null ? (
+            <text x={(P(you!).x + P(target).x) / 2 + 6 * px} y={(P(you!).y + P(target).y) / 2 - 6 * px} fontSize={14 * px} className="range-label">
+              {metresText(d)}
+            </text>
+          ) : null}
+        </g>
+      ) : null}
+      {calib?.map((c, i) => (
+        <circle key={i} cx={P(c).x} cy={P(c).y} r={6 * px} className="range-calib" strokeWidth={2 * px} />
+      ))}
+      {calib && calib.length === 2 ? <line x1={P(calib[0]).x} y1={P(calib[0]).y} x2={P(calib[1]).x} y2={P(calib[1]).y} className="range-calib-line" strokeWidth={2 * px} /> : null}
+    </svg>
   )
 }

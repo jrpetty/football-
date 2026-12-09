@@ -218,6 +218,8 @@ export interface SightlineBridge {
   fetchOverhead(profileId: string, mapId: string): Promise<OverheadFetch>
   /** Opens the map's official guide page in the browser. */
   openOverheadPage(profileId: string, mapId: string): Promise<boolean>
+  /** Opens one of a few official pages (a game's press kit, store page) in the browser; others are refused. */
+  openLink(url: string): Promise<boolean>
   knowledgeStatus(profileId: string): Promise<KnowledgeStatus>
   /** Starts building in the background; poll knowledgeStatus for progress. */
   buildKnowledge(req: { profileId: string; focus: string }): Promise<KnowledgeStatus>

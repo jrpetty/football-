@@ -8,7 +8,8 @@ import type { Card } from '../dayz/companion.ts'
 import type { LookupKind } from '../policy/registry.ts'
 import { makePin, PIN_INFO, pinAgo, pinDraftIn, pinNamed, pinsLine, pinsWithLoot, type Pin, type PinDraft } from '../pins.ts'
 import { hungerAnswer } from './answers.ts'
-import { MAPS, norm, poiNamed } from './data.ts'
+import { MAPS, norm, poiNamed, WEAPON_RANGES } from './data.ts'
+import { direction, metres, metresText, reachLine } from '../range.ts'
 import { isNotesQuestion, isRaidClockQuestion, notesLine, PARTY_NAMES, partyAdvice, parseParty, parseRaidClock, parseRaidNote, raidClockLine, type Party, type RaidClock, type RaidNote } from './raid.ts'
 
 export interface HungerCtx {
@@ -24,11 +25,17 @@ export interface HungerCtx {
   readonly hasPicture: boolean
   /** Solo, duo or trio, as the player set it. */
   readonly party: Party
+  /** For distances: where the player put themselves on this map, the picture's width in metres and its shape (height / width), and the weapon in hand. */
+  readonly me?: { readonly x: number; readonly y: number } | null
+  readonly widthM?: number | null
+  readonly aspect?: number | null
+  readonly weapon?: string | null
 }
 
 /** Something the player said that changes what the coach keeps (timer, notes, pins). */
 export type HungerSaid =
   | { readonly type: 'party'; readonly party: Party; readonly text: string }
+  | { readonly type: 'me'; readonly at: { readonly x: number; readonly y: number }; readonly text: string }
   | { readonly type: 'raid'; readonly clock: RaidClock | null; readonly text: string }
   | { readonly type: 'note'; readonly note: RaidNote; readonly pin: Pin | null; readonly text: string }
   | { readonly type: 'pin'; readonly pin: Pin; readonly text: string }
@@ -44,6 +51,12 @@ const mapName = (id: string) => MAPS.find((m) => m.id === id)?.name ?? id
 
 /** What the player told the coach: a raid clock, a note, a pin. Null for questions. */
 export function hungerSaid(question: string, ctx: HungerCtx): HungerSaid | null {
+  // "I'm at Gunline Fort": you, on the map, at a place you pinned.
+  const at = question.trim().replace(/^coach[,\s]+/i, '').match(/^(?:i'?m|i am|im)\s+(?:at|in|by|near|on)\s+(?:the\s+)?(.+?)[.!]*$/i)?.[1]
+  if (at && !parseParty(question)) {
+    const p = pinNamed(at, ctx.pins.filter((x) => x.map === ctx.map))
+    if (p) return { type: 'me', at: { x: p.x, y: p.y }, text: `Got it: you're at ${p.label} on ${mapName(ctx.map)}. Ask "how far is …" for a distance.` }
+  }
   const party = parseParty(question)
   if (party) return { type: 'party', party, text: `Got it: ${PARTY_NAMES[party].toLowerCase()}${party > 1 ? ` (${party} of you)` : ''}. ${partyAdvice(party)[0]}` }
   const clock = parseRaidClock(question, ctx.now, ctx.raidMinutes)
@@ -102,6 +115,19 @@ export function hungerReply(question: string, ctx: HungerCtx): HungerReply | nul
   if (/\b(where(?:'s| is| was)|take me to|how do i get to)\b.*\b(my|i pinned|i marked)\b/.test(q)) {
     const p = pinNamed(q.replace(/\b(where'?s|where is|where was|take me to|how do i get to|my|i pinned|i marked|the)\b/g, ' '), onMap)
     if (p) return { text: `${p.label}${p.note ? ` at ${p.note}` : ''}: it is pinned on your ${mapName(p.map)} map (Map tab).`, card: null, lookup: null }
+  }
+  // "How far is the extract / Gunline Fort (from me)?", "can my Brown Betty reach the mill?"
+  const far = q.match(/\b(?:how far (?:is|to|away is)|distance to|can (?:i|my \w[\w ]*?) (?:hit|reach|shoot)|is)\s+(?:the\s+)?(.+?)(?:\s+(?:from me|from here|away|in range))?[?.!]*$/)
+  if (far && /\b(how far|distance|reach|hit|shoot|in range)\b/.test(q)) {
+    const target = pinNamed(far[1], onMap)
+    if (target) {
+      if (!ctx.me) return { text: `Where are you? Say "I'm at" a place you pinned, or set yourself with the range finder on the Map tab.`, card: null, lookup: null }
+      if (!ctx.widthM || !ctx.aspect) return { text: `Set the scale of your ${mapName(ctx.map)} picture first (Map tab, Set scale), then I can give metres.`, card: null, lookup: null }
+      const size = { w: 1000, h: 1000 * ctx.aspect }
+      const m = metres(ctx.me, target, size, ctx.widthM)
+      const gun = (ctx.weapon && WEAPON_RANGES.find((w) => w.name.toLowerCase() === ctx.weapon!.toLowerCase())) || WEAPON_RANGES.find((w) => q.includes(w.name.toLowerCase())) || null
+      return { text: `${target.label}: ${metresText(m)} ${direction(ctx.me, target, size)}.${gun ? ` ${reachLine(gun, m)}` : ''}`, card: null, lookup: null }
+    }
   }
   const a = hungerAnswer(question, ctx.party)
   return a ? { text: a.text, card: a.card, lookup: a.lookup } : null

@@ -179,6 +179,9 @@ export interface SessionState {
   readonly pins: readonly Pin[]
   /** A pin told about without where: the next click on the map places it. */
   readonly pendingPin: (Omit<PinDraft, 'where'> & { readonly map: string; readonly where: string | null }) | null
+  /** Each map picture's width in metres (the player set it), and where they put themselves, by map id. */
+  readonly mapScales: Readonly<Record<string, number>>
+  readonly myPos: Readonly<Record<string, { readonly x: number; readonly y: number }>>
   /** Map pictures by map id (object URLs): saved ones, or held from the screen for this session. */
   readonly mapPictures: Readonly<Record<string, { readonly url: string; readonly kept: boolean }>>
   /** HUNGER: the raid clock the player started, and what they noted this raid. */
@@ -256,6 +259,8 @@ const INITIAL: SessionState = {
   restartNotice: null,
   pins: [],
   pendingPin: null,
+  mapScales: {},
+  myPos: {},
   mapPictures: {},
   raidClock: null,
   raidNotes: [],
@@ -1282,7 +1287,7 @@ export class CoachSession {
   private hungerContext(): HungerCtx {
     const map = this.hungerMap()
     const minutes = Number(this.settings?.context.hunger?.raidMinutes ?? 25)
-    return { now: Date.now(), map, raid: this.state.raidClock, raidMinutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null, notes: this.state.raidNotes, pins: livePins(this.state.pins.filter((p) => p.game === 'hunger'), Date.now()), hasPicture: !!this.state.mapPictures[map], party: partyFrom(this.settings?.context.hunger?.party) }
+    return { now: Date.now(), map, raid: this.state.raidClock, raidMinutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null, notes: this.state.raidNotes, pins: livePins(this.state.pins.filter((p) => p.game === 'hunger'), Date.now()), hasPicture: !!this.state.mapPictures[map], party: partyFrom(this.settings?.context.hunger?.party), me: this.state.myPos[map] ?? null, widthM: this.state.mapScales[map] ?? null, aspect: this.mapAspects.get(map) ?? null, weapon: typeof this.state.report?.context.weaponInHands === 'string' ? this.state.report.context.weaponInHands : null }
   }
 
   /** The app saves settings; the session asks it to (a party size said out loud). */
@@ -1296,6 +1301,7 @@ export class CoachSession {
 
   private applyHungerSaid(told: NonNullable<ReturnType<typeof hungerSaid>>): void {
     if (told.type === 'party') this.setParty(told.party)
+    else if (told.type === 'me') this.setMyPos('hunger', this.hungerMap(), told.at)
     else if (told.type === 'raid') this.setRaidClock(told.clock)
     else if (told.type === 'note') {
       this.set({ raidNotes: [...this.state.raidNotes, told.note].slice(-50) })
@@ -1339,13 +1345,18 @@ export class CoachSession {
     for (const m of HUNGER_MAPS) {
       if (pictures[m.id]) continue
       const png = await this.bridge.loadOverhead('hunger', m.id).catch(() => null)
-      if (png) pictures[m.id] = { url: URL.createObjectURL(new Blob([new Uint8Array(png)], { type: 'image/png' })), kept: true }
+      if (png) {
+        const blob = new Blob([new Uint8Array(png)], { type: 'image/png' })
+        pictures[m.id] = { url: URL.createObjectURL(blob), kept: true }
+        this.measureShape(m.id, blob)
+      }
     }
-    if (this.profile?.id === 'hunger') this.set({ pins: [...this.state.pins.filter((p) => p.game !== 'hunger'), ...pins], mapPictures: pictures })
+    if (this.profile?.id === 'hunger') this.set({ pins: [...this.state.pins.filter((p) => p.game !== 'hunger'), ...pins], mapPictures: pictures, mapScales: isPinBook(book) ? { ...(book.scales ?? {}) } : {}, myPos: isPinBook(book) ? { ...(book.me ?? {}) } : {} })
   }
 
   private async savePins(game: string): Promise<void> {
-    await this.bridge.saveDoc('pins', game, { version: 1, pins: livePins(this.state.pins.filter((p) => p.game === game), Date.now()) }).catch(() => false)
+    const extra = game === this.profile?.id ? { ...(Object.keys(this.state.mapScales).length ? { scales: this.state.mapScales } : {}), ...(Object.keys(this.state.myPos).length ? { me: this.state.myPos } : {}) } : {}
+    await this.bridge.saveDoc('pins', game, { version: 1, pins: livePins(this.state.pins.filter((p) => p.game === game), Date.now()), ...extra }).catch(() => false)
   }
 
   addPin(p: Pin): void {
@@ -1366,6 +1377,39 @@ export class CoachSession {
     if (!p) return
     this.set({ pins: this.state.pins.map((x) => (x.id === id ? { ...x, hits: (x.hits ?? 0) + 1 } : x)) })
     void this.savePins(p.game)
+  }
+
+  /** Open one of the allowed official pages (the press kit) in the browser. */
+  openLink(url: string): Promise<boolean> {
+    return this.bridge.openLink(url).catch(() => false)
+  }
+
+  // Each map picture's shape (height / width), noted when it loads, for distances said out loud.
+  private readonly mapAspects = new Map<string, number>()
+  noteMapShape(map: string, w: number, h: number): void {
+    if (w > 0 && h > 0) this.mapAspects.set(map, h / w)
+  }
+
+  private measureShape(map: string, blob: Blob): void {
+    if (typeof createImageBitmap !== 'function') return
+    void createImageBitmap(blob).then(
+      (b) => (this.noteMapShape(map, b.width, b.height), b.close()),
+      () => undefined,
+    )
+  }
+
+  /** A map picture's full width in metres (null forgets it). */
+  setMapScale(game: string, map: string, widthM: number | null): void {
+    const { [map]: _old, ...rest } = this.state.mapScales
+    this.set({ mapScales: widthM && widthM > 1 && widthM < 100_000 ? { ...rest, [map]: Math.round(widthM) } : rest })
+    void this.savePins(game)
+  }
+
+  /** Where the player is on a map picture (null forgets it). */
+  setMyPos(game: string, map: string, p: { x: number; y: number } | null): void {
+    const { [map]: _old, ...rest } = this.state.myPos
+    this.set({ myPos: p ? { ...rest, [map]: { x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)) } } : rest })
+    void this.savePins(game)
   }
 
   /** Start placing a pin of a kind (null cancels). */
@@ -1407,6 +1451,7 @@ export class CoachSession {
     }
     const old = this.state.mapPictures[map]
     if (old) URL.revokeObjectURL(old.url)
+    this.measureShape(map, png)
     this.set({ mapPictures: { ...this.state.mapPictures, [map]: { url: URL.createObjectURL(png), kept: keep } } })
     return true
   }

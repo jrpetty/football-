@@ -441,8 +441,20 @@ await check('HUNGER companion: answers with cards, a raid timer, your own map pi
   await win.click('nav >> text=Map')
   await win.waitForSelector('.pin-map .pin-player', { timeout: 5_000 })
   const pins = await win.locator('.pin-map .pin').count()
+  // Range finder: set the scale (a width), put yourself down, click a target: metres and the gun's reach.
+  await win.click('.hm-tools >> text=Set scale')
+  await win.fill('input[aria-label="Metres"]', '800')
+  await win.click('button:has-text("Set width")')
+  await win.waitForSelector('.hm-tools button[aria-checked="true"]:has-text("Range finder")', { timeout: 5_000 })
+  const mapBox = await win.locator('.pin-map').boundingBox()
+  await win.locator('.pin-map').click({ position: { x: mapBox.width * 0.3, y: mapBox.height * 0.5 } })
+  await win.locator('.pin-map').click({ position: { x: mapBox.width * 0.4, y: mapBox.height * 0.5 } })
+  const readout = await win.locator('.range-readout .big').textContent({ timeout: 5_000 })
+  assert(/^about \d+ m (east|north-east|south-east)$/.test(readout ?? ''), `readout: ${readout}`)
+  await win.waitForSelector('.range-readout >> text=/Brown Betty full-damage range/', { timeout: 5_000 })
+  await win.waitForSelector('.range-overlay .range-ring', { timeout: 5_000 })
   await win.screenshot({ path: join(out, 'hunger-map.png') })
-  return { pins }
+  return { pins, readout }
 })
 
 /** A plain PNG (for the map-picture test): one colour, w × h. */

@@ -345,4 +345,4 @@ Use a fresh user profile for steps 1–3. The data folder is
 | 24.3 | Say "raid started" at the start of an expedition. | A countdown on the Companion and Map; warnings at 10, 5, 2 and 1 minutes (spoken unless muted); "how long left" answers. |
 | 24.4 | Take a screenshot of the in-game map (F12 in Steam), import it on the Map tab and crop it; pin Gunline Fort from Named places; say "two players at Gunline Fort" and "chest in the barn". | The picture is kept after a restart; the sighting lands next to the fort; the chest asks for a click; pins line up with the game's map. |
 | 24.5 | Capture an expedition and die or extract. | Nothing is said during the expedition; afterwards the review lists bleeds, poison, low health; the match records extracted or died. |
-
+| 24.6 | On the Map tab: Set scale (two points you have paced, or the width), then Range finder: click yourself and a target 50 m away in game; say "I'm at" a pinned place and "how far is" another. | The distance is within about 10% of the game; the ring matches the weapon's damage drop-off you see; the spoken distance matches. |

@@ -603,6 +603,13 @@ function registerIpc(): void {
     if (!page) return { ok: false, error: 'This map has no official page to download from. Import an image instead.' }
     return fetchOverhead(page)
   })
+  // A few official pages only (HUNGER's press kit and store page): nothing else can be opened this way.
+  handle(CHANNELS.openLink, async (url) => {
+    const allowed = ['https://bit.ly/HUNGERpresskit', 'https://store.steampowered.com/app/1752080/HUNGER/', 'https://playhunger.com/']
+    if (typeof url !== 'string' || !allowed.includes(url)) return false
+    await shell.openExternal(url)
+    return true
+  })
   handle(CHANNELS.openOverheadPage, async (id, mapId) => {
     const page = overheadPage(await resolveProfile(id), mapId)
     if (!page) return false

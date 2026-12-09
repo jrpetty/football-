@@ -325,6 +325,10 @@ export const browserBridge: SightlineBridge = {
   async fetchOverhead() {
     return { ok: false as const, error: 'Downloading needs the desktop app. Open the official page, save the overhead map image, and import it here.' }
   },
+  async openLink(url: string) {
+    window.open(url, '_blank', 'noopener')
+    return true
+  },
   async openOverheadPage() {
     return false
   },

@@ -69,6 +69,7 @@ export const CHANNELS = {
   deleteOverhead: 'sightline:delete-overhead',
   fetchOverhead: 'sightline:fetch-overhead',
   openOverheadPage: 'sightline:open-overhead-page',
+  openLink: 'sightline:open-link',
   knowledgeStatus: 'sightline:knowledge-status',
   buildKnowledge: 'sightline:build-knowledge',
   deleteKnowledge: 'sightline:delete-knowledge',

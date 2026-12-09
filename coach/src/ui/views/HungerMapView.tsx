@@ -7,7 +7,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CoachSettings } from '../../core/settings.ts'
-import { MAPS, type HungerMap } from '../../core/hunger/data.ts'
+import { MAPS, WEAPON_RANGES, type HungerMap } from '../../core/hunger/data.ts'
+import { direction, metres, metresText, reachLine, widthFrom, type PicPoint, type PicSize } from '../../core/range.ts'
 import { minutesLeft, RAID_WARN_AT } from '../../core/hunger/raid.ts'
 import { livePins, PIN_INFO, PIN_KINDS, pinAgo, type Pin, type PinKind } from '../../core/pins.ts'
 import { MapCropper, PinMapCanvas } from '../components/pinMap.tsx'
@@ -36,6 +37,14 @@ export function HungerMapView({ state, session, settings, capturing }: Props) {
   const [hidden, setHidden] = useState<ReadonlySet<PinKind>>(new Set())
   const [code, setCode] = useState('')
   const [minutes, setMinutes] = useState(String(settings.context.hunger?.raidMinutes ?? 25))
+  // The range finder: pins (normal), range (you and a target), or setting the picture's scale.
+  const [tool, setTool] = useState<'pins' | 'range' | 'scale'>('pins')
+  const [target, setTarget] = useState<PicPoint | null>(null)
+  const [calib, setCalib] = useState<PicPoint[]>([])
+  const [calibM, setCalibM] = useState('')
+  const [picSize, setPicSize] = useState<PicSize | null>(null)
+  const held = state.report?.profileId === 'hunger' ? String(state.report.context.weaponInHands ?? '') : ''
+  const [weapon, setWeapon] = useState(() => WEAPON_RANGES.find((w) => held && w.name.toLowerCase() === held.toLowerCase())?.name ?? 'Brown Betty')
   const file = useRef<HTMLInputElement>(null)
   const now = Date.now()
   const [, tick] = useState(0)
@@ -65,6 +74,20 @@ export function HungerMapView({ state, session, settings, capturing }: Props) {
   }
   const clock = state.raidClock
   const left = clock ? minutesLeft(clock, now) : null
+  const widthM = state.mapScales[map.id] ?? null
+  const you = state.myPos[map.id] ?? null
+  const gun = WEAPON_RANGES.find((w) => w.name === weapon) ?? WEAPON_RANGES[0]
+  const dist = you && target && widthM && picSize ? metres(you, target, picSize, widthM) : null
+  const rings = gun?.fullM ? [{ m: gun.fullM, label: `${gun.name}: full damage ${gun.fullM} m` }, { m: gun.fullM * 2, label: `${gun.fullM * 2} m: much less` }] : []
+  const onMapClick =
+    tool === 'range'
+      ? (x: number, y: number, shift: boolean) => {
+          if (!you || shift) session.setMyPos(GAME, map.id, { x, y })
+          else setTarget({ x, y })
+        }
+      : tool === 'scale'
+        ? (x: number, y: number) => setCalib((c) => (c.length >= 2 ? [{ x, y }] : [...c, { x, y }]))
+        : undefined
 
   return (
     <div className="page hunger-map">
@@ -94,15 +117,115 @@ export function HungerMapView({ state, session, settings, capturing }: Props) {
           />
         ) : picture ? (
           <>
+            <div className="segmented sm hm-tools" role="radiogroup" aria-label="Map tool">
+              {(
+                [
+                  ['pins', 'Pins'],
+                  ['range', 'Range finder'],
+                  ['scale', 'Set scale'],
+                ] as const
+              ).map(([id, label]) => (
+                <button key={id} type="button" role="radio" aria-checked={tool === id} onClick={() => (setTool(id), setCalib([]))}>
+                  {label}
+                </button>
+              ))}
+            </div>
             <PinMapCanvas
               src={picture.url}
               pins={shown}
               placing={pending ? `${pending.label}${pending.where ? ` (${pending.where})` : ''}` : null}
               onPlace={(x, y) => session.placePendingPin(GAME, x, y)}
-              onSelect={(p) => setSelected(p.id)}
+              onSelect={(p) => (tool === 'range' ? setTarget({ x: p.x, y: p.y }) : setSelected(p.id))}
               selected={selected}
               focus={focus}
+              range={tool !== 'pins' || you ? { you, target: tool === 'range' ? target : null, rings: tool === 'range' ? rings : [], widthM, calib: tool === 'scale' ? calib : undefined } : null}
+              onMapClick={pending ? undefined : onMapClick}
+              onSize={(s) => (setPicSize(s), session.noteMapShape(map.id, s.w, s.h))}
             />
+            {tool === 'range' ? (
+              <div className="range-readout small" aria-live="polite">
+                {!you ? (
+                  <span>
+                    <b>Click where you are</b> (blue). Then click the target (red), or click a pin. Shift+click moves you.
+                  </span>
+                ) : !target ? (
+                  <span>
+                    <b>Click the target</b> (an enemy, a player you saw, a pin). Shift+click moves you.
+                  </span>
+                ) : !widthM ? (
+                  <span>
+                    Set the map's scale first (<button type="button" className="link-btn" onClick={() => setTool('scale')}>Set scale</button>): then distances are in metres.
+                  </span>
+                ) : (
+                  <>
+                    <span className="big">
+                      {metresText(dist!)} {direction(you, target, picSize!)}
+                    </span>
+                    <span>{gun ? reachLine(gun, dist!) : ''}</span>
+                  </>
+                )}
+                <label>
+                  Weapon{' '}
+                  <select className="sm" value={weapon} onChange={(e) => setWeapon(e.target.value)} aria-label="Weapon for range rings">
+                    {WEAPON_RANGES.map((w) => (
+                      <option key={w.name} value={w.name}>
+                        {w.name}
+                        {w.fullM ? ` (${w.fullM} m)` : w.noFalloff ? ' (no falloff)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <span className="muted">
+                  Ranges are community measurements from the first week of Early Access. The map's top is taken as north.{' '}
+                  {target ? (
+                    <button type="button" className="link-btn" onClick={() => setTarget(null)}>
+                      Clear target
+                    </button>
+                  ) : null}
+                </span>
+              </div>
+            ) : null}
+            {tool === 'scale' ? (
+              <div className="range-readout small">
+                <span>
+                  {widthM ? (
+                    <>
+                      Scale set: the picture is about <b>{widthM} m</b> wide.{' '}
+                      <button type="button" className="link-btn" onClick={() => session.setMapScale(GAME, map.id, null)}>
+                        Reset
+                      </button>
+                    </>
+                  ) : (
+                    'No scale yet.'
+                  )}
+                </span>
+                <span>
+                  Click two points you know the distance between (two ends of a bridge, two buildings you have paced out), then enter the metres. Or type the picture's full width if you know it.
+                </span>
+                <div className="btn-row">
+                  <input className="sm" type="number" min={1} placeholder={calib.length === 2 ? 'Metres between the points' : 'Width in metres'} value={calibM} onChange={(e) => setCalibM(e.target.value)} style={{ width: 200 }} aria-label="Metres" />
+                  <button
+                    type="button"
+                    className="btn sm primary"
+                    disabled={!Number(calibM) || !picSize}
+                    onClick={() => {
+                      const m = Number(calibM)
+                      const w = calib.length === 2 && picSize ? widthFrom(calib[0], calib[1], picSize, m) : m
+                      if (w) {
+                        session.setMapScale(GAME, map.id, w)
+                        setNote(`Scale set: ${map.name} picture about ${Math.round(w)} m wide.`)
+                        setCalib([])
+                        setCalibM('')
+                        setTool('range')
+                      }
+                    }}
+                  >
+                    {calib.length === 2 ? 'Set from the two points' : 'Set width'}
+                  </button>
+                  <span className="muted">{calib.length}/2 points</span>
+                </div>
+              </div>
+            ) : null}
             <div className="btn-row">
               <span className="small muted">{picture.kept ? 'Picture saved on this PC.' : 'Picture held for this session only.'}</span>
               <button type="button" className="link-btn" onClick={() => file.current?.click()}>
@@ -121,11 +244,14 @@ export function HungerMapView({ state, session, settings, capturing }: Props) {
         ) : (
           <div className="hm-empty">
             <p className="small">
-              HUNGER's map pictures belong to Good Fun Corporation and are not built in. Add your own: open the map in game (study the map item first), take a screenshot (Steam: F12), then import it here and crop it to the map. Keep the same zoom each time so your pins line up.
+              HUNGER's map pictures belong to Good Fun Corporation and are not built in (no licence lets an app ship them). Add your own: open the map in game (study the map item first), take a screenshot (Steam: F12), then import it here and crop it to the map. Keep the same zoom each time so your pins line up.
             </p>
             <div className="btn-row">
               <button type="button" className="btn primary" onClick={() => file.current?.click()}>
                 Import a screenshot
+              </button>
+              <button type="button" className="btn" onClick={() => void session.openLink('https://bit.ly/HUNGERpresskit')} title="Good Fun Corporation's press kit (trailers, logos, images); save a map image from it and import it here">
+                Open the official press kit
               </button>
               {capturing ? (
                 <button type="button" className="btn" onClick={() => void fromScreen()}>
@@ -192,6 +318,12 @@ export function HungerMapView({ state, session, settings, capturing }: Props) {
                   Paid off again
                 </button>
               ) : null}
+              <button type="button" className="btn sm" onClick={() => session.setMyPos(GAME, map.id, { x: sel.x, y: sel.y })}>
+                I'm here
+              </button>
+              <button type="button" className="btn sm" onClick={() => (setTool('range'), setTarget({ x: sel.x, y: sel.y }))}>
+                Range to it
+              </button>
               <button type="button" className="btn sm ghost" onClick={() => (session.removePins([sel.id]), setSelected(null))}>
                 Remove
               </button>

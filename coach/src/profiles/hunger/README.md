@@ -13,6 +13,10 @@ Web research on 2026-12-09: the Steam store page and news, the studio's Missives
 
 Not used: the fan sites' interactive maps, loot databases and map images. Their data is mined from the game files and none carries a reuse licence (for example the HUNGER Helper repository has no licence), and the map images are Good Fun Corporation's. So the app has no built-in map pictures: the player adds a screenshot of the in-game map and pins their own spots on it.
 
+## Map pictures and the range finder
+
+No map picture is built in. The player imports a screenshot of the in-game map (or takes the screen for the session), and can open Good Fun Corporation's press kit (bit.ly/HUNGERpresskit, as listed by fan guides) from the Map tab to save an image. Map sizes are not published, so the range finder's scale is set by the player per map (two points and their distance, or the width); weapon ranges are the community figures in `arsenal.json`.
+
 ## Policy
 
 HUNGER uses kernel-level Easy Anti-Cheat. Its EULA (Steam, version 4) says players will not "combine, integrate or align, any third-party software, components or add-on features with the Software, in any manner whatsoever" (4.2.5), and its Code of Conduct counts "the use of any program, script, macro, or client-side hack" as cheating (18.1). Sightline never touches the game (screen pixels only, no memory reading, input or overlay), but live tips during an expedition could still be read as an advantage from a program, so the policy entry `hunger/online` holds them: screen reading is for review after each expedition, and look-ups wait while capturing. See POLICY_REGISTRY.md.

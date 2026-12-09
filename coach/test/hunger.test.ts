@@ -131,3 +131,32 @@ test('party size: said out loud, set as a preset, and used in the answers', asyn
   assert.match(hungerReply('tips for playing duo', ctx)!.text, /^Duo: queues are split by party size/)
   assert.ok(hungerAnswer("I'm new, how do I start", 1)!.card?.type === 'guide')
 })
+
+test('range finder: distance from the scale, compass direction, weapon reach; said out loud', async () => {
+  const { metres, widthFrom, direction, metresText, rangeOf, reachLine, ringPixels } = await import('../src/core/range.ts')
+  const { WEAPON_RANGES } = await import('../src/core/hunger/data.ts')
+  const size = { w: 2000, h: 1000 }
+  // Two points 500 px apart said to be 100 m: the picture is 400 m wide.
+  assert.equal(Math.round(widthFrom({ x: 0.1, y: 0.5 }, { x: 0.35, y: 0.5 }, size, 100)!), 400)
+  assert.equal(Math.round(metres({ x: 0, y: 0 }, { x: 0.5, y: 0 }, size, 400)), 200)
+  assert.equal(direction({ x: 0.5, y: 0.5 }, { x: 0.5, y: 0.1 }, size), 'north')
+  assert.equal(direction({ x: 0.5, y: 0.5 }, { x: 0.9, y: 0.9 }, size), 'south-east')
+  assert.equal(metresText(73), 'about 75 m')
+  assert.equal(ringPixels(50, size, 400), 250)
+  assert.equal(rangeOf('Brown Betty', 'rifle', 'Full damage to about 50 m').fullM, 50)
+  assert.equal(rangeOf('Vepr', 'rifle', 'One site gives 30 to 40 m').fullM, 40)
+  assert.equal(rangeOf('Volant', 'rifle', 'About 40 m').fullM, 40)
+  assert.ok(rangeOf('Jager', 'rifle', 'Reported as the only firearm with no damage falloff; one guide also gives a 100 m full-damage range').noFalloff)
+  const betty = WEAPON_RANGES.find((w) => w.name === 'Brown Betty')!
+  assert.match(reachLine(betty, 40), /^In Brown Betty full-damage range/)
+  assert.match(reachLine(betty, 80), /^Past Brown Betty full-damage range/)
+  assert.ok(WEAPON_RANGES.filter((w) => w.fullM).length >= 10)
+  // Out loud: "I'm at Gunline Fort", then "how far is the windmill".
+  const fort = makePin('hunger', 'sarlat-farm', 0.2, 0.5, 'loot', 'Gunline Fort', NOW)
+  const mill = makePin('hunger', 'sarlat-farm', 0.45, 0.5, 'loot', "Garnier's Windmill", NOW)
+  const ctx: HungerCtx = { now: NOW, map: 'sarlat-farm', raid: null, raidMinutes: 25, notes: [], pins: [fort, mill], hasPicture: true, party: 1 }
+  const me = hungerSaid("I'm at Gunline Fort", ctx)!
+  assert.ok(me.type === 'me' && me.at.x === 0.2)
+  assert.match(hungerReply('how far is the windmill', { ...ctx, me: { x: 0.2, y: 0.5 } })!.text, /^Set the scale/)
+  assert.match(hungerReply('how far is the windmill', { ...ctx, me: { x: 0.2, y: 0.5 }, widthM: 800, aspect: 0.5, weapon: 'Brown Betty' })!.text, /^Garnier's Windmill: about 200 m east\. Well past Brown Betty full-damage range/)
+})
