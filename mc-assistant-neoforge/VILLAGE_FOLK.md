@@ -16484,7 +16484,7 @@ into its purses, wages, prices and shops only on **Coin Day**, once enough of it
   count balances. The reserve's mark is the town's own: a starting purse for every grown folk (three coins, half a day's
   living wage), three days' wages for the posts the treasury keeps first (the offices, the watch, the healer, the
   market's staff; a post for every ten folk at the least) and a coin a head for the market's change (twenty at the least),
-  counting sixty grown folk and twenty posts at the most. The board's Economy section and the town's economy screen show
+  counting sixty grown folk and ten posts at the most. The board's Economy section and the town's economy screen show
   it as a bar: "the mint's reserve: 240 of 680 coins struck; coin goes out when it is full", with the minter, what it
   struck today and the gold in the stores. **No gold, no coin**: the town stays in barter until its miners bring some home
   or it trades for some; its mine is sent for the bars the reserve is short of.

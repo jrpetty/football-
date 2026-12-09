@@ -59,7 +59,7 @@ public class EconSoakGameTests {
     /** [econ7] Days past {@link #DAYS} the soak runs on, at most, while the town has had coin for under five. */
     static final int COIN_DAYS_MORE = 4;
 
-    @GameTest(template = "empty", timeoutTicks = 24000 * (18 + 4 + 3), batch = "es01_town_soak")
+    @GameTest(template = "empty", timeoutTicks = 24000 * (18 + 4 + 2 + 3), batch = "es01_town_soak")
     public static void es01_town_soak(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
@@ -302,7 +302,9 @@ public class EconSoakGameTests {
                 int d = (int) (day - day0);
                 morning(town, d);
                 // [econ7] A town come to coin late runs on a few days, so the curves have coin days to show.
-                if (d >= DAYS && (coinDay < 0 || d - coinDay >= 5 || d >= DAYS + COIN_DAYS_MORE)) finish(d);
+                // [econ7-mint] Coin waits on the mint's reserve, and the reserve on gold: a town still in barter runs on to the
+                // twenty-second day; one that let its coin out, five days past it (to the twenty-fourth at most).
+                if (d >= DAYS && (coinDay < 0 ? d >= DAYS + COIN_DAYS_MORE : d - coinDay >= 5 || d >= DAYS + COIN_DAYS_MORE + 2)) finish(d);
             }
         }
 

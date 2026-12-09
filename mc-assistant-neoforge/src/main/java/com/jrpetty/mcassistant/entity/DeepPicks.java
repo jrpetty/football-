@@ -92,14 +92,18 @@ public final class DeepPicks {
         return made;
     }
 
-    /** [econ7] The day a town's miner last made its own iron pick at the bench, by town. */
-    private static final Map<UUID, Long> BENCH = new ConcurrentHashMap<>();
+    /** [econ7] The iron picks a town's miners made at the bench today, by town: {day, picks}. */
+    private static final Map<UUID, long[]> BENCH = new ConcurrentHashMap<>();
+    /** [econ7-mint] The most a town's miners make at the bench in a day (and never more than the rack keeps for them). */
+    static final int BENCH_A_DAY = 4;
 
     /**
      * [econ7] A town with no smith (a founding party has none) whose economy asks for gold: the miner setting out makes its
-     * iron pick at the bench of the stores' iron and sticks (Bench, into the stores, off the rack in a moment), one a day a
-     * town at most, and only while the stores hold the iron for it over the press's five bars. A barter town waiting on two
-     * bars for its press otherwise waited for a smith to arrive before anybody could dig gold at all.
+     * iron pick at the bench of the stores' iron and sticks (Bench, into the stores, off the rack in a moment), up to four a
+     * day a town (and no more than the rack keeps: one for every third miner), and only while the stores hold the iron for it
+     * over the press's five bars. A barter town waiting on two bars for its press otherwise waited for a smith to arrive
+     * before anybody could dig gold at all; [econ7-mint] and at one a day, thirty-four miners went down with stone picks,
+     * which break gold ore for nothing, while the mint's reserve waited on nine bars.
      */
     static boolean benchPick(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
         UUID id = v.id();
@@ -107,9 +111,10 @@ public final class DeepPicks {
         if (!EconomyEra.wantsGold(level, id) || Market.stock(level, id, Toolrack.IRON) < Toolrack.Tool.PICKAXE.head + keep) return false;
         for (AssistantEntity a : Villages.folkOf(id)) if (a.stationTask() == AssistantEntity.StationTask.SMITH) return false;   // the smith's work
         long day = level.getDayTime() / 24000L;
-        Long last = BENCH.get(id);
-        if (last != null && last == day) return false;
-        BENCH.put(id, day);
+        long[] made = BENCH.get(id);
+        int today = made != null && made[0] == day ? (int) made[1] : 0;
+        if (today >= Math.min(BENCH_A_DAY, keep(id))) return false;
+        BENCH.put(id, new long[]{ day, today + 1 });
         Bench.Hand hand = Bench.handOf(level, v, f, null);
         Bench.Plan plan = Bench.plan(level, v, Items.IRON_PICKAXE, 1, hand);
         if (!plan.ok() || Bench.make(level, v, plan, f, hand).isEmpty()) return false;

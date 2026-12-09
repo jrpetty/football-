@@ -486,6 +486,53 @@ public class WageEconomyGameTests {
         });
     }
 
+    // ============================================================ we11: the press's footing fired at the town's furnaces
+
+    /**
+     * [econ7-mint] A barter town whose stores hold iron, cobblestone and coal but no smooth stone and no furnace: its smelter's
+     * furnace is the town's, so the bench fires the footing and the council's press is made all the same.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "we11_press_fired")
+    public static void we11_press_fired(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1_438_000, MINTERS);
+        UUID id = t.village();
+        helper.runAtTickTime(10, () -> {
+            Kit.Expect ok = new Kit.Expect();
+            EconomyEra.liveForTests(true);
+            try {
+                long day = level.getDayTime() / 24000L;
+                Kit.era(id, Stage.BARTER, null);
+                noCoin(t);
+                Ledger.note(id, "era.on.BARTER", Long.toString(day - 5));
+                stock(t, Items.BREAD, 192);
+                stock(t, Items.IRON_INGOT, 40);
+                stock(t, Items.COBBLESTONE, 192);
+                stock(t, Items.COAL, 32);
+                stock(t, Items.CRAFTING_TABLE, 1);
+                // [econ7] A wall three high built where the press would have gone, and along from it: the press goes on the ground.
+                BlockPos first = CoinPress.spotForTests(level, t.v());
+                ok.that(first != null, "somewhere to put a press: " + first);
+                if (first != null) {
+                    for (int k = -4; k <= 4; k++) for (int dy = 0; dy < 3; dy++) level.setBlock(first.offset(k, dy, 0), Blocks.STONE_BRICKS.defaultBlockState(), 3);
+                }
+                TownMint.morningForTests(level, t.v(), day);
+                TownMint.morningForTests(level, t.v(), day + 1);
+                BlockPos at = CoinPress.at(id);
+                Kit.log("we11 first spot " + first + "; the press at " + at + " (heart " + t.heart() + ")");
+                ok.that(at != null && first != null && at.getY() <= first.getY() + 1 && !level.getBlockState(at.below()).is(Blocks.STONE_BRICKS),
+                    "the press on the ground, not on the wall: " + at);
+                Kit.log("we11 press " + CoinPress.stands(level, id) + "; smooth stone " + held(level, t, Items.SMOOTH_STONE) + "; cobble "
+                    + held(level, t, Items.COBBLESTONE) + "; coal " + held(level, t, Items.COAL));
+                ok.that(CoinPress.stands(level, id), "the press made, its footing fired at the town's furnaces");
+            } finally {
+                EconomyEra.liveForTests(false);
+            }
+            helper.assertTrue(ok.clean(), ok.summary());
+            helper.succeed();
+        });
+    }
+
     // ============================================================ we07: no gold, no Coin Day
 
     /** [econ7-mint] A barter town with a press and a minter but no gold stays in barter, morning after morning, sending its mine for gold. */

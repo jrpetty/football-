@@ -48,7 +48,7 @@ import java.util.function.Predicate;
  * stores a striking day, as any barter-era hand is kept. The reserve's mark is the town's own: a starting purse for every
  * grown folk (three coins, half a day's living wage), three days' wages for the posts the treasury keeps first (the
  * offices, the watch, the healer, the market's staff: one for every ten folk at the least), and a coin a head for the
- * market's change (twenty at the least); sixty grown folk and twenty posts at most, so a fast-growing town's mark does not
+ * market's change (twenty at the least); sixty grown folk and ten posts at most, so a fast-growing town's mark does not
  * run away from its mine. No gold, no coin: the town stays in barter till it mines or trades for some. A player may give
  * gold to the reserve, or have it struck at forty-nine coins to the bar, the reserve keeping the fiftieth.
  *
@@ -85,7 +85,7 @@ public final class TownMint {
     /** A starting purse a grown folk, coins (half a day's living wage). */
     public static final int PURSE_EACH = 3;
     /** The reserve's mark counts so many grown folk, and so many of the treasury's first posts, at the most. */
-    static final int HEADS_MOST = 60, POSTS_MOST = 20;
+    static final int HEADS_MOST = 60, POSTS_MOST = 10;   // a coin town's budget pays a handful of posts, not every hand (Payroll)
     /** Days of the first posts' wages in the reserve's mark, and the market's change at the least. */
     static final int WAGE_DAYS = 3, FLOAT_LEAST = 20;
     /** Bars a press strikes in a morning before Coin Day. */
@@ -156,7 +156,7 @@ public final class TownMint {
 
     /**
      * The reserve's mark, coins: a starting purse for every grown folk, three days of the first posts' wages, and a coin a
-     * head for the market's change (sixty grown folk and twenty posts at the most; a post for every ten folk at the least).
+     * head for the market's change (sixty grown folk and ten posts at the most; a post for every ten folk at the least).
      */
     public static int target(UUID village) {
         int head = Villages.headcount(village), grown = 0, posts = 0;
@@ -314,19 +314,41 @@ public final class TownMint {
         return fund(level, v, day);
     }
 
+    /**
+     * The press out of the stores, else made at the bench of their makings by its maker: the town's furnaces are the
+     * smelters' and the ones its folk carry, so the bench may fire the stone for the press's footing (smooth stone is
+     * cobble fired twice). False, nothing taken, if the stores cannot make it.
+     */
+    static boolean makePress(ServerLevel level, Villages.Village v, @Nullable VillageFolkEntity maker) {
+        net.minecraft.world.item.Item press = McAssistantMod.COIN_PRESS_ITEM.get();
+        if (TownWork.take(level, v, s -> s.is(press) && s.isComponentsPatchEmpty(), 1)) return true;
+        Bench.Hand h = Bench.handOf(level, v, maker, "workshop");
+        boolean furnace = h.furnace();
+        if (!furnace) {
+            for (AssistantEntity a : Villages.folkOf(v.id())) {
+                if (a instanceof VillageFolkEntity f && (f.stationTask() == StationTask.SMELT || f.countCarried(x -> x.is(Items.FURNACE)) > 0)) { furnace = true; break; }
+            }
+        }
+        Bench.Hand hand = new Bench.Hand(h.skill(), h.maker(), h.table(), furnace, h.smoker(), h.campfire(), h.smithy());
+        Bench.Plan plan = Bench.plan(level, v, press, 1, hand);
+        if (!plan.ok() || Bench.make(level, v, plan, null, hand).isEmpty()) return false;
+        return TownWork.take(level, v, s -> s.is(press) && s.isComponentsPatchEmpty(), 1);
+    }
+
     /** The council funds the press and its maker makes it: out of the stores (and the smith kept), or on the mint's account. */
     static boolean fund(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
         BlockPos spot = CoinPress.spot(level, v);
         if (spot == null) return false;
         boolean coin = EconomyEra.coin(id);
+        VillageFolkEntity maker = maker(id);
         boolean made;
         if (coin) {
             try (Accounts.Scope mint = Accounts.as(Accounts.Dept.MINT, Accounts.Purpose.WORK)) {
-                made = TownWork.makeOrTake(level, v, McAssistantMod.COIN_PRESS_ITEM.get());
+                made = makePress(level, v, maker);
             }
         } else {
-            made = TownWork.makeOrTake(level, v, McAssistantMod.COIN_PRESS_ITEM.get());
+            made = makePress(level, v, maker);
         }
         if (!made) {
             if (!Long.toString(day).equals(Ledger.note(id, WAITED))) {
@@ -336,7 +358,7 @@ public final class TownMint {
             }
             return false;
         }
-        VillageFolkEntity smith = maker(id);
+        VillageFolkEntity smith = maker;
         String who = smith == null ? "the town's crafters" : smith.displayNameCap() + (smith.stationTask() == StationTask.SMITH ? " the smith" : "");
         String paid;
         if (coin) {

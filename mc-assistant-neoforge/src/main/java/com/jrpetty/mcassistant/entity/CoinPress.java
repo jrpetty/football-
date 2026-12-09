@@ -82,10 +82,19 @@ public final class CoinPress {
         Villages.tell(v.id(), level.getDayTime() / 24000L, "the town's coin press was taken down: no coin can be struck till another stands");
     }
 
-    /** Where a new press goes: out of doors, a few steps off the hall's door or the board, clear of the ballot box. */
+    /**
+     * Where a new press goes: [econ7] on real ground by the treasury or the hall (else the hall's square, the board, the
+     * heart): level with the building's own ground (a step at most), with open, flat ground round it to walk up to, clear of
+     * the ballot box and the fields. Never on top of a wall, a roof or a fence: the old look took the top of whatever stood
+     * in the column within six blocks, and a town's press went up on the corner of its square's wall, three blocks up.
+     */
     @Nullable
     static BlockPos spot(ServerLevel level, Villages.Village v) {
         List<BlockPos[]> bases = new ArrayList<>();
+        for (String s : new String[]{ "treasury", "townhall", "hall" }) {
+            Ledger.Building b = Villages.builtStructure(v.id(), s);
+            if (b != null) bases.add(new BlockPos[]{ b.anchor(), new BlockPos(b.facing().getNormal()) });
+        }
         try {
             CivicLand.Spot hall = CivicLand.beforeTheHall(level, v);
             if (hall != null) bases.add(new BlockPos[]{ hall.focus(), new BlockPos(hall.audience().getNormal()) });
@@ -99,12 +108,38 @@ public final class CoinPress {
             Direction face = Direction.getNearest(b[1].getX(), 0, b[1].getZ());
             if (face.getAxis() == Direction.Axis.Y) face = Direction.SOUTH;
             Direction side = face.getClockWise();
-            for (int[] o : new int[][]{ { 2, 4 }, { 2, -4 }, { 3, 5 }, { 3, -5 }, { 4, 6 }, { 5, 2 }, { 5, -2 }, { 6, 4 } }) {
-                BlockPos p = Polls.outdoors(level, b[0].relative(face, o[0]).relative(side, o[1]), b[0].getY());
+            for (int[] o : new int[][]{ { 2, 4 }, { 2, -4 }, { 3, 5 }, { 3, -5 }, { 4, 6 }, { 4, -6 }, { 5, 2 }, { 5, -2 }, { 6, 4 }, { 6, -4 },
+                    { 3, 2 }, { 3, -2 }, { 7, 0 }, { 8, 3 }, { 8, -3 }, { 2, 7 }, { 2, -7 } }) {
+                BlockPos p = ground(level, b[0].relative(face, o[0]).relative(side, o[1]), b[0].getY());
                 if (p == null || (box != null && p.closerThan(box, 2.5))) continue;
                 if (Villages.onFarmland(v.id(), p.getX(), p.getZ(), 1, 1)) continue;
                 return p;
             }
+        }
+        return null;
+    }
+
+    /**
+     * [econ7] Real ground at this column for a block to stand on: the lowest place within a step of {@code baseY} with room
+     * to stand, on a sturdy block that is not a wall, fence, slab or stair, and with at least six of its eight neighbours
+     * open, flat ground at its own height (so it is walked up to, and is not the top of a wall or a pillar); or null.
+     */
+    @Nullable
+    static BlockPos ground(ServerLevel level, BlockPos col, int baseY) {
+        if (!level.isLoaded(col)) return null;
+        for (int y = baseY - 1; y <= baseY + 1; y++) {
+            BlockPos p = new BlockPos(col.getX(), y, col.getZ());
+            if (!Polls.standable(level, p)) continue;
+            net.minecraft.world.level.block.state.BlockState below = level.getBlockState(p.below());
+            if (below.is(net.minecraft.tags.BlockTags.WALLS) || below.is(net.minecraft.tags.BlockTags.FENCES) || below.is(net.minecraft.tags.BlockTags.SLABS)
+                || below.is(net.minecraft.tags.BlockTags.STAIRS) || below.is(net.minecraft.tags.BlockTags.LEAVES) || below.hasBlockEntity()) continue;
+            int open = 0;
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if ((dx != 0 || dz != 0) && Polls.standable(level, p.offset(dx, 0, dz))) open++;
+                }
+            }
+            if (open >= 6) return p;
         }
         return null;
     }
@@ -211,6 +246,12 @@ public final class CoinPress {
             if (TownMint.minterId(id) != null && !EconomyEra.commons(id)) said += " The minter: \"" + TownMint.minterSays(level, id, p.getRandom()) + "\"";
         }
         p.displayClientMessage(net.minecraft.network.chat.Component.literal(said), false);
+    }
+
+    /** Tests: where a new press would go now. */
+    @Nullable
+    public static BlockPos spotForTests(ServerLevel level, Villages.Village v) {
+        return spot(level, v);
     }
 
     /** Tests: the press's spot noted (a press the test set down). */

@@ -25,7 +25,8 @@ import static com.jrpetty.mcassistant.client.UiStyle.*;
  */
 public class EraScreen extends Screen {
 
-    private static final int HEAD = 26, FOOT = 30;
+    /** [econ7] The header holds the title and two lines of what the stage is; the foot three lines of its own news. */
+    private static final int HEAD = 36, FOOT = 40;
     private static final String[] STAGES = { "COMMONS", "BARTER", "COIN", "CAPITAL" };
     private static final String[] STAGE_WORDS = { "Commons", "Barter", "Coin", "Capital" };
     private static final String[] STAGE_WHAT = {
@@ -57,19 +58,39 @@ public class EraScreen extends Screen {
     @Override
     protected void init() {
         w = Math.min(460, width - S4);
-        h = Math.min(300, height - S4);
+        h = Math.min(320, height - S4);
         left = (width - w) / 2;
         top = (height - h) / 2;
     }
 
+    /**
+     * [econ7] Nothing here: the backdrop is drawn once, under the panel, by render. Screen.render draws the background again
+     * before its widgets, and drew the dim over the finished panel (the whole screen read grey but the Close button).
+     */
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        g.fill(0, 0, width, height, BACKDROP);
+    }
+
+    /** Lines of words wrapped to the width, so many at most (the last clipped if there is more): the y under them. */
+    private int wrap(GuiGraphics g, String s, int x, int y, int w, int colour, int most) {
+        if (s == null || s.isEmpty()) return y;
+        List<FormattedCharSequence> lines = font.split(Component.literal(s), Math.max(20, w));
+        for (int i = 0; i < lines.size() && i < most; i++) {
+            if (i == most - 1 && lines.size() > most) {
+                StringBuilder rest = new StringBuilder();
+                lines.get(i).accept((idx, style, cp) -> { rest.appendCodePoint(cp); return true; });
+                g.drawString(font, clip(font, rest + " …", w), x, y, colour, false);
+            } else {
+                g.drawString(font, lines.get(i), x, y, colour, false);
+            }
+            y += LINE;
+        }
+        return y;
     }
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float partialTick) {
-        renderBackground(g, mx, my, partialTick);
+        g.fill(0, 0, width, height, BACKDROP);
         zones.clear();
         tip = null;
         shadow(g, left, top, w, h);
@@ -110,8 +131,11 @@ public class EraScreen extends Screen {
         String name = data.getString("name");
         title(g, font, clip(font, (name.isEmpty() ? "The town" : name) + "'s economy", w / 2), left + S2, top + 5);
         String sub = data.getString("what");
-        text(g, font, sub, left + S2, top + 15, w / 2, TEXT_MUTED);
         int cw = font.width("Close") + 10, cx = left + w - S2 - cw;
+        String label0 = data.getString("label");
+        int subW = cx - S2 - (label0.isEmpty() ? 0 : font.width(label0) + 6 + S2) - (left + S2);
+        wrap(g, sub, left + S2, top + 15, subW, TEXT_MUTED, 2);
+        if (in(mx, my, left + S2, top + 15, subW, 20) && font.width(sub) > subW * 2) tipAt(sub, mx, my);
         boolean over = in(mx, my, cx, top + 4, cw, 18);
         button(g, font, "Close", cx, top + 4, cw, 18, State.of(true, false, over));
         zones.add(new Zone(cx, top + 4, cw, 18, this::onClose));
@@ -179,17 +203,19 @@ public class EraScreen extends Screen {
         };
         heading(g, font, "To come to " + to, x, y, w);
         y += 12;
-        int labelW = w * 11 / 20;
         for (int i = 0; i < next.size() && y + 11 <= bottom; i++) {
             CompoundTag n = next.getCompound(i);
             int have = n.getInt("have"), need = Math.max(1, n.getInt("need"));
             boolean done = have >= need;
-            g.drawString(font, clip(font, n.getString("what"), labelW - 4), x, y + 1, done ? SUCCESS : TEXT, false);
-            int bx = x + labelW, bw = w - labelW - 50;
-            bar(g, bx, y + 2, bw, 6, Math.min(1F, Math.max(0, have) / (float) need), done ? SUCCESS_FILL : WARNING_FILL);
+            // [econ7] The number wide enough for the mint's reserve ("1240/2000"), the bar after the label, the label wrapped.
             String num = Math.max(0, have) + "/" + need;
+            int numW = Math.max(28, font.width(num) + 4);
+            int labelW = (w - numW) * 11 / 20;
+            int bx = x + labelW, bw = w - labelW - numW - 2;
+            bar(g, bx, y + 2, bw, 6, Math.min(1F, Math.max(0, have) / (float) need), done ? SUCCESS_FILL : WARNING_FILL);
             g.drawString(font, num, x + w - font.width(num), y + 1, done ? SUCCESS : TEXT_MUTED, false);
-            y += 11;
+            int below = wrap(g, n.getString("what"), x, y + 1, labelW - 4, done ? SUCCESS : TEXT, 2);
+            y = Math.max(y + 11, below + 1);
         }
         return y;
     }
@@ -199,9 +225,10 @@ public class EraScreen extends Screen {
         if (locked.isEmpty() || y + 22 > bottom) return;
         heading(g, font, "Locked at this stage", x, y, w);
         y += 12;
+        int bullet = font.width("• ");
         for (int i = 0; i < locked.size() && y + LINE <= bottom; i++) {
-            g.drawString(font, clip(font, "• " + locked.getString(i), w), x, y, TEXT_MUTED, false);
-            y += LINE;
+            g.drawString(font, "•", x, y, TEXT_MUTED, false);
+            y = wrap(g, locked.getString(i), x + bullet, y, w - bullet, TEXT_MUTED, Math.max(1, Math.min(2, (bottom - y) / LINE)));
         }
     }
 
@@ -293,7 +320,7 @@ public class EraScreen extends Screen {
             + (push > 0 ? "for the collective" : push < 0 ? "for markets" : "none") + "). The council weighs it each week.", mx, my);
         y = gy + 10;
         if (!data.getBoolean("leads")) {
-            g.drawString(font, clip(font, "Only the town's leader puts its road to the council.", w), x, y, TEXT_FAINT, false);
+            wrap(g, "Only the town's leader puts its road to the council.", x, y, w, TEXT_FAINT, Math.max(1, (bottom - y) / LINE));
             return;
         }
         String[] labels = { "For markets", "Neither", "For the collective" };
@@ -322,8 +349,10 @@ public class EraScreen extends Screen {
         if (!data.getString("route").isEmpty() || data.getString("stage").equals("BARTER") || data.getString("stage").equals("COMMONS")) {
             if (given > 0.05) line = (line.isEmpty() ? "" : line + "  ") + String.format(Locale.ROOT, "You have given %.1f worth to the commons.", given);
         }
-        text(g, font, line, left + S2, y, w - 2 * S2, TEXT_MUTED);
-        if (!said.isEmpty()) text(g, font, said, left + S2, y + 11, w - 2 * S2, ACCENT);
+        int lines = said.isEmpty() ? 3 : 2;
+        int under = wrap(g, line, left + S2, y, w - 2 * S2, TEXT_MUTED, lines);
+        if (font.width(line) > (w - 2 * S2) * lines && in(mx, my, left + S2, y, w - 2 * S2, lines * LINE)) tipAt(line, mx, my);
+        if (!said.isEmpty()) wrap(g, said, left + S2, Math.max(y + LINE, under), w - 2 * S2, ACCENT, 1);
     }
 
     // ------------------------------------------------------------------ input
