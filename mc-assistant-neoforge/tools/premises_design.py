@@ -2508,7 +2508,7 @@ def store_grand():
     for y, holes in ((4, h4), (9, h9), (14, ())):
         b.floor(y, -10, 10, -9, 9, corner="S", along_x="S", along_z="S", holes=set(holes))
     # ---- the roof between the stepped gables; the hoist beam; the stack
-    b.roof([("z", -10, 10, -9, 9, 14, 1, None, 20)], wall="Z", open_cells={(x, z) for x in range(-11, 12) for z in (-10, 10)})
+    b.roof([("z", -10, 10, -9, 9, 14, 1)], wall="Z", open_cells={(x, z) for x in range(-11, 12) for z in (-10, 10)})
     steps = [(10, 16), (8, 18), (6, 21), (4, 23), (2, 25)]
     stepped_gable(b, -9, -10, 10, 14, steps)
     stepped_gable(b, 9, -10, 10, 14, steps)
@@ -2828,8 +2828,8 @@ def postoffice_large():
         for x in range(-5, 0):
             b.set(x, y, 1, "W")
     b.floor(9, -6, 6, -6, 6, corner="S", along_x="S", along_z="S")
-    b.roof([("x", -6, 6, -6, 6, 9, 1), ("z", -2, 2, -6, -3, 9, 1)], wall="Z",
-           windows={(0, 10, -6), (0, 11, -6), (-6, 11, 0), (6, 11, 0)})
+    b.roof([("x", -6, 6, -6, 6, 9, 1), ("z", -4, 4, -6, -2, 9, 1)], wall="Z",
+           windows={(0, 10, -6), (0, 11, -6), (0, 12, -6), (-1, 10, -6), (1, 10, -6), (-6, 11, 0), (6, 11, 0)})
     b.chimney(5, 5, 3, 3, 9, 16)
     guard_holes(b, keep={(-5, 5, 1)})
     auto_lamps(b)
@@ -3058,7 +3058,7 @@ def market_grand():
         "covered market (more rows of counters, six benches, a wall of chests). Second floor: the exchange (fifteen",
         "tables, a chair either side, the clerks' benches, the market clerk's desk, books and chests).",
         "Footprint: 21 wide x 21 deep on the ground, 23 x 23 with the eaves; three storeys, the roof and its lantern,",
-        "26 layers.",
+        "28 layers.",
         "Needs: dressed stone (the piers), brick, logs and planks in quantity, glass.",
     ]
     market_house(b, 10, 3, inner(
@@ -3129,12 +3129,12 @@ def market_grand():
     for (x, y, z), c in list(b.g.items()):
         if c == "P" and y == 10 and b.get(x, y + 1, z) == ".":
             b.set(x, y + 1, z, "X")
-    b.roof([("hip", -10, 10, -10, 10, 14, 1, None, 21)])
+    b.roof([("hip", -10, 10, -10, 10, 14, 1, None, 23)])
     for x in (-1, 0, 1):                                          # the lantern on the top
         for z in (-1, 0, 1):
-            b.set(x, 22, z, "O")
-    b.set(0, 23, 0, "O")
-    b.roof([("hip", -1, 1, -1, 1, 23, 0)])
+            b.set(x, 24, z, "O")
+    b.set(0, 25, 0, "O")
+    b.roof([("hip", -1, 1, -1, 1, 25, 0)])
     guard_holes(b, keep={(9, 5, 9), (8, 10, 3), (7, 10, 4), (9, 10, 4)})
     auto_lamps(b, want=9, limit=200, box=True)
     return b
@@ -3147,7 +3147,8 @@ def log_walls(b, x0, x1, z0, z1, y0, front, back, side):
     `front`, `back` and `side` are the window/door marks along each (one character a place between the corners:
     '-' log, 'g' window, 'd' door, '8' back door)."""
     def col(c, lay):
-        return {"-": lay * 4, "g": lay + "GG" + lay, "d": "D." + lay + lay, "8": "8." + lay + lay}[c]
+        # a log at the foot and the head of each run, boards between: lighter than logs all the way up
+        return {"-": lay + "WW" + lay, "g": lay + "GG" + lay, "d": "D." + lay + lay, "8": "8." + lay + lay}[c]
     for i, c in enumerate(front):
         for k, ch in enumerate(col(c, "-")):
             b.set(x0 + 1 + i, y0 + k, z0, ch)
@@ -3170,8 +3171,9 @@ def tradingpost_large():
     ledger room and the goods loft upstairs."""
     b = Building("tradingpost_large", 8, 8)
     b.header = [
-        "The large trading post: a trading house of logs laid along its walls on a stone footing, upright logs at the",
-        "corners, a gabled porch on two posts at the door with a lamp under it, a steep roof with a stack at the end.",
+        "The large trading post: a trading house of logs and boards (a log at the foot and the head of every run of",
+        "boards) on a stone footing, upright logs at the corners, boarded gables with windows, a gabled porch on two",
+        "posts at the door with a lamp under it, a steep roof with a stack at the end.",
         "Ground floor: the trading floor (the counter of six casks across it with room for their tags, two traders'",
         "desks behind it with the trading books) and through the partition the goods store (chests round the walls,",
         "casks two high, the back door). The stair up the right wall to the trader's room (bed, chest), the ledger room",
@@ -3225,7 +3227,8 @@ def tradingpost_large():
         for x in range(-5, 1):
             b.set(x, y, 1, "W")
     b.floor(9, -6, 6, -5, 6)
-    b.roof([("x", -6, 6, -5, 6, 9, 1)], wall="|", windows={(-6, 11, 0), (6, 11, 0), (-6, 11, 1), (6, 11, 1)})
+    b.roof([("x", -6, 6, -5, 6, 9, 1)], wall="W", windows={(-6, 11, 0), (6, 11, 0), (-6, 11, 1), (6, 11, 1), (-6, 10, -2),
+                                                         (6, 10, -2), (-6, 10, 3), (6, 10, 3)})
     b.set(-7, -1, 3, "F")
     b.chimney(-7, -7, 3, 3, 0, 16)
     guard_holes(b, keep={(5, 5, -5)})
@@ -3239,8 +3242,8 @@ def tradingpost_grand():
     store, the counting house, the traders' lodgings."""
     b = Building("tradingpost_grand", 12, 11)
     b.header = [
-        "The grand trading post: the trading house. A ground storey of dressed stone, two storeys of logs laid along",
-        "the walls over it with upright logs at the corners, a steep roof with a gable over the door, a gabled porch on",
+        "The grand trading post: the trading house. A ground storey of dressed stone, two storeys of logs and boards",
+        "over it (a log at the foot and head of each run) with upright logs at the corners, a steep roof with a gable over the door, a gabled porch on",
         "two posts with a lamp under it, the stack up the back wall.",
         "Ground floor: the trading floor (two counters of casks across it, every one with room for its tags, four",
         "traders' desks behind them with the trading books) and through the partition the goods store (chests round the",

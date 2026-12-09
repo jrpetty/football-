@@ -1269,9 +1269,11 @@ class BlueprintSoundnessTest {
         return "BLOCK".equals(k.part()) && "ROOF_SLAB_TOP".equals(k.style());
     }
 
-    /** Inside the building: within its walls' outline, walled in at head height every way, a roof or a ceiling over it. */
+    /** Inside the building: within its walls' outline, walled in at head height every way, a roof or a ceiling over it.
+     *  A floor upstairs needs only its own walls round it: over an open ground storey (a market's arcade, a stall) the
+     *  ground storey's outline is no outline at all, and the game counts such a room as indoors as much as any. */
     static boolean indoors(Drawing d, Set<Long> ring, int x, int h, int z) {
-        return within(ring, x, z) && covered(d, x, h, z) && enclosed(d, x, h, z);
+        return (h >= 2 || within(ring, x, z)) && covered(d, x, h, z) && enclosed(d, x, h, z);
     }
 
     @Test

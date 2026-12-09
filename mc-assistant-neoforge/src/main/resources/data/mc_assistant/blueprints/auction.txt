@@ -34,15 +34,15 @@ layer 0
 .QQ...yQ.
 layer 1
 .........
-.LWWWWWL.
-.Wl...lW.
-.W.....W.
+.LwwwwwL.
+.wl...lw.
+.w.....w.
 .G.....G.
-.W.....W.
+.w.....w.
 .G.....G.
-.W.....W.
+.w.....w.
 .G.....G.
-.LGW.WGL.
+.LGw.wGL.
 .........
 layer 2
 .........
@@ -54,7 +54,7 @@ layer 2
 .G.....G.
 .W.....W.
 .G.....G.
-.LWWWWWL.
+.LWWLWWL.
 ....j....
 layer 3
 .........
@@ -66,7 +66,7 @@ layer 3
 .Wj...jW.
 .W.....W.
 .W.....W.
-.LWWWWWL.
+.LWWLWWL.
 ....|....
 layer 4
 >.......<
