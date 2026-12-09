@@ -74,7 +74,7 @@ public class TeamScreen extends Screen {
         List<Line> team = of("T");
         int iy = y + 18;
         for (Line inv : of("I")) {
-            addRenderableWidget(Button.builder(Component.literal("Accept " + inv.f[1]), b -> send("accept|" + inv.f[0]))
+            addRenderableWidget(Button.builder(Component.literal(clip("Accept " + f(inv, 1), 150)), b -> send("accept|" + f(inv, 0)))
                 .bounds(x + 230, iy, 160, 16).build());
             iy += 18;
         }
@@ -97,20 +97,21 @@ public class TeamScreen extends Screen {
                 .bounds(x + 8, y + 146, 120, 20).build());
         } else {
             Line t = team.get(0);
-            boolean captain = "1".equals(t.f[4]);
+            boolean captain = "1".equals(f(t, 4));
             int my = y + 54;
-            String game = t.f[3];
+            String game = f(t, 3);
             List<String> positions = game.equals("basketball") ? List.of("", "Guard", "Forward", "Centre") : List.of("", "Keeper", "Defence", "Midfield", "Attack");
             for (Line m : of("M")) {
                 if (my > y + 200) break;
                 if (captain) {
-                    String pos = m.f[3];
+                    String pos = f(m, 3);
                     int i = Math.max(0, positions.indexOf(pos));
                     String next = positions.get((i + 1) % positions.size());
-                    addRenderableWidget(Button.builder(Component.literal(pos.isEmpty() ? "-" : pos), b -> send("pos|" + m.f[0] + "|" + next + "|" + m.f[4]))
+                    String starts = f(m, 4);
+                    addRenderableWidget(Button.builder(Component.literal(pos.isEmpty() ? "-" : pos), b -> send("pos|" + f(m, 0) + "|" + next + "|" + starts))
                         .bounds(x + 120, my, 62, 14).build());
-                    addRenderableWidget(Button.builder(Component.literal("1".equals(m.f[4]) ? "Starts" : "Bench"),
-                        b -> send("pos|" + m.f[0] + "|" + m.f[3] + "|" + ("1".equals(m.f[4]) ? "0" : "1"))).bounds(x + 184, my, 40, 14).build());
+                    addRenderableWidget(Button.builder(Component.literal("1".equals(starts) ? "Starts" : "Bench"),
+                        b -> send("pos|" + f(m, 0) + "|" + pos + "|" + ("1".equals(starts) ? "0" : "1"))).bounds(x + 184, my, 40, 14).build());
                 }
                 my += 15;
             }
@@ -127,19 +128,19 @@ public class TeamScreen extends Screen {
             if (tab.equals("ask") && captain) {
                 for (Line f : of("F")) {
                     if (ry > y + 200) break;
-                    addRenderableWidget(Button.builder(Component.literal("Ask"), b -> send("folk|" + f.f[0])).bounds(x + 352, ry, 40, 14).build());
+                    addRenderableWidget(Button.builder(Component.literal("Ask"), b -> send("folk|" + f(f, 0))).bounds(x + BUTTONS, ry, 40, 14).build());
                     ry += 15;
                 }
                 for (Line p : of("P")) {
                     if (ry > y + 200) break;
-                    addRenderableWidget(Button.builder(Component.literal("Invite"), b -> send("player|" + p.f[0])).bounds(x + 352, ry, 40, 14).build());
+                    addRenderableWidget(Button.builder(Component.literal("Invite"), b -> send("player|" + f(p, 0))).bounds(x + BUTTONS, ry, 40, 14).build());
                     ry += 15;
                 }
             } else if (tab.equals("play")) {
                 for (Line s : of("S")) {
-                    if (ry > y + 200) break;
-                    addRenderableWidget(Button.builder(Component.literal("Football"), b -> send("challenge|" + s.f[0] + "|football")).bounds(x + 300, ry, 50, 14).build());
-                    addRenderableWidget(Button.builder(Component.literal("Hoops"), b -> send("challenge|" + s.f[0] + "|basketball")).bounds(x + 352, ry, 40, 14).build());
+                    if (ry > y + 180) break;
+                    addRenderableWidget(Button.builder(Component.literal("Football"), b -> send("challenge|" + f(s, 0) + "|football")).bounds(x + 300, ry, 50, 14).build());
+                    addRenderableWidget(Button.builder(Component.literal("Hoops"), b -> send("challenge|" + f(s, 0) + "|basketball")).bounds(x + BUTTONS, ry, 40, 14).build());
                     ry += 15;
                 }
             }
@@ -148,16 +149,26 @@ public class TeamScreen extends Screen {
     }
 
     @Override
+    public void renderBackground(GuiGraphics g, int mx, int my, float pt) {
+        // [sportfix] drawn in render, under the panel: the game's own background drawn over the panel after it (as before)
+        // washed the title out to dark on dark
+    }
+
+    /** [sportfix] The right-hand column's left edge, and the left edge of its buttons (Ask, Invite). */
+    private static final int RIGHT = 230, BUTTONS = 352;
+
+    @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
-        renderBackground(g, mx, my, pt);
+        renderTransparentBackground(g);
         int x = left(), y = top();
-        g.fill(x - 4, y - 4, x + 400, y + 226, 0xE0141A14);
-        g.fill(x - 4, y - 4, x + 400, y + 12, 0xFF2E4A2E);
-        g.drawString(font, "Team Sheet", x + 2, y, 0xFFFFFFFF, false);
+        g.fill(x - 4, y - 4, x + 400, y + 226, 0xF0141A14);
+        g.renderOutline(x - 4, y - 4, 404, 230, 0xFF4E6E4E);
+        g.fill(x - 3, y - 3, x + 399, y + 12, 0xFF2E5A2E);
+        g.drawString(font, "Team Sheet", x + 2, y, 0xFFFFFFFF, true);
+        super.render(g, mx, my, pt);
         List<Line> team = of("T");
         if (team.isEmpty()) {
             g.drawString(font, "Start a team: a name, a colour, a game.", x + 8, y + 24, 0xFFE0E0D0, false);
-            super.render(g, mx, my, pt);
             DyeColor[] dyes = DyeColor.values();
             for (int i = 0; i < dyes.length; i++) {
                 int c = dyes[i].getTextureDiffuseColor() & 0xFFFFFF;
@@ -169,67 +180,89 @@ public class TeamScreen extends Screen {
             g.fill(x + 140, y + 122, x + 160, y + 140, 0xFF000000 | colour);
             g.drawString(font, "Ask folk friends and players onto it after.", x + 8, y + 176, 0xFFA0A090, false);
         } else {
-            super.render(g, mx, my, pt);
             Line t = team.get(0);
-            int c = parse(t.f[2]);
+            int c = parse(f(t, 2));
             g.fill(x + 8, y + 18, x + 20, y + 30, 0xFF000000 | c);
-            g.drawString(font, t.f[1] + " (" + t.f[3] + ")", x + 26, y + 20, 0xFFFFFFFF, false);
-            g.drawString(font, clip(t.f[5], 210), x + 8, y + 36, 0xFFA0C0A0, false);
+            g.drawString(font, clip(f(t, 1) + " (" + f(t, 3) + ")", 200), x + 26, y + 20, 0xFFFFFFFF, false);
+            // The record over two lines if it wants them, never cut off.
+            List<net.minecraft.util.FormattedCharSequence> rec = font.split(Component.literal(f(t, 5)), 214);
+            for (int i = 0; i < Math.min(2, rec.size()); i++) g.drawString(font, rec.get(i), x + 8, y + 33 + i * 9, 0xFFA0C0A0, false);
             int ry = y + 54;
             for (Line m : of("M")) {
                 if (ry > y + 200) break;
-                g.drawString(font, m.f[5] + ". " + clip(m.f[1], 92) + ("1".equals(m.f[2]) ? " *" : ""), x + 8, ry + 3, "1".equals(m.f[4]) ? 0xFFFFFFFF : 0xFF909090, false);
-                if (!"1".equals(t.f[4])) g.drawString(font, m.f[3], x + 120, ry + 3, 0xFFB0B0A0, false);
+                g.drawString(font, f(m, 5) + ". " + clip(f(m, 1), 92) + ("1".equals(f(m, 2)) ? " *" : ""), x + 8, ry + 3, "1".equals(f(m, 4)) ? 0xFFFFFFFF : 0xFF909090, false);
+                if (!"1".equals(f(t, 4))) g.drawString(font, f(m, 3), x + 120, ry + 3, 0xFFB0B0A0, false);
                 ry += 15;
             }
             ry = y + 58;
-            int rx = x + 230;
+            int rx = x + RIGHT;
             switch (tab) {
                 case "ask" -> {
-                    for (Line f : of("F")) {
+                    boolean buttons = "1".equals(f(t, 4));
+                    int room = (buttons ? BUTTONS - RIGHT - 4 : 400 - RIGHT - 8);
+                    for (Line fl : of("F")) {
                         if (ry > y + 200) break;
-                        int like = parse(f.f[2]);
-                        g.drawString(font, clip(f.f[1], 96) + " (" + (like >= 8 ? "a friend" : like >= 0 ? "knows you" : "cool") + ")", rx, ry + 3,
-                            like >= 8 ? 0xFFB0E0A0 : 0xFFC0C0B0, false);
+                        int like = parse(f(fl, 2));
+                        String how = " (" + (like >= 8 ? "a friend" : like >= 0 ? "knows you" : "cool") + ")";
+                        g.drawString(font, label(f(fl, 1), how, room), rx, ry + 3, like >= 8 ? 0xFFB0E0A0 : 0xFFC0C0B0, false);
                         ry += 15;
                     }
                     for (Line p : of("P")) {
                         if (ry > y + 200) break;
-                        g.drawString(font, clip(p.f[1], 96) + " (a player)", rx, ry + 3, 0xFFE0D0A0, false);
+                        g.drawString(font, label(f(p, 1), " (a player)", room), rx, ry + 3, 0xFFE0D0A0, false);
                         ry += 15;
                     }
-                    if (of("F").isEmpty() && of("P").isEmpty()) g.drawString(font, "Nobody near to ask.", rx, ry + 3, 0xFF909090, false);
+                    if (of("F").isEmpty() && of("P").isEmpty()) g.drawString(font, "Nobody of the town near to ask.", rx, ry + 3, 0xFF909090, false);
                 }
                 case "league" -> {
-                    g.drawString(font, "Team          P  W  D  L   Pts", rx, ry, 0xFFB8E0A0, false);
+                    // Each figure in its own column (the font is not monospaced: spaces never lined them up).
+                    int[] col = { rx + 82, rx + 98, rx + 114, rx + 130, rx + 150 };
+                    String[] head = { "P", "W", "D", "L", "Pts" };
+                    g.drawString(font, "Team", rx + 9, ry, 0xFFB8E0A0, false);
+                    for (int i = 0; i < head.length; i++) g.drawString(font, head[i], col[i], ry, 0xFFB8E0A0, false);
                     ry += 12;
                     for (Line l : of("L")) {
                         if (ry > y + 200) break;
-                        g.fill(rx, ry, rx + 6, ry + 7, 0xFF000000 | parse(l.f[9]));
-                        g.drawString(font, clip(l.f[0], 70), rx + 9, ry, 0xFFFFFFFF, false);
-                        g.drawString(font, l.f[1] + "  " + l.f[2] + "  " + l.f[3] + "  " + l.f[4] + "   " + l.f[8], rx + 84, ry, 0xFFFFFFFF, false);
+                        com.jrpetty.mcassistant.sport.TeamRows.League row = com.jrpetty.mcassistant.sport.TeamRows.league(l.f);
+                        g.fill(rx, ry, rx + 6, ry + 7, 0xFF000000 | row.colour());
+                        g.drawString(font, clip(row.name(), 70), rx + 9, ry, 0xFFFFFFFF, false);
+                        int[] n = { row.played(), row.won(), row.drawn(), row.lost(), row.points() };
+                        for (int i = 0; i < n.length; i++) g.drawString(font, Integer.toString(n[i]), col[i], ry, 0xFFFFFFFF, false);
                         ry += 11;
                     }
+                    if (of("L").isEmpty()) g.drawString(font, "No results yet.", rx, ry, 0xFF909090, false);
                 }
                 default -> {
                     String have = "";
-                    for (Line v : of("V")) have = v.f[0];
-                    g.drawString(font, have.isEmpty() ? "The town has nowhere to play yet." : "Grounds: " + have, rx, y + 200, 0xFF909090, false);
+                    for (Line v : of("V")) have = f(v, 0);
+                    g.drawString(font, clip(have.isEmpty() ? "The town has nowhere to play yet." : "Grounds: " + have, 166), rx, y + 190, 0xFF909090, false);
                     for (Line s : of("S")) {
-                        if (ry > y + 200) break;
-                        g.fill(rx, ry + 2, rx + 6, ry + 10, 0xFF000000 | parse(s.f[2]));
-                        g.drawString(font, clip(s.f[1], 60), rx + 9, ry + 3, 0xFFFFFFFF, false);
+                        if (ry > y + 180) break;
+                        g.fill(rx, ry + 2, rx + 6, ry + 10, 0xFF000000 | parse(f(s, 2)));
+                        g.drawString(font, clip(f(s, 1), 60), rx + 9, ry + 3, 0xFFFFFFFF, false);
                         ry += 15;
                     }
                 }
             }
-            if (!of("R").isEmpty()) g.drawString(font, "Last: " + clip(of("R").get(0).f[0], 150), x + 64, y + 208, 0xFFA0A090, false);
+            if (!of("R").isEmpty()) g.drawString(font, "Last: " + clip(f(of("R").get(0), 0), 150), x + 64, y + 208, 0xFFA0A090, false);
         }
         int iy = y + 18;
         for (Line inv : of("I")) {
-            g.drawString(font, "Asked by:", x + 230, iy - 9, 0xFFE0D0A0, false);
+            g.drawString(font, "Asked by:", x + RIGHT, iy - 9, 0xFFE0D0A0, false);
             iy += 18;
         }
+    }
+
+    /** [sportfix] A field of a row, or blank if the row is short (never an error). */
+    private static String f(Line l, int i) {
+        return com.jrpetty.mcassistant.sport.TeamRows.str(l.f, i);
+    }
+
+    /** [sportfix] A name and what follows it in so much room: the name cut short with an ellipsis, the rest kept whole. */
+    private String label(String name, String after, int room) {
+        int left = room - font.width(after);
+        if (left < 24) return clip(name + after, room);
+        return clip(name, left) + after;
     }
 
     private String clip(String s, int w) {
