@@ -88,9 +88,17 @@ public final class BridgeSurvey {
             Found f = ferry(level, c, Bridges.bricks(level, v), c.bridge == Bridges.Stage.OPEN);
             if (f != null) out.add(f);
         }
-        // The streets carried over the water.
-        for (CityCrossings.Built b : CityCrossings.built(id)) {
-            Found f = street(level, b);
+        // The streets carried over the water: the kit's (the book's), and the decks laid flush before it (the town's notes).
+        java.util.Set<String> kitted = new java.util.HashSet<>();
+        for (BridgeKit.Plan p : BridgeBook.of(id, CityCrossings.STREET, true)) {
+            kitted.add(p.key.substring(CityCrossings.STREET.length()).split("/")[0]);
+            BridgeKit.Plan live = BridgeKit.drawn(id, p.key);
+            out.add(kitFound(level, "street", p.key, live != null ? live : p, BridgeBook.done(id, p.key)));
+        }
+        for (Map.Entry<String, String> n : Ledger.notes(id).entrySet()) {
+            if (!n.getKey().startsWith(CityCrossings.BUILT) || kitted.contains(n.getKey().substring(CityCrossings.BUILT.length()))) continue;
+            CityCrossings.Built b = CityCrossings.decode(n.getValue());
+            Found f = b == null ? null : street(level, b);
             if (f != null) out.add(f);
         }
         return out;
@@ -115,7 +123,26 @@ public final class BridgeSurvey {
 
     /** A bridge audited: its deck's floor, its ends, the walk between the roads out past them; the box round it all. */
     static BridgeStairAudit.Counts audit(ServerLevel level, List<BlockPos> deck, BlockPos endA, Direction outA, BlockPos endB, Direction outB) {
+        java.util.Set<Long> foot = new java.util.HashSet<>(), made = new java.util.HashSet<>();
+        for (BlockPos p : deck) { foot.add(BlockPos.asLong(p.getX(), 0, p.getZ())); made.add(p.asLong()); }
+        return audit(level, deck, endA, outA, endB, outB, foot, made);
+    }
+
+    /** As above, the bridge's own columns and blocks given (its ramps and cheeks with its deck). */
+    static BridgeStairAudit.Counts audit(ServerLevel level, List<BlockPos> deck, BlockPos endA, Direction outA, BlockPos endB, Direction outB,
+                                         java.util.Set<Long> foot, java.util.Set<Long> made) {
+        return audit(level, deck, endA, outA, endB, outB, foot, made, null);
+    }
+
+    static BridgeStairAudit.Counts audit(ServerLevel level, List<BlockPos> deck, BlockPos endA, Direction outA, BlockPos endB, Direction outB,
+                                         java.util.Set<Long> foot, java.util.Set<Long> made, @Nullable BlockPos[] roads) {
         BlockPos roadA = road(level, endA, outA, OUT), roadB = road(level, endB, outB, OUT);
+        if (roads != null) {
+            // The road's own places, whichever bank each is on (the line may run either way over the bridge).
+            boolean swap = roads[0].distSqr(endA) > roads[0].distSqr(endB);
+            roadA = swap ? roads[1] : roads[0];
+            roadB = swap ? roads[0] : roads[1];
+        }
         int x0 = Math.min(roadA.getX(), roadB.getX()), x1 = Math.max(roadA.getX(), roadB.getX());
         int z0 = Math.min(roadA.getZ(), roadB.getZ()), z1 = Math.max(roadA.getZ(), roadB.getZ());
         int y0 = Math.min(Math.min(roadA.getY(), roadB.getY()), endA.getY()), y1 = Math.max(Math.max(roadA.getY(), roadB.getY()), endA.getY());
@@ -123,7 +150,7 @@ public final class BridgeSurvey {
             x0 = Math.min(x0, p.getX()); x1 = Math.max(x1, p.getX());
             z0 = Math.min(z0, p.getZ()); z1 = Math.max(z1, p.getZ());
         }
-        return BridgeStairAudit.bridge(level, roadA, roadB, deck, endA, outA, endB, outB, x0 - 8, x1 + 8, y0 - 8, y1 + 8, z0 - 8, z1 + 8);
+        return BridgeStairAudit.bridge(level, roadA, roadB, deck, endA, outA, endB, outB, x0 - 8, x1 + 8, y0 - 8, y1 + 8, z0 - 8, z1 + 8, foot, made);
     }
 
     /** A kit bridge: its shape as noted, its plan (as drawn this run, or drawn again), what of it stands. */
@@ -138,22 +165,50 @@ public final class BridgeSurvey {
             if (f != null && !f.isEmpty()) {
                 fam = f;
                 BridgeKit.Plan p = BridgeKit.drawn(owner, base + "/" + f);
+                if (p == null) p = BridgeBook.get(owner, base + "/" + f);
                 if (p != null) plan = p;
             }
         }
         if (fam == null) return null;                                    // noted but never drawn: no bridge there
         if (plan == null) plan = new BridgeKit.Plan(base + "/" + fam, sh, BridgeKit.named(fam), BridgeKit.pieces(level, sh, BridgeKit.named(fam), List.of()));
         boolean finished = "1".equals(Ledger.note(owner, "b18.done/" + plan.key));
-        return kitFound(level, road.startsWith("road/") ? "road" : road, base, plan, finished);
+        // The road's own line, where it is known: the walk on and off from the road itself, out past the bridge's ends.
+        List<int[]> line = null;
+        try {
+            if (road.startsWith("road/")) {
+                RoadWorks.Road r = RoadWorks.road(Villages.get(owner), Villages.get(UUID.fromString(road.substring(5))));
+                if (r != null) line = r.line();
+            } else if (road.equals("colony")) {
+                UUID mother = Ledger.links().get(owner);
+                Villages.Village m = Villages.get(mother), c = Villages.get(owner);
+                if (m != null && c != null) line = Roads.line(m, c);
+            }
+        } catch (RuntimeException ignored) { }
+        BlockPos[] roads = null;
+        if (line != null && s.a() >= 0 && s.b() < line.size()) {
+            int[] pa = line.get(Math.max(0, s.a() - OUT)), pb = line.get(Math.min(line.size() - 1, s.b() + OUT));
+            roads = new BlockPos[]{ ground(level, new BlockPos(pa[0], 0, pa[1])), ground(level, new BlockPos(pb[0], 0, pb[1])) };
+        }
+        return kitFound(level, road.startsWith("road/") ? "road" : road, base, plan, finished, roads);
     }
 
     static Found kitFound(ServerLevel level, String kind, String name, BridgeKit.Plan plan, boolean finished) {
+        return kitFound(level, kind, name, plan, finished, null);
+    }
+
+    /** As above; {@code roads}: where the road on each bank is (its line, out past the bridge), else along the bridge's line. */
+    static Found kitFound(ServerLevel level, String kind, String name, BridgeKit.Plan plan, boolean finished, @Nullable BlockPos[] roads) {
         BridgeKit.Shape sh = plan.shape;
         int e0 = sh.w0() - 1, e1 = sh.w1() + 1, h = sh.half(), d = sh.deckY();
         List<BlockPos> deck = new ArrayList<>();
         for (int m = e0; m <= e1; m++) for (int c = -h; c <= h; c++) deck.add(sh.at(m, c, d));
         Direction fwd = sh.forward();
-        BridgeStairAudit.Counts counts = audit(level, deck, sh.at(e0, 0, d), fwd.getOpposite(), sh.at(e1, 0, d), fwd);
+        java.util.Set<Long> foot = new java.util.HashSet<>(), made = new java.util.HashSet<>();
+        for (BridgeKit.Piece p : plan.pieces) {
+            if ("PAHDSLRE".indexOf(p.kind()) >= 0) foot.add(BlockPos.asLong(p.pos().getX(), 0, p.pos().getZ()));
+            if (!p.state().isAir()) made.add(p.pos().asLong());
+        }
+        BridgeStairAudit.Counts counts = audit(level, deck, sh.at(e0, 0, d), fwd.getOpposite(), sh.at(e1, 0, d), fwd, foot, made, roads);
         int planned = 0, missing = 0;
         for (BridgeKit.Piece p : plan.pieces) {
             if ("PAHDSLRE".indexOf(p.kind()) < 0) continue;
@@ -168,7 +223,13 @@ public final class BridgeSurvey {
     /** A great work's bridge going up, by its plan: the deck the plan's blocks at its highest, its ends the plan's own. */
     @Nullable
     static Found works(ServerLevel level, String name, List<WorksPlans.Piece> pieces, BlockPos site) {
-        Found f = standing(level, "great work " + name, site, false);
+        java.util.Set<Long> foot = new java.util.HashSet<>(), made = new java.util.HashSet<>();
+        for (WorksPlans.Piece p : pieces) {
+            if (!p.part().stone()) continue;
+            foot.add(BlockPos.asLong(p.pos().getX(), 0, p.pos().getZ()));
+            made.add(p.pos().asLong());
+        }
+        Found f = standing(level, "great work " + name, site, false, foot, made);
         if (f == null) return null;
         int planned = 0, missing = 0;
         for (WorksPlans.Piece p : pieces) {
@@ -192,6 +253,12 @@ public final class BridgeSurvey {
      */
     @Nullable
     static Found standing(ServerLevel level, String name, BlockPos site, boolean finished) {
+        return standing(level, name, site, finished, null, null);
+    }
+
+    @Nullable
+    static Found standing(ServerLevel level, String name, BlockPos site, boolean finished, @Nullable java.util.Set<Long> foot,
+                          @Nullable java.util.Set<Long> made) {
         Direction along = null;
         for (Direction d : new Direction[]{ Direction.SOUTH, Direction.EAST }) {
             Direction side = d.getClockWise();
@@ -213,7 +280,16 @@ public final class BridgeSurvey {
         List<BlockPos> deck = new ArrayList<>();
         int n = (int) Math.round(Math.sqrt(ends[0].distSqr(ends[1])));
         for (int i = 0; i <= n; i++) for (int o = -1; o <= 1; o++) deck.add(ends[0].relative(along, i).relative(side, o));
-        BridgeStairAudit.Counts c = audit(level, deck, ends[0], along.getOpposite(), ends[1], along);
+        if (foot == null) {
+            // As it stands: its deck and the ground its ramps may take at each end, its parapets either side.
+            foot = new java.util.HashSet<>();
+            for (int i = -16; i <= n + 16; i++) for (int o = -2; o <= 2; o++) {
+                BlockPos q = ends[0].relative(along, i).relative(side, o);
+                foot.add(BlockPos.asLong(q.getX(), 0, q.getZ()));
+            }
+        }
+        BridgeStairAudit.Counts c = made == null ? audit(level, deck, ends[0], along.getOpposite(), ends[1], along)
+            : audit(level, deck, ends[0], along.getOpposite(), ends[1], along, foot, made);
         return new Found("works", name, site, 0, 0, finished, c);
     }
 
@@ -233,7 +309,12 @@ public final class BridgeSurvey {
         BlockPos a = c.bridgeA.atY(deckY);
         List<BlockPos> deck = new ArrayList<>();
         for (int p = 0; p <= span; p++) for (int l = -2; l <= 2; l++) deck.add(a.relative(way, p).relative(side, l));
-        BridgeStairAudit.Counts counts = audit(level, deck, a, way.getOpposite(), a.relative(way, span), way);
+        java.util.Set<Long> foot = new java.util.HashSet<>(), made = new java.util.HashSet<>();
+        for (Bridges.Place p : plan) {
+            if (p.what() != 'C') foot.add(BlockPos.asLong(p.pos().getX(), 0, p.pos().getZ()));
+            if (p.what() != 'C') made.add(p.pos().asLong());
+        }
+        BridgeStairAudit.Counts counts = audit(level, deck, a, way.getOpposite(), a.relative(way, span), way, foot, made);
         int planned = 0, missing = 0;
         for (Bridges.Place p : plan) {
             if (p.what() == 'L') continue;
@@ -371,10 +452,11 @@ public final class BridgeSurvey {
     /** One crossing built by one kind of builder, for nothing, and audited; null if that builder would not bridge it. */
     @Nullable
     static Found build(ServerLevel level, Site s, String kind, int n) {
-        String road = "survey/" + n;
+        String road = "survey/" + s.water().getX() + "," + s.water().getZ();
         switch (kind) {
             case "road", "stone" -> {
-                int mid = (s.wetFrom() + s.wetTo()) / 2;
+                int mid = wetNear(level, s.line(), (s.wetFrom() + s.wetTo()) / 2);
+                if (mid < 0) return null;
                 BridgeKit.Span span = BridgeKit.spanAt(level, SURVEY, road, s.line(), mid, 2);
                 if (span == null) return null;
                 BridgeKit.Plan plan = BridgeKit.plan(level, null, SURVEY, road, s.line(), span, kind.equals("stone"), true);
@@ -428,6 +510,18 @@ public final class BridgeSurvey {
         }
     }
 
+    /** The line's place nearest i whose column is water (the middle of a crossing may be an islet), or -1. */
+    static int wetNear(ServerLevel level, List<int[]> line, int i) {
+        for (int k = 0; k < line.size(); k++) {
+            for (int j : new int[]{ i - k, i + k }) {
+                if (j < 0 || j >= line.size()) continue;
+                BridgeKit.Column c = BridgeKit.column(level, line.get(j)[0], line.get(j)[1]);
+                if (c != null && c.water()) return j;
+            }
+        }
+        return -1;
+    }
+
     /** The square way nearest a crossing's line. */
     static Direction cardinal(Site s) {
         return Math.abs(s.dx()) >= Math.abs(s.dz()) ? (s.dx() >= 0 ? Direction.EAST : Direction.WEST) : (s.dz() >= 0 ? Direction.SOUTH : Direction.NORTH);
@@ -438,6 +532,12 @@ public final class BridgeSurvey {
         for (WorksPlans.Piece p : pieces) {
             if (level.isOutsideBuildHeight(p.pos())) continue;
             BlockState here = level.getBlockState(p.pos());
+            // [cut] As BigWorks.setNext: a tree in a bridge's way cut, not passed over.
+            if (here.is(net.minecraft.tags.BlockTags.LOGS) || here.is(net.minecraft.tags.BlockTags.LEAVES)) {
+                level.setBlock(p.pos(), Blocks.AIR.defaultBlockState(), 3);
+                here = Blocks.AIR.defaultBlockState();
+            }
+            // [/cut]
             if (p.part() == WorksPlans.Part.DIG) {
                 if (WorksPlans.openGround(here)) level.setBlock(p.pos(), Blocks.AIR.defaultBlockState(), 3);
                 continue;
@@ -457,6 +557,69 @@ public final class BridgeSurvey {
             };
             level.setBlock(p.pos(), Block.updateFromNeighbourShapes(st, level, p.pos()), 3);
         }
+    }
+
+    // ------------------------------------------------------------------ the real-ground soak's towns
+
+    /**
+     * The soak's towns on the world's own ground (/village region bridges towns, operators): the narrowest river crossing near
+     * here found, a town raised on each side of it (its stores stocked as the stage's are), their road wanted (the traffic
+     * for a path, the Stone Age for gravel), and the near town's mine put over the river, so its road gang and its way to the
+     * mine bridge the river as they would, over the days the soak runs. Lines to print: what was done, where.
+     */
+    public static List<String> towns(ServerLevel level, BlockPos at) {
+        List<String> out = new ArrayList<>();
+        List<Site> found = sites(level, at, 96, 6, 20, 24);
+        Site best = null;
+        for (Site s : found) if ((s.dx() == 0 || s.dz() == 0) && (best == null || s.width() < best.width())) best = s;
+        if (best == null && !found.isEmpty()) best = found.get(0);
+        if (best == null) { out.add("TOWNS no river crossing near " + at.toShortString()); return out; }
+        Direction d = cardinal(best);
+        int[] a = best.landA(), b = best.landB();
+        BlockPos ha = new BlockPos(a[0] - d.getStepX() * 70, 0, a[1] - d.getStepZ() * 70);
+        BlockPos hb = new BlockPos(b[0] + d.getStepX() * 170, 0, b[1] + d.getStepZ() * 170);
+        BlockPos ga = ground(level, ha), gb = ground(level, hb);
+        Villages.Village va = BridgeStage.town(level, ga.getX(), ga.getZ(), ga.getY(), 9);
+        Villages.Village vb = BridgeStage.town(level, gb.getX(), gb.getZ(), gb.getY(), 9);
+        if (va == null || vb == null) { out.add("TOWNS could not raise the towns at " + ga.toShortString() + " and " + gb.toShortString()); return out; }
+        for (Villages.Village v : new Villages.Village[]{ va, vb }) Villages.ageForTests(v.id(), Villages.Age.STONE);
+        RoadWorks.setHalfForTests(va.id(), vb.id(), 0, 0, 40);
+        RoadWorks.setHalfForTests(vb.id(), va.id(), 0, 0, 40);
+        BlockPos mine = new BlockPos(b[0] + d.getStepX() * 45, 0, b[1] + d.getStepZ() * 45);
+        Ledger.note(va.id(), "mine.site", mine.getX() + "," + mine.getZ());
+        out.add("TOWNS the river at " + best.water().getX() + "," + best.water().getZ() + " (" + describe(level, best) + "); " + Villages.name(va.id())
+            + " at " + ga.toShortString() + ", " + Villages.name(vb.id()) + " at " + gb.toShortString() + "; the mine of " + Villages.name(va.id())
+            + " at " + mine.getX() + "," + mine.getZ());
+        out.add("BOX " + Math.min(ga.getX(), gb.getX()) + " " + Math.min(ga.getZ(), gb.getZ()) + " " + Math.max(ga.getX(), gb.getX()) + " " + Math.max(ga.getZ(), gb.getZ()));
+        return out;
+    }
+
+    // ------------------------------------------------------------------ the tests
+
+    /**
+     * Tests: one kind of bridge ("road", "stone", "mineway", "works", "ferry", "street") built at once, for nothing, over the
+     * water on the line from one place on land to another; its audit (null if that builder would not bridge it).
+     */
+    @Nullable
+    public static Found buildForTests(ServerLevel level, String kind, BlockPos from, BlockPos to) {
+        List<int[]> line = Roads.bresenham(from.getX(), from.getZ(), to.getX(), to.getZ());
+        int wf = -1, wt = -1;
+        for (int i = 0; i < line.size(); i++) {
+            BridgeKit.Column c = BridgeKit.column(level, line.get(i)[0], line.get(i)[1]);
+            if (c != null && c.water()) { if (wf < 0) wf = i; wt = i; }
+        }
+        if (wf < 1 || wt >= line.size() - 1) return null;
+        int dx = Integer.signum(to.getX() - from.getX()), dz = Integer.signum(to.getZ() - from.getZ());
+        if (Math.abs(to.getX() - from.getX()) > 2 * Math.abs(to.getZ() - from.getZ())) dz = 0;
+        if (Math.abs(to.getZ() - from.getZ()) > 2 * Math.abs(to.getX() - from.getX())) dx = 0;
+        int[] w = line.get((wf + wt) / 2);
+        Site s = new Site(new BlockPos(w[0], 0, w[1]), dx, dz, line.get(wf - 1), line.get(wt + 1), wt - wf + 1, line, wf, wt);
+        return build(level, s, kind, 0);
+    }
+
+    /** Tests: every bridge this town built, audited. */
+    public static List<Found> censusForTests(ServerLevel level, UUID village) {
+        return census(level, village);
     }
 
     /** Census lines for the chat or the soak. */

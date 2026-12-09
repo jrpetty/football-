@@ -44,8 +44,6 @@ public final class CityCrossings {
     private static final int AT_A_VISIT = 6;
     /** How often the crossings are worked out afresh (ticks). */
     private static final long EVERY = 2400L;
-    /** Timber the stores keep for the builders before a plank goes in a deck. */
-    private static final int KEEP = 48;
 
     /** A crossing: the deck's cells (x, z), the height it is laid at, and where it starts (for the news). */
     record Crossing(List<long[]> cells, int y, BlockPos from) {}
@@ -140,46 +138,112 @@ public final class CityCrossings {
     }
 
     /**
-     * The crossings laid, a few deck cells a visit, by a hand at the town's works: only once the town has lots passed over
-     * for want of a street to them (CityPlan.wanting), the nearest crossing first.
+     * The crossings laid, a few blocks a visit, by a hand at the town's works: only once the town has lots passed over for want
+     * of a street to them (CityPlan.wanting), the nearest crossing first.
+     *
+     * <p>[bridgefix] Laid as the road gangs' bridges are (BridgeKit): the deck a clear block over the water (or level with the
+     * banks where they stand higher), the street's width between railings, lights on them, and a ramp of steps at each end
+     * down or up to the street on the bank. A deck laid flush at the height of the bank it left met a far bank a block or two
+     * higher with a full step, or none it could be walked onto; it was of planks and cobblestone by turns as the stores ran, and
+     * one cell the town might not build on held it unfinished for ever. And a crossing begun is finished, whether or not the
+     * town still wants the lots past it (it stopped wanting them, and the half deck stood out over the water).
      */
     public static void work(ServerLevel level, Villages.Village v, long now) {
         UUID id = v.id();
-        if (!CityPlan.wanting(id)) return;
-        List<Crossing> todo = plan(level, v, now);
-        if (todo.isEmpty()) return;
-        Crossing c = todo.get(0);
-        int laid = 0;
-        boolean all = true;
-        for (long[] cell : c.cells()) {
-            BlockPos at = new BlockPos(v.centre().getX() + (int) cell[0], c.y(), v.centre().getZ() + (int) cell[1]);
-            if (!level.hasChunk(at.getX() >> 4, at.getZ() >> 4)) { all = false; continue; }
-            BlockState there = level.getBlockState(at);
-            if (!there.getFluidState().isEmpty() || there.isAir() || there.canBeReplaced()) {
-                all = false;
-                if (laid >= AT_A_VISIT) break;
-                if (!TownBlocks.mayPlace(level, v, at, TownBlocks.Why.ROAD)) continue;
-                if (!TownJobs.atWork(level, v, "streets", at, "laying a bridge over the water")) return;
-                Block deck = deckOf(level, v);
-                if (deck == null) return;                         // nothing in the stores to lay it in: it waits
-                level.setBlockAndUpdate(at, deck.defaultBlockState());
-                // The water over the deck's height (a bank lower than the water's top) cleared off it.
-                for (int up = 1; up <= 2; up++) {
-                    BlockPos o = at.above(up);
-                    if (!level.getFluidState(o).isEmpty() && level.getBlockState(o).canBeReplaced()) level.setBlockAndUpdate(o, Blocks.AIR.defaultBlockState());
-                }
-                laid++;
-                LAID.merge(id, 1, Integer::sum);
+        BridgeKit.Plan going = going(level, v);
+        if (going == null) {
+            if (!CityPlan.wanting(id)) return;
+            List<Crossing> todo = plan(level, v, now);
+            if (todo.isEmpty()) return;
+            Crossing c = todo.get(0);
+            going = draw(level, v, c);
+            if (going == null) {
+                // No bridge the kit can draw here (no water under the street after all): passed over till the streets change.
+                PLANS.put(id, new Plan(now, todo.subList(1, todo.size())));
+                return;
             }
         }
-        if (laid > 0 || all) note(v, c, all);                          // [bridgefix] in the town's books, for the census
-        if (all) {
-            // The deck down: the walk goes over it now, and the next crossing is looked for.
-            PLANS.remove(id);
-            CityPlan.forget(id);
-            Villages.tell(id, level.getDayTime() / 24000L, "the town laid a bridge over the water at " + c.from().getX() + ", " + c.from().getZ()
-                + ": its street goes on to the far bank");
+        BridgeKit.Shape sh = going.shape();
+        BlockPos head = sh.at((sh.w0() + sh.w1()) / 2, 0, sh.deckY() + 1);
+        if (!TownJobs.atWork(level, v, "streets", head, "laying a bridge over the water")) return;
+        int before = going.cursor;
+        String out = BridgeKit.lay(level, v, going, AT_A_VISIT_KIT, false);
+        if (going.cursor > before) LAID.merge(id, going.cursor - before, Integer::sum);
+        if (out != null) return;                                         // more next visit, or the stores short: it waits
+        BridgeKit.finished(id, going);
+        LIVE.remove(id);
+        noteKit(v, going, true);
+        PLANS.remove(id);
+        CityPlan.forget(id);
+        Villages.tell(id, level.getDayTime() / 24000L, "the town laid a bridge over the water at " + head.getX() + ", " + head.getZ()
+            + ": its street goes on to the far bank");
+    }
+
+    /** Blocks of a street's bridge laid a visit. */
+    static final int AT_A_VISIT_KIT = 12;
+
+    /** The street bridge the town is laying, by town (its cursor kept between visits). */
+    private static final Map<UUID, BridgeKit.Plan> LIVE = new ConcurrentHashMap<>();
+
+    /** [bridgefix] The street bridge begun and not finished (the book's, so a restart goes on with it), or null. */
+    @Nullable
+    static BridgeKit.Plan going(ServerLevel level, Villages.Village v) {
+        BridgeKit.Plan p = LIVE.get(v.id());
+        if (p != null && !BridgeBook.done(v.id(), p.key)) return p;
+        LIVE.remove(v.id());
+        for (BridgeKit.Plan k : BridgeBook.of(v.id(), STREET, false)) {
+            LIVE.put(v.id(), k);
+            return k;
         }
+        return null;
+    }
+
+    static final String STREET = "street/";
+
+    /**
+     * [bridgefix] The kit's bridge for a crossing found: square along the way the street runs over the water, on the middle of
+     * the street's wet width, from the first water to the last, as wide as the street with a railing either side; its pieces
+     * kept off anything the town keeps (TownBlocks); written in the book and the town's notes.
+     */
+    @Nullable
+    static BridgeKit.Plan draw(ServerLevel level, Villages.Village v, Crossing c) {
+        int[] way = way(v, c);
+        boolean alongX = way[0] != 0;
+        int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE, mlo = Integer.MAX_VALUE, mhi = Integer.MIN_VALUE, waterY = Integer.MIN_VALUE;
+        for (long[] cell : c.cells()) {
+            int x = v.centre().getX() + (int) cell[0], z = v.centre().getZ() + (int) cell[1];
+            int major = alongX ? x : z, minor = alongX ? z : x;
+            lo = Math.min(lo, major); hi = Math.max(hi, major);
+            mlo = Math.min(mlo, minor); mhi = Math.max(mhi, minor);
+            BridgeKit.Column col = BridgeKit.column(level, x, z);
+            if (col != null && col.water()) waterY = Math.max(waterY, col.y());
+        }
+        if (waterY == Integer.MIN_VALUE) return null;
+        int minor = (mlo + mhi) / 2, half = Math.max(2, (mhi - mlo + 1) / 2 + 1);
+        BridgeKit.Shape sh = new BridgeKit.Shape(alongX, minor, lo, hi, waterY, BridgeKit.deckY(level, alongX, minor, lo, hi, waterY), half);
+        BridgeKit.Family f = BridgeKit.choose(level, v, false, (sh.length() + 6) * (2 * half + 3));
+        String key = STREET + c.from().getX() + "," + c.from().getZ() + "/" + f.name();
+        List<BridgeKit.Piece> pieces = new ArrayList<>();
+        for (BridgeKit.Piece p : BridgeKit.pieces(level, sh, f, List.of())) {
+            if (TownBlocks.allows(level, v, p.pos(), TownBlocks.Why.ROAD)) pieces.add(p);
+        }
+        BridgeKit.Plan plan = new BridgeKit.Plan(key, sh, f, pieces);
+        BridgeBook.put(v.id(), plan);
+        LIVE.put(v.id(), plan);
+        noteKit(v, plan, false);
+        com.jrpetty.mcassistant.village.Ledger.note(v.id(), "b18.fam/" + key, f.name());
+        return plan;
+    }
+
+    /** [bridgefix] A street bridge in the town's notes, for the census: its deck's blocks, its ends and which way it runs. */
+    private static void noteKit(Villages.Village v, BridgeKit.Plan plan, boolean done) {
+        BridgeKit.Shape sh = plan.shape();
+        List<BlockPos> deck = new ArrayList<>();
+        for (int m = sh.w0() - 1; m <= sh.w1() + 1; m++) for (int c = -sh.half(); c <= sh.half(); c++) deck.add(sh.at(m, c, sh.deckY()));
+        BlockPos from = sh.at(sh.w0() - 1, 0, sh.deckY());
+        net.minecraft.core.Direction f = sh.forward();
+        com.jrpetty.mcassistant.village.Ledger.note(v.id(), BUILT + plan.key.substring(STREET.length()).split("/")[0],
+            encode(from, f.getStepX(), f.getStepZ(), sh.deckY(), deck, done));
     }
 
     // ------------------------------------------------------------------ [bridgefix] the books of what was laid
@@ -250,44 +314,43 @@ public final class CityCrossings {
         int[] a = site.landA();
         int h = floorNear(level, a[0], a[1]);
         if (h == CityPlan.NONE || h == CityPlan.WET) return null;
-        List<BlockPos> deck = new ArrayList<>();
+        List<long[]> cells = new ArrayList<>();
         boolean landed = false;
         for (int k = 1; k <= SPAN + 1; k++) {
             int x = a[0] + d.getStepX() * k, z = a[1] + d.getStepZ() * k;
             int f = CityPlan.floorNear(level, x, z, h, 2, 3);
             if (f == CityPlan.WET) {
-                for (int c = -1; c <= 1; c++) deck.add(new BlockPos(x + d.getClockWise().getStepX() * c, h, z + d.getClockWise().getStepZ() * c));
+                for (int c = -1; c <= 1; c++) cells.add(new long[]{ x + d.getClockWise().getStepX() * c, z + d.getClockWise().getStepZ() * c });
                 continue;
             }
-            landed = f != CityPlan.NONE && !deck.isEmpty();
+            landed = f != CityPlan.NONE && !cells.isEmpty();
             break;
         }
         if (!landed) return null;
-        for (BlockPos at : deck) {
-            BlockState there = level.getBlockState(at);
-            if (!there.getFluidState().isEmpty() || there.isAir() || there.canBeReplaced()) {
-                level.setBlockAndUpdate(at, Blocks.OAK_PLANKS.defaultBlockState());
-                for (int up = 1; up <= 2; up++) {
-                    BlockPos o = at.above(up);
-                    if (!level.getFluidState(o).isEmpty() && level.getBlockState(o).canBeReplaced()) level.setBlockAndUpdate(o, Blocks.AIR.defaultBlockState());
-                }
-            }
+        // As the town draws it (draw), but at the world's own coordinates and laid at once, for nothing.
+        boolean alongX = d.getStepX() != 0;
+        int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE, mlo = Integer.MAX_VALUE, mhi = Integer.MIN_VALUE, waterY = Integer.MIN_VALUE;
+        for (long[] cell : cells) {
+            int x = (int) cell[0], z = (int) cell[1], major = alongX ? x : z, minor = alongX ? z : x;
+            lo = Math.min(lo, major); hi = Math.max(hi, major); mlo = Math.min(mlo, minor); mhi = Math.max(mhi, minor);
+            BridgeKit.Column col = BridgeKit.column(level, x, z);
+            if (col != null && col.water()) waterY = Math.max(waterY, col.y());
         }
-        return decode(encode(new BlockPos(a[0], h, a[1]), d.getStepX(), d.getStepZ(), h, deck, true));
+        if (waterY == Integer.MIN_VALUE) return null;
+        int minor = (mlo + mhi) / 2, half = Math.max(2, (mhi - mlo + 1) / 2 + 1);
+        BridgeKit.Shape sh = new BridgeKit.Shape(alongX, minor, lo, hi, waterY, BridgeKit.deckY(level, alongX, minor, lo, hi, waterY), half);
+        BridgeKit.Plan plan = new BridgeKit.Plan("street/survey", sh, BridgeKit.PLANKS, BridgeKit.pieces(level, sh, BridgeKit.PLANKS, List.of()));
+        BridgeKit.lay(level, null, plan, 1000000, true);
+        List<BlockPos> deck = new ArrayList<>();
+        for (int m = sh.w0() - 1; m <= sh.w1() + 1; m++) for (int c = -sh.half(); c <= sh.half(); c++) deck.add(sh.at(m, c, sh.deckY()));
+        net.minecraft.core.Direction f = sh.forward();
+        return decode(encode(sh.at(sh.w0() - 1, 0, sh.deckY()), f.getStepX(), f.getStepZ(), sh.deckY(), deck, true));
     }
 
     /** The floor a street stands on at a column (the top block under room to stand), for the survey. */
     private static int floorNear(ServerLevel level, int x, int z) {
         int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         return CityPlan.floorNear(level, x, z, top - 1, 2, 4);
-    }
-
-    /** [bridgefix] A crossing begun (or finished) written in the town's notes. */
-    private static void note(Villages.Village v, Crossing c, boolean done) {
-        List<BlockPos> deck = new ArrayList<>();
-        for (long[] cell : c.cells()) deck.add(new BlockPos(v.centre().getX() + (int) cell[0], c.y(), v.centre().getZ() + (int) cell[1]));
-        int[] way = way(v, c);
-        com.jrpetty.mcassistant.village.Ledger.note(v.id(), BUILT + c.from().getX() + "," + c.from().getZ(), encode(c.from(), way[0], way[1], c.y(), deck, done));
     }
 
     /** The way a crossing runs from where it was carried from: toward its cells' middle, square. */
@@ -299,14 +362,4 @@ public final class CityCrossings {
         return Math.abs(sx) >= Math.abs(sz) ? new int[]{ sx >= 0 ? 1 : -1, 0 } : new int[]{ 0, sz >= 0 ? 1 : -1 };
     }
 
-    /** What a deck is laid in: the town's own planks while the stores keep the builders' timber, else cobblestone (taken). */
-    private static Block deckOf(ServerLevel level, Villages.Village v) {
-        String wood = Masonry.woodOf(level, v);
-        Block planks = BuiltInRegistries.BLOCK.get(ResourceLocation.withDefaultNamespace(wood + "_planks"));
-        if (planks == Blocks.AIR) planks = Blocks.OAK_PLANKS;
-        if (Market.stock(level, v.id(), s -> s.is(ItemTags.PLANKS)) > KEEP && TownWork.take(level, v, s -> s.is(ItemTags.PLANKS), 1)) return planks;
-        Item stone = Items.COBBLESTONE;
-        if (Market.stock(level, v.id(), s -> s.is(stone)) > CityStreets.KEEP && TownWork.take(level, v, s -> s.is(stone), 1)) return Blocks.COBBLESTONE;
-        return null;
-    }
 }

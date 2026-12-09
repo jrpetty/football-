@@ -406,6 +406,33 @@ public final class MineWay {
             + (w.status.isEmpty() ? "" : "; " + w.status) + ")";
     }
 
+    /** [bridgefix] Tests: what a restart forgets of the town's way to its mine (all of it: it is kept in memory). */
+    public static void forgetForTests(UUID village) {
+        WAYS.remove(village);
+    }
+
+    /** [bridgefix] Tests: how many plans of the way are still to lay (decks, stairs and railings), -1 if none is known. */
+    public static int plansForTests(UUID village) {
+        Way w = WAYS.get(village);
+        return w == null ? -1 : w.plans.size();
+    }
+
+    /** [bridgefix] Tests: are the way's decks all laid, with railings, posts or lights of it still to go up? */
+    public static boolean decksDownForTests(UUID village) {
+        Way w = WAYS.get(village);
+        if (w == null || w.plans.isEmpty()) return false;
+        boolean decks = false, rest = false;
+        for (BridgeKit.Plan p : w.plans) {
+            boolean deck = false;
+            for (BridgeKit.Piece pc : p.pieces) if (pc.kind() == 'D') { deck = true; break; }
+            boolean down = p.cursor >= p.pieces.size();
+            if (deck && !down) return false;
+            if (deck) decks = true;
+            else if (!down) rest = true;
+        }
+        return decks && rest;
+    }
+
     /** Tests: looked at again on the next tick. */
     public static void lookAgainForTests(UUID village) {
         Way w = WAYS.get(village);
@@ -420,7 +447,7 @@ public final class MineWay {
         BlockPos site = TownMine.siteOf(id);
         if (site == null) { WAYS.remove(id); return; }
         Way w = WAYS.get(id);
-        if (w == null || !w.site.equals(site)) { w = new Way(site); WAYS.put(id, w); }
+        if (w == null || !w.site.equals(site)) { w = new Way(site); WAYS.put(id, w); resume(level, id, w); }
         long now = level.getGameTime();
         if (w.looked < 0 || now - w.looked >= LOOK_EVERY || now < w.looked) look(level, v, w);
         // [tp47] A ferry over the water the town is to bridge on the way to its mine, at the same crossing (both put where it is
@@ -440,6 +467,59 @@ public final class MineWay {
             w.pavedAt = now;
             pave(level, v, w, PAVE_A_VISIT);
         }
+    }
+
+    /**
+     * [bridgefix] The way's bridges and stairs begun before a restart, taken up again as they were drawn (BridgeBook): left to
+     * a fresh look, a half-laid way was never finished (its decks across, the flood walked over them, and the railings, the
+     * lights and the stair up the far bank were forgotten), or was planned anew a block or two aside of what stood.
+     */
+    static void resume(ServerLevel level, UUID id, Way w) {
+        List<BridgeKit.Plan> kept = BridgeBook.of(id, ROAD + "/", false);
+        if (kept.isEmpty()) return;
+        List<BridgeKit.Plan> decks = new ArrayList<>(), stairs = new ArrayList<>(), finish = new ArrayList<>();
+        for (BridgeKit.Plan p : kept) {
+            if (p.key.startsWith(ROAD + "/stair/")) {
+                stairs.add(p);
+                try {
+                    String[] xz = p.key.substring((ROAD + "/stair/").length()).split(",");
+                    w.stands.put(p.key, Visitors.surface(level, new BlockPos(Integer.parseInt(xz[0]), 0, Integer.parseInt(xz[1]))));
+                } catch (RuntimeException ignored) { }
+                continue;
+            }
+            split(p, w, decks, finish);
+        }
+        w.plans.addAll(decks);
+        w.plans.addAll(stairs);
+        w.plans.addAll(finish);
+        w.crossings = decks.size();
+        w.stairs = stairs.size();
+        w.wasCut = true;
+        LOG.info("[MCA-MINEWAY] {}: the way to the mine taken up where it was left: {} crossing(s), {} stair(s)", Villages.name(id), w.crossings, w.stairs);
+    }
+
+    /** A bridge's plan in two: every deck block first (the decks across before any railings), its railings, posts and lights after. */
+    private static void split(BridgeKit.Plan p, Way w, List<BridgeKit.Plan> decks, List<BridgeKit.Plan> finish) {
+        List<BridgeKit.Piece> deck = new ArrayList<>(), rest = new ArrayList<>();
+        for (BridgeKit.Piece pc : p.pieces) ("REQ".indexOf(pc.kind()) >= 0 ? rest : deck).add(pc);
+        BridgeKit.Plan d = new BridgeKit.Plan(p.key, p.shape, p.family, deck);
+        d.purse = w.purse;
+        decks.add(d);
+        if (!rest.isEmpty()) {
+            BridgeKit.Plan r = new BridgeKit.Plan(p.key, p.shape, p.family, rest);
+            r.purse = w.purse;
+            finish.add(r);
+        }
+    }
+
+    /** [bridgefix] A plan of the way laid: the bridge (or stair) it is part of noted finished once none of its parts is left. */
+    private static void laid(ServerLevel level, UUID id, Way w, BridgeKit.Plan p) {
+        for (BridgeKit.Plan o : w.plans) {
+            if (o == p || !o.key.equals(p.key)) continue;
+            skipDone(level, o);
+            if (o.cursor < o.pieces.size()) return;
+        }
+        BridgeKit.finished(id, p);
     }
 
     /** [organic4] Cells of the path to the mine paved at a visit. */
@@ -573,6 +653,7 @@ public final class MineWay {
                     if (st == null) continue;
                     if (inTheWay(id, w.site, st)) continue;                    // [ground3] never through the pithead, nor another site
                     claim(id, st);
+                    BridgeBook.put(id, st);                                    // [bridgefix] kept as drawn, to be finished as begun
                     for (BridgeKit.Piece pc : st.pieces) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
                         cut.add(BlockPos.asLong(pc.pos().getX() + dx, 0, pc.pos().getZ() + dz));
                     stairs.add(st);
@@ -582,19 +663,9 @@ public final class MineWay {
             // Every deck across first, nearest the town first, and only then the railings, end posts and lights: a town with
             // four rivers between it and its mine had its first bridge's railings waiting on planks while the other three
             // decks waited on them (and its miners on all four).
-            List<BridgeKit.Plan> finish = new ArrayList<>();
-            for (BridgeKit.Plan p : drawn) {
-                List<BridgeKit.Piece> deck = new ArrayList<>(), rest = new ArrayList<>();
-                for (BridgeKit.Piece pc : p.pieces) ("REQ".indexOf(pc.kind()) >= 0 ? rest : deck).add(pc);
-                BridgeKit.Plan d = new BridgeKit.Plan(p.key, p.shape, p.family, deck);
-                d.purse = w.purse;
-                w.plans.add(d);
-                if (!rest.isEmpty()) {
-                    BridgeKit.Plan r = new BridgeKit.Plan(p.key, p.shape, p.family, rest);
-                    r.purse = w.purse;
-                    finish.add(r);
-                }
-            }
+            List<BridgeKit.Plan> finish = new ArrayList<>(), decks = new ArrayList<>();
+            for (BridgeKit.Plan p : drawn) split(p, w, decks, finish);
+            w.plans.addAll(decks);
             w.plans.addAll(stairs);
             w.plans.addAll(finish);
             w.crossings = drawn.size();
@@ -615,6 +686,7 @@ public final class MineWay {
             // an island between two spans): the water is crossed, and that is what the town could do; the miners go as they
             // always did.
             w.walkable = true;
+            for (BridgeKit.Plan p : w.plans) BridgeKit.finished(id, p);         // [bridgefix]
             w.plans.clear();
             if (!w.open) { w.open = true; w.openedAt = level.getGameTime(); BRIDGED.merge(id, 1, Integer::sum); }
             LOG.info("[MCA-MINEWAY] {}: the bridge is down (the flood finds no way still, stopping at {}: left to the miners)", Villages.name(id), floodEnd);
@@ -682,6 +754,7 @@ public final class MineWay {
             }
             String out = BridgeKit.lay(level, v, p, stair ? STAIR_PER_VISIT : PER_VISIT, false);
             if (out == null) {
+                laid(level, v.id(), w, p);                                     // [bridgefix] noted finished, and kept up after
                 boolean deck = false;
                 for (BridgeKit.Piece pc : p.pieces) if (pc.kind() == 'D') { deck = true; break; }
                 w.status = "";
@@ -695,6 +768,7 @@ public final class MineWay {
             }
             return;
         }
+        for (BridgeKit.Plan p : w.plans) BridgeKit.finished(v.id(), p);     // [bridgefix]
         w.plans.clear();                                                    // all of it down
         w.looked = -1;
     }

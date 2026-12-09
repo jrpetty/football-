@@ -385,8 +385,12 @@ public final class BigWorks {
             CivicRecord.changed();
             return;
         }
-        if (day - w.getLong("waitingSince") < 2) return;
         WorksPlans.Family was = WorksPlans.Family.named(w.getString("family"));
+        // [bridgefix] A bridge waits longer for its own stone (and asks the masons for it) before it goes on in another: a bridge of
+        // two stones by halves is a patchwork.
+        boolean bridge = Work.BRIDGE.name().equals(w.getString("kind"));
+        if (bridge && was != null) InputWants.want(v.id(), was.pay, 16);
+        if (day - w.getLong("waitingSince") < (bridge ? 6 : 2)) return;
         WorksPlans.Family best = null;
         int most = 15;
         for (WorksPlans.Family f : WorksPlans.Family.values()) {
@@ -711,6 +715,13 @@ public final class BigWorks {
                 w.putInt("spared", w.getInt("spared") + 1);
                 next++;
                 continue;
+            }
+            // [bridgefix] A bridge's way cut through a tree on its bank (its log to the stores), not passed over with a hole in the
+            // deck or a trunk standing on its steps.
+            if (kind == Work.BRIDGE && (here.is(net.minecraft.tags.BlockTags.LOGS) || here.is(net.minecraft.tags.BlockTags.LEAVES))) {
+                if (here.is(net.minecraft.tags.BlockTags.LOGS)) Crafts.giveBack(level, v, here.getBlock().asItem(), 1);
+                level.setBlock(p.pos(), Blocks.AIR.defaultBlockState(), 3);
+                here = Blocks.AIR.defaultBlockState();
             }
             if (p.part() == WorksPlans.Part.DIG) {
                 next++;

@@ -126,7 +126,7 @@ public final class Bridges {
     /** Has the town the stone for the bridge, over what its builders keep back? */
     static boolean richEnough(ServerLevel level, Villages.Village v, Ferries.Crossing c) {
         if (Villages.ageOf(v.id()).ordinal() < Villages.Age.STONE.ordinal()) return false;
-        int need = c.bridgeA == null ? (c.width + 6) * 9 + 40 : plan(level, c).size();
+        int need = c.bridgeA == null ? (c.width + 6) * 9 + 40 : stones(plan(level, c));
         return stone(level, v.id()) >= need + Math.max(Masonry.BUILDERS_STONE, Villages.stoneHeldBack(v.id()));
     }
 
@@ -319,99 +319,38 @@ public final class Bridges {
     /** One block of the bridge: where, and what (a kind of stone work, a stair's way). */
     record Place(BlockPos pos, char what, Direction facing) {}
 
-    /** The stone work: P a pier block, D deck, A an abutment, S an arch's shoulder (an upside-down stair), W the wall, R a ramp's stair, L a lantern. */
+    /** The stone work: P a pier block, D deck, A an abutment, S an arch's shoulder (an upside-down stair), W the wall, R a ramp's stair, L a lantern;
+     *  [bridgefix] C room cut over a step (the bank's earth, a plant). */
     static List<Place> plan(ServerLevel level, Ferries.Crossing c) {
         List<Place> out = new ArrayList<>();
         if (c.bridgeA == null || c.bridgeB == null) return out;
-        Direction way = c.way, side = way.getClockWise();
-        int deck = c.surface + 2;
-        int span = (int) Math.round(Math.sqrt(c.bridgeA.atY(0).distSqr(c.bridgeB.atY(0))));    // bank to bank
-        int water = span - 1;
-        int arches = Math.max(1, (int) Math.round(water / 5.0));
-        List<Integer> supports = new ArrayList<>();
-        supports.add(0);
-        for (int j = 1; j < arches; j++) {
-            int p = (int) Math.round(j * (water + 1) / (double) arches);
-            if (p > 1 && p < water && !supports.contains(p)) supports.add(p);
-        }
-        supports.add(span);
-        BlockPos a = c.bridgeA.atY(deck);
-        // The piers, from the bed up.
-        for (int s = 1; s < supports.size() - 1; s++) {
-            int p = supports.get(s);
-            for (int l = -2; l <= 2; l++) {
-                BlockPos top = a.relative(way, p).relative(side, l).below();
-                int bed = bedBelow(level, top, c.surface);
-                for (int y = bed; y <= top.getY(); y++) out.add(new Place(new BlockPos(top.getX(), y, top.getZ()), 'P', way));
-            }
-        }
-        // The abutments at the banks, under the deck's ends.
-        for (int end : new int[]{ 0, span }) {
-            for (int l = -2; l <= 2; l++) {
-                BlockPos under = a.relative(way, end).relative(side, l).below();
-                for (int d = 0; d < 3; d++) {
-                    BlockPos q = under.below(d);
-                    BlockState st = level.getBlockState(q);
-                    if (!st.isAir() && st.getFluidState().isEmpty() && !st.canBeReplaced() && !st.is(net.minecraft.tags.BlockTags.STONE_BRICKS)) break;
-                    out.add(new Place(q, 'A', way));
-                }
-            }
-        }
-        // The arches' shoulders.
-        for (int s = 0; s + 1 < supports.size(); s++) {
-            int s0 = supports.get(s), s1 = supports.get(s + 1);
-            if (s1 - s0 < 3) continue;
-            for (int l = -2; l <= 2; l++) {
-                out.add(new Place(a.relative(way, s0 + 1).relative(side, l).below(), 'S', way.getOpposite()));
-                out.add(new Place(a.relative(way, s1 - 1).relative(side, l).below(), 'S', way));
-            }
-        }
-        // The deck, the walls and the lanterns on them.
-        for (int p = 0; p <= span; p++) {
-            for (int l = -2; l <= 2; l++) out.add(new Place(a.relative(way, p).relative(side, l), 'D', way));
-        }
-        for (int p = 0; p <= span; p++) {
-            for (int l : new int[]{ -2, 2 }) out.add(new Place(a.relative(way, p).relative(side, l).above(), 'W', way));
-        }
-        // [bridges18] A lantern at each end of both walls and at even spacing between, the same either side of the middle.
-        List<Integer> lamps = new ArrayList<>(BridgeKit.lamps(0, span));
-        lamps.add(0);
-        lamps.add(span);
-        for (int p : lamps) {
-            for (int l : new int[]{ -2, 2 }) out.add(new Place(a.relative(way, p).relative(side, l).above(2), 'L', way));
-        }
-        // The stairs down to the ground at each end.
-        for (int end = 0; end <= 1; end++) {
-            Direction out_ = end == 0 ? way.getOpposite() : way;
-            BlockPos edge = end == 0 ? a : a.relative(way, span);
-            int y = deck;
-            for (int k = 1; k <= 4; k++) {
-                BlockPos col = edge.relative(out_, k);
-                Roads.Ground g = Roads.ground(level, col.getX(), col.getZ());
-                if (g == null || g.water() || g.y() >= y) break;
-                for (int l = -1; l <= 1; l++) {
-                    BlockPos stair = col.relative(side, l).atY(y);
-                    for (int f = g.y() + 1; f < y; f++) out.add(new Place(stair.atY(f), 'A', way));
-                    out.add(new Place(stair, 'R', out_.getOpposite()));
-                }
-                y--;
-            }
+        // [bridgefix] Drawn by the road gangs' kit (BridgeKit) in stone, from bank to bank beside the ferry, its deck two over
+        // the water: its piers and arches, its walls and lights as before, and its ramps down (or up) to the ground however far
+        // it lies, three wide between a cheek and a wall, with landings (four steps at most, down only, left a drop or a wall).
+        Direction way = c.way;
+        boolean alongX = way.getAxis() == Direction.Axis.X;
+        int ma = alongX ? c.bridgeA.getX() : c.bridgeA.getZ(), mb = alongX ? c.bridgeB.getX() : c.bridgeB.getZ();
+        int minor = alongX ? c.bridgeA.getZ() : c.bridgeA.getX();
+        int w0 = Math.min(ma, mb) + 1, w1 = Math.max(ma, mb) - 1;
+        if (w1 < w0) return out;
+        BridgeKit.Shape shape = new BridgeKit.Shape(alongX, minor, w0, w1, c.surface, c.surface + 2, 2);
+        for (BridgeKit.Piece k : BridgeKit.pieces(level, shape, BridgeKit.BRICK, List.of())) {
+            BlockState st = k.state();
+            Direction face = st.hasProperty(StairBlock.FACING) ? st.getValue(StairBlock.FACING) : way;
+            char what = switch (k.kind()) {
+                case 'H' -> 'S';
+                case 'S' -> 'R';
+                case 'R' -> 'W';
+                case 'Q' -> 'L';
+                case 'E' -> 'P';
+                case 'L' -> 'D';
+                case 'C' -> 'C';
+                case 'X' -> 0;
+                default -> k.kind();                                       // P, A, D
+            };
+            if (what != 0) out.add(new Place(k.pos(), what, face));
         }
         return out;
-    }
-
-    /** How deep the bed is under this column of water: the first solid block below the surface (or the deck's own pier). */
-    private static int bedBelow(ServerLevel level, BlockPos top, int surface) {
-        int y = surface;
-        for (int d = 0; d < 24; d++) {
-            BlockPos p = new BlockPos(top.getX(), y - 1, top.getZ());
-            BlockState st = level.getBlockState(p);
-            boolean open = st.isAir() || !st.getFluidState().isEmpty() || st.canBeReplaced() || st.is(net.minecraft.tags.BlockTags.STONE_BRICKS)
-                || st.is(Blocks.COBBLESTONE) || st.is(net.minecraft.tags.BlockTags.FENCES);
-            if (!open) break;
-            y--;
-        }
-        return y;
     }
 
     // ------------------------------------------------------------------ building it
@@ -478,6 +417,8 @@ public final class Bridges {
     static boolean done(ServerLevel level, Place p, boolean bricks) {
         BlockState st = level.getBlockState(p.pos());
         return switch (p.what()) {
+            case 'C' -> st.isAir() || !(st.canBeReplaced() || st.is(net.minecraft.tags.BlockTags.LEAVES) || st.is(net.minecraft.tags.BlockTags.LOGS)
+                || BridgeKit.earth(st)) || !st.getFluidState().isEmpty();
             case 'S', 'R' -> st.is(bricks ? Blocks.STONE_BRICK_STAIRS : Blocks.COBBLESTONE_STAIRS);
             case 'W' -> st.is(bricks ? Blocks.STONE_BRICK_WALL : Blocks.COBBLESTONE_WALL);
             case 'L' -> st.getBlock() instanceof net.minecraft.world.level.block.LanternBlock;
@@ -489,6 +430,7 @@ public final class Bridges {
     /** The block for this place, paid for out of the stores; null if they cannot run to it. */
     @Nullable
     private static BlockState paid(ServerLevel level, Villages.Village v, Place p, boolean free) {
+        if (p.what() == 'C') return Blocks.AIR.defaultBlockState();       // [bridgefix] room cut: nothing to pay
         if (p.what() == 'L') {
             if (free) return Blocks.LANTERN.defaultBlockState();
             Block light = Masonry.light(level, v);
@@ -509,6 +451,7 @@ public final class Bridges {
                 .setValue(StairBlock.FACING, p.facing()).setValue(StairBlock.HALF, p.what() == 'S' ? Half.TOP : Half.BOTTOM);
             case 'W' -> (bricks ? Blocks.STONE_BRICK_WALL : Blocks.COBBLESTONE_WALL).defaultBlockState();
             case 'L' -> Blocks.LANTERN.defaultBlockState();
+            case 'C' -> Blocks.AIR.defaultBlockState();
             default -> (bricks ? Blocks.STONE_BRICKS : Blocks.COBBLESTONE).defaultBlockState();
         };
     }
@@ -537,12 +480,19 @@ public final class Bridges {
         for (Place p : plan) if (p.what() == 'S') arches++;
         arches = Math.max(1, arches / 10);
         Villages.tell(v.id(), day, "the stone bridge over the water to " + c.toWhat + " was opened: " + arches
-            + (arches == 1 ? " arch, " : " arches, ") + plan.size() + " blocks of the town's own stone, voted on day " + c.votedDay);
-        LOG.info("[MCA-BRIDGE] {}: the bridge at {} opened ({} blocks)", Villages.name(v.id()), c.where(), plan.size());
+            + (arches == 1 ? " arch, " : " arches, ") + stones(plan) + " blocks of the town's own stone, voted on day " + c.votedDay);
+        LOG.info("[MCA-BRIDGE] {}: the bridge at {} opened ({} blocks)", Villages.name(v.id()), c.where(), stones(plan));
         Ferries.save(v.id(), c);
         Ferries.retire(level, v, c);
         PLANS.remove(v.id());
         Ledger.forget(v.id(), STONE);                                 // [bridges18] the next bridge chooses its own stone
+    }
+
+    /** [bridgefix] The bridge's blocks of stone (not its lights, nor the room cut over its steps). */
+    static int stones(List<Place> plan) {
+        int n = 0;
+        for (Place p : plan) if (p.what() != 'C' && p.what() != 'L') n++;
+        return n;
     }
 
     // ------------------------------------------------------------------ the books, the tests, the showcase
@@ -613,7 +563,7 @@ public final class Bridges {
     /** Tests: the bridge's blocks. */
     public static int planSizeForTests(ServerLevel level, Villages.Village v) {
         Ferries.Crossing c = Ferries.crossing(v.id());
-        return c == null ? 0 : PLANS.computeIfAbsent(v.id(), k -> plan(level, c)).size();
+        return c == null ? 0 : stones(PLANS.computeIfAbsent(v.id(), k -> plan(level, c)));
     }
 
     /** The showcase: the bridge built at once, for nothing. */

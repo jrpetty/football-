@@ -284,6 +284,12 @@ public final class Region {
                     ctx.getSource().sendSuccess(() -> Component.literal(String.join("\n", out)), false);
                     return out.size();
                 }))
+                .then(Commands.literal("towns").executes(ctx -> {
+                    List<String> out = BridgeSurvey.towns(ctx.getSource().getLevel(), BlockPos.containing(ctx.getSource().getPosition()));
+                    out.forEach(l -> com.mojang.logging.LogUtils.getLogger().info("[MCA-BRIDGE] {}", l));
+                    ctx.getSource().sendSuccess(() -> Component.literal(String.join("\n", out)), false);
+                    return out.size();
+                }))
                 .then(Commands.literal("survey")
                     .then(Commands.argument("max", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 40)).executes(ctx -> survey(ctx, null))
                         .then(Commands.argument("kind", com.mojang.brigadier.arguments.StringArgumentType.word())
@@ -310,7 +316,7 @@ public final class Region {
     /** [bridgefix] /village region bridges survey max [kind]: the rivers round here bridged at once and audited. */
     private static int survey(CommandContext<CommandSourceStack> ctx, @Nullable String kind) {
         int max = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "max");
-        List<String> out = BridgeSurvey.survey(ctx.getSource().getLevel(), BlockPos.containing(ctx.getSource().getPosition()), 192, max, kind);
+        List<String> out = BridgeSurvey.survey(ctx.getSource().getLevel(), BlockPos.containing(ctx.getSource().getPosition()), 144, max, kind);
         out.forEach(l -> com.mojang.logging.LogUtils.getLogger().info("[MCA-BRIDGE] {}", l));
         ctx.getSource().sendSuccess(() -> Component.literal(String.join("\n", out)), false);
         return out.size();

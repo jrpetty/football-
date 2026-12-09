@@ -63,8 +63,15 @@ public final class BridgeStairAudit {
         /** Where the first few faults are, to find them by. */
         public final List<String> where = new ArrayList<>();
 
+        /** [bridgefix] Where the ends' faults are (what the user saw), kept apart from the rest. */
+        public final List<String> endsWhere = new ArrayList<>();
+
         void at(String what, BlockPos p) {
             if (where.size() < 6) where.add(what + "@" + p.toShortString());
+        }
+
+        void atEnd(String what, BlockPos p) {
+            if (endsWhere.size() < 8) endsWhere.add(what + "@" + p.toShortString());
         }
 
         public int faults() { return mixed + gaps + rails + uneven + fullSteps + drops + wrongStairs + landings + unlit + ends(); }
@@ -84,7 +91,8 @@ public final class BridgeStairAudit {
             return "mixed " + mixed + " " + families + ", gaps " + gaps + ", rails " + rails + ", uneven " + uneven + ", fullSteps " + fullSteps + ", drops " + drops
                 + ", wrongStairs " + wrongStairs + ", landings " + landings + ", unlit " + unlit
                 + ", incomplete " + incomplete + ", endGaps " + endGaps + ", noStairs " + noStairs + ", unreachable " + unreachable
-                + " (walk " + walk + ", over water " + overWater + ", dry " + walked + ")" + (where.isEmpty() ? "" : " " + where);
+                + " (walk " + walk + ", over water " + overWater + ", dry " + walked + ")" + (endsWhere.isEmpty() ? "" : " ends " + endsWhere)
+                + (where.isEmpty() ? "" : " " + where);
         }
     }
 
@@ -177,6 +185,17 @@ public final class BridgeStairAudit {
 
     /** A crossing or a flight audited: the walk from one end to the other inside the box, and the made blocks in it. */
     public static Counts audit(ServerLevel level, BlockPos from, BlockPos to, int x0, int x1, int y0, int y1, int z0, int z1) {
+        return audit(level, from, to, x0, x1, y0, y1, z0, z1, null, null);
+    }
+
+    /**
+     * As above; [bridgefix] on the world's own ground, {@code foot}: the bridge's own columns (x, z as BlockPos.asLong(x, 0, z)),
+     * the only places the walk's steps, drops, railings and landings are counted (a full block up the grass of the bank a
+     * dozen blocks off is the land's, not the bridge's); {@code made}: the bridge's own blocks, the only ones its materials are
+     * counted from (a tree on the bank is no second timber).
+     */
+    public static Counts audit(ServerLevel level, BlockPos from, BlockPos to, int x0, int x1, int y0, int y1, int z0, int z1,
+                               @javax.annotation.Nullable Set<Long> foot, @javax.annotation.Nullable Set<Long> made) {
         Counts c = new Counts();
         // The materials.
         Map<String, Integer> fams = new HashMap<>();
@@ -184,6 +203,7 @@ public final class BridgeStairAudit {
         for (BlockPos p : BlockPos.betweenClosed(x0, y0, z0, x1, y1, z1)) {
             BlockState st = level.getBlockState(p);
             if (st.getBlock() instanceof LanternBlock || st.is(Blocks.TORCH) || st.is(Blocks.WALL_TORCH)) lights.add(p.immutable());
+            if (made != null && !made.contains(p.asLong())) continue;
             String f = family(st);
             if (f != null) fams.merge(f, 1, Integer::sum);
         }
@@ -197,6 +217,11 @@ public final class BridgeStairAudit {
         int run = 0;
         for (int i = 0; i < w.size(); i++) {
             BlockPos p = w.get(i);
+            if (foot != null && !foot.contains(BlockPos.asLong(p.getX(), 0, p.getZ()))) {
+                if (wet(level, p)) c.walked = false;                      // a swim off the bridge: not walked dry, but no gap in it
+                run = 0;
+                continue;
+            }
             if (wet(level, p)) { c.gaps++; c.walked = false; c.at("gap", p); continue; }
             boolean water = overWater(level, p);
             if (water) {
@@ -257,16 +282,23 @@ public final class BridgeStairAudit {
      */
     public static Counts bridge(ServerLevel level, BlockPos roadA, BlockPos roadB, List<BlockPos> deck, BlockPos endA, Direction outA,
                                 BlockPos endB, Direction outB, int x0, int x1, int y0, int y1, int z0, int z1) {
-        Counts c = audit(level, roadA, roadB, x0, x1, y0, y1, z0, z1);
+        return bridge(level, roadA, roadB, deck, endA, outA, endB, outB, x0, x1, y0, y1, z0, z1, null, null);
+    }
+
+    /** As above, the walk's faults counted on the bridge's own columns, its materials from its own blocks (see audit). */
+    public static Counts bridge(ServerLevel level, BlockPos roadA, BlockPos roadB, List<BlockPos> deck, BlockPos endA, Direction outA,
+                                BlockPos endB, Direction outB, int x0, int x1, int y0, int y1, int z0, int z1,
+                                @javax.annotation.Nullable Set<Long> foot, @javax.annotation.Nullable Set<Long> made) {
+        Counts c = audit(level, roadA, roadB, x0, x1, y0, y1, z0, z1, foot, made);
         for (BlockPos p : deck) {
-            if (!Footways.floor(level, p) || wet(level, p)) { c.incomplete++; c.at("hole", p); }
+            if (!Footways.floor(level, p) || wet(level, p)) { c.incomplete++; c.atEnd("hole", p); }
         }
         end(level, endA, outA, c);
         end(level, endB, outB, c);
         java.util.Set<Long> on = new HashSet<>();
         for (BlockPos p : deck) on.add(p.above().asLong());
-        if (!reaches(level, roadA, on, x0, x1, y0, y1, z0, z1)) { c.unreachable++; c.at("no way on", roadA); }
-        if (!reaches(level, roadB, on, x0, x1, y0, y1, z0, z1)) { c.unreachable++; c.at("no way on", roadB); }
+        if (!reaches(level, roadA, on, x0, x1, y0, y1, z0, z1)) { c.unreachable++; c.atEnd("no way on", roadA); }
+        if (!reaches(level, roadB, on, x0, x1, y0, y1, z0, z1)) { c.unreachable++; c.atEnd("no way on", roadB); }
         return c;
     }
 
@@ -285,8 +317,8 @@ public final class BridgeStairAudit {
         if (!stand(level, at)) {
             // The deck's own end has no room on it (a bank's earth over it): stood on what is there, if anything.
             BlockPos up = standUp(level, at);
-            if (up == null) { c.endGaps++; c.at("end shut", at); return; }
-            if (up.getY() - at.getY() >= 2) { c.endGaps++; c.at("end shut " + (up.getY() - at.getY()), up); return; }
+            if (up == null) { c.endGaps++; c.atEnd("end shut", at); return; }
+            if (up.getY() - at.getY() >= 2) { c.endGaps++; c.atEnd("end shut " + (up.getY() - at.getY()), up); return; }
             at = up;
         }
         int flat = 0;
@@ -300,14 +332,14 @@ public final class BridgeStairAudit {
             if (next == null) {
                 boolean water = wet(level, col) || wet(level, col.below()) || wet(level, col.below(2));
                 c.endGaps++;
-                c.at(water ? "end in water" : "end gap", col);
+                c.atEnd(water ? "end in water" : "end gap", col);
                 return;
             }
             int dy = next.getY() - at.getY();
-            if (Math.abs(dy) >= 2) { c.endGaps++; c.at("end step " + dy, next); return; }
+            if (Math.abs(dy) >= 2) { c.endGaps++; c.atEnd("end step " + dy, next); return; }
             if (dy != 0) {
                 BlockPos hi = (dy > 0 ? next : at).below(), lo = (dy > 0 ? at : next).below();
-                if (!eased(level.getBlockState(hi)) && !lowSlab(level.getBlockState(lo))) { c.noStairs++; c.at("end full step", hi); }
+                if (!eased(level.getBlockState(hi)) && !lowSlab(level.getBlockState(lo))) { c.noStairs++; c.atEnd("end full step", hi); }
                 flat = 0;
             } else {
                 BlockState f = level.getBlockState(next.below());
@@ -315,10 +347,12 @@ public final class BridgeStairAudit {
                 flat = bridge ? 0 : flat + 1;
                 if (flat >= 3) return;
             }
+            // The world's own ground underfoot (the bank, or a road of earth or gravel on it): the end meets it.
+            if (BridgeKit.earth(level.getBlockState(next.below())) && !overWater(level, next)) return;
             at = next;
         }
         c.endGaps++;
-        c.at("no bank", at);
+        c.atEnd("no bank", at);
     }
 
     /** The place to stand nearest above a shut place (up to three). */

@@ -257,7 +257,7 @@ public final class RampWalls {
      * was paid for when it was built), and written in the town's books as opened. Returns the deck's middle.
      */
     public static BlockPos stageOldBridgeForTests(ServerLevel level, UUID village, int x, int z, Direction d, int i0, int i1, int surface) {
-        WorksPlans.Plan plan = WorksPlans.bridge(level, new WorksPlans.Crossing(x, z, d, i0, i1, surface, 1, "over the test river"));
+        WorksPlans.Plan plan = WorksPlans.oldBridge(level, new WorksPlans.Crossing(x, z, d, i0, i1, surface, 1, "over the test river"));   // [bridgefix] the old kind
         WorksPlans.Family f = WorksPlans.Family.DEEPSLATE;
         for (WorksPlans.Piece p : plan.pieces()) {
             BlockState st = switch (p.part()) {
