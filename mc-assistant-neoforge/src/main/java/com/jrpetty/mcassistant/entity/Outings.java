@@ -49,6 +49,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * <li><b>The old</b> sit on a bench in the sun.</li>
  * <li><b>The young</b> (thirteen and over) hang about together at the edge of the green, of a late afternoon.</li>
  * </ul>
+ * Of an evening the outing is chosen before the tavern's own evening (VillageFolkEntity.eveningSocial): a folk whose night
+ * it is for the tavern goes most likely for a drink, as an outing (a seat on the terrace, a friend), a walk or a bench some
+ * nights; a regular, and everybody on a night the bard or a busker plays, is left to the tavern's evening.
  * Rain sends everybody under a roof (the tavern, the café, home). None of it is on the square, which is for market days and
  * the town's gatherings: the outings go out across the town to its streets, parks, terraces, shops and waterfront. A folk
  * stood about the square with nothing on is offered one before it is sent home or elsewhere (Square.tick:
@@ -99,6 +102,8 @@ public final class Outings {
         int until;
         final List<BlockPos> route = new ArrayList<>();
         int leg;
+        /** Rounds of a stroll walked past its first (an evening's walk goes on round a few more corners, once). */
+        int loops;
         @Nullable BlockPos at;
         @Nullable Seating.Spot seat;
         @Nullable UUID with;
@@ -428,6 +433,10 @@ public final class Outings {
         if (f.life().has(Social.Trait.HARDWORKING)) chance -= 8;
         if (cold) chance -= 15;
         if (dark) chance -= 20;
+        // The tavern's own nights (Tavern.evening, which comes after an evening out is chosen): a regular's every evening, and
+        // the whole town's when the bard or a busker is playing there.
+        if (forced == null && evening && Tavern.of(v.id()) != null && LawBook.tavernOpen(v.id(), t)
+                && (Habits.regular(f) || Bard.playing(level, v.id()) || Buskers.tavernTonight(level, v.id()))) return not("the tavern's night");
         if (forced == null && r.nextInt(100) >= chance) return not("stays in");
         // Its own pastime's night (Leisure: the angler, the gardener, the reader...) is kept: the outing is for another.
         if (forced == null && evening && Leisure.hobbyNight(f, day)) return not("its pastime's night");
@@ -452,8 +461,11 @@ public final class Outings {
             }
         }
         if (money && tavern != null && t >= 9000L && LawBook.tavernOpen(village, t) && !LawBook.dry(village)
-                && !Appropriations.tavernShut(village, day) && !(evening && Tavern.goingTonight(f, day))) {
-            w.put(Kind.DRINK, 3 + (f.life().has(Social.Trait.SOCIABLE) ? 2 : 0) + (f.life().has(Social.Trait.EASYGOING) ? 2 : 0) + (rain ? 3 : 0));
+                && !Appropriations.tavernShut(village, day)) {
+            // Its night for the tavern (Tavern.goingTonight): the tavern most likely, a walk or a bench with a friend instead some
+            // nights (and the tavern after, Tavern.evening, once that is done).
+            w.put(Kind.DRINK, 3 + (f.life().has(Social.Trait.SOCIABLE) ? 2 : 0) + (f.life().has(Social.Trait.EASYGOING) ? 2 : 0) + (rain ? 3 : 0)
+                + (evening && Tavern.goingTonight(f, day) ? 6 : 0));
         }
         if (canTreat(f, village, 2) && cafe != null && Cafe.open(village, "cafe") && t < 13500L) {
             w.put(Kind.BITE, 3 + (rain ? 3 : 0));
@@ -747,8 +759,47 @@ public final class Outings {
         if (f.position().distanceToSqr(to.getX() + 0.5, to.getY(), to.getZ() + 0.5) <= near * near) return true;
         if (f.tickCount - p.legStart > 900) return true;
         if (f.getNavigation().isDone() || f.tickCount - p.walkTick > 80) {
-            f.walkTo(to, speed);
+            f.walkTo(roundTheSquare(f, to), speed);
             p.walkTick = f.tickCount;
+        }
+        return false;
+    }
+
+    /**
+     * Where to make for next on the way there without cutting across the square (the market's and the gatherings', not a
+     * short cut): the corner of the ring street round it to go by, while the straight way would cross it; the place itself
+     * once it would not. A folk already on the square, or going to it, goes straight.
+     */
+    static BlockPos roundTheSquare(VillageFolkEntity f, BlockPos to) {
+        UUID id = f.ownerId();
+        Villages.Village v = id == null ? null : Villages.get(id);
+        if (v == null) return to;
+        BlockPos c = v.centre();
+        int fx = f.getBlockX() - c.getX(), fz = f.getBlockZ() - c.getZ(), tx = to.getX() - c.getX(), tz = to.getZ() - c.getZ();
+        if (com.jrpetty.mcassistant.village.TownPlan.isSquare(fx, fz) || com.jrpetty.mcassistant.village.TownPlan.isSquare(tx, tz)
+                || !crossesSquare(fx, fz, tx, tz)) return to;
+        int ring = com.jrpetty.mcassistant.village.TownPlan.RING;
+        int bx = 0, bz = 0;
+        double bd = Double.MAX_VALUE;
+        for (int sx = -1; sx <= 1; sx += 2) {
+            for (int sz = -1; sz <= 1; sz += 2) {
+                int kx = sx * ring, kz = sz * ring;
+                if (Math.abs(kx - fx) <= 2 && Math.abs(kz - fz) <= 2) continue;          // there already: on from it
+                if (crossesSquare(fx, fz, kx, kz)) continue;                             // not to be had without crossing either
+                double d = Math.hypot(kx - fx, kz - fz) + Math.hypot(tx - kx, tz - kz);
+                if (d < bd) { bd = d; bx = kx; bz = kz; }
+            }
+        }
+        if (bd == Double.MAX_VALUE) return to;
+        BlockPos g = f.surfaceAt(c.getX() + bx, c.getZ() + bz);
+        return g == null ? to : g;
+    }
+
+    /** Does the straight way between these two (from the heart) cross the square? */
+    static boolean crossesSquare(int ax, int az, int bx, int bz) {
+        int n = Math.max(Math.abs(bx - ax), Math.abs(bz - az));
+        for (int i = 1; i < n; i++) {
+            if (com.jrpetty.mcassistant.village.TownPlan.isSquare(ax + (bx - ax) * i / n, az + (bz - az) * i / n)) return true;
         }
         return false;
     }
@@ -763,11 +814,24 @@ public final class Outings {
     private static boolean stroll(VillageFolkEntity f, ServerLevel level, Villages.Village v, Plan p) {
         if (Seating.sitting(f)) return true;                          // a sit on a bench at the end of the walk
         if (p.leg >= p.route.size()) {
-            // The walk done: a sit on a bench near by, some days, else home.
-            if (p.stage == 0 && f.getRandom().nextBoolean()) {
+            // The walk done: a sit on a bench near by, some days (every evening, and till the evening's out is over), else
+            // home; of an evening with time in hand and no seat free, a few more corners first, once.
+            boolean evening = level.getDayTime() % 24000L >= 12000L;
+            if (p.stage == 0 && (evening || f.getRandom().nextBoolean())) {
                 p.stage = 1;
-                for (Seating.Spot s : StreetAmenities.freeSeats(level, v, f.blockPosition(), 16, f)) {
-                    if (offSquare(v, s.pos()) && Seating.sit(f, level, s, Math.min(p.until, f.tickCount + 700), "after its walk")) return true;
+                for (Seating.Spot s : StreetAmenities.freeSeats(level, v, f.blockPosition(), evening ? 24 : 16, f)) {
+                    if (offSquare(v, s.pos()) && Seating.sit(f, level, s, evening ? p.until : Math.min(p.until, f.tickCount + 700), "after its walk")) return true;
+                }
+            }
+            if (evening && p.kind == Kind.STROLL && p.loops == 0 && p.until - f.tickCount > 800) {
+                List<BlockPos> more = route(level, v, f, 3);
+                if (!more.isEmpty()) {
+                    p.route.addAll(more);
+                    p.loops++;
+                    p.stage = 0;
+                    p.legStart = f.tickCount;
+                    p.walkTick = -1000;
+                    return true;
                 }
             }
             end(f, p, true);
@@ -1479,6 +1543,17 @@ public final class Outings {
     public static Seating.Spot seatForTests(VillageFolkEntity f) {
         Plan p = PLANS.get(f.getUUID());
         return p == null ? null : p.seat;
+    }
+
+    /** For the tests: has it chosen (an outing or none) this evening already? */
+    public static boolean choseTonightForTests(VillageFolkEntity f, long day) {
+        Long k = DECIDED.get(f.getUUID());
+        return k != null && k == day * 4 + 3;
+    }
+
+    /** For the tests: busy with what the town has it at, so no outing is chosen (Outings.busy). */
+    public static boolean busyForTests(VillageFolkEntity f) {
+        return busy(f);
     }
 
     /** For the tests: why folk chose no outing, how many times each. */
