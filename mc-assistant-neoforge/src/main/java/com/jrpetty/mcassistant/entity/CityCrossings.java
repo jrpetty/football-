@@ -165,7 +165,9 @@ public final class CityCrossings {
         }
         BridgeKit.Shape sh = going.shape();
         BlockPos head = BridgeKit.stand(level, sh, v.centre());
-        if (!TownJobs.atWork(level, v, "streets", head, "laying a bridge over the water")) return;
+        // Its own hand ("bridge/streets": the streets' allowance, but not the doors' ways' crew, whose every call moved the
+        // one hand on to another door before it ever reached the bank, and the bridge stood at 0 of 433 blocks two days on).
+        if (!TownJobs.atWork(level, v, WORKS, head, "laying a bridge over the water")) return;
         int before = going.cursor;
         String out = BridgeKit.lay(level, v, going, AT_A_VISIT_KIT, false);
         if (going.cursor > before) LAID.merge(id, going.cursor - before, Integer::sum);
@@ -178,6 +180,9 @@ public final class CityCrossings {
         Villages.tell(id, level.getDayTime() / 24000L, "the town laid a bridge over the water at " + head.getX() + ", " + head.getZ()
             + ": its street goes on to the far bank");
     }
+
+    /** [bridgefix] The town's works the street bridge's hand is called to. */
+    static final String WORKS = "bridge/streets";
 
     /** Blocks of a street's bridge laid a visit. */
     static final int AT_A_VISIT_KIT = 12;
