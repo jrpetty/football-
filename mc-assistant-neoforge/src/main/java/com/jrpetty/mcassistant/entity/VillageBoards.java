@@ -634,8 +634,12 @@ public final class VillageBoards {
         }
         if (building.isEmpty()) {
             String next = Villages.nextProject(id);
-            out.add(next == null ? "LM|Nothing to build just now: every building we want stands."
-                : "LN|Next to build: " + Villages.spoken(next) + ".");
+            List<String> wantedNow = Villages.projectsWanted(id);
+            // [ages7] Wanted but set aside (the storehouse waiting on its timber and stone, a lot not found yet): not "every
+            // building we want stands".
+            out.add(next != null ? "LN|Next to build: " + Villages.spoken(next) + "."
+                : wantedNow.isEmpty() ? "LM|Nothing to build just now: every building we want stands."
+                : "LN|Next to build: " + Villages.spoken(wantedNow.get(0)) + ", set aside for now (" + Villages.setAsideWhy(id, wantedNow.get(0)) + ").");
         } else {
             for (Map.Entry<String, List<String>> b : building.entrySet()) {
                 out.add("LG|Building " + Villages.spoken(b.getKey()) + " — " + String.join(", ", b.getValue()) + ".");

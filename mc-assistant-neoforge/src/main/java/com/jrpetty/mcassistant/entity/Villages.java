@@ -1951,6 +1951,12 @@ public final class Villages {
     private static final Map<UUID, Map<String, String>> DEFER_WHY = new ConcurrentHashMap<>();
 
     /** The projects the village wants that are set aside just now, each with why; "" if none. */
+    /** [ages7] Why this project is set aside just now, in the builders' words ("cannot afford it yet"), or "waiting its turn". */
+    public static String setAsideWhy(UUID villageId, String project) {
+        String why = DEFER_WHY.getOrDefault(villageId, Map.of()).get(project);
+        return why == null || why.isEmpty() ? "waiting its turn" : why;
+    }
+
     public static String setAside(UUID villageId) {
         Map<String, Long> d = DEFERRED.get(villageId);
         if (d == null) return "";
