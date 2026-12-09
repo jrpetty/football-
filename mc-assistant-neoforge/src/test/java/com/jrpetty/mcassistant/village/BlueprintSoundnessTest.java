@@ -770,6 +770,8 @@ class BlueprintSoundnessTest {
         "restaurant_large 7 8 8 8 back",
         "shop_grand 11 10 12 10 back",
         "shop_large 8 7 8 8 back",
+        "tavern_grand 12 10 12 11 left",
+        "tavern_large 8 8 8 8 back",
         // premises-end
         "amphitheatre 5 10 5 10 none"           // [culture-wonders]
     );

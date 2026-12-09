@@ -237,34 +237,19 @@ class Building:
                 max(abs(min(xs)), abs(max(xs))), max(abs(min(zs)), abs(max(zs))))
 
     def door_side(self):
-        """The side of its first door onto the street, as BlueprintSoundnessTest.doorSide finds it: the doors in the
-        outer walls, lowest first, then the furthest back, then the leftmost."""
-        xs = [k[0] for k in self.g]
-        zs = [k[2] for k in self.g]
-        outer = []
-        for (x, y, z), c in self.g.items():
-            if c not in "D8Y7":
-                continue
-            if c in "D8":
-                fwd, back = self.get(x, y, z - 1), self.get(x, y, z + 1)
-                side = "front" if c == "D" else "back"
-            else:
-                side = "right" if c == "Y" else "left"
-            outer.append((y, -z, x, side, c))
-        best = None
-        for y, nz, x, side, c in sorted(outer):
-            # out in the open: nothing drawn on the street side of it, to the drawing's edge
+        """The side of its first door onto the street, as BlueprintSoundnessTest.doorSide finds it: of the doors one side
+        of which is got to from round the lot with every door shut, the lowest, then the furthest back, then the
+        leftmost; the side its open-air side is on."""
+        outside = walk(self, doors_open=False)
+        steps = {"D": (0, 1), "8": (0, -1), "Y": (1, 0), "7": (-1, 0)}
+        doors = sorted(((y, -z, x, c) for (x, y, z), c in self.g.items() if c in steps))
+        for y, nz, x, c in doors:
             z = -nz
-            if c == "D":
-                free = all(self.get(x, y, k) == "." for k in range(min(zs), z))
-            elif c == "8":
-                free = all(self.get(x, y, k) == "." for k in range(z + 1, max(zs) + 1))
-            elif c == "Y":
-                free = all(self.get(k, y, z) == "." for k in range(x + 1, max(xs) + 1))
-            else:
-                free = all(self.get(k, y, z) == "." for k in range(min(xs), x))
-            if free:
-                return side
+            s = steps[c]
+            for p in ((x - s[0], y, z - s[1]), (x + s[0], y, z + s[1])):
+                if p in outside:
+                    ox, oz = p[0] - x, p[2] - z
+                    return "front" if oz < 0 else "back" if oz > 0 else "left" if ox < 0 else "right"
         return "none"
 
     def size(self):
@@ -392,7 +377,9 @@ def _shape_at(b, x, y, z):
     return shape(c)
 
 
-def stand(b, x, y, z):
+def stand(b, x, y, z, doors_open=True):
+    if not doors_open and (b.g.get((x, y, z)) in DOORS or (b.g.get((x, y - 1, z)) in DOORS and (x, y, z) not in b.g)):
+        return False
     feet, head = _shape_at(b, x, y, z), _shape_at(b, x, y + 1, z)
     if not _passable(feet) or not _passable(head):
         return False
@@ -401,7 +388,10 @@ def stand(b, x, y, z):
     return _floor(_shape_at(b, x, y - 1, z))
 
 
-def walk(b):
+DOORS = set("D8Y7")
+
+
+def walk(b, doors_open=True):
     xs = [k[0] for k in b.g]
     zs = [k[2] for k in b.g]
     ys = [k[1] for k in b.g]
@@ -412,7 +402,7 @@ def walk(b):
         for z in range(z0, z1 + 1):
             if x not in (x0, x1) and z not in (z0, z1):
                 continue
-            if stand(b, x, 0, z):
+            if stand(b, x, 0, z, doors_open):
                 seen.add((x, 0, z))
                 todo.append((x, 0, z))
     while todo:
@@ -436,7 +426,7 @@ def walk(b):
         for q in nxt:
             if q[1] < -1 or q[1] > top or q in seen:
                 continue
-            if stand(b, *q):
+            if stand(b, *q, doors_open=doors_open):
                 seen.add(q)
                 todo.append(q)
     return seen
@@ -547,20 +537,15 @@ def dark_cells(b, want=8):
 def door_lamps(b):
     """A lamp by every door onto the street (the test's lit doorways): hung just inside it, over the way in, where
     there is none within two places of its step."""
-    reach = walk(b)
+    outside = walk(b, doors_open=False)
     added = []
     for (x, y, z), c in list(b.g.items()):
         if c not in "D8Y7":
             continue
         s = {"D": (0, 1), "8": (0, -1), "Y": (1, 0), "7": (-1, 0)}[c]
         before, behind = (x - s[0], y, z - s[1]), (x + s[0], y, z + s[1])
-        outs = [p for p in (before, behind) if p in reach]
-        # a street door: one side out in the open (nothing over it but sky, or the lot's edge)
-        top = max(k[1] for k in b.g)
-        out = None
-        for p in (before, behind):
-            if not covered(b, p[0], p[1], p[2], top) or not within(ring(b), p[0], p[2]):
-                out = p
+        # a street door: one side of it got to from round the lot with every door shut
+        out = before if before in outside else behind if behind in outside else None
         if out is None:
             continue
         inn = behind if out == before else before

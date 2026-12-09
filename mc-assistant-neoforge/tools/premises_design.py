@@ -774,6 +774,315 @@ def cafe_grand():
     return b
 
 
+# ============================================================================ the tavern
+
+@design
+def tavern_large():
+    """A country pub: a long taproom of rough stone with its bar and inglenook, rooms for travellers upstairs, a fenced
+    beer garden behind."""
+    b = Building("tavern_large", 8, 8)
+    b.header = [
+        "The large tavern: a long low pub of rough stone with a timber storey over it under a steep roof with two",
+        "dormers, a gabled porch on posts over the door with a lamp under it, a stone chimney up the left end from the",
+        "inglenook, and a beer garden behind it behind a fence with",
+        "a gate. Ground floor: the taproom, its bar of seven casks across the back (room for each one's tag), the",
+        "barman's casks two high behind it with a smoker and an oven for the pies and stews, the inglenook fire in the",
+        "end wall with tables round it, more tables down",
+        "the room, the music corner (its note blocks) and the back door out to the garden. The stair up the right wall",
+        "to the club room (tables, its own counter) and two rooms for travellers, a bed, a chest and a lamp in each.",
+        "The garden: four tables with their chairs, lanterns on the fence posts.",
+        "Footprint: 17 wide x 17 deep (walls 15 x 9, the chimney at the end, the garden behind); two storeys and the",
+        "roof, 17 layers.",
+        "Needs: rough stone (the ground storey), dressed stone (the chimney), logs and planks, glass.",
+    ]
+    b.footing(-7, 7, -4, 4)
+    b.set(0, -1, -5, "k")
+    # the porch over the door: two posts, a little gable, a lamp under its beam
+    for x in (-2, 2):
+        for y in (0, 1, 2):
+            b.set(x, y, -6, "L")
+    for z in (-6, -5):
+        b.set(-2, 3, z, ">")
+        b.set(2, 3, z, "<")
+        b.set(-1, 4, z, ">")
+        b.set(1, 4, z, "<")
+        b.set(0, 5, z, "_")
+    for x in (-1, 0, 1):
+        b.set(x, 3, -6, "-")
+    b.set(0, 4, -6, "W")
+    b.set(0, 4, -5, "W")
+    b.set(0, 2, -6, "j")
+    G = {"L": "LLLL", "w": "wwww", "g": "wGGw", "d": "D.ww", "8": "8.ww", "h": "hSSS"}
+    b.run_x(-4, -7, 0, "LgwwgwwdwwgwwgL", G)
+    b.run_x(4, -7, 0, "LwgwwwwwwgwwwwL", G)
+    b.run_z(-7, -3, 0, "wghwwgw", G)                              # z -3..3: the inglenook at z -1
+    b.run_z(7, -3, 0, "wwwwwgw", G)
+    b.set(5, 0, 4, "8")
+    b.set(5, 1, 4, ".")
+    for z in (-2, -1, 0):                                         # the chimney breast outside the end wall
+        b.set(-8, -1, z, "F")
+        for y in range(0, 17):
+            b.set(-8, y, z, "S")
+    for y in range(1, 17):
+        b.set(-7, y, -1, "S")
+    b.plan(0, """
+        ?mm.QQQQQQQ...?
+        ?.............?
+        ?C..QQQQQQQ...?
+        ?.............?
+        ?.<P>.....<P>.?
+        ?.............?
+        ?.<P>.....<P>.?
+    """, x0=-7, z1=3)
+    for x in range(-3, 4):
+        b.set(x, 1, 3, "Q")
+    b.set(-4, 0, 3, "M")                                          # the stove and the oven for the pies and the stews
+    b.set(4, 0, 3, "U")
+    holes = stair(b, 6, -3, 0, "B", 5, rail=False)
+    b.floor(4, -7, 7, -4, 4, holes=set(holes))
+    T = {"L": "LLLL", "g": "WGGW", "W": "WWWW", "S": "SSSS"}
+    b.run_x(-4, -7, 5, "LggLgWLgLWgLggL", T)
+    b.run_x(4, -7, 5, "LgWLgWLWLWgLWgL", T)
+    b.run_z(-7, -3, 5, "gWSLWWg", T)
+    b.run_z(7, -3, 5, "ggLggLg", T)
+    b.set(-7, 5, -1, "S"); b.set(-7, 6, -1, "S"); b.set(-7, 7, -1, "S"); b.set(-7, 8, -1, "S")
+    b.floor(9, -7, 7, -4, 4)
+    b.roof([("x", -7, 7, -4, 4, 9, 1), ("z", -5, -3, -4, -2, 10, 1, 9), ("z", 3, 5, -4, -2, 10, 1, 9)],
+           windows={(-4, 10, -4), (-4, 11, -4), (4, 10, -4), (4, 11, -4), (7, 11, 0), (7, 12, 0)})
+    for z in (-2, -1, 0):
+        for y in range(9, 17):
+            b.set(-8, y, z, "S")
+    # ---- upstairs: the club room at the front, two rooms for travellers at the back
+    b.plan(5, """
+        ?C....WC...W..?
+        ?..B..W..B.W..?
+        ?WWWDWWWDWWW..?
+        ?.............?
+        ?.<P>.<P>QQ...?
+        ?.............?
+        ?.<P>.<P>.....?
+    """, x0=-7, z1=3)
+    for y in (6, 7, 8):
+        for x in range(-6, 5):
+            if not (x in (-3, 1) and y == 6):
+                b.set(x, y, 1, "W")
+        for z in (2, 3):
+            b.set(-1, y, z, "W")
+            b.set(4, y, z, "W")
+    # ---- the beer garden: its fence and gate, its tables, its lamps
+    for x in range(-8, 9):
+        b.set(x, 0, 8, "P")
+    for z in range(5, 8):
+        b.set(-8, 0, z, "P")
+        b.set(8, 0, z, "P")
+    b.set(8, 0, 6, "0")
+    for x in (-8, 8):
+        b.set(x, 1, 8, "l")
+        b.set(x, 1, 5, "l")
+    for x in (-5, -1, 3):
+        b.set(x - 1, 0, 6, "<"); b.set(x, 0, 6, "P"); b.set(x + 1, 0, 6, ">")
+    for (x, y, z), c in list(b.g.items()):
+        if c == "P" and b.get(x, y + 1, z) == "." and (b.get(x - 1, y, z) in "<>" or b.get(x + 1, y, z) in "<>" or y == 5):
+            b.set(x, y + 1, z, "X")
+    guard_holes(b, keep={(6, 5, 2)})
+    auto_lamps(b)
+    return b
+
+
+@design
+def tavern_grand():
+    """The coaching inn: a front range over a carriage arch, two wings round a cobbled yard, a gallery of rooms."""
+    b = Building("tavern_grand", 12, 11)
+    b.header = [
+        "The grand tavern: a coaching inn round a yard. A front range of stone and brick with a timber storey over it,",
+        "a carriage arch through the middle under a gable, two wings back from it round a cobbled yard, a gallery on",
+        "posts round the yard at the first floor with a stair up to it from the yard, stone chimneys at the ends and a",
+        "lamp at every door. Ground floor: the taproom (its bar of seven casks with room for their tags, the barman's",
+        "casks, tables, the hearth in the end wall), the parlour across the arch (tables, its own hearth), the games",
+        "room in the left wing (tables, the music), the stables behind it (two stalls with their hay, the trough, gates",
+        "onto the yard), the yard's tables and its serving counter of casks, the kitchen in the right wing (three",
+        "smokers, two ovens, the hearth, the benches, the sink,",
+        "the chests) and the brewhouse behind it (two brewing stands, two cauldrons, casks two high). Upstairs, off the",
+        "gallery: eleven rooms for travellers, each with its bed, a chest and a lamp.",
+        "Footprint: 25 wide x 22 deep (the front range 23 x 6, the wings 6 x 13, the yard 11 wide between them, the",
+        "chimneys at the ends); two storeys and the roofs, 15 layers.",
+        "Needs: dressed stone and brick (the ground storey, the chimneys), rough stone (the yard), logs and planks, glass,",
+        "hay.",
+    ]
+    # ---- the footings, the arch's road and the yard's cobbles
+    b.footing(-11, 11, -10, -5)
+    b.footing(-11, -6, -4, 8)
+    b.footing(6, 11, -4, 8)
+    for x in range(-5, 6):
+        for z in range(-10, 11):
+            if z >= -4 or abs(x) <= 1:
+                b.set(x, -1, z, "F")
+    # ---- the ground storey: stone and brick, the arch
+    G = {"S": "SSSS", "g": "ZGGZ", "D": "D.ZZ", "a": "...S", "Z": "ZZZZ", "8": "8.ZZ", "h": "hSSS",
+         "7": "7.ZZ", "Y": "Y.ZZ", "0": "0.ZZ", "w": "SGGS"}
+    b.run_x(-10, -11, 0, "SggSgDgSgSaaaSgSgDgSggS", G)
+    b.run_x(-5, -11, 0, "SZZZZSgZ8ZaaaZ8ZgSZZZZS", G)
+    b.run_z(-11, -9, 0, "ghgZZggZgZgZZgZZZ", G)                   # z -9..7: the taproom's hearth at z -8
+    b.run_z(11, -9, 0, "ghgZZZhZgZgZZgZZZ", G)                    # the parlour's hearth at -8, the kitchen's at -3
+    b.run_z(-6, -4, 0, "ZZ7ZZSZ0ZZ0ZZ", G)                        # the left wing's yard wall (z -4..8)
+    b.run_z(6, -4, 0, "ZZYZZSZZZYZZZ", G)
+    b.run_x(8, -11, 0, "SZgZgS", G)
+    b.run_x(8, 6, 0, "SgZgZS", G)
+    for z in range(-9, -5):                                       # the arch's walls, a door either side
+        for y in range(0, 4):
+            b.set(-2, y, z, "S")
+            b.set(2, y, z, "S")
+    b.set(-2, 0, -7, "7"); b.set(-2, 1, -7, ".")
+    b.set(2, 0, -7, "Y"); b.set(2, 1, -7, ".")
+    # ---- the ground floor: the left wing (stables, games room), the right wing (brewhouse, kitchen), the front range
+    b.plan(0, """
+        ?yy..?
+        ?y...?
+        ?PPP.?
+        ?y...?
+        ?yy&.?
+        ?WWWW?
+        ?m.m.?
+        ?<P>.?
+        ?....?
+        ?<P>.?
+        ?....?
+        ?<P>.?
+    """, x0=-11, z1=7)
+    b.plan(0, """
+        ?QQQQ?
+        ?....?
+        ?....?
+        ?I&I&?
+        ?)...?
+        ?WWDW?
+        ?MM.U?
+        ?....?
+        ?.M.U?
+        ?....?
+        ?....?
+        ?).&T?
+    """, x0=6, z1=7)
+    b.plan(0, """
+        ?Q.......??????<P>....?
+        ?QQQQQQQ.?????........?
+        ?........?????.<P><P>.?
+        ?.<P>.<P>?????<P>.<P>.?
+    """, x0=-11, z1=-6)
+    for y in (1, 2, 3):                                           # the wings' inner walls
+        for x in range(-10, -6):
+            b.set(x, y, 2, "W")
+        for x in range(7, 11):
+            if not (x == 9 and y == 1):
+                b.set(x, y, 2, "W")
+    for x in range(7, 11):
+        b.set(x, 1, 7, "Q")
+    b.set(-10, 1, -6, "Q")
+    b.set(8, 0, -5, "D"); b.set(8, 1, -5, ".")                    # the kitchen's door to the parlour
+    # ---- the floor over it all, and the gallery round the yard
+    b.floor(4, -11, 11, -10, -5)
+    b.floor(4, -11, -6, -5, 8)
+    b.floor(4, 6, 11, -5, 8)
+    for x in range(-5, 6):                                        # two to walk, one for the rail
+        for z in (-4, -3, -2):
+            if abs(x) <= 6 + z + 1 or z == -4 or abs(x) <= 5:
+                b.set(x, 4, z, "f")
+    for z in range(-2, 8):
+        for x in (-5, -4, -3, 3, 4, 5):
+            b.set(x, 4, z, "f")
+    for x, z in ((-3, -2), (3, -2), (-3, 2), (3, 2), (-3, 5), (3, 5), (-3, 7), (3, 7), (-1, -2), (1, -2)):
+        for y in range(0, 4):
+            b.set(x, y, z, "L")
+    for x in range(-3, 4):
+        b.set(x, 5, -2, "P")
+    for z in range(-1, 8):
+        if z != 1:
+            b.set(-3, 5, z, "P")
+        b.set(3, 5, z, "P")
+    for k in range(5):                                            # the stair up to the gallery from the yard
+        b.set(-2, k, 5 - k, "v")
+        for y in range(k):
+            b.set(-2, y, 5 - k, "S")
+    for z in (6, 8):                                              # tables in the yard, and its serving counter
+        b.set(-1, 0, z, "<"); b.set(0, 0, z, "P"); b.set(1, 0, z, ">")
+    for x in range(-2, 3):
+        b.set(x, 0, 10, "Q")
+    for x in (-3, 3):
+        b.set(x, 0, 10, "P")
+        b.set(x, 1, 10, "l")
+    # ---- the upper storey: timber framing, the rooms' doors onto the gallery
+    T = {"L": "LLLL", "g": "WGGW", "W": "WWWW", "8": "8.WW", "7": "7.WW", "Y": "Y.WW"}
+    b.run_x(-10, -11, 5, "LggLggLggLgggLggLggLggL", T)
+    b.run_x(-5, -11, 5, "LWWWWLg8gLg8gLg8gLWWWWL", T)
+    b.run_z(-11, -9, 5, "gLWgLggLgLWgLgLgL", T)                   # z -9..7
+    b.run_z(11, -9, 5, "gLWgLggLgLWgLgLgL", T)
+    b.run_z(-6, -4, 5, "Lg7gLg7gLg7gL", T)                        # z -4..8
+    b.run_z(6, -4, 5, "LgYgLgYgLgYgL", T)
+    b.run_x(8, -11, 5, "LgWWgL", T)
+    b.run_x(8, 6, 5, "LgWWgL", T)
+    # ---- the rooms upstairs: five along the front range, three in each wing, each a bed (or two), a chest
+    b.plan(5, """
+        ?C..W.C..WC..W..C.W..C?
+        ?...Y....W...W....Y...?
+        ?.b.Wb..bWb.bWb..bW.b.?
+        ?...W....W...W....W...?
+    """, x0=-11, z1=-6)
+    b.plan(5, """
+        ?)...?
+        ?.[..?
+        ?....?
+        ?WWWW?
+        ?....?
+        ?.[..?
+        ?)...?
+        ?WWWW?
+        ?)...?
+        ?....?
+        ?.[..?
+        ?....?
+    """, x0=-11, z1=7)
+    b.plan(5, """
+        ?...(?
+        ?..].?
+        ?....?
+        ?WWWW?
+        ?....?
+        ?..].?
+        ?...(?
+        ?WWWW?
+        ?...(?
+        ?....?
+        ?..].?
+        ?....?
+    """, x0=6, z1=7)
+    for y in (6, 7, 8):
+        for z in range(-9, -5):
+            for x in (-7, -2, 2, 7):
+                if not (abs(x) == 7 and z == -7 and y == 6):
+                    b.set(x, y, z, "W")
+        for x in list(range(-10, -6)) + list(range(7, 11)):
+            b.set(x, y, 0, "W")
+            b.set(x, y, 4, "W")
+    b.floor(9, -11, 11, -10, -5)
+    b.floor(9, -11, -6, -5, 8)
+    b.floor(9, 6, 11, -5, 8)
+    # ---- the roofs: the front range, the wings, a gable over the arch; the chimneys at the ends
+    b.roof([("x", -11, 11, -10, -5, 9, 1), ("z", -11, -6, -5, 8, 9, 1), ("z", 6, 11, -5, 8, 9, 1),
+            ("z", -2, 2, -10, -7, 10, 1, 9)], windows={(0, 11, -10), (0, 12, -10), (-1, 11, -10), (1, 11, -10)})
+    for (x, z) in ((-12, -8), (12, -8)):                          # up the ends from the taproom's and the parlour's hearths
+        b.set(x, -1, z, "F")
+        for y in range(0, 15):
+            b.set(x, y, z, "S")
+    b.chimney(8, 9, -3, -2, 9, 14)                                # the kitchen's, up through the wing's roof
+    for (x, y, z), c in list(b.g.items()):
+        if c == "P" and y == 0 and b.get(x, y + 1, z) == "." and (b.get(x - 1, y, z) in "<>" or b.get(x + 1, y, z) in "<>"):
+            b.set(x, y + 1, z, "X")
+    for z in (-9, -7):                                            # lamps under the arch
+        b.set(0, 3, z, "j")
+    guard_holes(b, keep={(-3, 5, 1)})
+    auto_lamps(b)
+    return b
+
 SOUNDNESS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "test", "java", "com", "jrpetty", "mcassistant",
                          "village", "BlueprintSoundnessTest.java")
 
