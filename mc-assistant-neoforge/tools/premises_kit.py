@@ -540,16 +540,27 @@ def within(rng, x, z):
     return l and r and f and bk
 
 
-def dark_cells(b, want=8):
+def footing_box(b):
+    xs = [x for (x, y, z) in b.g if y == -1]
+    zs = [z for (x, y, z) in b.g if y == -1]
+    return min(xs), max(xs), min(zs), max(zs)
+
+
+def dark_cells(b, want=8, box=False):
     """Every place a folk walks indoors (on a floor, a roof over it) with less than `want` light: the test's dark rooms,
     near enough (inside here is "under a roof, within the building's footprint")."""
     reach = walk(b)
     lit = light(b)
     top = max(k[1] for k in b.g)
     rng = ring(b)
+    x0, x1, z0, z1 = footing_box(b)
     out = []
     for (x, y, z) in reach:
-        if not covered(b, x, y, z, top) or not within(rng, x, z):
+        if not covered(b, x, y, z, top):
+            continue
+        # indoors: inside the ground storey's walls, as the soundness test has it; or (box) anywhere over the
+        # footing, as the game's look-over has it for a floor walled round upstairs over an open ground storey
+        if not (x0 <= x <= x1 and z0 <= z <= z1 if box else within(rng, x, z)):
             continue
         under = b.g.get((x, y - 1, z))
         # on a floor of the building (boards, stone, a step, a chair's seat), as the test has it; not on furniture
@@ -595,12 +606,12 @@ def door_lamps(b):
     return added
 
 
-def auto_lamps(b, want=8, limit=40):
+def auto_lamps(b, want=8, limit=40, box=False):
     """Lanterns hung under the ceilings until no floor walked indoors is dark: each time over the darkest place left,
     or as near it as a lantern will hang (from a whole block or a beam, over a body's head). Returns the lamps added."""
     added = door_lamps(b)
     for _ in range(limit):
-        dark = dark_cells(b, want)
+        dark = dark_cells(b, want, box)
         if not dark:
             break
         lit = light(b)

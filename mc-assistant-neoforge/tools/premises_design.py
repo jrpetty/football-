@@ -1795,7 +1795,7 @@ def inn_grand():
         if c == "P" and y == 0 and b.get(x, y + 1, z) == "." and (b.get(x - 1, y, z) in "<>" or b.get(x + 1, y, z) in "<>"):
             b.set(x, y + 1, z, "X")
     guard_holes(b, keep={(0, 5, 9), (0, 10, 9), (-6, 5, 9)})
-    auto_lamps(b, limit=80)
+    auto_lamps(b, want=10, limit=160)
     return b
 
 # ============================================================================ the smithy
@@ -1971,6 +1971,7 @@ def smithy_grand():
         b.set(0, 7, z, "|")
     for x in (-8, -5, 5, 8):                                      # lamps on the forges' shoulders
         b.set(x, 4, 3, "l")
+        b.set(x, 4, 4, "l")
     holes = stair(b, -10, -7, 0, "B", 5, rail=False)
     b.floor(4, -11, 11, -9, -2, corner="S", along_x="S", along_z="S", holes=set(holes))
     b.floor(9, -11, 11, -9, 9, corner="S", along_x="S", along_z="S")
@@ -3037,7 +3038,7 @@ def market_large():
     b.floor(9, -7, 7, -7, 7)
     b.roof([("hip", -7, 7, -7, 7, 9, 1)])
     guard_holes(b, keep={(5, 5, 6)})
-    auto_lamps(b)
+    auto_lamps(b, want=9, box=True)
     return b
 
 
@@ -3133,7 +3134,7 @@ def market_grand():
     b.set(0, 23, 0, "O")
     b.roof([("hip", -1, 1, -1, 1, 23, 0)])
     guard_holes(b, keep={(9, 5, 9), (8, 10, 3), (7, 10, 4), (9, 10, 4)})
-    auto_lamps(b, limit=150)
+    auto_lamps(b, want=9, limit=200, box=True)
     return b
 
 
