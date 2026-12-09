@@ -15341,7 +15341,8 @@ rivers have banks far higher or lower than the deck, ravines, sandbars, swamps, 
   ground's, never a tree crown's. Mangrove roots, giant mushrooms, lily pads and the like are the world's, not somebody's.
 - **Finished, always.** Each bridge (and each stair cut on the way to a mine) is kept with the world as drawn
   (BridgeBook), so a restart takes up a half-laid bridge where it was left, never draws it again over its own half. A
-  street crossing begun is finished whether or not the town still wants the lots past it. Once a day a town lays again
+  street crossing begun is finished whether or not the town still wants the lots past it, by a hand of its own (it
+  shared the doors' ways' hand, which every door called on to the next before it reached the bank). Once a day a town lays again
   whatever of its finished bridges should stand and does not (the lights its stores had none of when it was laid, a
   railing knocked out), a couple of dozen blocks a day by a hand standing on the bank. What a bridge waits on is asked
   of the town's makers; a great work's bridge waits a week for its own stone before it goes on in another.
