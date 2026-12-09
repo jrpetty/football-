@@ -313,7 +313,7 @@ class BizMathTest {
         for (int i = 0; i < 12; i++) forms.add(BizLines.pick(i, BizLines.CARRIES, "Bread", 61, 48, "bread"));
         assertTrue(forms.size() >= 6, "six forms or more: " + forms);
         for (String[] lines : List.of(BizLines.PROFIT, BizLines.LOSS_WAGES, BizLines.LOSS_THIN, BizLines.LOSS_UNDER, BizLines.LOSS_COST, BizLines.NO_TRADE,
-            BizLines.EVEN, BizLines.CARRIES, BizLines.SPREAD, BizLines.EARNER, BizLines.MISSED, BizLines.RIVAL, BizLines.INPUT_UP, BizLines.INPUT_DOWN,
+            BizLines.EVEN, BizLines.CARRIES, BizLines.SOLE, BizLines.SPREAD, BizLines.EARNER, BizLines.MISSED, BizLines.RIVAL, BizLines.INPUT_UP, BizLines.INPUT_DOWN,
             BizLines.SHORT_CARRIES, BizLines.SHORT_WAGES, BizLines.SHORT_THIN, BizLines.SHORT_MISSED, BizLines.SHORT_NONE, BizLines.SHORT_STEADY)) {
             assertTrue(lines.length >= 6, "six forms: " + lines[0]);
             for (String l : lines) assertFalse(l.contains("!"), "dry, never exclaimed: " + l);

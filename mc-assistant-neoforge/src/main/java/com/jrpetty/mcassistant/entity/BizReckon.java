@@ -207,6 +207,7 @@ public final class BizReckon {
         long today = Businesses.today(level);
         f.today = today;
         f.names = BizReckon::wareName;
+        f.plurals = k -> k.startsWith("service/") || k.startsWith("fee/") ? BizMath.plainPlural(k) : Stockroom.plural(k);
         Map<String, Business.Lot> held = BizData.stockOf(level, village, b);   // a player's shop: its shelves
         f.stock = new java.util.LinkedHashMap<>();
         for (Map.Entry<String, Business.Lot> e : held.entrySet()) if (e.getValue().qty > 0) f.stock.put(e.getKey(), new BizMath.Lot(e.getValue().qty, e.getValue().cost));

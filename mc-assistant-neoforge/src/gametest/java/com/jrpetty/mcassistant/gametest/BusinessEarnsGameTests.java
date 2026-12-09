@@ -3,7 +3,6 @@ package com.jrpetty.mcassistant.gametest;
 import com.jrpetty.mcassistant.McAssistantMod;
 import com.jrpetty.mcassistant.block.VillageFolkSpawnerBlock;
 import com.jrpetty.mcassistant.entity.AssistantEntity.StationTask;
-import com.jrpetty.mcassistant.entity.BizData;
 import com.jrpetty.mcassistant.entity.BizReckon;
 import com.jrpetty.mcassistant.entity.Business;
 import com.jrpetty.mcassistant.entity.BusinessBooks;
@@ -265,34 +264,58 @@ public class BusinessEarnsGameTests {
 
     // ============================================================ be03 a player's shop
 
-    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "be03_player_shop")
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "be03_player_shop")
     public static void be03_player_shop_page(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         int x = 2535000;
         PlayerShops.resetForTests();
         List<VillageFolkEntity> folk = town(helper, level, x, 8);
-        level.setDayTime(1000);
+        level.setDayTime(6 * 24000L + 1000L);
         helper.runAtTickTime(10, () -> {
             UUID village = folk.get(0).ownerId();
             BlockPos heart = Kit.surface(level, x, Z);
             room(level, heart);
-            BlockPos counter = heart.offset(8, 0, 0), chest = heart.offset(10, 0, 2);
-            level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+            BlockPos counter = heart.offset(8, 0, 0), chestAt = heart.offset(10, 0, 2);
+            level.setBlockAndUpdate(chestAt, Blocks.CHEST.defaultBlockState());
+            Container shelf = (Container) level.getBlockEntity(chestAt);
+            shelf.setItem(0, new ItemStack(Items.BREAD, 20));
+            shelf.setItem(1, new ItemStack(Items.TORCH, 32));
+            shelf.setItem(2, new ItemStack(Items.STONE_HOE, 2));
+            shelf.setItem(3, new ItemStack(Items.WHITE_CANDLE, 6));
             level.setBlockAndUpdate(counter, McAssistantMod.SHOP_COUNTER.get().defaultBlockState().setValue(com.jrpetty.mcassistant.block.ShopCounterBlock.FACING, Direction.WEST));
             @SuppressWarnings("removal")
             ServerPlayer p = helper.makeMockServerPlayerInLevel();
             p.moveTo(counter.getX() - 1.5, counter.getY(), counter.getZ() + 0.5);
             PlayerShops.Shop s = PlayerShops.registerForTests(level, counter, p, "general");
-            String said = BizData.stageShop(p, 9);
-            Kit.log("be03 " + said);
-            helper.assertTrue(s != null && !said.startsWith("!"), "the shop staged: " + said);
+            helper.assertTrue(s != null, "the player's shop");
+            folk.get(1).setJob(StationTask.NONE);
+            String hired = com.jrpetty.mcassistant.entity.ShopKeepers.hireForTests(level, s, folk.get(1));
+            Kit.log("be03 keeper: " + hired + " -> " + s.keeperName);
+            // eight days of its counter, booked as the shop books each sale (PlayerShops.booked: Businesses.shopSold): the
+            // town's folk buying bread, torches and candles out of their purses into its till, a player a hoe; its keeper's wage
+            for (int d = 0; d < 8; d++) {
+                level.setDayTime((6 + d) * 24000L + 3000L);
+                for (int k = 2; k < 8; k++) {
+                    VillageFolkEntity f = folk.get(k);
+                    if (!f.spend(2)) continue;
+                    s.till += 2;
+                    Businesses.shopSold(level, s, new ItemStack(Items.BREAD), 1, 2, 0, f.displayNameCap(), false);
+                }
+                if (folk.get(3).spend(3)) { s.till += 3; Businesses.shopSold(level, s, new ItemStack(Items.TORCH, 4), 4, 3, 0, folk.get(3).displayNameCap(), false); }
+                if (d % 2 == 0 && folk.get(4).spend(2)) { s.till += 2; Businesses.shopSold(level, s, new ItemStack(Items.WHITE_CANDLE), 1, 2, 0, folk.get(4).displayNameCap(), false); }
+                if (d % 3 == 0) { s.till += 6; Businesses.shopSold(level, s, new ItemStack(Items.STONE_HOE), 1, 6, 0, "Wren", true); }
+                if (s.keeper != null && s.till >= 2) { s.till -= 2; Businesses.shopCost(level, s, "wage", 2); }
+            }
             Business book = Businesses.shopBook(level, s);
             CompoundTag books = BusinessBooks.books(level, village, book, null);
             CompoundTag earn = books.getCompound("earn");
             Business.Day w = book.last(Businesses.todayForTests(level), 7);
+            Kit.log("be03 " + book.name + ": took " + w.revenue + ", net " + w.net() + ", " + earn.getList("v", Tag.TAG_STRING));
             helper.assertTrue(w.revenue > 0 && sum(earn.getList("from", Tag.TAG_COMPOUND), "v") == w.revenue && sum(earn.getList("top", Tag.TAG_COMPOUND), "rev") == w.revenue,
-                "the player's shop's page adds up: " + w.revenue);
-            helper.assertTrue(earn.getList("wares", Tag.TAG_COMPOUND).size() >= 3, "what it sells, from its shelves");
+                "the player's shop's page adds up: " + w.revenue + " " + earn.getList("from", Tag.TAG_COMPOUND));
+            helper.assertTrue(payer(earn, Business.Payer.PLAYER) > 0 && payer(earn, Business.Payer.FOLK) > payer(earn, Business.Payer.PLAYER), "folk and a player bought there");
+            helper.assertTrue(earn.getList("wares", Tag.TAG_COMPOUND).size() >= 4, "what it sells, and what stands on its shelves: " + earn.getList("wares", Tag.TAG_COMPOUND).size());
+            helper.assertTrue(sum(earn.getList("hands", Tag.TAG_COMPOUND), "pay") == w.wages, "its keeper's pay");
             dump(shots(), "player_shop", book.name, books);
             helper.succeed();
         });

@@ -155,8 +155,9 @@ public final class BizMath {
     /** What the books alone do not hold. A unit test fills it by hand; BizReckon.facts from the world. */
     public static final class Facts {
         public long today;
-        /** A ware's name from its key ("minecraft:bread" to "Bread"). */
+        /** A ware's name from its key ("minecraft:bread" to "Bread"), and the many of it in a sentence ("bread", "cookies"). */
         public Function<String, String> names = BizMath::plainName;
+        public Function<String, String> plurals = BizMath::plainPlural;
         public final Map<String, Ware> wares = new HashMap<>();
         public final List<Hand> hands = new ArrayList<>();
         /** What it holds, when not its books' stock (a player's shop: its shelves). */
@@ -476,13 +477,13 @@ public final class BizMath {
             long[] ch = changes(w, pw);                                     // volume, price, input; the ware that moved most
             String volKey = ch[3] < 0 ? null : new ArrayList<>(both(w, pw)).get((int) ch[3]);
             if (ch[0] != 0) (ch[0] > 0 ? help : hurt).add(new Driver((ch[0] > 0 ? "More sold than last week" : "Fewer sold than last week")
-                + (volKey == null ? "" : ", most of it " + name(f, volKey).toLowerCase(Locale.ROOT)), ch[0]));
+                + (volKey == null ? "" : ", most of it " + many(f, volKey)), ch[0]));
             if (ch[1] != 0) (ch[1] > 0 ? help : hurt).add(new Driver(ch[1] > 0 ? "Dearer than last week, a piece" : "Cheaper than last week, a piece", ch[1]));
             if (ch[2] != 0) (ch[2] < 0 ? help : hurt).add(new Driver(ch[2] > 0 ? "Its stock cost more a piece than last week" : "Its stock cost less a piece than last week",
                 -ch[2]));
         }
         if (premium > 0) help.add(new Driver("Its prices over the going rate: " + c(premium) + " more than the going price would have taken", 0));
-        if (underKey != null && underLoss > 0) hurt.add(new Driver("Under the going price on " + name(f, underKey).toLowerCase(Locale.ROOT) + ": " + c(underLoss)
+        if (underKey != null && underLoss > 0) hurt.add(new Driver("Under the going price on " + many(f, underKey) + ": " + c(underLoss)
             + " less than the going price would have taken", 0));
         help.sort(Comparator.comparingLong((Driver d) -> -Math.abs(d.v())));
         hurt.sort(Comparator.comparingLong((Driver d) -> -Math.abs(d.v())));
@@ -523,9 +524,9 @@ public final class BizMath {
             + " at the trade" + (levels / skilled >= 10 ? ": a skilled house." : levels / skilled <= 2 ? ": still learning it." : "."));
         if (handDays > 0 && units > 0) ctx.add("Each hand-day sold " + String.format(Locale.ROOT, "%.1f", units / (double) handDays) + " pieces and took "
             + c(w.revenue / handDays) + (w.wages > 0 ? ", for " + c(w.wages / handDays) + " of pay" : "") + ".");
-        if (upKey != null && upPct >= 5) ctx.add(BizLines.pick(seed + 3, BizLines.INPUT_UP, name(f, upKey), upPct, cc(each(inp, upKey, 0)), cc(each(inp, upKey, 2))));
-        if (downKey != null && downPct <= -5) ctx.add(BizLines.pick(seed + 4, BizLines.INPUT_DOWN, name(f, downKey), -downPct, cc(each(inp, downKey, 0)),
-            cc(each(inp, downKey, 2))));
+        if (upKey != null && upPct >= 5) ctx.add(cap(BizLines.pick(seed + 3, BizLines.INPUT_UP, many(f, upKey), upPct, cc(each(inp, upKey, 0)), cc(each(inp, upKey, 2)))));
+        if (downKey != null && downPct <= -5) ctx.add(cap(BizLines.pick(seed + 4, BizLines.INPUT_DOWN, many(f, downKey), -downPct, cc(each(inp, downKey, 0)),
+            cc(each(inp, downKey, 2)))));
         t.put("ctx", ctx);
 
         // --- trend and outlook
@@ -555,9 +556,9 @@ public final class BizMath {
         if (missKey != null && missMost >= 2) {
             Line ml = w.lines.get(missKey);
             double pr = ml != null && ml.units > 0 ? ml.revenue / 100.0 / ml.units : f.wares.containsKey(missKey) ? f.wares.get(missKey).asks() : 0;
-            v.add(BizLines.pick(seed + 1, BizLines.MISSED, name(f, missKey).toLowerCase(Locale.ROOT), missMost, c(Math.round(missMost * pr * 100))));
+            v.add(BizLines.pick(seed + 1, BizLines.MISSED, many(f, missKey), missMost, c(Math.round(missMost * pr * 100))));
         } else if (rivalLine != null) v.add(rivalLine);
-        else if (upKey != null && upPct >= 10) v.add(BizLines.pick(seed + 3, BizLines.INPUT_UP, name(f, upKey), upPct, cc(each(inp, upKey, 0)), cc(each(inp, upKey, 2))));
+        else if (upKey != null && upPct >= 10) v.add(cap(BizLines.pick(seed + 3, BizLines.INPUT_UP, many(f, upKey), upPct, cc(each(inp, upKey, 0)), cc(each(inp, upKey, 2)))));
         t.put("v", v.size() > 3 ? v.subList(0, 3) : v);
         return t;
     }
@@ -589,7 +590,7 @@ public final class BizMath {
         else if (w.revenue <= 0) line = BizLines.pick(seed, BizLines.SHORT_NONE);
         else if (a < 0 && gross > 0 && w.wages > gross) line = BizLines.pick(seed, BizLines.SHORT_WAGES, ratio(w.wages, gross));
         else if (a < 0 && cm > 0 && fixed > 0) line = BizLines.pick(seed, BizLines.SHORT_THIN, (int) Math.min(99, Math.round(w.revenue * cm * 100.0 / fixed)));
-        else if (missKey != null && missMost >= 3) line = BizLines.pick(seed, BizLines.SHORT_MISSED, names.apply(missKey).toLowerCase(Locale.ROOT), missMost);
+        else if (missKey != null && missMost >= 3) line = BizLines.pick(seed, BizLines.SHORT_MISSED, plainPlural(names.apply(missKey)), missMost);
         else if (!sold.isEmpty() && sold.get(0).getValue().revenue * 100 / w.revenue >= 40) {
             line = BizLines.pick(seed, BizLines.SHORT_CARRIES, names.apply(sold.get(0).getKey()), (int) (sold.get(0).getValue().revenue * 100 / w.revenue));
         } else line = BizLines.pick(seed, BizLines.SHORT_STEADY, c(Math.max(0, a) / daysOpen(b, today)));
@@ -750,7 +751,7 @@ public final class BizMath {
         long net = w.net(), perDay = net / days;
         if (w.revenue <= 0) return BizLines.pick(seed, BizLines.NO_TRADE, c(w.revenue - net));
         if (Math.abs(net) < Math.max(50, w.revenue / 50)) return BizLines.pick(seed, BizLines.EVEN, c(net), c(w.revenue));
-        if (net > 0) return BizLines.pick(seed, BizLines.PROFIT, c(perDay), name(f, bestGrossKey(sold)).toLowerCase(Locale.ROOT), c(net));
+        if (net > 0) return BizLines.pick(seed, BizLines.PROFIT, c(perDay), many(f, bestGrossKey(sold)), c(net));
         // a loss: a ware sold under cost, the wages over the margin, one cost out of all proportion, or too little trade
         Map.Entry<String, Line> under = null;
         for (Map.Entry<String, Line> e : sold) {
@@ -787,10 +788,9 @@ public final class BizMath {
         Line top = sold.get(0).getValue();
         int share = (int) (top.revenue * 100 / w.revenue);
         String n = name(f, sold.get(0).getKey());
-        if (share >= 40) {
-            int m = top.revenue > 0 ? (int) Math.round((top.revenue - top.cogs) * 100.0 / top.revenue) : 0;
-            return BizLines.pick(seed + 2, BizLines.CARRIES, n, share, m, n.toLowerCase(Locale.ROOT));
-        }
+        int m = top.revenue > 0 ? (int) Math.round((top.revenue - top.cogs) * 100.0 / top.revenue) : 0;
+        if (share >= 95) return BizLines.pick(seed + 2, BizLines.SOLE, many(f, sold.get(0).getKey()), m, c(top.revenue));
+        if (share >= 40) return BizLines.pick(seed + 2, BizLines.CARRIES, n, share, m, many(f, sold.get(0).getKey()));
         if (gross > 0) {
             for (Map.Entry<String, Line> e : sold) {
                 Line l = e.getValue();
@@ -800,7 +800,7 @@ public final class BizMath {
         }
         if (sold.size() >= 2) {
             int both = (int) ((top.revenue + sold.get(1).getValue().revenue) * 100 / w.revenue);
-            return BizLines.pick(seed + 2, BizLines.SPREAD, n, name(f, sold.get(1).getKey()).toLowerCase(Locale.ROOT), both);
+            return BizLines.pick(seed + 2, BizLines.SPREAD, n, many(f, sold.get(1).getKey()), both);
         }
         return null;
     }
@@ -819,7 +819,7 @@ public final class BizMath {
             long wt = (l == null ? 1 : l.revenue + 1) * 1000 + Math.round((ours - r.price()) * 100);
             if (wt > weight) {
                 weight = wt;
-                best = BizLines.pick(seed + 5, BizLines.RIVAL, r.name(), name(f, k).toLowerCase(Locale.ROOT), cc(r.price()), (int) Math.round((1 - r.price() / ours) * 100), cc(ours));
+                best = BizLines.pick(seed + 5, BizLines.RIVAL, r.name(), many(f, k), cc(r.price()), (int) Math.round((1 - r.price() / ours) * 100), cc(ours));
             }
         }
         return best;
@@ -876,10 +876,30 @@ public final class BizMath {
         return whole == 0 ? 0 : (int) Math.round(part * 100.0 / whole);
     }
 
-    /** A cost as a share of the takings: "9% of takings", "under 1% of takings". */
+    /** A cost as a share of the takings: "9% of takings", "under 1% of takings", "4.2\u00D7 its takings". */
     static String ofTakings(long part, long whole) {
         int p = pct(part, whole);
+        if (p >= 200) return String.format(Locale.ROOT, "%.1f\u00D7 its takings", part / (double) whole);
         return (p == 0 && part > 0 ? "under 1%" : p + "%") + " of takings";
+    }
+
+    /** The many of a ware in a sentence: "bread", "cookies". */
+    static String many(Facts f, String key) {
+        String n = f.plurals.apply(key);
+        return n == null || n.isEmpty() ? name(f, key).toLowerCase(Locale.ROOT) : n;
+    }
+
+    /** A plural made without the game's words: "cookie" to "cookies", "bread" kept, "glass" kept. */
+    static String plainPlural(String key) {
+        String n = (key.contains(":") || key.contains("/") ? plainName(key) : key).toLowerCase(Locale.ROOT);
+        if (n.endsWith("s") || n.endsWith("bread") || n.endsWith("wheat") || n.endsWith("fish") || n.endsWith("meat") || n.endsWith("stew") || n.endsWith("soup")) return n;
+        if (n.endsWith("y") && n.length() > 2 && "aeiou".indexOf(n.charAt(n.length() - 2)) < 0) return n.substring(0, n.length() - 1) + "ies";
+        if (n.endsWith("ch") || n.endsWith("sh") || n.endsWith("x")) return n + "es";
+        return n + "s";
+    }
+
+    static String cap(String s) {
+        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
     static String signedPct(long now, long was) {

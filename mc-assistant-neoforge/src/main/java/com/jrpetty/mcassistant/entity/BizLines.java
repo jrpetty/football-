@@ -19,14 +19,14 @@ final class BizLines {
 
     // ------------------------------------------------------------------ the bottom line
 
-    /** In profit. 1 a day, 2 the ware that does most of it (lower case), 3 the week's net. */
+    /** In profit. 1 a day, 2 the ware that does most of it (plural, lower case), 3 the week's net. */
     static final String[] PROFIT = {
         "Making %1$s a day, most of it on %2$s.",
         "%1$s a day clear once the stock, the hands and the rent are paid; %2$s does most of it.",
         "In profit: %3$s this week, %1$s a day, mainly %2$s.",
-        "Clearing %1$s a day. The %2$s is why.",
+        "Clearing %1$s a day, on the strength of its %2$s.",
         "%1$s a day to the good after everything, on the back of %2$s.",
-        "Pays its way and %1$s a day over; %2$s earns the most of it.",
+        "Pays its way and %1$s a day over, the most of it from %2$s.",
     };
 
     /** A loss, the wages over the margin. 1 a day, 2 the ratio, 3 since (" since X was taken on" or ""). */
@@ -91,7 +91,7 @@ final class BizLines {
 
     // ------------------------------------------------------------------ where the money comes from
 
-    /** One ware carries it. 1 the ware, 2 its share of takings, 3 its margin, 4 the ware lower case. */
+    /** One ware carries it. 1 the ware, 2 its share of takings, 3 its margin, 4 the ware (plural, lower case). */
     static final String[] CARRIES = {
         "%1$s pays the wages: %2$d%% of takings at a %3$d%% margin.",
         "%1$s carries it: %2$d%% of what comes in, at %3$d%% margin.",
@@ -101,7 +101,17 @@ final class BizLines {
         "It lives on %4$s: %2$d%% of takings at a %3$d%% margin.",
     };
 
-    /** No one ware carries it. 1 the first, 2 the second, 3 their share together. */
+    /** It sells one thing. 1 the ware (plural, lower case), 2 its margin, 3 its takings. */
+    static final String[] SOLE = {
+        "It sells %1$s and little else: %3$s this week at a %2$d%% margin.",
+        "A one-line trade: %1$s, %3$s of takings, %2$d%% kept on each.",
+        "All of it is %1$s: %3$s taken at a %2$d%% margin.",
+        "Nothing on the books but %1$s: %3$s, at %2$d%% margin.",
+        "%3$s of %1$s this week and nothing else; it keeps %2$d%% of each sale.",
+        "Its whole trade is %1$s: %3$s at a %2$d%% margin.",
+    };
+
+    /** No one ware carries it. 1 the first, 2 the second (plural, lower case), 3 their share together. */
     static final String[] SPREAD = {
         "No one ware carries it: %1$s and %2$s together are %3$d%% of takings.",
         "A spread trade: %1$s and %2$s bring in %3$d%% between them.",
@@ -123,43 +133,43 @@ final class BizLines {
 
     // ------------------------------------------------------------------ why
 
-    /** Sales missed for want of it on the shelf. 1 the ware (lower case), 2 how many, 3 about so much takings. */
+    /** Sales missed for want of it on the shelf. 1 the ware (plural, lower case), 2 how many, 3 about so much takings. */
     static final String[] MISSED = {
         "Ran out of %1$s %2$d times this week: about %3$s of takings went elsewhere.",
         "%2$d buyers came for %1$s and found none: roughly %3$s not taken.",
         "Short of %1$s: %2$d sales missed, about %3$s.",
-        "The %1$s runs out: %2$d missed sales, around %3$s of takings.",
-        "Empty shelf: %2$d asked for %1$s that wasn't there (%3$s, near enough).",
-        "%3$s or so walked out the door: %2$d asked for %1$s after it had gone.",
+        "The %1$s ran out: %2$d missed sales, around %3$s of takings.",
+        "Empty shelf: %2$d asked for %1$s and went without (%3$s, near enough).",
+        "%3$s or so walked out the door: %2$d asked for %1$s after the last had gone.",
     };
 
-    /** A rival cheaper. 1 the rival, 2 the ware (lower case), 3 its price, 4 how much under, 5 ours. */
+    /** A rival cheaper. 1 the rival, 2 the ware (plural, lower case), 3 its price, 4 how much under, 5 ours. */
     static final String[] RIVAL = {
         "%1$s sells %2$s at %3$s, %4$d%% under its %5$s.",
         "Undercut on %2$s: %1$s asks %3$s against its %5$s.",
         "%1$s has %2$s for %3$s; it asks %5$s. Buyers do the sums.",
         "On %2$s it's dearer than %1$s by %4$d%% (%5$s to %3$s).",
         "Competition on %2$s: %1$s at %3$s, %4$d%% cheaper.",
-        "%1$s takes the %2$s trade at %3$s, %4$d%% below.",
+        "%1$s takes the trade in %2$s at %3$s, %4$d%% below.",
     };
 
-    /** An input dearer. 1 the input (lower case), 2 by how much, 3 now, 4 before. */
+    /** An input dearer. 1 the input (plural, lower case), 2 by how much, 3 now, 4 before. */
     static final String[] INPUT_UP = {
-        "%1$s costs it %2$d%% more than a week ago (%4$s to %3$s).",
+        "Its %1$s cost %2$d%% more than a week ago (%4$s to %3$s a piece).",
         "Dearer %1$s: up %2$d%% on last week, %3$s a piece.",
         "Its %1$s went from %4$s to %3$s a piece this week.",
         "Paying %2$d%% more for %1$s than last week.",
-        "%1$s is up %2$d%% at the supplier: %3$s, was %4$s.",
+        "Up %2$d%% at the supplier: %1$s at %3$s, against %4$s.",
         "The %1$s bill went up: %3$s a piece against %4$s last week.",
     };
 
-    /** An input cheaper. 1 the input, 2 by how much, 3 now, 4 before. */
+    /** An input cheaper. 1 the input (plural, lower case), 2 by how much, 3 now, 4 before. */
     static final String[] INPUT_DOWN = {
-        "%1$s is %2$d%% cheaper than a week ago (%4$s to %3$s).",
+        "Its %1$s cost %2$d%% less than a week ago (%4$s to %3$s a piece).",
         "Cheaper %1$s: down %2$d%% on last week, %3$s a piece.",
         "Its %1$s came down from %4$s to %3$s a piece.",
         "Paying %2$d%% less for %1$s than last week.",
-        "%1$s is down %2$d%% at the supplier: %3$s, was %4$s.",
+        "Down %2$d%% at the supplier: %1$s at %3$s, against %4$s.",
         "The %1$s bill eased: %3$s a piece against %4$s last week.",
     };
 
@@ -195,13 +205,13 @@ final class BizLines {
         "Not enough through the till (%1$d%%)",
     };
 
-    /** The list's why: sold out. 1 the ware (lower case), 2 how many missed. */
+    /** The list's why: sold out. 1 the ware (plural, lower case), 2 how many missed. */
     static final String[] SHORT_MISSED = {
         "Runs out of %1$s: %2$d missed",
         "%2$d sales of %1$s missed",
         "Short of %1$s (%2$d missed)",
         "Empty of %1$s %2$d times",
-        "%1$s sells out: %2$d turned away",
+        "Sells out of %1$s: %2$d turned away",
         "Can't keep %1$s in: %2$d missed",
     };
 
