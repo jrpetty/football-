@@ -66,7 +66,7 @@ public final class Basketball {
      * [sportfix] The set the side with the ball spreads into, across the court (u) and along it toward the hoop it attacks (w,
      * the hoop at eight): the top of the arc, the two wings, a corner, the low post.
      */
-    static final double[][] SET = { { 0, 2.2 }, { 3.5, 4.0 }, { -3.5, 4.0 }, { 3.5, 7.3 }, { -1.9, 6.4 } };
+    static final double[][] SET = { { 0, 3.0 }, { 3.4, 5.0 }, { -3.4, 5.0 }, { 3.5, 7.4 }, { -1.9, 6.6 } };
     static final int JUMP = 0, PLAY = 1, INBOUND = 2, FREE_THROW = 3;
 
     static final class Side {
