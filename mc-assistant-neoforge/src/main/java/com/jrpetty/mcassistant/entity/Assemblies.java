@@ -507,7 +507,35 @@ public final class Assemblies {
         if (a.principals.contains(f.getUUID())) return true;
         if (Fears.shunsCrowd(f, a.kind.name())) return false;      // [individual] uneasy in a crowd: not the feast
         if (a.invited != null && !a.invited.contains(f.getUUID())) return false;
+        if (!turnsOut(a, f)) return false;
         return f.blockPosition().distSqr(a.focus) < 128 * 128;
+    }
+
+    /** [lifefix] From how many folk a town's gatherings are not everybody's evening. */
+    static final int TURNOUT_FROM = 16;
+
+    /**
+     * [lifefix] Is this one of tonight's crowd? A hamlet's wedding or feast is everybody's; a town of forty's is its friends'
+     * and family's and about half the rest (the sociable more, the shy less), the others out on their own evening: a bench,
+     * a drink, a bite at the café. A town of forty-odd stood in the square every evening, a wedding one night and a festival
+     * the next, one body in another, and not a soul ever sat out on the benches.
+     */
+    static boolean turnsOut(Assembly a, VillageFolkEntity f) {
+        int share = switch (a.kind) {
+            case FOUNDING -> 85;
+            case FEAST -> 75;
+            case FESTIVAL -> 70;
+            case CELEBRATION, HONOUR, VIGIL -> 60;
+            case WEDDING -> 55;
+            case OPENING, COMING_OF_AGE -> 50;
+            default -> 100;
+        };
+        if (share >= 100 || Villages.headcount(a.village) < TURNOUT_FROM) return true;
+        for (UUID p : a.principals) if (p.equals(f.life().partner()) || f.life().affinity(p) >= 30) return true;
+        if (a.host != null && f.life().affinity(a.host) >= 30) return true;
+        if (f.life().has(Social.Trait.SOCIABLE)) share += 20;
+        if (f.life().has(Social.Trait.SHY)) share -= 20;
+        return Math.floorMod(java.util.Objects.hash(f.getUUID(), a.day, a.kind.ordinal()), 100) < share;
     }
 
     /**

@@ -75,6 +75,8 @@ import java.util.UUID;
  * <li><b>lf07</b>: the books: a town business shows the town's account, not the treasury as its till; in a town with no
  *     coin the books read in goods; what a business makes with is its makings, not a ware.</li>
  * <li><b>lf08</b>: the polling station's notice gone once no election is on (a restart left one up ten days).</li>
+ * <li><b>lf10</b>: a town of twenty's feast is most of the town, not all of it (the rest keep their own evening); a hamlet's is
+ *     everybody's.</li>
  * <li><b>lf09</b>: a grand wedding's arch with no leaves in the stores puts no coloured glass up in the air (the pink and white
  *     box over the square); with leaves and plain glass the arch is of what the stores gave; after a restart it all comes down.</li>
  * </ul>
@@ -613,6 +615,23 @@ public class LifeFixGameTests {
         for (BlockPos p : at) if (!level.getBlockState(p).isAir()) still++;
         Kit.log("[VT] lf09 after a restart: " + n + " taken up, " + still + " still down");
         helper.assertTrue(n == at.size() && still == 0, "all taken up after a restart: " + n + " of " + at.size() + ", " + still + " still down");
+        helper.succeed();
+    }
+
+    // ============================================================ lf10 a big town's gathering is not everybody's evening
+
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "lf10_turnout")
+    public static void lf10_turnout(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 13_427_000, 20, Villages.Age.STONE, 12200L);
+        Assemblies.resetForTests();
+        helper.assertTrue(Assemblies.startNow(level, t.v(), Assemblies.Kind.FEAST), "the feast is called");
+        int[] p = Assemblies.progress(t.id());
+        int grown = 0;
+        for (VillageFolkEntity f : t.folk()) if (!f.isBaby()) grown++;
+        Kit.log("[VT] lf10 a town of " + t.folk().size() + ": " + (p == null ? "no feast" : p[2] + " expected at the feast of " + grown + " grown"));
+        helper.assertTrue(p != null && p[2] > grown / 3 && p[2] < t.folk().size(), "most of the town, not all of it: " + (p == null ? -1 : p[2]) + " of " + t.folk().size());
+        Assemblies.resetForTests();
         helper.succeed();
     }
 }
