@@ -53,6 +53,7 @@ public final class ShipBooks {
         b.allTime.revenue += p;
         b.allTime.line(line).units += 1;
         b.allTime.line(line).revenue += p;
+        Businesses.took(b, d, line.equals("refund") ? Business.Payer.TOWN : Business.Payer.PLAYER);   // [biz7] a player's fare or freight; a town's refund
         Businesses.trade(level, b, d);
         Businesses.dirty();
         return true;
