@@ -102,6 +102,8 @@ public final class Outings {
         int until;
         final List<BlockPos> route = new ArrayList<>();
         int leg;
+        /** Rounds of a stroll walked past its first (an evening's walk goes on round a few more corners, once). */
+        int loops;
         @Nullable BlockPos at;
         @Nullable Seating.Spot seat;
         @Nullable UUID with;
@@ -812,11 +814,24 @@ public final class Outings {
     private static boolean stroll(VillageFolkEntity f, ServerLevel level, Villages.Village v, Plan p) {
         if (Seating.sitting(f)) return true;                          // a sit on a bench at the end of the walk
         if (p.leg >= p.route.size()) {
-            // The walk done: a sit on a bench near by, some days, else home.
-            if (p.stage == 0 && f.getRandom().nextBoolean()) {
+            // The walk done: a sit on a bench near by, some days (every evening, and till the evening's out is over), else
+            // home; of an evening with time in hand and no seat free, a few more corners first, once.
+            boolean evening = level.getDayTime() % 24000L >= 12000L;
+            if (p.stage == 0 && (evening || f.getRandom().nextBoolean())) {
                 p.stage = 1;
-                for (Seating.Spot s : StreetAmenities.freeSeats(level, v, f.blockPosition(), 16, f)) {
-                    if (offSquare(v, s.pos()) && Seating.sit(f, level, s, Math.min(p.until, f.tickCount + 700), "after its walk")) return true;
+                for (Seating.Spot s : StreetAmenities.freeSeats(level, v, f.blockPosition(), evening ? 24 : 16, f)) {
+                    if (offSquare(v, s.pos()) && Seating.sit(f, level, s, evening ? p.until : Math.min(p.until, f.tickCount + 700), "after its walk")) return true;
+                }
+            }
+            if (evening && p.kind == Kind.STROLL && p.loops == 0 && p.until - f.tickCount > 800) {
+                List<BlockPos> more = route(level, v, f, 3);
+                if (!more.isEmpty()) {
+                    p.route.addAll(more);
+                    p.loops++;
+                    p.stage = 0;
+                    p.legStart = f.tickCount;
+                    p.walkTick = -1000;
+                    return true;
                 }
             }
             end(f, p, true);
