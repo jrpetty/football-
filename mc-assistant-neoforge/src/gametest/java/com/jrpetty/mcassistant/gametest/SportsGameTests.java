@@ -314,6 +314,7 @@ public class SportsGameTests {
                     Kit.log("ss03 tick " + t + ": " + java.util.Arrays.toString(s) + "; ball " + (bb == null ? "?" : java.util.Arrays.toString(Pitch.local(court, bb.position()))
                         + " up " + String.format(java.util.Locale.ROOT, "%.2f", bb.getY() - court.anchor().getY())) + "; acts " + seen);
                 }
+                if (t % 100 == 0) Kit.log("ss03   " + Basketball.playForTests(level, id));
                 return;
             }
             int[] st = last[0];
