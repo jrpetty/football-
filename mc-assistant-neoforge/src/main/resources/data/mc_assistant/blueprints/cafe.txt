@@ -47,7 +47,7 @@ layer 2
 .L.....L.
 .W.....W.
 .G..j..G.
-.LGGWGGL.
+.LGGLGGL.
 .........
 layer 3
 vvvvvvvvv

@@ -453,7 +453,7 @@ def cafe():
         L.....L
         W.....W
         G.....G
-        LGGWGGL
+        LGGLGGL
     """, x0=-3, z1=3)
     b.floor(3, -3, 3, -3, 3)
     b.roof([("x", -3, 3, -3, 3, 3, 1)], windows={(-3, 5, 0), (3, 5, 0)})
