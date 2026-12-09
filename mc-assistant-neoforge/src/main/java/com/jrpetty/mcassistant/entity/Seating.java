@@ -72,6 +72,13 @@ public final class Seating {
     }
 
     private static final Map<UUID, Sit> SITTING = new ConcurrentHashMap<>();
+    /** Why each folk last got up off a seat (the tests', and a watcher's: what stood it up). */
+    private static final Map<UUID, String> ROSE = new ConcurrentHashMap<>();
+
+    /** Why this folk last got up off a seat ("" if it has not). */
+    public static String roseForTests(VillageFolkEntity f) {
+        return ROSE.getOrDefault(f.getUUID(), "");
+    }
     private static final Map<Spot, UUID> CLAIMED = new ConcurrentHashMap<>();
     /** Why a folk sits on its break (its sit, not an outing's). */
     static final String BREAK = "on its break";
@@ -277,6 +284,7 @@ public final class Seating {
             if (f.tickCount - s.nearSince > Seats.SETTLE_TICKS) {
                 // At the seat's edge and no nearer for the furniture in the way (the picnic table's top): sat down from here.
                 if (flat <= 1.0) { down(f, s); return true; }
+                ROSE.put(f.getUUID(), "on its way: could not get onto it");
                 stand(f, s);
                 return false;
             }
@@ -284,6 +292,7 @@ public final class Seating {
             return true;
         }
         if (f.tickCount - s.started > WALK) {
+            ROSE.put(f.getUUID(), "on its way: never got there (" + (int) Math.sqrt(flat) + " blocks off)");
             stand(f, s);
             return false;
         }
@@ -340,7 +349,9 @@ public final class Seating {
     public static boolean hold(VillageFolkEntity f) {
         Sit s = SITTING.get(f.getUUID());
         if (s == null || !(f.level() instanceof ServerLevel level)) return false;
-        if (rise(f, level, s) != null) {
+        String up = rise(f, level, s);
+        if (up != null) {
+            ROSE.put(f.getUUID(), s.seated ? up : "on its way: " + up);
             stand(f, s);
             return false;
         }

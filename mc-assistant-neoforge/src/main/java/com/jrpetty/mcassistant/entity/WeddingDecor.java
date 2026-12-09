@@ -83,6 +83,8 @@ public final class WeddingDecor {
         @Nullable UUID decorator;
         boolean down;
         int music;
+        /** The tops of the arch's two sides: its coloured glass goes across only when both stand (never hung in the air). */
+        @Nullable BlockPos archL, archR;
 
         Plan(UUID village, long day, Tier tier, BlockPos focus, Direction aisle) {
             this.village = village;
@@ -94,6 +96,10 @@ public final class WeddingDecor {
     }
 
     private static final Map<UUID, Plan> PLANS = new ConcurrentHashMap<>();
+
+    /** The town's note of what is down (day|tier|x,y,z,block,returns;...), so a restart between the wedding and the morning
+     *  after still sees it all taken up again: the plans themselves are kept in memory only. */
+    static final String LEFT = "wedding.left";
 
     public static void resetForTests() { PLANS.clear(); }
 
@@ -183,6 +189,8 @@ public final class WeddingDecor {
             BlockPos base = p.focus.relative(fwd, 1);
             BlockPos l = ground(level, base.relative(right, -2), y), rr = ground(level, base.relative(right, 2), y);
             if (l != null && rr != null && l.getY() == rr.getY()) {
+                p.archL = l.above(2);
+                p.archR = rr.above(2);
                 for (int h = 0; h < 3; h++) {
                     add(p, l.above(h), Blocks.FLOWERING_AZALEA_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true),
                         s -> s.is(ItemTags.LEAVES), true, "an arch of flowers");
@@ -192,7 +200,7 @@ public final class WeddingDecor {
                 for (int side = -2; side <= 2; side++) {
                     BlockPos top = base.relative(right, side).atY(l.getY() + 3);
                     add(p, top, (side % 2 == 0 ? Blocks.PINK_STAINED_GLASS : Blocks.WHITE_STAINED_GLASS).defaultBlockState(),
-                        s -> s.is(Items.GLASS) || s.getItem().toString().contains("stained_glass"), true, "coloured glass");
+                        s -> s.is(Items.GLASS) || s.getItem().toString().contains("stained_glass"), true, GLASS);
                 }
             }
             // The feast table to one side, with cakes on it, and a note block for the music.
@@ -238,6 +246,59 @@ public final class WeddingDecor {
         return f[r.nextInt(f.length)].defaultBlockState();
     }
 
+    static final String GLASS = "coloured glass";
+
+    /** One side of the arch up to its top. */
+    private static boolean archSide(ServerLevel level, @Nullable BlockPos top) {
+        return top != null && level.getBlockState(top).is(net.minecraft.tags.BlockTags.LEAVES);
+    }
+
+    /** The block that came out of the stores, set the way the planned one was (turned, lasting, its slab half). */
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    static BlockState like(BlockState want, BlockState got) {
+        for (net.minecraft.world.level.block.state.properties.Property prop : want.getProperties())
+            if (got.hasProperty(prop)) got = got.setValue(prop, (Comparable) want.getValue(prop));
+        return got;
+    }
+
+    /** What is down, into the town's note (none: the note let go). */
+    static void remember(Plan p) {
+        if (p.placed.isEmpty()) { com.jrpetty.mcassistant.village.Ledger.forget(p.village, LEFT); return; }
+        StringBuilder b = new StringBuilder().append(p.day).append('|').append(p.tier.name()).append('|');
+        for (Piece x : p.placed) {
+            b.append(x.at().getX()).append(',').append(x.at().getY()).append(',').append(x.at().getZ()).append(',')
+                .append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(x.state().getBlock())).append(',').append(x.returns() ? 1 : 0).append(';');
+        }
+        com.jrpetty.mcassistant.village.Ledger.note(p.village, LEFT, b.toString());
+    }
+
+    /** A wedding's things still down from before a restart, read back from the note: to be taken up as ever. Null if none. */
+    @Nullable
+    static Plan restore(UUID village) {
+        String n = com.jrpetty.mcassistant.village.Ledger.note(village, LEFT);
+        if (n == null || n.isEmpty()) return null;
+        try {
+            String[] part = n.split("\\|", 3);
+            Plan p = null;
+            for (String e : part.length > 2 ? part[2].split(";") : new String[0]) {
+                String[] f = e.split(",");
+                if (f.length < 5) continue;
+                BlockPos at = new BlockPos(Integer.parseInt(f[0]), Integer.parseInt(f[1]), Integer.parseInt(f[2]));
+                Block block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(f[3]));
+                if (p == null) p = new Plan(village, Long.parseLong(part[0]), Tier.valueOf(part[1]), at, Direction.NORTH);
+                p.placed.add(new Piece(at, block.defaultBlockState(), null, f[4].equals("1"), "left from before"));
+            }
+            if (p == null) com.jrpetty.mcassistant.village.Ledger.forget(village, LEFT);
+            return p;
+        } catch (RuntimeException bad) {
+            com.jrpetty.mcassistant.village.Ledger.forget(village, LEFT);
+            return null;
+        }
+    }
+
+    /** Tests: the plans let go as a restart lets them go (the town's note of what is down kept). */
+    public static void forgetPlansForTests() { PLANS.clear(); }
+
     /** The free space on the ground at this column, near this height: air with something sturdy under it. Null if none. */
     @Nullable
     static BlockPos ground(ServerLevel level, BlockPos col, int y) {
@@ -260,6 +321,7 @@ public final class WeddingDecor {
         UUID id = v.id();
         long dayTime = level.getDayTime(), t = dayTime % 24000L, day = dayTime / 24000L;
         Plan p = PLANS.get(id);
+        if (p == null && (p = restore(id)) != null) PLANS.put(id, p);
         if (p != null && (p.down || p.day < day)) {
             if (p.day < day - 2 || t >= 1000L && t < 12000L) tidy(level, v, p);   // the morning after, by daylight
             return;
@@ -289,12 +351,18 @@ public final class WeddingDecor {
             return;
         }
         p.todo.remove(0);
+        // The glass across the arch's top only on both its sides: without them it would hang in the air, a box of colour.
+        if (next.what().equals(GLASS) && !(archSide(level, p.archL) && archSide(level, p.archR))) return;
         if (next.from() != null) {
             ItemStack got = Crafts.takeOne(level, v, next.from());
             if (got.isEmpty()) {
                 // The stores have none: a plain wedding has wildflowers instead (picked, free); a finer one goes without.
                 if (p.tier != Tier.PLAIN) return;
                 next = new Piece(next.at(), wildflower(level.random), null, false, "wildflowers");
+            } else if (got.getItem() instanceof net.minecraft.world.item.BlockItem bi && !(next.state().getBlock() instanceof net.minecraft.world.level.block.FlowerPotBlock)
+                    && bi.getBlock() != next.state().getBlock()) {
+                // [organic] What came out of the stores is what goes down (and back): plain glass stays plain, oak leaves oak.
+                next = new Piece(next.at(), like(next.state(), bi.getBlock().defaultBlockState()), next.from(), next.returns(), next.what());
             }
         }
         if (next.from() == null && next.state().is(net.minecraft.tags.BlockTags.SMALL_FLOWERS)) {
@@ -308,6 +376,7 @@ public final class WeddingDecor {
         }
         level.setBlock(next.at(), next.state(), 3);
         p.placed.add(next);
+        remember(p);
         if (d != null) {
             d.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             d.getLookControl().setLookAt(next.at().getX() + 0.5, next.at().getY() + 0.5, next.at().getZ() + 0.5);
@@ -357,6 +426,7 @@ public final class WeddingDecor {
         if (level.getGameTime() % 10 != 0) return;
         if (p.placed.isEmpty()) {
             PLANS.remove(v.id(), p);
+            com.jrpetty.mcassistant.village.Ledger.forget(v.id(), LEFT);
             return;
         }
         Piece last = p.placed.get(p.placed.size() - 1);
@@ -367,6 +437,7 @@ public final class WeddingDecor {
             return;
         }
         p.placed.remove(p.placed.size() - 1);
+        remember(p);
         BlockState now = level.getBlockState(last.at());
         if (now.getBlock() != last.state().getBlock()) return;           // already gone (eaten, knocked down)
         level.setBlock(last.at(), Blocks.AIR.defaultBlockState(), 3);
@@ -492,6 +563,7 @@ public final class WeddingDecor {
     /** Tests: take it all down now. */
     public static int tidyNowForTests(ServerLevel level, Villages.Village v) {
         Plan p = PLANS.get(v.id());
+        if (p == null) p = restore(v.id());
         if (p == null) return 0;
         int n = p.placed.size();
         p.down = true;
@@ -502,6 +574,7 @@ public final class WeddingDecor {
                 ? Items.FLOWER_POT : last.state().getBlock().asItem()));
         }
         PLANS.remove(v.id());
+        com.jrpetty.mcassistant.village.Ledger.forget(v.id(), LEFT);
         return n;
     }
 
