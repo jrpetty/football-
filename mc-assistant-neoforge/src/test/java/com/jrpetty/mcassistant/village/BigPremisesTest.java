@@ -114,6 +114,7 @@ class BigPremisesTest {
         GROWS.put("bakery", List.of("ovens", "counters", "stock"));
         GROWS.put("brewery", List.of("brewing", "cauldrons", "stock"));
         GROWS.put("inn", List.of("beds", "tables", "seats"));
+        GROWS.put("smithy", List.of("ovens", "anvils", "grindstones", "cauldrons"));
     }
 
     static Map<String, BlueprintSoundnessTest.Drawing> byName() throws IOException {

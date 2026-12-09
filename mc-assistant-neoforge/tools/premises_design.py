@@ -1774,6 +1774,227 @@ def inn_grand():
     auto_lamps(b, limit=80)
     return b
 
+# ============================================================================ the smithy
+
+def forge(b, x0, z0, top):
+    """A forge block four across and two deep at (x0.., z0..): an oven at each corner, its mouth to the hall, brick
+    between and over them, and the stack out of its middle up through the roof to `top`."""
+    for dx, dz, c in ((0, 0, "U"), (3, 0, "U"), (0, 1, "1"), (3, 1, "1")):
+        b.set(x0 + dx, 0, z0 + dz, c)
+    for dz in (0, 1):
+        for dx in (1, 2):
+            b.set(x0 + dx, 0, z0 + dz, "Z")
+        for y in (1, 2, 3):
+            for dx in range(4):
+                b.set(x0 + dx, y, z0 + dz, "Z")
+    b.chimney(x0 + 1, x0 + 2, z0, z0 + 1, 4, top)
+
+
+@design
+def smithy_large():
+    """A stone forge hall: the counter at the front, a forge of four ovens in the middle with its stack through the
+    ridge, anvils and grindstones round it, the smith's rooms and the iron store above."""
+    b = Building("smithy_large", 8, 8)
+    b.header = [
+        "The large smithy: a forge hall of rough stone with stone quoins, a timber-framed storey over it under a hipped",
+        "roof, a brick forge in the middle of the hall with an oven at each of its corners and its great stack up through",
+        "the roof, lamps at the door.",
+        "Ground floor: the counter at the front (six casks with room for their tags, the finished work on them), the",
+        "forge, three anvils and two grindstones round it, the quench (two cauldrons), the coal casks two high, the",
+        "tool chests and the benches. The stair up to the smith's rooms (a bed, a chest, a table) and the iron store",
+        "(chests, casks).",
+        "Footprint: 17 wide x 15 deep (walls 15 x 12, eaves round); two storeys and the roof, 19 layers.",
+        "Needs: rough and dressed stone, brick (the forge and its stack), logs and planks, glass, iron (the anvils).",
+    ]
+    b.footing(-7, 7, -5, 6)
+    G = {"S": "SSSS", "w": "wwww", "g": "wGGw", "d": "D.ww", "8": "8.ww"}
+    b.run_x(-5, -7, 0, "SgwgwgwdwgwgwgS", G)
+    b.run_x(6, -7, 0, "SgwgwgwSwgwgwgS", G)
+    b.set(0, 0, 6, "8"); b.set(0, 1, 6, ".")
+    b.run_z(-7, -4, 0, "gwgwgwgwgw", G)                           # z -4..5
+    b.run_z(7, -4, 0, "gwwwwwgwgw", G)
+    b.plan(0, """
+        ?C.&.....&.TT.?
+        ?.............?
+        ?.V........V..?
+        ?Q............?
+        ?Q............?
+        ?Q.a...a...a..?
+        ?.............?
+        ?...QQQ.QQQ...?
+        ?.............?
+        ?.............?
+    """, x0=-7, z1=5)
+    forge(b, -2, 2, 18)
+    for z in (0, 1, 2):
+        b.set(-6, 1, z, "Q")
+    holes = stair(b, 6, -1, 0, "B", 5, rail=False)
+    b.floor(4, -7, 7, -5, 6, holes=set(holes))
+    for x in (-1, 0):
+        for z in (2, 3):
+            b.set(x, 4, z, "Z")
+    U = {"L": "LLLL", "g": "WGGW", "W": "WWWW"}
+    b.run_x(-5, -7, 5, "LggLgWLgLWgLggL", U)
+    b.run_x(6, -7, 5, "LggLgWLWLWgLggL", U)
+    b.run_z(-7, -4, 5, "gLggLgLggL", U)
+    b.run_z(7, -4, 5, "gLggLgLggL", U)
+    b.floor(9, -7, 7, -5, 6)
+    b.roof([("hip", -7, 7, -5, 6, 9, 1)])
+    b.chimney(-1, 0, 2, 3, 4, 18)
+    b.plan(5, """
+        ?..C.QQ..KK...?
+        ?.[...........?
+        ?.....??......?
+        ?.....??......?
+        ?.............?
+        ?.<P>.........?
+        ?.............?
+        ?)...........(?
+        ?)...........(?
+        ?.............?
+    """, x0=-7, z1=5)
+    for (x, y, z), c in list(b.g.items()):
+        if c == "P" and y == 5 and b.get(x, y + 1, z) == ".":
+            b.set(x, y + 1, z, "X")
+    guard_holes(b, keep={(6, 5, 4)})
+    auto_lamps(b)
+    return b
+
+
+@design
+def smithy_grand():
+    """The great smithy: the ironmonger's shop across the front, a forge hall two storeys high behind it with two
+    forges and their stacks, the journeymen's dormitory and the master's rooms over the shop."""
+    b = Building("smithy_grand", 12, 11)
+    b.header = [
+        "The grand smithy: the smith and ironmonger. A shop front of rough stone with dressed stone piers, two broad",
+        "display windows with an anvil and lamps in each under a plank canopy, steps and lamps at the door; brick above",
+        "with stone quoins and string course; a hipped roof with three gables over the front and the two forge stacks",
+        "through it. Ground floor, front: the shop, its counter (fourteen casks with room for their tags, the work on",
+        "them) and the stock behind (chests, casks two high). Behind it, through a broad arch, the forge hall two",
+        "storeys high: two brick forges with an oven at each corner and a stack each, five anvils round them, four",
+        "grindstones, the quench (four cauldrons), the benches, the tool chests, the coal casks two high and the yard",
+        "door. Over the shop: the master's office (desk, books, the strong chest), the journeymen's dormitory (six",
+        "beds, two chests) and the master's room (bed, table, chest).",
+        "Footprint: 25 wide x 22 deep (walls 23 x 19, the canopy, steps and eaves round); two storeys under a hall two",
+        "storeys high, the roof and the stacks, 21 layers.",
+        "Needs: rough and dressed stone and brick in quantity, logs and planks, glass, iron (the anvils).",
+    ]
+    b.footing(-11, 11, -9, 9)
+    for x in range(-1, 2):
+        b.set(x, -1, -10, "k")
+    for x in (-3, 3):
+        b.set(x, 0, -10, "P")
+        b.set(x, 1, -10, "l")
+    b.set(2, 0, 10, "P")                                          # a lamp at the yard door
+    b.set(2, 1, 10, "l")
+    for x in list(range(-10, -5)) + list(range(6, 11)):
+        b.set(x, 4, -10, "=")
+    # ---- the ground storey: rough stone, dressed stone piers and quoins
+    G = {"S": "SSSS", "w": "wwww", "g": "wGGw", "G": "wGGG", "d": "D.GS", "8": "8.ww"}
+    b.run_x(-9, -11, 0, sym("SGGGGSwgwSS", "d"), G)
+    b.run_x(9, -11, 0, sym("SwgwgwgwgwS", "8"), G)
+    b.run_z(-11, -8, 0, "gwgwgwSwgwgwgwgww", G)                  # z -8..8
+    b.run_z(11, -8, 0, "gwgwgwSwgwgwgwgww", G)
+    # ---- the hall's walls go on up past the shop's floor: a stone course, then brick and tall windows
+    for z in range(-1, 10):
+        b.set(-11, 4, z, "S")
+        b.set(11, 4, z, "S")
+    for x in range(-11, 12):
+        b.set(x, 4, 9, "S")
+    U = {"Q": "SSSS", "Z": "ZZZZ", "g": "ZGGZ", "t": "GGGZ"}
+    b.run_x(-9, -11, 5, sym("QZgZgZgZZgZ", "g"), U)
+    b.run_x(9, -11, 5, "Q" + "Zt" * 10 + "ZQ", U)
+    for x in (-11, 11):
+        b.run_z(x, -8, 5, "gZgZgZQ" + "ZtZtZZtZtZ", U)          # z -8..8
+    # ---- the ground floor: the shop at the front, the forge hall behind the arch
+    b.plan(0, "\n".join([
+        "?QQ.CC.TT.....TT.CC.QQ?",                                # z 8: the coal, the tool chests, the benches
+        "?.....................?",
+        "?" + "." * 8 + "V...V" + "." * 8 + "?",
+        "?.....................?",
+        "?&.........a.........&?",                                # z 4: the forges go in here
+        "?&...................&?",
+        "?.....................?",
+        "?..a..a.........a..a..?",                                # z 1: anvils at the ovens' mouths
+        "?V...................V?",
+        "?.....................?",
+        "?" + "S" * 9 + "..." + "S" * 9 + "?",                    # z -2: the wall between, its arch
+        "??.QCCQ.........QCCQ.Q?",                                # z -3: the stock
+        "??" + "." * 20 + "?",
+        "??QQQQQQQ.....QQQQQQQ.?",                                # z -5: the counter
+        "??" + "." * 20 + "?",
+        "??" + "." * 20 + "?",
+        "?.la...............al.?",                                # z -8: the windows' show
+    ]), x0=-11, z1=8)
+    forge(b, -8, 3, 19)
+    forge(b, 5, 3, 19)
+    for x in (-10, -9, 9, 10):
+        b.set(x, 1, 8, "Q")
+    for x in (-8, -5, 5, 8, 10):
+        b.set(x, 1, -3, "Q")
+    for y in range(1, 9):
+        for x in range(-10, 11):
+            if y >= 3 or abs(x) >= 2:
+                b.set(x, y, -2, "S")
+    for z in (0, 7):                                              # tie beams across the hall, lamps under them
+        for x in range(-10, 11):
+            b.set(x, 7, z, "-")
+    for x in range(-5, 6):                                        # two between the stacks
+        b.set(x, 7, 3, "-")
+        b.set(x, 7, 5, "-")
+    for z in (1, 2, 4, 6):                                        # and a beam down the middle joining them
+        b.set(0, 7, z, "|")
+    for x in (-8, -5, 5, 8):                                      # lamps on the forges' shoulders
+        b.set(x, 4, 3, "l")
+    holes = stair(b, -10, -7, 0, "B", 5, rail=False)
+    b.floor(4, -11, 11, -9, -2, corner="S", along_x="S", along_z="S", holes=set(holes))
+    b.floor(9, -11, 11, -9, 9, corner="S", along_x="S", along_z="S")
+    # ---- over the shop: the office, the dormitory, the master's room
+    for y in range(5, 9):
+        for z in range(-8, -2):
+            for x in (-4, 4):
+                if not (z == -7 and y in (5, 6)):
+                    b.set(x, y, z, "W")
+    b.set(-4, 5, -7, "Y")
+    b.set(4, 5, -7, "Y")
+    b.plan(5, """
+        ?.KKC.
+        ?.....
+        ?.....
+        ?.....
+        ?..r..
+        ?.....
+    """, x0=-10, z1=-3)
+    b.plan(5, """
+        .[...].
+        ).....(
+        .[...].
+        .......
+        .......
+        .[...].
+    """, x0=-3, z1=-3)
+    b.plan(5, """
+        ....].
+        ......
+        .<P>.(
+        ......
+        ......
+        ).....
+    """, x0=5, z1=-3)
+    for (x, y, z), c in list(b.g.items()):
+        if c == "P" and y == 5 and b.get(x, y + 1, z) == ".":
+            b.set(x, y + 1, z, "X")
+    # ---- the roof: hipped, three gables over the front, the stacks through it
+    b.roof([("hip", -11, 11, -9, 9, 9, 1), ("z", -9, -5, -9, -7, 9, 1), ("z", -2, 2, -9, -7, 9, 1),
+            ("z", 5, 9, -9, -7, 9, 1)], wall="Z",
+           windows={(-7, 10, -9), (0, 10, -9), (7, 10, -9), (0, 11, -9)})
+    b.chimney(-7, -6, 3, 4, 4, 19)
+    b.chimney(6, 7, 3, 4, 4, 19)
+    guard_holes(b, keep={(-9, 5, -3)})
+    auto_lamps(b, limit=80)
+    return b
+
 SOUNDNESS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "test", "java", "com", "jrpetty", "mcassistant",
                          "village", "BlueprintSoundnessTest.java")
 

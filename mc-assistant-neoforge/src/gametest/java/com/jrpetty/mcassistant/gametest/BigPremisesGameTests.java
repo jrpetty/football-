@@ -148,14 +148,19 @@ public class BigPremisesGameTests {
         ok.that(door != null, name + ": a street door at the front");
         if (door == null) return;
         Set<BlockPos> reach = walk(level, door.south(), x0 - 2, x1 + 2, z0 - 2, z1 + 2, at.getY() - 1, top + 2);
-        int lost = 0, dim = 0;
-        String firstLost = "", firstDim = "";
+        Set<BlockPos> floors = new HashSet<>();
         for (BuildGoal.Placement p : mine.values()) {
             if (p.part() != BuildGoal.Part.BLOCK || p.style() == Blueprints.Style.SOIL) continue;
             BlockPos feet = p.pos().above();
             if (mine.containsKey(feet) && mine.get(feet).part() != BuildGoal.Part.CARPET) continue;
             if (!stand(level, feet) || !indoors(level, mine, feet, x0, x1, z0, z1, top)) continue;
             if (BuildGoal.isRoof(p.style())) continue;                  // a chair's seat, a step: not a floor
+            floors.add(feet);
+        }
+        floors.removeAll(roofSpace(floors, reach, mine));
+        int lost = 0, dim = 0;
+        String firstLost = "", firstDim = "";
+        for (BlockPos feet : floors) {
             if (!reach.contains(feet)) {
                 if (lost++ == 0) firstLost = feet.subtract(at).toShortString();
             }
@@ -212,6 +217,37 @@ public class BigPremisesGameTests {
         ok.that(tables == drawnTables, name + ": every table (" + drawnTables + ") with a chair facing it as the dining room reads it (" + tables + ")");
         Kit.log("[VT] bigdesign " + name + ": " + mine.size() + " blocks, " + reach.size() + " places walked, " + parts + " working parts, "
             + counters + " counters, " + tables + " tables, door " + door.subtract(at).toShortString());
+    }
+
+    /** The roof space: floors shut in under the roof with no way in and nothing in them (no door, no lamp, no
+     *  furniture of any kind beside them), which nobody is meant to walk or light; a room shut off with anything in it
+     *  stays a room (and fails as one). */
+    static Set<BlockPos> roofSpace(Set<BlockPos> floors, Set<BlockPos> reach, Map<BlockPos, BuildGoal.Placement> mine) {
+        Set<BlockPos> out = new HashSet<>(), seen = new HashSet<>();
+        for (BlockPos start : floors) {
+            if (!seen.add(start)) continue;
+            List<BlockPos> part = new ArrayList<>();
+            ArrayDeque<BlockPos> todo = new ArrayDeque<>(List.of(start));
+            boolean used = false;
+            while (!todo.isEmpty()) {
+                BlockPos p = todo.poll();
+                part.add(p);
+                if (reach.contains(p)) used = true;
+                for (BlockPos q : List.of(p, p.above(), p.north(), p.south(), p.east(), p.west(), p.north().above(),
+                        p.south().above(), p.east().above(), p.west().above())) {
+                    BuildGoal.Placement f = mine.get(q);
+                    if (f != null && f.part() != BuildGoal.Part.BLOCK && f.part() != BuildGoal.Part.WINDOW && f.part() != BuildGoal.Part.CLEAR) used = true;
+                }
+                for (Direction d : Direction.Plane.HORIZONTAL) {
+                    for (int dy = -1; dy <= 1; dy++) {
+                        BlockPos n = p.relative(d).above(dy);
+                        if (floors.contains(n) && seen.add(n)) todo.add(n);
+                    }
+                }
+            }
+            if (!used) out.addAll(part);
+        }
+        return out;
     }
 
     /** The front door: of the doors on its lowest floor, the one furthest to the front (the south, for a building whose
