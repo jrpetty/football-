@@ -774,6 +774,8 @@ class BlueprintSoundnessTest {
         "cafe_large 7 8 8 8 back",
         "inn_grand 10 10 11 11 front",
         "inn_large 8 8 8 8 back",
+        "market_grand 10 10 11 11 front",
+        "market_large 7 7 8 8 front",
         "postoffice_grand 9 10 10 11 back",
         "postoffice_large 6 7 7 7 back",
         "restaurant_grand 10 10 11 10 back",

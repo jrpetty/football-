@@ -2952,6 +2952,190 @@ def postoffice_grand():
     auto_lamps(b, limit=120)
     return b
 
+
+# ============================================================================ the market
+
+def market_house(b, r, storeys, stalls, upper, piers, house):
+    """A market house: an open arcade on stone piers round the stalls at the ground, timber-framed floors over it,
+    the stair in a brick stair house in the back right corner (x0..r, z0..r) with its door to the arcade."""
+    hx, hz = house
+    b.footing(-r, r, -r, r)
+    for p in piers:                                               # the piers round the arcade
+        for q in (-r, r):
+            for (x, z) in ((p, q), (q, p)):
+                if not (x >= hx and z >= hz):
+                    for y in range(0, 4):
+                        b.set(x, y, z, "S")
+    for y in range(0, 4):                                         # the stair house
+        for x in range(hx, r + 1):
+            b.set(x, y, hz, "Z"); b.set(x, y, r, "Z")
+        for z in range(hz, r + 1):
+            b.set(hx, y, z, "Z"); b.set(r, y, z, "Z")
+    b.set(hx + 1, 0, hz, "D"); b.set(hx + 1, 1, hz, ".")
+    b.plan(0, stalls, x0=-r, z1=r - 1)
+    U = {"L": "LLLL", "W": "WWWW", "g": "WGGW"}
+    n = 2 * r + 1
+    elev = "".join("L" if (i == 0 or i == n - 1 or (i - r) % 4 == 0) else ("g" if i % 2 else "W") for i in range(n))
+    for k in range(1, storeys):
+        y0 = 5 * k
+        b.run_x(-r, -r, y0, elev, U)
+        b.run_x(r, -r, y0, elev, U)
+        b.run_z(-r, -r + 1, y0, elev[1:-1], U)
+        b.run_z(r, -r + 1, y0, elev[1:-1], U)
+        b.plan(y0, upper[k - 1], x0=-r, z1=r - 1)
+
+
+@design
+def market_large():
+    """A market house: the stalls in an open arcade on stone piers, the exchange room over them under a pyramid roof."""
+    b = Building("market_large", 8, 8)
+    b.header = [
+        "The large market: a market house. An open arcade of stone piers round the stalls at the ground, a timber-framed",
+        "room over it under a pyramid roof, the stair in a brick stair house in the back corner with its door to the",
+        "arcade; lamps hung from the beams.",
+        "Ground floor: the stalls (four counters of casks, each with room for its tags, the sellers' goods behind them:",
+        "chests, hay, casks), the craft stalls (a bench, a furnace, a grindstone, an anvil). Upstairs: the exchange",
+        "room (eight tables, a chair either side, the clerks' benches, the market clerk's desk, books and chests).",
+        "Footprint: 15 wide x 15 deep on the ground, 17 x 17 with the eaves; two storeys and the roof, 18 layers.",
+        "Needs: dressed stone (the piers), brick, logs and planks, glass.",
+    ]
+    market_house(b, 7, 2, "\n".join("?" + r for r in (
+        "CC.yy.QQ.????",
+        ".........????",
+        ".QQQ.QQQ.????",
+        ".........????",
+        ".........????",
+        ".........????",
+        ".........????",
+        ".............",
+        ".QQQQ...QQQQ.",
+        ".............",
+        ".T.U.....V.a.",
+        ".............",
+        "Q...........Q")), [inner(
+        "KK.CC.r......",
+        "............?",
+        ".<P>.<P>.TT.?",
+        "............?",
+        ".............",
+        ".<P>.<P>.<P>.",
+        ".............",
+        ".............",
+        ".<P>.<P>.<P>.",
+        ".............",
+        ".............",
+        ")...........(",
+        ".............",
+        width=13)], (-7, -3, 3, 7), (3, 0))
+    for z in (2, 3, 4, 5):
+        b.set(4, 0, z, ")")
+    holes = stair(b, 6, 2, 0, "B", 5, rail=False)
+    b.floor(4, -7, 7, -7, 7, holes=set(holes))
+    for (x, y, z), c in list(b.g.items()):
+        if c == "P" and y == 5 and b.get(x, y + 1, z) == ".":
+            b.set(x, y + 1, z, "X")
+    b.floor(9, -7, 7, -7, 7)
+    b.roof([("hip", -7, 7, -7, 7, 9, 1)])
+    guard_holes(b, keep={(5, 5, 6)})
+    auto_lamps(b)
+    return b
+
+
+@design
+def market_grand():
+    """The market hall: the stalls in an arcade of stone piers, the covered market over them, the exchange over that,
+    a glass lantern on the top of the roof."""
+    b = Building("market_grand", 12, 11)
+    b.header = [
+        "The grand market: the market hall. An open arcade of stone piers round the ground floor's stalls, two",
+        "timber-framed floors over it, a hipped roof with a glass lantern on its top; the stair in a brick stair house in",
+        "the back corner, one flight over the other; lamps hung from the beams.",
+        "Ground floor: the stalls (six rows of counters of casks, each with room for its tags, the sellers' goods behind",
+        "them: chests, hay, casks), the craft stalls (three benches, a furnace, a grindstone, an anvil). First floor: the",
+        "covered market (more rows of counters, six benches, a wall of chests). Second floor: the exchange (fifteen",
+        "tables, a chair either side, the clerks' benches, the market clerk's desk, books and chests).",
+        "Footprint: 21 wide x 21 deep on the ground, 23 x 23 with the eaves; three storeys, the roof and its lantern,",
+        "26 layers.",
+        "Needs: dressed stone (the piers), brick, logs and planks in quantity, glass.",
+    ]
+    market_house(b, 10, 3, inner(
+        "CCC.yy.QQQ.yy.C????",
+        "...............????",
+        ".QQQQ.QQQQ.QQQ.????",
+        "...............????",
+        "...............????",
+        "...............????",
+        "...............????",
+        "...............????",
+        ".QQQQQ..QQQ..QQ....",
+        "...................",
+        "...................",
+        ".QQQQQ..QQQ..QQQQQ.",
+        "...................",
+        ".T.U..T.....V.a.T..",
+        "...................",
+        ".QQQQQ..QQQ..QQQQQ.",
+        "...................",
+        "...................",
+        "QQ...............QQ",
+        width=19), [inner(
+        "CCCCC.CCCCC.CCC....",
+        "................." + "?.",
+        ".QQQQ.QQQQ.QQQ..." + "??",
+        "................." + "??",
+        ".TT.TT.TT........" + "??",
+        "................." + "?.",
+        "...................",
+        "...................",
+        ".QQQQQ..QQQ..QQQQQ.",
+        "...................",
+        "...................",
+        ".QQQQQ..QQQ..QQQQQ.",
+        "...................",
+        "...................",
+        ")" + "." * 17 + "(",
+        ".QQQQQ..QQQ..QQQQQ.",
+        "...................",
+        "...................",
+        "...................",
+        width=19), inner(
+        "KKK.CC.r...........",
+        "...................",
+        ".<P>.<P>.<P>....." + "?.",
+        "................." + "?.",
+        "................." + "?.",
+        ".<P>.<P>.<P>.<P>...",
+        "...................",
+        "...................",
+        ".<P>.<P>.<P>.<P>...",
+        "...................",
+        "...................",
+        ".<P>.<P>.<P>.<P>...",
+        "...................",
+        "...................",
+        ".TT.............TT.",
+        "...................",
+        "...................",
+        "...................",
+        ")" + "." * 17 + "(",
+        width=19)], (-10, -6, -2, 2, 6, 10), (6, 2))
+    h4 = stair(b, 9, 4, 0, "B", 5, rail=False)
+    h9 = stair(b, 8, 8, 5, "F", 5, rail=False)
+    for y, holes in ((4, h4), (9, h9), (14, ())):
+        b.floor(y, -10, 10, -10, 10, holes=set(holes))
+    for (x, y, z), c in list(b.g.items()):
+        if c == "P" and y == 10 and b.get(x, y + 1, z) == ".":
+            b.set(x, y + 1, z, "X")
+    b.roof([("hip", -10, 10, -10, 10, 14, 1, None, 21)])
+    for x in (-1, 0, 1):                                          # the lantern on the top
+        for z in (-1, 0, 1):
+            b.set(x, 22, z, "O")
+    b.set(0, 23, 0, "O")
+    b.roof([("hip", -1, 1, -1, 1, 23, 0)])
+    guard_holes(b, keep={(9, 5, 9), (8, 10, 3), (7, 10, 4), (9, 10, 4)})
+    auto_lamps(b, limit=150)
+    return b
+
 SOUNDNESS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "test", "java", "com", "jrpetty", "mcassistant",
                          "village", "BlueprintSoundnessTest.java")
 
