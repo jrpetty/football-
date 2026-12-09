@@ -106,13 +106,14 @@ public final class Payroll {
 
     /**
      * What the treasury may lend its market (short of cash to pay a producer) and the firms (their trade credit), pennies:
-     * what it holds over two days of its posts' wages. Lent without end, the market's buying emptied the treasury every
-     * morning before payday, and the posts it had could not be paid. Where the town is not budgeted: all it holds.
+     * half of what it holds over two days of its posts' wages, so a treasury with no posts yet keeps half its coin for the
+     * first. Lent without end, the market's buying emptied the treasury every morning before payday, and the posts it had
+     * could not be paid. Where the town is not budgeted: all it holds.
      */
     public static long lendable(@Nullable UUID village) {
         if (!budgeted(village)) return Long.MAX_VALUE;
         long keep = KEEP_DAYS * BILL.getOrDefault(village, 0L) * 100L;
-        return Math.max(0, Businesses.treasuryPence(village) - keep);
+        return Math.max(0, (Businesses.treasuryPence(village) - keep) / 2);
     }
 
     // ------------------------------------------------------------------ the posts

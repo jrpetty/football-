@@ -16419,25 +16419,38 @@ A market town pays wages out of coin it really has. Nobody is paid short, and no
   place of coin relief. With more coin coming in, the treasury has more paid posts. The folk say so, drily, when they lose a
   post or gain one, and every third morning the elder tells the assembly how many wages the treasury paid.
 - **The treasury lends only what it can spare.** Its market (short of cash to pay a producer) and the firms (their trade
-  credit) may borrow only what it holds over two days of its posts' wages. Lending without limit, the market's buying
+  credit) may borrow half of what it holds over two days of its posts' wages. Lending without limit, the market's buying
   emptied the treasury every morning before payday. What the market cannot pay it owes as store credit, as before.
 - **Producers on their own account.** A young town's newcomers to a producing trade take on their homesteads at once, on a
   lease, and sell what they bring in to the market. A town founded in the commons that comes to coin later does the same at
   its Market Opening Day. The privatisation programme is for an old save's town-run trades.
 - **Money grows by real channels only.** A barter town with the folk for coin asks its mine for the first striking's gold.
   A market town whose treasury is under a dozen coins a head asks for the bars to make it up (EconomyEra.goldWanted: the
-  mine's wants, iron picks on the rack). Where there is no smith, a miner makes its own iron pick at the bench out of the
-  stores' iron. The mint strikes at the press, and the press keeps its tally. Exports to the passing traders and a player's
-  coin are the other ways in.
+  mine's wants, iron picks on the rack, and a fifth of the town kept at the mine as for the age's iron: MineHands). Where
+  there is no smith, a miner makes its own iron pick at the bench out of the stores' iron. The mint strikes at the press,
+  and the press keeps its tally. Exports to the passing traders and a player's coin are the other ways in.
 - **Barter sooner.** The town's surplus for barter counts the food its folk carry beyond two days' worth each, at three days
   a head. At five days, counting the stores alone, a growing town never got there: each new mouth it drew raised the bar.
+- **A town with no coin pays the pedlar in kind.** A farmer's two buckets, a trade's kit and the drover's pair used to wait
+  on treasury coin a commons town does not have, and its fields were tilled dry. Where there is no coin the pedlar takes
+  goods for them out of the stores (Barter.payPedlar: hides and wool, then timber over a small woodpile, then stone; never
+  food) at the coin price and a quarter over. The chronicle says what it took.
+- **The first harvest.** A farmer, fisher or hunter with no ration in its pack works on: its work is the food
+  (AssistantEntity.worksHungry). It used to down tools, and a young town whose packs ran out the day before its first
+  harvest left three hundred ripe crops in its fields while nearly everyone went hungry. The well (forty blocks) goes up
+  ahead of the shelter and the first house, so every farmer can water its field from it.
+- **Builders.** A building's lead draws solid blocks for the cells only a solid block fills. It used to count its roof's
+  stairs and slabs toward its load, draw no planks or stone, and have the build turned down for want of a wall block, for
+  days on end.
 - **Smaller fixes.** A made thing's cost floor counts scarcity once (PayMath.costFloor): the worth already carries its
   makings' scarcity. The council's law review never shuts the borders while the town is short of hands (under forty folk,
-  or two trades well short). In a town's first four days, or with its larder low, its farmers and fishers stay at their own
+  or two trades well short), and opens borders its founding shut. In a town's first four days, or with its larder low, its
+  farmers and fishers stay at their own
   work, the levelling of the town's ground included.
 - **Where you see it.** On the treasury screen, hovering over the economy's stage shows the wages line. The week's book
   counts the treasury's hands at what it paid them. The chronicle records each striking of the mint.
 - Tests: PayMathTest (the cost floor, the budget, the posts); WageEconomyGameTests (we01 a thin treasury pays whole wages,
   the watch first, the rest fed in kind; we02 more coming in buys more posts; we03 gold wanted, the first coin and the mint at
-  the press in a played town; we04 the borders stay open while the town wants hands); EconSoakGameTests es01 (the eras on,
+  the press in a played town; we04 the borders stay open while the town wants hands; we05 the pedlar paid in kind);
+  EconSoakGameTests es01 (eighteen days, the eras on,
   the money's own line and table each morning, the treasury's hands paid in full every morning).
