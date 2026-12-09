@@ -255,7 +255,8 @@ public class BusinessScreen extends Screen {
                     tip.add(Component.literal("Since it opened: took " + p(r.getLong("revAll")) + ", net " + p(r.getLong("netAll"))));
                     if (!r.getString("hours").isEmpty()) tip.add(Component.literal("Open " + r.getString("hours")));
                     if (!r.getString("line").isEmpty()) tip.add(Component.literal("Why: " + r.getString("line")));
-                    tip.add(Component.literal(r.getBoolean("mirror") ? "Its till: its own books" : "Its till: " + p(r.getLong("till"))));
+                    tip.add(Component.literal(r.getBoolean("mirror") ? "Its till: its own books" : r.getBoolean("townAccount")
+                        ? "Its takings go to the town's treasury (" + p(r.getLong("treasury")) + "): no till of its own" : "Its till: " + p(r.getLong("till"))));
                     tip.add(Component.literal("Click for its books"));
                     tooltip(tip);
                 }
@@ -272,8 +273,61 @@ public class BusinessScreen extends Screen {
 
     // ------------------------------------------------------------------ the summary
 
+    /**
+     * [lifefix] The summary where the town keeps no coin (the commons, barter, the collective): what it made and handed out
+     * this week, in goods, the era's word for why there is no till or profit, and any coin that came in from outside the town
+     * (visitors, traders, players) said as such. A commons town's café showed 94.77c of takings over a page that said no coin
+     * changes hands.
+     */
+    private void noCoinSummary(GuiGraphics g, int x, int y, int half, int inner) {
+        int ry = y;
+        small(g, "This week, in goods", x, ry, UiStyle.TEXT, half + 20);
+        ry += 10;
+        small(g, "Made: " + data.getLong("madeWeek") + (data.getLong("madeWeek") == 1 ? " piece" : " pieces"), x, ry, UiStyle.TEXT_MUTED, half + 20);
+        ry += 9;
+        small(g, "Handed out or swapped: " + data.getLong("outWeek"), x, ry, UiStyle.TEXT_MUTED, half + 20);
+        ry += 9;
+        small(g, "Held: " + data.getLong("stockUnits"), x, ry, UiStyle.TEXT_MUTED, half + 20);
+        ry += 9;
+        long outside = data.getLong("coinOutside");
+        if (outside > 0) {
+            small(g, "Coin from outside the town (visitors, traders, players): " + p(outside), x, ry, UiStyle.TEXT, half + 20);
+            ry += 9;
+        }
+        ry += 4;
+        String note = data.getCompound("earn").getString("note");
+        for (FormattedCharSequence line : font.split(Component.literal(note), (int) ((half + 20) / 0.75F))) {
+            if (ry > top + h - 24) break;
+            smallSeq(g, line, x, ry, UiStyle.TEXT_FAINT);
+            ry += 8;
+        }
+        int rx = x + half + 26, rw = inner - half - 26;
+        Ui.section(g, font, "Owners", rx, y, rw);
+        int sy = y + 12;
+        ListTag owners = data.getList("owners", Tag.TAG_COMPOUND);
+        for (int i = 0; i < owners.size(); i++) {
+            CompoundTag o = owners.getCompound(i);
+            small(g, o.getString("name") + " (" + o.getString("holder") + ")", rx, sy, UiStyle.TEXT, rw);
+            sy += 9;
+        }
+        sy += 3;
+        Ui.section(g, font, "Hands", rx, sy, rw);
+        sy += 12;
+        ListTag staff = data.getList("staff", Tag.TAG_COMPOUND);
+        if (staff.isEmpty()) small(g, "No hands of its own.", rx, sy, UiStyle.TEXT_FAINT, rw);
+        for (int i = 0; i < staff.size() && sy < top + h - 30; i++) {
+            CompoundTag s = staff.getCompound(i);
+            small(g, s.getString("name") + ", " + s.getString("job") + ": for its share of the common stores", rx, sy, UiStyle.TEXT_MUTED, rw);
+            sy += 9;
+        }
+    }
+
     private void summary(GuiGraphics g, int x, int y, int inner, int mx, int my) {
         int half = inner / 2 - 4;
+        if (data.getBoolean("noCoin") && data.getBoolean("full")) {
+            noCoinSummary(g, x, y, half, inner);
+            return;
+        }
         // The figures, three columns: today, the week, all time.
         String[] rowsWords = { "Takings", "Cost of goods", "Gross margin", "Wages", "Rent", "Running costs", "Taxes", "Losses", "Interest", "Net profit",
             "Owners drew" };
@@ -296,7 +350,8 @@ public class BusinessScreen extends Screen {
         }
         ry += 4;
         if (full) {
-            small(g, "Till " + p(data.getLong("till")) + (data.getLong("account") < 0 ? " · owes the stores " + p(-data.getLong("account")) + " (credit "
+            small(g, (data.getBoolean("townAccount") ? "Takings to the town's treasury (the town's account): no till of its own"
+                : "Till " + p(data.getLong("till"))) + (data.getLong("account") < 0 ? " · owes the stores " + p(-data.getLong("account")) + " (credit "
                 + p(data.getLong("credit")) + ")" : "") + (data.getLong("loan") > 0 ? " · owes the " + data.getString("lender") + " " + p(data.getLong("loan")) : ""),
                 x, ry, UiStyle.TEXT, half + 20);
             ry += 9;
@@ -709,8 +764,10 @@ public class BusinessScreen extends Screen {
             if (e.contains("note")) return text(g, e.getString("note"), x, y, inner, UiStyle.TEXT_MUTED);
             return waresOld(g, x, y, inner, mx, my);
         }
-        List<CompoundTag> rows = new ArrayList<>();
-        for (int i = 0; i < tag.size(); i++) rows.add(tag.getCompound(i));
+        // [lifefix] Its makings (what it makes its wares of, held, not for sale) listed apart under their own heading, not among
+        // the wares as a ware that never sells (the café's wheat: none sold, 185 left).
+        List<CompoundTag> rows = new ArrayList<>(), makings = new ArrayList<>();
+        for (int i = 0; i < tag.size(); i++) (tag.getCompound(i).getString("flag").equals("makings") ? makings : rows).add(tag.getCompound(i));
         Comparator<CompoundTag> by = switch (wareSort) {
             case 1 -> Comparator.comparingLong(r -> r.getLong("rev") - r.getLong("cogs"));
             case 2 -> Comparator.comparingDouble(r -> r.getLong("rev") > 0 ? (r.getLong("rev") - r.getLong("cogs")) / (double) r.getLong("rev") : -9);
@@ -721,9 +778,10 @@ public class BusinessScreen extends Screen {
         boolean wide = inner >= 380;
         String[] heads = wide ? new String[]{ "Ware", "Sold", "/day", "Price", "Going", "Cost", "Margin", "M%", "Left", "Days", "Missed", "7 days" }
             : new String[]{ "Ware", "Sold", "Price", "Margin", "M%", "Left", "7 days" };
-        int[] cols = wide ? new int[]{ 0, 22, 30, 37, 46, 55, 64, 73, 79, 85, 91, 97 } : new int[]{ 0, 34, 44, 57, 70, 78, 88 };
+        // [lifefix] Every heading kept inside its own column ("Missed" ran into "7 days"): the last columns a little wider.
+        int[] cols = wide ? new int[]{ 0, 21, 28, 35, 43, 51, 59, 67, 73, 79, 85, 95 } : new int[]{ 0, 34, 44, 57, 70, 78, 88 };
         for (int i = 0; i < cols.length; i++) cols[i] = cols[i] * inner / 108;
-        if (seen(y, 9)) for (int i = 0; i < heads.length; i++) small(g, heads[i], x + cols[i], y, UiStyle.TEXT_FAINT, 40);
+        if (seen(y, 9)) for (int i = 0; i < heads.length; i++) small(g, heads[i], x + cols[i], y, UiStyle.TEXT_FAINT, (i + 1 < cols.length ? cols[i + 1] : inner) - cols[i] - 2);
         y += 10;
         ListTag items = data.getList("items", Tag.TAG_COMPOUND);
         for (CompoundTag r : rows) {
@@ -756,6 +814,14 @@ public class BusinessScreen extends Screen {
             if (open) y = wareDetail(g, r, item(items, k), x + 8, y + 1, inner - 10) + 4;
         }
         if (e.getInt("waresMore") > 0) y = text(g, "And " + e.getInt("waresMore") + " more wares with less trade.", x, y + 2, inner, UiStyle.TEXT_FAINT);
+        if (!makings.isEmpty()) {
+            y = section(g, "Its makings", x, y + 6, inner);
+            for (CompoundTag r : makings) {
+                y = text(g, r.getString("n") + ": " + r.getLong("left") + " held at " + cc(r.getDouble("cost")) + " a piece" + (r.getLong("used") > 0 ? ", " + r.getLong("used")
+                    + " used this week" : "") + (r.getLong("in") > 0 ? ", " + r.getLong("in") + " came in" : "") + ".", x, y, inner, UiStyle.TEXT_MUTED);
+            }
+            y = text(g, "What it makes its wares of: held for its making, not for sale.", x, y + 2, inner, UiStyle.TEXT_FAINT);
+        }
         y = text(g, "Price is what it took a piece this week; going is the town's going price today; margin what it kept over what the piece cost it. "
             + "The bars are units sold a day, the last seven days.", x, y + 4, inner, UiStyle.TEXT_FAINT);
         return y;
@@ -871,6 +937,14 @@ public class BusinessScreen extends Screen {
                 y += 9;
                 String note = (r.getLong("hired") >= 0 ? "taken on day " + (r.getLong("hired") + 1) : "") + (r.getBoolean("short") ? (r.getLong("hired") >= 0 ? ", " : "") + "on short time (half pay)" : "")
                     + (!r.getBoolean("now") ? "gone, paid this week" : "");
+                // [lifefix] Its pay against today's wage over the days: a day's pay goes with that day's work, its level and the
+                // leader's rate (and its hours on a rota, overtime at time and a half), so a week's pay is not today's rate times
+                // seven (a head cook at 4c a day was paid 34c in seven days and the line read like an error).
+                long days = r.getLong("days"), pay = r.getLong("pay"), base = r.getInt("wage") * 100L * days;
+                if (days > 0 && r.getBoolean("now") && Math.abs(pay - base) >= 100) {
+                    note += (note.isEmpty() ? "" : "; ") + String.format(Locale.ROOT, "%.2fc a day on average against today's %dc (%s)", pay / 100.0 / days, r.getInt("wage"),
+                        pay > base ? "days of more work, a higher level or the leader's rate, overtime on a rota" : "days of less work, short time or fewer hours on a rota");
+                }
                 if (!note.isEmpty()) y = text(g, "   " + note, x, y, inner, UiStyle.TEXT_FAINT);
             }
             y = text(g, "Work and takings are shared by the days each was paid for: the books don't say who sold what.", x, y + 2, inner, UiStyle.TEXT_FAINT);

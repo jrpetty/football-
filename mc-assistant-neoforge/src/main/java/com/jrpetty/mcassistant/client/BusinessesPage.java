@@ -57,6 +57,7 @@ public final class BusinessesPage {
                 if (r.contains("trend") && r.getInt("trend") != 0) lines.add(Component.literal((r.getInt("trend") > 0 ? "Doing better" : "Doing worse") + " than last week (net "
                     + p(r.getLong("netPrev")) + ")"));
                 if (!r.getString("line").isEmpty()) lines.add(Component.literal("Why: " + r.getString("line")));
+                if (r.getBoolean("townAccount")) lines.add(Component.literal("Its takings go to the town's treasury (" + p(r.getLong("treasury")) + "): no till of its own"));
                 lines.add(Component.literal("Click for its books"));
                 tip = lines;
             }
@@ -68,7 +69,9 @@ public final class BusinessesPage {
             long net = r.getLong("net7");
             int trend = r.getInt("trend");                                  // [biz7] which way it is going
             TaxesPage.small(g, font, p(net) + (trend > 0 ? " \u25B2" : trend < 0 ? " \u25BC" : ""), x + 2 + cols[4], cy, net >= 0 ? Ui.GOOD : Ui.BAD);
-            TaxesPage.small(g, font, r.getBoolean("mirror") ? "own books" : p(r.getLong("till")), x + 2 + cols[5], cy, Ui.MUTED);
+            // [lifefix] A town business: the town's account (its takings go to the treasury), not the whole treasury on every row.
+            TaxesPage.small(g, font, r.getBoolean("mirror") ? "own books" : r.getBoolean("townAccount") ? "town's account" : p(r.getLong("till")), x + 2 + cols[5], cy,
+                r.getBoolean("townAccount") ? UiStyle.INFO : Ui.MUTED);
             String id = r.getString("id");
             clicks.add(x, cy - 1, x + w, cy + 9, () -> {
                 var mc = Minecraft.getInstance();
