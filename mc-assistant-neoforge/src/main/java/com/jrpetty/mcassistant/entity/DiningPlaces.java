@@ -188,9 +188,10 @@ public final class DiningPlaces {
         Place best = null;
         double bestD = Double.MAX_VALUE;
         for (Place p : of(level, v.id())) {
-            int half = BuildGoal.halfOf(p.building.structure()) + 2;
             BlockPos a = p.building.anchor();
-            if (Math.abs(pos.getX() - a.getX()) > half || Math.abs(pos.getZ() - a.getZ()) > half || Math.abs(pos.getY() - a.getY()) > 6) continue;
+            int[] box = BuildGoal.box(p.building.structure(), a, p.building.facing(), true);   // [biggrow] a bigger room's own ground
+            if (pos.getX() < box[0] - 2 || pos.getX() > box[1] + 2 || pos.getZ() < box[2] - 2 || pos.getZ() > box[3] + 2
+                || pos.getY() < a.getY() - 6 || pos.getY() > a.getY() + 14) continue;
             double d = a.distSqr(pos);
             if (d < bestD) { bestD = d; best = p; }
         }
@@ -232,7 +233,7 @@ public final class DiningPlaces {
         if (n > 0) return n;
         for (Ledger.Building b : Ledger.buildings(village)) {
             Kind k = Kind.of(b.structure());
-            if (k != null) n += k == Kind.RESTAURANT ? 6 : 2;
+            if (k != null) n += Math.max(k == Kind.RESTAURANT ? 6 : 2, BigPremises.capacity(BigPremises.drawingOf(b)).tables());   // [biggrow] a bigger room's own
         }
         return n;
     }

@@ -57,7 +57,8 @@ public final class StoreStaff {
         boolean store = Store.stands(village);
         Ledger.Building b = store ? Store.main(village) : null;
         int counters = b == null ? 0 : Store.layout(b).counters().size();
-        return assistantsFor(Villages.headcount(village), store, Store.weekSales(village), counters);
+        int extra = BigPremises.extraHands(village, store ? Store.STRUCTURE : "shop");   // [biggrow] a bigger shop's more hands
+        return assistantsFor(Villages.headcount(village), store, Store.weekSales(village), counters) + Math.min(3, extra);
     }
 
     /** How many assistants a shop wants by the town's size and its sales (the class comment): the little shop one

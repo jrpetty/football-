@@ -187,6 +187,11 @@ public final class TownLife {
 
     private static final Map<Ledger.Building, Fittings> FITTINGS = new ConcurrentHashMap<>();
 
+    /** [biggrow] Read again: a building stands to a new drawing (BigPremises). */
+    static void forgetFittings() {
+        FITTINGS.clear();
+    }
+
     /** Buildings with a hearth in them: their chimney tops smoke. */
     private static final Set<String> HEARTHS = Set.of("house", "guesthouse", "smeltery", "workshop", "hall",
         "barracks", "granary", "shelter", "storage", "market", "chapel", "smithy", "brewery", "cafe",

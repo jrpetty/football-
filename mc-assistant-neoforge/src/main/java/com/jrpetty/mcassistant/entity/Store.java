@@ -65,6 +65,11 @@ public final class Store {
 
     private static final Map<Ledger.Building, Layout> LAYOUTS = new ConcurrentHashMap<>();
 
+    /** [biggrow] Layouts read again: a building stands to a new drawing (BigPremises). */
+    static void forgetLayouts() {
+        LAYOUTS.clear();
+    }
+
     /** Tests (and Villages.resetForTests): the store's books, its staff's day and its deliveries forgotten. */
     public static void resetForTests() {
         LAYOUTS.clear();
@@ -87,7 +92,7 @@ public final class Store {
             if (k.structure().equals(STRUCTURE)) {
                 // The store's drawing says which is which: a cask on the shop floor (in front of the partition)
                 // with nothing over it is a counter; every other chest and cask is the stockroom's.
-                List<Blueprints.Cell> cells = Blueprints.cells(STRUCTURE);
+                List<Blueprints.Cell> cells = Blueprints.cells(BigPremises.drawingOf(k));   // [biggrow] the store that stands: a large one's own
                 Set<BlockPos> planned = new HashSet<>();
                 for (BuildGoal.Placement p : plan) if (p.part() != BuildGoal.Part.CLEAR) planned.add(p.pos());
                 for (int i = 0; i < plan.size() && i < cells.size(); i++) {

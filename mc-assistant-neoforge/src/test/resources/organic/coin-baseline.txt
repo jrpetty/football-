@@ -610,3 +610,8 @@ PLAYER|com/jrpetty/mcassistant/entity/WorkShifts.java|Ledger.addCoins(s.village,
 TRANSFER|com/jrpetty/mcassistant/entity/Outings.java|Ledger.addCoins(v.id(), price); // into the till, as the bar's own (Tavern.drink)|[social6] an outing's drink: f.spend(price) out of the purse the line before
 MINT|com/jrpetty/mcassistant/entity/CoinPress.java|Ledger.addCoins(village, coins);|[eras6] the coin press: coin struck from metal taken out of the stores, booked Flow.MINT
 TRANSFER|com/jrpetty/mcassistant/entity/CoinPress.java|f.earn(got);|[eras6] the coin press pays a folk out of the treasury (Ledger.takeCoins) for what it brought
+TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|b.till += raised;|[biggrow] its folk owners' savings put in toward new premises (f.spend just above)
+TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|if (pence > 0) Businesses.toTreasury(village, pence);|[biggrow] the builders' unspent escrow, the business gone: to the town
+TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|b.till += pence;|[biggrow] the builders' unspent escrow back into the business's till
+TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|Businesses.toTreasury(id, paid);|[biggrow] a removal paid out of its till (Businesses.payOut just above)
+TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|b.till += k * 100L;|[biggrow] the town buys back premises a business owned, out of the treasury (Ledger.takeCoins just above)

@@ -113,6 +113,21 @@ public final class Ledger extends SavedData {
         }
     }
 
+    /**
+     * [biggrow] A building taken down (a business rebuilding bigger on its own ground: entity/BigPremises): off the register,
+     * so nothing reads a building there while the new one goes up.
+     */
+    public static void unbuilt(UUID village, BlockPos anchor, String structure) {
+        Ledger l = of();
+        if (l == null) return;
+        List<Building> all = l.buildings.get(village);
+        if (all == null) return;
+        if (all.removeIf(b -> b.anchor().equals(anchor) && b.structure().equals(structure))) {
+            l.setDirty();
+            com.jrpetty.mcassistant.entity.TownBlocks.ledgerChanged(village);
+        }
+    }
+
     /** Everything this village has built, in the order it went up. */
     public static List<Building> buildings(UUID village) {
         Ledger l = of();

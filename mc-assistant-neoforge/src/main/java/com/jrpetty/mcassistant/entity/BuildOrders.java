@@ -280,6 +280,8 @@ public final class BuildOrders {
         public boolean lease;
         public Map<Item, Integer> supplied = new LinkedHashMap<>();
         @Nullable public Player fromInventory;
+        /** [biggrow] A building that stands on the plot now and comes down for this one (a business rebuilding bigger). */
+        @Nullable public BlockPos ignore;
     }
 
     public record Material(Item item, String name, int count, int supplied, double unit, double total) {}
@@ -321,6 +323,8 @@ public final class BuildOrders {
         public final List<Cell> explicit = new ArrayList<>();
         /** Cells to take down first (an old roof under a new storey). */
         public final List<BlockPos> cutCells = new ArrayList<>();
+        /** [biggrow] The building on the plot now that comes down for this one, if any. */
+        @Nullable public BlockPos ignore;
 
         /** The works: what the builders are paid for, before the land and the fees. */
         public double works() {
@@ -481,7 +485,8 @@ public final class BuildOrders {
             q.why = v == null ? "no town" : "no such drawing";
             return q;
         }
-        String problem = plotProblem(level, v, drawing, plot, facing, null);
+        q.ignore = o.ignore;
+        String problem = plotProblem(level, v, drawing, plot, facing, o.ignore);   // [biggrow] the old building coming down for it
         if (!problem.isEmpty()) { q.ok = false; q.why = problem; }
         List<Cell> cells = structure(drawing, palette(q.style), plot, facing, null);
         List<BlockPos>[] g = ground(level, drawing, plot, facing, cells);
@@ -857,7 +862,7 @@ public final class BuildOrders {
         if (v == null) return new Result(false, "", "There's no town for that order.");
         if (!q.ok) return new Result(false, "", "The builders won't build there: " + q.why + ".");
         if ("build".equals(q.kind)) {
-            String p = plotProblem(level, v, q.drawing, q.plot, q.facing, null);
+            String p = plotProblem(level, v, q.drawing, q.plot, q.facing, q.ignore);
             if (!p.isEmpty()) return new Result(false, "", "The builders won't build there: " + p + ".");
         }
         int held = Market.coinsHeld(buyer);
@@ -869,6 +874,37 @@ public final class BuildOrders {
         }
         Market.payOut(buyer, q.deposit);
         CoinCensus.playerIn(id, q.deposit, buyer, PlayerFinance.Cat.INVESTED, "deposit on " + q.name);   // [join21]
+        CompoundTag o = record(level, v, q, buyer.getUUID(), buyer.getName().getString(), "", brought);
+        String oid = idOf(id, o);
+        return new Result(true, oid, "Ordered: " + q.name + ", " + q.total + Homes.coins(q.total) + " all told. You paid " + q.deposit + " down"
+            + (brought.isEmpty() ? "" : " and handed over your own materials") + ". " + (q.eta == null ? "" : "Expect it in " + q.eta.words() + "."));
+    }
+
+    /**
+     * [biggrow] An order placed by a business for its own new premises (BigPremises): the deposit out of its till (its owners'
+     * savings and a loan behind it), the same quote, the same builders and payments as a player's; at the end the business
+     * moves in (BigPremises.orderBuilt) instead of a title going on the property register.
+     */
+    public static Result placeForFirm(ServerLevel level, Business firm, Quote q) {
+        UUID id = q.village;
+        Villages.Village v = Villages.get(id);
+        if (v == null) return new Result(false, "", "There's no town for that order.");
+        if (!q.ok) return new Result(false, "", "The builders won't build there: " + q.why + ".");
+        if ("build".equals(q.kind)) {
+            String p = plotProblem(level, v, q.drawing, q.plot, q.facing, q.ignore);
+            if (!p.isEmpty()) return new Result(false, "", "The builders won't build there: " + p + ".");
+        }
+        if (BigPremises.firmPays(level, id, firm.id, q.deposit) < q.deposit) {
+            return new Result(false, "", firm.name + " can't find the deposit of " + q.deposit + Homes.coins(q.deposit) + ".");
+        }
+        CompoundTag o = record(level, v, q, null, firm.name, firm.id, Map.of());
+        return new Result(true, idOf(id, o), "Ordered: " + q.name + " for " + firm.name + ", " + q.total + Homes.coins(q.total) + " all told, "
+            + q.deposit + " down out of its till.");
+    }
+
+    /** The order written into the town's book, the builders told: paid for already (the deposit taken by the caller). */
+    static CompoundTag record(ServerLevel level, Villages.Village v, Quote q, @Nullable UUID buyerId, String buyerName, String firm, Map<Item, Integer> brought) {
+        UUID id = v.id();
         CompoundTag book = book(id);
         int n = book.getInt("next") + 1;
         book.putInt("next", n);
@@ -879,8 +915,9 @@ public final class BuildOrders {
         o.putInt("n", n);
         o.putInt("seq", seq);
         o.putUUID("village", id);
-        o.putUUID("buyer", buyer.getUUID());
-        o.putString("buyerName", buyer.getName().getString());
+        if (buyerId != null) o.putUUID("buyer", buyerId);
+        o.putString("buyerName", buyerName);
+        if (!firm.isEmpty()) o.putString("firm", firm);                       // [biggrow] a business's own premises
         o.putString("kind", q.kind);
         o.putString("drawing", q.drawing);
         if (q.baseDrawing != null) o.putString("base", q.baseDrawing);
@@ -953,15 +990,13 @@ public final class BuildOrders {
         if ("build".equals(q.kind)) {
             int[] half = BuildGoal.footprint(q.drawing);
             Villages.holdLot(id, q.plot, half[0], half[1], q.facing);                   // [orders17] the town plans round it
-            if (q.landCost > 0) PropertyMarket.landBought(level, id, buyer.getUUID(), buyer.getName().getString(), q.plot, q.drawing, q.facing,
+            if (q.landCost > 0 && buyerId != null) PropertyMarket.landBought(level, id, buyerId, buyerName, q.plot, q.drawing, q.facing,
                 q.lease ? pence(q.leasePerWeek) : 0, pence(q.landCost), day);
         }
         Accounts.dirty();
-        String oid = idOf(id, o);
-        Villages.tell(id, day, buyer.getName().getString() + " commissioned " + q.name + " from the town's builders: " + q.total
+        if (firm.isEmpty()) Villages.tell(id, day, buyerName + " commissioned " + q.name + " from the town's builders: " + q.total
             + Homes.coins(q.total) + " all told, " + q.deposit + " down; " + (q.eta == null ? "" : q.eta.words()));
-        return new Result(true, oid, "Ordered: " + q.name + ", " + q.total + Homes.coins(q.total) + " all told. You paid " + q.deposit + " down"
-            + (brought.isEmpty() ? "" : " and handed over your own materials") + ". " + (q.eta == null ? "" : "Expect it in " + q.eta.words() + "."));
+        return o;
     }
 
     static long pence(double coins) {
@@ -1405,6 +1440,11 @@ public final class BuildOrders {
     static boolean collect(ServerLevel level, UUID village, CompoundTag o) {
         int due = o.getInt("due");
         if (due <= 0) return true;
+        if (!o.getString("firm").isEmpty()) {                                   // [biggrow] a business pays out of its till
+            if (BigPremises.firmPays(level, village, o.getString("firm"), due) < due) return false;
+            received(level, village, o, due);
+            return true;
+        }
         UUID buyer = uuid(o, "buyer");
         ServerPlayer p = buyer == null || level.getServer() == null ? null : level.getServer().getPlayerList().getPlayer(buyer);
         if (p == null || Market.coinsHeld(p) < due) return false;
@@ -1527,6 +1567,39 @@ public final class BuildOrders {
             + (laid > 0 ? "; what was built is yours, on the property register." : ".");
     }
 
+    /** [biggrow] A business's order called off (its owner on its screen): what was not spent back into its till. */
+    public static String cancelForFirm(ServerLevel level, String orderId) {
+        CompoundTag o = order(orderId);
+        if (o == null) return "No such order.";
+        if (o.getString("firm").isEmpty()) return "That order isn't a business's.";
+        if (!o.getString("status").equals("open") && !o.getString("status").equals("awaiting")) return "It's " + o.getString("status") + " already.";
+        return cancelQuietly(level, orderId);
+    }
+
+    /** [biggrow] The same, for the operator's staging too: the builders keep what they earned, the rest back to the business. */
+    public static String cancelQuietly(ServerLevel level, String orderId) {
+        CompoundTag o = order(orderId);
+        if (o == null) return "No such order.";
+        UUID id = villageOf(orderId);
+        Villages.Village v = Villages.get(id);
+        if (v != null) payHands(level, v, o, true);
+        long back = o.getLong("escrow");
+        o.putLong("escrow", 0);
+        BigPremises.refundFirm(id, o.getString("firm"), back);
+        o.putInt("refunded", (int) (back / 100));
+        o.putString("status", "cancelled");
+        long day = level.getDayTime() / 24000L;
+        int laid = BitSet.valueOf(o.getLongArray("laid")).cardinality();
+        if ("build".equals(o.getString("kind")) && laid == 0) {
+            int[] half = BuildGoal.footprint(o.getString("drawing"));
+            Villages.freeLot(id, BlockPos.of(o.getLong("anchor")), half[0], half[1], Direction.from2DDataValue(o.getInt("facing")));
+        }
+        Accounts.dirty();
+        Villages.tell(id, day, o.getString("buyerName") + " called off " + o.getString("name") + " (" + laid + " blocks laid): "
+            + Businesses.pence(back) + " back into its till");
+        return "Called off: " + Businesses.pence(back) + " back into " + o.getString("buyerName") + "'s till" + (laid > 0 ? "; what was built stands, the town's." : ".");
+    }
+
     // ------------------------------------------------------------------ completion
 
     /** It stands: the margin and overheads to the treasury, the balance asked for, and the building handed over once paid. */
@@ -1560,14 +1633,20 @@ public final class BuildOrders {
         long left = o.getLong("escrow");
         o.putLong("escrow", 0);
         int coins = (int) (left / 100);
-        if (left % 100 > 0) Businesses.toTreasury(id, left % 100);
-        if (coins > 0) toPlayer(level, id, uuid(o, "buyer"), coins, PlayerFinance.Cat.CASHED, "unspent on " + o.getString("name"));   // [join21]
+        boolean firm = !o.getString("firm").isEmpty();
+        if (firm) {
+            BigPremises.refundFirm(id, o.getString("firm"), left);              // [biggrow] back into the business's till, to the penny
+        } else {
+            if (left % 100 > 0) Businesses.toTreasury(id, left % 100);
+            if (coins > 0) toPlayer(level, id, uuid(o, "buyer"), coins, PlayerFinance.Cat.CASHED, "unspent on " + o.getString("name"));   // [join21]
+        }
         o.putInt("refunded", coins);
         o.putString("status", "done");
         o.putLong("done", day);
         o.putString("waiting", "");
         o.putInt("due", 0);
-        if ("build".equals(o.getString("kind"))) PropertyMarket.registerBuilt(level, id, o, day, false);
+        if (firm && "build".equals(o.getString("kind"))) BigPremises.orderBuilt(level, v, o, day);   // [biggrow] the business moves in
+        else if ("build".equals(o.getString("kind"))) PropertyMarket.registerBuilt(level, id, o, day, false);
         else Refits.finished(level, id, o, day);
         Accounts.dirty();
         long first = o.getLong("etaDayFirst");
@@ -1578,6 +1657,11 @@ public final class BuildOrders {
     }
 
     static void tellBuyer(ServerLevel level, CompoundTag o, String text) {
+        if (!o.getString("firm").isEmpty()) {                                   // [biggrow] a business's: its player owners
+            UUID v = uuid(o, "village");
+            if (v != null) BigPremises.tellOwners(level, v, o.getString("firm"), text);
+            return;
+        }
         UUID buyer = uuid(o, "buyer");
         ServerPlayer p = buyer == null || level.getServer() == null ? null : level.getServer().getPlayerList().getPlayer(buyer);
         if (p != null) p.displayClientMessage(net.minecraft.network.chat.Component.literal(text), false);

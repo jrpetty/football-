@@ -52,6 +52,7 @@ public final class BusinessBooks {
             r.putString("id", b.id);
             r.putString("name", b.name);
             r.putString("type", b.type.title);
+            r.putString("tier", BigPremises.tierWord(village, b));             // [biggrow] "large", "grand", or "" for the small
             r.putString("owner", b.ownersWords());
             r.putBoolean("town", b.town());
             r.putBoolean("mirror", b.mirror());
@@ -119,6 +120,8 @@ public final class BusinessBooks {
         }
         t.put("staff", staff);
         t.put("week", period(week));
+        t.putString("tier", BigPremises.tierWord(village, b));                 // [biggrow]
+        t.put("room", BigPremises.page(level, village, b, viewer));            // [biggrow] its premises: how full, room to grow, the works
         if (!full) {
             t.put("earnRow", BizReckon.row(b, day, BizReckon::wareName));        // [biz7] what anybody may know: its wares and its week in a line
             return t;
@@ -369,6 +372,8 @@ public final class BusinessBooks {
             net.minecraft.nbt.ListTag v = BizReckon.page(level, village, b).getList("v", net.minecraft.nbt.Tag.TAG_STRING);
             if (v.size() > 1) said += " " + v.getString(1);
         }
+        String room = BigPremises.talkLine(level, village, b, day);         // [biggrow] the new place, or the old one outgrown
+        if (!room.isEmpty()) said += " " + room;
         if (books && p instanceof ServerPlayer sp) {
             show(sp, village, b);
             return said + (Businesses.mayRead(level, village, b, p) ? " Here, the books — have a look." : " You can see the summary; the rest is for friends of the town.");
@@ -405,6 +410,10 @@ public final class BusinessBooks {
             .then(Commands.literal("invest").then(Commands.argument("id", StringArgumentType.string())
                 .then(Commands.argument("coins", IntegerArgumentType.integer(1, 100000)).executes(c -> deal(c, "invest", IntegerArgumentType.getInteger(c, "coins"))))))
             .then(Commands.literal("draw").then(Commands.argument("id", StringArgumentType.string()).executes(c -> deal(c, "draw", 0))))
+            // [biggrow] bigger premises, from its screen's Premises tab: the plan in words, the word given, the works called off
+            .then(Commands.literal("grow").then(Commands.argument("id", StringArgumentType.string()).executes(c -> grow(c, ""))
+                .then(Commands.literal("confirm").executes(c -> grow(c, "confirm")))
+                .then(Commands.literal("cancel").executes(c -> grow(c, "cancel")))))
             .then(Commands.literal("order").then(Commands.argument("id", StringArgumentType.string()).then(Commands.argument("item", StringArgumentType.word())
                 .then(Commands.argument("qty", IntegerArgumentType.integer(1, 100000)).executes(BusinessBooks::orderCmd)))))
             .then(Commands.literal("page").executes(BusinessBooks::pageCmd))
@@ -539,6 +548,34 @@ public final class BusinessBooks {
         };
         c.getSource().sendSuccess(() -> Component.literal(said), false);
         return 1;
+    }
+
+    /** [biggrow] Bigger premises for a business: what the plan is, or (its owner's word) go ahead, or call it off. */
+    private static int grow(CommandContext<CommandSourceStack> c, String what) {
+        Villages.Village v = near(c);
+        if (v == null || !(c.getSource().getEntity() instanceof ServerPlayer p)) return 0;
+        ServerLevel level = c.getSource().getLevel();
+        Businesses.ensure(level, v.id());
+        Business b = Businesses.of(v.id(), StringArgumentType.getString(c, "id"));
+        if (b == null) {
+            c.getSource().sendFailure(Component.literal("No business by that name here."));
+            return 0;
+        }
+        String said = switch (what) {
+            case "confirm" -> BigPremises.expand(p, v.id(), b);
+            case "cancel" -> BigPremises.cancel(p, v.id(), b);
+            default -> {
+                CompoundTag room = BigPremises.page(level, v.id(), b, p);
+                CompoundTag nx = room.getCompound("next");
+                yield nx.contains("how") ? capital(nx.getString("how")) + ". " + nx.getString("money") + (nx.getString("time").isEmpty() ? "" : "; " + nx.getString("time")) + "."
+                    : room.contains("project") ? room.getCompound("project").getString("what") + ": under way."
+                    : "Not now: " + (nx.getString("whyNot").isEmpty() ? room.getString("words") : nx.getString("whyNot")) + ".";
+            }
+        };
+        if (said.startsWith("!")) c.getSource().sendFailure(Component.literal(said.substring(1)));
+        else c.getSource().sendSuccess(() -> Component.literal(said), false);
+        if (!what.isEmpty()) show(p, v.id(), b);                                // the books brought up to date
+        return said.startsWith("!") ? 0 : 1;
     }
 
     private static int orderCmd(CommandContext<CommandSourceStack> c) {

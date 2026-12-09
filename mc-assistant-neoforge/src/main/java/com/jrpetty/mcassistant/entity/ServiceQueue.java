@@ -112,6 +112,7 @@ public final class ServiceQueue {
             me = new Place(f.getUUID(), now);
             line.add(me);
             IN.put(f.getUUID(), key);
+            BigPremises.queue(level, village, BigPremises.behind(village, role), line.size());   // [biggrow] the line at its counter
         }
         me.lastAsked = now;
         if (!wants.isEmpty()) me.wants = wants;                                     // [earning]
@@ -124,6 +125,7 @@ public final class ServiceQueue {
         letThroughPastAStalledHead(line, me, now);
         if (now - me.joined > GIVE_UP) {
             leave(f.getUUID());
+            BigPremises.turnedAway(level, village, BigPremises.behind(village, role), 1);   // [biggrow] tired of waiting: a customer lost
             FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "I can't wait all day. I'll come back tomorrow.", "What a queue! Another time."));
             return Turn.CLOSED;
         }

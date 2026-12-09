@@ -464,3 +464,5 @@ RETURN|com/jrpetty/mcassistant/entity/Quarry.java|if (payer != null && st.getBlo
 CRAFT_FROM_INPUTS|com/jrpetty/mcassistant/entity/siege/SiegeWorks.java|SiegeTown.store(level, town, new ItemStack(SiegeRegistry.partItem(p), p.made));
 RETURN|com/jrpetty/mcassistant/entity/SportVenues.java|Crafts.store(level, v, new ItemStack(was.is(BlockTags.DIRT) ? Items.DIRT : was.getBlock().asItem()));
 RETURN|com/jrpetty/mcassistant/entity/Pitch.java|Crafts.store(level, v, new ItemStack(s.getBlock().asItem()));
+RETURN|com/jrpetty/mcassistant/entity/BigPremises.java|Crafts.store(level, v, new ItemStack(e.getKey(), k));
+RETURN|com/jrpetty/mcassistant/entity/BigPremises.java|if (it != Items.AIR && !BuildGoal.isWildPlant(st)) Crafts.store(level, v, new ItemStack(it));

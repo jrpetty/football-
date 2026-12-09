@@ -304,6 +304,11 @@ public final class Kitchen {
     private static final Map<UUID, Long> TOWN = new ConcurrentHashMap<>();
     /** A café's and a tavern's tables (the cloth over a fence post, by its drawing); the cloth a wheel stands in place of. */
     private static final Map<Ledger.Building, List<BlockPos>> TABLES = new ConcurrentHashMap<>();
+
+    /** [biggrow] Read again: a building stands to a new drawing (BigPremises). */
+    static void forgetTables() {
+        TABLES.clear();
+    }
     private static final Map<Long, Block> CLOTHS = new ConcurrentHashMap<>();
     /** Tests: merry (true), sensible (false), or as its nature has it (missing). */
     private static final Map<UUID, Boolean> MERRY_FOR_TESTS = new ConcurrentHashMap<>();

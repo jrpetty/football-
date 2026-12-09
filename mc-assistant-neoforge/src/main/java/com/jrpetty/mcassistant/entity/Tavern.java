@@ -260,6 +260,11 @@ public final class Tavern {
 
     private static final Map<Ledger.Building, List<BlockPos>> NOTES = new ConcurrentHashMap<>();
 
+    /** [biggrow] Read again: a building stands to a new drawing (BigPremises). */
+    static void forgetNotes() {
+        NOTES.clear();
+    }
+
     static List<BlockPos> noteBlocks(Ledger.Building tav) {
         return NOTES.computeIfAbsent(tav, k -> {
             List<BlockPos> out = new ArrayList<>();
