@@ -1,0 +1,180 @@
+// Pins on a player's own map picture: what each kind means, how long
+// sightings last, what the player said ("chest in the barn", "two players at
+// the church"), finding pins by place or by what was found there, and share
+// codes for a squad. Only what the player said or clicked.
+
+export { isPin, isPinBook, PIN_KIND_IDS, type Pin, type PinBook, type PinKind } from './pinBook.ts'
+import { isPin, PIN_KIND_IDS, type Pin, type PinKind } from './pinBook.ts'
+
+export interface PinInfo {
+  readonly label: string
+  readonly glyph: string
+  /** Sightings age out; places stay. */
+  readonly sighting: boolean
+}
+
+export const PIN_INFO: Readonly<Record<PinKind, PinInfo>> = {
+  loot: { label: 'Good loot', glyph: 'L', sighting: false },
+  chest: { label: 'Chest', glyph: 'C', sighting: false },
+  key: { label: 'Key spawn', glyph: 'K', sighting: false },
+  boss: { label: 'Boss', glyph: 'B', sighting: false },
+  enemy: { label: 'Enemies', glyph: 'E', sighting: false },
+  extract: { label: 'Extract', glyph: 'X', sighting: false },
+  spawn: { label: 'Spawn', glyph: 'S', sighting: false },
+  trader: { label: 'Trader', glyph: 'T', sighting: false },
+  quest: { label: 'Quest', glyph: 'Q', sighting: false },
+  resource: { label: 'Resource', glyph: 'R', sighting: false },
+  danger: { label: 'Danger', glyph: '⚠', sighting: true },
+  player: { label: 'Players seen', glyph: 'P', sighting: true },
+  shots: { label: 'Shots heard', glyph: '!', sighting: true },
+  note: { label: 'Note', glyph: 'N', sighting: false },
+}
+
+export const PIN_KINDS = PIN_KIND_IDS as readonly PinKind[]
+
+const MIN = 60_000
+export const PIN_FADE_MS = 15 * MIN
+/** Sightings are for one raid or so; places stay. */
+export function pinKeepMs(kind: PinKind): number {
+  return PIN_INFO[kind].sighting ? 90 * MIN : Number.POSITIVE_INFINITY
+}
+
+export const livePins = (pins: readonly Pin[], now: number) => pins.filter((p) => now - p.at < pinKeepMs(p.kind))
+export const pinFaded = (p: Pin, now: number) => PIN_INFO[p.kind].sighting && now - p.at > PIN_FADE_MS
+
+export function pinAgo(at: number, now: number): string {
+  const m = Math.round((now - at) / MIN)
+  if (m < 1) return 'just now'
+  if (m < 60) return `${m} min ago`
+  const h = Math.round(m / 60)
+  return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`
+}
+
+export function makePin(game: string, map: string, x: number, y: number, kind: PinKind, label: string, now: number, extra: { note?: string; loot?: readonly string[] } = {}): Pin {
+  return {
+    id: `pin-${now.toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`,
+    game,
+    map,
+    x: Math.min(1, Math.max(0, x)),
+    y: Math.min(1, Math.max(0, y)),
+    kind,
+    label: label.trim().slice(0, 120) || PIN_INFO[kind].label,
+    at: now,
+    ...(extra.note ? { note: extra.note.slice(0, 300) } : {}),
+    ...(extra.loot?.length ? { loot: extra.loot.slice(0, 30).map((s) => s.slice(0, 80)) } : {}),
+  }
+}
+
+// --- What the player says ------------------------------------------------------------------------
+
+const KIND_WORDS: readonly (readonly [RegExp, PinKind])[] = [
+  [/\b(heard|hear)\b.*\b(shots?|shooting|gunfire|fight|musket)\b/, 'shots'],
+  [/\b(saw|seen|spotted|there'?s|there (?:is|are)|ran into)\b.*\b(players?|guys?|people|someone|squad|team|duo|group|rats?)\b/, 'player'],
+  [/\b(boss|pale lady|pitchskin|mini ?boss|elite)\b/, 'boss'],
+  [/\b(camper|ambush|trap|sniper|got shot)\b/, 'danger'],
+  [/\b(key|keys) (?:spawn|spot|is|was|here)\b|\bfound (?:a |the )?key\b/, 'key'],
+  [/\b(chest|strongbox|safe|locked box|coffer)\b/, 'chest'],
+  [/\b(extract|extraction|exit|way out)\b/, 'extract'],
+  [/\b(trader|vendor|merchant|shop)\b/, 'trader'],
+  [/\b(herbs?|ore|wood|resource|gather(?:ing)?|plants?|mushrooms?)\b/, 'resource'],
+  [/\b(quest|objective|task)\b/, 'quest'],
+  [/\b(good|great|lots of|high[- ]tier|best)\s+loot\b|\bloot (?:spot|room)\b|\bfound\b/, 'loot'],
+]
+
+export interface PinDraft {
+  readonly kind: PinKind
+  readonly label: string
+  /** The place named ("the church", "north mill"), to find a pin or a named place there. */
+  readonly where: string | null
+  readonly loot: readonly string[]
+}
+
+/** "Chest in the barn", "found a gold ring in the manor", "two players at the church", "mark the extract by the bridge". */
+export function pinDraftIn(question: string): PinDraft | null {
+  const q = question.trim().replace(/^coach[,\s]+/i, '')
+  const l = q.toLowerCase()
+  if (/^(where|what|any|how|is|are|did|do|does|can|should|take|show|list|clear|remove|delete)\b/.test(l) || /\?\s*$/.test(l)) return null
+  const kind = KIND_WORDS.find(([re]) => re.test(l))?.[1]
+  if (!kind) return null
+  if (!/^(mark|pin|note|save|add|i |we |there|found|saw|heard|got|chest|key|boss|extract|good|great|lots|loot)/.test(l)) return null
+  const where = q.match(/\b(?:at|in|by|near|inside|behind|under|on top of|next to|outside)\s+(?:the\s+)?([A-Za-z][\w' -]{1,40}?)[.!]*$/i)?.[1]?.trim() ?? null
+  const found = l.match(/\bfound\s+(?:a |an |some |the )?(.+?)(?:\s+(?:at|in|by|near|inside|behind|under|on|next to|outside)\b.*)?$/)?.[1]
+  const loot = kind === 'loot' && found && !/^(loot|good loot|a key|the key)$/.test(found) ? [found.replace(/^(a|an|some|the)\s+/, '').trim()] : []
+  const n = l.match(/\b(two|three|four|\d+|a couple of|a group of|a squad of)\b/)?.[1]
+  const label =
+    kind === 'player'
+      ? `${n ? ({ two: '2', three: '3', four: '4', 'a couple of': '2', 'a group of': 'A group of', 'a squad of': 'A squad of' } as Record<string, string>)[n] ?? n : 'A'} player${n ? 's' : ''}`.replace(/^A group of players?$/, 'A group of players')
+      : kind === 'loot' && loot.length
+        ? `Found ${loot[0]}`
+        : kind === 'boss'
+          ? (l.match(/\b(pale lady|pitchskin)\b/)?.[1]?.replace(/\b\w/g, (c) => c.toUpperCase()) ?? 'Boss')
+          : PIN_INFO[kind].label
+  return { kind, label, where, loot }
+}
+
+/** A pin of the player's at a place they named ("the church"), best match first. */
+export function pinNamed(where: string, pins: readonly Pin[]): Pin | null {
+  const want = norm(where).split(' ').filter((w) => w.length > 2 && !['the', 'and', 'near'].includes(w))
+  if (!want.length) return null
+  let best: { p: Pin; n: number } | null = null
+  for (const p of pins) {
+    const words = ` ${norm(`${p.label} ${p.note ?? ''}`)} `
+    const n = want.filter((w) => words.includes(` ${w} `) || words.includes(` ${w}s `)).length
+    if (n && (!best || n > best.n)) best = { p, n }
+  }
+  return best?.p ?? null
+}
+
+/** Pins where something was found ("where did I find gold rings"), by the words of the item. */
+export function pinsWithLoot(item: string, pins: readonly Pin[]): Pin[] {
+  const want = norm(item).split(' ').filter((w) => w.length > 2)
+  if (!want.length) return []
+  return pins.filter((p) => (p.loot ?? []).some((l) => want.every((w) => ` ${norm(l)} `.includes(` ${w} `) || ` ${norm(l)} `.includes(` ${w.replace(/s$/, '')} `))))
+}
+
+/** "Your pins on Sarlat Farm: 3 chests, 2 extracts, …". */
+export function pinsLine(pins: readonly Pin[], mapName: string, now: number): string {
+  if (!pins.length) return `No pins on ${mapName} yet. Say "chest in the barn" or "extract by the bridge" while the map picture is set, or click Pin on the map.`
+  const counts = new Map<PinKind, number>()
+  for (const p of pins) counts.set(p.kind, (counts.get(p.kind) ?? 0) + 1)
+  const seen = pins.filter((p) => PIN_INFO[p.kind].sighting).sort((a, b) => b.at - a.at)
+  const parts = [...counts].filter(([k]) => !PIN_INFO[k].sighting).map(([k, n]) => `${n} ${PIN_INFO[k].label.toLowerCase()}${n > 1 && !/s$/.test(PIN_INFO[k].label) ? 's' : ''}`)
+  return `Your pins on ${mapName}: ${parts.join(', ') || 'no places yet'}.${seen.length ? ` Latest sighting: ${seen[0].label} at ${seen[0].note ?? 'the pin'}, ${pinAgo(seen[0].at, now)}.` : ''}`
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
+
+// --- Share codes -----------------------------------------------------------------------------------
+
+export function pinCode(pins: readonly Pin[]): string {
+  const rows = pins.map((p) => [p.game, p.map, Math.round(p.x * 10000), Math.round(p.y * 10000), p.kind, p.label, p.at, p.note ?? '', p.loot ?? []])
+  return `SLPINS1:${b64(JSON.stringify(rows))}`
+}
+
+export function readPinCode(code: string, now: number): Pin[] | null {
+  const m = code.trim().match(/^SLPINS1:([A-Za-z0-9+/=]+)$/)
+  if (!m) return null
+  try {
+    const rows = JSON.parse(unb64(m[1])) as unknown
+    if (!Array.isArray(rows) || rows.length > 2000) return null
+    const out: Pin[] = []
+    rows.forEach((r, i) => {
+      if (!Array.isArray(r)) return
+      const [game, map, x, y, kind, label, at, note, loot] = r as unknown[]
+      const pin = { id: `shared-${now.toString(36)}-${i}`, game, map, x: Number(x) / 10000, y: Number(y) / 10000, kind, label: String(label ?? '').slice(0, 120), at: Number(at), ...(note ? { note: String(note).slice(0, 300) } : {}), ...(Array.isArray(loot) && loot.length ? { loot: loot.map(String).slice(0, 30) } : {}) }
+      if (isPin(pin)) out.push(pin)
+    })
+    return out
+  } catch {
+    return null
+  }
+}
+
+function b64(s: string): string {
+  let bin = ''
+  new TextEncoder().encode(s).forEach((b) => (bin += String.fromCharCode(b)))
+  return btoa(bin)
+}
+function unb64(s: string): string {
+  return new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)))
+}

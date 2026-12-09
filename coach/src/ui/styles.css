@@ -5657,3 +5657,23 @@ td > .swatch {
 .comp-ingredient + .comp-ingredient::before { content: '+'; margin: 0 6px 0 -12px; opacity: 0.6; }
 .comp-result { font-weight: 700; }
 .comp-start { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+
+/* Pins on a player's own map picture (HUNGER and other packs without a built-in map). */
+.pin-map-wrap { display: grid; gap: 6px; }
+.pin-map { position: relative; height: 520px; overflow: hidden; border-radius: 10px; background: #0b0d10; cursor: grab; touch-action: none; }
+.pin-map.placing { cursor: crosshair; }
+.pin-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.pin-layer img { display: block; user-select: none; pointer-events: none; }
+.pin { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; cursor: pointer; }
+.pin-glyph { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--pk, #8ab4ff); color: #0b0d10; font-weight: 800; font-size: 11px; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.8); }
+.pin.on .pin-glyph { box-shadow: 0 0 0 3px #fff; }
+.pin.faded { opacity: 0.45; }
+.pin-label { color: #f2f4f7; font-size: 11px; font-weight: 700; text-shadow: 0 0 3px #000, 0 0 3px #000; white-space: nowrap; }
+.pin-loot { --pk: #f5e04f; } .pin-chest { --pk: #e0a64f; } .pin-key { --pk: #ffd84a; } .pin-boss { --pk: #ff2e7a; } .pin-enemy { --pk: #c76bff; }
+.pin-extract { --pk: #4fd18b; } .pin-spawn { --pk: #9aa4b2; } .pin-trader { --pk: #4cc3ff; } .pin-quest { --pk: #7cf0e0; } .pin-resource { --pk: #8bd36a; }
+.pin-danger { --pk: #ff5d5d; } .pin-player { --pk: #ff5d5d; } .pin-shots { --pk: #ffb02e; } .pin-note { --pk: #d0d4da; }
+.pin-map-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.map-cropper { display: grid; gap: 8px; }
+.crop-area { position: relative; cursor: crosshair; touch-action: none; max-width: 100%; }
+.crop-area img { display: block; max-width: 100%; user-select: none; pointer-events: none; }
+.crop-box { position: absolute; border: 2px solid var(--accent, #ffb02e); background: rgba(255, 176, 46, 0.12); }
