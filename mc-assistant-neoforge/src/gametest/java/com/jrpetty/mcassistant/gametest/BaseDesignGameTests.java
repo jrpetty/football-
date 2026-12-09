@@ -130,7 +130,9 @@ public class BaseDesignGameTests {
             ok.that(Restore.diff(level, id, nb).isEmpty(), "a shop built now is whole against the new drawing");
             List<BlockPos> q = Renovation.surveyForTests(level, t.v());
             ok.that(!q.contains(fresh), "a shop built now is not queued for renovation: " + q);
-            ok.that(BigPremises.keepOldBases(id) == 0 && BigPremises.drawingOf(nb).equals("shop"), "nor is it ever taken for an old one");
+            BigPremises.sortBases(level.getServer());                    // the world opened again: sorted already, nothing done
+            ok.that(BigPremises.drawingOf(nb).equals("shop"), "nor is it taken for an old one when the world is next opened: "
+                + BigPremises.drawingOf(nb));
             if (ok.clean()) helper.succeed(); else helper.fail(ok.summary());
         });
     }
