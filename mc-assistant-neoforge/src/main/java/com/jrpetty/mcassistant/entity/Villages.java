@@ -1393,7 +1393,8 @@ public final class Villages {
                 // before it can afford to think about stone.
                 stockWant(out, level, v, "Food in the stores", "food in the stores", Task.FOOD, food);
                 buildingWant(out, villageId, "storage", "Somewhere to store things", "somewhere to store things");
-                stockWant(out, level, v, "Timber", "timber", Task.LOGS, com.jrpetty.mcassistant.village.VillageMath.timberWanted(ageFolk));
+                stockWant(out, level, v, "Timber", "timber", Task.LOGS,
+                    com.jrpetty.mcassistant.village.VillageMath.woodAgeTimber(folk, homesBuilt(villageId)));   // [ages7] less what stands in its homes
                 buildingWant(out, villageId, "shelter", "A shelter", "a shelter");
                 // [ages7] Houses, and a bed for everybody. It asked for room for everybody and three to spare (folk >= room - 2),
                 // and a town drawing households faster than it builds never had it: every newcomer laid a bed in a tent and
@@ -1411,7 +1412,10 @@ public final class Villages {
                 // Quarry, wall, and a fire to work by.
                 stockWant(out, level, v, "Stone", "stone", Task.STONE, com.jrpetty.mcassistant.village.VillageMath.stoneWanted(ageFolk));
                 stockWant(out, level, v, "Coal", "coal", Task.COAL, com.jrpetty.mcassistant.village.VillageMath.coalWanted(ageFolk));
-                buildingWant(out, villageId, "fortify", "A wall around the village", "a wall around the village");
+                // [ages7] The ring round the square, or the town's own castle wall round all of it, standing (CastleWall.stands).
+                if (built(villageId, "fortify") < 1 && CastleWall.stands(villageId)) out.add(new AgeWant(new com.jrpetty.mcassistant.village.AgeTrack.Row(
+                    "A wall around the village", "a wall around the village", com.jrpetty.mcassistant.village.AgeTrack.Kind.BUILDING, 1, 1, 0, "built"), Task.BUILD));
+                else buildingWant(out, villageId, "fortify", "A wall around the village", "a wall around the village");
                 // A growing town is always a few beds behind its births, and its houses are planned for them all the
                 // same (projectsWantedInOrder). Asking for five beds to spare before the Iron Age held a town of sixty,
                 // with its wall, smeltery and hall built and stone and coal enough, in the Stone Age from day 23 to

@@ -55,6 +55,16 @@ class AgeRulesTest {
     }
 
     @Test
+    @DisplayName("the Wood Age's timber is what its houses still to build are made of: the homes standing have theirs in their walls")
+    void timber() {
+        assertEquals(VillageMath.timberWanted(24), VillageMath.woodAgeTimber(30, 0));
+        assertEquals(240, VillageMath.woodAgeTimber(30, 1));
+        assertEquals(192, VillageMath.woodAgeTimber(110, 2));
+        assertEquals(96, VillageMath.woodAgeTimber(250, 9), "never under a working stock");
+        assertEquals(96, VillageMath.woodAgeTimber(8, 0), "a hamlet's");
+    }
+
+    @Test
     @DisplayName("word of a town in tents slows the road, never stops it")
     void tents() {
         assertEquals(1.0, VillageMath.tentScale(0, 50), 1e-9);

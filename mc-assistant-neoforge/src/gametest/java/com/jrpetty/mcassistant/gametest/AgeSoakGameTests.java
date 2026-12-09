@@ -351,6 +351,20 @@ public class AgeSoakGameTests {
         }
     }
 
+    /** [ages7] A soak's morning line on the town's age: the age, every want of it met or not with its figures, and what it waits on. */
+    static void logAges(String tag, ServerLevel level, UUID id, int d) {
+        try {
+            com.jrpetty.mcassistant.village.AgeTrack.Track track = Villages.ageTrack(level, id);
+            StringBuilder tr = new StringBuilder();
+            for (com.jrpetty.mcassistant.village.AgeTrack.Row r : track.rows())
+                tr.append(tr.length() == 0 ? "" : ", ").append(r.label()).append(r.met() ? " \u2714 " : " \u2718 ").append(r.amounts());
+            Kit.log(tag + " day " + d + " age: " + Villages.ageOf(id).label + " (" + track.metCount() + " of " + track.rows().size() + " met): " + tr
+                + " | " + track.waitingLine(0));
+        } catch (RuntimeException ex) {
+            Kit.log(tag + " day " + d + " age: (threw " + ex + ")");
+        }
+    }
+
     private static void end(GameTestHelper helper, ServerLevel level, String why) {
         EconSoakGameTests.live(level, false);
         level.getServer().tickRateManager().setTickRate(20.0F);
