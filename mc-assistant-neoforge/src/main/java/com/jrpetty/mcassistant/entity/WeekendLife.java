@@ -314,14 +314,18 @@ public final class WeekendLife {
             LifeLog.count(f, counted, 1);
             String got = Stalls.buy(level, v, f, day);
             if (got == null && p.kind == Outing.FAIR) got = Fairground.buy(level, v, f, day);
-            if (got == null && Calendar.isMarketDay(day) && LifeWeights.budget(f) > 0) got = Market.folkBuys(level, v, f);
+            boolean coin = EconomyEra.market(v.id());                           // [eras] no coin: market day is a swap, a share, a ration
+            if (got == null && Calendar.isMarketDay(day) && (!coin || LifeWeights.budget(f) > 0)) got = Market.folkBuys(level, v, f);
             String line = String.format(p.kind.line, part(p.slot));
             if (got != null) {
-                LifeLog.note(f, day, line + " and came home with " + got, LifeWeights.moneyWhy(f).isEmpty() ? p.why : LifeWeights.moneyWhy(f));
-                FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "That'll do nicely.", "I wasn't going to, and then I did.",
+                LifeLog.note(f, day, line + " and came home with " + got, LifeWeights.moneyWhy(f).isEmpty() || !coin ? p.why : LifeWeights.moneyWhy(f));
+                if (!coin) FolkTalk.speak(f, got.contains("'s stall") ? FolkTalk.pick(f.getRandom(), "That'll do nicely.", "I wasn't going to, and then I did.",
+                        "Fair's fair, that.", "Nobody's out of pocket. There are no pockets.", "One for me, for once.", "Well, it's the weekend.")
+                    : Barter.marketWords(f.getRandom(), v.id(), got));
+                else FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "That'll do nicely.", "I wasn't going to, and then I did.",
                     "Fair price, that.", "Don't tell anyone what I paid.", "One for me, for once.", "Well, it's the weekend."));
             } else {
-                String why = LifeWeights.has(f, LifeWeights.Mark.THRIFTY) ? "thrifty" : LifeWeights.budget(f) <= 0 ? "short of coin" : p.why;
+                String why = LifeWeights.has(f, LifeWeights.Mark.THRIFTY) ? "thrifty" : coin && LifeWeights.budget(f) <= 0 ? "short of coin" : p.why;
                 LifeLog.note(f, day, line + ", looking more than buying", why);
             }
             p.logged = true;

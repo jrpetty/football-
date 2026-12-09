@@ -317,7 +317,8 @@ public final class Wealth {
     }
 
     public static Tier tier(VillageFolkEntity f) {
-        return f.isBaby() ? Tier.GETTING_BY : tier(worth(f));
+        // [eras] Where there is no coin, or the stores are held in common, a folk is as well off as its share of them.
+        return f.isBaby() ? Tier.GETTING_BY : tier(worth(f) + EconomyEra.fairShare(f.ownerId()));
     }
 
     /** Its card line: "Comfortable — 42 coins saved, things worth 18, 2 comforts at home. Paid 3 a day." */

@@ -419,6 +419,7 @@ public final class Healers {
         }
         int base = own || use != null ? FEE + (int) Math.ceil(each - 1.0e-9) : REST_FEE;
         int price = Dealings.haggled(village, p.getUUID(), day, base);
+        if (!EconomyEra.coin(village)) price = 0;                            // [eras] no coin here: care by need, the remedy out of the common stores
         if (Market.coinsHeld(p) < price) {
             return (use == null && !own ? "A rest and a warm word cost " : "Seeing to you would be ") + Dealings.coins(price)
                 + (use != null ? " (" + use.word() + " from the stores, and my time)" : "") + ". You've " + Market.coinsHeld(p) + ".";
@@ -443,7 +444,7 @@ public final class Healers {
             what = "a rest and a kind word";
         }
         if (poisoned && (own || use != null)) p.removeEffect(MobEffects.POISON);
-        Market.payOut(p, price);
+        if (price > 0) Market.payOut(p, price);
         Ledger.addCoins(village, price);
         CoinCensus.playerIn(village, price, p, PlayerFinance.Cat.FEES, "the healer");                          // [health]
         Economy.sold(village, price);

@@ -907,6 +907,15 @@ public final class Commissions {
         Villages.Village v = Villages.get(id);
         if (v == null) return new Result(false, 0, "There's no town for that.");
         Ask a = q.ask;
+        // [eras] No coin in the town: the commons makes it against a citizen's contributions to the stores, a barter town
+        // for its worth in the customer's goods; the town's own orders are its own work. Nothing is owed in coin after.
+        if (!EconomyEra.coin(id)) {
+            String inKind = a.payer == Payer.PLAYER ? Barter.inKind(level, v, who, q.total, "a commission") : null;
+            if (inKind != null && !inKind.isEmpty()) return new Result(false, 0, inKind);
+            q.deposit = 0;
+            q.balance = 0;
+            q.total = 0;
+        }
         // The deposit, from the payer.
         String no = canPay(level, id, a.payer, a.payerId, who, q.deposit);
         if (!no.isEmpty()) return new Result(false, 0, no);

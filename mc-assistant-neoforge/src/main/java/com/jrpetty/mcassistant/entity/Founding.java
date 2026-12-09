@@ -890,6 +890,7 @@ public final class Founding extends SavedData {
         s.nextSpot = 1;
         // The treasury opened with the savings the whole party brings (Market.foundingPurse): its first morning's wages are
         // paid when only some of them have come.
+        EconomyEra.founded(s.village, level.getDayTime() / 24000L);    // [eras] a new town starts in the commons: no coin till it strikes its own
         Market.openTreasury(s.village, s.count);
         FoundingEasy.founded(s.village, s.name, s.theme);               // [found23] the name and look chosen
         f.setDirty();

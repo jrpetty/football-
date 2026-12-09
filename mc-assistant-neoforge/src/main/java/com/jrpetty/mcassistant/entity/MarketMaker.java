@@ -87,12 +87,12 @@ public final class MarketMaker {
 
     /** Is this town's market open (past its Market Opening Day)? */
     public static boolean live(@Nullable UUID village) {
-        return village != null && enabled() && openedDay(village) >= 0;
+        return village != null && enabled() && openedDay(village) >= 0 && !EconomyEra.collective(village);   // [eras] a collective's stores are its commons
     }
 
     /** Before the town's Market Opening Day: the founders' commons. */
     public static boolean commons(@Nullable UUID village) {
-        return village != null && enabled() && openedDay(village) < 0;
+        return village != null && enabled() && (openedDay(village) < 0 || EconomyEra.collective(village));
     }
 
     /** The day the town's market opened, or -1. */
@@ -925,6 +925,7 @@ public final class MarketMaker {
     public static void morning(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
         if (!enabled() || TownLod.away(id)) return;
+        if (EconomyEra.collective(id)) return;                          // [eras] the collective's stores are its commons: no market's day
         if (openedDay(id) < 0) {
             if (mayOpen(level, v, day)) open(level, v, day);
             return;
@@ -950,6 +951,7 @@ public final class MarketMaker {
 
     /** May the market open this morning: from the fourth day, the storehouse standing with its keeper; or the tenth. */
     static boolean mayOpen(ServerLevel level, Villages.Village v, long day) {
+        if (!EconomyEra.market(v.id())) return false;                   // [eras] no market before the town strikes coin on the market road
         long age = day - foundedDay(v.id(), day);
         if (age < OPENS_FROM) return false;
         if (age >= OPENS_BY) return true;
@@ -1208,7 +1210,9 @@ public final class MarketMaker {
      */
     public static String mintForPlayer(ServerLevel level, Villages.Village v, net.minecraft.server.level.ServerPlayer p) {
         UUID id = v.id();
-        if (Villages.ageOf(id).ordinal() < Villages.Age.STONE.ordinal()) {
+        String noPress = CoinPress.noPress(level, id);                   // [eras] a town that keeps its eras strikes at its press, once it has coin
+        if (noPress != null) return noPress;
+        if (!EconomyEra.tracked(id) && Villages.ageOf(id).ordinal() < Villages.Age.STONE.ordinal()) {
             return "There's no mint in " + Villages.name(id) + " yet: the hall strikes coin from the Stone Age on.";
         }
         ItemStack hand = p.getMainHandItem();

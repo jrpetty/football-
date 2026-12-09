@@ -222,6 +222,7 @@ public final class ItemUses {
         if (it instanceof BucketItem || s.is(Tags.Items.BUCKETS)) k.add(Kind.HOUSEHOLD);
         if (it instanceof BlockItem bi) blockKinds(s, bi.getBlock(), k);
         if (s.is(Items.PAINTING) || s.is(Items.ITEM_FRAME) || s.is(Items.GLOW_ITEM_FRAME) || s.is(Items.ARMOR_STAND)) k.add(Kind.COMFORT);
+        if (Quilts.isQuilt(s)) k.add(Kind.COMFORT);                                     // a patchwork quilt for the bed (Quilts)
         if (input(s)) k.add(Kind.INPUT);
         if (FolkTalk.kindOf(s) != null) k.add(Kind.GIFT);
         if (PlayerStalls.luxury(s)) k.add(Kind.LUXURY);

@@ -30,6 +30,7 @@ public final class ShopStock {
     /** Is the town's shop open for business: built, and somebody behind its counter? From then on its folk buy
      *  what they want for themselves; before, they take it from the stores. */
     public static boolean open(UUID village) {
+        if (!EconomyEra.market(village)) return false;                      // [eras] no shop selling for coin before the market, nor in a collective: the stores by need
         return (Workshop.stands(village) || Store.stands(village)) && Cafe.open(village, "shop");
     }
 

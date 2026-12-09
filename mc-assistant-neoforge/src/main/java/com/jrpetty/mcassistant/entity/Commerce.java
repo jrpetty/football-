@@ -759,6 +759,7 @@ public final class Commerce {
         long day = level.getDayTime() / 24000L;
         if (DONE.getOrDefault(v.id(), -1L) >= day) return;
         DONE.put(v.id(), day);
+        if (!EconomyEra.market(v.id())) return;                         // [eras] the bank's week, dividends, the auction, contracts: the market's
         com.jrpetty.mcassistant.Guard.run("commerce", () -> {
             if (day % 7 == 0) bankWeek(level, v, day);
             dividends(v, day);

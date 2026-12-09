@@ -856,6 +856,7 @@ public final class Insurance {
 
     /** Each morning (Homes.payday): the adjusters' claims, the week's premiums, folk weighing cover, the rebuilding of ruins. */
     static void morning(ServerLevel level, Villages.Village v, long day) {
+        if (!EconomyEra.capital(v.id())) return;                                 // [eras] not before capital
         UUID id = v.id();
         CompoundTag b = book(id);
         if (b.getLong("day") == day) return;

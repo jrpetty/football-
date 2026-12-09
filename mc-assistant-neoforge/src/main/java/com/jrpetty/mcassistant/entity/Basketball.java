@@ -809,7 +809,7 @@ public final class Basketball {
     /** The court, in a line (the books). */
     public static String status(ServerLevel level, UUID village) {
         Ledger.Building c = SportVenues.court(village);
-        if (c == null) return "No basketball court yet (a town in stone of " + SportVenues.COURT_FOLK + " with " + SportVenues.COURT_COINS + " coins put by builds one).";
+        if (c == null) return "No basketball court yet (a town in stone of " + SportVenues.COURT_FOLK + " with " + EconomyEra.meansWords(village, SportVenues.COURT_COINS) + " builds one).";
         if (!level.isLoaded(c.anchor())) return "The basketball court: out of sight just now.";
         int[] p = SportVenues.progress(level, SportVenues.court(c.anchor(), c.facing()));
         return "The basketball court: " + (p[0] >= p[1] ? "finished" : p[0] * 100 / Math.max(1, p[1]) + "% laid") + (ready(level, c) ? ", its hoops up." : ".");

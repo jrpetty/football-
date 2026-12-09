@@ -140,6 +140,14 @@ public final class FinanceSheet {
                 if (Market.isCoin(st)) ender += st.getCount();
             }
             if (ender > 0) s.assets.add(new Row(CASH, "Coin in your ender chest", ender * 100L, "", "", "Village coin kept in your ender chest."));
+            // [eras] Where you stand there is no coin: what you carry to swap is your wealth there, at what each thing is worth.
+            Villages.Village here = Villages.nearest(online.level(), online.blockPosition(), Villages.VILLAGE_RANGE);
+            if (here != null && !EconomyEra.coin(here.id())) {
+                double goods = 0;
+                for (ItemStack st : online.getInventory().items) if (Barter.swappable(st)) goods += Barter.worthOf(st);
+                if (goods >= 0.01) s.assets.add(new Row(INVESTMENTS, "Goods you carry, to swap", Math.round(goods * 100), "", "",
+                    "There is no coin in " + Villages.name(here.id()) + ": your goods at what each is worth, the price of a swap there."));
+            }
         } else {
             s.cash = PlayerFinance.lastCash(who);
             s.assets.add(new Row(CASH, "Coin carried (when last seen)", s.cash, "", "", "The coin in your pack when you were last about."));
@@ -169,6 +177,9 @@ public final class FinanceSheet {
 
     private static void town(ServerLevel level, Sheet s, Villages.Village v, UUID id, String town, String key, long day) {
         UUID who = s.who;
+        double given = Barter.given(id, who);                               // [eras] what it has given a commons, and may draw on
+        if (given >= 0.01) s.assets.add(new Row(SAVINGS, "Given to the commons", Math.round(given * 100), town, "",
+            "What you have brought to " + town + "'s stores, less what you have drawn: the commons lets you draw on it, at what things are worth."));
         // ---- savings: the bank, the savings club, the treasury
         Bank.State bs = Bank.state(id);
         Bank.Account acct = bs.accounts.get(who);

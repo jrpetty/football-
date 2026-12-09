@@ -144,10 +144,12 @@ public final class Golf {
     /** How many holes the town wants: three at seventy, six at a hundred, nine at a hundred and thirty (iron, wealthy, coin). */
     public static int holesWanted(UUID village, int folk) {
         if (folk < SportVenues.GOLF_FOLK || Villages.ageOf(village).ordinal() < Villages.Age.IRON.ordinal()) return 0;
-        if (Ledger.coins(village) < SportVenues.GOLF_COINS && course(village) == null) return 0;
+        // [eras] Coin put by, or the stores' goods to spare where coin is not the measure (EconomyEra.means). The collective
+        // lays a people's course on the plan, wanting no wealthy few; elsewhere the well-off (in the commons, as well off as the stores).
+        if (!EconomyEra.means(village, SportVenues.GOLF_COINS) && course(village) == null) return 0;
         int wealthy = 0;
         for (AssistantEntity a : Villages.folkOf(village)) if (a instanceof VillageFolkEntity f && Wealth.tier(f) == Wealth.Tier.WEALTHY) wealthy++;
-        if (wealthy < SportVenues.GOLF_WEALTHY) return 0;
+        if (wealthy < SportVenues.GOLF_WEALTHY && !EconomyEra.collective(village)) return 0;
         return folk >= 130 ? 9 : folk >= 100 ? 6 : 3;
     }
 

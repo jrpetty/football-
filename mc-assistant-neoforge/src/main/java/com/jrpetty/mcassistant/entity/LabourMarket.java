@@ -790,7 +790,7 @@ public final class LabourMarket {
         for (Business b : Enterprise.open(id)) {
             int n = tw.firmWants.getOrDefault(b.id, 0);
             BusinessType bt = Enterprise.kindOf(id, b);
-            if (n > 0 && bt != null) want.put("firm:" + b.id + "|" + bt.work().name(), n);
+            if (n > 0 && bt != null && EconomyEra.capital(id)) want.put("firm:" + b.id + "|" + bt.work().name(), n);   // [eras] a firm takes on hands from capital
         }
         tw.firmWants.keySet().removeIf(k -> {
             Business b = Businesses.of(id, k);

@@ -79,6 +79,7 @@ public final class TreasuryPage {
         t.putString("role", enact ? "leader" : run ? "treasurer" : "citizen");
         t.putString("leader", PlayerLeader.leaderId(id) != null ? PlayerLeader.leaderName(id) : Policy.of(id) != null ? Policy.of(id).who() : "");
         t.putString("form", Identity.known(id) == null ? "" : Government.of(id).words);
+        t.put("era", EconomyEra.snapshot(level, id));                       // [eras] the stage, the road, what is locked
         t.putInt("treasury", Ledger.coins(id));
         t.putInt("debt", (int) ((Accounts.debts(id) + TownBonds.outstanding(id)) / 100));
         t.putInt("bondRoom", (int) (TownBonds.room(id) / 100));

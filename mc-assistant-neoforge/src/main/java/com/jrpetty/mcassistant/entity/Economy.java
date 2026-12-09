@@ -667,6 +667,13 @@ public final class Economy {
         return YESTERDAY.get(village);
     }
 
+    /** [eras] Yesterday's output by kind, coins' worth (Kind's order), or null before the first day's books (Collective's plan). */
+    @Nullable
+    static double[] kindsYesterday(UUID village) {
+        Day d = YESTERDAY.get(village);
+        return d == null ? null : d.kinds.clone();
+    }
+
     /** What this folk made yesterday, in coin (0 if nothing, or no books yet). */
     public static int madeYesterday(VillageFolkEntity f) {
         UUID id = f.ownerId();

@@ -1372,6 +1372,7 @@ public final class Homes {
      * houses is let to its household from now on.
      */
     static void payday(ServerLevel level, Villages.Village v, long day) {
+        if (!EconomyEra.market(v.id())) return;                                 // [eras] not before the market
         UUID id = v.id();
         enrol(id);
         for (Home h : homes(id).values()) {
@@ -1398,8 +1399,8 @@ public final class Homes {
                 case OWNED -> moveUp(level, v, h, household, day);
             }
         }
-        Landlords.morning(level, v, day);                                   // [wpc-let] the let houses' week, and the buyers
-        Insurance.morning(level, v, day);                                   // [wpc-risk] the adjusters, the premiums, the buyers, the ruins
+        if (EconomyEra.capital(v.id())) Landlords.morning(level, v, day);   // [wpc-let] the let houses' week, and the buyers ([eras] from capital)
+        if (EconomyEra.capital(v.id())) Insurance.morning(level, v, day);   // [wpc-risk] the adjusters, the premiums, the buyers, the ruins ([eras] from capital)
     }
 
     /** A house the village gave, before it let them: its household rents it now, from the next payday. */

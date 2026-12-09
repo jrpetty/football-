@@ -210,6 +210,8 @@ public final class FolkTalk {
         if (townWays != null) return manner(f, townWays, true);
         String rockets = FireworksMaker.talk(f, p, text);            // [fireworks] rockets for a player's elytra; the next display
         if (rockets != null) return manner(f, rockets);
+        String era = Barter.talk(f, p, topic);                       // [eras] a town with no coin: what is coin elsewhere is goods here, or not to be had
+        if (era != null) return manner(f, era);
         String said = switch (topic) {
             case OPEN -> greet(f, p, op, firstMeeting, heard);
             case HOW -> howAreYou(f);
@@ -916,6 +918,10 @@ public final class FolkTalk {
             case "quilt", "warmquilt", "draughts", "kite", "kickabout", "lanterns", "matchwon", "matchdrawn", "matchlost", "holeinone" -> Pastimes.moodWords(f, why);   // [leisure]
             case "play", "portrayed", "portrayedsore", "wonder", "wonderbuilt", "wonderopened", "minster" -> Stagecraft.words(f, why);   // [culture-wonders]
             case "wellpaid", "underpaid", "wagerise", "wagecut", "strike" -> IndustryWages.moodWords(f, why);   // [mayormind]
+            case "coined", "coinwary", "barterstart", "swapped", "noswap", "equalshare", "planwage", "rations" -> {   // [eras]
+                String e = EconomyEra.reason(f, why, r);
+                yield e == null ? "" : e;
+            }
             default -> "";
         };
     }

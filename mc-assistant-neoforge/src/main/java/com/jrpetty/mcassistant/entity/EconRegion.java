@@ -317,6 +317,7 @@ public final class EconRegion {
     /** The deal struck: the goods out of the seller's stores and on the road, the coin paid both sides, the books written. */
     static boolean strike(ServerLevel level, Villages.Village buyer, Villages.Village seller, Deal d, long day) {
         UUID b = buyer.id(), s = seller.id();
+        if (!EconomyEra.market(b) || !EconomyEra.market(s)) return false;   // [eras] the merchants deal only between market towns
         String contract = CONTRACT + b + "/" + key(d.item());
         Shipments.Shipment sh;
         try (Accounts.Scope market = Accounts.as(Accounts.Dept.MARKET, Accounts.Purpose.WORK)) {

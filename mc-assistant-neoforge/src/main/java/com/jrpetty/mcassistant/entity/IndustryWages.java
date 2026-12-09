@@ -631,6 +631,7 @@ public final class IndustryWages implements PlayerLife.Page {
             OUTPUT.put(id + "/" + ind.name(), out);
         }
         if (SNAP.size() > 20000) SNAP.clear();
+        if (!EconomyEra.market(id)) return;                                 // [eras] no wages, no stipends, nothing to grumble at the pay over
         payStipends(level, v, day);
         boolean set = false;
         for (Industry ind : Industry.values()) if (pay(id, ind) != IndustryMath.USUAL) { set = true; break; }

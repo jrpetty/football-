@@ -595,6 +595,7 @@ public final class Auctions {
         if (village == null) return;
         Villages.Village v = Villages.get(village);
         if (v == null) return;
+        if (!EconomyEra.market(village)) return;                            // [eras] an auction is for coin: none before the market
         long now = level.getGameTime();
         Long last = LAST.get(village);
         if (last != null && now - last < 20L && now >= last) return;

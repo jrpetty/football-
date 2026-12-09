@@ -596,6 +596,7 @@ public final class Bank {
      * week's payment want draws it out of its account, so the rent is paid out of what it has.
      */
     public static void beforeRent(ServerLevel level, Villages.Village v, long day) {
+        if (!EconomyEra.capital(v.id())) return;                                 // [eras] not before capital
         UUID id = v.id();
         if (!open(id)) return;
         State s = state(id);
@@ -616,6 +617,7 @@ public final class Bank {
      * bank, the day's savings put in, and on every seventh day the week's round.
      */
     public static void morning(ServerLevel level, Villages.Village v, long day) {
+        if (!EconomyEra.capital(v.id())) return;                                 // [eras] not before capital
         UUID id = v.id();
         Ledger.Building b = building(id);
         if (b == null) return;

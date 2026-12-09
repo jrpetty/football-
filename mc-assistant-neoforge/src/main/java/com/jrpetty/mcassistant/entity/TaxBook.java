@@ -119,6 +119,7 @@ public final class TaxBook {
 
     /** The rate a lever stands at, nought to three. */
     public static int rate(UUID village, Lever l) {
+        if (!EconomyEra.market(village)) return 0;                          // [eras] no taxes before the market switch, nor in a collective
         if (l == Lever.WAGE) return LawBook.value(village, LawBook.Law.TITHE);
         return Regimes.taxRate(village, l, Math.max(0, Math.min(3, CivicLand.town(village).getInt("rate." + l.name()))));   // [featcivic] the state's taxes
     }
@@ -228,6 +229,7 @@ public final class TaxBook {
     /** Every five seconds for each town (CivicLand): the books, tax day, and the council's sitting if its meeting missed it. */
     static void tick(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
+        if (!EconomyEra.market(id)) return;                                 // [eras] no tax day, no sitting on the taxes, before the market
         long day = CivicLand.day(level), t = CivicLand.time(level);
         CompoundTag tag = CivicLand.town(id);
         // The books: once a morning, after the payday, yesterday's share of the wages and the wages paid.
@@ -906,6 +908,7 @@ public final class TaxBook {
      */
     static void council(ServerLevel level, UUID village, List<Assemblies.Line> s) {
         if (!CivicLand.live()) return;
+        if (!EconomyEra.market(village)) return;                            // [eras] no taxes to take up before the market
         Villages.Village v = Villages.get(village);
         if (v == null) return;
         long day = CivicLand.day(level);
@@ -939,6 +942,7 @@ public final class TaxBook {
 
     /** The council sits on the taxes now, quietly (or as an operator asks): what it decided, in words. */
     public static String sit(ServerLevel level, Villages.Village v, long day, String how) {
+        if (!EconomyEra.market(v.id())) return "";                          // [eras] nothing to tax: no coin, or the plan
         Appropriations.vote(level, v, day, how, null);                     // [services] the week's appropriations too
         Motion m = motion(level, v, false);
         CompoundTag tag = CivicLand.town(v.id());

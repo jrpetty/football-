@@ -1003,7 +1003,8 @@ public class VillageFolkEntity extends AssistantEntity {
      */
     private boolean shopping(net.minecraft.server.level.ServerLevel server) {
         UUID village = ownerId();
-        if (village == null || villageCentre == null || purse < 1 || isBaby()) return false;
+        // [eras] Coin to spend only where the market is on; elsewhere market day is a swap, a share or a ration (Barter.atMarket).
+        if (village == null || villageCentre == null || (purse < 1 && EconomyEra.market(village)) || isBaby()) return false;
         long day = level().getDayTime() / 24000L;
         if (shoppedDay == day || !Market.marketDay(village, day)) return false;
         if (TaxBook.holdsBack(this)) { shoppedDay = day; return false; }   // [civic-land] heavy taxes: the coin kept, not spent
@@ -1028,9 +1029,10 @@ public class VillageFolkEntity extends AssistantEntity {
             return true;
         }
         shoppedDay = day;
-        String bought = Market.folkBuys(server, v, this);
+        String bought = EconomyEra.market(village) ? Market.folkBuys(server, v, this) : Barter.atMarket(server, v, this);
         if (bought != null) {
-            say(getRandom().nextBoolean() ? "Some " + bought + " — just what I wanted." : "Market day! I treated myself to some " + bought + ".");
+            if (!EconomyEra.market(village)) say(Barter.marketWords(getRandom(), village, bought));   // [eras] a swap, a share, a ration
+            else say(getRandom().nextBoolean() ? "Some " + bought + " — just what I wanted." : "Market day! I treated myself to some " + bought + ".");
             brain("bought " + bought + " at the market");
         }
         return true;
@@ -1566,6 +1568,7 @@ public class VillageFolkEntity extends AssistantEntity {
         m = Families.mood(this, day, m, why);           // its wedding anniversary (Families)
         m = WarAndPeace.mood(this, day, m, why);        // [war-peace] weary of the war (or a Guardian's pride in it)
         m = AfterWar.mood(this, m, why);                // [war-after] held prisoner of war, or its kin held
+        m = EconomyEra.mood(this, day, m, why);         // [eras] the first coin, a good swap or none, the plan's equal shares
         m = WarCrimes.mood(this, day, m, why);          // [warcommand] ashamed of what its army did, or proud of the quarter it gave
         m = Visitors.mood(this, day, m, why);           // [batchG] a night of the bard's songs, a day with a friend from away
         m = Health.mood(this, day, m, why);             // [batchA] a cold (Health)

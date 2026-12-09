@@ -123,12 +123,23 @@ public final class Trade {
             // Its price in the village's coin, at the market's worth of the bundle it would ask an emerald for.
             int coins = coinPrice(f, g, (int) Math.round(g.count()));
             if (title == Standing.Title.UNWELCOME) coins *= 2;
+            // [eras] No coin here: no coin price, and goods it wants in its place where the town is short of nothing.
+            boolean noCoin = !EconomyEra.coin(village);
+            if (noCoin) {
+                coins = Integer.MAX_VALUE;
+                if (alt.isEmpty()) {
+                    alt = Barter.altFor(f);
+                    altCount = (int) Math.max(1, Math.min(16, Math.round(coinPrice(f, g, count) / Barter.altEach(alt))));
+                }
+            }
             Deal d = new Deal(p.getUUID(), g, count, emeralds, alt, altCount, f.level().getGameTime() + LASTS, coins);
             DEALS.put(f.getUUID(), d);
             if (DEALS.size() > 256) DEALS.clear();
             StringBuilder said = new StringBuilder(pick(r, "I could let you have ", "You can have ", "I'll part with "))
-                .append(count).append(' ').append(g.words()).append(" for ").append(coins).append(coins == 1 ? " coin" : " coins")
-                .append(", or ").append(emeralds == 1 ? "an emerald" : emeralds + " emeralds").append('.');
+                .append(count).append(' ').append(g.words()).append(" for ")
+                .append(noCoin ? "" : coins + (coins == 1 ? " coin, or " : " coins, or "))
+                .append(emeralds == 1 ? "an emerald" : emeralds + " emeralds").append('.');
+            if (noCoin) said.append(" No coin, mind: there's none in ").append(Villages.name(village)).append(".");
             if (!alt.isEmpty()) {
                 said.append(" Or ").append(Errands.words(alt, altCount))
                     .append(" instead — we're short of it, and I'd sooner have that.");
@@ -176,7 +187,7 @@ public final class Trade {
     public static String describe(VillageFolkEntity f) {
         Deal d = DEALS.get(f.getUUID());
         if (d == null) return "";
-        return d.count() + " " + d.goods().words() + " for " + d.coins() + (d.coins() == 1 ? " coin, or " : " coins, or ")
+        return d.count() + " " + d.goods().words() + " for " + (d.coins() == Integer.MAX_VALUE ? "" : d.coins() + (d.coins() == 1 ? " coin, or " : " coins, or "))
             + (d.emeralds() == 1 ? "an emerald" : d.emeralds() + " emeralds")
             + (d.alt().isEmpty() ? "" : " (or " + Errands.words(d.alt(), d.altCount()) + ")");
     }
@@ -186,7 +197,7 @@ public final class Trade {
         if (!live(f, p)) return false;
         Deal d = DEALS.get(f.getUUID());
         if (d == null) return false;
-        return Market.coinsHeld(p) >= d.coins() || carried(p, s -> s.is(Items.EMERALD)) >= d.emeralds()
+        return (d.coins() != Integer.MAX_VALUE && Market.coinsHeld(p) >= d.coins()) || carried(p, s -> s.is(Items.EMERALD)) >= d.emeralds()
             || (!d.alt().isEmpty() && carried(p, Errands.matcher(d.alt())) >= d.altCount());
     }
 
@@ -199,7 +210,7 @@ public final class Trade {
         Predicate<ItemStack> price;
         int priceCount;
         boolean inCoin = false;
-        if (Market.coinsHeld(p) >= d.coins()) {
+        if (d.coins() != Integer.MAX_VALUE && Market.coinsHeld(p) >= d.coins()) {   // [eras] no coin price where there is no coin
             inKind = false;
             inCoin = true;
             price = s -> false;

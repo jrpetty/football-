@@ -239,6 +239,19 @@ public final class McAssistantMod {
 
     public static final DeferredItem<BlockItem> BALLOT_BOX_ITEM =
         ITEMS.registerSimpleBlockItem(BALLOT_BOX);
+    /** [eras] The coin press: a town's mint, where gold is struck into coin (entity/CoinPress, EconomyEra). */
+    public static final DeferredBlock<com.jrpetty.mcassistant.block.CoinPressBlock> COIN_PRESS =
+        BLOCKS.registerBlock("coin_press",
+            com.jrpetty.mcassistant.block.CoinPressBlock::new,
+            BlockBehaviour.Properties.of()
+                .mapColor(MapColor.METAL)
+                .strength(3.5F, 6.0F)
+                .sound(SoundType.METAL)
+                .requiresCorrectToolForDrops()
+                .noOcclusion());
+
+    public static final DeferredItem<BlockItem> COIN_PRESS_ITEM =
+        ITEMS.registerSimpleBlockItem(COIN_PRESS);
     // [arms] The town's arms (entity/Arms): the festival tabard, eight wool cut like a tunic, given a banner's arms at
     // the crafting table as a shield is (TabardDecorationRecipe); and the loom's patterns for the three charges a town
     // is granted for what it lives by, each a sheet of paper and a fish, a pickaxe or wheat.
@@ -409,6 +422,7 @@ public final class McAssistantMod {
                 }
                 out.accept(FERRY_BELL_ITEM.get());                       // [transport]
                 out.accept(BALLOT_BOX_ITEM.get());                       // [featcivic]
+                out.accept(COIN_PRESS_ITEM.get());                       // [eras]
             })
             .build());
 
@@ -543,6 +557,7 @@ public final class McAssistantMod {
             event.accept(VILLAGE_BOARD_ITEM);
             event.accept(FERRY_BELL_ITEM);                               // [transport]
             event.accept(BALLOT_BOX_ITEM);                               // [featcivic]
+            event.accept(COIN_PRESS_ITEM);                               // [eras]
         }
         if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
             event.accept(VILLAGE_COIN);

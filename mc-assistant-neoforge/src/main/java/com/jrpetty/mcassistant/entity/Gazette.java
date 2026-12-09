@@ -353,6 +353,7 @@ public final class Gazette {
         section("theatre", Desk.CULTURE, e -> Playbill.gazette(e.id, e.day));                   // [culture-wonders] last night's play, reviewed
         section("wonder", Desk.CULTURE, e -> TownWonders.gazette(e.level, e.id));               // [culture-wonders] the town's wonder rising
         section("coaches", Desk.TRADE, e -> Coaches.gazette(e.level, e.id, e.day));             // [wpd] the coach between the towns: its runs and riders
+        section("economy", Desk.TRADE, e -> EconomyEra.gazette(e.id, e.day));                   // [eras] the town's economy: barter, the first coin, the plan
     }
 
     /** [wpd] The day's news, section by section (each writer's failure its own: the rest still printed). */
@@ -407,6 +408,7 @@ public final class Gazette {
      */
     static String prices(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
+        if (!EconomyEra.coin(id)) return null;                               // [eras] no coin, no prices: the economy's column says what is swapped
         boolean md = Market.marketDay(id, day);
         List<ItemStack> held = new ArrayList<>();
         for (BlockPos p : Villages.storeChests(level, id)) {

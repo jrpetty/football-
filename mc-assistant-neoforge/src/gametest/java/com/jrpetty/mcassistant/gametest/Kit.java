@@ -111,6 +111,16 @@ final class Kit {
     }
 
     /**
+     * [eras] A test's town put at a stage of its economy (EconomyEra) and a road (null: the market's from coin on). A plain
+     * test town (Kit.reset) is in capital on the market road already, as every town was before the eras, so the other
+     * features' tests keep testing what they test; a test of the eras, or of a feature in a town with no coin, says so here.
+     */
+    static void era(java.util.UUID village, com.jrpetty.mcassistant.entity.EconomyEra.Stage stage,
+                    @javax.annotation.Nullable com.jrpetty.mcassistant.entity.EconomyEra.Route route) {
+        com.jrpetty.mcassistant.entity.EconomyEra.setForTests(village, stage, route);
+    }
+
+    /**
      * [watch-clears] No stand-in players left over from earlier tests. A mock player a test puts on the server
      * (makeMockServerPlayerInLevel) stays on its list for the rest of the run, its stand-in connection never closed;
      * and with any player in the world, however far off, the game despawns at once every monster not kept on

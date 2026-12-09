@@ -807,13 +807,17 @@ public final class Appropriations {
         }
         int coins = Ledger.coins(id);
         double frac = dueAll <= 0 ? 1.0 : Math.min(1.0, coins / (double) dueAll);
+        // [eras] No coin (or the plan): the departments are fed and kitted out of the common stores, not paid; as well as the
+        // stores run to (thin while the town is hungry), and the upkeep mended with the stores' own stone and timber.
+        boolean inKind = EconomyEra.inKind(id);
+        if (inKind) frac = Market.hungry(id) ? 0.6 : 1.0;
         b.putBoolean("short", frac < 1.0);
         int paidAll = 0;
         List<String> log = new ArrayList<>();
         for (Dept d : Dept.values()) {
             int i = d.ordinal();
             int pay = (int) Math.floor(due[i] * frac);
-            int paid = pay > 0 ? payOut(level, v, d, pay, need[i]) : 0;
+            int paid = pay <= 0 ? 0 : !inKind ? payOut(level, v, d, pay, need[i]) : d == Dept.UPKEEP ? Provisions.mending(level, v, pay) : 0;
             paidAll += paid;
             spentToday(id, d, day, postsPaid[i] + paid);
             roll(id, "own" + i, day, paid);                                 // [glue5] the two halves, for the treasury's accounts
@@ -830,9 +834,9 @@ public final class Appropriations {
             b.putIntArray("h" + i, nh);
         }
         b.putIntArray("lvl", lvl);
-        int sick = sickPayDay(level, v, day);
+        int sick = inKind ? 0 : sickPayDay(level, v, day);
         paidAll += sick;
-        tavernTakings(id, day);
+        if (!inKind) tavernTakings(id, day);
         newCases(id, day);
         // The treasury's day, for what the town can afford: the coin as it stands after the morning, and what went out.
         ListTag hist = Civics.list(b, "coins");
@@ -843,7 +847,7 @@ public final class Appropriations {
         hist.add(e);
         while (hist.size() > 8) hist.remove(0);
         outcomes(level, v, day, frac, log);
-        layOffUnpaid(level, v, day);
+        if (!inKind) layOffUnpaid(level, v, day);                          // [eras] nobody is on a wage to be laid off for want of one
         changed();
     }
 

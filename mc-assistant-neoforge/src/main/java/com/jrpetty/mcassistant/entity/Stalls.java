@@ -118,7 +118,8 @@ public final class Stalls {
         List<String> out = new ArrayList<>();
         for (Stall s : of(village)) {
             List<String> w = new ArrayList<>();
-            for (int i = 0; i < s.wares.size(); i++) if (!s.wares.get(i).isEmpty()) w.add(words(s.wares.get(i)) + " (" + s.prices.get(i) + "c)");
+            boolean coin = EconomyEra.market(village);                     // [eras] where there is no market for coin: to swap
+            for (int i = 0; i < s.wares.size(); i++) if (!s.wares.get(i).isEmpty()) w.add(words(s.wares.get(i)) + (coin ? " (" + s.prices.get(i) + "c)" : " (to swap)"));
             out.add(s.name + (s.trader ? " (from away)" : "") + ": " + (w.isEmpty() ? "sold out" : String.join(", ", w))
                 + (s.takings > 0 ? "; taken " + s.takings + "c" : ""));
         }
@@ -415,6 +416,13 @@ public final class Stalls {
             s.called = f.tickCount;
             for (int i = 0; i < s.wares.size(); i++) {
                 if (s.wares.get(i).isEmpty()) continue;
+                if (!EconomyEra.market(v.id())) {                             // [eras] no coin: it calls for a swap
+                    FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), FolkTalk.cap(words(s.wares.get(i))) + ". What have you got for it?",
+                        FolkTalk.cap(words(s.wares.get(i))) + ". Grown, caught or made this week. Swap you for it.",
+                        "Goods for goods. Fair worth, no haggling.", "Bring what you've over. We'll find a match.",
+                        "Have a look. Looking's free.", "Last of the week's. Anything you can spare'll do."));
+                    break;
+                }
                 FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), FolkTalk.cap(words(s.wares.get(i))) + ", " + s.prices.get(i) + "c.",
                     FolkTalk.cap(words(s.wares.get(i))) + ". Grown, caught or made this week. " + s.prices.get(i) + "c.",
                     "Nothing dearer than " + s.prices.get(i) + "c on here.", "Cheaper than the shop. Not by much.",
@@ -428,6 +436,7 @@ public final class Stalls {
     /** A buyer at the stalls: the nearest stall (not its own) with something it likes at a price it will pay. */
     @Nullable
     static String buy(ServerLevel level, Villages.Village v, VillageFolkEntity buyer, long day) {
+        if (!EconomyEra.market(v.id())) return swap(level, v, buyer, day);   // [eras] no coin changing hands here: goods for goods
         int budget = LifeWeights.budget(buyer);
         if (budget <= 0) return null;
         List<Stall> l = new ArrayList<>(of(v.id()));
@@ -458,6 +467,70 @@ public final class Stalls {
                 seller.sayLater(FolkTalk.pick(seller.getRandom(), "Pleasure.", "Mind how you carry it.", "Come again.", "That's my dinner paid for.",
                     "You've a good eye.", "I'll tell my neighbours you were in."), 20);
                 return words(lot) + " from " + s.name + "'s stall";
+            }
+        }
+        return null;
+    }
+
+    /**
+     * [eras] A buyer at the stalls where the market is not on: the nearest stall (not its own) with a lot it has none of,
+     * and something of its own over worth as much (Barter.swap: at what each is worth, the two near equal). Its words.
+     */
+    @Nullable
+    static String swap(ServerLevel level, Villages.Village v, VillageFolkEntity buyer, long day) {
+        List<Stall> l = new ArrayList<>(of(v.id()));
+        l.sort(java.util.Comparator.comparingDouble(s -> s.at.distSqr(buyer.blockPosition())));
+        for (Stall s : l) {
+            if (s.seller.equals(buyer.getUUID())) continue;
+            net.minecraft.world.entity.Entity e = level.getEntity(s.seller);
+            if (!(e instanceof VillageFolkEntity seller) || !seller.isAlive()) continue;
+            for (int i = 0; i < s.wares.size(); i++) {
+                ItemStack w = s.wares.get(i);
+                if (w.isEmpty() || buyer.countCarried(x -> ItemStack.isSameItemSameComponents(x, w)) > 0) continue;
+                double want = Barter.worthOf(w);
+                if (EconomyEra.collective(v.id()) || EconomyEra.commons(v.id())) {
+                    // The collective: drawn as a ration on its work points, the points to the maker. The commons: shared.
+                    boolean plan = EconomyEra.collective(v.id());
+                    int cost = (int) Math.max(1, Math.ceil(want));
+                    if (plan && Collective.points(v.id(), buyer.getUUID()) < cost) continue;
+                    if (plan) { Collective.points(v.id(), buyer.getUUID(), -cost); if (!s.trader) Collective.points(v.id(), seller.getUUID(), cost); }
+                    ItemStack lot = w.copy();
+                    s.wares.set(i, ItemStack.EMPTY);
+                    s.sold++;
+                    ItemStack left = buyer.insertItem(lot);
+                    if (!left.isEmpty()) Block.popResource(level, buyer.blockPosition(), left);
+                    LifeLog.count(buyer, LifeLog.Stat.BOUGHT, 1);
+                    if (!s.trader) LifeLog.note(seller, day, (plan ? "Rationed " : "Shared ") + words(lot) + " to " + buyer.displayNameCap() + " at its stall", null);
+                    Friends.chatted(buyer, seller, 1);
+                    level.playSound(null, s.at, SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.6F, 1.1F);
+                    seller.sayLater(plan ? FolkTalk.pick(seller.getRandom(), "Signed for. Next.", "On your points. Enjoy it.", "The plan provides.",
+                            "That's your ration from me.", "Points in, goods out.", "Mind you've the points for the rest of the week.")
+                        : FolkTalk.pick(seller.getRandom(), "Take it, it's yours as much as mine.", "Go on. There's plenty.", "Shared is shared.",
+                            "Help yourself, neighbour.", "Bring me some of yours one day.", "No need to thank me."), 20);
+                    return words(lot) + " from " + s.name + "'s stall, " + (plan ? "on my work points" : "shared");
+                }
+                for (ItemStack mine : Barter.over(buyer)) {
+                    double each = Barter.worth(mine);
+                    int n = (int) Math.ceil(want / each);
+                    if (n > mine.getCount() || n * each > want * 1.6 + 0.05) continue;
+                    int took = buyer.removeMatching(x -> ItemStack.isSameItemSameComponents(x, mine), n);
+                    if (took < n) { if (took > 0) buyer.insertItem(mine.copyWithCount(took)); continue; }
+                    ItemStack paid = mine.copyWithCount(took);
+                    ItemStack back = seller.insertItem(paid);
+                    if (!back.isEmpty()) Block.popResource(level, seller.blockPosition(), back);
+                    ItemStack lot = w.copy();
+                    s.wares.set(i, ItemStack.EMPTY);
+                    s.sold++;
+                    ItemStack left = buyer.insertItem(lot);
+                    if (!left.isEmpty()) Block.popResource(level, buyer.blockPosition(), left);
+                    LifeLog.count(buyer, LifeLog.Stat.BOUGHT, 1);
+                    if (!s.trader) LifeLog.note(seller, day, "Swapped " + words(lot) + " to " + buyer.displayNameCap() + " for " + words(paid) + " at its stall", null);
+                    Friends.chatted(buyer, seller, 1);
+                    level.playSound(null, s.at, SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.6F, 1.1F);
+                    seller.sayLater(FolkTalk.pick(seller.getRandom(), "Fair swap.", "That'll do me.", "Pleasure doing business.", "Mind how you carry it.",
+                        "I'd have taken less. Don't tell anyone.", "Goods for goods. Come again."), 20);
+                    return words(lot) + " from " + s.name + "'s stall, for " + words(paid);
+                }
             }
         }
         return null;

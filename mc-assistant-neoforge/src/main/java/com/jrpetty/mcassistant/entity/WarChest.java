@@ -443,6 +443,15 @@ public final class WarChest {
         long day = level.getDayTime() / 24000L;
         Ledger.note(a.town, "war.paid", Long.toString(day));
         UUID town = a.town;
+        // [eras] A town with no coin (or keeping its stores in common) fields its army for its rations and its kit: no pay to
+        // fall behind on, so no arrears, no deserters for want of it, no mutiny; the bread is all it is owed.
+        if (EconomyEra.inKind(town)) {
+            Ledger.forget(town, "war.arrears");
+            if (a.morale < 70) a.morale = Math.min(100, a.morale + 1);
+            int[] fed = feed(level, c, i);
+            WarCommand.note(town, "pay", "a day in the field on rations, no coin: " + fed[0] + " rations eaten" + (fed[4] > 0 ? ", " + fed[4] + " short" : ""));
+            return new Day(0, 0, fed[0], fed[1], fed[2], fed[3], fed[4], 0, false);
+        }
         // The sellswords first (they leave if they are not paid), then the officers, then the rest.
         int mercDue = mercs(town) * mercWage(town);
         int mercPaid = draw(level, town, mercDue);
@@ -914,6 +923,7 @@ public final class WarChest {
     static void payStanding(ServerLevel level, Villages.Village v, long day) {
         int n = standing(v.id());
         if (n <= 0) return;
+        if (EconomyEra.inKind(v.id())) return;                              // [eras] a standing army fed from the stores, unpaid in coin
         if (PlayerLeader.leaderId(v.id()) == null && Wars.enemies(v.id()).isEmpty()) {             // a council at peace stands its army down
             Ledger.forget(v.id(), "war.standing");
             Villages.tell(v.id(), day, "with the peace, the council stood the standing army down: " + n + " veterans back to their trades");

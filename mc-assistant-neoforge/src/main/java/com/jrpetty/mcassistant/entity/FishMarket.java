@@ -422,6 +422,7 @@ public final class FishMarket {
     /** Once a second for a town with a fleet (Fleet.tick): the stall put up, opened and shut, its customers sent, its
      *  sign and its counter kept. */
     static void tick(ServerLevel level, Villages.Village v, Waterfront.Dock q) {
+        if (!EconomyEra.market(v.id())) return;                             // [eras] the fish market sells for coin: the catch goes to the stores till then
         Mart m = mart(v.id());
         roll(level, m);
         long now = level.getGameTime();

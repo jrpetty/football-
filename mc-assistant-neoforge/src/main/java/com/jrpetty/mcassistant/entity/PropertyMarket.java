@@ -439,6 +439,7 @@ public final class PropertyMarket {
 
     /** The morning (Market.payday): offers expire and come in, ground rents and premises' rents fall due, folk list their houses. */
     public static void morning(ServerLevel level, Villages.Village v, long day) {
+        if (!EconomyEra.market(v.id())) return;                                 // [eras] not before the market
         UUID id = v.id();
         if (!Accounts.town(id).contains(BuildOrders.BOOK, Tag.TAG_COMPOUND)) return;   // the town's property market not opened yet
         CompoundTag all = estate(id);

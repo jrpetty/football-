@@ -1404,6 +1404,7 @@ public final class CityTree {
         if (d.containsKey(Civic.GRAND_LIBRARY) && wonderOf(village, Civic.GRAND_LIBRARY)) { pct += LIBRARY_RESEARCH; why.add("the Grand Library +" + LIBRARY_RESEARCH + "%"); }
         if (d.containsKey(Civic.OBSERVATORY) && wonderOf(village, Civic.OBSERVATORY)) { pct += OBSERVATORY_RESEARCH; why.add("the Observatory +" + OBSERVATORY_RESEARCH + "%"); }
         pct += Reigns.researchPercent(village, why);
+        pct += Collective.researchPercent(village, why);              // [eras] the plan's committees, slow to approve new work
         return new Rate(total, String.join(", ", why), pct);
     }
 

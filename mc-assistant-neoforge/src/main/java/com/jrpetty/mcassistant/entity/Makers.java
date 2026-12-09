@@ -264,8 +264,11 @@ public final class Makers {
         declare("storehouse_unit", "the builders", "as the storehouse goes up: twenty-seven to a store", "VillageFolkEntity.madeFromStores");
         declare("village_board", "the town's hands", "whenever the town's board has been taken down (the founders bring the first)",
             "VillageBoards.keep");
-        declare("village_coin", "the mint", "from the Iron Age, while the treasury runs low: nine coins to a bar of gold it buys of "
-            + "the market", "Market.mint");
+        declare("village_coin", "the mint", "struck at the town's coin press of the stores' gold: its first coin when a barter town "
+            + "comes to coin (CoinPress.firstCoin), then while the treasury runs low, nine coins to a bar of gold it buys of the market", "Market.mint");
+        // [eras] The press itself: the smith makes one of the stores when a barter town is ready for coin, and sets it out by its hall.
+        declare("coin_press", "the shop's workshop (the smith at the bench)", "when a barter town has the folk, the trades and the gold for "
+            + "coin and no press: one, set out by its hall; and to a player's order", "CoinPress.raise");
         // [health] And anybody's gold, brought to a market stall's counter from the Stone Age: eight coins to the ingot.
         declare("village_coin", "the mint, for whoever brings gold", "gold ingots brought to a market stall's counter, from the "
             + "Stone Age: eight coins to the ingot, the mint keeping the ninth", "MarketMaker.mintForPlayer");

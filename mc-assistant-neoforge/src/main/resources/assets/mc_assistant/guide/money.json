@@ -248,6 +248,30 @@
       "items": ["mc_assistant:forged_coin", "minecraft:copper_ingot"],
       "related": ["defence_crime", "money_coin"],
       "covers": ["item:forged_coin"]
+    },
+    {
+      "id": "money_eras",
+      "title": "A town's economy: commons, barter, coin, capital",
+      "icon": "mc_assistant:coin_press",
+      "kind": "what",
+      "q": ["why is there no money in this town", "what is the commons", "how does barter work", "how does a town get a mint",
+        "what is a coin press", "when does a town start using money", "what is a collective town", "economic eras",
+        "what does the plan board do", "why are there no wages here"],
+      "kw": ["era", "eras", "commons", "barter", "press", "collective", "plan", "struck", "stage", "wages"],
+      "answer": "A new town has no money: it shares its stores. It takes to barter once the stores run ahead, and to coin once it strikes its first at a coin press.",
+      "more": ["The commons: everything goes into the stores and folk draw by need; no wages, rent, taxes or shops.",
+        "Barter: folk keep a share of their work and swap it; stalls swap goods for goods, and market day is a barter fair.",
+        "Coin: a town with smelted gold, ten folk at five trades and a coin press strikes its first coin from real gold, pays every folk a purse, and wages, shops, the market, rent and taxes come on.",
+        "Capital: once a bank stands, lending, shares, insurance, landlords and firms with hands of their own.",
+        "Some towns take the collective road instead: rations and work points, homes by allotment, and the council's plan for each line of work. A council can later vote it either way."],
+      "steps": ["Read the Economy section on the village board, or click the stage's button in the town's books.",
+        "In the commons, bring goods to a stall's counter to give them to the stores, and draw on them as a citizen.",
+        "In barter, hold goods out at a counter to swap them at what each is worth.",
+        "A leader can step the plan's targets and push the town's road on the economy page."],
+      "items": ["mc_assistant:coin_press", "minecraft:gold_ingot"],
+      "tips": ["Coin from another town is no good where there is none.", "A coin press is five iron ingots round a furnace on three smooth stone."],
+      "related": ["money_coin", "money_earn"],
+      "covers": ["item:coin_press", "screen:EraScreen"]
     }
   ]
 }

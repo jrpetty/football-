@@ -300,7 +300,7 @@ public final class StreetAmenities {
     /** The streets' funding (Appropriations: the level of its need paid) and the treasury, as one scale: 0.4 to 1.5. */
     static double scale(UUID village) {
         double streets = Math.max(0.3, Math.min(1.25, Appropriations.level(village, Appropriations.Dept.STREETS)));
-        int coins = Ledger.coins(village);
+        int coins = EconomyEra.meansCoins(village);                   // [eras] the stores' goods to spare where there is no coin
         double rich = coins >= 400 ? 1.2 : coins >= 150 ? 1.1 : coins >= 30 ? 1.0 : 0.8;
         return Math.max(0.4, Math.min(1.5, streets * rich));
     }

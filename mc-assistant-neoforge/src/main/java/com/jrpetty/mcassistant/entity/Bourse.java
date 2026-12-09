@@ -199,6 +199,7 @@ public final class Bourse {
     /** The morning: yesterday's folk orders cleared (a player's stands its days), the folk's new orders, firms' issues, and
      *  the matching. */
     static void morning(ServerLevel level, Villages.Village v, long day) {
+        if (!EconomyEra.capital(v.id())) return;                                 // [eras] not before capital
         UUID id = v.id();
         List<Business> firms = listed(id);
         CompoundTag bk = book(id);
