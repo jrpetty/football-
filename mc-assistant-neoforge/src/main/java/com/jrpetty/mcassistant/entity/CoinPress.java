@@ -192,16 +192,19 @@ public final class CoinPress {
         EconomyEra.Route route = Collective.decide(id) ? EconomyEra.Route.COLLECTIVE : EconomyEra.Route.MARKET;
         int coins = strike(level, id, Items.GOLD_INGOT, bars);
         if (coins <= 0) return;
-        int paid = 0, each = 0;
+        int paid = 0, each = 0, folkPaid = 0;
         List<VillageFolkEntity> grown = new ArrayList<>();
         for (AssistantEntity a : Villages.folkOf(id)) if (a instanceof VillageFolkEntity f && !f.isBaby()) grown.add(f);
         if (route == EconomyEra.Route.MARKET && !grown.isEmpty()) {
             each = Math.max(1, (int) Math.floor(coins * FIRST_TO_FOLK / grown.size()));
+            int share = (int) Math.floor(coins * FIRST_TO_FOLK);
             for (VillageFolkEntity f : grown) {
+                if (paid + each > Math.max(each, share)) break;            // [econ7] half to the folk, as said: a coin each to the first
                 int got = Ledger.takeCoins(id, each);
                 if (got <= 0) break;
                 f.earn(got);
                 paid += got;
+                folkPaid++;
             }
         }
         Ledger.note(id, EconomyEra.FIRST, day + "|" + coins + "|" + bars + "|" + paid + "|" + grown.size() + "|" + each);
@@ -212,7 +215,7 @@ public final class CoinPress {
             level.sendParticles(ParticleTypes.WAX_ON, p.getX() + 0.5, p.getY() + 1.0, p.getZ() + 0.5, 16, 0.4, 0.4, 0.4, 0.0);
         }
         Villages.tell(id, day, "the press struck " + coins + " coins of " + bars + " bars of the stores' gold"
-            + (paid > 0 ? "; " + grown.size() + " folk had " + each + " each for their share of the commons" : "; the treasury keeps them for dealings with other towns"));
+            + (paid > 0 ? "; " + folkPaid + " folk had " + each + " each for their share of the commons" : "; the treasury keeps them for dealings with other towns"));
         com.mojang.logging.LogUtils.getLogger().info("[eras] {} struck its first coin on day {}: {} of {} bars, {} paid to {} folk ({})",
             Villages.name(id), day + 1, coins, bars, paid, grown.size(), route.cap);
     }

@@ -486,11 +486,26 @@ public final class EconomyEra {
      *  its houses as fast as it is felled, and two logs a head kept a town of sixty out of barter with a thousand food in store. */
     static final int TIMBER_HEADS = 30;
 
-    /** Logs in the stores, and the timber the surplus wants. */
+    /** [econ7] Stone blocks to a log's worth of building, for the materials to spare. */
+    static final int STONE_A_LOG = 4;
+    /** [econ7] Logs a folk carries that are its own working stock, not the town's to spare. */
+    static final int LOGS_CARRIED_KEPT = 16;
+
+    /**
+     * Logs in the stores, and the timber the surplus wants. [econ7] Counted as building materials to spare: the stores' logs,
+     * their stone at four blocks to a log, and the logs folk carry over a stack's quarter each. A town building its houses of
+     * the timber it fells and the stone it quarries has materials to spare as much as one with logs piled up.
+     */
     public static int[] timber(ServerLevel level, Villages.Village v) {
-        int head = Math.max(1, Math.min(TIMBER_HEADS, Villages.headcount(v.id())));
-        int logs = Villages.stock(level, v.centre(), Villages.Task.LOGS, Villages.storesRadius(v.id()));
-        return new int[]{ logs, TIMBER_BASE + TIMBER_A_HEAD * head };
+        UUID id = v.id();
+        int head = Math.max(1, Math.min(TIMBER_HEADS, Villages.headcount(id)));
+        int logs = Villages.stock(level, v.centre(), Villages.Task.LOGS, Villages.storesRadius(id));
+        int stone = Market.stock(level, id, s -> s.is(Items.COBBLESTONE) || s.is(Items.STONE) || s.is(Items.COBBLED_DEEPSLATE));
+        int carried = 0;
+        for (AssistantEntity a : Villages.folkOf(id)) {
+            if (a instanceof VillageFolkEntity f && !f.isBaby()) carried += Math.max(0, f.countCarried(x -> x.is(net.minecraft.tags.ItemTags.LOGS)) - LOGS_CARRIED_KEPT);
+        }
+        return new int[]{ logs + stone / STONE_A_LOG + carried, TIMBER_BASE + TIMBER_A_HEAD * head };
     }
 
     /** The trades its grown folk have taken up (none, the carriers and the storekeepers left out). */
@@ -595,7 +610,7 @@ public final class EconomyEra {
             case COMMONS -> {
                 int[] t = timber(level, v);
                 out.add(new Want("food in store", foodDays(level, v, day), SURPLUS_DAYS, "days a head"));
-                out.add(new Want("timber to spare", t[0], t[1], "logs"));
+                out.add(new Want("timber and stone to spare", t[0], t[1], "logs' worth"));
                 out.add(new Want("trades taken up", trades(village).size(), BARTER_TRADES, ""));
                 out.add(new Want("folk", head, BARTER_FOLK, ""));
                 out.add(new Want("mornings in a row with a surplus", steady(village), STEADY_MORNINGS, ""));
