@@ -1195,7 +1195,7 @@ public final class Annals {
             c.putInt("dist", (int) Math.round(Math.sqrt(dx * (double) dx + dz * (double) dz)));
             c.putString("dir", compass(dx, dz));
             c.putInt("storeys", Ledger.grown(id, b.anchor()) || Grow.tall(id, b.anchor()) ? 2 : 1);
-            c.putBoolean("raising", Grow.raisingNow(id, b.anchor()));
+            c.putBoolean("raising", Grow.raisingNow(id, b.anchor()) || SportVenues.layingOut(level, id, b));   // [sportfix] a ground being laid out
             String repair = Restore.status(id, b.anchor(), level.getDayTime() / 24000L);   // [integrity] "needs repair", "repaired"
             if (!repair.isEmpty()) c.putString("repair", repair);
             int[] fur = Interiors.progress(level, id, b);

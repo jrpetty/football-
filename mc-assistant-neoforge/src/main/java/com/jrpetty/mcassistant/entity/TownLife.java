@@ -928,6 +928,11 @@ public final class TownLife {
             case "postoffice" -> "The Post Office";            // [batchF] (Post)
             case "firestation" -> "The Fire Station";          // [disasters] (FireSafety)
             case "powderhut" -> "The Powder Hut";              // [fireworks] (FireworksMaker)
+            case "pitch" -> "The Five-a-side Cage";            // [sportfix] the games' grounds by their names, not their ids
+            case "fullpitch" -> "The Football Pitch";
+            case "ballcourt" -> "The Basketball Court";
+            case "golfhole" -> "The Golf Hole";
+            case "range" -> "The Archery Range";
             case "terrace", "terrace2", "terrace3", "terrace4", "terrace5" -> TerraceRows.title(structure);   // [house34] "The Workers' Terrace"
             default -> "The " + Character.toUpperCase(structure.charAt(0)) + structure.substring(1);
         };

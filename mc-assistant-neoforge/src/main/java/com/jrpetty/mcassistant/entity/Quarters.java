@@ -418,6 +418,11 @@ public final class Quarters {
         District d = districtOf(village, heart, b);
         c.putString("district", d.label);
         c.putString("quarter", d.words);
+        if (SportVenues.isGround(b.structure())) {
+            // [sportfix] The games' grounds are filed as such, not under the homes they happen to stand among.
+            c.putString("district", SportVenues.QUARTER_LABEL);
+            c.putString("quarter", SportVenues.QUARTER_WORDS);
+        }
         c.putInt("dx", b.anchor().getX() - heart.getX());
         c.putInt("dz", b.anchor().getZ() - heart.getZ());
         int[] half = BuildGoal.footprint(b.structure());
