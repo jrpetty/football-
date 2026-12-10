@@ -620,6 +620,39 @@ function registerIpc(): void {
   const hungerMaps = hungerMapsDir(app.getAppPath())
   handle(CHANNELS.hungerBundle, () => hungerBundle(hungerMaps))
   handle(CHANNELS.bundledMapPicture, (mapId) => bundledPicture(hungerMaps, mapId))
+  // The map as it shows in the app's own window (never the game's screen), and saving it where the player chooses.
+  handle(CHANNELS.captureMapImage, async (rect) => {
+    const r = rect as { x?: unknown; y?: unknown; width?: unknown; height?: unknown } | null
+    if (!win || !r || ![r.x, r.y, r.width, r.height].every((n) => typeof n === 'number' && Number.isFinite(n))) return null
+    const zoom = win.webContents.getZoomFactor()
+    const [cw, ch] = win.getContentSize()
+    const x = Math.max(0, Math.round((r.x as number) * zoom))
+    const y = Math.max(0, Math.round((r.y as number) * zoom))
+    const width = Math.min(cw - x, Math.round((r.width as number) * zoom))
+    const height = Math.min(ch - y, Math.round((r.height as number) * zoom))
+    if (width < 16 || height < 16) return null
+    const img = await win.webContents.capturePage({ x, y, width, height })
+    return img.isEmpty() ? null : new Uint8Array(img.toPNG())
+  })
+  handle(CHANNELS.saveMapImage, async (png, name) => {
+    const isPng = png instanceof Uint8Array && png.byteLength > 64 && png.byteLength <= 60_000_000 && png[0] === 0x89 && png[1] === 0x50 && png[2] === 0x4e && png[3] === 0x47
+    if (!win || !isPng) return { ok: false, error: 'That is not a picture.' }
+    const base = (typeof name === 'string' ? name : '').replace(/\.png$/i, '').replace(/[^A-Za-z0-9 ._-]+/g, '-').replace(/^[-. ]+/, '').slice(0, 80) || 'map'
+    let folder: string
+    try {
+      folder = app.getPath('pictures')
+    } catch {
+      folder = app.getPath('documents')
+    }
+    const r = await dialog.showSaveDialog(win, { title: 'Save the map as a picture', defaultPath: join(folder, `${base}.png`), filters: [{ name: 'PNG picture', extensions: ['png'] }] })
+    if (r.canceled || !r.filePath) return { ok: false }
+    try {
+      await writeFile(r.filePath, png)
+      return { ok: true, name: basename(r.filePath) }
+    } catch (err) {
+      return { ok: false, error: `Could not save it: ${err instanceof Error ? err.message : String(err)}` }
+    }
+  })
   handle(CHANNELS.openOverheadPage, async (id, mapId) => {
     const page = overheadPage(await resolveProfile(id), mapId)
     if (!page) return false

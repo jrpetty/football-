@@ -74,6 +74,8 @@ export const CHANNELS = {
   fetchMapTiles: 'sightline:fetch-map-tiles',
   hungerBundle: 'sightline:hunger-bundle',
   bundledMapPicture: 'sightline:bundled-map-picture',
+  captureMapImage: 'sightline:capture-map-image',
+  saveMapImage: 'sightline:save-map-image',
   knowledgeStatus: 'sightline:knowledge-status',
   buildKnowledge: 'sightline:build-knowledge',
   deleteKnowledge: 'sightline:delete-knowledge',

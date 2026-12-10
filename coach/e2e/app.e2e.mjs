@@ -738,6 +738,42 @@ await check('HUNGER markers: a marker type of your own made, placed, edited, mov
   await win.screenshot({ path: join(out, 'hunger-markers.png') })
 })
 
+await check('HUNGER map image: Save image writes the map as it shows, your marker in it, with the strip under it, where the save dialog says', async () => {
+  const file = join(userData, 'saved-map.png')
+  await app.evaluate(({ dialog }, f) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: f })
+  }, file)
+  await win.click('nav >> text=Map')
+  await win.click('.hm-head [aria-label="Map"] button:has-text("Sombre Forest")')
+  await win.waitForSelector('.pin-map .pin.pin-own', { timeout: 5_000 })
+  await win.click('.pin-map-tools button:has-text("Whole map")')
+  await win.click('.hm-toolbar button:has-text("Save image")')
+  await win.waitForSelector('text=/^Saved saved-map\\.png\\./', { timeout: 10_000 })
+  const box = await win.locator('.pin-map').boundingBox()
+  const pin = await win.locator('.pin-map .pin.pin-own .pin-glyph').boundingBox()
+  const size = await app.evaluate(({ nativeImage }, f) => nativeImage.createFromPath(f).getSize(), file)
+  const k = size.width / box.width
+  assert(k >= 0.99 && Math.abs(size.height - Math.round(box.height * k) - Math.round(30 * k)) <= 3, `picture ${size.width}×${size.height} for a box of ${box.width}×${box.height}`)
+  // Your marker is in the picture, in its purple, where it sits on the map.
+  const area = { f: file, x0: Math.round((pin.x - box.x) * k), y0: Math.round((pin.y - box.y) * k), x1: Math.round((pin.x - box.x + pin.width) * k), y1: Math.round((pin.y - box.y + pin.height) * k) }
+  const purple = await app.evaluate(({ nativeImage }, a) => {
+    const img = nativeImage.createFromPath(a.f)
+    const { width } = img.getSize()
+    const b = img.toBitmap()
+    let n = 0
+    for (let y = a.y0; y < a.y1; y++)
+      for (let x = a.x0; x < a.x1; x++) {
+        const i = (y * width + x) * 4
+        const near = (r, g, bl) => Math.abs(r - 199) < 40 && Math.abs(g - 107) < 40 && Math.abs(bl - 255) < 40
+        if (near(b[i + 2], b[i + 1], b[i]) || near(b[i], b[i + 1], b[i + 2])) n++
+      }
+    return n
+  }, area)
+  assert(purple > 20, `the marker's purple in the picture: ${purple} pixels`)
+  copyFileSync(file, join(out, 'hunger-map-saved.png'))
+  return { picture: `${size.width} × ${size.height}`, purple }
+})
+
 /** A plain PNG (for the map-picture tests): w × h, in one colour when given, else a soft green gradient. */
 function solidPng(w, h, rgb) {
   const row = Buffer.alloc(1 + w * 3)

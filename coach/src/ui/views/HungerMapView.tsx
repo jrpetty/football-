@@ -19,6 +19,7 @@ import { damageRings, direction, metres, metresText, reachLine, widthFrom, type 
 import { minutesLeft, RAID_WARN_AT } from '../../core/hunger/raid.ts'
 import { livePins, MARKER_COLOURS, MARKER_GLYPHS, PIN_INFO, PIN_KINDS, pinAgo, pinLook, type Pin, type PinKind } from '../../core/pins.ts'
 import { MapCropper, markerColours, PinMapCanvas } from '../components/pinMap.tsx'
+import { mapImageName, mapImageWithFooter } from '../mapImage.ts'
 import { HungerDrawing, LAYERS, showBox, type LayerId } from '../components/hungerMap.tsx'
 import type { CoachSession, SessionState } from '../session.ts'
 
@@ -117,6 +118,9 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
   // A marker being moved (its next spot is the next click), one being edited, and the marker type form.
   const [moving, setMoving] = useState<string | null>(null)
+  // Saving the map as a picture; the box round the map (to find it on screen).
+  const [saving, setSaving] = useState(false)
+  const mapWrap = useRef<HTMLDivElement>(null)
   const [editing, setEditing] = useState<{ id: string; label: string; note: string; type: string } | null>(null)
   const [typeForm, setTypeForm] = useState<{ id: string | null; name: string; glyph: string; colour: string } | null>(null)
   const [code, setCode] = useState('')
@@ -229,6 +233,30 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
   const official = !!picture?.exact
   const getPicture = () => void session.fetchMapPicture(map.id).then(setNote)
   const getEvery = () => void session.fetchEveryMap().then(setNote)
+  // Save image: the map as it shows (zoom, route, markers, you), with a strip naming the map, the day and the map art.
+  const saveImage = async () => {
+    const el = mapWrap.current?.querySelector<HTMLElement>('.pin-map')
+    if (!el || saving) return
+    setSaving(true)
+    try {
+      el.scrollIntoView({ block: 'nearest' })
+      el.classList.add('capturing')
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      const r = el.getBoundingClientRect()
+      const shot = await session.captureMapImage({ x: r.left, y: r.top, width: r.width, height: r.height })
+      el.classList.remove('capturing')
+      if (!shot) return setNote('Could not take the picture of the map.')
+      const day = new Date()
+      const png = await mapImageWithFooter(shot, r.width, `${map.name} · ${day.toLocaleDateString('en-GB')} · Sightline Coach`, official ? "Map art: HUNGER's own (Good Fun Corporation), via hungermap.wiki" : '')
+      const saved = await session.saveMapImage(png, mapImageName(map.name, day))
+      setNote(saved.ok ? `Saved ${saved.name ?? 'the picture'}.` : (saved.error ?? 'Not saved.'))
+    } catch {
+      setNote('Could not save the picture of the map.')
+    } finally {
+      el.classList.remove('capturing')
+      setSaving(false)
+    }
+  }
   const everyMissing = PICTURE_MAPS.filter((id) => !state.mapPictures[id]).length
   // Distances are known on the plain map, the atlas's picture, a lined-up screenshot, or with a scale set by hand.
   const scaleKnown = !!surface && !!widthM && (surface.kind === 'plain' || linedUp(surface.align) || !!state.mapScales[map.id])
@@ -498,6 +526,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   <span className="muted">The game's own map art, as the fan atlas hungermap.wiki shows it: about 1.5 MB, kept on this PC, every place lined up on it.</span>
                 </div>
               ) : null}
+              <div ref={mapWrap}>
               {movingPin ? (
                 <p className="small dz-placing">
                   <b>Click the map where {movingPin.label} goes.</b>{' '}
@@ -530,6 +559,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 onSize={(s) => (setPicSize(s), session.noteMapShape(map.id, s.w, s.h))}
                 overlay={(size, k) => <HungerDrawing surface={surface} size={size} k={k} show={show} layers={layers} labels={labels} me={me} rings={ringsOn && tool !== 'range' ? rings : []} balloonsUp={up} onSpot={(s) => (setSpot(s), setSelected(null))} />}
               />
+              </div>
               <div className="hm-toolbar small" role="group" aria-label="Map tools">
                 <button type="button" className={`btn sm${tool === 'me' ? ' primary' : ''}`} aria-pressed={tool === 'me'} onClick={() => setTool(tool === 'me' ? 'none' : 'me')}>
                   {tool === 'me' ? 'Click where you are…' : placed ? 'Move me' : "I'm here"}
@@ -549,6 +579,9 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                     </option>
                   ))}
                 </select>
+                <button type="button" className="btn sm" disabled={saving} onClick={() => void saveImage()} title="The map as it shows now (your zoom, route, markers and you) as a PNG picture to share">
+                  {saving ? 'Saving…' : 'Save image'}
+                </button>
                 {!me ? <span className="muted">Place yourself to see rings and routes.</span> : !widthM ? <span className="muted">Rings need the map's size (Setup).</span> : null}
                 {atlas && surface.align && linedUp(surface.align) ? (
                   <form className="hm-find" onSubmit={onFind} role="search">

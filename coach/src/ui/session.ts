@@ -1614,6 +1614,16 @@ export class CoachSession {
     void this.savePins(p.game)
   }
 
+  /** The map box as it shows in the app's window, as a PNG (null when it could not be taken). */
+  captureMapImage(rect: { x: number; y: number; width: number; height: number }): Promise<Uint8Array | null> {
+    return this.bridge.captureMapImage(rect).catch(() => null)
+  }
+
+  /** Save a PNG where the player chooses. */
+  saveMapImage(png: Uint8Array, name: string): Promise<{ ok: boolean; name?: string; error?: string }> {
+    return this.bridge.saveMapImage(png, name).catch((err: unknown) => ({ ok: false, error: String(err) }))
+  }
+
   /** Open one of the allowed official pages (the press kit) in the browser. */
   openLink(url: string): Promise<boolean> {
     return this.bridge.openLink(url).catch(() => false)

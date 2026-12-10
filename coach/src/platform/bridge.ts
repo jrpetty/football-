@@ -341,6 +341,12 @@ export const browserBridge: SightlineBridge = {
   async bundledMapPicture() {
     return null
   },
+  async captureMapImage() {
+    return null
+  },
+  async saveMapImage() {
+    return { ok: false, error: 'Saving the map as a picture needs the desktop app.' }
+  },
   async openOverheadPage() {
     return false
   },

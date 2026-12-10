@@ -5668,6 +5668,9 @@ td > .swatch {
 .pin-glyph { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--pk, #8ab4ff); color: var(--pt, #0b0d10); font-weight: 800; font-size: 11px; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.8); }
 .pin.on .pin-glyph { box-shadow: 0 0 0 3px #fff; }
 .pin.faded { opacity: 0.45; }
+/* Taking the map's picture (Save image): no pointer readout or focus ring in it. */
+.pin-map.capturing .pin-map-readout { display: none; }
+.pin-map.capturing, .pin-map.capturing:focus, .pin-map.capturing:focus-visible { outline: none; box-shadow: none; }
 /* HUNGER: marker types of the player's own (Pins tab), and editing a marker. */
 .hm-marker-types { margin-top: 10px; }
 .hm-type-form { display: grid; gap: 8px; margin-top: 6px; }
