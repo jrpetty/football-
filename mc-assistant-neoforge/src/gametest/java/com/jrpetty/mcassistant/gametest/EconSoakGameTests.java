@@ -58,8 +58,10 @@ public class EconSoakGameTests {
 
     /** [econ7] Days past {@link #DAYS} the soak runs on, at most, while the town has had coin for under five. */
     static final int COIN_DAYS_MORE = 4;
+    /** [econ8] Days of barter the soak watches a town for its Coin Day (its press, its gold, its reserve), up to the thirtieth. */
+    static final int BARTER_RUN = 8, LAST_DAY = 30;
 
-    @GameTest(template = "empty", timeoutTicks = 24000 * (18 + 4 + 2 + 3), batch = "es01_town_soak")
+    @GameTest(template = "empty", timeoutTicks = 24000 * (30 + 3), batch = "es01_town_soak")
     public static void es01_town_soak(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
@@ -304,7 +306,11 @@ public class EconSoakGameTests {
                 // [econ7] A town come to coin late runs on a few days, so the curves have coin days to show.
                 // [econ7-mint] Coin waits on the mint's reserve, and the reserve on gold: a town still in barter runs on to the
                 // twenty-second day; one that let its coin out, five days past it (to the twenty-fourth at most).
-                if (d >= DAYS && (coinDay < 0 ? d >= DAYS + COIN_DAYS_MORE : d - coinDay >= 5 || d >= DAYS + COIN_DAYS_MORE + 2)) finish(d);
+                // [econ8] A town in barter is watched BARTER_RUN days for its Coin Day, to the thirtieth at most; a late Coin Day
+                // two days on at the least.
+                boolean watching = barterDay >= 0 && d < barterDay + BARTER_RUN;
+                if (d >= LAST_DAY || d >= DAYS && (coinDay < 0 ? d >= DAYS + COIN_DAYS_MORE && !watching
+                        : d - coinDay >= 5 || d >= DAYS + COIN_DAYS_MORE + 2 && d - coinDay >= 2)) finish(d);
             }
         }
 
@@ -592,9 +598,10 @@ public class EconSoakGameTests {
             Kit.log("[ES] coin from day " + coinDay + ", struck in all " + struckAtEnd + "; the treasury's hands paid short on " + shortDays);
             e.that(shortDays.isEmpty(), "the treasury's hands paid in full every morning: short on " + shortDays);
             e.that(coinDay < 0 || struckAtEnd > 0, "a coin town's coin struck at its press: " + struckAtEnd);
-            // [econ8] A town in barter by the seventeenth morning comes to coin within the soak: its press funded the morning
+            // [econ8] A town in barter comes to coin within BARTER_RUN days of it: its press funded the morning
             // after it is proposed, its gold kept for the mint, and a first reserve a young town's mine can fill.
-            e.that(barterDay < 0 || barterDay > DAYS - 5 || coinDay >= 0, "Coin Day within the soak (barter from day " + barterDay + "): coin from day " + coinDay);
+            e.that(barterDay < 0 || d - barterDay < BARTER_RUN || coinDay >= 0, "Coin Day within " + BARTER_RUN + " days of barter (barter from day "
+                + barterDay + ", the soak to day " + d + "): coin from day " + coinDay);
             end(helper, level, e.clean() ? null : e.summary());
         }
     }
