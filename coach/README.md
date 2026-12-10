@@ -51,6 +51,11 @@ The installer is not code-signed yet, so Windows SmartScreen will say
 "unknown publisher": click *More info → Run anyway*. A signing certificate
 removes the warning (see [docs/ANTI_CHEAT.md](docs/ANTI_CHEAT.md)).
 
+**If it does not open:** run the installer, or the app from a folder you extracted, never a file
+inside a zip (right-click the zip → *Extract All* first). Only one copy runs at a time: close any open
+Sightline Coach (or restart the PC) before opening a new version. If start-up fails, a message says
+why; the details are in `%APPDATA%\Sightline Coach\logs\main.log`.
+
 **From source:**
 
 ```bash

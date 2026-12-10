@@ -121,6 +121,8 @@ Use a fresh user profile for steps 1–3. The data folder is
 | 9.6 | Settings → Keyboard → click the talk key and press **F7**. | The keycap shows F7. With a game focused, F7 starts and stops talking. A key already used by another program shows a warning. |
 | 9.7 | Bind the talk key to a bare letter (e.g. **V**), then Caps Lock, a media key and Alt+V; press a mouse side button while choosing. | Each key is taken; a lone letter shows that the game will not get it while Sightline runs; the mouse button explains mapping it to a spare key (F13) in the mouse software. In game, the chosen key starts and stops talking. |
 | 9.8 | With voice input on and the model installed, restart the app and press the talk key at once. | The first question is transcribed without a long pause (the model is pre-loaded). |
+| 9.9 | With the app open (minimised, or behind another window), open it again from its shortcut; then close it and watch Task Manager. | The open window comes to the front (shown even if it had not drawn yet). After closing, no Sightline Coach is left in Task Manager within about 5 seconds, so the next open works. |
+| 9.10 | Open a copy that cannot start (for example a build with a part missing). | A message says Sightline Coach could not start, why, and where the details are (`logs\main.log` in the data folder); no copy is left running, and opening it again tries afresh. |
 
 ## 10. Screen understanding, questions and decisions (key required)
 

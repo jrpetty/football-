@@ -58,6 +58,7 @@ import { SCREEN_CSS, SCREEN_HTML, SCREEN_JS } from './screenPage.ts'
 import { localTileTags } from './atlas.ts'
 import { findCs2CfgFolder, GSI_CFG_NAME, GsiServer } from './gsi.ts'
 import { writeFile } from 'node:fs/promises'
+import { appendFileSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { TtsThread } from './tts/engine.ts'
 import { RecognizerThread, SAMPLE_RATE, MAX_SECONDS } from './stt/recognizer.ts'
 import { isProfileId, Storage } from './storage.ts'
@@ -69,6 +70,41 @@ import { aoe4worldFacts, aoe4worldGameBuild, aoe4worldGames, aoe4worldOpponent, 
 const here = dirname(fileURLToPath(import.meta.url))
 const DEV_URL = process.env.VITE_DEV_SERVER_URL ?? null
 const APP_TITLE = 'Sightline Coach'
+
+/**
+ * Start-up problems and errors nothing else caught go to logs/main.log in the data folder: kept on this PC,
+ * never sent anywhere, about the last 256 KB (the log before that is kept as main.old.log).
+ */
+function logProblem(what: string, err: unknown): void {
+  try {
+    const dir = join(app.getPath('userData'), 'logs')
+    const file = join(dir, 'main.log')
+    mkdirSync(dir, { recursive: true })
+    try {
+      if (statSync(file).size > 256_000) renameSync(file, join(dir, 'main.old.log'))
+    } catch {
+      // No log yet.
+    }
+    appendFileSync(file, `${new Date().toISOString()} ${what}: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`)
+  } catch {
+    // Nowhere to write it.
+  }
+}
+
+/**
+ * Start-up could not finish: say so, then leave. A window that never shows looks like an app that never
+ * opened, and a copy left running unseen would stop the next try from opening.
+ */
+function startupFailed(err: unknown): void {
+  logProblem('Start-up', err)
+  const message = err instanceof Error ? err.message : String(err)
+  dialog.showErrorBox(`${APP_TITLE} could not start`, `${message}\n\nClose any other copy of ${APP_TITLE} (or restart the PC) and try again. The details are in ${join(app.getPath('userData'), 'logs', 'main.log')}.`)
+  app.exit(1)
+}
+
+process.on('uncaughtException', (err) => logProblem('Uncaught', err))
+process.on('unhandledRejection', (err) => logProblem('Unhandled', err))
+
 const MAX_JPEG_BYTES = 3 * 1024 * 1024
 /** Knowledge in the recogniser's prompt (sent every few seconds, cached) and in answers (rarer, can be much larger). */
 const VISION_KNOWLEDGE_CHARS = 14_000
@@ -307,6 +343,25 @@ function createWindow(): void {
     },
   })
   win.once('ready-to-show', () => win?.show())
+  // Should the page not draw within a few seconds (a slow or troubled graphics driver, say), show the window
+  // anyway: a window that never shows looks like an app that never opened.
+  const made = win
+  setTimeout(() => {
+    if (!made.isDestroyed() && !made.isVisible() && !made.isMinimized()) made.show()
+  }, 5000)
+  made.webContents.on('did-fail-load', (_e, code, description, url, mainFrame) => {
+    if (!mainFrame || code === -3 || made.isDestroyed()) return
+    logProblem('The page did not load', `${code} ${description} ${url}`)
+    made.show()
+  })
+  let redraws = 0
+  made.webContents.on('render-process-gone', (_e, details) => {
+    logProblem('The page stopped', details.reason)
+    if (details.reason === 'clean-exit' || made.isDestroyed()) return
+    // Draw it again (twice at most), and show the window whatever happens.
+    if (redraws++ < 2) made.webContents.reload()
+    made.show()
+  })
   win.on('closed', () => (win = null))
   // The window title is the capture indicator; the page must not overwrite it.
   win.on('page-title-updated', (e) => e.preventDefault())
@@ -867,8 +922,11 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   app.on('second-instance', () => {
-    if (win?.isMinimized()) win.restore()
-    win?.focus()
+    // Opened again while running: bring this window back, shown even if it never was.
+    if (!win || win.isDestroyed()) return
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
   })
 
   // No webviews or extra windows, whatever a page tries.
@@ -893,10 +951,16 @@ if (!app.requestSingleInstanceLock()) {
       },
       monthSpend: () => summarizeUsage(usage, new Date()).thisMonth.usd,
     })
-    gsi = new GsiServer(root, (body) => win?.webContents.send(CHANNELS.gameState, body))
-    await gsi.init()
-    await refreshModelStatus()
-    for (const key of ['jenny', 'kokoro'] as const) ttsModels[key] = { ...ttsModels[key], installed: await isInstalled(root, TTS_MODELS[key]) }
+    // The parts a PC can lack (a port in use, a folder it cannot read) are logged and skipped: the window opens
+    // without them.
+    try {
+      gsi = new GsiServer(root, (body) => win?.webContents.send(CHANNELS.gameState, body))
+      await gsi.init()
+    } catch (err) {
+      logProblem('CS2 game state', err)
+    }
+    await refreshModelStatus().catch((err: unknown) => logProblem('Voice models', err))
+    for (const key of ['jenny', 'kokoro'] as const) ttsModels[key] = { ...ttsModels[key], installed: await isInstalled(root, TTS_MODELS[key]).catch(() => false) }
 
     if (!DEV_URL) Menu.setApplicationMenu(null)
     hardenSession()
@@ -904,11 +968,18 @@ if (!app.requestSingleInstanceLock()) {
     createWindow()
 
     // Global keys, so the player never has to alt-tab out of a game.
-    registerShortcuts(settings.hotkeys)
-    warmVoice()
-  })
+    try {
+      registerShortcuts(settings.hotkeys)
+      warmVoice()
+    } catch (err) {
+      logProblem('Keys or voice', err)
+    }
+  }).catch(startupFailed)
 
   app.on('will-quit', () => {
+    // Should closing hang (a voice engine, say), leave anyway after a few seconds: a copy left running unseen
+    // would stop the next one from opening.
+    setTimeout(() => app.exit(0), 5000).unref()
     secondScreen?.stop()
     // The last few seconds of usage, not yet written.
     if (usageTimer) {
