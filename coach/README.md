@@ -649,39 +649,69 @@ Then press **Choose the game window**, play, and listen.
     replies wait for the end of the life like any other answer; the cards
     from the app's own data show at once.
 - **HUNGER** (Good Fun Corporation's extraction game, Early Access): a
-  **Companion** you ask anything ("Brown Betty vs Jager", "how do I beat
-  Pitchskin", "best loot on Sarlat Farm", "how do I extract", "what do I
-  lose when I die", "who sells keys", "how do I craft crude ammunition",
-  "what should I bring to Sombre Forest", "I'm new, how do I start?",
-  "what does rat mean"), each answer with a card: weapons and
-  comparisons, enemies and bosses with their weaknesses, the three maps
-  with their places and balloon extracts, the Chateau's traders,
-  recipes, rules, rarity, money, tips. **Party size** (Solo, Duo, Trio):
-  one tap on the Companion, in Coach settings, or "I'm solo" / "we're a
-  duo"; advice changes with it. **Raid timer**: "raid started" or "30
-  minutes left", warnings at 10, 5, 2 and 1 minutes. **Raid notes**: "two
-  players at Gunline Fort", "heard shots by the mill", "what have I
-  seen". **Map** tab: your own picture of each map (import a screenshot
-  of the in-game map and crop it; or take it from the screen for the
-  session), with your **pins**: loot spots, chests, keys, bosses,
-  enemies, extracts, traders, quests, resources, danger, players seen.
-  Pin the named places once and what you say lands on the map; "found a
-  gold ring in the manor" remembers where; "where did I find gold rings";
-  "paid off again" counts a good spot; squad share codes. **Range
-  finder**: set each picture's scale once (click two points you know the
-  distance between, or type its width), click where you are and click
-  the target (or a pin): the distance in metres, the compass direction,
-  and rings at your weapon's full-damage range (Brown Betty 50 m,
-  Louisville and Kompas 70 m, Jager no falloff…; community
-  measurements) with whether you reach. Out loud too: "I'm at Gunline
-  Fort", then "how far is the windmill". **Open the official press kit**
-  opens Good Fun Corporation's press kit in your browser to save a map
-  image from. Screen reading
-  of the HUD (health, armour, bleed, poison, Maim, the extraction
-  countdown) is for reviewing after each expedition: HUNGER's EULA bars
-  third-party software working with the game, so nothing live is said
-  during an expedition (see POLICY_REGISTRY.md). No map pictures are
-  built in: they belong to Good Fun Corporation.
+  **Companion** you ask anything, typed or said, each answer with a card:
+  "where are the watchtowers", "I have the Along The Watchtowers quest,
+  where is it", "safest way out", "fastest route to the extraction zone",
+  "loot run for money", "where next", "do I need flour", "what should I
+  keep", "how much health does a Brute have", "how many shots to kill a
+  Shambler with the Brown Betty", "Jager damage at 80 m", "Brown Betty vs
+  Jager", "how do I beat Pitchskin", "who sells keys", "what do I lose
+  when I die", "I'm new, how do I start?". Map answers come with a small
+  map that opens the **Map** tab. **Party size** (Solo, Duo, Trio): one
+  tap, Coach settings, or "we're a duo". **Raid timer**: "raid started" or
+  "30 minutes left", warnings at 10, 5, 2 and 1 minutes; routes and loot
+  runs fit the time left. **Raid notes**: "two players at Gunline Fort",
+  "heard shots by the mill".
+  - **Map tab.** Ask the map (or tap Safest way out, Fastest way out, Loot
+    run, My quests, Balloons, Bosses, Locked doors, Where next) and the
+    answer is drawn on it: places and quest spots highlighted with a short
+    order to visit them, routes with arrows, distance and rough time, loot
+    runs with numbered stops ending at a balloon. **Place positions** come
+    from hungermap.wiki, a fan atlas built from the game's data: one
+    download per map when you press "Get place positions", kept on this
+    PC (nothing from it ships with the app). Draw on **your own picture**
+    (import a screenshot of the in-game map and line it up by clicking two
+    named places) or on a plain map drawn from the positions. **Layers**:
+    places, balloons, quest spots, bosses, locked doors, dungeons, traps,
+    resources, player spawns. **Where you are**: "I'm at Black Wood Mill",
+    click I'm here, or open the in-game map while capturing and press
+    Locate me (or let it watch for the map). **Way out**: safest keeps
+    away from the players and shots you reported, bosses and busy places;
+    fastest is the shortest run; best is a balance; tell it which balloons
+    are up ("the balloon near Sarlat Village is up"). **Loot runs** score
+    places by their containers for what you want (money, weapons, armour,
+    medical, ammo, keys, food, materials, your quests), then "looted the
+    mill" moves you to the next stop. **Damage rings** round you for the
+    gun in hand (or the one you pick): damage at each range from community
+    measurements. **Range finder**: click yourself and a target for metres,
+    direction and the gun's damage there. **Pins** of your own (loot spots,
+    chests, keys, bosses, players seen) and squad share codes.
+  - **Quests & stash tab.** Every quest by giver with its steps, what it
+    needs and how many you have (+ and − to count), "I'm on it" and
+    "Done", and "Show on map". What to bring, what comes next, what to
+    keep and what is spare. Your stash and this raid's haul, by search or
+    out loud ("I have 30 flour in my stash", "I found 3 rye", "I
+    extracted", "I died"). When the screen shows you picking something up,
+    it can say "You have 30 Flour in your stash: enough for your quests.
+    Do you need more?". When the quest tracker in the corner changes
+    ("Visit all 4 watchtowers"), that quest's spots light up on the map.
+  - **Claude, when it is on**: open questions go to Claude with fifteen
+    tools that read the app's own data (the map, routes, loot runs,
+    quests, items, enemies, damage, your stash, what you said this raid);
+    their drawings go on the map. No screenshot is sent unless the
+    question is about the screen. Low effort and a cached prefix keep each
+    question cheap; everything above works without it.
+  - **Live help during expeditions** is your choice (Coach settings), off
+    by default: HUNGER's EULA bars third-party software aligned with the
+    game, and Good Fun Corporation has not said live help is fine. Off,
+    while capturing during an expedition, answers and anything read from
+    the screen (your position, the quest tracker, pick-ups) wait for the
+    end of the expedition; what you tell the coach is kept at once, and
+    your picture, pins and layers stay on screen. Out of an expedition,
+    answers come at once. Screen reading of the HUD (health, armour,
+    bleed, poison, Maim, the extraction countdown) is for the review after
+    each expedition (see POLICY_REGISTRY.md). No map pictures are built
+    in: they belong to Good Fun Corporation.
   - **Survival assistant (Chernarus).** Tell it where you are ("Coach,
     I'm at Turovo", "I'm at 135 012", or click "I'm here" on the map) and
     what you have ("Coach, I found a knife and some rags", or tick your
