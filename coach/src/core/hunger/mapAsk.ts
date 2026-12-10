@@ -1,0 +1,554 @@
+// HUNGER questions about the map, answered from the place atlas: where a place, quest, item or kind of spot
+// is; where you are and how far things are; a loot run from where you are; the way out (fastest, safest or
+// a balance); the way to a place. Each answer says what to draw on the Map tab and the Companion's screen.
+// Statements change this raid's map state: "the balloon near Sarlat Village is up", "looted the mill",
+// "clear the map".
+
+import { CAT_WORDS, atlasMetres, bearing, itemSpots, locationNamed, locationsLike, regionIn, roundM, spotLabel, whereLine, type Atlas, type AtlasCat, type AtlasMapId, type AtlasSpot, type HPath, type HSpot } from './atlas.ts'
+import { catalogueItem, catalogueNamed, realLook, whereParts } from './catalogue.ts'
+import { MAPS, norm, poiNamed } from './data.ts'
+import { currentQuests, giverNamed, have, itemNamed, questFromObjective, questItems, questNamed, questPlaces, questState, spotsOfQuest, type Quest, type StashBook } from './quests.ts'
+import type { Party } from './raid.ts'
+import {
+  balloons,
+  costGrid,
+  dangersFrom,
+  extractDrawing,
+  extractLine,
+  extractPlan,
+  focusFrom,
+  fromWords,
+  gridPath,
+  minText,
+  minutesFor,
+  pathOut,
+  planRun,
+  routeSpots,
+  runLine,
+  runPaths,
+  scorePlaces,
+  whyOf,
+  type Balloon,
+  type Pt,
+  type RouteMode,
+  type Sighting,
+} from './routes.ts'
+
+/** The loot run the player is on: its stops and the balloon at the end (atlas fractions). */
+export interface RouteMemo {
+  readonly map: AtlasMapId
+  readonly stops: readonly { readonly label: string; readonly x: number; readonly y: number }[]
+  readonly extract: { readonly label: string; readonly x: number; readonly y: number } | null
+}
+
+export interface MapCtx {
+  /** The map being raided (its id). */
+  readonly map: string
+  readonly atlases: Readonly<Partial<Record<AtlasMapId, Atlas>>>
+  /** Where the player is on that map, in atlas fractions. */
+  readonly me: Pt | null
+  readonly book: StashBook
+  /** Players, shots and danger reported this raid, in atlas fractions. */
+  readonly sightings: readonly Sighting[]
+  readonly minutesIn: number | null
+  readonly minutesLeft: number | null
+  readonly party: Party
+  /** Balloons the player said are up this raid (balloonKey). */
+  readonly active: readonly string[]
+  /** Places looted this raid. */
+  readonly visited: readonly string[]
+  readonly route: RouteMemo | null
+  /** The quest objective read off the screen (the tracker in the corner), when there is one. */
+  readonly objective?: string | null
+}
+
+/** What to draw: spots and lines in atlas fractions on one map. */
+export interface MapShow {
+  readonly map: AtlasMapId
+  readonly title: string
+  readonly caption?: string
+  readonly spots: readonly HSpot[]
+  readonly paths?: readonly HPath[]
+}
+
+export interface MapAnswer {
+  readonly text: string
+  readonly show: MapShow | null
+  /** A loot run to remember for "where next" (null forgets it). */
+  readonly route?: RouteMemo | null
+  /** Balloons up this raid (the whole list). */
+  readonly active?: readonly string[]
+  /** Places looted this raid (the whole list). */
+  readonly visited?: readonly string[]
+  /** Take the drawing off the map. */
+  readonly clear?: boolean
+  /** The answer needs this map's place positions, which are not on this computer yet. */
+  readonly needsAtlas?: AtlasMapId
+  /** The quest an on-screen objective belongs to. */
+  readonly quest?: string
+  /** Where the player said they are (atlas fractions on the map being raided). */
+  readonly me?: Pt
+}
+
+const MAP_IDS = MAPS.map((m) => m.id)
+const mapName = (id: string) => MAPS.find((m) => m.id === id)?.name ?? id
+const isMapId = (id: string): id is AtlasMapId => (MAP_IDS as readonly string[]).includes(id)
+
+const clean = (q: string) =>
+  q
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/^(?:coach|hey coach|ok coach)[,\s]+/, '')
+    .replace(/[?!.]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+/** A map the question names ("on Sombre Forest", "in the forest"). */
+function mapIn(q: string): AtlasMapId | null {
+  const n = norm(q)
+  const hit = MAPS.find((m) => n.includes(norm(m.name)))
+  if (hit && isMapId(hit.id)) return hit.id
+  if (/\b(the )?forest\b/.test(q) && !/\bforest (?:camp|massacre)\b/.test(q)) return 'sombre-forest'
+  if (/\bthe farm map\b|\bfarm map\b/.test(q)) return 'sarlat-farm'
+  if (/\bbridge map\b/.test(q)) return 'jacques-bridge'
+  return null
+}
+
+/** Without the map's place positions: say how to get them. */
+export const needAtlasLine = (map: string) => `To see it on the map, press "Get place positions" on the Map tab (one download of ${mapName(map)} from hungermap.wiki, a fan atlas built from the game's data; kept on this PC).`
+
+const noMe = (map: string) => `Where are you on ${mapName(map)}? Open the in-game map and press Locate me, say "I'm at" a place, or click your spot on the Map tab.`
+
+// --- Drawing --------------------------------------------------------------------------------------
+
+const you = (me: Pt | null): HSpot[] => (me ? [{ label: 'You', x: me.x, y: me.y, cat: 'you' }] : [])
+
+function hspot(atlas: Atlas, s: AtlasSpot, label = spotLabel(s), extra: Partial<HSpot> = {}): HSpot {
+  return { label, x: s.x, y: s.y, cat: s.c, note: whereLine(atlas, s, s.c === 'location' ? s : undefined), ...(s.u ? { u: 1 as const } : {}), ...extra }
+}
+
+/** Nearest first (to you, when known), at most `n`. */
+function nearestFirst<T extends Pt>(spots: readonly T[], me: Pt | null, n = 150): T[] {
+  return me ? [...spots].sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, n) : spots.slice(0, n)
+}
+
+/** A short visiting order for a few spots (every order for up to seven; nearest-next for more). */
+export function tourOrder<T extends Pt>(spots: readonly T[], from: Pt | null): T[] {
+  if (spots.length <= 1) return [...spots]
+  const d = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y)
+  if (spots.length > 7 || !from) {
+    const left = [...spots]
+    const out: T[] = []
+    let at: Pt = from ?? left[0]
+    while (left.length) {
+      left.sort((a, b) => d(at, a) - d(at, b))
+      at = left.shift()!
+      out.push(at as T)
+    }
+    return out
+  }
+  let best: { order: T[]; len: number } | null = null
+  const perm = (rest: T[], acc: T[], len: number, at: Pt) => {
+    if (best && len >= best.len) return
+    if (!rest.length) {
+      best = { order: acc, len }
+      return
+    }
+    for (let i = 0; i < rest.length; i++) perm([...rest.slice(0, i), ...rest.slice(i + 1)], [...acc, rest[i]], len + d(at, rest[i]), rest[i])
+  }
+  perm([...spots], [], 0, from)
+  return best!.order
+}
+
+const distLine = (atlas: Atlas, me: Pt | null, s: Pt) => (me ? `${roundM(atlasMetres(atlas, me, s))} m ${bearing(me, s)} of you (${minText(minutesFor(atlasMetres(atlas, me, s)))})` : null)
+
+// --- Statements: balloons up, looted places, clear ------------------------------------------------
+
+/** The balloons a phrase names: by their label ("north of Deadcliff Camp") or the place they are near. */
+export function balloonsNamed(atlas: Atlas, text: string): Balloon[] {
+  const all = balloons(atlas)
+  const t = norm(text)
+  const byLabel = all.filter((b) => t.includes(norm(b.label.replace(/^Balloon /, ''))))
+  if (byLabel.length) return byLabel
+  const out: Balloon[] = []
+  for (const part of text.split(/\s*(?:,|\band\b|&|\bplus\b)\s*/)) {
+    const loc = locationNamed(atlas, part)
+    if (!loc) continue
+    const near = all.filter((b) => b.near && b.near.n === loc.n)
+    const pick = near.length ? near : [...all].sort((a, b) => atlasMetres(atlas, a.spot, loc) - atlasMetres(atlas, b.spot, loc)).filter((b) => atlasMetres(atlas, b.spot, loc) < 300).slice(0, 1)
+    for (const b of pick) if (!out.includes(b)) out.push(b)
+  }
+  return out
+}
+
+/** "the balloon near Sarlat Village is up", "looted the mill", "clear the map". Null for anything else. */
+export function mapSaid(question: string, ctx: MapCtx): MapAnswer | null {
+  const q = clean(question)
+  if (/^(?:clear|hide|reset|remove) (?:the |my )?(?:map|highlights?|route|run|marks|markers|drawing)$/.test(q)) return { text: 'Map cleared.', show: null, clear: true, route: null }
+  const atlas = isMapId(ctx.map) ? (ctx.atlases[ctx.map] ?? null) : null
+  // "I'm at Black Wood Mill", "we're by the Pale Quarry balloon".
+  const at = q.match(/^(?:i'?m|i am|im|we'?re|we are|were)\s+(?:at|in|by|near|on|inside|next to|outside)\s+(?:the\s+)?(.+)$/)?.[1]
+  if (at && atlas && !/\b(solo|duo|trio|stash|base|chateau|raid|expedition|map)\b/.test(at)) {
+    const loc = locationNamed(atlas, at)
+    const b = !loc && /\bballoon\b/.test(at) ? balloonsNamed(atlas, at.replace(/\bballoon\b/, ''))[0] : null
+    const spot = loc ?? b?.spot ?? null
+    if (spot) {
+      const label = loc ? loc.n : b!.label
+      return { text: `Got it: you're at ${label} on ${atlas.name}. Ask "loot run", "safest way out" or "how far is …".`, show: { map: atlas.map, title: 'You', spots: [{ label: 'You', x: spot.x, y: spot.y, cat: 'you' }] }, me: { x: spot.x, y: spot.y } }
+    }
+  }
+  // Balloons up (or down) this raid.
+  const up = q.match(/^(?:the )?(?:balloons? (?:up|active|live) (?:is|are|:)|active balloons? (?:is|are)|balloons? (?:that are |which are )?up (?:is|are)?)\s*(.+)$/) ?? null
+  const one = q.match(/^(?:the )?(.+?)\s+balloons?\s+(?:is|are|'s)\s+(up|active|live|open|here|down|gone|not up|closed|off)$/) ?? q.match(/^(?:the )?balloons?\s+(?:near|at|by|in|on|next to|close to)?\s*(.+?)\s+(?:is|are|'s)\s+(up|active|live|open|here|down|gone|not up|closed|off)$/)
+  if (up || one) {
+    if (!atlas) return { text: `Noted. ${needAtlasLine(ctx.map)}`, show: null, needsAtlas: isMapId(ctx.map) ? ctx.map : undefined }
+    const named = balloonsNamed(atlas, (up ? up[1] : one![1]).replace(/^(?:near|at|by|the)\s+/, ''))
+    if (!named.length) return { text: `Which balloon? Name the place it is near, like "the balloon near ${balloons(atlas)[0]?.near?.n ?? 'Sarlat Village'} is up".`, show: null }
+    const off = !!one && /down|gone|not up|closed|off/.test(one[2])
+    const keys = named.map((b) => b.key)
+    const active = up ? keys : off ? ctx.active.filter((k) => !keys.includes(k)) : [...new Set([...ctx.active, ...keys])]
+    const listed = balloons(atlas).filter((b) => active.includes(b.key))
+    const words = named.map((b) => b.label).join(' and ')
+    return {
+      text: off ? `Got it: ${words} ${named.length > 1 ? 'are' : 'is'} not up.` : `Got it: ${words} ${named.length > 1 ? 'are' : 'is'} up this raid.${ctx.me ? ' Ask "safest way out" for the route.' : ''}`,
+      active,
+      show: listed.length ? { map: atlas.map, title: 'Balloons up this raid', spots: [...you(ctx.me), ...listed.map((b) => hspot(atlas, b.spot, b.label))] } : null,
+    }
+  }
+  // "Looted the mill", "done with Black Wood Mill", "cleared the garrison".
+  const looted = q.match(/^(?:i |we |i've |we've |just )?(?:looted|cleared|emptied|done with|finished (?:looting )?|checked|been to|visited)\s+(?:the\s+)?(.+)$/)
+  if (looted && atlas) {
+    const route = ctx.route && ctx.route.map === atlas.map ? ctx.route : null
+    const onRoute = route?.stops.find((s) => norm(looted[1]).includes(norm(s.label)) || norm(s.label).includes(norm(looted[1])))
+    const loc = onRoute ? null : locationNamed(atlas, looted[1])
+    const name = onRoute?.label ?? loc?.n
+    if (!name) return null
+    const visited = [...new Set([...ctx.visited, name])]
+    const next = route ? route.stops.find((s) => !visited.includes(s.label)) : null
+    const me = onRoute ? { x: onRoute.x, y: onRoute.y } : loc ? { x: loc.x, y: loc.y } : ctx.me
+    return {
+      text: `Got it: ${name} looted.${next ? ` Next: ${next.label}, ${roundM(atlasMetres(atlas, me!, next))} m ${bearing(me!, next)}.` : route ? ` Run done: head out${route.extract ? ` to ${route.extract.label}` : ''}.` : ''}`,
+      visited,
+      show: null,
+    }
+  }
+  return null
+}
+
+// --- Questions ------------------------------------------------------------------------------------
+
+const ROUTE_WORDS = /\b(fastest|quickest|safest|safe|safely|best|route|path|nearest|closest|shortest|take me|lead me|guide me|how (?:do|can|should) (?:i|we) (?:get|extract|leave|reach)|head(?:ing)? (?:out|to|for)|go (?:out|to|for)|way out|get out)\b/
+const EXTRACT_WORDS = /\b(extract(?:ion)?s?|exfil\w*|balloons?|dirigibles?|way out|get out|leave|escape|evac\w*)\b/
+const RUN_WORDS =
+  /\b(loot(?:ing)? (?:run|route|path|plan|trip)|where (?:should|do|can|could|would) (?:i|we) (?:go|loot|head|run|farm)|what do you recommend|you recommend|recommend(?:ed)? (?:a |the )?(?:run|route|loot)|best (?:loot|place|spot|area|route|run|places)|plan (?:a |my |our |the )?(?:run|route|raid|loot)|where to loot|good loot|where (?:is|are) (?:the )?(?:best|good) loot|what should (?:i|we) loot|(?:money|weapons?|meds?|medical|ammo|armou?r|quest|food|materials?) run)\b/
+const NEXT_WORDS = /\b(where next|what next|next stop|where now|where to next|go next|next place|where should (?:i|we) go next|where do (?:i|we) go next)\b/
+
+/** Which way out the question wants. */
+export function routeMode(q: string): RouteMode {
+  if (/\b(safe|safest|safely|quiet|avoid|without (?:fighting|players)|stealth)\b/.test(q)) return 'safest'
+  if (/\b(fast|fastest|quick|quickest|nearest|closest|shortest|asap|hurry|now)\b/.test(q)) return 'fastest'
+  return 'best'
+}
+
+/** Questions about the map: null when the question is not one. */
+export function mapAsk(question: string, ctx: MapCtx): MapAnswer | null {
+  const q = clean(question)
+  const named = mapIn(q)
+  const mapId = named ?? (isMapId(ctx.map) ? ctx.map : null)
+  const atlas = mapId ? (ctx.atlases[mapId] ?? null) : null
+  const here = !named || named === ctx.map
+  const me = here ? ctx.me : null
+  const dangers = atlas ? dangersFrom(atlas, here ? ctx.sightings : [], here ? ctx.minutesIn : null) : []
+
+  // Where am I?
+  if (/\bwhere am i\b|\bwhere are we\b/.test(q)) {
+    if (!atlas) return null
+    if (!me) return { text: noMe(atlas.map), show: null }
+    return { text: `You are ${whereLine(atlas, me)} on ${atlas.name}.`, show: { map: atlas.map, title: 'You', spots: you(me) } }
+  }
+
+  // The way out.
+  if (EXTRACT_WORDS.test(q) && ROUTE_WORDS.test(q) && !/\bhow (?:do|does) (?:extract\w*|balloons?) work\b|\bwhat (?:is|are) (?:a |the )?balloons?\b/.test(q)) {
+    if (!mapId) return null
+    if (!atlas) return { text: `The balloons on ${mapName(mapId)}: ${MAPS.find((m) => m.id === mapId)?.extracts.map((x) => x.name.replace(/ Dirigible$/, '')).join(', ') ?? 'not known'}. ${needAtlasLine(mapId)}`, show: null, needsAtlas: mapId }
+    if (!me) return { text: noMe(atlas.map), show: { map: atlas.map, title: `Balloons on ${atlas.name}`, spots: balloons(atlas).map((b) => hspot(atlas, b.spot, b.label)) } }
+    const mode = routeMode(q)
+    const plan = extractPlan(atlas, me, dangers, mode, here ? ctx.active : [])
+    const draw = extractDrawing(plan, me)
+    return { text: extractLine(plan, me, here ? ctx.minutesLeft : null), show: { map: atlas.map, title: `${mode === 'fastest' ? 'Fastest' : mode === 'safest' ? 'Safest' : 'Best'} way out`, caption: plan.pick ? `${plan.pick.label}: ${roundM(plan.pick.path.metres)} m, ${minText(plan.pick.path.minutes)}` : undefined, ...draw } }
+  }
+
+  // Where next, on the run you are on.
+  if (NEXT_WORDS.test(q) && atlas && ctx.route && ctx.route.map === atlas.map) {
+    const left = ctx.route.stops.filter((s) => !ctx.visited.includes(s.label))
+    if (left.length) {
+      const n = left[0]
+      const path = me ? pathOut(atlas, gridPath(costGrid(atlas, dangers, 'best'), me, n), dangers) : null
+      return {
+        text: `Next: ${n.label}${me ? `, ${roundM(path!.metres)} m ${bearing(me, n)} (${minText(path!.minutes)})` : ''}.${left[1] ? ` Then ${left[1].label}.` : ctx.route.extract ? ` Then out: ${ctx.route.extract.label}.` : ''} Say "looted ${n.label}" when you are done there.`,
+        show: { map: atlas.map, title: `Next: ${n.label}`, spots: [...you(me), { label: n.label, x: n.x, y: n.y, cat: 'location', step: ctx.route.stops.indexOf(n) + 1 }], paths: path ? [{ pts: path.pts, label: `${roundM(path.metres)} m`, kind: 'run' }] : [] },
+      }
+    }
+    if (me && atlas) {
+      const plan = extractPlan(atlas, me, dangers, 'best', here ? ctx.active : [])
+      return { text: `Your run is done. ${extractLine(plan, me, here ? ctx.minutesLeft : null)}`, show: { map: atlas.map, title: 'Way out', ...extractDrawing(plan, me) } }
+    }
+  }
+
+  // A loot run.
+  if (RUN_WORDS.test(q) || NEXT_WORDS.test(q)) {
+    if (!mapId) return null
+    if (!atlas) {
+      const m = MAPS.find((x) => x.id === mapId)
+      const best = m?.pois.filter((p) => /loot|chest|key|valuable/i.test(p.notes)).slice(0, 4) ?? []
+      return { text: `${best.length ? `For loot on ${mapName(mapId)}: ${best.map((p) => p.name).join(', ')}. ` : ''}${needAtlasLine(mapId)} Then I can plan a run from where you are.`, show: null, needsAtlas: mapId }
+    }
+    const focus = focusFrom(q)
+    if (!me) {
+      const top = scorePlaces(atlas, { me: { x: 0.5, y: 0.5 }, minutesLeft: null, party: ctx.party, book: ctx.book, focus, dangers, visited: here ? ctx.visited : [] }).slice(0, 5)
+      return {
+        text: `Best places on ${atlas.name}${focus ? ` for ${focus}` : ''}: ${top.map((p) => `${p.spot.n} (${whyOf(p) || regionIn(atlas, p.spot)})`).join('; ')}. ${noMe(atlas.map)} Then I can fit a run to your time.`,
+        show: { map: atlas.map, title: `Best places on ${atlas.name}`, spots: top.map((p, i) => hspot(atlas, p.spot, p.spot.n, { note: whyOf(p), step: i + 1 })) },
+      }
+    }
+    const plan = planRun(atlas, { me, minutesLeft: here ? ctx.minutesLeft : null, party: ctx.party, book: ctx.book, focus, dangers, visited: here ? ctx.visited : [], active: here ? ctx.active : [] })
+    const route: RouteMemo = { map: atlas.map, stops: plan.stops.map((s) => ({ label: s.place.spot.n, x: s.place.spot.x, y: s.place.spot.y })), extract: plan.extract ? { label: plan.extract.label, x: plan.extract.spot.x, y: plan.extract.spot.y } : null }
+    return {
+      text: runLine(plan, fromWords(atlas, me)),
+      show: { map: atlas.map, title: `Loot run${focus ? `: ${focus}` : ''}`, caption: `${plan.stops.length} stops, about ${Math.round(plan.totalMin)} min`, spots: routeSpots(plan), paths: runPaths(plan) },
+      route,
+    }
+  }
+
+  // The way to a place.
+  const to = q.match(/\b(?:take me to|route to|how (?:do|can) (?:i|we) get to|way to|path to|directions to|get me to|lead me to|guide me to|go to|head to)\s+(?:the\s+)?(.+)$/)
+  if (to && atlas) {
+    const target = findTarget(atlas, to[1], ctx)
+    if (target && target.spots.length) {
+      if (!me) return { text: `${target.title}: ${whereLine(atlas, target.spots[0])}. ${noMe(atlas.map)}`, show: { map: atlas.map, title: target.title, spots: target.spots.map((s) => hspot(atlas, s)) } }
+      const goal = nearestFirst(target.spots, me, 1)[0]
+      const mode = routeMode(q)
+      const path = pathOut(atlas, gridPath(costGrid(atlas, dangers, mode), me, goal), dangers)
+      const near = path.near.length ? ` Closest to danger: ${path.near.map((n) => `${roundM(n.m)} m from ${n.why}`).join('; ')}.` : ''
+      return {
+        text: `${spotLabel(goal) === target.title ? target.title : `${target.title} (${spotLabel(goal)})`}: ${roundM(path.metres)} m ${bearing(me, goal)}, ${minText(path.minutes)} at a steady run.${near} The route is on your map.`,
+        show: { map: atlas.map, title: `To ${target.title}`, spots: [...you(me), hspot(atlas, goal)], paths: [{ pts: path.pts, label: `${roundM(path.metres)} m · ${minText(path.minutes)}`, kind: 'run' }] },
+      }
+    }
+  }
+
+  // How far is it?
+  const far = q.match(/\b(?:how far (?:is|are|to|away is)|distance (?:to|from me to))\s+(?:the\s+)?(.+?)(?:\s+(?:from (?:me|here)|away))?$/)
+  if (far && atlas) {
+    const target = findTarget(atlas, far[1], ctx)
+    if (target && target.spots.length) {
+      if (!me) return { text: noMe(atlas.map), show: { map: atlas.map, title: target.title, spots: target.spots.map((s) => hspot(atlas, s)) } }
+      const goal = nearestFirst(target.spots, me, 1)[0]
+      return { text: `${target.title}: ${distLine(atlas, me, goal)}.`, show: { map: atlas.map, title: target.title, spots: [...you(me), hspot(atlas, goal)], paths: [{ pts: [me, goal], label: `${roundM(atlasMetres(atlas, me, goal))} m`, kind: 'alt' }] } }
+    }
+  }
+
+  // The quest on screen, or the quests you are on.
+  if (/\b(my (?:quests?|objectives?|missions?)|(?:this|current|the) (?:quest|objective)|quest (?:objectives?|markers?)|objectives?)\b/.test(q) && /\b(where|show|mark|highlight|find|map|go)\b/.test(q)) {
+    const fromScreen = ctx.objective ? questFromObjective(ctx.objective, ctx.book) : null
+    const quests = fromScreen ? [fromScreen] : currentQuests(ctx.book)
+    return questsAnswer(quests, ctx, mapId, fromScreen ? `From your screen ("${ctx.objective}"): ` : ctx.book.active.length ? '' : 'You have not told me which quests you are on, so these are the open ones. ', !!fromScreen)
+  }
+
+  // Where is …? Show me …
+  const want =
+    q.match(/^(?:where (?:is|are|'s|was|were|can (?:i|we) find|do (?:i|we) find|would (?:i|we) find|to find|could (?:i|we) find|do (?:i|we) get|can (?:i|we) get|do (?:i|we) go for)|show(?: me)?(?: where)?|find(?: me)?|mark|highlight|locate|point out|where's|wheres)\s+(?:is |are )?(?:the |a |an |some |all (?:of )?(?:the )?|my |every )?(.+?)(?:\s+(?:is|are))?(?:\s+(?:on|in) (?:the |my )?(?:map|sarlat farm|jacques bridge|sombre forest|forest))?$/) ??
+    q.match(/^i (?:have|got|'ve got|am on|'m on) (?:the |a )?(.+?) quest\b/)
+  if (!want) return null
+  let what = want[1].replace(/\b(on the map|on my map|please)\b/g, '').trim()
+  if (!what || what.length < 3) return null
+  // "I have X quest, where is it" → the quest.
+  const questWanted = /\bquest\b/.test(q) || /\bobjective\b/.test(what)
+  what = what.replace(/\s*\b(quest|objectives?)\b\s*/g, ' ').trim()
+  const quest = questNamed(what)
+  if (quest && (questWanted || norm(what).trim() === norm(quest.name).trim())) return questsAnswer([quest], ctx, named)
+  const giver = giverNamed(what)
+  if (giver && norm(what).trim() === norm(giver.name).trim()) return { text: `${giver.name}: ${giver.where.replace(/[.\s]+$/, '')}. Quest givers are in the Chateau, not out on an expedition.`, show: null }
+  if (!mapId) return null
+  if (!atlas) {
+    const poi = poiNamed(what)
+    if (poi) return { text: `${poi.poi.name} (${poi.map.name}): ${poi.poi.notes} ${needAtlasLine(poi.map.id)}`, show: null, needsAtlas: isMapId(poi.map.id) ? poi.map.id : undefined }
+    if (quest) return { text: `${quest.name}: ${questPlaces(quest).map((p) => (p.place ? `${p.place} (${mapName(p.map)})` : mapName(p.map))).join('; ') || 'no place given'}. ${needAtlasLine(mapId)}`, show: null, needsAtlas: mapId }
+    return null
+  }
+  const target = findTarget(atlas, what, ctx)
+  if (target) return targetAnswer(atlas, target, me, ctx)
+  // Not on this map: try the others the player has.
+  if (!named)
+    for (const other of Object.values(ctx.atlases)) {
+      if (!other || other.map === atlas.map) continue
+      const t = findTarget(other, what, ctx)
+      if (t && t.kind === 'place') return targetAnswer(other, t, null, ctx, ` (not ${atlas.name})`)
+    }
+  if (quest) return questsAnswer([quest], ctx, named)
+  return null
+}
+
+// --- Finding what was asked for --------------------------------------------------------------------
+
+interface Target {
+  readonly title: string
+  readonly kind: 'place' | 'places' | 'cat' | 'item' | 'container' | 'quest'
+  readonly spots: readonly AtlasSpot[]
+  readonly cat?: AtlasCat
+  readonly item?: string
+  readonly from?: readonly string[]
+}
+
+const PLURAL_PLACES = /\b(watchtowers?|towers?|camps?|mills?|windmills?|farms?|bridges?|quarr(?:y|ies)|forts?|villages?|chapels?|churches?|barns?|houses?|cabins?|stables?|massacres?|crypts?|tombs?|wells?|inns?|hamlets?|redoubts?|garrisons?|billets?|outposts?|ruins?)\b/
+
+/** The thing a phrase names on this map: a place, a kind of spot, an item, a container, or several places. */
+function findTarget(atlas: Atlas, text: string, ctx: MapCtx): Target | null {
+  const t = text.trim()
+  const loc = locationNamed(atlas, t)
+  // A named place, unless the phrase asks for many ("the towers").
+  if (loc && !(PLURAL_PLACES.test(t) && /s\b/.test(t.match(PLURAL_PLACES)![0]) && norm(t).trim().split(' ').length <= 2)) return { title: loc.n, kind: 'place', spots: [loc] }
+  for (const [re, cat] of CAT_WORDS) {
+    if (!re.test(t)) continue
+    let spots = atlas.spots.filter((s) => s.c === cat)
+    if (cat === 'door') {
+      const metal = t.match(/\b(bronze|silver|gold|pit)\b/)?.[1]
+      if (metal) spots = spots.filter((s) => s.n.toLowerCase().includes(metal))
+    }
+    if (cat === 'extract') spots = spots.filter((s) => !s.u)
+    if (spots.length) return { title: catTitle(cat, t), kind: 'cat', spots, cat }
+  }
+  // Several places of a kind: "the watchtowers", "the camps".
+  const plural = t.match(PLURAL_PLACES)?.[0]
+  if (plural) {
+    const word = plural.replace(/ies$/, 'y').replace(/s$/, '')
+    let spots = locationsLike(atlas, word)
+    if (!spots.length && word === 'watchtower') spots = locationsLike(atlas, 'tower')
+    if (spots.length) return { title: `${spots.length} ${plural.endsWith('s') ? plural : `${plural}s`}`.replace(/^1 (.+?)s$/, '1 $1'), kind: 'places', spots }
+  }
+  // An item: gathering spots and the containers it comes from.
+  const cat = catalogueNamed(t)
+  const item = cat?.name ?? itemNamed(t)
+  if (item) {
+    const info = catalogueItem(item)
+    const found = itemSpots(atlas, item, info?.where ?? null)
+    if (found.spots.length) return { title: item, kind: 'item', spots: found.spots, item, from: found.from }
+  }
+  // A kind of container ("bullion boxes", "physician bags").
+  const want = norm(t.replace(/(?:es|s)$/, '')).trim()
+  if (want.length >= 4) {
+    const boxes = atlas.spots.filter((s) => (s.c === 'container' || s.c === 'resource') && norm(s.n).includes(` ${want}`))
+    if (boxes.length) return { title: boxes[0].n, kind: 'container', spots: boxes }
+  }
+  // A place named loosely ("the pit", "the fort"): the nearest that fits.
+  const like = t.length >= 4 ? locationsLike(atlas, norm(t).trim().split(' ').pop()!) : []
+  if (like.length) return { title: like.length === 1 ? like[0].n : `${like.length} places called “${t}”`, kind: like.length === 1 ? 'place' : 'places', spots: like }
+  void ctx
+  return null
+}
+
+function catTitle(cat: AtlasCat, t: string): string {
+  if (cat === 'extract') return 'Balloons'
+  if (cat === 'boss') return 'Miniboss spawns'
+  if (cat === 'door') return /\b(bronze|silver|gold)\b/.test(t) ? `${t.match(/\b(bronze|silver|gold)\b/)![1].replace(/^./, (c) => c.toUpperCase())} key doors` : 'Locked doors'
+  if (cat === 'dungeon') return 'Dungeon entrances'
+  if (cat === 'spawn') return 'Player spawns'
+  if (cat === 'trap') return 'Traps'
+  return cat
+}
+
+function targetAnswer(atlas: Atlas, target: Target, me: Pt | null, ctx: MapCtx, aside = ''): MapAnswer {
+  const spots = nearestFirst(target.spots, me, target.kind === 'item' || target.kind === 'container' ? 80 : 150)
+  const show: MapShow = { map: atlas.map, title: `${target.title}${aside}`, spots: [...you(me), ...spots.map((s) => hspot(atlas, s, target.kind === 'cat' && target.cat === 'extract' ? (balloons(atlas).find((b) => b.spot === s)?.label ?? 'Balloon') : spotLabel(s)))] }
+  const nearest = spots[0]
+  const label = (s: AtlasSpot) => (s.c === 'extract' ? (balloons(atlas).find((b) => b.spot === s)?.label ?? 'Balloon') : s.c === 'boss' ? `${s.n} spawn` : spotLabel(s))
+  const nearLine = me && nearest ? ` Nearest: ${target.kind === 'place' ? '' : `${label(nearest)}, `}${distLine(atlas, me, nearest)}.` : ''
+  if (target.kind === 'place') {
+    const loc = target.spots[0]
+    const poi = poiNamed(loc.n)
+    return { text: `${aside ? `${loc.n} is on ${atlas.name}${aside}` : `${loc.n} (${atlas.name})`}: ${whereLine(atlas, loc, loc)}.${me ? ` ${distLine(atlas, me, loc)}.` : ''}${poi ? ` ${poi.poi.notes}` : ''} Shown on your map.`, show }
+  }
+  if (target.kind === 'places') {
+    const order = tourOrder(target.spots, me)
+    const len = order.reduce((s, p, i) => s + atlasMetres(atlas, i ? order[i - 1] : (me ?? p), p), 0)
+    const paths: HPath[] = order.length >= 2 && order.length <= 8 ? [{ pts: [...(me ? [me] : []), ...order], label: `${order.length} stops · about ${roundM(len)} m`, kind: 'alt' }] : []
+    return {
+      text: `${target.title} on ${atlas.name}: ${order.map((s) => `${s.n} (${regionIn(atlas, s)})`).join(', ')}.${order.length >= 2 && order.length <= 8 ? ` A short order${me ? ' from you' : ''}: about ${roundM(len)} m in all.` : ''} Shown on your map.`,
+      show: { ...show, spots: [...you(me), ...order.map((s, i) => hspot(atlas, s, s.n, { step: order.length <= 8 ? i + 1 : undefined }))], paths },
+    }
+  }
+  if (target.kind === 'cat') {
+    const n = target.spots.length
+    if (target.cat === 'extract') {
+      const up = balloons(atlas).filter((b) => ctx.active.includes(b.key))
+      return { text: `${n} balloon spots on ${atlas.name}; only some are up each expedition (check the in-game map and tell me which).${up.length ? ` Up this raid: ${up.map((b) => b.label).join(', ')}.` : ''}${nearLine} Shown on your map.`, show }
+    }
+    if (target.cat === 'door') {
+      const by = (m: string) => target.spots.filter((s) => s.n.toLowerCase().includes(m)).length
+      const keys = ['Bronze', 'Silver', 'Gold'].filter((k) => have(ctx.book, `${k} Key`) > 0)
+      const metal = target.title.match(/^(Bronze|Silver|Gold) key doors$/)?.[1]
+      if (metal) return { text: `${n} ${metal.toLowerCase()} key door${n === 1 ? '' : 's'} on ${atlas.name}.${have(ctx.book, `${metal} Key`) > 0 ? ` Your stash has ${have(ctx.book, `${metal} Key`)} ${metal} Key.` : ` You have no ${metal} Key in your stash (that I know of).`}${nearLine} Shown on your map.`, show }
+      return { text: `${n} locked doors on ${atlas.name}: ${['bronze', 'silver', 'gold'].map((m) => `${by(m)} ${m}`).join(', ')}${by('pit') ? `, ${by('pit')} for The Pit key` : ''}.${keys.length ? ` Your stash has: ${keys.join(', ')} key.` : ''}${nearLine} Shown on your map.`, show }
+    }
+    if (target.cat === 'trap') {
+      const kinds = [...new Set(target.spots.map((s) => s.n.replace(/^Ground /, '').toLowerCase()))]
+      return { text: `${n} traps on ${atlas.name} (${kinds.join(', ')}).${nearLine} Watch your step there. Shown on your map.`, show }
+    }
+    return { text: `${n} ${target.title.toLowerCase()} on ${atlas.name}.${nearLine} Shown on your map.`, show }
+  }
+  if (target.kind === 'item') {
+    const info = catalogueItem(target.item!)
+    const look = info ? realLook(info) : null
+    const where = info ? whereParts(info).slice(0, 2).map(([k, v]) => `${k}: ${v}`).join('; ') : null
+    return { text: `${target.item} on ${atlas.name}: ${target.spots.length} spots (${(target.from ?? []).join(', ') || 'gathering spots'}).${nearLine}${where ? ` ${where}.` : ''}${look ? ` It looks like: ${look}.` : ''} Shown on your map.`, show }
+  }
+  return { text: `${target.spots.length} × ${target.title} on ${atlas.name}.${nearLine} Shown on your map.`, show }
+}
+
+/** Quests on the map: each one's objectives and places, on the map the player is on when it has them. */
+function questsAnswer(quests: readonly Quest[], ctx: MapCtx, named: AtlasMapId | null, lead = '', fromScreen = false): MapAnswer {
+  if (!quests.length) return { text: `${lead}No quests to show. Say "I'm on" a quest (or tick it on the Quests tab).`, show: null }
+  // The map to draw: the one asked about, else the one you are on if any quest is there, else the quest's first map.
+  const onMap = (q: Quest, m: AtlasMapId) => {
+    const a = ctx.atlases[m]
+    return a ? spotsOfQuest(a, q) : []
+  }
+  const maps = MAP_IDS.filter(isMapId)
+  const pickMap = named ?? (isMapId(ctx.map) && quests.some((q) => onMap(q, ctx.map as AtlasMapId).length) ? (ctx.map as AtlasMapId) : (maps.find((m) => quests.some((q) => onMap(q, m).length)) ?? null))
+  const lines: string[] = []
+  const spots: HSpot[] = []
+  for (const q of quests.slice(0, 6)) {
+    const st = questState(q, ctx.book)
+    const places = questPlaces(q)
+    const here = pickMap ? onMap(q, pickMap) : []
+    const elsewhere = [...new Set(places.filter((p) => p.map !== pickMap).map((p) => mapName(p.map)))]
+    const atlas = pickMap ? ctx.atlases[pickMap]! : null
+    const ordered = atlas ? tourOrder(here, pickMap === ctx.map ? ctx.me : null) : here
+    for (const s of ordered) spots.push({ ...hspot(atlas!, s, spotLabel(s) === q.name || s.c === 'quest' ? `${q.name}: ${spotLabel(s)}` : spotLabel(s)), cat: 'quest', note: `${q.name}${whereLine(atlas!, s) ? ` · ${whereLine(atlas!, s)}` : ''}` })
+    const items = questItems(q).map(([i, n]) => `${n} ${i} (you have ${have(ctx.book, i) + (ctx.book.haul[i] ?? 0)})`)
+    const notOpen = !fromScreen && (st === 'locked' || st === 'soon') ? ' (not open yet)' : ''
+    const steps = q.steps.filter((s) => s.kind !== 'talk').slice(0, 3).map((s) => s.text.replace(/\s*\(.*?\)/g, '').trim())
+    const what = ordered.length ? `${ordered.length} spot${ordered.length === 1 ? '' : 's'} on ${atlas!.name}: ${ordered.map((s) => `${spotLabel(s)} (${regionIn(atlas!, s)})`).join(', ')}` : steps.join('; ') || q.steps.map((s) => s.text).slice(0, 2).join('; ')
+    const missing = !ordered.length && places.length ? ` Go to ${places.map((p) => (p.place ? `${p.place} (${mapName(p.map)})` : mapName(p.map))).join('; ')}.` : ''
+    const back = q.steps.at(-1)?.kind === 'talk' ? ` Then ${q.steps.at(-1)!.text.charAt(0).toLowerCase()}${q.steps.at(-1)!.text.slice(1)}.` : ''
+    lines.push(`${q.name}${notOpen}: ${what}.${items.length ? ` Needs ${items.join(', ')}.` : ''}${missing}${elsewhere.length && ordered.length ? ` Also on ${elsewhere.join(', ')}.` : ''}${back}`)
+  }
+  const needs = pickMap && !ctx.atlases[pickMap] ? ` ${needAtlasLine(pickMap)}` : !pickMap && quests.some((q) => questPlaces(q).length) && !Object.keys(ctx.atlases).length ? ` ${needAtlasLine(questPlaces(quests[0])[0]?.map ?? ctx.map)}` : ''
+  const atlas = pickMap ? ctx.atlases[pickMap] : null
+  const me = pickMap === ctx.map ? ctx.me : null
+  const questSpots = spots.filter((s) => s.cat === 'quest')
+  const paths: HPath[] = atlas && questSpots.length >= 2 && questSpots.length <= 8 && quests.length === 1 ? [{ pts: [...(me ? [me] : []), ...questSpots.map((s) => ({ x: s.x, y: s.y }))], label: 'a short order', kind: 'alt' }] : []
+  return {
+    text: `${lead}${lines.join(' ')}${spots.length ? ' Shown on your map.' : ''}${needs}`,
+    show: atlas && spots.length ? { map: atlas.map, title: quests.length === 1 ? quests[0].name : 'Your quests', spots: [...you(me), ...spots.map((s, i) => (quests.length === 1 && questSpots.length <= 8 ? { ...s, step: i + 1 } : s))], paths } : null,
+    needsAtlas: pickMap && !ctx.atlases[pickMap] ? pickMap : undefined,
+  }
+}
+
+/** The quest whose objective the tracker shows, and its spots, for highlighting when the tracker text changes. */
+export function objectiveAnswer(objective: string, ctx: MapCtx): MapAnswer | null {
+  const q = questFromObjective(objective, ctx.book)
+  if (!q) return null
+  return { ...questsAnswer([q], ctx, null, `On screen: "${objective}". `, true), quest: q.id }
+}
+

@@ -3,7 +3,7 @@
 // the church"), finding pins by place or by what was found there, and share
 // codes for a squad. Only what the player said or clicked.
 
-export { isPin, isPinBook, PIN_KIND_IDS, type Pin, type PinBook, type PinKind } from './pinBook.ts'
+export { isPin, isPinBook, PIN_KIND_IDS, type LineupPoint, type Pin, type PinBook, type PinKind } from './pinBook.ts'
 import { isPin, PIN_KIND_IDS, type Pin, type PinKind } from './pinBook.ts'
 
 export interface PinInfo {
@@ -50,7 +50,7 @@ export function pinAgo(at: number, now: number): string {
   return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`
 }
 
-export function makePin(game: string, map: string, x: number, y: number, kind: PinKind, label: string, now: number, extra: { note?: string; loot?: readonly string[] } = {}): Pin {
+export function makePin(game: string, map: string, x: number, y: number, kind: PinKind, label: string, now: number, extra: { note?: string; loot?: readonly string[]; space?: 'atlas' } = {}): Pin {
   return {
     id: `pin-${now.toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`,
     game,
@@ -62,6 +62,7 @@ export function makePin(game: string, map: string, x: number, y: number, kind: P
     at: now,
     ...(extra.note ? { note: extra.note.slice(0, 300) } : {}),
     ...(extra.loot?.length ? { loot: extra.loot.slice(0, 30).map((s) => s.slice(0, 80)) } : {}),
+    ...(extra.space === 'atlas' ? { space: 'atlas' as const } : {}),
   }
 }
 
@@ -149,7 +150,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace
 // --- Share codes -----------------------------------------------------------------------------------
 
 export function pinCode(pins: readonly Pin[]): string {
-  const rows = pins.map((p) => [p.game, p.map, Math.round(p.x * 10000), Math.round(p.y * 10000), p.kind, p.label, p.at, p.note ?? '', p.loot ?? []])
+  const rows = pins.map((p) => [p.game, p.map, Math.round(p.x * 10000), Math.round(p.y * 10000), p.kind, p.label, p.at, p.note ?? '', p.loot ?? [], p.space === 'atlas' ? 1 : 0])
   return `SLPINS1:${b64(JSON.stringify(rows))}`
 }
 
@@ -162,8 +163,8 @@ export function readPinCode(code: string, now: number): Pin[] | null {
     const out: Pin[] = []
     rows.forEach((r, i) => {
       if (!Array.isArray(r)) return
-      const [game, map, x, y, kind, label, at, note, loot] = r as unknown[]
-      const pin = { id: `shared-${now.toString(36)}-${i}`, game, map, x: Number(x) / 10000, y: Number(y) / 10000, kind, label: String(label ?? '').slice(0, 120), at: Number(at), ...(note ? { note: String(note).slice(0, 300) } : {}), ...(Array.isArray(loot) && loot.length ? { loot: loot.map(String).slice(0, 30) } : {}) }
+      const [game, map, x, y, kind, label, at, note, loot, space] = r as unknown[]
+      const pin = { id: `shared-${now.toString(36)}-${i}`, game, map, x: Number(x) / 10000, y: Number(y) / 10000, kind, label: String(label ?? '').slice(0, 120), at: Number(at), ...(note ? { note: String(note).slice(0, 300) } : {}), ...(Array.isArray(loot) && loot.length ? { loot: loot.map(String).slice(0, 30) } : {}), ...(space === 1 ? { space: 'atlas' as const } : {}) }
       if (isPin(pin)) out.push(pin)
     })
     return out

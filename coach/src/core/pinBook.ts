@@ -24,6 +24,15 @@ export interface Pin {
   readonly at: number
   /** Times the player said it paid off ("good loot here again"). */
   readonly hits?: number
+  /** 'atlas': x and y are fractions of the place atlas's square (placed on the plain map), not of a picture. */
+  readonly space?: 'atlas'
+}
+
+/** A place known on both the player's picture and the place atlas, for lining the two up. */
+export interface LineupPoint {
+  readonly a: { readonly x: number; readonly y: number }
+  readonly p: { readonly x: number; readonly y: number }
+  readonly label?: string
 }
 
 export interface PinBook {
@@ -31,8 +40,10 @@ export interface PinBook {
   readonly pins: readonly Pin[]
   /** Each map picture's full width in metres (set by the player), by map id. */
   readonly scales?: Readonly<Record<string, number>>
-  /** Where the player last put themselves on each map (fractions of the picture). */
-  readonly me?: Readonly<Record<string, { readonly x: number; readonly y: number }>>
+  /** Where the player last put themselves on each map (fractions of the picture, or of the atlas with space 'atlas'). */
+  readonly me?: Readonly<Record<string, { readonly x: number; readonly y: number; readonly space?: 'atlas' }>>
+  /** Places clicked on both the picture and the atlas, by map id. */
+  readonly lineup?: Readonly<Record<string, readonly LineupPoint[]>>
 }
 
 export function isPin(v: unknown): v is Pin {
@@ -57,15 +68,21 @@ export function isPin(v: unknown): v is Pin {
     (p.note === undefined || (typeof p.note === 'string' && p.note.length <= 300)) &&
     (p.loot === undefined || (Array.isArray(p.loot) && p.loot.length <= 30 && p.loot.every((x) => typeof x === 'string' && x.length <= 80))) &&
     Number.isFinite(p.at) &&
-    (p.hits === undefined || (Number.isInteger(p.hits) && (p.hits as number) >= 0))
+    (p.hits === undefined || (Number.isInteger(p.hits) && (p.hits as number) >= 0)) &&
+    (p.space === undefined || p.space === 'atlas')
   )
 }
 
 export function isPinBook(v: unknown): v is PinBook {
   if (!v || typeof v !== 'object') return false
-  const b = v as { version?: unknown; pins?: unknown; scales?: unknown; me?: unknown }
+  const b = v as { version?: unknown; pins?: unknown; scales?: unknown; me?: unknown; lineup?: unknown }
   if (b.version !== 1 || !Array.isArray(b.pins) || b.pins.length > 5000 || !b.pins.every(isPin)) return false
   const okMap = (o: unknown, f: (x: unknown) => boolean) => o === undefined || (typeof o === 'object' && o !== null && !Array.isArray(o) && Object.keys(o).length <= 50 && Object.entries(o).every(([k, x]) => /^[a-z0-9][a-z0-9_-]{0,63}$/.test(k) && f(x)))
   const okPoint = (x: unknown) => typeof x === 'object' && x !== null && typeof (x as { x?: unknown }).x === 'number' && typeof (x as { y?: unknown }).y === 'number' && (x as { x: number }).x >= 0 && (x as { x: number }).x <= 1 && (x as { y: number }).y >= 0 && (x as { y: number }).y <= 1
-  return okMap(b.scales, (x) => typeof x === 'number' && x > 1 && x < 100_000) && okMap(b.me, okPoint)
+  const okMe = (x: unknown) => okPoint(x) && ((x as { space?: unknown }).space === undefined || (x as { space?: unknown }).space === 'atlas')
+  const okLine = (x: unknown) => {
+    const k = x as { a?: unknown; p?: unknown; label?: unknown }
+    return typeof x === 'object' && x !== null && okPoint(k.a) && okPoint(k.p) && (k.label === undefined || (typeof k.label === 'string' && k.label.length <= 80))
+  }
+  return okMap(b.scales, (x) => typeof x === 'number' && x > 1 && x < 100_000) && okMap(b.me, okMe) && okMap(b.lineup, (x) => Array.isArray(x) && x.length <= 12 && x.every(okLine))
 }

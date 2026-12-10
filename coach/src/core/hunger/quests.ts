@@ -320,3 +320,26 @@ export function spotsOfQuest(atlas: Atlas, q: Quest): AtlasSpot[] {
 export function questSpotsFor(atlas: Atlas, b: StashBook, quests: readonly Quest[] = currentQuests(b)): { spot: AtlasSpot; quest: string; id: string }[] {
   return quests.flatMap((q) => spotsOfQuest(atlas, q).map((spot) => ({ spot, quest: q.name, id: q.id })))
 }
+
+const OBJECTIVE_STOP = new Set(['the', 'and', 'for', 'with', 'all', 'your', 'you', 'from', 'into', 'find', 'collect', 'bring', 'visit', 'talk', 'return', 'kill', 'get', 'take', 'deliver', 'obtain', 'locate', 'inspect', 'search', 'four', 'three', 'two', 'five', 'six', 'ten', 'some', 'any', 'this', 'that', 'them', 'their', 'there', 'near', 'inside', 'out', 'back'])
+const objectiveWords = (s: string) => new Set(norm(s).trim().split(' ').filter((w) => w.length > 2 && !/^\d+$/.test(w) && !OBJECTIVE_STOP.has(w)).map((w) => w.replace(/(?<=..)s$/, '')))
+
+/** The quest a tracker line belongs to ("Visit all 4 watchtowers", "Locate the Galerius Watchtower"), preferring the ones you are on. */
+export function questFromObjective(text: string, b: StashBook): Quest | null {
+  const t = objectiveWords(text)
+  if (!t.size) return null
+  const n = norm(text)
+  let best: { q: Quest; score: number } | null = null
+  for (const q of QUEST_LIST) {
+    if (b.done.includes(q.id)) continue
+    const qw = objectiveWords([q.name, ...q.steps.map((s) => `${s.text} ${s.place ?? ''}`)].join(' '))
+    let hit = 0
+    for (const w of t) if (qw.has(w)) hit++
+    let score = hit / t.size
+    if (n.includes(norm(q.name))) score += 1
+    const st = questState(q, b)
+    score *= st === 'active' ? 1.35 : st === 'open' ? 1.1 : st === 'locked' ? 0.8 : 1
+    if (!best || score > best.score) best = { q, score }
+  }
+  return best && best.score >= 0.5 ? best.q : null
+}
