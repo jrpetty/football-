@@ -1,0 +1,6468 @@
+{
+  "readAt": "2026-12-10",
+  "version": "Early Access 1.0 (quest data from game build EA-1.0-51749 per Hunger Codex; Hotfix 1 of 5 Dec 2026 is the latest patch found)",
+  "givers": [
+    {
+      "name": "Eloise",
+      "where": "Outer Ramparts, by the main gate of the Chateau (first person you meet).",
+      "notes": "Main questline (10 story quests in two parts; Part 2 opens after Mr Sweet's A Touch Of Bribery and ends with the trip to the Cauldron). Teaches Cook. 13 repeatable quests (7 daily, 4 weekly, 2 monthly) open after The Gavroche Family.",
+      "sources": [
+        0,
+        2,
+        4
+      ]
+    },
+    {
+      "name": "Louis",
+      "where": "Outer Ramparts, opposite Eloise, sitting on a barrel; he runs the Stash.",
+      "notes": "Stashmaster and Conservator trainer. 10 story quests, open after A Warm Welcome. 8 repeatable quests (5 daily, 2 weekly, 1 monthly) open after A Gift For The Giver.",
+      "sources": [
+        0,
+        2,
+        4
+      ]
+    },
+    {
+      "name": "Mr Sweet",
+      "where": "Outer Ramparts; works from a tent (fan sites give no more exact spot).",
+      "notes": "Artificer trainer. 9 story quests open after A Warm Welcome, plus the standalone A Touch Of Bribery (after Eloise's Pushing Back The Shadows). 6 repeatable quests (4 daily, 1 weekly, 1 monthly) open after A Walk In The Woods.",
+      "sources": [
+        0,
+        2,
+        4
+      ]
+    },
+    {
+      "name": "Piro",
+      "where": "Outer Ramparts; hungerguide.de says to follow the column of smoke to find him.",
+      "notes": "Merchant (medicine) and Physician trainer. 9 story quests, open after A Warm Welcome. 11 repeatable quests (10 daily, 1 weekly) open after Testing The Waters; the monthly Mushroom Hunting has no listed prerequisite.",
+      "sources": [
+        0,
+        2,
+        4
+      ]
+    },
+    {
+      "name": "Reynauld",
+      "where": "On the hill behind Louis' camp, at the balloon platform above the Ramparts (he starts expeditions).",
+      "notes": "Expedition Master and Gunsmith trainer. 9 story quests, open after Eloise's Making Dough. 12 repeatable quests (6 daily, 4 weekly, 2 monthly) open after Call to the Fallen.",
+      "sources": [
+        0,
+        2,
+        4
+      ]
+    }
+  ],
+  "quests": [
+    {
+      "id": "a-warm-welcome",
+      "name": "A Warm Welcome",
+      "giver": "Eloise",
+      "line": "Eloise's story",
+      "order": 1,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [],
+      "level": null,
+      "steps": [
+        {
+          "text": "Talk to Louis",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        },
+        {
+          "text": "Talk to Piro",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        },
+        {
+          "text": "Talk to Reynauld",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        },
+        {
+          "text": "Return to Eloise",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "50 silver 35 copper",
+        "2× Volant",
+        "4× Brown Betty",
+        "4× Auster",
+        "100× Medium Ammunition",
+        "200× Crude Ammunition",
+        "2× Longsword",
+        "2× Short Sword",
+        "2× Club",
+        "2× Dagger",
+        "4× Burlap Haversack",
+        "2× Foraging Basket",
+        "2× Damp Knapsack",
+        "4× Ragged Sack",
+        "2× Rusty Bucket",
+        "6× Leather Helmet",
+        "4× Leather Cuirass",
+        "6× Quilted Cuirass",
+        "4× Crude Bloodbag",
+        "30× Basic Ampoule",
+        "30× Crude Ampoule",
+        "4× Rusty Tongs",
+        "15× Leather Armour Plate",
+        "20× Cloth Armour Plate",
+        "1× The Precepts of the Chateau",
+        "unlocks Still Alive (Louis)",
+        "unlocks Sweet Lubrication (Mr Sweet)",
+        "unlocks Remains Of The Day (Piro)"
+      ],
+      "tips": [
+        "All four talks are inside the Chateau; no expedition needed.",
+        "The reward is a large starter kit placed in your stash."
+      ],
+      "confidence": "medium",
+      "notes": "Coin reward: Codex lists 50 silver and 35 copper (patch history: silver raised from 1 to 50 in Playtest 6.0); hungerguide.de lists 1 silver and 35 copper and 40 XP.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/a-warm-welcome/"
+    },
+    {
+      "id": "making-dough",
+      "name": "Making Dough",
+      "giver": "Eloise",
+      "line": "Eloise's story",
+      "order": 2,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "a-warm-welcome"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Flour ×10",
+          "kind": "collect",
+          "items": [
+            [
+              "Flour",
+              10
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Eloise and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "20 copper",
+        "3× Mouldy Baguette",
+        "unlocks Along The Watchtowers (Reynauld)",
+        "access to professions (per completion dialogue and hungerguide.de)"
+      ],
+      "tips": [
+        "Flour comes from flour sacks in storehouses, sheds and farms; Garnier's Windmill (Sarlat Farm) and Sleeping Eye Mill (Jacques Bridge) are named spots.",
+        "Study the Sarlat Farm Map in your stash before setting out so the map shows in the M menu.",
+        "Keep Flour: Cook recipes (Mouldy Baguette, Fresh Baguette, Fougasse Bread) also use it."
+      ],
+      "confidence": "medium",
+      "notes": "Given on accepting: 1× Sarlat Farm Map. Flour count: Hunger Codex (EA build data) and hungermap.wiki's required count say 10; hungerguide.de and HUNGER ATLAS (snippet) say 20, and hungermap.wiki's objective text still says 20. Codex patch history says it changed from 20 to 10 in Playtest 6.0 (build 51318). hungerguide.de also places Last Embers before Making Dough; Codex and hungermap.wiki both put Making Dough second.",
+      "sources": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ],
+      "ref": "https://hunger-codex.com/quests/making-dough/"
+    },
+    {
+      "id": "the-gavroche-family",
+      "name": "The Gavroche Family",
+      "giver": "Eloise",
+      "line": "Eloise's story",
+      "order": 3,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "making-dough"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find the Gavroche Family Camp, high in the hills due north of The Gentle Hand Inn",
+          "kind": "visit",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Gavroche Family Camp",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Eloise",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "40 copper",
+        "3× Stewed Apple",
+        "2× Thin Gruel",
+        "unlocks 13 repeatable quests from Eloise"
+      ],
+      "tips": [
+        "Finishing it opens Eloise's 13 repeatable quests."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/the-gavroche-family/"
+    },
+    {
+      "id": "last-embers",
+      "name": "Last Embers",
+      "giver": "Eloise",
+      "line": "Eloise's story",
+      "order": 4,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "the-gavroche-family"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Charcoal ×15",
+          "kind": "collect",
+          "items": [
+            [
+              "Charcoal",
+              15
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Eloise and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "80 copper",
+        "1× Muriel's Box"
+      ],
+      "tips": [
+        "Look in smithies, forges, stoves and abandoned camps; Cutter's Hamlet (Sombre Forest) is named as a rich charcoal spot."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/last-embers/"
+    },
+    {
+      "id": "mapping-the-front",
+      "name": "Mapping The Front",
+      "giver": "Eloise",
+      "line": "Eloise's story",
+      "order": 5,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "last-embers"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Go to the Gunline Fort (near Garnier's Windmill)",
+          "kind": "visit",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "Gunline Fort",
+          "extractNeeded": null
+        },
+        {
+          "text": "Inspect the Tactical Map in the fort",
+          "kind": "other",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "Gunline Fort",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Eloise",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "1 silver 50 copper",
+        "2× Jellied Apple",
+        "3× Fresh Baguette"
+      ],
+      "tips": [
+        "Can be done in the same run as Making Dough's windmill visit."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/mapping-the-front/"
+    },
+    {
+      "id": "bare-necessities",
+      "name": "Bare Necessities",
+      "giver": "Eloise",
+      "line": "Eloise's story",
+      "order": 6,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "mapping-the-front"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Damp Rag ×5",
+          "kind": "collect",
+          "items": [
+            [
+              "Damp Rag",
+              5
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Tallow Balm ×10",
+          "kind": "collect",
+          "items": [
+            [
+              "Tallow Balm",
+              10
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Saltpetre ×20",
+          "kind": "collect",
+          "items": [
+            [
+              "Saltpetre",
+              20
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Eloise and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "2 silver 50 copper",
+        "5× Apple Pie",
+        "5× Fougasse Bread"
+      ],
+      "tips": [
+        "Camp Lazaret, the infirmary camp in south-east Jacques Bridge, is the suggested place for these medical materials.",
+        "Saltpetre ×20 is the bulk of the load; leave bag space."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/bare-necessities/"
+    },
+    {
+      "id": "ink-in-the-ashes",
+      "name": "Ink In The Ashes",
+      "giver": "Eloise",
+      "line": "Eloise's story",
+      "order": 7,
+      "type": "story",
+      "difficulty": "Easy",
+      "requires": [
+        "bare-necessities"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Speak with Mr Sweet",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        },
+        {
+          "text": "Return to Eloise",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "40 XP × your level when you accepted the quest",
+        "3 silver 85 copper",
+        "3× Kedgeree",
+        "1× Ludwig's Drumcase"
+      ],
+      "tips": [
+        "Chateau-only talk quest."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/ink-in-the-ashes/"
+    },
+    {
+      "id": "pushing-back-the-shadows",
+      "name": "Pushing Back The Shadows",
+      "giver": "Eloise",
+      "line": "Eloise's story",
+      "order": 8,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "ink-in-the-ashes"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Go to the Chapel of Weeping Virgins (east of Sarlat)",
+          "kind": "visit",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "Chapel of Weeping Virgins",
+          "extractNeeded": null
+        },
+        {
+          "text": "Find a red Votive Candle (on top of a cabinet; jump on the bench to reach it)",
+          "kind": "collect",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "Chapel of Weeping Virgins",
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Eloise",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "6 silver 25 copper",
+        "1× Undercroft Key",
+        "unlocks A Touch Of Bribery (Mr Sweet)"
+      ],
+      "tips": [
+        "Rewards an Undercroft Key; keep it for Piro's The Preserves of Old."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/pushing-back-the-shadows/"
+    },
+    {
+      "id": "down-from-mount-sinai",
+      "name": "Down From Mount Sinai",
+      "giver": "Eloise",
+      "line": "Eloise's story",
+      "order": 9,
+      "type": "story",
+      "difficulty": "Very hard",
+      "requires": [
+        "a-touch-of-bribery"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find the Course in Agriculture - Rozier: top of Garnier's Windmill, on the desk behind a Silver Key door",
+          "kind": "collect",
+          "items": [
+            [
+              "Silver Key",
+              1
+            ]
+          ],
+          "map": "sarlat-farm",
+          "place": "Garnier's Windmill",
+          "extractNeeded": true
+        },
+        {
+          "text": "Find the Catechisme of Christian Doctrine, 1567: on the altar of the Chapel of Weeping Virgins",
+          "kind": "collect",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "Chapel of Weeping Virgins",
+          "extractNeeded": true
+        },
+        {
+          "text": "Find the Census of 1806: on a desk in Garnier's Farmhouse behind locked doors (Bronze Key and Gold Key)",
+          "kind": "collect",
+          "items": [
+            [
+              "Bronze Key",
+              1
+            ],
+            [
+              "Gold Key",
+              1
+            ]
+          ],
+          "map": "sarlat-farm",
+          "place": "Garnier's Farm",
+          "extractNeeded": true
+        },
+        {
+          "text": "Find The Spirit of the Laws - Montesquieu: top of the Jacques Bridge tower, on the table",
+          "kind": "collect",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Jacques Bridge tower",
+          "extractNeeded": true
+        },
+        {
+          "text": "Find the Natural History, General and Particular - Buffon: upstairs in the Carriage House, on the fireplace",
+          "kind": "collect",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Carriage House",
+          "extractNeeded": true
+        },
+        {
+          "text": "Find the Codex Medicamentarius: infirmary camp (Outskirts Quarantine Camp), third tent from the left on the north side, on the desk",
+          "kind": "collect",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Outskirts Quarantine Camp",
+          "extractNeeded": true
+        },
+        {
+          "text": "Find the Course in Civil Architecture - Rondelet: Black Wood Mill lumbermill, second floor, on a white crate",
+          "kind": "collect",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Black Wood Mill",
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Eloise",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "75 XP × your level when you accepted the quest",
+        "9 silver"
+      ],
+      "tips": [
+        "Needs all three maps and three key types: Silver Key (windmill), Bronze Key and Gold Key (farmhouse). Louis sells keys per fan guides.",
+        "Books are quest items picked up on the map; you need to extract with them."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ],
+      "ref": "https://hunger-codex.com/quests/down-from-mount-sinai/"
+    },
+    {
+      "id": "crossing-the-threshold",
+      "name": "Crossing The Threshold",
+      "giver": "Eloise",
+      "line": "Eloise's story",
+      "order": 10,
+      "type": "story",
+      "difficulty": "Easy",
+      "requires": [
+        "down-from-mount-sinai"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Speak to Prelate Castiel at the Bridge",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        },
+        {
+          "text": "Return to Eloise",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "40 XP × your level when you accepted the quest",
+        "1× Silver Pocket",
+        "leave to cross the Bridge into the Cauldron"
+      ],
+      "tips": [
+        "Prelate Castiel is at the Bridge between the Ramparts and the Cauldron.",
+        "Rewards the Silver Pocket lockbox and opens the Cauldron."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/crossing-the-threshold/"
+    },
+    {
+      "id": "still-alive",
+      "name": "Still Alive",
+      "giver": "Louis",
+      "line": "Louis' story",
+      "order": 1,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "a-warm-welcome"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Successfully Extract from an Expedition",
+          "kind": "extract",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Louis",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "1 silver 45 copper",
+        "1× Louisville",
+        "1× Mace",
+        "30× Crude Ammunition",
+        "1× Leather Barrel Bag",
+        "1× Old Satchel"
+      ],
+      "tips": [
+        "Any successful extraction counts; a short, safe run is enough."
+      ],
+      "confidence": "high",
+      "notes": "Given on accepting: 1× Louisville, 1× Mace, 30× Crude Ammunition, 1× Burlap Haversack, 1× Ragged Sack, 15× Crude Ampoule, 3× Bronze Key.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/still-alive/"
+    },
+    {
+      "id": "gardons-gambit",
+      "name": "Gardon's Gambit",
+      "giver": "Louis",
+      "line": "Louis' story",
+      "order": 2,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "still-alive"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Fresh Egg ×5",
+          "kind": "collect",
+          "items": [
+            [
+              "Fresh Egg",
+              5
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Louis and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "1× Quilted Cuirass",
+        "3× Bronze Key"
+      ],
+      "tips": [
+        "Fresh Eggs come from chicken coops; Sarlat is Louis' home village."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/gardon-s-gambit/"
+    },
+    {
+      "id": "a-friend-in-need",
+      "name": "A Friend In Need",
+      "giver": "Louis",
+      "line": "Louis' story",
+      "order": 3,
+      "type": "story",
+      "difficulty": "Easy",
+      "requires": [
+        "gardons-gambit"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Ask Eloise about Little Pierre",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        },
+        {
+          "text": "Return to Louis",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "40 XP × your level when you accepted the quest",
+        "1× Leather Helmet",
+        "10× Nettlecloth"
+      ],
+      "tips": [
+        "Chateau-only talk quest."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/a-friend-in-need/"
+    },
+    {
+      "id": "a-gift-for-the-giver",
+      "name": "A Gift For The Giver",
+      "giver": "Louis",
+      "line": "Louis' story",
+      "order": 4,
+      "type": "story",
+      "difficulty": "Hard",
+      "requires": [
+        "a-friend-in-need"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Go to Garnier's Farmhouse at Garnier's Farm",
+          "kind": "visit",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "Garnier's Farm",
+          "extractNeeded": null
+        },
+        {
+          "text": "Find the Red Ribbon behind the northern Bronze Key door (master bedroom); bring a Bronze Key",
+          "kind": "collect",
+          "items": [
+            [
+              "Bronze Key",
+              1
+            ]
+          ],
+          "map": "sarlat-farm",
+          "place": "Garnier's Farm",
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Louis",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "1× Burlap Haversack",
+        "2× Belt Strap",
+        "unlocks 8 repeatable quests from Louis"
+      ],
+      "tips": [
+        "Bring a Bronze Key (Gardon's Gambit rewards 3).",
+        "Finishing it opens Louis' 8 repeatable quests."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/a-gift-for-the-giver/"
+    },
+    {
+      "id": "childs-play",
+      "name": "Child's Play",
+      "giver": "Louis",
+      "line": "Louis' story",
+      "order": 5,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "a-gift-for-the-giver"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Thick Branch ×2",
+          "kind": "collect",
+          "items": [
+            [
+              "Thick Branch",
+              2
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Louis and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "1× Leather Cuirass",
+        "2× Linseed Oil"
+      ],
+      "tips": [
+        "Thick Branch is a wooded-area find."
+      ],
+      "confidence": "high",
+      "notes": "hungerguide.de swaps the order of Child's Play and Returning Home; Codex and hungermap.wiki put Child's Play fifth.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/child-s-play/"
+    },
+    {
+      "id": "returning-home",
+      "name": "Returning Home",
+      "giver": "Louis",
+      "line": "Louis' story",
+      "order": 6,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "childs-play"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find a sign of life at Louis' family home in Sarlat village (letter on the desk at the far end of the basement)",
+          "kind": "visit",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "Sarlat",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Louis",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "1× Mace",
+        "1× Shellac"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": "hungerguide.de swaps the order of Child's Play and Returning Home; Codex and hungermap.wiki put Returning Home sixth. hungermap.wiki calls the house the Chevalier Family Home.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/returning-home/"
+    },
+    {
+      "id": "sleeping-eye-mill",
+      "name": "Sleeping Eye Mill",
+      "giver": "Louis",
+      "line": "Louis' story",
+      "order": 7,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "returning-home"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Travel to the Sleeping Eye Mill",
+          "kind": "visit",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Sleeping Eye Mill",
+          "extractNeeded": null
+        },
+        {
+          "text": "Inspect the first clue",
+          "kind": "other",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Sleeping Eye Mill",
+          "extractNeeded": null
+        },
+        {
+          "text": "Inspect the second clue",
+          "kind": "other",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Sleeping Eye Mill",
+          "extractNeeded": null
+        },
+        {
+          "text": "Inspect the third clue",
+          "kind": "other",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Sleeping Eye Mill",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Louis",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "4× Cold Iron",
+        "3× Tanned Hide",
+        "2× Silver Key"
+      ],
+      "tips": [
+        "The three clues are a body pinned to a wall, a letter on a desk and a flag on a body."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/sleeping-eye-mill/"
+    },
+    {
+      "id": "a-sombre-revelation",
+      "name": "A Sombre Revelation",
+      "giver": "Louis",
+      "line": "Louis' story",
+      "order": 8,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "sleeping-eye-mill"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Search the river shore in Sombre Forest for Louis' mother (an abandoned boat)",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Abandoned Boat",
+          "extractNeeded": null
+        },
+        {
+          "text": "Take Louis' Mother's Locket (tied to the pole by the boat)",
+          "kind": "collect",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Abandoned Boat",
+          "extractNeeded": true
+        },
+        {
+          "text": "Take Louis' Mother's Note (on the bow of the boat)",
+          "kind": "collect",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Abandoned Boat",
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Louis",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "2× Cashmere Shawl",
+        "1× Large Silver Candlestick",
+        "1× Black Dragoon Helmet"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/a-sombre-revelation/"
+    },
+    {
+      "id": "the-black-swordsman",
+      "name": "The Black Swordsman",
+      "giver": "Louis",
+      "line": "Louis' story",
+      "order": 9,
+      "type": "story",
+      "difficulty": "Easy",
+      "requires": [
+        "a-sombre-revelation"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Speak to Reynauld",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        },
+        {
+          "text": "Return to Louis",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "40 XP × your level when you accepted the quest",
+        "1× Pinchbeck",
+        "1× Calfskin Boots"
+      ],
+      "tips": [
+        "Chateau-only talk quest."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/the-black-swordsman/"
+    },
+    {
+      "id": "the-last-prisoner",
+      "name": "The Last Prisoner",
+      "giver": "Louis",
+      "line": "Louis' story",
+      "order": 10,
+      "type": "story",
+      "difficulty": "Very hard",
+      "requires": [
+        "the-black-swordsman"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find and enter Jacques Folly (entrance in the hills north of the bridge)",
+          "kind": "visit",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Jacques Folly",
+          "extractNeeded": null
+        },
+        {
+          "text": "Retrieve Louis' fathers ring",
+          "kind": "collect",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Jacques Folly",
+          "extractNeeded": true
+        },
+        {
+          "text": "Retrieve Louis' sisters Handkerchief",
+          "kind": "collect",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Jacques Folly",
+          "extractNeeded": true
+        },
+        {
+          "text": "Retrieve Louis' Fathers Note",
+          "kind": "collect",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Jacques Folly",
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Louis",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "75 XP × your level when you accepted the quest",
+        "1× Vicuna",
+        "1× Grenadier's Battlepack",
+        "1× Pater Noster - Muriel's Box"
+      ],
+      "tips": [
+        "Jacques Folly is a key-gated dungeon; you need a Jacques Folly Key (Piro's Notes of Experiments gives one on accepting)."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/the-last-prisoner/"
+    },
+    {
+      "id": "sweet-lubrication",
+      "name": "Sweet Lubrication",
+      "giver": "Mr Sweet",
+      "line": "Mr Sweet's story",
+      "order": 1,
+      "type": "story",
+      "difficulty": "Hard",
+      "requires": [
+        "a-warm-welcome"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Tavern Wine ×3",
+          "kind": "collect",
+          "items": [
+            [
+              "Tavern Wine",
+              3
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Thin Mead ×3",
+          "kind": "collect",
+          "items": [
+            [
+              "Thin Mead",
+              3
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Mr Sweet and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "5 silver",
+        "1× Threshing Basket"
+      ],
+      "tips": [
+        "Tavern Wine and Thin Mead turn up in cellars, taverns and storerooms."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/sweet-lubrication/"
+    },
+    {
+      "id": "a-long-boy",
+      "name": "A Long Boy",
+      "giver": "Mr Sweet",
+      "line": "Mr Sweet's story",
+      "order": 2,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "sweet-lubrication"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Longboy ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Longboy",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Mr Sweet and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "6 silver 50 copper",
+        "3× Spoiled Rum"
+      ],
+      "tips": [
+        "Longboy is a pistol; fan data lists it as an early Gunsmith craft (Sharp Screws), so a crafted or bought one should work."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/a-long-boy/"
+    },
+    {
+      "id": "a-walk-in-the-woods",
+      "name": "A Walk In The Woods",
+      "giver": "Mr Sweet",
+      "line": "Mr Sweet's story",
+      "order": 3,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "a-long-boy"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Mr Sweet's Woodland Retreat (south-east edge of the map)",
+          "kind": "visit",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "Mr Sweet's Woodland Retreat",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Mr Sweet",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "8 silver",
+        "1× Old Satchel",
+        "unlocks 6 repeatable quests from Mr Sweet"
+      ],
+      "tips": [
+        "Opens Mr Sweet's 6 repeatable quests."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/a-walk-in-the-woods/"
+    },
+    {
+      "id": "an-unusual-necklace",
+      "name": "An Unusual Necklace",
+      "giver": "Mr Sweet",
+      "line": "Mr Sweet's story",
+      "order": 4,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "a-walk-in-the-woods"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Locate The Gentle Hand Inn",
+          "kind": "visit",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "The Gentle Hand Inn",
+          "extractNeeded": null
+        },
+        {
+          "text": "Search The Gentle Hand Inn for the necklace (on the hanged man, second floor)",
+          "kind": "collect",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "The Gentle Hand Inn",
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Mr Sweet",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "9 silver 50 copper",
+        "5× Sweet Rum"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/an-unusual-necklace/"
+    },
+    {
+      "id": "an-aristocratic-vice",
+      "name": "An Aristocratic Vice",
+      "giver": "Mr Sweet",
+      "line": "Mr Sweet's story",
+      "order": 5,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "an-unusual-necklace"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Locate the Chapel of Weeping Virgins",
+          "kind": "visit",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "Chapel of Weeping Virgins",
+          "extractNeeded": null
+        },
+        {
+          "text": "Examine the diary of Bishop Marais",
+          "kind": "other",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "Chapel of Weeping Virgins",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Mr Sweet",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "11 silver",
+        "1× Grubber's Purse"
+      ],
+      "tips": [
+        "The diary is inside the chapel; one fan guide calls the chapel a one-exit chokepoint."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/an-aristocratic-vice/"
+    },
+    {
+      "id": "sweet-sylvette",
+      "name": "Sweet Sylvette",
+      "giver": "Mr Sweet",
+      "line": "Mr Sweet's story",
+      "order": 6,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "an-aristocratic-vice"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Locate the Black Wood Mill",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Black Wood Mill",
+          "extractNeeded": null
+        },
+        {
+          "text": "Find Lacourt's Ledger (second floor of the Black Wood Mill, on the table)",
+          "kind": "collect",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Black Wood Mill",
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Mr Sweet",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "13 silver",
+        "5× Rum of the Indies"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": "hungerguide.de swaps Golden Smoke and Sweet Sylvette; Codex and hungermap.wiki put Sweet Sylvette sixth.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/sweet-sylvette/"
+    },
+    {
+      "id": "golden-smoke",
+      "name": "Golden Smoke",
+      "giver": "Mr Sweet",
+      "line": "Mr Sweet's story",
+      "order": 7,
+      "type": "story",
+      "difficulty": "Hard",
+      "requires": [
+        "sweet-sylvette"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Obtain the Golden Leaf Tobacco: at the dungeon entrance south of the chapel ravine, climb the cliffside on the right and follow the path along the wall to the body",
+          "kind": "collect",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "The Undercroft",
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Mr Sweet",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "15 silver",
+        "3× Naval Rum",
+        "2× Regimental Reserve"
+      ],
+      "tips": [
+        "Same area as the Undercroft entrance; you do not need to enter the dungeon for this one."
+      ],
+      "confidence": "high",
+      "notes": "hungerguide.de swaps Golden Smoke and Sweet Sylvette; Codex and hungermap.wiki put Sweet Sylvette sixth.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/golden-smoke/"
+    },
+    {
+      "id": "the-garrison",
+      "name": "The Garrison",
+      "giver": "Mr Sweet",
+      "line": "Mr Sweet's story",
+      "order": 8,
+      "type": "story",
+      "difficulty": "Hard",
+      "requires": [
+        "golden-smoke"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Locate the Fusiliers Garrison",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Fusiliers Garrison",
+          "extractNeeded": null
+        },
+        {
+          "text": "Find Sylvette behind a locked door at the Fusiliers Garrison; bring a Bronze Key",
+          "kind": "visit",
+          "items": [
+            [
+              "Bronze Key",
+              1
+            ]
+          ],
+          "map": "sombre-forest",
+          "place": "Fusiliers Garrison",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Mr Sweet",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "17 silver",
+        "1× Miser's Purse"
+      ],
+      "tips": [
+        "Bring a Bronze Key."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/the-garrison/"
+    },
+    {
+      "id": "a-token-of-remembrance",
+      "name": "A Token of Remembrance",
+      "giver": "Mr Sweet",
+      "line": "Mr Sweet's story",
+      "order": 9,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "the-garrison"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Place Sylvette's trinket on the unmarked gravestone on a cliff edge in the hills south-west of Bellefontaine",
+          "kind": "deliver",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Bellefontaine (village)",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Mr Sweet",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "20 silver",
+        "1× Bacchus' Wand - Longboy"
+      ],
+      "tips": [
+        "The trinket (a hairpin) is given by Mr Sweet; it is a quest item."
+      ],
+      "confidence": "medium",
+      "notes": "hungermap.wiki (older playtest data) calls it The Aristocrat's Vice.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/a-token-of-remembrance/"
+    },
+    {
+      "id": "a-touch-of-bribery",
+      "name": "A Touch Of Bribery",
+      "giver": "Mr Sweet",
+      "line": "Mr Sweet (standalone)",
+      "order": null,
+      "type": "story",
+      "difficulty": "Hard",
+      "requires": [
+        "pushing-back-the-shadows"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Opium ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Opium",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Opium Pipe ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Opium Pipe",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find China Bowl ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "China Bowl",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Mr Sweet and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "30 silver",
+        "unlocks Down From Mount Sinai (Eloise)"
+      ],
+      "tips": [
+        "Opens Eloise's Down From Mount Sinai.",
+        "Opium, Opium Pipe and China Bowl are loot finds; no named spot found."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/a-touch-of-bribery/"
+    },
+    {
+      "id": "remains-of-the-day",
+      "name": "Remains Of The Day",
+      "giver": "Piro",
+      "line": "Piro's story",
+      "order": 1,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "a-warm-welcome"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Locate Piro's missing convoy on Jacques Bridge",
+          "kind": "visit",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Piro's convoy",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Piro",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "30 copper",
+        "15× Crude Ampoule"
+      ],
+      "tips": [
+        "Study the Jacques Bridge Map (given on accepting) before the run."
+      ],
+      "confidence": "high",
+      "notes": "Given on accepting: 1× Jacques Bridge Map, 10× Crude Ampoule.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/remains-of-the-day/"
+    },
+    {
+      "id": "seeing-clearly",
+      "name": "Seeing Clearly",
+      "giver": "Piro",
+      "line": "Piro's story",
+      "order": 2,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "remains-of-the-day"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Search the rats' nests for Piro's Lens in the cave at the foot of the cliffs east of Piro's camp, before the Overrun Rearguard (left at the fork)",
+          "kind": "collect",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Piro",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "60 copper",
+        "1× Crude Bloodbag",
+        "1× Robust Antidote",
+        "5× Basic Ampoule"
+      ],
+      "tips": [
+        "The cave corridors hold several traps."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/seeing-clearly/"
+    },
+    {
+      "id": "under-the-skin",
+      "name": "Under The Skin",
+      "giver": "Piro",
+      "line": "Piro's story",
+      "order": 3,
+      "type": "story",
+      "difficulty": "Hard",
+      "requires": [
+        "seeing-clearly"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Sealed Bloodbag ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Sealed Bloodbag",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Seamstress Needle ×5",
+          "kind": "collect",
+          "items": [
+            [
+              "Seamstress Needle",
+              5
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Silver Dish ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Silver Dish",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Glass Vial ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Glass Vial",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Piro and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "95 copper",
+        "1× Rapier",
+        "5× Basic Ampoule"
+      ],
+      "tips": [
+        "Glass Vial (Epic) and Sealed Bloodbag are the hard parts per fan data; keep any you find."
+      ],
+      "confidence": "high",
+      "notes": "Objective text on older data says Pressurised Bloodbag, but the required item is Sealed Bloodbag (Codex and hungermap.wiki agree).",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/under-the-skin/"
+    },
+    {
+      "id": "testing-the-waters",
+      "name": "Testing The Waters",
+      "giver": "Piro",
+      "line": "Piro's story",
+      "order": 4,
+      "type": "story",
+      "difficulty": "Hard",
+      "requires": [
+        "under-the-skin"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Draw water from the Sombre Forest spring (near the Constantius Tower)",
+          "kind": "other",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Constantius Tower",
+          "extractNeeded": null
+        },
+        {
+          "text": "Draw water from the Sarlat Farm spring (south of the village, down the river on the east bank)",
+          "kind": "other",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": null,
+          "extractNeeded": null
+        },
+        {
+          "text": "Draw water from the Jacques Bridge spring (east of Piro's convoy, before the Overrun Rearguard)",
+          "kind": "other",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Piro's convoy",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Piro",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "1 silver 55 copper",
+        "1× Pressurised Bloodbag",
+        "10× Basic Ampoule",
+        "unlocks 11 repeatable quests from Piro"
+      ],
+      "tips": [
+        "One spring per map, so it takes three expeditions.",
+        "Finishing it opens Piro's 11 repeatable quests."
+      ],
+      "confidence": "high",
+      "notes": "hungerguide.de gives Under The Skin's reward (Rapier, Basic Ampoules) here; Codex gives Pressurised Bloodbag and 10 Basic Ampoule.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/testing-the-waters/"
+    },
+    {
+      "id": "of-blight-and-bezoars",
+      "name": "Of Blight and Bezoars",
+      "giver": "Piro",
+      "line": "Piro's story",
+      "order": 5,
+      "type": "story",
+      "difficulty": "Hard",
+      "requires": [
+        "testing-the-waters"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Bezoar ×3",
+          "kind": "collect",
+          "items": [
+            [
+              "Bezoar",
+              3
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Hartshorn ×2",
+          "kind": "collect",
+          "items": [
+            [
+              "Hartshorn",
+              2
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Arsenic ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Arsenic",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Piro and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "2 silver",
+        "2× Robust Antidote",
+        "5× Robust Ampoule",
+        "5× Crude Ampoule"
+      ],
+      "tips": [
+        "Fan text points to camp infirmaries for Bezoar and Hartshorn, and old kitchens or hunters' cabins for Arsenic."
+      ],
+      "confidence": "high",
+      "notes": "hungermap.wiki (older playtest data) names it Ransacked with the same items; hungerguide.de omits the Hartshorn.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/of-blight-and-bezoars/"
+    },
+    {
+      "id": "notes-of-experiments",
+      "name": "Notes of Experiments",
+      "giver": "Piro",
+      "line": "Piro's story",
+      "order": 6,
+      "type": "story",
+      "difficulty": "Very hard",
+      "requires": [
+        "of-blight-and-bezoars"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Locate Jacques Folly",
+          "kind": "visit",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Jacques Folly",
+          "extractNeeded": null
+        },
+        {
+          "text": "Take Jacques De Molay's Diary",
+          "kind": "collect",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Jacques Folly",
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Piro",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "75 XP × your level when you accepted the quest",
+        "3 silver 25 copper",
+        "5× Empusa's Tonic",
+        "5× Robust Ampoule"
+      ],
+      "tips": [
+        "The Jacques Folly Key comes with the quest; the dungeon entrance is in the northern hills near the Gavroche Family Camp per one guide."
+      ],
+      "confidence": "medium",
+      "notes": "Given on accepting: 1× Jacques Folly Key. hungermap.wiki (older playtest data) calls it WIP02 and shows a garbled second objective; Codex (EA build) gives the diary objective.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/notes-of-experiments/"
+    },
+    {
+      "id": "tissue-and-blood",
+      "name": "Tissue and Blood",
+      "giver": "Piro",
+      "line": "Piro's story",
+      "order": 7,
+      "type": "story",
+      "difficulty": "Hard",
+      "requires": [
+        "notes-of-experiments"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Waif Head ×10",
+          "kind": "collect",
+          "items": [
+            [
+              "Waif Head",
+              10
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Dreg Head ×10",
+          "kind": "collect",
+          "items": [
+            [
+              "Dreg Head",
+              10
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Shambler Hand ×5",
+          "kind": "collect",
+          "items": [
+            [
+              "Shambler Hand",
+              5
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Bloat Spine ×5",
+          "kind": "collect",
+          "items": [
+            [
+              "Bloat Spine",
+              5
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Drooler Jaw ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Drooler Jaw",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Brute Foot ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Brute Foot",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Piro and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "5 silver 10 copper",
+        "1× Sabre",
+        "3× Robust Antidote"
+      ],
+      "tips": [
+        "Parts drop from the matching Hunger type when killed; keep monster parts from earlier runs.",
+        "Drooler Jaw and Brute Foot are the dangerous ones."
+      ],
+      "confidence": "high",
+      "notes": "hungermap.wiki (older playtest data) names it A Helping Hand and its text says 5 heads, but its required counts match Codex (10, 10, 5, 5, 1, 1); a MetaForge snippet gives the same counts. hungerguide.de lists only part of the list.",
+      "sources": [
+        0,
+        1,
+        3,
+        4,
+        6
+      ],
+      "ref": "https://hunger-codex.com/quests/tissue-and-blood/"
+    },
+    {
+      "id": "the-preserves-of-old",
+      "name": "The Preserves of Old",
+      "giver": "Piro",
+      "line": "Piro's story",
+      "order": 8,
+      "type": "story",
+      "difficulty": "Very hard",
+      "requires": [
+        "tissue-and-blood"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find and enter the Undercroft",
+          "kind": "visit",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "The Undercroft",
+          "extractNeeded": null
+        },
+        {
+          "text": "Collect the Preserved Hand inside the Undercroft",
+          "kind": "collect",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "The Undercroft",
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Piro",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "75 XP × your level when you accepted the quest",
+        "8 silver 95 copper",
+        "1× Scarlet Return",
+        "5× Empusa's Tonic"
+      ],
+      "tips": [
+        "Needs access to the Undercroft (Undercroft Key; Eloise's Pushing Back The Shadows rewards one)."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/the-preserves-of-old/"
+    },
+    {
+      "id": "a-lucid-dream",
+      "name": "A Lucid Dream",
+      "giver": "Piro",
+      "line": "Piro's story",
+      "order": 9,
+      "type": "story",
+      "difficulty": "Very hard",
+      "requires": [
+        "the-preserves-of-old"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Locate Jacques Folly",
+          "kind": "visit",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Jacques Folly",
+          "extractNeeded": null
+        },
+        {
+          "text": "Find the first blood sample",
+          "kind": "collect",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Jacques Folly",
+          "extractNeeded": true
+        },
+        {
+          "text": "Find the second blood sample",
+          "kind": "collect",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Jacques Folly",
+          "extractNeeded": true
+        },
+        {
+          "text": "Find the third blood sample",
+          "kind": "collect",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Jacques Folly",
+          "extractNeeded": true
+        },
+        {
+          "text": "Find the fourth blood sample",
+          "kind": "collect",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Jacques Folly",
+          "extractNeeded": true
+        },
+        {
+          "text": "Find the fifth blood sample",
+          "kind": "collect",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Jacques Folly",
+          "extractNeeded": true
+        },
+        {
+          "text": "Find the sixth blood sample",
+          "kind": "collect",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Jacques Folly",
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Piro",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "75 XP × your level when you accepted the quest",
+        "10 silver 75 copper",
+        "1× Loup - Rapier",
+        "3× Mother's Blood"
+      ],
+      "tips": [
+        "Six blood samples spread through Jacques Folly; bring a Jacques Folly Key."
+      ],
+      "confidence": "high",
+      "notes": "Codex tags samples 4 and 6 with both Jacques Bridge and Sarlat Farm; all are inside Jacques Folly per the quest text.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/a-lucid-dream/"
+    },
+    {
+      "id": "along-the-watchtowers",
+      "name": "Along The Watchtowers",
+      "giver": "Reynauld",
+      "line": "Reynauld's story",
+      "order": 1,
+      "type": "story",
+      "difficulty": "Hard",
+      "requires": [
+        "making-dough"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Locate the Constantius Watchtower",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Constantius Tower",
+          "extractNeeded": null
+        },
+        {
+          "text": "Locate the Galerius Watchtower",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Galerius Tower",
+          "extractNeeded": null
+        },
+        {
+          "text": "Locate the Maximian Watchtower",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Maximian Tower",
+          "extractNeeded": null
+        },
+        {
+          "text": "Locate the Diocletian Watchtower",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Diocletian Tower",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Reynauld",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "45 copper",
+        "1× Vepr",
+        "2× Quilted Cuirass",
+        "25× Medium Ammunition",
+        "1× Highlander - Longsword"
+      ],
+      "tips": [
+        "Study the Sombre Forest Map (given on accepting) first.",
+        "Watchtowers can be combined with Testing The Waters and Patrol The Basin (Constantius Tower)."
+      ],
+      "confidence": "high",
+      "notes": "Given on accepting: 1× Sombre Forest Map, 1× Quilted Cuirass, 1× Short Sword, 1× Club, 10× Cloth Armour Plate.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/along-the-watchtowers/"
+    },
+    {
+      "id": "bearing-arms",
+      "name": "Bearing Arms",
+      "giver": "Reynauld",
+      "line": "Reynauld's story",
+      "order": 2,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "along-the-watchtowers"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Heavy Ammunition ×10",
+          "kind": "collect",
+          "items": [
+            [
+              "Heavy Ammunition",
+              10
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Reynauld and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "1 silver 5 copper",
+        "1× Longsword",
+        "10× Leather Armour Plate"
+      ],
+      "tips": [
+        "Heavy Ammunition can be crafted or bought from gunsmiths per fan guides; keep any you loot."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/bearing-arms/"
+    },
+    {
+      "id": "call-to-the-fallen",
+      "name": "Call to the Fallen",
+      "giver": "Reynauld",
+      "line": "Reynauld's story",
+      "order": 3,
+      "type": "story",
+      "difficulty": "Hard",
+      "requires": [
+        "bearing-arms"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Travel to Fort Sang Rouge",
+          "kind": "visit",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Fort Sang Rouge",
+          "extractNeeded": null
+        },
+        {
+          "text": "Climb the keep of Fort Sang Rouge and sound the signal horn at the top",
+          "kind": "other",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Fort Sang Rouge",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Reynauld",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "2 silver 75 copper",
+        "1× Volant",
+        "25× Medium Ammunition",
+        "unlocks 12 repeatable quests from Reynauld"
+      ],
+      "tips": [
+        "Fort Sang Rouge is the busiest PvP spot on Jacques Bridge; expect a fight.",
+        "Opens Reynauld's 12 repeatable quests."
+      ],
+      "confidence": "high",
+      "notes": "hungerguide.de puts Eat the Messenger before Call to the Fallen; Codex and hungermap.wiki put Call to the Fallen third.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/call-to-the-fallen/"
+    },
+    {
+      "id": "eat-the-messenger",
+      "name": "Eat The Messenger",
+      "giver": "Reynauld",
+      "line": "Reynauld's story",
+      "order": 4,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "call-to-the-fallen"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Explore Bellefontaine",
+          "kind": "visit",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Bellefontaine (village)",
+          "extractNeeded": null
+        },
+        {
+          "text": "Explore Jacques Bridge",
+          "kind": "visit",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Jacques Bridge (the bridge)",
+          "extractNeeded": null
+        },
+        {
+          "text": "Find the Dispatch Rider (if not at the village or bridge, follow the north bank of the river west of the bridge) and take his message",
+          "kind": "collect",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Reynauld",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "1 silver 45 copper",
+        "1× Auster",
+        "30× Crude Ammunition"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": "hungerguide.de puts Eat the Messenger before Call to the Fallen; Codex and hungermap.wiki put it fourth.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/eat-the-messenger/"
+    },
+    {
+      "id": "brother-in-arms",
+      "name": "Brother In Arms",
+      "giver": "Reynauld",
+      "line": "Reynauld's story",
+      "order": 5,
+      "type": "story",
+      "difficulty": "Hard",
+      "requires": [
+        "eat-the-messenger"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Explore the Voltigeur Billet (below the Westway Road)",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Voltigeur Billet",
+          "extractNeeded": null
+        },
+        {
+          "text": "Inspect the Hung Bodies",
+          "kind": "other",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Voltigeur Billet",
+          "extractNeeded": null
+        },
+        {
+          "text": "Inspect the Decree on the table",
+          "kind": "other",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Voltigeur Billet",
+          "extractNeeded": null
+        },
+        {
+          "text": "Explore the Fusiliers Garrison",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Fusiliers Garrison",
+          "extractNeeded": null
+        },
+        {
+          "text": "Inspect Ambrose's Diary (on a white crate; a Drooler or Brute may guard it)",
+          "kind": "other",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Fusiliers Garrison",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Reynauld",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "4 silver 15 copper",
+        "1× Deux",
+        "30× Crude Ammunition"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/brother-in-arms/"
+    },
+    {
+      "id": "the-hide",
+      "name": "The Hide",
+      "giver": "Reynauld",
+      "line": "Reynauld's story",
+      "order": 6,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "brother-in-arms"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Etienne's hide and take his Logbook (north-west Sombre Forest: cross the ravine bridge, go east where the ravine bends north, search the plateau forest for stacked stones and a small tent)",
+          "kind": "collect",
+          "items": [],
+          "map": "sombre-forest",
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Reynauld",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "6 silver 95 copper",
+        "1× Vepr",
+        "25× Medium Ammunition"
+      ],
+      "tips": [
+        "The hide spawns at random among several spots; check them all."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/the-hide/"
+    },
+    {
+      "id": "sweet-secrets",
+      "name": "Sweet Secrets",
+      "giver": "Reynauld",
+      "line": "Reynauld's story",
+      "order": 7,
+      "type": "story",
+      "difficulty": "Medium",
+      "requires": [
+        "the-hide"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Ask Mr Sweet for the map",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        },
+        {
+          "text": "Search for the Diary on Sarlat Farm (basement, on the shelf)",
+          "kind": "collect",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Mr Sweet",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        },
+        {
+          "text": "Return to Reynauld",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "8 silver 55 copper",
+        "1× War Axe",
+        "5× Ceramic Armour Plate"
+      ],
+      "tips": [
+        "Starts and ends with talks: Mr Sweet gives the map, then you report to Mr Sweet and Reynauld."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/sweet-secrets/"
+    },
+    {
+      "id": "the-hidden-cache",
+      "name": "The Hidden Cache",
+      "giver": "Reynauld",
+      "line": "Reynauld's story",
+      "order": 8,
+      "type": "story",
+      "difficulty": "Hard",
+      "requires": [
+        "sweet-secrets"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find the Powder Cache in the Sombre Forest caves (left at the fork)",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": null,
+          "extractNeeded": null
+        },
+        {
+          "text": "Find the Rifle Cache (middle at the fork)",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": null,
+          "extractNeeded": null
+        },
+        {
+          "text": "Locate the Munition Cache",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": null,
+          "extractNeeded": null
+        },
+        {
+          "text": "Find the Fuse Cache (watch for pressure-plate traps in the cave)",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": null,
+          "extractNeeded": null
+        },
+        {
+          "text": "Find the Supplies Cache (middle at the fork)",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": null,
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Reynauld",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "11 silver",
+        "1× Voir",
+        "20× Heavy Ammunition"
+      ],
+      "tips": [
+        "Five crates in the caves under Sombre Forest; watch for pressure plates."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/the-hidden-cache/"
+    },
+    {
+      "id": "the-shako",
+      "name": "The Shako",
+      "giver": "Reynauld",
+      "line": "Reynauld's story",
+      "order": 9,
+      "type": "story",
+      "difficulty": "Very hard",
+      "requires": [
+        "the-hidden-cache"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Enter The Pit",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "The Pit",
+          "extractNeeded": null
+        },
+        {
+          "text": "Search for Etienne",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "The Pit",
+          "extractNeeded": null
+        },
+        {
+          "text": "Take Etienne's Shako",
+          "kind": "collect",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "The Pit",
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Reynauld",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "75 XP × your level when you accepted the quest",
+        "1× Solstice - Vepr",
+        "1× Vepr",
+        "25× Medium Ammunition"
+      ],
+      "tips": [
+        "The Pit is key-gated (The Pit Key; one fan site says a Gold Key also works)."
+      ],
+      "confidence": "medium",
+      "notes": "hungermap.wiki (older playtest data) calls it Extracting The Extractor, with a downed-dirigible first step; Codex (EA build) has Enter The Pit first.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/the-shako/"
+    },
+    {
+      "id": "clean-water",
+      "name": "Clean Water",
+      "giver": "Eloise",
+      "line": "Eloise daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "the-gavroche-family"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Distilled Water ×3",
+          "kind": "collect",
+          "items": [
+            [
+              "Distilled Water",
+              3
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Eloise and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "1 silver 25 copper",
+        "1× Leather Barrel Bag"
+      ],
+      "tips": [
+        "Distilled Water is also used by Piro's Soot and Salve; keep spares."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/clean-water/"
+    },
+    {
+      "id": "drinking-from-the-well",
+      "name": "Drinking from the Well",
+      "giver": "Eloise",
+      "line": "Eloise daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "the-gavroche-family"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Explore The Well of Stars (tavern west of Sarlat village)",
+          "kind": "visit",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "The Well of Stars",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Eloise",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "27 copper",
+        "2× Fresh Apple",
+        "5× Crude Ampoule"
+      ],
+      "tips": [
+        "Pairs with Mr Sweet's Sweet Nothings (safebox just north of the tavern)."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/drinking-from-the-well/"
+    },
+    {
+      "id": "firewood-run",
+      "name": "Firewood Run",
+      "giver": "Eloise",
+      "line": "Eloise daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "the-gavroche-family"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Woodchips ×40",
+          "kind": "collect",
+          "items": [
+            [
+              "Woodchips",
+              40
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Eloise and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "34 copper",
+        "5× Mouldy Baguette",
+        "5× Stewed Apple"
+      ],
+      "tips": [
+        "40 Woodchips is a bulky load; plan bag space."
+      ],
+      "confidence": "medium",
+      "notes": "Count: Codex says 40 Woodchips; hungerguide.de says '2 bags Woodchips'.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/firewood-run/"
+    },
+    {
+      "id": "for-the-children",
+      "name": "For The Children",
+      "giver": "Eloise",
+      "line": "Eloise daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "the-gavroche-family"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Toy Doll ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Toy Doll",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Eloise and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "59 copper",
+        "1× Old Satchel",
+        "2× Jellied Apple"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/for-the-children/"
+    },
+    {
+      "id": "patchwork-duty",
+      "name": "Patchwork Duty",
+      "giver": "Eloise",
+      "line": "Eloise daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "the-gavroche-family"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Canvas Patch ×5",
+          "kind": "collect",
+          "items": [
+            [
+              "Canvas Patch",
+              5
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Twine Ball ×2",
+          "kind": "collect",
+          "items": [
+            [
+              "Twine Ball",
+              2
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Eloise and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "1 silver 23 copper",
+        "1× Burlap Haversack"
+      ],
+      "tips": [
+        "Canvas Patch is also needed by Patching the Living and Sir Gardon."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/patchwork-duty/"
+    },
+    {
+      "id": "signs-of-life",
+      "name": "Signs Of Life",
+      "giver": "Eloise",
+      "line": "Eloise daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "the-gavroche-family"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Search Sarlat",
+          "kind": "visit",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "Sarlat",
+          "extractNeeded": null
+        },
+        {
+          "text": "Search Bellefontaine",
+          "kind": "visit",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Bellefontaine (village)",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Eloise",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "66 copper",
+        "1× Ragged Sack",
+        "3× Fresh Baguette"
+      ],
+      "tips": [
+        "Needs two maps (Sarlat Farm and Jacques Bridge)."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/signs-of-life/"
+    },
+    {
+      "id": "where-the-rye-still-grows",
+      "name": "Where The Rye Still Grows",
+      "giver": "Eloise",
+      "line": "Eloise daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "the-gavroche-family"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Rye ×40",
+          "kind": "collect",
+          "items": [
+            [
+              "Rye",
+              40
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Eloise and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "41 copper",
+        "3× Cabbage Soup",
+        "2× Fresh Baguette"
+      ],
+      "tips": [
+        "40 Rye is a bulky load; plan bag space."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/where-the-rye-still-grows/"
+    },
+    {
+      "id": "cobblers-request",
+      "name": "Cobbler's Request",
+      "giver": "Louis",
+      "line": "Louis daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "a-gift-for-the-giver"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Boiled Leather ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Boiled Leather",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Iron Nails ×2",
+          "kind": "collect",
+          "items": [
+            [
+              "Iron Nails",
+              2
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Louis and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "2× Shellac",
+        "2× Nacre Button"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/cobbler-s-request/"
+    },
+    {
+      "id": "feed-the-quiet-one",
+      "name": "Feed The Quiet One",
+      "giver": "Louis",
+      "line": "Louis daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "a-gift-for-the-giver"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Grey Ham ×5",
+          "kind": "collect",
+          "items": [
+            [
+              "Grey Ham",
+              5
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Louis and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "1× Leather Helmet",
+        "4× Twine Ball"
+      ],
+      "tips": [
+        "Grey Ham is also used by Piro's Bait the Bloat."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/feed-the-quiet-one/"
+    },
+    {
+      "id": "gardons-fort",
+      "name": "Gardon's Fort",
+      "giver": "Louis",
+      "line": "Louis daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "a-gift-for-the-giver"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Chipped Flint ×3",
+          "kind": "collect",
+          "items": [
+            [
+              "Chipped Flint",
+              3
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Bog Iron ×4",
+          "kind": "collect",
+          "items": [
+            [
+              "Bog Iron",
+              4
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Coarse Sand ×2",
+          "kind": "collect",
+          "items": [
+            [
+              "Coarse Sand",
+              2
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Louis and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "25× Medium Ammunition",
+        "3× Damp Rag"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/gardon-s-fort/"
+    },
+    {
+      "id": "hat-repair",
+      "name": "Hat Repair",
+      "giver": "Louis",
+      "line": "Louis daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "a-gift-for-the-giver"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Impeccable Twine ×3",
+          "kind": "collect",
+          "items": [
+            [
+              "Impeccable Twine",
+              3
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Louis and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "2× Bronze Key",
+        "2× Latch Hook"
+      ],
+      "tips": [
+        "Impeccable Twine is also used by Piro's Patching the Living."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/hat-repair/"
+    },
+    {
+      "id": "pit-champion",
+      "name": "Pit Champion",
+      "giver": "Louis",
+      "line": "Louis daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "a-gift-for-the-giver"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Kill all the Hunger in Varion Quarry (a gladiator-style pit)",
+          "kind": "kill",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Varion Quarry",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Louis",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "4× Refined Tobacco",
+        "1× Cochineal"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/pit-champion/"
+    },
+    {
+      "id": "at-stud",
+      "name": "At Stud",
+      "giver": "Mr Sweet",
+      "line": "Mr Sweet daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "a-walk-in-the-woods"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Visit the stables at Chevalier's Remise and check whether the stallion still lives",
+          "kind": "visit",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "Chevalier's Remise",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Mr Sweet",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "3 silver",
+        "4× Tavern Wine",
+        "2× Spoiled Rum"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/at-stud/"
+    },
+    {
+      "id": "spoils-for-the-spoiled",
+      "name": "Spoils For The Spoiled",
+      "giver": "Mr Sweet",
+      "line": "Mr Sweet daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "a-walk-in-the-woods"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Spoiled Rum ×3",
+          "kind": "collect",
+          "items": [
+            [
+              "Spoiled Rum",
+              3
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Mr Sweet and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "4 silver 11 copper",
+        "1× Ragged Sack"
+      ],
+      "tips": [
+        "Spoiled Rum is also a reward from A Long Boy and At Stud."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/spoils-for-the-spoiled/"
+    },
+    {
+      "id": "sweet-nothings",
+      "name": "Sweet Nothings",
+      "giver": "Mr Sweet",
+      "line": "Mr Sweet daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "a-walk-in-the-woods"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Deliver Mr Sweet's letter to the safebox on the forest ridge just north of The Well of Stars",
+          "kind": "deliver",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "The Well of Stars",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Mr Sweet",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "10 silver",
+        "2× Sweet Rum"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/sweet-nothings/"
+    },
+    {
+      "id": "the-right-kind-of-smoke",
+      "name": "The Right Kind Of Smoke",
+      "giver": "Mr Sweet",
+      "line": "Mr Sweet daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Hard",
+      "requires": [
+        "a-walk-in-the-woods"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Refined Tobacco ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Refined Tobacco",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Mr Sweet and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "5 silver",
+        "5× Sweet Rum"
+      ],
+      "tips": [
+        "Refined Tobacco is also a reward from Louis' Pit Champion."
+      ],
+      "confidence": "medium",
+      "notes": "hungerguide.de lists both 'Fresh tobacco for Mr Sweet' (Refined Tobacco) and a separate 'The Right Kind of Smoke' with unknown giver, which likely double-counts this quest (its total is 100 quests against 99 on Codex and hungermap.wiki).",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/the-right-kind-of-smoke/"
+    },
+    {
+      "id": "a-bitter-draught",
+      "name": "A Bitter Draught",
+      "giver": "Piro",
+      "line": "Piro daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "testing-the-waters"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Bone Char ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Bone Char",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Bezoar ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Bezoar",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Feverfew ×5",
+          "kind": "collect",
+          "items": [
+            [
+              "Feverfew",
+              5
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Piro and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "1 silver 12 copper",
+        "5× Basic Ampoule",
+        "1× Dagger"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/a-bitter-draught/"
+    },
+    {
+      "id": "a-clean-reaction",
+      "name": "A Clean Reaction",
+      "giver": "Piro",
+      "line": "Piro daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "testing-the-waters"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Bone Char ×5",
+          "kind": "collect",
+          "items": [
+            [
+              "Bone Char",
+              5
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Piro and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "37 copper",
+        "5× Crude Ampoule"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/a-clean-reaction/"
+    },
+    {
+      "id": "cleansing-fire",
+      "name": "Cleansing Fire",
+      "giver": "Piro",
+      "line": "Piro daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "testing-the-waters"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Burn the corpse pile just east of the Galerius watchtower (north)",
+          "kind": "other",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Galerius Tower",
+          "extractNeeded": null
+        },
+        {
+          "text": "Burn the corpse pile north of the Westway Stables, on the cliff edge above the ravine",
+          "kind": "other",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Westway Stables",
+          "extractNeeded": null
+        },
+        {
+          "text": "Burn the corpse pile in the forest south of the Overrun Billet, near the Cold Hand River",
+          "kind": "other",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Overrun Billet",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Piro",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "27 copper",
+        "5× Basic Ampoule",
+        "1× Sealed Bloodbag"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/cleansing-fire/"
+    },
+    {
+      "id": "graves-of-jacques-bridge",
+      "name": "Graves Of Jacques Bridge",
+      "giver": "Piro",
+      "line": "Piro daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "testing-the-waters"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find the Northern Gravesite (forest north of Sleeping Eye Mill, behind the fields)",
+          "kind": "visit",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Northern Gravesite",
+          "extractNeeded": null
+        },
+        {
+          "text": "Find the Eastern Gravesite (forest due east of Forlorn Hope)",
+          "kind": "visit",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Eastern Gravesite",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Piro",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "45 copper",
+        "1× Short Sword"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/graves-of-jacques-bridge/"
+    },
+    {
+      "id": "grime-and-grind",
+      "name": "Grime and Grind",
+      "giver": "Piro",
+      "line": "Piro daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "testing-the-waters"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Chalkstone ×5",
+          "kind": "collect",
+          "items": [
+            [
+              "Chalkstone",
+              5
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Piro and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "42 copper",
+        "5× Sealed Bloodbag"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/grime-and-grind/"
+    },
+    {
+      "id": "lard-of-the-land",
+      "name": "Lard of the Land",
+      "giver": "Piro",
+      "line": "Piro daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "testing-the-waters"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Lard ×2",
+          "kind": "collect",
+          "items": [
+            [
+              "Lard",
+              2
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Pine Rosin ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Pine Rosin",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Piro and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "21 copper",
+        "1× Dagger",
+        "1× Crude Bloodbag",
+        "5× Crude Ampoule"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/lard-of-the-land/"
+    },
+    {
+      "id": "moulds-of-men",
+      "name": "Moulds of Men",
+      "giver": "Piro",
+      "line": "Piro daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "testing-the-waters"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Rottenstone ×4",
+          "kind": "collect",
+          "items": [
+            [
+              "Rottenstone",
+              4
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Beeswax ×3",
+          "kind": "collect",
+          "items": [
+            [
+              "Beeswax",
+              3
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Piro and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "65 copper",
+        "1× Crude Bloodbag",
+        "5× Crude Ampoule"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/moulds-of-men/"
+    },
+    {
+      "id": "patching-the-living",
+      "name": "Patching the Living",
+      "giver": "Piro",
+      "line": "Piro daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "testing-the-waters"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Canvas Patch ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Canvas Patch",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Seamstress Needle ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Seamstress Needle",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Impeccable Twine ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Impeccable Twine",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Piro and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "66 copper",
+        "1× Short Sword",
+        "1× Sealed Bloodbag"
+      ],
+      "tips": [],
+      "confidence": "medium",
+      "notes": "hungerguide.de lists Twine Ball as the third item; Codex lists Impeccable Twine.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/patching-the-living/"
+    },
+    {
+      "id": "return-to-the-convoy",
+      "name": "Return to the Convoy",
+      "giver": "Piro",
+      "line": "Piro daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "testing-the-waters"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Return to Piro's Convoy on Jacques Bridge",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        },
+        {
+          "text": "Kill all the Hunger at Piro's Convoy",
+          "kind": "kill",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Piro's convoy",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Piro",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "24 copper",
+        "1× Sealed Bloodbag"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/return-to-the-convoy/"
+    },
+    {
+      "id": "soot-and-salve",
+      "name": "Soot and Salve",
+      "giver": "Piro",
+      "line": "Piro daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "testing-the-waters"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Coal Tar ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Coal Tar",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Tallow Balm ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Tallow Balm",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Distilled Water ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Distilled Water",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Piro and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "2 silver 52 copper",
+        "5× Basic Ampoule",
+        "5× Crude Ampoule"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/soot-and-salve/"
+    },
+    {
+      "id": "beyond-the-pale",
+      "name": "Beyond the Pale",
+      "giver": "Reynauld",
+      "line": "Reynauld daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "call-to-the-fallen"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Clear the Pale Quarry of Hunger",
+          "kind": "kill",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Pale Quarry",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Reynauld",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "53 copper",
+        "1× Volant",
+        "15× Medium Ammunition"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/beyond-the-pale/"
+    },
+    {
+      "id": "mountain-echo",
+      "name": "Mountain Echo",
+      "giver": "Reynauld",
+      "line": "Reynauld daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "call-to-the-fallen"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Sound the signal horn in the small wooden watchtower by the road east of the Westway Stables",
+          "kind": "other",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Westway Stables",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Reynauld",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "25 copper",
+        "1× Mace",
+        "5× Cloth Armour Plate"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/mountain-echo/"
+    },
+    {
+      "id": "patrol-the-basin",
+      "name": "Patrol The Basin",
+      "giver": "Reynauld",
+      "line": "Reynauld daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "call-to-the-fallen"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Patrol the Constantius Watchtower",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Constantius Tower",
+          "extractNeeded": null
+        },
+        {
+          "text": "Patrol the Black Wood Mill",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Black Wood Mill",
+          "extractNeeded": null
+        },
+        {
+          "text": "Patrol the Basin Bridge Redoubt",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Basin Bridge Redoubt",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Reynauld",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "45 copper",
+        "1× Snub",
+        "30× Crude Ammunition",
+        "1× Green Dragon - Snub"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/patrol-the-basin/"
+    },
+    {
+      "id": "patrol-the-chokepoint",
+      "name": "Patrol the Chokepoint",
+      "giver": "Reynauld",
+      "line": "Reynauld daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "call-to-the-fallen"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Patrol the Overrun Rearguard",
+          "kind": "visit",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": "Overrun Rearguard",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Reynauld",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "90 copper",
+        "1× Longboy",
+        "30× Crude Ammunition"
+      ],
+      "tips": [
+        "The Overrun Rearguard is on the southern road of Jacques Bridge."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/patrol-the-chokepoint/"
+    },
+    {
+      "id": "the-stricken-craft",
+      "name": "The Stricken Craft",
+      "giver": "Reynauld",
+      "line": "Reynauld daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "call-to-the-fallen"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find the Downed Dirigible (south of Galerius Tower, north of the ravine)",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Downed Dirigible",
+          "extractNeeded": null
+        },
+        {
+          "text": "Clear the Downed Dirigible",
+          "kind": "kill",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Downed Dirigible",
+          "extractNeeded": null
+        },
+        {
+          "text": "Find and activate the Deadsmoke",
+          "kind": "other",
+          "items": [],
+          "map": "sombre-forest",
+          "place": "Downed Dirigible",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Reynauld",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "1 silver 81 copper",
+        "1× Short Sword",
+        "3× Leather Armour Plate"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/the-stricken-craft/"
+    },
+    {
+      "id": "wake-the-pasture",
+      "name": "Wake the Pasture",
+      "giver": "Reynauld",
+      "line": "Reynauld daily (repeatable)",
+      "order": null,
+      "type": "daily",
+      "difficulty": "Medium",
+      "requires": [
+        "call-to-the-fallen"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Sound the signal horn at the overrun River Watch checkpoint, west of Sarlat village where the two rivers meet",
+          "kind": "other",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": "River Watch",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Reynauld",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "71 copper",
+        "1× Club"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/wake-the-pasture/"
+    },
+    {
+      "id": "a-bit-of-sweetness",
+      "name": "A Bit of Sweetness",
+      "giver": "Eloise",
+      "line": "Eloise weekly (repeatable)",
+      "order": null,
+      "type": "weekly",
+      "difficulty": "Hard",
+      "requires": [
+        "the-gavroche-family"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Pure Honey ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Pure Honey",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Windfall ×3",
+          "kind": "collect",
+          "items": [
+            [
+              "Windfall",
+              3
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Eloise and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "6 silver 87 copper",
+        "2× Apple Pie",
+        "2× Fougasse Bread",
+        "1× Argent Purse - Grubber's Purse"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/a-bit-of-sweetness/"
+    },
+    {
+      "id": "a-light-against-the-dark",
+      "name": "A Light Against the Dark",
+      "giver": "Eloise",
+      "line": "Eloise weekly (repeatable)",
+      "order": null,
+      "type": "weekly",
+      "difficulty": "Hard",
+      "requires": [
+        "the-gavroche-family"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Whale Oil ×5",
+          "kind": "collect",
+          "items": [
+            [
+              "Whale Oil",
+              5
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Eloise and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "5 silver 27 copper",
+        "2× Apple Pie",
+        "3× Robust Ampoule"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/a-light-against-the-dark/"
+    },
+    {
+      "id": "soft-mercy",
+      "name": "Soft Mercy",
+      "giver": "Eloise",
+      "line": "Eloise weekly (repeatable)",
+      "order": null,
+      "type": "weekly",
+      "difficulty": "Hard",
+      "requires": [
+        "the-gavroche-family"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Wool Blanket ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Wool Blanket",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Eloise and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "4 silver 63 copper",
+        "1× Grubber's Purse",
+        "3× Apple Pie"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/soft-mercy/"
+    },
+    {
+      "id": "wash-day",
+      "name": "Wash Day",
+      "giver": "Eloise",
+      "line": "Eloise weekly (repeatable)",
+      "order": null,
+      "type": "weekly",
+      "difficulty": "Hard",
+      "requires": [
+        "the-gavroche-family"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Pumice Stone ×2",
+          "kind": "collect",
+          "items": [
+            [
+              "Pumice Stone",
+              2
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Lye Crumble ×5",
+          "kind": "collect",
+          "items": [
+            [
+              "Lye Crumble",
+              5
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Old Horsehair Brush ×3",
+          "kind": "collect",
+          "items": [
+            [
+              "Old Horsehair Brush",
+              3
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Eloise and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "5 silver 46 copper",
+        "3× Kedgeree",
+        "3× Fougasse Bread"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/wash-day/"
+    },
+    {
+      "id": "more-gifts-for-the-giver",
+      "name": "More Gifts For The Giver",
+      "giver": "Louis",
+      "line": "Louis weekly (repeatable)",
+      "order": null,
+      "type": "weekly",
+      "difficulty": "Hard",
+      "requires": [
+        "a-gift-for-the-giver"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Cavalier ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Cavalier",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Louis and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "1× Attachés Fold",
+        "2× Shellac"
+      ],
+      "tips": [
+        "Cavalier is a firearm."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/more-gifts-for-the-giver/"
+    },
+    {
+      "id": "ratalouis",
+      "name": "Ratalouis",
+      "giver": "Louis",
+      "line": "Louis weekly (repeatable)",
+      "order": null,
+      "type": "weekly",
+      "difficulty": "Hard",
+      "requires": [
+        "a-gift-for-the-giver"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Brown Onion ×5",
+          "kind": "collect",
+          "items": [
+            [
+              "Brown Onion",
+              5
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Crisp Carrot ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Crisp Carrot",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Wet Cabbage ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Wet Cabbage",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Sprouting Tuber ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Sprouting Tuber",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Lemon Peel ×8",
+          "kind": "collect",
+          "items": [
+            [
+              "Lemon Peel",
+              8
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Thyme ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Thyme",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Sea Salt ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Sea Salt",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Lard ×4",
+          "kind": "collect",
+          "items": [
+            [
+              "Lard",
+              4
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Louis and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "1× Sapper's Helmet",
+        "4× Leather Trimmings"
+      ],
+      "tips": [
+        "Eight different ingredients; Lard is also used by Piro's Lard of the Land."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/ratalouis/"
+    },
+    {
+      "id": "cant-hold-a-candle",
+      "name": "Can't Hold a Candle",
+      "giver": "Mr Sweet",
+      "line": "Mr Sweet weekly (repeatable)",
+      "order": null,
+      "type": "weekly",
+      "difficulty": "Hard",
+      "requires": [
+        "a-walk-in-the-woods"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Silver Candleholder ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Silver Candleholder",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Silver Candlestick ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Silver Candlestick",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Large Silver Candlestick ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Large Silver Candlestick",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Mr Sweet and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "10 silver",
+        "5× Purified Water",
+        "5× Rum of the Indies",
+        "1× Providence - Longboy"
+      ],
+      "tips": [
+        "A Sombre Revelation (Louis) rewards a Large Silver Candlestick."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/can-t-hold-a-candle/"
+    },
+    {
+      "id": "bait-the-bloat",
+      "name": "Bait the Bloat",
+      "giver": "Piro",
+      "line": "Piro weekly (repeatable)",
+      "order": null,
+      "type": "weekly",
+      "difficulty": "Medium",
+      "requires": [
+        "testing-the-waters"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Leave Grey Ham in the hollow stump at Deadcliff Camp",
+          "kind": "deliver",
+          "items": [
+            [
+              "Grey Ham",
+              1
+            ]
+          ],
+          "map": "sombre-forest",
+          "place": "Deadcliff Camp",
+          "extractNeeded": null
+        },
+        {
+          "text": "Leave Grey Ham in the hollow stump near Stump Camp",
+          "kind": "deliver",
+          "items": [
+            [
+              "Grey Ham",
+              1
+            ]
+          ],
+          "map": "sombre-forest",
+          "place": "Stump Camp",
+          "extractNeeded": null
+        },
+        {
+          "text": "Leave Grey Ham in the hollow stump south of the Basin Bridge Redoubt",
+          "kind": "deliver",
+          "items": [
+            [
+              "Grey Ham",
+              1
+            ]
+          ],
+          "map": "sombre-forest",
+          "place": "Basin Bridge Redoubt",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Piro",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "55 XP × your level when you accepted the quest",
+        "4 silver 45 copper",
+        "1× Rapier",
+        "1× Iron Rosette - Case of the Old Guard"
+      ],
+      "tips": [
+        "Bring three Grey Ham. Do not linger: the stumps are near known Bloat spots."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/bait-the-bloat/"
+    },
+    {
+      "id": "brass-above",
+      "name": "Brass Above",
+      "giver": "Reynauld",
+      "line": "Reynauld weekly (repeatable)",
+      "order": null,
+      "type": "weekly",
+      "difficulty": "Hard",
+      "requires": [
+        "call-to-the-fallen"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Exotic Ammunition ×30",
+          "kind": "collect",
+          "items": [
+            [
+              "Exotic Ammunition",
+              30
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Reynauld and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "3 silver 87 copper",
+        "1× Kompas",
+        "3× Ceramic Armour Plate"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/brass-above/"
+    },
+    {
+      "id": "clearing-the-ravine",
+      "name": "Clearing the Ravine",
+      "giver": "Reynauld",
+      "line": "Reynauld weekly (repeatable)",
+      "order": null,
+      "type": "weekly",
+      "difficulty": "Hard",
+      "requires": [
+        "call-to-the-fallen"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find and kill the Brute in the ravine",
+          "kind": "kill",
+          "items": [],
+          "map": "sombre-forest",
+          "place": null,
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Reynauld",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "10 silver 32 copper",
+        "1× Vepr",
+        "25× Medium Ammunition"
+      ],
+      "tips": [
+        "The ravine is Reynauld's supply route in Sombre Forest."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/clearing-the-ravine/"
+    },
+    {
+      "id": "et-tu-brute",
+      "name": "Et Tu, Brute?",
+      "giver": "Reynauld",
+      "line": "Reynauld weekly (repeatable)",
+      "order": null,
+      "type": "weekly",
+      "difficulty": "Hard",
+      "requires": [
+        "call-to-the-fallen"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Brute Foot ×20",
+          "kind": "collect",
+          "items": [
+            [
+              "Brute Foot",
+              20
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Reynauld and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "2 silver 37 copper",
+        "1× Sapper's Cuirass",
+        "1× Red Dragon - Snub"
+      ],
+      "tips": [
+        "20 Brute Foot is a long grind; each Brute drops a foot as proof."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/et-tu-brute/"
+    },
+    {
+      "id": "tending-the-fleet",
+      "name": "Tending the Fleet",
+      "giver": "Reynauld",
+      "line": "Reynauld weekly (repeatable)",
+      "order": null,
+      "type": "weekly",
+      "difficulty": "Hard",
+      "requires": [
+        "call-to-the-fallen"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Fine File ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Fine File",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Iron Holdfast ×2",
+          "kind": "collect",
+          "items": [
+            [
+              "Iron Holdfast",
+              2
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Tanned Hide ×5",
+          "kind": "collect",
+          "items": [
+            [
+              "Tanned Hide",
+              5
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Intact Leather Gasket ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Intact Leather Gasket",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Pitch ×5",
+          "kind": "collect",
+          "items": [
+            [
+              "Pitch",
+              5
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Spindle Pulley ×2",
+          "kind": "collect",
+          "items": [
+            [
+              "Spindle Pulley",
+              2
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Reynauld and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "8 silver 74 copper",
+        "1× Kompas",
+        "20× Heavy Ammunition"
+      ],
+      "tips": [
+        "Six different parts."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/tending-the-fleet/"
+    },
+    {
+      "id": "the-extractors-cache",
+      "name": "The Extractor's Cache",
+      "giver": "Eloise",
+      "line": "Eloise monthly (repeatable)",
+      "order": null,
+      "type": "monthly",
+      "difficulty": "Very hard",
+      "requires": [
+        "the-gavroche-family"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Deposit Robust Ampoule, Fresh Baguette and Boiled Water in the red-cross strongbox in the small barn west of Dupont Farrier",
+          "kind": "deliver",
+          "items": [
+            [
+              "Robust Ampoule",
+              1
+            ],
+            [
+              "Fresh Baguette",
+              1
+            ],
+            [
+              "Boiled Water",
+              1
+            ]
+          ],
+          "map": "sarlat-farm",
+          "place": "Dupont Farrier / Farrier's Crossing",
+          "extractNeeded": null
+        },
+        {
+          "text": "Deposit Robust Ampoule, Fresh Baguette and Boiled Water in the red-cross strongbox in the small riverside barn west of Camp Lazaret",
+          "kind": "deliver",
+          "items": [
+            [
+              "Robust Ampoule",
+              1
+            ],
+            [
+              "Fresh Baguette",
+              1
+            ],
+            [
+              "Boiled Water",
+              1
+            ]
+          ],
+          "map": "jacques-bridge",
+          "place": "Camp Lazaret",
+          "extractNeeded": null
+        },
+        {
+          "text": "Deposit Robust Ampoule, Fresh Baguette and Boiled Water in the red-cross strongbox in the river storage hut below Deadcliff Camp",
+          "kind": "deliver",
+          "items": [
+            [
+              "Robust Ampoule",
+              1
+            ],
+            [
+              "Fresh Baguette",
+              1
+            ],
+            [
+              "Boiled Water",
+              1
+            ]
+          ],
+          "map": "sombre-forest",
+          "place": "Deadcliff Camp",
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Eloise",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "75 XP × your level when you accepted the quest",
+        "22 silver 42 copper",
+        "3× Candied Apple",
+        "2× Spiced Bread",
+        "1× Celestial Burden - Muriel's Box"
+      ],
+      "tips": [
+        "You need three sets of Robust Ampoule, Fresh Baguette and Boiled Water (one set per map).",
+        "Strongboxes are marked with a red cross."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/the-extractor-s-cache/"
+    },
+    {
+      "id": "the-names-on-the-wall",
+      "name": "The Names on the Wall",
+      "giver": "Eloise",
+      "line": "Eloise monthly (repeatable)",
+      "order": null,
+      "type": "monthly",
+      "difficulty": "Very hard",
+      "requires": [
+        "the-gavroche-family"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find the names written on a wall on Sarlat Farm",
+          "kind": "visit",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": null,
+          "extractNeeded": null
+        },
+        {
+          "text": "Find the names written on a wall on Jacques Bridge",
+          "kind": "visit",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": null,
+          "extractNeeded": null
+        },
+        {
+          "text": "Find the names written on a wall in Sombre Forest",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": null,
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Eloise",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "75 XP × your level when you accepted the quest",
+        "20 silver 76 copper",
+        "1× Trevallion's Valise",
+        "3× Burgundy Ragout"
+      ],
+      "tips": [
+        "The fan quest map marks several candidate walls per map (about 10 on Sarlat Farm, 11 on Jacques Bridge, 6 in Sombre Forest); which one counts may vary."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/the-names-on-the-wall/"
+    },
+    {
+      "id": "sir-gardon",
+      "name": "Sir Gardon",
+      "giver": "Louis",
+      "line": "Louis monthly (repeatable)",
+      "order": null,
+      "type": "monthly",
+      "difficulty": "Very hard",
+      "requires": [
+        "a-gift-for-the-giver"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Holland Thread ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Holland Thread",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Tortoise Shell ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Tortoise Shell",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Gilded Tassels ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Gilded Tassels",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Seamstress Needle ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Seamstress Needle",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Canvas Patch ×2",
+          "kind": "collect",
+          "items": [
+            [
+              "Canvas Patch",
+              2
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Louis and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "75 XP × your level when you accepted the quest",
+        "1× Butterfly Cannister",
+        "1× Cashmere Shawl"
+      ],
+      "tips": [],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/sir-gardon/"
+    },
+    {
+      "id": "a-special-occasion",
+      "name": "A Special Occasion",
+      "giver": "Mr Sweet",
+      "line": "Mr Sweet monthly (repeatable)",
+      "order": null,
+      "type": "monthly",
+      "difficulty": "Very hard",
+      "requires": [
+        "a-walk-in-the-woods"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Cashmere Shawl ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Cashmere Shawl",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Fraying Taffeta Waistcoat ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Fraying Taffeta Waistcoat",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Dirty Brocade Dress ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Dirty Brocade Dress",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Shiny Buckle ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Shiny Buckle",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Find Nacre Button ×3",
+          "kind": "collect",
+          "items": [
+            [
+              "Nacre Button",
+              3
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Mr Sweet and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "75 XP × your level when you accepted the quest",
+        "20 silver",
+        "1× Case of the Old Guard",
+        "1× Bellevue - Longboy"
+      ],
+      "tips": [
+        "A Sombre Revelation (Louis) and Sir Gardon reward Cashmere Shawl; Cobbler's Request rewards Nacre Button."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/a-special-occasion/"
+    },
+    {
+      "id": "mushroom-hunting",
+      "name": "Mushroom Hunting",
+      "giver": "Piro",
+      "line": "Piro monthly (repeatable)",
+      "order": null,
+      "type": "monthly",
+      "difficulty": "Hard",
+      "requires": [],
+      "level": null,
+      "steps": [
+        {
+          "text": "Speak with Henriette",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        },
+        {
+          "text": "Search for the fungus on Sarlat Farm",
+          "kind": "visit",
+          "items": [],
+          "map": "sarlat-farm",
+          "place": null,
+          "extractNeeded": null
+        },
+        {
+          "text": "Search for the fungus on Jacques Bridge",
+          "kind": "visit",
+          "items": [],
+          "map": "jacques-bridge",
+          "place": null,
+          "extractNeeded": null
+        },
+        {
+          "text": "Search for the fungus in Sombre Forest",
+          "kind": "visit",
+          "items": [],
+          "map": "sombre-forest",
+          "place": null,
+          "extractNeeded": null
+        },
+        {
+          "text": "Return to Piro",
+          "kind": "talk",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "65 XP × your level when you accepted the quest",
+        "5 silver 32 copper",
+        "1× Scarlet Return",
+        "5× Empusa's Tonic"
+      ],
+      "tips": [
+        "Speak with Henriette (Naturalist, Outer Ramparts) first.",
+        "hungerguide.de names the fungus Dead Man's Lace.",
+        "The fan quest map marks several candidate spots per map."
+      ],
+      "confidence": "medium",
+      "notes": "Codex lists no prerequisite for this monthly quest; hungermap.wiki counts it among Piro's 12 repeatables.",
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/mushroom-hunting/"
+    },
+    {
+      "id": "slay-pitchskin",
+      "name": "Slay Pitchskin",
+      "giver": "Reynauld",
+      "line": "Reynauld monthly (repeatable)",
+      "order": null,
+      "type": "monthly",
+      "difficulty": "Very hard",
+      "requires": [
+        "call-to-the-fallen"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Pitchskin Foot ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Pitchskin Foot",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Reynauld and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "75 XP × your level when you accepted the quest",
+        "37 silver 77 copper",
+        "1× Pitchskin",
+        "1× Black Dragoon Helmet",
+        "1× Black Dragoon Cuirass"
+      ],
+      "tips": [
+        "Pitchskin is an elite Brute (about 1,800 HP per fan data); spawn spots unconfirmed."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/slay-pitchskin/"
+    },
+    {
+      "id": "the-pale-hunt",
+      "name": "The Pale Hunt",
+      "giver": "Reynauld",
+      "line": "Reynauld monthly (repeatable)",
+      "order": null,
+      "type": "monthly",
+      "difficulty": "Very hard",
+      "requires": [
+        "call-to-the-fallen"
+      ],
+      "level": null,
+      "steps": [
+        {
+          "text": "Find Pale Lady Eye ×1",
+          "kind": "collect",
+          "items": [
+            [
+              "Pale Lady Eye",
+              1
+            ]
+          ],
+          "map": null,
+          "place": null,
+          "extractNeeded": true
+        },
+        {
+          "text": "Return to Reynauld and hand in the items",
+          "kind": "deliver",
+          "items": [],
+          "map": null,
+          "place": null,
+          "extractNeeded": false
+        }
+      ],
+      "rewards": [
+        "75 XP × your level when you accepted the quest",
+        "21 silver 33 copper",
+        "1× Lionne",
+        "20× Heavy Ammunition",
+        "5× Ceramic Armour Plate",
+        "1× Death's Final Flight - Snub"
+      ],
+      "tips": [
+        "The Pale Lady is an elite Drooler; rare, spawn spots unconfirmed."
+      ],
+      "confidence": "high",
+      "notes": null,
+      "sources": [
+        0,
+        1,
+        3,
+        4
+      ],
+      "ref": "https://hunger-codex.com/quests/the-pale-hunt/"
+    }
+  ],
+  "unknown": [
+    "Level requirements: none of the sources gives a minimum character level for any quest (level is null throughout).",
+    "Reputation rewards: Codex and hungermap.wiki say reputation is not in the extracted quest data; hungerguide.de quotes 1,000 to 2,500 reputation for some story quests, not used here.",
+    "Whether visit, inspect, horn, burn and deposit objectives need a successful extraction to count (extractNeeded is null for them). Fan guides say found items only count once you extract.",
+    "Hector (Head Watchman, Cauldron) is listed as a questgiver by Codex, but no Hector quests are in the data; Cauldron quests may come later.",
+    "Exact spots for: Sweet Secrets' diary (Sarlat Farm basement), the Sarlat Farm spring, the Pit and Jacques Folly samples, The Hidden Cache crates, Etienne's hide (random) and the walls and fungus for the monthly quests (several candidate markers each).",
+    "Where to farm many quest materials (Opium, Glass Vial, Whale Oil, Arsenic and others): no reliable per-item location found.",
+    "Daily, weekly and monthly reset times and how many repeatables are offered at once.",
+    "Whether the in-game Making Dough text still says 20 Flour while 10 are required (hungermap.wiki shows that mismatch in older data).",
+    "Whether build EA-1.0-51749 (Codex) includes Hotfix 1 (5 Dec 2026)."
+  ],
+  "sources": [
+    {
+      "title": "Hunger Codex: Quests index (story chains and repeatable quests)",
+      "url": "https://hunger-codex.com/quests/",
+      "kind": "wiki",
+      "date": "2026-12-10",
+      "confidence": "high",
+      "terms": "Unofficial non-commercial fan wiki; legal notice (updated 2026-11-15) says game content belongs to Good Fun Corporation, all rights reserved, shown only to document the game; no ban on reading or reuse of facts. robots.txt allows quest pages (only the search index and map pin JSON are disallowed). Says its data comes from game build EA-1.0-51749. Facts restated in own words, no prose copied."
+    },
+    {
+      "title": "Hunger Codex: individual quest pages (objectives, map markers, rewards, patch history), 99 pages read",
+      "url": "https://hunger-codex.com/quests/<quest-slug>/",
+      "kind": "wiki",
+      "date": "2026-12-10",
+      "confidence": "high",
+      "terms": "Same site and terms as source 0. Each quest's page URL is in the quest's 'ref' field."
+    },
+    {
+      "title": "Hunger Codex: NPC pages (Eloise, Louis, Piro, Mr Sweet, Reynauld, Hector) and NPC index",
+      "url": "https://hunger-codex.com/npc/",
+      "kind": "wiki",
+      "date": "2026-12-10",
+      "confidence": "high",
+      "terms": "Same site and terms as source 0."
+    },
+    {
+      "title": "HUNGER Map (hungermap.wiki): Quest tracker index plus 12 sampled quest pages",
+      "url": "https://hungermap.wiki/quests/",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "medium",
+      "terms": "robots.txt allows all. About page: unofficial fan site, game content property of its owners; no reuse licence stated. Says its quest data is extracted from playtest data, and several quest names are older than the Early Access build (e.g. Ransacked, WIP02, A Helping Hand, Extracting The Extractor, The Aristocrat's Vice). Used only to cross-check."
+    },
+    {
+      "title": "HUNGER Guide (hungerguide.de): Quests page, all questlines and repeatables (English)",
+      "url": "https://hungerguide.de/en/quests/",
+      "kind": "guide",
+      "date": "2026-12-03",
+      "confidence": "medium",
+      "terms": "robots.txt explicitly allows AI assistants (incl. Claude-User) except /pagefind/. Imprint: unofficial fan site, (c) 2026 site author; no reuse licence. Used to cross-check counts and for giver locations; nothing copied."
+    },
+    {
+      "title": "HUNGER ATLAS (hunger.doctor-games.com): Making Dough and Down From Mount Sinai quest/item pages, seen via search snippets only",
+      "url": "https://hunger.doctor-games.com/quests/making-dough/",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "low",
+      "terms": "robots.txt (Cloudflare managed) disallows ClaudeBot, anthropic-ai and Claude-Web and sets Content-Signal ai-train=no, use=reference; so the site was not fetched, only search snippets were used."
+    },
+    {
+      "title": "MetaForge: Tissue and Blood quest (search snippet only)",
+      "url": "https://metaforge.app/hunger/quests/tissue-and-blood",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low",
+      "terms": "Host not open to this session; seen via a search snippet only."
+    },
+    {
+      "title": "HUNGER - Hotfix 1 Deployed (Steam News), via search snippets",
+      "url": "https://store.steampowered.com/news/app/1752080/view/678516939583129258",
+      "kind": "official",
+      "date": "2026-12-05",
+      "confidence": "high",
+      "terms": "Valve/Good Fun Corporation copyright; only the version fact is used. No later hotfix found on 2026-12-10."
+    }
+  ]
+}

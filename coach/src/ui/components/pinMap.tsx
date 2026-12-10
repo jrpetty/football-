@@ -141,7 +141,7 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
  * Crop a screenshot to the map: drag a box over the map part of the picture, then use it.
  * Gives back a PNG of the box.
  */
-export function MapCropper({ src, onDone, onCancel }: { src: string; onDone: (png: Blob) => void; onCancel: () => void }) {
+export function MapCropper({ src, onDone, onCancel, onBox, prompt }: { src: string; onDone?: (png: Blob) => void; onCancel: () => void; onBox?: (b: { x: number; y: number; w: number; h: number }) => void; prompt?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const img = useRef<HTMLImageElement>(null)
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
@@ -157,6 +157,10 @@ export function MapCropper({ src, onDone, onCancel }: { src: string; onDone: (pn
     await el.decode().catch(() => undefined)
     if (!el.naturalWidth || !el.naturalHeight) return
     const b = box && Math.abs(box.x1 - box.x0) > 0.05 && Math.abs(box.y1 - box.y0) > 0.05 ? box : { x0: 0, y0: 0, x1: 1, y1: 1 }
+    if (onBox) {
+      onBox({ x: Math.min(b.x0, b.x1), y: Math.min(b.y0, b.y1), w: Math.abs(b.x1 - b.x0), h: Math.abs(b.y1 - b.y0) })
+      return
+    }
     const sx = Math.min(b.x0, b.x1) * el.naturalWidth
     const sy = Math.min(b.y0, b.y1) * el.naturalHeight
     const sw = Math.abs(b.x1 - b.x0) * el.naturalWidth
@@ -166,11 +170,11 @@ export function MapCropper({ src, onDone, onCancel }: { src: string; onDone: (pn
     c.width = Math.round(sw * scale)
     c.height = Math.round(sh * scale)
     c.getContext('2d')!.drawImage(el, sx, sy, sw, sh, 0, 0, c.width, c.height)
-    c.toBlob((blob) => blob && onDone(blob), 'image/png')
+    c.toBlob((blob) => blob && onDone?.(blob), 'image/png')
   }
   return (
     <div className="map-cropper">
-      <p className="small">Drag a box round the map (leave out the game's menus), then use it. Or use the whole picture.</p>
+      <p className="small">{prompt ?? "Drag a box round the map (leave out the game's menus), then use it. Or use the whole picture."}</p>
       <div
         ref={ref}
         className="crop-area"

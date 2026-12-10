@@ -31,6 +31,10 @@ export function HungerMapView({ state, session, settings, capturing }: Props) {
   const map: HungerMap = MAPS.find((m) => m.id === mapId) ?? MAPS[0]
   const picture = state.mapPictures[map.id] ?? null
   const [crop, setCrop] = useState<{ src: string; keep: boolean } | null>(null)
+  // Setting where the in-game map is on the screen (a frame from the screen, drag a box).
+  const [area, setArea] = useState<string | null>(null)
+  const [layer, setLayer] = useState<'picture' | 'live'>('picture')
+  const [locating, setLocating] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [focus, setFocus] = useState<{ id: string; nonce: number } | null>(null)
@@ -106,7 +110,65 @@ export function HungerMapView({ state, session, settings, capturing }: Props) {
           </span>
         </div>
 
-        {crop ? (
+        <div className="hm-live small" aria-live="polite">
+          <button
+            type="button"
+            className="btn sm primary"
+            disabled={!capturing || locating}
+            title={capturing ? 'Open the in-game map, then press this: one look finds your marker' : 'Start capture first'}
+            onClick={() => {
+              setLocating(true)
+              void session.locateNow().then((t) => (setNote(t), setLocating(false)))
+            }}
+          >
+            {locating ? 'Looking…' : 'Locate me'}
+          </button>
+          <label title="Screen reading looks every few seconds while capturing, and places you whenever the in-game map is open (it costs a little per look; off: only when you press Locate me). Applies from the next capture start.">
+            <input type="checkbox" checked={session.watchingMap()} onChange={(e) => session.setWatchMap(e.target.checked)} /> Watch for the map
+          </label>
+          <button
+            type="button"
+            className="btn sm"
+            disabled={!capturing}
+            onClick={() =>
+              void session.screenFrame().then((f) => {
+                if (f) setArea(URL.createObjectURL(f))
+                else setNote('No screen frame yet: start capture and open the in-game map.')
+              })
+            }
+          >
+            Set map area
+          </button>
+          <span className="muted">
+            {state.heldPos && state.heldPos.map === map.id ? 'Your position is read and shows when the expedition ends. ' : ''}
+            {state.liveNote ?? (capturing ? 'Open the in-game map and press Locate me (or turn on Watch for the map).' : 'Start capture to read your position from the in-game map.')}
+          </span>
+        </div>
+        {area ? (
+          <MapCropper
+            src={area}
+            prompt="Drag a box over the part of your screen the in-game map fills (leave out menus and borders), then use it. Next time the map is open, just that part is read."
+            onCancel={() => setArea(null)}
+            onBox={(b) => {
+              session.setMapBox(b)
+              setNote('Map area set.')
+              setArea(null)
+            }}
+          />
+        ) : null}
+        {state.liveView[map.id] && (!state.liveView[map.id].aligned || !picture) ? (
+          <span className="segmented sm" role="radiogroup" aria-label="Which map picture">
+            <button type="button" role="radio" aria-checked={layer === 'picture'} disabled={!picture} onClick={() => setLayer('picture')}>
+              Your picture
+            </button>
+            <button type="button" role="radio" aria-checked={layer === 'live'} onClick={() => setLayer('live')}>
+              Live view ({Math.max(0, Math.round((now - state.liveView[map.id].at) / 1000))} s ago)
+            </button>
+          </span>
+        ) : null}
+        {layer === 'live' && state.liveView[map.id] ? (
+          <PinMapCanvas src={state.liveView[map.id].url} pins={[]} placing={null} onPlace={() => undefined} range={{ you: state.liveView[map.id].pos, target: null, rings: [], widthM: null }} />
+        ) : crop ? (
           <MapCropper
             src={crop.src}
             onCancel={() => setCrop(null)}

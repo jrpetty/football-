@@ -5696,3 +5696,4 @@ td > .swatch {
 .range-calib-line { stroke: #f5e04f; }
 .range-readout { display: grid; gap: 4px; padding: 8px; border-radius: 8px; background: var(--surface-2, rgba(255, 255, 255, 0.04)); }
 .range-readout .big { font-size: 1.3rem; font-weight: 800; }
+.hm-live { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }

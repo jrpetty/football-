@@ -148,8 +148,19 @@ test('range finder: distance from the scale, compass direction, weapon reach; sa
   assert.equal(rangeOf('Volant', 'rifle', 'About 40 m').fullM, 40)
   assert.ok(rangeOf('Jager', 'rifle', 'Reported as the only firearm with no damage falloff; one guide also gives a 100 m full-damage range').noFalloff)
   const betty = WEAPON_RANGES.find((w) => w.name === 'Brown Betty')!
-  assert.match(reachLine(betty, 40), /^In Brown Betty full-damage range/)
+  assert.match(reachLine(betty, 40), /^Brown Betty at 40 m: 67 \(134 on a headshot/)
   assert.match(reachLine(betty, 80), /^Past Brown Betty full-damage range/)
+  // Damage rings: full damage, then the published point further out and an estimate between.
+  const { damageRings, damageAt } = await import('../src/core/range.ts')
+  assert.equal(damageRings(betty)[0].label, 'up to 67 (134 head) to 50 m')
+  assert.match(damageRings(betty)[1].label, /falloff not published/)
+  const lou = WEAPON_RANGES.find((w) => w.name === 'Louisville')!
+  assert.deepEqual(damageRings(lou).map((r) => r.m), [70, 185, 300])
+  assert.equal(damageAt(lou, 300)!.body, 37)
+  assert.ok(damageAt(lou, 185)!.estimated)
+  const bel = WEAPON_RANGES.find((w) => w.name === 'Belier')!
+  assert.match(damageRings(bel)[0].label, /^up to 11 a pellet to 40 m/)
+  assert.match(damageRings(WEAPON_RANGES.find((w) => w.name === 'Jager')!)[0].label, /no falloff/)
   assert.ok(WEAPON_RANGES.filter((w) => w.fullM).length >= 10)
   // Out loud: "I'm at Gunline Fort", then "how far is the windmill".
   const fort = makePin('hunger', 'sarlat-farm', 0.2, 0.5, 'loot', 'Gunline Fort', NOW)

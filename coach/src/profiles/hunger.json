@@ -74,12 +74,30 @@
       "kind": "number",
       "default": 25,
       "help": "How long your expeditions last, for the raid timer when you say \"raid started\". Not published officially; fan guides give 20 to 35 minutes. Saying \"30 minutes left\" sets it exactly."
+    },
+    {
+      "id": "livePosition",
+      "label": "Your position from the map screen during expeditions",
+      "kind": "choice",
+      "options": [
+        "After the expedition",
+        "Live (my decision)"
+      ],
+      "default": "After the expedition",
+      "help": "Opening the in-game map shows where you are on the Map tab. HUNGER's EULA bars third-party software aligned with the game, so by default it shows after the expedition. Live is your decision and risk."
+    },
+    {
+      "id": "mapBox",
+      "label": "Where the map is on your screen",
+      "kind": "text",
+      "default": "",
+      "help": "Set on the Map tab (Set map area): the part of the screen the in-game map fills."
     }
   ],
   "signals": [],
   "events": [],
   "vision": {
-    "purpose": "HUNGER (first-person PvPvE extraction game, Napoleonic era). Read only what is plainly on the player's own HUD: the red health bar's fill, the armour bars, the two stamina/energy bars, the status effect icons for bleeding, poison and Maim (with their light/mid/heavy level when shown), the extraction countdown when the player stands in an extraction zone, the name of the weapon in hand when the HUD shows it, any place name shown on screen, and the map named on a loading screen. Report phase 'menu' in the Chateau, menus, the inventory, the map screen and loading screens; 'round' during an expedition; 'match_end' on the death screen (visibleOutcome failure) or the extraction success screen (visibleOutcome success). Never report other players' positions or anything not visible in this frame.",
+    "purpose": "HUNGER (first-person PvPvE extraction game, Napoleonic era). Read only what is plainly on the player's own HUD: the red health bar's fill, the armour bars, the two stamina/energy bars, the status effect icons for bleeding, poison and Maim (with their light/mid/heavy level when shown), the extraction countdown when the player stands in an extraction zone, the name of the weapon in hand when the HUD shows it, any place name shown on screen, the map named on a loading screen, and, when the full-screen in-game map is open, where the player's own position marker is on the frame. Report phase 'menu' in the Chateau, menus, the inventory, the map screen and loading screens; 'round' during an expedition; 'match_end' on the death screen (visibleOutcome failure) or the extraction success screen (visibleOutcome success). Never report other players' positions or anything not visible in this frame.",
     "sampleIntervalMs": 4000,
     "lookWhenAsked": true,
     "maxLatencyMs": 15000,
@@ -176,6 +194,35 @@
         "maxLength": 40,
         "ttlMs": 600000,
         "description": "The map named on a loading or expedition screen: Sarlat Farm, Jacques Bridge or Sombre Forest."
+      },
+      {
+        "key": "mapOpen",
+        "label": "Map open",
+        "type": "enum",
+        "ttlMs": 6000,
+        "description": "'open' when the full-screen in-game map is open (the expedition map with the player's marker); 'closed' in normal play, menus and the inventory.",
+        "options": [
+          "open",
+          "closed"
+        ]
+      },
+      {
+        "key": "markerX",
+        "label": "Your marker (across)",
+        "type": "number",
+        "min": 0,
+        "max": 1,
+        "ttlMs": 6000,
+        "description": "Only when the in-game map is open and the player's OWN position marker is visible: its centre as a fraction of the frame's width (0 left edge, 1 right edge). The own marker is the player's arrow or highlighted icon, not a teammate's, an extract's or a quest marker. Omit when unsure."
+      },
+      {
+        "key": "markerY",
+        "label": "Your marker (down)",
+        "type": "number",
+        "min": 0,
+        "max": 1,
+        "ttlMs": 6000,
+        "description": "Only with markerX: the own marker's centre as a fraction of the frame's height (0 top, 1 bottom)."
       }
     ],
     "events": [
@@ -339,7 +386,10 @@
   "contextKeys": [
     "mapName",
     "placeName",
-    "weaponInHands"
+    "weaponInHands",
+    "mapOpen",
+    "markerX",
+    "markerY"
   ],
   "knowledge": {
     "concepts": [

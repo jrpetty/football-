@@ -16,6 +16,8 @@ import { dueWarning, parseRestarts, warningText } from '../core/dayz/server.ts'
 import { hungerReply, hungerSaid, mapIdFrom, type HungerCtx } from '../core/hunger/companion.ts'
 import { MAPS as HUNGER_MAPS } from '../core/hunger/data.ts'
 import { partyFrom, PARTY_NAMES, raidWarningDue, raidWarningText, type Party, type RaidClock, type RaidNote } from '../core/hunger/raid.ts'
+import { fitView, onSaved, usableFit, type Gray } from '../core/map/viewAlign.ts'
+import { boxText, cropFrame, grayOfBlob, parseBox, WHOLE, type Box } from './liveMap.ts'
 import { isPinBook, livePins, makePin, pinCode, readPinCode, type Pin, type PinDraft, type PinKind } from '../core/pins.ts'
 import { lineHills } from '../core/dayz/heights.ts'
 import { getFootPace, setFootPace, straightSeconds } from '../core/dayz/travel.ts'
@@ -184,6 +186,12 @@ export interface SessionState {
   readonly myPos: Readonly<Record<string, { readonly x: number; readonly y: number }>>
   /** Map pictures by map id (object URLs): saved ones, or held from the screen for this session. */
   readonly mapPictures: Readonly<Record<string, { readonly url: string; readonly kept: boolean }>>
+  /** HUNGER: the in-game map as last seen on screen (kept in memory), with your marker; whether it lined up with your saved picture. */
+  readonly liveView: Readonly<Record<string, { readonly url: string; readonly pos: { readonly x: number; readonly y: number } | null; readonly at: number; readonly aligned: boolean }>>
+  /** Your position read during an expedition, held until it ends (unless you chose live). */
+  readonly heldPos: { readonly map: string; readonly pos: { readonly x: number; readonly y: number }; readonly at: number } | null
+  /** What the live map did last ("Found you on your saved picture", "Map open, no marker seen"…). */
+  readonly liveNote: string | null
   /** HUNGER: the raid clock the player started, and what they noted this raid. */
   readonly raidClock: RaidClock | null
   readonly raidNotes: readonly RaidNote[]
@@ -264,6 +272,9 @@ const INITIAL: SessionState = {
   mapPictures: {},
   raidClock: null,
   raidNotes: [],
+  liveView: {},
+  heldPos: null,
+  liveNote: null,
   overheads: {},
   overheadBusy: null,
   conversation: [],
@@ -1349,6 +1360,8 @@ export class CoachSession {
         const blob = new Blob([new Uint8Array(png)], { type: 'image/png' })
         pictures[m.id] = { url: URL.createObjectURL(blob), kept: true }
         this.measureShape(m.id, blob)
+        this.mapBlobs.set(m.id, blob)
+        this.savedGrays.delete(m.id)
       }
     }
     if (this.profile?.id === 'hunger') this.set({ pins: [...this.state.pins.filter((p) => p.game !== 'hunger'), ...pins], mapPictures: pictures, mapScales: isPinBook(book) ? { ...(book.scales ?? {}) } : {}, myPos: isPinBook(book) ? { ...(book.me ?? {}) } : {} })
@@ -1452,6 +1465,8 @@ export class CoachSession {
     const old = this.state.mapPictures[map]
     if (old) URL.revokeObjectURL(old.url)
     this.measureShape(map, png)
+    this.mapBlobs.set(map, png)
+    this.savedGrays.delete(map)
     this.set({ mapPictures: { ...this.state.mapPictures, [map]: { url: URL.createObjectURL(png), kept: keep } } })
     return true
   }
@@ -1461,7 +1476,113 @@ export class CoachSession {
     if (old?.kept) await this.bridge.deleteOverhead(game, map).catch(() => undefined)
     if (old) URL.revokeObjectURL(old.url)
     const { [map]: _gone, ...rest } = this.state.mapPictures
+    this.mapBlobs.delete(map)
+    this.savedGrays.delete(map)
     this.set({ mapPictures: rest })
+  }
+
+  // --- HUNGER live map: your marker on the in-game map, onto your saved picture ---------------
+
+  private mapBlobs = new Map<string, Blob>()
+  private savedGrays = new Map<string, Promise<Gray | null>>()
+  private locating = false
+  private lastLocate = 0
+
+  private savedGray(map: string): Promise<Gray | null> | null {
+    const blob = this.mapBlobs.get(map)
+    if (!blob) return null
+    let g = this.savedGrays.get(map)
+    if (!g) {
+      g = grayOfBlob(blob)
+      this.savedGrays.set(map, g)
+    }
+    return g
+  }
+
+  /** Where the in-game map is on the screen (fractions of the frame); the whole frame when not set. */
+  mapBox(): Box {
+    return parseBox(this.settings?.context.hunger?.mapBox) ?? WHOLE
+  }
+
+  setMapBox(b: Box | null): void {
+    const ctx = this.settings?.context ?? {}
+    this.settingsPatcher?.({ context: { ...ctx, hunger: { ...(ctx.hunger ?? {}), mapBox: b ? boxText(b) : '' } } })
+  }
+
+  /** May your position from the screen show during an expedition? Your choice; otherwise it waits for the end. */
+  private liveAllowed(): boolean {
+    const phase = this.state.status?.visible.phase
+    return this.settings?.context.hunger?.livePosition === 'Live (my decision)' || !(phase === 'round' || phase === 'combat')
+  }
+
+  /** The marker (fractions of the frame) on the map picture: crop, find the view on your saved picture, place yourself. */
+  private async liveLocate(markerX: number, markerY: number): Promise<void> {
+    const now = Date.now()
+    if (this.locating || now - this.lastLocate < 2500) return
+    this.locating = true
+    this.lastLocate = now
+    try {
+      const frame = this.state.source?.kind === 'screen' ? await this.snapshot(2560) : null
+      if (!frame) return
+      const box = this.mapBox()
+      const mx = (markerX - box.x) / box.w
+      const my = (markerY - box.y) / box.h
+      const crop = await cropFrame(frame.jpeg, box)
+      if (!crop) return
+      const map = this.hungerMap()
+      const inside = mx >= 0 && mx <= 1 && my >= 0 && my <= 1
+      let pos: { x: number; y: number } | null = inside ? { x: mx, y: my } : null
+      let aligned = false
+      const saved = this.savedGray(map)
+      if (saved) {
+        const g = await saved
+        const fit = g ? await fitView(crop.gray, g, () => new Promise((r) => setTimeout(r, 0))) : null
+        if (g && usableFit(fit) && pos) {
+          const p = onSaved(fit, pos.x * crop.gray.w, pos.y * crop.gray.h)
+          pos = { x: p.x / g.w, y: p.y / g.h }
+          aligned = pos.x >= 0 && pos.x <= 1 && pos.y >= 0 && pos.y <= 1
+          if (!aligned) pos = null
+        } else if (g && usableFit(fit)) aligned = true
+      } else {
+        // No saved picture: the live map is the picture for this session (frames are never saved).
+        await this.setMapPicture('hunger', map, crop.png, false)
+        aligned = true
+      }
+      const old = this.state.liveView[map]
+      if (old) URL.revokeObjectURL(old.url)
+      const view = { url: URL.createObjectURL(crop.png), pos: inside ? { x: mx, y: my } : null, at: now, aligned }
+      const note = !inside ? 'Map open, but your marker was not inside the map area. Check Set map area.' : aligned ? 'Found you on your map.' : 'Map seen, but it did not line up with your saved picture: showing the live view.'
+      this.set({ liveView: { ...this.state.liveView, [map]: view }, liveNote: note })
+      if (pos && aligned) {
+        if (this.liveAllowed()) this.setMyPos('hunger', map, pos)
+        else this.set({ heldPos: { map, pos, at: now }, liveNote: 'Position read from your map; it shows when the expedition ends (Coach settings: live is your choice).' })
+      }
+    } finally {
+      this.locating = false
+    }
+  }
+
+  /** Watch for the in-game map: screen reading looks every few seconds while capturing (it spends; off = only when asked). */
+  setWatchMap(on: boolean): void {
+    const v = this.settings?.vision ?? {}
+    this.settingsPatcher?.({ vision: { ...v, hunger: { ...(v.hunger ?? {}), onDemand: !on } } })
+  }
+
+  watchingMap(): boolean {
+    return this.settings?.vision?.hunger?.onDemand === false
+  }
+
+  /** "Locate me": one look at the screen now (the in-game map should be open), then place yourself. */
+  async locateNow(): Promise<string> {
+    if (this.state.source?.kind !== 'screen') return 'Start capture first, open the in-game map, then press Locate me.'
+    const seen = await this.lookNow()
+    const c = this.state.report?.profileId === 'hunger' ? this.state.report.context : {}
+    if (!seen) return 'Could not look at the screen just now (screen reading needs your Claude key in Settings).'
+    if (c.mapOpen !== 'open') return 'The in-game map does not look open. Open it (so your marker shows) and press Locate me again.'
+    if (typeof c.markerX !== 'number' || typeof c.markerY !== 'number') return 'The map is open, but your own marker was not found. Click where you are on the Map tab instead.'
+    this.lastLocate = 0
+    await this.liveLocate(c.markerX, c.markerY)
+    return this.state.liveNote ?? 'Done.'
   }
 
   /** The current screen frame (while capturing), to crop the in-game map out of; kept in memory only. */
@@ -1999,6 +2120,16 @@ export class CoachSession {
     }
     if (msg.status) patch.status = msg.status
     if (msg.report) patch.report = msg.report
+    // HUNGER: the in-game map open with your marker: where you are (live if you chose it, else after the expedition).
+    if (this.profile?.id === 'hunger' && msg.report) {
+      const c = msg.report.context
+      if (c.mapOpen === 'open' && typeof c.markerX === 'number' && typeof c.markerY === 'number') void this.liveLocate(c.markerX, c.markerY)
+      const phase = (msg.status ?? this.state.status)?.visible.phase
+      if (this.state.heldPos && phase && phase !== 'round' && phase !== 'combat') {
+        const h = this.state.heldPos
+        queueMicrotask(() => (this.setMyPos('hunger', h.map, h.pos), this.set({ heldPos: null, liveNote: 'The expedition is over: your last position from the map is on the Map tab.' })))
+      }
+    }
     if (msg.report?.map?.minimap?.map) this.syncOfficial(msg.report.map.minimap.map)
     if (msg.entries.length) {
       const timeline = [...this.state.timeline, ...msg.entries]

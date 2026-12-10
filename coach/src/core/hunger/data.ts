@@ -225,4 +225,4 @@ export function extractNamed(text: string): { map: HungerMap; extract: Extract }
 }
 
 /** Guns with their full-damage range (community measurements), for the range finder. */
-export const WEAPON_RANGES: readonly WeaponRange[] = WEAPONS.filter((w) => ['rifle', 'pistol', 'blunderbuss'].includes(w.class) || /belier/i.test(w.name)).map((w) => rangeOf(w.name, w.class, w.range))
+export const WEAPON_RANGES: readonly WeaponRange[] = WEAPONS.filter((w) => ['rifle', 'pistol', 'blunderbuss'].includes(w.class) || /belier/i.test(w.name)).map((w) => rangeOf(w.name, w.class, w.range, w.damage))
