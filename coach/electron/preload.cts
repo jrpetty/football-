@@ -106,6 +106,7 @@ const bridge: SightlineBridge = {
   openOverheadPage: (id, mapId) => invoke('sightline:open-overhead-page', id, mapId),
   openLink: (url) => invoke('sightline:open-link', url),
   fetchAtlas: (mapId) => invoke('sightline:fetch-atlas', mapId),
+  fetchMapTiles: (mapId) => invoke('sightline:fetch-map-tiles', mapId),
   knowledgeStatus: (id) => invoke('sightline:knowledge-status', id),
   buildKnowledge: (req) => invoke('sightline:build-knowledge', req),
   deleteKnowledge: (id) => invoke('sightline:delete-knowledge', id),

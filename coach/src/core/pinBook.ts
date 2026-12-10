@@ -44,6 +44,8 @@ export interface PinBook {
   readonly me?: Readonly<Record<string, { readonly x: number; readonly y: number; readonly space?: 'atlas' }>>
   /** Places clicked on both the picture and the atlas, by map id. */
   readonly lineup?: Readonly<Record<string, readonly LineupPoint[]>>
+  /** HUNGER: maps whose kept picture is the fan atlas's own map picture (it lines up exactly), by map id. */
+  readonly exact?: Readonly<Record<string, true>>
 }
 
 export function isPin(v: unknown): v is Pin {
@@ -75,7 +77,7 @@ export function isPin(v: unknown): v is Pin {
 
 export function isPinBook(v: unknown): v is PinBook {
   if (!v || typeof v !== 'object') return false
-  const b = v as { version?: unknown; pins?: unknown; scales?: unknown; me?: unknown; lineup?: unknown }
+  const b = v as { version?: unknown; pins?: unknown; scales?: unknown; me?: unknown; lineup?: unknown; exact?: unknown }
   if (b.version !== 1 || !Array.isArray(b.pins) || b.pins.length > 5000 || !b.pins.every(isPin)) return false
   const okMap = (o: unknown, f: (x: unknown) => boolean) => o === undefined || (typeof o === 'object' && o !== null && !Array.isArray(o) && Object.keys(o).length <= 50 && Object.entries(o).every(([k, x]) => /^[a-z0-9][a-z0-9_-]{0,63}$/.test(k) && f(x)))
   const okPoint = (x: unknown) => typeof x === 'object' && x !== null && typeof (x as { x?: unknown }).x === 'number' && typeof (x as { y?: unknown }).y === 'number' && (x as { x: number }).x >= 0 && (x as { x: number }).x <= 1 && (x as { y: number }).y >= 0 && (x as { y: number }).y <= 1
@@ -84,5 +86,5 @@ export function isPinBook(v: unknown): v is PinBook {
     const k = x as { a?: unknown; p?: unknown; label?: unknown }
     return typeof x === 'object' && x !== null && okPoint(k.a) && okPoint(k.p) && (k.label === undefined || (typeof k.label === 'string' && k.label.length <= 80))
   }
-  return okMap(b.scales, (x) => typeof x === 'number' && x > 1 && x < 100_000) && okMap(b.me, okMe) && okMap(b.lineup, (x) => Array.isArray(x) && x.length <= 12 && x.every(okLine))
+  return okMap(b.scales, (x) => typeof x === 'number' && x > 1 && x < 100_000) && okMap(b.me, okMe) && okMap(b.lineup, (x) => Array.isArray(x) && x.length <= 12 && x.every(okLine)) && okMap(b.exact, (x) => x === true)
 }

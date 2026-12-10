@@ -13,17 +13,23 @@ Reference data for HUNGER (Good Fun Corporation; Early Access since 3 December 2
 
 Web research on 2026-12-09: the Steam store page and news, the studio's Missives, the Steam EULA (read directly), fan guides, wikis and reviews. Map names and many numbers come from fan sites in the first week of Early Access; where sources disagree the files say so, and low-confidence facts are marked in their sources. Names, numbers and maps can change with patches.
 
-Not bundled: the fan sites' interactive maps, loot databases and map images. Their data is mined from the game files and none carries a reuse licence (for example the HUNGER Helper repository has no licence), and the map images are Good Fun Corporation's. So the app ships no map pictures and no place positions: the player adds a screenshot of the in-game map, and can fetch place positions for their own use (below).
+Not bundled: the fan sites' interactive maps, loot databases and map images. Their data is mined from the game files and none carries a reuse licence (for example the HUNGER Helper repository has no licence), and the map images are Good Fun Corporation's. So the app ships no map pictures and no place positions: the player can fetch place positions and a map picture for their own use (below), or add a screenshot of the in-game map.
 
 ## Place positions (hungermap.wiki, fetched by the player)
 
 Routes, loot runs, "where is …" and quest highlights need where things are on each map. The app does not ship that data. On the Map tab, "Get place positions" downloads one map's public data file from hungermap.wiki (a fan atlas built from the game's data) when the player presses it, keeps it in the player's data folder, and "Delete place positions" removes it. Only the three fixed map files can be fetched, from that site only (a redirect elsewhere is not followed). What the app keeps from each file: named places, balloon spots, quest objectives (with the game's quest ids), bosses, locked doors, dungeon entrances, traps, gathering nodes, containers and player spawns, as fractions of the map square, plus the map's width in metres from the file's world-to-picture transform. Sites that block automated readers (HUNGER ATLAS, game8) are not used.
 
-The positions are drawn on the player's own picture once it is lined up (two named places clicked on it), or on a plain map drawn from the positions alone. Routes go round the players and shots the player reported, bosses, traps and busy places; they are rough guides on a grid, not the game's paths.
+The positions are drawn on the map picture from the same site (lined up exactly, below), on the player's own screenshot once it is lined up (two named places clicked on it), or on a plain map drawn from the positions alone. Routes go round the players and shots the player reported, bosses, traps and busy places; they are rough guides on a grid, not the game's paths.
 
 ## Map pictures and the range finder
 
-No map picture is built in. The player imports a screenshot of the in-game map (or takes the screen for the session), and can open Good Fun Corporation's press kit (bit.ly/HUNGERpresskit, as listed by fan guides) from the Map tab to save an image. Map sizes are not published, so the range finder's scale is set by the player per map (two points and their distance, or the width); weapon ranges are the community figures in `arsenal.json`.
+No map picture is built in. Three ways to get one:
+
+- **Get the map picture** (Map tab: on the plain map, in the empty state as "Get the map for …", or Setup): downloads that map's tiles from hungermap.wiki when the player presses it (zoom 3 of the site's map: 64 WebP tiles of 256 pixels, about 1.5 MB, four at a time, from that site only, each checked to be an image, all of them or none), puts them together in the window as one 2048-pixel PNG and keeps it in the player's data folder; "Remove picture" deletes it. The site builds its maps from the game's own map art, which is Good Fun Corporation's; the Map tab says so under the picture and links to the site. The tiles cover the same square as the place positions (checked by drawing all 25 named places of Sombre Forest over the stitched picture: each sits on its building or label), so the picture is lined up exactly, needs no clicking, and its scale comes from the place positions. Pins and your position made on it are kept on the atlas, so they stay put if the picture is removed or replaced.
+- **A screenshot of the in-game map** (Steam: F12 with the map open), imported and lined up by clicking two named places, or **the screen** for the session only (captured frames are never written to disk).
+- Good Fun Corporation's **press kit** (bit.ly/HUNGERpresskit, as listed by fan guides), opened from the Map tab, to save an image by hand.
+
+On a screenshot without place positions, map sizes are not published, so the range finder's scale is set by the player per map (two points and their distance, or the width); weapon ranges are the community figures in `arsenal.json`.
 
 ## Policy
 

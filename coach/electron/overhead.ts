@@ -89,7 +89,7 @@ export function imageCandidates(html: string, pageUrl: string, names: readonly s
     .map(([u]) => u)
 }
 
-async function readCapped(res: Response, max: number): Promise<Uint8Array | null> {
+export async function readCapped(res: Response, max: number): Promise<Uint8Array | null> {
   const len = Number(res.headers.get('content-length') ?? 0)
   if (len > max || !res.body) return null
   const chunks: Uint8Array[] = []

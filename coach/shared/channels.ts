@@ -71,6 +71,7 @@ export const CHANNELS = {
   openOverheadPage: 'sightline:open-overhead-page',
   openLink: 'sightline:open-link',
   fetchAtlas: 'sightline:fetch-atlas',
+  fetchMapTiles: 'sightline:fetch-map-tiles',
   knowledgeStatus: 'sightline:knowledge-status',
   buildKnowledge: 'sightline:build-knowledge',
   deleteKnowledge: 'sightline:delete-knowledge',

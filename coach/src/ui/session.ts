@@ -16,12 +16,13 @@ import { dueWarning, parseRestarts, warningText } from '../core/dayz/server.ts'
 import { hungerReply, hungerSaid, mapIdFrom, type HungerCtx } from '../core/hunger/companion.ts'
 import { MAPS as HUNGER_MAPS } from '../core/hunger/data.ts'
 import { partyFrom, PARTY_NAMES, raidWarningDue, raidWarningText, type Party, type RaidClock, type RaidNote } from '../core/hunger/raid.ts'
-import { anchorsFrom, fitAlign, fromPicture, isAtlasBook, isAtlasMap, locationNamed, pictureWidthM, schematicAlign, schematicSvg, toPicture, type Align, type Atlas, type AtlasMapId } from '../core/hunger/atlas.ts'
+import { anchorsFrom, EXACT_ALIGN, fitAlign, fromPicture, isAtlasBook, isAtlasMap, locationNamed, pictureWidthM, schematicAlign, schematicSvg, toPicture, type Align, type Atlas, type AtlasMapId } from '../core/hunger/atlas.ts'
 import { EMPTY_STASH, extractHaul, isStashBook, itemNamed, loseHaul, pickupAdvice, questById, type StashBook } from '../core/hunger/quests.ts'
 import { stashReply, stashSaid } from '../core/hunger/stashSaid.ts'
 import { mapAsk, mapSaid, objectiveAnswer, questMapAnswer, type MapAnswer, type MapCtx, type MapShow, type RouteMemo } from '../core/hunger/mapAsk.ts'
 import { askAnything, searchAll } from '../core/hunger/ask.ts'
 import { hmapCard, hungerTurn, type HungerToolEnv } from '../core/hunger/tools.ts'
+import { stitchTiles } from './mapTiles.ts'
 import type { Sighting } from '../core/hunger/routes.ts'
 import type { LookupKind } from '../core/policy/registry.ts'
 import type { LineupPoint } from '../core/pinBook.ts'
@@ -194,7 +195,7 @@ export interface SessionState {
   readonly mapScales: Readonly<Record<string, number>>
   readonly myPos: Readonly<Record<string, { readonly x: number; readonly y: number; readonly space?: 'atlas' }>>
   /** Map pictures by map id (object URLs): saved ones, or held from the screen for this session. */
-  readonly mapPictures: Readonly<Record<string, { readonly url: string; readonly kept: boolean }>>
+  readonly mapPictures: Readonly<Record<string, { readonly url: string; readonly kept: boolean; readonly exact?: boolean }>>
   /** HUNGER: the in-game map as last seen on screen (kept in memory), with your marker; whether it lined up with your saved picture. */
   readonly liveView: Readonly<Record<string, { readonly url: string; readonly pos: { readonly x: number; readonly y: number } | null; readonly at: number; readonly aligned: boolean }>>
   /** Your position read during an expedition, held until it ends (unless you chose live). */
@@ -208,6 +209,8 @@ export interface SessionState {
   readonly atlases: Readonly<Partial<Record<AtlasMapId, Atlas>>>
   /** The map whose place positions are being fetched, and what the last fetch said. */
   readonly atlasBusy: string | null
+  /** HUNGER: the map whose picture is being fetched from the fan atlas. */
+  readonly pictureBusy: string | null
   readonly atlasNote: string | null
   /** HUNGER: the stash book (what is in the stash, this raid's haul, quests done and on), kept on this PC. */
   readonly stash: StashBook
@@ -327,6 +330,7 @@ const INITIAL: SessionState = {
   raidNotes: [],
   atlases: {},
   atlasBusy: null,
+  pictureBusy: null,
   atlasNote: null,
   stash: EMPTY_STASH,
   mapShow: null,
@@ -1472,13 +1476,13 @@ export class CoachSession {
   private async loadHunger(): Promise<void> {
     const book = await this.bridge.loadDoc('pins', 'hunger').catch(() => null)
     const pins = isPinBook(book) ? livePins(book.pins, Date.now()) : []
-    const pictures: Record<string, { url: string; kept: boolean }> = { ...this.state.mapPictures }
+    const pictures: Record<string, { url: string; kept: boolean; exact?: boolean }> = { ...this.state.mapPictures }
     for (const m of HUNGER_MAPS) {
       if (pictures[m.id]) continue
       const png = await this.bridge.loadOverhead('hunger', m.id).catch(() => null)
       if (png) {
         const blob = new Blob([new Uint8Array(png)], { type: 'image/png' })
-        pictures[m.id] = { url: URL.createObjectURL(blob), kept: true }
+        pictures[m.id] = { url: URL.createObjectURL(blob), kept: true, ...(isPinBook(book) && book.exact?.[m.id] ? { exact: true } : {}) }
         this.measureShape(m.id, blob)
         this.mapBlobs.set(m.id, blob)
         this.savedGrays.delete(m.id)
@@ -1500,12 +1504,14 @@ export class CoachSession {
   }
 
   private async savePins(game: string): Promise<void> {
+    const exact = Object.entries(this.state.mapPictures).flatMap(([m, p]) => (p.exact && p.kept ? [m] : []))
     const extra =
       game === this.profile?.id
         ? {
             ...(Object.keys(this.state.mapScales).length ? { scales: this.state.mapScales } : {}),
             ...(Object.keys(this.state.myPos).length ? { me: this.state.myPos } : {}),
             ...(game === 'hunger' && Object.keys(this.state.lineup).length ? { lineup: this.state.lineup } : {}),
+            ...(game === 'hunger' && exact.length ? { exact: Object.fromEntries(exact.map((m) => [m, true as const])) } : {}),
           }
         : {}
     await this.bridge.saveDoc('pins', game, { version: 1, pins: livePins(this.state.pins.filter((p) => p.game === game), Date.now()), ...extra }).catch(() => false)
@@ -1600,31 +1606,57 @@ export class CoachSession {
   }
 
   /**
-   * A map picture: kept (saved on this PC) when it came from a file the player chose; held for
-   * this session only when it came from the screen (captured frames are never written to disk).
+   * A map picture: kept (saved on this PC) when it came from a file the player chose or from the fan
+   * atlas; held for this session only when it came from the screen (captured frames are never written
+   * to disk). Exact: the fan atlas's own map picture, which lines up with the place positions as it is.
    */
-  async setMapPicture(game: string, map: string, png: Blob, keep: boolean): Promise<boolean> {
+  async setMapPicture(game: string, map: string, png: Blob, keep: boolean, exact = false): Promise<boolean> {
     if (keep) {
       const ok = await this.bridge.saveOverhead(game, map, new Uint8Array(await png.arrayBuffer())).catch(() => false)
       if (!ok) return false
     }
     const old = this.state.mapPictures[map]
     if (old) URL.revokeObjectURL(old.url)
+    // A new picture's shape is measured afresh (the old one's would misplace things until then).
+    this.mapAspects.delete(map)
     this.measureShape(map, png)
     this.mapBlobs.set(map, png)
     this.savedGrays.delete(map)
-    this.set({ mapPictures: { ...this.state.mapPictures, [map]: { url: URL.createObjectURL(png), kept: keep } } })
+    this.set({ mapPictures: { ...this.state.mapPictures, [map]: { url: URL.createObjectURL(png), kept: keep, ...(exact ? { exact: true } : {}) } } })
+    if (exact || old?.exact) void this.savePins(game)
     return true
   }
 
   async forgetMapPicture(game: string, map: string): Promise<void> {
     const old = this.state.mapPictures[map]
+    // Pins and your position kept on the atlas's own picture stay on the atlas, so the plain map shows them.
+    if (old?.exact) this.pointsToAtlas(map)
     if (old?.kept) await this.bridge.deleteOverhead(game, map).catch(() => undefined)
     if (old) URL.revokeObjectURL(old.url)
     const { [map]: _gone, ...rest } = this.state.mapPictures
     this.mapBlobs.delete(map)
     this.savedGrays.delete(map)
     this.set({ mapPictures: rest })
+    if (old?.exact) void this.savePins(game)
+  }
+
+  /**
+   * Pins and your position kept on a map's current picture, moved onto the atlas where they sit now
+   * (through the picture's line-up), so a different picture or the plain map shows them in the same places.
+   */
+  private pointsToAtlas(map: string): void {
+    const surface = this.surfaceFor(map)
+    if (surface?.kind !== 'picture' || !surface.align) return
+    const move = <T extends { x: number; y: number; space?: 'atlas' }>(p: T): T => {
+      if (p.space === 'atlas') return p
+      const a = this.toAtlas(map, p, surface)
+      return a && a.x >= 0 && a.x <= 1 && a.y >= 0 && a.y <= 1 ? { ...p, x: a.x, y: a.y, space: 'atlas' } : p
+    }
+    const me = this.state.myPos[map]
+    this.set({
+      pins: this.state.pins.map((p) => (p.game === 'hunger' && p.map === map ? move(p) : p)),
+      ...(me ? { myPos: { ...this.state.myPos, [map]: move(me) } } : {}),
+    })
   }
 
   // --- HUNGER: place atlas, the map's answers, stash and quests ------------------------------------
@@ -1642,6 +1674,33 @@ export class CoachSession {
     const note = `${r.atlas.name}: ${count('location')} places, ${count('extract')} balloon spots, ${count('quest')} quest spots, ${count('container')} containers.`
     this.set({ atlases: { ...this.state.atlases, [map]: r.atlas }, atlasBusy: null, atlasNote: note })
     return note
+  }
+
+  /**
+   * HUNGER: a map's picture from hungermap.wiki (the fan atlas; built from the game's own map art), on the
+   * player's click: its tiles, put together here and kept on this PC, lined up exactly with the place
+   * positions (fetched first when they are not here yet). "Remove picture" deletes it.
+   */
+  async fetchMapPicture(map: string): Promise<string> {
+    if (!isAtlasMap(map)) return 'The map picture is not available for that map.'
+    if (this.state.pictureBusy) return 'Already getting a map picture.'
+    this.set({ pictureBusy: map, atlasNote: null })
+    const done = (note: string) => {
+      this.set({ pictureBusy: null, atlasNote: note })
+      return note
+    }
+    if (!this.state.atlases[map]) {
+      await this.fetchAtlas(map)
+      if (!this.state.atlases[map]) return done(this.state.atlasNote ?? 'Could not get the place positions.')
+    }
+    const r = await this.bridge.fetchMapTiles(map).catch((err: unknown) => ({ ok: false as const, error: String(err) }))
+    if (!r.ok) return done(r.error)
+    const png = await stitchTiles(r.tiles, r.grid).catch(() => null)
+    if (!png) return done('The map picture could not be put together.')
+    // Anything kept on the picture it replaces moves onto the atlas first, so it stays where it was.
+    this.pointsToAtlas(map)
+    if (!(await this.setMapPicture('hunger', map, png, true, true))) return done('The map picture could not be saved on this PC (disk full?).')
+    return done(`${this.state.atlases[map]?.name ?? map}: the map picture is saved on this PC, with every place lined up on it.`)
   }
 
   /** Delete the kept place positions (every map). */
@@ -1668,6 +1727,8 @@ export class CoachSession {
     const pic = this.state.mapPictures[map]
     if (pic) {
       const aspect = this.mapAspects.get(map) ?? 1
+      // The fan atlas's own map picture covers the same square as its place positions.
+      if (pic.exact && atlas && Math.abs(aspect - 1) < 0.02) return { kind: 'picture', url: pic.url, kept: pic.kept, aspect: 1, align: EXACT_ALIGN, atlas, widthM: atlas.widthM, anchors: 0 }
       const named = atlas ? anchorsFrom(this.state.pins.filter((p) => p.game === 'hunger' && p.map === map && p.space !== 'atlas'), atlas) : []
       const anchors = [...named, ...(this.state.lineup[map] ?? [])]
       const align = atlas ? fitAlign(anchors, aspect, atlas.widthM) : null
@@ -1687,10 +1748,10 @@ export class CoachSession {
     return surface.kind === 'picture' ? { x: p.x, y: p.y } : null
   }
 
-  /** A point on the map's surface, as it is kept: atlas fractions on the plain map, picture fractions on a picture. */
+  /** A point on the map's surface, as it is kept: atlas fractions on the plain map and the atlas's own picture, picture fractions on your picture. */
   fromSurface(map: string, p: { x: number; y: number }): { x: number; y: number; space?: 'atlas' } {
     const s = this.surfaceFor(map)
-    return s?.kind === 'plain' && s.align ? { ...fromPicture(s.align, s.aspect, p), space: 'atlas' } : { x: p.x, y: p.y }
+    return (s?.kind === 'plain' || s?.align?.exact) && s.align ? { ...fromPicture(s.align, s.aspect, p), space: 'atlas' } : { x: p.x, y: p.y }
   }
 
   /** A point kept in picture or atlas fractions, on the atlas (null without place positions). */

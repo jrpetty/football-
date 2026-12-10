@@ -151,6 +151,8 @@ export function HungerDrawing({ surface, size, k, show, layers, me, rings, ballo
     }
   const spots = (show?.spots ?? []).map((s) => ({ s, p: s.cat === 'you' ? null : P(s) })).filter((x): x is { s: HSpot; p: Pt } => !!x.p)
   const many = spots.length > 14
+  // A place the answer marks is labelled once, by the answer.
+  const marked = (p: Pt) => spots.some((x) => Math.hypot(x.p.x - p.x, x.p.y - p.y) < 14 * px)
   const paths = (show?.paths ?? []).map((path) => ({ path, pts: path.pts.map(P).filter((p): p is Pt => !!p) })).filter((x) => x.pts.length >= 2)
   const youP = me ? { x: me.x * size.w, y: me.y * size.h } : null
   const youInShow = show?.spots.find((s) => s.cat === 'you')
@@ -198,7 +200,7 @@ export function HungerDrawing({ surface, size, k, show, layers, me, rings, ballo
         <g key={`l${i}`} className="hz-layer" {...click(s.n, s.x, s.y)}>
           <title>{s.n}</title>
           <Glyph cat={s.c} x={p.x} y={p.y} px={px} name={s.n} up={s.c === 'extract' && up.has(keyOf(s))} />
-          {labels && (s.c === 'location' ? zoomed || k * size.w > 700 : zoomed && s.c !== 'resource' && s.c !== 'trap') ? (
+          {labels && !marked(p) && (s.c === 'location' ? zoomed || k * size.w > 700 : zoomed && s.c !== 'resource' && s.c !== 'trap') ? (
             <text x={p.x + 7 * px} y={p.y + 4 * px} fontSize={(s.c === 'location' ? 12 : 10.5) * px} strokeWidth={3.2 * px} className={`hz-label${s.c === 'location' ? ' hz-label-place' : ''}`}>
               {s.n.replace(/\s*\(quest objective\)\s*$/i, '')}
             </text>

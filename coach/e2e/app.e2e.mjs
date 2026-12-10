@@ -56,6 +56,13 @@ function assert(cond, message) {
 }
 
 const userData = mkdtempSync(join(tmpdir(), 'sightline-e2e-'))
+/** The HUNGER map picture's test tiles: column, row, colour. */
+const TILE_COLOURS = [
+  [0, 0, [200, 40, 40]],
+  [1, 0, [40, 200, 40]],
+  [0, 1, [40, 40, 200]],
+  [1, 1, [200, 200, 40]],
+]
 // HUNGER place positions: a made-up atlas (test/hungerAtlas.ts) in the site's file shape, read from a folder.
 const atlasDir = join(userData, 'atlas-fixture')
 mkdirSync(atlasDir, { recursive: true })
@@ -76,6 +83,9 @@ mkdirSync(atlasDir, { recursive: true })
       refs: { quests: Object.fromEntries(Object.entries(FOREST.quests).map(([id, title]) => [id, { title }])) },
     }),
   )
+  // Its map picture: a 2 × 2 grid of one-colour tiles (the order shows in the colours).
+  mkdirSync(join(atlasDir, 'sombre-forest-tiles'))
+  for (const [x, y, rgb] of TILE_COLOURS) writeFileSync(join(atlasDir, 'sombre-forest-tiles', `${x}_${y}.png`), solidPng(64, 64, rgb))
 }
 const app = await _electron.launch({
   executablePath: require('electron'),
@@ -481,13 +491,15 @@ await check('HUNGER companion: answers with cards, a raid timer, your own map pi
   return { pins, readout }
 })
 
-await check('HUNGER map: place positions, the watchtowers drawn, where you are, the safest way out, a loot run, the Companion map card', async () => {
+await check('HUNGER map: place positions, the watchtowers drawn, where you are, the safest way out, a loot run, the map picture, the Companion map card', async () => {
   await settings({ profileId: 'hunger', profileModeId: 'expedition', context: { hunger: { map: 'Sarlat Farm', raidMinutes: 25 } } })
   await win.click('nav >> text=Map')
   // Another map: its buttons set the map being played too.
   await win.click('.hm-head [aria-label="Map"] button:has-text("Sombre Forest")')
-  await win.click('button:has-text("Get place positions for Sombre Forest")')
+  await win.click('button:has-text("Place positions only (plain map)")')
   await win.waitForSelector('.pin-map .hz-overlay', { timeout: 8_000 })
+  await win.waitForSelector('.pin-map img[src^="data:"]', { timeout: 5_000 })
+  await win.waitForSelector('.hm-plain button:has-text("Get the map picture")', { timeout: 5_000 })
   const ask = async (q) => {
     await win.fill('.hm-ask input[aria-label="Ask the map"]', q)
     await win.press('.hm-ask input[aria-label="Ask the map"]', 'Enter')
@@ -511,20 +523,60 @@ await check('HUNGER map: place positions, the watchtowers drawn, where you are, 
   await win.waitForSelector('.hm-stops li', { timeout: 5_000 })
   const stops = await win.locator('.hm-stops li').count()
   await win.screenshot({ path: join(out, 'hunger-loot-run.png') })
+  // The map picture: the atlas's tiles put together in the window, kept, and every drawing stays on it.
+  const steps = await win.locator('.pin-map .hz-step').count()
+  await win.click('.hm-plain button:has-text("Get the map picture")')
+  await win.waitForSelector('.pin-map img[src^="blob:"]', { timeout: 10_000 })
+  await win.waitForSelector('.hm-credit >> text=/Good Fun Corporation/', { timeout: 5_000 })
+  const pic = await win.evaluate(async () => {
+    const img = document.querySelector('.pin-map img')
+    await img.decode().catch(() => undefined)
+    const c = document.createElement('canvas')
+    c.width = img.naturalWidth
+    c.height = img.naturalHeight
+    const g = c.getContext('2d')
+    g.drawImage(img, 0, 0)
+    const at = (fx, fy) => Array.from(g.getImageData(Math.floor(c.width * fx), Math.floor(c.height * fy), 1, 1).data.slice(0, 3))
+    return { w: c.width, h: c.height, quarters: [at(0.25, 0.25), at(0.75, 0.25), at(0.25, 0.75), at(0.75, 0.75)] }
+  })
+  assert(pic.w === 128 && pic.h === 128, `stitched to ${pic.w} × ${pic.h}`)
+  const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 12)
+  assert(
+    pic.quarters.every((q, i) => near(q, TILE_COLOURS[i][2])),
+    `tiles in order: ${JSON.stringify(pic.quarters)}`,
+  )
+  assert((await win.locator('.pin-map .hz-step').count()) === steps, 'the loot run stays drawn on the picture')
+  await win.waitForSelector('.pin-map .hz-you', { timeout: 5_000 })
+  await win.click('.hm-side-tabs button:has-text("Setup")')
+  await win.waitForSelector('.hm-panel >> text=/Places line up on it exactly/', { timeout: 5_000 })
+  assert(!(await win.locator('.hm-panel button:text-is("Line up")').count()), 'nothing to line up on the map picture')
+  await win.screenshot({ path: join(out, 'hunger-map-picture.png') })
+  // Kept on this PC: still there, still exact, after a restart of the window.
+  await win.reload()
+  await win.waitForSelector(HOME, { timeout: 30_000 })
+  await win.click('nav >> text=Map')
+  await win.waitForSelector('.pin-map img[src^="blob:"]', { timeout: 8_000 })
+  await win.waitForSelector('.hm-credit', { timeout: 5_000 })
   // The Companion: the same question gets a small map card that opens the Map tab.
   await win.click('nav >> text=Companion')
   await win.fill('.comp-chat input[aria-label="Ask the coach"]', 'where is pale quarry')
   await win.press('.comp-chat input[aria-label="Ask the coach"]', 'Enter')
   await win.waitForSelector('.comp-screen .comp-kicker:text-is("Map")', { timeout: 5_000 })
-  await win.waitForSelector('.comp-screen .hz-mini', { timeout: 5_000 })
+  await win.waitForSelector('.comp-screen .hz-mini img[src^="blob:"]', { timeout: 5_000 })
   await win.screenshot({ path: join(out, 'hunger-companion-map.png') })
-  return { towers, stops }
+  // Removing the picture: back to the plain map, and where you are stays put.
+  await win.click('nav >> text=Map')
+  await win.click('.hm-side-tabs button:has-text("Setup")')
+  await win.click('.hm-panel button:has-text("Remove picture")')
+  await win.waitForSelector('.pin-map img[src^="data:"]', { timeout: 5_000 })
+  await win.waitForSelector('.pin-map .hz-you', { timeout: 5_000 })
+  return { towers, stops, picture: `${pic.w} × ${pic.h}` }
 })
 
-/** A plain PNG (for the map-picture test): one colour, w × h. */
-function solidPng(w, h) {
+/** A plain PNG (for the map-picture tests): w × h, in one colour when given, else a soft green gradient. */
+function solidPng(w, h, rgb) {
   const row = Buffer.alloc(1 + w * 3)
-  for (let x = 0; x < w; x++) row.set([40, 60 + (x % 80), 30], 1 + x * 3)
+  for (let x = 0; x < w; x++) row.set(rgb ?? [40, 60 + (x % 80), 30], 1 + x * 3)
   const raw = Buffer.concat(Array.from({ length: h }, () => row))
   const chunk = (type, data) => {
     const len = Buffer.alloc(4)

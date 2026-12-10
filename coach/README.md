@@ -666,12 +666,14 @@ Then press **Choose the game window**, play, and listen.
     run, My quests, Balloons, Bosses, Locked doors, Where next) and the
     answer is drawn on it: places and quest spots highlighted with a short
     order to visit them, routes with arrows, distance and rough time, loot
-    runs with numbered stops ending at a balloon. **Place positions** come
-    from hungermap.wiki, a fan atlas built from the game's data: one
-    download per map when you press "Get place positions", kept on this
-    PC (nothing from it ships with the app). Draw on **your own picture**
-    (import a screenshot of the in-game map and line it up by clicking two
-    named places) or on a plain map drawn from the positions. **Layers**:
+    runs with numbered stops ending at a balloon. **The map** comes from
+    hungermap.wiki, a fan atlas built from the game's data and map art:
+    "Get the map for …" downloads that map's place positions and its
+    **map picture** (the game's own map art, about 1.5 MB) when you press
+    it, kept on this PC and lined up exactly, nothing to click (nothing
+    from it ships with the app; Setup deletes either). Or draw on **your
+    own screenshot** of the in-game map (line it up by clicking two named
+    places), or on a plain map drawn from the positions alone. **Layers**:
     places, balloons, quest spots, bosses, locked doors, dungeons, traps,
     resources, player spawns. **Where you are**: "I'm at Black Wood Mill",
     click I'm here, or open the in-game map while capturing and press

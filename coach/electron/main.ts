@@ -50,7 +50,7 @@ import type { VoiceModelStatus as ModelStatus } from '../shared/bridge.ts'
 import { MAX_SYNTH_CHARS, NEURAL_VOICES, type ModelState, type TtsModelKey, type TtsStatus } from '../shared/voices.ts'
 import { ASR_MODELS, installVad, isInstalled, isVadInstalled, installModel, removeModel, TTS_MODELS, type AsrModelKey } from './models.ts'
 import { fetchOverhead, overheadPage } from './overhead.ts'
-import { fetchAtlas } from './atlas.ts'
+import { fetchAtlas, fetchMapTiles } from './atlas.ts'
 import { findCs2CfgFolder, GSI_CFG_NAME, GsiServer } from './gsi.ts'
 import { writeFile } from 'node:fs/promises'
 import { TtsThread } from './tts/engine.ts'
@@ -604,15 +604,17 @@ function registerIpc(): void {
     if (!page) return { ok: false, error: 'This map has no official page to download from. Import an image instead.' }
     return fetchOverhead(page)
   })
-  // A few official pages only (HUNGER's press kit and store page): nothing else can be opened this way.
+  // A few fixed pages only (HUNGER's press kit, store page and site, and the fan atlas its maps come from): nothing else can be opened this way.
   handle(CHANNELS.openLink, async (url) => {
-    const allowed = ['https://bit.ly/HUNGERpresskit', 'https://store.steampowered.com/app/1752080/HUNGER/', 'https://playhunger.com/']
+    const allowed = ['https://bit.ly/HUNGERpresskit', 'https://store.steampowered.com/app/1752080/HUNGER/', 'https://playhunger.com/', 'https://hungermap.wiki/']
     if (typeof url !== 'string' || !allowed.includes(url)) return false
     await shell.openExternal(url)
     return true
   })
   // HUNGER place positions: one fixed file per map from hungermap.wiki, kept on this PC.
   handle(CHANNELS.fetchAtlas, (mapId) => fetchAtlas(storage, mapId))
+  // HUNGER map pictures: that map's tiles from the same site, on the player's click; the window puts them together.
+  handle(CHANNELS.fetchMapTiles, (mapId) => fetchMapTiles(mapId))
   handle(CHANNELS.openOverheadPage, async (id, mapId) => {
     const page = overheadPage(await resolveProfile(id), mapId)
     if (!page) return false

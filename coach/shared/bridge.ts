@@ -222,6 +222,8 @@ export interface SightlineBridge {
   openLink(url: string): Promise<boolean>
   /** HUNGER: fetch one map's place positions from the fan atlas (hungermap.wiki) and keep them on this PC. */
   fetchAtlas(mapId: string): Promise<{ ok: true; atlas: import('../src/core/hunger/atlas.ts').Atlas } | { ok: false; error: string }>
+  /** HUNGER: one map's picture from the fan atlas, as its tiles (row by row); the window puts them together and keeps it. */
+  fetchMapTiles(mapId: string): Promise<{ ok: true; grid: number; tiles: Uint8Array[] } | { ok: false; error: string }>
   knowledgeStatus(profileId: string): Promise<KnowledgeStatus>
   /** Starts building in the background; poll knowledgeStatus for progress. */
   buildKnowledge(req: { profileId: string; focus: string }): Promise<KnowledgeStatus>

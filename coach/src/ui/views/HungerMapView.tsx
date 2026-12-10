@@ -1,15 +1,17 @@
 // HUNGER: the Map tab. Ask the map anything ("where are the watchtowers",
 // "safest way out", "loot run for money", "where next") and the answer is drawn
-// on it: places, numbered stops, route legs, you. Your own picture of each map
-// (lined up with the fan atlas's place positions once you fetch them) or, with
-// no picture, a plain map drawn from those positions. Plus your pins, damage
-// rings for the gun in your hands, the raid timer and this raid's plan.
+// on it: places, numbered stops, route legs, you. The map picture from the fan
+// atlas (the game's own map art, fetched on your click and kept on this PC; it
+// lines up with the place positions exactly), your own screenshot (lined up by
+// clicking places), or, with neither, a plain map drawn from the positions.
+// Plus your pins, damage rings for the gun in your hands, the raid timer and
+// this raid's plan.
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { CloudStatus } from '../../../shared/cloud.ts'
 import type { CoachSettings } from '../../core/settings.ts'
 import { MAPS, WEAPON_RANGES, type HungerMap } from '../../core/hunger/data.ts'
-import { ATLAS_SITE, isAtlasMap, linePair, type AtlasSpot } from '../../core/hunger/atlas.ts'
+import { ATLAS_SITE, isAtlasMap, linedUp, linePair, type AtlasSpot } from '../../core/hunger/atlas.ts'
 import { balloons } from '../../core/hunger/routes.ts'
 import { damageRings, direction, metres, metresText, reachLine, widthFrom, type PicPoint, type PicSize } from '../../core/range.ts'
 import { minutesLeft, RAID_WARN_AT } from '../../core/hunger/raid.ts'
@@ -154,6 +156,14 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
   const live = session.liveAllowed()
   const chosenLive = session.liveChosen()
   const busy = state.atlasBusy === map.id
+  const pictureBusy = state.pictureBusy === map.id
+  // The fan atlas's own map picture: places sit on it exactly.
+  const exact = !!surface?.align?.exact
+  const getPicture = () => void session.fetchMapPicture(map.id).then(setNote)
+  // Lining up and setting the scale mean nothing on the atlas's own picture.
+  useEffect(() => {
+    if (exact && (tool === 'lineup' || tool === 'scale')) setTool('none')
+  }, [exact])
   const pair = atlas ? linePair(atlas) : null
   const lineups = state.lineup[map.id] ?? []
   const locations = useMemo(() => (atlas ? atlas.spots.filter((s) => s.c === 'location' && !s.u).sort((a, b) => a.n.localeCompare(b.n)) : []), [atlas])
@@ -291,7 +301,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
               <b>{show.title}</b>
               {show.caption ? <span className="muted"> · {show.caption}</span> : null}
               <span className="muted"> · {show.spots.filter((s) => s.cat !== 'you').length} on the map</span>
-              {surface?.kind === 'picture' && surface.align && surface.align.n < 2 ? <span className="muted"> · rough until your picture is lined up (Setup)</span> : null}
+              {surface?.kind === 'picture' && surface.align && !linedUp(surface.align) ? <span className="muted"> · rough until your picture is lined up (Setup)</span> : null}
             </div>
           ) : null}
 
@@ -310,7 +320,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
           {state.liveView[map.id] && (!state.liveView[map.id].aligned || !picture) ? (
             <span className="segmented sm" role="radiogroup" aria-label="Which map picture">
               <button type="button" role="radio" aria-checked={layer === 'picture'} disabled={!surface} onClick={() => setLayer('picture')}>
-                {picture ? 'Your picture' : 'Plain map'}
+                {picture ? (picture.exact ? 'Map picture' : 'Your picture') : 'Plain map'}
               </button>
               <button type="button" role="radio" aria-checked={layer === 'live'} onClick={() => setLayer('live')}>
                 Live view ({Math.max(0, Math.round((now - state.liveView[map.id].at) / 1000))} s ago)
@@ -331,6 +341,17 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
             />
           ) : surface ? (
             <>
+              {surface.kind === 'plain' ? (
+                <div className="hm-plain small">
+                  <span>
+                    <b>Plain map</b>, drawn from the place positions.
+                  </span>
+                  <button type="button" className="btn sm primary" disabled={pictureBusy || busy || !isAtlasMap(map.id)} onClick={getPicture}>
+                    {pictureBusy ? 'Getting the map picture…' : 'Get the map picture'}
+                  </button>
+                  <span className="muted">The game's own map art, as the fan atlas hungermap.wiki shows it: about 1.5 MB, kept on this PC, every place lined up on it.</span>
+                </div>
+              ) : null}
               <PinMapCanvas
                 src={surface.url}
                 pins={shown}
@@ -367,6 +388,15 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 </select>
                 {!me ? <span className="muted">Place yourself to see rings and routes.</span> : !widthM ? <span className="muted">Rings need the map's size (Setup).</span> : null}
               </div>
+              {exact ? (
+                <p className="hm-credit small muted">
+                  Map art: HUNGER's own (Good Fun Corporation), as{' '}
+                  <a href={ATLAS_SITE} onClick={(e) => (e.preventDefault(), void session.openLink(ATLAS_SITE))}>
+                    hungermap.wiki
+                  </a>{' '}
+                  shows it. Kept on this PC (Setup removes it).
+                </p>
+              ) : null}
               {tool === 'range' ? (
                 <div className="range-readout small" aria-live="polite">
                   {!me ? (
@@ -512,15 +542,18 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
             <div className="hm-empty">
               <h3>Put {map.name} on screen</h3>
               <p className="small">
-                <b>Place positions</b> give you a plain map with every place, balloon, boss and quest spot, ready for routes and loot runs: one download from{' '}
+                <b>The map</b>: the game's own map art with every place, balloon, boss and quest spot lined up on it, ready for routes and loot runs. One download from{' '}
                 <a href={ATLAS_SITE} onClick={(e) => (e.preventDefault(), void session.openLink(ATLAS_SITE))}>
                   hungermap.wiki
                 </a>{' '}
-                (a fan atlas built from the game's data), kept on this PC.
+                (a fan atlas built from the game's data), about 1.5 MB, kept on this PC. Nothing about you is sent.
               </p>
               <div className="btn-row">
-                <button type="button" className="btn primary" disabled={busy || !isAtlasMap(map.id)} onClick={() => void session.fetchAtlas(map.id)}>
-                  {busy ? 'Getting place positions…' : `Get place positions for ${map.name}`}
+                <button type="button" className="btn primary" disabled={busy || pictureBusy || !isAtlasMap(map.id)} onClick={getPicture}>
+                  {pictureBusy ? (busy ? 'Getting place positions…' : 'Getting the map picture…') : `Get the map for ${map.name}`}
+                </button>
+                <button type="button" className="btn" disabled={busy || pictureBusy || !isAtlasMap(map.id)} onClick={() => void session.fetchAtlas(map.id)}>
+                  {busy && !pictureBusy ? 'Getting place positions…' : 'Place positions only (plain map)'}
                 </button>
                 <button type="button" className="btn" onClick={() => file.current?.click()}>
                   Import a screenshot of your map
@@ -531,8 +564,8 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   </button>
                 ) : null}
               </div>
-              {state.atlasNote && !busy ? <p className="small muted">{state.atlasNote}</p> : null}
-              <p className="small muted">HUNGER's own map art belongs to Good Fun Corporation and is not built in. Your screenshot (Steam: F12 with the map open) is kept on this PC; places are drawn on it once lined up.</p>
+              {state.atlasNote && !busy && !pictureBusy ? <p className="small muted">{state.atlasNote}</p> : null}
+              <p className="small muted">HUNGER's map art belongs to Good Fun Corporation and is not built into the app: it comes from the fan atlas when you ask. Or use your own screenshot (Steam: F12 with the map open), kept on this PC; places are drawn on it once lined up.</p>
             </div>
           )}
           <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => pickFile(e.target.files?.[0])} />
@@ -871,9 +904,22 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
               </div>
 
               <div className="hm-block">
-                <h3>Your picture</h3>
-                <p className="small">{picture ? (picture.kept ? 'Saved on this PC.' : 'Held for this session only.') : atlas ? 'None: the plain map is shown. Import a screenshot of the in-game map to draw on your own picture.' : 'None yet.'}</p>
+                <h3>Map picture</h3>
+                <p className="small">
+                  {picture?.exact
+                    ? "The game's own map art from hungermap.wiki, saved on this PC. Places line up on it exactly."
+                    : picture
+                      ? `Your ${picture.kept ? 'screenshot, saved on this PC' : 'picture from the screen, held for this session only'}.`
+                      : atlas
+                        ? 'None: the plain map is shown. Get the map picture (the game\'s own map art, about 1.5 MB) or import a screenshot of the in-game map.'
+                        : 'None yet.'}
+                </p>
                 <div className="btn-row">
+                  {!picture?.exact && isAtlasMap(map.id) ? (
+                    <button type="button" className={`btn sm${picture ? '' : ' primary'}`} disabled={pictureBusy || busy} onClick={getPicture}>
+                      {pictureBusy ? 'Getting the map picture…' : picture ? 'Replace with the map picture' : 'Get the map picture'}
+                    </button>
+                  ) : null}
                   <button type="button" className="btn sm" onClick={() => file.current?.click()}>
                     {picture ? 'Replace with a screenshot' : 'Import a screenshot'}
                   </button>
@@ -893,7 +939,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 </div>
               </div>
 
-              {picture && atlas ? (
+              {picture && atlas && !exact ? (
                 <div className="hm-block">
                   <h3>Line up your picture</h3>
                   <p className="small">
@@ -918,10 +964,12 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
               {picture ? (
                 <div className="hm-block">
                   <h3>Scale</h3>
-                  <p className="small">{widthM ? `About ${widthM} m across${atlas && surface?.align && surface.align.n >= 2 ? ' (from the line-up)' : ''}.` : 'Not set: distances and rings need it.'}</p>
-                  <button type="button" className={`btn sm${tool === 'scale' ? ' primary' : ''}`} onClick={() => (setTool(tool === 'scale' ? 'none' : 'scale'), setCalib([]))}>
-                    Set scale by hand
-                  </button>
+                  <p className="small">{widthM ? `About ${widthM} m across${exact ? ' (from the place positions)' : atlas && surface?.align && surface.align.n >= 2 ? ' (from the line-up)' : ''}.` : 'Not set: distances and rings need it.'}</p>
+                  {exact ? null : (
+                    <button type="button" className={`btn sm${tool === 'scale' ? ' primary' : ''}`} onClick={() => (setTool(tool === 'scale' ? 'none' : 'scale'), setCalib([]))}>
+                      Set scale by hand
+                    </button>
+                  )}
                 </div>
               ) : null}
 

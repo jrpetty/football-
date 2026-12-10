@@ -332,6 +332,9 @@ export const browserBridge: SightlineBridge = {
   async fetchAtlas() {
     return { ok: false as const, error: 'Fetching place positions needs the desktop app.' }
   },
+  async fetchMapTiles() {
+    return { ok: false as const, error: 'Fetching the map picture needs the desktop app.' }
+  },
   async openOverheadPage() {
     return false
   },

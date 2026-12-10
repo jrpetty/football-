@@ -14,6 +14,14 @@ export type AtlasMapId = (typeof ATLAS_MAPS)[number]
 export const isAtlasMap = (v: unknown): v is AtlasMapId => typeof v === 'string' && (ATLAS_MAPS as readonly string[]).includes(v)
 export const atlasUrl = (map: AtlasMapId) => `https://hungermap.wiki/maps/data/${map}.json`
 export const ATLAS_SITE = 'https://hungermap.wiki/'
+/**
+ * The site's map picture (built from the game's own map art) comes in square tiles. Zoom 3 of its
+ * 4096-pixel maps is an 8 × 8 grid of 256-pixel WebP tiles, 2048 pixels across: sharp enough to zoom
+ * into, light enough to keep. The tiles cover the same square as the place positions.
+ */
+export const MAP_TILE_ZOOM = 3
+export const MAP_TILE_GRID = 8
+export const mapTileUrl = (map: AtlasMapId, x: number, y: number) => `https://hungermap.wiki/media/maps/${map}/${MAP_TILE_ZOOM}/${x}/${y}.webp`
 
 export type AtlasCat = 'location' | 'quest' | 'extract' | 'boss' | 'door' | 'dungeon' | 'spawn' | 'trap' | 'resource' | 'container'
 export const ATLAS_CATS: readonly AtlasCat[] = ['location', 'quest', 'extract', 'boss', 'door', 'dungeon', 'spawn', 'trap', 'resource', 'container']
@@ -367,7 +375,15 @@ export interface Align {
   readonly n: number
   /** The fit's error in metres (null with fewer than three places). */
   readonly errM: number | null
+  /** The site's own map picture: the same square as the place positions, so nothing needs lining up. */
+  readonly exact?: true
 }
+
+/** How the site's own map picture sits on the atlas: exactly on it. */
+export const EXACT_ALIGN: Align = { s: 1, tx: 0, ty: 0, n: 0, errM: 0, exact: true }
+
+/** Whether places land where they belong on the picture (its own map picture, or two or more places lined up). */
+export const linedUp = (al: Align | null | undefined): boolean => !!al && (al.exact === true || al.n >= 2)
 
 /** Before any places line it up: the map square fitted in the middle of the picture. */
 export function defaultAlign(aspect: number): Align {
