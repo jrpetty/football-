@@ -24,7 +24,8 @@ import java.util.Locale;
  *     never weaves wool of string (Bench), which costs it near twice that.</li>
  * <li><b>Food and drink</b>: the baker, the butcher and the café at the cook's fire, the fishmonger's stall of its own
  *     catch, the tavern at the brewer's, the apothecary's draughts.</li>
- * <li><b>Shops</b>: the greengrocer and the general store, which buy in at the market and sell on, and the stationer.</li>
+ * <li><b>Shops</b>: the greengrocer and the general store, which buy in at the market and sell on, and the stationer.
+ *     [irontools] The general store sells the kit folk move up with too (ShopKit), bought of the stores.</li>
  * </ul>
  *
  * <p>Premises: a <b>stall</b> on the square (eight coins, its own once paid for), or a <b>room</b> let from the town in the
@@ -84,6 +85,14 @@ public final class BusinessTypes {
         return out;
     }
 
+    /** [irontools] These wares and the kit folk move up with (ShopKit: the tools stone to netherite, the armour, the gear), as
+     *  the town's age and its folk's wants call for them (Enterprise.targets): a general store buys them of the stores to sell on. */
+    static List<String> withKit(List<String> goods) {
+        List<String> out = new ArrayList<>(goods);
+        for (String k : ShopKit.keys()) if (!out.contains(k)) out.add(k);
+        return List.copyOf(out);
+    }
+
     /** Every kind, the makers first. */
     public static final List<BusinessType> ALL = List.of(
         // ---------------------------------------------------------------- the makers
@@ -125,7 +134,7 @@ public final class BusinessTypes {
         new BusinessType("greengrocer", "Greengrocer", "%s Greengrocer's", "greengrocer's", StationTask.SHOP, ShopRoles.Role.ASSISTANT, "stall",
             Villages.Age.WOOD, 12, keys(Items.CARROT, Items.POTATO, Items.APPLE, Items.BEETROOT, Items.MELON_SLICE, Items.SWEET_BERRIES), 0, true, 64),
         new BusinessType("generalstore", "General store", "%s Store", "general store", StationTask.SHOP, ShopRoles.Role.ASSISTANT, "room",
-            Villages.Age.STONE, 16, keys(Items.TORCH, Items.LANTERN, Items.BUCKET, Items.SHEARS, Items.FLINT_AND_STEEL, Items.FISHING_ROD), 1, true, 64),
+            Villages.Age.STONE, 16, withKit(keys(Items.TORCH, Items.LANTERN, Items.BUCKET, Items.SHEARS, Items.FLINT_AND_STEEL, Items.FISHING_ROD)), 1, true, 64),
         new BusinessType("stationer", "Stationer", "%s Stationery", "stationer's", StationTask.CARTOGRAPHER, null, "stall", Villages.Age.IRON, 20,
             keys(Items.PAPER, Items.BOOK, Items.WRITABLE_BOOK, Items.MAP), 0, false, CostBook.CRAFTS_A_DAY / 8),
         // ---------------------------------------------------------------- [wpd] fee-earning firms: no wares, a service sold

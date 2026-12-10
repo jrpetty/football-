@@ -411,8 +411,21 @@ public class AgeSoakGameTests {
                 + "; crews " + Villages.crewsReport(id, level.getGameTime()));
             EconSoakGameTests.safe("growth", () -> name + " day " + d + " growth: " + Villages.growthNote(level, id) + "; " + Settlers.drawLine(level, town));
             EconSoakGameTests.safe("materials", () -> name + " day " + d + " " + materials(level, id));
+            EconSoakGameTests.safe("picks", () -> name + " day " + d + " " + picksLine(id));   // [irontools] the miners' picks
             Kit.log("[AS] " + name + " day " + d + " " + storehouseLine(level, id));
             trackStorehouse(d);
+        }
+
+        /** [irontools] The miners and their best picks: "miners 12: none 1, stone 8, iron 3, diamond 0". */
+        static String picksLine(java.util.UUID id) {
+            int[] by = new int[5];
+            int miners = 0;
+            for (AssistantEntity a : Villages.folkOf(id)) {
+                if (a.isBaby() || a.stationTask() != com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.MINE) continue;
+                miners++;
+                by[Math.max(0, Math.min(4, a.pickTierCarried()))]++;
+            }
+            return "picks: miners " + miners + ": none " + by[0] + ", wood/gold " + by[1] + ", stone " + by[2] + ", iron " + by[3] + ", diamond " + by[4];
         }
 
         /** [ages7] When the storehouse was begun, built and its store formed, by the morning. */

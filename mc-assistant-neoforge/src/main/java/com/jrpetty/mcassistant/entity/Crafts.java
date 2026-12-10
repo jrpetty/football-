@@ -366,7 +366,15 @@ public final class Crafts {
             new Smithing(Items.IRON_SHOVEL, 1, 2, 1),
             // With the hand for it, and the diamonds to hand: the miners' best pick and the watch's best blade.
             new Smithing(Items.DIAMOND_PICKAXE, Items.DIAMOND, 3, 2, 0, 1),
-            new Smithing(Items.DIAMOND_SWORD, Items.DIAMOND, 2, 1, 0, 1));
+            new Smithing(Items.DIAMOND_SWORD, Items.DIAMOND, 2, 1, 0, 1),
+            // [irontools] Made only when a shop has asked for them and the stores cannot spare them (ShopKit): none kept else.
+            new Smithing(Items.DIAMOND_AXE, Items.DIAMOND, 3, 2, 0, 0),
+            new Smithing(Items.DIAMOND_SHOVEL, Items.DIAMOND, 1, 2, 0, 0),
+            new Smithing(Items.DIAMOND_HOE, Items.DIAMOND, 2, 2, 0, 0),
+            new Smithing(Items.DIAMOND_HELMET, Items.DIAMOND, 5, 0, 0, 0),
+            new Smithing(Items.DIAMOND_CHESTPLATE, Items.DIAMOND, 8, 0, 0, 0),
+            new Smithing(Items.DIAMOND_LEGGINGS, Items.DIAMOND, 7, 0, 0, 0),
+            new Smithing(Items.DIAMOND_BOOTS, Items.DIAMOND, 4, 0, 0, 0));
         // The watch's bows and arrows, turn about with the iron work: a guard on the wall with
         // nothing to shoot is no guard, and a miner with a broken pick is no miner.
         boolean fletchFirst = (level.getGameTime() / EVERY) % 2 == 0;
@@ -505,7 +513,8 @@ public final class Crafts {
             if (diamond && stock(level, v, s -> s.is(Items.DIAMOND)) - w.bars() < AgeOres.diamondsKept(v.id())) continue;   // [econ32d] the age's diamonds first
             if (diamond ? savingDiamonds : saving && it != Items.IRON_PICKAXE && it != Items.IRON_SWORD
                     && !WatchKit.ironForTheWatch(level, v, it)) continue;
-            if (stock(level, v, s -> s.is(it)) >= w.keep()) continue;
+            // [irontools] What it keeps in the stores, or more while a shop has asked for it and the stores cannot spare it (ShopKit).
+            if (stock(level, v, s -> s.is(it)) >= w.keep() && ShopKit.shortOf(level, v.id(), it) <= 0) continue;
             // [supply] A tool a toolshop of the town's own makes is left to it (the watch's arms are the town's own still).
             if (FirmTrades.leftTo(level, v.id(), Stockroom.key(new ItemStack(it))) && !WatchKit.forTheWatch(level, v, it)) continue;
             Item metal = w.metal();

@@ -949,7 +949,7 @@ public final class Businesses {
         if (qty <= 0 || one.isEmpty()) return new OrderResult(false, 0, 0, 0, "Nothing to order.");
         if (b.town()) return new OrderResult(false, 0, 0, 0, "The town's own stores do not buy from themselves.");
         String key = Stockroom.key(one);
-        int spare = SPARE_ALL_FOR_TESTS ? Market.stock(level, village, Stockroom.matcher(key)) : Budget.spare(level, village, one.copyWithCount(1));
+        int spare = spareFor(level, village, one);
         if (spare <= 0) return new OrderResult(false, 0, 0, 0, "The stores can't spare any " + nameOf(key).toLowerCase(Locale.ROOT) + ": the town needs it.");
         long room = room(village, b) - b.stockUnits();
         long n = Math.min(qty, Math.min(spare, Math.max(0, room)));
@@ -967,6 +967,11 @@ public final class Businesses {
         storesSold(level, village, key, one, n, cost[0], b.name);
         return new OrderResult(true, n, cost[0], cost[1], "Bought " + n + " " + nameOf(key).toLowerCase(Locale.ROOT) + " at "
             + coins(each) + (cost[1] > 0 ? ", " + discount(n) + "% off" : "") + ": " + pence(cost[0]) + ".");
+    }
+
+    /** [irontools] How many of this the stores can sell a business today: what the town can spare past its own needs (Budget). */
+    static int spareFor(ServerLevel level, UUID village, ItemStack one) {
+        return SPARE_ALL_FOR_TESTS ? Market.stock(level, village, Stockroom.matcher(Stockroom.key(one))) : Budget.spare(level, village, one.copyWithCount(1));
     }
 
     /** [biggrow] What it may hold at most (units): its size's share of the stores, more in a bigger building (its shelves). */

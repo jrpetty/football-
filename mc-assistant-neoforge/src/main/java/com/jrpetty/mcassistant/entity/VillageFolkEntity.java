@@ -5362,8 +5362,12 @@ public class VillageFolkEntity extends AssistantEntity {
         if (!(level() instanceof net.minecraft.server.level.ServerLevel server)) return;
         Villages.Village v = Villages.get(village);
         if (v == null) return;
-        // A good one in hand (or a spare in the pack): nothing wanted.
-        if (countCarried(st -> Toolrack.is(tool, st) && !Toolrack.worn(st)) > 0) return;
+        // A good one in hand (or a spare in the pack): nothing wanted, but a better one if its work needs it and its purse
+        // runs to it ([irontools] ShopKit: bought at the counter or the shop it would go to, once a minute).
+        if (countCarried(st -> Toolrack.is(tool, st) && !Toolrack.worn(st)) > 0) {
+            if (!ShopKit.upgrade(server, this).isEmpty()) recheckKit();
+            return;
+        }
         boolean worn = countCarried(st -> Toolrack.is(tool, st)) > 0;
         if (worn && onShift() && Couriers.sendOut(this, tool.word, 1)) {
             brain("asked the storehouse to send a " + tool.word + " out: mine is nearly worn through");

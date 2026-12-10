@@ -274,11 +274,11 @@ public final class StockKeeper {
         Items.COOKIE, Items.PUMPKIN_PIE);
     /** The tools of every trade, by kind, best first. */
     static final List<List<Item>> TOOLS = List.of(
-        List.of(Items.DIAMOND_PICKAXE, Items.IRON_PICKAXE, Items.STONE_PICKAXE),
-        List.of(Items.DIAMOND_AXE, Items.IRON_AXE, Items.STONE_AXE),
-        List.of(Items.DIAMOND_HOE, Items.IRON_HOE, Items.STONE_HOE),
-        List.of(Items.DIAMOND_SHOVEL, Items.IRON_SHOVEL, Items.STONE_SHOVEL),
-        List.of(Items.DIAMOND_SWORD, Items.IRON_SWORD, Items.STONE_SWORD));
+        List.of(Items.NETHERITE_PICKAXE, Items.DIAMOND_PICKAXE, Items.IRON_PICKAXE, Items.STONE_PICKAXE),   // [irontools] netherite in its age
+        List.of(Items.NETHERITE_AXE, Items.DIAMOND_AXE, Items.IRON_AXE, Items.STONE_AXE),
+        List.of(Items.NETHERITE_HOE, Items.DIAMOND_HOE, Items.IRON_HOE, Items.STONE_HOE),
+        List.of(Items.NETHERITE_SHOVEL, Items.DIAMOND_SHOVEL, Items.IRON_SHOVEL, Items.STONE_SHOVEL),
+        List.of(Items.NETHERITE_SWORD, Items.DIAMOND_SWORD, Items.IRON_SWORD, Items.STONE_SWORD));
     /** The household's things, clothes and comforts kept as one whatever their colour, and the comforts. */
     static final List<String> FAMILIES = List.of("bed", "rug", "wool", "banner", "candle");
     static final List<Item> COMFORTS = List.of(Items.BOOKSHELF, Items.PAINTING, Items.GLASS_PANE, Items.FLOWER_POT, Items.LANTERN);
@@ -316,6 +316,14 @@ public final class StockKeeper {
         for (Item it : COMFORTS) {
             ItemStack one = new ItemStack(it);
             String key = Stockroom.key(one);
+            out.putIfAbsent(key, new Ware(key, s -> s.is(it), one, false, it, 1, 1));
+        }
+        // [irontools] The kit the town's hands want to move up with and can pay for (ShopKit). (The buckets, shears and rods are
+        // the shop's own shelves already, and the tools of every age the range above.)
+        for (String key : ShopKit.wants(level, v.id()).keySet()) {
+            ItemStack one = Stockroom.sampleOf(key);
+            if (one.isEmpty()) continue;
+            Item it = one.getItem();
             out.putIfAbsent(key, new Ware(key, s -> s.is(it), one, false, it, 1, 1));
         }
         Fashion.wares(level, v).forEach(out::putIfAbsent);     // [fashion] the garments, the season's look first: the tailor's, never the crafters'
@@ -549,6 +557,10 @@ public final class StockKeeper {
             supplied(b, w.key());
             l.lastOrder = n + " " + Route.STOREHOUSE.words + ", day " + b.day;
             return Bench.words(w.sample().getItem(), n) + " " + Route.STOREHOUSE.words;
+        }
+        // [irontools] A piece of the kit the stores cannot spare: asked of the smith (ShopKit), whoever counts the shelves.
+        if (ShopKit.kit(w.sample().getItem()) && (l.rate > 0 || ShopKit.wants(level, id).containsKey(w.key()))) {
+            ShopKit.ask(level, id, "the town's shop", w.sample().getItem(), Math.max(1, need));
         }
         if (!byStockKeeper) return null;
         // The crafters make what sells (the shop's own shelves they keep made anyway: Workshop).

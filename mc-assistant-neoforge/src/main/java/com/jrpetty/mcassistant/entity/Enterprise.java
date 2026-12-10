@@ -313,10 +313,13 @@ public final class Enterprise {
         if (t == null) return;
         CompoundTag tg = new CompoundTag();
         boolean any = false;
+        Map<String, Integer> kit = t.resells() ? ShopKit.wants(level, village) : Map.of();   // [irontools] the hands that want better tools and can pay
         for (String key : t.wares()) {
-            if (Stockroom.sampleOf(key).isEmpty()) continue;
+            ItemStack sample = Stockroom.sampleOf(key);
+            if (sample.isEmpty()) continue;
+            if (ShopKit.kit(key) && !ShopKit.allowed(level, village, sample.getItem())) continue;   // [irontools] nothing of an age the town has not come to
             int[] w = Stockroom.week7(level, village, key);
-            double want = w[0] + w[1] + refused7(village, key) + lists.getOrDefault(key, 0) + firmsSold7(level, village, key);
+            double want = w[0] + w[1] + refused7(village, key) + lists.getOrDefault(key, 0) + firmsSold7(level, village, key) + kit.getOrDefault(key, 0);
             if (want <= 0) continue;
             int n = (int) Math.min(shelfMost(level, village, key), Math.ceil(want * 3 / 7.0) + 1);
             tg.putInt(key, n);
@@ -453,9 +456,45 @@ public final class Enterprise {
             if (short_ <= 0) continue;
             ItemStack one = Stockroom.sampleOf(key);
             if (one.isEmpty()) continue;
-            Businesses.OrderResult res = Businesses.order(level, village, b, one, short_, true);
+            Businesses.OrderResult res = buyIn(level, village, b, one, short_, true);
             if (res.ok()) Accounts.add(r, "boughtIn", res.qty());
         }
+    }
+
+    /**
+     * [irontools] A firm's order of the stores (Businesses.order: at the stores' going price, out of its till into the market),
+     * and for a piece of the kit folk move up with (ShopKit) what the stores could not spare asked for: the smith and the
+     * shop's workshop make it up of the stores' iron and diamonds, and the firm buys it at a later morning. Nothing conjured.
+     */
+    static Businesses.OrderResult buyIn(ServerLevel level, UUID village, Business b, ItemStack one, long n, boolean credit) {
+        boolean kit = ShopKit.kit(one.getItem());
+        // Never bought dearer than it can be sold on: the most a firm may ask (Sellers.priceOf: three fifths over the going
+        // price) less its least markup. (The market's ask for a scarce made thing can stand far over what the counter sells it at.)
+        if (kit && Businesses.storesEach(level, village, one) * (1 + Businesses.LEAST_MARKUP) > ShopKit.mostItSells(level, village, one)) {
+            return new Businesses.OrderResult(false, 0, 0, 0, "Too dear at the stores to sell on.");
+        }
+        long want = n;
+        int spare = kit ? Businesses.spareFor(level, village, one) : 0;
+        if (kit && spare >= want) ShopKit.met(village, one.getItem(), Integer.MAX_VALUE);   // the stores have them now: nothing to ask
+        if (kit && spare > 0) {
+            // As many as its till (and its credit) runs to, not none for want of the whole: a diamond pick is a dear piece.
+            long day = Businesses.today(level);
+            long canPay = b.till + (credit ? Math.max(0, Businesses.creditLimit(b, day) + Math.min(0, b.account)) : 0);
+            long each = Math.max(1, (long) Math.ceil(Businesses.storesEach(level, village, one) * 100));
+            long afford = Math.max(0, canPay / each);
+            if (afford <= 0) return new Businesses.OrderResult(false, 0, 0, 0, "Its till runs to none.");
+            n = Math.min(n, afford);
+        }
+        Businesses.OrderResult res = Businesses.order(level, village, b, one, n, credit);
+        if (!kit) return res;
+        if (res.ok()) ShopKit.met(village, one.getItem(), res.qty());
+        long had = res.ok() ? res.qty() : 0;
+        if (had < want && spare < want) {
+            ShopKit.ask(level, village, b.name, one.getItem(), (int) Math.min(16, want - Math.max(had, spare)));
+            CompoundTag r = rec(village, b.id);
+            if (r != null && had == 0) r.putString("short", Stockroom.nameOf(Stockroom.key(one)) + ": the stores have none to spare (asked of the smith)");
+        }
+        return res;
     }
 
     // ------------------------------------------------------------------ demand
@@ -2090,6 +2129,14 @@ public final class Enterprise {
 
     /** Tests: a firm founded now by this folk (null: the best founder), whatever the town's wants. */
     @Nullable
+    /** [irontools] Tests: a firm's morning stocking, now: its shelf's targets set and what it is short of bought in. */
+    public static void stockUpForTests(ServerLevel level, UUID village, Business b) {
+        CompoundTag r = rec(village, b.id);
+        if (r == null) return;
+        targets(level, village, b, r, lists(level, village));
+        restock(level, village, b, r);
+    }
+
     public static Business foundForTests(ServerLevel level, Villages.Village v, String type, @Nullable VillageFolkEntity f) {
         BusinessType t = BusinessTypes.of(type);
         if (t == null) return null;

@@ -370,7 +370,7 @@ public final class Deputy {
                 long n = Math.min(short_, left / each);
                 if (n < short_) rec.putBoolean("capped", true);
                 if (n <= 0) continue;
-                Businesses.order(level, id, b, one, n, false);
+                Enterprise.buyIn(level, id, b, one, n, false);                  // [irontools] (the kit it cannot have, asked for)
             }
             spend = Math.max(0, till0 - b.till);
             if ((p.has(Temperament.Mark.THRIFTY) || p.has(Temperament.Mark.SHREWD)) && spend > 0) {

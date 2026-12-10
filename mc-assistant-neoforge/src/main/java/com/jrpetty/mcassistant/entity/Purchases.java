@@ -466,6 +466,11 @@ public final class Purchases {
         return got;
     }
 
+    /** [irontools] What the last get() came away with (ShopKit's buying up wants the tool itself). */
+    static ItemStack lastGot() {
+        return lastGot.copy();
+    }
+
     /** The tool of this folk's trade off the rack (Toolrack.issue): the town's, before the shop opens and for the
      *  watch; bought (on the slate if need be) after. What it came away with, or empty. */
     public static ItemStack tool(ServerLevel level, Villages.Village v, VillageFolkEntity f, Toolrack.Tool tool) {
