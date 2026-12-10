@@ -1,12 +1,14 @@
-// A map picture the player supplied (a screenshot of the in-game map, or one
-// held from the screen for this session) with their pins on it: drag to move,
-// wheel or the buttons to zoom, click to place a pin when placing, click a pin
-// to see it. Positions are fractions of the picture, so pins fit any picture
-// of the same map framed the same way.
+// A map picture (the game's map art, a screenshot of the in-game map, or one
+// held from the screen for this session) with the player's pins on it: drag to
+// move, wheel, double-click, the keys or the buttons to zoom, click to place a
+// pin when placing, click a pin to see it, click anywhere else for what is
+// there. A scale bar shows when the picture's width is known. Positions are
+// fractions of the picture, so pins fit any picture of the same map framed the
+// same way.
 
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type WheelEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type WheelEvent } from 'react'
 import { PIN_INFO, pinAgo, pinFaded, type Pin } from '../../core/pins.ts'
-import { metres, metresText, ringPixels, type PicPoint, type PicSize } from '../../core/range.ts'
+import { metres, metresText, ringPixels, scaleBarM, scaleBarText, type PicPoint, type PicSize } from '../../core/range.ts'
 
 interface Props {
   readonly src: string
@@ -30,10 +32,20 @@ interface Props {
   readonly frame?: { readonly box: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }; readonly nonce: number } | null
   /** Taller map (the HUNGER Map tab). */
   readonly tall?: boolean
+  /** The picture's full width in metres: a scale bar shows when it is known. */
+  readonly scaleM?: number | null
+  /** A plain click on the map (no tool on, no pin being placed): what is there. */
+  readonly onPick?: (x: number, y: number) => void
+  /** A short line about the point under the pointer, shown in the corner as it moves. */
+  readonly describe?: (x: number, y: number) => string | null
+  /** A point to mark (the one picked), in fractions of the picture. */
+  readonly mark?: PicPoint | null
 }
 
-export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, focus, range, onMapClick, onSize, overlay, frame, tall }: Props) {
+export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, focus, range, onMapClick, onSize, overlay, frame, tall, scaleM, onPick, describe, mark }: Props) {
   const box = useRef<HTMLDivElement>(null)
+  // The pointer readout is written straight into its element: no re-render on every move.
+  const readout = useRef<HTMLSpanElement>(null)
   const [view, setView] = useState({ k: 1, x: 0, y: 0 })
   const [size, setSize] = useState({ w: 1, h: 1 })
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null)
@@ -80,7 +92,10 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
 
   const zoomAt = (cx: number, cy: number, f: number) =>
     setView((v) => {
-      const k = Math.min(Math.max(v.k * f, 0.05), 20)
+      // Up to 20 screen pixels a picture pixel, or 16 times the whole-map view for a small picture.
+      const el = box.current
+      const whole = el && size.w > 1 ? Math.min(el.clientWidth / size.w, el.clientHeight / size.h) : 1
+      const k = Math.min(Math.max(v.k * f, Math.min(0.05, whole / 2)), Math.max(20, whole * 16))
       return { k, x: cx - ((cx - v.x) * k) / v.k, y: cy - ((cy - v.y) * k) / v.k }
     })
   const local = (e: { clientX: number; clientY: number }) => {
@@ -95,9 +110,22 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
     drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }
     ;(e.target as Element).setPointerCapture?.(e.pointerId)
   }
+  /** The point under the pointer, in fractions of the picture (null off the picture). */
+  const pointAt = (e: { clientX: number; clientY: number }) => {
+    const { cx, cy } = local(e)
+    const x = (cx - view.x) / (view.k * size.w)
+    const y = (cy - view.y) / (view.k * size.h)
+    return x < 0 || x > 1 || y < 0 || y > 1 ? null : { x, y }
+  }
   const onMove = (e: PointerEvent) => {
     const d = drag.current
-    if (!d) return
+    if (!d) {
+      if (describe && readout.current) {
+        const p = pointAt(e)
+        readout.current.textContent = (p && describe(p.x, p.y)) || ''
+      }
+      return
+    }
     const dx = e.clientX - d.x
     const dy = e.clientY - d.y
     if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true
@@ -106,22 +134,66 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
   const onUp = (e: PointerEvent) => {
     const d = drag.current
     drag.current = null
-    if (!d || d.moved || (!placing && !onMapClick)) return
-    const { cx, cy } = local(e)
-    const x = (cx - view.x) / (view.k * size.w)
-    const y = (cy - view.y) / (view.k * size.h)
-    if (x < 0 || x > 1 || y < 0 || y > 1) return
-    if (placing) onPlace(x, y)
-    else onMapClick?.(x, y, e.shiftKey)
+    if (!d || d.moved || (!placing && !onMapClick && !onPick)) return
+    const p = pointAt(e)
+    if (!p) return
+    if (placing) onPlace(p.x, p.y)
+    else if (onMapClick) onMapClick(p.x, p.y, e.shiftKey)
+    else onPick?.(p.x, p.y)
   }
+  const onLeave = () => {
+    if (readout.current) readout.current.textContent = ''
+  }
+  const centre = () => ({ cx: (box.current?.clientWidth ?? 0) / 2, cy: (box.current?.clientHeight ?? 0) / 2 })
+  // Keys, once the map has focus: + and − zoom, the arrows move, 0 shows the whole map.
+  const onKey = (e: KeyboardEvent) => {
+    const { cx, cy } = centre()
+    const step = 80
+    const keys: Record<string, () => void> = {
+      '+': () => zoomAt(cx, cy, 1.3),
+      '=': () => zoomAt(cx, cy, 1.3),
+      '-': () => zoomAt(cx, cy, 1 / 1.3),
+      _: () => zoomAt(cx, cy, 1 / 1.3),
+      '0': () => fit(size.w, size.h),
+      ArrowLeft: () => setView((v) => ({ ...v, x: v.x + step })),
+      ArrowRight: () => setView((v) => ({ ...v, x: v.x - step })),
+      ArrowUp: () => setView((v) => ({ ...v, y: v.y + step })),
+      ArrowDown: () => setView((v) => ({ ...v, y: v.y - step })),
+    }
+    const act = keys[e.key]
+    if (!act || e.ctrlKey || e.metaKey || e.altKey) return
+    e.preventDefault()
+    act()
+  }
+  const onDouble = (e: MouseEvent) => {
+    const { cx, cy } = local(e)
+    zoomAt(cx, cy, 2)
+  }
+  // The scale bar: a round length about 140 screen pixels long at this zoom.
+  const pxPerM = scaleM && scaleM > 0 && size.w > 1 ? (view.k * size.w) / scaleM : 0
+  const barM = pxPerM ? scaleBarM(140 / pxPerM) : null
 
   return (
     <div className="pin-map-wrap">
-      <div ref={box} className={`pin-map${placing || onMapClick ? ' placing' : ''}${tall ? ' tall' : ''}`} onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} role="application" aria-label="Your map: drag to move, wheel to zoom">
+      <div
+        ref={box}
+        className={`pin-map${placing || onMapClick ? ' placing' : ''}${tall ? ' tall' : ''}`}
+        tabIndex={0}
+        onWheel={onWheel}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerLeave={onLeave}
+        onKeyDown={onKey}
+        onDoubleClick={onDouble}
+        role="application"
+        aria-label={`Map: drag to move; wheel, double-click or the + and − keys to zoom; arrow keys to move; 0 for the whole map${onPick ? '; click for what is there' : ''}`}
+      >
         <div className="pin-layer" style={{ transform: `translate(${view.x}px, ${view.y}px)`, width: size.w * view.k, height: size.h * view.k }}>
-          <img src={src} alt="Your map picture" draggable={false} style={{ width: '100%', height: '100%' }} />
+          <img src={src} alt="Map picture" draggable={false} style={{ width: '100%', height: '100%' }} />
           {overlay && size.w > 1 ? overlay(size, view.k) : null}
           {range ? <RangeOverlay range={range} size={size} k={view.k} /> : null}
+          {mark ? <span className="pin-mark" style={{ left: `${mark.x * 100}%`, top: `${mark.y * 100}%` }} aria-hidden="true" /> : null}
           {pins.map((p) => (
             <button
               key={p.id}
@@ -141,6 +213,13 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
             </button>
           ))}
         </div>
+        {barM ? (
+          <div className="pin-map-scale" role="img" aria-label={`Scale bar: ${scaleBarText(barM)}`}>
+            <span style={{ width: Math.round(barM * pxPerM) }} />
+            <b>{scaleBarText(barM)}</b>
+          </div>
+        ) : null}
+        <span ref={readout} className="pin-map-readout" aria-hidden="true" />
       </div>
       <div className="pin-map-tools">
         <button type="button" className="btn sm" onClick={() => box.current && zoomAt(box.current.clientWidth / 2, box.current.clientHeight / 2, 1.3)} aria-label="Zoom in">
@@ -152,7 +231,7 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
         <button type="button" className="btn sm ghost" onClick={() => fit(size.w, size.h)}>
           Whole map
         </button>
-        {placing ? <span className="small dz-placing">Click the map to place: {placing}.</span> : <span className="small muted">Drag to move, wheel to zoom.</span>}
+        {placing ? <span className="small dz-placing">Click the map to place: {placing}.</span> : <span className="small muted">Drag to move, wheel or double-click to zoom{onPick ? ', click for what is there' : ''}.</span>}
       </div>
     </div>
   )

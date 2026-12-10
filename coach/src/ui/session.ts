@@ -16,14 +16,14 @@ import { dueWarning, parseRestarts, warningText } from '../core/dayz/server.ts'
 import { hungerReply, hungerSaid, mapIdFrom, type HungerCtx } from '../core/hunger/companion.ts'
 import { MAPS as HUNGER_MAPS } from '../core/hunger/data.ts'
 import { partyFrom, PARTY_NAMES, raidWarningDue, raidWarningText, type Party, type RaidClock, type RaidNote } from '../core/hunger/raid.ts'
-import { anchorsFrom, EXACT_ALIGN, fitAlign, fromPicture, isAtlasBook, isAtlasMap, locationNamed, pictureWidthM, schematicAlign, schematicSvg, toPicture, type Align, type Atlas, type AtlasMapId } from '../core/hunger/atlas.ts'
+import { anchorsFrom, EXACT_ALIGN, fitAlign, fromPicture, isAtlasBook, isAtlasMap, isPictureMap, levelOf, locationNamed, PICTURE_MAPS, pictureWidthM, schematicAlign, schematicSvg, toPicture, type Align, type Atlas, type AtlasMapId } from '../core/hunger/atlas.ts'
 import { EMPTY_STASH, extractHaul, isStashBook, itemNamed, loseHaul, pickupAdvice, questById, type StashBook } from '../core/hunger/quests.ts'
 import { stashReply, stashSaid } from '../core/hunger/stashSaid.ts'
-import { mapAsk, mapSaid, objectiveAnswer, questMapAnswer, type MapAnswer, type MapCtx, type MapShow, type RouteMemo } from '../core/hunger/mapAsk.ts'
+import { mapAsk, mapSaid, objectiveAnswer, questMapAnswer, routeToPoint, type MapAnswer, type MapCtx, type MapShow, type RouteMemo } from '../core/hunger/mapAsk.ts'
 import { askAnything, searchAll } from '../core/hunger/ask.ts'
 import { hmapCard, hungerTurn, type HungerToolEnv } from '../core/hunger/tools.ts'
-import { stitchTiles } from './mapTiles.ts'
-import type { Sighting } from '../core/hunger/routes.ts'
+import { imageType, stitchTiles } from './mapTiles.ts'
+import type { RouteMode, Sighting } from '../core/hunger/routes.ts'
 import type { LookupKind } from '../core/policy/registry.ts'
 import type { LineupPoint } from '../core/pinBook.ts'
 import { fitView, onSaved, usableFit, type Gray } from '../core/map/viewAlign.ts'
@@ -211,6 +211,8 @@ export interface SessionState {
   readonly atlasBusy: string | null
   /** HUNGER: the map whose picture is being fetched from the fan atlas. */
   readonly pictureBusy: string | null
+  /** HUNGER: "Get every map" under way: maps done of all of them, and how many could not be had. */
+  readonly everyMap: { readonly done: number; readonly total: number; readonly failed: number } | null
   readonly atlasNote: string | null
   /** HUNGER: the stash book (what is in the stash, this raid's haul, quests done and on), kept on this PC. */
   readonly stash: StashBook
@@ -331,6 +333,7 @@ const INITIAL: SessionState = {
   atlases: {},
   atlasBusy: null,
   pictureBusy: null,
+  everyMap: null,
   atlasNote: null,
   stash: EMPTY_STASH,
   mapShow: null,
@@ -1477,15 +1480,17 @@ export class CoachSession {
     const book = await this.bridge.loadDoc('pins', 'hunger').catch(() => null)
     const pins = isPinBook(book) ? livePins(book.pins, Date.now()) : []
     const pictures: Record<string, { url: string; kept: boolean; exact?: boolean }> = { ...this.state.mapPictures }
-    for (const m of HUNGER_MAPS) {
-      if (pictures[m.id]) continue
-      const png = await this.bridge.loadOverhead('hunger', m.id).catch(() => null)
-      if (png) {
-        const blob = new Blob([new Uint8Array(png)], { type: 'image/png' })
-        pictures[m.id] = { url: URL.createObjectURL(blob), kept: true, ...(isPinBook(book) && book.exact?.[m.id] ? { exact: true } : {}) }
-        this.measureShape(m.id, blob)
-        this.mapBlobs.set(m.id, blob)
-        this.savedGrays.delete(m.id)
+    // Every map's kept picture: the three maps and the levels under them.
+    const kept = new Set((await this.bridge.listOverheads('hunger').catch(() => [])).map((o) => o.mapId))
+    for (const id of PICTURE_MAPS) {
+      if (pictures[id] || !kept.has(id)) continue
+      const bytes = await this.bridge.loadOverhead('hunger', id).catch(() => null)
+      if (bytes) {
+        const blob = new Blob([new Uint8Array(bytes)], { type: imageType(bytes) })
+        pictures[id] = { url: URL.createObjectURL(blob), kept: true, ...(isPinBook(book) && book.exact?.[id] ? { exact: true } : {}) }
+        this.measureShape(id, blob)
+        this.mapBlobs.set(id, blob)
+        this.savedGrays.delete(id)
       }
     }
     // Place positions fetched earlier (hungermap.wiki), and the stash book.
@@ -1573,6 +1578,12 @@ export class CoachSession {
   /** HUNGER: you, at a point clicked on (or said for) the map's surface: kept on the atlas when the surface is the plain map. */
   placeMe(map: string, p: { x: number; y: number } | null): void {
     this.setMyPos('hunger', map, p ? this.fromSurface(map, p) : null)
+  }
+
+  /** HUNGER: a pin of a kind at a point on the map's surface (the Map tab's "Pin here"). */
+  pinHere(map: string, kind: PinKind, label: string, p: { x: number; y: number }): Pin | null {
+    this.startPin(kind, label, map)
+    return this.placePendingPin('hunger', p.x, p.y)
   }
 
   /** Start placing a pin of a kind (null cancels). */
@@ -1678,29 +1689,79 @@ export class CoachSession {
 
   /**
    * HUNGER: a map's picture from hungermap.wiki (the fan atlas; built from the game's own map art), on the
-   * player's click: its tiles, put together here and kept on this PC, lined up exactly with the place
-   * positions (fetched first when they are not here yet). "Remove picture" deletes it.
+   * player's click: its tiles, put together here and kept on this PC. On the three maps it lines up exactly
+   * with the place positions (fetched first when they are not here yet); a level under a map has the
+   * picture only. "Remove picture" deletes it.
    */
   async fetchMapPicture(map: string): Promise<string> {
-    if (!isAtlasMap(map)) return 'The map picture is not available for that map.'
+    if (!isPictureMap(map)) return 'The map picture is not available for that map.'
     if (this.state.pictureBusy) return 'Already getting a map picture.'
+    const r = await this.getMapPicture(map)
+    this.set({ atlasNote: r.note })
+    return r.note
+  }
+
+  private async getMapPicture(map: string): Promise<{ ok: boolean; note: string }> {
     this.set({ pictureBusy: map, atlasNote: null })
-    const done = (note: string) => {
-      this.set({ pictureBusy: null, atlasNote: note })
-      return note
+    const done = (ok: boolean, note: string) => {
+      this.set({ pictureBusy: null })
+      return { ok, note }
     }
-    if (!this.state.atlases[map]) {
+    const level = levelOf(map)
+    if (!level && isAtlasMap(map) && !this.state.atlases[map]) {
       await this.fetchAtlas(map)
-      if (!this.state.atlases[map]) return done(this.state.atlasNote ?? 'Could not get the place positions.')
+      if (!this.state.atlases[map]) return done(false, this.state.atlasNote ?? 'Could not get the place positions.')
     }
     const r = await this.bridge.fetchMapTiles(map).catch((err: unknown) => ({ ok: false as const, error: String(err) }))
-    if (!r.ok) return done(r.error)
-    const png = await stitchTiles(r.tiles, r.grid).catch(() => null)
-    if (!png) return done('The map picture could not be put together.')
+    if (!r.ok) return done(false, r.error)
+    const picture = await stitchTiles(r.tiles, r.cols, r.rows).catch(() => null)
+    if (!picture) return done(false, 'The map picture could not be put together.')
     // Anything kept on the picture it replaces moves onto the atlas first, so it stays where it was.
-    this.pointsToAtlas(map)
-    if (!(await this.setMapPicture('hunger', map, png, true, true))) return done('The map picture could not be saved on this PC (disk full?).')
-    return done(`${this.state.atlases[map]?.name ?? map}: the map picture is saved on this PC, with every place lined up on it.`)
+    if (!level) this.pointsToAtlas(map)
+    if (!(await this.setMapPicture('hunger', map, picture, true, true))) return done(false, 'The map picture could not be saved on this PC (disk full?).')
+    if (level) return done(true, `${level.name}: the map picture is saved on this PC. The atlas has no place positions or scale for levels; set the scale by hand for distances.`)
+    return done(true, `${this.state.atlases[map as AtlasMapId]?.name ?? map}: the map picture is saved on this PC, with every place lined up on it.`)
+  }
+
+  /**
+   * HUNGER: every map's picture (the three maps with their place positions, and the 15 levels under them),
+   * on the player's click, one map at a time. A map that already has a picture keeps it (a screenshot of
+   * the player's own is never replaced); one of the three maps without place positions gets those.
+   * Returns what it did.
+   */
+  async fetchEveryMap(): Promise<string> {
+    if (this.state.pictureBusy || this.state.everyMap) return 'Already getting a map picture.'
+    const todo = PICTURE_MAPS.filter((id) => !this.state.mapPictures[id] || (isAtlasMap(id) && !this.state.atlases[id]))
+    if (!todo.length) {
+      const note = `All ${PICTURE_MAPS.length} maps are already on this PC.`
+      this.set({ atlasNote: note })
+      return note
+    }
+    let failed = 0
+    let last = ''
+    this.set({ everyMap: { done: 0, total: todo.length, failed: 0 } })
+    for (const [i, id] of todo.entries()) {
+      const r =
+        this.state.mapPictures[id] && isAtlasMap(id)
+          ? await this.fetchAtlas(id).then((note) => ({ ok: !!this.state.atlases[id], note }))
+          : await this.getMapPicture(id)
+      if (!r.ok) {
+        failed++
+        last = r.note
+        // Offline, or the site has moved: the rest would go the same way.
+        if (/^Could not reach|moved to another site/.test(r.note)) {
+          failed = todo.length - i + failed - 1
+          break
+        }
+      }
+      this.set({ everyMap: { done: i + 1, total: todo.length, failed } })
+      // Gentle on the fan site: a short pause between maps.
+      if (i < todo.length - 1) await new Promise((res) => setTimeout(res, 250))
+    }
+    const got = todo.length - failed
+    const note = failed ? `Got ${got} of ${todo.length} maps; ${failed} could not be had. Last problem: ${last} Press it again to try those.` : `Done: all ${PICTURE_MAPS.length} maps are on this PC (${got} fetched now).`
+    this.set({ everyMap: null, atlasNote: note })
+    return note
   }
 
   /** Delete the kept place positions (every map). */
@@ -1824,6 +1885,21 @@ export class CoachSession {
   /** Show something on the Map tab (the Quests tab's "Show on map", the layer buttons); null clears it. */
   showOnMap(show: MapShow | null): void {
     this.set({ mapShow: show ? { ...show, at: Date.now() } : null })
+  }
+
+  /**
+   * HUNGER: the way from where you are to a point on a map (somewhere clicked on the Map tab, in atlas
+   * fractions), drawn on it. A route is live help: during an expedition it shows only when live help is
+   * on, like any map answer. Returns what to say.
+   */
+  routeToSpot(map: string, at: { x: number; y: number }, label: string, mode: RouteMode = 'best'): string {
+    const ctx = this.mapCtx()
+    const here = map === ctx.map
+    const a = routeToPoint({ ...ctx, map, me: this.meAtlas(map), sightings: here ? ctx.sightings : [], minutesIn: here ? ctx.minutesIn : null }, at, label, mode)
+    if (!a) return 'Routes need the place positions for this map.'
+    if (!this.liveAllowed()) return 'Not drawn: live help is off during expeditions (Coach settings). Ask again when the expedition ends.'
+    if (a.show) this.set({ mapShow: { ...a.show, at: Date.now() } })
+    return a.text
   }
 
   /**

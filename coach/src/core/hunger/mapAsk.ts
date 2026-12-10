@@ -262,6 +262,27 @@ export function routeMode(q: string): RouteMode {
 }
 
 /** Questions about the map: null when the question is not one. */
+/**
+ * The way from where you are to a point on the map (somewhere clicked on the Map tab), round the danger
+ * reported this raid, in the mode asked. `ctx.map` is the map the point is on. Null without that map's
+ * place positions.
+ */
+export function routeToPoint(ctx: MapCtx, goal: Pt, label: string, mode: RouteMode = 'best'): MapAnswer | null {
+  const atlas = isMapId(ctx.map) ? (ctx.atlases[ctx.map] ?? null) : null
+  if (!atlas) return null
+  const spot: HSpot = { label, x: goal.x, y: goal.y, cat: 'pin' }
+  const me = ctx.me
+  if (!me) return { text: noMe(atlas.map), show: { map: atlas.map, title: label, spots: [spot] } }
+  const dangers = dangersFrom(atlas, ctx.sightings, ctx.minutesIn)
+  const path = pathOut(atlas, gridPath(costGrid(atlas, dangers, mode), me, goal), dangers)
+  const near = path.near.length ? ` Closest to danger: ${path.near.map((n) => `${roundM(n.m)} m from ${n.why}`).join('; ')}.` : ''
+  const how = mode === 'safest' ? 'Safest way' : mode === 'fastest' ? 'Fastest way' : 'The way'
+  return {
+    text: `${how} to ${label}: ${roundM(path.metres)} m ${bearing(me, goal)}, ${minText(path.minutes)} at a steady run.${near} The route is on your map.`,
+    show: { map: atlas.map, title: `To ${label}`, spots: [...you(me), spot], paths: [{ pts: path.pts, label: `${roundM(path.metres)} m · ${minText(path.minutes)}`, kind: 'run' }] },
+  }
+}
+
 export function mapAsk(question: string, ctx: MapCtx): MapAnswer | null {
   const q = clean(question)
   const named = mapIn(q)

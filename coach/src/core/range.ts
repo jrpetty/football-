@@ -50,6 +50,16 @@ export function metresText(m: number): string {
   return `about ${(m / 1000).toFixed(1)} km`
 }
 
+/** A round length for a map's scale bar: 1, 2 or 5 times a power of ten metres, no longer than `maxM` (null when there is none). */
+export function scaleBarM(maxM: number): number | null {
+  if (!Number.isFinite(maxM) || maxM < 1) return null
+  const p = 10 ** Math.floor(Math.log10(maxM))
+  return ([5, 2, 1].find((f) => f * p <= maxM) ?? 1) * p
+}
+
+/** A scale bar's label: "50 m", "200 m", "1 km". */
+export const scaleBarText = (m: number) => (m >= 1000 ? `${m / 1000} km` : `${m} m`)
+
 export interface WeaponRange {
   readonly name: string
   readonly cls: string

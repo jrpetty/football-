@@ -9,7 +9,7 @@ import { DEFAULT_CLOUD } from '../shared/cloud.ts'
 import { builtInProfile } from '../src/profiles/index.ts'
 import { BANNED_CLAIMS } from '../src/core/profile/schema.ts'
 import { isAtlas } from '../src/core/hunger/atlas.ts'
-import { mapAsk, mapSaid, objectiveAnswer, questMapAnswer, type MapCtx } from '../src/core/hunger/mapAsk.ts'
+import { mapAsk, mapSaid, objectiveAnswer, questMapAnswer, routeToPoint, type MapCtx } from '../src/core/hunger/mapAsk.ts'
 import { EMPTY_STASH, markActive, questById, questFromObjective, setCount } from '../src/core/hunger/quests.ts'
 import { shotsAnswer } from '../src/core/hunger/ask.ts'
 import { pinDraftIn } from '../src/core/pins.ts'
@@ -57,6 +57,28 @@ test('the way out: safest, fastest; a route to a place; a place not on the map n
   assert.match(church.text, /I don't know a place called "church" on Sombre Forest\. Places near you: /)
   const noMe = mapAsk('safest way out', { ...CTX, me: null })!
   assert.match(noMe.text, /Where are you on Sombre Forest\?/)
+})
+
+test('the way to any point clicked on the map: from you, round reported danger; without you, where you are is asked', () => {
+  const goal = { x: 0.3, y: 0.3 }
+  const r = routeToPoint(CTX, goal, 'the marked spot')!
+  assert.match(r.text, /^The way to the marked spot: \d+ m (north-west|north|west), /)
+  const pts = r.show!.paths![0].pts
+  assert.deepEqual(r.show!.spots.map((s) => s.cat), ['you', 'pin'])
+  assert.ok(Math.hypot(pts[0].x - near.x, pts[0].y - near.y) < 0.03, 'starts where you are')
+  assert.ok(Math.hypot(pts.at(-1)!.x - goal.x, pts.at(-1)!.y - goal.y) < 0.03, 'ends at the point')
+  // Safest goes round players reported between you and the point; it is no shorter than the plain way.
+  const seen = { ...CTX, sightings: [{ x: 0.48, y: 0.5, kind: 'player' as const, label: 'two players', ageMin: 2 }] }
+  const plain = routeToPoint(seen, goal, 'the marked spot')!
+  const safe = routeToPoint(seen, goal, 'the marked spot', 'safest')!
+  assert.match(safe.text, /^Safest way to the marked spot: /)
+  const len = (a: typeof r) => a.show!.paths![0].pts.reduce((m, p, i, all) => (i ? m + Math.hypot(p.x - all[i - 1].x, p.y - all[i - 1].y) : 0), 0)
+  assert.ok(len(safe) >= len(plain) - 1e-9)
+  const noMe = routeToPoint({ ...CTX, me: null }, goal, 'the marked spot')!
+  assert.match(noMe.text, /Where are you on Sombre Forest\?/)
+  assert.equal(noMe.show!.spots.length, 1)
+  assert.equal(routeToPoint(NO_ATLAS, goal, 'the marked spot'), null)
+  assert.ok(!BANNED_CLAIMS.test(`${r.text} ${safe.text} ${noMe.text}`))
 })
 
 test('a loot run, where next, looted: the next stop follows the run', () => {

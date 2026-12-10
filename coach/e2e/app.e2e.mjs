@@ -63,29 +63,46 @@ const TILE_COLOURS = [
   [0, 1, [40, 40, 200]],
   [1, 1, [200, 200, 40]],
 ]
-// HUNGER place positions: a made-up atlas (test/hungerAtlas.ts) in the site's file shape, read from a folder.
+/** A level's test tiles (its picture is twice as wide as tall): column, colour. */
+const LEVEL_COLOURS = [
+  [0, [180, 170, 150]],
+  [1, [70, 90, 120]],
+]
+// HUNGER place positions: a made-up atlas (test/hungerAtlas.ts) in the site's file shape, read from a folder,
+// for each of the three maps; their pictures and the 15 levels' pictures as one-colour tiles.
 const atlasDir = join(userData, 'atlas-fixture')
 mkdirSync(atlasDir, { recursive: true })
 {
   const { FOREST } = await import('../test/hungerAtlas.ts')
+  const { MAP_LEVELS } = await import('../src/core/hunger/atlas.ts')
   const CAT = { location: 'location', quest: 'quest', extract: 'extraction', boss: 'boss', door: 'door_locked', container: 'container', spawn: 'player_spawn', trap: 'trap', resource: 'resource', dungeon: 'dungeon_entrance' }
   const per = 4096 / (FOREST.widthM * 100)
-  writeFileSync(
-    join(atlasDir, 'sombre-forest.json'),
-    JSON.stringify({
-      slug: FOREST.map,
-      name: FOREST.name,
-      image_size: [4096, 4096],
-      transform: { x_px: [per, 0, 0], y_px: [0, per, 0] },
-      counts: {},
-      kinds: FOREST.spots.map((p) => ({ cat: CAT[p.c], sub: p.n, name: p.n, ref: null })),
-      markers: FOREST.spots.map((p, i) => [`m${i}`, i, p.x * 4096, p.y * 4096, 0, [0, 0, 0], ...(p.q ? [p.q] : [])]),
-      refs: { quests: Object.fromEntries(Object.entries(FOREST.quests).map(([id, title]) => [id, { title }])) },
-    }),
-  )
-  // Its map picture: a 2 × 2 grid of one-colour tiles (the order shows in the colours).
-  mkdirSync(join(atlasDir, 'sombre-forest-tiles'))
-  for (const [x, y, rgb] of TILE_COLOURS) writeFileSync(join(atlasDir, 'sombre-forest-tiles', `${x}_${y}.png`), solidPng(64, 64, rgb))
+  for (const [slug, name] of [
+    ['sombre-forest', FOREST.name],
+    ['sarlat-farm', 'Sarlat Farm'],
+    ['jacques-bridge', 'Jacques Bridge'],
+  ]) {
+    writeFileSync(
+      join(atlasDir, `${slug}.json`),
+      JSON.stringify({
+        slug,
+        name,
+        image_size: [4096, 4096],
+        transform: { x_px: [per, 0, 0], y_px: [0, per, 0] },
+        counts: {},
+        kinds: FOREST.spots.map((p) => ({ cat: CAT[p.c], sub: p.n, name: p.n, ref: null })),
+        markers: FOREST.spots.map((p, i) => [`m${i}`, i, p.x * 4096, p.y * 4096, 0, [0, 0, 0], ...(p.q ? [p.q] : [])]),
+        refs: { quests: Object.fromEntries(Object.entries(FOREST.quests).map(([id, title]) => [id, { title }])) },
+      }),
+    )
+    // Its map picture: a 2 × 2 grid of one-colour tiles (the order shows in the colours).
+    mkdirSync(join(atlasDir, `${slug}-tiles`))
+    for (const [x, y, rgb] of TILE_COLOURS) writeFileSync(join(atlasDir, `${slug}-tiles`, `${x}_${y}.png`), solidPng(64, 64, rgb))
+  }
+  for (const l of MAP_LEVELS) {
+    mkdirSync(join(atlasDir, `${l.id}-tiles`))
+    for (const [x, rgb] of LEVEL_COLOURS) writeFileSync(join(atlasDir, `${l.id}-tiles`, `${x}_0.png`), solidPng(64, 64, rgb))
+  }
 }
 const app = await _electron.launch({
   executablePath: require('electron'),
@@ -551,6 +568,59 @@ await check('HUNGER map: place positions, the watchtowers drawn, where you are, 
   await win.waitForSelector('.hm-panel >> text=/Places line up on it exactly/', { timeout: 5_000 })
   assert(!(await win.locator('.hm-panel button:text-is("Line up")').count()), 'nothing to line up on the map picture')
   await win.screenshot({ path: join(out, 'hunger-map-picture.png') })
+  // To scale: a scale bar from the place positions. Point anywhere for what is near; click for what is
+  // there and the way to it.
+  const bar = await win.locator('.pin-map-scale').textContent({ timeout: 5_000 })
+  assert(/^\d+ (m|km)$/.test(bar ?? ''), `scale bar: ${bar}`)
+  await win.click('.hm-quick button:has-text("Clear drawing")')
+  await win.click('.pin-map-tools button:has-text("Whole map")')
+  const mb = await win.locator('.pin-map').boundingBox()
+  const img = await win.locator('.pin-layer img').boundingBox()
+  const at = { x: img.x - mb.x + img.width * 0.4, y: img.y - mb.y + img.height * 0.4 }
+  await win.mouse.move(mb.x + at.x, mb.y + at.y)
+  await win.waitForSelector('.pin-map-readout:not(:empty)', { timeout: 5_000 })
+  const pointed = await win.locator('.pin-map-readout').textContent()
+  assert(/of Deadcliff Camp · about \d+ m from you$/.test(pointed ?? ''), `readout: ${pointed}`)
+  await win.locator('.pin-map').click({ position: at })
+  await win.waitForSelector('.hm-here b >> text=/^In the west, about \\d+ m north-west of Deadcliff Camp$/', { timeout: 5_000 })
+  await win.waitForSelector('.hm-here >> text=/about \\d+ m north-west of you/', { timeout: 5_000 })
+  await win.waitForSelector('.pin-map .pin-mark', { timeout: 5_000 })
+  await win.click('.hm-here button:has-text("Take me there")')
+  await win.waitForSelector('.pin-map .hz-path', { timeout: 5_000 })
+  await win.waitForSelector('text=/^The way to the marked spot: \\d+ m north-west/', { timeout: 5_000 })
+  await win.screenshot({ path: join(out, 'hunger-map-click.png') })
+  // A place found by name: selected, and the map goes to it.
+  await win.fill('input[aria-label="Find a place"]', 'pale quarry')
+  await win.press('input[aria-label="Find a place"]', 'Enter')
+  await win.waitForSelector('.hm-selected b:text-is("Pale Quarry")', { timeout: 5_000 })
+  // Keys zoom once the map has focus.
+  const w0 = (await win.locator('.pin-layer').boundingBox()).width
+  await win.focus('.pin-map')
+  await win.keyboard.press('=')
+  await win.waitForFunction((w) => document.querySelector('.pin-layer').getBoundingClientRect().width > w * 1.2, w0, { timeout: 5_000 })
+  // The levels under the map: The Pit II's own picture, twice as wide as tall, credited; no place positions.
+  await win.click('[aria-label="Levels of Sombre Forest"] button[aria-label="The Pit II"]')
+  await win.waitForSelector('.hm-empty h3:text-is("Put The Pit II on screen")', { timeout: 5_000 })
+  await win.click('.hm-empty button:has-text("Get the map for The Pit II")')
+  await win.waitForSelector('.pin-map img[src^="blob:"]', { timeout: 10_000 })
+  await win.waitForSelector('.hm-credit >> text=/Good Fun Corporation/', { timeout: 5_000 })
+  const lvl = await win.evaluate(async () => {
+    const img = document.querySelector('.pin-map img')
+    await img.decode().catch(() => undefined)
+    return { w: img.naturalWidth, h: img.naturalHeight }
+  })
+  assert(lvl.w === 128 && lvl.h === 64, `The Pit II stitched to ${lvl.w} × ${lvl.h}`)
+  assert(!(await win.locator('.pin-map-scale').count()), 'no scale bar before a scale is set on a level')
+  await win.click('.hm-side-tabs button:has-text("Layers")')
+  await win.waitForSelector('.hm-panel >> text=/no place positions for The Pit II/', { timeout: 5_000 })
+  await win.click('.hm-side-tabs button:has-text("Setup")')
+  await win.click('button:has-text("Set scale by hand")')
+  await win.fill('input[aria-label="Metres"]', '300')
+  await win.click('button:has-text("Set width")')
+  await win.waitForSelector('.pin-map-scale', { timeout: 5_000 })
+  await win.screenshot({ path: join(out, 'hunger-map-level.png') })
+  await win.click('[aria-label="Levels of Sombre Forest"] button:text-is("Surface")')
+  await win.waitForSelector('.pin-map .hz-you', { timeout: 5_000 })
   // Kept on this PC: still there, still exact, after a restart of the window.
   await win.reload()
   await win.waitForSelector(HOME, { timeout: 30_000 })
@@ -570,7 +640,22 @@ await check('HUNGER map: place positions, the watchtowers drawn, where you are, 
   await win.click('.hm-panel button:has-text("Remove picture")')
   await win.waitForSelector('.pin-map img[src^="data:"]', { timeout: 5_000 })
   await win.waitForSelector('.pin-map .hz-you', { timeout: 5_000 })
-  return { towers, stops, picture: `${pic.w} × ${pic.h}` }
+  // Every map at once: the rest of the 18, one after another. A screenshot of your own (Sarlat Farm's, from
+  // the Companion check) stays.
+  await win.click('.hm-head [aria-label="Map"] button:has-text("Sarlat Farm")')
+  await win.waitForSelector('.hm-panel h3:text-is("Map picture")', { timeout: 5_000 })
+  const ownShot = (await win.locator('.hm-panel >> text=/Your screenshot, saved on this PC/').count()) > 0
+  await win.click('.hm-panel button:has-text("Get every map")')
+  await win.waitForSelector('text=/^Done: all 18 maps are on this PC/', { timeout: 30_000 })
+  await win.waitForSelector(`.hm-panel >> text=/${ownShot ? 'Your screenshot, saved on this PC' : 'Places line up on it exactly'}/`, { timeout: 5_000 })
+  await win.click('[aria-label="Levels of Sarlat Farm"] button[aria-label="Undercroft IV"]')
+  await win.waitForSelector('.pin-map img[src^="blob:"]', { timeout: 5_000 })
+  assert(!(await win.locator('.hm-levels .hm-level-empty').count()), 'every level has its picture')
+  await win.click('.hm-head [aria-label="Map"] button:has-text("Sombre Forest")')
+  await win.waitForSelector('.pin-map img[src^="blob:"]', { timeout: 5_000 })
+  assert(!(await win.locator('.hm-levels .hm-level-empty').count()), 'every level has its picture')
+  await win.screenshot({ path: join(out, 'hunger-map-every.png') })
+  return { towers, stops, picture: `${pic.w} × ${pic.h}`, level: `${lvl.w} × ${lvl.h}`, bar }
 })
 
 /** A plain PNG (for the map-picture tests): w × h, in one colour when given, else a soft green gradient. */

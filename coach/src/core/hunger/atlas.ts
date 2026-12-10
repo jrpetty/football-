@@ -14,14 +14,48 @@ export type AtlasMapId = (typeof ATLAS_MAPS)[number]
 export const isAtlasMap = (v: unknown): v is AtlasMapId => typeof v === 'string' && (ATLAS_MAPS as readonly string[]).includes(v)
 export const atlasUrl = (map: AtlasMapId) => `https://hungermap.wiki/maps/data/${map}.json`
 export const ATLAS_SITE = 'https://hungermap.wiki/'
+
+/**
+ * The levels under the three maps (the dungeons, and the caves under Sombre Forest), as the fan atlas
+ * shows them: a picture each, from the game's own map art. The atlas publishes no place positions and no
+ * scale for them, so distances there need the scale set by hand.
+ */
+export interface MapLevel {
+  readonly id: string
+  /** As the atlas names it ("Undercroft II"). */
+  readonly name: string
+  /** The map it is under. */
+  readonly parent: AtlasMapId
+  /** The dungeon or cave it belongs to ("Undercroft"), and its short name in that group ("II"). */
+  readonly group: string
+  readonly short: string
+}
+const ROMAN = ['I', 'II', 'III', 'IV'] as const
+const dungeon = (slug: string, group: string, parent: AtlasMapId): MapLevel[] => ROMAN.map((r) => ({ id: `${slug}-${r.toLowerCase()}`, name: `${group} ${r}`, parent, group, short: r }))
+export const MAP_LEVELS: readonly MapLevel[] = [
+  ...dungeon('undercroft', 'Undercroft', 'sarlat-farm'),
+  ...dungeon('jacques-folly', 'Jacques Folly', 'jacques-bridge'),
+  ...dungeon('the-pit', 'The Pit', 'sombre-forest'),
+  ...(['First', 'Second', 'Third'] as const).map((w, i) => ({ id: `${w.toLowerCase()}-cave-location`, name: `${w} Cave Location`, parent: 'sombre-forest' as const, group: 'Cave locations', short: String(i + 1) })),
+]
+export const levelOf = (id: unknown): MapLevel | null => MAP_LEVELS.find((l) => l.id === id) ?? null
+export const isMapLevel = (v: unknown): v is string => levelOf(v) !== null
+/** A map the atlas has a picture of: one of the three maps or a level under one. */
+export const isPictureMap = (v: unknown): v is string => isAtlasMap(v) || isMapLevel(v)
+/** Every map with a picture: the three maps, then the levels. */
+export const PICTURE_MAPS: readonly string[] = [...ATLAS_MAPS, ...MAP_LEVELS.map((l) => l.id)]
+
 /**
  * The site's map picture (built from the game's own map art) comes in square tiles. Zoom 3 of its
  * 4096-pixel maps is an 8 × 8 grid of 256-pixel WebP tiles, 2048 pixels across: sharp enough to zoom
- * into, light enough to keep. The tiles cover the same square as the place positions.
+ * into, light enough to keep. On the three maps the tiles cover the same square as the place positions;
+ * a level's picture is half as tall as it is wide, in the middle four rows (the rest is dark border).
  */
 export const MAP_TILE_ZOOM = 3
 export const MAP_TILE_GRID = 8
-export const mapTileUrl = (map: AtlasMapId, x: number, y: number) => `https://hungermap.wiki/media/maps/${map}/${MAP_TILE_ZOOM}/${x}/${y}.webp`
+export const mapTileUrl = (map: string, x: number, y: number) => `https://hungermap.wiki/media/maps/${map}/${MAP_TILE_ZOOM}/${x}/${y}.webp`
+/** The rows of tiles that hold a map's picture: [first, last + 1). */
+export const tileRows = (map: string): readonly [number, number] => (isMapLevel(map) ? [2, 6] : [0, MAP_TILE_GRID])
 
 export type AtlasCat = 'location' | 'quest' | 'extract' | 'boss' | 'door' | 'dungeon' | 'spawn' | 'trap' | 'resource' | 'container'
 export const ATLAS_CATS: readonly AtlasCat[] = ['location', 'quest', 'extract', 'boss', 'door', 'dungeon', 'spawn', 'trap', 'resource', 'container']
@@ -296,12 +330,17 @@ export function regionIn(atlas: Atlas, p: { x: number; y: number }): string {
 
 /** "in the north-west, 120 m south of Pale Quarry" (or "at Pale Quarry" when it is that close). */
 export function whereLine(atlas: Atlas, s: { x: number; y: number }, not?: AtlasSpot): string {
-  const near = nearestLocation(atlas, s, not)
+  const near = nearWords(atlas, s, not)
   const region = `in ${regionIn(atlas, s)}`
-  if (!near) return region
+  return near ? `${region}, ${near}` : region
+}
+
+/** "at Pale Quarry", or "about 120 m south of Pale Quarry": the nearest named place (null when there is none). */
+export function nearWords(atlas: Atlas, s: { x: number; y: number }, not?: AtlasSpot): string | null {
+  const near = nearestLocation(atlas, s, not)
+  if (!near) return null
   const m = atlasMetres(atlas, near, s)
-  if (m < 40) return `${region}, at ${near.n}`
-  return `${region}, about ${roundM(m)} m ${bearing(near, s)} of ${near.n}`
+  return m < 40 ? `at ${near.n}` : `about ${roundM(m)} m ${bearing(near, s)} of ${near.n}`
 }
 
 export const roundM = (m: number) => (m < 100 ? Math.round(m / 5) * 5 : Math.round(m / 10) * 10)

@@ -211,7 +211,7 @@ export interface SightlineBridge {
    */
   listOverheads(profileId: string): Promise<OverheadInfo[]>
   loadOverhead(profileId: string, mapId: string): Promise<Uint8Array | null>
-  /** A PNG (the renderer re-encodes whatever was imported). */
+  /** A PNG (the renderer re-encodes whatever was imported), or a WebP (a map picture put together from the HUNGER atlas's tiles). */
   saveOverhead(profileId: string, mapId: string, png: Uint8Array): Promise<boolean>
   deleteOverhead(profileId: string, mapId: string): Promise<void>
   /** Fetches the map's official guide page (from the pack) and the images on it that may be its overhead map. */
@@ -223,7 +223,7 @@ export interface SightlineBridge {
   /** HUNGER: fetch one map's place positions from the fan atlas (hungermap.wiki) and keep them on this PC. */
   fetchAtlas(mapId: string): Promise<{ ok: true; atlas: import('../src/core/hunger/atlas.ts').Atlas } | { ok: false; error: string }>
   /** HUNGER: one map's picture from the fan atlas, as its tiles (row by row); the window puts them together and keeps it. */
-  fetchMapTiles(mapId: string): Promise<{ ok: true; grid: number; tiles: Uint8Array[] } | { ok: false; error: string }>
+  fetchMapTiles(mapId: string): Promise<{ ok: true; cols: number; rows: number; tiles: Uint8Array[] } | { ok: false; error: string }>
   knowledgeStatus(profileId: string): Promise<KnowledgeStatus>
   /** Starts building in the background; poll knowledgeStatus for progress. */
   buildKnowledge(req: { profileId: string; focus: string }): Promise<KnowledgeStatus>

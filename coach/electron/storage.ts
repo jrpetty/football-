@@ -20,7 +20,7 @@
 //   knowledge/<pack>.maps/<map>.json.gz  maps stitched from the player's minimap (the
 //                            minimap's picture of the map, callouts and heights; no
 //                            frames); deleted with player data
-//   knowledge/<pack>.official/<map>.png  official overhead map images the player imported
+//   knowledge/<pack>.official/<map>.png  official overhead map images the player imported (.webp: a HUNGER map picture from the atlas's tiles)
 //                            or downloaded (the game's published tactical maps; public
 //                            content, never bundled); removed per map
 //
@@ -55,6 +55,10 @@ const MAX_OVERHEAD_BYTES = 30 * 1024 * 1024
 const MAP_ID = /^[a-z0-9][a-z0-9-]{0,47}$/
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 const isPng = (b: Uint8Array) => b.byteLength > 64 && PNG_SIGNATURE.every((v, i) => b[i] === v)
+/** RIFF....WEBP */
+const isWebp = (b: Uint8Array) => b.byteLength > 64 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50
+/** A kept map picture is a PNG, or a WebP (kept smaller); never both for one map. */
+const OVERHEAD_EXTS = ['png', 'webp'] as const
 const PROFILE_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const MAX_PROFILE_BYTES = 512 * 1024
 const MAX_PROFILES = 50
@@ -370,8 +374,9 @@ export class Storage {
     if (!isProfileId(profileId)) return []
     const out: { mapId: string; bytes: number; savedAt: string }[] = []
     for (const name of (await readdir(this.officialDir(profileId)).catch(() => [] as string[])).slice(0, 120)) {
-      const mapId = name.endsWith('.png') ? name.slice(0, -4) : ''
-      if (!MAP_ID.test(mapId)) continue
+      const ext = OVERHEAD_EXTS.find((e) => name.endsWith(`.${e}`))
+      const mapId = ext ? name.slice(0, -(ext.length + 1)) : ''
+      if (!MAP_ID.test(mapId) || out.some((o) => o.mapId === mapId)) continue
       const st = await stat(join(this.officialDir(profileId), name)).catch(() => null)
       if (st?.isFile()) out.push({ mapId, bytes: st.size, savedAt: st.mtime.toISOString() })
     }
@@ -380,23 +385,29 @@ export class Storage {
 
   async loadOverhead(profileId: unknown, mapId: unknown): Promise<Uint8Array | null> {
     if (!isProfileId(profileId) || typeof mapId !== 'string' || !MAP_ID.test(mapId)) return null
-    const buf = await readFile(join(this.officialDir(profileId), `${mapId}.png`)).catch(() => null)
-    return buf && isPng(buf) ? new Uint8Array(buf) : null
+    for (const ext of OVERHEAD_EXTS) {
+      const buf = await readFile(join(this.officialDir(profileId), `${mapId}.${ext}`)).catch(() => null)
+      if (buf && (ext === 'png' ? isPng(buf) : isWebp(buf))) return new Uint8Array(buf)
+    }
+    return null
   }
 
-  async saveOverhead(profileId: unknown, mapId: unknown, png: unknown): Promise<boolean> {
-    if (!isProfileId(profileId) || typeof mapId !== 'string' || !MAP_ID.test(mapId) || !(png instanceof Uint8Array)) return false
-    if (png.byteLength > MAX_OVERHEAD_BYTES || !isPng(png)) return false
+  /** Keeps a map picture (PNG or WebP), in place of any other kept for that map. */
+  async saveOverhead(profileId: unknown, mapId: unknown, image: unknown): Promise<boolean> {
+    if (!isProfileId(profileId) || typeof mapId !== 'string' || !MAP_ID.test(mapId) || !(image instanceof Uint8Array)) return false
+    const ext = isPng(image) ? 'png' : isWebp(image) ? 'webp' : null
+    if (image.byteLength > MAX_OVERHEAD_BYTES || !ext) return false
     await mkdir(this.officialDir(profileId), { recursive: true })
-    const path = join(this.officialDir(profileId), `${mapId}.png`)
+    const path = join(this.officialDir(profileId), `${mapId}.${ext}`)
     const tmp = `${path}.${process.pid}.tmp`
-    await writeFile(tmp, png)
+    await writeFile(tmp, image)
     await rename(tmp, path)
+    for (const other of OVERHEAD_EXTS) if (other !== ext) await rm(join(this.officialDir(profileId), `${mapId}.${other}`), { force: true })
     return true
   }
 
   async deleteOverhead(profileId: unknown, mapId: unknown): Promise<void> {
-    if (isProfileId(profileId) && typeof mapId === 'string' && MAP_ID.test(mapId)) await rm(join(this.officialDir(profileId), `${mapId}.png`), { force: true })
+    if (isProfileId(profileId) && typeof mapId === 'string' && MAP_ID.test(mapId)) for (const ext of OVERHEAD_EXTS) await rm(join(this.officialDir(profileId), `${mapId}.${ext}`), { force: true })
   }
 
   private officialDir(profileId: string): string {

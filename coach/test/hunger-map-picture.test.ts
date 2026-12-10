@@ -1,5 +1,6 @@
-// HUNGER map picture: the fan atlas's tiles, fetched on the player's click (all of them or none, from the
-// one site, checked to be images, a few at a time), and how that picture sits on the place positions.
+// HUNGER map pictures: the fan atlas's tiles, fetched on the player's click (all of them or none, from the
+// one site, checked to be images, a few at a time), for the three maps and the 15 levels under them; how
+// that picture sits on the place positions; how it is kept; the scale bar.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -7,8 +8,11 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fetchMapTiles } from '../electron/atlas.ts'
-import { EXACT_ALIGN, fromPicture, linedUp, MAP_TILE_GRID, MAP_TILE_ZOOM, mapTileUrl, toPicture } from '../src/core/hunger/atlas.ts'
+import { Storage } from '../electron/storage.ts'
+import { ATLAS_MAPS, EXACT_ALIGN, fromPicture, isAtlasMap, isMapLevel, isPictureMap, levelOf, linedUp, MAP_LEVELS, MAP_TILE_GRID, MAP_TILE_ZOOM, mapTileUrl, nearWords, PICTURE_MAPS, tileRows, toPicture } from '../src/core/hunger/atlas.ts'
 import { isPinBook } from '../src/core/pinBook.ts'
+import { scaleBarM, scaleBarText } from '../src/core/range.ts'
+import { FOREST } from './hungerAtlas.ts'
 
 /** A stand-in WebP tile: the RIFF/WEBP header, then which tile it is. */
 function webp(i: number): Uint8Array<ArrayBuffer> {
@@ -27,7 +31,7 @@ function png(i: number): Uint8Array<ArrayBuffer> {
   return b
 }
 
-const TILE = /^https:\/\/hungermap\.wiki\/media\/maps\/sombre-forest\/3\/(\d+)\/(\d+)\.webp$/
+const TILE = /^https:\/\/hungermap\.wiki\/media\/maps\/([a-z-]+)\/3\/(\d+)\/(\d+)\.webp$/
 
 /** The site, standing in: answers each tile with that tile (or what `answer` says), counting what is asked. */
 function site(answer?: (x: number, y: number, go: number) => Response | Error | null) {
@@ -48,8 +52,8 @@ function site(answer?: (x: number, y: number, go: number) => Response | Error | 
       await new Promise((r) => setTimeout(r, 1))
       const m = TILE.exec(u)
       if (!m) return new Response('no', { status: 404, headers: { 'content-type': 'text/html' } })
-      const x = Number(m[1])
-      const y = Number(m[2])
+      const x = Number(m[2])
+      const y = Number(m[3])
       const custom = answer?.(x, y, go)
       if (custom instanceof Error) throw custom
       if (custom) return custom
@@ -68,24 +72,62 @@ test('map tiles: the 64 tiles of zoom 3, row by row, from hungermap.wiki only, f
   const s = site()
   const r = await fetchMapTiles('sombre-forest', s.impl)
   assert.ok(r.ok, r.ok ? '' : r.error)
-  assert.equal(r.grid, 8)
+  assert.equal(r.cols, 8)
+  assert.equal(r.rows, 8)
   assert.equal(r.tiles.length, 64)
   // Row by row: tile i is column i % 8 of row i / 8.
   r.tiles.forEach((t, i) => assert.equal(t[20], i))
   assert.equal(s.asked.length, 64)
   assert.equal(new Set(s.asked).size, 64)
-  assert.ok(s.asked.every((u) => TILE.test(u)))
+  assert.ok(s.asked.every((u) => TILE.exec(u)?.[1] === 'sombre-forest'))
   assert.deepEqual([...s.agents], ['SightlineCoach/1 (personal map helper)'])
   assert.ok(s.most() <= 4, `at most four at once (was ${s.most()})`)
 })
 
-test('map tiles: only the three atlas maps', async () => {
+test('map tiles: a level under a map is the four middle rows of the grid, 32 tiles', async () => {
+  assert.deepEqual(tileRows('the-pit-ii'), [2, 6])
+  assert.deepEqual(tileRows('sarlat-farm'), [0, 8])
   const s = site()
-  for (const bad of ['nowhere', '../../etc', 42, null]) {
+  const r = await fetchMapTiles('the-pit-ii', s.impl)
+  assert.ok(r.ok, r.ok ? '' : r.error)
+  assert.equal(r.cols, 8)
+  assert.equal(r.rows, 4)
+  assert.equal(s.asked.length, 32)
+  const rows = new Set(s.asked.map((u) => Number(TILE.exec(u)?.[3])))
+  assert.deepEqual([...rows].sort(), [2, 3, 4, 5])
+  assert.ok(s.asked.every((u) => TILE.exec(u)?.[1] === 'the-pit-ii'))
+  // Row by row from the picture's top row (row 2 of the site's grid).
+  r.tiles.forEach((t, i) => assert.equal(t[20], (2 + Math.floor(i / 8)) * 8 + (i % 8)))
+})
+
+test('map tiles: only the maps and levels the atlas has pictures of', async () => {
+  const s = site()
+  for (const bad of ['nowhere', '../../etc', 'the-pit-v', 'undercroft', 42, null]) {
     const r = await fetchMapTiles(bad, s.impl)
     assert.equal(r.ok, false)
   }
   assert.equal(s.asked.length, 0)
+})
+
+test('the levels: four under each map, and the three cave locations under Sombre Forest, named as the atlas names them', () => {
+  assert.equal(MAP_LEVELS.length, 15)
+  assert.equal(new Set(MAP_LEVELS.map((l) => l.id)).size, 15)
+  assert.deepEqual(PICTURE_MAPS.slice(0, 3), [...ATLAS_MAPS])
+  assert.equal(PICTURE_MAPS.length, 18)
+  for (const l of MAP_LEVELS) {
+    // Kept on disk under the id (the same rule as other kept pictures), under a map with place positions.
+    assert.match(l.id, /^[a-z0-9][a-z0-9-]{0,47}$/)
+    assert.ok(isAtlasMap(l.parent), l.id)
+    assert.ok(isMapLevel(l.id) && isPictureMap(l.id) && !isAtlasMap(l.id), l.id)
+  }
+  const under = (m: string) => MAP_LEVELS.filter((l) => l.parent === m).map((l) => l.name)
+  assert.deepEqual(under('sarlat-farm'), ['Undercroft I', 'Undercroft II', 'Undercroft III', 'Undercroft IV'])
+  assert.deepEqual(under('jacques-bridge'), ['Jacques Folly I', 'Jacques Folly II', 'Jacques Folly III', 'Jacques Folly IV'])
+  assert.deepEqual(under('sombre-forest'), ['The Pit I', 'The Pit II', 'The Pit III', 'The Pit IV', 'First Cave Location', 'Second Cave Location', 'Third Cave Location'])
+  assert.equal(levelOf('jacques-folly-iii')?.short, 'III')
+  assert.equal(levelOf('second-cave-location')?.short, '2')
+  assert.equal(levelOf('sombre-forest'), null)
+  assert.equal(mapTileUrl('first-cave-location', 4, 2), 'https://hungermap.wiki/media/maps/first-cave-location/3/4/2.webp')
 })
 
 test('map tiles: a tile the site does not have stops the rest (all or none)', async () => {
@@ -157,7 +199,8 @@ test('map tiles: tests read a folder of tiles instead of the site', async () => 
     const s = site()
     const r = await fetchMapTiles('sombre-forest', s.impl)
     assert.ok(r.ok, r.ok ? '' : r.error)
-    assert.equal(r.grid, 2)
+    assert.equal(r.cols, 2)
+    assert.equal(r.rows, 2)
     assert.deepEqual(
       r.tiles.map((t) => t[20]),
       [0, 1, 2, 3],
@@ -165,9 +208,17 @@ test('map tiles: tests read a folder of tiles instead of the site', async () => 
     assert.equal(s.asked.length, 0, 'the site is not asked')
     await writeFile(join(tiles, '2_0.png'), png(9))
     const odd = await fetchMapTiles('sombre-forest', s.impl)
-    assert.equal(odd.ok, false, 'five tiles are not a square')
+    assert.equal(odd.ok, false, 'five tiles are not a full grid')
     const none = await fetchMapTiles('jacques-bridge', s.impl)
     assert.equal(none.ok, false)
+    // A level's picture is twice as wide as it is tall.
+    const level = join(dir, 'undercroft-ii-tiles')
+    await mkdir(level)
+    await writeFile(join(level, '0_0.png'), png(0))
+    await writeFile(join(level, '1_0.webp'), webp(1))
+    const wide = await fetchMapTiles('undercroft-ii', s.impl)
+    assert.ok(wide.ok, wide.ok ? '' : wide.error)
+    assert.deepEqual([wide.cols, wide.rows], [2, 1])
   } finally {
     if (before === undefined) delete process.env.SIGHTLINE_ATLAS_DIR
     else process.env.SIGHTLINE_ATLAS_DIR = before
@@ -192,4 +243,58 @@ test('map picture: the atlas picture sits exactly on the place positions; the pi
   assert.equal(isPinBook({ version: 1, pins: [], exact: { 'sombre-forest': true } }), true)
   assert.equal(isPinBook({ version: 1, pins: [], exact: { 'sombre-forest': 1 } }), false)
   assert.equal(isPinBook({ version: 1, pins: [], exact: ['sombre-forest'] }), false)
+})
+
+test('kept on this PC: a map picture as WebP (smaller) or PNG, one file per map, the other removed', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'hm-keep-'))
+  try {
+    const st = new Storage(dir)
+    const big = (head: Uint8Array) => {
+      const b = new Uint8Array(300)
+      b.set(head)
+      return b
+    }
+    const asPng = big(png(1))
+    const asWebp = big(webp(2))
+    assert.equal(await st.saveOverhead('hunger', 'the-pit-ii', asPng), true)
+    assert.equal(await st.saveOverhead('hunger', 'the-pit-ii', asWebp), true)
+    assert.deepEqual([...(await st.loadOverhead('hunger', 'the-pit-ii'))!], [...asWebp])
+    const list = await st.listOverheads('hunger')
+    assert.deepEqual(
+      list.map((o) => [o.mapId, o.bytes]),
+      [['the-pit-ii', 300]],
+    )
+    // Back to a PNG (a screenshot): the WebP goes.
+    assert.equal(await st.saveOverhead('hunger', 'the-pit-ii', asPng), true)
+    assert.deepEqual([...(await st.loadOverhead('hunger', 'the-pit-ii'))!], [...asPng])
+    assert.equal((await st.listOverheads('hunger')).length, 1)
+    // Neither a PNG nor a WebP: refused.
+    assert.equal(await st.saveOverhead('hunger', 'the-pit-ii', new Uint8Array(300).fill(9)), false)
+    await st.deleteOverhead('hunger', 'the-pit-ii')
+    assert.equal(await st.loadOverhead('hunger', 'the-pit-ii'), null)
+    assert.deepEqual(await st.listOverheads('hunger'), [])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('the scale bar: a round length (1, 2 or 5 of a power of ten) that fits', () => {
+  assert.equal(scaleBarM(140), 100)
+  assert.equal(scaleBarM(480), 200)
+  assert.equal(scaleBarM(999), 500)
+  assert.equal(scaleBarM(1000), 1000)
+  assert.equal(scaleBarM(37), 20)
+  assert.equal(scaleBarM(5.5), 5)
+  assert.equal(scaleBarM(0.4), null)
+  assert.equal(scaleBarM(Number.NaN), null)
+  assert.equal(scaleBarText(200), '200 m')
+  assert.equal(scaleBarText(2000), '2 km')
+})
+
+test('what is near a point: the nearest named place, by name when close, else how far and which way', () => {
+  const mill = FOREST.spots.find((s) => s.c === 'location' && s.n === 'Black Wood Mill')!
+  assert.equal(nearWords(FOREST, { x: mill.x, y: mill.y }), 'at Black Wood Mill')
+  const south = nearWords(FOREST, { x: mill.x, y: mill.y + 0.05 })
+  assert.match(south ?? '', /^about \d+ m (south|south-east|south-west) of /)
+  assert.equal(nearWords({ ...FOREST, spots: [] }, { x: 0.5, y: 0.5 }), null)
 })

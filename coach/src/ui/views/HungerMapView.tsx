@@ -4,14 +4,16 @@
 // atlas (the game's own map art, fetched on your click and kept on this PC; it
 // lines up with the place positions exactly), your own screenshot (lined up by
 // clicking places), or, with neither, a plain map drawn from the positions.
-// Plus your pins, damage rings for the gun in your hands, the raid timer and
-// this raid's plan.
+// Every level under the three maps (the dungeons and the caves) has its own
+// picture too. Click anywhere for what is there and the way to it; a scale bar
+// shows the distances. Plus your pins, damage rings for the gun in your hands,
+// the raid timer and this raid's plan.
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { CloudStatus } from '../../../shared/cloud.ts'
 import type { CoachSettings } from '../../core/settings.ts'
 import { MAPS, WEAPON_RANGES, type HungerMap } from '../../core/hunger/data.ts'
-import { ATLAS_SITE, isAtlasMap, linedUp, linePair, type AtlasSpot } from '../../core/hunger/atlas.ts'
+import { ATLAS_SITE, fromPicture, isAtlasMap, isPictureMap, levelOf, linedUp, linePair, MAP_LEVELS, nearWords, PICTURE_MAPS, toPicture, whereLine, type AtlasSpot, type MapLevel } from '../../core/hunger/atlas.ts'
 import { balloons } from '../../core/hunger/routes.ts'
 import { damageRings, direction, metres, metresText, reachLine, widthFrom, type PicPoint, type PicSize } from '../../core/range.ts'
 import { minutesLeft, RAID_WARN_AT } from '../../core/hunger/raid.ts'
@@ -74,10 +76,22 @@ function savedLayers(): Set<LayerId> {
 }
 
 const clockText = (left: number) => `${Math.floor(left)}:${String(Math.floor((left % 1) * 60)).padStart(2, '0')}`
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+
+/** A level under a map as the Map tab shows it: its own picture, pins and spot; no places from the atlas. */
+const levelMap = (l: MapLevel): HungerMap => ({ id: l.id, name: l.name, summary: '', unlock: null, raidMinutes: null, players: null, modes: [], pois: [], extracts: [], notes: '' })
 
 export function HungerMapView({ state, session, settings, capturing, cloud, onSettings }: Props) {
   const [mapId, setMapId] = useState(session.hungerMap())
-  const map: HungerMap = MAPS.find((m) => m.id === mapId) ?? MAPS[0]
+  // A level under a map (a dungeon or a cave) has its own picture; its map is the one above it.
+  const level = levelOf(mapId)
+  const parent: HungerMap = MAPS.find((m) => m.id === (level?.parent ?? mapId)) ?? MAPS[0]
+  const map: HungerMap = level ? levelMap(level) : parent
+  const levelGroups = useMemo(() => {
+    const groups = new Map<string, MapLevel[]>()
+    for (const l of MAP_LEVELS.filter((x) => x.parent === parent.id)) groups.set(l.group, [...(groups.get(l.group) ?? []), l])
+    return [...groups]
+  }, [parent.id])
   const surface = session.surfaceFor(map.id)
   const atlas = isAtlasMap(map.id) ? (state.atlases[map.id] ?? null) : null
   const picture = state.mapPictures[map.id] ?? null
@@ -93,6 +107,11 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
   const [note, setNote] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [spot, setSpot] = useState<{ label: string; x: number; y: number } | null>(null)
+  // A point clicked on the map (fractions of the picture): what is there.
+  const [picked, setPicked] = useState<PicPoint | null>(null)
+  const [pinKind, setPinKind] = useState<PinKind>('loot')
+  const [find, setFind] = useState('')
+  const [fly, setFly] = useState<{ box: { x0: number; y0: number; x1: number; y1: number }; nonce: number } | null>(null)
   const [focus, setFocus] = useState<{ id: string; nonce: number } | null>(null)
   const [hidden, setHidden] = useState<ReadonlySet<PinKind>>(new Set())
   const [code, setCode] = useState('')
@@ -131,6 +150,16 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
       // Not kept: fine.
     }
   }, [layers])
+  // Another map or level: what was picked, selected or aimed at belonged to the last one.
+  useEffect(() => {
+    setPicked(null)
+    setSpot(null)
+    setSelected(null)
+    setTarget(null)
+    setCalib([])
+    setTool('none')
+    setFly(null)
+  }, [map.id])
 
   const pins = useMemo(() => livePins(state.pins, now).filter((p) => p.game === GAME && p.map === map.id), [state.pins, map.id, now])
   // Pins where they sit on this surface (pins kept on the atlas go through the line-up).
@@ -159,7 +188,59 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
   const pictureBusy = state.pictureBusy === map.id
   // The fan atlas's own map picture: places sit on it exactly.
   const exact = !!surface?.align?.exact
+  // The fan atlas's map art (on the three maps or a level): credited under the map.
+  const official = !!picture?.exact
   const getPicture = () => void session.fetchMapPicture(map.id).then(setNote)
+  const getEvery = () => void session.fetchEveryMap().then(setNote)
+  const everyMissing = PICTURE_MAPS.filter((id) => !state.mapPictures[id]).length
+  // Distances are known on the plain map, the atlas's picture, a lined-up screenshot, or with a scale set by hand.
+  const scaleKnown = !!surface && !!widthM && (surface.kind === 'plain' || linedUp(surface.align) || !!state.mapScales[map.id])
+  const pickedAtlas = picked && atlas && surface?.align && linedUp(surface.align) ? fromPicture(surface.align, surface.aspect, picked) : null
+  const pickedFromMe = picked && me && widthM && picSize && scaleKnown ? { m: metres(me, picked, picSize, widthM), dir: direction(me, picked, picSize) } : null
+  const spotOnSurface = spot && surface?.align ? toPicture(surface.align, surface.aspect, spot) : null
+  // A place named after the dungeon under it ("The Pit", "The Undercroft"): its levels open from there.
+  const bare = (t: string) => t.toLowerCase().replace(/^the\s+/, '').trim()
+  const spotLevels = spot ? MAP_LEVELS.filter((l) => l.parent === parent.id && bare(l.group) === bare(spot.label)) : []
+  // Names to find on the map: places, dungeon entrances, bosses and balloons.
+  const findable = useMemo(() => {
+    const m = new Map<string, AtlasSpot[]>()
+    if (!atlas) return m
+    for (const s of atlas.spots) if (s.c === 'location' || s.c === 'dungeon' || s.c === 'boss') m.set(s.n, [...(m.get(s.n) ?? []), s])
+    for (const b of balloons(atlas)) m.set(b.label, [b.spot])
+    return m
+  }, [atlas])
+  const onFind = (e: FormEvent) => {
+    e.preventDefault()
+    const q = find.trim().toLowerCase()
+    if (!q || !atlas || !surface?.align) return
+    const names = [...findable.keys()]
+    const name = names.find((n) => n.toLowerCase() === q) ?? names.find((n) => n.toLowerCase().includes(q))
+    if (!name) {
+      setNote(`No place called "${find.trim()}" on ${map.name}. The Ask box knows quests, items and kinds of place.`)
+      return
+    }
+    const spots = findable.get(name) ?? []
+    if (spots.length === 1) {
+      const p = toPicture(surface.align, surface.aspect, spots[0])
+      setSpot({ label: name, x: spots[0].x, y: spots[0].y })
+      setPicked(null)
+      setSelected(null)
+      setFly({ box: { x0: p.x - 0.02, y0: p.y - 0.02, x1: p.x + 0.02, y1: p.y + 0.02 }, nonce: Date.now() })
+    } else session.showOnMap({ map: atlas.map, title: name, spots: spots.map((s) => ({ label: name, x: s.x, y: s.y, cat: s.c })) })
+    setFind('')
+  }
+  // The line in the map's corner about the point under the pointer.
+  const describe = surface
+    ? (x: number, y: number): string | null => {
+        const parts: string[] = []
+        if (atlas && surface.align && linedUp(surface.align)) {
+          const near = nearWords(atlas, fromPicture(surface.align, surface.aspect, { x, y }))
+          if (near) parts.push(cap(near))
+        }
+        if (me && widthM && picSize && scaleKnown) parts.push(`${metresText(metres(me, { x, y }, picSize, widthM))} from you`)
+        return parts.length ? parts.join(' · ') : null
+      }
+    : undefined
   // Lining up and setting the scale mean nothing on the atlas's own picture.
   useEffect(() => {
     if (exact && (tool === 'lineup' || tool === 'scale')) setTool('none')
@@ -226,7 +307,9 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
               }
             : undefined
   const box = surface && show ? showBox(surface, show, me) : null
-  const frame = box && show ? { box, nonce: show.at } : null
+  const shownFrame = box && show ? { box, nonce: show.at } : null
+  // The latest of the two: an answer's drawing, or a place found by name.
+  const frame = fly && (!shownFrame || fly.nonce > shownFrame.nonce) ? fly : shownFrame
 
   return (
     <div className="page hunger-map">
@@ -234,7 +317,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
         <h1>Map</h1>
         <span className="segmented sm" role="radiogroup" aria-label="Map">
           {MAPS.map((m) => (
-            <button key={m.id} type="button" role="radio" aria-checked={m.id === map.id} onClick={() => (setMapId(m.id), session.setHungerMap(m.id))}>
+            <button key={m.id} type="button" role="radio" aria-checked={m.id === parent.id} onClick={() => (setMapId(m.id), session.setHungerMap(m.id))}>
               {m.name}
             </button>
           ))}
@@ -253,6 +336,32 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
         </span>
       </div>
       <p className="lede">Ask the map, and the answer is drawn on it: places, quests, the safest or fastest way out, a loot run and where to go next.</p>
+      {levelGroups.length ? (
+        <div className="hm-levels small" role="radiogroup" aria-label={`Levels of ${parent.name}`}>
+          <button type="button" role="radio" aria-checked={!level} className={`chip${!level ? ' on' : ''}`} onClick={() => setMapId(parent.id)}>
+            Surface
+          </button>
+          {levelGroups.map(([group, ls]) => (
+            <span key={group} className="hm-level-group">
+              <span className="muted">{group}</span>
+              {ls.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={level?.id === l.id}
+                  aria-label={l.name}
+                  title={`${l.name}${state.mapPictures[l.id] ? '' : ' (no picture yet)'}`}
+                  className={`chip${level?.id === l.id ? ' on' : ''}${state.mapPictures[l.id] ? '' : ' hm-level-empty'}`}
+                  onClick={() => setMapId(l.id)}
+                >
+                  {l.short}
+                </button>
+              ))}
+            </span>
+          ))}
+        </div>
+      ) : null}
 
       <div className="hm-grid">
         <section className="panel hm-main" aria-label={`${map.name} map`}>
@@ -364,6 +473,10 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 tall
                 range={tool === 'range' || tool === 'scale' ? { you: me, target: tool === 'range' ? target : null, rings: tool === 'range' ? rings : [], widthM, calib: tool === 'scale' ? calib : undefined } : null}
                 onMapClick={pending ? undefined : onMapClick}
+                onPick={pending ? undefined : (x, y) => (setPicked({ x, y }), setSpot(null), setSelected(null))}
+                describe={describe}
+                mark={picked ?? spotOnSurface}
+                scaleM={scaleKnown ? widthM : null}
                 onSize={(s) => (setPicSize(s), session.noteMapShape(map.id, s.w, s.h))}
                 overlay={(size, k) => <HungerDrawing surface={surface} size={size} k={k} show={show} layers={layers} labels={labels} me={me} rings={ringsOn && tool !== 'range' ? rings : []} balloonsUp={up} onSpot={(s) => (setSpot(s), setSelected(null))} />}
               />
@@ -387,8 +500,18 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   ))}
                 </select>
                 {!me ? <span className="muted">Place yourself to see rings and routes.</span> : !widthM ? <span className="muted">Rings need the map's size (Setup).</span> : null}
+                {atlas && surface.align && linedUp(surface.align) ? (
+                  <form className="hm-find" onSubmit={onFind} role="search">
+                    <input list="hm-find-list" className="sm" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a place…" aria-label="Find a place" />
+                    <datalist id="hm-find-list">
+                      {[...findable.keys()].sort().map((n) => (
+                        <option key={n} value={n} />
+                      ))}
+                    </datalist>
+                  </form>
+                ) : null}
               </div>
-              {exact ? (
+              {official ? (
                 <p className="hm-credit small muted">
                   Map art: HUNGER's own (Good Fun Corporation), as{' '}
                   <a href={ATLAS_SITE} onClick={(e) => (e.preventDefault(), void session.openLink(ATLAS_SITE))}>
@@ -490,6 +613,62 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   </span>
                 </div>
               ) : null}
+              {picked ? (
+                <div className="hm-selected hm-here small" aria-live="polite">
+                  <b>{pickedAtlas && atlas ? cap(whereLine(atlas, pickedAtlas)) : `This spot on ${map.name}`}</b>
+                  {pickedFromMe ? (
+                    <span className="muted">
+                      {' '}
+                      · {metresText(pickedFromMe.m)} {pickedFromMe.dir} of you
+                    </span>
+                  ) : !me ? (
+                    <span className="muted"> · place yourself to see how far it is</span>
+                  ) : !scaleKnown ? (
+                    <span className="muted"> · distances need the map's scale (Setup)</span>
+                  ) : null}
+                  <div className="btn-row">
+                    {pickedAtlas ? (
+                      <>
+                        <button type="button" className="btn sm primary" onClick={() => setNote(session.routeToSpot(map.id, pickedAtlas, 'the marked spot'))}>
+                          Take me there
+                        </button>
+                        <button type="button" className="btn sm" onClick={() => setNote(session.routeToSpot(map.id, pickedAtlas, 'the marked spot', 'safest'))}>
+                          Safest way there
+                        </button>
+                      </>
+                    ) : null}
+                    <button type="button" className="btn sm" onClick={() => (session.placeMe(map.id, picked), setPicked(null))}>
+                      I'm here
+                    </button>
+                    <button type="button" className="btn sm" onClick={() => (setTool('range'), setTarget(picked))}>
+                      Range to it
+                    </button>
+                    <span className="hm-pin-here">
+                      <select className="sm" value={pinKind} onChange={(e) => setPinKind(e.target.value as PinKind)} aria-label="Kind of pin">
+                        {PIN_KINDS.map((k) => (
+                          <option key={k} value={k}>
+                            {PIN_INFO[k].label}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() => {
+                          session.pinHere(map.id, pinKind, PIN_INFO[pinKind].label, picked)
+                          setPicked(null)
+                          setNote(`Pinned: ${PIN_INFO[pinKind].label}.`)
+                        }}
+                      >
+                        Pin here
+                      </button>
+                    </span>
+                    <button type="button" className="btn sm ghost" onClick={() => setPicked(null)}>
+                      Close
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               {spot ? (
                 <div className="hm-selected small">
                   <b>{spot.label}</b>
@@ -508,6 +687,16 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                       Close
                     </button>
                   </div>
+                  {spotLevels.length ? (
+                    <div className="btn-row hm-spot-levels">
+                      <span className="muted">The levels below:</span>
+                      {spotLevels.map((l) => (
+                        <button key={l.id} type="button" className="btn sm" aria-label={`Open ${l.name}`} onClick={() => setMapId(l.id)}>
+                          {l.short}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
               {sel ? (
@@ -541,20 +730,32 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
           ) : (
             <div className="hm-empty">
               <h3>Put {map.name} on screen</h3>
-              <p className="small">
-                <b>The map</b>: the game's own map art with every place, balloon, boss and quest spot lined up on it, ready for routes and loot runs. One download from{' '}
-                <a href={ATLAS_SITE} onClick={(e) => (e.preventDefault(), void session.openLink(ATLAS_SITE))}>
-                  hungermap.wiki
-                </a>{' '}
-                (a fan atlas built from the game's data), about 1.5 MB, kept on this PC. Nothing about you is sent.
-              </p>
+              {level ? (
+                <p className="small">
+                  <b>The map</b>: {level.name}, under {parent.name}, as the game's own map art. One download from{' '}
+                  <a href={ATLAS_SITE} onClick={(e) => (e.preventDefault(), void session.openLink(ATLAS_SITE))}>
+                    hungermap.wiki
+                  </a>{' '}
+                  (a fan atlas built from the game's data), under 1 MB, kept on this PC. The atlas has no place positions for levels: your pins, your spot and the range finder work on it.
+                </p>
+              ) : (
+                <p className="small">
+                  <b>The map</b>: the game's own map art with every place, balloon, boss and quest spot lined up on it, ready for routes and loot runs. One download from{' '}
+                  <a href={ATLAS_SITE} onClick={(e) => (e.preventDefault(), void session.openLink(ATLAS_SITE))}>
+                    hungermap.wiki
+                  </a>{' '}
+                  (a fan atlas built from the game's data), about 1.5 MB, kept on this PC. Nothing about you is sent.
+                </p>
+              )}
               <div className="btn-row">
-                <button type="button" className="btn primary" disabled={busy || pictureBusy || !isAtlasMap(map.id)} onClick={getPicture}>
+                <button type="button" className="btn primary" disabled={busy || pictureBusy || !!state.everyMap || !isPictureMap(map.id)} onClick={getPicture}>
                   {pictureBusy ? (busy ? 'Getting place positions…' : 'Getting the map picture…') : `Get the map for ${map.name}`}
                 </button>
-                <button type="button" className="btn" disabled={busy || pictureBusy || !isAtlasMap(map.id)} onClick={() => void session.fetchAtlas(map.id)}>
-                  {busy && !pictureBusy ? 'Getting place positions…' : 'Place positions only (plain map)'}
-                </button>
+                {level ? null : (
+                  <button type="button" className="btn" disabled={busy || pictureBusy || !isAtlasMap(map.id)} onClick={() => void session.fetchAtlas(map.id)}>
+                    {busy && !pictureBusy ? 'Getting place positions…' : 'Place positions only (plain map)'}
+                  </button>
+                )}
                 <button type="button" className="btn" onClick={() => file.current?.click()}>
                   Import a screenshot of your map
                 </button>
@@ -565,6 +766,11 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 ) : null}
               </div>
               {state.atlasNote && !busy && !pictureBusy ? <p className="small muted">{state.atlasNote}</p> : null}
+              <p className="small">
+                <button type="button" className="link-btn" disabled={pictureBusy || !!state.everyMap} onClick={getEvery}>
+                  {state.everyMap ? `Getting every map… ${state.everyMap.done} of ${state.everyMap.total}` : `Or get every map at once (all ${PICTURE_MAPS.length}, about 15 MB)`}
+                </button>
+              </p>
               <p className="small muted">HUNGER's map art belongs to Good Fun Corporation and is not built into the app: it comes from the fan atlas when you ask. Or use your own screenshot (Steam: F12 with the map open), kept on this PC; places are drawn on it once lined up.</p>
             </div>
           )}
@@ -597,18 +803,20 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   <button type="button" className={`btn sm${tool === 'me' ? ' primary' : ''}`} disabled={!surface} onClick={() => setTool(tool === 'me' ? 'none' : 'me')}>
                     {tool === 'me' ? 'Click the map…' : "I'm here"}
                   </button>
-                  <button
-                    type="button"
-                    className="btn sm"
-                    disabled={!capturing || locating}
-                    title={capturing ? 'Open the in-game map, then press this: one look finds your marker' : 'Start capture first'}
-                    onClick={() => {
-                      setLocating(true)
-                      void session.locateNow().then((t) => (setNote(t), setLocating(false)))
-                    }}
-                  >
-                    {locating ? 'Looking…' : 'Locate me'}
-                  </button>
+                  {level ? null : (
+                    <button
+                      type="button"
+                      className="btn sm"
+                      disabled={!capturing || locating}
+                      title={capturing ? 'Open the in-game map, then press this: one look finds your marker' : 'Start capture first'}
+                      onClick={() => {
+                        setLocating(true)
+                        void session.locateNow().then((t) => (setNote(t), setLocating(false)))
+                      }}
+                    >
+                      {locating ? 'Looking…' : 'Locate me'}
+                    </button>
+                  )}
                   {placed ? (
                     <button type="button" className="btn sm ghost" onClick={() => session.setMyPos(GAME, map.id, null)}>
                       Forget
@@ -617,6 +825,19 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 </div>
               </div>
 
+              {level ? (
+                <div className="hm-block">
+                  <h3>Routes</h3>
+                  <p className="small">Routes, loot runs and balloons are worked out on {parent.name}, from its place positions; the atlas has none for {level.name}.</p>
+                  <div className="btn-row">
+                    <button type="button" className="btn sm" onClick={() => setMapId(parent.id)}>
+                      Back to {parent.name}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
+              {level ? null : (
               <div className="hm-block">
                 <h3>Way out</h3>
                 <div className="btn-row">
@@ -632,7 +853,9 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 </div>
                 <p className="small muted">Safest keeps away from the players and shots you reported, bosses and traps; fastest is the shortest run to a balloon. Mark the balloons that are up below for a sharper answer.</p>
               </div>
+              )}
 
+              {level ? null : (
               <div className="hm-block">
                 <h3>Loot run</h3>
                 <div className="hm-chips" role="radiogroup" aria-label="What the run is for">
@@ -670,6 +893,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   <p className="small muted">A run uses where you are, the time left on the raid timer, your party size, your quests and keys, and the danger you reported.</p>
                 )}
               </div>
+              )}
 
               {atlas ? (
                 <div className="hm-block">
@@ -734,7 +958,9 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
 
           {side === 'layers' ? (
             <div className="hm-panel" role="tabpanel" aria-label="Layers">
-              {!atlas ? (
+              {level ? (
+                <p className="small">The atlas has no place positions for {level.name}, so there are no layers to show. Pins work on it (Pins tab).</p>
+              ) : !atlas ? (
                 <p className="small">
                   Layers come from the place positions.{' '}
                   <button type="button" className="link-btn" disabled={busy || !isAtlasMap(map.id)} onClick={() => void session.fetchAtlas(map.id)}>
@@ -742,7 +968,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   </button>
                 </p>
               ) : null}
-              <ul className="hm-layers">
+              <ul className="hm-layers" hidden={!!level}>
                 {LAYERS.map((l) => {
                   const n = atlas ? atlas.spots.filter((s) => s.c === l.id && !(l.id === 'extract' && s.u)).length : 0
                   return (
@@ -755,10 +981,14 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   )
                 })}
               </ul>
-              <label className="small">
-                <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Names (when zoomed in)
-              </label>
-              <p className="small muted">Click anything drawn to get a route to it. Positions come from a fan atlas of the first weeks of Early Access: patches can move things.</p>
+              {level ? null : (
+                <>
+                  <label className="small">
+                    <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Names (when zoomed in)
+                  </label>
+                  <p className="small muted">Click anything drawn to get a route to it, or anywhere else for what is there. Positions come from a fan atlas of the first weeks of Early Access: patches can move things.</p>
+                </>
+              )}
             </div>
           ) : null}
 
@@ -867,7 +1097,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   Add pins
                 </button>
               </div>
-              <h3 className="small">Named places</h3>
+              {places.length ? <h3 className="small">Named places</h3> : null}
               <div className="hm-places">
                 {places.map((p) => (
                   <button key={p.name} type="button" className={`chip${named.has(p.name.toLowerCase()) ? ' on' : ''}`} disabled={!surface} title={p.what} onClick={() => session.startPin(p.kind, p.name, map.id)}>
@@ -881,6 +1111,12 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
 
           {side === 'setup' ? (
             <div className="hm-panel" role="tabpanel" aria-label="Setup">
+              {level ? (
+                <div className="hm-block">
+                  <h3>Place positions</h3>
+                  <p className="small">None for {level.name}: the atlas publishes a picture for each level, without place positions or a scale.</p>
+                </div>
+              ) : (
               <div className="hm-block">
                 <h3>Place positions</h3>
                 {atlas ? (
@@ -902,21 +1138,25 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 </div>
                 {state.atlasNote ? <p className="small muted">{state.atlasNote}</p> : null}
               </div>
+              )}
 
               <div className="hm-block">
                 <h3>Map picture</h3>
                 <p className="small">
                   {picture?.exact
-                    ? "The game's own map art from hungermap.wiki, saved on this PC. Places line up on it exactly."
+                    ? level
+                      ? "The game's own map art from hungermap.wiki, saved on this PC. The atlas has no place positions or scale for levels."
+                      : "The game's own map art from hungermap.wiki, saved on this PC. Places line up on it exactly."
                     : picture
                       ? `Your ${picture.kept ? 'screenshot, saved on this PC' : 'picture from the screen, held for this session only'}.`
                       : atlas
                         ? 'None: the plain map is shown. Get the map picture (the game\'s own map art, about 1.5 MB) or import a screenshot of the in-game map.'
                         : 'None yet.'}
                 </p>
+                {level && state.atlasNote ? <p className="small muted">{state.atlasNote}</p> : null}
                 <div className="btn-row">
-                  {!picture?.exact && isAtlasMap(map.id) ? (
-                    <button type="button" className={`btn sm${picture ? '' : ' primary'}`} disabled={pictureBusy || busy} onClick={getPicture}>
+                  {!picture?.exact && isPictureMap(map.id) ? (
+                    <button type="button" className={`btn sm${picture ? '' : ' primary'}`} disabled={pictureBusy || busy || !!state.everyMap} onClick={getPicture}>
                       {pictureBusy ? 'Getting the map picture…' : picture ? 'Replace with the map picture' : 'Get the map picture'}
                     </button>
                   ) : null}
@@ -961,10 +1201,23 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 </div>
               ) : null}
 
+              <div className="hm-block">
+                <h3>Every map</h3>
+                <p className="small">
+                  All {PICTURE_MAPS.length} maps in one go: the three maps, with their place positions, and the {MAP_LEVELS.length} levels under them (the dungeons and the caves). About 15 MB from hungermap.wiki, kept on this PC. A map that already has a picture keeps it.
+                </p>
+                <div className="btn-row">
+                  <button type="button" className="btn sm" disabled={pictureBusy || !!state.everyMap || !everyMissing} onClick={getEvery}>
+                    {state.everyMap ? `Getting every map… ${state.everyMap.done} of ${state.everyMap.total}` : everyMissing ? `Get every map (${everyMissing} missing)` : 'Every map is on this PC'}
+                  </button>
+                </div>
+                {state.everyMap?.failed ? <p className="small warn-text">{state.everyMap.failed} could not be had so far.</p> : null}
+              </div>
+
               {picture ? (
                 <div className="hm-block">
                   <h3>Scale</h3>
-                  <p className="small">{widthM ? `About ${widthM} m across${exact ? ' (from the place positions)' : atlas && surface?.align && surface.align.n >= 2 ? ' (from the line-up)' : ''}.` : 'Not set: distances and rings need it.'}</p>
+                  <p className="small">{widthM ? `About ${widthM} m across${exact ? ' (from the place positions)' : atlas && surface?.align && surface.align.n >= 2 ? ' (from the line-up)' : state.mapScales[map.id] ? ' (set by hand)' : ' (rough until your picture is lined up)'}.` : level ? 'Not set: the atlas publishes no scale for levels. Click two points you know the distance between (Set scale by hand), and distances, rings and the scale bar follow.' : 'Not set: distances and rings need it.'}</p>
                   {exact ? null : (
                     <button type="button" className={`btn sm${tool === 'scale' ? ' primary' : ''}`} onClick={() => (setTool(tool === 'scale' ? 'none' : 'scale'), setCalib([]))}>
                       Set scale by hand

@@ -1,11 +1,11 @@
 // HUNGER place positions and map pictures from hungermap.wiki, a fan atlas built from the game's data and
-// map art. Only the three fixed map files (and their map tiles) can be fetched, only when the player asks,
-// and the result is kept on this PC (the player's data folder; deleting it is one click). Nothing from the
-// atlas ships with the app.
+// map art. Only the three fixed map files, and the map tiles of those maps and the levels under them, can
+// be fetched, only when the player asks, and the result is kept on this PC (the player's data folder;
+// deleting it is one click). Nothing from the atlas ships with the app.
 
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { atlasFrom, atlasUrl, isAtlasBook, isAtlasMap, MAP_TILE_GRID, mapTileUrl, type Atlas } from '../src/core/hunger/atlas.ts'
+import { atlasFrom, atlasUrl, isAtlasBook, isAtlasMap, isPictureMap, MAP_TILE_GRID, mapTileUrl, tileRows, type Atlas } from '../src/core/hunger/atlas.ts'
 import { readCapped } from './overhead.ts'
 import type { Storage } from './storage.ts'
 
@@ -42,29 +42,32 @@ export async function fetchAtlas(storage: Storage, mapId: unknown, fetchImpl: ty
   return { ok: true, atlas }
 }
 
-export type MapTiles = { ok: true; grid: number; tiles: Uint8Array[] } | { ok: false; error: string }
+/** A map picture's tiles, row by row and left to right: `cols` across and `rows` down. */
+export type MapTiles = { ok: true; cols: number; rows: number; tiles: Uint8Array[] } | { ok: false; error: string }
 
 const isWebp = (b: Uint8Array) => b.byteLength > 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50
 const isPng = (b: Uint8Array) => b.byteLength > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47
 
 /**
- * A map's picture as the site's tiles (row by row, left to right), on the player's click: 64 small images,
- * a few at a time, each from the same site and checked to be an image. The window puts them together and
- * keeps the picture on this PC; nothing is kept here. All of them or none: a picture with holes would
- * mislead.
+ * A map's picture as the site's tiles (row by row, left to right), on the player's click: 64 small images
+ * for one of the three maps, 32 for a level under one, a few at a time, each from the same site and
+ * checked to be an image. The window puts them together and keeps the picture on this PC; nothing is kept
+ * here. All of them or none: a picture with holes would mislead.
  */
 export async function fetchMapTiles(mapId: unknown, fetchImpl: typeof fetch = fetch): Promise<MapTiles> {
-  if (!isAtlasMap(mapId)) return { ok: false, error: 'Unknown map.' }
+  if (!isPictureMap(mapId)) return { ok: false, error: 'Unknown map.' }
   // Tests read tiles from a folder instead of the site.
   const dir = process.env.SIGHTLINE_ATLAS_DIR
   if (dir) return localTiles(join(dir, `${mapId}-tiles`))
   const n = MAP_TILE_GRID
-  const tiles: (Uint8Array | null)[] = Array.from({ length: n * n }, () => null)
+  const [top, bottom] = tileRows(mapId)
+  const rows = bottom - top
+  const tiles: (Uint8Array | null)[] = Array.from({ length: n * rows }, () => null)
   // Why it stopped early: one tile that cannot be had spoils the picture, so the rest are not asked for.
   let stop = null as 'moved' | 'missing' | 'lost' | null
   const drop = (res: Response) => res.body?.cancel().catch(() => undefined)
   const one = async (i: number): Promise<void> => {
-    const url = mapTileUrl(mapId, i % n, Math.floor(i / n))
+    const url = mapTileUrl(mapId, i % n, top + Math.floor(i / n))
     // Twice at most: a dropped connection gets a second go.
     for (let go = 0; go < 2 && !stop; go++) {
       try {
@@ -101,30 +104,32 @@ export async function fetchMapTiles(mapId: unknown, fetchImpl: typeof fetch = fe
       while (next < tiles.length && !stop) await one(next++)
     }),
   )
-  if (!stop && tiles.every((t) => t)) return { ok: true, grid: n, tiles: tiles as Uint8Array[] }
+  if (!stop && tiles.every((t) => t)) return { ok: true, cols: n, rows, tiles: tiles as Uint8Array[] }
   if (stop === 'moved') return { ok: false, error: 'The map picture moved to another site; not followed.' }
   if (stop === 'missing') return { ok: false, error: 'The map picture is not where the app expects it on hungermap.wiki (the site may have changed). Import a screenshot of the in-game map instead.' }
   if (!tiles.some((t) => t)) return { ok: false, error: 'Could not reach hungermap.wiki (offline, or the site is down).' }
   return { ok: false, error: 'Part of the map picture did not load; try again in a minute.' }
 }
 
-/** Tests: tiles named `<x>_<y>.png` or `.webp` in a folder, a square grid of them. */
+/** Tests: tiles named `<x>_<y>.png` or `.webp` in a folder, a full grid of them (columns across, rows down). */
 async function localTiles(dir: string): Promise<MapTiles> {
   const shape = { ok: false as const, error: 'The map picture was not in the shape the app knows.' }
   try {
     const names = (await readdir(dir)).filter((f) => /^\d+_\d+\.(png|webp)$/.test(f))
-    const n = Math.round(Math.sqrt(names.length))
-    if (!n || n * n !== names.length) return shape
+    const at = names.map((f) => f.split(/[_.]/).map(Number))
+    const cols = Math.max(0, ...at.map((p) => p[0] + 1))
+    const rows = Math.max(0, ...at.map((p) => p[1] + 1))
+    if (!cols || !rows || cols * rows !== names.length || cols > 32 || rows > 32) return shape
     const tiles: Uint8Array[] = []
-    for (let y = 0; y < n; y++)
-      for (let x = 0; x < n; x++) {
+    for (let y = 0; y < rows; y++)
+      for (let x = 0; x < cols; x++) {
         const f = names.find((s) => s.startsWith(`${x}_${y}.`))
         if (!f) return shape
         const bytes = new Uint8Array(await readFile(join(dir, f)))
         if (!isWebp(bytes) && !isPng(bytes)) return shape
         tiles.push(bytes)
       }
-    return { ok: true, grid: n, tiles }
+    return { ok: true, cols, rows, tiles }
   } catch {
     return { ok: false, error: 'Could not reach hungermap.wiki (offline, or the site is down).' }
   }

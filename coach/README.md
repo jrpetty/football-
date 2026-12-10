@@ -671,9 +671,15 @@ Then press **Choose the game window**, play, and listen.
     "Get the map for …" downloads that map's place positions and its
     **map picture** (the game's own map art, about 1.5 MB) when you press
     it, kept on this PC and lined up exactly, nothing to click (nothing
-    from it ships with the app; Setup deletes either). Or draw on **your
-    own screenshot** of the in-game map (line it up by clicking two named
-    places), or on a plain map drawn from the positions alone. **Layers**:
+    from it ships with the app; Setup deletes either). **Every map**: the
+    three surface maps and their fifteen underground levels (The
+    Undercroft, Jacques Folly, The Pit and the caves), one at a time or
+    all at once with Get every map (about 15 MB). A **scale bar** from the
+    game's map sizes; hover for where you are pointing; click anywhere
+    for what is there, a way to it, I'm here or a pin; **Find a place** by
+    name; zoom with the wheel, + and −, or a double-click. Or draw on
+    **your own screenshot** of the in-game map (line it up by clicking two
+    named places), or on a plain map drawn from the positions alone. **Layers**:
     places, balloons, quest spots, bosses, locked doors, dungeons, traps,
     resources, player spawns. **Where you are**: "I'm at Black Wood Mill",
     click I'm here, or open the in-game map while capturing and press
