@@ -78,7 +78,7 @@ public final class TownMint {
     /** The town's notes. */
     static final String RESERVE = "mint.reserve", PROPOSED = "mint.proposed", FUNDED = "mint.funded", MINTER = "mint.minter",
         LEVEL = "mint.level", DAY = "mint.day", TODAY = "mint.today", LAUNCHED = "mint.launched", PRESSURE = "mint.pressure",
-        GIVEN = "mint.given", WAITED = "mint.waited";
+        GIVEN = "mint.given", WAITED = "mint.waited", HELD = "mint.held";
     /** The post's key in its stints. */
     static final String POST = "minter";
 
@@ -87,7 +87,14 @@ public final class TownMint {
     /** The reserve's mark counts so many grown folk, and so many of the treasury's first posts, at the most. */
     static final int HEADS_MOST = 60, POSTS_MOST = 10;   // a coin town's budget pays a handful of posts, not every hand (Payroll)
     /** Days of the first posts' wages in the reserve's mark, and the market's change at the least. */
-    static final int WAGE_DAYS = 3, FLOAT_LEAST = 20;
+    static final int WAGE_DAYS = 1, FLOAT_LEAST = 20;
+    /**
+     * [econ8] Coins in the mark for every grown folk (the first purses come out of half the reserve, PURSE_EACH a folk at
+     * most). Three a folk, three days of wages and a coin a head made a mark of 432 for a town of a hundred, nine bars:
+     * a soak's town of a hundred with thirty miners brought home a bar every two or three days and never met it. A coin a
+     * folk, a day of the first posts' wages and the change is three or four bars; the lever strikes the rest once coin is out.
+     */
+    static final int MARK_EACH = 1;
     /** Bars a press strikes in a morning before Coin Day. */
     public static final int BARS_A_DAY = 6;
     /** Of the reserve, the most that goes out in purses on Coin Day. */
@@ -112,12 +119,14 @@ public final class TownMint {
 
     public static void resetForTests() {
         BARS.clear();
+        HELD_AT.clear();
     }
 
     /** Tests: the town's mint forgotten (an old save, before its first look). */
     public static void forgetForTests(UUID village) {
-        for (String k : List.of(RESERVE, PROPOSED, FUNDED, MINTER, LEVEL, DAY, TODAY, LAUNCHED, PRESSURE, GIVEN, WAITED)) Ledger.forget(village, k);
+        for (String k : List.of(RESERVE, PROPOSED, FUNDED, MINTER, LEVEL, DAY, TODAY, LAUNCHED, PRESSURE, GIVEN, WAITED, HELD)) Ledger.forget(village, k);
         BARS.remove(village);
+        HELD_AT.remove(village);
     }
 
     private static long num(@Nullable String s) {
@@ -172,8 +181,8 @@ public final class TownMint {
         }
         int least = Math.min(POSTS_MOST, (head + 9) / 10);
         if (posts < least) wages += (long) (least - posts) * livingWage(village);
-        int purses = PURSE_EACH * Math.min(grown, HEADS_MOST);
-        int change = Math.max(FLOAT_LEAST, Math.min(head, HEADS_MOST));
+        int purses = MARK_EACH * Math.min(grown, HEADS_MOST);
+        int change = Math.max(FLOAT_LEAST, Math.min(head, HEADS_MOST) / 2);
         return (int) Math.min(Integer.MAX_VALUE, purses + WAGE_DAYS * wages + change);
     }
 
@@ -299,7 +308,10 @@ public final class TownMint {
      */
     static boolean seePress(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
-        if (CoinPress.stands(level, id)) return true;
+        if (CoinPress.stands(level, id)) {
+            unhold(level, v);                                            // [econ8] a press came some other way: the makings back
+            return true;
+        }
         String[] p = parts(Ledger.note(id, PROPOSED));
         if (p.length < 2) {
             String c = cost(level, id);
@@ -308,10 +320,102 @@ public final class TownMint {
             String line = "the council has a proposal before it to fund a coin press for the town: " + c;
             Villages.tell(id, day, line);
             Market.assemblyNews(id, "Before the council: a coin press, at " + c + ".");
+            hold(level, v);
             return false;
         }
+        hold(level, v);
         if (num(p[0]) >= day) return false;                              // the council sits on it tomorrow
         return fund(level, v, day);
+    }
+
+    /**
+     * [econ8] Is the town's gold kept for its mint: in barter, a press proposed or standing, the reserve short of its mark?
+     * Then only the minter draws gold out of the stores (TownWork.take).
+     */
+    public static boolean keepsGold(@Nullable UUID village) {
+        if (village == null || !EconomyEra.tracked(village) || !EconomyEra.barter(village)) return false;
+        if (Ledger.note(village, PROPOSED) == null && CoinPress.at(village) == null) return false;
+        return reserve(village) < target(village);
+    }
+
+    // ------------------------------------------------------------------ [econ8] the press's makings, put by
+
+    /** What the council has put by for the press out of the stores: iron, smooth stone, stone (to fire), a furnace. */
+    private static final net.minecraft.world.item.Item[] HOLD = { Items.IRON_INGOT, Items.SMOOTH_STONE, Items.STONE, Items.FURNACE };
+    /** The game time each town's makings were last looked to (every half minute while the press is proposed). */
+    private static final Map<UUID, Long> HELD_AT = new ConcurrentHashMap<>();
+    static final long HOLD_EVERY = 600L;
+
+    static int[] held(UUID village) {
+        String[] p = parts(Ledger.note(village, HELD));
+        int[] h = new int[HOLD.length];
+        for (int i = 0; i < h.length && i < p.length; i++) h[i] = (int) num(p[i]);
+        return h;
+    }
+
+    private static void held(UUID village, int[] h) {
+        boolean any = false;
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < h.length; i++) { if (i > 0) b.append('|'); b.append(h[i]); any |= h[i] > 0; }
+        if (any) Ledger.note(village, HELD, b.toString());
+        else Ledger.forget(village, HELD);
+    }
+
+    /** Has the council put by the whole of the press's makings: five iron, three of stone, a furnace? */
+    static boolean heldAll(UUID village) {
+        int[] h = held(village);
+        return h[0] >= 5 && h[1] + h[2] >= 3 && h[3] >= 1;
+    }
+
+    /** Tests: is the whole of the press's makings put by? */
+    public static boolean heldAllForTests(UUID village) {
+        return heldAll(village);
+    }
+
+    /** What the press still waits on, in words ("" if nothing). */
+    static String heldShort(UUID village) {
+        int[] h = held(village);
+        List<String> out = new ArrayList<>();
+        if (h[0] < 5) out.add((5 - h[0]) + " iron");
+        if (h[1] + h[2] < 3) out.add((3 - h[1] - h[2]) + " smooth stone");
+        if (h[3] < 1) out.add("a furnace");
+        return String.join(", ", out);
+    }
+
+    private static int takeUpTo(ServerLevel level, Villages.Village v, net.minecraft.world.item.Item item, int n) {
+        int got = 0;
+        while (got < n && TownWork.take(level, v, s -> s.is(item) && s.isComponentsPatchEmpty(), 1)) got++;
+        return got;
+    }
+
+    /**
+     * [econ8] The press's makings put by out of the stores as they come in, from the morning the press is proposed: the
+     * iron, the stone and a furnace are the council's, kept for the smith (a note in the books, the things out of the
+     * stores), so the builders and the crafts do not take them first. A soak's town had forty iron in its stores the
+     * morning before its press was proposed and one the morning after, every bar gone to the Diamond Age's picks and the
+     * lighthouse, and its press waited four days on its makings while its gold went into lamps.
+     */
+    static void hold(ServerLevel level, Villages.Village v) {
+        UUID id = v.id();
+        if (heldAll(id)) return;
+        HELD_AT.put(id, level.getGameTime());
+        int[] h = held(id), was = h.clone();
+        h[0] += takeUpTo(level, v, Items.IRON_INGOT, 5 - h[0]);
+        if (h[1] + h[2] < 3) h[1] += takeUpTo(level, v, Items.SMOOTH_STONE, 3 - h[1] - h[2]);
+        if (h[1] + h[2] < 3) h[2] += takeUpTo(level, v, Items.STONE, 3 - h[1] - h[2]);   // the bench fires it at the town's furnaces
+        if (h[3] < 1) h[3] += takeUpTo(level, v, Items.FURNACE, 1 - h[3]);
+        if (java.util.Arrays.equals(h, was)) return;
+        held(id, h);
+        LOG.info("[mint] {}: put by for the press: {} iron, {} smooth stone, {} stone, {} furnace{}", Villages.name(id), h[0], h[1], h[2], h[3],
+            heldAll(id) ? " (all of it)" : "; waiting on " + heldShort(id));
+    }
+
+    /** [econ8] What was put by for the press, back into the stores (the press made, or come some other way). */
+    static void unhold(ServerLevel level, Villages.Village v) {
+        UUID id = v.id();
+        int[] h = held(id);
+        for (int i = 0; i < h.length; i++) if (h[i] > 0) Crafts.store(level, v, new ItemStack(HOLD[i], h[i]));
+        Ledger.forget(id, HELD);
     }
 
     /**
@@ -335,6 +439,31 @@ public final class TownMint {
         return TownWork.take(level, v, s -> s.is(press) && s.isComponentsPatchEmpty(), 1);
     }
 
+    /**
+     * [econ8] The press made of what the council put by for it: the five iron, the three of stone (plain stone fired at a
+     * smelter's furnace, a coal for the firing), the furnace, out of the stores they were just put back in. The bench's own
+     * keeps (the smith's iron, iron put by for the age) are not asked: the council voted these to the press. A soak's town in
+     * the Diamond Age kept every bar for the age, and the bench would make the press of none of it. False, nothing taken,
+     * if any of it is not there.
+     */
+    static boolean makeOfHeld(ServerLevel level, Villages.Village v, int[] h) {
+        List<Runnable> back = new ArrayList<>();
+        boolean ok = true;
+        for (int i = 0; i < h.length && ok; i++) {
+            if (h[i] <= 0) continue;
+            net.minecraft.world.item.Item it = HOLD[i];
+            int n = i == 0 ? 5 : i == 3 ? 1 : h[i];
+            if (TownWork.take(level, v, s -> s.is(it) && s.isComponentsPatchEmpty(), n, false)) back.add(() -> Crafts.store(level, v, new ItemStack(it, n)));
+            else ok = false;
+        }
+        if (ok && h[2] > 0) {                                            // the plain stone fired: a coal for it
+            Predicate<ItemStack> fuel = s -> s.is(Items.COAL) || s.is(Items.CHARCOAL);
+            ok = TownWork.take(level, v, fuel, 1, false);
+        }
+        if (!ok) for (Runnable r : back) r.run();
+        return ok;
+    }
+
     /** The council funds the press and its maker makes it: out of the stores (and the smith kept), or on the mint's account. */
     static boolean fund(ServerLevel level, Villages.Village v, long day) {
         UUID id = v.id();
@@ -347,16 +476,20 @@ public final class TownMint {
         boolean coin = EconomyEra.coin(id);
         VillageFolkEntity maker = maker(id);
         boolean made;
+        int[] put = held(id);
+        boolean all = heldAll(id);
+        unhold(level, v);                                                // [econ8] the makings put by, to the smith
         if (coin) {
             try (Accounts.Scope mint = Accounts.as(Accounts.Dept.MINT, Accounts.Purpose.WORK)) {
-                made = makePress(level, v, maker);
+                made = all ? makeOfHeld(level, v, put) : makePress(level, v, maker);
             }
         } else {
-            made = makePress(level, v, maker);
+            made = all ? makeOfHeld(level, v, put) : makePress(level, v, maker);
         }
         if (!made) {
+            hold(level, v);
             if (!Long.toString(day).equals(Ledger.note(id, WAITED))) {
-                LOG.info("[mint] {}: the council's press waits on its makings (the stores' iron, a furnace, smooth stone)", Villages.name(id));
+                LOG.info("[mint] {}: the council's press waits on its makings ({})", Villages.name(id), heldAll(id) ? "put by, but the bench could not make it" : heldShort(id));
                 if (Ledger.note(id, WAITED) == null) Villages.tell(id, day, "the council voted the coin press its funds, but the stores lack its makings"
                     + " (five iron, a furnace, three smooth stone): the smith waits on them");
                 Ledger.note(id, WAITED, Long.toString(day));
@@ -554,7 +687,18 @@ public final class TownMint {
         if (!EconomyEra.tracked(id) || TownLod.away(id) || EconomyEra.commons(id)) return;
         long day = level.getDayTime() / 24000L;
         if (Long.toString(day).equals(Ledger.note(id, DAY))) return;
-        if (!CoinPress.stands(level, id)) return;
+        if (!CoinPress.stands(level, id)) {
+            // [econ8] The press proposed and the council sat: its makings put by as they come in, and made the hour they are all in.
+            String[] p = parts(Ledger.note(id, PROPOSED));
+            Long at = HELD_AT.get(id);
+            long now = level.getGameTime();
+            if (p.length >= 2 && (at == null || now - at >= HOLD_EVERY || now < at)) {
+                HELD_AT.put(id, now);
+                hold(level, v);
+                if (num(p[0]) < day && heldAll(id)) fund(level, v, day);
+            }
+            return;
+        }
         int bars = barsToday(level, id, day);
         if (bars <= 0) {
             Ledger.note(id, DAY, Long.toString(day));
@@ -595,7 +739,7 @@ public final class TownMint {
         Ledger.note(id, DAY, Long.toString(day));
         int took = 0;
         try (Accounts.Scope gold = Accounts.free("the mint's gold, paid for below")) {
-            while (took < bars && TownWork.take(level, v, s -> s.is(Items.GOLD_INGOT) && s.isComponentsPatchEmpty(), 1)) took++;
+            while (took < bars && TownWork.take(level, v, s -> s.is(Items.GOLD_INGOT) && s.isComponentsPatchEmpty(), 1, false)) took++;
         }
         if (took <= 0) return 0;
         int coins = took * Market.COINS_PER_GOLD;
@@ -761,7 +905,8 @@ public final class TownMint {
         int gold = EconomyEra.gold(level, village);
         if (!stands) {
             String prop = proposal(village);
-            out.add("The mint: no press yet. " + (prop != null ? "The council's coin press, " + prop + "." : "The council has not yet had a press put to it."));
+            String waits = prop == null ? "" : heldAll(village) ? " Its makings are put by." : " Put by for it so far; still wanted: " + heldShort(village) + ".";   // [econ8]
+            out.add("The mint: no press yet. " + (prop != null ? "The council's coin press, " + prop + "." + waits : "The council has not yet had a press put to it."));
             return out;
         }
         long day = level.getDayTime() / 24000L;

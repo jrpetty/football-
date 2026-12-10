@@ -247,7 +247,7 @@ public class EconSoakGameTests {
         final List<String> curve = new ArrayList<>();
         final List<String> table = new ArrayList<>();                        // [econ7] the summary's columns, a row a morning
         final List<String> shortDays = new ArrayList<>();                    // [econ7] mornings the treasury's hands were paid short
-        long coinDay = -1, struckAtEnd;
+        long coinDay = -1, barterDay = -1, struckAtEnd;
         final double[] basket0 = new double[1];
         int worstHungry, worstNoBed, earlyHungry;
         long sumDrift;
@@ -476,6 +476,7 @@ public class EconSoakGameTests {
                 Kit.log("[ES] ROW " + row);
                 if (pd != null && pd.day == level.getDayTime() / 24000L && pa[0] < o[0]) shortDays.add("d" + fd + ":" + pa[0] + "/" + o[0]);
                 if (coinDay < 0 && com.jrpetty.mcassistant.entity.EconomyEra.coin(id)) coinDay = fd;
+                if (barterDay < 0 && !com.jrpetty.mcassistant.entity.EconomyEra.commons(id)) barterDay = fd;   // [econ8]
                 struckAtEnd = struck;
                 return "day " + fd + " money: era " + era + " (" + com.jrpetty.mcassistant.entity.EconomyEra.daysLine(id) + "); gold stored " + gold + ", struck in all " + struck
                     + ", press " + press + ", reserve " + rsv + (mark > 0 ? " of " + mark : "") + ", minter " + com.jrpetty.mcassistant.entity.TownMint.minterName(id)
@@ -591,6 +592,9 @@ public class EconSoakGameTests {
             Kit.log("[ES] coin from day " + coinDay + ", struck in all " + struckAtEnd + "; the treasury's hands paid short on " + shortDays);
             e.that(shortDays.isEmpty(), "the treasury's hands paid in full every morning: short on " + shortDays);
             e.that(coinDay < 0 || struckAtEnd > 0, "a coin town's coin struck at its press: " + struckAtEnd);
+            // [econ8] A town in barter by the seventeenth morning comes to coin within the soak: its press funded the morning
+            // after it is proposed, its gold kept for the mint, and a first reserve a young town's mine can fill.
+            e.that(barterDay < 0 || barterDay > DAYS - 5 || coinDay >= 0, "Coin Day within the soak (barter from day " + barterDay + "): coin from day " + coinDay);
             end(helper, level, e.clean() ? null : e.summary());
         }
     }

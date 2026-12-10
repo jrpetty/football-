@@ -442,10 +442,13 @@ public class WageEconomyGameTests {
                 stock(t, Items.SMOOTH_STONE, 8);
                 stock(t, Items.CRAFTING_TABLE, 1);
                 CoinCensus.morning(level, t.v(), day);
+                int iron0 = held(level, t, Items.IRON_INGOT);
                 TownMint.morningForTests(level, t.v(), day);
                 String prop = TownMint.proposal(id);
                 ok.that(prop != null && prop.contains("iron") && !CoinPress.stands(level, id), "the council has a press put to it, with its cost: " + prop);
-                int iron0 = held(level, t, Items.IRON_INGOT);
+                // [econ8] Its makings put by out of the stores the morning it is proposed, so nothing else takes them first.
+                ok.that(held(level, t, Items.IRON_INGOT) == iron0 - 5 && TownMint.heldAllForTests(id), "the press's makings put by the morning it is proposed: iron "
+                    + iron0 + " -> " + held(level, t, Items.IRON_INGOT));
                 TownMint.morningForTests(level, t.v(), day + 1);
                 int iron1 = held(level, t, Items.IRON_INGOT);
                 Kit.log("we06 funded: press " + CoinPress.stands(level, id) + " at " + CoinPress.at(id) + "; iron " + iron0 + " -> " + iron1 + "; minter "
@@ -478,6 +481,57 @@ public class WageEconomyGameTests {
                 CoinCensus.morning(level, t.v(), day + 3);
                 ok.that(CoinCensus.lastDrift(id) == 0, "no drift on Coin Day: " + CoinCensus.line(id));
                 ok.that(chronicled(id, "coin day") && EconomyEra.banner(id).contains("became a market town on day"), "told: " + EconomyEra.banner(id));
+            } finally {
+                EconomyEra.liveForTests(false);
+            }
+            helper.assertTrue(ok.clean(), ok.summary());
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ we12: the press's makings put by, the mint's gold kept
+
+    /**
+     * [econ8] The council's press proposed with two iron in the stores: the two put by at once, the rest as it comes in, and
+     * the press made the morning they are all in; meanwhile the town's gold is the mint's (a craft's draw of it refused) until
+     * the reserve meets its mark, and the minter's own draw is not.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "we12_press_makings_held")
+    public static void we12_press_makings_held(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1_442_000, MINTERS);
+        UUID id = t.village();
+        helper.runAtTickTime(10, () -> {
+            Kit.Expect ok = new Kit.Expect();
+            EconomyEra.liveForTests(true);
+            try {
+                long day = level.getDayTime() / 24000L;
+                Kit.era(id, Stage.BARTER, null);
+                noCoin(t);
+                Ledger.note(id, "era.on.BARTER", Long.toString(day - 5));
+                stock(t, Items.BREAD, 192);
+                stock(t, Items.IRON_INGOT, 2);
+                stock(t, Items.FURNACE, 1);
+                stock(t, Items.SMOOTH_STONE, 8);
+                stock(t, Items.CRAFTING_TABLE, 1);
+                stock(t, Items.GOLD_INGOT, 1);
+                ok.that(!TownMint.keepsGold(id), "no press proposed: the gold is the town's");
+                TownMint.morningForTests(level, t.v(), day);
+                ok.that(held(level, t, Items.IRON_INGOT) == 0 && !TownMint.heldAllForTests(id), "the two iron put by for the press, three waited on: "
+                    + held(level, t, Items.IRON_INGOT));
+                ok.that(TownMint.keepsGold(id) && !com.jrpetty.mcassistant.entity.TownWork.takeFromTown(level, id, s -> s.is(Items.GOLD_INGOT), 1)
+                    && held(level, t, Items.GOLD_INGOT) == 1, "the press proposed: a craft's draw of the gold refused");
+                TownMint.morningForTests(level, t.v(), day + 1);
+                ok.that(!CoinPress.stands(level, id), "no press with two iron of five");
+                stock(t, Items.IRON_INGOT, 3);
+                TownMint.morningForTests(level, t.v(), day + 2);
+                Kit.log("we12 press " + CoinPress.stands(level, id) + "; iron in the stores " + held(level, t, Items.IRON_INGOT) + "; smooth stone "
+                    + held(level, t, Items.SMOOTH_STONE) + "; gold " + held(level, t, Items.GOLD_INGOT));
+                ok.that(CoinPress.stands(level, id) && held(level, t, Items.IRON_INGOT) == 0 && held(level, t, Items.SMOOTH_STONE) == 5
+                    && !TownMint.heldAllForTests(id), "made the morning the iron was all in, of what was put by: iron "
+                    + held(level, t, Items.IRON_INGOT) + ", smooth stone " + held(level, t, Items.SMOOTH_STONE));
+                int struck = TownMint.strikeForTests(level, t.v(), day + 3);
+                ok.that(struck == Market.COINS_PER_GOLD, "the minter's draw of the gold is not refused: " + struck);
             } finally {
                 EconomyEra.liveForTests(false);
             }

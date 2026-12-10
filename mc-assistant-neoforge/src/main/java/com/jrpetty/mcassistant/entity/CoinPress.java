@@ -289,7 +289,7 @@ public final class CoinPress {
     /** Tests: the first coin, now: the stores' gold struck into the mint's reserve (a press's morning at the most), and Coin Day. */
     public static void firstCoinForTests(ServerLevel level, Villages.Village v, long day) {
         int bars = Math.min(TownMint.BARS_A_DAY, EconomyEra.gold(level, v.id()));
-        if (bars > 0 && TownWork.take(level, v, s -> s.is(Items.GOLD_INGOT) && s.isComponentsPatchEmpty(), bars)) {
+        if (bars > 0 && TownWork.take(level, v, s -> s.is(Items.GOLD_INGOT) && s.isComponentsPatchEmpty(), bars, false)) {
             int coins = bars * Market.COINS_PER_GOLD;
             TownMint.reserveForTests(v.id(), TownMint.reserve(v.id()) + coins);
             CoinCensus.flow(v.id(), CoinCensus.Flow.MINT, coins);

@@ -321,6 +321,9 @@ public final class TownWork {
         if (Voyages.reserved(v.id(), what) > 0 && Market.stock(level, v.id(), what) < n) return false;
         if (TownLod.away(v.id())) return TownLod.take(v.id(), what, n);      // [scale] out of a sleeping town's kept stores
         if (reserve && Fuel.drawsCoal(what) && Fuel.keptForSmelting(level, v.id())) return false;   // [growth24] the smelters' coal kept back
+        // [econ8] A barter town's gold is the mint's while its reserve is short of its mark: a soak's town put its few bars
+        // into its lighthouse's lamp and its market's tills, and its reserve stood at nought of its mark for days.
+        if (reserve && what.test(new ItemStack(Items.GOLD_INGOT)) && TownMint.keepsGold(v.id())) return false;
         List<ItemStack> own = WorkStock.takeOwn(what, n);
         int got = 0;
         for (ItemStack s : own) got += s.getCount();
