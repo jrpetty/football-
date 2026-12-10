@@ -1010,7 +1010,8 @@ await check('HUNGER main screen: opens first with the map, the Companion and you
   await win.waitForSelector('.hunger-main .hm-showing >> text=/^Your quests · 2 on the map/', { timeout: 5_000 })
   assert((await win.locator(`${list} .qn-q`).count()) === 2, 'two quests on the list')
   // The Companion's card beside the map, its answer not repeated over the map.
-  await say('how do I beat Pitchskin', '/Pitchskin/')
+  // The boss, not the lore note of the same name.
+  await say('how do I beat Pitchskin', '/^Pitchskin: Elite Brute/')
   await win.waitForSelector('.hunger-main .comp-screen h2 >> text=Pitchskin', { timeout: 5_000 })
   assert((await win.locator('.hunger-main .hm-answer').count()) === 0, 'no second copy of the answer over the map')
   // The raid along the top: the timer, then the end of the raid.

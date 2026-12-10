@@ -342,7 +342,7 @@ Use a fresh user profile for steps 1–3. The data folder is
 
 | # | Step | Expected |
 |---|---|---|
-| 24.1 | Pick HUNGER. On the Companion ask "Brown Betty vs Jager", "how do I beat Pitchskin", "best loot on Sarlat Farm", "how do I extract", "who sells keys", "I'm new, how do I start?". | Each answer with its card; note anything that differs from the game. |
+| 24.1 | Pick HUNGER. On the Companion ask "Brown Betty vs Jager", "how do I beat Pitchskin", "best loot on Sarlat Farm", "how do I extract", "who sells keys", "I'm new, how do I start?". | Each answer with its card (Pitchskin: the boss, not the lore note of that name; "how much is Pitchskin worth" is the note); note anything that differs from the game. |
 | 24.2 | Tap Duo, then say "I'm solo"; ask "what should I bring to Sombre Forest". | The party buttons follow; the answer says solo and its advice. |
 | 24.3 | Say "raid started" at the start of an expedition. | A countdown on the Companion and Map; warnings at 10, 5, 2 and 1 minutes (spoken unless muted); "how long left" answers. |
 | 24.4 | Take a screenshot of the in-game map (F12 in Steam), import it on the Map tab and crop it; pin Gunline Fort from Named places; say "two players at Gunline Fort" and "chest in the barn". | The picture is kept after a restart; the sighting lands next to the fort; the chest asks for a click; pins line up with the game's map. |

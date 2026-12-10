@@ -10,6 +10,7 @@ import { DEFAULT_SETTINGS } from '../src/core/settings.ts'
 import { BANNED_CLAIMS } from '../src/core/profile/schema.ts'
 import { allSources, ENEMIES, MAPS, WEAPONS, clean } from '../src/core/hunger/data.ts'
 import { hungerAnswer } from '../src/core/hunger/answers.ts'
+import { askAnything, itemAsk } from '../src/core/hunger/ask.ts'
 import { minutesLeft, parseRaidClock, parseRaidNote, raidWarningDue, raidClockLine } from '../src/core/hunger/raid.ts'
 import { hungerReply, hungerSaid, mapIdFrom, type HungerCtx } from '../src/core/hunger/companion.ts'
 import { isPinBook, makePin, pinDraftIn, pinNamed, pinsWithLoot, readPinCode, pinCode, livePins } from '../src/core/pins.ts'
@@ -92,6 +93,19 @@ test('pins: kept checked, found by place or by what was found there, shared by c
   assert.equal(back[0].label, 'Gunline Fort')
   assert.ok(Math.abs(back[0].x - 0.4) < 0.001)
   assert.deepEqual(livePins([fort, seen], NOW + 3 * 3600_000).map((p) => p.id), [fort.id])
+})
+
+test('a boss and a lore note share a name: fighting it is the boss; worth and use are the note', () => {
+  const ctx: HungerCtx = { now: NOW, map: 'sombre-forest', raid: null, raidMinutes: 25, notes: [], pins: [], hasPicture: true, party: 1 }
+  for (const q of ['how do I beat Pitchskin', 'what is Pitchskin', 'what does Pitchskin look like']) {
+    assert.equal(askAnything(q, null), null, q)
+    assert.match(hungerReply(q, ctx)!.text, /^Pitchskin: Elite Brute/, q)
+  }
+  assert.match(itemAsk('how much is Pitchskin worth')!.text, /^Pitchskin is worth about \d+ silver/)
+  assert.match(itemAsk('what is Pitchskin used for')!.text, /^Pitchskin: no use listed beyond selling/)
+  // Items named after an enemy, and not the same name, keep every answer.
+  assert.match(itemAsk('what is a Pitchskin Foot')!.text, /^Pitchskin Foot \(/)
+  assert.match(itemAsk('what does Pitch look like')!.text, /^Pitch looks like:/)
 })
 
 test('the companion: said things land on the map at a named pin; questions about the raid, pins and the reference', () => {

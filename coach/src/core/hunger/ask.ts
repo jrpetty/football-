@@ -165,15 +165,19 @@ export function itemAsk(question: string): AskAnswer | null {
   const q = clean(question)
   const i = catalogueNamed(q)
   if (!i || norm(i.name).trim().length < 4) return null
-  // Weapons and enemies have their own answers.
+  // Weapons and enemies have their own answers. An enemy with the item's name (Pitchskin is a boss and a
+  // lore note) answers everything but the item's worth and use, which an enemy does not have.
   if (findNamed(q, WEAPONS, (w) => w.name, 3)?.name === i.name) return null
+  const foe = foeIn(q)
+  const foeToo = !!foe && norm(foe.name.replace(/\s*\(.*\)/, '')) === norm(i.name)
   const look = realLook(i)
-  if (/\b(look(?:s)? like|recogni[sz]e|what colou?r|picture|icon|spot it)\b/.test(q)) return { text: look ? `${i.name} looks like: ${look.replace(/\.$/, '')}.` : `${i.name}: the catalogue has no description of its look.`, card: itemCard(i) }
+  if (!foeToo && /\b(look(?:s)? like|recogni[sz]e|what colou?r|picture|icon|spot it)\b/.test(q)) return { text: look ? `${i.name} looks like: ${look.replace(/\.$/, '')}.` : `${i.name}: the catalogue has no description of its look.`, card: itemCard(i) }
   if (/\b(worth|value|sell(?:s)? for|price|how much (?:is|are|does|do)|cost)\b/.test(q)) return { text: i.valueText ? `${i.name} is worth about ${i.valueText}${i.stack && i.stack > 1 ? ` each (stacks to ${i.stack})` : ''}.` : `${i.name}: no value listed.`, card: itemCard(i) }
   if (/\b(used? for|what (?:is|are) .+ for|what can i (?:make|craft|do)|craft|recipe|good for)\b/.test(q)) {
     const uses = [...usesOf(i, 'recipe').map((u) => `makes ${u}`), ...usesOf(i, 'quest').map((u) => `quest: ${u}`), ...usesOf(i, 'effect')]
     return { text: uses.length ? `${i.name}: ${uses.slice(0, 5).join('; ')}.` : `${i.name}: no use listed beyond selling${i.valueText ? ` (${i.valueText})` : ''}.`, card: itemCard(i) }
   }
+  if (foeToo) return null
   return { text: catalogueLine(i), card: itemCard(i) }
 }
 
