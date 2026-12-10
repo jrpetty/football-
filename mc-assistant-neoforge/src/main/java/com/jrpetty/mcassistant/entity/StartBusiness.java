@@ -162,7 +162,8 @@ public final class StartBusiness implements PlayerLife.Page {
             case "toolsmith" -> new ItemStack(Items.IRON_PICKAXE);
             case "armourer" -> new ItemStack(Items.IRON_CHESTPLATE);
             case "carpenter" -> new ItemStack(Items.CHEST);
-            case "clothier", "weaver" -> new ItemStack(Items.WHITE_WOOL);
+            case "clothier" -> new ItemStack(Items.WHITE_WOOL);
+            case "weaver" -> new ItemStack(Items.WHITE_CARPET);
             case "chandler" -> new ItemStack(Items.CANDLE);
             case "potter" -> new ItemStack(Items.FLOWER_POT);
             case "glassworks" -> new ItemStack(Items.GLASS);

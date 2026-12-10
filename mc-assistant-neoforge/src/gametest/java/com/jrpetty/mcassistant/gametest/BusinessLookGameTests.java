@@ -520,7 +520,7 @@ public class BusinessLookGameTests {
 
     @GameTest(template = EMPTY, timeoutTicks = 400, batch = "bl14_weaver_start_to_close")
     public static void bl14_weaver_start_to_close(GameTestHelper helper) {
-        firmEndToEnd(helper, "weaver", 6530000);
+        firmEndToEnd(helper, "weaver", 6530000, true);
     }
 
     @GameTest(template = EMPTY, timeoutTicks = 400, batch = "bl15_chandler_start_to_close")
@@ -927,6 +927,15 @@ public class BusinessLookGameTests {
      * up from its last tab, its till to its owner. Every step says what it did, and a step that cannot be done says why.
      */
     static void firmEndToEnd(GameTestHelper helper, String kind, int x) {
+        firmEndToEnd(helper, kind, x, false);
+    }
+
+    /**
+     * As above; {@code mustEarn}: the firm prices to earn, and the sale must earn it its makings and its hand's time on the piece
+     * (what it pays its hand a day over its kind's day's work): a living from ordinary well-off buyers, not a loss only the
+     * wealthy would carry.
+     */
+    static void firmEndToEnd(GameTestHelper helper, String kind, int x, boolean mustEarn) {
         ServerLevel level = helper.getLevel();
         com.jrpetty.mcassistant.entity.BusinessTypes.BusinessType t = com.jrpetty.mcassistant.entity.BusinessTypes.of(kind);
         helper.assertTrue(t != null, "a kind " + kind);
@@ -954,12 +963,12 @@ public class BusinessLookGameTests {
             f.setJob(i < 2 ? t.work() : com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.FARM);
             if (i < 2) f.tradeXpForTests(t.work(), 20000);                // an old hand at it, as a town's own makers are
             if (i < 2) Kit.log("[VT] " + kind + " " + f.displayNameCap() + " at " + f.stationTask() + " busy " + com.jrpetty.mcassistant.entity.TownJobs.busy(f));
-            // Buyers with the means of the wealthy (Wealth.WEALTHY_WORTH). A dear ware sells only to them: a weaver's wool,
-            // woven of four string, is asked at the most a firm may ask (three fifths over the going price), and only a
-            // wealthy folk with a free hand pays that for a luxury (Purchases.willing). Its worth is its own: its purse and
-            // its own things, not the town's kit in its pack (a farmer's ten buckets of water once made 200 coins wealthy).
+            // Buyers of ordinary means: 200 coins, well off and no more (under Wealth.WEALTHY_WORTH). Its worth is its own: its
+            // purse and its own things, not the town's kit in its pack. [weaver] They were once made wealthy so a weaver's
+            // wool would sell: woven of four string it cost the firm 1.23c, near twice a fleece's going price, and only the
+            // wealthy paid the most a firm may ask. A weaver now weaves the shorn wool into rugs and banners and sells to anybody.
             f.spend(f.purse());
-            f.earn(com.jrpetty.mcassistant.entity.Wealth.WEALTHY_WORTH + 50);
+            f.earn(200);
             folk.add(f);
         }
         UUID id = folk.get(0).ownerId();
@@ -1079,7 +1088,7 @@ public class BusinessLookGameTests {
             }
             ok.that(stocked > 0, "4b. stock in: " + stocked + " (" + said.get(said.size() - 1) + "; " + com.jrpetty.mcassistant.entity.Enterprise.debugLineForTests(level, id, b) + ")");
             // 5. A folk buys at the counter.
-            String sold = null;
+            String sold = null, soldKey = null;
             String asked = "";
             long tillBefore = b.till;
             long units0 = 0;
@@ -1089,8 +1098,17 @@ public class BusinessLookGameTests {
                 String key = null;
                 for (Map.Entry<String, com.jrpetty.mcassistant.entity.Business.Lot> e : b.stock.entrySet()) if (e.getValue().qty > 0) { key = e.getKey(); break; }
                 java.util.function.Predicate<ItemStack> is = com.jrpetty.mcassistant.entity.Stockroom.matcherForTests(key);
-                // Priced to sell from its Prices tab.
-                for (int i = 0; i < 6; i++) com.jrpetty.mcassistant.entity.PlayerLife.act(p, "firm", "markup", argsOf("d", -5));
+                if (mustEarn) {
+                    // Priced to earn from its Prices tab: its makings, its hand's time on the piece (what the firm pays its hand
+                    // a day over its kind's day's work) and a twentieth over, raised five in the hundred at a time.
+                    ItemStack piece = com.jrpetty.mcassistant.entity.Stockroom.sampleForTests(key);
+                    double earn = (b.stock.get(key).each() + handsTime(t, hands, id)) * 1.05;
+                    for (int i = 0; i < 40 && com.jrpetty.mcassistant.entity.Sellers.priceOf(level, id, b, piece) * 100 < earn; i++)
+                        com.jrpetty.mcassistant.entity.PlayerLife.act(p, "firm", "markup", argsOf("d", 5));
+                } else {
+                    // Priced to sell from its Prices tab.
+                    for (int i = 0; i < 6; i++) com.jrpetty.mcassistant.entity.PlayerLife.act(p, "firm", "markup", argsOf("d", -5));
+                }
                 said.add("markup: " + msg(p));
                 // The town's own counter out of it but for the firm's (who wins a sale when both have it is ent03's question): what
                 // the stores hold past the firm's own taken away.
@@ -1116,7 +1134,7 @@ public class BusinessLookGameTests {
                     if (hands.contains(buyer)) continue;
                     String means = com.jrpetty.mcassistant.entity.Wealth.tier(buyer).label;
                     int got = com.jrpetty.mcassistant.entity.Purchases.get(level, buyer, is, 1, need(t));
-                    if (got > 0) sold = buyer.displayNameCap() + ", " + means + ", bought " + key;
+                    if (got > 0) { sold = buyer.displayNameCap() + ", " + means + ", bought " + key; soldKey = key; }
                 }
             }
             com.jrpetty.mcassistant.entity.Purchases.openForTests(id, null);
@@ -1124,6 +1142,18 @@ public class BusinessLookGameTests {
             for (com.jrpetty.mcassistant.entity.Business.Line l : b.allTime.lines.values()) units1 += l.units;
             ok.that(sold != null && units1 > units0 && b.till > tillBefore, "5. a folk bought at its counter: " + sold + asked + "; units " + units0 + " -> " + units1
                 + ", till " + tillBefore + " -> " + b.till);
+            // 5b. What the sale earned it: its takings on the ware against the makings it booked out (cogs) and its hand's time on
+            // what it sold.
+            com.jrpetty.mcassistant.entity.Business.Line sl = soldKey == null ? null : b.allTime.lines.get(soldKey);
+            if (sl != null && sl.units > 0) {
+                double labour = handsTime(t, hands, id) * sl.units;
+                String earned = String.format(java.util.Locale.ROOT, "%s: %d sold for %dp, makings %dp, its hand's time %.0fp: %.0fp over%s; %s",
+                    soldKey, sl.units, sl.revenue, sl.cogs, labour, sl.revenue - sl.cogs - labour, asked, sold);
+                Kit.log("[VT] " + kind + " earned " + earned);
+                if (mustEarn) ok.that(sl.revenue > sl.cogs + labour, "5b. the sale earned its makings and its hand's time: " + earned);
+            } else if (mustEarn) {
+                ok.that(false, "5b. a sale to weigh: " + sold);
+            }
             // 6. Its books add up: the till is what came in less what went out.
             String booksPage;
             try {
@@ -1162,6 +1192,13 @@ public class BusinessLookGameTests {
                 + " other " + b.allTime.other + " capital " + b.allTime.capital + " till " + b.till);
             if (ok.clean()) helper.succeed(); else helper.fail(kind + ": " + ok.summary());
         });
+    }
+
+    /** A firm's hand's time on one piece, pennies: what the firm pays its hand a day (else the trade's going wage) over its
+     *  kind's day's work. */
+    static double handsTime(com.jrpetty.mcassistant.entity.BusinessTypes.BusinessType t, List<VillageFolkEntity> hands, UUID id) {
+        int wage = hands.isEmpty() ? com.jrpetty.mcassistant.entity.JobWorth.rate(t.work(), id) : com.jrpetty.mcassistant.entity.Wealth.wage(hands.get(0));
+        return wage * 100.0 / Math.max(1.0, t.perDay());
     }
 
     static com.jrpetty.mcassistant.entity.Purchases.Need need(com.jrpetty.mcassistant.entity.BusinessTypes.BusinessType t) {

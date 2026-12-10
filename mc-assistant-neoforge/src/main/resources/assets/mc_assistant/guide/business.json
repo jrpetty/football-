@@ -129,7 +129,7 @@
       "q": ["toolsmith business", "armourer business", "carpenter business", "clothier business", "weaver business", "chandler candles business", "potter business", "glassworks business", "what does a carpenter sell"],
       "kw": ["toolsmith", "armourer", "carpenter", "clothier", "weaver", "chandler", "potter", "glassworks", "makers"],
       "answer": "The makers' businesses make what they sell: toolsmith, armourer, carpenter, clothier, weaver, chandler, potter and glassworks.",
-      "more": ["Toolsmith (stone and iron tools, shears, buckets; a stall; Wood Age, 10 folk).", "Armourer (iron armour, shields, swords; a room; Iron Age, 18).", "Carpenter (chests, barrels, beds, tables, frames, ladders; Wood, 10).", "Clothier (leather clothes; Wood, 12).", "Weaver (wool, rugs, banners; Wood, 12).", "Chandler (candles, honey, comb; Stone, 12).", "Potter (pots, bricks, terracotta; Stone, 12).", "Glassworks (glass, panes, bottles; a room; Stone, 14)."],
+      "more": ["Toolsmith (stone and iron tools, shears, buckets; a stall; Wood Age, 10 folk).", "Armourer (iron armour, shields, swords; a room; Iron Age, 18).", "Carpenter (chests, barrels, beds, tables, frames, ladders; Wood, 10).", "Clothier (leather clothes; Wood, 12).", "Weaver (rugs and banners woven of the rancher's shorn wool; Wood, 12).", "Chandler (candles, honey, comb; Stone, 12).", "Potter (pots, bricks, terracotta; Stone, 12).", "Glassworks (glass, panes, bottles; a room; Stone, 14)."],
       "related": ["biz_kinds", "biz_start"],
       "covers": ["business:toolsmith", "business:armourer", "business:carpenter", "business:clothier", "business:weaver", "business:chandler", "business:potter", "business:glassworks"]
     },

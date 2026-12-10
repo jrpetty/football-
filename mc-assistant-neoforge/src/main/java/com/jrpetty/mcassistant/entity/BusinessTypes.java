@@ -19,7 +19,9 @@ import java.util.Locale;
  * <ul>
  * <li><b>The makers</b>: the toolsmith and the armourer at the smith's anvil, the carpenter at the shop's bench (chests,
  *     barrels, beds, tables), the clothier and the weaver at the tailor's, the chandler at the hives (candles), the potter
- *     and the glassworks at the furnace.</li>
+ *     and the glassworks at the furnace. [weaver] The weaver weaves the rancher's shorn wool into rugs and banners, the
+ *     households' comforts (Luxuries), and earns on the work it adds; it sells no raw wool, which is a fleece's worth, and
+ *     never weaves wool of string (Bench), which costs it near twice that.</li>
  * <li><b>Food and drink</b>: the baker, the butcher and the café at the cook's fire, the fishmonger's stall of its own
  *     catch, the tavern at the brewer's, the apothecary's draughts.</li>
  * <li><b>Shops</b>: the greengrocer and the general store, which buy in at the market and sell on, and the stationer.</li>
@@ -97,7 +99,7 @@ public final class BusinessTypes {
         new BusinessType("clothier", "Clothier", "%s Clothes", "clothes shop", StationTask.TAILOR, null, "stall", Villages.Age.WOOD, 12,
             keys(Items.LEATHER_HELMET, Items.LEATHER_CHESTPLATE, Items.LEATHER_LEGGINGS, Items.LEATHER_BOOTS), 0, false, CostBook.CRAFTS_A_DAY / 12),
         new BusinessType("weaver", "Weaver", "%s Looms", "weaving shed", StationTask.TAILOR, null, "stall", Villages.Age.WOOD, 12,
-            List.of("wool", "rug", "banner"), 0, false, CostBook.CRAFTS_A_DAY / 4),
+            List.of("rug", "banner"), 0, false, CostBook.CRAFTS_A_DAY / 4),
         new BusinessType("chandler", "Chandler", "%s Candles", "chandlery", StationTask.BEEKEEP, null, "stall", Villages.Age.STONE, 12,
             List.of("candle", k(Items.HONEY_BOTTLE), k(Items.HONEYCOMB)), 0, false, CostBook.CRAFTS_A_DAY / 8),
         new BusinessType("potter", "Potter", "%s Pottery", "pottery", StationTask.SMELT, null, "stall", Villages.Age.STONE, 12,

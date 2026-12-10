@@ -594,6 +594,10 @@ public final class Bench {
         if (ways.isEmpty()) return false;
         // The ways this hand has the fire for, the free hearth first; then as the book has them.
         ways.removeIf(w -> !fireToHand(c, s, w.fire()));
+        // [weaver] A paying firm never weaves wool of string: wool is shorn, the rancher's (worth 0.4 a fleece), and four string
+        // (0.2 each) cost a firm nearly twice what the wool sells for. A weaving shed bought its string at the stores and sold
+        // its wool below what it paid; short of wool, it says so and buys the fleece (InputWants), as a real weaver would.
+        if (FirmSupply.paying() && c.sample(item).is(ItemTags.WOOL)) ways.removeIf(w -> spunOf(c, w));
         ways.sort((a, b) -> Integer.compare(firePreference(c, s, a.fire()), firePreference(c, s, b.fire())));
         path.add(item);
         try {
@@ -623,6 +627,13 @@ public final class Bench {
         } finally {
             path.remove(item);
         }
+    }
+
+    /** [weaver] Is this way of making a thing one that wants string (wool of four string)? */
+    private static boolean spunOf(Ctx c, RecipeBook.Way w) {
+        ItemStack string = c.sample(Items.STRING);
+        for (RecipeBook.Part p : w.parts()) if (p.ingredient().test(string)) return true;
+        return false;
     }
 
     private static boolean fireToHand(Ctx c, State s, Fire f) {
