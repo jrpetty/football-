@@ -21,6 +21,9 @@ import { livePins, MARKER_COLOURS, MARKER_GLYPHS, PIN_INFO, PIN_KINDS, pinAgo, p
 import { MapCropper, markerColours, PinMapCanvas } from '../components/pinMap.tsx'
 import { mapImageName, mapImageWithFooter } from '../mapImage.ts'
 import { HungerDrawing, LAYERS, showBox, type LayerId } from '../components/hungerMap.tsx'
+import { END_COLOURS, RaidEnds, type EndMark } from '../components/raidEnds.tsx'
+import { agoText, expeditionLine, hotspotLine } from '../../core/hunger/expeditions.ts'
+import '../expeditions.css'
 import type { CoachSession, SessionState } from '../session.ts'
 
 interface Props {
@@ -76,6 +79,15 @@ function savedLayers(): Set<LayerId> {
   return new Set<LayerId>(['location', 'extract'])
 }
 
+// Where raids ended, shown or not: remembered on this PC too.
+const ENDS_KEY = 'sightline.hunger.ends'
+function savedEndsOn(): boolean {
+  try {
+    return localStorage.getItem(ENDS_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
 const clockText = (left: number) => `${Math.floor(left)}:${String(Math.floor((left % 1) * 60)).padStart(2, '0')}`
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
@@ -118,6 +130,10 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
   // A marker being moved (its next spot is the next click), one being edited, and the marker type form.
   const [moving, setMoving] = useState<string | null>(null)
+  // Where raids ended (the expedition log): shown or not, the one clicked, and one whose spot the next click sets.
+  const [endsOn, setEndsOn] = useState(savedEndsOn)
+  const [endPick, setEndPick] = useState<string | null>(null)
+  const [marking, setMarking] = useState<string | null>(null)
   // Saving the map as a picture; the box round the map (to find it on screen).
   const [saving, setSaving] = useState(false)
   const mapWrap = useRef<HTMLDivElement>(null)
@@ -159,6 +175,13 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
       // Not kept: fine.
     }
   }, [layers])
+  useEffect(() => {
+    try {
+      localStorage.setItem(ENDS_KEY, endsOn ? 'on' : 'off')
+    } catch {
+      // Not kept: fine.
+    }
+  }, [endsOn])
   // Another map or level: what was picked, selected or aimed at belonged to the last one.
   useEffect(() => {
     setPicked(null)
@@ -170,6 +193,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
     setFly(null)
     setMoving(null)
     setEditing(null)
+    setEndPick(null)
   }, [map.id])
 
   const pins = useMemo(() => livePins(state.pins, now).filter((p) => p.game === GAME && p.map === map.id), [state.pins, map.id, now])
@@ -231,6 +255,26 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
   const exact = !!surface?.align?.exact
   // The fan atlas's map art (on the three maps or a level): credited under the map.
   const official = !!picture?.exact
+  // Where your raids ended on this map (or this level), from the expedition log.
+  const atlasFor = (m: string) => (isAtlasMap(m) ? (state.atlases[m] ?? null) : null)
+  const ends: EndMark[] = state.expeditions.flatMap((e) => {
+    if (!e.at || (level ? e.level !== level.id : !!e.level || e.map !== map.id)) return []
+    const p = session.onSurface(map.id, e.at, surface)
+    return p ? [{ id: e.id, x: p.x, y: p.y, outcome: e.outcome, title: expeditionLine(e, atlasFor(e.map), now) }] : []
+  })
+  const onThisMap = state.expeditions.filter((e) => e.map === parent.id)
+  const markingE = marking ? (state.expeditions.find((e) => e.id === marking) ?? null) : null
+  const pickedEnd = endPick ? (state.expeditions.find((e) => e.id === endPick) ?? null) : null
+  const lastE = state.lastExpedition && now - state.lastExpedition.at < 3 * 3600_000 ? (state.expeditions.find((e) => e.id === state.lastExpedition?.id) ?? null) : null
+  const endRaid = (extracted: boolean) => setNote(session.endHaul(extracted))
+  const startMarking = (id: string) => {
+    setMarking(id)
+    setEndsOn(true)
+    setEndPick(null)
+    setPicked(null)
+    setSelected(null)
+    setMoving(null)
+  }
   const getPicture = () => void session.fetchMapPicture(map.id).then(setNote)
   const getEvery = () => void session.fetchEveryMap().then(setNote)
   // Save image: the map as it shows (zoom, route, markers, you), with a strip naming the map, the day and the map art.
@@ -534,15 +578,31 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                     Cancel
                   </button>
                 </p>
+              ) : markingE ? (
+                <p className="small dz-placing">
+                  <b>Click the map where the raid ended</b> ({markingE.outcome === 'died' ? 'died' : 'got out'}, {agoText(markingE.endedAt, now)}). In a dungeon or a cave, open its level first.{' '}
+                  <button type="button" className="link-btn" onClick={() => setMarking(null)}>
+                    Cancel
+                  </button>
+                </p>
               ) : null}
               <PinMapCanvas
                 src={surface.url}
                 pins={shown}
-                placing={pending ? `${pending.label}${pending.where ? ` (${pending.where})` : ''}` : movingPin ? `${movingPin.label} (its new spot)` : null}
+                placing={pending ? `${pending.label}${pending.where ? ` (${pending.where})` : ''}` : movingPin ? `${movingPin.label} (its new spot)` : markingE ? 'where the raid ended' : null}
                 onPlace={(x, y) => {
-                  if (!movingPin) return void session.placePendingPin(GAME, x, y)
-                  if (session.movePin(movingPin.id, x, y)) setNote(`Moved: ${movingPin.label}.`)
-                  setMoving(null)
+                  if (pending) return void session.placePendingPin(GAME, x, y)
+                  if (movingPin) {
+                    if (session.movePin(movingPin.id, x, y)) setNote(`Moved: ${movingPin.label}.`)
+                    return setMoving(null)
+                  }
+                  if (markingE) {
+                    session.setExpeditionSpot(markingE.id, map.id, { x, y })
+                    const near = session.getState().expeditions.find((e) => e.id === markingE.id)?.place
+                    setMarking(null)
+                    setEndPick(markingE.id)
+                    setNote(`Marked where the raid ended${near ? `, near ${near}` : ''}.`)
+                  }
                 }}
                 onSelect={(p) => (tool === 'range' ? setTarget({ x: p.x, y: p.y }) : (setSelected(p.id), setSpot(null)))}
                 selected={selected}
@@ -550,14 +610,19 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 frame={frame}
                 tall
                 range={tool === 'range' || tool === 'scale' ? { you: me, target: tool === 'range' ? target : null, rings: tool === 'range' ? rings : [], widthM, calib: tool === 'scale' ? calib : undefined } : null}
-                onMapClick={pending || movingPin ? undefined : onMapClick}
-                onPick={pending || movingPin ? undefined : (x, y) => (setPicked({ x, y }), setSpot(null), setSelected(null))}
+                onMapClick={pending || movingPin || markingE ? undefined : onMapClick}
+                onPick={pending || movingPin || markingE ? undefined : (x, y) => (setPicked({ x, y }), setSpot(null), setSelected(null), setEndPick(null))}
                 styles={styles}
                 describe={describe}
                 mark={picked ?? spotOnSurface}
                 scaleM={scaleKnown ? widthM : null}
                 onSize={(s) => (setPicSize(s), session.noteMapShape(map.id, s.w, s.h))}
-                overlay={(size, k) => <HungerDrawing surface={surface} size={size} k={k} show={show} layers={layers} labels={labels} me={me} rings={ringsOn && tool !== 'range' ? rings : []} balloonsUp={up} onSpot={(s) => (setSpot(s), setSelected(null))} />}
+                overlay={(size, k) => (
+                  <>
+                    <HungerDrawing surface={surface} size={size} k={k} show={show} layers={layers} labels={labels} me={me} rings={ringsOn && tool !== 'range' ? rings : []} balloonsUp={up} onSpot={(s) => (setSpot(s), setSelected(null), setEndPick(null))} />
+                    {endsOn ? <RaidEnds ends={ends} size={size} k={k} widthM={scaleKnown ? widthM : null} selected={endPick} onPick={markingE || pending || movingPin ? undefined : (id) => (setEndPick(id), setSelected(null), setSpot(null), setPicked(null))} /> : null}
+                  </>
+                )}
               />
               </div>
               <div className="hm-toolbar small" role="group" aria-label="Map tools">
@@ -777,6 +842,26 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                       ))}
                     </div>
                   ) : null}
+                </div>
+              ) : null}
+              {pickedEnd ? (
+                <div className="hm-selected small hm-end-pick" aria-live="polite">
+                  <span className="re-key" style={{ background: END_COLOURS[pickedEnd.outcome] }} aria-hidden="true">
+                    {pickedEnd.outcome === 'died' ? '✖' : '⇧'}
+                  </span>
+                  <b>{expeditionLine(pickedEnd, atlasFor(pickedEnd.map), now)}</b>
+                  {pickedEnd.note ? <span className="muted"> “{pickedEnd.note}”</span> : null}
+                  <div className="btn-row">
+                    <button type="button" className="btn sm" onClick={() => startMarking(pickedEnd.id)}>
+                      Move where it ended
+                    </button>
+                    <button type="button" className="btn sm" onClick={() => (session.setExpeditionSpot(pickedEnd.id, map.id, null), setEndPick(null), setNote('That raid is still in your log, without a spot.'))}>
+                      Take it off the map
+                    </button>
+                    <button type="button" className="btn sm ghost" onClick={() => setEndPick(null)}>
+                      Close
+                    </button>
+                  </div>
                 </div>
               ) : null}
               {sel ? (
@@ -1037,6 +1122,23 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                     </button>
                   </div>
                 )}
+                <div className="btn-row hm-raid-end" role="group" aria-label="The raid ended">
+                  <span className="small muted">Raid over?</span>
+                  <button type="button" className="btn sm" onClick={() => endRaid(true)} title="Your haul goes into the stash and the raid goes in your expedition log">
+                    Got out
+                  </button>
+                  <button type="button" className="btn sm" onClick={() => endRaid(false)} title="This raid's haul is off your list and the raid goes in your expedition log">
+                    Died
+                  </button>
+                </div>
+                {lastE ? (
+                  <p className="small hm-last-end">
+                    Logged: {expeditionLine(lastE, atlasFor(lastE.map), now)}{' '}
+                    <button type="button" className="link-btn" onClick={() => startMarking(lastE.id)}>
+                      {lastE.at ? 'Move where it ended' : 'Mark where it ended'}
+                    </button>
+                  </p>
+                ) : null}
                 {state.raidNotes.length ? (
                   <>
                     <ul className="small hm-notes">
@@ -1098,6 +1200,45 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   <p className="small muted">Click anything drawn to get a route to it, or anywhere else for what is there. Positions come from a fan atlas of the first weeks of Early Access: patches can move things.</p>
                 </>
               )}
+              <div className="hm-block hm-ends">
+                <h3>Where your raids ended</h3>
+                <label className="small">
+                  <input type="checkbox" checked={endsOn} onChange={(e) => setEndsOn(e.target.checked)} /> Show them on the map <span className="muted">({ends.length} on {map.name})</span>
+                </label>
+                <p className="small">
+                  <span className="re-key" style={{ background: END_COLOURS.died }} aria-hidden="true">
+                    ✖
+                  </span>
+                  died{' '}
+                  <span className="re-key" style={{ background: END_COLOURS.extracted }} aria-hidden="true">
+                    ⇧
+                  </span>
+                  got out. Where several overlap, the patch is deeper. Click a mark for that raid.
+                </p>
+                {(() => {
+                  const line = level ? null : (hotspotLine(onThisMap, 'died', atlasFor, parent.id) ?? hotspotLine(onThisMap, 'extracted', atlasFor, parent.id))
+                  const unplaced = onThisMap.filter((e) => !e.at).length
+                  return (
+                    <>
+                      {line ? <p className="small">{line}</p> : null}
+                      {!onThisMap.length ? (
+                        <p className="small muted">No raids on {parent.name} in your log yet. Press Got out or Died (Plan tab) when one ends, or say "I died at the mill".</p>
+                      ) : unplaced ? (
+                        <p className="small muted">
+                          {unplaced} of your {onThisMap.length} raids on {parent.name} have no spot.{' '}
+                          {lastE && !lastE.at && lastE.map === parent.id ? (
+                            <button type="button" className="link-btn" onClick={() => startMarking(lastE.id)}>
+                              Mark where the last one ended
+                            </button>
+                          ) : (
+                            'Say where next time ("I died at the mill"), or put yourself on the map during the raid.'
+                          )}
+                        </p>
+                      ) : null}
+                    </>
+                  )
+                })()}
+              </div>
             </div>
           ) : null}
 

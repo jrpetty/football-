@@ -1,0 +1,96 @@
+// The player's HUNGER expedition log: each raid's map, when it ended, how (out alive or dead), what was in
+// the haul, the quests ticked and where it ended. Nothing here is read from the game: the player says
+// "I extracted" or "I died" (or presses a button) and the coach notes what it already knew.
+// Kept apart from the reference data so the main process can check it without loading the reference.
+
+export type Outcome = 'extracted' | 'died'
+
+/** A point as pins keep it: atlas fractions (space 'atlas') on the three maps, picture fractions on a level. */
+export interface ExpeditionSpot {
+  readonly x: number
+  readonly y: number
+  readonly space?: 'atlas'
+}
+
+export interface Expedition {
+  readonly id: string
+  /** The map ("sombre-forest"), and the level under it when it ended there ("the-pit-ii"). */
+  readonly map: string
+  readonly level?: string
+  /** When it ended (ms since 1970), and when it started when a raid timer was running. */
+  readonly endedAt: number
+  readonly startedAt?: number
+  readonly outcome: Outcome
+  /** What was in the haul: brought out (extracted) or lost (died). */
+  readonly haul: Readonly<Record<string, number>>
+  /** Quests ticked during it, and straight after it (handed in at the Chateau). */
+  readonly quests?: readonly string[]
+  /** Where it ended, on the map (or the level) it ended on. */
+  readonly at?: ExpeditionSpot
+  /** The named place it ended at or near ("Basin Bridge Redoubt"). */
+  readonly place?: string
+  readonly party?: 1 | 2 | 3
+  /** The player's own words ("to a trio at the mill"). */
+  readonly note?: string
+}
+
+export interface ExpeditionBook {
+  readonly version: 1
+  readonly expeditions: readonly Expedition[]
+}
+
+export const MAX_EXPEDITIONS = 1000
+export const MAX_NOTE = 160
+export const EMPTY_EXPEDITIONS: ExpeditionBook = { version: 1, expeditions: [] }
+
+const ID = /^ex-[a-z0-9]{4,24}$/
+const MAP_ID = /^[a-z0-9][a-z0-9-]{0,47}$/
+// From 2020 to 2100: anything else is not a real time.
+const TIME_MIN = 1_577_836_800_000
+const TIME_MAX = 4_102_444_800_000
+
+const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= TIME_MIN && v <= TIME_MAX
+const isFraction = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1
+const isText = (v: unknown, max: number) => typeof v === 'string' && v.trim().length > 0 && v.length <= max && !/[\u0000-\u001f<>]/.test(v)
+
+function isSpot(v: unknown): v is ExpeditionSpot {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  const s = v as Record<string, unknown>
+  return isFraction(s.x) && isFraction(s.y) && (s.space === undefined || s.space === 'atlas') && Object.keys(s).every((k) => k === 'x' || k === 'y' || k === 'space')
+}
+
+function isCounts(v: unknown): v is Record<string, number> {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  const e = Object.entries(v)
+  return e.length <= 400 && e.every(([k, n]) => k.length > 0 && k.length <= 80 && typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= 1_000_000)
+}
+
+export function isExpedition(v: unknown): v is Expedition {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  const e = v as Record<string, unknown>
+  if (typeof e.id !== 'string' || !ID.test(e.id)) return false
+  if (typeof e.map !== 'string' || !MAP_ID.test(e.map)) return false
+  if (e.level !== undefined && (typeof e.level !== 'string' || !MAP_ID.test(e.level))) return false
+  if (!isTime(e.endedAt)) return false
+  if (e.startedAt !== undefined && (!isTime(e.startedAt) || e.startedAt > e.endedAt || e.endedAt - e.startedAt > 6 * 3600_000)) return false
+  if (e.outcome !== 'extracted' && e.outcome !== 'died') return false
+  if (!isCounts(e.haul)) return false
+  if (e.quests !== undefined && !(Array.isArray(e.quests) && e.quests.length <= 100 && e.quests.every((q) => typeof q === 'string' && q.length > 0 && q.length <= 80))) return false
+  if (e.at !== undefined && !isSpot(e.at)) return false
+  if (e.place !== undefined && !isText(e.place, 80)) return false
+  if (e.party !== undefined && e.party !== 1 && e.party !== 2 && e.party !== 3) return false
+  if (e.note !== undefined && !isText(e.note, MAX_NOTE)) return false
+  return true
+}
+
+export function isExpeditionBook(v: unknown): v is ExpeditionBook {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  const b = v as Record<string, unknown>
+  if (b.version !== 1 || !Array.isArray(b.expeditions) || b.expeditions.length > MAX_EXPEDITIONS) return false
+  const ids = new Set<string>()
+  for (const e of b.expeditions) {
+    if (!isExpedition(e) || ids.has(e.id)) return false
+    ids.add(e.id)
+  }
+  return true
+}

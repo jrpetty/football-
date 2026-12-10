@@ -48,6 +48,9 @@ export function numberFrom(s: string): number | null {
 export interface StashTold {
   readonly book: StashBook
   readonly text: string
+  /** The raid ended ("I extracted", "I died"), with what was said after it ("at the mill", "to a trio by the fort"). */
+  readonly ended?: 'extracted' | 'died'
+  readonly said?: string
 }
 
 const clean = (q: string) =>
@@ -65,17 +68,28 @@ function qty(n: string | undefined, fallback = 1): number {
   return n ? (numberFrom(n) ?? fallback) : fallback
 }
 
+/** What was said after "I died" / "I extracted", in the player's own letters where it can be found. */
+function saidAfter(question: string, q: string, head: string): { said?: string } {
+  const rest = q.slice(head.length).trim()
+  if (!rest) return {}
+  const raw = question.trim().replace(/[.!?]+$/, '')
+  const i = raw.toLowerCase().replace(/[’]/g, "'").lastIndexOf(rest)
+  return { said: (i >= 0 ? raw.slice(i, i + rest.length) : rest).slice(0, 160) }
+}
+
 /** What the player told about their stash, haul or quests; the updated book and the reply. Null for anything else. */
 export function stashSaid(question: string, book: StashBook): StashTold | null {
   const q = clean(question)
   // Out alive or dead: the haul goes in, or is gone.
-  if (/^(?:i|we)\s+(?:just\s+)?(?:extracted|made it out|got out(?: alive)?|escaped)\b|^extracted$/.test(q)) {
+  const outM = q.match(/^(?:i|we)\s+(?:just\s+)?(?:extracted|made it out|got out(?: alive)?|escaped)\b|^extracted$/)
+  if (outM) {
     const n = Object.values(book.haul).reduce((s, x) => s + x, 0)
-    return { book: extractHaul(book), text: n ? `Out alive: ${n} item${n === 1 ? '' : 's'} from this raid went into your stash.${planNudge(extractHaul(book))}` : 'Out alive. Nothing was noted as picked up this raid.' }
+    return { book: extractHaul(book), text: n ? `Out alive: ${n} item${n === 1 ? '' : 's'} from this raid went into your stash.${planNudge(extractHaul(book))}` : 'Out alive. Nothing was noted as picked up this raid.', ended: 'extracted', ...saidAfter(question, q, outM[0]) }
   }
-  if (/^(?:i|we)\s+(?:just\s+)?(?:died|got killed|was killed|were killed|lost everything|lost my (?:bag|gear|kit))\b|^dead$/.test(q)) {
+  const deadM = q.match(/^(?:i|we)\s+(?:just\s+)?(?:died|got killed|was killed|were killed|lost everything|lost my (?:bag|gear|kit))\b|^dead$/)
+  if (deadM) {
     const n = Object.values(book.haul).reduce((s, x) => s + x, 0)
-    return { book: loseHaul(book), text: n ? `Unlucky. This raid's ${n} item${n === 1 ? '' : 's'} are off your list; your stash is as it was.` : 'Unlucky. Your stash is as it was.' }
+    return { book: loseHaul(book), text: n ? `Unlucky. This raid's ${n} item${n === 1 ? '' : 's'} are off your list; your stash is as it was.` : 'Unlucky. Your stash is as it was.', ended: 'died', ...saidAfter(question, q, deadM[0]) }
   }
   // Quests: finished, on it, not done, dropped.
   const doneM = q.match(/^(?:i(?:'ve| have)?\s+)?(?:just\s+)?(?:finished|completed|done|did|handed in|turned in|complete)\s+(?:with\s+)?(?:the\s+)?(.+?)(?:\s+quest)?$/)

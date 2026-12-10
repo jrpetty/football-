@@ -6,6 +6,7 @@
 // - Age of Empires IV build orders: saved builds, the one to train with, and
 //   how the last game went against it.
 // - Counter-Strike 2: a review of a match demo, read on this PC.
+// - HUNGER: the expedition log (how often you get out, items, where raids end).
 
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import type { GamePlayerBuild, SightlineBridge } from '../../../shared/bridge.ts'
@@ -20,6 +21,7 @@ import type { Tab } from '../App.tsx'
 import { Notice } from '../components/common.tsx'
 import { Aoe4WorldSetup } from '../components/Accuracy.tsx'
 import { DemoReviewPanel } from '../components/DemoReview.tsx'
+import { ExpeditionLog } from '../components/ExpeditionLog.tsx'
 import type { CoachSession } from '../session.ts'
 
 interface Props {
@@ -36,6 +38,7 @@ export function ProgressView(props: Props) {
   const state = useSyncExternalStore(session.subscribe, session.getState)
   const aoe4 = profile.id === 'aoe4'
   const cs2 = profile.id === 'cs2'
+  const hunger = profile.id === 'hunger'
   return (
     <div className="page">
       <header className="page-head">
@@ -45,10 +48,13 @@ export function ProgressView(props: Props) {
             ? 'Every public game you play, from AoE4World: your week, your trends and win rates. A practice plan from what most often goes wrong, and build orders to train with.'
             : cs2
               ? 'A review of any match demo, read on this PC, and a practice plan from what most often goes wrong in the games the coach watched.'
-              : 'A practice plan from what most often goes wrong in the games the coach watched.'}
+              : hunger
+                ? 'Your expeditions: how often you get out on each map, what you bring out and lose, and where your raids end. Then a practice plan from what most often goes wrong in the games the coach watched.'
+                : 'A practice plan from what most often goes wrong in the games the coach watched.'}
         </p>
       </header>
       {aoe4 ? <HistoryPanels {...props} /> : null}
+      {hunger ? <ExpeditionLog session={session} onTab={props.onTab} /> : null}
       {cs2 ? <DemoReviewPanel session={session} profile={profile} settings={settings} onSettings={props.onSettings} bridge={props.bridge} /> : null}
       <PracticePanel session={session} profile={profile} settings={settings} />
       {aoe4 ? <BuildsPanel {...props} /> : null}

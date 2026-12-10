@@ -774,6 +774,84 @@ await check('HUNGER map image: Save image writes the map as it shows, your marke
   return { picture: `${size.width} × ${size.height}`, purple }
 })
 
+await check('HUNGER expedition log: died at a named place by voice, got out by the button, where it ended marked on the map, the numbers on Progress, kept after a restart, and not kept with "Remember my games" off', async () => {
+  await settings({ saveTendencies: true, context: { hunger: { map: 'Sombre Forest', raidMinutes: 25 } } })
+  await win.click('nav >> text=Companion')
+  const say = async (q, reply) => {
+    await win.fill('.comp-chat input[aria-label="Ask the coach"]', q)
+    await win.press('.comp-chat input[aria-label="Ask the coach"]', 'Enter')
+    await win.waitForSelector(`.comp-msg:has(.comp-you:text-is("${q}")) .comp-bot >> text=${reply}`, { timeout: 5_000 })
+  }
+  await say('raid started', '/left in the raid/')
+  await say('picked up 3 flour', '/Picked up: 3/')
+  // Said out loud: the haul is lost, the raid is logged where it ended.
+  await say('I died at Pale Quarry', '/Logged: died near Pale Quarry\./')
+  // The Map tab: its mark, a cross, where Pale Quarry is.
+  await win.click('nav >> text=Map')
+  await win.click('.hm-head [aria-label="Map"] button:has-text("Sombre Forest")')
+  await win.waitForSelector('.pin-map img', { timeout: 5_000 })
+  await win.click('.pin-map-tools button:has-text("Whole map")')
+  await win.waitForSelector('.re-mark[data-end="died"]', { timeout: 5_000 })
+  // The button: got out, then where it ended marked with a click.
+  await win.click('.hm-side-tabs button:has-text("Plan")')
+  await win.click('.hm-raid-end button:has-text("Got out")')
+  await win.waitForSelector('.hm-last-end >> text=/^Logged: Got out on Sombre Forest, just now/', { timeout: 5_000 })
+  await win.click('.hm-last-end button:has-text("Mark where it ended")')
+  await win.waitForSelector('text=/Click the map where the raid ended/', { timeout: 5_000 })
+  const mb = await win.locator('.pin-map').boundingBox()
+  const img = await win.locator('.pin-layer img').boundingBox()
+  await win.locator('.pin-map').click({ position: { x: img.x - mb.x + img.width * 0.69, y: img.y - mb.y + img.height * 0.69 } })
+  await win.waitForSelector('text=/^Marked where the raid ended, near Black Wood Mill\./', { timeout: 5_000 })
+  await win.waitForSelector('.re-mark[data-end="extracted"]', { timeout: 5_000 })
+  // Its mark sits where it was clicked, and a click on it tells that raid.
+  const mark = await win.locator('.re-mark[data-end="extracted"] circle').boundingBox()
+  const want = { x: img.x + img.width * 0.69, y: img.y + img.height * 0.69 }
+  assert(Math.abs(mark.x + mark.width / 2 - want.x) < 4 && Math.abs(mark.y + mark.height / 2 - want.y) < 4, `the mark where it was clicked: ${JSON.stringify([mark, want])}`)
+  await win.click('.hm-side-tabs button:has-text("Layers")')
+  await win.waitForSelector('.hm-ends >> text=/2 on Sombre Forest/', { timeout: 5_000 })
+  await win.screenshot({ path: join(out, 'hunger-raid-ends.png') })
+  // Asked: the numbers from the log.
+  await win.click('nav >> text=Companion')
+  await say('how am I doing', '/^2 expeditions logged: out alive from 1 \\(50%\\)\\./')
+  // Progress: the tiles, the map's row, the latest two, a note added.
+  await win.click('nav >> text=Progress')
+  await win.waitForSelector('.hx .hx-stat >> text=expeditions logged', { timeout: 5_000 })
+  const tiles = await win.locator('.hx .hx-stat-value').allTextContents()
+  assert(tiles[0] === '2' && tiles[1] === '50%' && tiles[3] === '3', `the tiles: ${tiles.join(' | ')}`)
+  await win.waitForSelector('.hx-table th[scope="row"]:text-is("Sombre Forest")', { timeout: 5_000 })
+  const rows = win.locator('.hx-list .hx-row')
+  assert((await rows.count()) === 2, `two in the log: ${await rows.count()}`)
+  assert(/^Got out on Sombre Forest near Black Wood Mill/.test(await rows.nth(0).locator('.hx-title').textContent()), 'the latest first')
+  assert(/^Died on Sombre Forest near Pale Quarry/.test(await rows.nth(1).locator('.hx-title').textContent()), 'the death second')
+  assert(/3 items lost: Flour ×3/.test(await rows.nth(1).locator('.hx-what').textContent()), 'the haul lost')
+  await rows.nth(1).locator('button:has-text("Note")').click()
+  await win.fill('input[aria-label="Expedition note"]', 'to a trio on the ridge')
+  await win.click('.hx-note-form button:has-text("Save")')
+  await win.waitForSelector('.hx-note >> text=to a trio on the ridge', { timeout: 5_000 })
+  await win.screenshot({ path: join(out, 'hunger-expeditions.png'), fullPage: true })
+  // Kept: after a restart of the window the log is there, the note too.
+  await win.reload()
+  await win.waitForSelector('nav >> text=Progress', { timeout: 30_000 })
+  await win.click('nav >> text=Progress')
+  await win.waitForSelector('.hx-note >> text=to a trio on the ridge', { timeout: 10_000 })
+  assert((await win.locator('.hx-list .hx-row').count()) === 2, 'both kept')
+  // "Remember my games" off: the log shows what was kept, says it is not saved, and a new raid lasts only until the app closes.
+  await settings({ saveTendencies: false })
+  await win.click('nav >> text=Progress')
+  await win.waitForSelector('.hx >> text=/"Remember my games" is off/', { timeout: 10_000 })
+  await win.click('nav >> text=Map')
+  await win.click('.hm-side-tabs button:has-text("Plan")')
+  await win.click('.hm-raid-end button:has-text("Died")')
+  await win.click('nav >> text=Progress')
+  await win.waitForFunction(() => document.querySelectorAll('.hx-list .hx-row').length === 3, null, { timeout: 5_000 })
+  await win.reload()
+  await win.waitForSelector('nav >> text=Progress', { timeout: 30_000 })
+  await win.click('nav >> text=Progress')
+  await win.waitForSelector('.hx-list .hx-row', { timeout: 10_000 })
+  assert((await win.locator('.hx-list .hx-row').count()) === 2, 'the raid logged with it off is not kept')
+  return { tiles: tiles.join(' | ') }
+})
+
 /** A plain PNG (for the map-picture tests): w × h, in one colour when given, else a soft green gradient. */
 function solidPng(w, h, rgb) {
   const row = Buffer.alloc(1 + w * 3)

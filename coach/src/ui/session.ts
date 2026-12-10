@@ -16,9 +16,10 @@ import { dueWarning, parseRestarts, warningText } from '../core/dayz/server.ts'
 import { hungerReply, hungerSaid, mapIdFrom, type HungerCtx } from '../core/hunger/companion.ts'
 import { MAPS as HUNGER_MAPS } from '../core/hunger/data.ts'
 import { partyFrom, PARTY_NAMES, raidWarningDue, raidWarningText, type Party, type RaidClock, type RaidNote } from '../core/hunger/raid.ts'
-import { anchorsFrom, EXACT_ALIGN, fitAlign, fromPicture, isAtlasBook, isAtlasMap, isPictureMap, levelOf, locationNamed, PICTURE_MAPS, pictureWidthM, schematicAlign, schematicSvg, toPicture, type Align, type Atlas, type AtlasMapId } from '../core/hunger/atlas.ts'
+import { anchorsFrom, EXACT_ALIGN, fitAlign, fromPicture, isAtlasBook, isAtlasMap, isPictureMap, levelOf, locationNamed, nearestLocation, PICTURE_MAPS, pictureWidthM, schematicAlign, schematicSvg, toPicture, type Align, type Atlas, type AtlasMapId } from '../core/hunger/atlas.ts'
 import { EMPTY_STASH, extractHaul, isStashBook, itemNamed, loseHaul, pickupAdvice, questById, type StashBook } from '../core/hunger/quests.ts'
 import { stashReply, stashSaid } from '../core/hunger/stashSaid.ts'
+import { addExpedition, cleanNote, expeditionId, expeditionReply, isExpeditionBook, noteFromWords, placeSaid, type Expedition, type ExpeditionSpot, type Outcome } from '../core/hunger/expeditions.ts'
 import { mapAsk, mapSaid, objectiveAnswer, questMapAnswer, routeToPoint, type MapAnswer, type MapCtx, type MapShow, type RouteMemo } from '../core/hunger/mapAsk.ts'
 import { askAnything, searchAll } from '../core/hunger/ask.ts'
 import { hmapCard, hungerTurn, type HungerToolEnv } from '../core/hunger/tools.ts'
@@ -233,6 +234,12 @@ export interface SessionState {
   readonly atlasNote: string | null
   /** HUNGER: the stash book (what is in the stash, this raid's haul, quests done and on), kept on this PC. */
   readonly stash: StashBook
+  /** HUNGER: the expedition log (each raid's map, result, haul, quests ticked and where it ended), kept with "Remember my games". */
+  readonly expeditions: readonly Expedition[]
+  /** False when "Remember my games" is off: the log lasts until the app closes (or the game changes). */
+  readonly expeditionsKept: boolean
+  /** The expedition logged last this session (the Map tab offers to mark where it ended). */
+  readonly lastExpedition: { readonly id: string; readonly at: number } | null
   /** HUNGER: what the Map tab draws: the last answer (places, a quest, a route, a loot run), in atlas fractions. */
   readonly mapShow: (MapShow & { readonly at: number }) | null
   /** HUNGER: this raid on the map: balloons up (by map), places looted, the loot run being followed. */
@@ -356,6 +363,9 @@ const INITIAL: SessionState = {
   everyMap: null,
   atlasNote: null,
   stash: EMPTY_STASH,
+  expeditions: [],
+  expeditionsKept: false,
+  lastExpedition: null,
   mapShow: null,
   raidMap: NO_RAID_MAP,
   lineup: {},
@@ -1151,8 +1161,12 @@ export class CoachSession {
     }
     const mutedNow = settings.muted && !this.settings?.muted
     const relink = settings.aoe4world.profileId !== this.settings?.aoe4world.profileId || settings.saveTendencies !== this.settings?.saveTendencies
+    const keepNow = settings.saveTendencies && !this.settings?.saveTendencies
     this.settings = settings
     if (relink) void this.progress.load()
+    // "Remember my games" just turned on: this session's expedition log is kept from now.
+    if (keepNow && this.profile?.id === 'hunger') void this.saveExpeditions()
+    else if (this.state.expeditionsKept !== settings.saveTendencies) this.set({ expeditionsKept: settings.saveTendencies })
     this.speech.configure(settings.voice)
     if (mutedNow) this.speech.stopAll()
     this.voice.sync()
@@ -1472,6 +1486,7 @@ export class CoachSession {
 
   /** Start (or stop, with null) the raid clock; a new raid starts new notes. */
   setRaidClock(clock: RaidClock | null): void {
+    if (clock) this.lastClock = clock
     // A new raid: new notes, and the map's raid state (balloons up, places looted, the run) starts again.
     this.set(clock && !this.state.raidClock ? { raidClock: clock, raidNotes: [], raidMap: NO_RAID_MAP } : { raidClock: clock })
   }
@@ -1535,6 +1550,7 @@ export class CoachSession {
     const atlasDoc = await this.bridge.loadDoc('atlas', 'hunger').catch(() => null)
     const { atlases, builtInAtlases } = this.withBuiltInAtlases(isAtlasBook(atlasDoc) ? atlasDoc.maps : {})
     const stashDoc = await this.bridge.loadDoc('stash', 'hunger').catch(() => null)
+    const expDoc = await this.bridge.loadDoc('expeditions', 'hunger').catch(() => null)
     if (this.profile?.id === 'hunger')
       this.set({
         pins: [...this.state.pins.filter((p) => p.game !== 'hunger'), ...pins],
@@ -1547,6 +1563,8 @@ export class CoachSession {
         builtInAtlases,
         builtInPictures: Object.fromEntries((this.bundle?.pictures ?? []).map((id) => [id, true as const])),
         stash: isStashBook(stashDoc) ? stashDoc : EMPTY_STASH,
+        expeditions: isExpeditionBook(expDoc) ? [...expDoc.expeditions] : [],
+        expeditionsKept: !!this.settings?.saveTendencies,
       })
   }
 
@@ -1652,6 +1670,8 @@ export class CoachSession {
 
   /** Where the player is on a map picture, or on the atlas (space 'atlas'); null forgets it. */
   setMyPos(game: string, map: string, p: { x: number; y: number; space?: 'atlas' } | null): void {
+    if (p) this.posAt[map] = Date.now()
+    else delete this.posAt[map]
     const { [map]: _old, ...rest } = this.state.myPos
     this.set({ myPos: p ? { ...rest, [map]: { x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)), ...(p.space === 'atlas' ? { space: 'atlas' as const } : {}) } } : rest })
     void this.savePins(game)
@@ -2123,7 +2143,10 @@ export class CoachSession {
   // The stash book: saved a moment after the last change.
   private stashTimer: ReturnType<typeof setTimeout> | null = null
   setStash(book: StashBook): void {
+    const before = new Set(this.state.stash.done)
+    const ticked = book.done.filter((id) => !before.has(id))
     this.set({ stash: book })
+    if (ticked.length) this.noteTicked(ticked)
     if (this.stashTimer) clearTimeout(this.stashTimer)
     this.stashTimer = setTimeout(() => {
       this.stashTimer = null
@@ -2135,16 +2158,145 @@ export class CoachSession {
   endHaul(extracted: boolean): string {
     const b = this.state.stash
     const n = Object.values(b.haul).reduce((s, x) => s + x, 0)
+    this.recordExpedition(extracted ? 'extracted' : 'died', b.haul)
     this.setStash(extracted ? extractHaul(b) : loseHaul(b))
     this.resetRaidMap()
-    if (extracted) return n ? `Added ${n} item${n === 1 ? '' : 's'} from this raid to your stash.` : 'Extracted. Nothing was noted in this raid\'s haul.'
-    return n ? `This raid's haul (${n} item${n === 1 ? '' : 's'}) is gone.` : 'Noted.'
+    const logged = ' Logged in your expeditions (Progress).'
+    if (extracted) return (n ? `Added ${n} item${n === 1 ? '' : 's'} from this raid to your stash.` : 'Extracted. Nothing was noted in this raid\'s haul.') + logged
+    return (n ? `This raid's haul (${n} item${n === 1 ? '' : 's'}) is gone.` : 'Noted.') + logged
+  }
+
+  // --- HUNGER: the expedition log ---------------------------------------------------------------
+
+  // Quests ticked since the last expedition ended; when the player last put themselves on each map; the last raid clock.
+  private questsSince: string[] = []
+  private posAt: Record<string, number> = {}
+  private lastClock: RaidClock | null = null
+
+  /** Quests just ticked: with the raid logged a moment ago (handed in at the Chateau), else with the raid under way. */
+  private noteTicked(ids: readonly string[]): void {
+    const last = this.state.lastExpedition
+    const e = last ? this.state.expeditions.find((x) => x.id === last.id) : undefined
+    if (last && e && Date.now() - last.at < 45 * 60_000 && !(this.lastClock && this.lastClock.setAt > last.at)) {
+      this.replaceExpedition({ ...e, quests: [...new Set([...(e.quests ?? []), ...ids])].slice(0, 100) })
+      return
+    }
+    this.questsSince = [...new Set([...this.questsSince, ...ids])].slice(-100)
+  }
+
+  /** Log the expedition that just ended: map, result, the haul as it was, quests ticked, and where it ended when known. */
+  private recordExpedition(outcome: Outcome, haul: Readonly<Record<string, number>>, said?: string): Expedition {
+    const now = Date.now()
+    const map = this.hungerMap()
+    const atlas = isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null
+    const prev = this.state.lastExpedition?.at ?? 0
+    // The start, from a raid timer set for this raid (said with time left, it is worked back from the raid length).
+    const clock = this.state.raidClock ?? this.lastClock
+    const length = Number(this.settings?.context.hunger?.raidMinutes ?? 25)
+    let startedAt: number | undefined
+    if (clock && clock.setAt > prev && clock.setAt <= now && now - clock.setAt < 3 * 3600_000) {
+      const fromEnd = Number.isFinite(length) && length > 0 ? clock.endsAt - length * 60_000 : clock.setAt
+      startedAt = Math.max(Math.min(clock.setAt, fromEnd), now - 3 * 3600_000)
+    }
+    // Where: the place said ("I died at the mill"), else where the player last put themselves on this map in this raid.
+    const named = said ? placeSaid(said, atlas) : null
+    let at: ExpeditionSpot | undefined = named ? { x: named.x, y: named.y, space: 'atlas' } : undefined
+    let place = named?.place
+    const me = this.state.myPos[map]
+    if (!at && me && (this.posAt[map] ?? 0) >= (startedAt ?? Math.max(prev, now - 45 * 60_000))) {
+      at = { x: me.x, y: me.y, ...(me.space === 'atlas' ? { space: 'atlas' as const } : {}) }
+      const a = this.toAtlas(map, me)
+      place = a && atlas ? nearestLocation(atlas, a)?.n : undefined
+    }
+    const note = said ? noteFromWords(said, named?.place ?? null) : undefined
+    const kept = Object.fromEntries(
+      Object.entries(haul)
+        .map(([k, n]) => [k, Math.round(n)] as const)
+        .filter(([k, n]) => k.length <= 80 && n >= 1 && n <= 1_000_000),
+    )
+    const e: Expedition = {
+      id: expeditionId(now),
+      map,
+      endedAt: now,
+      ...(startedAt ? { startedAt } : {}),
+      outcome,
+      haul: kept,
+      ...(this.questsSince.length ? { quests: this.questsSince.slice(0, 100) } : {}),
+      ...(at ? { at } : {}),
+      ...(place ? { place } : {}),
+      party: partyFrom(this.settings?.context.hunger?.party),
+      ...(note ? { note } : {}),
+    }
+    this.questsSince = []
+    // The raid is over: the timer stops.
+    this.set({ expeditions: addExpedition(this.state.expeditions, e), lastExpedition: { id: e.id, at: now }, raidClock: null })
+    void this.saveExpeditions()
+    return e
+  }
+
+  private replaceExpedition(e: Expedition): void {
+    if (!this.state.expeditions.some((x) => x.id === e.id)) return
+    this.set({ expeditions: addExpedition(this.state.expeditions, e) })
+    void this.saveExpeditions()
+  }
+
+  /** Saved with "Remember my games" on (the main process refuses otherwise); tried once more when settings were still being written. */
+  private async saveExpeditions(retry = true): Promise<void> {
+    const kept = !!this.settings?.saveTendencies
+    if (this.state.expeditionsKept !== kept) this.set({ expeditionsKept: kept })
+    if (!kept) return
+    const ok = await this.bridge.saveDoc('expeditions', 'hunger', { version: 1, expeditions: this.state.expeditions }).catch(() => false)
+    if (!ok && retry) setTimeout(() => void this.saveExpeditions(false), 800)
+  }
+
+  /** Where an expedition ended, clicked on a map or a level under it (null forgets where). The nearest named place goes with it. */
+  setExpeditionSpot(id: string, mapOrLevel: string, p: { x: number; y: number } | null): void {
+    const e = this.state.expeditions.find((x) => x.id === id)
+    if (!e) return
+    const { at: _a, place: _p, level: _l, ...rest } = e
+    if (!p) return this.replaceExpedition(rest)
+    const level = levelOf(mapOrLevel)
+    const map = level ? level.parent : mapOrLevel
+    if (!level && !isPictureMap(map)) return
+    const kept = this.fromSurface(mapOrLevel, { x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)) })
+    const atlas = !level && isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null
+    const a = level ? null : this.toAtlas(map, kept)
+    const place = a && atlas ? nearestLocation(atlas, a)?.n : undefined
+    this.replaceExpedition({ ...rest, map, ...(level ? { level: level.id } : {}), at: kept, ...(place ? { place } : {}) })
+  }
+
+  /** Change an expedition: its result, map or note (an empty note removes it). */
+  editExpedition(id: string, patch: { readonly outcome?: Outcome; readonly map?: string; readonly note?: string | null }): void {
+    const e = this.state.expeditions.find((x) => x.id === id)
+    if (!e) return
+    const { note: _n, ...rest } = e
+    const note = patch.note === undefined ? e.note : cleanNote(patch.note)
+    const moved = patch.map && patch.map !== e.map && isAtlasMap(patch.map)
+    const base = moved ? (({ at: _a, place: _p, level: _l, ...r }) => r)(rest) : rest
+    this.replaceExpedition({ ...base, ...(patch.outcome ? { outcome: patch.outcome } : {}), ...(moved ? { map: patch.map as string } : {}), ...(note ? { note } : {}) })
+  }
+
+  removeExpedition(id: string): void {
+    if (!this.state.expeditions.some((x) => x.id === id)) return
+    this.set({ expeditions: this.state.expeditions.filter((x) => x.id !== id), ...(this.state.lastExpedition?.id === id ? { lastExpedition: null } : {}) })
+    void this.saveExpeditions()
+  }
+
+  clearExpeditions(): void {
+    this.set({ expeditions: [], lastExpedition: null })
+    void this.saveExpeditions()
   }
 
   /** HUNGER: something the player told the coach, applied at once (their own records). Advice in the reply waits like any answer. */
   private hungerTold(q: string): { text: string; card: Card | null } | null {
     const stash = stashSaid(q, this.state.stash)
     if (stash) {
+      if (stash.ended) {
+        const e = this.recordExpedition(stash.ended, this.state.stash.haul, stash.said)
+        this.setStash(stash.book)
+        this.resetRaidMap()
+        return { text: `${stash.text} ${e.place ? `Logged: ${e.outcome === 'died' ? 'died' : 'out'} near ${e.place}.` : 'Logged in your expeditions.'}`, card: null }
+      }
       this.setStash(stash.book)
       return { text: stash.text, card: null }
     }
@@ -2167,6 +2319,8 @@ export class CoachSession {
   private hungerLocal(q: string): { text: string; card: Card | null; lookup: LookupKind | null; map: MapAnswer | null } | null {
     const stash = stashReply(q, this.state.stash)
     if (stash) return { text: stash.text, card: stash.rows ? { type: 'list', title: stash.title ?? 'Your stash', rows: stash.rows } : null, lookup: 'items', map: null }
+    const log = expeditionReply(q, this.state.expeditions, (m) => (isAtlasMap(m) ? (this.state.atlases[m] ?? null) : null), Date.now(), this.hungerMap())
+    if (log) return { text: log.text, card: null, lookup: null, map: null }
     const m = mapAsk(q, this.mapCtx())
     if (m) return { text: m.text, card: m.show ? hmapCard(m.show) : null, lookup: 'places', map: m }
     const any = askAnything(q, this.heldWeapon())
