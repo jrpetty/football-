@@ -539,7 +539,7 @@ await check('HUNGER map: place positions, the watchtowers drawn, where you are, 
   await ask('plan a loot run for money')
   await win.waitForSelector('.hm-answer.answered >> text=/Loot run for valuables/', { timeout: 5_000 })
   await win.waitForSelector('.pin-map .hz-step', { timeout: 5_000 })
-  await win.click('.hm-side-tabs button:has-text("Plan")')
+  await win.click('.hm-side-tabs button:has-text("Raid")')
   await win.waitForSelector('.hm-stops li', { timeout: 5_000 })
   const stops = await win.locator('.hm-stops li').count()
   await win.screenshot({ path: join(out, 'hunger-loot-run.png') })
@@ -793,7 +793,7 @@ await check('HUNGER expedition log: died at a named place by voice, got out by t
   await win.click('.pin-map-tools button:has-text("Whole map")')
   await win.waitForSelector('.re-mark[data-end="died"]', { timeout: 5_000 })
   // The button: got out, then where it ended marked with a click.
-  await win.click('.hm-side-tabs button:has-text("Plan")')
+  await win.click('.hm-side-tabs button:has-text("Raid")')
   await win.click('.hm-raid-end button:has-text("Got out")')
   await win.waitForSelector('.hm-last-end >> text=/^Logged: Got out on Sombre Forest, just now/', { timeout: 5_000 })
   await win.click('.hm-last-end button:has-text("Mark where it ended")')
@@ -803,9 +803,11 @@ await check('HUNGER expedition log: died at a named place by voice, got out by t
   await win.locator('.pin-map').click({ position: { x: img.x - mb.x + img.width * 0.69, y: img.y - mb.y + img.height * 0.69 } })
   await win.waitForSelector('text=/^Marked where the raid ended, near Black Wood Mill\./', { timeout: 5_000 })
   await win.waitForSelector('.re-mark[data-end="extracted"]', { timeout: 5_000 })
-  // Its mark sits where it was clicked, and a click on it tells that raid.
+  // Its mark sits where it was clicked on the picture, and a click on it tells that raid. Measured against the
+  // picture as it is now: the prompt above the map goes once the mark is placed, and the map moves up with it.
   const mark = await win.locator('.re-mark[data-end="extracted"] circle').boundingBox()
-  const want = { x: img.x + img.width * 0.69, y: img.y + img.height * 0.69 }
+  const pic = await win.locator('.pin-layer img').boundingBox()
+  const want = { x: pic.x + pic.width * 0.69, y: pic.y + pic.height * 0.69 }
   assert(Math.abs(mark.x + mark.width / 2 - want.x) < 4 && Math.abs(mark.y + mark.height / 2 - want.y) < 4, `the mark where it was clicked: ${JSON.stringify([mark, want])}`)
   await win.click('.hm-side-tabs button:has-text("Layers")')
   await win.waitForSelector('.hm-ends >> text=/2 on Sombre Forest/', { timeout: 5_000 })
@@ -840,7 +842,7 @@ await check('HUNGER expedition log: died at a named place by voice, got out by t
   await win.click('nav >> text=Progress')
   await win.waitForSelector('.hx >> text=/"Remember my games" is off/', { timeout: 10_000 })
   await win.click('nav >> text=Map')
-  await win.click('.hm-side-tabs button:has-text("Plan")')
+  await win.click('.hm-side-tabs button:has-text("Raid")')
   await win.click('.hm-raid-end button:has-text("Died")')
   await win.click('nav >> text=Progress')
   await win.waitForFunction(() => document.querySelectorAll('.hx-list .hx-row').length === 3, null, { timeout: 5_000 })
@@ -914,6 +916,57 @@ await check('HUNGER map quiz: Find it scores a click in metres and shows the pla
   await win.locator('.mq-kinds label:has-text("Balloons") input').uncheck()
   await win.waitForSelector(`.mq >> text=/You know ${n} of the/`, { timeout: 10_000 })
   return { known }
+})
+
+await check('HUNGER raid planner: the quests you are on ticked, one route that fits the raid time from the spawn to a balloon, drawn, the packing list, a shorter raid leaves a quest out, "plan my raid" said', async () => {
+  const say = async (q, reply) => {
+    await win.fill('.comp-chat input[aria-label="Ask the coach"]', q)
+    await win.press('.comp-chat input[aria-label="Ask the coach"]', 'Enter')
+    await win.waitForSelector(`.comp-msg:has(.comp-you:text-is("${q}")) .comp-bot >> text=${reply}`, { timeout: 5_000 })
+  }
+  await win.click('nav >> text=Companion')
+  // The Quests tab's own example, then one more, and the ham one of them needs.
+  await say("I'm on the watchtowers quest", '/^On it: Along The Watchtowers\\./')
+  await say("I'm on the bait the bloat quest", '/^On it: Bait the Bloat\\./')
+  await say('I have 1 grey ham in my stash', '/^Noted: 1 Grey Ham in your stash\\./')
+  await win.click('nav >> text=Map')
+  await win.click('.hm-head [aria-label="Map"] button:has-text("Sombre Forest")')
+  await win.waitForSelector('.pin-map img', { timeout: 5_000 })
+  await win.click('.hm-side-tabs button:has-text("Plan")')
+  // The quests you are on come ticked.
+  for (const name of ['Along The Watchtowers', 'Bait the Bloat']) assert(await win.locator(`.rp-quest:has-text("${name}") input`).isChecked(), `${name} ticked`)
+  await win.fill('.rp input[aria-label="Raid length in minutes"]', '30')
+  await win.click('.rp button:has-text("Plan the raid")')
+  await win.waitForSelector('.rp-fit >> text=/^About \\d+ min of your 30 \\(\\d+ min to spare\\)\\./', { timeout: 10_000 })
+  await win.waitForSelector('.rp-start >> text=From the spawn near Black Wood Mill:', { timeout: 5_000 })
+  assert((await win.locator('.rp-stops li').count()) === 5, 'five stops: four watchtowers and the camp')
+  await win.waitForSelector('.rp-stops li:has-text("Galerius Tower") >> text=locked door: Gold Key', { timeout: 5_000 })
+  await win.waitForSelector('.rp-out >> text=/^Then out: Balloon /', { timeout: 5_000 })
+  // On the map: the stops numbered, a leg to each, the way out.
+  await win.waitForFunction(() => document.querySelectorAll('.pin-map .hz-step').length === 5, null, { timeout: 5_000 })
+  assert((await win.locator('.pin-map .hz-path-run').count()) === 5, 'a leg to each stop')
+  await win.waitForSelector('.pin-map .hz-path-extract', { timeout: 5_000 })
+  // The packing list: the ham to bring, with what you have.
+  await win.waitForSelector('.rp-pack li.rp-short:has-text("3 × Grey Ham") >> text=you have 1', { timeout: 5_000 })
+  await win.screenshot({ path: join(out, 'hunger-raid-plan.png') })
+  await win.locator('.rp-pack').scrollIntoViewIfNeeded()
+  await win.locator('.rp').screenshot({ path: join(out, 'hunger-raid-plan-panel.png') })
+  // A shorter raid: the quest that costs the most is left out, and said.
+  await win.fill('.rp input[aria-label="Raid length in minutes"]', '8')
+  await win.click('.rp button:has-text("Plan the raid")')
+  await win.waitForSelector('.rp-left >> text=/Along The Watchtowers \\(about \\d+ min more\\)/', { timeout: 10_000 })
+  assert((await win.locator('.rp-stops li').count()) === 1, 'one stop left')
+  await win.waitForFunction(() => document.querySelectorAll('.pin-map .hz-step').length === 1, null, { timeout: 5_000 })
+  // Said out loud: the same planner through the quests you are on; the Plan tab shows it.
+  await win.click('nav >> text=Companion')
+  await say('plan my raid on sombre forest', '/^Raid plan on Sombre Forest, from /')
+  await win.click('nav >> text=Map')
+  await win.click('.hm-side-tabs button:has-text("Plan")')
+  await win.waitForSelector('.rp-fit >> text=/^About \\d+ min of your \\d+/', { timeout: 5_000 })
+  // Cleared: the route is off the tab and the map.
+  await win.click('.rp button:has-text("Clear the plan")')
+  await win.waitForFunction(() => !document.querySelector('.rp-route') && !document.querySelector('.pin-map .hz-step'), null, { timeout: 5_000 })
+  return { stops: 5 }
 })
 
 /** A plain PNG (for the map-picture tests): w × h, in one colour when given, else a soft green gradient. */

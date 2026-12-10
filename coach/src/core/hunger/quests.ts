@@ -83,8 +83,18 @@ export function questNamed(text: string): Quest | null {
   const words = (n: string) => norm(n).trim().split(' ').filter((w) => w.length > 3 && !['quest', 'with', 'from', 'that', 'this', 'your', 'their'].includes(w))
   const scored = QUEST_LIST.map((x) => ({ x, w: words(x.name) })).filter((s) => s.w.length && s.w.every((w) => q.includes(` ${w} `)))
   scored.sort((a, b) => b.w.length - a.w.length)
-  return scored[0]?.x ?? null
+  if (scored[0]) return scored[0].x
+  // "the watchtowers quest", "the bloat": every word said is in the name of one quest only (one of them a long word).
+  const said = q.trim().split(' ').filter((w) => w && !SAID_STOP.has(w) && !/^\d+$/.test(w)).map(stem)
+  if (!said.length || said.length > 4 || !said.some((w) => w.length >= 5)) return null
+  const hits = QUEST_LIST.filter((x) => {
+    const name = new Set(norm(x.name).trim().split(' ').map(stem))
+    return said.every((w) => name.has(w))
+  })
+  return hits.length === 1 ? hits[0] : null
 }
+const SAID_STOP = new Set(['the', 'a', 'an', 'of', 'in', 'on', 'my', 'our', 'to', 'for', 'and', 'at', 'it', 'this', 'that', 'quest', 'quests', 'with', 'from', 'your'])
+const stem = (w: string) => (w.length > 3 ? w.replace(/s$/, '') : w)
 
 export const giverNamed = (text: string): Giver | null => findNamed(text, GIVERS, (g) => g.name, 4)
 

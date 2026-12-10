@@ -23,6 +23,7 @@ import { mapImageName, mapImageWithFooter } from '../mapImage.ts'
 import { HungerDrawing, LAYERS, showBox, type LayerId } from '../components/hungerMap.tsx'
 import { END_COLOURS, RaidEnds, type EndMark } from '../components/raidEnds.tsx'
 import { QuizOverlay, QuizPanel, useMapQuiz } from '../components/MapQuiz.tsx'
+import { RaidPlanner } from '../components/RaidPlanner.tsx'
 import { agoText, expeditionLine, hotspotLine } from '../../core/hunger/expeditions.ts'
 import '../expeditions.css'
 import type { CoachSession, SessionState } from '../session.ts'
@@ -39,7 +40,7 @@ interface Props {
 
 const GAME = 'hunger'
 
-type Side = 'plan' | 'layers' | 'pins' | 'quiz' | 'setup'
+type Side = 'plan' | 'raid' | 'layers' | 'pins' | 'quiz' | 'setup'
 type Tool = 'none' | 'me' | 'range' | 'scale' | 'lineup'
 
 const FOCUS: readonly { readonly id: string; readonly label: string }[] = [
@@ -109,7 +110,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
   const surface = session.surfaceFor(map.id)
   const atlas = isAtlasMap(map.id) ? (state.atlases[map.id] ?? null) : null
   const picture = state.mapPictures[map.id] ?? null
-  const [side, setSide] = useState<Side>('plan')
+  const [side, setSide] = useState<Side>('raid')
   const [tool, setTool] = useState<Tool>('none')
   const [layers, setLayers] = useState<Set<LayerId>>(savedLayers)
   const [labels, setLabels] = useState(true)
@@ -1000,6 +1001,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
             {(
               [
                 ['plan', 'Plan'],
+                ['raid', 'Raid'],
                 ['layers', 'Layers'],
                 ['pins', `Pins${pins.length ? ` (${pins.length})` : ''}`],
                 ['quiz', 'Quiz'],
@@ -1013,7 +1015,31 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
           </div>
 
           {side === 'plan' ? (
-            <div className="hm-panel" role="tabpanel" aria-label="Plan">
+            level || !atlas ? (
+              <div className="hm-panel" role="tabpanel" aria-label="Plan">
+                <div className="hm-block">
+                  <h3>Plan a raid</h3>
+                  {level ? (
+                    <>
+                      <p className="small">Raid plans are worked out on {parent.name}, from its place positions; the atlas has none for {level.name}.</p>
+                      <div className="btn-row">
+                        <button type="button" className="btn sm" onClick={() => setMapId(parent.id)}>
+                          Back to {parent.name}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="small">Raid plans need the place positions for {map.name} (Setup).</p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <RaidPlanner key={map.id} session={session} state={state} atlas={atlas} map={atlas.map} placed={placed} minutes={minutes} onMinutes={setMinutes} left={left} onSaid={setNote} />
+            )
+          ) : null}
+
+          {side === 'raid' ? (
+            <div className="hm-panel" role="tabpanel" aria-label="Raid">
               <div className="hm-block">
                 <h3>You</h3>
                 <p className="small">{placed ? `Placed on ${map.name}. Say "I'm at Black Wood Mill", or click a place and press I'm here, to move.` : `Not placed yet. Press I'm here and click the map, say "I'm at" a place, or open the in-game map and press Locate me.`}</p>
@@ -1246,7 +1272,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                     <>
                       {line ? <p className="small">{line}</p> : null}
                       {!onThisMap.length ? (
-                        <p className="small muted">No raids on {parent.name} in your log yet. Press Got out or Died (Plan tab) when one ends, or say "I died at the mill".</p>
+                        <p className="small muted">No raids on {parent.name} in your log yet. Press Got out or Died (Raid tab) when one ends, or say "I died at the mill".</p>
                       ) : unplaced ? (
                         <p className="small muted">
                           {unplaced} of your {onThisMap.length} raids on {parent.name} have no spot.{' '}

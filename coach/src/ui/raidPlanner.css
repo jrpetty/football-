@@ -1,0 +1,17 @@
+/* HUNGER: the Map tab's Plan tab (the raid planner). */
+.rp-quests { border: 0; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 260px; overflow: auto; }
+.rp-quests legend { padding: 0; margin-bottom: 4px; color: var(--text-2); }
+.rp-quest { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: baseline; padding: 4px 2px; border-radius: 6px; cursor: pointer; }
+.rp-quest:hover { background: var(--panel-2); }
+.rp-quest input { margin: 0; grid-row: span 2; align-self: start; margin-top: 3px; }
+.rp-quest .small { grid-column: 2; }
+.rp-q-name { font-weight: 550; }
+.rp-opts { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.rp-field { display: inline-flex; align-items: center; gap: 6px; }
+.rp-field select { max-width: 200px; }
+.rp-stops { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.rp-door { color: var(--text-2); }
+.rp-left { color: var(--text); }
+.rp-pack h4 { margin: 4px 0 0; font-size: 12px; font-weight: 650; color: var(--text-2); }
+.rp-pack ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 12.5px; }
+.rp-need { color: var(--warn); font-weight: 600; }

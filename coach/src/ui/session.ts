@@ -25,7 +25,8 @@ import { mapAsk, mapSaid, objectiveAnswer, questMapAnswer, routeToPoint, type Ma
 import { askAnything, searchAll } from '../core/hunger/ask.ts'
 import { hmapCard, hungerTurn, type HungerToolEnv } from '../core/hunger/tools.ts'
 import { imageType, stitchTiles } from './mapTiles.ts'
-import type { RouteMode, Sighting } from '../core/hunger/routes.ts'
+import { dangersFrom, type RouteMode, type Sighting } from '../core/hunger/routes.ts'
+import { planRaid as planRaidRoute, raidPlanDrawing, raidPlanLine, type RaidPlan } from '../core/hunger/raidPlan.ts'
 import type { LookupKind } from '../core/policy/registry.ts'
 import type { LineupPoint } from '../core/pinBook.ts'
 import { fitView, onSaved, usableFit, type Gray } from '../core/map/viewAlign.ts'
@@ -245,6 +246,8 @@ export interface SessionState {
   readonly quiz: QuizBook
   /** HUNGER: what the Map tab draws: the last answer (places, a quest, a route, a loot run), in atlas fractions. */
   readonly mapShow: (MapShow & { readonly at: number }) | null
+  /** HUNGER: the last raid plan (the Map tab's Plan tab): the quests ticked, the start, the raid length, the route. Not saved. */
+  readonly raidPlan: RaidPlanState | null
   /** HUNGER: this raid on the map: balloons up (by map), places looted, the loot run being followed. */
   readonly raidMap: RaidMap
   /** HUNGER: places clicked on the player's own picture to line it up with the atlas, by map. */
@@ -287,6 +290,16 @@ export interface RaidMap {
 }
 
 export const NO_RAID_MAP: RaidMap = { active: {}, visited: [], route: null }
+
+/** HUNGER: a raid plan and what it was made from ('best', 'here' or a spawn's key for the start). */
+export interface RaidPlanState {
+  readonly map: AtlasMapId
+  readonly picks: readonly string[]
+  readonly start: string
+  readonly raidMin: number
+  readonly plan: RaidPlan
+  readonly text: string
+}
 
 /** HUNGER: what the Map tab draws on: the player's picture (lined up with the atlas when it can be) or the plain map. */
 export interface MapSurface {
@@ -371,6 +384,7 @@ const INITIAL: SessionState = {
   lastExpedition: null,
   quiz: EMPTY_QUIZ,
   mapShow: null,
+  raidPlan: null,
   raidMap: NO_RAID_MAP,
   lineup: {},
   pickupNote: null,
@@ -2065,6 +2079,7 @@ export class CoachSession {
       visited: this.state.raidMap.visited,
       route: this.state.raidMap.route,
       objective,
+      raidLength: Number.isFinite(length) && length > 0 ? length : 25,
     }
   }
 
@@ -2077,6 +2092,7 @@ export class CoachSession {
       this.set({ raidMap: { active: a.active ? { ...rm.active, [map]: a.active } : rm.active, visited: a.visited ?? rm.visited, route: a.route !== undefined ? a.route : rm.route } })
     if (a.clear) this.set({ mapShow: null })
     else if (a.show) this.set({ mapShow: { ...a.show, at: Date.now() } })
+    if (a.raidPlan) this.set({ raidPlan: { map: a.raidPlan.map, picks: a.raidPlan.ids, start: a.raidPlan.startKind === 'here' ? 'here' : 'best', raidMin: a.raidPlan.raidMin, plan: a.raidPlan, text: raidPlanLine(a.raidPlan) } })
   }
 
   /** Show something on the Map tab (the Quests tab's "Show on map", the layer buttons); null clears it. */
@@ -2097,6 +2113,41 @@ export class CoachSession {
     if (!this.liveAllowed()) return 'Not drawn: live help is off during expeditions (Coach settings). Ask again when the expedition ends.'
     if (a.show) this.set({ mapShow: { ...a.show, at: Date.now() } })
     return a.text
+  }
+
+  /**
+   * HUNGER: plan a raid on a map (the Map tab's Plan tab): one route through the quests ticked that fits the
+   * raid time, from the start chosen ('best' spawn, 'here', or a spawn's key), and what to pack. Drawn on the
+   * map. A route is live help: during an expedition it shows only when live help is on. Returns what to say.
+   */
+  planRaid(map: AtlasMapId, picks: readonly string[], start: string, raidMin: number): string {
+    const atlas = this.state.atlases[map]
+    if (!atlas) return 'Plans need the place positions for this map.'
+    if (!this.liveAllowed()) return 'Not drawn: live help is off during expeditions (Coach settings). Plan between raids, or ask again when the expedition ends.'
+    const ctx = this.mapCtx()
+    const here = ctx.map === map
+    const me = start === 'here' ? this.meAtlas(map) : null
+    const plan = planRaidRoute(atlas, {
+      ids: picks,
+      book: this.state.stash,
+      raidMin: Math.max(1, Math.min(120, raidMin)),
+      start: me ? { kind: 'here', at: me } : start === 'best' || start === 'here' ? { kind: 'best' } : { kind: 'spawn', key: start },
+      dangers: dangersFrom(atlas, here ? ctx.sightings : [], here ? ctx.minutesIn : null),
+      active: here ? ctx.active : [],
+    })
+    if (!plan) return 'Tick a quest with an objective on this map.'
+    const text = raidPlanLine(plan)
+    const show = raidPlanDrawing(plan)
+    this.set({
+      raidPlan: { map, picks, start, raidMin: plan.raidMin, plan, text },
+      mapShow: { map, title: 'Raid plan', caption: `${plan.stops.length} stop${plan.stops.length === 1 ? '' : 's'}, about ${Math.round(plan.totalMin)} min`, ...show, at: Date.now() },
+    })
+    return text
+  }
+
+  /** Forget the raid plan and take it off the map. */
+  clearRaidPlan(): void {
+    this.set({ raidPlan: null, ...(this.state.mapShow?.title === 'Raid plan' ? { mapShow: null } : {}) })
   }
 
   /**

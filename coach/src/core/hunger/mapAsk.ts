@@ -9,6 +9,7 @@ import { catalogueItem, catalogueNamed, realLook, whereParts } from './catalogue
 import { MAPS, norm, poiNamed } from './data.ts'
 import { currentQuests, giverNamed, have, itemNamed, questFromObjective, questItems, questNamed, questPlaces, questState, spotsOfQuest, type Quest, type StashBook } from './quests.ts'
 import type { Party } from './raid.ts'
+import { planRaid, plannableQuests, raidPlanDrawing, raidPlanLine, type RaidPlan } from './raidPlan.ts'
 import {
   balloons,
   costGrid,
@@ -60,6 +61,8 @@ export interface MapCtx {
   readonly route: RouteMemo | null
   /** The quest objective read off the screen (the tracker in the corner), when there is one. */
   readonly objective?: string | null
+  /** How long a raid lasts (Coach settings), for a raid plan made before the raid timer runs. */
+  readonly raidLength?: number
 }
 
 /** What to draw: spots and lines in atlas fractions on one map. */
@@ -88,6 +91,8 @@ export interface MapAnswer {
   readonly quest?: string
   /** Where the player said they are (atlas fractions on the map being raided). */
   readonly me?: Pt
+  /** A raid plan through the player's quests (the Map tab's Plan tab shows it with the packing list). */
+  readonly raidPlan?: RaidPlan
 }
 
 const MAP_IDS = MAPS.map((m) => m.id)
@@ -252,6 +257,8 @@ const ROUTE_WORDS = /\b(fastest|quickest|safest|safe|safely|best|route|path|near
 const EXTRACT_WORDS = /\b(extract(?:ion)?s?|exfil\w*|balloons?|dirigibles?|way out|get out|leave|escape|evac\w*)\b/
 const RUN_WORDS =
   /\b(loot(?:ing)? (?:run|route|path|plan|trip)|where (?:should|do|can|could|would) (?:i|we) (?:go|loot|head|run|farm)|what do you recommend|you recommend|recommend(?:ed)? (?:a |the )?(?:run|route|loot)|best (?:loot|place|spot|area|route|run|places)|plan (?:a |my |our |the )?(?:run|route|raid|loot)|where to loot|good loot|where (?:is|are) (?:the )?(?:best|good) loot|what should (?:i|we) loot|(?:money|weapons?|meds?|medical|ammo|armou?r|quest|food|materials?) run)\b/
+/** "plan my raid", "raid plan", "plan a route through my quests": one route through the quests you are on. */
+const RAID_PLAN_WORDS = /\b(plan (?:a |my |our |the |this |the next |my next )?(?:raid|expedition)|raid plan|plan (?:a |the )?route (?:through|for) (?:my|our|the) quests)\b/
 const NEXT_WORDS = /\b(where next|what next|next stop|where now|where to next|go next|next place|where should (?:i|we) go next|where do (?:i|we) go next)\b/
 
 /** Which way out the question wants. */
@@ -325,6 +332,14 @@ export function mapAsk(question: string, ctx: MapCtx): MapAnswer | null {
       const plan = extractPlan(atlas, me, dangers, 'best', here ? ctx.active : [])
       return { text: `Your run is done. ${extractLine(plan, me, here ? ctx.minutesLeft : null)}`, show: { map: atlas.map, title: 'Way out', ...extractDrawing(plan, me) } }
     }
+  }
+
+  // A raid plan through the quests you are on (with none on this map, a loot run below).
+  if (RAID_PLAN_WORDS.test(q) && atlas) {
+    const mine = plannableQuests(atlas, ctx.book).filter((p) => p.state === 'active')
+    const raidMin = here && ctx.minutesLeft !== null ? ctx.minutesLeft : (ctx.raidLength ?? 25)
+    const plan = mine.length ? planRaid(atlas, { ids: mine.map((p) => p.quest.id), book: ctx.book, raidMin, start: me ? { kind: 'here', at: me } : { kind: 'best' }, dangers, active: here ? ctx.active : [] }) : null
+    if (plan) return { text: raidPlanLine(plan), show: { map: atlas.map, title: 'Raid plan', caption: `${plan.stops.length} stop${plan.stops.length === 1 ? '' : 's'}, about ${Math.round(plan.totalMin)} min`, ...raidPlanDrawing(plan) }, raidPlan: plan }
   }
 
   // A loot run.

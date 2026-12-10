@@ -5740,7 +5740,7 @@ td > .swatch {
 .hm-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .hm-side { display: grid; gap: 10px; position: sticky; top: 8px; }
 .hm-side-tabs { width: 100%; }
-.hm-side-tabs button { flex: 1; }
+.hm-side-tabs button { flex: 1 1 auto; padding: 3px 6px; white-space: nowrap; }
 .hm-side-tabs button[aria-selected='true'] { background: var(--panel-2); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong); }
 .hm-panel { display: grid; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; max-height: calc(100vh - 140px); overflow: auto; }
 .hm-block { display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }

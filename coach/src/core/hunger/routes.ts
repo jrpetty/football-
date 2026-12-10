@@ -268,12 +268,17 @@ export interface Balloon {
 
 /** The map's balloons (above ground), each named by the place nearest to it ("Balloon north of Deadcliff Camp" when two share a place). */
 export function balloons(atlas: Atlas): Balloon[] {
-  const list = atlas.spots.filter((s) => s.c === 'extract' && !s.u).map((spot) => ({ spot, near: nearestLocation(atlas, spot) }))
+  return nameByPlace(atlas, atlas.spots.filter((s) => s.c === 'extract' && !s.u), 'Balloon')
+}
+
+/** Spots named by the place nearest each ("Spawn near Pale Quarry"; "Spawn north of Pale Quarry" when two share a place), with a lasting key. */
+export function nameByPlace(atlas: Atlas, spots: readonly AtlasSpot[], noun: string): Balloon[] {
+  const list = spots.map((spot) => ({ spot, near: nearestLocation(atlas, spot) }))
   const count = new Map<string, number>()
   for (const b of list) count.set(b.near?.n ?? '', (count.get(b.near?.n ?? '') ?? 0) + 1)
   const used = new Map<string, number>()
   return list.map((b) => {
-    let label = !b.near ? `Balloon in ${regionIn(atlas, b.spot)}` : (count.get(b.near.n) ?? 0) > 1 ? `Balloon ${bearing(b.near, b.spot)} of ${b.near.n}` : `Balloon near ${b.near.n}`
+    let label = !b.near ? `${noun} in ${regionIn(atlas, b.spot)}` : (count.get(b.near.n) ?? 0) > 1 ? `${noun} ${bearing(b.near, b.spot)} of ${b.near.n}` : `${noun} near ${b.near.n}`
     const n = (used.get(label) ?? 0) + 1
     used.set(label, n)
     if (n > 1) label = `${label} (${n})`
