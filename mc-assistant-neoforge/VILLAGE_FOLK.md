@@ -16545,9 +16545,11 @@ fifty), and the press that strikes it is the town government's, worked by a mint
 into its purses, wages, prices and shops only on **Coin Day**, once enough of it has been struck to go round.
 
 - **The press, funded.** In barter the council has a coin press put to it, with its cost: five iron, a furnace and three
-  smooth stone out of the stores, and the smith's keep for the making (four meals). The morning after, it funds it if the
-  stores hold the makings, and the smith makes the press at the bench and sets it out by the hall; while they do not, it
-  waits on them a morning at a time. A town that already has coin (an old save, or a press taken down after Coin Day)
+  smooth stone out of the stores, and the smith's keep for the making (four meals). From the morning it is proposed the
+  council puts those makings by out of the stores as they come in (plain stone does for the smooth, fired at a smelter's
+  furnace), so the builders, the crafts and the age's iron do not take them first; the board says what it still waits on.
+  The morning after, or the hour the last of them is in, the smith makes the press of what was put by and sets it out by
+  the hall. A town that already has coin (an old save, or a press taken down after Coin Day)
   pays out of the treasury on the mint's account: the makings at the market's prices, the smith a day's wage. Nothing
   makes a press on its own any more. A player may still make one and set it down in a town.
 - **The minter.** Once the press stands the town appoints a minter (an office, paid an allowance: a smelter or a smith
@@ -16556,13 +16558,15 @@ into its purses, wages, prices and shops only on **Coin Day**, once enough of it
   its allowance is the treasury's, paid out of coin that already exists.
 - **The sealed reserve.** Before Coin Day every coin struck goes into the mint's reserve: no purse, wage, price, shop or tax
   sees it, nobody can spend it, and the town goes on bartering. The census counts it as struck and held, so the morning's
-  count balances. The reserve's mark is the town's own: a starting purse for every grown folk (three coins, half a day's
-  living wage), three days' wages for the posts the treasury keeps first (the offices, the watch, the healer, the
-  market's staff; a post for every ten folk at the least) and a coin a head for the market's change (twenty at the least),
-  counting sixty grown folk and ten posts at the most. The board's Economy section and the town's economy screen show
-  it as a bar: "the mint's reserve: 240 of 680 coins struck; coin goes out when it is full", with the minter, what it
-  struck today and the gold in the stores. **No gold, no coin**: the town stays in barter until its miners bring some home
-  or it trades for some; its mine is sent for the bars the reserve is short of.
+  count balances. The reserve's mark is what a young town's mine can fill in a few days: a coin for every grown folk, a
+  day's wages for the posts the treasury keeps first (the offices, the watch, the healer, the market's staff; a post for
+  every ten folk at the least) and change for the market (a coin for every two folk, twenty at the least), counting sixty
+  grown folk and ten posts at the most: three or four bars for a town of a hundred. The lever strikes the rest once coin
+  is out. The board's Economy section and the town's economy screen show it as a bar: "the mint's reserve: 50 of 150
+  coins struck; coin goes out when it is full", with the minter, what it struck today and the gold in the stores. While
+  the reserve is short of its mark the town's gold is the mint's: only the minter draws it out of the stores (no lamp,
+  till or golden thing of the crafts takes it first). **No gold, no coin**: the town stays in barter until its miners bring
+  some home or it trades for some; its mine is sent for the bars the reserve is short of.
 - **Coin Day.** The reserve full, and the town otherwise ready (three days of barter, ten folk, five trades), the reserve is
   let out: on the market road every grown folk has a purse for its share of the commons (half the reserve at the most) and
   the treasury keeps the rest as working coin; wages, prices, shops, rent and taxes come on. It is told in the chronicle
