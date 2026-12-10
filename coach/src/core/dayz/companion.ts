@@ -9,6 +9,7 @@
 // Also: a short memory of what was just talked about, so "how far is it?",
 // "take me there" and "show it on the map" follow on.
 
+import type { HPath, HSpot } from '../hunger/atlas.ts'
 import type { ArsenalItem, GameProfile } from '../profile/schema.ts'
 import { answerMechanics, answerPlaceQuestion, mechanicsFor } from './ask.ts'
 import { assistantRoute, KIT, kitLine, mapOf, takeMeTo, whatNow, type Spot } from './assistant.ts'
@@ -50,6 +51,8 @@ export type Card =
   | { readonly type: 'build'; readonly title: string; readonly kit: string | null; readonly stages: readonly { readonly name: string; readonly needs: string; readonly tools: string; readonly notes: string | null }[]; readonly notes: string | null; readonly sources: readonly { readonly title: string; readonly url: string }[] }
   /** Step-by-step guidance (the first hour for new players). */
   | { readonly type: 'guide'; readonly title: string; readonly steps: readonly { readonly title: string; readonly line: string }[] }
+  /** HUNGER: places on the player's map (atlas positions; pins in picture positions), numbered when a route. */
+  | { readonly type: 'hmap'; readonly map: string; readonly title: string; readonly caption?: string; readonly spots: readonly HSpot[]; readonly paths?: readonly HPath[] }
   /** Click the map to place a mark the player told about without saying where. */
   | { readonly type: 'pick'; readonly map: DayzMapId; readonly title: string; readonly kind: MarkKind; readonly label: string }
 

@@ -141,7 +141,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/a-warm-welcome/"
+      "ref": "https://hunger-codex.com/quests/a-warm-welcome/",
+      "gameId": "Quest.Eloise.Q01"
     },
     {
       "id": "making-dough",
@@ -199,7 +200,8 @@
         4,
         5
       ],
-      "ref": "https://hunger-codex.com/quests/making-dough/"
+      "ref": "https://hunger-codex.com/quests/making-dough/",
+      "gameId": "Quest.Eloise.Q04"
     },
     {
       "id": "the-gavroche-family",
@@ -249,7 +251,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/the-gavroche-family/"
+      "ref": "https://hunger-codex.com/quests/the-gavroche-family/",
+      "gameId": "Quest.Eloise.Q05"
     },
     {
       "id": "last-embers",
@@ -302,7 +305,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/last-embers/"
+      "ref": "https://hunger-codex.com/quests/last-embers/",
+      "gameId": "Quest.Eloise.Q02"
     },
     {
       "id": "mapping-the-front",
@@ -359,7 +363,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/mapping-the-front/"
+      "ref": "https://hunger-codex.com/quests/mapping-the-front/",
+      "gameId": "Quest.Eloise.Q06"
     },
     {
       "id": "bare-necessities",
@@ -440,7 +445,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/bare-necessities/"
+      "ref": "https://hunger-codex.com/quests/bare-necessities/",
+      "gameId": "Quest.Eloise.Q07"
     },
     {
       "id": "ink-in-the-ashes",
@@ -489,7 +495,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/ink-in-the-ashes/"
+      "ref": "https://hunger-codex.com/quests/ink-in-the-ashes/",
+      "gameId": "Quest.Eloise.Q09"
     },
     {
       "id": "pushing-back-the-shadows",
@@ -546,7 +553,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/pushing-back-the-shadows/"
+      "ref": "https://hunger-codex.com/quests/pushing-back-the-shadows/",
+      "gameId": "Quest.Eloise.Q08"
     },
     {
       "id": "down-from-mount-sinai",
@@ -657,7 +665,8 @@
         4,
         5
       ],
-      "ref": "https://hunger-codex.com/quests/down-from-mount-sinai/"
+      "ref": "https://hunger-codex.com/quests/down-from-mount-sinai/",
+      "gameId": "Quest.Eloise.Q10"
     },
     {
       "id": "crossing-the-threshold",
@@ -706,7 +715,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/crossing-the-threshold/"
+      "ref": "https://hunger-codex.com/quests/crossing-the-threshold/",
+      "gameId": "Quest.Eloise.Q11"
     },
     {
       "id": "still-alive",
@@ -758,7 +768,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/still-alive/"
+      "ref": "https://hunger-codex.com/quests/still-alive/",
+      "gameId": "Quest.Louis.Q01"
     },
     {
       "id": "gardons-gambit",
@@ -811,7 +822,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/gardon-s-gambit/"
+      "ref": "https://hunger-codex.com/quests/gardon-s-gambit/",
+      "gameId": "Quest.Louis.Q02"
     },
     {
       "id": "a-friend-in-need",
@@ -859,7 +871,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/a-friend-in-need/"
+      "ref": "https://hunger-codex.com/quests/a-friend-in-need/",
+      "gameId": "Quest.Louis.Q03"
     },
     {
       "id": "a-gift-for-the-giver",
@@ -922,7 +935,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/a-gift-for-the-giver/"
+      "ref": "https://hunger-codex.com/quests/a-gift-for-the-giver/",
+      "gameId": "Quest.Louis.Q04"
     },
     {
       "id": "childs-play",
@@ -975,7 +989,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/child-s-play/"
+      "ref": "https://hunger-codex.com/quests/child-s-play/",
+      "gameId": "Quest.Louis.Q06"
     },
     {
       "id": "returning-home",
@@ -1021,7 +1036,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/returning-home/"
+      "ref": "https://hunger-codex.com/quests/returning-home/",
+      "gameId": "Quest.Louis.Q05"
     },
     {
       "id": "sleeping-eye-mill",
@@ -1094,7 +1110,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/sleeping-eye-mill/"
+      "ref": "https://hunger-codex.com/quests/sleeping-eye-mill/",
+      "gameId": "Quest.Louis.Q07"
     },
     {
       "id": "a-sombre-revelation",
@@ -1157,7 +1174,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/a-sombre-revelation/"
+      "ref": "https://hunger-codex.com/quests/a-sombre-revelation/",
+      "gameId": "Quest.Louis.Q08"
     },
     {
       "id": "the-black-swordsman",
@@ -1205,7 +1223,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/the-black-swordsman/"
+      "ref": "https://hunger-codex.com/quests/the-black-swordsman/",
+      "gameId": "Quest.Louis.Q09"
     },
     {
       "id": "the-last-prisoner",
@@ -1278,7 +1297,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/the-last-prisoner/"
+      "ref": "https://hunger-codex.com/quests/the-last-prisoner/",
+      "gameId": "Quest.Louis.Q10"
     },
     {
       "id": "sweet-lubrication",
@@ -1344,7 +1364,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/sweet-lubrication/"
+      "ref": "https://hunger-codex.com/quests/sweet-lubrication/",
+      "gameId": "Quest.MrSweet.Q01"
     },
     {
       "id": "a-long-boy",
@@ -1397,7 +1418,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/a-long-boy/"
+      "ref": "https://hunger-codex.com/quests/a-long-boy/",
+      "gameId": "Quest.MrSweet.Q02"
     },
     {
       "id": "a-walk-in-the-woods",
@@ -1446,7 +1468,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/a-walk-in-the-woods/"
+      "ref": "https://hunger-codex.com/quests/a-walk-in-the-woods/",
+      "gameId": "Quest.MrSweet.Q03"
     },
     {
       "id": "an-unusual-necklace",
@@ -1500,7 +1523,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/an-unusual-necklace/"
+      "ref": "https://hunger-codex.com/quests/an-unusual-necklace/",
+      "gameId": "Quest.MrSweet.Q06"
     },
     {
       "id": "an-aristocratic-vice",
@@ -1556,7 +1580,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/an-aristocratic-vice/"
+      "ref": "https://hunger-codex.com/quests/an-aristocratic-vice/",
+      "gameId": "Quest.MrSweet.Q05"
     },
     {
       "id": "sweet-sylvette",
@@ -1610,7 +1635,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/sweet-sylvette/"
+      "ref": "https://hunger-codex.com/quests/sweet-sylvette/",
+      "gameId": "Quest.MrSweet.Q07"
     },
     {
       "id": "golden-smoke",
@@ -1659,7 +1685,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/golden-smoke/"
+      "ref": "https://hunger-codex.com/quests/golden-smoke/",
+      "gameId": "Quest.MrSweet.Q10"
     },
     {
       "id": "the-garrison",
@@ -1720,7 +1747,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/the-garrison/"
+      "ref": "https://hunger-codex.com/quests/the-garrison/",
+      "gameId": "Quest.MrSweet.Q08"
     },
     {
       "id": "a-token-of-remembrance",
@@ -1768,7 +1796,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/a-token-of-remembrance/"
+      "ref": "https://hunger-codex.com/quests/a-token-of-remembrance/",
+      "gameId": "Quest.MrSweet.Q04"
     },
     {
       "id": "a-touch-of-bribery",
@@ -1848,7 +1877,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/a-touch-of-bribery/"
+      "ref": "https://hunger-codex.com/quests/a-touch-of-bribery/",
+      "gameId": "Quest.MrSweet.Q101"
     },
     {
       "id": "remains-of-the-day",
@@ -1896,7 +1926,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/remains-of-the-day/"
+      "ref": "https://hunger-codex.com/quests/remains-of-the-day/",
+      "gameId": "Quest.Piro.Q01"
     },
     {
       "id": "seeing-clearly",
@@ -1946,7 +1977,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/seeing-clearly/"
+      "ref": "https://hunger-codex.com/quests/seeing-clearly/",
+      "gameId": "Quest.Piro.Q03"
     },
     {
       "id": "under-the-skin",
@@ -2039,7 +2071,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/under-the-skin/"
+      "ref": "https://hunger-codex.com/quests/under-the-skin/",
+      "gameId": "Quest.Piro.Q04"
     },
     {
       "id": "testing-the-waters",
@@ -2106,7 +2139,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/testing-the-waters/"
+      "ref": "https://hunger-codex.com/quests/testing-the-waters/",
+      "gameId": "Quest.Piro.Q05"
     },
     {
       "id": "of-blight-and-bezoars",
@@ -2187,7 +2221,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/of-blight-and-bezoars/"
+      "ref": "https://hunger-codex.com/quests/of-blight-and-bezoars/",
+      "gameId": "Quest.Piro.Q02"
     },
     {
       "id": "notes-of-experiments",
@@ -2244,7 +2279,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/notes-of-experiments/"
+      "ref": "https://hunger-codex.com/quests/notes-of-experiments/",
+      "gameId": "Quest.Piro.Q06"
     },
     {
       "id": "tissue-and-blood",
@@ -2365,7 +2401,8 @@
         4,
         6
       ],
-      "ref": "https://hunger-codex.com/quests/tissue-and-blood/"
+      "ref": "https://hunger-codex.com/quests/tissue-and-blood/",
+      "gameId": "Quest.Piro.Q07"
     },
     {
       "id": "the-preserves-of-old",
@@ -2422,7 +2459,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/the-preserves-of-old/"
+      "ref": "https://hunger-codex.com/quests/the-preserves-of-old/",
+      "gameId": "Quest.Piro.Q09"
     },
     {
       "id": "a-lucid-dream",
@@ -2519,7 +2557,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/a-lucid-dream/"
+      "ref": "https://hunger-codex.com/quests/a-lucid-dream/",
+      "gameId": "Quest.Piro.Q10"
     },
     {
       "id": "along-the-watchtowers",
@@ -2595,7 +2634,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/along-the-watchtowers/"
+      "ref": "https://hunger-codex.com/quests/along-the-watchtowers/",
+      "gameId": "Quest.Reynauld.Q01"
     },
     {
       "id": "bearing-arms",
@@ -2649,7 +2689,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/bearing-arms/"
+      "ref": "https://hunger-codex.com/quests/bearing-arms/",
+      "gameId": "Quest.Reynauld.Q02"
     },
     {
       "id": "call-to-the-fallen",
@@ -2708,7 +2749,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/call-to-the-fallen/"
+      "ref": "https://hunger-codex.com/quests/call-to-the-fallen/",
+      "gameId": "Quest.Reynauld.Q05"
     },
     {
       "id": "eat-the-messenger",
@@ -2771,7 +2813,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/eat-the-messenger/"
+      "ref": "https://hunger-codex.com/quests/eat-the-messenger/",
+      "gameId": "Quest.Reynauld.Q03"
     },
     {
       "id": "brother-in-arms",
@@ -2850,7 +2893,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/brother-in-arms/"
+      "ref": "https://hunger-codex.com/quests/brother-in-arms/",
+      "gameId": "Quest.Reynauld.Q06"
     },
     {
       "id": "the-hide",
@@ -2899,7 +2943,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/the-hide/"
+      "ref": "https://hunger-codex.com/quests/the-hide/",
+      "gameId": "Quest.Reynauld.Q07"
     },
     {
       "id": "sweet-secrets",
@@ -2964,7 +3009,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/sweet-secrets/"
+      "ref": "https://hunger-codex.com/quests/sweet-secrets/",
+      "gameId": "Quest.Reynauld.Q09"
     },
     {
       "id": "the-hidden-cache",
@@ -3045,7 +3091,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/the-hidden-cache/"
+      "ref": "https://hunger-codex.com/quests/the-hidden-cache/",
+      "gameId": "Quest.Reynauld.Q08"
     },
     {
       "id": "the-shako",
@@ -3110,7 +3157,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/the-shako/"
+      "ref": "https://hunger-codex.com/quests/the-shako/",
+      "gameId": "Quest.Reynauld.Q04"
     },
     {
       "id": "clean-water",
@@ -3212,7 +3260,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/drinking-from-the-well/"
+      "ref": "https://hunger-codex.com/quests/drinking-from-the-well/",
+      "gameId": "Quest.Eloise.DQ07"
     },
     {
       "id": "firewood-run",
@@ -3441,7 +3490,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/signs-of-life/"
+      "ref": "https://hunger-codex.com/quests/signs-of-life/",
+      "gameId": "Quest.Eloise.DQ03"
     },
     {
       "id": "where-the-rye-still-grows",
@@ -3835,7 +3885,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/at-stud/"
+      "ref": "https://hunger-codex.com/quests/at-stud/",
+      "gameId": "Quest.MrSweet.DQ04"
     },
     {
       "id": "spoils-for-the-spoiled",
@@ -3934,7 +3985,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/sweet-nothings/"
+      "ref": "https://hunger-codex.com/quests/sweet-nothings/",
+      "gameId": "Quest.MrSweet.DQ05"
     },
     {
       "id": "the-right-kind-of-smoke",
@@ -4179,7 +4231,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/cleansing-fire/"
+      "ref": "https://hunger-codex.com/quests/cleansing-fire/",
+      "gameId": "Quest.Piro.DQ10"
     },
     {
       "id": "graves-of-jacques-bridge",
@@ -4233,7 +4286,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/graves-of-jacques-bridge/"
+      "ref": "https://hunger-codex.com/quests/graves-of-jacques-bridge/",
+      "gameId": "Quest.Piro.DQ01"
     },
     {
       "id": "grime-and-grind",
@@ -4547,7 +4601,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/return-to-the-convoy/"
+      "ref": "https://hunger-codex.com/quests/return-to-the-convoy/",
+      "gameId": "Quest.Piro.DQ09"
     },
     {
       "id": "soot-and-salve",
@@ -4719,7 +4774,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/mountain-echo/"
+      "ref": "https://hunger-codex.com/quests/mountain-echo/",
+      "gameId": "Quest.Reynauld.DQ03"
     },
     {
       "id": "patrol-the-basin",
@@ -4783,7 +4839,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/patrol-the-basin/"
+      "ref": "https://hunger-codex.com/quests/patrol-the-basin/",
+      "gameId": "Quest.Reynauld.DQ01"
     },
     {
       "id": "patrol-the-chokepoint",
@@ -4832,7 +4889,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/patrol-the-chokepoint/"
+      "ref": "https://hunger-codex.com/quests/patrol-the-chokepoint/",
+      "gameId": "Quest.Reynauld.DQ02"
     },
     {
       "id": "the-stricken-craft",
@@ -4895,7 +4953,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/the-stricken-craft/"
+      "ref": "https://hunger-codex.com/quests/the-stricken-craft/",
+      "gameId": "Quest.Reynauld.DQ06"
     },
     {
       "id": "wake-the-pasture",
@@ -4941,7 +5000,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/wake-the-pasture/"
+      "ref": "https://hunger-codex.com/quests/wake-the-pasture/",
+      "gameId": "Quest.Reynauld.DQ04"
     },
     {
       "id": "a-bit-of-sweetness",
@@ -5547,7 +5607,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/bait-the-bloat/"
+      "ref": "https://hunger-codex.com/quests/bait-the-bloat/",
+      "gameId": "Quest.Piro.WQ01"
     },
     {
       "id": "brass-above",
@@ -5648,7 +5709,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/clearing-the-ravine/"
+      "ref": "https://hunger-codex.com/quests/clearing-the-ravine/",
+      "gameId": "Quest.Reynauld.WQ04"
     },
     {
       "id": "et-tu-brute",
@@ -5927,7 +5989,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/the-extractor-s-cache/"
+      "ref": "https://hunger-codex.com/quests/the-extractor-s-cache/",
+      "gameId": "Quest.Eloise.MQ01"
     },
     {
       "id": "the-names-on-the-wall",
@@ -5992,7 +6055,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/the-names-on-the-wall/"
+      "ref": "https://hunger-codex.com/quests/the-names-on-the-wall/",
+      "gameId": "Quest.Eloise.MQ02"
     },
     {
       "id": "sir-gardon",
@@ -6274,7 +6338,8 @@
         3,
         4
       ],
-      "ref": "https://hunger-codex.com/quests/mushroom-hunting/"
+      "ref": "https://hunger-codex.com/quests/mushroom-hunting/",
+      "gameId": "Quest.Piro.MQ01"
     },
     {
       "id": "slay-pitchskin",

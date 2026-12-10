@@ -31,7 +31,7 @@ export interface GamePlayerBuild {
 }
 
 /** Player documents kept per game pack: the AoE4World history, the practice plan, saved build orders. */
-export type DocKind = 'aoe4world' | 'practice' | 'builds' | 'marks' | 'pins'
+export type DocKind = 'aoe4world' | 'practice' | 'builds' | 'marks' | 'pins' | 'stash' | 'atlas'
 
 /** An official overhead map image kept for a map. */
 export interface OverheadInfo {
@@ -220,6 +220,8 @@ export interface SightlineBridge {
   openOverheadPage(profileId: string, mapId: string): Promise<boolean>
   /** Opens one of a few official pages (a game's press kit, store page) in the browser; others are refused. */
   openLink(url: string): Promise<boolean>
+  /** HUNGER: fetch one map's place positions from the fan atlas (hungermap.wiki) and keep them on this PC. */
+  fetchAtlas(mapId: string): Promise<{ ok: true; atlas: import('../src/core/hunger/atlas.ts').Atlas } | { ok: false; error: string }>
   knowledgeStatus(profileId: string): Promise<KnowledgeStatus>
   /** Starts building in the background; poll knowledgeStatus for progress. */
   buildKnowledge(req: { profileId: string; focus: string }): Promise<KnowledgeStatus>

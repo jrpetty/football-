@@ -40,6 +40,8 @@ import { isBuildLibrary } from '../src/core/aoe4/buildOrder.ts'
 import { isPracticePlan } from '../src/core/analyses/practice.ts'
 import { isMarkBook } from '../src/core/dayz/markBook.ts'
 import { isPinBook } from '../src/core/pinBook.ts'
+import { isStashBook } from '../src/core/hunger/stashBook.ts'
+import { isAtlasBook } from '../src/core/hunger/atlas.ts'
 import { cleanMosaic, type StoredMosaic } from '../src/core/map/minimap.ts'
 import { isKnowledgeBase, type KnowledgeBase } from '../src/core/knowledge/base.ts'
 import { gunzipSync, gzipSync } from 'node:zlib'
@@ -66,11 +68,11 @@ export interface PlayerNotes {
 }
 
 /** Folders of player data: deleted with "Forget", included in the export. */
-const PLAYER_DIRS = ['tendencies', 'history', 'notes', 'aoe4world', 'practice', 'builds', 'marks', 'pins'] as const
+const PLAYER_DIRS = ['tendencies', 'history', 'notes', 'aoe4world', 'practice', 'builds', 'marks', 'pins', 'stash', 'atlas'] as const
 
-type DocKind = 'aoe4world' | 'practice' | 'builds' | 'marks' | 'pins'
-const DOC_CHECK: Record<DocKind, (v: unknown) => boolean> = { aoe4world: isAoe4History, practice: isPracticePlan, builds: isBuildLibrary, marks: isMarkBook, pins: isPinBook }
-const isDocKind = (v: unknown): v is DocKind => v === 'aoe4world' || v === 'practice' || v === 'builds' || v === 'marks' || v === 'pins'
+type DocKind = 'aoe4world' | 'practice' | 'builds' | 'marks' | 'pins' | 'stash' | 'atlas'
+const DOC_CHECK: Record<DocKind, (v: unknown) => boolean> = { aoe4world: isAoe4History, practice: isPracticePlan, builds: isBuildLibrary, marks: isMarkBook, pins: isPinBook, stash: isStashBook, atlas: isAtlasBook }
+const isDocKind = (v: unknown): v is DocKind => v === 'aoe4world' || v === 'practice' || v === 'builds' || v === 'marks' || v === 'pins' || v === 'stash' || v === 'atlas'
 
 export class Storage {
   readonly root: string
@@ -207,7 +209,7 @@ export class Storage {
   async saveDoc(kind: unknown, profileId: unknown, doc: unknown): Promise<boolean> {
     if (!isDocKind(kind) || !isProfileId(profileId) || !DOC_CHECK[kind](doc)) return false
     // Build orders and map marks are kept whenever the player saves them.
-    if (kind !== 'builds' && kind !== 'marks' && kind !== 'pins' && !(await this.optedIn())) return false
+    if (kind !== 'builds' && kind !== 'marks' && kind !== 'pins' && kind !== 'stash' && kind !== 'atlas' && !(await this.optedIn())) return false
     if (JSON.stringify(doc).length > 4_000_000) return false
     await mkdir(join(this.root, kind), { recursive: true })
     await this.writePrivate(this.path(kind, profileId), doc)

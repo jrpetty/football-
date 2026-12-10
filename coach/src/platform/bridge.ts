@@ -329,6 +329,9 @@ export const browserBridge: SightlineBridge = {
     window.open(url, '_blank', 'noopener')
     return true
   },
+  async fetchAtlas() {
+    return { ok: false as const, error: 'Fetching place positions needs the desktop app.' }
+  },
   async openOverheadPage() {
     return false
   },

@@ -50,6 +50,7 @@ import type { VoiceModelStatus as ModelStatus } from '../shared/bridge.ts'
 import { MAX_SYNTH_CHARS, NEURAL_VOICES, type ModelState, type TtsModelKey, type TtsStatus } from '../shared/voices.ts'
 import { ASR_MODELS, installVad, isInstalled, isVadInstalled, installModel, removeModel, TTS_MODELS, type AsrModelKey } from './models.ts'
 import { fetchOverhead, overheadPage } from './overhead.ts'
+import { fetchAtlas } from './atlas.ts'
 import { findCs2CfgFolder, GSI_CFG_NAME, GsiServer } from './gsi.ts'
 import { writeFile } from 'node:fs/promises'
 import { TtsThread } from './tts/engine.ts'
@@ -610,6 +611,8 @@ function registerIpc(): void {
     await shell.openExternal(url)
     return true
   })
+  // HUNGER place positions: one fixed file per map from hungermap.wiki, kept on this PC.
+  handle(CHANNELS.fetchAtlas, (mapId) => fetchAtlas(storage, mapId))
   handle(CHANNELS.openOverheadPage, async (id, mapId) => {
     const page = overheadPage(await resolveProfile(id), mapId)
     if (!page) return false
