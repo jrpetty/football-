@@ -27,6 +27,7 @@ import { hmapCard, hungerTurn, type HungerToolEnv } from '../core/hunger/tools.t
 import { imageType, stitchTiles } from './mapTiles.ts'
 import { dangersFrom, type RouteMode, type Sighting } from '../core/hunger/routes.ts'
 import { planRaid as planRaidRoute, raidPlanDrawing, raidPlanLine, type RaidPlan } from '../core/hunger/raidPlan.ts'
+import { withLevelMark } from '../core/hunger/levelMarks.ts'
 import type { LookupKind } from '../core/policy/registry.ts'
 import type { LineupPoint } from '../core/pinBook.ts'
 import { fitView, onSaved, usableFit, type Gray } from '../core/map/viewAlign.ts'
@@ -1711,6 +1712,19 @@ export class CoachSession {
   /** Start placing a pin of a kind, or of a marker type of the player's own (null cancels). */
   startPin(kind: PinKind | null, label: string, map: string, style?: string): void {
     this.set({ pendingPin: kind ? { kind: style ? 'note' : kind, label, loot: [], where: null, map, ...(style ? { style } : {}) } : null })
+  }
+
+  /** Start placing a level mark ("Way down"): its marker type joins the player's own the first time, theirs to change. */
+  startLevelMark(map: string, typeId: string): boolean {
+    const next = withLevelMark(this.state.markerStyles.hunger ?? [], typeId)
+    const s = next?.find((x) => x.id === typeId)
+    if (!next || !s) return false
+    if (next !== this.state.markerStyles.hunger) {
+      this.set({ markerStyles: { ...this.state.markerStyles, hunger: next } })
+      void this.savePins('hunger')
+    }
+    this.startPin('note', s.name, map, s.id)
+    return true
   }
 
   /** A marker type of the player's own: its name, symbol and colour (null when one of those will not do). */

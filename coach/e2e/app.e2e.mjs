@@ -890,9 +890,11 @@ await check('HUNGER map quiz: Find it scores a click in metres and shows the pla
   await win.click('.mq [role="radio"]:has-text("Name it")')
   await win.click('.mq button:has-text("Start a round")')
   await win.waitForSelector('.mq-target', { timeout: 5_000 })
+  // Measured against the picture as it is now (the map can have moved since the Find it round).
   const t = await win.locator('.mq-target .mq-target-dot').boundingBox()
-  const fx = (t.x + t.width / 2 - img.x) / img.width
-  const fy = (t.y + t.height / 2 - img.y) / img.height
+  const pic = await win.locator('.pin-layer img').boundingBox()
+  const fx = (t.x + t.width / 2 - pic.x) / pic.width
+  const fy = (t.y + t.height / 2 - pic.y) / pic.height
   const right = places.reduce((a, b) => (Math.hypot(b.x - fx, b.y - fy) < Math.hypot(a.x - fx, a.y - fy) ? b : a))
   const choices = await win.locator('.mq-choice').allTextContents()
   assert(choices.length === 4 && choices.includes(right.n), `four names with ${right.n}: ${choices.join(' | ')}`)
@@ -967,6 +969,69 @@ await check('HUNGER raid planner: the quests you are on ticked, one route that f
   await win.click('.rp button:has-text("Clear the plan")')
   await win.waitForFunction(() => !document.querySelector('.rp-route') && !document.querySelector('.pin-map .hz-step'), null, { timeout: 5_000 })
   return { stops: 5 }
+})
+
+await check('HUNGER level marks: a way down and a key room marked on The Pit II from the level set, counted on its level button, asked for, a type restyled, every level shared in one code and pasted back', async () => {
+  await win.click('nav >> text=Map')
+  await win.click('.hm-head [aria-label="Map"] button:has-text("Sombre Forest")')
+  const levelBtn = (name) => `[aria-label="Levels of Sombre Forest"] button[aria-label="${name}"]`
+  await win.click(levelBtn('The Pit II'))
+  await win.waitForSelector('.pin-map img', { timeout: 5_000 })
+  await win.click('.hm-side-tabs button:has-text("Pins")')
+  await win.waitForSelector('.hm-level-marks >> text=/Nothing marked on The Pit II yet\./', { timeout: 5_000 })
+  const place = async (type, fx, fy) => {
+    await win.click(`.hm-level-marks button:has-text("${type}")`)
+    const mb = await win.locator('.pin-map').boundingBox()
+    const img = await win.locator('.pin-layer img').boundingBox()
+    await win.locator('.pin-map').click({ position: { x: img.x - mb.x + img.width * fx, y: img.y - mb.y + img.height * fy } })
+  }
+  // Marked from the level set: each becomes a marker type of yours, and the level's button counts them.
+  await place('Way down', 0.3, 0.5)
+  await win.waitForSelector('.hm-level-marks >> text=/Marked on The Pit II: 1 way down\./', { timeout: 5_000 })
+  await place('Key room', 0.6, 0.45)
+  await win.waitForSelector('.hm-level-marks >> text=/Marked on The Pit II: 1 way down and 1 key room\./', { timeout: 5_000 })
+  await win.waitForSelector('.hm-marker-types li >> text=Way down', { timeout: 5_000 })
+  await win.waitForSelector('.hm-marker-types li >> text=Key room', { timeout: 5_000 })
+  assert((await win.locator(`${levelBtn('The Pit II')} .hm-level-n`).textContent()) === '2', 'two marks on its button')
+  // Asked on the level: answered from your own marks.
+  const askMap = async (q) => {
+    await win.fill('input[aria-label="Ask the map"]', q)
+    await win.press('input[aria-label="Ask the map"]', 'Enter')
+  }
+  await askMap('where is the way down')
+  await win.waitForSelector('text=/^On The Pit II: 1 way down marked\. Shown on the map\./', { timeout: 5_000 })
+  await askMap('where is the boss')
+  await win.waitForSelector('text=/^No boss room marked on The Pit II yet\./', { timeout: 5_000 })
+  // A type of the set restyled like any of yours: its marks follow.
+  await win.click('.hm-marker-types button[aria-label="Edit the marker type Way down"]')
+  await win.click('.hm-glyphs button[aria-label="Symbol ⚑"]')
+  await win.click('.hm-type-form button:has-text("Save")')
+  await win.waitForFunction(() => [...document.querySelectorAll('.hm-level-marks button')].some((b) => b.textContent?.includes('⚑') && b.textContent.includes('Way down')), null, { timeout: 5_000 })
+  await win.screenshot({ path: join(out, 'hunger-level-marks.png') })
+  // A second level, then every level under the map in one code.
+  await win.click(levelBtn('First Cave Location'))
+  await win.waitForSelector('.hm-level-marks >> text=/Nothing marked on First Cave Location yet\./', { timeout: 5_000 })
+  await place('Way up', 0.5, 0.5)
+  await win.waitForSelector('.hm-level-marks >> text=/Marked on First Cave Location: 1 way up\./', { timeout: 5_000 })
+  await win.waitForSelector('.hm-panel >> text=/2 levels under Sombre Forest, in one code/', { timeout: 5_000 })
+  await win.click('.hm-panel button:has-text("Share every level\'s marks (3)")')
+  await win.waitForTimeout(300)
+  let code = await app.evaluate(({ clipboard }) => clipboard.readText())
+  if (!code.startsWith('SLPINS1:')) code = await win.inputValue('input[aria-label="Paste a pins code"]')
+  assert(code.startsWith('SLPINS1:'), `a squad code: ${code.slice(0, 20)}`)
+  // Gone from both levels, then pasted back: each lands on its own level.
+  await win.click('.dz-mark-list button[aria-label="Remove Way up"]')
+  await win.click(levelBtn('The Pit II'))
+  await win.click('.dz-mark-list button[aria-label="Remove Way down"]')
+  await win.click('.dz-mark-list button[aria-label="Remove Key room"]')
+  await win.waitForSelector('.hm-level-marks >> text=/Nothing marked on The Pit II yet\./', { timeout: 5_000 })
+  assert(!(await win.locator('.hm-levels .hm-level-n').count()), 'no counts with the marks gone')
+  await win.fill('input[aria-label="Paste a pins code"]', code)
+  await win.click('.hm-panel button:has-text("Add pins")')
+  await win.waitForSelector('text=/^Added 3 pins\./', { timeout: 5_000 })
+  await win.waitForSelector('.hm-level-marks >> text=/Marked on The Pit II: 1 way down and 1 key room\./', { timeout: 5_000 })
+  assert((await win.locator(`${levelBtn('First Cave Location')} .hm-level-n`).textContent()) === '1', 'the cave has its mark back')
+  return { marks: 3, levels: 2 }
 })
 
 /** A plain PNG (for the map-picture tests): w × h, in one colour when given, else a soft green gradient. */

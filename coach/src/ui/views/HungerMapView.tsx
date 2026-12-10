@@ -24,6 +24,7 @@ import { HungerDrawing, LAYERS, showBox, type LayerId } from '../components/hung
 import { END_COLOURS, RaidEnds, type EndMark } from '../components/raidEnds.tsx'
 import { QuizOverlay, QuizPanel, useMapQuiz } from '../components/MapQuiz.tsx'
 import { RaidPlanner } from '../components/RaidPlanner.tsx'
+import { LEVEL_MARKS, levelAskIn, levelAskLine, levelMarksOf, levelPins, levelSummary } from '../../core/hunger/levelMarks.ts'
 import { agoText, expeditionLine, hotspotLine } from '../../core/hunger/expeditions.ts'
 import '../expeditions.css'
 import type { CoachSession, SessionState } from '../session.ts'
@@ -216,6 +217,17 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
   }, [map.id])
 
   const pins = useMemo(() => livePins(state.pins, now).filter((p) => p.game === GAME && p.map === map.id), [state.pins, map.id, now])
+  // Marks on the levels under this map: how many on each (its button shows it), and all of them for one squad code.
+  const underPins = useMemo(() => levelPins(livePins(state.pins, now).filter((p) => p.game === GAME), parent.id), [state.pins, parent.id, now])
+  const marksOn = (id: string) => underPins.pins.filter((p) => p.map === id).length
+  const shareLevels = () => {
+    const c = session.pinsCode(underPins.pins.map((p) => p.id))
+    const n = underPins.pins.length
+    void navigator.clipboard?.writeText(c).then(
+      () => setNote(`Copied a code with ${n} ${n === 1 ? 'mark' : 'marks'} on ${underPins.levels} ${underPins.levels === 1 ? 'level' : 'levels'} under ${parent.name}. Your squad pastes it on their Pins tab.`),
+      () => setCode(c),
+    )
+  }
   // Pins where they sit on this surface (pins kept on the atlas go through the line-up).
   const surfacePins = pins.flatMap((p) => {
     const at = session.onSurface(map.id, p, surface)
@@ -387,6 +399,23 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
   const ask = (q: string) => {
     const text = q.trim().slice(0, 500)
     if (!text) return
+    const la = level ? levelAskIn(text) : null
+    if (level && la) {
+      if (la.act === 'place') {
+        if (!session.startLevelMark(map.id, la.types[0].id)) return setNote('Your marker types are full: delete one on the Pins tab first.')
+        setSide('pins')
+        return setNote(`Click the map where the ${la.types[0].one} is.`)
+      }
+      const found = levelMarksOf(pins, map.id, la.types)
+      setNote(levelAskLine(level, la.types, found))
+      if (found.length) {
+        const xs = found.map((p) => p.x)
+        const ys = found.map((p) => p.y)
+        setSelected(found[0].id)
+        setFly({ box: { x0: Math.min(...xs) - 0.06, y0: Math.min(...ys) - 0.06, x1: Math.max(...xs) + 0.06, y1: Math.max(...ys) + 0.06 }, nonce: Date.now() })
+      }
+      return
+    }
     setAsked(text)
     void session.askMap(text, cloud)
   }
@@ -479,11 +508,12 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   role="radio"
                   aria-checked={level?.id === l.id}
                   aria-label={l.name}
-                  title={`${l.name}${state.mapPictures[l.id] ? '' : ' (no picture yet)'}`}
+                  title={`${l.name}${state.mapPictures[l.id] ? '' : ' (no picture yet)'}${marksOn(l.id) ? `: ${marksOn(l.id)} ${marksOn(l.id) === 1 ? 'mark' : 'marks'} of yours` : ''}`}
                   className={`chip${level?.id === l.id ? ' on' : ''}${state.mapPictures[l.id] ? '' : ' hm-level-empty'}`}
                   onClick={() => setMapId(l.id)}
                 >
                   {l.short}
+                  {marksOn(l.id) ? <span className="hm-level-n">{marksOn(l.id)}</span> : null}
                 </button>
               ))}
             </span>
@@ -1294,6 +1324,42 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
 
           {side === 'pins' ? (
             <div className="hm-panel" role="tabpanel" aria-label="Pins">
+              {level ? (
+                <div className="hm-block hm-level-marks">
+                  <h3 className="small">Level marks</h3>
+                  <p className="small muted">The atlas has no place positions on the levels: mark the ways up and down, key rooms, locked doors, bosses and traps as you find them. Each becomes a marker type of yours, to change like any other.</p>
+                  <div className="btn-row" role="group" aria-label="Add a level mark">
+                    {LEVEL_MARKS.map((t) => {
+                      const look = styles.find((x) => x.id === t.id) ?? t
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          className={`btn sm${pending?.style === t.id ? ' primary' : ''}`}
+                          disabled={!surface}
+                          onClick={() => (pending?.style === t.id ? session.startPin(null, '', map.id) : session.startLevelMark(map.id, t.id) || setNote('Your marker types are full: delete one first.'))}
+                        >
+                          <span className="pin-glyph" style={{ ...markerColours(look.colour), width: 16, height: 16, fontSize: 9 }}>
+                            {look.glyph}
+                          </span>{' '}
+                          {look.name}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <p className="small">{levelSummary(pins, map.id) ? `Marked on ${level.name}: ${levelSummary(pins, map.id)}.` : `Nothing marked on ${level.name} yet.`} Ask "where is the way down" and your marks are shown.</p>
+                </div>
+              ) : null}
+              {underPins.pins.length ? (
+                <div className="btn-row">
+                  <button type="button" className="btn sm" onClick={shareLevels}>
+                    Share every level's marks ({underPins.pins.length})
+                  </button>
+                  <span className="small muted">
+                    {underPins.levels} {underPins.levels === 1 ? 'level' : 'levels'} under {parent.name}, in one code
+                  </span>
+                </div>
+              ) : null}
               <div className="btn-row dz-mark-kinds" role="group" aria-label="Add a pin">
                 {PIN_KINDS.map((k) => (
                   <button key={k} type="button" className={`btn sm${pending?.kind === k && !pending.where && !pending.style ? ' primary' : ''}`} disabled={!surface} onClick={() => session.startPin(pending?.kind === k && !pending.style ? null : k, PIN_INFO[k].label, map.id)}>
@@ -1303,7 +1369,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                     {PIN_INFO[k].label}
                   </button>
                 ))}
-                {styles.map((s) => (
+                {styles.filter((s) => !level || !LEVEL_MARKS.some((t) => t.id === s.id)).map((s) => (
                   <button key={s.id} type="button" className={`btn sm${pending?.style === s.id ? ' primary' : ''}`} disabled={!surface} onClick={() => session.startPin(pending?.style === s.id ? null : 'note', s.name, map.id, s.id)}>
                     <span className="pin-glyph" style={{ ...markerColours(s.colour), width: 16, height: 16, fontSize: 9 }}>
                       {s.glyph}
