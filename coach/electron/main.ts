@@ -523,7 +523,7 @@ function registerIpc(): void {
   handle(CHANNELS.companionChat, async (req) => {
     const r = req as { profileId?: unknown; messages?: unknown } | null
     const profile = await resolveProfile(r?.profileId)
-    if (!profile || profile.id !== 'dayz') return { ok: false, error: 'The companion is for DayZ.', fatal: true }
+    if (!profile || (profile.id !== 'dayz' && profile.id !== 'hunger')) return { ok: false, error: 'The companion is for DayZ and HUNGER.', fatal: true }
     const messages = sanitizeCompanion(r?.messages)
     if (!messages) return { ok: false, error: 'Invalid conversation.', fatal: true }
     return cloud.companionChat(profile, messages, await answerKnowledge(profile))

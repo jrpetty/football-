@@ -33,6 +33,8 @@ export function HungerQuestsView({ state, session, onOpenMap }: Props) {
   const [raidNote, setRaidNote] = useState<string | null>(null)
   const [mapNotes, setMapNotes] = useState<Readonly<Record<string, MapNote>>>({})
   const [allNote, setAllNote] = useState<MapNote | null>(null)
+  // One live region, on the page from the start: screen readers miss a status that appears with its text.
+  const [said, setSaid] = useState('')
 
   // Every change starts from the latest book (two quick clicks must not lose one).
   const update = (f: (b: StashBook) => StashBook) => session.setStash(f(session.getState().stash))
@@ -47,11 +49,20 @@ export function HungerQuestsView({ state, session, onOpenMap }: Props) {
     const note = { text: r.text, needsAtlas: r.needsAtlas }
     if (key) setMapNotes((m) => ({ ...m, [key]: note }))
     else setAllNote(note)
+    setSaid(r.text)
     if (r.shown) onOpenMap()
+  }
+  const endRaid = (extracted: boolean) => {
+    const text = session.endHaul(extracted)
+    setRaidNote(text)
+    setSaid(text)
   }
 
   return (
     <div className="page hunger-quests">
+      <p className="sr-only" role="status">
+        {said}
+      </p>
       <div>
         <h1>Quests &amp; stash</h1>
         <p className="lede">Where to go for each quest, what it needs against what you have, what to bring next raid and what you can sell.</p>
@@ -66,17 +77,13 @@ export function HungerQuestsView({ state, session, onOpenMap }: Props) {
         </div>
         <div className="hq-raid btn-row">
           <span className="small">Expedition over?</span>
-          <button type="button" className="btn sm primary" onClick={() => setRaidNote(session.endHaul(true))}>
+          <button type="button" className="btn sm primary" onClick={() => endRaid(true)}>
             I extracted
           </button>
-          <button type="button" className="btn sm" onClick={() => setRaidNote(session.endHaul(false))}>
+          <button type="button" className="btn sm" onClick={() => endRaid(false)}>
             I died
           </button>
-          {raidNote ? (
-            <span className="small" role="status">
-              {raidNote}
-            </span>
-          ) : null}
+          {raidNote ? <span className="small">{raidNote}</span> : null}
         </div>
         <p className="small muted hq-voice">Kept on this PC. Say “I found 3 flour”, “I have 12 rye in my stash”, “I’m on the watchtowers quest” or “done the watchtowers quest” and it updates here.</p>
       </section>
@@ -145,7 +152,7 @@ export function HungerQuestsView({ state, session, onOpenMap }: Props) {
 
         <div className="hq-side">
           <PlanPanel plan={plan} forActive={summary.forActive} />
-          <StashPanel book={book} plan={plan} update={update} />
+          <StashPanel book={book} plan={plan} update={update} onSaid={setSaid} />
         </div>
       </div>
     </div>
@@ -171,16 +178,18 @@ function Stat({ value, label, sub, tone }: { value: string; label: string; sub: 
 }
 
 function MapNoteLine({ note, onOpenMap }: { note: MapNote; onOpenMap: () => void }) {
+  // The answer may already name the Map tab's "Get place positions" button; then add only the way there.
+  const hinted = /get place positions/i.test(note.text)
   return (
-    <p className="small hq-mapnote" role="status">
+    <p className="small hq-mapnote">
       {note.text}
-      {note.needsAtlas ? (
+      {note.needsAtlas || hinted ? (
         <>
           {' '}
           <button type="button" className="link-btn" onClick={onOpenMap}>
             Open the Map tab
-          </button>{' '}
-          and press “Get place positions” for {mapName(note.needsAtlas)}.
+          </button>
+          {note.needsAtlas && !hinted ? <> and press “Get place positions” for {mapName(note.needsAtlas)}.</> : null}
         </>
       ) : null}
     </p>
@@ -389,7 +398,14 @@ function ItemLine({ item, right, why, tone }: { item: string; right: string; why
 
 const LIST_CAP = 150
 
-function StashPanel({ book, plan, update }: { book: StashBook; plan: ReturnType<typeof stashPlan>; update: (f: (b: StashBook) => StashBook) => void }) {
+interface StashProps {
+  readonly book: StashBook
+  readonly plan: ReturnType<typeof stashPlan>
+  readonly update: (f: (b: StashBook) => StashBook) => void
+  readonly onSaid: (text: string) => void
+}
+
+function StashPanel({ book, plan, update, onSaid }: StashProps) {
   const [query, setQuery] = useState('')
   const [qty, setQty] = useState('1')
   const [pick, setPick] = useState<string | null>(null)
@@ -411,7 +427,9 @@ function StashPanel({ book, plan, update }: { book: StashBook; plan: ReturnType<
   const add = (where: 'stash' | 'haul', item = chosen) => {
     if (!item) return
     update((b) => (where === 'stash' ? addToStash(b, item, n) : addToHaul(b, item, n)))
-    setAdded(`Added ${n} ${item} to ${where === 'stash' ? 'your stash' : 'this raid’s haul'}.`)
+    const text = `Added ${n} ${item} to ${where === 'stash' ? 'your stash' : 'this raid’s haul'}.`
+    setAdded(text)
+    onSaid(text)
     setQuery('')
     setPick(null)
     setQty('1')
@@ -478,11 +496,7 @@ function StashPanel({ book, plan, update }: { book: StashBook; plan: ReturnType<
       ) : query.trim() ? (
         <p className="small muted hq-add-actions">Nothing in the item list matches “{query.trim()}”.</p>
       ) : null}
-      {added ? (
-        <p className="small" role="status">
-          {added}
-        </p>
-      ) : null}
+      {added ? <p className="small">{added}</p> : null}
 
       <h3 className="hq-sub">In your stash</h3>
       {stash.length ? (

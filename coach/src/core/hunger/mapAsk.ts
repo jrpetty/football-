@@ -559,7 +559,9 @@ function questsAnswer(quests: readonly Quest[], ctx: MapCtx, named: AtlasMapId |
     const back = q.steps.at(-1)?.kind === 'talk' ? ` Then ${q.steps.at(-1)!.text.charAt(0).toLowerCase()}${q.steps.at(-1)!.text.slice(1)}.` : ''
     lines.push(`${q.name}${notOpen}: ${what}.${items.length ? ` Needs ${items.join(', ')}.` : ''}${missing}${elsewhere.length && ordered.length ? ` Also on ${elsewhere.join(', ')}.` : ''}${back}`)
   }
-  const needs = pickMap && !ctx.atlases[pickMap] ? ` ${needAtlasLine(pickMap)}` : !pickMap && quests.some((q) => questPlaces(q).length) && !Object.keys(ctx.atlases).length ? ` ${needAtlasLine(questPlaces(quests[0])[0]?.map ?? ctx.map)}` : ''
+  // The map whose place positions the answer needs: the one picked, else the first the quests go to that is not on this PC.
+  const wanted = pickMap ? (ctx.atlases[pickMap] ? null : pickMap) : (quests.flatMap((q) => questPlaces(q).map((p) => p.map)).find((m): m is AtlasMapId => isMapId(m) && !ctx.atlases[m]) ?? null)
+  const needs = wanted ? ` ${needAtlasLine(wanted)}` : ''
   const atlas = pickMap ? ctx.atlases[pickMap] : null
   const me = pickMap === ctx.map ? ctx.me : null
   const questSpots = spots.filter((s) => s.cat === 'quest')
@@ -567,7 +569,7 @@ function questsAnswer(quests: readonly Quest[], ctx: MapCtx, named: AtlasMapId |
   return {
     text: `${lead}${lines.join(' ')}${spots.length ? ' Shown on your map.' : ''}${needs}`,
     show: atlas && spots.length ? { map: atlas.map, title: quests.length === 1 ? quests[0].name : 'Your quests', spots: [...you(me), ...spots.map((s, i) => (quests.length === 1 && questSpots.length <= 8 ? { ...s, step: i + 1 } : s))], paths } : null,
-    needsAtlas: pickMap && !ctx.atlases[pickMap] ? pickMap : undefined,
+    needsAtlas: wanted ?? undefined,
   }
 }
 

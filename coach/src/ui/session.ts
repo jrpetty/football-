@@ -21,6 +21,7 @@ import { EMPTY_STASH, extractHaul, isStashBook, itemNamed, loseHaul, pickupAdvic
 import { stashReply, stashSaid } from '../core/hunger/stashSaid.ts'
 import { mapAsk, mapSaid, objectiveAnswer, questMapAnswer, type MapAnswer, type MapCtx, type MapShow, type RouteMemo } from '../core/hunger/mapAsk.ts'
 import { askAnything, searchAll } from '../core/hunger/ask.ts'
+import { hmapCard, hungerTurn, type HungerToolEnv } from '../core/hunger/tools.ts'
 import type { Sighting } from '../core/hunger/routes.ts'
 import type { LookupKind } from '../core/policy/registry.ts'
 import type { LineupPoint } from '../core/pinBook.ts'
@@ -356,8 +357,6 @@ const uid = (p: string) => `${p}-${Date.now().toString(36)}-${(++seq).toString(3
 const firstSentence = (text: string) => text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text
 
 /** A map answer's drawing as a Companion card. */
-const hmapCard = (show: MapShow): Card => ({ type: 'hmap', map: show.map, title: show.title, ...(show.caption ? { caption: show.caption } : {}), spots: show.spots, ...(show.paths ? { paths: show.paths } : {}) })
-
 export class CoachSession {
   private state: SessionState = INITIAL
   private readonly listeners = new Set<() => void>()
@@ -1263,6 +1262,17 @@ export class CoachSession {
       author = 'ai'
       costUsd = r.costUsd
       note = `Answered by ${cloud.settings.answerModel}${r.tools.length ? `, using ${[...new Set(r.tools)].map((t) => t.replace(/_/g, ' ')).join(', ')}` : ''} (the app's own data; no screen).`
+    } else if (profile.id === 'hunger' && cloud.available && cloud.settings.enabled && cloud.key.set && !(this.state.source?.kind === 'screen' && needsScreen(q, profile))) {
+      // An open HUNGER question: Claude with the HUNGER tools (the maps, routes, quests, stash, damage; no screen).
+      const r = await this.hungerTurn(id, q, hold)
+      if (!r.ok) {
+        this.patchQa(id, { status: 'error', note: r.error })
+        return
+      }
+      text = r.text
+      author = 'ai'
+      costUsd = r.costUsd
+      note = `Answered by ${cloud.settings.answerModel}${r.tools.length ? `, using ${[...new Set(r.tools)].map((t) => t.replace(/_/g, ' ')).join(', ')}` : ''} (the app's own data; no screen).`
     } else if (cloud.available && cloud.settings.enabled && cloud.key.set) {
       const policy = policyFor(profile, settings)
       const mode = profile.modes.find((m) => m.id === settings.profileModeId)
@@ -1306,9 +1316,10 @@ export class CoachSession {
 
     // Not capturing: nobody is mid-match in front of the coach, so answer directly. HUNGER with live help allowed
     // now (your choice in Coach settings, or plainly out of an expedition): an answer from the app's own data, directly.
-    const liveHunger = profile.id === 'hunger' && !hold && author === 'template'
+    const liveHunger = profile.id === 'hunger' && !hold
     if (!this.worker || !this.source || liveHunger) {
-      this.patchQa(id, { status: 'answered', answer: text, author, note: liveHunger && this.source ? `${note ?? ''}${note ? ' ' : ''}Live help (Coach settings).`.trim() : note, costUsd })
+      const why = this.liveChosen() ? 'Live help (Coach settings).' : 'Out of an expedition.'
+      this.patchQa(id, { status: 'answered', answer: text, author, note: liveHunger && this.source ? `${note ?? ''}${note ? ' ' : ''}${why}`.trim() : note, costUsd })
       // Asked out loud: answer out loud.
       if (via === 'voice' && !settings.muted && !(this.source && (settings.tournament || settings.mode === 'silent'))) this.speech.enqueue({ id: `answer-${id}`, text, category: 'post_event', priority: 'normal', expiresAt: null })
       return
@@ -2127,6 +2138,38 @@ export class CoachSession {
     })
     if (r.ok) this.topic = r.topic
     return r
+  }
+
+  /**
+   * One open HUNGER question to Claude with the HUNGER tools (src/core/hunger/tools.ts runs them on the app's data).
+   * Held (capturing, live help off): what the tools would show waits with the answer; what the player told the app
+   * (stash, quests, where they are) is kept at once, as when they say it.
+   */
+  private async hungerTurn(id: string, q: string, hold: boolean): Promise<{ ok: true; text: string; costUsd: number; tools: string[] } | { ok: false; error: string }> {
+    const ctx = this.mapCtx()
+    const env: HungerToolEnv = {
+      // What the screen showed (the quest tracker) goes only when live help allows it.
+      ctx: hold ? { ...ctx, objective: null } : ctx,
+      held: this.heldWeapon(),
+      local: (text) => this.hungerLocal(text),
+      setStash: (b) => this.setStash(b),
+      record: (a) => this.applyMapAnswer({ ...a, show: null }),
+    }
+    return hungerTurn({
+      question: q,
+      history: this.state.conversation.filter((e) => e.id !== id && e.status === 'answered' && e.answer).map((e) => ({ question: e.question, answer: e.answer! })),
+      env,
+      chat: (messages) => this.bridge.companionChat({ profileId: 'hunger', messages: messages as readonly CompanionMessage[] }).catch((err: unknown) => ({ ok: false as const, error: String(err) })),
+      onShow: (out) => {
+        if (hold) {
+          const prev = this.heldHunger.get(id)
+          this.heldHunger.set(id, { card: out.card ?? prev?.card ?? null, map: out.map?.show ? out.map : (prev?.map ?? out.map ?? null) })
+          return
+        }
+        if (out.card) this.patchQa(id, { card: out.card })
+        if (out.map) this.applyMapAnswer(out.map)
+      },
+    })
   }
 
   /** "I'm at …" or "I found …": the reply (and its card), after updating the spot or the kit; null for anything else. */

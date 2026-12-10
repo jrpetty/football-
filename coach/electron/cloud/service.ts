@@ -28,6 +28,7 @@ const PLAYBOOK_CHARS = 32_000
 import type { GameProfile } from '../../src/core/profile/schema.ts'
 import type { CloudResult, CloudSettings, CloudSpend, CompanionBlock, CompanionMessage, ResearchBrief, VisionThinking, VisionUsage } from '../../shared/cloud.ts'
 import { COMPANION_SYSTEM, COMPANION_TOOLS } from '../../src/core/dayz/companion.ts'
+import { HUNGER_SYSTEM, HUNGER_TOOLS } from '../../src/core/hunger/toolDefs.ts'
 
 export { DEFAULT_CLOUD } from '../../shared/cloud.ts'
 export type { CloudResult, CloudSettings, ResearchBrief }
@@ -232,22 +233,25 @@ export class CloudService {
   }
 
   /**
-   * The DayZ companion: one turn of an open conversation. Claude may answer or call the companion's
-   * tools (fixed here; the renderer runs them on its own data and sends the results back).
+   * The companion (DayZ or HUNGER): one turn of an open conversation. Claude may answer or call the
+   * companion's tools (fixed here for each game; the renderer runs them on its own data and sends the
+   * results back). Low effort and a cached prefix (instructions, reference, tools) keep each turn cheap.
    */
   async companionChat(profile: GameProfile, messages: readonly CompanionMessage[], knowledge: string): Promise<CloudResult<{ content: CompanionBlock[]; stop: string | null }>> {
     const ready = this.ready()
     if (!ready.ok) return ready
     const model = this.getSettings().answerModel
+    const hunger = profile.id === 'hunger'
+    const defs = hunger ? HUNGER_TOOLS : COMPANION_TOOLS
     const system = [
-      COMPANION_SYSTEM,
+      hunger ? HUNGER_SYSTEM : COMPANION_SYSTEM,
       profile.knowledge.prohibitedAdvice.length ? `Never give: ${profile.knowledge.prohibitedAdvice.join('; ')}.` : '',
       profile.knowledge.playbook?.length ? `Survival playbook (general knowledge, not observations):\n${playbookText(profile.knowledge.playbook, 12_000)}` : '',
       knowledge ? `Game reference (background, may be out of date):\n${knowledge.slice(0, 20_000)}` : '',
     ]
       .filter(Boolean)
       .join('\n\n')
-    const tools = COMPANION_TOOLS.map((t, i) => ({ ...t, input_schema: t.input_schema as Anthropic.Beta.BetaTool.InputSchema, ...(i === COMPANION_TOOLS.length - 1 ? { cache_control: ANSWER_CACHE } : {}) }))
+    const tools = defs.map((t, i) => ({ ...t, input_schema: t.input_schema as Anthropic.Beta.BetaTool.InputSchema, ...(i === defs.length - 1 ? { cache_control: ANSWER_CACHE } : {}) }))
     try {
       const msg = await ready.client.beta.messages.create({
         model,

@@ -314,8 +314,10 @@ export function questSpots(atlas: Atlas, quest: QuestRef): AtlasSpot[] {
   const title = norm(quest.name)
   for (const [id, t] of Object.entries(atlas.quests)) if (norm(t) === title) ids.add(id)
   const out: AtlasSpot[] = []
+  // Once each: the same spot twice, or a named place right where an objective marker already is (about 15 m).
+  const near = (a: AtlasSpot, b: AtlasSpot, d: number) => Math.abs(a.x - b.x) < d && Math.abs(a.y - b.y) < d
   const add = (s: AtlasSpot) => {
-    if (!out.some((o) => o.n === s.n && Math.abs(o.x - s.x) < 0.004 && Math.abs(o.y - s.y) < 0.004)) out.push(s)
+    if (!out.some((o) => (o.n === s.n && near(o, s, 0.004)) || (o.c !== s.c && near(o, s, 0.012)))) out.push(s)
   }
   for (const s of atlas.spots) if (s.q?.some((id) => ids.has(id)) && (s.c === 'quest' || s.c === 'location')) add(s)
   // Objectives the atlas names after the quest without an id ("Mushroom Hunting (quest objective)").
