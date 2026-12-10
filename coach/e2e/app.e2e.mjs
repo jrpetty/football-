@@ -852,6 +852,70 @@ await check('HUNGER expedition log: died at a named place by voice, got out by t
   return { tiles: tiles.join(' | ') }
 })
 
+await check('HUNGER map quiz: Find it scores a click in metres and shows the place, Name it marks a spot to name, names and pins hidden during a round, what you know kept', async () => {
+  const { FOREST } = await import('../test/hungerAtlas.ts')
+  const places = FOREST.spots.filter((s) => s.c === 'location' && !s.u)
+  await win.click('nav >> text=Map')
+  await win.click('.hm-head [aria-label="Map"] button:has-text("Sombre Forest")')
+  await win.waitForSelector('.pin-map img', { timeout: 5_000 })
+  await win.click('.hm-side-tabs button:has-text("Quiz")')
+  await win.locator('.mq-kinds label:has-text("Balloons") input').uncheck()
+  await win.click('.mq button:has-text("Start a round")')
+  await win.waitForSelector('.mq-ask >> text=/Click where/', { timeout: 5_000 })
+  // During a round the map gives nothing away: no pins, no names drawn, no hover line.
+  assert((await win.locator('.pin-map .pin').count()) === 0, 'pins hidden')
+  assert((await win.locator('.pin-map .hz-label').count()) === 0, 'names hidden')
+  const mb = await win.locator('.pin-map').boundingBox()
+  const img = await win.locator('.pin-layer img').boundingBox()
+  const at = (fx, fy) => ({ x: img.x - mb.x + img.width * fx, y: img.y - mb.y + img.height * fy })
+  // Find it: a click on the place itself is spot on, and the place is shown.
+  const name = await win.locator('.mq-ask b').textContent()
+  const spot = places.find((p) => p.n === name)
+  assert(spot, `a place on the map: ${name}`)
+  await win.locator('.pin-map').click({ position: at(spot.x, spot.y) })
+  await win.waitForSelector(`.mq-said.ok >> text=/Spot on: \\d+ m from ${name}\\./`, { timeout: 5_000 })
+  await win.waitForSelector('.mq-answer.ok', { timeout: 5_000 })
+  await win.click('.mq button:has-text("Next")')
+  // A click far from the next one is a miss, with the way to it.
+  const name2 = await win.locator('.mq-ask b').textContent()
+  const spot2 = places.find((p) => p.n === name2)
+  await win.locator('.pin-map').click({ position: at(spot2.x > 0.5 ? 0.02 : 0.98, spot2.y > 0.5 ? 0.02 : 0.98) })
+  await win.waitForSelector(`.mq-said.miss >> text=/Not this time: ${name2} is/`, { timeout: 5_000 })
+  await win.waitForSelector('.mq-line.miss', { timeout: 5_000 })
+  await win.screenshot({ path: join(out, 'hunger-quiz-find.png') })
+  await win.click('.mq button:has-text("Stop the round")')
+  // Name it: the marked spot's name picked from four.
+  await win.click('.mq [role="radio"]:has-text("Name it")')
+  await win.click('.mq button:has-text("Start a round")')
+  await win.waitForSelector('.mq-target', { timeout: 5_000 })
+  const t = await win.locator('.mq-target .mq-target-dot').boundingBox()
+  const fx = (t.x + t.width / 2 - img.x) / img.width
+  const fy = (t.y + t.height / 2 - img.y) / img.height
+  const right = places.reduce((a, b) => (Math.hypot(b.x - fx, b.y - fy) < Math.hypot(a.x - fx, a.y - fy) ? b : a))
+  const choices = await win.locator('.mq-choice').allTextContents()
+  assert(choices.length === 4 && choices.includes(right.n), `four names with ${right.n}: ${choices.join(' | ')}`)
+  await win.click(`.mq-choice:text-is("${right.n}")`)
+  await win.waitForSelector(`.mq-said.ok >> text=Right: ${right.n}.`, { timeout: 5_000 })
+  await win.screenshot({ path: join(out, 'hunger-quiz-name.png') })
+  await win.click('.mq button:has-text("Stop the round")')
+  // Off the quiz the map is as it was: pins back.
+  await win.waitForSelector('.pin-map .pin', { timeout: 5_000 })
+  const known = await win.locator('.mq >> text=/You know \\d+ of the \\d+/').textContent()
+  const n = Number(known.match(/You know (\d+)/)[1])
+  // Right last time: the first Find it and the Name it (the miss in between is not known, unless Name it asked it again).
+  const want = new Set([name, right.n]).size
+  assert(n === want, `${want} known: ${known}`)
+  // Kept after a restart of the window.
+  await win.reload()
+  await win.waitForSelector('nav >> text=Map', { timeout: 30_000 })
+  await win.click('nav >> text=Map')
+  await win.click('.hm-head [aria-label="Map"] button:has-text("Sombre Forest")')
+  await win.click('.hm-side-tabs button:has-text("Quiz")')
+  await win.locator('.mq-kinds label:has-text("Balloons") input').uncheck()
+  await win.waitForSelector(`.mq >> text=/You know ${n} of the/`, { timeout: 10_000 })
+  return { known }
+})
+
 /** A plain PNG (for the map-picture tests): w × h, in one colour when given, else a soft green gradient. */
 function solidPng(w, h, rgb) {
   const row = Buffer.alloc(1 + w * 3)

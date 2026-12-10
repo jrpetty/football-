@@ -22,6 +22,7 @@ import { MapCropper, markerColours, PinMapCanvas } from '../components/pinMap.ts
 import { mapImageName, mapImageWithFooter } from '../mapImage.ts'
 import { HungerDrawing, LAYERS, showBox, type LayerId } from '../components/hungerMap.tsx'
 import { END_COLOURS, RaidEnds, type EndMark } from '../components/raidEnds.tsx'
+import { QuizOverlay, QuizPanel, useMapQuiz } from '../components/MapQuiz.tsx'
 import { agoText, expeditionLine, hotspotLine } from '../../core/hunger/expeditions.ts'
 import '../expeditions.css'
 import type { CoachSession, SessionState } from '../session.ts'
@@ -38,7 +39,7 @@ interface Props {
 
 const GAME = 'hunger'
 
-type Side = 'plan' | 'layers' | 'pins' | 'setup'
+type Side = 'plan' | 'layers' | 'pins' | 'quiz' | 'setup'
 type Tool = 'none' | 'me' | 'range' | 'scale' | 'lineup'
 
 const FOCUS: readonly { readonly id: string; readonly label: string }[] = [
@@ -149,6 +150,10 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
   const [calibM, setCalibM] = useState('')
   const [lineTo, setLineTo] = useState('')
   const [picSize, setPicSize] = useState<PicSize | null>(null)
+  // The map quiz: it needs the place positions lined up with the picture (or the plain map). A round runs while its tab is open.
+  const quizReady = !!atlas && !!surface?.align && linedUp(surface.align)
+  const quiz = useMapQuiz({ session, map: map.id, atlas: quizReady ? atlas : null, book: state.quiz })
+  const quizOn = quiz.active && side === 'quiz' && quizReady
   const held = state.report?.profileId === 'hunger' ? String(state.report.context.weaponInHands ?? '') : ''
   const heldGun = WEAPON_RANGES.find((w) => held && w.name.toLowerCase() === held.toLowerCase()) ?? null
   const [weapon, setWeapon] = useState(() => heldGun?.name ?? 'Brown Betty')
@@ -182,6 +187,19 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
       // Not kept: fine.
     }
   }, [endsOn])
+  // A new quiz round: nothing picked, selected or measured, and the whole map in view.
+  useEffect(() => {
+    if (!quiz.round) return
+    setPicked(null)
+    setSpot(null)
+    setSelected(null)
+    setEndPick(null)
+    setTarget(null)
+    setTool('none')
+    setMoving(null)
+    setMarking(null)
+    setFly({ box: { x0: 0, y0: 0, x1: 1, y1: 1 }, nonce: Date.now() })
+  }, [quiz.round?.items])
   // Another map or level: what was picked, selected or aimed at belonged to the last one.
   useEffect(() => {
     setPicked(null)
@@ -588,9 +606,10 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
               ) : null}
               <PinMapCanvas
                 src={surface.url}
-                pins={shown}
-                placing={pending ? `${pending.label}${pending.where ? ` (${pending.where})` : ''}` : movingPin ? `${movingPin.label} (its new spot)` : markingE ? 'where the raid ended' : null}
+                pins={quizOn ? [] : shown}
+                placing={quizOn ? (quiz.round?.mode === 'find' && !quiz.round.pick && quiz.item ? `your answer for ${quiz.item.name}` : null) : pending ? `${pending.label}${pending.where ? ` (${pending.where})` : ''}` : movingPin ? `${movingPin.label} (its new spot)` : markingE ? 'where the raid ended' : null}
                 onPlace={(x, y) => {
+                  if (quizOn) return void (surface.align && quiz.answerFind(fromPicture(surface.align, surface.aspect, { x, y })))
                   if (pending) return void session.placePendingPin(GAME, x, y)
                   if (movingPin) {
                     if (session.movePin(movingPin.id, x, y)) setNote(`Moved: ${movingPin.label}.`)
@@ -610,19 +629,23 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 frame={frame}
                 tall
                 range={tool === 'range' || tool === 'scale' ? { you: me, target: tool === 'range' ? target : null, rings: tool === 'range' ? rings : [], widthM, calib: tool === 'scale' ? calib : undefined } : null}
-                onMapClick={pending || movingPin || markingE ? undefined : onMapClick}
-                onPick={pending || movingPin || markingE ? undefined : (x, y) => (setPicked({ x, y }), setSpot(null), setSelected(null), setEndPick(null))}
+                onMapClick={quizOn || pending || movingPin || markingE ? undefined : onMapClick}
+                onPick={quizOn || pending || movingPin || markingE ? undefined : (x, y) => (setPicked({ x, y }), setSpot(null), setSelected(null), setEndPick(null))}
                 styles={styles}
-                describe={describe}
-                mark={picked ?? spotOnSurface}
+                describe={quizOn ? undefined : describe}
+                mark={quizOn ? null : (picked ?? spotOnSurface)}
                 scaleM={scaleKnown ? widthM : null}
                 onSize={(s) => (setPicSize(s), session.noteMapShape(map.id, s.w, s.h))}
-                overlay={(size, k) => (
+                overlay={(size, k) =>
+                  quizOn && quiz.round && surface.align ? (
+                    <QuizOverlay round={quiz.round} item={quiz.item} align={surface.align} aspect={surface.aspect} size={size} k={k} />
+                  ) : (
                   <>
                     <HungerDrawing surface={surface} size={size} k={k} show={show} layers={layers} labels={labels} me={me} rings={ringsOn && tool !== 'range' ? rings : []} balloonsUp={up} onSpot={(s) => (setSpot(s), setSelected(null), setEndPick(null))} />
                     {endsOn ? <RaidEnds ends={ends} size={size} k={k} widthM={scaleKnown ? widthM : null} selected={endPick} onPick={markingE || pending || movingPin ? undefined : (id) => (setEndPick(id), setSelected(null), setSpot(null), setPicked(null))} /> : null}
                   </>
-                )}
+                  )
+                }
               />
               </div>
               <div className="hm-toolbar small" role="group" aria-label="Map tools">
@@ -648,7 +671,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   {saving ? 'Saving…' : 'Save image'}
                 </button>
                 {!me ? <span className="muted">Place yourself to see rings and routes.</span> : !widthM ? <span className="muted">Rings need the map's size (Setup).</span> : null}
-                {atlas && surface.align && linedUp(surface.align) ? (
+                {atlas && surface.align && linedUp(surface.align) && !quizOn ? (
                   <form className="hm-find" onSubmit={onFind} role="search">
                     <input list="hm-find-list" className="sm" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a place…" aria-label="Find a place" />
                     <datalist id="hm-find-list">
@@ -979,6 +1002,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 ['plan', 'Plan'],
                 ['layers', 'Layers'],
                 ['pins', `Pins${pins.length ? ` (${pins.length})` : ''}`],
+                ['quiz', 'Quiz'],
                 ['setup', 'Setup'],
               ] as const
             ).map(([id, label]) => (
@@ -1444,6 +1468,16 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   </button>
                 ))}
               </div>
+            </div>
+          ) : null}
+
+          {side === 'quiz' ? (
+            <div className="hm-panel" role="tabpanel" aria-label="Quiz">
+              {level ? (
+                <p className="small">The atlas has no place positions for {level.name}, so there is nothing to ask about here. The quiz works on {parent.name} and the other maps.</p>
+              ) : (
+                <QuizPanel quiz={quiz} mapName={map.name} ready={quizReady} onReset={() => session.resetQuiz(map.id)} />
+              )}
             </div>
           ) : null}
 

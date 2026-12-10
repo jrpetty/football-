@@ -19,6 +19,7 @@ import { partyFrom, PARTY_NAMES, raidWarningDue, raidWarningText, type Party, ty
 import { anchorsFrom, EXACT_ALIGN, fitAlign, fromPicture, isAtlasBook, isAtlasMap, isPictureMap, levelOf, locationNamed, nearestLocation, PICTURE_MAPS, pictureWidthM, schematicAlign, schematicSvg, toPicture, type Align, type Atlas, type AtlasMapId } from '../core/hunger/atlas.ts'
 import { EMPTY_STASH, extractHaul, isStashBook, itemNamed, loseHaul, pickupAdvice, questById, type StashBook } from '../core/hunger/quests.ts'
 import { stashReply, stashSaid } from '../core/hunger/stashSaid.ts'
+import { EMPTY_QUIZ, isQuizBook, recordAnswer, type QuizBook } from '../core/hunger/quiz.ts'
 import { addExpedition, cleanNote, expeditionId, expeditionReply, isExpeditionBook, noteFromWords, placeSaid, type Expedition, type ExpeditionSpot, type Outcome } from '../core/hunger/expeditions.ts'
 import { mapAsk, mapSaid, objectiveAnswer, questMapAnswer, routeToPoint, type MapAnswer, type MapCtx, type MapShow, type RouteMemo } from '../core/hunger/mapAsk.ts'
 import { askAnything, searchAll } from '../core/hunger/ask.ts'
@@ -240,6 +241,8 @@ export interface SessionState {
   readonly expeditionsKept: boolean
   /** The expedition logged last this session (the Map tab offers to mark where it ended). */
   readonly lastExpedition: { readonly id: string; readonly at: number } | null
+  /** HUNGER: what the map quiz remembers (per map, each place: right, wrong, the last answer), kept on this PC. */
+  readonly quiz: QuizBook
   /** HUNGER: what the Map tab draws: the last answer (places, a quest, a route, a loot run), in atlas fractions. */
   readonly mapShow: (MapShow & { readonly at: number }) | null
   /** HUNGER: this raid on the map: balloons up (by map), places looted, the loot run being followed. */
@@ -366,6 +369,7 @@ const INITIAL: SessionState = {
   expeditions: [],
   expeditionsKept: false,
   lastExpedition: null,
+  quiz: EMPTY_QUIZ,
   mapShow: null,
   raidMap: NO_RAID_MAP,
   lineup: {},
@@ -1551,6 +1555,7 @@ export class CoachSession {
     const { atlases, builtInAtlases } = this.withBuiltInAtlases(isAtlasBook(atlasDoc) ? atlasDoc.maps : {})
     const stashDoc = await this.bridge.loadDoc('stash', 'hunger').catch(() => null)
     const expDoc = await this.bridge.loadDoc('expeditions', 'hunger').catch(() => null)
+    const quizDoc = await this.bridge.loadDoc('quiz', 'hunger').catch(() => null)
     if (this.profile?.id === 'hunger')
       this.set({
         pins: [...this.state.pins.filter((p) => p.game !== 'hunger'), ...pins],
@@ -1565,6 +1570,7 @@ export class CoachSession {
         stash: isStashBook(stashDoc) ? stashDoc : EMPTY_STASH,
         expeditions: isExpeditionBook(expDoc) ? [...expDoc.expeditions] : [],
         expeditionsKept: !!this.settings?.saveTendencies,
+        quiz: isQuizBook(quizDoc) ? quizDoc : EMPTY_QUIZ,
       })
   }
 
@@ -2285,6 +2291,44 @@ export class CoachSession {
   clearExpeditions(): void {
     this.set({ expeditions: [], lastExpedition: null })
     void this.saveExpeditions()
+  }
+
+  // --- HUNGER: the map quiz ---------------------------------------------------------------------
+
+  private quizSaving = false
+  private quizDirty = false
+
+  /** One quiz answer, remembered for the map (saved at once). */
+  recordQuiz(map: string, key: string, ok: boolean): void {
+    this.set({ quiz: recordAnswer(this.state.quiz, map, key, ok, Date.now()) })
+    void this.saveQuiz()
+  }
+
+  /** Forget what the quiz remembers for a map. */
+  resetQuiz(map: string): void {
+    const { [map]: _gone, ...rest } = this.state.quiz.maps
+    this.set({ quiz: { version: 1, maps: rest } })
+    void this.saveQuiz()
+  }
+
+  /** One write at a time (they share a file); answers given while one is under way go in the next. */
+  private async saveQuiz(): Promise<void> {
+    this.quizDirty = true
+    if (this.quizSaving) return
+    this.quizSaving = true
+    while (this.quizDirty) {
+      this.quizDirty = false
+      await this.bridge.saveDoc('quiz', 'hunger', this.state.quiz).catch(() => false)
+    }
+    this.quizSaving = false
+  }
+
+  /** The window is closing or reloading: write what is still waiting on its moment's pause. */
+  flushSaves(): void {
+    if (!this.stashTimer) return
+    clearTimeout(this.stashTimer)
+    this.stashTimer = null
+    void this.bridge.saveDoc('stash', 'hunger', this.state.stash).catch(() => false)
   }
 
   /** HUNGER: something the player told the coach, applied at once (their own records). Advice in the reply waits like any answer. */

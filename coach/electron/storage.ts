@@ -43,6 +43,7 @@ import { isPinBook } from '../src/core/pinBook.ts'
 import { isStashBook } from '../src/core/hunger/stashBook.ts'
 import { isAtlasBook } from '../src/core/hunger/atlas.ts'
 import { isExpeditionBook } from '../src/core/hunger/expeditionBook.ts'
+import { isQuizBook } from '../src/core/hunger/quizBook.ts'
 import { cleanMosaic, type StoredMosaic } from '../src/core/map/minimap.ts'
 import { isKnowledgeBase, type KnowledgeBase } from '../src/core/knowledge/base.ts'
 import { gunzipSync, gzipSync } from 'node:zlib'
@@ -73,11 +74,11 @@ export interface PlayerNotes {
 }
 
 /** Folders of player data: deleted with "Forget", included in the export. */
-const PLAYER_DIRS = ['tendencies', 'history', 'notes', 'aoe4world', 'practice', 'builds', 'marks', 'pins', 'stash', 'atlas', 'expeditions'] as const
+const PLAYER_DIRS = ['tendencies', 'history', 'notes', 'aoe4world', 'practice', 'builds', 'marks', 'pins', 'stash', 'atlas', 'expeditions', 'quiz'] as const
 
-type DocKind = 'aoe4world' | 'practice' | 'builds' | 'marks' | 'pins' | 'stash' | 'atlas' | 'expeditions'
-const DOC_CHECK: Record<DocKind, (v: unknown) => boolean> = { aoe4world: isAoe4History, practice: isPracticePlan, builds: isBuildLibrary, marks: isMarkBook, pins: isPinBook, stash: isStashBook, atlas: isAtlasBook, expeditions: isExpeditionBook }
-const isDocKind = (v: unknown): v is DocKind => v === 'aoe4world' || v === 'practice' || v === 'builds' || v === 'marks' || v === 'pins' || v === 'stash' || v === 'atlas' || v === 'expeditions'
+type DocKind = 'aoe4world' | 'practice' | 'builds' | 'marks' | 'pins' | 'stash' | 'atlas' | 'expeditions' | 'quiz'
+const DOC_CHECK: Record<DocKind, (v: unknown) => boolean> = { aoe4world: isAoe4History, practice: isPracticePlan, builds: isBuildLibrary, marks: isMarkBook, pins: isPinBook, stash: isStashBook, atlas: isAtlasBook, expeditions: isExpeditionBook, quiz: isQuizBook }
+const isDocKind = (v: unknown): v is DocKind => v === 'aoe4world' || v === 'practice' || v === 'builds' || v === 'marks' || v === 'pins' || v === 'stash' || v === 'atlas' || v === 'expeditions' || v === 'quiz'
 
 export class Storage {
   readonly root: string
@@ -210,11 +211,11 @@ export class Storage {
     return DOC_CHECK[kind](v) ? v : null
   }
 
-  /** The AoE4World history, the practice plan and the HUNGER expedition log are kept only with "Remember my games" on; build orders, map marks, pins and the stash whenever the player saves them (the player made them). */
+  /** The AoE4World history, the practice plan and the HUNGER expedition log are kept only with "Remember my games" on; build orders, map marks, pins, the stash and the map quiz whenever the player saves them (the player made them). */
   async saveDoc(kind: unknown, profileId: unknown, doc: unknown): Promise<boolean> {
     if (!isDocKind(kind) || !isProfileId(profileId) || !DOC_CHECK[kind](doc)) return false
     // Build orders and map marks are kept whenever the player saves them.
-    if (kind !== 'builds' && kind !== 'marks' && kind !== 'pins' && kind !== 'stash' && kind !== 'atlas' && !(await this.optedIn())) return false
+    if (kind !== 'builds' && kind !== 'marks' && kind !== 'pins' && kind !== 'stash' && kind !== 'atlas' && kind !== 'quiz' && !(await this.optedIn())) return false
     if (JSON.stringify(doc).length > 4_000_000) return false
     await mkdir(join(this.root, kind), { recursive: true })
     await this.writePrivate(this.path(kind, profileId), doc)

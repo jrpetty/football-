@@ -49,6 +49,10 @@ The **Progress** tab shows the log: expeditions logged, how often the player get
 
 The log follows **Remember my games** (Settings → Memory), like the match history: on, it is kept in the player's data folder, encrypted where the system allows; off (the default), it lasts until the app closes, and the Progress tab says so. "Forget" deletes it with the rest of the game's data.
 
+## Map quiz
+
+The Map tab's **Quiz** tab helps the player learn a map between raids, from its place positions. **Find it** names a place and the player clicks where it is: within 75 m is spot on, within 200 m close (both count as right), further is a miss, and the answer shows the place with a line from the click and which way it was. **Name it** marks a spot and the player picks its name from four. A round is ten questions, drawn from the kinds the player ticks (places, balloons by the place they are near, bosses, ways into the dungeons); places missed before, and places not asked yet, come up more often. While a round runs the map hides its names, layers, drawings and pins, and the hover line is off, so nothing gives the answer away. What the quiz remembers (per map, each place: right, wrong and the last answer) is kept on this PC like the stash, with "Start again from nothing" to forget it. The levels have no place positions, so the quiz works on the three maps.
+
 ## Policy
 
 HUNGER uses kernel-level Easy Anti-Cheat. Its EULA (Steam, version 4) says players will not "combine, integrate or align, any third-party software, components or add-on features with the Software, in any manner whatsoever" (4.2.5), and its Code of Conduct counts "the use of any program, script, macro, or client-side hack" as cheating (18.1). Sightline never touches the game (screen pixels only, no memory reading, input or overlay), but live tips during an expedition could still be read as an advantage from a program, so the policy entry `hunger/online` holds them: screen reading is for review after each expedition, and look-ups wait while capturing. See POLICY_REGISTRY.md.

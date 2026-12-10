@@ -61,6 +61,12 @@ export function App() {
   const [suggestion, setSuggestion] = useState<{ profile: GameProfile; window: string } | null>(null)
   const [setupOpen, setSetupOpen] = useState(() => !new URLSearchParams(location.search).has('nosetup'))
   const mainRef = useRef<HTMLElement>(null)
+  // A save still waiting on its pause is written before the window goes.
+  useEffect(() => {
+    const flush = () => session.flushSaves()
+    window.addEventListener('pagehide', flush)
+    return () => window.removeEventListener('pagehide', flush)
+  }, [session])
   // Each section opens at its top.
   useEffect(() => {
     // Braces matter: newer Chromium returns a Promise from scrollTo, which React would take for a cleanup function.
