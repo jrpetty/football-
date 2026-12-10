@@ -6,6 +6,7 @@
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ATLAS_MAPS, atlasFrom, isPictureMap, PICTURE_MAPS, type Atlas } from '../src/core/hunger/atlas.ts'
+import { readTagBook, type TagBook } from './mapTags.ts'
 
 /** What is built in: when it was made, which map pictures, and the place positions of the three maps. */
 export interface HungerBundle {
@@ -70,4 +71,15 @@ export async function bundledPicture(dir: string | null, mapId: unknown): Promis
     if (bytes && bytes.byteLength <= MAX_PICTURE_BYTES && ok(bytes)) return bytes
   }
   return null
+}
+
+/** The site's tags for the tiles and files the bundle was built from (none when it was built without them). */
+export async function bundleTags(dir: string | null): Promise<TagBook> {
+  if (!dir) return {}
+  try {
+    const m = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8')) as { version?: unknown; tags?: unknown }
+    return m?.version === 1 ? readTagBook(m.tags) : {}
+  } catch {
+    return {}
+  }
 }

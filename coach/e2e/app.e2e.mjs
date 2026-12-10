@@ -1034,6 +1034,25 @@ await check('HUNGER level marks: a way down and a key room marked on The Pit II 
   return { marks: 3, levels: 2 }
 })
 
+await check('HUNGER map updates: one click asks the site about every map, fetches only the one that changed, and says so', async () => {
+  await win.click('nav >> text=Map')
+  await win.click('.hm-head [aria-label="Map"] button:has-text("Sombre Forest")')
+  await win.click('.hm-side-tabs button:has-text("Setup")')
+  const askSite = async (want) => {
+    await win.click('.hm-panel button:has-text("Check for map updates")')
+    await win.waitForSelector(`text=${want}`, { timeout: 30_000 })
+    await win.waitForSelector('.hm-panel button:has-text("Check for map updates"):not([disabled])', { timeout: 5_000 })
+  }
+  // Every map here came from the site in the checks before: nothing has changed there.
+  await askSite('/^All \\d+ maps are the same as on hungermap\\.wiki\\./')
+  // The site changes one level's picture: only that map is fetched again.
+  writeFileSync(join(atlasDir, 'the-pit-ii-tiles', '0_0.png'), solidPng(64, 64, [200, 40, 160]))
+  await askSite('/^Checked \\d+ maps with hungermap\\.wiki: \\d+ the same; 1 had changed on the site\\. Updated: The Pit II \\(picture\\)\\./')
+  // Asked again: the new copy is the one the site serves.
+  await askSite('/^All \\d+ maps are the same as on hungermap\\.wiki\\./')
+  return { changed: 'The Pit II' }
+})
+
 /** A plain PNG (for the map-picture tests): w × h, in one colour when given, else a soft green gradient. */
 function solidPng(w, h, rgb) {
   const row = Buffer.alloc(1 + w * 3)

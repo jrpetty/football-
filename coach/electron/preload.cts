@@ -109,6 +109,7 @@ const bridge: SightlineBridge = {
   fetchMapTiles: (mapId) => invoke('sightline:fetch-map-tiles', mapId),
   hungerBundle: () => invoke('sightline:hunger-bundle'),
   bundledMapPicture: (mapId) => invoke('sightline:bundled-map-picture', mapId),
+  checkMapUpdates: (maps) => invoke('sightline:check-map-updates', maps),
   captureMapImage: (rect) => invoke('sightline:capture-map-image', rect),
   saveMapImage: (png, name) => invoke('sightline:save-map-image', png, name),
   knowledgeStatus: (id) => invoke('sightline:knowledge-status', id),

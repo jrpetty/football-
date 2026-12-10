@@ -20,10 +20,12 @@ all or nothing: a missing or odd tile stops that map and the script fails.
 """
 import io
 import json
+import re
 import os
 import shutil
 import ssl
 import sys
+import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -44,7 +46,14 @@ ctx = ssl.create_default_context(cafile=os.environ.get('SSL_CERT_FILE') or None)
 opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx))
 
 
-def get(path: str, cap: int) -> tuple[bytes, str]:
+def plain_tag(t: str | None) -> str:
+    """The site's tag for a file, the same with or without compression (W/"x" and "x" name one version)."""
+    s = (t or '').strip()
+    s = s[2:] if s.startswith('W/') else s
+    return s if re.fullmatch(r'"[\x21\x23-\x7e]{1,200}"', s) else ''
+
+
+def get(path: str, cap: int) -> tuple[bytes, str, str]:
     req = urllib.request.Request(f'{SITE}/{path}', headers={'User-Agent': AGENT})
     for go in range(3):
         try:
@@ -54,7 +63,7 @@ def get(path: str, cap: int) -> tuple[bytes, str]:
                 body = res.read(cap + 1)
                 if len(body) > cap:
                     raise RuntimeError(f'{path}: larger than expected')
-                return body, res.headers.get('content-type', '')
+                return body, res.headers.get('content-type', ''), plain_tag(res.headers.get('etag'))
         except urllib.error.HTTPError as e:
             if 400 <= e.code < 500:
                 raise RuntimeError(f'{path}: {e.code}') from None
@@ -66,26 +75,35 @@ def get(path: str, cap: int) -> tuple[bytes, str]:
     raise RuntimeError(f'{path}: no answer')
 
 
-def tile(map_id: str, x: int, y: int) -> Image.Image:
-    body, kind = get(f'media/maps/{map_id}/{ZOOM}/{x}/{y}.webp', 1_000_000)
-    if not kind.startswith('image/'):
-        raise RuntimeError(f'{map_id} {x},{y}: not an image ({kind})')
-    im = Image.open(io.BytesIO(body))
-    im.load()
+def tile(map_id: str, x: int, y: int) -> tuple[Image.Image, str]:
+    # A tile that will not decode (cut short on the way) is fetched again, twice at most.
+    for go in range(3):
+        body, kind, tag = get(f'media/maps/{map_id}/{ZOOM}/{x}/{y}.webp', 1_000_000)
+        if not kind.startswith('image/'):
+            raise RuntimeError(f'{map_id} {x},{y}: not an image ({kind})')
+        try:
+            im = Image.open(io.BytesIO(body))
+            im.load()
+            break
+        except OSError:
+            if go == 2:
+                raise
+            time.sleep(1 + go)
     if im.size != (TILE, TILE):
         raise RuntimeError(f'{map_id} {x},{y}: tile is {im.size}')
-    return im.convert('RGBA')
+    return im.convert('RGBA'), tag
 
 
-def picture(map_id: str, pool: ThreadPoolExecutor) -> Image.Image:
+def picture(map_id: str, pool: ThreadPoolExecutor) -> tuple[Image.Image, list[str]]:
     top, bottom = (2, 6) if map_id in LEVELS else (0, GRID)
     spots = [(x, y) for y in range(top, bottom) for x in range(GRID)]
-    tiles = list(pool.map(lambda p: tile(map_id, *p), spots))
+    got = list(pool.map(lambda p: tile(map_id, *p), spots))
     out = Image.new('RGBA', (GRID * TILE, (bottom - top) * TILE))
-    for (x, y), t in zip(spots, tiles):
+    for (x, y), (t, _) in zip(spots, got):
         out.paste(t, (x * TILE, (y - top) * TILE))
     # The art is opaque; a picture without an alpha channel is smaller and draws the same.
-    return out.convert('RGB') if out.getextrema()[3][0] == 255 else out
+    # The tiles' tags, row by row: the app asks the site with them whether the map has changed since.
+    return (out.convert('RGB') if out.getextrema()[3][0] == 255 else out), [tag for _, tag in got]
 
 
 def main() -> None:
@@ -93,29 +111,34 @@ def main() -> None:
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True)
     pictures: dict[str, list[int]] = {}
+    tags: dict[str, dict] = {}
     failed: list[str] = []
     with ThreadPoolExecutor(max_workers=4) as pool:
         for map_id in SURFACE + LEVELS:
             try:
-                im = picture(map_id, pool)
+                im, tile_tags = picture(map_id, pool)
             except Exception as e:  # one map's problem does not stop the others
                 failed.append(f'{map_id}: {e}')
                 print(f'{map_id}: FAILED {e}', flush=True)
                 continue
             im.save(tmp / f'{map_id}.webp', 'WEBP', quality=90, method=6)
             pictures[map_id] = list(im.size)
+            if all(tile_tags):
+                tags[map_id] = {'tiles': tile_tags}
             print(f'{map_id}: {im.size[0]} x {im.size[1]}, {(tmp / f"{map_id}.webp").stat().st_size / 1e6:.2f} MB', flush=True)
     atlases = []
     for map_id in SURFACE:
         try:
-            body, _ = get(f'maps/data/{map_id}.json', 6_000_000)
+            body, _, tag = get(f'maps/data/{map_id}.json', 6_000_000)
             json.loads(body)
             (tmp / f'{map_id}.json').write_bytes(body)
             atlases.append(map_id)
+            if tag:
+                tags.setdefault(map_id, {})['atlas'] = tag
         except Exception as e:
             failed.append(f'{map_id} place positions: {e}')
     manifest = {'version': 1, 'madeAt': datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z'),
-                'source': SITE + '/', 'zoom': ZOOM, 'pictures': pictures, 'atlases': atlases}
+                'source': SITE + '/', 'zoom': ZOOM, 'pictures': pictures, 'atlases': atlases, 'tags': tags}
     (tmp / 'manifest.json').write_text(json.dumps(manifest, indent=1) + '\n')
     if failed:
         shutil.rmtree(tmp, ignore_errors=True)

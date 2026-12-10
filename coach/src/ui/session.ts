@@ -234,6 +234,8 @@ export interface SessionState {
   readonly pictureBusy: string | null
   /** HUNGER: "Get every map" under way: maps done of all of them, and how many could not be had. */
   readonly everyMap: { readonly done: number; readonly total: number; readonly failed: number } | null
+  /** HUNGER: the check for map updates under way (asking the site, then fetching what changed), or null. */
+  readonly mapCheck: { readonly phase: 'checking' | 'updating'; readonly done: number; readonly total: number } | null
   readonly atlasNote: string | null
   /** HUNGER: the stash book (what is in the stash, this raid's haul, quests done and on), kept on this PC. */
   readonly stash: StashBook
@@ -378,6 +380,7 @@ const INITIAL: SessionState = {
   atlasBusy: null,
   pictureBusy: null,
   everyMap: null,
+  mapCheck: null,
   atlasNote: null,
   stash: EMPTY_STASH,
   expeditions: [],
@@ -1984,6 +1987,66 @@ export class CoachSession {
     const got = todo.length - failed
     const note = failed ? `Got ${got} of ${todo.length} maps; ${failed} could not be had. Last problem: ${last} Press it again to try those.` : `Done: all ${PICTURE_MAPS.length} maps are on this PC (${got} fetched now).`
     this.set({ everyMap: null, atlasNote: note })
+    return note
+  }
+
+  /**
+   * HUNGER: after a game patch, ask hungermap.wiki whether each map picture and place-position file the app
+   * has (built in, or fetched before) is still the one it serves, and fetch again only the ones that changed.
+   * A screenshot of the player's own is never replaced. Returns what it did.
+   */
+  async checkMapUpdates(): Promise<string> {
+    if (this.state.pictureBusy || this.state.everyMap || this.state.mapCheck) return 'Already busy with the maps.'
+    const pics = this.state.mapPictures
+    const sources = PICTURE_MAPS.map((id) => ({
+      id,
+      picture: pics[id]?.builtIn ? ('built-in' as const) : pics[id]?.exact && pics[id]?.kept ? ('fetched' as const) : ('other' as const),
+      atlas: !isAtlasMap(id) || !this.state.atlases[id] ? ('other' as const) : this.state.builtInAtlases[id] ? ('built-in' as const) : ('fetched' as const),
+    }))
+    this.set({ mapCheck: { phase: 'checking', done: 0, total: sources.length }, atlasNote: null })
+    const r = await this.bridge.checkMapUpdates(sources).catch((err: unknown) => ({ ok: false as const, error: String(err) }))
+    if (!r.ok) {
+      this.set({ mapCheck: null, atlasNote: r.error })
+      return r.error
+    }
+    const name = (id: string) => levelOf(id)?.name ?? HUNGER_MAPS.find((m) => m.id === id)?.name ?? id
+    const redo = (v: string) => v === 'changed' || v === 'unknown'
+    const todo = r.maps.filter((m) => redo(m.picture) || redo(m.atlas))
+    const updated: string[] = []
+    const problems: string[] = []
+    for (const [i, m] of todo.entries()) {
+      this.set({ mapCheck: { phase: 'updating', done: i, total: todo.length } })
+      const what: string[] = []
+      if (redo(m.atlas)) {
+        const before = this.state.atlases[m.id as AtlasMapId]
+        const note = await this.fetchAtlas(m.id)
+        if (this.state.atlases[m.id as AtlasMapId] !== before) what.push('place positions')
+        else problems.push(`${name(m.id)}: ${note}`)
+      }
+      if (redo(m.picture)) {
+        const p = await this.getMapPicture(m.id)
+        if (p.ok) what.push('picture')
+        else problems.push(`${name(m.id)}: ${p.note}`)
+      }
+      if (what.length) updated.push(`${name(m.id)} (${what.join(' and ')})`)
+      // Gentle on the fan site: a short pause between maps.
+      if (i < todo.length - 1) await new Promise((res) => setTimeout(res, 250))
+    }
+    const asked = r.maps.filter((m) => m.picture !== 'skipped' || m.atlas !== 'skipped')
+    const changed = todo.filter((m) => m.picture === 'changed' || m.atlas === 'changed').length
+    const unsure = todo.length - changed
+    const silent = r.maps.filter((m) => m.picture === 'failed' || m.atlas === 'failed').length
+    const same = asked.length - todo.length - silent
+    const own = sources.filter((s) => s.picture === 'other' && pics[s.id]).map((s) => name(s.id))
+    const parts = [
+      ...(changed ? [`${changed} had changed on the site`] : []),
+      ...(unsure ? [`${unsure} had no record of which version ${unsure === 1 ? 'it was' : 'they were'}, so ${unsure === 1 ? 'it was' : 'they were'} fetched once (later checks can tell)`] : []),
+      ...(silent ? [`${silent} did not answer (press it again to try ${silent === 1 ? 'that one' : 'those'})`] : []),
+    ]
+    const note = !asked.length
+      ? 'No map here is from hungermap.wiki to check.'
+      : `${!todo.length && !silent ? `All ${asked.length} maps are the same as on hungermap.wiki.` : `Checked ${asked.length} maps with hungermap.wiki: ${same} the same; ${parts.join('; ')}.`}${updated.length ? ` Updated: ${updated.join(', ')}.` : ''}${problems.length ? ` Not updated: ${problems.slice(0, 3).join(' ')}` : ''}${own.length ? ` Your own screenshot${own.length === 1 ? '' : 's'} (${own.join(', ')}) ${own.length === 1 ? 'is' : 'are'} kept as ${own.length === 1 ? 'it is' : 'they are'}.` : ''}`
+    this.set({ mapCheck: null, atlasNote: note })
     return note
   }
 

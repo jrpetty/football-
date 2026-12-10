@@ -341,6 +341,9 @@ export const browserBridge: SightlineBridge = {
   async bundledMapPicture() {
     return null
   },
+  async checkMapUpdates() {
+    return { ok: false as const, error: 'Checking for map updates needs the desktop app.' }
+  },
   async captureMapImage() {
     return null
   },

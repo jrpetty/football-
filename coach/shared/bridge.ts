@@ -228,6 +228,8 @@ export interface SightlineBridge {
   hungerBundle(): Promise<{ madeAt: string; pictures: readonly string[]; atlases: Readonly<Record<string, import('../src/core/hunger/atlas.ts').Atlas>> } | null>
   /** HUNGER: one built-in map picture (WebP or PNG), or null. */
   bundledMapPicture(mapId: string): Promise<Uint8Array | null>
+  /** HUNGER: ask hungermap.wiki whether each map picture and place-position file the app has is still the one it serves. */
+  checkMapUpdates(maps: readonly import('../electron/mapTags.ts').MapSource[]): Promise<import('../electron/mapTags.ts').CheckResult>
   /** The app's own window (never the game's screen), the part given in CSS pixels from its top left, as a PNG: the map as it shows. */
   captureMapImage(rect: { x: number; y: number; width: number; height: number }): Promise<Uint8Array | null>
   /** Save a PNG where the player chooses in a save dialog: the file's name, or nothing when they cancel. */

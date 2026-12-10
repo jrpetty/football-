@@ -51,7 +51,9 @@ import { MAX_SYNTH_CHARS, NEURAL_VOICES, type ModelState, type TtsModelKey, type
 import { ASR_MODELS, installVad, isInstalled, isVadInstalled, installModel, removeModel, TTS_MODELS, type AsrModelKey } from './models.ts'
 import { fetchOverhead, overheadPage } from './overhead.ts'
 import { fetchAtlas, fetchMapTiles } from './atlas.ts'
-import { bundledPicture, hungerBundle, hungerMapsDir } from './hungerMaps.ts'
+import { bundledPicture, bundleTags, hungerBundle, hungerMapsDir } from './hungerMaps.ts'
+import { checkMaps, MapTagStore, type MapSource } from './mapTags.ts'
+import { localTileTags } from './atlas.ts'
 import { findCs2CfgFolder, GSI_CFG_NAME, GsiServer } from './gsi.ts'
 import { writeFile } from 'node:fs/promises'
 import { TtsThread } from './tts/engine.ts'
@@ -598,7 +600,14 @@ function registerIpc(): void {
   // Official overhead maps: kept on this computer, fetched only when the player asks.
   handle(CHANNELS.listOverheads, (id) => storage.listOverheads(id))
   handle(CHANNELS.loadOverhead, (id, mapId) => storage.loadOverhead(id, mapId))
-  handle(CHANNELS.saveOverhead, (id, mapId, png) => storage.saveOverhead(id, mapId, png))
+  // HUNGER: which version of each map the app has, as hungermap.wiki tags it (to check for updates).
+  const mapTags = new MapTagStore(join(app.getPath('userData'), 'hunger-map-tags.json'))
+  handle(CHANNELS.saveOverhead, async (id, mapId, png) => {
+    const ok = await storage.saveOverhead(id, mapId, png)
+    // A map picture from the site, saved: the tags of the tiles it was made from are its tags now.
+    if (ok && id === 'hunger' && typeof mapId === 'string') await mapTags.pictureSaved(mapId)
+    return ok
+  })
   handle(CHANNELS.deleteOverhead, (id, mapId) => storage.deleteOverhead(id, mapId))
   handle(CHANNELS.fetchOverhead, async (id, mapId) => {
     const page = overheadPage(await resolveProfile(id), mapId)
@@ -613,13 +622,28 @@ function registerIpc(): void {
     return true
   })
   // HUNGER place positions: one fixed file per map from hungermap.wiki, kept on this PC.
-  handle(CHANNELS.fetchAtlas, (mapId) => fetchAtlas(storage, mapId))
+  handle(CHANNELS.fetchAtlas, (mapId) => fetchAtlas(storage, mapId, fetch, mapTags))
   // HUNGER map pictures: that map's tiles from the same site, on the player's click; the window puts them together.
-  handle(CHANNELS.fetchMapTiles, (mapId) => fetchMapTiles(mapId))
+  handle(CHANNELS.fetchMapTiles, async (mapId) => {
+    const r = await fetchMapTiles(mapId)
+    if (!r.ok) return r
+    mapTags.holdTiles(String(mapId), r.tags)
+    return { ok: true, cols: r.cols, rows: r.rows, tiles: r.tiles }
+  })
   // HUNGER maps built into the app (scripts/build-hunger-maps.py): read only, nothing fetched.
   const hungerMaps = hungerMapsDir(app.getAppPath())
   handle(CHANNELS.hungerBundle, () => hungerBundle(hungerMaps))
   handle(CHANNELS.bundledMapPicture, (mapId) => bundledPicture(hungerMaps, mapId))
+  // HUNGER: ask hungermap.wiki whether each map the app has is still the one it serves (304 when it is), on the player's click.
+  handle(CHANNELS.checkMapUpdates, async (raw) => {
+    const where = ['built-in', 'fetched', 'other']
+    const sources: MapSource[] = (Array.isArray(raw) ? raw.slice(0, 32) : []).flatMap((s: unknown) => {
+      const m = s as { id?: unknown; picture?: unknown; atlas?: unknown } | null
+      return m && typeof m.id === 'string' && where.includes(String(m.picture)) && where.includes(String(m.atlas)) ? [{ id: m.id, picture: m.picture, atlas: m.atlas } as MapSource] : []
+    })
+    const [built, mine] = await Promise.all([bundleTags(hungerMaps), mapTags.all()])
+    return checkMaps(sources, (s) => ({ picture: s.picture === 'built-in' ? built[s.id] : mine[s.id], atlas: s.atlas === 'built-in' ? built[s.id] : mine[s.id] }), fetch, undefined, localTileTags)
+  })
   // The map as it shows in the app's own window (never the game's screen), and saving it where the player chooses.
   handle(CHANNELS.captureMapImage, async (rect) => {
     const r = rect as { x?: unknown; y?: unknown; width?: unknown; height?: unknown } | null

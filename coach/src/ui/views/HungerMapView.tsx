@@ -1688,6 +1688,12 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                     All {PICTURE_MAPS.length} maps are here{PICTURE_MAPS.every((id) => state.builtInPictures[id]) ? ', built into the app' : ''}: the three maps with their place positions, and the {MAP_LEVELS.length} levels under them (the dungeons and the caves).
                   </p>
                 )}
+                <p className="small muted">After a game patch: asks hungermap.wiki whether each map is still the one it serves (a few bytes per map when nothing changed) and fetches only the ones that changed. Your own screenshots are kept.</p>
+                <div className="btn-row">
+                  <button type="button" className="btn sm" disabled={pictureBusy || !!state.everyMap || !!state.mapCheck} onClick={() => void session.checkMapUpdates()}>
+                    {state.mapCheck ? (state.mapCheck.phase === 'checking' ? `Checking the ${state.mapCheck.total} maps…` : `Updating ${state.mapCheck.done + 1} of ${state.mapCheck.total}…`) : 'Check for map updates'}
+                  </button>
+                </div>
               </div>
 
               {picture ? (

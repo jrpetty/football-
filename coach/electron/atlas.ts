@@ -6,6 +6,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { atlasFrom, atlasUrl, isAtlasBook, isAtlasMap, isPictureMap, MAP_TILE_GRID, mapTileUrl, tileRows, type Atlas } from '../src/core/hunger/atlas.ts'
+import { fileTag, plainTag, type MapTagStore } from './mapTags.ts'
 import { readCapped } from './overhead.ts'
 import type { Storage } from './storage.ts'
 
@@ -16,14 +17,19 @@ const MAX_TILE_BYTES = 1_000_000
 /** Tiles fetched at once: light on the site. */
 const AT_ONCE = 4
 
-export async function fetchAtlas(storage: Storage, mapId: unknown, fetchImpl: typeof fetch = fetch): Promise<{ ok: true; atlas: Atlas } | { ok: false; error: string }> {
+export async function fetchAtlas(storage: Storage, mapId: unknown, fetchImpl: typeof fetch = fetch, tags?: MapTagStore): Promise<{ ok: true; atlas: Atlas } | { ok: false; error: string }> {
   if (!isAtlasMap(mapId)) return { ok: false, error: 'Unknown map.' }
   let raw: unknown
+  // The site's tag for this version of the file, to ask later whether it changed.
+  let tag: string | null = null
   try {
     // Tests read the same file from a folder instead of the site.
     const dir = process.env.SIGHTLINE_ATLAS_DIR
-    if (dir) raw = JSON.parse(await readFile(join(dir, `${mapId}.json`), 'utf8'))
-    else {
+    if (dir) {
+      const bytes = new Uint8Array(await readFile(join(dir, `${mapId}.json`)))
+      raw = JSON.parse(new TextDecoder().decode(bytes))
+      tag = fileTag(bytes)
+    } else {
       const url = atlasUrl(mapId)
       const res = await fetchImpl(url, { redirect: 'follow', signal: AbortSignal.timeout(25_000), headers: { accept: 'application/json', 'user-agent': AGENT } })
       if (new URL(res.url || url).hostname !== 'hungermap.wiki') return { ok: false, error: 'The atlas moved to another site; not followed.' }
@@ -31,6 +37,7 @@ export async function fetchAtlas(storage: Storage, mapId: unknown, fetchImpl: ty
       const text = await res.text()
       if (text.length > MAX_BYTES) return { ok: false, error: 'The atlas file was larger than expected; not used.' }
       raw = JSON.parse(text)
+      tag = plainTag(res.headers.get('etag'))
     }
   } catch {
     return { ok: false, error: 'Could not reach hungermap.wiki (offline, or the site is down).' }
@@ -39,11 +46,12 @@ export async function fetchAtlas(storage: Storage, mapId: unknown, fetchImpl: ty
   if (!atlas) return { ok: false, error: 'The atlas data was not in the shape the app knows (the site may have changed).' }
   const book = await storage.loadDoc('atlas', 'hunger')
   await storage.saveDoc('atlas', 'hunger', { version: 1, maps: { ...(isAtlasBook(book) ? book.maps : {}), [mapId]: atlas } })
+  await tags?.atlasFetched(mapId, tag)
   return { ok: true, atlas }
 }
 
-/** A map picture's tiles, row by row and left to right: `cols` across and `rows` down. */
-export type MapTiles = { ok: true; cols: number; rows: number; tiles: Uint8Array[] } | { ok: false; error: string }
+/** A map picture's tiles, row by row and left to right: `cols` across and `rows` down, with the site's tag for each when it sent them all. */
+export type MapTiles = { ok: true; cols: number; rows: number; tiles: Uint8Array[]; tags?: string[] } | { ok: false; error: string }
 
 const isWebp = (b: Uint8Array) => b.byteLength > 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50
 const isPng = (b: Uint8Array) => b.byteLength > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47
@@ -63,6 +71,7 @@ export async function fetchMapTiles(mapId: unknown, fetchImpl: typeof fetch = fe
   const [top, bottom] = tileRows(mapId)
   const rows = bottom - top
   const tiles: (Uint8Array | null)[] = Array.from({ length: n * rows }, () => null)
+  const tags: (string | null)[] = Array.from({ length: n * rows }, () => null)
   // Why it stopped early: one tile that cannot be had spoils the picture, so the rest are not asked for.
   let stop = null as 'moved' | 'missing' | 'lost' | null
   const drop = (res: Response) => res.body?.cancel().catch(() => undefined)
@@ -90,6 +99,7 @@ export async function fetchMapTiles(mapId: unknown, fetchImpl: typeof fetch = fe
         const bytes = await readCapped(res, MAX_TILE_BYTES)
         if (bytes && (isWebp(bytes) || isPng(bytes))) {
           tiles[i] = bytes
+          tags[i] = plainTag(res.headers.get('etag'))
           return
         }
       } catch {
@@ -104,7 +114,7 @@ export async function fetchMapTiles(mapId: unknown, fetchImpl: typeof fetch = fe
       while (next < tiles.length && !stop) await one(next++)
     }),
   )
-  if (!stop && tiles.every((t) => t)) return { ok: true, cols: n, rows, tiles: tiles as Uint8Array[] }
+  if (!stop && tiles.every((t) => t)) return { ok: true, cols: n, rows, tiles: tiles as Uint8Array[], ...(tags.every((t) => t) ? { tags: tags as string[] } : {}) }
   if (stop === 'moved') return { ok: false, error: 'The map picture moved to another site; not followed.' }
   if (stop === 'missing') return { ok: false, error: 'The map picture is not where the app expects it on hungermap.wiki (the site may have changed). Import a screenshot of the in-game map instead.' }
   if (!tiles.some((t) => t)) return { ok: false, error: 'Could not reach hungermap.wiki (offline, or the site is down).' }
@@ -129,8 +139,16 @@ async function localTiles(dir: string): Promise<MapTiles> {
         if (!isWebp(bytes) && !isPng(bytes)) return shape
         tiles.push(bytes)
       }
-    return { ok: true, cols, rows, tiles }
+    return { ok: true, cols, rows, tiles, tags: tiles.map(fileTag) }
   } catch {
     return { ok: false, error: 'Could not reach hungermap.wiki (offline, or the site is down).' }
   }
+}
+
+/** Tests: the tags of a map's tiles in the test folder, in the order they are fetched (null when there are none). */
+export async function localTileTags(mapId: string): Promise<string[] | null> {
+  const dir = process.env.SIGHTLINE_ATLAS_DIR
+  if (!dir || !isPictureMap(mapId)) return null
+  const r = await localTiles(join(dir, `${mapId}-tiles`))
+  return r.ok ? (r.tags ?? null) : null
 }
