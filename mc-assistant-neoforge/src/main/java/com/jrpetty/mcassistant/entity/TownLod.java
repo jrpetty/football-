@@ -760,6 +760,7 @@ public final class TownLod {
             if (!roomForOneMore(v.id())) break;
             VillageFolkEntity a = adults.get(i), b = partnerOf(a, adults, i);
             if (b == null) continue;
+            if (Homes.homeOf(a) == null || Homes.homeOf(b) == null) continue;   // [tents] born into a house, as any child
             if (a.raiseChildWith(b) != null) born++;
         }
         if (born > 0) LOG.info("[MCA-LOD] {}: {} of {} children due while it slept were born", Villages.name(v.id()), born, due);
@@ -781,7 +782,7 @@ public final class TownLod {
     private static boolean roomForOneMore(UUID village) {
         int heads = Villages.headcount(village);
         return heads < AssistantConfig.villageGrowthCap() && heads < Villages.housing(village)
-            && Villages.worldHeadcount() < AssistantConfig.villageWorldCap();
+            && Villages.worldHeadcount() < AssistantConfig.villageWorldCap() && VillageFolkEntity.birthsWithTents(village);
     }
 
     // ------------------------------------------------------------------ learning (watched)

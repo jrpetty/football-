@@ -196,7 +196,7 @@ public final class Civics extends SavedData {
      * up a house or what an age asks for. (The statue, asked for when the fund is raised, comes first all the same.)
      */
     public static List<String> wanted(UUID village, List<String> out) {
-        boolean post = Post.wanted(village, Villages.headcount(village)), statue = PublicFund.wanted(village);
+        boolean post = Post.wanted(village, Villages.headcount(village)) && !Villages.homesFirst(village), statue = PublicFund.wanted(village);   // [tents] homes first
         if (!post && !statue) return out;
         List<String> all = new ArrayList<>(out);
         if (post && !all.contains(Post.STRUCTURE)) all.add(Post.STRUCTURE);

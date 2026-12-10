@@ -2,6 +2,7 @@ package com.jrpetty.mcassistant.gametest;
 
 import com.jrpetty.mcassistant.entity.AssistantEntity;
 import com.jrpetty.mcassistant.entity.Founding;
+import com.jrpetty.mcassistant.entity.Market;
 import com.jrpetty.mcassistant.entity.Settlers;
 import com.jrpetty.mcassistant.entity.TownLod;
 import com.jrpetty.mcassistant.entity.VillageFolkEntity;
@@ -111,6 +112,25 @@ public class AgeSoakGameTests {
         Soak s = run(helper, "shedlake", 21_100_000, 20, WATER, 9306);
         s.days = SHED_BY;
         s.shedOnly = true;
+    }
+
+    /** [tents] The tents guard: the most of the town that may sleep in tents at the edge on mornings {@link #TENTS_FROM} to the end. */
+    static final double TENTS_MOST = 0.30;
+    static final int TENTS_FROM = 8, TENTS_DAYS = 10;
+
+    /**
+     * [tents] The tents guard: the econ soak's town of twenty on its rolling ground, ten mornings with the road open. From
+     * the eighth morning no more than three in ten of its folk may sleep in tents at the edge, and it must still grow (more
+     * folk on the tenth morning than on the second) and build homes. On 0.372 the econ soak's town had forty of its
+     * eighty-four in tents on its tenth morning and a hundred and thirty-seven of its hundred and eighty-five on its
+     * eighteenth, with seven houses: households kept coming to a town with nowhere to put them, and its builders raised a
+     * café, a tavern and a school instead of houses. Long (ten game days): optional, not in the usual batteries.
+     */
+    @GameTest(template = "empty", timeoutTicks = 24000 * (TENTS_DAYS + 3), batch = "as08_tents_rolling", required = false)
+    public static void as08_tents_rolling(GameTestHelper helper) {
+        Soak s = run(helper, "tents20", 21_700_000, 20, ROLLING, 6301);
+        s.days = TENTS_DAYS;
+        s.tentsGuard = true;
     }
 
     static Soak run(GameTestHelper helper, String name, int cx, int folk, Terrain t, long seed) {
@@ -280,6 +300,13 @@ public class AgeSoakGameTests {
         int days = DAYS;
         /** [ages7] Fail on the storehouse alone (the storehouse guard), not the ages. */
         boolean shedOnly;
+        /** [tents] Fail on the tents alone (the tents guard): their share from TENTS_FROM, growth and homes. */
+        boolean tentsGuard;
+        /** [tents] The worst share of the town in tents from TENTS_FROM, the morning it was, and the headcount by morning. */
+        double worstTents = -1;
+        int worstTentsDay = -1;
+        final Map<Integer, Integer> pops = new TreeMap<>();
+        final Map<Integer, Long> homesBy = new TreeMap<>();
         final List<String> curve = new ArrayList<>();
 
         Soak(GameTestHelper helper, ServerLevel level, BlockPos heart, String name) {
@@ -367,14 +394,19 @@ public class AgeSoakGameTests {
             }
             Kit.log("[AS] " + name + " day " + d + " " + age.label + " -> " + track.goal() + " (" + track.metCount() + " of " + track.rows().size() + "): " + tr
                 + " | " + track.waitingLine(0));
-            String line = String.format(Locale.ROOT, "D%d %s pop %d kids %d | houses %d homes %d going %d tents %d | room %d houseBeds %d noBed %d | food %d logs %d stone %d coal %d iron %d | next %s | wants: %s",
-                d, age.name(), heads, kids, houses, homes, Villages.sitesOf(id).size(), tents, room, houseBeds, noBed, food, logs, stone, coal, iron,
+            double share = heads <= 0 ? 0 : tents / (double) heads;
+            pops.put(d, heads);
+            homesBy.put(d, homes);
+            if (d >= TENTS_FROM && share > worstTents) { worstTents = share; worstTentsDay = d; }
+            String line = String.format(Locale.ROOT, "D%d %s pop %d kids %d | houses %d homes %d going %d tents %d (%d%%) | room %d houseBeds %d noBed %d | food %d logs %d stone %d coal %d iron %d | next %s | wants: %s",
+                d, age.name(), heads, kids, houses, homes, Villages.sitesOf(id).size(), tents, Math.round(share * 100), room, houseBeds, noBed, food, logs, stone, coal, iron,
                 Villages.nextProject(id), ws.length() == 0 ? "none" : ws);
             curve.add(line);
             Kit.log("[AS] " + name + " " + line);
             Kit.log("[AS] " + name + " day " + d + " built " + built + "; going up " + Villages.sitesOf(id).keySet() + "; list " + Villages.projectsWanted(id)
                 + "; crews " + Villages.crewsReport(id, level.getGameTime()));
             EconSoakGameTests.safe("growth", () -> name + " day " + d + " growth: " + Villages.growthNote(level, id) + "; " + Settlers.drawLine(level, town));
+            EconSoakGameTests.safe("materials", () -> name + " day " + d + " " + materials(level, id));
             Kit.log("[AS] " + name + " day " + d + " " + storehouseLine(level, id));
             trackStorehouse(d);
         }
@@ -391,6 +423,44 @@ public class AgeSoakGameTests {
             }
             if (Villages.hasBuilt(id, "storage") && shedBuilt < 0) shedBuilt = d;
             if (com.jrpetty.mcassistant.entity.Storehouses.storeFor(level, id) != null && shedFormed < 0) shedFormed = d;
+        }
+
+        /**
+         * [tents] Where the town's building blocks are: in its stores, and in its folk's packs by trade (a builder's load for
+         * the building it leads counted apart), so a soak shows whether the houses wait on stone and timber nobody has, or
+         * on stone and timber somebody is carrying.
+         */
+        static String materials(ServerLevel level, UUID id) {
+            Map<String, int[]> byTrade = new TreeMap<>();
+            int[] lead = new int[3];
+            java.util.function.Predicate<net.minecraft.world.item.ItemStack> cob = st -> st.is(net.minecraft.world.item.Items.COBBLESTONE)
+                || st.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE) || st.is(net.minecraft.world.item.Items.STONE);
+            java.util.function.Predicate<net.minecraft.world.item.ItemStack> logsP = st -> st.is(net.minecraft.tags.ItemTags.LOGS);
+            java.util.function.Predicate<net.minecraft.world.item.ItemStack> planksP = st -> st.is(net.minecraft.tags.ItemTags.PLANKS);
+            for (AssistantEntity a : Villages.folkOf(id)) {
+                if (!(a instanceof VillageFolkEntity f) || f.isBaby()) continue;
+                int c = 0, l = 0, p = 0;
+                for (net.minecraft.world.item.ItemStack st : f.getInventoryItems()) {
+                    if (cob.test(st)) c += st.getCount();
+                    else if (logsP.test(st)) l += st.getCount();
+                    else if (planksP.test(st)) p += st.getCount();
+                }
+                if (c + l + p == 0) continue;
+                boolean leads = Villages.raising(f);
+                int[] row = leads ? lead : byTrade.computeIfAbsent(f.stationTask().name().toLowerCase(Locale.ROOT), k -> new int[3]);
+                row[0] += c;
+                row[1] += l;
+                row[2] += p;
+            }
+            StringBuilder sb = new StringBuilder();
+            for (Map.Entry<String, int[]> e : byTrade.entrySet()) {
+                int[] r = e.getValue();
+                if (r[0] + r[1] + r[2] < 16) continue;
+                sb.append(sb.length() == 0 ? "" : ", ").append(e.getKey()).append(" ").append(r[0]).append("/").append(r[1]).append("/").append(r[2]);
+            }
+            int sc = Market.stock(level, id, cob), sl = Market.stock(level, id, logsP), sp = Market.stock(level, id, planksP);
+            return "materials (stone/logs/planks): stores " + sc + "/" + sl + "/" + sp + "; builders at a build " + lead[0] + "/" + lead[1] + "/" + lead[2]
+                + "; packs by trade {" + sb + "}; crews allowed " + Villages.crewsAllowed(id) + ", homes first " + Villages.homesFirst(id);
         }
 
         /** Who leads the build and why the rest do not. */
@@ -419,6 +489,18 @@ public class AgeSoakGameTests {
                 e.that(shedBuilt >= 0 && shedBuilt <= SHED_BY, "the storehouse standing by morning " + SHED_BY + ": " + (shedBuilt < 0 ? "never" : "morning " + shedBuilt));
                 e.that(shedFormed >= 0 && shedFormed <= SHED_BY, "its store formed by morning " + SHED_BY + ": " + (shedFormed < 0 ? "never" : "morning " + shedFormed));
                 e.that(shedDist >= 0 && shedDist <= SHED_NEAR, "sited by the heart (" + SHED_NEAR + " blocks at most): " + shedDist);
+                end(helper, level, e.clean() ? null : e.summary());
+                return;
+            }
+            if (tentsGuard) {
+                Kit.log("[AS] " + name + " TENTS worst share from morning " + TENTS_FROM + ": " + Math.round(worstTents * 100) + "% on morning "
+                    + worstTentsDay + "; folk by morning " + pops + "; homes by morning " + homesBy);
+                int p2 = pops.getOrDefault(2, 0), pEnd = pops.getOrDefault(d, 0);
+                long h4 = homesBy.getOrDefault(4, 0L), hEnd = homesBy.getOrDefault(d, 0L);
+                e.that(worstTents >= 0 && worstTents <= TENTS_MOST, "no more than " + Math.round(TENTS_MOST * 100) + "% in tents from morning " + TENTS_FROM
+                    + ": " + Math.round(worstTents * 100) + "% on morning " + worstTentsDay);
+                e.that(pEnd > p2, "the town still grows: " + p2 + " on morning 2, " + pEnd + " on morning " + d);
+                e.that(hEnd >= h4 + 2, "and builds homes: " + h4 + " on morning 4, " + hEnd + " on morning " + d);
                 end(helper, level, e.clean() ? null : e.summary());
                 return;
             }

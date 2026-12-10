@@ -339,4 +339,52 @@ public class AgeTrackGameTests {
         }
         helper.succeed();
     }
+
+    /**
+     * [tents] A Stone Age town of sixty with its age's buildings up and a bed each: with nobody in tents it raises its amenities
+     * after its houses; with twenty of its sixty in tents at the edge its builders put the homes first (every crew it may
+     * have, no café, tavern or park on the list), the road is down to a lone hand now and then and children come four
+     * times as slowly; with forty in tents the road is shut and no child is born. The soak's town on 0.372 took in a
+     * household every five hours, and had its children, with three in four of its folk in tents, and raised a café, a
+     * tavern and a school before its eighth house.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 100, batch = "at07_homes_first_with_tents")
+    public static void at07_homes_first_with_tents(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 156800, z = 40000;
+        Kit.hold(level, x, z, 8);
+        Kit.prepare(level, x, z, 8);
+        BlockPos heart = Kit.surface(level, x, z);
+        long now = level.getGameTime();
+        UUID id = UUID.randomUUID();
+        Villages.restore(level, id, heart, Villages.Age.STONE,
+            List.of("storage", "storehouse", "shelter", "house", "well", "fortify", "smeltery", "hall", "house", "house"), 60);
+        Villages.storehouseFirstDoneForTests(id);
+        Villages.bedsForTests(id, now, 60);
+        Villages.tentedForTests(id, 0);
+        List<String> easy = Villages.projectsWanted(id);
+        boolean amenities = easy.contains("cafe") || easy.contains("tavern") || easy.contains("fountain");
+        Kit.log("at07 sixty, nobody in tents: " + easy + "; homes first " + Villages.homesFirst(id) + ", crews " + Villages.crewsAllowed(id));
+        helper.assertTrue(!Villages.homesFirst(id) && amenities, "nobody in tents: the amenities on the list: " + easy);
+        Villages.tentedForTests(id, 20);
+        List<String> tents = Villages.projectsWanted(id);
+        Kit.log("at07 sixty, twenty in tents: " + tents + "; crews " + Villages.crewsAllowed(id) + "; growth " + Villages.growthNote(level, id)
+            + "; scale " + com.jrpetty.mcassistant.entity.Settlers.tentScale(id));
+        helper.assertTrue(Villages.homesFirst(id), "twenty of sixty in tents: homes first");
+        helper.assertTrue(tents.contains("house") && !tents.contains("cafe") && !tents.contains("tavern") && !tents.contains("fountain")
+            && !tents.contains("park"), "the house on the list, no amenity: " + tents);
+        helper.assertTrue(Villages.crewsAllowed(id) >= 3, "every crew a town of sixty may have: " + Villages.crewsAllowed(id));
+        helper.assertTrue(Villages.growthNote(level, id).contains("tents"), "the growth line says why: " + Villages.growthNote(level, id));
+        helper.assertTrue(com.jrpetty.mcassistant.entity.Settlers.tentScale(id) >= 4.0 - 1e-9, "the road four times slower at a third in tents");
+        helper.assertTrue(com.jrpetty.mcassistant.entity.VillageFolkEntity.birthsWithTents(id), "children still, to households with houses");
+        Villages.tentedForTests(id, 40);
+        Villages.Village v = Villages.get(id);
+        String gate = com.jrpetty.mcassistant.entity.Settlers.drawGate(level, v);
+        Kit.log("at07 sixty, forty in tents: road " + gate + "; births " + com.jrpetty.mcassistant.entity.VillageFolkEntity.birthsWithTents(id));
+        helper.assertTrue(gate != null && gate.contains("tents"), "two in three in tents: the road shut: " + gate);
+        helper.assertTrue(!com.jrpetty.mcassistant.entity.VillageFolkEntity.birthsWithTents(id), "and no child born");
+        Villages.tentedForTests(id, 0);
+        helper.succeed();
+    }
 }

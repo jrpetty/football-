@@ -262,15 +262,38 @@ public final class VillageMath {
     }
 
     /**
+     * [tents] The share of a town sleeping in tents at the edge: its tents' beds against its headcount, nought to one.
+     */
+    public static double tentShare(int tents, int folk) {
+        if (folk <= 0 || tents <= 0) return 0.0;
+        return Math.min(1.0, tents / (double) folk);
+    }
+
+    /** [tents] Past this share of the town in tents nobody new is drawn by the work but a lone hand now and then. */
+    public static final double DRAW_TENTS_MOST = 0.25;
+    /** [tents] Past this share not even the lone hand: the town houses the folk it has first. */
+    public static final double TRICKLE_TENTS_MOST = 0.5;
+    /** [tents] From this share in tents (and {@link #HOMES_FIRST_TENTS} tents or more) the town's builders put homes first. */
+    public static final double HOMES_FIRST_SHARE = 0.15;
+    public static final int HOMES_FIRST_TENTS = 4;
+
+    /** [tents] Do the builders put homes ahead of everything but the age's own buildings: a sixth or more of the town in tents. */
+    public static boolean homesFirst(int tents, int folk) {
+        return tents >= HOMES_FIRST_TENTS && tentShare(tents, folk) >= HOMES_FIRST_SHARE;
+    }
+
+    /**
      * [ages7] How much slower word of the work gets about while the town has folk sleeping in tents at the edge (Settlers.drawGap):
-     * not at all while a quarter of the town or fewer are in tents; twice as slow at half; three times at three quarters and
-     * more. A real-ground town of a hundred and nine drawn by the work had seventy-two in tents and two houses: households
-     * kept coming to a town with nowhere to put them. It still grows, at the pace its builders can house it.
+     * not at all while a tenth of the town or fewer are in tents; then sharply slower, four times as slow at a quarter (past
+     * which the road all but shuts: {@link #DRAW_TENTS_MOST}). A real-ground town of a hundred and nine drawn by the work had
+     * seventy-two in tents and two houses: households kept coming to a town with nowhere to put them. [tents] The old scale
+     * (three times at most, from a quarter) was undone by the town's size, which sped the road as fast: a town of a hundred
+     * and eighty-five with three in four of its folk in tents still drew a household every five hours.
      */
     public static double tentScale(int tents, int folk) {
-        if (folk <= 0 || tents <= 0) return 1.0;
-        double share = Math.min(1.0, tents / (double) folk);
-        return share <= 0.25 ? 1.0 : Math.min(3.0, 1.0 + (share - 0.25) * 4.0);
+        double share = tentShare(tents, folk);
+        if (share <= 0.10) return 1.0;
+        return Math.min(4.0, 1.0 + (share - 0.10) * 20.0);
     }
 
     /** [ages7] The most folk an age lets go without a bed before it waits on houses: one in ten, and never fewer than two. */

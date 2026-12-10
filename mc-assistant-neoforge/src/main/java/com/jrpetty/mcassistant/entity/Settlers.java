@@ -250,7 +250,8 @@ public final class Settlers {
         int laid = 0;
         int stored = 0;
         // [growth5] A household drawn by the work, a couple or more, brings one more: the cradle for the one on the way.
-        int bedding = p.getBoolean(DRAWN) && n >= 2 ? n + 1 : n;
+        // [tents] Not into a tent: a cradle at the edge was one more tent counted, and room for a child the town had no house for.
+        int bedding = p.getBoolean(DRAWN) && n >= 2 && !Square.housed(town.id()) ? n + 1 : n;
         // [growth5] The camp by the heart full, a household drawn by the work pitches its bedding at the edge of town where
         // it came in (its party's camp), on the plain's spare ground: tents till its house is built, and room all the same.
         BlockPos edge = p.getBoolean(DRAWN) && p.contains("camp") ? BlockPos.of(p.getLong("camp")) : null;
@@ -350,6 +351,7 @@ public final class Settlers {
         Long last = PITCHED.get(id);
         if (last != null && now - last < 1200L && now >= last) return;
         PITCHED.put(id, now);
+        strikeEmptyTents(level, v);                                          // [tents] a tent its folk have left
         java.util.List<VillageFolkEntity> without = new java.util.ArrayList<>();
         for (AssistantEntity a : Villages.folkOf(id)) {
             if (a instanceof VillageFolkEntity f && !f.isBaby() && !f.isShowcase() && !Newcomers.is(f) && f.bedPos() == null) without.add(f);
@@ -381,6 +383,45 @@ public final class Settlers {
             Villages.bedsMadeUp(level, id);
             LOG.info("[MCA-SETTLERS] {}: {} beds out of the stores for folk with none ({} were without)", Villages.name(id), pitched, without.size());
         }
+    }
+
+    /** [tents] The most empty tents struck at one look (once a minute). */
+    static final int STRIKE_MOST = 4;
+
+    /**
+     * [tents] Tents at the edge that nobody sleeps in or calls their own (a household moved into its house on a bed made up
+     * out of the stores, a cradle pitched with its party) struck, a few at a look, and their bedding carried into the stores
+     * for the next house's beds. Left standing, an empty tent was counted as folk in tents, and the road and the builders
+     * went by a town more crowded than it was. Nothing made: the bed that was the tent, back in the stores.
+     */
+    static int strikeEmptyTents(ServerLevel level, Villages.Village v) {
+        UUID id = v.id();
+        long[] all = CivicRecord.town(id).getLongArray(TENTS);
+        if (all.length == 0 || !Villages.hasStores(level, id)) return 0;
+        java.util.Set<BlockPos> claimed = Villages.bedsClaimed(id);
+        int struck = 0;
+        for (long t : all) {
+            if (struck >= STRIKE_MOST) break;
+            BlockPos head = BlockPos.of(t);
+            if (!level.isLoaded(head) || claimed.contains(head)) continue;
+            net.minecraft.world.level.block.state.BlockState st = level.getBlockState(head);
+            if (!(st.getBlock() instanceof net.minecraft.world.level.block.BedBlock)
+                    || st.getValue(net.minecraft.world.level.block.BedBlock.OCCUPIED)) continue;
+            BlockPos foot = head.relative(st.getValue(net.minecraft.world.level.block.BedBlock.FACING).getOpposite());
+            if (claimed.contains(foot)) continue;
+            ItemStack left = Market.intoStores(level, id, new ItemStack(st.getBlock().asItem()));   // [tents] the tent's own bed, taken up
+            if (!left.isEmpty()) break;                                      // no room in the stores: it stands
+            level.setBlock(foot, Blocks.AIR.defaultBlockState(), 2 | 16);
+            level.setBlock(head, Blocks.AIR.defaultBlockState(), 3);
+            struck++;
+        }
+        if (struck > 0) {
+            tents(level, id);
+            Villages.recountBeds(id);
+            Villages.bedsMadeUp(level, id);
+            LOG.info("[MCA-SETTLERS] {}: {} empty tents struck at the edge, their bedding into the stores", Villages.name(id), struck);
+        }
+        return struck;
     }
 
     /** [ages7] Tests: the town's turn to pitch its stored bedding for folk with none, now. */
@@ -422,6 +463,8 @@ public final class Settlers {
         if (Villages.worldHeadcount() + 1 > AssistantConfig.villageWorldCap()) return "the world holds as many folk as it may";
         if (Founding.near(level, v.centre(), 16)) return "its ground is still being made ready";
         if (drawnOnTheRoad(id) >= DRAW_ROAD_MOST) return "newcomers are already on the road";
+        String tents = tentGate(level, v);                                  // [tents] houses first
+        if (tents != null) return tents;
         int grown = 0, hungry = 0, idle = 0, noBed = 0;
         for (AssistantEntity a : Villages.folkOf(id)) {
             if (!(a instanceof VillageFolkEntity f) || f.isBaby() || f.isShowcase() || Newcomers.is(f)) continue;
@@ -445,7 +488,9 @@ public final class Settlers {
     public static long drawGap(UUID village) {
         int content = Contentment.score(village);
         double mood = content >= 70 ? 0.7 : content >= 50 ? 1.0 : content >= 35 ? 1.5 : 2.5;
-        double size = 1.0 + Villages.headcount(village) / 80.0;
+        // [tents] The word goes out from the folk with a roof over them: a town of a hundred and eighty-five, three in four of
+        // them in tents, was counted at its whole size and drew households faster than the tents slowed them.
+        double size = 1.0 + Math.max(0, Villages.headcount(village) - Villages.tented(village)) / 80.0;
         double fed = Leader.plan(village) == Leader.Plan.PLENTY ? 0.6 : 1.0;   // a town with food to spare is talked of further
         double habitat = Attractiveness.drawScale(village);                  // [social] why people want to live here
         double tents = tentScale(village);                                   // [ages7] word of a town in tents
@@ -457,12 +502,51 @@ public final class Settlers {
         return com.jrpetty.mcassistant.village.VillageMath.tentScale(Villages.tented(village), Villages.headcount(village));
     }
 
+    /** [tents] The share of the town in tents at the edge, at the last count of its beds (VillageMath.tentShare). */
+    public static double tentShare(UUID village) {
+        return com.jrpetty.mcassistant.village.VillageMath.tentShare(Villages.tented(village), Villages.headcount(village));
+    }
+
+    /** [tents] Ticks between the lone hands that still come while more than a quarter of the town is in tents: two days. */
+    static final long TRICKLE_EVERY = 48000L;
+
+    /** [tents] The trickle's turn: more than a quarter in tents, and not more than half, and no lone hand these two days. */
+    private static boolean trickleDue(ServerLevel level, UUID village) {
+        CompoundTag town = CivicRecord.town(village);
+        if (!town.contains("drTrickle")) return true;
+        long now = level.getGameTime(), last = town.getLong("drTrickle");
+        return now < last || now - last >= GrowthPace.ticks(TRICKLE_EVERY);
+    }
+
+    /**
+     * [tents] What the tents at the edge say to the road, or null: past a quarter of the town in tents, nobody but a lone
+     * hand every couple of days; past half, nobody at all, till houses go up. The soak's town of a hundred and eighty-five
+     * had three in four of its folk in tents and still took in a household every five hours: the road was slowed by the
+     * tents and sped by the town's size, and nothing ever shut it.
+     */
+    @Nullable
+    static String tentGate(ServerLevel level, Villages.Village v) {
+        UUID id = v.id();
+        double share = tentShare(id);
+        if (share <= com.jrpetty.mcassistant.village.VillageMath.DRAW_TENTS_MOST) return null;
+        String in = Villages.tented(id) + " of its " + Villages.headcount(id) + " folk are in tents at the edge, and houses come first";
+        if (share > com.jrpetty.mcassistant.village.VillageMath.TRICKLE_TENTS_MOST) return in;
+        return trickleDue(level, id) ? null : in + " (a lone hand comes now and then)";
+    }
+
+    /** [tents] Is the road down to the trickle (more than a quarter in tents): one lone hand at a time. */
+    static boolean trickling(UUID village) {
+        return tentShare(village) > com.jrpetty.mcassistant.village.VillageMath.DRAW_TENTS_MOST;
+    }
+
     /**
      * [growth5] Newcomers due while the town slept (TownLod): so many folk, in households, set out for it now, if it
      * has what draws them and they are not on the road already. Returns how many set out.
      */
     static int drawnWhileAway(ServerLevel level, Villages.Village v, int due) {
         if (due <= 0 || !live(level) || drawGate(level, v) != null) return 0;
+        boolean trickle = trickling(v.id());
+        if (trickle) due = 1;                                               // [tents] the trickle: one lone hand, no more
         int sent = 0;
         net.minecraft.util.RandomSource r = level.getRandom();
         while (sent < due) {
@@ -473,6 +557,10 @@ public final class Settlers {
             if (n <= 0) break;
             if (Newcomers.outside(level, v, level.getDayTime() / 24000L, n, start, true, true) == null) break;
             sent += n;
+        }
+        if (trickle && sent > 0) {
+            CivicRecord.town(v.id()).putLong("drTrickle", level.getGameTime());
+            CivicRecord.changed();
         }
         return sent;
     }
@@ -563,11 +651,13 @@ public final class Settlers {
         if (start == null) return;
         int room = Math.min(AssistantConfig.villageGrowthCap() - Villages.headcount(id) - drawnOnTheRoad(id),
             AssistantConfig.villageWorldCap() - Villages.worldHeadcount());
-        int n = Math.min(household(level.getRandom()), room);
+        boolean trickle = trickling(id);                                    // [tents] past a quarter in tents: a lone hand
+        int n = Math.min(trickle ? 1 : household(level.getRandom()), room);
         if (n <= 0) return;
         String pid = Newcomers.outside(level, v, level.getDayTime() / 24000L, n, start, true, true);
         if (pid == null) return;
         town.putLong("drLast", now);
+        if (trickle) town.putLong("drTrickle", now);
         CivicRecord.changed();
         LOG.info("[MCA-SETTLERS] {} ({} folk, content {}): a household of {} drawn by the work sets out from {}, {} blocks out; the next in {} ticks",
             Villages.name(id), Villages.headcount(id), Contentment.score(id), n, start.toShortString(),

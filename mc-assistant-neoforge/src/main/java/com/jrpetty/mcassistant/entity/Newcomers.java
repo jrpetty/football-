@@ -444,6 +444,7 @@ public final class Newcomers {
         UUID id = v.id();
         if (Villages.headcount(id) < 15 || Wars.footing(id) != Wars.Footing.PEACE || Raids.underAlarm(id)) return null;
         if (Settlers.boosting(id)) return null;                             // [grow54] settlers are on their way instead
+        if (Settlers.trickling(id)) return null;                            // [tents] word of a town in tents: houses first
         CompoundTag town = CivicRecord.town(id);
         if (town.contains("ncOutside") && day - town.getLong("ncOutside") < OUTSIDE_EVERY) return null;
         for (String pid : CivicRecord.parties().getAllKeys()) {

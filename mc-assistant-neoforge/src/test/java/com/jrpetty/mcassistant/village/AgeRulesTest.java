@@ -66,13 +66,29 @@ class AgeRulesTest {
     }
 
     @Test
-    @DisplayName("word of a town in tents slows the road, never stops it")
+    @DisplayName("word of a town in tents slows the road sharply; past a quarter in tents it all but shuts")
     void tents() {
         assertEquals(1.0, VillageMath.tentScale(0, 50), 1e-9);
-        assertEquals(1.0, VillageMath.tentScale(10, 50), 1e-9);
-        assertEquals(2.0, VillageMath.tentScale(25, 50), 1e-9);
-        assertEquals(3.0, VillageMath.tentScale(72, 80), 1e-9);
+        assertEquals(1.0, VillageMath.tentScale(5, 50), 1e-9, "a tenth in tents: no slower");
+        assertEquals(2.0, VillageMath.tentScale(15, 100), 1e-9, "three in twenty: twice as slow");
+        assertEquals(4.0, VillageMath.tentScale(25, 100), 1e-9, "a quarter: four times");
+        assertEquals(4.0, VillageMath.tentScale(137, 185), 1e-9, "three in four: four times (and the road shut besides)");
         assertEquals(1.0, VillageMath.tentScale(5, 0), 1e-9);
+        assertEquals(0.0, VillageMath.tentShare(0, 40), 1e-9);
+        assertEquals(0.5, VillageMath.tentShare(20, 40), 1e-9);
+        assertEquals(1.0, VillageMath.tentShare(50, 40), 1e-9);
+        assertTrue(VillageMath.tentShare(137, 185) > VillageMath.TRICKLE_TENTS_MOST, "the soak's town: past even the trickle");
+        assertTrue(VillageMath.tentShare(30, 110) > VillageMath.DRAW_TENTS_MOST);
+    }
+
+    @Test
+    @DisplayName("the builders put homes first once a sixth of the town is in tents")
+    void homesFirst() {
+        assertFalse(VillageMath.homesFirst(0, 40));
+        assertFalse(VillageMath.homesFirst(3, 12), "three tents in a hamlet: not yet");
+        assertFalse(VillageMath.homesFirst(5, 50), "a tenth: not yet");
+        assertTrue(VillageMath.homesFirst(8, 50));
+        assertTrue(VillageMath.homesFirst(137, 185));
     }
 
     @Test

@@ -1772,11 +1772,23 @@ public final class Villages {
      */
     static boolean buildsFast(UUID villageId) {
         if (thriving(villageId)) return true;
+        if (homesFirst(villageId) && headcount(villageId) > 0 && !Raids.underAlarm(villageId)) return true;   // [tents]
         return headcount(villageId) > 0 && Leader.plan(villageId) == Leader.Plan.PLENTY && !Raids.underAlarm(villageId);
     }
 
     /** The wait between projects in a thriving town. */
     static final long THRIVING_GAP = 600L;
+
+    /**
+     * [tents] Does the town put its homes first: a sixth of it or more sleeping in tents at the edge (VillageMath.homesFirst).
+     * Then its builders work at the thriving pace with every crew it may have, the homes (a house, the row of terraces, the
+     * block of flats once its age allows them) go ahead of everything but the age's own buildings, and its amenities wait:
+     * the soak's town of a hundred and eighty-five raised a café, a tavern, a bakery, a school, a park, a restaurant and a
+     * dozen more while three in four of its folk slept in tents, and seven houses.
+     */
+    public static boolean homesFirst(UUID villageId) {
+        return com.jrpetty.mcassistant.village.VillageMath.homesFirst(tented(villageId), headcount(villageId));
+    }
 
     /**
      * Can the town afford to build as fast as it has hands and materials: food to spare (the leader's
@@ -2110,6 +2122,7 @@ public final class Villages {
      */
     static List<String> ageBeforeTheHouse(UUID villageId, List<String> out) {
         if (!ageBuildingsFirst(villageId)) return out;
+        if (homesFirst(villageId)) return out;                              // [tents] a sixth in tents: the house where it stands
         java.util.Set<String> own = age(villageId) == Age.WOOD ? new java.util.HashSet<>(WOOD_BUILDINGS) : AGE_BUILDINGS;
         int house = out.indexOf("house");
         if (house < 0) return out;
@@ -2323,6 +2336,13 @@ public final class Villages {
      * game's, at seventy-four — never got past them to its smithy, café or tavern at all.
      */
     private static void homesAndAmenities(UUID villageId, int folk, List<String> out, List<String> extras) {
+        // [tents] With a sixth of the town in tents the homes come first and the amenities wait (a graveyard wanted for the
+        // dead excepted): every one of them drew on the timber and stone the next house waited for.
+        if (homesFirst(villageId)) {
+            housesForBeds(villageId, folk, out);
+            if (!extras.isEmpty() && "graveyard".equals(extras.get(0))) out.add("graveyard");
+            return;
+        }
         List<String> amenities = voted(villageId, extras);
         String last = "";
         List<String> built = BUILT.getOrDefault(villageId, List.of());
@@ -2373,6 +2393,9 @@ public final class Villages {
 
     /** [ages7] The tents at the edge of town at the last count of its beds (bedsMadeUp): a bed each, its folk not yet housed. */
     public static int tented(UUID villageId) { return TENTED.getOrDefault(villageId, 0); }
+
+    /** [tents] Tests: so many tents at the edge, as if just counted. */
+    public static void tentedForTests(UUID villageId, int tents) { TENTED.put(villageId, tents); }
 
     /** Tests: so many beds made up, as if just counted. */
     public static void bedsForTests(UUID villageId, long now, int beds) { MADE_UP.put(villageId, new long[]{ now, beds, 0 }); }
@@ -2583,6 +2606,11 @@ public final class Villages {
         if (folk >= com.jrpetty.mcassistant.AssistantConfig.villageGrowthCap()) return "no — at the cap";
         if (worldHeadcount() >= com.jrpetty.mcassistant.AssistantConfig.villageWorldCap()) {
             return "no — the world holds as many folk as it may (villageWorldCap)";
+        }
+        double tents = Settlers.tentShare(villageId);                      // [tents]
+        if (tents > com.jrpetty.mcassistant.village.VillageMath.DRAW_TENTS_MOST) {
+            return "no — " + tented(villageId) + " of its " + folk + " folk are in tents at the edge, and houses come first"
+                + (tents > com.jrpetty.mcassistant.village.VillageMath.TRICKLE_TENTS_MOST ? "" : " (a lone newcomer now and then, a child only to a household with a house)");
         }
         if (folk >= housing(villageId)) return "no — every home is full, a house comes first";
         Village v = get(villageId);

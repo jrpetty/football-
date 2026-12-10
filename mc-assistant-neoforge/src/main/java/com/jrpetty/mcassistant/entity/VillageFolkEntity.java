@@ -7439,6 +7439,11 @@ public class VillageFolkEntity extends AssistantEntity {
         }
         // Nobody is born without somewhere to live: see Villages.housing.
         if (Villages.headcount(village) >= Villages.housing(village)) return false;
+        // [tents] Nor to a household with no house: a bed at the camp or in a tent at the edge is room to sleep, not a home to
+        // raise a child in. The soak's town of a hundred and eighty-five, three in four of it in tents, had sixty-six children
+        // (the room counted at a moment its tents were in the count). And past half the town in tents, no child at all.
+        if (Homes.homeOf(this) == null) return false;
+        if (!birthsWithTents(village)) return false;
         // Nor past what the whole world may hold. Colonies stopped at the world's cap but
         // went on raising children: a long game held three hundred folk in six villages
         // by its thirtieth day, at twenty milliseconds a tick.
@@ -7455,7 +7460,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // [economy] A full larder is not a fed village: the fields must grow what the town eats, the
         // child's mouth counted, and never while the leader has it on short commons (Larder).
         if (!Larder.oneMore(village, food).yes()) return false;
-        if (!Villages.mayBirth(village, level().getGameTime(), lean ? 3 : 1)) return false;
+        if (!Villages.mayBirth(village, level().getGameTime(), (lean ? 3 : 1) * tentStretch(village))) return false;
         // Somebody to raise it with, near enough to count as living together,
         // in the same trade-less sense: fed, in work, and not this one. Its
         // partner if it has one about, else the one it is closest to, else (so a
@@ -7468,6 +7473,7 @@ public class VillageFolkEntity extends AssistantEntity {
             if (other.countFood() < 2) continue;
             if (other.tickCount - other.breedTick < GrowthPace.ticks(6000)) continue;
             if (other.distanceToSqr(this) > range * range) continue;
+            if (Homes.homeOf(other) == null) continue;              // [tents] a parent with a house of its own
             // Somebody else's partner is not on offer, and nor is a rival.
             if (other.life.partner() != null && !other.life.partner().equals(getUUID())) continue;
             int warmth = other.getUUID().equals(life.partner()) ? 1000 : life.affinity(other.getUUID());
@@ -7484,6 +7490,16 @@ public class VillageFolkEntity extends AssistantEntity {
         odds = Dreams.birthOdds(this, partner, odds);          // [individual] a couple who dream of a big family
         if (getRandom().nextInt(odds) != 0) return false;
         return raiseChildWith(partner) != null;
+    }
+
+    /** [tents] Are children still born in this town for its tents: not while more than half of it sleeps in them. */
+    public static boolean birthsWithTents(UUID village) {
+        return Settlers.tentShare(village) <= com.jrpetty.mcassistant.village.VillageMath.TRICKLE_TENTS_MOST;
+    }
+
+    /** [tents] How many times longer the town waits between children for its folk in tents (VillageMath.tentScale, rounded up). */
+    static int tentStretch(UUID village) {
+        return (int) Math.ceil(Settlers.tentScale(village) - 1e-9);
     }
 
     /**
@@ -8089,7 +8105,13 @@ public class VillageFolkEntity extends AssistantEntity {
         // store does: its own units form one before its walls are done, and a shed taken up again then waited on three parts
         // in four of what was left.)
         if (village != null && project.equals("storage") && !Villages.hasBuilt(village, "storage")) return 2;
-        if (village == null || !Homes.isHome(project) && !project.equals("shelter") && !project.startsWith("terrace")) return 3;
+        boolean row = project.startsWith("terrace") || project.equals(Flats.BLOCK);
+        if (village == null || !Homes.isHome(project) && !project.equals("shelter") && !row) return 3;
+        // [tents] A row of terraces or a block of flats, with a sixth of the town in tents, begins on a quarter: it is four and
+        // six homes' worth, and waiting for three parts in four of it (a thousand blocks on rolling ground) with the town's
+        // other works drawing on the same stores, a soak's terrace stood "cannot afford" from its sixth day to its eighteenth.
+        if (row && Villages.homesFirst(village)) return 1;
+        if (Villages.homesFirst(village)) return 2;
         return Villages.headcount(village) - Villages.housing(village) > 0 ? 2 : 3;
     }
 
