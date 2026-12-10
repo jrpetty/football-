@@ -150,9 +150,12 @@ export function questState(q: Quest, b: StashBook): QuestState {
   return 'locked'
 }
 
+/** The quests the player is on and has not finished, in quest order. */
+export const myQuests = (b: StashBook): Quest[] => QUEST_LIST.filter((q) => b.active.includes(q.id) && !b.done.includes(q.id))
+
 /** The quests to work on now: the ones the player is on, else every open story quest. */
 export function currentQuests(b: StashBook): Quest[] {
-  const active = QUEST_LIST.filter((q) => b.active.includes(q.id) && !b.done.includes(q.id))
+  const active = myQuests(b)
   if (active.length) return active
   return QUEST_LIST.filter((q) => q.type === 'story' && questState(q, b) === 'open')
 }

@@ -123,12 +123,12 @@ const logs = []
 win.on('console', (m) => logs.push(`${m.type()}: ${m.text()}`))
 win.on('pageerror', (e) => logs.push(`pageerror: ${e.message}`))
 
-/** Saves settings over the current ones and reloads the window. */
+/** Saves settings over the current ones and reloads the window (HUNGER opens on its Main screen, the rest on Coach). */
 async function settings(patch) {
   const cur = await win.evaluate(() => window.sightline.loadSettings())
   await win.evaluate((s) => window.sightline.saveSettings(s), { ...cur, onboarded: true, ...patch })
   await win.reload()
-  await win.waitForSelector(HOME, { timeout: 30_000 })
+  await win.locator(HOME).or(win.locator('.hunger-main')).first().waitFor({ timeout: 30_000 })
 }
 
 async function startDemo() {
@@ -625,9 +625,9 @@ await check('HUNGER map: place positions, the watchtowers drawn, where you are, 
   await win.screenshot({ path: join(out, 'hunger-map-level.png') })
   await win.click('[aria-label="Levels of Sombre Forest"] button:text-is("Surface")')
   await win.waitForSelector('.pin-map .hz-you', { timeout: 5_000 })
-  // Kept on this PC: still there, still exact, after a restart of the window.
+  // Kept on this PC: still there, still exact, after a restart of the window (which opens on the Main screen).
   await win.reload()
-  await win.waitForSelector(HOME, { timeout: 30_000 })
+  await win.waitForSelector('.hunger-main', { timeout: 30_000 })
   await win.click('nav >> text=Map')
   await win.waitForSelector('.pin-map img[src^="blob:"]', { timeout: 8_000 })
   await win.waitForSelector('.hm-credit', { timeout: 5_000 })
@@ -970,6 +970,64 @@ await check('HUNGER raid planner: the quests you are on ticked, one route that f
   await win.click('.rp button:has-text("Clear the plan")')
   await win.waitForFunction(() => !document.querySelector('.rp-route') && !document.querySelector('.pin-map .hz-step'), null, { timeout: 5_000 })
   return { stops: 5 }
+})
+
+await check('HUNGER main screen: opens first with the map, the Companion and your quests together, quests plotted, one ticked done comes off the map, the raid timer and the end of the raid along the top', async () => {
+  // A fresh start with HUNGER chosen opens on the Main screen.
+  await settings({})
+  await win.waitForSelector('nav button[aria-current="page"]:has-text("Main screen")', { timeout: 5_000 })
+  for (const part of ['.pin-map', '.comp-chat input[aria-label="Ask the coach"]', '.qn']) {
+    await win.waitForSelector(`.hunger-main ${part}`, { timeout: 10_000 })
+    assert((await win.locator(`.hunger-main ${part}`).count()) === 1, `one ${part} on the Main screen`)
+  }
+  await win.click('.hunger-main .hm-head [aria-label="Map"] button:has-text("Sombre Forest")')
+  await win.waitForSelector('.hunger-main .pin-map img', { timeout: 5_000 })
+  // The quests you are on (from the raid planner check), each with where to go and what it is short of.
+  const list = '.qn-list[aria-label="Quests you are on"]'
+  await win.waitForSelector(`${list} .qn-q:has-text("Along The Watchtowers") >> text=/Where.*Sombre Forest/`, { timeout: 5_000 })
+  await win.waitForSelector(`${list} .qn-q:has-text("Bait the Bloat") .qn-short >> text=2 Grey Ham`, { timeout: 5_000 })
+  // Plot on map: every quest you are on, drawn.
+  await win.click('.qn button:has-text("Plot on map")')
+  await win.waitForSelector('.hunger-main .hm-showing >> text=/^Your quests · 5 on the map/', { timeout: 5_000 })
+  assert((await win.locator('.qn button[aria-pressed="true"]:has-text("Plot on map")').count()) === 1, 'Plot on map shows it is on')
+  assert((await win.locator(`${list} .qn-q.on-map`).count()) === 2, 'both quests marked as on the map')
+  const watchtowersDrawn = () => win.evaluate(() => [...document.querySelectorAll('.pin-map .hz-answer title')].filter((t) => t.textContent.includes('Along The Watchtowers')).length)
+  assert((await watchtowersDrawn()) === 4, `four watchtowers drawn, not ${await watchtowersDrawn()}`)
+  await win.screenshot({ path: join(out, 'hunger-main.png') })
+  // Ticked done: off the list and off the map, the other quest still drawn.
+  await win.click(`${list} .qn-q:has-text("Along The Watchtowers") button:has-text("Done")`)
+  await win.waitForSelector('.qn-said >> text=Along The Watchtowers: done. It is off the map.', { timeout: 5_000 })
+  await win.waitForSelector('.hunger-main .hm-showing >> text=/^Bait the Bloat · 1 on the map/', { timeout: 5_000 })
+  assert((await watchtowersDrawn()) === 0, 'the done quest is off the map')
+  assert((await win.locator(`${list} .qn-q`).count()) === 1, 'one quest left on the list')
+  // A quest you start, said to the Companion beside the map, goes on the drawing too.
+  const say = async (q, reply) => {
+    await win.fill('.hunger-main .comp-chat input[aria-label="Ask the coach"]', q)
+    await win.press('.hunger-main .comp-chat input[aria-label="Ask the coach"]', 'Enter')
+    await win.waitForSelector(`.hunger-main .comp-msg:has(.comp-you:text-is("${q}")) .comp-bot >> text=${reply}`, { timeout: 5_000 })
+  }
+  await say("I'm on the sweet sylvette quest", '/^On it: Sweet Sylvette\\./')
+  await win.waitForSelector('.hunger-main .hm-showing >> text=/^Your quests · 2 on the map/', { timeout: 5_000 })
+  assert((await win.locator(`${list} .qn-q`).count()) === 2, 'two quests on the list')
+  // The Companion's card beside the map, its answer not repeated over the map.
+  await say('how do I beat Pitchskin', '/Pitchskin/')
+  await win.waitForSelector('.hunger-main .comp-screen h2 >> text=Pitchskin', { timeout: 5_000 })
+  assert((await win.locator('.hunger-main .hm-answer').count()) === 0, 'no second copy of the answer over the map')
+  // The raid along the top: the timer, then the end of the raid.
+  await win.click('.hmain-bar button:has-text("Start raid")')
+  await win.waitForSelector('.hmain-time >> text=/^\\d+:\\d\\d left$/', { timeout: 5_000 })
+  await win.waitForSelector('nav button:has-text("Main screen") .count >> text=◷', { timeout: 5_000 })
+  await win.click('.hmain-bar button:has-text("Stop")')
+  await win.waitForSelector('.hmain-bar button:has-text("Start raid")', { timeout: 5_000 })
+  await win.click('.hmain-bar button:has-text("Got out")')
+  await win.waitForSelector('.hmain-note >> text=/Logged in your expeditions/', { timeout: 5_000 })
+  await win.waitForSelector('.hmain-glance >> text=/\\d+ raids? logged: \\d+ got out/', { timeout: 5_000 })
+  // The end of the raid clears the drawing; Plot on map draws the quests you are on again, the done one left out.
+  await win.waitForFunction(() => !document.querySelector('.hunger-main .hm-showing'), null, { timeout: 5_000 })
+  await win.click('.qn button:has-text("Plot on map")')
+  await win.waitForSelector('.hunger-main .hm-showing >> text=/^Your quests · 2 on the map/', { timeout: 5_000 })
+  assert((await watchtowersDrawn()) === 0, 'the done quest is left out')
+  return { plotted: 5, afterDone: 1, afterStart: 2 }
 })
 
 await check('HUNGER level marks: a way down and a key room marked on The Pit II from the level set, counted on its level button, asked for, a type restyled, every level shared in one code and pasted back', async () => {

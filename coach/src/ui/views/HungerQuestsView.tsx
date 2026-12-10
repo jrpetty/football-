@@ -44,8 +44,8 @@ export function HungerQuestsView({ state, session, onOpenMap }: Props) {
   const summary = useMemo(() => questSummary(book), [book])
   const plan = useMemo(() => stashPlan(book), [book])
 
-  const showOnMap = (ids: readonly string[], key: string | null) => {
-    const r = session.showQuests(ids)
+  // What a drawing said, under its quest (key: the quest's id) or under the list (every quest you are on: key null).
+  const showOnMap = (r: { text: string; shown: boolean; needsAtlas: string | null }, key: string | null) => {
     const note = { text: r.text, needsAtlas: r.needsAtlas }
     if (key) setMapNotes((m) => ({ ...m, [key]: note }))
     else setAllNote(note)
@@ -92,8 +92,8 @@ export function HungerQuestsView({ state, session, onOpenMap }: Props) {
         <section className="panel hq-quests" aria-labelledby="hq-q-h">
           <div className="panel-head">
             <h2 id="hq-q-h">Quests</h2>
-            {book.active.length ? (
-              <button type="button" className="btn sm" onClick={() => showOnMap(book.active, null)}>
+            {summary.active ? (
+              <button type="button" className="btn sm" onClick={() => showOnMap(session.plotMyQuests(), null)}>
                 Show my quests on the map
               </button>
             ) : null}
@@ -138,7 +138,7 @@ export function HungerQuestsView({ state, session, onOpenMap }: Props) {
                       onActive={() => update((b) => markActive(b, r.quest.id, r.state !== 'active'))}
                       onDone={() => update((b) => markDone(b, r.quest.id, r.state !== 'done'))}
                       onItem={(item, n) => update((b) => addToStash(b, item, n))}
-                      onShow={() => showOnMap([r.quest.id], r.quest.id)}
+                      onShow={() => showOnMap(session.showQuests([r.quest.id]), r.quest.id)}
                       onOpenMap={onOpenMap}
                     />
                   ))}

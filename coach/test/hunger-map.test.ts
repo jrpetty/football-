@@ -9,8 +9,8 @@ import { DEFAULT_CLOUD } from '../shared/cloud.ts'
 import { builtInProfile } from '../src/profiles/index.ts'
 import { BANNED_CLAIMS } from '../src/core/profile/schema.ts'
 import { isAtlas } from '../src/core/hunger/atlas.ts'
-import { mapAsk, mapSaid, objectiveAnswer, questMapAnswer, routeToPoint, type MapCtx } from '../src/core/hunger/mapAsk.ts'
-import { EMPTY_STASH, markActive, questById, questFromObjective, setCount } from '../src/core/hunger/quests.ts'
+import { mapAsk, mapSaid, objectiveAnswer, QUESTS_DRAWN, questMapAnswer, routeToPoint, type MapCtx } from '../src/core/hunger/mapAsk.ts'
+import { EMPTY_STASH, markActive, markDone, myQuests, QUEST_LIST, questById, questFromObjective, setCount } from '../src/core/hunger/quests.ts'
 import { shotsAnswer } from '../src/core/hunger/ask.ts'
 import { pinDraftIn } from '../src/core/pins.ts'
 import { HUNGER_SYSTEM, HUNGER_TOOLS } from '../src/core/hunger/toolDefs.ts'
@@ -42,6 +42,30 @@ test('where things are: a kind of place in a short order from you, one place by 
   assert.equal(none.show, null)
   assert.equal(none.needsAtlas, 'sombre-forest')
   assert.match(none.text, /Get place positions/)
+})
+
+test('quests on the map: the drawing names its quests, at most a few; drawn on the map asked for; "show my quests" follows the ones you are on, never a done one', () => {
+  const towers = questById('along-the-watchtowers')!
+  const one = questMapAnswer([towers], CTX)
+  assert.deepEqual(one.show!.quests, ['along-the-watchtowers'])
+  assert.equal(one.show!.mine, undefined, 'one quest shown is not "your quests"')
+  // More quests than are drawn: the drawing names only the ones drawn.
+  const many = questMapAnswer(QUEST_LIST.slice(0, QUESTS_DRAWN + 3), CTX)
+  assert.ok(!many.show || many.show.quests!.length <= QUESTS_DRAWN)
+  // On a map asked for: the quest's spots are on Sombre Forest only, so another map draws nothing.
+  assert.equal(questMapAnswer([towers], CTX, 'sombre-forest').show!.map, 'sombre-forest')
+  assert.equal(questMapAnswer([towers], { ...CTX, atlases: { ...CTX.atlases, 'sarlat-farm': { ...FOREST, map: 'sarlat-farm', name: 'Sarlat Farm', spots: [] } } }, 'sarlat-farm').show, null)
+  // Said: the quests you are on, marked as yours so the drawing keeps up.
+  const said = mapAsk('show my quests on the map', CTX)!
+  assert.deepEqual(said.show!.quests, ['along-the-watchtowers'])
+  assert.equal(said.show!.mine, true)
+  // On none: the open ones are shown, but not as yours.
+  const open = mapAsk('show my quests on the map', { ...CTX, book: EMPTY_STASH })
+  assert.notEqual(open?.show?.mine, true)
+  // Done quests are not yours any more, even if still marked as on.
+  const done = markActive(markDone(book, 'along-the-watchtowers'), 'along-the-watchtowers')
+  assert.deepEqual(myQuests(done), [])
+  assert.deepEqual(myQuests(book).map((q) => q.id), ['along-the-watchtowers'])
 })
 
 test('the way out: safest, fastest; a route to a place; a place not on the map names places near you', () => {

@@ -72,7 +72,14 @@ export interface MapShow {
   readonly caption?: string
   readonly spots: readonly HSpot[]
   readonly paths?: readonly HPath[]
+  /** The quests drawn (ids): one ticked done comes off the map. */
+  readonly quests?: readonly string[]
+  /** The quests you are on: the drawing follows that list as you start and finish quests. */
+  readonly mine?: boolean
 }
+
+/** At most this many quests are drawn at once (more would bury the map). */
+export const QUESTS_DRAWN = 6
 
 export interface MapAnswer {
   readonly text: string
@@ -401,7 +408,10 @@ export function mapAsk(question: string, ctx: MapCtx): MapAnswer | null {
   if (/\b(my (?:quests?|objectives?|missions?)|(?:this|current|the) (?:quest|objective)|quest (?:objectives?|markers?)|objectives?)\b/.test(q) && /\b(where|show|mark|highlight|find|map|go)\b/.test(q)) {
     const fromScreen = ctx.objective ? questFromObjective(ctx.objective, ctx.book) : null
     const quests = fromScreen ? [fromScreen] : currentQuests(ctx.book)
-    return questsAnswer(quests, ctx, mapId, fromScreen ? `From your screen ("${ctx.objective}"): ` : ctx.book.active.length ? '' : 'You have not told me which quests you are on, so these are the open ones. ', !!fromScreen)
+    const a = questsAnswer(quests, ctx, mapId, fromScreen ? `From your screen ("${ctx.objective}"): ` : ctx.book.active.length ? '' : 'You have not told me which quests you are on, so these are the open ones. ', !!fromScreen)
+    // The quests you are on: the drawing keeps up as you start and finish them.
+    const mine = !fromScreen && ctx.book.active.some((id) => !ctx.book.done.includes(id))
+    return mine && a.show ? { ...a, show: { ...a.show, mine } } : a
   }
 
   // Where is …? Show me …
@@ -579,7 +589,7 @@ function questsAnswer(quests: readonly Quest[], ctx: MapCtx, named: AtlasMapId |
   const pickMap = named ?? (isMapId(ctx.map) && quests.some((q) => onMap(q, ctx.map as AtlasMapId).length) ? (ctx.map as AtlasMapId) : (maps.find((m) => quests.some((q) => onMap(q, m).length)) ?? null))
   const lines: string[] = []
   const spots: HSpot[] = []
-  for (const q of quests.slice(0, 6)) {
+  for (const q of quests.slice(0, QUESTS_DRAWN)) {
     const st = questState(q, ctx.book)
     const places = questPlaces(q)
     const here = pickMap ? onMap(q, pickMap) : []
@@ -604,14 +614,17 @@ function questsAnswer(quests: readonly Quest[], ctx: MapCtx, named: AtlasMapId |
   const paths: HPath[] = atlas && questSpots.length >= 2 && questSpots.length <= 8 && quests.length === 1 ? [{ pts: [...(me ? [me] : []), ...questSpots.map((s) => ({ x: s.x, y: s.y }))], label: 'a short order', kind: 'alt' }] : []
   return {
     text: `${lead}${lines.join(' ')}${spots.length ? ' Shown on your map.' : ''}${needs}`,
-    show: atlas && spots.length ? { map: atlas.map, title: quests.length === 1 ? quests[0].name : 'Your quests', spots: [...you(me), ...spots.map((s, i) => (quests.length === 1 && questSpots.length <= 8 ? { ...s, step: i + 1 } : s))], paths } : null,
+    show: atlas && spots.length ? { map: atlas.map, title: quests.length === 1 ? quests[0].name : 'Your quests', spots: [...you(me), ...spots.map((s, i) => (quests.length === 1 && questSpots.length <= 8 ? { ...s, step: i + 1 } : s))], paths, quests: quests.slice(0, QUESTS_DRAWN).map((q) => q.id) } : null,
     needsAtlas: wanted ?? undefined,
   }
 }
 
-/** One quest (or several) on the map: its spots in a short order, what it needs and what you have (the Quests tab's "Show on map"). */
-export function questMapAnswer(quests: readonly Quest[], ctx: MapCtx): MapAnswer {
-  return questsAnswer(quests, ctx, null)
+/**
+ * One quest (or several) on the map: its spots in a short order, what it needs and what you have (the Quests tab's
+ * "Show on map"). Drawn on the map given, else the one you are on when a quest is there, else the first with a spot.
+ */
+export function questMapAnswer(quests: readonly Quest[], ctx: MapCtx, map: AtlasMapId | null = null): MapAnswer {
+  return questsAnswer(quests, ctx, map)
 }
 
 /** The quest whose objective the tracker shows, and its spots, for highlighting when the tracker text changes. */

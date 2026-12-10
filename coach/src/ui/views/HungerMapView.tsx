@@ -38,6 +38,8 @@ interface Props {
   readonly cloud: CloudStatus
   /** Open Coach settings (live help is chosen there). */
   readonly onSettings: () => void
+  /** On the Main screen: no page title, and the panels sit under the map. */
+  readonly compact?: boolean
 }
 
 const GAME = 'hunger'
@@ -98,7 +100,7 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 /** A level under a map as the Map tab shows it: its own picture, pins and spot; no places from the atlas. */
 const levelMap = (l: MapLevel): HungerMap => ({ id: l.id, name: l.name, summary: '', unlock: null, raidMinutes: null, players: null, modes: [], pois: [], extracts: [], notes: '' })
 
-export function HungerMapView({ state, session, settings, capturing, cloud, onSettings }: Props) {
+export function HungerMapView({ state, session, settings, capturing, cloud, onSettings, compact = false }: Props) {
   const [mapId, setMapId] = useState(session.hungerMap())
   // A level under a map (a dungeon or a cave) has its own picture; its map is the one above it.
   const level = levelOf(mapId)
@@ -395,8 +397,9 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
   const allBalloons = useMemo(() => (atlas ? balloons(atlas) : []), [atlas])
   const up = state.raidMap.active[map.id] ?? []
   const route = state.raidMap.route && state.raidMap.route.map === map.id ? state.raidMap.route : null
-  // The last answer to a question asked here (or by voice), for the strip over the map.
-  const entry = asked ? ([...state.conversation].reverse().find((e) => e.question === asked) ?? null) : (state.conversation.at(-1) ?? null)
+  // The last answer to a question asked here (or by voice), for the strip over the map. On the Main screen, only one
+  // asked here: the Companion beside it shows the rest.
+  const entry = asked ? ([...state.conversation].reverse().find((e) => e.question === asked) ?? null) : compact ? null : (state.conversation.at(-1) ?? null)
   const fresh = entry && now - Date.parse(entry.askedAt) < 10 * 60_000 ? entry : null
 
   const ask = (q: string) => {
@@ -472,9 +475,9 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
   const frame = fly && (!shownFrame || fly.nonce > shownFrame.nonce) ? fly : shownFrame
 
   return (
-    <div className="page hunger-map">
+    <div className={`page hunger-map${compact ? ' compact' : ''}`}>
       <div className="hm-head">
-        <h1>Map</h1>
+        {compact ? null : <h1>Map</h1>}
         <span className="segmented sm" role="radiogroup" aria-label="Map">
           {MAPS.map((m) => (
             <button key={m.id} type="button" role="radio" aria-checked={m.id === parent.id} onClick={() => (setMapId(m.id), session.setHungerMap(m.id))}>
@@ -483,7 +486,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
           ))}
         </span>
         <span className="hm-pills">
-          {clock && left !== null && left > 0 ? (
+          {!compact && clock && left !== null && left > 0 ? (
             <span className={`badge ${left <= 5 ? 'warn' : 'neutral'}`} title={`Raid timer (warnings at ${RAID_WARN_AT.join(', ')} min)`}>
               ◷ {clockText(left)} left
             </span>
@@ -495,7 +498,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
           ) : null}
         </span>
       </div>
-      <p className="lede">Ask the map, and the answer is drawn on it: places, quests, the safest or fastest way out, a loot run and where to go next.</p>
+      {compact ? null : <p className="lede">Ask the map, and the answer is drawn on it: places, quests, the safest or fastest way out, a loot run and where to go next.</p>}
       {levelGroups.length ? (
         <div className="hm-levels small" role="radiogroup" aria-label={`Levels of ${parent.name}`}>
           <button type="button" role="radio" aria-checked={!level} className={`chip${!level ? ' on' : ''}`} onClick={() => setMapId(parent.id)}>

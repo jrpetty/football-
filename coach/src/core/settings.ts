@@ -129,11 +129,14 @@ export interface Hotkeys {
 }
 
 /**
- * Accelerators accepted for global keys: optional modifiers plus any one key
- * the system can register (letters, digits, F1–F24, punctuation, arrows, the
- * numpad, Caps Lock, media and volume keys…). The player chooses: a lone
- * everyday key works, but the game stops receiving it while Sightline runs
- * (the settings say so). Escape stays free for cancelling.
+ * Accelerators accepted for global keys: optional modifiers plus one key the
+ * system can register (letters, digits, F1–F24, punctuation, arrows, the
+ * numpad, media and volume keys…). A global key is Sightline's in every
+ * program while it runs (Windows hands the press to Sightline alone), so a key
+ * that types (a letter, a digit, Space, Tab, the arrows…) on its own or with
+ * Shift only is refused: the player could not type it anywhere else, in chat,
+ * the browser or the game. With Ctrl or Alt it is fine. Escape stays free for
+ * cancelling.
  */
 const KEYS = /^([A-Z0-9]|F([1-9]|1[0-9]|2[0-4])|Space|Tab|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Up|Down|Left|Right|Enter|Capslock|Numlock|Scrolllock|Pause|PrintScreen|Plus|-|=|\[|\]|\\|;|'|,|\.|\/|`|num[0-9]|numadd|numsub|nummult|numdiv|numdec|VolumeUp|VolumeDown|VolumeMute|MediaNextTrack|MediaPreviousTrack|MediaStop|MediaPlayPause)$/
 /** Keys that stand alone without getting in the way of typing or the game. */
@@ -145,13 +148,14 @@ export function isValidHotkey(accel: unknown): accel is string {
   const mods = parts
   const allowed = ['CommandOrControl', 'Ctrl', 'Alt', 'Shift']
   if (new Set(mods).size !== mods.length || !mods.every((m) => allowed.includes(m))) return false
-  return KEYS.test(key)
+  return KEYS.test(key) && !takesTyping(accel)
 }
 
-/** A key on its own that players also type or play with (a letter, Space, Tab…): fine, but the game will not get it. */
-export function isBusyKey(accel: string): boolean {
+/** Whether a key would take typing away from every other program while Sightline runs: a typing key alone, or with Shift only. */
+export function takesTyping(accel: string): boolean {
   const parts = accel.split('+')
-  return parts.length === 1 && !QUIET_KEYS.test(parts[0])
+  const key = parts.pop() ?? ''
+  return parts.every((m) => m === 'Shift') && !QUIET_KEYS.test(key)
 }
 
 export const DEFAULT_HOTKEYS: Hotkeys = { talk: 'F8', mark: 'F9', stop: 'CommandOrControl+Shift+F12' }

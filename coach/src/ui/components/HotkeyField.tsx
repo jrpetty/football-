@@ -1,7 +1,7 @@
 // "Press the key you want": records a global shortcut from a key press.
 
 import { useEffect, useState } from 'react'
-import { isBusyKey, isValidHotkey } from '../../core/settings.ts'
+import { isValidHotkey, takesTyping } from '../../core/settings.ts'
 
 const CODE_KEYS: Record<string, string> = {
   Space: 'Space', Tab: 'Tab', Backspace: 'Backspace', Delete: 'Delete', Insert: 'Insert', Home: 'Home', End: 'End',
@@ -34,7 +34,6 @@ export function hotkeyLabel(accel: string): string {
 export function HotkeyField(props: { label: string; hint: string; value: string; taken: readonly string[]; onChange: (accel: string) => void }) {
   const [listening, setListening] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [heads, setHeads] = useState<string | null>(null)
 
   useEffect(() => {
     if (!listening) return
@@ -47,8 +46,13 @@ export function HotkeyField(props: { label: string; hint: string; value: string;
       }
       if (['ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'ShiftLeft', 'ShiftRight', 'MetaLeft', 'MetaRight'].includes(e.code)) return
       const accel = acceleratorFor(e)
+      if (accel && takesTyping(accel)) {
+        // Windows gives a global key to Sightline in every program: a typing key would stop working everywhere else.
+        setError(`${hotkeyLabel(accel)} is a typing key: as a global key it would be Sightline's in every program while it runs, so you could not type it anywhere else (chat, the browser, the game). Use an F-key, or hold Ctrl or Alt with it.`)
+        return
+      }
       if (!accel || !isValidHotkey(accel)) {
-        setError(`That key (${e.code || e.key}) cannot be a global key on this system. Try another, or hold Ctrl, Alt or Shift with it.`)
+        setError(`That key (${e.code || e.key}) cannot be a global key on this system. Try another, or hold Ctrl or Alt with it.`)
         return
       }
       if (props.taken.includes(accel)) {
@@ -56,7 +60,6 @@ export function HotkeyField(props: { label: string; hint: string; value: string;
         return
       }
       setError(null)
-      setHeads(isBusyKey(accel) ? `${hotkeyLabel(accel)} on its own: while Sightline runs the game (and game chat) will not get ${hotkeyLabel(accel)}. Fine if your game does not use it.` : null)
       setListening(false)
       props.onChange(accel)
     }
@@ -80,7 +83,6 @@ export function HotkeyField(props: { label: string; hint: string; value: string;
         <div className="hk-label">{props.label}</div>
         <div className="muted small">{props.hint}</div>
         {error ? <div className="small warn-text">{error}</div> : null}
-        {!error && heads ? <div className="small muted">{heads}</div> : null}
       </div>
       <button
         type="button"

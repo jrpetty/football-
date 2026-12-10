@@ -17,11 +17,11 @@ import { hungerReply, hungerSaid, mapIdFrom, type HungerCtx } from '../core/hung
 import { MAPS as HUNGER_MAPS } from '../core/hunger/data.ts'
 import { partyFrom, PARTY_NAMES, raidWarningDue, raidWarningText, type Party, type RaidClock, type RaidNote } from '../core/hunger/raid.ts'
 import { anchorsFrom, EXACT_ALIGN, fitAlign, fromPicture, isAtlasBook, isAtlasMap, isPictureMap, levelOf, locationNamed, nearestLocation, PICTURE_MAPS, pictureWidthM, schematicAlign, schematicSvg, toPicture, type Align, type Atlas, type AtlasMapId } from '../core/hunger/atlas.ts'
-import { EMPTY_STASH, extractHaul, isStashBook, itemNamed, loseHaul, pickupAdvice, questById, type StashBook } from '../core/hunger/quests.ts'
+import { EMPTY_STASH, extractHaul, isStashBook, itemNamed, loseHaul, myQuests, pickupAdvice, questById, type StashBook } from '../core/hunger/quests.ts'
 import { stashReply, stashSaid } from '../core/hunger/stashSaid.ts'
 import { EMPTY_QUIZ, isQuizBook, recordAnswer, type QuizBook } from '../core/hunger/quiz.ts'
 import { addExpedition, cleanNote, expeditionId, expeditionReply, isExpeditionBook, noteFromWords, placeSaid, type Expedition, type ExpeditionSpot, type Outcome } from '../core/hunger/expeditions.ts'
-import { mapAsk, mapSaid, objectiveAnswer, questMapAnswer, routeToPoint, type MapAnswer, type MapCtx, type MapShow, type RouteMemo } from '../core/hunger/mapAsk.ts'
+import { mapAsk, mapSaid, objectiveAnswer, QUESTS_DRAWN, questMapAnswer, routeToPoint, type MapAnswer, type MapCtx, type MapShow, type RouteMemo } from '../core/hunger/mapAsk.ts'
 import { askAnything, searchAll } from '../core/hunger/ask.ts'
 import { hmapCard, hungerTurn, type HungerToolEnv } from '../core/hunger/tools.ts'
 import { imageType, stitchTiles } from './mapTiles.ts'
@@ -2335,11 +2335,38 @@ export class CoachSession {
    * Show quests on the Map tab (the Quests tab's "Show on map"): their spots in a short order. The answer's words come
    * back (what each needs, where it is); "needsAtlas" says the map's place positions are not on this PC yet.
    */
-  showQuests(ids: readonly string[]): { text: string; shown: boolean; needsAtlas: string | null } {
+  showQuests(ids: readonly string[], mine = false): { text: string; shown: boolean; needsAtlas: string | null } {
     const quests = ids.map((id) => questById(id)).filter((q): q is NonNullable<typeof q> => !!q)
     const a = questMapAnswer(quests, this.mapCtx())
-    if (a.show) this.set({ mapShow: { ...a.show, at: Date.now() } })
+    if (a.show) this.set({ mapShow: { ...a.show, ...(mine ? { mine } : {}), at: Date.now() } })
     return { text: a.text, shown: !!a.show, needsAtlas: a.needsAtlas ?? null }
+  }
+
+  /**
+   * HUNGER: the quests you are on, plotted on the map (the Main screen's and the Quests tab's button); quests already
+   * done are left out. The drawing keeps up: a quest you start goes on it, one you finish comes off.
+   */
+  plotMyQuests(): { text: string; shown: boolean; needsAtlas: string | null } {
+    const ids = myQuests(this.state.stash).map((q) => q.id)
+    if (!ids.length) return { text: 'You are not on any quests yet. Press “I’m on it” on a quest, or say “I’m on the watchtowers quest”.', shown: false, needsAtlas: null }
+    const r = this.showQuests(ids, true)
+    return ids.length > QUESTS_DRAWN ? { ...r, text: `The first ${QUESTS_DRAWN} of your ${ids.length} quests. ${r.text}` } : r
+  }
+
+  /**
+   * A drawing of quests keeps up with the quest list: a quest ticked done comes off the map, and "your quests" takes on
+   * one you start. It stays on the same map and keeps its framing; with nothing left to draw, the drawing goes.
+   */
+  private followQuests(): void {
+    const show = this.state.mapShow
+    const drawn = show?.quests
+    if (!show || !drawn) return
+    const book = this.state.stash
+    const want = show.mine ? myQuests(book).slice(0, QUESTS_DRAWN).map((q) => q.id) : drawn.filter((id) => !book.done.includes(id))
+    if (want.length === drawn.length && want.every((id, i) => id === drawn[i])) return
+    const quests = want.map((id) => questById(id)).filter((q): q is NonNullable<typeof q> => !!q)
+    const a = quests.length ? questMapAnswer(quests, this.mapCtx(), show.map) : null
+    this.set({ mapShow: a?.show ? { ...a.show, ...(show.mine ? { mine: true } : {}), at: show.at } : null })
   }
 
   /** Ask the map (the Map tab's box and buttons): the same as asking the coach, so live help rules apply. */
@@ -2384,6 +2411,7 @@ export class CoachSession {
     const before = new Set(this.state.stash.done)
     const ticked = book.done.filter((id) => !before.has(id))
     this.set({ stash: book })
+    this.followQuests()
     if (ticked.length) this.noteTicked(ticked)
     if (this.stashTimer) clearTimeout(this.stashTimer)
     this.stashTimer = setTimeout(() => {

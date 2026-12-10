@@ -667,6 +667,16 @@ Then press **Choose the game window**, play, and listen.
   "30 minutes left", warnings at 10, 5, 2 and 1 minutes; routes and loot
   runs fit the time left. **Raid notes**: "two players at Gunline Fort",
   "heard shots by the mill".
+  - **Main screen** (where the app opens with HUNGER): the map, the
+    Companion and the quests you are on together, with the raid timer,
+    Got out and Died, and your party size along the top. A question asked
+    there is drawn on the map beside it. Each quest says where to go and
+    what you are still short of, with Show and Done; **Plot on map** draws
+    every quest you are on, leaving out the ones already done, and a quest
+    ticked done comes off the map by itself (a quest you start goes on).
+    On a wide screen: quests, map, Companion side by side; narrower, the
+    map beside the rest; the map's own panels (Plan, Raid, Layers, Pins,
+    Quiz, Setup) sit under it.
   - **Map tab.** Ask the map (or tap Safest way out, Fastest way out, Loot
     run, My quests, Balloons, Bosses, Locked doors, Where next) and the
     answer is drawn on it: places and quest spots highlighted with a short

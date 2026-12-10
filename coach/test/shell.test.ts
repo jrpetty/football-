@@ -210,15 +210,20 @@ test('a corrupted voice archive is refused before anything is written', async ()
   assert.equal(await isInstalled(root, TTS_MODELS.kokoro), false)
 })
 
-test('global keys: any key the system can register, alone or with modifiers; one job per key', async () => {
-  const { isValidHotkey, isBusyKey, DEFAULT_HOTKEYS } = await import('../src/core/settings.ts')
-  for (const ok of ['F8', 'F24', 'Alt+Q', 'Ctrl+Shift+F11', 'CommandOrControl+Shift+F12', 'numadd', 'A', 'Space', 'Capslock', 'MediaPlayPause', 'Shift+Tab', '\\']) assert.ok(isValidHotkey(ok), ok)
+test('global keys: F-keys, media keys and combos with Ctrl or Alt, never a key that types; one job per key', async () => {
+  const { isValidHotkey, takesTyping, DEFAULT_HOTKEYS } = await import('../src/core/settings.ts')
+  for (const ok of ['F8', 'F24', 'Alt+Q', 'Ctrl+Shift+F11', 'CommandOrControl+Shift+F12', 'numadd', 'MediaPlayPause', 'Shift+F8', 'Ctrl+Shift+N', 'Alt+\\']) assert.ok(isValidHotkey(ok), ok)
   // Unknown modifiers and keys, Escape (it cancels) and mouse buttons are refused.
   for (const bad of ['Escape', 'Meta+A', 'Ctrl+Ctrl+A', 'F25', '', 'Alt+Q; rm -rf', 42, 'Mouse4']) assert.ok(!isValidHotkey(bad), String(bad))
+  // A global key is Sightline's in every program while it runs: a key that types, alone or with Shift only, is refused.
+  for (const typing of ['N', 'B', 'A', '7', 'Space', 'Tab', 'Enter', 'Capslock', 'Left', '\\', 'Shift+N', 'Shift+Tab']) {
+    assert.ok(takesTyping(typing), typing)
+    assert.ok(!isValidHotkey(typing), typing)
+  }
+  assert.ok(!takesTyping('F8') && !takesTyping('Alt+V') && !takesTyping('Shift+F8') && !takesTyping('MediaPlayPause'))
   assert.deepEqual(sanitizeSettings({ hotkeys: { talk: 'F9', mark: 'F9', stop: 'F10' } }).hotkeys, DEFAULT_HOTKEYS, 'duplicates are refused')
   assert.deepEqual(sanitizeSettings({ hotkeys: { talk: 'Alt+T', mark: 'F7', stop: 'F12' } }).hotkeys, { talk: 'Alt+T', mark: 'F7', stop: 'F12' })
-  assert.deepEqual(sanitizeSettings({ hotkeys: { talk: 'V', mark: 'F7', stop: 'F12' } }).hotkeys.talk, 'V')
-  // A lone letter is allowed, with a heads-up that the game will not get it; F-keys and media keys are quiet.
-  assert.ok(isBusyKey('V') && isBusyKey('Space') && !isBusyKey('F8') && !isBusyKey('Alt+V') && !isBusyKey('MediaPlayPause'))
+  // Letters saved by an earlier version go back to the usual keys, so typing works again.
+  assert.deepEqual(sanitizeSettings({ hotkeys: { talk: 'N', mark: 'B', stop: 'F12' } }).hotkeys, { talk: DEFAULT_HOTKEYS.talk, mark: DEFAULT_HOTKEYS.mark, stop: 'F12' })
   assert.equal(DEFAULT_SETTINGS.onboarded, false)
 })

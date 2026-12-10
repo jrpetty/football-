@@ -25,9 +25,11 @@ interface Props {
   cloud: CloudStatus
   /** Open a question on the big Map screen. */
   onOpenMap: (q: string) => void
+  /** On the Main screen: no page title, one column, and none of the chips the Main screen shows already. */
+  compact?: boolean
 }
 
-export function CompanionView({ state, session, profile, settings, cloud, onOpenMap }: Props) {
+export function CompanionView({ state, session, profile, settings, cloud, onOpenMap, compact = false }: Props) {
   const withCard = state.conversation.filter((e) => e.card && e.status === 'answered')
   const [selected, setSelected] = useState<string | null>(null)
   // A new card: show it (unless the player picked an older one in the last few seconds).
@@ -56,14 +58,14 @@ export function CompanionView({ state, session, profile, settings, cloud, onOpen
   const notice = state.restartNotice && Date.now() - state.restartNotice.at < 5 * 60_000 ? state.restartNotice.text : null
 
   return (
-    <div className="page companion">
+    <div className={`page companion${compact ? ' compact' : ''}`}>
       <div className="comp-top">
         <div>
-          <h1>Companion</h1>
-          <p className="lede">{hunger ? 'Talk to it like a teammate who knows HUNGER: places and quests on your map, the safest way out, loot runs, what you need and what to keep, damage and health, traders, crafting. What you ask for comes up on its screen and on the Map tab.' : 'Talk to it like a teammate who knows Chernarus. What you ask for comes up on its screen.'}</p>
+          {compact ? <h2>Companion</h2> : <h1>Companion</h1>}
+          {compact ? null : <p className="lede">{hunger ? 'Talk to it like a teammate who knows HUNGER: places and quests on your map, the safest way out, loot runs, what you need and what to keep, damage and health, traders, crafting. What you ask for comes up on its screen and on the Map tab.' : 'Talk to it like a teammate who knows Chernarus. What you ask for comes up on its screen.'}</p>}
         </div>
         <div className="comp-chips">
-          {hunger ? (
+          {hunger && !compact ? (
             <>
               <span className="segmented sm comp-party" role="radiogroup" aria-label="Party size">
                 {([1, 2, 3] as Party[]).map((p) => (
