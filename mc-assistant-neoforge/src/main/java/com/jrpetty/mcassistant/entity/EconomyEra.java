@@ -25,7 +25,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *     takes its food, tools and makings out of the stores by need (the founders' commons: MarketMaker, TownWork); the
  *     town builds its houses and works out of the same stores. No wages, no rent, no taxes, no stalls, no shops.</li>
  * <li><b>Barter</b> ({@link Stage#BARTER}), once the stores hold days of food a head and timber to spare, mornings in a
- *     row, and the folk have taken to separate trades: each producer keeps a share of what it makes as its own, and folk
+ *     row (the timber and stone judged over the last few mornings, with what the folk carry and the builders have drawn:
+ *     {@link #spare}), and the folk have taken to separate trades: each producer keeps a share of what it makes as its own, and folk
  *     swap goods with one another at what they are worth (Barter: the worth list, BaseWorth by way of Prices), the
  *     market day a barter fair. Still no coin: a swap needs two folk who each want what the other has, and the misses
  *     are counted, because that is what money is for.</li>
@@ -124,7 +125,7 @@ public final class EconomyEra {
     // ------------------------------------------------------------------ the notes
 
     static final String STAGE = "era.stage", ROUTE = "era.route", ON = "era.on.", HOW = "era.how", STEADY = "era.steady",
-        STRUCK = "era.struck", FIRST = "era.first", NEWS = "era.news", LEAN = "era.lean";
+        STRUCK = "era.struck", FIRST = "era.first", NEWS = "era.news", LEAN = "era.lean", MATS = "era.mats";
 
     /** The stage and route as last read, by town (the notes are the record; these are only quick). */
     private static final Map<UUID, Stage> STAGES = new ConcurrentHashMap<>();
@@ -384,6 +385,7 @@ public final class EconomyEra {
             else if (on(village, t) == -1) Ledger.note(village, ON + t.name(), Long.toString(day));
         }
         Ledger.forget(village, STEADY);
+        Ledger.forget(village, MATS);
         write(village, s, r == null ? (coinStage(s) ? Route.MARKET : null) : r, day, "test");
         if (!coinStage(s)) {
             Ledger.forget(village, ROUTE);
@@ -393,7 +395,7 @@ public final class EconomyEra {
 
     /** Tests: the town's era forgotten altogether (a town of an old save, before its first look). */
     public static void forgetForTests(UUID village) {
-        for (String k : List.of(STAGE, ROUTE, HOW, STEADY, STRUCK, FIRST, NEWS, LEAN)) Ledger.forget(village, k);
+        for (String k : List.of(STAGE, ROUTE, HOW, STEADY, STRUCK, FIRST, NEWS, LEAN, MATS)) Ledger.forget(village, k);
         TownMint.forgetForTests(village);
         for (Stage t : Stage.values()) Ledger.forget(village, ON + t.name());
         Ledger.forget(village, ON + "route");
@@ -487,26 +489,117 @@ public final class EconomyEra {
      *  every day. */
     static final int TIMBER_HEADS = 6;
 
-    /** [econ7] Stone blocks to a log's worth of building, for the materials to spare. */
+    /** [econ7] Stone blocks to a log's worth of building, for the materials to spare. (Planks the same: four to a log.) */
     static final int STONE_A_LOG = 4;
-    /** [econ7] Logs a folk carries that are its own working stock, not the town's to spare. */
-    static final int LOGS_CARRIED_KEPT = 16;
+    /** [barter] Logs' worth of timber and stone a folk carries that is its own working stock (half a stack of cobble for its
+     *  footing, a few logs), not the town's to spare. What a builder has drawn for the building it is stocking is not its own:
+     *  that is the town's, earmarked, and counts in full. */
+    static final int CARRIED_KEPT = 8;
+    /** [barter] Mornings the materials to spare are judged over: this morning and the three before it. */
+    public static final int MATERIAL_MORNINGS = 4;
+
+    /**
+     * [barter] The town's timber and stone to spare, as judged for barter: what a count found this morning (in the stores,
+     * in the folk's packs over their own working stock, and drawn by the builders for the buildings they are stocking), the
+     * mean of the counts over the last {@link #MATERIAL_MORNINGS} mornings, the judged figure (the better of the two), and
+     * what the surplus wants. All logs' worth.
+     */
+    public record Spare(int stores, int carried, int builders, int mean, int mornings, int need) {
+        public int now() {
+            return stores + carried + builders;
+        }
+
+        /** What barter is judged on: the mean of the last mornings, or this morning's count if it is better. */
+        public int judged() {
+            return Math.max(now(), mean);
+        }
+    }
 
     /**
      * Logs in the stores, and the timber the surplus wants. [econ7] Counted as building materials to spare: the stores' logs,
      * their stone at four blocks to a log, and the logs folk carry over a stack's quarter each. A town building its houses of
      * the timber it fells and the stone it quarries has materials to spare as much as one with logs piled up.
+     * [barter] Judged over the last four mornings (Spare.judged), with the stone and planks folk carry and what the builders
+     * have drawn for their buildings counted with the stores'.
      */
     public static int[] timber(ServerLevel level, Villages.Village v) {
+        Spare s = spare(level, v);
+        return new int[]{ s.judged(), s.need() };
+    }
+
+    /** [barter] The materials to spare now, judged with the mornings already counted (nothing written). */
+    public static Spare spare(ServerLevel level, Villages.Village v) {
+        return spare(level, v, level.getDayTime() / 24000L, false);
+    }
+
+    /**
+     * [barter] The materials to spare on this day. {@code record}: the morning's count, kept with the mornings before it.
+     *
+     * <p>Judged on one morning's count alone, a growing town's "timber and stone to spare" swung from nothing to more than
+     * twice its want and back from one morning to the next (0, 81, 35, 62, 68, 16, 19, 0, 27, 167 in a soak's town of sixty to
+     * ninety), as the builders drew the stores down to stock their houses and the crafts and the charcoal burners took the
+     * logs, and the town sat in the commons on its twentieth day with ten days' food a head in store: three mornings in a row
+     * never all fell on a full woodpile. Its folk had the stone in their packs all the while (seven hundred to two thousand
+     * cobblestone carried, uncounted), and its builders the timber they had drawn.
+     */
+    static Spare spare(ServerLevel level, Villages.Village v, long day, boolean record) {
         UUID id = v.id();
         int head = Math.max(1, Math.min(TIMBER_HEADS, Villages.headcount(id)));
         int logs = Villages.stock(level, v.centre(), Villages.Task.LOGS, Villages.storesRadius(id));
         int stone = Market.stock(level, id, s -> s.is(Items.COBBLESTONE) || s.is(Items.STONE) || s.is(Items.COBBLED_DEEPSLATE));
-        int carried = 0;
+        int carried = 0, builders = 0;
         for (AssistantEntity a : Villages.folkOf(id)) {
-            if (a instanceof VillageFolkEntity f && !f.isBaby()) carried += Math.max(0, f.countCarried(x -> x.is(net.minecraft.tags.ItemTags.LOGS)) - LOGS_CARRIED_KEPT);
+            if (!(a instanceof VillageFolkEntity f) || f.isBaby()) continue;
+            int loose = 0, held = 0;                                    // quarters of a log
+            for (net.minecraft.world.item.ItemStack st : f.getInventoryItems()) {
+                int q = quarters(st);
+                if (q == 0) continue;
+                if (f.buildCargo(st)) held += q * st.getCount();
+                else loose += q * st.getCount();
+            }
+            for (net.minecraft.world.entity.EquipmentSlot slot : new net.minecraft.world.entity.EquipmentSlot[]{
+                    net.minecraft.world.entity.EquipmentSlot.MAINHAND, net.minecraft.world.entity.EquipmentSlot.OFFHAND }) {
+                net.minecraft.world.item.ItemStack st = f.getItemBySlot(slot);
+                int q = quarters(st);
+                if (q > 0) loose += q * st.getCount();
+            }
+            carried += Math.max(0, loose / STONE_A_LOG - CARRIED_KEPT);
+            builders += held / STONE_A_LOG;
         }
-        return new int[]{ logs + stone / STONE_A_LOG + carried, TIMBER_BASE + TIMBER_A_HEAD * head };
+        int stores = logs + stone / STONE_A_LOG;
+        int now = stores + carried + builders;
+        List<long[]> w = materialMornings(id);
+        w.removeIf(e -> e[0] >= day || e[0] <= day - MATERIAL_MORNINGS);
+        w.add(new long[]{ day, now });
+        if (record) {
+            StringBuilder b = new StringBuilder();
+            for (long[] e : w) b.append(b.length() == 0 ? "" : ";").append(e[0]).append(':').append(e[1]);
+            Ledger.note(id, MATS, b.toString());
+        }
+        long sum = 0;
+        for (long[] e : w) sum += e[1];
+        return new Spare(stores, carried, builders, (int) (sum / w.size()), w.size(), TIMBER_BASE + TIMBER_A_HEAD * head);
+    }
+
+    /** [barter] A stack's worth as building material, in quarters of a log: a log four, a plank or a block of stone one. */
+    static int quarters(net.minecraft.world.item.ItemStack s) {
+        if (s.isEmpty()) return 0;
+        if (s.is(net.minecraft.tags.ItemTags.LOGS)) return 4;
+        if (s.is(net.minecraft.tags.ItemTags.PLANKS) || s.is(Items.COBBLESTONE) || s.is(Items.STONE) || s.is(Items.COBBLED_DEEPSLATE)) return 1;
+        return 0;
+    }
+
+    /** [barter] The mornings' counts of materials to spare as kept, by day ({day, logs' worth}), oldest first. */
+    static List<long[]> materialMornings(UUID village) {
+        List<long[]> out = new ArrayList<>();
+        String n = Ledger.note(village, MATS);
+        if (n == null || n.isEmpty()) return out;
+        for (String part : n.split(";")) {
+            String[] kv = part.split(":");
+            if (kv.length != 2) continue;
+            try { out.add(new long[]{ Long.parseLong(kv[0].trim()), Long.parseLong(kv[1].trim()) }); } catch (NumberFormatException ignored) { }
+        }
+        return out;
     }
 
     /** The trades its grown folk have taken up (none, the carriers and the storekeepers left out). */
@@ -521,10 +614,44 @@ public final class EconomyEra {
         return out;
     }
 
-    /** Is there food and timber to spare this morning? */
+    /** Is there food and timber to spare this morning? [barter] The timber and stone judged over the last mornings (Spare),
+     *  this morning's count kept with them while the town is in the commons. */
     static boolean surplus(ServerLevel level, Villages.Village v, long day) {
-        int[] t = timber(level, v);
-        return foodDays(level, v, day) >= SURPLUS_DAYS && t[0] >= t[1];
+        boolean commons = commons(v.id());
+        Spare t = spare(level, v, day, commons);
+        int food = foodDays(level, v, day);
+        boolean yes = food >= SURPLUS_DAYS && t.judged() >= t.need();
+        if (commons) com.mojang.logging.LogUtils.getLogger().info("[eras] {} morning {}: timber and stone {} (stores {}, packs {}, builders {}), "
+            + "{} over {} mornings, judged {} of {}; food {} of {} days a head: {}", Villages.name(v.id()), day + 1, t.now(), t.stores(),
+            t.carried(), t.builders(), t.mean(), t.mornings(), t.judged(), t.need(), food, SURPLUS_DAYS, yes ? "a surplus" : "no surplus");
+        return yes;
+    }
+
+    /**
+     * [barter] Why the commons has or has not come to barter, in a line (the board's and the economy screen's): the timber
+     * and stone as judged, where it is (the stores, the folk's packs, the builders'), and what barter still waits on.
+     */
+    @Nullable
+    public static String commonsLine(ServerLevel level, UUID village) {
+        Villages.Village v = Villages.get(village);
+        if (v == null || !commons(village)) return null;
+        long day = level.getDayTime() / 24000L;
+        Spare t = spare(level, v, day, false);
+        StringBuilder b = new StringBuilder("Timber and stone to spare, judged over the last " + MATERIAL_MORNINGS + " mornings, not one: "
+            + t.judged() + " logs' worth of " + t.need() + " wanted (this morning " + t.now() + ": " + t.stores() + " in the stores, "
+            + t.carried() + " in the folk's packs, " + t.builders() + " drawn by the builders for their buildings");
+        if (t.mornings() > 1) b.append("; ").append(t.mean()).append(" a morning on average");
+        b.append(").");
+        List<String> waits = new ArrayList<>();
+        for (Want w : next(level, village)) {
+            if (w.done() || w.what().startsWith("mornings")) continue;
+            waits.add(w.what() + " (" + Math.max(0, w.have()) + " of " + w.need() + (w.unit().isEmpty() ? "" : " " + w.unit()) + ")");
+        }
+        int steady = steady(village);
+        if (!waits.isEmpty()) b.append(" Barter waits on ").append(String.join(", ", waits)).append('.');
+        else if (steady < STEADY_MORNINGS) b.append(" A surplus ").append(steady).append(steady == 1 ? " morning" : " mornings")
+            .append(" in a row: barter comes at ").append(STEADY_MORNINGS).append('.');
+        return b.toString();
     }
 
     static boolean barterReady(ServerLevel level, Villages.Village v) {
@@ -724,7 +851,7 @@ public final class EconomyEra {
         String days = daysLine(village);
         if (!days.isEmpty()) out.add("RM|Reached: " + days + ".");
         String own = switch (stage(village)) {
-            case COMMONS -> null;
+            case COMMONS -> commonsLine(level, village);                  // [barter] what the surplus is judged on, and what it waits on
             case BARTER -> Barter.boardLine(village);
             case COIN, CAPITAL -> collective(village) ? Collective.boardLine(level, village) : CoinPress.boardLine(village);
         };
@@ -761,7 +888,7 @@ public final class EconomyEra {
         for (String l : locked(village)) locked.add(net.minecraft.nbt.StringTag.valueOf(l));
         t.put("locked", locked);
         String own = switch (s) {
-            case COMMONS -> "";
+            case COMMONS -> nz(commonsLine(level, village));
             case BARTER -> nz(Barter.boardLine(village));
             case COIN, CAPITAL -> collective(village) ? nz(Collective.boardLine(level, village)) : nz(CoinPress.boardLine(village));
         };

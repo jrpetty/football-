@@ -61,8 +61,25 @@ public class EconSoakGameTests {
     /** [econ8] Days of barter the soak watches a town for its Coin Day (its press, its gold, its reserve), up to the thirtieth. */
     static final int BARTER_RUN = 8, LAST_DAY = 30;
 
+    /** [barter] The day a town on this ground must have come to barter by (the soak's days: day 0 the founding). */
+    static final int BARTER_BY = 14;
+
     @GameTest(template = "empty", timeoutTicks = 24000 * (30 + 3), batch = "es01_town_soak")
     public static void es01_town_soak(GameTestHelper helper) {
+        soak(helper, false);
+    }
+
+    /**
+     * [barter] The barter guard: a town founded on the soak's ground, its twenty founders with nothing but their packs, comes
+     * to barter by day {@link #BARTER_BY} (its food and its timber and stone to spare judged over the mornings, the stone in
+     * its folk's packs and what its builders have drawn counted with the stores'). Ends the morning it takes to barter.
+     */
+    @GameTest(template = "empty", timeoutTicks = 24000 * (BARTER_BY + 3), batch = "es02_barter_guard")
+    public static void es02_barter_guard(GameTestHelper helper) {
+        soak(helper, true);
+    }
+
+    static void soak(GameTestHelper helper, boolean barterGuard) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
         Founding.resetForTests(level.getServer());
@@ -79,6 +96,7 @@ public class EconSoakGameTests {
         TownLod.forceForTests(level.getServer(), TownLod.Lod.FULL);
         level.getServer().tickRateManager().setTickRate(10000.0F);
         Soak s = new Soak(helper, level, heart);
+        s.barterGuard = barterGuard;
         helper.onEachTick(() -> {
             try {
                 s.tick();
@@ -250,6 +268,7 @@ public class EconSoakGameTests {
         final List<String> table = new ArrayList<>();                        // [econ7] the summary's columns, a row a morning
         final List<String> shortDays = new ArrayList<>();                    // [econ7] mornings the treasury's hands were paid short
         long coinDay = -1, barterDay = -1, struckAtEnd;
+        boolean barterGuard;                                                 // [barter] es02: ends at barter, or failed at BARTER_BY
         final double[] basket0 = new double[1];
         int worstHungry, worstNoBed, earlyHungry;
         long sumDrift;
@@ -303,6 +322,14 @@ public class EconSoakGameTests {
                 lastDay = day;
                 int d = (int) (day - day0);
                 morning(town, d);
+                if (barterGuard) {                                               // [barter] es02
+                    if (barterDay >= 0 || d >= BARTER_BY) {
+                        Kit.log("[ES] barter guard: barter from day " + barterDay + " (by day " + BARTER_BY + " wanted), the soak to day " + d);
+                        end(helper, level, barterDay >= 0 && barterDay <= BARTER_BY ? null
+                            : "no barter by day " + BARTER_BY + ": " + com.jrpetty.mcassistant.entity.EconomyEra.commonsLine(level, id));
+                    }
+                    return;
+                }
                 // [econ7] A town come to coin late runs on a few days, so the curves have coin days to show.
                 // [econ7-mint] Coin waits on the mint's reserve, and the reserve on gold: a town still in barter runs on to the
                 // twenty-second day; one that let its coin out, five days past it (to the twenty-fourth at most).
@@ -494,6 +521,8 @@ public class EconSoakGameTests {
                     + "; market cash " + Businesses.pence(com.jrpetty.mcassistant.entity.MarketMaker.cash(id)) + ", store credit " + Businesses.pence(com.jrpetty.mcassistant.entity.MarketMaker.storeCredit(id))
                     + "; next " + com.jrpetty.mcassistant.entity.EconomyEra.next(level, id).stream().map(w -> w.line()).toList();
             });
+            if (com.jrpetty.mcassistant.entity.EconomyEra.commons(id))                  // [barter] what the surplus is judged on
+                safe("surplus", () -> "day " + d + " surplus: " + com.jrpetty.mcassistant.entity.EconomyEra.commonsLine(level, id));
             Kit.log("[ES] day " + d + " worth: the folk's " + worthParts[2] + ", the stores' " + worthParts[0] + ", the town's homes " + worthParts[1]
                 + ", the treasury " + treasury + ", the firms' " + worthFirms / 100 + "; purses p10/med/p90 " + pct(purses, 10) + "/" + pct(purses, 50) + "/" + pct(purses, 90)
                 + ", worth p10/med/p90 " + pct(worths, 10) + "/" + pct(worths, 50) + "/" + pct(worths, 90));
@@ -600,6 +629,8 @@ public class EconSoakGameTests {
             e.that(coinDay < 0 || struckAtEnd > 0, "a coin town's coin struck at its press: " + struckAtEnd);
             // [econ8] A town in barter comes to coin within BARTER_RUN days of it: its press funded the morning
             // after it is proposed, its gold kept for the mint, and a first reserve a young town's mine can fill.
+            // [barter] And barter itself comes on its surplus, judged over the mornings, by BARTER_BY.
+            e.that(barterDay >= 0 && barterDay <= BARTER_BY, "barter by day " + BARTER_BY + ": barter from day " + barterDay);
             e.that(barterDay < 0 || d - barterDay < BARTER_RUN || coinDay >= 0, "Coin Day within " + BARTER_RUN + " days of barter (barter from day "
                 + barterDay + ", the soak to day " + d + "): coin from day " + coinDay);
             end(helper, level, e.clean() ? null : e.summary());

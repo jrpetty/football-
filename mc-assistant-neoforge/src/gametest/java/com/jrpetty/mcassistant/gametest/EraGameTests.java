@@ -268,6 +268,71 @@ public class EraGameTests {
         helper.succeed();
     }
 
+    // ============================================================ er15: the surplus judged over the mornings
+
+    /**
+     * [barter] The timber and stone to spare are judged over the last four mornings, with what the folk carry and what the
+     * builders have drawn for their buildings, not one morning's look at the stores. A town with food to spare: on the first
+     * morning a woodpile in the stores; on the second the builders have drawn it all for a house (the stores empty, the logs
+     * in a builder's pack, earmarked) and a miner carries a stack and more of cobblestone; on the third the stores and the
+     * packs are empty (it all went into the house), and the mornings before still carry it: barter that third morning, the
+     * board saying where the materials were. A town whose stores were full on one morning out of four only is not in surplus.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "er15_surplus_mornings")
+    public static void er15_surplus_mornings(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1428000, StationTask.FARM, StationTask.WOOD, StationTask.MINE, StationTask.FISH, StationTask.RANCH);
+        UUID id = t.village();
+        Kit.Expect ok = new Kit.Expect();
+        Kit.era(id, Stage.COMMONS, null);
+        long day = DAY / 24000L;
+        VillageFolkEntity builder = t.folk().get(1), miner = t.folk().get(2);
+        int need = EconomyEra.TIMBER_BASE + EconomyEra.TIMBER_A_HEAD * Math.min(6, Villages.headcount(id));
+        // The first morning: food to spare and a woodpile in the stores.
+        stock(t, join(many(Items.BREAD, 192), many(Items.OAK_LOG, 96)));
+        EconomyEra.morning(level, t.v(), morning(level, day));
+        EconomyEra.Spare s1 = EconomyEra.spare(level, t.v());
+        ok.that(s1.stores() >= 96 && EconomyEra.stage(id) == Stage.COMMONS, "a woodpile, one morning: " + s1);
+        // The second: the builder has drawn the logs for its house; the miner has a stack and more of cobblestone.
+        for (Container c : t.stores()) {
+            for (int i = 0; i < c.getContainerSize(); i++) if (c.getItem(i).is(Items.OAK_LOG)) c.setItem(i, ItemStack.EMPTY);
+            c.setChanged();
+        }
+        builder.drewForBuildForTests();
+        for (ItemStack st : many(Items.OAK_LOG, 96)) builder.insertItem(st);
+        for (ItemStack st : many(Items.COBBLESTONE, 192)) miner.insertItem(st);
+        EconomyEra.morning(level, t.v(), morning(level, day + 1));
+        EconomyEra.Spare s2 = EconomyEra.spare(level, t.v());
+        String why2 = EconomyEra.commonsLine(level, id);
+        ok.that(s2.stores() < need && s2.builders() >= 96 && s2.carried() >= 192 / 4 - 8 && s2.judged() >= need,
+            "the stores look empty, the builders' logs and the miner's stone still count: " + s2);
+        ok.that(why2 != null && why2.contains("drawn by the builders") && why2.contains("packs"), "the board says where they are: " + why2);
+        ok.that(EconomyEra.stage(id) == Stage.COMMONS, "two mornings: not yet: " + EconomyEra.stage(id));
+        // The third: all of it went into the house; the mornings before carry the surplus.
+        builder.getInventoryItems().replaceAll(st -> st.is(Items.OAK_LOG) ? ItemStack.EMPTY : st);
+        miner.getInventoryItems().replaceAll(st -> st.is(Items.COBBLESTONE) ? ItemStack.EMPTY : st);
+        morning(level, day + 2);
+        EconomyEra.Spare s3 = EconomyEra.spare(level, t.v());
+        ok.that(s3.now() < need && s3.judged() >= need && s3.mornings() == 3, "nothing to spare this morning, but over three: " + s3);
+        EconomyEra.morning(level, t.v(), day + 2);
+        ok.that(EconomyEra.stage(id) == Stage.BARTER, "the third morning in a row, judged over the mornings: barter: " + EconomyEra.stage(id));
+
+        // A town whose stores held the woodpile one morning in four, and nothing in any pack, is not in surplus.
+        Kit.era(id, Stage.COMMONS, null);
+        stock(t, many(Items.OAK_LOG, 64));
+        EconomyEra.morning(level, t.v(), morning(level, day + 3));
+        for (Container c : t.stores()) {
+            for (int i = 0; i < c.getContainerSize(); i++) if (c.getItem(i).is(Items.OAK_LOG)) c.setItem(i, ItemStack.EMPTY);
+            c.setChanged();
+        }
+        for (int i = 4; i <= 6; i++) EconomyEra.morning(level, t.v(), morning(level, day + i));
+        EconomyEra.Spare s4 = EconomyEra.spare(level, t.v());
+        ok.that(s4.judged() < need && EconomyEra.stage(id) == Stage.COMMONS, "one full morning in four: still the commons: " + s4);
+        Kit.log("er15 " + s2 + " / " + s3 + " / " + s4 + "; " + why2);
+        helper.assertTrue(ok.clean(), ok.summary());
+        helper.succeed();
+    }
+
     // ============================================================ er03: the first coin, struck of the stores' gold
 
     /**
