@@ -47,13 +47,15 @@ test('what is built in: the pictures listed, in the app order, and the place pos
     assert.equal(await hungerBundle(null), null)
     await writeFile(join(dir, 'manifest.json'), '{"version": 2}')
     assert.equal(await hungerBundle(dir), null, 'a manifest of another shape: nothing')
-    const pictures = { 'the-pit-ii': [2048, 1024], 'sombre-forest': [2048, 2048], '../secrets': [1, 1], 'not-a-map': [1, 1] }
+    const pictures = { 'the-pit-ii': [2048, 1024], 'sombre-forest': [2048, 2048], 'jacques-folly-i': [2048, 1024], '../secrets': [1, 1], 'not-a-map': [1, 1] }
     await writeFile(join(dir, 'manifest.json'), JSON.stringify({ version: 1, madeAt: '2026-12-10T15:43:47Z', pictures, atlases: ['sombre-forest', 'jacques-bridge'] }))
+    await writeFile(join(dir, 'sombre-forest.webp'), WEBP(100))
+    await writeFile(join(dir, 'the-pit-ii.webp'), WEBP(100))
     await writeFile(join(dir, 'sombre-forest.json'), siteFile('sombre-forest', FOREST.name))
     await writeFile(join(dir, 'jacques-bridge.json'), '{ not json')
     const b = await hungerBundle(dir)
     assert.ok(b)
-    assert.deepEqual(b.pictures, ['sombre-forest', 'the-pit-ii'], 'only real map ids, in the app order')
+    assert.deepEqual(b.pictures, ['sombre-forest', 'the-pit-ii'], 'only real map ids whose picture is there, in the app order')
     assert.deepEqual(Object.keys(b.atlases), ['sombre-forest'], 'a broken data file is left out; the rest still load')
     const forest = b.atlases['sombre-forest']
     assert.equal(forest.map, 'sombre-forest')

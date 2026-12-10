@@ -3,7 +3,7 @@
 // (build-assets/hunger-maps). Read only; nothing is fetched. The player's own picture, or a newer copy
 // fetched from the site, is kept in their data folder and wins over these.
 
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ATLAS_MAPS, atlasFrom, isPictureMap, PICTURE_MAPS, type Atlas } from '../src/core/hunger/atlas.ts'
 
@@ -38,7 +38,9 @@ export async function hungerBundle(dir: string | null): Promise<HungerBundle | n
   const m = manifest as { version?: unknown; madeAt?: unknown; pictures?: unknown; atlases?: unknown }
   if (!m || m.version !== 1 || typeof m.madeAt !== 'string' || Number.isNaN(Date.parse(m.madeAt))) return null
   const listed = m.pictures && typeof m.pictures === 'object' ? Object.keys(m.pictures) : []
-  const pictures = PICTURE_MAPS.filter((id) => listed.includes(id))
+  // Only the pictures that are there: one listed but missing would leave its map with none.
+  const pictures: string[] = []
+  for (const id of PICTURE_MAPS) if (listed.includes(id) && (await hasPicture(dir, id))) pictures.push(id)
   const atlases: Record<string, Atlas> = {}
   const wanted = Array.isArray(m.atlases) ? m.atlases : []
   for (const id of ATLAS_MAPS) {
@@ -53,6 +55,11 @@ export async function hungerBundle(dir: string | null): Promise<HungerBundle | n
     }
   }
   return { madeAt: m.madeAt, pictures, atlases }
+}
+
+const hasPicture = async (dir: string, id: string): Promise<boolean> => {
+  for (const ext of ['webp', 'png']) if ((await stat(join(dir, `${id}.${ext}`)).catch(() => null))?.isFile()) return true
+  return false
 }
 
 /** One built-in map picture (WebP as the script writes it, or PNG), or null. */
