@@ -1,0 +1,29 @@
+{
+  "replace": false,
+  "values": [
+    "mc_assistant:storehouse_unit",
+    "mc_assistant:window_box",
+    "mc_assistant:shipping_crate",
+    "mc_assistant:pit_prop",
+    "mc_assistant:village_board",
+    "mc_assistant:stocks",
+    "mc_assistant:nesting_box",
+    "mc_assistant:feed_trough",
+    "mc_assistant:fish_trap",
+    "mc_assistant:rain_barrel",
+    "mc_assistant:service_counter",
+    "mc_assistant:map_table",
+    "mc_assistant:ballot_box",
+    "mc_assistant:business_core",
+    "mc_assistant:ship_wheel",
+    "mc_assistant:masthead",
+    "mc_assistant:cargo_crane",
+    "mc_assistant:park_bench",
+    "mc_assistant:picnic_table",
+    "mc_assistant:cafe_table",
+    "mc_assistant:cafe_chair",
+    "mc_assistant:planter_box",
+    "mc_assistant:litter_bin",
+    "mc_assistant:parasol"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": [
+      { "item": "minecraft:cobblestone" },
+      { "item": "minecraft:cobbled_deepslate" },
+      { "item": "minecraft:stone" }
+    ],
+    "F": { "item": "minecraft:furnace" },
+    "P": { "tag": "minecraft:planks" }
+  },
+  "pattern": [
+    "CCC",
+    "CFC",
+    "PPP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "mc_assistant:coin_press"
+  }
+}

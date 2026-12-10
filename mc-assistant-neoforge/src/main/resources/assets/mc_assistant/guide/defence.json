@@ -1,0 +1,459 @@
+{
+  "category": "defence",
+  "entries": [
+    {
+      "id": "defence_watch",
+      "title": "The watch and the town's defences",
+      "icon": "minecraft:iron_helmet",
+      "kind": "what",
+      "q": ["how do i defend my village", "does the village have guards", "how to protect my town", "town defence", "guards in the village", "iron golem in my village", "how do i keep monsters out", "how safe is my town"],
+      "kw": ["defend", "guard", "watch", "golem", "protect", "safety"],
+      "answer": "A town defends itself: guards walk the watch, and from the Stone Age it has a wall, gates and an alarm bell. You don't need to do anything.",
+      "more": ["A town sees to its own safety.", "Guards (twice a folk's health) walk the watch; streets are lit with torches, then lamp posts; from the Stone Age a wall with gates shut at dusk, watch posts and an alarm bell; an Iron Age town keeps an iron golem.", "When trouble comes the bell rings, gates shut, guards man the walls and everyone else goes indoors."],
+      "controls": ["Town's books → Town → Watch"],
+      "tips": ["The elder orders 'Man the walls' after lives were lost or the bell rang.", "Kill monsters near folk yourself and the town thanks you."],
+      "related": ["defence_raids", "build_wall", "defence_crime", "jobs_bounty"],
+      "covers": []
+    },
+    {
+      "id": "defence_night_watch",
+      "title": "The night watch: rounds, lanterns and the bell",
+      "icon": "minecraft:lantern",
+      "kind": "what",
+      "q": ["what do guards do at night", "why are guards carrying lanterns", "who is on watch tonight", "the watch rota", "why did the bell ring at night", "guard patrol route"],
+      "kw": ["night watch", "watch", "lantern", "lanterns", "patrol", "rota", "handover", "bell", "guards at night", "sentry", "wall walk"],
+      "answer": "Once the town wall is begun, the guards on wall duty keep the night: rounds on the wall walk and posts at the gates, lanterns in hand, a bell when trouble is seen, the watch handed over at dusk, midnight and dawn.",
+      "more": ["The night's posts go round the wall: each side's wall walk and each gate. The guards the roster has on the walls take them in order; the first watch keeps them from dusk to midnight, the second from midnight to dawn.", "A guard on a wall walk climbs the steps by its gate and walks its side end to end and back, stopping to look out over the battlements. If it cannot get up, it walks the street inside that side instead. A gate guard stands inside the gate and challenges anyone after dark.", "Every guard on watch carries a lantern from the stores (a torch if there is none), so you can follow them on the wall at night.", "A watchman who sees raiders, or six monsters or more, rings the town's bell: the gates shut and the town musters. One who sees a monster or two calls it and rings its handbell, and the watch goes after it.", "At dusk the captain calls the first watch to its posts; as each post changes hands the two guards pass a word; at midnight the second watch takes over; at dawn the watch stands down and the gates open. All of it goes in the night's log."],
+      "steps": ["Open the village board: Town → Defences.", "The rota lists each post, who keeps it on each watch and who is on it now (with a lantern).", "Show me on a post marks its round; the night's log is below."],
+      "tips": ["Midnight on the wall: the watchmen call 'Midnight, and all's well!'"],
+      "related": ["build_wall", "defence_watch", "defence_raids"],
+      "covers": []
+    },
+    {
+      "id": "defence_raids",
+      "title": "Raids and the alarm bell",
+      "icon": "minecraft:bell",
+      "kind": "what",
+      "q": ["why did the bell ring", "raids on my village", "how do raids work", "monsters attacking the town", "pillagers attacking my village", "can i turn off raids", "raiding party at night", "what happens in a raid"],
+      "kw": ["raid", "raids", "bell", "alarm", "pillager", "attack", "monsters", "why bell"],
+      "answer": "About one night in five a walled town is raided. The bell rings, gates shut and guards man the walls; help and the town thanks you.",
+      "more": ["About one night in five a walled town of ten or more with a watch is raided: a band (zombies and a skeleton in the Stone Age, spiders joining in the Iron Age, pillagers and vindicators from the Diamond Age) comes at a gate after dark.", "The bell rings when four or more monsters get inside the wall or raiders are sighted; guards with bows shoot from the posts."],
+      "tips": ["Kill raiders and every folk thinks better of you; a raid night doubles the bounty.", "There are no raids on Peaceful; an operator can turn them off in the config."],
+      "related": ["defence_watch", "jobs_bounty", "admin_config"],
+      "covers": []
+    },
+    {
+      "id": "defence_crime",
+      "title": "Crime, the watch's cases and special constables",
+      "icon": "mc_assistant:constable_badge",
+      "kind": "howto",
+      "q": ["how does crime work", "someone stole from a villager", "report a crime", "become a constable", "swear me in", "constable badge", "how do i arrest a folk", "cases page", "seen anything amiss", "thief in the village", "court case"],
+      "kw": ["crime", "theft", "constable", "badge", "arrest", "case", "report", "witness"],
+      "answer": "Now and then a folk steals or vandalises, and the watch investigates and takes it to court. Ask a guard 'Report a crime' or 'Swear me in'.",
+      "more": ["Now and then a poor or bitter folk pickpockets, steals, vandalises or forges coin.", "The watch (the constable from the Iron Age) investigates clues and witnesses, names a culprit, and the council holds court.", "A citizen or friend with a clean record can ask a guard 'Swear me in' to get a Constable's Badge."],
+      "steps": ["Talk → Town → The watch → Seen anything? / Report a crime.", "To become a special constable: Town → The watch → Swear me in.", "With the badge: right-click a culprit to arrest it; use the badge in the air to join or leave the beat."],
+      "controls": ["[Right-click] a folk → Town → The watch", "[Right-click] a folk with the Constable's Badge → arrest", "Town's books → Town → Cases · Watch"],
+      "items": ["mc_assistant:constable_badge", "mc_assistant:stocks"],
+      "tips": ["Footprints of mud lead from a scene until rain washes them out; a dropped keepsake names its owner.", "A convicted folk may sit in the stocks on the square."],
+      "related": ["civic_laws", "defence_outlaws", "money_forged"],
+      "covers": ["talk:WATCH", "item:constable_badge"]
+    },
+    {
+      "id": "defence_justice",
+      "title": "The law, the jail and the court",
+      "icon": "minecraft:iron_bars",
+      "kind": "how",
+      "q": [
+        "what happens if i steal",
+        "can i go to jail",
+        "how do i get arrested",
+        "what if i kill a villager",
+        "how does the court work",
+        "i hurt a villager by accident",
+        "how do i say sorry to a villager",
+        "how long is a jail sentence",
+        "can i break out of jail",
+        "how do i get a lawyer",
+        "what is on my record",
+        "what happens if i kill a witness"
+      ],
+      "kw": [
+        "jail",
+        "arrest",
+        "court",
+        "trial",
+        "crime",
+        "witness",
+        "lawyer",
+        "sentence",
+        "record",
+        "handcuffs",
+        "apologise",
+        "murder"
+      ],
+      "answer": "A crime is only known through a witness or a clue; then the watch walks you to jail in irons and the court tries you. Sentences last minutes of real play.",
+      "more": [
+        "Nobody knows what you did unless a folk saw it or the watch finds a clue (boot prints by a body, who the dead was last seen with, stolen goods found on you). A witness goes to the watch when its nature lets it: honest folk soon, shy ones late, and it may tell a neighbour first.",
+        "What a witness saw dies with it if it hasn't told anyone. What it told a neighbour lives on as hearsay, worth half. Killing a witness is a murder case of its own: done cleanly it may never be solved; done sloppily it leads to an arrest for both.",
+        "Hurt a folk by accident? Talk to them and choose 'I'm sorry I hurt you' within the time shown; offering to pay the healer helps. Left alone it's a complaint, and two complaints are an assault charge. A killing always goes to court, which can find it an accident, manslaughter or murder.",
+        "Lesser charges bring a summons with a date on your planner; graver ones a warrant. A guard walks to you and puts you in irons: you're slowed and can't fight or use items, and you're led on a lead to the jail. Pulling free is resisting arrest; outrunning the watch puts your name on the board as wanted.",
+        "In jail your belongings are kept at the desk and handed back when you leave. Meals are brought; friends may pass things through the bars at visiting hours. Time counts while you're online (slower while away, as the server sets it). Breaking out is a crime.",
+        "At court: the charges, the watch's case, the witnesses one by one, the evidence, your defence (your own account, a lawyer for 15 coins, or the public defender), the jury (players on the jury roll too), the verdict and the judge's sentence: a fine, compensation, community work with the watch's broom, the stocks, days in the cells, or banishment.",
+        "Your record stays with you: it costs respect, some employers turn you away, and lenders think twice."
+      ],
+      "controls": [
+        "U → Your life in town → You and the law",
+        "Town Hall → Respect → Your record and the law",
+        "Talk to any folk → Law → What's on my record?"
+      ],
+      "tips": [
+        "Plead guilty for a quarter off the sentence.",
+        "Giving yourself up to a guard counts in your favour.",
+        "Admins set harshness, jail length, the offline rate and whether killing players counts in mc_assistant-justice-server.toml."
+      ],
+      "related": [
+        "defence_crime",
+        "defence_watch",
+        "civic_jury"
+      ],
+      "covers": []
+    },
+    {
+      "id": "defence_outlaws",
+      "title": "Outlaws, bounties and prisoners of war",
+      "icon": "mc_assistant:wanted_poster",
+      "kind": "howto",
+      "q": ["what are outlaws", "wanted poster", "claim a bounty", "i am an outlaw what do i do", "prisoners of war", "ransom a prisoner", "ask for a pardon", "give myself up"],
+      "kw": ["outlaw", "wanted", "bounty", "prisoner", "pardon", "ransom", "poster"],
+      "answer": "Serious wrongdoers are outlawed and a bounty is put on them. Ask a guard 'Outlaws wanted' (Town, then The watch).",
+      "more": ["After a war towns hold prisoners (ask a guard 'Prisoners of war', buy a release, or get one out).", "Someone who does enough wrong is outlawed: a WANTED poster goes up and its guards take them on sight.", "Bring an outlaw in and claim the bounty from a guard.", "As an outlaw yourself, 'Give yourself up', or ask the elder for a pardon."],
+      "controls": ["[Right-click] a guard → Town → The watch → Outlaws wanted · Claim a bounty · A wanted poster", "Town → The watch → Give yourself up · Ask for a pardon"],
+      "items": ["mc_assistant:wanted_poster"],
+      "tips": ["A guard writes you a Wanted Poster; or craft a blank one (paper, an ink sac and red dye) and use it in a town."],
+      "related": ["defence_crime", "defence_war", "civic_laws"],
+      "covers": ["item:wanted_poster"]
+    },
+    {
+      "id": "defence_war",
+      "title": "War between towns",
+      "icon": "minecraft:red_banner",
+      "kind": "what",
+      "q": ["how does war work", "can villages go to war", "my town is at war", "war between towns", "how do wars start", "how do i end a war", "join the army", "fight for my town", "war page", "muster"],
+      "kw": ["war", "battle", "army", "muster", "siege", "declare", "treaty", "end a war", "peace"],
+      "answer": "Towns sometimes go to war over a real grievance. Follow it on the town's books (Civic, then War), and join your town's army when it musters.",
+      "more": ["Wars are rare and never for nothing: two feuding neighbours, a real grievance, a hawkish elder who likes the odds, and a council that votes aye.", "A herald brings an ultimatum; refused, both towns ring their bells and hang war banners.", "Armies muster, march and fight battles you can watch from the hill, and a war ends at the table with a treaty."],
+      "steps": ["Join your town's army when it musters (you're told in chat with a horn).", "Or work for peace: carry peace terms, or ask folk to make peace."],
+      "controls": ["Town's books → Civic → War · War map", "[Right-click] map table → war room"],
+      "tips": ["War-weariness grows every day of a war: length, cost, a short larder, lost trade.", "An operator can turn wars off; then a feud stays a feud."],
+      "related": ["defence_war_room", "defence_diplomacy", "defence_arms", "civic_knights"],
+      "covers": []
+    },
+    {
+      "id": "defence_war_room",
+      "title": "The war room's map table",
+      "icon": "mc_assistant:map_table",
+      "kind": "howto",
+      "q": ["what does the map table do", "map table recipe", "war room map", "see a map of the region", "where are the other towns on a map", "regional map", "how do i see armies on the map"],
+      "kw": ["maptable", "map", "warroom", "region", "borders"],
+      "answer": "A map table shows a live map of the region: towns, borders, roads and armies. Right-click it.",
+      "more": ["Right-click a map table for the war room: a live map of the region as the town knows it, with towns' lands and borders, roads and trade routes, armies on the march, camps, battles, sieges, caravans, envoys, scouts, ruins, harbours and wonders.", "Drag to pan, scroll (or + and −) to zoom, click a town for its card."],
+      "controls": ["[Right-click] map table", "Drag pan · [Scroll] or [+][−] zoom · click a town"],
+      "items": ["mc_assistant:map_table"],
+      "tips": ["Craft it from 2 paper, a compass, 2 planks, a cartography table and 2 sticks.", "Unknown land is left the colour of the paper."],
+      "related": ["defence_war", "start_entering", "progress_borders"],
+      "covers": ["screen:WarRoomScreen", "item:map_table"]
+    },
+    {"id": "defence_treaties", "title": "Treaties and the negotiating table", "icon": "minecraft:writable_book", "kind": "howto", "q": ["how do i make a treaty", "defensive pact", "non aggression pact", "trade agreement with another town", "talk terms", "negotiate with another leader", "diplomacy desk", "send a letter to another town", "how do i form an alliance", "break a treaty", "what happens if i break a treaty", "right of passage", "embargo a town", "marriage alliance", "loan to another town"], "kw": ["treaty", "pact", "alliance", "diplomacy", "negotiate", "terms", "letter", "envoy", "embargo", "tribute", "ceasefire", "courier"], "answer": "Lead a town, then talk to another town's leader and pick 'Talk terms': pacts, trade, peace, loans and more, signed at the table.", "more": ["The table shows their leader (what kind of leader it is, its mood and patience), the relations meter and what they think of you with each reason. Add terms, adjust them, and watch how they lean before you propose. They accept, counter, haggle a little, put it to their council, or refuse with their reasons.", "Your tone matters: courtesy, flattery (it wears thin, and a cunning leader sees through it), plain words, threats (they cow the timid and enrage the proud), or a gift. Leaders remember how the last talk went.", "From home, 'Open the diplomacy desk': write terms to any town you know. A rider takes them and the answer comes back after the ride; or seal the letter for a courier, which anybody can carry and hand to their leader.", "Treaties work: a defensive pact brings the ally in when its partner is attacked; non-aggression stops raids and wars; a trade agreement cuts the gate toll; tribute, supply and loan payments go every week. Breaking one costs your name with every town, and the injured party may go to war.", "The Web of relations page shows every town known, their friendships, pacts, trade and wars, and the diplomatic news."], "controls": ["[Right-click] another town's leader → Town → Talk terms", "[Right-click] a folk of your own town → Town → Diplomacy desk"], "tips": ["Only a town's leader, or the envoy it names at the desk, can sign. Anyone can carry a sealed letter, and is paid for it.", "Folk leaders make pacts among themselves too: watch the news on the Web page."], "related": ["defence_diplomacy", "defence_war", "civic_mayor_desk"], "covers": ["screen:ParleyScreen"]},
+    {
+      "id": "defence_diplomacy",
+      "title": "Neighbours, feuds and making peace",
+      "icon": "minecraft:white_banner",
+      "kind": "howto",
+      "q": ["how do i make peace between towns", "stop a feud", "rival towns", "allies and enemies", "make peace option", "stir up trouble", "relations between villages", "envoys"],
+      "kw": ["peace", "feud", "rival", "ally", "relations", "envoy", "diplomacy"],
+      "answer": "Neighbouring towns can be allies, friendly, wary, feuding or at war. Ask any folk 'Neighbours' (World tab).",
+      "more": ["Say 'make peace with Kingsgate' to urge peace in a feud, or (if you must) stir up trouble.", "Envoys travel between towns with offers of trade, alliances and the business of war."],
+      "controls": ["[Right-click] a folk → World → Neighbours", "type 'make peace with <town>'"],
+      "related": ["defence_war", "money_trade_towns", "talk_world"],
+      "covers": ["talk:PEACE", "talk:STIR"]
+    },
+    {
+      "id": "defence_arms",
+      "title": "Weapons and armour: steel, pikes, halberds, bows",
+      "icon": "mc_assistant:steel_sword",
+      "kind": "what",
+      "q": ["what weapons does the mod add", "steel armour", "how do i make steel", "pike halberd war hammer", "longbow", "arbalest", "steel ingot recipe", "best weapon in the mod", "is steel better than iron"],
+      "kw": ["steel", "pike", "halberd", "hammer", "longbow", "arbalest", "weapon", "armour"],
+      "answer": "The mod adds steel (iron and coal) with steel armour and sword, plus the pike, halberd, war hammer, longbow and arbalest.",
+      "more": ["Steel (an iron ingot and any coal, or blast an iron ingot) sits between iron and diamond: steel sword, helmet, chestplate, leggings and boots.", "Military research adds the pike (more reach, hard on riders), halberd (reach and a steel edge), war hammer (slow but through armour), longbow (faster, harder arrows) and arbalest (a steel-strung crossbow)."],
+      "items": ["mc_assistant:steel_ingot", "mc_assistant:steel_sword", "mc_assistant:steel_helmet", "mc_assistant:steel_chestplate", "mc_assistant:steel_leggings", "mc_assistant:steel_boots", "mc_assistant:pike", "mc_assistant:halberd", "mc_assistant:war_hammer", "mc_assistant:longbow", "mc_assistant:arbalest"],
+      "tips": ["Recipes: pike (iron ingot, 2 sticks), halberd (2 steel, 2 sticks), war hammer (3 iron, 2 sticks), longbow (4 sticks, 3 string), arbalest (2 iron, a steel ingot, a crossbow); steel armour like iron armour in steel.", "Towns muster pikes and halberds into the line and win the archers' duel with longbows and arbalests."],
+      "related": ["defence_war", "progress_research", "items_war_horn"],
+      "covers": ["item:steel_ingot", "item:steel_sword", "item:steel_helmet", "item:steel_chestplate", "item:steel_leggings", "item:steel_boots", "item:pike", "item:halberd", "item:war_hammer", "item:longbow", "item:arbalest"]
+    },
+    {
+      "id": "defence_footing",
+      "title": "A town on a war footing, scouts and spies",
+      "icon": "minecraft:spyglass",
+      "kind": "what",
+      "q": ["war footing", "scouts", "spy on another town", "how do towns know each other's strength", "scouting report", "militia"],
+      "kw": ["footing", "scout", "spy", "militia", "strength"],
+      "answer": "At war a town goes on a war footing: drills, rations, bandages and arrows. Its scouts spy on the enemy.",
+      "more": ["At war a town stands on a war footing: the militia drills, the larder is kept for a siege, bandages and arrows are made, and the war stores fill (Wanted orders).", "Scouts go out to read the enemy's strength; their reports age, and a quest may ask you to scout a rival and bring back a spy's report."],
+      "related": ["defence_war", "jobs_stories", "money_wanted"],
+      "covers": []
+    },
+    {
+      "id": "defence_vassals",
+      "title": "Vassal towns, tribute and ruins",
+      "icon": "minecraft:gold_ingot",
+      "kind": "what",
+      "q": ["what happens to the losing town", "vassal towns", "tribute", "treaty terms", "ruins after war", "town destroyed in war"],
+      "kw": ["vassal", "tribute", "treaty", "ruins", "surrender"],
+      "answer": "A beaten town may become a vassal that pays tribute. The War page keeps the record.",
+      "more": ["A war ends at the table: terms are agreed (a border, tribute, a trade deal, satisfaction), and a beaten town may become a vassal paying tribute.", "After a war come prisoners, ruins where things burned, and outlaws; the War page keeps the record."],
+      "controls": ["Town's books → Civic → War"],
+      "related": ["defence_war", "defence_outlaws"],
+      "covers": []
+    },
+    {
+      "id": "defence_battles",
+      "title": "Battles: companies, formations and orders",
+      "icon": "mc_assistant:war_banner",
+      "kind": "what",
+      "q": [
+        "how do battles work",
+        "what are companies",
+        "shield wall",
+        "pike square",
+        "how do i give my army orders",
+        "why did my army run away",
+        "cavalry charge",
+        "archer volley",
+        "morale and routs",
+        "war banner orders"
+      ],
+      "kw": [
+        "company",
+        "companies",
+        "formation",
+        "shield wall",
+        "pike",
+        "volley",
+        "charge",
+        "rout",
+        "morale",
+        "orders",
+        "cavalry"
+      ],
+      "answer": "An army fights in companies, each under its own banner: shields, pikes, militia, archers, cavalry, engineers and medics. Its Captain orders them; a town's leader can, with the War Banner.",
+      "more": [
+        "Each kind has its shape: the shields lock into a shield wall, the pikes form a square, the archers an open line, the cavalry a wedge. On the march they go in column, with scouts ahead and the supply wagon behind.",
+        "A company keeps its shape on the move: its mark waits for stragglers. Archers draw together and loose together, high over a wall if need be; a company with shields up stops arrows.",
+        "Each company has its own morale. Losses, an enemy on its flank, arrows and a neighbour running shake it; past its breaking point it routs and runs for home. A reckless Captain's men stand longer; a timid one's go sooner.",
+        "A reckless Captain charges early, a cautious one holds and falls back, a cunning one sends the cavalry round the flank."
+      ],
+      "controls": [
+        "War Banner: use → the war screen",
+        "War Banner pointed: sneak + use → move there; use → volley (archers) or charge"
+      ],
+      "tips": [
+        "Join a company from the war screen to fight in its ranks and give it orders yourself.",
+        "The battle scale is capped in the config (battleScale)."
+      ],
+      "related": [
+        "defence_war",
+        "defence_sieges",
+        "defence_war_hud",
+        "items_war_banner"
+      ],
+      "covers": [
+        "screen:WarBannerScreen"
+      ]
+    },
+    {
+      "id": "defence_sieges",
+      "title": "Sieges: towers, ladders, mines and blockades",
+      "icon": "minecraft:ladder",
+      "kind": "what",
+      "q": [
+        "how do sieges work",
+        "siege tower",
+        "scaling ladders",
+        "sappers",
+        "mine under the wall",
+        "boiling oil",
+        "blockade",
+        "why is my town starving in the war",
+        "fire arrows burned my house",
+        "does the siege break my blocks"
+      ],
+      "kw": [
+        "siege",
+        "tower",
+        "ladder",
+        "sapper",
+        "mine",
+        "breach",
+        "oil",
+        "blockade",
+        "starve",
+        "fire arrows",
+        "engines",
+        "ram"
+      ],
+      "answer": "Before a wall an army builds a siege tower, scaling ladders and a mine, and shuts the town in. The town eats its stores, and surrenders when it starves.",
+      "more": [
+        "The tower is built out of bowshot and rolled up on its wheels; at the wall its drawbridge drops onto the battlements and the assault climbs its ladder and crosses.",
+        "Ladders are swung up against the wall and climbed rung by rung. Sappers dig a gallery under the wall and fire it: a stretch of wall comes down in a breach.",
+        "The town's siege train comes too: every engine its carpenters built for the war, drawn up before the gate and crewed from the line. The throwers batter the wall; the ram is pushed to the gate and swung till it gives.",
+        "The defenders pour boiling oil from the murder holes over the gate, shoot from the crenels, and a strong garrison sallies out at the engineers.",
+        "Fire arrows set roofs alight; the town's fire brigade turns out. Every block a siege breaks is written down, and after the peace the town's mason walks to the wall and puts it back."
+      ],
+      "controls": [
+        "Town's books → Civic → War room"
+      ],
+      "tips": [
+        "The config can turn siege damage off (siegeDamage), keep players' blocks and towns safe (siegeHitsPlayerLand, off by default), mark protected zones, and turn fire arrows off.",
+        "A blockaded town's food in days shows on the war HUD."
+      ],
+      "related": [
+        "defence_battles",
+        "defence_war",
+        "defence_war_hud",
+        "defence_siege_engines"
+      ],
+      "covers": []
+    },
+    {
+      "id": "defence_war_hud",
+      "title": "The war HUD and the town's past wars",
+      "icon": "minecraft:red_banner",
+      "kind": "what",
+      "q": [
+        "what is the bar at the top of the screen in a battle",
+        "war hud",
+        "how do i hide the war hud",
+        "past wars",
+        "after-action report",
+        "how many died in the war",
+        "war record",
+        "war memorial"
+      ],
+      "kw": [
+        "hud",
+        "war hud",
+        "past wars",
+        "after-action",
+        "record",
+        "casualties",
+        "memorial",
+        "war room"
+      ],
+      "answer": "Near a battle or a siege, a bar at the top of the screen shows both armies, their losses and their morale. Every war a town fights is written up on its Past wars page.",
+      "more": [
+        "The War HUD key (N) switches the bar between full and slim; the client config (warHud) turns it off.",
+        "Past wars (War Banner, or the town's books → Civic → War room): the town's totals, then each war's enemy, days, cause, outcome, terms, lives, money, land and battles; click one for its after-action report with a timeline, the battle map and casualties by company."
+      ],
+      "controls": [
+        "[N] War HUD: full or slim",
+        "Town's books → Civic → War room"
+      ],
+      "related": [
+        "defence_battles",
+        "defence_sieges",
+        "defence_war"
+      ],
+      "covers": [
+        "key:war_hud"
+      ]
+    },
+    {
+      "id": "defence_siege_engines",
+      "title": "Siege engines: trebuchet, mangonel, ballista, cannon and ram",
+      "icon": "mc_assistant:trebuchet",
+      "kind": "what",
+      "q": ["how do i make a trebuchet", "siege engines", "catapult", "how do i break a castle wall", "what does a cannon do", "battering ram", "how far does a trebuchet throw", "ballista", "mangonel", "how do i knock down walls", "how do i make a breach"],
+      "kw": ["trebuchet", "catapult", "mangonel", "ballista", "cannon", "ram", "siege", "engine", "cannonball", "bolt", "fire pot"],
+      "answer": "Five siege engines you build from parts at a crafting table and put down: a trebuchet (100-160 blocks), a mangonel (up to 80), a ballista (60-100, flat), a cannon (80-140) and a battering ram for gates.",
+      "more": ["Each is built of wood, iron, rope and stone and works as the real thing did: a trebuchet's arm is winched down, its counterweight raised, and the stone whips away in a sling; a mangonel's torsion ropes snap its spoon arm into a crossbar; a ballista draws its string back to a claw; a cannon is charged with powder and its fuse lit.", "Shots fly a true arc. Where they land they break blocks by how hard they are: wood gives at once, dressed stone cracks and gives after a few hits, a gate holds for a good many, obsidian and bedrock not at all. Bodies near are struck and thrown back; a fire pot sets alight whatever will burn.", "Every engine is loaded step by step, by its crew or by you. A cannon is swabbed, charged, wadded, balled, rammed, run out on its trucks, primed and laid, then fired with the linstock. A trebuchet's arm is wound down at the winch, its trigger hooked, a stone laid in the sling and the sling laid in its trough. A mangonel's skein is twisted, its arm latched and its cup loaded. A ballista is spanned at its windlass and a bolt laid in its groove. Engines want hands: you, your friends and folk crews together. Spare hands get the next step ready, so more crew loads quicker, and one alone is slow. A crew lost mid-way leaves it half-loaded, just as it was. Towns at war build their own once they know Siege Engines (cannons need Black Powder) and bring them to sieges.", "Walls wear down: every stretch of wall (three blocks along it) keeps what it has taken, even over a restart. Hairline cracks spread over it, chips fly out of its face, loose stones fall from its top, and at last the stretch gives way as a whole: a breach a few blocks wide, its courses toppled out into a slope of rubble to climb. A cannonball does most, then a trebuchet stone, a mangonel stone, and a ballista bolt hardly anything. The aim screen shows how worn the wall where it lands is.", "A town's ground is never struck except by a side at war with it, and a town at peace's wall never wears; nothing near the world's spawn breaks; and a server can switch block damage off. After the war the town's mason walks to the wall and rebuilds it course by course out of the stores."],
+      "items": ["mc_assistant:trebuchet", "mc_assistant:mangonel", "mc_assistant:ballista", "mc_assistant:cannon", "mc_assistant:battering_ram", "mc_assistant:siege_stone", "mc_assistant:ballista_bolt", "mc_assistant:cannonball", "mc_assistant:fire_pot"],
+      "tips": ["Each engine is put together at a crafting table from parts you make first (see Siegecraft): a trebuchet from a sling, a throwing arm, a counterweight, 2 timber frames, an axle, a windlass and 2 wagon wheels; a mangonel a throwing arm, a torsion skein, a frame, a windlass and 2 wheels; a ballista bow limbs, a frame, a windlass and 2 wheels; a cannon a gun barrel, a frame, an axle and 2 wheels; a battering ram a hide roof, a ram head, a frame and 2 wheels.", "Shot: 4 cobblestone make 2 siege stones; an iron nugget, a stick and a feather 2 bolts; 4 iron and a coal 4 cannonballs; 2 bricks, a coal and a string a fire pot.", "By hand: right-click the engine with what the step wants: a water bucket or sponge to swab, gunpowder, paper or an empty hand for the wad, its shot, an empty hand to ram, run out, prime from the keg and lay. Hold right-click on a winch to wind it. Fire a cannon with flint and steel or a torch at the touch-hole. Out of order, you are told what comes first. Look at an engine to see its next step.", "Sneak-use shot on an engine to put it on its pile, and gunpowder on a cannon to fill its keg; sneak-use with an empty hand to open its aim screen.", "Sneak and hit your own engine to take it down again: it comes back as an item with its pile."],
+      "warnings": ["A shot landing near you hurts. Stand clear of where the ring shows it will come down."],
+      "related": ["defence_siegecraft", "defence_siege_aim", "defence_war", "defence_arms"],
+      "covers": ["item:trebuchet", "item:mangonel", "item:ballista", "item:cannon", "item:battering_ram", "item:siege_stone", "item:ballista_bolt", "item:cannonball", "item:fire_pot", "entity:siege_engine", "entity:siege_shot"]
+    },
+    {
+      "id": "defence_siegecraft",
+      "title": "Siegecraft: making the parts and putting an engine together",
+      "icon": "mc_assistant:timber_frame",
+      "kind": "howto",
+      "q": ["how do i craft a trebuchet", "siege engine parts", "how do i make a cannon", "what parts does a mangonel need", "how to craft a battering ram", "timber frame", "wagon wheel", "gun barrel recipe", "how do i build a ballista", "what is a windlass for"],
+      "kw": ["part", "parts", "frame", "wheel", "axle", "windlass", "arm", "counterweight", "sling", "skein", "bow limbs", "barrel", "ram head", "hide roof", "craft", "assemble"],
+      "answer": "Siege engines are built from parts: craft the parts from wood, iron, string and leather first, then combine them into the engine. A part's tooltip names the engines that use it.",
+      "more": ["The parts are shared: a timber frame and a pair of wagon wheels go into every engine, a windlass into the trebuchet, mangonel and ballista, a throwing arm into the trebuchet and mangonel, an axle into the trebuchet and cannon. The rest belong to one engine each: the trebuchet's counterweight and sling, the mangonel's torsion skein, the ballista's bow limbs, the cannon's gun barrel, the ram's head and hide roof.", "Rough cost of a whole engine: a trebuchet 12 logs and 16 planks (about 16 logs in all), 4 iron, 4 string, a leather and 4 cobblestone; a mangonel about 9 logs' worth, 2 iron, 6 string and 2 wool; a ballista about 7 logs' worth, 2 iron and 3 string; a cannon 16 iron (its barrel takes an iron block) and 6 logs; a ram 6 logs, 3 iron and 3 leather.", "Use the engine on the ground and its crew (you, by yourself, in three seconds) puts it together there, timbers knocking into place. Sneak and hit your own engine to take it down again: it comes back whole, as the item. One smashed in battle leaves a part or two whole and some of its planks, iron and cord, never all of it.", "Towns at war make the same parts out of their stores, one at a visit to the bench, and put the engine together once all its parts are made."],
+      "steps": ["Make a timber frame (4 logs and 3 planks) and wagon wheels (planks, sticks and an iron nugget for the hub: 2 a making).", "Make the engine's own parts: open the recipe book's crafting tab and search the part's name.", "Lay the parts out in the crafting table as the engine's recipe shows, and take the engine.", "Use it on clear ground to put it up."],
+      "items": ["mc_assistant:timber_frame", "mc_assistant:wagon_wheel", "mc_assistant:axle", "mc_assistant:windlass", "mc_assistant:throwing_arm", "mc_assistant:counterweight", "mc_assistant:sling", "mc_assistant:torsion_skein", "mc_assistant:bow_limbs", "mc_assistant:gun_barrel", "mc_assistant:ram_head", "mc_assistant:hide_roof"],
+      "tips": ["Advancements: Siegecraft for your first part, Bring Down the Walls for your first engine, Master Engineer for all five.", "Making several engines? Frames and wheels go into all of them: make them in batches."],
+      "related": ["defence_siege_engines", "defence_siege_aim"],
+      "covers": ["item:timber_frame", "item:wagon_wheel", "item:axle", "item:windlass", "item:throwing_arm", "item:counterweight", "item:sling", "item:torsion_skein", "item:bow_limbs", "item:gun_barrel", "item:ram_head", "item:hide_roof"]
+    },
+    {
+      "id": "defence_siege_aim",
+      "title": "Aiming and firing a siege engine",
+      "icon": "mc_assistant:siege_stone",
+      "kind": "howto",
+      "q": ["how do i aim the trebuchet", "how do i fire a catapult", "aim screen for siege engine", "how do i load a cannon", "where will my shot land", "how do i use a battering ram", "fire the trebuchet"],
+      "kw": ["aim", "fire", "load", "wind", "counterweight", "sling", "elevation", "charge", "arc", "trajectory", "watch the shot"],
+      "answer": "Sneak-use the engine to open its aim screen: set its controls and bearing while the arc shows where the shot lands, load it step by step, then fire.",
+      "steps": ["Put shot on the engine (use the shot on it), or carry some in your pack.", "Use the engine. Drag the sliders: a trebuchet's counterweight and sling, the others' elevation and power, and the bearing.", "Watch the arc and the ring in the world; the panel says how far, how long in the air, and whether it may break anything there.", "Press Wind (stay close: friends and folk crew speed it up), then Load, then Fire!"],
+      "more": ["The trebuchet's sling sets its release angle (a longer sling throws flatter and further); its counterweight sets the power. A cannon's charge is gunpowder out of its keg, one measure per step.", "Turn on Watch the shot and the camera follows each shot you fire across the sky, then comes back.", "The screen shows its loading steps, the one it is at and what comes next; do the step from there or by hand on the engine.", "With a folk crew on it, Fire at will has them load step by step and fire on the landing point by themselves until you say Hold fire. Each of them walks to the step's place and does it.", "A battering ram: sneak-use it, press Set on the gate ahead, then stay by it (Lend a hand). It is pushed to the gate and swung in rhythm until the gate breaks. Every fourth swing is a heave, a great blow. Right-click it just before it strikes to call a heave yourself."],
+      "controls": ["Use (right-click) an engine: its aim screen", "Use shot or gunpowder on an engine: onto its pile", "Sneak and hit your own engine: take it down"],
+      "tips": ["A red ring means nothing will break there: a town's ground you are not at war with, near spawn, or the server has siege damage off. The reason is under the arc's numbers.", "Buttons you can't use yet are grey: point at one to see why."],
+      "related": ["defence_siege_engines", "defence_war"],
+      "covers": ["screen:SiegeAimScreen"]
+    },
+    {
+      "id": "defence_command",
+      "title": "Commanding an army: orders, formations, sieges and conduct",
+      "icon": "mc_assistant:war_banner",
+      "kind": "how",
+      "q": ["how do i command my army", "how do i order a siege", "how do i break down the walls", "can i sack a town", "raid the countryside", "change formation in battle", "why did my company refuse my order", "kill civilians", "spare the townsfolk", "testudo shield roof"],
+      "kw": ["command", "orders", "formation", "testudo", "column", "siege", "breach", "escalade", "blockade", "raid", "sack", "plunder", "quarter", "civilians", "refuse", "obedience", "rally"],
+      "answer": "Open the War Banner's Command page: pick the whole army or one company, then an order. A greyed order says why not; a shaken company may refuse.",
+      "more": ["Formations: every shape the Captains know, plus a marching column (quick on the road, poor in a fight) and a shield roof (arrows glance off it, but it shuffles). Each shows what it lets through and how fast it goes, and can be changed mid-battle. The shape you choose is kept for the next battle.", "Battle orders: attack their army, hold, advance, charge, fall back, flank left or right, go for their archers, guard the engines or the camp, retreat and regroup to a rally point, pursue or let them flee, scout ahead.", "Before a wall: man the engines on a chosen stretch, bring down the wall (the sappers mine under it), storm the breach, scale the walls with ladders, blockade (starve them out while your own pay and bread run), or dig in.", "In their country: raid the countryside (ripe crops reaped, beasts driven off on your leads) or their stores, and sack the town once there is a way in. All of it rides home in the carts and goes into your stores.", "Conduct: spare the townsfolk, sack, or put them to the sword. The last is the worst thing an army does: infamy everywhere, the victim's lasting hatred, your own folk ashamed, your soldiers disheartened, harsher peace terms, and perhaps a coalition against you. Quarter does the opposite.", "Obedience rests on morale, a sergeant at the company's head, its veterans and its pay. A shaken company will not charge or storm; one in low spirits will not sack or harm townsfolk, and some soldiers walk away rather than do it."],
+      "controls": ["War Banner: use → Command page", "Command page: Rally point… / Camp here… → click the Field map"],
+      "tips": ["Towns no player leads choose the same orders by their temper: a kindly town spares, a prickly one sacks."],
+      "related": ["defence_battles", "defence_war_chest", "defence_sieges", "defence_war"],
+      "covers": []
+    },
+    {
+      "id": "defence_war_chest",
+      "title": "What a war costs: pay, kit, bread and the bill",
+      "icon": "minecraft:gold_ingot",
+      "kind": "what",
+      "q": ["how much does an army cost", "why did my soldiers desert", "the army mutinied", "war chest", "how do i pay my army", "militia levy", "do soldiers need swords", "army food rations", "veterans after the war", "standing army"],
+      "kw": ["wages", "pay", "war chest", "desert", "mutiny", "levy", "rations", "bread", "kit", "armour", "bill", "sellswords", "mercenaries", "veterans", "standing army", "upkeep"],
+      "answer": "Every soldier in the field draws a day's pay, eats two rations a day and needs a blade and armour. The War Banner's Pay chest page shows the bill before the muster and the burn after.",
+      "more": ["Pay goes by rank: the Captain three soldiers' worth, sergeants and medics more, veterans a little more; sellswords cost most and are paid first. It comes out of the war chest, then the treasury, or the leader's own purse first if chosen.", "Unpaid, soldiers grumble and lose heart; owed two days, some desert; owed four with most unpaid, the army mutinies and marches itself home.", "Kit comes out of the armoury and stores first, then is bought from a neutral town at its price, then made by the town's smiths, every piece paid for. Levies sent unarmed fight badly and know it.", "Bread: two days' worth carried from the stores at the muster, then bought from neutral towns, or foraged in the enemy's country. Hungry soldiers lose heart and health, and a hungry column drags.", "A town fields at most four in ten of its grown folk and only as many as it can pay three days for. A bigger army is slower, and every soldier is a pair of hands off the town's trades.", "After the war: the bill is written into the war's record, and the veterans are paid off with a bounty or kept on as a standing army at half pay a day."],
+      "controls": ["War Banner: use → Pay chest page"],
+      "tips": ["A militia levy (a coin or two a head a day while at war) fills the war chest from the townsfolk's purses."],
+      "related": ["defence_command", "defence_war", "defence_war_hud"],
+      "covers": []
+    },
+    {
+      "id": "defence_war_bar",
+      "title": "The war bar: surrender, terms, truces and quick orders",
+      "icon": "minecraft:white_banner",
+      "kind": "how",
+      "q": ["how do i surrender", "how do i make peace in a battle", "ask for a ceasefire", "truce to collect the dead", "demand their surrender", "sound the retreat", "the enemy offers to surrender", "war bar", "quick orders in battle"],
+      "kw": ["surrender", "peace", "ceasefire", "truce", "ultimatum", "retreat", "rally", "reinforcements", "allies", "quarter", "prisoners", "terms", "yield"],
+      "answer": "Near a battle or a siege, press the War bar key (B) to open quick options under the war HUD. A town's leader can surrender, talk terms, call a truce or rally from there.",
+      "more": ["The readout: our strength against theirs, the war chest's days left, the war score, the wall's breaches, the battle's clock, and the army's formation, order and quarter.", "Army: sound the retreat (an orderly retreat in battle, or the campaign given up), rally (once a minute or so, the Captain on his feet), send up the home guard (once a campaign), call allies under your pacts.", "Conduct: grant quarter, or take no prisoners (the yielded are disarmed and sent off; infamy for it, and the enemy fights on rather than yield). Step the formation left or right.", "Talks: a truce to carry off the dead, a ceasefire (nobody strikes, the armies wait), sue for peace (the stronger side names the terms), demand their surrender (an ultimatum with a timer), surrender the battle or the whole war (twice to confirm).", "A beaten enemy may offer to yield, name terms or ask a ceasefire: the offer shows in gold under the HUD, to accept or refuse in the bar. Surrendering costs the leader approval and the town some standing; terms move real coin, land and prisoners."],
+      "controls": ["[B] War bar: quick options (near a fight)", "War bar: click an option; surrender: click twice"],
+      "tips": ["The answer to every option comes over the hotbar and into the town's war record."],
+      "related": ["defence_command", "defence_war_chest", "defence_war_hud", "defence_war"],
+      "covers": ["key:war_bar", "screen:WarBarScreen"]
+    }
+  ]
+}

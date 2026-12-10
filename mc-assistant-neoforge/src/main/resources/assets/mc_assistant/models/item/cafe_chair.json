@@ -1,0 +1,65 @@
+{
+ "parent": "mc_assistant:block/cafe_chair_oak",
+ "overrides": [
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.01
+   },
+   "model": "mc_assistant:item/cafe_chair_1"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.02
+   },
+   "model": "mc_assistant:item/cafe_chair_2"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.03
+   },
+   "model": "mc_assistant:item/cafe_chair_3"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.04
+   },
+   "model": "mc_assistant:item/cafe_chair_4"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.05
+   },
+   "model": "mc_assistant:item/cafe_chair_5"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.06
+   },
+   "model": "mc_assistant:item/cafe_chair_6"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.07
+   },
+   "model": "mc_assistant:item/cafe_chair_7"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.08
+   },
+   "model": "mc_assistant:item/cafe_chair_8"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.09
+   },
+   "model": "mc_assistant:item/cafe_chair_9"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.1
+   },
+   "model": "mc_assistant:item/cafe_chair_10"
+  }
+ ]
+}

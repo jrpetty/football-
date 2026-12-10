@@ -1,0 +1,65 @@
+{
+ "parent": "mc_assistant:block/planter_box_oak_a",
+ "overrides": [
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.01
+   },
+   "model": "mc_assistant:item/planter_box_1"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.02
+   },
+   "model": "mc_assistant:item/planter_box_2"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.03
+   },
+   "model": "mc_assistant:item/planter_box_3"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.04
+   },
+   "model": "mc_assistant:item/planter_box_4"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.05
+   },
+   "model": "mc_assistant:item/planter_box_5"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.06
+   },
+   "model": "mc_assistant:item/planter_box_6"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.07
+   },
+   "model": "mc_assistant:item/planter_box_7"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.08
+   },
+   "model": "mc_assistant:item/planter_box_8"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.09
+   },
+   "model": "mc_assistant:item/planter_box_9"
+  },
+  {
+   "predicate": {
+    "mc_assistant:variant": 0.1
+   },
+   "model": "mc_assistant:item/planter_box_10"
+  }
+ ]
+}

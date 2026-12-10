@@ -1,0 +1,134 @@
+# The bank: a house of business in dressed stone on a rough stone plinth, a storey of tall rooms. Its front
+# stands a row back behind a portico of four tall stone columns carrying a stone ledge and over it the pediment,
+# a round window in its middle; the roof is hipped back from it. The lamp hangs from the portico's ceiling over
+# the door. A counter across the room with a lantern on its far end, the banker behind it; the lectern before the
+# counter's end, where the bank's ledger lies open for anybody to read, turned to the room; and at the back the
+# vault, walled in dressed stone, its strongboxes along the back wall. The vault's front is left open in the
+# middle and over the counter side: the banker sets iron bars there, made of the village's own iron (Bank), so
+# the gate and the grille are bars, and the coin can be seen and not touched. The hanging lanterns hang flush
+# under the ceiling: never over a walkway, never at head height.
+# Footprint: 9 x 11 (walls 7 x 7 behind the portico, the ledge and the eaves round them); one storey and the roof,
+# 10 layers.
+# Needs: dressed stone in quantity, rough stone, logs and planks, glass.
+# Rows run from the back of the building (top) to the front (bottom, the door).
+name bank
+layer -1
+.........
+.FFFFFFF.
+.FfffffF.
+.FfffffF.
+.FfffffF.
+.FfffffF.
+.FfffffF.
+.FfffffF.
+.FfffffF.
+.FFFFFFF.
+.........
+layer 0
+.........
+.wwwwwww.
+.wQQ.QQw.
+.w.....w.
+.SSS.SSS.
+.w.....w.
+.w.SSSSw.
+.w....5w.
+.wwwDwww.
+.S.S.S.S.
+.........
+layer 1
+.........
+.SSSSSSS.
+.S.....S.
+.S.....S.
+.SS...SS.
+.G.....G.
+.S....lS.
+.G.....G.
+.SGG.GGS.
+.S.S.S.S.
+.........
+layer 2
+.........
+.SSSSSSS.
+.S.....S.
+.S.....S.
+.SSSSSSS.
+.G.....G.
+.S.....S.
+.G.....G.
+.SGGSGGS.
+.S.S.S.S.
+.........
+layer 3
+.........
+.SSSSSSS.
+.S.j...S.
+.S.....S.
+.SSSSSSS.
+.S.....S.
+.S..j..S.
+.S.....S.
+.SSSSSSS.
+.S.SjS.S.
+.........
+layer 4
+vvvvvvvvv
+>SSSSSSS<
+>SfffffS<
+>SfffffS<
+>SfffffS<
+>SfffffS<
+>SfffffS<
+>SfffffS<
+>SfffffS<
+>SSSSSSS<
+^kkkkkkk^
+layer 5
+.........
+.vvvvvvv.
+.>.....<.
+.>.....<.
+.>.....<.
+.>.....<.
+.>.....<.
+.>.....<.
+.>.....<.
+.^SSSSS^.
+.>.....<.
+layer 6
+.........
+.........
+..vvvvv..
+..>...<..
+..>...<..
+..>...<..
+..>...<..
+..>...<..
+..^S.S^..
+..>SOS<..
+..>...<..
+layer 7
+.........
+.........
+.........
+...vvv...
+...>.<...
+...>.<...
+...>.<...
+...^S^...
+...>.<...
+...>S<...
+...>.<...
+layer 8
+.........
+.........
+.........
+.........
+...._....
+...._....
+...._....
+...._....
+...._....
+...._....
+...._....

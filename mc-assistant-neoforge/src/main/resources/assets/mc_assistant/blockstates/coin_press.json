@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "mc_assistant:block/coin_press" },
+    "facing=east": { "model": "mc_assistant:block/coin_press", "y": 90 },
+    "facing=south": { "model": "mc_assistant:block/coin_press", "y": 180 },
+    "facing=west": { "model": "mc_assistant:block/coin_press", "y": 270 }
+  }
+}

@@ -1,0 +1,620 @@
+# [soak6] Every line of the main code that puts coin into a purse, the treasury, a till, the bank's vault, a household's
+# savings or a trip's purse, and why it is not coin out of nothing (CoinSourceTest). Format: CLASS|file|line|reason.
+#   MINT     coin struck from real metal (gold the town holds), booked CoinCensus.Flow.MINT
+#   INFLOW   coin from outside the town (traders taking goods away, visitors, newcomers' and founders' purses), booked
+#   PLAYER   paid out of a player's coin items
+#   TRANSFER out of another counted holder (CoinCensus.holders): the debit is beside it
+#   TEST     staging and test hooks, operator only
+# A new crediting line fails CoinSourceTest until it is listed here with its class; the daily census (CoinCensus.morning)
+# is the runtime check: what no booked flow explains is drift, and EconSoakGameTests fails on any.
+TRANSFER|com/jrpetty/mcassistant/entity/Accords.java|Ledger.addCoins(r, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Accords.java|Ledger.addCoins(g, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Accords.java|Ledger.addCoins(r, lent);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Accords.java|Ledger.addCoins(a.getter, got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Accords.java|save(a.paid(Math.max(0, a.paid) + 1));|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Accords.java|Ledger.addCoins(a.giver, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Accords.java|Ledger.addCoins(a.giver, got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Accords.java|Accord next = a.paid(Math.max(0, a.paid) + 1);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Accords.java|save(a.paid(-1));|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Accounts.java|Businesses.toTreasury(village, p);|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/Accounts.java|b.till += p;|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/Accounts.java|if (coins > 0) f.earn(coins);|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/Accounts.java|default -> Businesses.toTreasury(village, p);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Accounts.java|if (in > p) Businesses.toTreasury(village, in - p); // the odd pennies of the box's coin, the town's|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Accusations.java|f.earn(paid);|paid out of a player's coin items
+TEST|com/jrpetty/mcassistant/entity/AfterWar.java|com.jrpetty.mcassistant.village.Ledger.addCoins(v.id(), r.getInt("bounty"));|staging or a test hook (operator only)
+PLAYER|com/jrpetty/mcassistant/entity/Appropriations.java|for (int k = 0; k < got; k++) to.get(k % to.size()).earn(1);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Appropriations.java|f.earn(got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+INFLOW|com/jrpetty/mcassistant/entity/Arming.java|Ledger.addCoins(seller.id(), coins);|coin from outside the town, booked in the census
+TRANSFER|com/jrpetty/mcassistant/entity/Arming.java|if (coins > 0) Ledger.addCoins(v.id(), coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Arming.java|maker.earn(coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Arming.java|Ledger.addCoins(v.id(), coins); // the bench failed it: the coin back, the plain recipe next|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/ArmyInns.java|if (keeper != null) keeper.earn(paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/ArmyInns.java|Ledger.addCoins(a.town, rent);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/ArmyInns.java|if (n > 0) keeper.earn(n);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Assize.java|Ledger.addCoins(v.id(), paid);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Assize.java|if (f != null && f.isAlive()) { f.earn(coins); return c.victimName; }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Assize.java|if (kin != null && kin.isAlive()) { kin.earn(coins); return c.victimName + "'s family (" + kin.displayNameCap() + ")"; }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Assize.java|Ledger.addCoins(v.id(), coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Assize.java|if (l != null) l.earn(fee);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Assize.java|if (f != null) { paid = Math.min(f.purse(), coins); f.earn(-0); }|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Assize.java|else if (paid > 0) { VillageFolkEntity f = Civics.find(level, t.getUUID("c")); if (f != null) f.earn(paid); }|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Auctions.java|Ledger.addCoins(v.id(), price);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Auctions.java|Ledger.addCoins(v.id(), price); // [health] no seller to pay: the treasury's, not lost|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Auctions.java|m.earn(price - toll); // [civic-land]|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Auctions.java|Ledger.addCoins(v.id(), price - toll); // [health] the merchant gone: the treasury's, not lost|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Bailiff.java|Ledger.addCoins(id, k);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Bank.java|s.cash += coins;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Bank.java|s.cash += cash;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Bank.java|s.cash += n;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Bank.java|f.earn(k);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Bank.java|Ledger.addCoins(id, in);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Bank.java|h.saved += borrow;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Bank.java|h.saved += k;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Bank.java|s.cash += k;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Bank.java|s.cash += fromTreasury;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Bank.java|s.cash += back;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Bank.java|Ledger.addCoins(village, share);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Bank.java|Ledger.addCoins(village, k);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Bank.java|s.cash += took;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Bank.java|Ledger.addCoins(id, price);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/BankCounter.java|Ledger.addCoins(id, coins);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Bard.java|f.earn(1);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Birthdays.java|Ledger.addCoins(v.id(), price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/BizGuide.java|com.jrpetty.mcassistant.village.Ledger.addCoins(v.id(), price);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/BorderDisputes.java|if (trip != null) trip.purse += Ledger.takeCoins(d.a, offer);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TEST|com/jrpetty/mcassistant/entity/BorderDisputes.java|Ledger.addCoins(d.a, t.purse); // the envoy home with its purse|staging or a test hook (operator only)
+TRANSFER|com/jrpetty/mcassistant/entity/BorderDisputes.java|Ledger.addCoins(d.b, t.purse);|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/BorderDisputes.java|if (t != null) t.purse += paid;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Bourse.java|b.till += coins * 100L;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Bourse.java|if (buyer != null) buyer.earn(coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Bourse.java|if (seller != null) seller.earn(coins);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Bourse.java|else Businesses.toTreasury(village, coins * 100L); // (the seller gone: the town keeps it for its household)|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/BuildOrders.java|Businesses.toTreasury(id, now);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/BuildOrders.java|else Businesses.toTreasury(village, p);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/BuildOrders.java|Businesses.toTreasury(id, coins * 100); // no hand to be found: the council's crews, the treasury's|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/BuildOrders.java|crew.get(i).earn(c);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/BuildOrders.java|Businesses.toTreasury(id, rest); // the odd pennies, to the council's crews|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/BuildOrders.java|Businesses.toTreasury(id, premium * 100L);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/BuildOrders.java|if (back % 100 > 0) Businesses.toTreasury(id, back % 100);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/BuildOrders.java|Businesses.toTreasury(id, k);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/BuildOrders.java|if (left % 100 > 0) Businesses.toTreasury(id, left % 100);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/BuildOrders.java|if (player == null || coins <= 0) { if (coins > 0) Businesses.toTreasury(village, coins * 100L); return; }|paid out of a player's coin items
+TEST|com/jrpetty/mcassistant/entity/BusinessBooks.java|Ledger.addCoins(id, 1);|staging or a test hook (operator only)
+TRANSFER|com/jrpetty/mcassistant/entity/BusinessOffers.java|if (f != null) f.earn(o.escrow);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/BusinessOffers.java|if (f != null) { f.earn(part); formerFolk = f; }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/BusinessOffers.java|} else Businesses.toTreasury(village, part * 100L);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/BusinessOffers.java|if (more < 0) f.earn(-more);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/BusinessOffers.java|if (f != null) { f.earn(e.getValue()); of().folkOwed.remove(e.getKey()); changed(); }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Businesses.java|t.pence += p;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Businesses.java|Ledger.addCoins(village, (int) Math.min(Integer.MAX_VALUE, whole));|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Businesses.java|t.pence += in - need;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Businesses.java|b.till += raised;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Businesses.java|f.paid(net);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Businesses.java|b.till += got;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Businesses.java|b.till += coins * 100L;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Businesses.java|if (inTreasury && !b.town()) b.till += fromTreasury(village, p);|reviewed: from a counted holder
+PLAYER|com/jrpetty/mcassistant/entity/Businesses.java|o.till += paid;|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Businesses.java|else Ledger.addCoins(village, coins); // the bank gone: what it was owed goes to the town that took on its books|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Businesses.java|f.earn((int) (share / 100));|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Businesses.java|b.till += MarketMaker.outOrTreasury(village, stock); // [econ-1a] the market buys it back, once it is open|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Businesses.java|if (f != null) { f.earn((int) (share / 100)); b.till -= share; }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Businesses.java|if (heir != null) heir.earn(purse);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Businesses.java|else Ledger.addCoins(village, purse);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Businesses.java|f.earn((int) (got / 100));|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Businesses.java|pence += Math.round(wage * share * (1 + toolShare));|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Businesses.java|b.till += in;|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Buskers.java|f.earn(fee);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Buskers.java|busker.earn(1);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Buskers.java|f.earn(1);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Caravans.java|carrier.earn(coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+INFLOW|com/jrpetty/mcassistant/entity/Caravans.java|t.purse += paidAll;|coin from outside the town, booked in the census
+TRANSFER|com/jrpetty/mcassistant/entity/Caravans.java|Ledger.addCoins(t.from, t.purse);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Careers.java|if (got > 0) f.paid(got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Carters.java|f.earn(paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Cartographers.java|f.earn(price - 1);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Cartographers.java|Ledger.addCoins(id, 1);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Cartographers.java|if (treasury > 0) Ledger.addCoins(v.id(), treasury);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Cartographers.java|f.earn(price - treasury);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Casework.java|if (vic != null) vic.earn(paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Citizens.java|Ledger.addCoins(village, fee);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Coaches.java|Businesses.toTreasury(id, paid);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Coaches.java|if (eb != null) eb.till += got % 100; else Businesses.toTreasury(to.id(), got % 100);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Coaches.java|f.earn(coins);|paid out of a player's coin items
+INFLOW|com/jrpetty/mcassistant/entity/Coaches.java|Businesses.toTreasury(village, fare * 100L);|coin from outside the town, booked in the census
+PLAYER|com/jrpetty/mcassistant/entity/Commerce.java|Ledger.addCoins(village, owe);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Commerce.java|Ledger.addCoins(village, paid);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Commerce.java|Ledger.addCoins(village, deposit);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Commerce.java|Ledger.addCoins(village, n);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Commerce.java|Ledger.addCoins(village, bid); // [health] held in the treasury: the winner's price, or the outbid's account|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Commerce.java|Ledger.addCoins(village, CHARTER_COST);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Commissions.java|if (got < coins * 100L) { Businesses.toTreasury(village, got); return false; }|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Commissions.java|Businesses.toTreasury(village, coins * 100); // away: the town keeps it (a player cancels in person)|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Commissions.java|if (f != null) f.earn((int) coins); else Businesses.toTreasury(village, coins * 100);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Commissions.java|if (b != null) { b.till += p; Businesses.dirty(); } else Businesses.toTreasury(village, p);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Commissions.java|case TOWN, WAR -> Businesses.toTreasury(village, p);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Commissions.java|else Businesses.toTreasury(village, p);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Commissions.java|if (f == null) Businesses.toTreasury(village, p);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Commissions.java|if (coins > 0) f.earn((int) coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Commissions.java|b.till += p;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Commissions.java|} else Businesses.toTreasury(village, p);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Commissions.java|if (pl == null) Businesses.toTreasury(village, p);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Commissions.java|default -> Businesses.toTreasury(village, p); // the town's hands: the council's crews|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Commissions.java|Businesses.toTreasury(village, p);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Commissions.java|Businesses.toTreasury(village, tax);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Commissions.java|Businesses.toTreasury(village, lic);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Commissions.java|if (carter != null && p >= 100) { carter.earn((int) (p / 100)); Businesses.toTreasury(village, p % 100); j.putString("carter", carter.displayNameCap()); }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Commissions.java|Businesses.toTreasury(id, back);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Commissions.java|Businesses.toTreasury(village, got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Commissions.java|Businesses.toTreasury(village, odd);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Contests.java|winner.earn(purse);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/CoreHub.java|Businesses.toTreasury(v.id(), ADVERT * 100L);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/CraftServices.java|Ledger.addCoins(village, price);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/CraftServices.java|Ledger.addCoins(v.id(), price);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Cuisine.java|Ledger.addCoins(id, price);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Dealings.java|f.earn(stake);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Dealings.java|Ledger.addCoins(village, price);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Dealings.java|Ledger.addCoins(village, cost);|paid out of a player's coin items
+TEST|com/jrpetty/mcassistant/entity/Debts.java|if (Ledger.takeCoins(village, paid) > 0) Bank.state(village).cash += paid;|staging or a test hook (operator only)
+PLAYER|com/jrpetty/mcassistant/entity/Debts.java|if (f != null && Ledger.takeCoins(village, paid) > 0) f.earn(paid);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Debts.java|for (var e : m.entrySet()) if (e.getKey().kind == PlayerFinance.Kind.INCOME) pence += Math.max(0, e.getValue());|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Debts.java|Ledger.addCoins(village, k);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Debts.java|if (k > 0 && f.spend(k)) { Ledger.addCoins(village, k); got += k; }|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Debts.java|Ledger.addCoins(village, t.getInt("owed"));|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Decor.java|com.jrpetty.mcassistant.village.Ledger.addCoins(id, cost);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Deputy.java|b.till += saved;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Deputy.java|if (d != null) d.earn(skim);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Dining.java|Ledger.addCoins(o.village, coins);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Dining.java|w.earn(tip);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Diplomacy.java|Ledger.addCoins(big.id(), want);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Diplomacy.java|Ledger.addCoins(o.id(), PEACE_COST);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Divers.java|f.earn(o.price);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Docket.java|if (about.equals("debt") && fa != null && fb != null) { int k = Math.min(owed, fb.purse()); if (k > 0 && fb.spend(k)) fa.earn(k); }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Docket.java|if (about.equals("debt") && fa != null && fb != null) { int k = Math.min(owed / 2, fb.purse()); if (k > 0 && fb.spend(k)) fa.earn(k); }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Docket.java|if (fee > 0) { Ledger.takeCoins(from, fee); Ledger.addCoins(village, fee); }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Docket.java|if (par != null && each < 2) { par.earn(each == 0 ? 1 : 1); each++; }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Docket.java|if (each < 2) Ledger.addCoins(village, 2 - each);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Docket.java|Ledger.addCoins(id, coins); // back in, for TownImports to pay out of the treasury|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Docket.java|hand.earn(wage);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Draughts.java|champ.earn(coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/EconCycle.java|Businesses.toTreasury(id, in);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+INFLOW|com/jrpetty/mcassistant/entity/EconRegion.java|Businesses.toTreasury(s, d.carriage());|coin from outside the town, booked in the census
+INFLOW|com/jrpetty/mcassistant/entity/EconRegion.java|Businesses.toTreasury(b, d.toll());|coin from outside the town, booked in the census
+TRANSFER|com/jrpetty/mcassistant/entity/EconRegion.java|Businesses.toTreasury(s.from(), cart % 100);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Engineers.java|f.earn(LAMP_FEE);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Enterprise.java|b.till += raised;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Enterprise.java|Businesses.toTreasury(id, paid);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Enterprise.java|com.jrpetty.mcassistant.village.Ledger.addCoins(id, CHARTER_FEE);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Enterprise.java|b.till += capital;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Enterprise.java|b.till += fromPurse;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Enterprise.java|f.earn((int) (pay / 100));|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Enterprise.java|Businesses.toTreasury(village, pay);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Enterprise.java|Businesses.toTreasury(village, coins * 100L); // (nobody to have it: the town's)|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/Enterprise.java|b.till += coins * 100L;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Enterprise.java|b.till += p;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Enterprise.java|b.till += bid * 100L;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Enterprise.java|if (f != null) { f.earn((int) (share / 100)); b.till -= share; }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Enterprise.java|Businesses.toTreasury(village, b.till);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Envoys.java|t.purse += WarAndPeace.peacePurse(level, from.id(), to.id(), errand); // [war-peace] what a white flag will concede, in coin|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Envoys.java|t.purse += Prisoners.ransomPurse(from.id(), to.id(), errand, day); // [war-after] the ransom of our folk they hold|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Envoys.java|Ledger.addCoins(t.from, t.purse);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Envoys.java|if (t.purse > 0) { Ledger.addCoins(host, t.purse); t.purse = 0; }|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/Envoys.java|t.purse += paid;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Fair.java|f.earn(coins);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Fame.java|Ledger.addCoins(id, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Families.java|Ledger.addCoins(v.id(), mine);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Fashion.java|giver.earn(coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Favours.java|lender.earn(coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+INFLOW|com/jrpetty/mcassistant/entity/FeeFirms.java|b.till += coins * 100L;|coin from outside the town, booked in the census
+PLAYER|com/jrpetty/mcassistant/entity/FeeFirms.java|b.till += Businesses.fromTreasury(village, paid * 100L);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/FeeFirms.java|f.earn((int) coins);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Fences.java|f.earn(pay);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Fences.java|fence.earn(price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Fences.java|f.earn((int) (Businesses.fromTreasury(village, paid * 100L) / 100));|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Ferries.java|if (got > 0) { man.earn(got); TownBudget.spent(v.id(), Accounts.Dept.WORKS, 100, 0); c.fares += got; }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Ferries.java|man.earn(fare);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Festivals.java|f.earn(coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/FirmKit.java|b.till += got;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/FirmSale.java|if (f != null) f.earn(share);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/FirmSale.java|} else Businesses.toTreasury(village, share * 100L);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/FishMarket.java|Ledger.addCoins(id, price);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Fittings.java|Ledger.addCoins(v.id(), (int) (price / 100));|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Flats.java|if (flat.saved > 0) Ledger.addCoins(id, flat.saved); // savings left behind in an empty flat: nobody's now|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Flats.java|Ledger.addCoins(id, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Flats.java|h.saved += CityTree.housingFund(id, h.saved - was, h.price - h.saved);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Flats.java|if (to.saved > 0) Ledger.addCoins(id, to.saved); // savings left behind in an empty flat: nobody's now|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Flats.java|if (house.saved > 0) Ledger.addCoins(id, house.saved); // savings left behind in an empty house: nobody's now|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Flats.java|Ledger.addCoins(id, price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Fleets.java|Ledger.addCoins(v.id(), price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/FolkCredit.java|f.earn(got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/FolkCredit.java|f.earn(out);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/FolkCredit.java|if (chest - cash * 100L > 0) Businesses.toTreasury(id, chest - cash * 100L); // the odd pennies: the town's (the vault keeps whole coins)|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/FolkCredit.java|if (p - coins * 100L > 0) Businesses.toTreasury(village, p - coins * 100L); // the vault keeps whole coins|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/FolkCredit.java|b.till += p;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/FolkCredit.java|Businesses.toTreasury(village, coins * 100L);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TEST|com/jrpetty/mcassistant/entity/FolkCrimes.java|if (vic != null) vic.earn(comp);|staging or a test hook (operator only)
+TRANSFER|com/jrpetty/mcassistant/entity/FolkSkills.java|Ledger.addCoins(village, 1);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/HaulContracts.java|if (fee > 0) Ledger.addCoins(to.id(), fee);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/HaulContracts.java|if (fee - earned > 0) Ledger.addCoins(to, fee - earned); // a short load: the rest of the fee back|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/HaulContracts.java|if (deposit - back > 0) Ledger.addCoins(from, deposit - back); // what never came: the neighbour keeps its worth|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/HaulContracts.java|if (to != null) Ledger.addCoins(to, escrow(to, "escrow/haul/" + p.getUUID()));|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/HaulContracts.java|if (saved.isEmpty()) Ledger.addCoins(from, deposit);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Healers.java|Ledger.addCoins(village, price);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Heraldry.java|Ledger.addCoins(id, price);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Hire.java|f.earn(price);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Homes.java|if (h.saved > 0) Ledger.addCoins(id, h.saved);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Homes.java|if (h.saved > 0) Ledger.addCoins(id, h.saved); // savings left behind in an empty house: nobody's now|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Homes.java|if (paid) members.stream().filter(m -> !m.isBaby()).max(Comparator.comparingInt(VillageFolkEntity::purse)).ifPresent(m -> m.earn(price));|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Homes.java|if (paid) members.stream().filter(m -> !m.isBaby()).findFirst().ifPresent(m -> m.earn(price));|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Homes.java|Ledger.addCoins(id, price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Homes.java|Ledger.addCoins(id, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Homes.java|h.saved += CityTree.housingFund(id, h.saved - was, h.price - h.saved);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Homes.java|h.saved += put;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Homes.java|for (int i = 0; i < grown.size(); i++) grown.get(i).earn(each + (i < odd ? 1 : 0));|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Homes.java|if (m.saved > 0) Ledger.addCoins(id, m.saved); // savings left behind in an empty house: nobody's now|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Homes.java|if (heir != null) heir.earn(h.saved);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Homes.java|else Ledger.addCoins(village, h.saved);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Homes.java|h.saved += toward;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Homes.java|if (rest > 0) f.earn(rest);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TEST|com/jrpetty/mcassistant/entity/HousingMarket.java|for (Map.Entry<VillageFolkEntity, Integer> e : fromPurse.entrySet()) { e.getKey().earn(e.getValue()); back -= e.getValue(); }|staging or a test hook (operator only)
+TEST|com/jrpetty/mcassistant/entity/HousingMarket.java|if (old != null && fromSaved > 0) { old.saved += fromSaved; Homes.save(id, old); back -= fromSaved; }|staging or a test hook (operator only)
+TEST|com/jrpetty/mcassistant/entity/HousingMarket.java|if (back > 0 && !grown.isEmpty()) grown.get(0).earn(back); // its savings drawn out of the bank, back in its purse|staging or a test hook (operator only)
+TRANSFER|com/jrpetty/mcassistant/entity/HousingMarket.java|Ledger.addCoins(id, council);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/HousingMarket.java|Ledger.addCoins(id, c.escrow); // what was held for it, the council's now|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/HousingMarket.java|else Ledger.addCoins(id, k);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/HousingMarket.java|hand.earn(h);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/HousingMarket.java|Ledger.addCoins(id, h); // no hand to be found: the council's crews, the treasury's|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/HousingMarket.java|if (lead != null) lead.earn(c.escrow);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/HousingMarket.java|else Ledger.addCoins(id, c.escrow);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/HousingMarket.java|if (c.escrow > 0) Ledger.addCoins(id, c.escrow);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/HousingMarket.java|for (int i = 0; i < grown.size(); i++) grown.get(i).earn(left / grown.size() + (i < left % grown.size() ? 1 : 0));|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/HousingMarket.java|if (seller != null) seller.earn(h.saved);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/HousingMarket.java|else Ledger.addCoins(id, h.saved);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/HousingMarket.java|if (seller != null && proceeds - toBank > 0) seller.earn(proceeds - toBank);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/HousingMarket.java|else if (seller == null && proceeds - toBank > 0) Ledger.addCoins(id, proceeds - toBank);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/HousingMarket.java|if (back > 0 && !grown.isEmpty()) grown.get(0).earn(back);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/HousingMarket.java|if (got > price && !grown.isEmpty()) grown.get(0).earn(got - price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/HousingMarket.java|hh.get(0).earn(grant);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/HousingMarket.java|lead.earn(lacks); // the treasury's part, and the operator's for the rest|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Hustings.java|f.earn(coins);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Incidents.java|if (took > 0 && f.spend(took)) Ledger.addCoins(v.id(), took);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/IndustryWages.java|to.earn(n);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/InfluencePage.java|Ledger.addCoins(id, coins);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Inn.java|keeper.earn(share);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Inn.java|Ledger.addCoins(village, coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Insolvency.java|if (p != null) cash += Market.coinsHeld(p);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Insolvency.java|if (held > 0) { Market.payOut(p, held); CoinCensus.playerIn(id, held, p, PlayerFinance.Cat.LOSSES, "to the official receiver"); Ledger.addCoins(id, held); pot += held; st.add("Coin carried: " + held + "."); }|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Insolvency.java|if (folk.spend(k)) { Ledger.addCoins(id, k); pot += k; st.add("Its purse: " + k + "."); }|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Insolvency.java|Ledger.addCoins(id, 0);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Insurance.java|ins.firm().till += Businesses.fromTreasury(village, paid * 100L);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Insurance.java|Businesses.toTreasury(village, pence);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Insurance.java|if (pence % 100 != 0) Businesses.toTreasury(village, pence % 100);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Insurance.java|if (f != null) f.earn(coins);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Insurance.java|else Businesses.toTreasury(village, coins * 100L); // the holder gone: its estate the town's|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Insurance.java|ins.firm().till += cash;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Insurance.java|ins.firm().till += premium * 100L;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Insurance.java|Businesses.toTreasury(home, got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Interviews.java|if (f.spend(cost)) Ledger.addCoins(home, cost);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TEST|com/jrpetty/mcassistant/entity/Interviews.java|if (paid > 0) f.earn(paid);|staging or a test hook (operator only)
+PLAYER|com/jrpetty/mcassistant/entity/Inventions.java|Ledger.addCoins(v.id(), n);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/JobMarket.java|grown.get(i).earn(share);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/JobSeekers.java|f.earn(paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Justice.java|f.earn(cost);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Justice.java|f.earn(0);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Keepsakes.java|if (smith != null) smith.earn(paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Keepsakes.java|else Ledger.addCoins(v.id(), paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/KeptGifts.java|Ledger.addCoins(v.id(), price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Kitchen.java|Ledger.addCoins(id, price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/KnightManors.java|Ledger.addCoins(village, GRAND_PRICE);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/LabourMarket.java|f.earn(got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/LandPlots.java|if (paid > 0) Ledger.addCoins(village, paid);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/LandTitles.java|Businesses.toTreasury(village, price * 100L);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/LandUse.java|if (paid > 0) f.earn(paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Landlords.java|else Ledger.addCoins(id, planks);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Landlords.java|if (hand != null) hand.earn(labour);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Landlords.java|else Ledger.addCoins(id, labour); // the council's hands, the treasury's|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Landlords.java|if (paid > 0) lord.earn(paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Landlords.java|if (lord != null && got > 0) lord.earn(got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Landlords.java|else if (got > 0) household.get(0).earn(got); // nobody to take it: back where it came from|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Landlords.java|Ledger.addCoins(id, price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Landlords.java|lord.earn(back);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Laws.java|Ledger.addCoins(village, paid);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Library.java|Ledger.addCoins(v.id(), paid);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Library.java|Ledger.addCoins(id, COPY_PRICE);|paid out of a player's coin items
+TEST|com/jrpetty/mcassistant/entity/LifeTick.java|f.earn(10);|staging or a test hook (operator only)
+PLAYER|com/jrpetty/mcassistant/entity/Lodge.java|f.earn(MAP_PRICE);|paid out of a player's coin items
+TEST|com/jrpetty/mcassistant/entity/Luxuries.java|farmer.earn(150);|staging or a test hook (operator only)
+INFLOW|com/jrpetty/mcassistant/entity/Market.java|Ledger.addCoins(village, purse);|coin from outside the town, booked in the census
+TRANSFER|com/jrpetty/mcassistant/entity/Market.java|Ledger.paid(id, day);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+INFLOW|com/jrpetty/mcassistant/entity/Market.java|else Ledger.addCoins(id, coins);|coin from outside the town, booked in the census
+MINT|com/jrpetty/mcassistant/entity/Market.java|Ledger.addCoins(id, took * COINS_PER_GOLD);|struck from gold the town holds, booked Flow.MINT (a plain town; a town that keeps its eras strikes at its press, CoinPress.struck)
+INFLOW|com/jrpetty/mcassistant/entity/Market.java|else Ledger.addCoins(id, in);|coin from outside the town, booked in the census
+INFLOW|com/jrpetty/mcassistant/entity/Market.java|Ledger.addCoins(id, in);|coin from outside the town, booked in the census
+TRANSFER|com/jrpetty/mcassistant/entity/Market.java|hands.get(i).paid(got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Market.java|if (back > 0) Ledger.addCoins(id, back);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Market.java|Ledger.addCoins(id, price);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/MarketMaker.java|Businesses.toTreasury(village, p);|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/MarketMaker.java|b.till += p;|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/MarketMaker.java|if (live(village)) cashIn(village, p); else Businesses.toTreasury(village, p);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/MarketMaker.java|firm.till += got;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/MarketMaker.java|Businesses.toTreasury(v.id(), taxed * 100L);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/MarketMaker.java|f.paid(paid - taxed);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/MarketMaker.java|Businesses.toTreasury(village, over);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+MINT|com/jrpetty/mcassistant/entity/MarketMaker.java|Businesses.toTreasury(village, ingots * SEIGNIORAGE * 100L);|struck from gold the town holds, booked Flow.MINT
+TRANSFER|com/jrpetty/mcassistant/entity/MayorDesk.java|f.earn(2);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Merchants.java|if (paid > 0) Ledger.addCoins(id, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Merchants.java|Ledger.addCoins(id, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Merchants.java|f.earn(paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Merchants.java|f.earn(d.coins());|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Migration.java|f.earn(paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Migration.java|f.earn(RAISE);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Mischief.java|f.earn(n);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Misdeeds.java|if (victim != null && coins > 0 && victim.spend(coins)) f.earn(coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Misdeeds.java|if (victim.spend(coins)) f.earn(coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Mortgages.java|for (var e : m.entrySet()) if (e.getKey().kind == PlayerFinance.Kind.INCOME) pence += Math.max(0, e.getValue());|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Mortgages.java|Ledger.addCoins(id, t.lent());|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Mortgages.java|Ledger.addCoins(id, bankDelta);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/MyBusinesses.java|Businesses.toTreasury(v.id(), toDebt);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/MyBusinesses.java|f.earn((int) (paid / 100));|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/MyBusinesses.java|nb.till += capital;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Neighbourly.java|Ledger.addCoins(v.id(), price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/NetherGuests.java|f.earn(CHART_PRICE);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/OutdoorTalk.java|Ledger.addCoins(village, price);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/OutdoorTalk.java|Ledger.addCoins(v.id(), price);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/OutdoorTalk.java|f.earn(GOLEM_FEE);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Outlaws.java|if (back > 0 && Villages.get(t) != null) Ledger.addCoins(t, back);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Outlaws.java|hunters.get(i).earn(share);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Outlaws.java|if (bounty > 0) Ledger.addCoins(h.town, bounty); // [health] no hunter to share it: back in the treasury, not lost|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Outlaws.java|Ledger.addCoins(town, owe + r.getInt("bounty"));|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Outlaws.java|Ledger.addCoins(town, r.getInt("bounty")); // nobody to pay it to: back in the treasury|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Outlaws.java|Ledger.addCoins(town, r.getInt("bounty"));|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Outlaws.java|Ledger.addCoins(town, price + r.getInt("bounty"));|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Paintings.java|f.earn(price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Parley.java|Ledger.addCoins(t.host, paid);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Partners.java|case FOLK -> { VillageFolkEntity f = Homes.loaded(village, s.who()); if (f != null) f.earn((int) (share / 100)); else continue; }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Partners.java|default -> Businesses.toTreasury(village, share);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Pets.java|merchant.earn(MERCHANT_PRICE);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Pets.java|m.earn(price);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Pets.java|payee.earn(price);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Playbill.java|Ledger.addCoins(id, Theatre.TICKET);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/PlayerFamily.java|Ledger.addCoins(village, SUPPER);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/PlayerFamily.java|Ledger.addCoins(village, purse);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/PlayerFarms.java|Ledger.addCoins(v.id(), FEE);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/PlayerFarms.java|b.till += coins * 100L;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/PlayerFarms.java|folk.earn((int) (paid / 100));|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/PlayerFarms.java|Businesses.toTreasury(f.town, paid);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/PlayerFarms.java|if (folk != null && paid > 0) folk.earn((int) (paid / 100));|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/PlayerLaw.java|Ledger.addCoins(village, paid);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/PlayerLaw.java|Ledger.addCoins(village, fee);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/PlayerLeader.java|if (t.purse > 0) { Ledger.addCoins(host, t.purse); t.purse = 0; }|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/PlayerLeader.java|t.purse += Ledger.takeCoins(host, want);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/PlayerServices.java|Ledger.addCoins(village, price);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/PlayerShops.java|Ledger.addCoins(s.village, fee);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/PlayerShops.java|s.till += price - toll;|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/PlayerShops.java|Ledger.addCoins(s.village, paid);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/PlayerStalls.java|st.till += best.price() - toll;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/PlayerStalls.java|ItemUses.paid(f, best.price());|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/PlayerStalls.java|Ledger.addCoins(id, rent);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/PlayerStalls.java|Ledger.addCoins(id, fee);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/PlayerStalls.java|Ledger.addCoins(v.id(), rent);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/PlayerTrades.java|f.earn(fee);|paid out of a player's coin items
+INFLOW|com/jrpetty/mcassistant/entity/Plunder.java|Ledger.addCoins(victor, all);|coin from outside the town, booked in the census
+TRANSFER|com/jrpetty/mcassistant/entity/Policies.java|Ledger.addCoins(village, tax);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Policies.java|Businesses.toTreasury(village, paid);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Policies.java|f.earn(got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Policies.java|bakery.till += got * 100L;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Policies.java|if (cook != null) cook.earn(got); else Ledger.addCoins(id, got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Policies.java|m.earn(got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Policies.java|for (int i = 0; i < got; i++) to.get(i % to.size()).earn(1);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Policies.java|b.till += got;|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/Policies.java|Ledger.addCoins(id, take);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Policies.java|Businesses.toTreasury(id, paid);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Policies.java|for (int i = 0; i < got && !to.isEmpty(); i++) to.get(i % to.size()).earn(1);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Policies.java|for (int i = 0; i < at.size(); i++) at.get(i).till += (long) got * 100 / at.size();|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Policies.java|if (tavern != null) { tavern.till += got * 100L; Businesses.dirty(); }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Policies.java|else for (int i = 0; i < got; i++) keepers.get(i % keepers.size()).earn(1);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/PoorBox.java|Ledger.addCoins(id, price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Port.java|if (left > 0) Ledger.addCoins(id, left); // [harbour] what the works did not spend, back to the treasury|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Possessions.java|if (!left.isEmpty()) { f.earn(left.getCount()); n -= left.getCount(); }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Possessions.java|f.earn(got);|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/Premises.java|Ledger.addCoins(village, coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Premises.java|if (k < back) { if (k > 0) Ledger.addCoins(village, k); return "!The treasury hasn't " + back + " just now."; }|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Premises.java|b.till += paid * 100L;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Press.java|paper.till += fee * 100L;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Prisoners.java|Ledger.addCoins(host, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Prisoners.java|Ledger.addCoins(village, price);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Privatisation.java|if (home >= 100) f.earn((int) (home / 100));|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/Privatisation.java|if (home % 100 > 0) Businesses.toTreasury(id, home % 100);|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/Privatisation.java|b.till += till;|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/Privatisation.java|Businesses.toTreasury(village, coins * 100L);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Privatisation.java|Businesses.toTreasury(village, paid);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Privatisation.java|Businesses.toTreasury(village, off);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Projects.java|Businesses.toTreasury(id, lent);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/PropertyBook.java|Ledger.addCoins(village, paid);|paid out of a player's coin items
+TEST|com/jrpetty/mcassistant/entity/PropertyBook.java|Ledger.addCoins(village, k);|staging or a test hook (operator only)
+PLAYER|com/jrpetty/mcassistant/entity/PropertyMarket.java|if (m.isEmpty()) Businesses.toTreasury(village, price * 100L);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/PropertyMarket.java|else for (int i = 0; i < m.size(); i++) m.get(i).earn(price / m.size() + (i < price % m.size() ? 1 : 0));|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/PropertyMarket.java|Businesses.toTreasury(village, owed * 100L);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/PublicFund.java|Ledger.addCoins(id, coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Purchases.java|Ledger.addCoins(village, pay);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/QuestMaker.java|Ledger.addCoins(q.village, cost);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/QuestStories.java|Ledger.addCoins(v.id(), fine);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Rebuilding.java|else Businesses.toTreasury(id, mat);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Rebuilding.java|if (hand != null) hand.earn(coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Rebuilding.java|else Businesses.toTreasury(id, coins * 100L); // the council's crews: the treasury's|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Rebuilding.java|if (margin > 0) Businesses.toTreasury(id, margin);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Rebuilding.java|if (left % 100 != 0) Businesses.toTreasury(id, left % 100);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Rebuilding.java|if (f != null) f.earn(coins);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Rebuilding.java|else Businesses.toTreasury(id, coins * 100L);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/RecordPage.java|com.jrpetty.mcassistant.village.Ledger.addCoins(village, coins);|paid out of a player's coin items
+TEST|com/jrpetty/mcassistant/entity/Reporting.java|if (wantsVictim && victim.purse() < 4) victim.earn(6); // something in the purse to lift, for the camera|staging (Reporting.stageNow, the operator's command and the tests): coin for the camera
+PLAYER|com/jrpetty/mcassistant/entity/Retinue.java|man.earn(WAGE);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/RoadWorks.java|hand.earn(paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Roadside.java|if (k != null) k.earn(ROOM);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/Roadside.java|if (k != null) k.earn(MEAL);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Roadside.java|f.trip().purse += paid;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Services.java|Ledger.addCoins(village, price);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/ShiftTasks.java|if (t.deposit - back > 0) Ledger.addCoins(s.village, t.deposit - back); // what was not brought, kept by the stores|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/ShiftTasks.java|if (t.deposit - back > 0) Ledger.addCoins(s.village, t.deposit - back);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/ShiftTasks.java|Ledger.addCoins(s.village, t.deposit - refund);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/ShipBooks.java|b.till += p;|reviewed: from a counted holder
+PLAYER|com/jrpetty/mcassistant/entity/ShipBooks.java|if (what.equals("keep") || what.equals("repairs")) Businesses.toTreasury(s.home, paid); // her berth, stores and yard are the town's|paid out of a player's coin items
+TEST|com/jrpetty/mcassistant/entity/ShipBooks.java|Docks.earn(level, s, coin);|staging or a test hook (operator only)
+TEST|com/jrpetty/mcassistant/entity/ShipCalls.java|Ledger.addCoins(id, duty);|staging or a test hook (operator only)
+INFLOW|com/jrpetty/mcassistant/entity/ShipCalls.java|if (master != null && share > 0) master.earn(share);|coin from outside the town, booked in the census
+INFLOW|com/jrpetty/mcassistant/entity/ShipCalls.java|Ledger.addCoins(id, dues - share);|coin from outside the town, booked in the census
+TRANSFER|com/jrpetty/mcassistant/entity/ShipCalls.java|Ledger.addCoins(id, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/ShipCalls.java|ship.purse += paid;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+INFLOW|com/jrpetty/mcassistant/entity/ShipCalls.java|Ledger.addCoins(id, price);|coin from outside the town, booked in the census
+TRANSFER|com/jrpetty/mcassistant/entity/ShipShares.java|Ledger.addCoins(s.home, price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/ShipTrade.java|ship.purse += r.coins();|reviewed: from a counted holder
+INFLOW|com/jrpetty/mcassistant/entity/Shipments.java|Ledger.addCoins(s.from(), paid);|coin from outside the town, booked in the census
+TRANSFER|com/jrpetty/mcassistant/entity/Shipyard.java|Ledger.addCoins(town, kind.coins / 2); // the yard's wages go to the town|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Shipyard.java|if (left > 0) Ledger.addCoins(v.id(), left);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Shipyard.java|if (left > 0) Ledger.addCoins(v.id(), left); // [harbour] her fund's rest back to the treasury|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/ShopCustomers.java|ItemUses.paid(f, best.price());|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/ShopDesk.java|Ledger.addCoins(id, q.total());|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/ShopKeepers.java|f.earn(paid);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Stalls.java|seller.earn(p);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/StandingOrders.java|com.jrpetty.mcassistant.village.Ledger.addCoins(village, k);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/StartBusiness.java|com.jrpetty.mcassistant.village.Ledger.addCoins(v.id(), Enterprise.CHARTER_FEE);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/StoreFloor.java|Ledger.addCoins(id, price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/StoryCursedMine.java|Ledger.addCoins(q.village, paid);|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/StoryCursedMine.java|if (paid > 0) Ledger.addCoins(q.village, paid);|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/StoryHeirloom.java|if (paid > 0) Ledger.addCoins(id, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/StoryHeirloom.java|child.earn(pawn);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/StoryHeirloom.java|com.jrpetty.mcassistant.village.Ledger.addCoins(q.village, price);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/StoryHeirloom.java|if (child != null && own > 0 && child.spend(own)) com.jrpetty.mcassistant.village.Ledger.addCoins(q.village, own);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/StoryHeirloom.java|if (paid > 0) com.jrpetty.mcassistant.village.Ledger.addCoins(q.village, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/StoryHeirloom.java|Ledger.addCoins(there.id(), price);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/StorySmugglers.java|if (share > 0 && ring.spend(share)) acc.earn(share);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Strain.java|if (stays.purse() > half) { int k = stays.purse() - half; if (stays.spend(k)) goes.earn(k); }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Strain.java|else if (goes.purse() > all - half) { int k = goes.purse() - (all - half); if (goes.spend(k)) stays.earn(k); }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Strain.java|if (saved > 1 && !h.members.isEmpty()) { h.saved = saved / 2; f.earn(saved - saved / 2); } // what they had put by, split|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Strain.java|if (k > 0 && goes.spend(k)) { stays.earn(k); Accounts.add(r, "paid", k); }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Tavern.java|Ledger.addCoins(v.id(), price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Tavern.java|if (share > 0) barkeep.earn(share);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Tavern.java|Ledger.addCoins(village, coins);|reviewed: from a counted holder
+PLAYER|com/jrpetty/mcassistant/entity/TavernDesk.java|Ledger.addCoins(village, q.total());|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/TaxBook.java|Ledger.addCoins(id, pay);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/TaxBook.java|Ledger.addCoins(village, paid);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/TaxBook.java|Ledger.addCoins(village, toll);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TaxBook.java|if (CityTree.has(village, w.civic) && !Wonders.paid(village, w) && Wonders.claim(w) == null) return true;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Theatre.java|for (UUID u : s.paid) if (level.getEntity(u) instanceof VillageFolkEntity f) f.earn(TICKET);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TEST|com/jrpetty/mcassistant/entity/Theatre.java|for (VillageFolkEntity f : actors) f.earn(share);|staging or a test hook (operator only)
+TEST|com/jrpetty/mcassistant/entity/Theatre.java|if (house > 0) Ledger.addCoins(id, house);|staging or a test hook (operator only)
+PLAYER|com/jrpetty/mcassistant/entity/TillShops.java|Ledger.addCoins(v.id(), l[1]);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/TillShops.java|Ledger.addCoins(v.id(), price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Tills.java|s.voice = k != null ? k.displayNameCap() + ": \"" + TillVoice.paid(level.getRandom(), k) + "\"" : TillVoice.selfPaid(level.getRandom(), s.kiosk);|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/Tourists.java|Ledger.addCoins(id, price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TownBell.java|Ledger.addCoins(v.id(), price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TownBonds.java|Businesses.toTreasury(id, inst);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TownBonds.java|Businesses.toTreasury(id, take);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TownBonds.java|Businesses.toTreasury(id, coins * 100L);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TownBonds.java|if (back > 0) Businesses.toTreasury(id, back);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TownBonds.java|Businesses.toTreasury(village, p);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TownBonds.java|f.earn((int) (p / 100)); // whole coins (wholeCoins)|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TownBonds.java|f.till += p;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/TownBonds.java|default -> Businesses.toTreasury(village, p);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/TownBonds.java|Businesses.toTreasury(village, n * 100L);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/TownBudget.java|b.till += back;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/TownBudget.java|Businesses.toTreasury(village, paid);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/TownBudget.java|Businesses.toTreasury(village, pay);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TownFeast.java|if (paid > 0) best.earn(paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/TownHall.java|com.jrpetty.mcassistant.village.Ledger.addCoins(v.id(), Belonging.RENAME_FEE);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/TownHall.java|com.jrpetty.mcassistant.village.Ledger.addCoins(v.id(), Belonging.PAPERS_FEE);|paid out of a player's coin items
+INFLOW|com/jrpetty/mcassistant/entity/TownImports.java|Ledger.addCoins(s.id(), paid);|coin from outside the town, booked in the census
+INFLOW|com/jrpetty/mcassistant/entity/TownImports.java|Ledger.addCoins(s.id(), coins);|coin from outside the town, booked in the census
+TRANSFER|com/jrpetty/mcassistant/entity/TownLod.java|if (coins > 0) Ledger.addCoins(v.id(), coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TownModel.java|f.purse += (int) Math.round(due - tax);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TownModel.java|f.purse += (int) Math.round(w - tax);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TownModel.java|m.cash += r - cogs;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TownModel.java|for (Folk f : st.folk) if (!f.gone && !f.child && !f.elder && !f.working && out > 0) f.purse += (int) Math.round(relief / out);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TownModel.java|for (Folk f : st.folk) if (!f.gone && f.elder && elders > 0) { f.purse += (int) Math.round(pay / elders); f.takeWeek += pay / elders; }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TownModel.java|m.cash += k.subsidy * 100L;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TEST|com/jrpetty/mcassistant/entity/TownWonders.java|f.earn(n);|staging or a test hook (operator only)
+TRANSFER|com/jrpetty/mcassistant/entity/TownWonders.java|if (w.getInt("fund") > 0) Ledger.addCoins(id, w.getInt("fund")); // what the fund had over, back to the treasury|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TEST|com/jrpetty/mcassistant/entity/TownWonders.java|Ledger.addCoins(town, lost);|staging or a test hook (operator only)
+PLAYER|com/jrpetty/mcassistant/entity/Trade.java|com.jrpetty.mcassistant.village.Ledger.addCoins(f.ownerId(), d.coins());|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/TradeDeals.java|if (paid > 0) { Ledger.addCoins(d.seller, paid); d.bOwes -= paid; d.bGot -= paid; d.sGot += paid; moved += paid; booked(d.buyer, d.seller, paid); }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TradeDeals.java|if (paid > 0) { Ledger.addCoins(d.buyer, paid); d.sOwes -= paid; d.sGot -= paid; d.bGot += paid; moved += paid; booked(d.seller, d.buyer, paid); }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TradeDeals.java|t.purse += paid;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TradeDeals.java|Ledger.addCoins(payee, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TradeDeals.java|Ledger.addCoins(sender, coin);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TradeDeals.java|Ledger.addCoins(there.id(), price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/TradeDeals.java|out.add(" round " + of.round() + ", " + (of.byEnvoy() ? "the envoy" : "the host") + ": " + TradeTalks.paid(k.table(), of.terms())|reviewed: from a counted holder
+TRANSFER|com/jrpetty/mcassistant/entity/TradeGoods.java|Ledger.addCoins(v.id(), price);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Treaties.java|Ledger.addCoins(w, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Treaties.java|Ledger.addCoins(to, got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Trial.java|if (took > 0 && f.spend(took)) Ledger.addCoins(v.id(), took);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Trial.java|if (victim != null) victim.earn(took);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Trial.java|else Ledger.addCoins(v.id(), took);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Trial.java|if (to != null) to.earn(pay);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Trial.java|else Ledger.addCoins(v.id(), pay); // gone from the town: what it is owed goes to the town's poor and all|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Trial.java|Ledger.addCoins(v.id(), pay);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TEST|com/jrpetty/mcassistant/entity/Trial.java|w.earn(back);|staging or a test hook (operator only)
+TRANSFER|com/jrpetty/mcassistant/entity/Troubles.java|if (sum > 0) { Ledger.takeCoins(id, sum); aide.earn(sum); }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TEST|com/jrpetty/mcassistant/entity/Troubles.java|for (UUID u : strikers(t)) { VillageFolkEntity f = Civics.find(level, u); if (f != null && Ledger.coins(id) >= 2) { Ledger.takeCoins(id, 2); f.earn(2); } DutyBook.feel(level, id, u, 2); }|staging or a test hook (operator only)
+TRANSFER|com/jrpetty/mcassistant/entity/Troubles.java|Ledger.addCoins(id, sum);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Troubles.java|if (key.equals("pay") && a != null && b != null) { int k = Math.min(4, a.purse()); if (k > 0 && a.spend(k)) b.earn(k); }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Troubles.java|for (VillageFolkEntity f : Civics.grown(id)) if (f.stationTask() == AssistantEntity.StationTask.GUARD && paid < 4 && Ledger.coins(id) >= 2) { Ledger.takeCoins(id, 2); f.earn(2); paid++; }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Troubles.java|Ledger.addCoins(n.id(), 15);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Troubles.java|if (aide != null && back > 0 && aide.spend(back)) Ledger.addCoins(id, back);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Troubles.java|Ledger.addCoins(n, 10);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Troubles.java|if (Ledger.coins(id) >= k) { Ledger.takeCoins(id, k); Ledger.addCoins(to, k); left -= k; }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TEST|com/jrpetty/mcassistant/entity/Troubles.java|if (g != null) g.earn(b);|staging or a test hook (operator only)
+TEST|com/jrpetty/mcassistant/entity/Troubles.java|else Ledger.addCoins(village, b);|staging or a test hook (operator only)
+TRANSFER|com/jrpetty/mcassistant/entity/Troubles.java|for (UUID u : strikers(t)) { VillageFolkEntity f = Civics.find(level, u); if (f != null && Ledger.coins(id) >= 2) { Ledger.takeCoins(id, 2); f.earn(2); } }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Troubles.java|if (n != null) { Ledger.takeCoins(n.id(), sum); Ledger.addCoins(id, sum); DutyBook.book(id).putString("loan", n.id() + "|" + sum * 6 / 5 + "|" + (sum * 6 / 5 / LOAN_DAYS + 1)); }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Troubles.java|if (back > 0 && aide.spend(back)) Ledger.addCoins(id, back);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Vassals.java|Ledger.addCoins(lord.id(), paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Vassals.java|if (paid > 0) Ledger.addCoins(host, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Vassals.java|Ledger.addCoins(b.overlord(), paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+INFLOW|com/jrpetty/mcassistant/entity/Visitors.java|if (purse > 0) f.earn(purse);|coin from outside the town, booked in the census
+TRANSFER|com/jrpetty/mcassistant/entity/Voyages.java|Ledger.addCoins(s.home, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Voyages.java|Ledger.addCoins(payee, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Voyages.java|Ledger.addCoins(port, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Voyages.java|if (!ShipBooks.takings(level, s, "fares", fare)) Ledger.addCoins(port, fare); // her owner's ship: the fare is her takings|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TEST|com/jrpetty/mcassistant/entity/Voyages.java|if (s.owner == null) Ledger.addCoins(s.home, price); // the freight into her purse|staging or a test hook (operator only)
+TEST|com/jrpetty/mcassistant/entity/Voyages.java|Docks.earn(level, s, price);|staging or a test hook (operator only)
+PLAYER|com/jrpetty/mcassistant/entity/WagonManifest.java|d.trip().purse += price;|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/WagonManifest.java|com.jrpetty.mcassistant.village.Ledger.addCoins(w.town, price); // [health] no driver to carry it: the town's, not lost|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/WarAndPeace.java|Ledger.addCoins(payee, paid);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/WarAndPeace.java|t.purse += paid;|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/WarAndPeace.java|Ledger.addCoins(village, Diplomacy.PEACE_COST / 2);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/WarAndPeace.java|Ledger.addCoins(o.id(), Diplomacy.PEACE_COST - Diplomacy.PEACE_COST / 2);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/WarChest.java|Ledger.addCoins(town, k); // through the paymaster's hands|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/WarChest.java|Ledger.addCoins(town, n);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/WarChest.java|e.earn(coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/WarChest.java|Ledger.addCoins(town, coins); // held: back in the treasury, owed to it|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/WarChest.java|if (level.getEntity(f.id) instanceof VillageFolkEntity e) e.earn(got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/WarChest.java|else Ledger.addCoins(a.town, got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+INFLOW|com/jrpetty/mcassistant/entity/WarChest.java|Ledger.addCoins(s.id(), coins);|coin from outside the town, booked in the census
+INFLOW|com/jrpetty/mcassistant/entity/WarChest.java|if (back > 0) Ledger.addCoins(town, back);|coin from outside the town, booked in the census
+INFLOW|com/jrpetty/mcassistant/entity/WarChest.java|Ledger.addCoins(from.id(), can * fee);|coin from outside the town, booked in the census
+TRANSFER|com/jrpetty/mcassistant/entity/WarChest.java|guards.get(k % guards.size()).earn(got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/WarChest.java|if (!guards.isEmpty()) guards.get(k % guards.size()).earn(got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/WarChest.java|else Ledger.addCoins(v.id(), got);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/WatchHouse.java|Ledger.addCoins(v.id(), bail);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/WatchHouse.java|} else Ledger.addCoins(v.id(), coins);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/WatchHouse.java|if (k != null) k.earn(coins);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/WatchHouse.java|else Ledger.addCoins(v.id(), coins);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/WeddingDecor.java|com.jrpetty.mcassistant.village.Ledger.addCoins(id, share);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/WeddingDecor.java|if (owed > 0 && b != null && b.purse() >= owed && b.spend(owed)) { com.jrpetty.mcassistant.village.Ledger.addCoins(id, owed); owed = 0; }|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Wills.java|Ledger.addCoins(id, savings);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+TRANSFER|com/jrpetty/mcassistant/entity/Wills.java|if (Ledger.takeCoins(village, coins) > 0) f.earn(coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/Windmill.java|Ledger.addCoins(v.id(), price);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Wonders.java|Ledger.addCoins(v.id(), d.n());|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
+PLAYER|com/jrpetty/mcassistant/entity/WorkShifts.java|Ledger.addCoins(s.village, t.deposit - back);|paid out of a player's coin items
+PLAYER|com/jrpetty/mcassistant/entity/WorkShifts.java|Ledger.addCoins(s.village, t.deposit);|paid out of a player's coin items
+TRANSFER|com/jrpetty/mcassistant/entity/Outings.java|Ledger.addCoins(v.id(), price); // into the till, as the bar's own (Tavern.drink)|[social6] an outing's drink: f.spend(price) out of the purse the line before
+MINT|com/jrpetty/mcassistant/entity/CoinPress.java|Ledger.addCoins(village, coins);|[eras6] the coin press: coin struck from metal taken out of the stores, booked Flow.MINT
+TRANSFER|com/jrpetty/mcassistant/entity/CoinPress.java|f.earn(got);|[eras6] the coin press pays a folk out of the treasury (Ledger.takeCoins) for what it brought
+TRANSFER|com/jrpetty/mcassistant/entity/TownMint.java|smith.earn(got);|[econ7-mint] the smith's day for making the press, out of the treasury (Ledger.takeCoins) on the mint's account
+TRANSFER|com/jrpetty/mcassistant/entity/TownMint.java|Ledger.addCoins(id, (int) Math.min(Integer.MAX_VALUE, r));|[econ7-mint] Coin Day: the mint's sealed reserve (a counted holder, struck of gold and booked Flow.MINT when struck) let out into the treasury
+TRANSFER|com/jrpetty/mcassistant/entity/TownMint.java|f.earn(got);|[econ7-mint] Coin Day: a grown folk's purse out of the treasury (Ledger.takeCoins), the reserve just let into it
+TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|b.till += raised;|[biggrow] its folk owners' savings put in toward new premises (f.spend just above)
+TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|if (pence > 0) Businesses.toTreasury(village, pence);|[biggrow] the builders' unspent escrow, the business gone: to the town
+TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|b.till += pence;|[biggrow] the builders' unspent escrow back into the business's till
+TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|Businesses.toTreasury(id, paid);|[biggrow] a removal paid out of its till (Businesses.payOut just above)
+TRANSFER|com/jrpetty/mcassistant/entity/BigPremises.java|b.till += k * 100L;|[biggrow] the town buys back premises a business owned, out of the treasury (Ledger.takeCoins just above)

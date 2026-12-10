@@ -1,0 +1,116 @@
+{
+ "multipart": [
+  {
+   "when": {
+    "wood": "oak"
+   },
+   "apply": {
+    "model": "mc_assistant:block/litter_bin_oak"
+   }
+  },
+  {
+   "when": {
+    "wood": "spruce"
+   },
+   "apply": {
+    "model": "mc_assistant:block/litter_bin_spruce"
+   }
+  },
+  {
+   "when": {
+    "wood": "birch"
+   },
+   "apply": {
+    "model": "mc_assistant:block/litter_bin_birch"
+   }
+  },
+  {
+   "when": {
+    "wood": "jungle"
+   },
+   "apply": {
+    "model": "mc_assistant:block/litter_bin_jungle"
+   }
+  },
+  {
+   "when": {
+    "wood": "acacia"
+   },
+   "apply": {
+    "model": "mc_assistant:block/litter_bin_acacia"
+   }
+  },
+  {
+   "when": {
+    "wood": "dark_oak"
+   },
+   "apply": {
+    "model": "mc_assistant:block/litter_bin_dark_oak"
+   }
+  },
+  {
+   "when": {
+    "wood": "mangrove"
+   },
+   "apply": {
+    "model": "mc_assistant:block/litter_bin_mangrove"
+   }
+  },
+  {
+   "when": {
+    "wood": "cherry"
+   },
+   "apply": {
+    "model": "mc_assistant:block/litter_bin_cherry"
+   }
+  },
+  {
+   "when": {
+    "wood": "bamboo"
+   },
+   "apply": {
+    "model": "mc_assistant:block/litter_bin_bamboo"
+   }
+  },
+  {
+   "when": {
+    "wood": "crimson"
+   },
+   "apply": {
+    "model": "mc_assistant:block/litter_bin_crimson"
+   }
+  },
+  {
+   "when": {
+    "wood": "warped"
+   },
+   "apply": {
+    "model": "mc_assistant:block/litter_bin_warped"
+   }
+  },
+  {
+   "when": {
+    "fill": "1"
+   },
+   "apply": {
+    "model": "mc_assistant:block/litter_bin_fill_1"
+   }
+  },
+  {
+   "when": {
+    "fill": "2"
+   },
+   "apply": {
+    "model": "mc_assistant:block/litter_bin_fill_2"
+   }
+  },
+  {
+   "when": {
+    "fill": "3"
+   },
+   "apply": {
+    "model": "mc_assistant:block/litter_bin_fill_3"
+   }
+  }
+ ]
+}
