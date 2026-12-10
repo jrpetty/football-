@@ -1225,7 +1225,8 @@ export class CoachSession {
     // HUNGER: the stash and quests, the map (places, routes, loot runs), damage and health, items, the reference.
     let hunger = profile.id === 'hunger' ? this.hungerLocal(q) : null
     const local = hunger ? null : answerLocally(intent, profile, report, history)
-    if (profile.id === 'hunger' && !hunger && !local) {
+    // The loose catch-all search only without Claude: with Claude on, an open question goes to it (it has the same look-ups).
+    if (profile.id === 'hunger' && !hunger && !local && !(cloud.available && cloud.settings.enabled && cloud.key.set)) {
       const last = searchAll(q, this.state.stash)
       if (last) hunger = { text: last.text, card: last.card, lookup: 'items', map: null }
     }
@@ -2159,7 +2160,12 @@ export class CoachSession {
       // What the screen showed (the quest tracker) goes only when live help allows it.
       ctx: hold ? { ...ctx, objective: null } : ctx,
       held: this.heldWeapon(),
-      local: (text) => this.hungerLocal(text),
+      local: (text) => {
+        const r = this.hungerLocal(text)
+        if (r) return r
+        const loose = searchAll(text, this.state.stash)
+        return loose ? { text: loose.text, card: loose.card, map: null } : null
+      },
       setStash: (b) => this.setStash(b),
       record: (a) => this.applyMapAnswer({ ...a, show: null }),
     }
