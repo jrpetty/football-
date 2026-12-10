@@ -1414,6 +1414,14 @@ export class CoachSession {
   /** The app saves settings; the session asks it to (a party size said out loud). */
   settingsPatcher: ((patch: Partial<CoachSettings>) => void) | null = null
 
+  /** HUNGER: the map being played (the Map tab's map buttons, or Coach settings). A map name read off the screen wins. */
+  setHungerMap(id: string): void {
+    const name = HUNGER_MAPS.find((m) => m.id === id)?.name
+    const ctx = this.settings?.context ?? {}
+    if (!name || ctx.hunger?.map === name) return
+    this.settingsPatcher?.({ context: { ...ctx, hunger: { ...(ctx.hunger ?? {}), map: name } } })
+  }
+
   /** HUNGER: solo, duo or trio (the Companion's buttons, Coach settings, or said out loud). */
   setParty(p: Party): void {
     const ctx = this.settings?.context ?? {}

@@ -60,7 +60,7 @@ export function CompanionView({ state, session, profile, settings, cloud, onOpen
       <div className="comp-top">
         <div>
           <h1>Companion</h1>
-          <p className="lede">{hunger ? 'Talk to it like a teammate who knows HUNGER: weapons, enemies, maps, extracts, crafting, traders. What you ask for comes up on its screen.' : 'Talk to it like a teammate who knows Chernarus. What you ask for comes up on its screen.'}</p>
+          <p className="lede">{hunger ? 'Talk to it like a teammate who knows HUNGER: places and quests on your map, the safest way out, loot runs, what you need and what to keep, damage and health, traders, crafting. What you ask for comes up on its screen and on the Map tab.' : 'Talk to it like a teammate who knows Chernarus. What you ask for comes up on its screen.'}</p>
         </div>
         <div className="comp-chips">
           {hunger ? (

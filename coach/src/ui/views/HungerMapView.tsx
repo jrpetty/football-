@@ -224,7 +224,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
         <h1>Map</h1>
         <span className="segmented sm" role="radiogroup" aria-label="Map">
           {MAPS.map((m) => (
-            <button key={m.id} type="button" role="radio" aria-checked={m.id === map.id} onClick={() => setMapId(m.id)}>
+            <button key={m.id} type="button" role="radio" aria-checked={m.id === map.id} onClick={() => (setMapId(m.id), session.setHungerMap(m.id))}>
               {m.name}
             </button>
           ))}

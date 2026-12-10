@@ -635,7 +635,8 @@ export function runLine(plan: RunPlan, from: string): string {
   const said = new Set<string>()
   const legs = plan.stops.map((s, i) => {
     const why = whyOf(s.place, said)
-    return `${i + 1}. ${s.place.spot.n}, ${roundM(s.path.metres)} m ${bearing(i ? plan.stops[i - 1].place.spot : plan.start, s.place.spot)}${why ? ` (${why})` : ''}`
+    const leg = s.path.metres < 20 ? (i ? 'next door' : 'where you are') : `${roundM(s.path.metres)} m ${bearing(i ? plan.stops[i - 1].place.spot : plan.start, s.place.spot)}`
+    return `${i + 1}. ${s.place.spot.n}, ${leg}${why ? ` (${why})` : ''}`
   })
   const out = plan.extract ? ` Then out: ${plan.extract.label}, ${roundM(plan.extract.path.metres)} m.` : ''
   const time = plan.timed ? `about ${Math.round(plan.totalMin)} min of your ${Math.round(plan.budgetMin + 2)} left` : `about ${Math.round(plan.totalMin)} min (start the raid timer and I will fit it to the time left)`

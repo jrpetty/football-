@@ -5784,7 +5784,6 @@ td > .swatch {
 .hz-arrow-run { fill: #4cc3ff; }
 .hz-arrow-extract { fill: #4fd18b; }
 .hz-arrow-alt { fill: #ffffff; }
-.hz-path-label { font-size: inherit; }
 .hz-you-dot { fill: #4cc3ff; stroke: #000; }
 .hz-you-pulse { fill: none; stroke: #4cc3ff; opacity: 0.6; transform-box: fill-box; transform-origin: center; animation: hz-pulse 1.8s ease-out infinite; }
 @keyframes hz-pulse { from { transform: scale(0.6); opacity: 0.8; } to { transform: scale(1.3); opacity: 0; } }

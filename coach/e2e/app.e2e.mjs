@@ -56,12 +56,33 @@ function assert(cond, message) {
 }
 
 const userData = mkdtempSync(join(tmpdir(), 'sightline-e2e-'))
+// HUNGER place positions: a made-up atlas (test/hungerAtlas.ts) in the site's file shape, read from a folder.
+const atlasDir = join(userData, 'atlas-fixture')
+mkdirSync(atlasDir, { recursive: true })
+{
+  const { FOREST } = await import('../test/hungerAtlas.ts')
+  const CAT = { location: 'location', quest: 'quest', extract: 'extraction', boss: 'boss', door: 'door_locked', container: 'container', spawn: 'player_spawn', trap: 'trap', resource: 'resource', dungeon: 'dungeon_entrance' }
+  const per = 4096 / (FOREST.widthM * 100)
+  writeFileSync(
+    join(atlasDir, 'sombre-forest.json'),
+    JSON.stringify({
+      slug: FOREST.map,
+      name: FOREST.name,
+      image_size: [4096, 4096],
+      transform: { x_px: [per, 0, 0], y_px: [0, per, 0] },
+      counts: {},
+      kinds: FOREST.spots.map((p) => ({ cat: CAT[p.c], sub: p.n, name: p.n, ref: null })),
+      markers: FOREST.spots.map((p, i) => [`m${i}`, i, p.x * 4096, p.y * 4096, 0, [0, 0, 0], ...(p.q ? [p.q] : [])]),
+      refs: { quests: Object.fromEntries(Object.entries(FOREST.quests).map(([id, title]) => [id, { title }])) },
+    }),
+  )
+}
 const app = await _electron.launch({
   executablePath: require('electron'),
   // Linux: global keys through X11 (xdotool), not a desktop portal over D-Bus that a test runner may have.
   args: ['.', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...(process.platform === 'linux' ? ['--no-sandbox', '--ozone-platform=x11', '--disable-features=GlobalShortcutsPortal'] : [])],
   cwd: root,
-  env: { ...process.env, SIGHTLINE_USER_DATA: userData, ...(process.platform === 'linux' ? { DBUS_SESSION_BUS_ADDRESS: 'disabled:' } : {}) },
+  env: { ...process.env, SIGHTLINE_USER_DATA: userData, SIGHTLINE_ATLAS_DIR: atlasDir, ...(process.platform === 'linux' ? { DBUS_SESSION_BUS_ADDRESS: 'disabled:' } : {}) },
 })
 const mainLog = []
 app.process().stdout?.on('data', (d) => mainLog.push(String(d).trim()))
@@ -431,6 +452,7 @@ await check('HUNGER companion: answers with cards, a raid timer, your own map pi
     })
     throw new Error(`${e.message}\nProbe: ${probe}\nLogs: ${logs.slice(-5).join(' | ')}`)
   }
+  await win.click('.hm-side-tabs button:has-text("Pins")')
   await win.click('.hm-places button:text-is("Gunline Fort")')
   await win.waitForSelector('.pin-map.placing', { timeout: 5_000 })
   await win.locator('.pin-map').click()
@@ -442,19 +464,61 @@ await check('HUNGER companion: answers with cards, a raid timer, your own map pi
   await win.waitForSelector('.pin-map .pin-player', { timeout: 5_000 })
   const pins = await win.locator('.pin-map .pin').count()
   // Range finder: set the scale (a width), put yourself down, click a target: metres and the gun's reach.
-  await win.click('.hm-tools >> text=Set scale')
+  await win.click('.hm-side-tabs button:has-text("Setup")')
+  await win.click('button:has-text("Set scale by hand")')
   await win.fill('input[aria-label="Metres"]', '800')
   await win.click('button:has-text("Set width")')
-  await win.waitForSelector('.hm-tools button[aria-checked="true"]:has-text("Range finder")', { timeout: 5_000 })
+  await win.click('.hm-toolbar button:has-text("Range finder")')
+  await win.waitForSelector('.hm-toolbar button[aria-pressed="true"]:has-text("Range finder")', { timeout: 5_000 })
   const mapBox = await win.locator('.pin-map').boundingBox()
   await win.locator('.pin-map').click({ position: { x: mapBox.width * 0.3, y: mapBox.height * 0.5 } })
   await win.locator('.pin-map').click({ position: { x: mapBox.width * 0.4, y: mapBox.height * 0.5 } })
   const readout = await win.locator('.range-readout .big').textContent({ timeout: 5_000 })
   assert(/^about \d+ m (east|north-east|south-east)$/.test(readout ?? ''), `readout: ${readout}`)
-  await win.waitForSelector('.range-readout >> text=/Brown Betty full-damage range/', { timeout: 5_000 })
+  await win.waitForSelector('.range-readout >> text=/Brown Betty (at \\d+ m|full-damage range)/', { timeout: 5_000 })
   await win.waitForSelector('.range-overlay .range-ring', { timeout: 5_000 })
   await win.screenshot({ path: join(out, 'hunger-map.png') })
   return { pins, readout }
+})
+
+await check('HUNGER map: place positions, the watchtowers drawn, where you are, the safest way out, a loot run, the Companion map card', async () => {
+  await settings({ profileId: 'hunger', profileModeId: 'expedition', context: { hunger: { map: 'Sarlat Farm', raidMinutes: 25 } } })
+  await win.click('nav >> text=Map')
+  // Another map: its buttons set the map being played too.
+  await win.click('.hm-head [aria-label="Map"] button:has-text("Sombre Forest")')
+  await win.click('button:has-text("Get place positions for Sombre Forest")')
+  await win.waitForSelector('.pin-map .hz-overlay', { timeout: 8_000 })
+  const ask = async (q) => {
+    await win.fill('.hm-ask input[aria-label="Ask the map"]', q)
+    await win.press('.hm-ask input[aria-label="Ask the map"]', 'Enter')
+  }
+  await ask('where are the watchtowers')
+  await win.waitForSelector('.hm-answer.answered >> text=/^4 watchtowers on Sombre Forest/', { timeout: 5_000 })
+  const towers = await win.locator('.pin-map .hz-answer').count()
+  assert(towers >= 4, `watchtowers drawn: ${towers}`)
+  await win.waitForSelector('.hm-showing >> text=/4 on the map/', { timeout: 5_000 })
+  await ask("I'm at Black Wood Mill")
+  await win.waitForSelector(".hm-answer.answered >> text=/you're at Black Wood Mill/", { timeout: 5_000 })
+  await win.waitForSelector('.pin-map .hz-you', { timeout: 5_000 })
+  await win.click('.hm-quick button:has-text("Safest way out")')
+  await win.waitForSelector('.hm-answer.answered >> text=/^Safest way out: /', { timeout: 5_000 })
+  await win.waitForSelector('.pin-map .hz-path', { timeout: 5_000 })
+  await win.screenshot({ path: join(out, 'hunger-way-out.png') })
+  await ask('plan a loot run for money')
+  await win.waitForSelector('.hm-answer.answered >> text=/Loot run for valuables/', { timeout: 5_000 })
+  await win.waitForSelector('.pin-map .hz-step', { timeout: 5_000 })
+  await win.click('.hm-side-tabs button:has-text("Plan")')
+  await win.waitForSelector('.hm-stops li', { timeout: 5_000 })
+  const stops = await win.locator('.hm-stops li').count()
+  await win.screenshot({ path: join(out, 'hunger-loot-run.png') })
+  // The Companion: the same question gets a small map card that opens the Map tab.
+  await win.click('nav >> text=Companion')
+  await win.fill('.comp-chat input[aria-label="Ask the coach"]', 'where is pale quarry')
+  await win.press('.comp-chat input[aria-label="Ask the coach"]', 'Enter')
+  await win.waitForSelector('.comp-screen .comp-kicker:text-is("Map")', { timeout: 5_000 })
+  await win.waitForSelector('.comp-screen .hz-mini', { timeout: 5_000 })
+  await win.screenshot({ path: join(out, 'hunger-companion-map.png') })
+  return { towers, stops }
 })
 
 /** A plain PNG (for the map-picture test): one colour, w × h. */
