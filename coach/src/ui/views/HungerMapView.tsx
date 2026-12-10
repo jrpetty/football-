@@ -1,9 +1,9 @@
 // HUNGER: the Map tab. Ask the map anything ("where are the watchtowers",
 // "safest way out", "loot run for money", "where next") and the answer is drawn
 // on it: places, numbered stops, route legs, you. The map picture from the fan
-// atlas (the game's own map art, fetched on your click and kept on this PC; it
-// lines up with the place positions exactly), your own screenshot (lined up by
-// clicking places), or, with neither, a plain map drawn from the positions.
+// atlas (the game's own map art, built into the app, or a newer copy fetched on
+// your click; it lines up with the place positions exactly), your own screenshot
+// (lined up by clicking places), or, with neither, a plain map from the positions.
 // Every level under the three maps (the dungeons and the caves) has its own
 // picture too. Click anywhere for what is there and the way to it; a scale bar
 // shows the distances. Plus your pins, damage rings for the gun in your hands,
@@ -517,7 +517,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   <a href={ATLAS_SITE} onClick={(e) => (e.preventDefault(), void session.openLink(ATLAS_SITE))}>
                     hungermap.wiki
                   </a>{' '}
-                  shows it. Kept on this PC (Setup removes it).
+                  shows it. {picture?.builtIn ? 'Built into the app.' : state.builtInPictures[map.id] ? 'Kept on this PC in place of the built-in picture (Setup puts that back).' : 'Kept on this PC (Setup removes it).'}
                 </p>
               ) : null}
               {tool === 'range' ? (
@@ -1121,7 +1121,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 <h3>Place positions</h3>
                 {atlas ? (
                   <p className="small">
-                    {atlas.name}: {atlas.spots.filter((s) => s.c === 'location').length} places, {atlas.spots.filter((s) => s.c === 'extract' && !s.u).length} balloon spots, {atlas.spots.filter((s) => s.c === 'quest').length} quest spots. From hungermap.wiki, {new Date(atlas.fetchedAt).toLocaleDateString('en-GB')}.
+                    {atlas.name}: {atlas.spots.filter((s) => s.c === 'location').length} places, {atlas.spots.filter((s) => s.c === 'extract' && !s.u).length} balloon spots, {atlas.spots.filter((s) => s.c === 'quest').length} quest spots. {state.builtInAtlases[map.id] ? 'Built into the app' : 'Fetched'} from hungermap.wiki, {new Date(atlas.fetchedAt).toLocaleDateString('en-GB')}.
                   </p>
                 ) : (
                   <p className="small">One download of {map.name} from hungermap.wiki (a fan atlas built from the game's data), kept on this PC. Nothing about you is sent.</p>
@@ -1130,9 +1130,9 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   <button type="button" className={`btn sm${atlas ? '' : ' primary'}`} disabled={busy || !isAtlasMap(map.id)} onClick={() => void session.fetchAtlas(map.id)}>
                     {busy ? 'Getting…' : atlas ? 'Refresh' : `Get place positions for ${map.name}`}
                   </button>
-                  {Object.keys(state.atlases).length ? (
+                  {Object.keys(state.atlases).some((id) => !state.builtInAtlases[id]) ? (
                     <button type="button" className="btn sm ghost" onClick={() => void session.forgetAtlases()}>
-                      Delete place positions
+                      {Object.keys(state.builtInAtlases).length ? 'Back to the built-in place positions' : 'Delete place positions'}
                     </button>
                   ) : null}
                 </div>
@@ -1143,7 +1143,11 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
               <div className="hm-block">
                 <h3>Map picture</h3>
                 <p className="small">
-                  {picture?.exact
+                  {picture?.builtIn
+                    ? level
+                      ? "The game's own map art (from hungermap.wiki), built into the app. The atlas has no place positions or scale for levels."
+                      : "The game's own map art (from hungermap.wiki), built into the app. Places line up on it exactly."
+                    : picture?.exact
                     ? level
                       ? "The game's own map art from hungermap.wiki, saved on this PC. The atlas has no place positions or scale for levels."
                       : "The game's own map art from hungermap.wiki, saved on this PC. Places line up on it exactly."
@@ -1155,9 +1159,9 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 </p>
                 {level && state.atlasNote ? <p className="small muted">{state.atlasNote}</p> : null}
                 <div className="btn-row">
-                  {!picture?.exact && isPictureMap(map.id) ? (
-                    <button type="button" className={`btn sm${picture ? '' : ' primary'}`} disabled={pictureBusy || busy || !!state.everyMap} onClick={getPicture}>
-                      {pictureBusy ? 'Getting the map picture…' : picture ? 'Replace with the map picture' : 'Get the map picture'}
+                  {(!picture?.exact || picture.builtIn) && isPictureMap(map.id) ? (
+                    <button type="button" className={`btn sm${picture ? '' : ' primary'}`} disabled={pictureBusy || busy || !!state.everyMap} onClick={getPicture} title={picture?.builtIn ? 'If a game update changed this map: its picture from the site, kept on this PC in place of the built-in one' : undefined}>
+                      {pictureBusy ? 'Getting the map picture…' : picture?.builtIn ? 'Update from hungermap.wiki' : picture ? 'Replace with the map picture' : 'Get the map picture'}
                     </button>
                   ) : null}
                   <button type="button" className="btn sm" onClick={() => file.current?.click()}>
@@ -1168,9 +1172,9 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                       Take it from the screen
                     </button>
                   ) : null}
-                  {picture ? (
+                  {picture && !picture.builtIn ? (
                     <button type="button" className="btn sm ghost" onClick={() => void session.forgetMapPicture(GAME, map.id)}>
-                      Remove picture
+                      {state.builtInPictures[map.id] ? 'Back to the built-in map' : 'Remove picture'}
                     </button>
                   ) : null}
                   <button type="button" className="link-btn small" onClick={() => void session.openLink('https://bit.ly/HUNGERpresskit')} title="Good Fun Corporation's press kit">
@@ -1203,15 +1207,23 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
 
               <div className="hm-block">
                 <h3>Every map</h3>
-                <p className="small">
-                  All {PICTURE_MAPS.length} maps in one go: the three maps, with their place positions, and the {MAP_LEVELS.length} levels under them (the dungeons and the caves). About 15 MB from hungermap.wiki, kept on this PC. A map that already has a picture keeps it.
-                </p>
-                <div className="btn-row">
-                  <button type="button" className="btn sm" disabled={pictureBusy || !!state.everyMap || !everyMissing} onClick={getEvery}>
-                    {state.everyMap ? `Getting every map… ${state.everyMap.done} of ${state.everyMap.total}` : everyMissing ? `Get every map (${everyMissing} missing)` : 'Every map is on this PC'}
-                  </button>
-                </div>
-                {state.everyMap?.failed ? <p className="small warn-text">{state.everyMap.failed} could not be had so far.</p> : null}
+                {everyMissing || state.everyMap ? (
+                  <>
+                    <p className="small">
+                      All {PICTURE_MAPS.length} maps in one go: the three maps, with their place positions, and the {MAP_LEVELS.length} levels under them (the dungeons and the caves). About 15 MB from hungermap.wiki, kept on this PC. A map that already has a picture keeps it.
+                    </p>
+                    <div className="btn-row">
+                      <button type="button" className="btn sm" disabled={pictureBusy || !!state.everyMap} onClick={getEvery}>
+                        {state.everyMap ? `Getting every map… ${state.everyMap.done} of ${state.everyMap.total}` : `Get every map (${everyMissing} missing)`}
+                      </button>
+                    </div>
+                    {state.everyMap?.failed ? <p className="small warn-text">{state.everyMap.failed} could not be had so far.</p> : null}
+                  </>
+                ) : (
+                  <p className="small">
+                    All {PICTURE_MAPS.length} maps are here{PICTURE_MAPS.every((id) => state.builtInPictures[id]) ? ', built into the app' : ''}: the three maps with their place positions, and the {MAP_LEVELS.length} levels under them (the dungeons and the caves).
+                  </p>
+                )}
               </div>
 
               {picture ? (

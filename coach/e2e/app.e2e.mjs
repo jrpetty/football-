@@ -20,7 +20,7 @@
 import zlib from 'node:zlib'
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -104,12 +104,15 @@ mkdirSync(atlasDir, { recursive: true })
     for (const [x, rgb] of LEVEL_COLOURS) writeFileSync(join(atlasDir, `${l.id}-tiles`, `${x}_0.png`), solidPng(64, 64, rgb))
   }
 }
+// Linux: global keys through X11 (xdotool), not a desktop portal over D-Bus that a test runner may have.
+const ARGS = ['.', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...(process.platform === 'linux' ? ['--no-sandbox', '--ozone-platform=x11', '--disable-features=GlobalShortcutsPortal'] : [])]
+const LINUX_ENV = process.platform === 'linux' ? { DBUS_SESSION_BUS_ADDRESS: 'disabled:' } : {}
+// The maps built into the app are off here (the downloads are tested); a second launch at the end tests them.
 const app = await _electron.launch({
   executablePath: require('electron'),
-  // Linux: global keys through X11 (xdotool), not a desktop portal over D-Bus that a test runner may have.
-  args: ['.', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...(process.platform === 'linux' ? ['--no-sandbox', '--ozone-platform=x11', '--disable-features=GlobalShortcutsPortal'] : [])],
+  args: ARGS,
   cwd: root,
-  env: { ...process.env, SIGHTLINE_USER_DATA: userData, SIGHTLINE_ATLAS_DIR: atlasDir, ...(process.platform === 'linux' ? { DBUS_SESSION_BUS_ADDRESS: 'disabled:' } : {}) },
+  env: { ...process.env, SIGHTLINE_USER_DATA: userData, SIGHTLINE_ATLAS_DIR: atlasDir, SIGHTLINE_HUNGER_MAPS: 'off', ...LINUX_ENV },
 })
 const mainLog = []
 app.process().stdout?.on('data', (d) => mainLog.push(String(d).trim()))
@@ -679,6 +682,102 @@ function solidPng(w, h, rgb) {
 }
 
 await app.close()
+
+// The maps built into the app, in a test folder of the shape scripts/build-hunger-maps.py writes: every map is
+// there at once, nothing to download (the site is out of reach for this launch).
+const BUILT_IN = 'HUNGER built-in maps: every map picture and the place positions are there with nothing to download'
+if (!process.env.E2E_ONLY || BUILT_IN.includes(process.env.E2E_ONLY)) {
+  const bundleDir = join(userData, 'hunger-maps-fixture')
+  mkdirSync(bundleDir, { recursive: true })
+  const { PICTURE_MAPS, MAP_LEVELS } = await import('../src/core/hunger/atlas.ts')
+  const pictures = {}
+  for (const id of PICTURE_MAPS) {
+    const level = MAP_LEVELS.some((l) => l.id === id)
+    pictures[id] = level ? [128, 64] : [96, 96]
+    writeFileSync(join(bundleDir, `${id}.png`), solidPng(pictures[id][0], pictures[id][1], level ? [150, 120, 90] : [90, 140, 90]))
+  }
+  const surface = ['sombre-forest', 'sarlat-farm', 'jacques-bridge']
+  for (const slug of surface) copyFileSync(join(atlasDir, `${slug}.json`), join(bundleDir, `${slug}.json`))
+  writeFileSync(join(bundleDir, 'manifest.json'), JSON.stringify({ version: 1, madeAt: '2026-12-10T12:00:00Z', source: 'https://hungermap.wiki/', zoom: 3, pictures, atlases: surface }))
+  const userData2 = mkdtempSync(join(tmpdir(), 'sightline-e2e-maps-'))
+  // What an earlier version left on the PC: Jacques Bridge's picture downloaded before this build (the built-in
+  // one takes its place), Sarlat Farm's after it (an update, kept), and a screenshot of your own for Undercroft I.
+  const official = join(userData2, 'knowledge', 'hunger.official')
+  mkdirSync(official, { recursive: true })
+  const seed = (id, wide, high, rgb, when) => {
+    const f = join(official, `${id}.png`)
+    writeFileSync(f, solidPng(wide, high, rgb))
+    utimesSync(f, when, when)
+    return f
+  }
+  const oldDownload = seed('jacques-bridge', 64, 64, [200, 60, 60], new Date('2026-12-01T00:00:00Z'))
+  seed('sarlat-farm', 80, 80, [60, 60, 200], new Date('2026-12-11T00:00:00Z'))
+  const ownShot = seed('undercroft-i', 100, 50, [220, 220, 40], new Date('2026-12-01T00:00:00Z'))
+  mkdirSync(join(userData2, 'pins'), { recursive: true })
+  writeFileSync(join(userData2, 'pins', 'hunger.json'), JSON.stringify({ version: 1, pins: [], exact: { 'jacques-bridge': true, 'sarlat-farm': true } }))
+  const app2 = await _electron.launch({ executablePath: require('electron'), args: ARGS, cwd: root, env: { ...process.env, SIGHTLINE_USER_DATA: userData2, SIGHTLINE_ATLAS_DIR: join(userData2, 'no-site'), SIGHTLINE_HUNGER_MAPS: bundleDir, ...LINUX_ENV } })
+  const w = await app2.firstWindow()
+  w.on('pageerror', (e) => logs.push(`pageerror (built-in maps): ${e.message}`))
+  await check(BUILT_IN, async () => {
+    await w.waitForFunction(() => !!window.sightline, null, { timeout: 30_000 })
+    const cur = await w.evaluate(() => window.sightline.loadSettings())
+    await w.evaluate((s) => window.sightline.saveSettings(s), { ...cur, onboarded: true, muted: true, profileId: 'hunger', profileModeId: 'expedition', context: { hunger: { map: 'Sombre Forest', raidMinutes: 25 } } })
+    await w.reload()
+    await w.waitForSelector('nav >> text=Map', { timeout: 30_000 })
+    await w.click('nav >> text=Map')
+    // The picture straight away: no empty state, no plain map, no button pressed.
+    await w.waitForSelector('.pin-map img[src^="blob:"]', { timeout: 10_000 })
+    assert((await w.locator('.hm-empty, .hm-plain').count()) === 0, 'no empty state or plain map')
+    const size = () => w.evaluate(() => { const i = document.querySelector('.pin-map img'); return `${i.naturalWidth}x${i.naturalHeight}` })
+    assert((await size()) === '96x96', `surface picture ${await size()}`)
+    await w.waitForSelector('.hm-credit >> text=/Built into the app\./', { timeout: 5_000 })
+    await w.waitForSelector('.pin-map-scale', { timeout: 5_000 })
+    // The place positions are built in too: a question is answered and drawn with no download.
+    await w.fill('.hm-ask input[aria-label="Ask the map"]', 'where are the watchtowers')
+    await w.press('.hm-ask input[aria-label="Ask the map"]', 'Enter')
+    await w.waitForSelector('.hm-answer.answered >> text=/^4 watchtowers on Sombre Forest/', { timeout: 5_000 })
+    assert((await w.locator('.pin-map .hz-answer').count()) >= 4, 'watchtowers drawn on the built-in picture')
+    // Every level too.
+    assert((await w.locator('.hm-level-empty').count()) === 0, 'no level without a picture')
+    await w.click('[aria-label="Levels of Sombre Forest"] button[aria-label="The Pit II"]')
+    await w.waitForFunction(() => document.querySelector('.pin-map img')?.naturalWidth === 128, null, { timeout: 5_000 })
+    assert((await size()) === '128x64', `level picture ${await size()}`)
+    await w.click('.hm-side button:has-text("Setup")')
+    await w.waitForSelector('.hm-panel >> text=/built into the app\. The atlas has no place positions/', { timeout: 5_000 })
+    assert((await w.locator('.hm-panel button:has-text("Remove picture")').count()) === 0, 'a built-in picture has no Remove')
+    await w.waitForSelector('.hm-panel button:has-text("Update from hungermap.wiki")', { timeout: 5_000 })
+    await w.waitForSelector('.hm-panel >> text=/All 18 maps are here, built into the app/', { timeout: 5_000 })
+    await w.click('.hm-levels button:has-text("Surface")')
+    await w.waitForSelector('.hm-panel >> text=/Built into the app from hungermap\.wiki/', { timeout: 5_000 })
+    assert((await w.locator('.hm-panel button:has-text("Delete place positions")').count()) === 0, 'built-in place positions have no Delete')
+    // Still there after a restart of the window.
+    await w.reload()
+    await w.waitForSelector('nav >> text=Map', { timeout: 30_000 })
+    await w.click('nav >> text=Map')
+    await w.waitForSelector('.pin-map img[src^="blob:"]', { timeout: 10_000 })
+    await w.screenshot({ path: join(out, 'hunger-map-built-in.png') })
+    // The picture downloaded before this build gave way to the built-in one and is gone from the PC.
+    const width = (n) => w.waitForFunction((x) => document.querySelector('.pin-map img')?.naturalWidth === x, n, { timeout: 5_000 })
+    await w.click('.hm-head [aria-label="Map"] button:has-text("Jacques Bridge")')
+    await width(96)
+    assert(!existsSync(oldDownload), 'the older download is deleted')
+    // One downloaded after it (an update) is kept, with the way back.
+    await w.click('.hm-head [aria-label="Map"] button:has-text("Sarlat Farm")')
+    await width(80)
+    await w.waitForSelector('.hm-credit >> text=/in place of the built-in picture/', { timeout: 5_000 })
+    // A screenshot of your own stays until you go back to the built-in map.
+    await w.click('[aria-label="Levels of Sarlat Farm"] button[aria-label="Undercroft I"]')
+    await width(100)
+    await w.click('.hm-side button:has-text("Setup")')
+    await w.waitForSelector('.hm-panel >> text=/Your screenshot, saved on this PC/', { timeout: 5_000 })
+    await w.click('.hm-panel button:has-text("Back to the built-in map")')
+    await width(128)
+    assert(!existsSync(ownShot), 'your screenshot is removed from the PC')
+    await w.waitForSelector('.hm-panel >> text=/built into the app\. The atlas has no place positions/', { timeout: 5_000 })
+  })
+  await app2.close()
+  rmSync(userData2, { recursive: true, force: true })
+}
 rmSync(userData, { recursive: true, force: true })
 writeFileSync(join(out, 'results.json'), JSON.stringify({ results, logs: logs.slice(-80), main: mainLog.slice(-80) }, null, 1))
 console.log(`\n${results.length - failed} of ${results.length} passed`)

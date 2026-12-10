@@ -666,15 +666,14 @@ Then press **Choose the game window**, play, and listen.
     run, My quests, Balloons, Bosses, Locked doors, Where next) and the
     answer is drawn on it: places and quest spots highlighted with a short
     order to visit them, routes with arrows, distance and rough time, loot
-    runs with numbered stops ending at a balloon. **The map** comes from
-    hungermap.wiki, a fan atlas built from the game's data and map art:
-    "Get the map for …" downloads that map's place positions and its
-    **map picture** (the game's own map art, about 1.5 MB) when you press
-    it, kept on this PC and lined up exactly, nothing to click (nothing
-    from it ships with the app; Setup deletes either). **Every map**: the
-    three surface maps and their fifteen underground levels (The
-    Undercroft, Jacques Folly, The Pit and the caves), one at a time or
-    all at once with Get every map (about 15 MB). A **scale bar** from the
+    runs with numbered stops ending at a balloon. **Every map is built
+    in**: the three surface maps and their fifteen underground levels (The
+    Undercroft, Jacques Folly, The Pit and the caves), with the surface
+    maps' place positions, from hungermap.wiki, a fan atlas built from the
+    game's data and map art: the game's own map art, lined up exactly,
+    with nothing to download or click (Setup can update a map from the
+    site after a game patch; `npm run maps` makes them for a build, and
+    they are not kept in this repository). A **scale bar** from the
     game's map sizes; hover for where you are pointing; click anywhere
     for what is there, a way to it, I'm here or a pin; **Find a place** by
     name; zoom with the wheel, + and −, or a double-click. Or draw on

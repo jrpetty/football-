@@ -5,3 +5,5 @@ release
 *.log
 e2e-output
 __pycache__/
+# HUNGER map pictures and place positions packed into the app (scripts/build-hunger-maps.py): the art is not ours to publish
+build-assets/

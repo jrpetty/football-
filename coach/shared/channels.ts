@@ -72,6 +72,8 @@ export const CHANNELS = {
   openLink: 'sightline:open-link',
   fetchAtlas: 'sightline:fetch-atlas',
   fetchMapTiles: 'sightline:fetch-map-tiles',
+  hungerBundle: 'sightline:hunger-bundle',
+  bundledMapPicture: 'sightline:bundled-map-picture',
   knowledgeStatus: 'sightline:knowledge-status',
   buildKnowledge: 'sightline:build-knowledge',
   deleteKnowledge: 'sightline:delete-knowledge',

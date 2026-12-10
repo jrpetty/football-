@@ -59,14 +59,46 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
     setView({ k, x: (el.clientWidth - w * k) / 2, y: (el.clientHeight - h * k) / 2 })
   }
   useEffect(() => {
+    let live = true
     const img = new Image()
     img.onload = () => {
+      // A picture that finished loading after another took its place is not this one: its size would stretch it.
+      if (!live) return
       setSize({ w: img.naturalWidth, h: img.naturalHeight })
       onSize?.({ w: img.naturalWidth, h: img.naturalHeight })
       fit(img.naturalWidth, img.naturalHeight)
     }
     img.src = src
+    return () => {
+      live = false
+    }
   }, [src])
+  // The box changes size (the window resized or maximised): the map keeps its middle in the middle, and the
+  // whole map stays whole.
+  const sizeNow = useRef(size)
+  sizeNow.current = size
+  useEffect(() => {
+    const el = box.current
+    if (!el || typeof ResizeObserver !== 'function') return
+    let was: { w: number; h: number } | null = null
+    const watch = new ResizeObserver(() => {
+      const now = { w: el.clientWidth, h: el.clientHeight }
+      const before = was
+      was = now
+      const pic = sizeNow.current
+      if (!before || !now.w || !now.h || (before.w === now.w && before.h === now.h) || pic.w <= 1) return
+      setView((v) => {
+        const wholeBefore = Math.min(before.w / pic.w, before.h / pic.h)
+        if (Math.abs(v.k - wholeBefore) <= wholeBefore * 0.02) {
+          const k = Math.min(now.w / pic.w, now.h / pic.h)
+          return { k, x: (now.w - pic.w * k) / 2, y: (now.h - pic.h * k) / 2 }
+        }
+        return { k: v.k, x: v.x + (now.w - before.w) / 2, y: v.y + (now.h - before.h) / 2 }
+      })
+    })
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
   useEffect(() => {
     if (!focus) return
     const p = pins.find((x) => x.id === focus.id)
@@ -169,6 +201,9 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
     const { cx, cy } = local(e)
     zoomAt(cx, cy, 2)
   }
+  // A picture much wider than the tall box (a level under a HUNGER map): the box takes the picture's shape,
+  // so there is no empty band above and below it.
+  const wide = tall && size.w > 1 && size.h / size.w < 0.75
   // The scale bar: a round length about 140 screen pixels long at this zoom.
   const pxPerM = scaleM && scaleM > 0 && size.w > 1 ? (view.k * size.w) / scaleM : 0
   const barM = pxPerM ? scaleBarM(140 / pxPerM) : null
@@ -178,6 +213,7 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
       <div
         ref={box}
         className={`pin-map${placing || onMapClick ? ' placing' : ''}${tall ? ' tall' : ''}`}
+        style={wide ? { height: 'auto', minHeight: 240, aspectRatio: `${size.w} / ${size.h}` } : undefined}
         tabIndex={0}
         onWheel={onWheel}
         onPointerDown={onDown}

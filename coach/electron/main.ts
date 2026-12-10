@@ -51,6 +51,7 @@ import { MAX_SYNTH_CHARS, NEURAL_VOICES, type ModelState, type TtsModelKey, type
 import { ASR_MODELS, installVad, isInstalled, isVadInstalled, installModel, removeModel, TTS_MODELS, type AsrModelKey } from './models.ts'
 import { fetchOverhead, overheadPage } from './overhead.ts'
 import { fetchAtlas, fetchMapTiles } from './atlas.ts'
+import { bundledPicture, hungerBundle, hungerMapsDir } from './hungerMaps.ts'
 import { findCs2CfgFolder, GSI_CFG_NAME, GsiServer } from './gsi.ts'
 import { writeFile } from 'node:fs/promises'
 import { TtsThread } from './tts/engine.ts'
@@ -615,6 +616,10 @@ function registerIpc(): void {
   handle(CHANNELS.fetchAtlas, (mapId) => fetchAtlas(storage, mapId))
   // HUNGER map pictures: that map's tiles from the same site, on the player's click; the window puts them together.
   handle(CHANNELS.fetchMapTiles, (mapId) => fetchMapTiles(mapId))
+  // HUNGER maps built into the app (scripts/build-hunger-maps.py): read only, nothing fetched.
+  const hungerMaps = hungerMapsDir(app.getAppPath())
+  handle(CHANNELS.hungerBundle, () => hungerBundle(hungerMaps))
+  handle(CHANNELS.bundledMapPicture, (mapId) => bundledPicture(hungerMaps, mapId))
   handle(CHANNELS.openOverheadPage, async (id, mapId) => {
     const page = overheadPage(await resolveProfile(id), mapId)
     if (!page) return false

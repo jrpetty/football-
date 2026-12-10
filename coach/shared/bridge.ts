@@ -224,6 +224,10 @@ export interface SightlineBridge {
   fetchAtlas(mapId: string): Promise<{ ok: true; atlas: import('../src/core/hunger/atlas.ts').Atlas } | { ok: false; error: string }>
   /** HUNGER: one map's picture from the fan atlas, as its tiles (row by row); the window puts them together and keeps it. */
   fetchMapTiles(mapId: string): Promise<{ ok: true; cols: number; rows: number; tiles: Uint8Array[] } | { ok: false; error: string }>
+  /** HUNGER: the maps built into the app (every map picture, and the three maps' place positions), or null when there are none. */
+  hungerBundle(): Promise<{ madeAt: string; pictures: readonly string[]; atlases: Readonly<Record<string, import('../src/core/hunger/atlas.ts').Atlas>> } | null>
+  /** HUNGER: one built-in map picture (WebP or PNG), or null. */
+  bundledMapPicture(mapId: string): Promise<Uint8Array | null>
   knowledgeStatus(profileId: string): Promise<KnowledgeStatus>
   /** Starts building in the background; poll knowledgeStatus for progress. */
   buildKnowledge(req: { profileId: string; focus: string }): Promise<KnowledgeStatus>

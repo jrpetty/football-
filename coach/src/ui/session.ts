@@ -151,6 +151,17 @@ export interface Moment {
   readonly review: { readonly status: 'idle' | 'reviewing' | 'done' | 'error'; readonly text: string | null; readonly costUsd: number }
 }
 
+/**
+ * A map picture by map id: kept (saved on this PC), held from the screen for this session, or (HUNGER) built
+ * into the app. Exact: the fan atlas's own map art, which lines up with the place positions as it is.
+ */
+export interface MapPicture {
+  readonly url: string
+  readonly kept: boolean
+  readonly exact?: boolean
+  readonly builtIn?: boolean
+}
+
 export interface SessionState {
   readonly phase: Phase
   readonly source: { readonly kind: FrameSource['kind']; readonly label: string; readonly surface: Surface } | null
@@ -194,8 +205,8 @@ export interface SessionState {
   /** Each map picture's width in metres (the player set it), and where they put themselves, by map id. */
   readonly mapScales: Readonly<Record<string, number>>
   readonly myPos: Readonly<Record<string, { readonly x: number; readonly y: number; readonly space?: 'atlas' }>>
-  /** Map pictures by map id (object URLs): saved ones, or held from the screen for this session. */
-  readonly mapPictures: Readonly<Record<string, { readonly url: string; readonly kept: boolean; readonly exact?: boolean }>>
+  /** Map pictures by map id (object URLs): saved ones, held from the screen for this session, or (HUNGER) built into the app. */
+  readonly mapPictures: Readonly<Record<string, MapPicture>>
   /** HUNGER: the in-game map as last seen on screen (kept in memory), with your marker; whether it lined up with your saved picture. */
   readonly liveView: Readonly<Record<string, { readonly url: string; readonly pos: { readonly x: number; readonly y: number } | null; readonly at: number; readonly aligned: boolean }>>
   /** Your position read during an expedition, held until it ends (unless you chose live). */
@@ -205,8 +216,12 @@ export interface SessionState {
   /** HUNGER: the raid clock the player started, and what they noted this raid. */
   readonly raidClock: RaidClock | null
   readonly raidNotes: readonly RaidNote[]
-  /** HUNGER: place positions by map (hungermap.wiki, fetched when the player presses the button; kept on this PC). */
+  /** HUNGER: place positions by map (hungermap.wiki: built into the app, or fetched again by the player and kept on this PC). */
   readonly atlases: Readonly<Partial<Record<AtlasMapId, Atlas>>>
+  /** HUNGER: the maps whose place positions shown are the ones built into the app. */
+  readonly builtInAtlases: Readonly<Record<string, true>>
+  /** HUNGER: the maps with a picture built into the app (shown unless the player chose another). */
+  readonly builtInPictures: Readonly<Record<string, true>>
   /** The map whose place positions are being fetched, and what the last fetch said. */
   readonly atlasBusy: string | null
   /** HUNGER: the map whose picture is being fetched from the fan atlas. */
@@ -331,6 +346,8 @@ const INITIAL: SessionState = {
   raidClock: null,
   raidNotes: [],
   atlases: {},
+  builtInAtlases: {},
+  builtInPictures: {},
   atlasBusy: null,
   pictureBusy: null,
   everyMap: null,
@@ -1479,11 +1496,23 @@ export class CoachSession {
   private async loadHunger(): Promise<void> {
     const book = await this.bridge.loadDoc('pins', 'hunger').catch(() => null)
     const pins = isPinBook(book) ? livePins(book.pins, Date.now()) : []
-    const pictures: Record<string, { url: string; kept: boolean; exact?: boolean }> = { ...this.state.mapPictures }
+    const pictures: Record<string, MapPicture> = { ...this.state.mapPictures }
+    // The maps built into the app (scripts/build-hunger-maps.py).
+    this.bundle = await this.bridge.hungerBundle().catch(() => null)
+    const builtAt = Date.parse(this.bundle?.madeAt ?? '')
     // Every map's kept picture: the three maps and the levels under them.
-    const kept = new Set((await this.bridge.listOverheads('hunger').catch(() => [])).map((o) => o.mapId))
+    const kept = new Map((await this.bridge.listOverheads('hunger').catch(() => [])).map((o) => [o.mapId, Date.parse(o.savedAt)]))
     for (const id of PICTURE_MAPS) {
       if (pictures[id] || !kept.has(id)) continue
+      // The site's picture downloaded before this app was built: the same map art, built in, takes its place.
+      if (isPinBook(book) && book.exact?.[id] && this.bundle?.pictures.includes(id) && (kept.get(id) ?? NaN) < builtAt) {
+        const p = await this.builtInPicture(id)
+        if (p) {
+          pictures[id] = p
+          void this.bridge.deleteOverhead('hunger', id).catch(() => undefined)
+          continue
+        }
+      }
       const bytes = await this.bridge.loadOverhead('hunger', id).catch(() => null)
       if (bytes) {
         const blob = new Blob([new Uint8Array(bytes)], { type: imageType(bytes) })
@@ -1493,8 +1522,15 @@ export class CoachSession {
         this.savedGrays.delete(id)
       }
     }
-    // Place positions fetched earlier (hungermap.wiki), and the stash book.
+    // The maps built into the app fill in the rest: every map is there with nothing to download.
+    for (const id of this.bundle?.pictures ?? []) {
+      if (pictures[id]) continue
+      const p = await this.builtInPicture(id)
+      if (p) pictures[id] = p
+    }
+    // Place positions: built in, or fetched again from hungermap.wiki (the newer wins); and the stash book.
     const atlasDoc = await this.bridge.loadDoc('atlas', 'hunger').catch(() => null)
+    const { atlases, builtInAtlases } = this.withBuiltInAtlases(isAtlasBook(atlasDoc) ? atlasDoc.maps : {})
     const stashDoc = await this.bridge.loadDoc('stash', 'hunger').catch(() => null)
     if (this.profile?.id === 'hunger')
       this.set({
@@ -1503,9 +1539,40 @@ export class CoachSession {
         mapScales: isPinBook(book) ? { ...(book.scales ?? {}) } : {},
         myPos: isPinBook(book) ? { ...(book.me ?? {}) } : {},
         lineup: isPinBook(book) ? { ...(book.lineup ?? {}) } : {},
-        atlases: isAtlasBook(atlasDoc) ? { ...atlasDoc.maps } : {},
+        atlases,
+        builtInAtlases,
+        builtInPictures: Object.fromEntries((this.bundle?.pictures ?? []).map((id) => [id, true as const])),
         stash: isStashBook(stashDoc) ? stashDoc : EMPTY_STASH,
       })
+  }
+
+  // HUNGER: the maps built into the app (scripts/build-hunger-maps.py), as the main process reads them.
+  private bundle: Awaited<ReturnType<SightlineBridge['hungerBundle']>> = null
+
+  /** A built-in map picture, ready to show (null when the app has none for that map). */
+  private async builtInPicture(id: string): Promise<MapPicture | null> {
+    const bytes = await this.bridge.bundledMapPicture(id).catch(() => null)
+    if (!bytes) return null
+    const blob = new Blob([new Uint8Array(bytes)], { type: imageType(bytes) })
+    this.mapAspects.delete(id)
+    this.measureShape(id, blob)
+    this.mapBlobs.set(id, blob)
+    this.savedGrays.delete(id)
+    return { url: URL.createObjectURL(blob), kept: false, exact: true, builtIn: true }
+  }
+
+  /** Place positions fetched by the player, with the built-in ones where those are newer or the only ones. */
+  private withBuiltInAtlases(fetched: Readonly<Partial<Record<AtlasMapId, Atlas>>>): { atlases: Partial<Record<AtlasMapId, Atlas>>; builtInAtlases: Record<string, true> } {
+    const atlases: Partial<Record<AtlasMapId, Atlas>> = { ...fetched }
+    const builtInAtlases: Record<string, true> = {}
+    for (const [id, a] of Object.entries(this.bundle?.atlases ?? {})) {
+      if (!isAtlasMap(id)) continue
+      const mine = atlases[id]
+      if (mine && Date.parse(mine.fetchedAt) >= Date.parse(a.fetchedAt)) continue
+      atlases[id] = a
+      builtInAtlases[id] = true
+    }
+    return { atlases, builtInAtlases }
   }
 
   private async savePins(game: string): Promise<void> {
@@ -1640,15 +1707,23 @@ export class CoachSession {
 
   async forgetMapPicture(game: string, map: string): Promise<void> {
     const old = this.state.mapPictures[map]
-    // Pins and your position kept on the atlas's own picture stay on the atlas, so the plain map shows them.
-    if (old?.exact) this.pointsToAtlas(map)
+    // A HUNGER map built into the app goes back to its built-in picture (the game's own art, lined up exactly).
+    const builtInNext = game === 'hunger' && !old?.builtIn && !!this.bundle?.pictures.includes(map)
+    // Pins and your position kept on the atlas's own picture (or a lined-up one, with the built-in picture next)
+    // move onto the atlas where they sit now, so the next picture or the plain map shows them in the same places.
+    const moved = !!old?.exact || builtInNext
+    if (moved) this.pointsToAtlas(map)
     if (old?.kept) await this.bridge.deleteOverhead(game, map).catch(() => undefined)
     if (old) URL.revokeObjectURL(old.url)
     const { [map]: _gone, ...rest } = this.state.mapPictures
     this.mapBlobs.delete(map)
     this.savedGrays.delete(map)
     this.set({ mapPictures: rest })
-    if (old?.exact) void this.savePins(game)
+    if (builtInNext) {
+      const p = await this.builtInPicture(map)
+      if (p && !this.state.mapPictures[map]) this.set({ mapPictures: { ...this.state.mapPictures, [map]: p } })
+    }
+    if (moved) void this.savePins(game)
   }
 
   /**
@@ -1683,7 +1758,8 @@ export class CoachSession {
     }
     const count = (c: string) => r.atlas.spots.filter((s) => s.c === c).length
     const note = `${r.atlas.name}: ${count('location')} places, ${count('extract')} balloon spots, ${count('quest')} quest spots, ${count('container')} containers.`
-    this.set({ atlases: { ...this.state.atlases, [map]: r.atlas }, atlasBusy: null, atlasNote: note })
+    const { [map]: _built, ...builtInAtlases } = this.state.builtInAtlases
+    this.set({ atlases: { ...this.state.atlases, [map]: r.atlas }, builtInAtlases, atlasBusy: null, atlasNote: note })
     return note
   }
 
@@ -1767,7 +1843,9 @@ export class CoachSession {
   /** Delete the kept place positions (every map). */
   async forgetAtlases(): Promise<void> {
     await this.bridge.saveDoc('atlas', 'hunger', { version: 1, maps: {} }).catch(() => false)
-    this.set({ atlases: {}, atlasNote: 'Place positions deleted from this PC.', mapShow: null })
+    const { atlases, builtInAtlases } = this.withBuiltInAtlases({})
+    const back = Object.keys(builtInAtlases).length > 0
+    this.set({ atlases, builtInAtlases, atlasNote: back ? 'Fetched place positions deleted; the ones built into the app are back.' : 'Place positions deleted from this PC.', mapShow: null })
   }
 
   private readonly plainUrls = new Map<string, string>()

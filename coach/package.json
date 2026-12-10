@@ -16,7 +16,8 @@
     "data:aoe4": "node scripts/check-aoe4-data.mjs",
     "e2e": "node e2e/app.e2e.mjs",
     "dist": "npm run build && electron-builder --publish never",
-    "dist:win": "npm run build && electron-builder --win --x64 --publish never"
+    "dist:win": "npm run build && electron-builder --win --x64 --publish never",
+    "maps": "python3 scripts/build-hunger-maps.py"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",
@@ -54,6 +55,7 @@
     "files": [
       "dist/**",
       "dist-electron/**",
+      "build-assets/hunger-maps/**",
       "package.json",
       "!**/*.map"
     ],

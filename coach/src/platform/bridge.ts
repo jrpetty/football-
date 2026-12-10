@@ -335,6 +335,12 @@ export const browserBridge: SightlineBridge = {
   async fetchMapTiles() {
     return { ok: false as const, error: 'Fetching the map picture needs the desktop app.' }
   },
+  async hungerBundle() {
+    return null
+  },
+  async bundledMapPicture() {
+    return null
+  },
   async openOverheadPage() {
     return false
   },

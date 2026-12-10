@@ -1,7 +1,7 @@
 // HUNGER place atlas: where every named place, quest objective, balloon, boss, locked door, gatherable
 // and container is on each map. The positions come from hungermap.wiki, a fan atlas built from the
-// game's data. The app fetches its public map data when the player asks, and keeps it on this
-// computer. Nothing from it ships with the app.
+// game's data. The three maps' data files are built into the app (electron/hungerMaps.ts); the player
+// can fetch a newer copy, kept on this computer.
 //
 // Positions are fractions (0 to 1) of the atlas's square map. A player's own map picture is lined up
 // with the atlas by a scale and a shift (maps are north-up). That fit comes from places the player

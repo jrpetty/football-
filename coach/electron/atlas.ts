@@ -1,7 +1,7 @@
 // HUNGER place positions and map pictures from hungermap.wiki, a fan atlas built from the game's data and
-// map art. Only the three fixed map files, and the map tiles of those maps and the levels under them, can
-// be fetched, only when the player asks, and the result is kept on this PC (the player's data folder;
-// deleting it is one click). Nothing from the atlas ships with the app.
+// map art. The app has them built in (electron/hungerMaps.ts); this fetches a newer copy. Only the three
+// fixed map files, and the map tiles of those maps and the levels under them, can be fetched, only when
+// the player asks, and the result is kept on this PC (the player's data folder; deleting it is one click).
 
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
