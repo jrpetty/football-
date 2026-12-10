@@ -289,11 +289,18 @@ public class EraGameTests {
         stock(t, join(many(Items.BREAD, 192), many(Items.OAK_LOG, 96), many(Items.GOLD_INGOT, 4)));
         CoinCensus.morning(level, t.v(), morning(level, day));                 // the count before: nothing
         long before = CoinCensus.count(id);
+        int logs0 = Market.stock(level, id, s -> s.is(Items.OAK_LOG));
         EconomyEra.morning(level, t.v(), day);
         ok.that(EconomyEra.stage(id) == Stage.BARTER && Ledger.coins(id) == 0, "no press, no coin: " + EconomyEra.stage(id));
-        ok.that(TownMint.proposal(id) != null, "the council has a press put to it: " + TownMint.proposal(id));
+        String prop = TownMint.proposal(id);
+        ok.that(prop != null && prop.contains("cobblestone") && prop.contains("planks") && !prop.contains("iron"),
+            "the council has a press put to it, of stone and timber: " + prop);
         press(level, t);
         EconomyEra.morning(level, t.v(), day);
+        // [press] A press set down by hand: what the council had put by for its own (a log for its planks) back in the stores.
+        ok.that(Market.stock(level, id, s -> s.is(Items.OAK_LOG)) == logs0 && TownMint.heldForTests(id).equals("nothing"),
+            "the council's makings back in the stores once a press stands: logs " + logs0 + " -> " + Market.stock(level, id, s -> s.is(Items.OAK_LOG))
+            + "; put by " + TownMint.heldForTests(id));
         int mark = TownMint.target(id);
         TownMint.strikeForTests(level, t.v(), day);
         long struck = CoinPress.struckInAll(id);

@@ -27,7 +27,7 @@ import java.util.UUID;
  * (CoinCensus.Flow.MINT). Nothing else in the town makes coin.
  *
  * <p><b>Setting one up.</b> [econ7-mint] The town's government funds it (TownMint: a proposal to the council with its
- * cost, then the smith makes it of the stores' iron and stone, or the mint's department pays for it where there is coin);
+ * cost, then the smith makes it of the stores' stone and timber, or the mint's department pays for it where there is coin);
  * a player may make one and set it down in a town (it is then that town's press). Taken down, the town has no mint until
  * it funds or sets out another.
  *
