@@ -626,7 +626,7 @@ public final class EconomyEra {
                 long since = on(village, Stage.BARTER);
                 out.add(new Want("days of barter", since < 0 ? BARTER_DAYS : (int) Math.max(0, day - since), BARTER_DAYS, ""));
                 boolean press = CoinPress.stands(level, village);
-                out.add(new Want(press ? "the council's coin press" : "the council's coin press (5 iron, a furnace, 3 smooth stone, the smith's keep)", press ? 1 : 0, 1, ""));
+                out.add(new Want(press ? "the council's coin press" : "the council's coin press (5 cobblestone, a furnace, 3 planks, the smith's keep)", press ? 1 : 0, 1, ""));
                 out.add(new Want("a minter at the press", TownMint.minterId(village) != null ? 1 : 0, 1, ""));
                 out.add(new Want("the mint's reserve", (int) Math.min(Integer.MAX_VALUE, TownMint.reserve(village)), TownMint.target(village), "coins struck"));
                 out.add(new Want("folk", head, COIN_FOLK, ""));

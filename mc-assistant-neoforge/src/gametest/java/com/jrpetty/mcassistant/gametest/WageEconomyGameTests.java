@@ -417,7 +417,8 @@ public class WageEconomyGameTests {
 
     /**
      * [econ7-mint] A barter town of ten: the council has a coin press put to it with its cost, funds it the morning after,
-     * and its smith makes it of the stores (five iron gone); a minter is appointed. With no gold nothing is struck. Gold a
+     * and its smith makes it of the stores (five cobblestone, three planks and a furnace gone, the iron untouched); a minter
+     * is appointed. With no gold nothing is struck. Gold a
      * bar short of the reserve's mark is struck into the sealed reserve: still barter, no treasury coin, no purse, no wage,
      * nobody takes coin, the census counting the reserve and nothing else, no drift. The last bar fills it and Coin Day comes
      * the same moment: purses and treasury together are the reserve, and the next count finds no drift.
@@ -438,22 +439,27 @@ public class WageEconomyGameTests {
                 stock(t, Items.BREAD, 192);
                 stock(t, Items.OAK_LOG, 64);
                 stock(t, Items.IRON_INGOT, 40);
+                stock(t, Items.COBBLESTONE, 40);
+                stock(t, Items.OAK_PLANKS, 8);
                 stock(t, Items.FURNACE, 1);
-                stock(t, Items.SMOOTH_STONE, 8);
                 stock(t, Items.CRAFTING_TABLE, 1);
                 CoinCensus.morning(level, t.v(), day);
-                int iron0 = held(level, t, Items.IRON_INGOT);
+                int iron0 = held(level, t, Items.IRON_INGOT), cobble0 = held(level, t, Items.COBBLESTONE), planks0 = held(level, t, Items.OAK_PLANKS);
                 TownMint.morningForTests(level, t.v(), day);
                 String prop = TownMint.proposal(id);
-                ok.that(prop != null && prop.contains("iron") && !CoinPress.stands(level, id), "the council has a press put to it, with its cost: " + prop);
+                ok.that(prop != null && prop.contains("cobblestone") && prop.contains("planks") && !prop.contains("iron") && !CoinPress.stands(level, id),
+                    "the council has a press put to it, with its cost: " + prop);
                 // [econ8] Its makings put by out of the stores the morning it is proposed, so nothing else takes them first.
-                ok.that(held(level, t, Items.IRON_INGOT) == iron0 - 5 && TownMint.heldAllForTests(id), "the press's makings put by the morning it is proposed: iron "
-                    + iron0 + " -> " + held(level, t, Items.IRON_INGOT));
+                ok.that(held(level, t, Items.COBBLESTONE) == cobble0 - 5 && held(level, t, Items.OAK_PLANKS) == planks0 - 3 && held(level, t, Items.FURNACE) == 0
+                    && held(level, t, Items.IRON_INGOT) == iron0 && TownMint.heldAllForTests(id), "the press's makings put by the morning it is proposed: "
+                    + TownMint.heldForTests(id) + "; cobblestone " + cobble0 + " -> " + held(level, t, Items.COBBLESTONE));
                 TownMint.morningForTests(level, t.v(), day + 1);
-                int iron1 = held(level, t, Items.IRON_INGOT);
-                Kit.log("we06 funded: press " + CoinPress.stands(level, id) + " at " + CoinPress.at(id) + "; iron " + iron0 + " -> " + iron1 + "; minter "
-                    + TownMint.minterName(id) + "; mark " + TownMint.target(id));
-                ok.that(CoinPress.stands(level, id) && iron0 - iron1 == 5, "funded the morning after, made of the stores' iron: " + (iron0 - iron1));
+                int iron1 = held(level, t, Items.IRON_INGOT), cobble1 = held(level, t, Items.COBBLESTONE), planks1 = held(level, t, Items.OAK_PLANKS);
+                Kit.log("we06 funded: press " + CoinPress.stands(level, id) + " at " + CoinPress.at(id) + "; cobblestone " + cobble0 + " -> " + cobble1
+                    + "; planks " + planks0 + " -> " + planks1 + "; iron " + iron0 + " -> " + iron1 + "; minter " + TownMint.minterName(id) + "; mark " + TownMint.target(id));
+                ok.that(CoinPress.stands(level, id) && cobble0 - cobble1 == 5 && planks0 - planks1 == 3 && held(level, t, Items.FURNACE) == 0 && iron1 == iron0,
+                    "funded the morning after, made of the stores' stone and timber, the iron untouched: cobblestone " + (cobble0 - cobble1) + ", planks "
+                    + (planks0 - planks1) + ", iron " + (iron0 - iron1));
                 ok.that(TownMint.minterId(id) != null, "a minter appointed to the press: " + TownMint.minterName(id));
                 ok.that(chronicled(id, "has a mint"), "the chronicle has the press");
                 ok.that(TownMint.strikeForTests(level, t.v(), day + 1) == 0 && TownMint.reserve(id) == 0 && EconomyEra.barter(id), "no gold, no coin");
@@ -492,7 +498,7 @@ public class WageEconomyGameTests {
     // ============================================================ we12: the press's makings put by, the mint's gold kept
 
     /**
-     * [econ8] The council's press proposed with two iron in the stores: the two put by at once, the rest as it comes in, and
+     * [econ8] The council's press proposed with two cobblestone in the stores: the two put by at once, the rest as it comes in, and
      * the press made the morning they are all in; meanwhile the town's gold is the mint's (a craft's draw of it refused) until
      * the reserve meets its mark, and the minter's own draw is not.
      */
@@ -510,26 +516,26 @@ public class WageEconomyGameTests {
                 noCoin(t);
                 Ledger.note(id, "era.on.BARTER", Long.toString(day - 5));
                 stock(t, Items.BREAD, 192);
-                stock(t, Items.IRON_INGOT, 2);
+                stock(t, Items.COBBLESTONE, 2);
                 stock(t, Items.FURNACE, 1);
-                stock(t, Items.SMOOTH_STONE, 8);
+                stock(t, Items.SPRUCE_PLANKS, 8);
                 stock(t, Items.CRAFTING_TABLE, 1);
                 stock(t, Items.GOLD_INGOT, 1);
                 ok.that(!TownMint.keepsGold(id), "no press proposed: the gold is the town's");
                 TownMint.morningForTests(level, t.v(), day);
-                ok.that(held(level, t, Items.IRON_INGOT) == 0 && !TownMint.heldAllForTests(id), "the two iron put by for the press, three waited on: "
-                    + held(level, t, Items.IRON_INGOT));
+                ok.that(held(level, t, Items.COBBLESTONE) == 0 && !TownMint.heldAllForTests(id), "the two cobblestone put by for the press, three waited on: "
+                    + held(level, t, Items.COBBLESTONE) + "; put by " + TownMint.heldForTests(id));
                 ok.that(TownMint.keepsGold(id) && !com.jrpetty.mcassistant.entity.TownWork.takeFromTown(level, id, s -> s.is(Items.GOLD_INGOT), 1)
                     && held(level, t, Items.GOLD_INGOT) == 1, "the press proposed: a craft's draw of the gold refused");
                 TownMint.morningForTests(level, t.v(), day + 1);
-                ok.that(!CoinPress.stands(level, id), "no press with two iron of five");
-                stock(t, Items.IRON_INGOT, 3);
+                ok.that(!CoinPress.stands(level, id), "no press with two cobblestone of five");
+                stock(t, Items.COBBLESTONE, 3);
                 TownMint.morningForTests(level, t.v(), day + 2);
-                Kit.log("we12 press " + CoinPress.stands(level, id) + "; iron in the stores " + held(level, t, Items.IRON_INGOT) + "; smooth stone "
-                    + held(level, t, Items.SMOOTH_STONE) + "; gold " + held(level, t, Items.GOLD_INGOT));
-                ok.that(CoinPress.stands(level, id) && held(level, t, Items.IRON_INGOT) == 0 && held(level, t, Items.SMOOTH_STONE) == 5
-                    && !TownMint.heldAllForTests(id), "made the morning the iron was all in, of what was put by: iron "
-                    + held(level, t, Items.IRON_INGOT) + ", smooth stone " + held(level, t, Items.SMOOTH_STONE));
+                Kit.log("we12 press " + CoinPress.stands(level, id) + "; cobblestone in the stores " + held(level, t, Items.COBBLESTONE) + "; planks "
+                    + held(level, t, Items.SPRUCE_PLANKS) + "; gold " + held(level, t, Items.GOLD_INGOT));
+                ok.that(CoinPress.stands(level, id) && held(level, t, Items.COBBLESTONE) == 0 && held(level, t, Items.SPRUCE_PLANKS) == 5
+                    && held(level, t, Items.FURNACE) == 0 && !TownMint.heldAllForTests(id), "made the morning the cobblestone was all in, of what was put by: cobblestone "
+                    + held(level, t, Items.COBBLESTONE) + ", planks " + held(level, t, Items.SPRUCE_PLANKS));
                 int struck = TownMint.strikeForTests(level, t.v(), day + 3);
                 ok.that(struck == Market.COINS_PER_GOLD, "the minter's draw of the gold is not refused: " + struck);
             } finally {
@@ -540,11 +546,12 @@ public class WageEconomyGameTests {
         });
     }
 
-    // ============================================================ we11: the press's footing fired at the town's furnaces
+    // ============================================================ we11: the press's furnace and planks made of what the stores hold
 
     /**
-     * [econ7-mint] A barter town whose stores hold iron, cobblestone and coal but no smooth stone and no furnace: its smelter's
-     * furnace is the town's, so the bench fires the footing and the council's press is made all the same.
+     * [econ7-mint] A barter town whose stores hold iron, cobblestone, logs and coal but no planks and no furnace: [press] the
+     * council puts by eight cobblestone for the furnace and a log for the planks, and the smith makes the press of them, the
+     * log's spare plank back in the stores and the iron untouched; and the press goes on the ground, not on a wall.
      */
     @GameTest(template = EMPTY, timeoutTicks = 300, batch = "we11_press_fired")
     public static void we11_press_fired(GameTestHelper helper) {
@@ -562,6 +569,7 @@ public class WageEconomyGameTests {
                 stock(t, Items.BREAD, 192);
                 stock(t, Items.IRON_INGOT, 40);
                 stock(t, Items.COBBLESTONE, 192);
+                stock(t, Items.OAK_LOG, 16);
                 stock(t, Items.COAL, 32);
                 stock(t, Items.CRAFTING_TABLE, 1);
                 // [econ7] A wall three high built where the press would have gone, and along from it: the press goes on the ground.
@@ -576,9 +584,123 @@ public class WageEconomyGameTests {
                 Kit.log("we11 first spot " + first + "; the press at " + at + " (heart " + t.heart() + ")");
                 ok.that(at != null && first != null && at.getY() <= first.getY() + 1 && !level.getBlockState(at.below()).is(Blocks.STONE_BRICKS),
                     "the press on the ground, not on the wall: " + at);
-                Kit.log("we11 press " + CoinPress.stands(level, id) + "; smooth stone " + held(level, t, Items.SMOOTH_STONE) + "; cobble "
-                    + held(level, t, Items.COBBLESTONE) + "; coal " + held(level, t, Items.COAL));
-                ok.that(CoinPress.stands(level, id), "the press made, its footing fired at the town's furnaces");
+                Kit.log("we11 press " + CoinPress.stands(level, id) + "; cobble " + held(level, t, Items.COBBLESTONE) + "; logs " + held(level, t, Items.OAK_LOG)
+                    + "; planks " + held(level, t, Items.OAK_PLANKS) + "; furnaces " + held(level, t, Items.FURNACE) + "; iron " + held(level, t, Items.IRON_INGOT)
+                    + "; coal " + held(level, t, Items.COAL));
+                ok.that(CoinPress.stands(level, id), "the press made of the stores' cobblestone and a log");
+                ok.that(held(level, t, Items.COBBLESTONE) == 192 - 13 && held(level, t, Items.OAK_LOG) == 15 && held(level, t, Items.OAK_PLANKS) == 1
+                    && held(level, t, Items.FURNACE) == 0 && held(level, t, Items.IRON_INGOT) == 40,
+                    "five cobblestone and eight for its furnace, a log sawn and its spare plank kept, the iron untouched: cobble "
+                    + held(level, t, Items.COBBLESTONE) + ", logs " + held(level, t, Items.OAK_LOG) + ", planks " + held(level, t, Items.OAK_PLANKS));
+            } finally {
+                EconomyEra.liveForTests(false);
+            }
+            helper.assertTrue(ok.clean(), ok.summary());
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ we13: a stone-and-timber press, no iron at all
+
+    /**
+     * [press] A barter town whose stores hold only cobblestone, planks of three woods and a furnace (no iron, no logs, no ore):
+     * the council has the press put to it, puts its makings by, and the morning after the smith makes it and sets it out by
+     * the hall and a minter is appointed to it. Five cobblestone, three planks and the furnace are gone from the stores and
+     * nothing else; no iron anywhere.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "we13_press_stone_and_timber")
+    public static void we13_press_stone_and_timber(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1_444_000, MINTERS);
+        UUID id = t.village();
+        helper.runAtTickTime(10, () -> {
+            Kit.Expect ok = new Kit.Expect();
+            EconomyEra.liveForTests(true);
+            try {
+                long day = level.getDayTime() / 24000L;
+                Kit.era(id, Stage.BARTER, null);
+                noCoin(t);
+                Ledger.note(id, "era.on.BARTER", Long.toString(day - 5));
+                stock(t, Items.BREAD, 64);
+                stock(t, Items.COBBLESTONE, 16);
+                stock(t, Items.BIRCH_PLANKS, 1);
+                stock(t, Items.SPRUCE_PLANKS, 1);
+                stock(t, Items.OAK_PLANKS, 4);
+                stock(t, Items.FURNACE, 1);
+                java.util.function.IntSupplier planks = () -> Market.stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.PLANKS));
+                ok.that(held(level, t, Items.IRON_INGOT) == 0 && held(level, t, Items.RAW_IRON) == 0, "no iron in the stores at all");
+                TownMint.morningForTests(level, t.v(), day);
+                String prop = TownMint.proposal(id);
+                ok.that(prop != null && prop.contains("cobblestone") && !prop.contains("iron"), "the council has the press put to it: " + prop);
+                ok.that(TownMint.heldAllForTests(id) && held(level, t, Items.COBBLESTONE) == 11 && planks.getAsInt() == 3 && held(level, t, Items.FURNACE) == 0,
+                    "its makings put by: " + TownMint.heldForTests(id));
+                TownMint.morningForTests(level, t.v(), day + 1);
+                BlockPos at = CoinPress.at(id);
+                Kit.log("we13 press " + CoinPress.stands(level, id) + " at " + at + "; minter " + TownMint.minterName(id) + "; cobblestone "
+                    + held(level, t, Items.COBBLESTONE) + "; planks " + planks.getAsInt() + "; furnaces " + held(level, t, Items.FURNACE));
+                ok.that(CoinPress.stands(level, id) && at != null && level.getBlockState(at).is(McAssistantMod.COIN_PRESS.get()),
+                    "the press made and set out by the hall: " + at);
+                ok.that(TownMint.minterId(id) != null, "a minter appointed to it: " + TownMint.minterName(id));
+                ok.that(held(level, t, Items.COBBLESTONE) == 11 && planks.getAsInt() == 3 && held(level, t, Items.FURNACE) == 0 && !TownMint.heldAllForTests(id),
+                    "five cobblestone, three planks and the furnace gone, and nothing more: cobblestone " + held(level, t, Items.COBBLESTONE) + ", planks " + planks.getAsInt());
+                ok.that(held(level, t, Items.IRON_INGOT) == 0 && chronicled(id, "has a mint"), "no iron, and the chronicle has the press");
+            } finally {
+                EconomyEra.liveForTests(false);
+            }
+            helper.assertTrue(ok.clean(), ok.summary());
+            helper.succeed();
+        });
+    }
+
+    // ============================================================ we14: the makings given back just as they were taken
+
+    /**
+     * [press] An older save's town with the old makings put by (five iron, three smooth stone, a furnace, under mint.held) and
+     * the old cost on its proposal: they go back into the stores as they were, the proposal is told over in stone and
+     * timber, and the new makings are put by (cobbled deepslate, two spruce planks and a birch one, a furnace). A player's
+     * press set down then, the council's makings go back exactly: the deepslate as deepslate, the spruce as spruce, the
+     * birch as birch, no oak, and the stores are as they were before any of it.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "we14_press_makings_back")
+    public static void we14_press_makings_back(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1_446_000, MINTERS);
+        UUID id = t.village();
+        helper.runAtTickTime(10, () -> {
+            Kit.Expect ok = new Kit.Expect();
+            EconomyEra.liveForTests(true);
+            try {
+                long day = level.getDayTime() / 24000L;
+                Kit.era(id, Stage.BARTER, null);
+                noCoin(t);
+                Ledger.note(id, "era.on.BARTER", Long.toString(day - 5));
+                stock(t, Items.BREAD, 64);
+                stock(t, Items.COBBLED_DEEPSLATE, 5);
+                stock(t, Items.SPRUCE_PLANKS, 2);
+                stock(t, Items.BIRCH_PLANKS, 1);
+                stock(t, Items.FURNACE, 1);
+                // The old save: its makings already out of the stores and in the books, its proposal at the old cost, sitting tomorrow.
+                Ledger.note(id, "mint.held", "5|3|0|1");
+                Ledger.note(id, "mint.proposed", day + "|five iron, a furnace and three smooth stone out of the stores, and the smith's keep for the making (4 meals)");
+                TownMint.morningForTests(level, t.v(), day);
+                String prop = TownMint.proposal(id);
+                Kit.log("we14 old save: iron " + held(level, t, Items.IRON_INGOT) + ", smooth stone " + held(level, t, Items.SMOOTH_STONE) + ", furnaces "
+                    + held(level, t, Items.FURNACE) + "; put by now " + TownMint.heldForTests(id) + "; " + prop);
+                ok.that(held(level, t, Items.IRON_INGOT) == 5 && held(level, t, Items.SMOOTH_STONE) == 3 && Ledger.note(id, "mint.held") == null,
+                    "the old makings back in the stores as they were: iron " + held(level, t, Items.IRON_INGOT) + ", smooth stone " + held(level, t, Items.SMOOTH_STONE));
+                ok.that(prop != null && prop.contains("cobblestone") && !prop.contains("iron"), "the proposal told over in stone and timber: " + prop);
+                ok.that(TownMint.heldAllForTests(id) && held(level, t, Items.COBBLED_DEEPSLATE) == 0 && held(level, t, Items.SPRUCE_PLANKS) == 0
+                    && held(level, t, Items.BIRCH_PLANKS) == 0 && held(level, t, Items.FURNACE) == 1, "the new makings put by: " + TownMint.heldForTests(id));
+                ok.that(!CoinPress.stands(level, id), "no press yet: the council sits tomorrow");
+                press(level, t);
+                TownMint.morningForTests(level, t.v(), day + 1);
+                Kit.log("we14 given back: deepslate " + held(level, t, Items.COBBLED_DEEPSLATE) + ", spruce " + held(level, t, Items.SPRUCE_PLANKS) + ", birch "
+                    + held(level, t, Items.BIRCH_PLANKS) + ", oak " + held(level, t, Items.OAK_PLANKS) + ", cobble " + held(level, t, Items.COBBLESTONE)
+                    + ", furnaces " + held(level, t, Items.FURNACE) + ", iron " + held(level, t, Items.IRON_INGOT) + ", smooth stone " + held(level, t, Items.SMOOTH_STONE));
+                ok.that(held(level, t, Items.COBBLED_DEEPSLATE) == 5 && held(level, t, Items.SPRUCE_PLANKS) == 2 && held(level, t, Items.BIRCH_PLANKS) == 1
+                    && held(level, t, Items.OAK_PLANKS) == 0 && held(level, t, Items.COBBLESTONE) == 0 && held(level, t, Items.FURNACE) == 2
+                    && held(level, t, Items.IRON_INGOT) == 5 && held(level, t, Items.SMOOTH_STONE) == 3 && !TownMint.heldAllForTests(id),
+                    "a player's press set down: the council's makings back just as they were taken, nothing lost and nothing made");
             } finally {
                 EconomyEra.liveForTests(false);
             }

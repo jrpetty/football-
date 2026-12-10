@@ -16544,10 +16544,12 @@ Coin is cheaper to make and dearer to let out. A gold ingot strikes **fifty coin
 fifty), and the press that strikes it is the town government's, worked by a minter it appoints. A town's coin goes out
 into its purses, wages, prices and shops only on **Coin Day**, once enough of it has been struck to go round.
 
-- **The press, funded.** In barter the council has a coin press put to it, with its cost: five iron, a furnace and three
-  smooth stone out of the stores, and the smith's keep for the making (four meals). From the morning it is proposed the
-  council puts those makings by out of the stores as they come in (plain stone does for the smooth, fired at a smelter's
-  furnace), so the builders, the crafts and the age's iron do not take them first; the board says what it still waits on.
+- **The press, funded.** In barter the council has a coin press put to it, with its cost: five cobblestone (cobbled
+  deepslate or plain stone will do), a furnace and three planks of any wood out of the stores, and the smith's keep for
+  the making (four meals): a Stone Age town's stuff, not the iron its picks want. From the morning it is proposed the
+  council puts those makings by out of the stores as they come in (with no furnace in the stores, eight cobblestone for
+  the smith to make one of; with no planks, a log to saw), so the builders and the crafts do not take them first, and what
+  is put by goes back just as it was taken; the board says what it still waits on.
   The morning after, or the hour the last of them is in, the smith makes the press of what was put by and sets it out by
   the hall. A town that already has coin (an old save, or a press taken down after Coin Day)
   pays out of the treasury on the mint's account: the makings at the market's prices, the smith a day's wage. Nothing

@@ -2,14 +2,18 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "I": { "item": "minecraft:iron_ingot" },
+    "C": [
+      { "item": "minecraft:cobblestone" },
+      { "item": "minecraft:cobbled_deepslate" },
+      { "item": "minecraft:stone" }
+    ],
     "F": { "item": "minecraft:furnace" },
-    "S": { "item": "minecraft:smooth_stone" }
+    "P": { "tag": "minecraft:planks" }
   },
   "pattern": [
-    "III",
-    "IFI",
-    "SSS"
+    "CCC",
+    "CFC",
+    "PPP"
   ],
   "result": {
     "count": 1,

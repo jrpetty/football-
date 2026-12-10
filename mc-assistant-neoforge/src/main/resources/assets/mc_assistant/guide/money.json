@@ -269,7 +269,7 @@
         "In barter, hold goods out at a counter to swap them at what each is worth.",
         "A leader can step the plan's targets and push the town's road on the economy page."],
       "items": ["mc_assistant:coin_press", "minecraft:gold_ingot"],
-      "tips": ["Coin from another town is no good where there is none.", "A coin press is five iron ingots round a furnace on three smooth stone."],
+      "tips": ["Coin from another town is no good where there is none.", "A coin press is five cobblestone round a furnace on three planks of any wood; cobbled deepslate or stone will do for the cobblestone."],
       "related": ["money_coin", "money_earn"],
       "covers": ["item:coin_press", "screen:EraScreen"]
     }

@@ -31,8 +31,9 @@ import java.util.function.Predicate;
  * [econ7-mint] The town's mint: the coin press as a department of its government, and coin let out into the town only
  * once enough of it has been struck to go round.
  *
- * <p><b>The press, funded.</b> A barter town's council has a proposal put to it, with its cost: five iron, a furnace and
- * three smooth stone out of the stores, and the smith's keep for the making (four loaves' worth of food). The morning
+ * <p><b>The press, funded.</b> A barter town's council has a proposal put to it, with its cost: five cobblestone (cobbled
+ * deepslate or plain stone will do), a furnace and three planks of any wood out of the stores, and the smith's keep for
+ * the making (four loaves' worth of food): a Stone Age town's stuff, not the iron its picks and age want. The morning
  * after, it funds it if the stores hold the makings, and the smith makes the press at the bench and sets it out by the
  * hall; it waits, a morning at a time, while they do not. Where coin is about already (an old save's town, a press taken
  * down after Coin Day), the mint's department pays out of the treasury: the makings at the market's prices, the smith a
@@ -78,7 +79,9 @@ public final class TownMint {
     /** The town's notes. */
     static final String RESERVE = "mint.reserve", PROPOSED = "mint.proposed", FUNDED = "mint.funded", MINTER = "mint.minter",
         LEVEL = "mint.level", DAY = "mint.day", TODAY = "mint.today", LAUNCHED = "mint.launched", PRESSURE = "mint.pressure",
-        GIVEN = "mint.given", WAITED = "mint.waited", HELD = "mint.held";
+        GIVEN = "mint.given", WAITED = "mint.waited", HELD = "mint.makings";
+    /** [press] An older save's note of the press's makings put by (iron, smooth stone, stone, a furnace): given back, once. */
+    static final String OLD_HELD = "mint.held";
     /** The post's key in its stints. */
     static final String POST = "minter";
 
@@ -120,11 +123,12 @@ public final class TownMint {
     public static void resetForTests() {
         BARS.clear();
         HELD_AT.clear();
+        SAWN.clear();
     }
 
     /** Tests: the town's mint forgotten (an old save, before its first look). */
     public static void forgetForTests(UUID village) {
-        for (String k : List.of(RESERVE, PROPOSED, FUNDED, MINTER, LEVEL, DAY, TODAY, LAUNCHED, PRESSURE, GIVEN, WAITED, HELD)) Ledger.forget(village, k);
+        for (String k : List.of(RESERVE, PROPOSED, FUNDED, MINTER, LEVEL, DAY, TODAY, LAUNCHED, PRESSURE, GIVEN, WAITED, HELD, OLD_HELD)) Ledger.forget(village, k);
         BARS.remove(village);
         HELD_AT.remove(village);
     }
@@ -270,7 +274,7 @@ public final class TownMint {
 
     // ------------------------------------------------------------------ the press, funded
 
-    /** The proposal before the council, in words, or null: "proposed on day 9: five iron, ...". */
+    /** The proposal before the council, in words, or null: "proposed on day 9: five cobblestone, ...". */
     @Nullable
     public static String proposal(UUID village) {
         String[] p = parts(Ledger.note(village, PROPOSED));
@@ -285,7 +289,7 @@ public final class TownMint {
             int wage = Math.max(1, JobWorth.rate(StationTask.SMITH, village));
             return (makings + wage) + " coins out of the treasury on the mint's account (the makings " + makings + " at the market, the smith's day " + wage + ")";
         }
-        return "five iron, a furnace and three smooth stone out of the stores, and the smith's keep for the making (" + KEEP_MEALS + " meals)";
+        return "five cobblestone, a furnace and three planks out of the stores, and the smith's keep for the making (" + KEEP_MEALS + " meals)";
     }
 
     /** Who makes the press: the town's best smith, else a smelter, else a shopkeeper, else any grown hand off the watch. */
@@ -340,31 +344,114 @@ public final class TownMint {
 
     // ------------------------------------------------------------------ [econ8] the press's makings, put by
 
-    /** What the council has put by for the press out of the stores: iron, smooth stone, stone (to fire), a furnace. */
-    private static final net.minecraft.world.item.Item[] HOLD = { Items.IRON_INGOT, Items.SMOOTH_STONE, Items.STONE, Items.FURNACE };
+    /**
+     * [press] The parts of the press the council puts by: its stone (five: cobblestone, cobbled deepslate or plain stone),
+     * its planks (three, of any wood), its furnace; and what stands in for the last two while the stores have none: a log
+     * the smith saws into planks, eight cobblestone (or the like) it puts together into a furnace.
+     */
+    enum Part { STONE, PLANKS, FURNACE, FURNACE_STONE, LOG }
+    /** How many of each part the press wants. */
+    static final int STONE_N = 5, PLANKS_N = 3, FURNACE_STONE_N = 8;
+    /** The press's stone, in the order the council takes it. */
+    private static final net.minecraft.world.item.Item[] STONES = { Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.STONE };
+    /** An older save's makings, in its note's order: iron, smooth stone, stone, a furnace. */
+    private static final net.minecraft.world.item.Item[] OLD_HOLD = { Items.IRON_INGOT, Items.SMOOTH_STONE, Items.STONE, Items.FURNACE };
     /** The game time each town's makings were last looked to (every half minute while the press is proposed). */
     private static final Map<UUID, Long> HELD_AT = new ConcurrentHashMap<>();
     static final long HOLD_EVERY = 600L;
+    /** The planks a log saws into, by the game's own recipe (empty: none), once looked up. */
+    private static final Map<net.minecraft.world.item.Item, ItemStack> SAWN = new ConcurrentHashMap<>();
 
-    static int[] held(UUID village) {
-        String[] p = parts(Ledger.note(village, HELD));
-        int[] h = new int[HOLD.length];
-        for (int i = 0; i < h.length && i < p.length; i++) h[i] = (int) num(p[i]);
-        return h;
+    /**
+     * [press] What the council has put by, part by part and thing by thing: exactly what came out of the stores, so what
+     * goes back is what was taken (spruce planks back as spruce, cobbled deepslate as cobbled deepslate). In the books as
+     * "PART:item=n,..." (mint.makings).
+     */
+    static final class Makings {
+        final Map<Part, Map<net.minecraft.world.item.Item, Integer>> by = new java.util.EnumMap<>(Part.class);
+
+        int of(Part p) {
+            int n = 0;
+            for (int k : by.getOrDefault(p, Map.of()).values()) n += k;
+            return n;
+        }
+
+        void add(Part p, net.minecraft.world.item.Item it, int n) {
+            if (n > 0) by.computeIfAbsent(p, k -> new java.util.LinkedHashMap<>()).merge(it, n, Integer::sum);
+        }
+
+        boolean any() {
+            for (Part p : Part.values()) if (of(p) > 0) return true;
+            return false;
+        }
+
+        /** Everything put by, thing by thing, whatever part it is for. */
+        Map<net.minecraft.world.item.Item, Integer> things() {
+            Map<net.minecraft.world.item.Item, Integer> out = new java.util.LinkedHashMap<>();
+            for (Map<net.minecraft.world.item.Item, Integer> m : by.values()) m.forEach((it, n) -> out.merge(it, n, Integer::sum));
+            return out;
+        }
+
+        @Nullable
+        net.minecraft.world.item.Item first(Part p) {
+            for (Map.Entry<net.minecraft.world.item.Item, Integer> e : by.getOrDefault(p, Map.of()).entrySet()) if (e.getValue() > 0) return e.getKey();
+            return null;
+        }
+
+        /** The whole of the press: five stone, three planks (or a log for them), a furnace (or eight cobblestone for one). */
+        boolean all() {
+            return of(Part.STONE) >= STONE_N && (of(Part.PLANKS) >= PLANKS_N || of(Part.LOG) > 0)
+                && (of(Part.FURNACE) >= 1 || of(Part.FURNACE_STONE) >= FURNACE_STONE_N);
+        }
+
+        String encode() {
+            StringBuilder b = new StringBuilder();
+            by.forEach((p, m) -> m.forEach((it, n) -> {
+                if (n <= 0) return;
+                if (b.length() > 0) b.append(',');
+                b.append(p.name()).append(':').append(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it)).append('=').append(n);
+            }));
+            return b.toString();
+        }
+
+        static Makings decode(@Nullable String s) {
+            Makings h = new Makings();
+            if (s == null || s.isEmpty()) return h;
+            for (String e : s.split(",")) {
+                int colon = e.indexOf(':'), eq = e.lastIndexOf('=');
+                if (colon <= 0 || eq <= colon) continue;
+                try {
+                    Part p = Part.valueOf(e.substring(0, colon));
+                    net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.tryParse(e.substring(colon + 1, eq));
+                    net.minecraft.world.item.Item it = rl == null ? null : net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(rl).orElse(null);
+                    if (it != null && it != Items.AIR) h.add(p, it, Integer.parseInt(e.substring(eq + 1)));
+                } catch (IllegalArgumentException ignored) {
+                    // a part or a count the books no longer read: left out
+                }
+            }
+            return h;
+        }
+
+        /** In words: "5 cobblestone, 2 oak planks, 1 spruce planks, 1 furnace". */
+        String words() {
+            List<String> out = new ArrayList<>();
+            things().forEach((it, n) -> out.add(n + " " + new ItemStack(it).getHoverName().getString().toLowerCase(Locale.ROOT)));
+            return out.isEmpty() ? "nothing" : String.join(", ", out);
+        }
     }
 
-    private static void held(UUID village, int[] h) {
-        boolean any = false;
-        StringBuilder b = new StringBuilder();
-        for (int i = 0; i < h.length; i++) { if (i > 0) b.append('|'); b.append(h[i]); any |= h[i] > 0; }
-        if (any) Ledger.note(village, HELD, b.toString());
+    static Makings held(UUID village) {
+        return Makings.decode(Ledger.note(village, HELD));
+    }
+
+    private static void held(UUID village, Makings h) {
+        if (h.any()) Ledger.note(village, HELD, h.encode());
         else Ledger.forget(village, HELD);
     }
 
-    /** Has the council put by the whole of the press's makings: five iron, three of stone, a furnace? */
+    /** Has the council put by the whole of the press's makings: five of stone, three planks, a furnace? */
     static boolean heldAll(UUID village) {
-        int[] h = held(village);
-        return h[0] >= 5 && h[1] + h[2] >= 3 && h[3] >= 1;
+        return held(village).all();
     }
 
     /** Tests: is the whole of the press's makings put by? */
@@ -372,56 +459,142 @@ public final class TownMint {
         return heldAll(village);
     }
 
+    /** Tests: what is put by for the press, in words. */
+    public static String heldForTests(UUID village) {
+        return held(village).words();
+    }
+
     /** What the press still waits on, in words ("" if nothing). */
     static String heldShort(UUID village) {
-        int[] h = held(village);
+        Makings h = held(village);
         List<String> out = new ArrayList<>();
-        if (h[0] < 5) out.add((5 - h[0]) + " iron");
-        if (h[1] + h[2] < 3) out.add((3 - h[1] - h[2]) + " smooth stone");
-        if (h[3] < 1) out.add("a furnace");
+        int stone = h.of(Part.STONE), planks = h.of(Part.PLANKS), fs = h.of(Part.FURNACE_STONE);
+        if (stone < STONE_N) out.add((STONE_N - stone) + " cobblestone");
+        if (planks < PLANKS_N && h.of(Part.LOG) == 0) out.add((PLANKS_N - planks) + (PLANKS_N - planks == 1 ? " plank" : " planks"));
+        if (h.of(Part.FURNACE) < 1 && fs < FURNACE_STONE_N) out.add(fs > 0 ? "a furnace (or " + (FURNACE_STONE_N - fs) + " more cobblestone for one)" : "a furnace");
         return String.join(", ", out);
     }
 
+    /** So many of this one thing out of the stores, as many as there are up to n: how many were taken. */
     private static int takeUpTo(ServerLevel level, Villages.Village v, net.minecraft.world.item.Item item, int n) {
+        if (n <= 0) return 0;
+        Predicate<ItemStack> is = s -> s.is(item) && s.isComponentsPatchEmpty();
+        int have = Math.min(n, Market.stock(level, v.id(), is));
+        if (have <= 0) return 0;
+        if (TownWork.take(level, v, is, have)) return have;
         int got = 0;
-        while (got < n && TownWork.take(level, v, s -> s.is(item) && s.isComponentsPatchEmpty(), 1)) got++;
+        while (got < have && TownWork.take(level, v, is, 1)) got++;
         return got;
+    }
+
+    /** Put by for one part, of the first of these things the stores hold, up to the part's want. */
+    private static void holdOf(ServerLevel level, Villages.Village v, Makings h, Part part, int want, Iterable<net.minecraft.world.item.Item> kinds) {
+        for (net.minecraft.world.item.Item it : kinds) {
+            int short_ = want - h.of(part);
+            if (short_ <= 0) return;
+            h.add(part, it, takeUpTo(level, v, it, short_));
+        }
+    }
+
+    private static List<net.minecraft.world.item.Item> tagged(net.minecraft.tags.TagKey<net.minecraft.world.item.Item> tag) {
+        List<net.minecraft.world.item.Item> out = new ArrayList<>();
+        for (net.minecraft.core.Holder<net.minecraft.world.item.Item> hd : net.minecraft.core.registries.BuiltInRegistries.ITEM.getTagOrEmpty(tag)) out.add(hd.value());
+        return out;
+    }
+
+    /** [press] The planks a log saws into, by the game's own recipes (one log, nothing else, planks out); empty if none. */
+    static ItemStack sawn(ServerLevel level, net.minecraft.world.item.Item log) {
+        return SAWN.computeIfAbsent(log, k -> {
+            ItemStack in = new ItemStack(k);
+            for (net.minecraft.world.item.crafting.RecipeHolder<net.minecraft.world.item.crafting.CraftingRecipe> r
+                    : level.getRecipeManager().getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING)) {
+                ItemStack out = r.value().getResultItem(level.registryAccess());
+                if (out.isEmpty() || !out.is(net.minecraft.tags.ItemTags.PLANKS)) continue;
+                List<net.minecraft.world.item.crafting.Ingredient> ins = new ArrayList<>();
+                for (net.minecraft.world.item.crafting.Ingredient i : r.value().getIngredients()) if (!i.isEmpty()) ins.add(i);
+                if (ins.size() == 1 && ins.get(0).test(in)) return out.copy();
+            }
+            return ItemStack.EMPTY;
+        }).copy();
+    }
+
+    /**
+     * [press] An older save's makings put by (five iron, smooth stone or plain stone, a furnace, under mint.held) given back
+     * to the stores as they were taken, and the proposal's cost told over in the press's makings now: nothing lost, nothing
+     * made. Once a town; nothing to do after.
+     */
+    static void fromOldSave(ServerLevel level, Villages.Village v) {
+        UUID id = v.id();
+        String old = Ledger.note(id, OLD_HELD);
+        if (old != null) {
+            String[] p = parts(old);
+            List<String> back = new ArrayList<>();
+            for (int i = 0; i < OLD_HOLD.length && i < p.length; i++) {
+                int n = (int) Math.max(0, Math.min(64, num(p[i])));
+                if (n <= 0) continue;
+                putBack(level, v, OLD_HOLD[i], n);
+                back.add(n + " " + new ItemStack(OLD_HOLD[i]).getHoverName().getString().toLowerCase(Locale.ROOT));
+            }
+            Ledger.forget(id, OLD_HELD);
+            if (!back.isEmpty()) LOG.info("[mint] {}: the press's old makings back in the stores ({}); it is made of stone and timber now", Villages.name(id), String.join(", ", back));
+        }
+        String[] q = parts(Ledger.note(id, PROPOSED));
+        if (q.length >= 2 && q[1].startsWith("five iron")) Ledger.note(id, PROPOSED, q[0] + "|" + cost(level, id));
+    }
+
+    /** What was put by for the press, or taken for its making, back into the stores just as it was taken. */
+    private static void putBack(ServerLevel level, Villages.Village v, net.minecraft.world.item.Item item, int n) {
+        if (n > 0) Crafts.store(level, v, new ItemStack(item, n));
     }
 
     /**
      * [econ8] The press's makings put by out of the stores as they come in, from the morning the press is proposed: the
-     * iron, the stone and a furnace are the council's, kept for the smith (a note in the books, the things out of the
+     * stone, the planks and a furnace are the council's, kept for the smith (a note in the books, the things out of the
      * stores), so the builders and the crafts do not take them first. A soak's town had forty iron in its stores the
      * morning before its press was proposed and one the morning after, every bar gone to the Diamond Age's picks and the
-     * lighthouse, and its press waited four days on its makings while its gold went into lamps.
+     * lighthouse, and its press waited four days on its makings while its gold went into lamps; [press] so the press is
+     * made of a Stone Age town's stuff now, and where the stores have no furnace or no planks the council puts by what the
+     * smith makes them of (eight cobblestone, a log).
      */
     static void hold(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
-        if (heldAll(id)) return;
+        fromOldSave(level, v);
+        Makings h = held(id);
+        if (h.all()) return;
         HELD_AT.put(id, level.getGameTime());
-        int[] h = held(id), was = h.clone();
-        h[0] += takeUpTo(level, v, Items.IRON_INGOT, 5 - h[0]);
-        if (h[1] + h[2] < 3) h[1] += takeUpTo(level, v, Items.SMOOTH_STONE, 3 - h[1] - h[2]);
-        if (h[1] + h[2] < 3) h[2] += takeUpTo(level, v, Items.STONE, 3 - h[1] - h[2]);   // the bench fires it at the town's furnaces
-        if (h[3] < 1) h[3] += takeUpTo(level, v, Items.FURNACE, 1 - h[3]);
-        if (java.util.Arrays.equals(h, was)) return;
+        String was = h.encode();
+        holdOf(level, v, h, Part.STONE, STONE_N, List.of(STONES));
+        if (h.of(Part.PLANKS) < PLANKS_N && h.of(Part.LOG) == 0 && Market.stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) > 0) {
+            holdOf(level, v, h, Part.PLANKS, PLANKS_N, tagged(net.minecraft.tags.ItemTags.PLANKS));
+        }
+        int planksShort = PLANKS_N - h.of(Part.PLANKS);
+        if (planksShort > 0 && h.of(Part.LOG) == 0 && Market.stock(level, id, s -> s.is(net.minecraft.tags.ItemTags.LOGS)) > 0) {
+            for (net.minecraft.world.item.Item log : tagged(net.minecraft.tags.ItemTags.LOGS)) {   // a log the smith saws for the rest
+                if (sawn(level, log).getCount() < planksShort) continue;
+                if (takeUpTo(level, v, log, 1) == 1) { h.add(Part.LOG, log, 1); break; }
+            }
+        }
+        if (h.of(Part.FURNACE) < 1 && h.of(Part.FURNACE_STONE) < FURNACE_STONE_N) {
+            h.add(Part.FURNACE, Items.FURNACE, takeUpTo(level, v, Items.FURNACE, 1));
+            if (h.of(Part.FURNACE) < 1) holdOf(level, v, h, Part.FURNACE_STONE, FURNACE_STONE_N, tagged(net.minecraft.tags.ItemTags.STONE_CRAFTING_MATERIALS));
+        }
+        if (h.encode().equals(was)) return;
         held(id, h);
-        LOG.info("[mint] {}: put by for the press: {} iron, {} smooth stone, {} stone, {} furnace{}", Villages.name(id), h[0], h[1], h[2], h[3],
-            heldAll(id) ? " (all of it)" : "; waiting on " + heldShort(id));
+        LOG.info("[mint] {}: put by for the press: {}{}", Villages.name(id), h.words(), h.all() ? " (all of it)" : "; waiting on " + heldShort(id));
     }
 
     /** [econ8] What was put by for the press, back into the stores (the press made, or come some other way). */
     static void unhold(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
-        int[] h = held(id);
-        for (int i = 0; i < h.length; i++) if (h[i] > 0) Crafts.store(level, v, new ItemStack(HOLD[i], h[i]));
+        fromOldSave(level, v);
+        held(id).things().forEach((it, n) -> putBack(level, v, it, n));
         Ledger.forget(id, HELD);
     }
 
     /**
-     * The press out of the stores, else made at the bench of their makings by its maker: the town's furnaces are the
-     * smelters' and the ones its folk carry, so the bench may fire the stone for the press's footing (smooth stone is
-     * cobble fired twice). False, nothing taken, if the stores cannot make it.
+     * The press out of the stores, else made at the bench of their makings by its maker (its planks sawn of the stores'
+     * logs, its furnace put together of their cobblestone, as the bench does; the town's furnaces are the smelters' and the
+     * ones its folk carry). False, nothing taken, if the stores cannot make it.
      */
     static boolean makePress(ServerLevel level, Villages.Village v, @Nullable VillageFolkEntity maker) {
         net.minecraft.world.item.Item press = McAssistantMod.COIN_PRESS_ITEM.get();
@@ -440,28 +613,47 @@ public final class TownMint {
     }
 
     /**
-     * [econ8] The press made of what the council put by for it: the five iron, the three of stone (plain stone fired at a
-     * smelter's furnace, a coal for the firing), the furnace, out of the stores they were just put back in. The bench's own
-     * keeps (the smith's iron, iron put by for the age) are not asked: the council voted these to the press. A soak's town in
-     * the Diamond Age kept every bar for the age, and the bench would make the press of none of it. False, nothing taken,
-     * if any of it is not there.
+     * [econ8] The press made of what the council put by for it, out of the stores they were just put back in: the five of
+     * stone, the three planks (the rest sawn of the log put by for them, its spare planks back into the stores), the
+     * furnace (or the eight cobblestone the smith puts one together of), each the very thing that was put by. The bench's
+     * own keeps (the builders' stone and timber) are not asked: the council voted these to the press. False, nothing
+     * taken, if any of it is not there.
      */
-    static boolean makeOfHeld(ServerLevel level, Villages.Village v, int[] h) {
-        List<Runnable> back = new ArrayList<>();
-        boolean ok = true;
-        for (int i = 0; i < h.length && ok; i++) {
-            if (h[i] <= 0) continue;
-            net.minecraft.world.item.Item it = HOLD[i];
-            int n = i == 0 ? 5 : i == 3 ? 1 : h[i];
-            if (TownWork.take(level, v, s -> s.is(it) && s.isComponentsPatchEmpty(), n, false)) back.add(() -> Crafts.store(level, v, new ItemStack(it, n)));
-            else ok = false;
+    static boolean makeOfHeld(ServerLevel level, Villages.Village v, Makings h) {
+        List<ItemStack> took = new ArrayList<>();
+        boolean ok = takeHeld(level, v, h, Part.STONE, STONE_N, took);
+        int planks = Math.min(PLANKS_N, h.of(Part.PLANKS));
+        ok = ok && takeHeld(level, v, h, Part.PLANKS, planks, took);
+        ItemStack sawn = ItemStack.EMPTY;
+        if (ok && planks < PLANKS_N) {                                   // the rest of the planks sawn of the log put by
+            net.minecraft.world.item.Item log = h.first(Part.LOG);
+            sawn = log == null ? ItemStack.EMPTY : sawn(level, log);
+            ok = !sawn.isEmpty() && sawn.getCount() >= PLANKS_N - planks && takeHeld(level, v, h, Part.LOG, 1, took);
         }
-        if (ok && h[2] > 0) {                                            // the plain stone fired: a coal for it
-            Predicate<ItemStack> fuel = s -> s.is(Items.COAL) || s.is(Items.CHARCOAL);
-            ok = TownWork.take(level, v, fuel, 1, false);
+        if (ok) ok = h.of(Part.FURNACE) >= 1 ? takeHeld(level, v, h, Part.FURNACE, 1, took)
+            : takeHeld(level, v, h, Part.FURNACE_STONE, FURNACE_STONE_N, took);   // the smith puts the furnace together of them
+        if (!ok) {
+            for (ItemStack s : took) putBack(level, v, s.getItem(), s.getCount());
+            return false;
         }
-        if (!ok) for (Runnable r : back) r.run();
-        return ok;
+        int spare = sawn.isEmpty() ? 0 : sawn.getCount() - (PLANKS_N - planks);
+        if (spare > 0) Crafts.store(level, v, Mint.make(Mint.Reason.CRAFT_FROM_INPUTS, new ItemStack(sawn.getItem(), spare)));
+        return true;
+    }
+
+    /** So many of a part out of the stores, the very things put by for it, in order; each taken noted in took. */
+    private static boolean takeHeld(ServerLevel level, Villages.Village v, Makings h, Part part, int n, List<ItemStack> took) {
+        int left = n;
+        for (Map.Entry<net.minecraft.world.item.Item, Integer> e : h.by.getOrDefault(part, Map.of()).entrySet()) {
+            if (left <= 0) break;
+            int k = Math.min(left, e.getValue());
+            net.minecraft.world.item.Item it = e.getKey();
+            if (k <= 0) continue;
+            if (!TownWork.take(level, v, s -> s.is(it) && s.isComponentsPatchEmpty(), k, false)) return false;
+            took.add(new ItemStack(it, k));
+            left -= k;
+        }
+        return left <= 0;
     }
 
     /** The council funds the press and its maker makes it: out of the stores (and the smith kept), or on the mint's account. */
@@ -476,8 +668,8 @@ public final class TownMint {
         boolean coin = EconomyEra.coin(id);
         VillageFolkEntity maker = maker(id);
         boolean made;
-        int[] put = held(id);
-        boolean all = heldAll(id);
+        Makings put = held(id);
+        boolean all = put.all();
         unhold(level, v);                                                // [econ8] the makings put by, to the smith
         if (coin) {
             try (Accounts.Scope mint = Accounts.as(Accounts.Dept.MINT, Accounts.Purpose.WORK)) {
@@ -491,7 +683,7 @@ public final class TownMint {
             if (!Long.toString(day).equals(Ledger.note(id, WAITED))) {
                 LOG.info("[mint] {}: the council's press waits on its makings ({})", Villages.name(id), heldAll(id) ? "put by, but the bench could not make it" : heldShort(id));
                 if (Ledger.note(id, WAITED) == null) Villages.tell(id, day, "the council voted the coin press its funds, but the stores lack its makings"
-                    + " (five iron, a furnace, three smooth stone): the smith waits on them");
+                    + " (five cobblestone, a furnace, three planks): the smith waits on them");
                 Ledger.note(id, WAITED, Long.toString(day));
             }
             return false;
@@ -530,7 +722,7 @@ public final class TownMint {
         Ledger.forget(id, WAITED);
         LOG.info("[mint] {}: the council's press made and set out at {} on day {}", Villages.name(id), spot.toShortString(), day + 1);
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, spot.getX() + 0.5, spot.getY() + 1.0, spot.getZ() + 0.5, 8, 0.3, 0.3, 0.3, 0.0);
-        String line = who + " made the coin press the council funded, " + (coin ? "on the mint's account" : "of the stores' iron and stone")
+        String line = who + " made the coin press the council funded, " + (coin ? "on the mint's account" : "of the stores' stone and timber")
             + ", and set it out by the hall: " + Villages.name(id) + " has a mint" + paid;
         Villages.tell(id, day, line);
         Ledger.note(id, EconomyEra.NEWS, day + "|" + (coin ? EconomyEra.stage(id).name() : "BARTER") + "|" + line);

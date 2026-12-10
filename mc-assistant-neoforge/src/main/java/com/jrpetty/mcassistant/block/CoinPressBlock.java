@@ -25,11 +25,12 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import javax.annotation.Nullable;
 
 /**
- * [eras] The coin press: a town's mint (entity/CoinPress). An iron screw press over a little furnace on a smooth stone
- * footing. [econ7-mint] A town's council funds one and its smith makes it of the stores (TownMint), and sets it out by its
+ * [eras] The coin press: a town's mint (entity/CoinPress). A screw press over a little furnace on a stone footing, in a
+ * timber frame. [econ7-mint] A town's council funds one and its smith makes it of the stores (TownMint), and sets it out by its
  * hall; one set down by hand in a town is that town's press. Used empty-handed, it says what it has struck and its minter
  * has a word; with a gold ingot in hand it strikes it (forty-nine coins to the bar, the mint keeping the fiftieth), or,
- * crouching, takes it as a gift to the mint. Made of five iron ingots, a furnace and three smooth stone.
+ * crouching, takes it as a gift to the mint. Made of five cobblestone (or cobbled deepslate, or stone), a furnace and three planks of any wood
+ * ([press]: a Stone Age town's stuff; it was five iron, and the towns' iron all went to their picks).
  */
 public class CoinPressBlock extends HorizontalDirectionalBlock {
 
