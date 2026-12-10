@@ -15,6 +15,8 @@ import { climbWords } from '../../core/dayz/heights.ts'
 import { DayzMapCanvas, type Pos } from './dayzMap.tsx'
 import { useFollowGround } from './dayzGround.ts'
 import type { CoachSession, SessionState } from '../session.ts'
+import { isAtlasMap } from '../../core/hunger/atlas.ts'
+import { HungerMiniMap } from './hungerMap.tsx'
 
 interface Props {
   /** Which game's welcome to show. */
@@ -285,6 +287,35 @@ export function CompanionScreen({ card, state, session, onAsk, onOpenMap, questi
           <p className="small muted">Counts from the DayZ Wiki; the in-game prompt has the final word. {card.sources.length ? `Sources: ${card.sources.map((s) => s.title).join('; ')}.` : ''}</p>
         </Frame>
       )
+    case 'hmap': {
+      // HUNGER: the answer drawn on your map picture (or the plain map); the Map tab shows it big.
+      const show = isAtlasMap(card.map) ? { map: card.map, title: card.title, ...(card.caption ? { caption: card.caption } : {}), spots: card.spots, ...(card.paths ? { paths: card.paths } : {}) } : null
+      const surface = show ? session.surfaceFor(card.map) : null
+      const open = show
+        ? () => {
+            session.showOnMap(show)
+            onOpenMap(question ?? card.title)
+          }
+        : undefined
+      const listed = card.spots.filter((s) => s.cat !== 'you')
+      return (
+        <Frame title={card.title} kicker="Map" onOpen={open}>
+          {card.caption ? <p className="small comp-caption">{card.caption}</p> : null}
+          {show && surface ? <HungerMiniMap surface={surface} show={show} me={session.meOnSurface(card.map)} /> : <p className="small muted">Get place positions on the Map tab to see this drawn on your map.</p>}
+          {listed.length ? (
+            <ol className="hz-spots small">
+              {listed.slice(0, 12).map((s, i) => (
+                <li key={`${s.label}-${i}`}>
+                  {s.label}
+                  {s.note ? <span className="muted"> · {s.note}</span> : null}
+                </li>
+              ))}
+              {listed.length > 12 ? <li className="muted">and {listed.length - 12} more on the map</li> : null}
+            </ol>
+          ) : null}
+        </Frame>
+      )
+    }
     case 'pick':
       return (
         <Frame title={card.title} kicker="Mark it on the map">
@@ -393,6 +424,11 @@ function ScreenMap(props: { mapId: DayzMapId; state: SessionState; session: Coac
 
 const HUNGER_EXAMPLES = [
   "I'm new, how do I start?",
+  'Where are the watchtowers?',
+  "What's the safest way out?",
+  'Plan a loot run for money',
+  'Do I need flour?',
+  'How many shots to kill a Brute?',
   'What should I bring to Sombre Forest?',
   'Brown Betty vs Jager',
   'How do I beat Pitchskin?',
@@ -413,7 +449,7 @@ function Welcome({ onAsk, game = 'dayz' }: { onAsk: (q: string) => void; game?: 
       <div className="comp-frame comp-welcome">
         <span className="comp-kicker">Companion</span>
         <h2>Ask me anything about HUNGER</h2>
-        <p className="small muted">Weapons and how they compare, the Hunger and its bosses, maps, places and balloon extracts, the Chateau's traders, crafting, rules, what to bring. Start a raid timer, tell me what you see, and pin loot spots on your map (Map tab).</p>
+        <p className="small muted">Places and quests on your map, the safest or fastest way out, loot runs and where to go next, what you need for your quests and what to keep, damage at a range, shots to kill, enemy health, any item, traders, crafting. Type or say it; the answer is drawn on the Map tab.</p>
         <div className="suggestions">
           {HUNGER_EXAMPLES.map((q) => (
             <button key={q} type="button" className="chip" onClick={() => onAsk(q)}>

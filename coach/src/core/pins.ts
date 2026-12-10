@@ -95,8 +95,12 @@ export function pinDraftIn(question: string): PinDraft | null {
   const q = question.trim().replace(/^coach[,\s]+/i, '')
   const l = q.toLowerCase()
   if (/^(where|what|any|how|is|are|did|do|does|can|should|take|show|list|clear|remove|delete)\b/.test(l) || /\?\s*$/.test(l)) return null
+  // A question or a request for a route said as a statement ("I have the X quest, where is it", "fastest route to the extract").
+  if (/\b(where (?:is|are|was|were|can|do|should|would)|where's|how (?:do|can|far|many|much|long)|what(?:'s| is| are)|which|show me|take me|lead me|guide me|route|path|way out|fastest|safest|quickest|nearest|closest|recommend)\b/.test(l)) return null
   const kind = KIND_WORDS.find(([re]) => re.test(l))?.[1]
   if (!kind) return null
+  // "I have the X quest", "I'm on a quest": the quest itself, not a spot to pin (unless said with a place, or as an order to pin).
+  if (kind === 'quest' && !/\b(?:at|in|by|near|inside|behind|under|next to|outside)\s+\w/.test(l) && !/^(mark|pin|note|save|add)\b/.test(l)) return null
   // A pin starts like an order or a report ("mark…", "found…", "chest in…", "Pitchskin in…"), not a question.
   const reportish = /^(mark|pin|note|save|add|i |we |there|found|saw|heard|got|good|great|lots|loot|a |an |one |two |three |four |\d)/.test(l) || ['boss', 'chest', 'key', 'extract', 'trader', 'resource', 'enemy'].includes(kind)
   if (!reportish) return null

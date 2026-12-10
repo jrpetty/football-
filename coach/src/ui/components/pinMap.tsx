@@ -4,7 +4,7 @@
 // to see it. Positions are fractions of the picture, so pins fit any picture
 // of the same map framed the same way.
 
-import { useEffect, useRef, useState, type PointerEvent, type WheelEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type WheelEvent } from 'react'
 import { PIN_INFO, pinAgo, pinFaded, type Pin } from '../../core/pins.ts'
 import { metres, metresText, ringPixels, type PicPoint, type PicSize } from '../../core/range.ts'
 
@@ -24,9 +24,15 @@ interface Props {
   readonly onMapClick?: (x: number, y: number, shift: boolean) => void
   /** The picture's size in pixels, once loaded. */
   readonly onSize?: (s: PicSize) => void
+  /** More drawn over the picture (in its pixels; k is the zoom), under the pins. */
+  readonly overlay?: (size: PicSize, k: number) => ReactNode
+  /** A part of the picture (fractions) to fly to when the nonce changes. */
+  readonly frame?: { readonly box: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }; readonly nonce: number } | null
+  /** Taller map (the HUNGER Map tab). */
+  readonly tall?: boolean
 }
 
-export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, focus, range, onMapClick, onSize }: Props) {
+export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, focus, range, onMapClick, onSize, overlay, frame, tall }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [view, setView] = useState({ k: 1, x: 0, y: 0 })
   const [size, setSize] = useState({ w: 1, h: 1 })
@@ -57,6 +63,20 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
     const k = Math.max(view.k, Math.min(el.clientWidth / size.w, el.clientHeight / size.h) * 2.5)
     setView({ k, x: el.clientWidth / 2 - p.x * size.w * k, y: el.clientHeight / 2 - p.y * size.h * k })
   }, [focus?.nonce])
+
+  // Fly to a part of the picture (an answer's drawing), with a margin; never closer than 4 times the whole-map fit.
+  useEffect(() => {
+    const el = box.current
+    if (!frame || !el || size.w <= 1) return
+    const { x0, y0, x1, y1 } = frame.box
+    const whole = Math.min(el.clientWidth / size.w, el.clientHeight / size.h)
+    const bw = Math.max(0.04, x1 - x0) * size.w
+    const bh = Math.max(0.04, y1 - y0) * size.h
+    const k = Math.min(whole * 4, Math.max(whole, Math.min(el.clientWidth / (bw * 1.35), el.clientHeight / (bh * 1.35))))
+    const cx = ((x0 + x1) / 2) * size.w
+    const cy = ((y0 + y1) / 2) * size.h
+    setView({ k, x: el.clientWidth / 2 - cx * k, y: el.clientHeight / 2 - cy * k })
+  }, [frame?.nonce, size.w, size.h])
 
   const zoomAt = (cx: number, cy: number, f: number) =>
     setView((v) => {
@@ -97,9 +117,10 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
 
   return (
     <div className="pin-map-wrap">
-      <div ref={box} className={`pin-map${placing || onMapClick ? ' placing' : ''}`} onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} role="application" aria-label="Your map: drag to move, wheel to zoom">
+      <div ref={box} className={`pin-map${placing || onMapClick ? ' placing' : ''}${tall ? ' tall' : ''}`} onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} role="application" aria-label="Your map: drag to move, wheel to zoom">
         <div className="pin-layer" style={{ transform: `translate(${view.x}px, ${view.y}px)`, width: size.w * view.k, height: size.h * view.k }}>
           <img src={src} alt="Your map picture" draggable={false} style={{ width: '100%', height: '100%' }} />
+          {overlay && size.w > 1 ? overlay(size, view.k) : null}
           {range ? <RangeOverlay range={range} size={size} k={view.k} /> : null}
           {pins.map((p) => (
             <button

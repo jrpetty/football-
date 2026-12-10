@@ -28,7 +28,7 @@ interface Props {
 }
 
 export function CompanionView({ state, session, profile, settings, cloud, onOpenMap }: Props) {
-  const withCard = state.conversation.filter((e) => e.card)
+  const withCard = state.conversation.filter((e) => e.card && e.status === 'answered')
   const [selected, setSelected] = useState<string | null>(null)
   // A new card: show it (unless the player picked an older one in the last few seconds).
   const lastCard = withCard.at(-1)?.id ?? null
@@ -36,7 +36,7 @@ export function CompanionView({ state, session, profile, settings, cloud, onOpen
   useEffect(() => {
     if (lastCard && Date.now() - pickedAt.current > 4000) setSelected(lastCard)
   }, [lastCard])
-  const shown = state.conversation.find((e) => e.id === selected && e.card) ?? withCard.at(-1) ?? null
+  const shown = withCard.find((e) => e.id === selected) ?? withCard.at(-1) ?? null
   const ask = (q: string) => void session.ask(q, 'text', cloud)
   const list = useRef<HTMLOListElement>(null)
   useEffect(() => {
@@ -132,11 +132,12 @@ function Message({ e, active, onShow }: { e: QaEntry; active: boolean; onShow: (
             <span />
           </span>
         ) : null}
-        {e.answer && e.status !== 'error' ? <p>{e.answer}</p> : null}
+        {/* Held answers (and their cards) show only once released. */}
+        {e.answer && e.status === 'answered' ? <p>{e.answer}</p> : null}
         {e.status === 'held' ? <p className="small warn-text">{e.note}</p> : null}
         {e.status === 'error' ? <p className="small warn-text">{e.note}</p> : null}
         <div className="comp-meta small muted">
-          {e.card ? (
+          {e.card && e.status === 'answered' ? (
             <button type="button" className={`link-btn${active ? ' on' : ''}`} onClick={onShow}>
               {active ? 'On screen' : 'Show on screen'}
             </button>

@@ -100,7 +100,18 @@ export function shotsAnswer(question: string, held: string | null): AskAnswer | 
   const q = clean(question)
   if (!/\b(kill|down|drop)\b/.test(q) && !/\bhow many (?:shots|hits|headshots|body ?shots)\b/.test(q)) return null
   const foe = foeIn(q)
-  if (!foe) return null
+  if (!foe) {
+    // An enemy the list does not have ("a ghoul"): shots for each one it does have, with the gun named or in hand.
+    const g = gunIn(q, held)
+    const asked = q.match(/\b(?:kill|down|drop)\s+(?:a |an |the |one )?([a-z][a-z' -]{2,30}?)(?:\s+(?:with|at|using|from)\b.*)?$/)?.[1]
+    if (!g || !asked || /\b(players?|people|someone|him|her|them|it)\b/.test(asked)) return null
+    const rows = shotsTable(g, metresIn(q) ?? 0)
+    if (!rows.length) return null
+    return {
+      text: `I don't have "${asked}" in the enemy list (fan names). With the ${g.w.name}${metresIn(q) ? ` at ${metresIn(q)} m` : ''}: ${rows.slice(0, 6).map(([n, v]) => `${n} ${v}`).join('; ')}.`,
+      card: { type: 'list', title: `${g.w.name}: shots to kill (fan figures)`, rows },
+    }
+  }
   const hp = enemyHp(foe)
   const g = gunIn(q, held)
   if (!hp) return { text: `${foe.name}: no health figure published yet, so I cannot count shots. ${foe.weakness ? `Weak to: ${foe.weakness}` : ''}`.trim(), card: null }
@@ -120,6 +131,20 @@ export function shotsAnswer(question: string, held: string | null): AskAnswer | 
     text: `${foe.name} (about ${hp} HP) with the ${g.w.name}${m ? ` at ${m} m` : ''}: about ${body}${pellet}${head ? ` or ${head} headshots` : ''} (${d.estimated ? 'about ' : ''}${d.body} a ${g.r?.perPellet ? 'pellet' : 'shot'}${d.head ? `, ${d.head} on the head` : ''}; fan figures, so treat it as a guide).${foe.weakness ? ` Weak to: ${foe.weakness.charAt(0).toLowerCase()}${foe.weakness.slice(1)}` : ''}`,
     card: null,
   }
+}
+
+/** Shots to kill each enemy with a known health figure ("2 body / 1 head"), with one gun at a range. */
+function shotsTable(g: { w: Weapon; r: WeaponRange | null }, m: number): [string, string][] {
+  const melee = meleeOf(g.w)
+  const d = !melee && g.r ? (damageAt(g.r, m) ?? (g.r.fullM && m > g.r.fullM ? damageAt(g.r, g.r.fullM) : null)) : null
+  const rows: [string, string][] = []
+  for (const e of ENEMIES) {
+    const hp = enemyHp(e)
+    if (!hp) continue
+    if (melee) rows.push([e.name, `${Math.ceil(hp / melee.light)} light or ${Math.ceil(hp / melee.heavy)} heavy hits`])
+    else if (d) rows.push([e.name, `${Math.ceil(hp / d.body)} body${d.head ? ` / ${Math.ceil(hp / d.head)} head` : ''}`])
+  }
+  return rows
 }
 
 // --- Items and containers -------------------------------------------------------------------------

@@ -24,12 +24,13 @@ import { ProgressView } from './views/ProgressView.tsx'
 import { InsightsView } from './views/InsightsView.tsx'
 import { MomentsView } from './views/MomentsView.tsx'
 import { PrivacyView } from './views/PrivacyView.tsx'
+import { HungerQuestsView } from './views/HungerQuestsView.tsx'
 import { ReviewView } from './views/ReviewView.tsx'
 import { SettingsView } from './views/SettingsView.tsx'
 import { UsageView } from './views/UsageView.tsx'
 import { usd } from './format.ts'
 
-export type Tab = 'coach' | 'companion' | 'insights' | 'moments' | 'ask' | 'map' | 'progress' | 'history' | 'review' | 'usage' | 'settings' | 'privacy'
+export type Tab = 'coach' | 'companion' | 'insights' | 'moments' | 'ask' | 'map' | 'quests' | 'progress' | 'history' | 'review' | 'usage' | 'settings' | 'privacy'
 
 export interface ProfileCatalog {
   readonly profiles: readonly GameProfile[]
@@ -309,11 +310,11 @@ export function App() {
           {(
             [
               ['coach', 'Coach', capturing ? '●' : null],
-              ...(companionGame ? ([['companion', 'Companion', state.conversation.filter((e) => e.card).length || null]] as const) : []),
+              ...(companionGame ? ([['companion', 'Companion', state.conversation.filter((e) => e.card && e.status === 'answered').length || null]] as const) : []),
               ['insights', 'Insights', state.report?.insights.filter((i) => i.insight.grade !== 'insufficient').length || null],
               ['moments', 'Decisions', state.moments.length || null],
               ['ask', 'Ask the coach', state.conversation.length || null],
-              ...(profile.id === 'dayz' ? ([['map', 'Map', state.spot ? '◉' : null]] as const) : profile.id === 'hunger' ? ([['map', 'Map', state.raidClock ? '◷' : null]] as const) : []),
+              ...(profile.id === 'dayz' ? ([['map', 'Map', state.spot ? '◉' : null]] as const) : profile.id === 'hunger' ? ([['map', 'Map', state.raidClock ? '◷' : null], ['quests', 'Quests & stash', state.stash.active.length || null]] as const) : []),
               ['progress', 'Progress', state.progress.practice && session.progress.currentFocus() ? '◆' : null],
               ['history', 'History', state.history.length || null],
               ['review', 'Session timeline', state.timeline.filter((e) => e.type === 'message').length || null],
@@ -432,7 +433,8 @@ export function App() {
             />
           )}
           {tab === 'map' && profile.id === 'dayz' && <DayzMapView state={state} settings={settings} policy={policy} capturing={capturing} session={session} focus={mapFocus} />}
-          {tab === 'map' && profile.id === 'hunger' && <HungerMapView state={state} session={session} settings={settings} capturing={capturing} />}
+          {tab === 'map' && profile.id === 'hunger' && <HungerMapView state={state} session={session} settings={settings} capturing={capturing} cloud={cloud} onSettings={() => setTab('settings')} />}
+          {tab === 'quests' && profile.id === 'hunger' && <HungerQuestsView state={state} session={session} settings={settings} capturing={capturing} onOpenMap={() => setTab('map')} />}
           {tab === 'progress' && <ProgressView session={session} profile={profile} settings={settings} onSettings={updateSettings} bridge={bridge} onTab={setTab} />}
           {tab === 'history' && <HistoryView state={state} session={session} profile={profile} settings={settings} onSettings={updateSettings} bridge={bridge} onTab={setTab} />}
           {tab === 'review' && <ReviewView state={state} />}

@@ -220,11 +220,22 @@ export function mapSaid(question: string, ctx: MapCtx): MapAnswer | null {
   if (looted && atlas) {
     const route = ctx.route && ctx.route.map === atlas.map ? ctx.route : null
     const onRoute = route?.stops.find((s) => norm(looted[1]).includes(norm(s.label)) || norm(s.label).includes(norm(looted[1])))
-    const loc = onRoute ? null : locationNamed(atlas, looted[1])
+    // "Looted the watchtower": of the places that fit, the next on the run, else the nearest to you.
+    const loose = (): AtlasSpot | null => {
+      const t = findTarget(atlas, looted[1], ctx)
+      if (!t || !(t.kind === 'place' || t.kind === 'places')) return null
+      const fresh = t.spots.filter((s) => !ctx.visited.includes(s.n))
+      const pool = fresh.length ? fresh : t.spots
+      const onRun = route?.stops.find((r) => !ctx.visited.includes(r.label) && pool.some((s) => s.n === r.label))
+      return (onRun ? pool.find((s) => s.n === onRun.label) : undefined) ?? (ctx.me ? nearestFirst(pool, ctx.me, 1)[0] : pool[0]) ?? null
+    }
+    const loc = onRoute ? null : (locationNamed(atlas, looted[1]) ?? loose())
     const name = onRoute?.label ?? loc?.n
     if (!name) return null
     const visited = [...new Set([...ctx.visited, name])]
-    const next = route ? route.stops.find((s) => !visited.includes(s.label)) : null
+    // The next stop after the one looted (the run's order), else one skipped earlier.
+    const at = route ? route.stops.findIndex((s) => s.label === name) : -1
+    const next = route ? (route.stops.slice(at + 1).find((s) => !visited.includes(s.label)) ?? route.stops.find((s) => !visited.includes(s.label))) : null
     const me = onRoute ? { x: onRoute.x, y: onRoute.y } : loc ? { x: loc.x, y: loc.y } : ctx.me
     return {
       text: `Got it: ${name} looted.${next ? ` Next: ${next.label}, ${roundM(atlasMetres(atlas, me!, next))} m ${bearing(me!, next)}.` : route ? ` Run done: head out${route.extract ? ` to ${route.extract.label}` : ''}.` : ''}`,
@@ -335,6 +346,7 @@ export function mapAsk(question: string, ctx: MapCtx): MapAnswer | null {
         show: { map: atlas.map, title: `To ${target.title}`, spots: [...you(me), hspot(atlas, goal)], paths: [{ pts: path.pts, label: `${roundM(path.metres)} m · ${minText(path.minutes)}`, kind: 'run' }] },
       }
     }
+    return notFound(atlas, to[1], ctx, !!named)
   }
 
   // How far is it?
@@ -346,6 +358,7 @@ export function mapAsk(question: string, ctx: MapCtx): MapAnswer | null {
       const goal = nearestFirst(target.spots, me, 1)[0]
       return { text: `${target.title}: ${distLine(atlas, me, goal)}.`, show: { map: atlas.map, title: target.title, spots: [...you(me), hspot(atlas, goal)], paths: [{ pts: [me, goal], label: `${roundM(atlasMetres(atlas, me, goal))} m`, kind: 'alt' }] } }
     }
+    // Not a place on the map (perhaps one of your pins): leave it to the next answer.
   }
 
   // The quest on screen, or the quests you are on.
@@ -387,6 +400,19 @@ export function mapAsk(question: string, ctx: MapCtx): MapAnswer | null {
     }
   if (quest) return questsAnswer([quest], ctx, named)
   return null
+}
+
+/** Asked to go somewhere this map does not have: say so, name it on another map if it is there, and offer places that are. */
+function notFound(atlas: Atlas, text: string, ctx: MapCtx, named: boolean): MapAnswer {
+  if (!named)
+    for (const other of Object.values(ctx.atlases)) {
+      if (!other || other.map === atlas.map) continue
+      const t = findTarget(other, text, ctx)
+      if (t && t.kind === 'place') return { text: `${t.title} is on ${other.name}, not ${atlas.name}: ${whereLine(other, t.spots[0])}.`, show: { map: other.map, title: t.title, spots: t.spots.map((s) => hspot(other, s)) } }
+    }
+  const places = atlas.spots.filter((s) => s.c === 'location' && !s.u)
+  const some = (ctx.me ? nearestFirst(places, ctx.me, 5) : places.slice(0, 5)).map((s) => s.n)
+  return { text: `I don't know a place called "${text.replace(/[.!?]+$/, '')}" on ${atlas.name}.${some.length ? ` Places ${ctx.me ? 'near you' : 'there'}: ${some.join(', ')}.` : ''} Say "take me to" one of them, or "where are the balloons".`, show: null }
 }
 
 // --- Finding what was asked for --------------------------------------------------------------------
@@ -543,6 +569,11 @@ function questsAnswer(quests: readonly Quest[], ctx: MapCtx, named: AtlasMapId |
     show: atlas && spots.length ? { map: atlas.map, title: quests.length === 1 ? quests[0].name : 'Your quests', spots: [...you(me), ...spots.map((s, i) => (quests.length === 1 && questSpots.length <= 8 ? { ...s, step: i + 1 } : s))], paths } : null,
     needsAtlas: pickMap && !ctx.atlases[pickMap] ? pickMap : undefined,
   }
+}
+
+/** One quest (or several) on the map: its spots in a short order, what it needs and what you have (the Quests tab's "Show on map"). */
+export function questMapAnswer(quests: readonly Quest[], ctx: MapCtx): MapAnswer {
+  return questsAnswer(quests, ctx, null)
 }
 
 /** The quest whose objective the tracker shows, and its spots, for highlighting when the tracker text changes. */

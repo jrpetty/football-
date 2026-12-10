@@ -77,14 +77,14 @@
     },
     {
       "id": "livePosition",
-      "label": "Your position from the map screen during expeditions",
+      "label": "Live help during expeditions (map, routes, quests, pick-ups)",
       "kind": "choice",
       "options": [
         "After the expedition",
         "Live (my decision)"
       ],
       "default": "After the expedition",
-      "help": "Opening the in-game map shows where you are on the Map tab. HUNGER's EULA bars third-party software aligned with the game, so by default it shows after the expedition. Live is your decision and risk."
+      "help": "By default the coach holds its answers and what it reads from your screen until each expedition ends: HUNGER's EULA bars third-party software aligned with the game. Live shows your position, routes, your tracker's quest and pick-up advice during the expedition. Live is your decision and risk."
     },
     {
       "id": "mapBox",
@@ -97,7 +97,7 @@
   "signals": [],
   "events": [],
   "vision": {
-    "purpose": "HUNGER (first-person PvPvE extraction game, Napoleonic era). Read only what is plainly on the player's own HUD: the red health bar's fill, the armour bars, the two stamina/energy bars, the status effect icons for bleeding, poison and Maim (with their light/mid/heavy level when shown), the extraction countdown when the player stands in an extraction zone, the name of the weapon in hand when the HUD shows it, any place name shown on screen, the map named on a loading screen, and, when the full-screen in-game map is open, where the player's own position marker is on the frame. Report phase 'menu' in the Chateau, menus, the inventory, the map screen and loading screens; 'round' during an expedition; 'match_end' on the death screen (visibleOutcome failure) or the extraction success screen (visibleOutcome success). Never report other players' positions or anything not visible in this frame.",
+    "purpose": "HUNGER (first-person PvPvE extraction game, Napoleonic era). Read only what is plainly on the player's own HUD: the red health bar's fill, the armour bars, the two stamina/energy bars, the status effect icons for bleeding, poison and Maim (with their light/mid/heavy level when shown), the extraction countdown when the player stands in an extraction zone, the name of the weapon in hand when the HUD shows it, any place name shown on screen, the map named on a loading screen, the quest objective in the HUD's quest tracker, the item named in a pick-up prompt, and, when the full-screen in-game map is open, where the player's own position marker is on the frame. Report phase 'menu' in the Chateau, menus, the inventory, the map screen and loading screens; 'round' during an expedition; 'match_end' on the death screen (visibleOutcome failure) or the extraction success screen (visibleOutcome success). Never report other players' positions or anything not visible in this frame.",
     "sampleIntervalMs": 4000,
     "lookWhenAsked": true,
     "maxLatencyMs": 15000,
@@ -223,6 +223,20 @@
         "max": 1,
         "ttlMs": 6000,
         "description": "Only with markerX: the own marker's centre as a fraction of the frame's height (0 top, 1 bottom)."
+      },
+      {
+        "key": "questObjective",
+        "label": "Quest objective",
+        "type": "string",
+        "ttlMs": 120000,
+        "description": "The quest objective text shown in the quest tracker in a corner of the HUD during an expedition (e.g. 'Visit all 4 watchtowers'), exactly as written, up to 80 characters; the first objective when several show. Omit when no tracker shows."
+      },
+      {
+        "key": "pickupItem",
+        "label": "Item being picked up",
+        "type": "string",
+        "ttlMs": 8000,
+        "description": "The item name in the pick-up prompt or the 'picked up' notice when the player looks at or takes a loose item (e.g. Flour, Thin Mead), exactly as written. Omit when no prompt or notice shows."
       }
     ],
     "events": [
@@ -389,7 +403,9 @@
     "weaponInHands",
     "mapOpen",
     "markerX",
-    "markerY"
+    "markerY",
+    "questObjective",
+    "pickupItem"
   ],
   "knowledge": {
     "concepts": [

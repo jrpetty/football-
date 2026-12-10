@@ -16,6 +16,14 @@ import { dueWarning, parseRestarts, warningText } from '../core/dayz/server.ts'
 import { hungerReply, hungerSaid, mapIdFrom, type HungerCtx } from '../core/hunger/companion.ts'
 import { MAPS as HUNGER_MAPS } from '../core/hunger/data.ts'
 import { partyFrom, PARTY_NAMES, raidWarningDue, raidWarningText, type Party, type RaidClock, type RaidNote } from '../core/hunger/raid.ts'
+import { anchorsFrom, fitAlign, fromPicture, isAtlasBook, isAtlasMap, locationNamed, pictureWidthM, schematicAlign, schematicSvg, toPicture, type Align, type Atlas, type AtlasMapId } from '../core/hunger/atlas.ts'
+import { EMPTY_STASH, extractHaul, isStashBook, itemNamed, loseHaul, pickupAdvice, questById, type StashBook } from '../core/hunger/quests.ts'
+import { stashReply, stashSaid } from '../core/hunger/stashSaid.ts'
+import { mapAsk, mapSaid, objectiveAnswer, questMapAnswer, type MapAnswer, type MapCtx, type MapShow, type RouteMemo } from '../core/hunger/mapAsk.ts'
+import { askAnything, searchAll } from '../core/hunger/ask.ts'
+import type { Sighting } from '../core/hunger/routes.ts'
+import type { LookupKind } from '../core/policy/registry.ts'
+import type { LineupPoint } from '../core/pinBook.ts'
 import { fitView, onSaved, usableFit, type Gray } from '../core/map/viewAlign.ts'
 import { boxText, cropFrame, grayOfBlob, parseBox, WHOLE, type Box } from './liveMap.ts'
 import { isPinBook, livePins, makePin, pinCode, readPinCode, type Pin, type PinDraft, type PinKind } from '../core/pins.ts'
@@ -31,7 +39,7 @@ import type { GameProfile } from '../core/profile/schema.ts'
 import { answerLocally, buildDigest, classify, lookupKind, needsScreen } from '../core/qa/ask.ts'
 import { statusLabel } from '../core/policy/registry.ts'
 import { visionPrefsFor, type CoachSettings } from '../core/settings.ts'
-import type { CoachingMessage, DecisionRecord, GameEvent, MessageCategory, RoundResult, TimelineEntry } from '../core/types.ts'
+import type { CoachingMessage, DecisionRecord, GameEvent, GamePhase, MessageCategory, RoundResult, TimelineEntry } from '../core/types.ts'
 import { ReplaySource, ScreenCaptureSource, SimulatedSource, type FrameSink, type FrameSource, type Surface } from '../capture/sources.ts'
 import { aoe2GameReplay, aoe4GameReplay, demoMapFrom, fcMatchReplay, mw4MatchReplay } from '../sim/visionReplay.ts'
 import { mw4DemoPicture, type DemoOfficial } from '../sim/mw4Minimap.ts'
@@ -183,7 +191,7 @@ export interface SessionState {
   readonly pendingPin: (Omit<PinDraft, 'where'> & { readonly map: string; readonly where: string | null }) | null
   /** Each map picture's width in metres (the player set it), and where they put themselves, by map id. */
   readonly mapScales: Readonly<Record<string, number>>
-  readonly myPos: Readonly<Record<string, { readonly x: number; readonly y: number }>>
+  readonly myPos: Readonly<Record<string, { readonly x: number; readonly y: number; readonly space?: 'atlas' }>>
   /** Map pictures by map id (object URLs): saved ones, or held from the screen for this session. */
   readonly mapPictures: Readonly<Record<string, { readonly url: string; readonly kept: boolean }>>
   /** HUNGER: the in-game map as last seen on screen (kept in memory), with your marker; whether it lined up with your saved picture. */
@@ -195,6 +203,21 @@ export interface SessionState {
   /** HUNGER: the raid clock the player started, and what they noted this raid. */
   readonly raidClock: RaidClock | null
   readonly raidNotes: readonly RaidNote[]
+  /** HUNGER: place positions by map (hungermap.wiki, fetched when the player presses the button; kept on this PC). */
+  readonly atlases: Readonly<Partial<Record<AtlasMapId, Atlas>>>
+  /** The map whose place positions are being fetched, and what the last fetch said. */
+  readonly atlasBusy: string | null
+  readonly atlasNote: string | null
+  /** HUNGER: the stash book (what is in the stash, this raid's haul, quests done and on), kept on this PC. */
+  readonly stash: StashBook
+  /** HUNGER: what the Map tab draws: the last answer (places, a quest, a route, a loot run), in atlas fractions. */
+  readonly mapShow: (MapShow & { readonly at: number }) | null
+  /** HUNGER: this raid on the map: balloons up (by map), places looted, the loot run being followed. */
+  readonly raidMap: RaidMap
+  /** HUNGER: places clicked on the player's own picture to line it up with the atlas, by map. */
+  readonly lineup: Readonly<Record<string, readonly LineupPoint[]>>
+  /** HUNGER: the last pick-up seen on screen (live help only) and what the coach said about it. */
+  readonly pickupNote: { readonly item: string; readonly text: string; readonly at: number } | null
   /** DayZ: the last server restart warning (for the screen). */
   readonly restartNotice: { readonly text: string; readonly at: number } | null
   /** DayZ: the player's pace on foot against the estimate, one number per timed trip between spots. */
@@ -219,6 +242,35 @@ export interface SessionState {
 }
 
 export type ShownMosaic = StoredMosaic & { readonly synthetic?: boolean }
+
+/** HUNGER: this raid on the map. */
+export interface RaidMap {
+  /** Balloons the player said are up, by map (balloon keys). */
+  readonly active: Readonly<Record<string, readonly string[]>>
+  /** Places looted this raid. */
+  readonly visited: readonly string[]
+  /** The loot run being followed (for "where next"). */
+  readonly route: RouteMemo | null
+}
+
+export const NO_RAID_MAP: RaidMap = { active: {}, visited: [], route: null }
+
+/** HUNGER: what the Map tab draws on: the player's picture (lined up with the atlas when it can be) or the plain map. */
+export interface MapSurface {
+  readonly kind: 'picture' | 'plain'
+  readonly url: string
+  /** Saved on this PC (a picture from the screen is held for this session only). */
+  readonly kept: boolean
+  /** Height / width. */
+  readonly aspect: number
+  /** Atlas → picture; null without place positions. */
+  readonly align: Align | null
+  readonly atlas: Atlas | null
+  /** The picture's width in metres: from the atlas once lined up, else the scale the player set. */
+  readonly widthM: number | null
+  /** Places that line the picture up with the atlas (named pins and line-up clicks). */
+  readonly anchors: number
+}
 
 export type { ListenState } from './voiceInput.ts'
 
@@ -272,6 +324,14 @@ const INITIAL: SessionState = {
   mapPictures: {},
   raidClock: null,
   raidNotes: [],
+  atlases: {},
+  atlasBusy: null,
+  atlasNote: null,
+  stash: EMPTY_STASH,
+  mapShow: null,
+  raidMap: NO_RAID_MAP,
+  lineup: {},
+  pickupNote: null,
   liveView: {},
   heldPos: null,
   liveNote: null,
@@ -291,6 +351,12 @@ type Mutable<T> = { -readonly [K in keyof T]?: T[K] }
 
 let seq = 0
 const uid = (p: string) => `${p}-${Date.now().toString(36)}-${(++seq).toString(36)}`
+
+/** The first sentence of a reply (a confirmation without the advice after it). */
+const firstSentence = (text: string) => text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text
+
+/** A map answer's drawing as a Companion card. */
+const hmapCard = (show: MapShow): Card => ({ type: 'hmap', map: show.map, title: show.title, ...(show.caption ? { caption: show.caption } : {}), spots: show.spots, ...(show.paths ? { paths: show.paths } : {}) })
 
 export class CoachSession {
   private state: SessionState = INITIAL
@@ -1138,13 +1204,12 @@ export class CoachSession {
       const spot = this.companionContext().spot
       report = { ...report, context: { ...report.context, ...(spot ? { spotX: spot.x, spotY: spot.y, spotLabel: spot.label, spotMap: mapOf(spot).id } : {}), kit: this.state.kit.join(',') } }
     }
-    // HUNGER: the raid timer, raid notes and pins from what you said; then the reference, with a card.
+    // HUNGER: what you told the coach (your stash and haul, quests, where you are, balloons up, places looted, the raid
+    // clock, notes, pins), kept at once; then questions, answered on this computer where it can.
     if (profile.id === 'hunger') {
-      const ctx = this.hungerContext()
-      const told = hungerSaid(q, ctx)
+      const told = this.hungerTold(q)
       if (told) {
-        this.applyHungerSaid(told)
-        this.patchQa(id, { status: 'answered', answer: told.text, author: 'template', note: 'From what you told the coach.', card: null })
+        this.patchQa(id, { status: 'answered', answer: told.text, author: 'template', note: 'From what you told the coach.', card: told.card })
         if (via === 'voice' && !settings.muted && !settings.tournament && settings.mode !== 'silent') this.speech.enqueue({ id: `answer-${id}`, text: told.text, category: 'post_event', priority: 'normal', expiresAt: null })
         return
       }
@@ -1158,13 +1223,25 @@ export class CoachSession {
       this.patchQa(id, { note: null })
       if (seen) report = this.state.report?.profileId === profile.id ? this.state.report : report
     }
-    const local = answerLocally(intent, profile, report, history)
+    // HUNGER: the stash and quests, the map (places, routes, loot runs), damage and health, items, the reference.
+    let hunger = profile.id === 'hunger' ? this.hungerLocal(q) : null
+    const local = hunger ? null : answerLocally(intent, profile, report, history)
+    if (profile.id === 'hunger' && !hunger && !local) {
+      const last = searchAll(q, this.state.stash)
+      if (last) hunger = { text: last.text, card: last.card, lookup: 'items', map: null }
+    }
+    // HUNGER while capturing, live help not allowed now: the answer waits for the end of the expedition, and so do
+    // its card and anything it would draw on the map.
+    const hold = profile.id === 'hunger' && !!this.worker && !!this.source && !this.liveAllowed()
     // DayZ companion: its own reply (follow-ups, help, kit, the map) or the local answer, with a card for its screen.
-    const hunger = profile.id === 'hunger' ? hungerReply(q, this.hungerContext()) : null
     const companion = profile.id === 'dayz' ? localReply(q, this.companionContext(), profile, this.topic, local) : hunger ? { text: hunger.text, card: hunger.card, topic: null } : null
     if (companion) {
       this.topic = companion.topic
-      this.patchQa(id, { card: companion.card })
+      if (hold) this.heldHunger.set(id, { card: companion.card, map: hunger?.map ?? null })
+      else {
+        this.patchQa(id, { card: companion.card })
+        if (hunger?.map) this.applyMapAnswer(hunger.map)
+      }
     }
     // A DayZ place, gun or survival answer from the built-in data alone (nothing read off the screen) is a look-up,
     // which the game's policy may allow during play like opening a map or a wiki.
@@ -1211,6 +1288,11 @@ export class CoachSession {
       author = 'ai'
       costUsd = r.costUsd
       note = `Answered by ${cloud.settings.answerModel} from ${shot ? 'your screen and ' : ''}this session's recorded data${history.length ? ' and your match history' : ''}.`
+    } else if (profile.id === 'hunger') {
+      text =
+        'I did not catch that one. On this computer I know the maps, places and quests, routes and loot runs, damage and health, items, traders and your stash: try "where are the watchtowers", "safest way out", "loot run for money", "do I need flour", "how much health does a Brute have" or "how many shots to kill a Shambler with the Brown Betty". For open chat about anything, add your Claude API key in Settings.'
+      this.patchQa(id, { card: { type: 'help', examples: HELP_EXAMPLES } })
+      note = null
     } else if (profile.id === 'dayz') {
       text = 'I did not catch that one. On this computer I know places, routes, loot, guns, survival and your kit: try "where do I find a canteen", "take me to the nearest water" or "what now?". For open chat about anything, add your Claude API key in Settings.'
       this.patchQa(id, { card: { type: 'help', examples: HELP_EXAMPLES } })
@@ -1222,11 +1304,13 @@ export class CoachSession {
       note = null
     }
 
-    // Not capturing: nobody is mid-match in front of the coach, so answer directly.
-    if (!this.worker || !this.source) {
-      this.patchQa(id, { status: 'answered', answer: text, author, note, costUsd })
+    // Not capturing: nobody is mid-match in front of the coach, so answer directly. HUNGER with live help allowed
+    // now (your choice in Coach settings, or plainly out of an expedition): an answer from the app's own data, directly.
+    const liveHunger = profile.id === 'hunger' && !hold && author === 'template'
+    if (!this.worker || !this.source || liveHunger) {
+      this.patchQa(id, { status: 'answered', answer: text, author, note: liveHunger && this.source ? `${note ?? ''}${note ? ' ' : ''}Live help (Coach settings).`.trim() : note, costUsd })
       // Asked out loud: answer out loud.
-      if (via === 'voice' && !settings.muted) this.speech.enqueue({ id: `answer-${id}`, text, category: 'post_event', priority: 'normal', expiresAt: null })
+      if (via === 'voice' && !settings.muted && !(this.source && (settings.tournament || settings.mode === 'silent'))) this.speech.enqueue({ id: `answer-${id}`, text, category: 'post_event', priority: 'normal', expiresAt: null })
       return
     }
     const now = this.source.now()
@@ -1297,8 +1381,23 @@ export class CoachSession {
 
   private hungerContext(): HungerCtx {
     const map = this.hungerMap()
+    const now = Date.now()
     const minutes = Number(this.settings?.context.hunger?.raidMinutes ?? 25)
-    return { now: Date.now(), map, raid: this.state.raidClock, raidMinutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null, notes: this.state.raidNotes, pins: livePins(this.state.pins.filter((p) => p.game === 'hunger'), Date.now()), hasPicture: !!this.state.mapPictures[map], party: partyFrom(this.settings?.context.hunger?.party), me: this.state.myPos[map] ?? null, widthM: this.state.mapScales[map] ?? null, aspect: this.mapAspects.get(map) ?? null, weapon: typeof this.state.report?.context.weaponInHands === 'string' ? this.state.report.context.weaponInHands : null }
+    const surface = this.surfaceFor(map)
+    // Pins on this map, where they show on its surface (picture or plain map); pins on other maps as kept.
+    const pins = livePins(this.state.pins.filter((p) => p.game === 'hunger'), now).flatMap((p) => {
+      if (p.map !== map) return [p]
+      const at = this.onSurface(map, p)
+      return at ? [{ ...p, x: at.x, y: at.y }] : []
+    })
+    const me = this.state.myPos[map]
+    return { now, map, raid: this.state.raidClock, raidMinutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null, notes: this.state.raidNotes, pins, hasPicture: !!surface, party: partyFrom(this.settings?.context.hunger?.party), me: me ? this.onSurface(map, me) : null, widthM: surface?.widthM ?? null, aspect: surface?.aspect ?? null, weapon: this.heldWeapon() }
+  }
+
+  /** The weapon in hand, as the HUD showed it (HUNGER). */
+  private heldWeapon(): string | null {
+    const w = this.state.report?.profileId === 'hunger' ? this.state.report.context.weaponInHands : undefined
+    return typeof w === 'string' ? w : null
   }
 
   /** The app saves settings; the session asks it to (a party size said out loud). */
@@ -1312,7 +1411,7 @@ export class CoachSession {
 
   private applyHungerSaid(told: NonNullable<ReturnType<typeof hungerSaid>>): void {
     if (told.type === 'party') this.setParty(told.party)
-    else if (told.type === 'me') this.setMyPos('hunger', this.hungerMap(), told.at)
+    else if (told.type === 'me') this.placeMe(this.hungerMap(), told.at)
     else if (told.type === 'raid') this.setRaidClock(told.clock)
     else if (told.type === 'note') {
       this.set({ raidNotes: [...this.state.raidNotes, told.note].slice(-50) })
@@ -1326,7 +1425,8 @@ export class CoachSession {
 
   /** Start (or stop, with null) the raid clock; a new raid starts new notes. */
   setRaidClock(clock: RaidClock | null): void {
-    this.set(clock && !this.state.raidClock ? { raidClock: clock, raidNotes: [] } : { raidClock: clock })
+    // A new raid: new notes, and the map's raid state (balloons up, places looted, the run) starts again.
+    this.set(clock && !this.state.raidClock ? { raidClock: clock, raidNotes: [], raidMap: NO_RAID_MAP } : { raidClock: clock })
   }
 
   clearRaidNotes(): void {
@@ -1364,11 +1464,30 @@ export class CoachSession {
         this.savedGrays.delete(m.id)
       }
     }
-    if (this.profile?.id === 'hunger') this.set({ pins: [...this.state.pins.filter((p) => p.game !== 'hunger'), ...pins], mapPictures: pictures, mapScales: isPinBook(book) ? { ...(book.scales ?? {}) } : {}, myPos: isPinBook(book) ? { ...(book.me ?? {}) } : {} })
+    // Place positions fetched earlier (hungermap.wiki), and the stash book.
+    const atlasDoc = await this.bridge.loadDoc('atlas', 'hunger').catch(() => null)
+    const stashDoc = await this.bridge.loadDoc('stash', 'hunger').catch(() => null)
+    if (this.profile?.id === 'hunger')
+      this.set({
+        pins: [...this.state.pins.filter((p) => p.game !== 'hunger'), ...pins],
+        mapPictures: pictures,
+        mapScales: isPinBook(book) ? { ...(book.scales ?? {}) } : {},
+        myPos: isPinBook(book) ? { ...(book.me ?? {}) } : {},
+        lineup: isPinBook(book) ? { ...(book.lineup ?? {}) } : {},
+        atlases: isAtlasBook(atlasDoc) ? { ...atlasDoc.maps } : {},
+        stash: isStashBook(stashDoc) ? stashDoc : EMPTY_STASH,
+      })
   }
 
   private async savePins(game: string): Promise<void> {
-    const extra = game === this.profile?.id ? { ...(Object.keys(this.state.mapScales).length ? { scales: this.state.mapScales } : {}), ...(Object.keys(this.state.myPos).length ? { me: this.state.myPos } : {}) } : {}
+    const extra =
+      game === this.profile?.id
+        ? {
+            ...(Object.keys(this.state.mapScales).length ? { scales: this.state.mapScales } : {}),
+            ...(Object.keys(this.state.myPos).length ? { me: this.state.myPos } : {}),
+            ...(game === 'hunger' && Object.keys(this.state.lineup).length ? { lineup: this.state.lineup } : {}),
+          }
+        : {}
     await this.bridge.saveDoc('pins', game, { version: 1, pins: livePins(this.state.pins.filter((p) => p.game === game), Date.now()), ...extra }).catch(() => false)
   }
 
@@ -1418,11 +1537,16 @@ export class CoachSession {
     void this.savePins(game)
   }
 
-  /** Where the player is on a map picture (null forgets it). */
-  setMyPos(game: string, map: string, p: { x: number; y: number } | null): void {
+  /** Where the player is on a map picture, or on the atlas (space 'atlas'); null forgets it. */
+  setMyPos(game: string, map: string, p: { x: number; y: number; space?: 'atlas' } | null): void {
     const { [map]: _old, ...rest } = this.state.myPos
-    this.set({ myPos: p ? { ...rest, [map]: { x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)) } } : rest })
+    this.set({ myPos: p ? { ...rest, [map]: { x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)), ...(p.space === 'atlas' ? { space: 'atlas' as const } : {}) } } : rest })
     void this.savePins(game)
+  }
+
+  /** HUNGER: you, at a point clicked on (or said for) the map's surface: kept on the atlas when the surface is the plain map. */
+  placeMe(map: string, p: { x: number; y: number } | null): void {
+    this.setMyPos('hunger', map, p ? this.fromSurface(map, p) : null)
   }
 
   /** Start placing a pin of a kind (null cancels). */
@@ -1433,7 +1557,9 @@ export class CoachSession {
   placePendingPin(game: string, x: number, y: number): Pin | null {
     const d = this.state.pendingPin
     if (!d) return null
-    const p = makePin(game, d.map, x, y, d.kind, d.label, Date.now(), { note: d.where ?? undefined, loot: d.loot })
+    // HUNGER's plain map is drawn from the atlas: a pin placed on it is kept in atlas fractions.
+    const at = game === 'hunger' ? this.fromSurface(d.map, { x, y }) : { x, y }
+    const p = makePin(game, d.map, at.x, at.y, d.kind, d.label, Date.now(), { note: d.where ?? undefined, loot: d.loot, ...(at.space ? { space: at.space } : {}) })
     this.addPin(p)
     return p
   }
@@ -1481,6 +1607,292 @@ export class CoachSession {
     this.set({ mapPictures: rest })
   }
 
+  // --- HUNGER: place atlas, the map's answers, stash and quests ------------------------------------
+
+  /** Fetch a map's place positions from hungermap.wiki (on the player's click) and keep them on this PC. */
+  async fetchAtlas(map: string): Promise<string> {
+    if (!isAtlasMap(map)) return 'Place positions are not available for that map.'
+    this.set({ atlasBusy: map, atlasNote: null })
+    const r = await this.bridge.fetchAtlas(map).catch((err: unknown) => ({ ok: false as const, error: String(err) }))
+    if (!r.ok) {
+      this.set({ atlasBusy: null, atlasNote: r.error })
+      return r.error
+    }
+    const count = (c: string) => r.atlas.spots.filter((s) => s.c === c).length
+    const note = `${r.atlas.name}: ${count('location')} places, ${count('extract')} balloon spots, ${count('quest')} quest spots, ${count('container')} containers.`
+    this.set({ atlases: { ...this.state.atlases, [map]: r.atlas }, atlasBusy: null, atlasNote: note })
+    return note
+  }
+
+  /** Delete the kept place positions (every map). */
+  async forgetAtlases(): Promise<void> {
+    await this.bridge.saveDoc('atlas', 'hunger', { version: 1, maps: {} }).catch(() => false)
+    this.set({ atlases: {}, atlasNote: 'Place positions deleted from this PC.', mapShow: null })
+  }
+
+  private readonly plainUrls = new Map<string, string>()
+  /** The plain map (a grid; places are drawn over it) for a map without a picture. */
+  private plainUrl(atlas: Atlas): string {
+    const key = `${atlas.map}|${atlas.fetchedAt}`
+    let url = this.plainUrls.get(key)
+    if (!url) {
+      url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(schematicSvg(atlas))}`
+      this.plainUrls.set(key, url)
+    }
+    return url
+  }
+
+  /** What the Map tab draws on for a map: your picture (lined up with the atlas when it can be), else the plain map. */
+  surfaceFor(map: string): MapSurface | null {
+    const atlas = isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null
+    const pic = this.state.mapPictures[map]
+    if (pic) {
+      const aspect = this.mapAspects.get(map) ?? 1
+      const named = atlas ? anchorsFrom(this.state.pins.filter((p) => p.game === 'hunger' && p.map === map && p.space !== 'atlas'), atlas) : []
+      const anchors = [...named, ...(this.state.lineup[map] ?? [])]
+      const align = atlas ? fitAlign(anchors, aspect, atlas.widthM) : null
+      const manual = this.state.mapScales[map] ?? null
+      const widthM = atlas && align && (align.n >= 2 || !manual) ? pictureWidthM(align, atlas) : manual
+      return { kind: 'picture', url: pic.url, kept: pic.kept, aspect, align, atlas, widthM, anchors: anchors.length }
+    }
+    if (!atlas) return null
+    const align = schematicAlign(atlas)
+    return { kind: 'plain', url: this.plainUrl(atlas), kept: true, aspect: 1, align, atlas, widthM: Math.round(atlas.widthM / align.s), anchors: 0 }
+  }
+
+  /** A point kept in picture or atlas fractions, on the map's surface (null when it cannot be placed there). */
+  onSurface(map: string, p: { x: number; y: number; space?: 'atlas' }, surface: MapSurface | null = this.surfaceFor(map)): { x: number; y: number } | null {
+    if (!surface) return null
+    if (p.space === 'atlas') return surface.align ? toPicture(surface.align, surface.aspect, p) : null
+    return surface.kind === 'picture' ? { x: p.x, y: p.y } : null
+  }
+
+  /** A point on the map's surface, as it is kept: atlas fractions on the plain map, picture fractions on a picture. */
+  fromSurface(map: string, p: { x: number; y: number }): { x: number; y: number; space?: 'atlas' } {
+    const s = this.surfaceFor(map)
+    return s?.kind === 'plain' && s.align ? { ...fromPicture(s.align, s.aspect, p), space: 'atlas' } : { x: p.x, y: p.y }
+  }
+
+  /** A point kept in picture or atlas fractions, on the atlas (null without place positions). */
+  toAtlas(map: string, p: { x: number; y: number; space?: 'atlas' }, surface: MapSurface | null = this.surfaceFor(map)): { x: number; y: number } | null {
+    if (p.space === 'atlas') return { x: p.x, y: p.y }
+    return surface?.kind === 'picture' && surface.align ? fromPicture(surface.align, surface.aspect, p) : null
+  }
+
+  /** Where you are on a map: in atlas fractions, and on its surface. */
+  meAtlas(map: string): { x: number; y: number } | null {
+    const me = this.state.myPos[map]
+    return me ? this.toAtlas(map, me) : null
+  }
+
+  meOnSurface(map: string): { x: number; y: number } | null {
+    const me = this.state.myPos[map]
+    return me ? this.onSurface(map, me) : null
+  }
+
+  /** What the map's answers need: the map, place positions, where you are, your stash, this raid. */
+  private mapCtx(): MapCtx {
+    const map = this.hungerMap()
+    const now = Date.now()
+    const surface = this.surfaceFor(map)
+    const atlas = isAtlasMap(map) ? this.state.atlases[map] : undefined
+    const sightings: Sighting[] = []
+    for (const p of livePins(this.state.pins, now)) {
+      if (p.game !== 'hunger' || p.map !== map || !(p.kind === 'player' || p.kind === 'shots' || p.kind === 'danger')) continue
+      const a = this.toAtlas(map, p, surface)
+      if (a) sightings.push({ ...a, kind: p.kind, label: p.label, ageMin: (now - p.at) / 60_000 })
+    }
+    if (atlas)
+      for (const n of this.state.raidNotes) {
+        if (!(n.kind === 'player' || n.kind === 'shots' || n.kind === 'danger')) continue
+        const loc = locationNamed(atlas, n.where)
+        if (loc) sightings.push({ x: loc.x, y: loc.y, kind: n.kind, label: `${n.text} at ${n.where}`, ageMin: (now - n.at) / 60_000 })
+      }
+    const clock = this.state.raidClock
+    const left = clock ? Math.max(0, (clock.endsAt - now) / 60_000) : null
+    const length = Number(this.settings?.context.hunger?.raidMinutes ?? 25)
+    const objective = this.state.report?.profileId === 'hunger' && typeof this.state.report.context.questObjective === 'string' ? this.state.report.context.questObjective : null
+    const me = this.state.myPos[map]
+    return {
+      map,
+      atlases: this.state.atlases,
+      me: me ? this.toAtlas(map, me, surface) : null,
+      book: this.state.stash,
+      sightings,
+      minutesIn: left !== null && Number.isFinite(length) && length > 0 ? Math.max(0, length - left) : null,
+      minutesLeft: left,
+      party: partyFrom(this.settings?.context.hunger?.party),
+      active: this.state.raidMap.active[map] ?? [],
+      visited: this.state.raidMap.visited,
+      route: this.state.raidMap.route,
+      objective,
+    }
+  }
+
+  /** Apply what a map answer changes (your spot, balloons up, places looted, the run) and draw it. */
+  private applyMapAnswer(a: MapAnswer): void {
+    const map = this.hungerMap()
+    if (a.me) this.setMyPos('hunger', map, { ...a.me, space: 'atlas' })
+    const rm = this.state.raidMap
+    if (a.active || a.visited || a.route !== undefined)
+      this.set({ raidMap: { active: a.active ? { ...rm.active, [map]: a.active } : rm.active, visited: a.visited ?? rm.visited, route: a.route !== undefined ? a.route : rm.route } })
+    if (a.clear) this.set({ mapShow: null })
+    else if (a.show) this.set({ mapShow: { ...a.show, at: Date.now() } })
+  }
+
+  /** Show something on the Map tab (the Quests tab's "Show on map", the layer buttons); null clears it. */
+  showOnMap(show: MapShow | null): void {
+    this.set({ mapShow: show ? { ...show, at: Date.now() } : null })
+  }
+
+  /**
+   * Show quests on the Map tab (the Quests tab's "Show on map"): their spots in a short order. The answer's words come
+   * back (what each needs, where it is); "needsAtlas" says the map's place positions are not on this PC yet.
+   */
+  showQuests(ids: readonly string[]): { text: string; shown: boolean; needsAtlas: string | null } {
+    const quests = ids.map((id) => questById(id)).filter((q): q is NonNullable<typeof q> => !!q)
+    const a = questMapAnswer(quests, this.mapCtx())
+    if (a.show) this.set({ mapShow: { ...a.show, at: Date.now() } })
+    return { text: a.text, shown: !!a.show, needsAtlas: a.needsAtlas ?? null }
+  }
+
+  /** Ask the map (the Map tab's box and buttons): the same as asking the coach, so live help rules apply. */
+  askMap(question: string, cloud: CloudStatus): Promise<void> {
+    return this.ask(question, 'text', cloud)
+  }
+
+  /** Mark a balloon up or not up this raid (the Map tab's list). */
+  setBalloon(map: string, key: string, up: boolean): void {
+    const rm = this.state.raidMap
+    const list = rm.active[map] ?? []
+    this.set({ raidMap: { ...rm, active: { ...rm.active, [map]: up ? [...new Set([...list, key])] : list.filter((k) => k !== key) } } })
+  }
+
+  /** Mark a place looted (or not) this raid. */
+  setLooted(label: string, looted: boolean): void {
+    const rm = this.state.raidMap
+    this.set({ raidMap: { ...rm, visited: looted ? [...new Set([...rm.visited, label])] : rm.visited.filter((v) => v !== label) } })
+  }
+
+  /** Forget this raid's map state (balloons up, places looted, the run) and the drawing. */
+  resetRaidMap(): void {
+    this.set({ raidMap: NO_RAID_MAP, mapShow: null })
+  }
+
+  /** Line your picture up with the atlas: a named place clicked on the picture. Two or more line it up. */
+  addLineup(map: string, a: { x: number; y: number }, p: { x: number; y: number }, label: string): void {
+    const list = (this.state.lineup[map] ?? []).filter((k) => k.label !== label)
+    this.set({ lineup: { ...this.state.lineup, [map]: [...list, { a, p, label }].slice(-12) } })
+    void this.savePins('hunger')
+  }
+
+  clearLineup(map: string): void {
+    const { [map]: _gone, ...rest } = this.state.lineup
+    this.set({ lineup: rest })
+    void this.savePins('hunger')
+  }
+
+  // The stash book: saved a moment after the last change.
+  private stashTimer: ReturnType<typeof setTimeout> | null = null
+  setStash(book: StashBook): void {
+    this.set({ stash: book })
+    if (this.stashTimer) clearTimeout(this.stashTimer)
+    this.stashTimer = setTimeout(() => {
+      this.stashTimer = null
+      void this.bridge.saveDoc('stash', 'hunger', this.state.stash).catch(() => false)
+    }, 400)
+  }
+
+  /** The expedition ended: this raid's haul goes into the stash (extracted) or is lost (died). */
+  endHaul(extracted: boolean): string {
+    const b = this.state.stash
+    const n = Object.values(b.haul).reduce((s, x) => s + x, 0)
+    this.setStash(extracted ? extractHaul(b) : loseHaul(b))
+    this.resetRaidMap()
+    if (extracted) return n ? `Added ${n} item${n === 1 ? '' : 's'} from this raid to your stash.` : 'Extracted. Nothing was noted in this raid\'s haul.'
+    return n ? `This raid's haul (${n} item${n === 1 ? '' : 's'}) is gone.` : 'Noted.'
+  }
+
+  /** HUNGER: something the player told the coach, applied at once (their own records). Advice in the reply waits like any answer. */
+  private hungerTold(q: string): { text: string; card: Card | null } | null {
+    const stash = stashSaid(q, this.state.stash)
+    if (stash) {
+      this.setStash(stash.book)
+      return { text: stash.text, card: null }
+    }
+    const m = mapSaid(q, this.mapCtx())
+    if (m) {
+      // Recorded either way; the drawing and any "next stop" only when live help is allowed now.
+      const live = this.liveAllowed()
+      this.applyMapAnswer(live ? m : { ...m, show: null })
+      return { text: live ? m.text : firstSentence(m.text), card: live && m.show ? hmapCard(m.show) : null }
+    }
+    const told = hungerSaid(q, this.hungerContext())
+    if (told) {
+      this.applyHungerSaid(told)
+      return { text: told.text, card: null }
+    }
+    return null
+  }
+
+  /** HUNGER questions answered on this computer: the stash and quests, the map, damage and health, items, the reference. */
+  private hungerLocal(q: string): { text: string; card: Card | null; lookup: LookupKind | null; map: MapAnswer | null } | null {
+    const stash = stashReply(q, this.state.stash)
+    if (stash) return { text: stash.text, card: stash.rows ? { type: 'list', title: stash.title ?? 'Your stash', rows: stash.rows } : null, lookup: 'items', map: null }
+    const m = mapAsk(q, this.mapCtx())
+    if (m) return { text: m.text, card: m.show ? hmapCard(m.show) : null, lookup: 'places', map: m }
+    const any = askAnything(q, this.heldWeapon())
+    if (any) return { text: any.text, card: any.card, lookup: /\b(damage|shots?|kill|hits?|range)\b/i.test(q) ? 'guns' : /\b(health|hp)\b/i.test(q) ? 'survival' : 'items', map: null }
+    const ref = hungerReply(q, this.hungerContext())
+    return ref ? { ...ref, map: null } : null
+  }
+
+  // HUNGER answers held while capturing: their cards and map drawings, shown when the answer is released.
+  private readonly heldHunger = new Map<string, { card: Card | null; map: MapAnswer | null }>()
+
+  private releaseHeldHunger(): void {
+    for (const [id, h] of this.heldHunger) {
+      const e = this.state.conversation.find((x) => x.id === id)
+      if (!e || e.status === 'not-delivered' || e.status === 'error') this.heldHunger.delete(id)
+      else if (e.status === 'answered') {
+        this.heldHunger.delete(id)
+        if (h.card) this.patchQa(id, { card: h.card })
+        if (h.map) this.applyMapAnswer(h.map)
+      }
+    }
+  }
+
+  // What the screen showed last (the quest tracker, an item being picked up), so each change is handled once.
+  private lastObjective: string | null = null
+  private lastPickup: { item: string; at: number } | null = null
+  private lastPickupSaid = 0
+
+  /** Live help only: a new objective in your quest tracker shows its quest on the map; a pick-up says if you need it. */
+  private watchHungerScreen(context: Readonly<Record<string, string | number>>): void {
+    const obj = typeof context.questObjective === 'string' ? context.questObjective.trim() : ''
+    const raw = typeof context.pickupItem === 'string' ? context.pickupItem.trim() : ''
+    if (!obj && !raw) return
+    if (!this.liveAllowed()) return
+    if (obj && obj !== this.lastObjective) {
+      this.lastObjective = obj
+      const a = objectiveAnswer(obj, this.mapCtx())
+      if (a?.show) this.set({ mapShow: { ...a.show, caption: `From your quest tracker: "${obj}"`, at: Date.now() } })
+    }
+    const item = raw ? itemNamed(raw) : null
+    if (!item) return
+    const now = Date.now()
+    if (this.lastPickup && this.lastPickup.item === item && now - this.lastPickup.at < 120_000) return
+    this.lastPickup = { item, at: now }
+    const text = pickupAdvice(item, this.state.stash)
+    this.set({ pickupNote: { item, text, at: now } })
+    const s = this.settings
+    // Said out loud at most every 20 seconds, and never when muted, in a tournament or in silent mode.
+    if (s && !s.muted && !s.tournament && s.mode !== 'silent' && now - this.lastPickupSaid > 20_000) {
+      this.lastPickupSaid = now
+      this.speech.enqueue({ id: uid('pickup'), text, category: 'post_event', priority: 'normal', expiresAt: now + 15_000 })
+    }
+  }
+
   // --- HUNGER live map: your marker on the in-game map, onto your saved picture ---------------
 
   private mapBlobs = new Map<string, Blob>()
@@ -1509,10 +1921,36 @@ export class CoachSession {
     this.settingsPatcher?.({ context: { ...ctx, hunger: { ...(ctx.hunger ?? {}), mapBox: b ? boxText(b) : '' } } })
   }
 
-  /** May your position from the screen show during an expedition? Your choice; otherwise it waits for the end. */
-  private liveAllowed(): boolean {
-    const phase = this.state.status?.visible.phase
-    return this.settings?.context.hunger?.livePosition === 'Live (my decision)' || !(phase === 'round' || phase === 'combat')
+  // HUNGER: whether an expedition is on, from the phases read off the screen. The map and the inventory read as
+  // menus, so they do not end one; the death or extraction screen does (or a long spell in the menus).
+  private expedition = { on: false, lastPlayAt: 0 }
+
+  private trackExpedition(phase: GamePhase | undefined, mapOpen: unknown, now: number): void {
+    if (phase === 'round' || phase === 'combat') this.expedition = { on: true, lastPlayAt: now }
+    else if (phase === 'match_end') this.expedition = { on: false, lastPlayAt: this.expedition.lastPlayAt }
+    else if (phase === 'menu' && mapOpen !== 'open' && this.expedition.on && now - this.expedition.lastPlayAt > 180_000 && !this.raidRunning(now)) this.expedition = { ...this.expedition, on: false }
+  }
+
+  private raidRunning(now: number): boolean {
+    const c = this.state.raidClock
+    return !!c && now < c.endsAt
+  }
+
+  /**
+   * HUNGER live help (your position from the map screen, map and route answers, the quest in your tracker, pick-ups).
+   * Always when not capturing. While capturing: when you chose live in Coach settings (your decision), or when the
+   * screen plainly shows you are out of an expedition. Unknown means it waits (fails closed).
+   */
+  liveAllowed(phase: GamePhase | undefined = this.state.status?.visible.phase, mapOpen: unknown = this.state.report?.context.mapOpen): boolean {
+    if (this.settings?.context.hunger?.livePosition === 'Live (my decision)') return true
+    if (!this.worker || !this.source) return true
+    if (this.expedition.on || this.raidRunning(Date.now()) || mapOpen === 'open') return false
+    return phase === 'menu' || phase === 'match_end' || phase === 'round_end'
+  }
+
+  /** Whether live help is on by your choice (Coach settings). */
+  liveChosen(): boolean {
+    return this.settings?.context.hunger?.livePosition === 'Live (my decision)'
   }
 
   /** The marker (fractions of the frame) on the map picture: crop, find the view on your saved picture, place yourself. */
@@ -2121,14 +2559,17 @@ export class CoachSession {
     if (msg.status) patch.status = msg.status
     if (msg.report) patch.report = msg.report
     // HUNGER: the in-game map open with your marker: where you are (live if you chose it, else after the expedition).
+    let hungerScreen: Readonly<Record<string, string | number>> | null = null
     if (this.profile?.id === 'hunger' && msg.report) {
       const c = msg.report.context
-      if (c.mapOpen === 'open' && typeof c.markerX === 'number' && typeof c.markerY === 'number') void this.liveLocate(c.markerX, c.markerY)
       const phase = (msg.status ?? this.state.status)?.visible.phase
-      if (this.state.heldPos && phase && phase !== 'round' && phase !== 'combat') {
+      this.trackExpedition(phase, c.mapOpen, Date.now())
+      if (c.mapOpen === 'open' && typeof c.markerX === 'number' && typeof c.markerY === 'number') void this.liveLocate(c.markerX, c.markerY)
+      if (this.state.heldPos && this.liveAllowed(phase, c.mapOpen)) {
         const h = this.state.heldPos
         queueMicrotask(() => (this.setMyPos('hunger', h.map, h.pos), this.set({ heldPos: null, liveNote: 'The expedition is over: your last position from the map is on the Map tab.' })))
       }
+      hungerScreen = c
     }
     if (msg.report?.map?.minimap?.map) this.syncOfficial(msg.report.map.minimap.map)
     if (msg.entries.length) {
@@ -2169,6 +2610,11 @@ export class CoachSession {
       this.scheduleTruthChecks(msg.matches)
     }
     if (Object.keys(patch).length) this.set(patch)
+    // HUNGER: answers released after the expedition bring their cards and drawings; the quest tracker and pick-ups (live help only).
+    if (this.profile?.id === 'hunger') {
+      if (this.heldHunger.size) this.releaseHeldHunger()
+      if (hungerScreen) this.watchHungerScreen(hungerScreen)
+    }
     if (msg.matches.length) {
       this.progress.refreshPlan()
       this.postSummaries(msg.matches)
