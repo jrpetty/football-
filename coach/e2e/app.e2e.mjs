@@ -18,13 +18,14 @@
 // Linux needs xdotool and an X display (xvfb-run -a node e2e/app.e2e.mjs).
 
 import zlib from 'node:zlib'
+import { request } from 'node:http'
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { _electron } from 'playwright-core'
+import { _electron, chromium } from 'playwright-core'
 import { holdKey, tapKey } from './keys.mjs'
 
 const require = createRequire(import.meta.url)
@@ -1051,6 +1052,66 @@ await check('HUNGER map updates: one click asks the site about every map, fetche
   // Asked again: the new copy is the one the site serves.
   await askSite('/^All \\d+ maps are the same as on hungermap\\.wiki\\./')
   return { changed: 'The Pit II' }
+})
+
+await check('HUNGER phone or tablet: off until turned on, paired with the code shown, the map the Map tab shows with its pins, read only, refused under another name, gone when stopped', async () => {
+  await win.click('nav >> text=Map')
+  await win.click('.hm-head [aria-label="Map"] button:has-text("Sombre Forest")')
+  await win.click('[aria-label="Levels of Sombre Forest"] button[aria-label="The Pit II"]')
+  await win.click('.hm-side-tabs button:has-text("Setup")')
+  await win.click('.ss button:has-text("Show the map on a phone or tablet")')
+  await win.waitForSelector('.ss .ss-code', { timeout: 5_000 })
+  const code = (await win.locator('.ss .ss-code').textContent()).replace(/\s/g, '')
+  assert(/^\d{6}$/.test(code), `a six-digit code: ${code}`)
+  // The address to open is this PC's on its home network (none on a machine without one); the port is the same.
+  const port = Number(await win.locator('.ss').getAttribute('data-port'))
+  assert(port > 0, `the port: ${port}`)
+  const urls = await win.locator('.ss .ss-url').allTextContents()
+  assert(urls.every((u) => new RegExp(`^http://(10|172|192)\\.[\\d.]+:${port}$`).test(u)), `home network addresses: ${urls.join(' ')}`)
+  const local = `http://127.0.0.1:${port}`
+  // Nothing without pairing; a phone-sized browser pairs with the code and shows The Pit II with its marks.
+  assert((await fetch(`${local}/api/view`)).status === 401, 'nothing without pairing')
+  let shot = null
+  // A phone-sized browser (E2E_CHROMIUM names one when Playwright's own is not installed); without one, the pairing is asked directly.
+  const browser = await chromium.launch({ executablePath: process.env.E2E_CHROMIUM || (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined) }).catch(() => null)
+  if (!browser) {
+    const r = await fetch(`${local}/pair`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) })
+    const token = (await r.json()).token
+    const view = await (await fetch(`${local}/api/view`, { headers: { authorization: `Bearer ${token}` } })).json()
+    assert(view?.name === 'The Pit II', `the map on show: ${view?.name}`)
+  }
+  if (browser) {
+    try {
+      const phone = await browser.newPage({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+      await phone.goto(local)
+      await phone.fill('#code', '000 000' === code ? '111111' : '000000')
+      await phone.click('#pair-form button')
+      await phone.waitForSelector('#err >> text=That is not the code on the PC.', { timeout: 5_000 })
+      await phone.fill('#code', `${code.slice(0, 3)} ${code.slice(3)}`)
+      await phone.click('#pair-form button')
+      await phone.waitForSelector('#name >> text=The Pit II', { timeout: 5_000 })
+      await phone.waitForFunction(() => document.querySelectorAll('#over circle').length >= 2 && document.getElementById('pic').naturalWidth > 0, null, { timeout: 5_000 })
+      shot = join(out, 'hunger-phone.png')
+      await phone.screenshot({ path: shot })
+    } finally {
+      await browser.close()
+    }
+  }
+  // The app counts the device and shows a new code for the next one.
+  await win.waitForSelector('.ss >> text=/^1 device paired\./', { timeout: 5_000 })
+  assert((await win.locator('.ss .ss-code').textContent()).replace(/\s/g, '') !== code, 'a code pairs one device')
+  // Under a name that points here from elsewhere: refused.
+  const refused = await new Promise((resolve) => {
+    const r = request({ host: '127.0.0.1', port, path: '/', headers: { host: `evil.example:${port}` } }, (res) => resolve(res.statusCode))
+    r.on('error', () => resolve('closed'))
+    r.end()
+  })
+  assert(refused === 403 || refused === 'closed', `another name refused: ${refused}`)
+  // Stopped: nothing answers.
+  await win.click('.ss button:has-text("Stop sharing")')
+  await win.waitForSelector('.ss button:has-text("Show the map on a phone or tablet")', { timeout: 5_000 })
+  assert(await fetch(`${local}/`).then(() => false, () => true), 'nothing answers once stopped')
+  return { paired: browser ? 'phone browser' : 'no browser here', shot: !!shot }
 })
 
 /** A plain PNG (for the map-picture tests): w × h, in one colour when given, else a soft green gradient. */

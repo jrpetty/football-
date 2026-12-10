@@ -230,6 +230,13 @@ export interface SightlineBridge {
   bundledMapPicture(mapId: string): Promise<Uint8Array | null>
   /** HUNGER: ask hungermap.wiki whether each map picture and place-position file the app has is still the one it serves. */
   checkMapUpdates(maps: readonly import('../electron/mapTags.ts').MapSource[]): Promise<import('../electron/mapTags.ts').CheckResult>
+  /** HUNGER: the map on a phone or tablet on the home network (read only, paired with a code): start, stop, how it stands, a new code. */
+  screenStart(): Promise<import('../electron/secondScreen.ts').ScreenStatus>
+  screenStop(): Promise<import('../electron/secondScreen.ts').ScreenStatus>
+  screenStatus(): Promise<import('../electron/secondScreen.ts').ScreenStatus>
+  screenNewCode(): Promise<import('../electron/secondScreen.ts').ScreenStatus>
+  /** HUNGER: what the second screen shows now (the window sends it while sharing is on). */
+  screenView(view: import('../electron/secondScreen.ts').ScreenView | null): Promise<boolean>
   /** The app's own window (never the game's screen), the part given in CSS pixels from its top left, as a PNG: the map as it shows. */
   captureMapImage(rect: { x: number; y: number; width: number; height: number }): Promise<Uint8Array | null>
   /** Save a PNG where the player chooses in a save dialog: the file's name, or nothing when they cancel. */

@@ -16,7 +16,7 @@ it only stays out of the things anti-cheat looks for.
 | --- | --- | --- |
 | Reads game memory or files | **Never** | Memory reading is what wallhacks and ESPs do: the core thing anti-cheat detects. |
 | Injects code, loads a DLL into the game, hooks DirectX/Vulkan | **Never** | Injection and render hooks are how cheats and many overlays work. Some games crash or flag them. |
-| Draws over the game (overlay) | **Never** | Sightline has its own normal window; advice is spoken and shown there. |
+| Draws over the game (overlay) | **Never** | Sightline has its own normal window; advice is spoken and shown there. The HUNGER map can also show on a phone or tablet (a separate device on the home network, read only, opt-in), which touches nothing on the game's screen. |
 | Sends keyboard/mouse input, aims, automates | **Never** | Input automation is the clearest cheat signal, and Activision has acted against screen-reading tools that automated aiming. |
 | Kernel driver, admin rights, services | **None** | Sightline runs as an ordinary user program. |
 | Sees the game | OS window capture (Windows Graphics Capture through Chromium), the same API as browser screen sharing and many streaming tools | It sees pixels the player already sees, from outside the game process. |

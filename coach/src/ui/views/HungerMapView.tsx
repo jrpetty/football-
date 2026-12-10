@@ -24,6 +24,7 @@ import { HungerDrawing, LAYERS, showBox, type LayerId } from '../components/hung
 import { END_COLOURS, RaidEnds, type EndMark } from '../components/raidEnds.tsx'
 import { QuizOverlay, QuizPanel, useMapQuiz } from '../components/MapQuiz.tsx'
 import { RaidPlanner } from '../components/RaidPlanner.tsx'
+import { ScreenShare } from '../components/ScreenShare.tsx'
 import { LEVEL_MARKS, levelAskIn, levelAskLine, levelMarksOf, levelPins, levelSummary } from '../../core/hunger/levelMarks.ts'
 import { agoText, expeditionLine, hotspotLine } from '../../core/hunger/expeditions.ts'
 import '../expeditions.css'
@@ -109,6 +110,8 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
     return [...groups]
   }, [parent.id])
   const surface = session.surfaceFor(map.id)
+  // The phone or tablet screen shows the map this tab shows.
+  useEffect(() => session.setViewedMap(map.id), [session, map.id])
   const atlas = isAtlasMap(map.id) ? (state.atlases[map.id] ?? null) : null
   const picture = state.mapPictures[map.id] ?? null
   const [side, setSide] = useState<Side>('raid')
@@ -1695,6 +1698,8 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   </button>
                 </div>
               </div>
+
+              <ScreenShare session={session} />
 
               {picture ? (
                 <div className="hm-block">

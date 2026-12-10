@@ -32,7 +32,8 @@ import type { LookupKind } from '../core/policy/registry.ts'
 import type { LineupPoint } from '../core/pinBook.ts'
 import { fitView, onSaved, usableFit, type Gray } from '../core/map/viewAlign.ts'
 import { boxText, cropFrame, grayOfBlob, parseBox, WHOLE, type Box } from './liveMap.ts'
-import { isMarkerStyle, isPin, isPinBook, livePins, makeMarkerStyle, makePin, MAX_MARKER_STYLES, pinCode, readPinCodeFull, type MarkerStyle, type Pin, type PinDraft, type PinKind } from '../core/pins.ts'
+import { isMarkerStyle, isPin, isPinBook, livePins, makeMarkerStyle, makePin, MAX_MARKER_STYLES, pinCode, pinLook, readPinCodeFull, type MarkerStyle, type Pin, type PinDraft, type PinKind } from '../core/pins.ts'
+import type { ScreenStatus, ScreenView } from '../../electron/secondScreen.ts'
 import { lineHills } from '../core/dayz/heights.ts'
 import { getFootPace, setFootPace, straightSeconds } from '../core/dayz/travel.ts'
 import { distance } from '../core/dayz/places.ts'
@@ -305,6 +306,9 @@ export interface RaidPlanState {
 }
 
 /** HUNGER: what the Map tab draws on: the player's picture (lined up with the atlas when it can be) or the plain map. */
+/** The second screen's colours for the built-in pin kinds (a marker type of the player's own has its own). */
+const PIN_COLOURS: Readonly<Partial<Record<PinKind, string>>> = { loot: '#f2c94c', chest: '#c8834a', key: '#f5e04f', boss: '#ff5d5d', enemy: '#ff8a5c', extract: '#5ee08a', spawn: '#8ab4ff', trader: '#4fd1e0', quest: '#c76bff', resource: '#7bd88f', danger: '#ff5d5d', player: '#ff7ac6', shots: '#ffb02e', note: '#d0d4da' }
+
 export interface MapSurface {
   readonly kind: 'picture' | 'plain'
   readonly url: string
@@ -1590,6 +1594,8 @@ export class CoachSession {
         expeditionsKept: !!this.settings?.saveTendencies,
         quiz: isQuizBook(quizDoc) ? quizDoc : EMPTY_QUIZ,
       })
+    // Sharing to a phone or tablet still on (the window was reloaded): keep sending it what to show.
+    void this.screenStatus().catch(() => undefined)
   }
 
   // HUNGER: the maps built into the app (scripts/build-hunger-maps.py), as the main process reads them.
@@ -1715,6 +1721,104 @@ export class CoachSession {
   /** Start placing a pin of a kind, or of a marker type of the player's own (null cancels). */
   startPin(kind: PinKind | null, label: string, map: string, style?: string): void {
     this.set({ pendingPin: kind ? { kind: style ? 'note' : kind, label, loot: [], where: null, map, ...(style ? { style } : {}) } : null })
+  }
+
+  // --- HUNGER: the map on a phone or tablet on the home network (read only) ---------------------------
+
+  private viewedMap: string | null = null
+  private screenTimer: ReturnType<typeof setInterval> | null = null
+  private screenSent = ''
+  /** The map (or level) the Map tab shows: the second screen shows the same. */
+  setViewedMap(map: string): void {
+    this.viewedMap = map
+  }
+
+  async screenStart(): Promise<ScreenStatus> {
+    const s = await this.bridge.screenStart().catch(() => null)
+    this.pushScreen(!!s?.on)
+    return s ?? { on: false, urls: [], port: null, code: null, devices: 0, wrong: 0, error: 'Could not start sharing.' }
+  }
+
+  async screenStop(): Promise<ScreenStatus> {
+    this.pushScreen(false)
+    return this.bridge.screenStop()
+  }
+
+  async screenStatus(): Promise<ScreenStatus> {
+    const s = await this.bridge.screenStatus()
+    if (s.on && !this.screenTimer) this.pushScreen(true)
+    if (!s.on && this.screenTimer) this.pushScreen(false)
+    return s
+  }
+
+  screenNewCode(): Promise<ScreenStatus> {
+    return this.bridge.screenNewCode()
+  }
+
+  /** While sharing: what the second screen shows, sent when it changes (looked at once a second). */
+  private pushScreen(on: boolean): void {
+    if (this.screenTimer) clearInterval(this.screenTimer)
+    this.screenTimer = null
+    this.screenSent = ''
+    if (!on) return
+    const send = () => {
+      const v = this.screenView()
+      const j = JSON.stringify(v)
+      if (j === this.screenSent) return
+      this.screenSent = j
+      void this.bridge.screenView(v).catch(() => false)
+    }
+    send()
+    this.screenTimer = setInterval(send, 1000)
+  }
+
+  /**
+   * What the second screen shows: the map the Map tab shows, its picture when it is kept on this PC or built
+   * into the app (a picture from the screen is held in this window only and is not sent), the pins, where you
+   * are, what is drawn (only what the Map tab draws: routes follow the live-help rule there) and the raid
+   * timer. All in fractions of the picture.
+   */
+  screenView(): ScreenView | null {
+    const map = this.viewedMap ?? this.hungerMap()
+    const surface = this.surfaceFor(map)
+    if (!surface) return null
+    const pic = this.state.mapPictures[map]
+    const picture = surface.kind === 'picture' && pic ? (pic.builtIn ? ('built-in' as const) : pic.kept ? ('kept' as const) : null) : null
+    const P = (p: { x: number; y: number }) => (surface.align ? toPicture(surface.align, surface.aspect, p) : null)
+    const show = this.state.mapShow?.map === map ? this.state.mapShow : null
+    const styles = this.state.markerStyles.hunger ?? []
+    const pins = livePins(this.state.pins.filter((p) => p.game === 'hunger' && p.map === map), Date.now()).flatMap((p) => {
+      const at = this.onSurface(map, p, surface)
+      if (!at) return []
+      const look = pinLook(p, styles)
+      return [{ x: at.x, y: at.y, glyph: look.glyph, colour: look.colour ?? PIN_COLOURS[p.kind] ?? '#d0d4da', label: p.label }]
+    })
+    const spots = (show?.spots ?? []).flatMap((s) => {
+      const q = s.cat === 'you' ? null : P(s)
+      return q ? [{ x: q.x, y: q.y, label: s.label, step: s.step ?? null, cat: s.cat }] : []
+    })
+    const paths = (show?.paths ?? []).flatMap((path) => {
+      const pts = path.pts.flatMap((p) => {
+        const q = P(p)
+        return q ? [[q.x, q.y] as const] : []
+      })
+      return pts.length >= 2 ? [{ pts, kind: path.kind }] : []
+    })
+    const mine = this.state.myPos[map]
+    const level = levelOf(map)
+    return {
+      map,
+      name: level?.name ?? HUNGER_MAPS.find((m) => m.id === map)?.name ?? map,
+      picture,
+      aspect: surface.aspect,
+      title: show?.title ?? null,
+      caption: show?.caption ?? null,
+      raidEndsAt: this.state.raidClock?.endsAt ?? null,
+      pins,
+      spots,
+      paths,
+      me: mine ? this.onSurface(map, mine, surface) : null,
+    }
   }
 
   /** Start placing a level mark ("Way down"): its marker type joins the player's own the first time, theirs to change. */

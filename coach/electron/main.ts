@@ -53,6 +53,8 @@ import { fetchOverhead, overheadPage } from './overhead.ts'
 import { fetchAtlas, fetchMapTiles } from './atlas.ts'
 import { bundledPicture, bundleTags, hungerBundle, hungerMapsDir } from './hungerMaps.ts'
 import { checkMaps, MapTagStore, type MapSource } from './mapTags.ts'
+import { SecondScreen, type ScreenView } from './secondScreen.ts'
+import { SCREEN_CSS, SCREEN_HTML, SCREEN_JS } from './screenPage.ts'
 import { localTileTags } from './atlas.ts'
 import { findCs2CfgFolder, GSI_CFG_NAME, GsiServer } from './gsi.ts'
 import { writeFile } from 'node:fs/promises'
@@ -94,6 +96,52 @@ let keys: KeyStore
 let cloud: CloudService
 let cloudSettings: CloudSettings = DEFAULT_CLOUD
 let settings: CoachSettings | null = null
+/** The second screen's server (made with the window's handlers). */
+let secondScreen: SecondScreen | null = null
+
+/** What the window sends for the second screen, checked and trimmed: numbers in range, short strings, capped lists. */
+function screenViewFrom(raw: unknown): ScreenView | null {
+  const v = raw as Record<string, unknown> | null
+  if (!v || typeof v !== 'object' || typeof v.map !== 'string' || !/^[a-z0-9-]{1,40}$/.test(v.map)) return null
+  const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(1.5, Math.max(-0.5, x)) : null)
+  const str = (x: unknown, max: number) => (typeof x === 'string' ? x.slice(0, max) : '')
+  const pt = (p: unknown) => {
+    const q = p as { x?: unknown; y?: unknown } | null
+    const x = n(q?.x)
+    const y = n(q?.y)
+    return x === null || y === null ? null : { x, y }
+  }
+  const list = (x: unknown, max: number) => (Array.isArray(x) ? x.slice(0, max) : [])
+  return {
+    map: v.map,
+    name: str(v.name, 60),
+    picture: v.picture === 'kept' || v.picture === 'built-in' ? v.picture : null,
+    aspect: typeof v.aspect === 'number' && v.aspect > 0.1 && v.aspect < 10 ? v.aspect : 1,
+    title: typeof v.title === 'string' ? v.title.slice(0, 80) : null,
+    caption: typeof v.caption === 'string' ? v.caption.slice(0, 160) : null,
+    raidEndsAt: typeof v.raidEndsAt === 'number' && Number.isFinite(v.raidEndsAt) ? v.raidEndsAt : null,
+    pins: list(v.pins, 300).flatMap((p: unknown) => {
+      const at = pt(p)
+      const q = p as { glyph?: unknown; colour?: unknown; label?: unknown }
+      return at ? [{ ...at, glyph: str(q.glyph, 4), colour: /^#[0-9a-f]{6}$/i.test(String(q.colour)) ? String(q.colour) : '#d0d4da', label: str(q.label, 60) }] : []
+    }),
+    spots: list(v.spots, 200).flatMap((s: unknown) => {
+      const at = pt(s)
+      const q = s as { label?: unknown; step?: unknown; cat?: unknown }
+      return at ? [{ ...at, label: str(q.label, 60), step: typeof q.step === 'number' && q.step > 0 && q.step < 100 ? Math.round(q.step) : null, cat: str(q.cat, 20) }] : []
+    }),
+    paths: list(v.paths, 40).flatMap((p: unknown) => {
+      const q = p as { pts?: unknown; kind?: unknown }
+      const pts = list(q.pts, 2000).flatMap((x: unknown) => {
+        const a = Array.isArray(x) ? pt({ x: x[0], y: x[1] }) : null
+        return a ? [[a.x, a.y] as const] : []
+      })
+      return pts.length >= 2 ? [{ pts, kind: ['run', 'extract', 'alt'].includes(String(q.kind)) ? String(q.kind) : 'run' }] : []
+    }),
+    me: pt(v.me),
+  }
+}
+
 let recognizer: RecognizerThread | null = null
 let modelStatus: ModelStatus = { installed: false, installing: false, progress: 0, error: null, sizeMb: Math.round(ASR_MODELS.tiny.archiveBytes / 1e6), model: 'tiny', vad: false }
 /** The recognition model chosen in Settings. */
@@ -644,6 +692,17 @@ function registerIpc(): void {
     const [built, mine] = await Promise.all([bundleTags(hungerMaps), mapTags.all()])
     return checkMaps(sources, (s) => ({ picture: s.picture === 'built-in' ? built[s.id] : mine[s.id], atlas: s.atlas === 'built-in' ? built[s.id] : mine[s.id] }), fetch, undefined, localTileTags)
   })
+  // HUNGER: the map on a phone or tablet on the home network, while the player has it on (off at every start).
+  secondScreen = new SecondScreen({ html: SCREEN_HTML, js: SCREEN_JS, css: SCREEN_CSS }, (map, source) => (source === 'kept' ? storage.loadOverhead('hunger', map) : bundledPicture(hungerMaps, map)))
+  const screen = secondScreen
+  handle(CHANNELS.screenStart, () => screen.start())
+  handle(CHANNELS.screenStop, () => screen.stop())
+  handle(CHANNELS.screenStatus, () => screen.status())
+  handle(CHANNELS.screenNewCode, () => screen.newCode())
+  handle(CHANNELS.screenView, (v) => {
+    screen.setView(screenViewFrom(v))
+    return true
+  })
   // The map as it shows in the app's own window (never the game's screen), and saving it where the player chooses.
   handle(CHANNELS.captureMapImage, async (rect) => {
     const r = rect as { x?: unknown; y?: unknown; width?: unknown; height?: unknown } | null
@@ -850,6 +909,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.on('will-quit', () => {
+    secondScreen?.stop()
     // The last few seconds of usage, not yet written.
     if (usageTimer) {
       clearTimeout(usageTimer)

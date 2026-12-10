@@ -344,6 +344,21 @@ export const browserBridge: SightlineBridge = {
   async checkMapUpdates() {
     return { ok: false as const, error: 'Checking for map updates needs the desktop app.' }
   },
+  async screenStart() {
+    return { on: false, urls: [], port: null, code: null, devices: 0, wrong: 0, error: 'The phone or tablet screen needs the desktop app.' }
+  },
+  async screenStop() {
+    return { on: false, urls: [], port: null, code: null, devices: 0, wrong: 0, error: null }
+  },
+  async screenStatus() {
+    return { on: false, urls: [], port: null, code: null, devices: 0, wrong: 0, error: null }
+  },
+  async screenNewCode() {
+    return { on: false, urls: [], port: null, code: null, devices: 0, wrong: 0, error: null }
+  },
+  async screenView() {
+    return false
+  },
   async captureMapImage() {
     return null
   },
