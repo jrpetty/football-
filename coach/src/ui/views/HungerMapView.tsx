@@ -17,8 +17,8 @@ import { ATLAS_SITE, fromPicture, isAtlasMap, isPictureMap, levelOf, linedUp, li
 import { balloons } from '../../core/hunger/routes.ts'
 import { damageRings, direction, metres, metresText, reachLine, widthFrom, type PicPoint, type PicSize } from '../../core/range.ts'
 import { minutesLeft, RAID_WARN_AT } from '../../core/hunger/raid.ts'
-import { livePins, PIN_INFO, PIN_KINDS, pinAgo, type Pin, type PinKind } from '../../core/pins.ts'
-import { MapCropper, PinMapCanvas } from '../components/pinMap.tsx'
+import { livePins, MARKER_COLOURS, MARKER_GLYPHS, PIN_INFO, PIN_KINDS, pinAgo, pinLook, type Pin, type PinKind } from '../../core/pins.ts'
+import { MapCropper, markerColours, PinMapCanvas } from '../components/pinMap.tsx'
 import { HungerDrawing, LAYERS, showBox, type LayerId } from '../components/hungerMap.tsx'
 import type { CoachSession, SessionState } from '../session.ts'
 
@@ -109,11 +109,16 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
   const [spot, setSpot] = useState<{ label: string; x: number; y: number } | null>(null)
   // A point clicked on the map (fractions of the picture): what is there.
   const [picked, setPicked] = useState<PicPoint | null>(null)
-  const [pinKind, setPinKind] = useState<PinKind>('loot')
+  // A kind ('k:chest') or a marker type of the player's own ('s:mk-…').
+  const [pinKind, setPinKind] = useState('k:loot')
   const [find, setFind] = useState('')
   const [fly, setFly] = useState<{ box: { x0: number; y0: number; x1: number; y1: number }; nonce: number } | null>(null)
   const [focus, setFocus] = useState<{ id: string; nonce: number } | null>(null)
-  const [hidden, setHidden] = useState<ReadonlySet<PinKind>>(new Set())
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
+  // A marker being moved (its next spot is the next click), one being edited, and the marker type form.
+  const [moving, setMoving] = useState<string | null>(null)
+  const [editing, setEditing] = useState<{ id: string; label: string; note: string; type: string } | null>(null)
+  const [typeForm, setTypeForm] = useState<{ id: string | null; name: string; glyph: string; colour: string } | null>(null)
   const [code, setCode] = useState('')
   const [minutes, setMinutes] = useState(String(settings.context.hunger?.raidMinutes ?? 25))
   const [question, setQuestion] = useState('')
@@ -159,6 +164,8 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
     setCalib([])
     setTool('none')
     setFly(null)
+    setMoving(null)
+    setEditing(null)
   }, [map.id])
 
   const pins = useMemo(() => livePins(state.pins, now).filter((p) => p.game === GAME && p.map === map.id), [state.pins, map.id, now])
@@ -167,8 +174,38 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
     const at = session.onSurface(map.id, p, surface)
     return at ? [{ ...p, x: at.x, y: at.y }] : []
   })
-  const shown = surfacePins.filter((p) => !hidden.has(p.kind))
+  // Marker types of the player's own; a pin's type key ('k:chest' or 's:mk-…') for showing, hiding and editing.
+  const styles = state.markerStyles[GAME] ?? []
+  const typeKey = (p: Pin) => (p.style && styles.some((s) => s.id === p.style) ? `s:${p.style}` : `k:${p.kind}`)
+  const typeOf = (v: string): { kind: PinKind; style?: string; name: string } => {
+    const s = v.startsWith('s:') ? styles.find((x) => x.id === v.slice(2)) : undefined
+    if (s) return { kind: 'note', style: s.id, name: s.name }
+    const k = (PIN_KINDS as readonly string[]).includes(v.slice(2)) ? (v.slice(2) as PinKind) : 'note'
+    return { kind: k, name: PIN_INFO[k].label }
+  }
+  const typeOptions = (
+    <>
+      <optgroup label="Kinds">
+        {PIN_KINDS.map((k) => (
+          <option key={k} value={`k:${k}`}>
+            {PIN_INFO[k].label}
+          </option>
+        ))}
+      </optgroup>
+      {styles.length ? (
+        <optgroup label="Your marker types">
+          {styles.map((s) => (
+            <option key={s.id} value={`s:${s.id}`}>
+              {s.glyph} {s.name}
+            </option>
+          ))}
+        </optgroup>
+      ) : null}
+    </>
+  )
+  const shown = surfacePins.filter((p) => !hidden.has(typeKey(p)))
   const sel = surfacePins.find((p) => p.id === selected) ?? null
+  const movingPin = moving ? (pins.find((p) => p.id === moving) ?? null) : null
   const pending = state.pendingPin && state.pendingPin.map === map.id ? state.pendingPin : null
   const named = new Set(pins.map((p) => p.label.toLowerCase()))
   const places = [...map.pois.filter((p) => !/other named/i.test(p.name)).map((p) => ({ name: p.name, kind: kindFor(p.kind), what: p.kind })), ...map.extracts.map((x) => ({ name: x.name, kind: 'extract' as PinKind, what: 'balloon' }))]
@@ -461,19 +498,32 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   <span className="muted">The game's own map art, as the fan atlas hungermap.wiki shows it: about 1.5 MB, kept on this PC, every place lined up on it.</span>
                 </div>
               ) : null}
+              {movingPin ? (
+                <p className="small dz-placing">
+                  <b>Click the map where {movingPin.label} goes.</b>{' '}
+                  <button type="button" className="link-btn" onClick={() => setMoving(null)}>
+                    Cancel
+                  </button>
+                </p>
+              ) : null}
               <PinMapCanvas
                 src={surface.url}
                 pins={shown}
-                placing={pending ? `${pending.label}${pending.where ? ` (${pending.where})` : ''}` : null}
-                onPlace={(x, y) => session.placePendingPin(GAME, x, y)}
+                placing={pending ? `${pending.label}${pending.where ? ` (${pending.where})` : ''}` : movingPin ? `${movingPin.label} (its new spot)` : null}
+                onPlace={(x, y) => {
+                  if (!movingPin) return void session.placePendingPin(GAME, x, y)
+                  if (session.movePin(movingPin.id, x, y)) setNote(`Moved: ${movingPin.label}.`)
+                  setMoving(null)
+                }}
                 onSelect={(p) => (tool === 'range' ? setTarget({ x: p.x, y: p.y }) : (setSelected(p.id), setSpot(null)))}
                 selected={selected}
                 focus={focus}
                 frame={frame}
                 tall
                 range={tool === 'range' || tool === 'scale' ? { you: me, target: tool === 'range' ? target : null, rings: tool === 'range' ? rings : [], widthM, calib: tool === 'scale' ? calib : undefined } : null}
-                onMapClick={pending ? undefined : onMapClick}
-                onPick={pending ? undefined : (x, y) => (setPicked({ x, y }), setSpot(null), setSelected(null))}
+                onMapClick={pending || movingPin ? undefined : onMapClick}
+                onPick={pending || movingPin ? undefined : (x, y) => (setPicked({ x, y }), setSpot(null), setSelected(null))}
+                styles={styles}
                 describe={describe}
                 mark={picked ?? spotOnSurface}
                 scaleM={scaleKnown ? widthM : null}
@@ -644,20 +694,17 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                       Range to it
                     </button>
                     <span className="hm-pin-here">
-                      <select className="sm" value={pinKind} onChange={(e) => setPinKind(e.target.value as PinKind)} aria-label="Kind of pin">
-                        {PIN_KINDS.map((k) => (
-                          <option key={k} value={k}>
-                            {PIN_INFO[k].label}
-                          </option>
-                        ))}
+                      <select className="sm" value={pinKind} onChange={(e) => setPinKind(e.target.value)} aria-label="Kind of pin">
+                        {typeOptions}
                       </select>
                       <button
                         type="button"
                         className="btn sm"
                         onClick={() => {
-                          session.pinHere(map.id, pinKind, PIN_INFO[pinKind].label, picked)
+                          const t = typeOf(pinKind)
+                          session.pinHere(map.id, t.kind, t.name, picked, t.style)
                           setPicked(null)
-                          setNote(`Pinned: ${PIN_INFO[pinKind].label}.`)
+                          setNote(`Pinned: ${t.name}.`)
                         }}
                       >
                         Pin here
@@ -703,13 +750,42 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 <div className="hm-selected small">
                   <b>{sel.label}</b>{' '}
                   <span className="muted">
-                    {PIN_INFO[sel.kind].label}
+                    {pinLook(sel, styles).name}
                     {sel.note ? ` · ${sel.note}` : ''} · {pinAgo(sel.at, now)}
                     {sel.hits ? ` · paid off ${sel.hits + 1} times` : ''}
                   </span>
                   {sel.loot?.length ? <div>Found here: {sel.loot.join(', ')}</div> : null}
+                  {editing && editing.id === sel.id ? (
+                    <form
+                      className="hm-pin-edit"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        const t = typeOf(editing.type)
+                        if (session.editPin(sel.id, { label: editing.label, note: editing.note, ...(t.style ? { style: t.style } : { kind: t.kind }) })) setNote(`Saved: ${editing.label.trim() || sel.label}.`)
+                        setEditing(null)
+                      }}
+                    >
+                      <input className="sm" aria-label="Marker name" value={editing.label} maxLength={120} onChange={(e) => setEditing({ ...editing, label: e.target.value })} />
+                      <input className="sm" aria-label="Marker note" placeholder="A note (optional)" value={editing.note} maxLength={300} onChange={(e) => setEditing({ ...editing, note: e.target.value })} />
+                      <select className="sm" aria-label="Marker type" value={editing.type} onChange={(e) => setEditing({ ...editing, type: e.target.value })}>
+                        {typeOptions}
+                      </select>
+                      <button type="submit" className="btn sm primary">
+                        Save
+                      </button>
+                      <button type="button" className="btn sm ghost" onClick={() => setEditing(null)}>
+                        Cancel
+                      </button>
+                    </form>
+                  ) : null}
                   <div className="btn-row">
-                    {!PIN_INFO[sel.kind].sighting ? (
+                    <button type="button" className="btn sm" onClick={() => setEditing({ id: sel.id, label: sel.label, note: sel.note ?? '', type: typeKey(sel) })}>
+                      Edit
+                    </button>
+                    <button type="button" className="btn sm" onClick={() => (setMoving(sel.id), setSelected(null), setEditing(null))}>
+                      Move
+                    </button>
+                    {!pinLook(sel, styles).sighting ? (
                       <button type="button" className="btn sm" onClick={() => session.bumpPin(sel.id)}>
                         Paid off again
                       </button>
@@ -996,13 +1072,94 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
             <div className="hm-panel" role="tabpanel" aria-label="Pins">
               <div className="btn-row dz-mark-kinds" role="group" aria-label="Add a pin">
                 {PIN_KINDS.map((k) => (
-                  <button key={k} type="button" className={`btn sm${pending?.kind === k && !pending.where ? ' primary' : ''}`} disabled={!surface} onClick={() => session.startPin(pending?.kind === k ? null : k, PIN_INFO[k].label, map.id)}>
+                  <button key={k} type="button" className={`btn sm${pending?.kind === k && !pending.where && !pending.style ? ' primary' : ''}`} disabled={!surface} onClick={() => session.startPin(pending?.kind === k && !pending.style ? null : k, PIN_INFO[k].label, map.id)}>
                     <span className={`pin-glyph pin-${k}`} style={{ width: 16, height: 16, fontSize: 9 }}>
                       {PIN_INFO[k].glyph}
                     </span>{' '}
                     {PIN_INFO[k].label}
                   </button>
                 ))}
+                {styles.map((s) => (
+                  <button key={s.id} type="button" className={`btn sm${pending?.style === s.id ? ' primary' : ''}`} disabled={!surface} onClick={() => session.startPin(pending?.style === s.id ? null : 'note', s.name, map.id, s.id)}>
+                    <span className="pin-glyph" style={{ ...markerColours(s.colour), width: 16, height: 16, fontSize: 9 }}>
+                      {s.glyph}
+                    </span>{' '}
+                    {s.name}
+                  </button>
+                ))}
+              </div>
+              <div className="hm-block hm-marker-types">
+                <h3 className="small">Your marker types</h3>
+                {styles.length ? (
+                  <ul className="dz-mark-list">
+                    {styles.map((s) => (
+                      <li key={s.id}>
+                        <span className="pin-glyph" style={markerColours(s.colour)}>
+                          {s.glyph}
+                        </span>
+                        <span className="dz-mark-text small">
+                          <b>{s.name}</b>
+                          <span className="muted"> · {state.pins.filter((p) => p.game === GAME && p.style === s.id).length} on your maps</span>
+                        </span>
+                        <span className="dz-mark-actions">
+                          <button type="button" className="link-btn" aria-label={`Edit the marker type ${s.name}`} onClick={() => setTypeForm({ id: s.id, name: s.name, glyph: s.glyph, colour: s.colour })}>
+                            Edit
+                          </button>
+                          <button type="button" className="link-btn" aria-label={`Delete the marker type ${s.name}`} onClick={() => (session.removeMarkerStyle(GAME, s.id), setNote(`Deleted the marker type ${s.name}; its markers stay, as notes.`))}>
+                            Delete
+                          </button>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="small muted">Make your own: a name, a symbol and a colour (a sniper spot, a hidden stash, a door that needs a key). They are kept on this PC, work on every map and level, and go with your pins when you share them.</p>
+                )}
+                {typeForm ? (
+                  <form
+                    className="hm-type-form"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      const ok = typeForm.id ? session.updateMarkerStyle(GAME, typeForm.id, typeForm) : !!session.addMarkerStyle(GAME, typeForm.name, typeForm.glyph, typeForm.colour)
+                      if (!ok) return setNote('A marker type needs a name and a symbol of one or two characters.')
+                      setNote(typeForm.id ? `Saved the marker type ${typeForm.name.trim()}.` : `Added the marker type ${typeForm.name.trim()}: pick it above, then click the map.`)
+                      setTypeForm(null)
+                    }}
+                  >
+                    <div className="hm-type-row">
+                      <span className="pin-glyph hm-type-preview" style={markerColours(typeForm.colour)} aria-hidden="true">
+                        {typeForm.glyph || '?'}
+                      </span>
+                      <input className="sm" aria-label="Marker type name" placeholder="Name (e.g. Sniper spot)" value={typeForm.name} maxLength={40} onChange={(e) => setTypeForm({ ...typeForm, name: e.target.value })} />
+                      <input className="sm hm-glyph-input" aria-label="Marker symbol" value={typeForm.glyph} maxLength={8} onChange={(e) => setTypeForm({ ...typeForm, glyph: e.target.value })} />
+                    </div>
+                    <div className="hm-glyphs" role="group" aria-label="Pick a symbol">
+                      {MARKER_GLYPHS.map((g) => (
+                        <button key={g} type="button" className={`chip${typeForm.glyph === g ? ' on' : ''}`} aria-label={`Symbol ${g}`} onClick={() => setTypeForm({ ...typeForm, glyph: g })}>
+                          {g}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="hm-colours" role="group" aria-label="Pick a colour">
+                      {MARKER_COLOURS.map((c) => (
+                        <button key={c} type="button" className={`hm-swatch${typeForm.colour === c ? ' on' : ''}`} style={{ background: c }} aria-label={`Colour ${c}`} onClick={() => setTypeForm({ ...typeForm, colour: c })} />
+                      ))}
+                      <input type="color" className="hm-colour-any" aria-label="Any colour" value={typeForm.colour} onChange={(e) => setTypeForm({ ...typeForm, colour: e.target.value })} />
+                    </div>
+                    <div className="btn-row">
+                      <button type="submit" className="btn sm primary">
+                        {typeForm.id ? 'Save' : 'Add the marker type'}
+                      </button>
+                      <button type="button" className="btn sm ghost" onClick={() => setTypeForm(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <button type="button" className="btn sm" onClick={() => setTypeForm({ id: null, name: '', glyph: MARKER_GLYPHS[0], colour: MARKER_COLOURS[0] })}>
+                    New marker type
+                  </button>
+                )}
               </div>
               {pending ? (
                 <p className="small dz-placing">
@@ -1016,7 +1173,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 </p>
               ) : null}
               <div className="btn-row" role="group" aria-label="Show pins">
-                {PIN_KINDS.filter((k) => pins.some((p) => p.kind === k)).map((k) => (
+                {[...new Set(pins.map(typeKey))].map((k) => (
                   <label key={k} className="small">
                     <input
                       type="checkbox"
@@ -1028,7 +1185,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                         setHidden(next)
                       }}
                     />{' '}
-                    {PIN_INFO[k].label} ({pins.filter((p) => p.kind === k).length})
+                    {typeOf(k).name} ({pins.filter((p) => typeKey(p) === k).length})
                   </label>
                 ))}
               </div>
@@ -1039,12 +1196,19 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                     .slice(0, 60)
                     .map((p: Pin) => (
                       <li key={p.id}>
-                        <span className={`pin-glyph pin-${p.kind}`}>{PIN_INFO[p.kind].glyph}</span>
+                        {(() => {
+                          const look = pinLook(p, styles)
+                          return (
+                            <span className={`pin-glyph pin-${look.colour ? 'own' : p.kind}`} style={look.colour ? markerColours(look.colour) : undefined} title={look.name}>
+                              {look.glyph}
+                            </span>
+                          )
+                        })()}
                         <span className="dz-mark-text small">
                           <b>{p.label}</b>
                           {p.note ? <span className="muted"> · {p.note}</span> : null}
                           {p.loot?.length ? <span className="muted"> · {p.loot.join(', ')}</span> : null}
-                          {PIN_INFO[p.kind].sighting ? <span className="muted"> · {pinAgo(p.at, now)}</span> : p.hits ? <span className="muted"> · ×{p.hits + 1}</span> : null}
+                          {pinLook(p, styles).sighting ? <span className="muted"> · {pinAgo(p.at, now)}</span> : p.hits ? <span className="muted"> · ×{p.hits + 1}</span> : null}
                         </span>
                         <span className="dz-mark-actions">
                           <button type="button" className="link-btn" onClick={() => (setSelected(p.id), setFocus({ id: p.id, nonce: Date.now() }))}>

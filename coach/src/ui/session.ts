@@ -28,7 +28,7 @@ import type { LookupKind } from '../core/policy/registry.ts'
 import type { LineupPoint } from '../core/pinBook.ts'
 import { fitView, onSaved, usableFit, type Gray } from '../core/map/viewAlign.ts'
 import { boxText, cropFrame, grayOfBlob, parseBox, WHOLE, type Box } from './liveMap.ts'
-import { isPinBook, livePins, makePin, pinCode, readPinCode, type Pin, type PinDraft, type PinKind } from '../core/pins.ts'
+import { isMarkerStyle, isPin, isPinBook, livePins, makeMarkerStyle, makePin, MAX_MARKER_STYLES, pinCode, readPinCodeFull, type MarkerStyle, type Pin, type PinDraft, type PinKind } from '../core/pins.ts'
 import { lineHills } from '../core/dayz/heights.ts'
 import { getFootPace, setFootPace, straightSeconds } from '../core/dayz/travel.ts'
 import { distance } from '../core/dayz/places.ts'
@@ -201,7 +201,9 @@ export interface SessionState {
   /** Pins the player put on their own map pictures (HUNGER and other packs without a built-in map). */
   readonly pins: readonly Pin[]
   /** A pin told about without where: the next click on the map places it. */
-  readonly pendingPin: (Omit<PinDraft, 'where'> & { readonly map: string; readonly where: string | null }) | null
+  readonly pendingPin: (Omit<PinDraft, 'where'> & { readonly map: string; readonly where: string | null; readonly style?: string }) | null
+  /** Marker types the player made, by game (HUNGER's Pins tab). */
+  readonly markerStyles: Readonly<Record<string, readonly MarkerStyle[]>>
   /** Each map picture's width in metres (the player set it), and where they put themselves, by map id. */
   readonly mapScales: Readonly<Record<string, number>>
   readonly myPos: Readonly<Record<string, { readonly x: number; readonly y: number; readonly space?: 'atlas' }>>
@@ -340,6 +342,7 @@ const INITIAL: SessionState = {
   restartNotice: null,
   pins: [],
   pendingPin: null,
+  markerStyles: {},
   mapScales: {},
   myPos: {},
   mapPictures: {},
@@ -1427,7 +1430,7 @@ export class CoachSession {
       return at ? [{ ...p, x: at.x, y: at.y }] : []
     })
     const me = this.state.myPos[map]
-    return { now, map, raid: this.state.raidClock, raidMinutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null, notes: this.state.raidNotes, pins, hasPicture: !!surface, party: partyFrom(this.settings?.context.hunger?.party), me: me ? this.onSurface(map, me) : null, widthM: surface?.widthM ?? null, aspect: surface?.aspect ?? null, weapon: this.heldWeapon() }
+    return { now, map, raid: this.state.raidClock, raidMinutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null, notes: this.state.raidNotes, pins, markerStyles: this.state.markerStyles.hunger ?? [], hasPicture: !!surface, party: partyFrom(this.settings?.context.hunger?.party), me: me ? this.onSurface(map, me) : null, widthM: surface?.widthM ?? null, aspect: surface?.aspect ?? null, weapon: this.heldWeapon() }
   }
 
   /** The weapon in hand, as the HUD showed it (HUNGER). */
@@ -1539,6 +1542,7 @@ export class CoachSession {
         mapScales: isPinBook(book) ? { ...(book.scales ?? {}) } : {},
         myPos: isPinBook(book) ? { ...(book.me ?? {}) } : {},
         lineup: isPinBook(book) ? { ...(book.lineup ?? {}) } : {},
+        markerStyles: { ...this.state.markerStyles, hunger: isPinBook(book) ? [...(book.styles ?? [])] : [] },
         atlases,
         builtInAtlases,
         builtInPictures: Object.fromEntries((this.bundle?.pictures ?? []).map((id) => [id, true as const])),
@@ -1586,7 +1590,8 @@ export class CoachSession {
             ...(game === 'hunger' && exact.length ? { exact: Object.fromEntries(exact.map((m) => [m, true as const])) } : {}),
           }
         : {}
-    await this.bridge.saveDoc('pins', game, { version: 1, pins: livePins(this.state.pins.filter((p) => p.game === game), Date.now()), ...extra }).catch(() => false)
+    const styles = this.state.markerStyles[game] ?? []
+    await this.bridge.saveDoc('pins', game, { version: 1, pins: livePins(this.state.pins.filter((p) => p.game === game), Date.now()), ...extra, ...(styles.length ? { styles } : {}) }).catch(() => false)
   }
 
   addPin(p: Pin): void {
@@ -1647,15 +1652,79 @@ export class CoachSession {
     this.setMyPos('hunger', map, p ? this.fromSurface(map, p) : null)
   }
 
-  /** HUNGER: a pin of a kind at a point on the map's surface (the Map tab's "Pin here"). */
-  pinHere(map: string, kind: PinKind, label: string, p: { x: number; y: number }): Pin | null {
-    this.startPin(kind, label, map)
+  /** HUNGER: a pin of a kind (or a marker type of the player's own) at a point on the map's surface ("Pin here"). */
+  pinHere(map: string, kind: PinKind, label: string, p: { x: number; y: number }, style?: string): Pin | null {
+    this.startPin(kind, label, map, style)
     return this.placePendingPin('hunger', p.x, p.y)
   }
 
-  /** Start placing a pin of a kind (null cancels). */
-  startPin(kind: PinKind | null, label: string, map: string): void {
-    this.set({ pendingPin: kind ? { kind, label, loot: [], where: null, map } : null })
+  /** Start placing a pin of a kind, or of a marker type of the player's own (null cancels). */
+  startPin(kind: PinKind | null, label: string, map: string, style?: string): void {
+    this.set({ pendingPin: kind ? { kind: style ? 'note' : kind, label, loot: [], where: null, map, ...(style ? { style } : {}) } : null })
+  }
+
+  /** A marker type of the player's own: its name, symbol and colour (null when one of those will not do). */
+  addMarkerStyle(game: string, name: string, glyph: string, colour: string): MarkerStyle | null {
+    const list = this.state.markerStyles[game] ?? []
+    const s = list.length < MAX_MARKER_STYLES ? makeMarkerStyle(name, glyph, colour, Date.now()) : null
+    if (!s) return null
+    this.set({ markerStyles: { ...this.state.markerStyles, [game]: [...list, s] } })
+    void this.savePins(game)
+    return s
+  }
+
+  /** Change a marker type's name, symbol or colour: every marker of that type follows. */
+  updateMarkerStyle(game: string, id: string, patch: { name?: string; glyph?: string; colour?: string }): boolean {
+    const list = this.state.markerStyles[game] ?? []
+    const old = list.find((s) => s.id === id)
+    const next = old ? { ...old, name: (patch.name ?? old.name).trim().slice(0, 40), glyph: (patch.glyph ?? old.glyph).trim(), colour: (patch.colour ?? old.colour).toLowerCase() } : null
+    if (!next || !isMarkerStyle(next)) return false
+    this.set({ markerStyles: { ...this.state.markerStyles, [game]: list.map((s) => (s.id === id ? next : s)) } })
+    void this.savePins(game)
+    return true
+  }
+
+  /** Delete a marker type: its markers stay, as notes under their own names. */
+  removeMarkerStyle(game: string, id: string): void {
+    const list = this.state.markerStyles[game] ?? []
+    if (!list.some((s) => s.id === id)) return
+    this.set({
+      markerStyles: { ...this.state.markerStyles, [game]: list.filter((s) => s.id !== id) },
+      pins: this.state.pins.map((p) => {
+        if (p.game !== game || p.style !== id) return p
+        const { style: _gone, ...rest } = p
+        return rest
+      }),
+    })
+    void this.savePins(game)
+  }
+
+  /** Change a marker: its name, its note, and its kind or marker type of the player's own. */
+  editPin(id: string, patch: { label?: string; note?: string; kind?: PinKind; style?: string }): boolean {
+    const p = this.state.pins.find((x) => x.id === id)
+    if (!p) return false
+    if (patch.style && !(this.state.markerStyles[p.game] ?? []).some((s) => s.id === patch.style)) return false
+    const { style: _style, note: _note, ...base } = p
+    const style = patch.style ?? (patch.kind ? undefined : p.style)
+    const note = (patch.note ?? p.note ?? '').trim().slice(0, 300)
+    const next = { ...base, kind: patch.style ? ('note' as const) : (patch.kind ?? p.kind), label: (patch.label ?? p.label).trim().slice(0, 120) || p.label, ...(note ? { note } : {}), ...(style ? { style } : {}) }
+    if (!isPin(next)) return false
+    this.set({ pins: this.state.pins.map((x) => (x.id === id ? next : x)) })
+    void this.savePins(p.game)
+    return true
+  }
+
+  /** Move a marker to a point on its map's surface (kept on the atlas on HUNGER's plain map or exact picture). */
+  movePin(id: string, x: number, y: number): boolean {
+    const p = this.state.pins.find((q) => q.id === id)
+    if (!p) return false
+    const at = p.game === 'hunger' ? this.fromSurface(p.map, { x, y }) : { x, y }
+    const { space: _space, ...base } = p
+    const next = { ...base, x: Math.min(1, Math.max(0, at.x)), y: Math.min(1, Math.max(0, at.y)), ...(at.space ? { space: at.space } : {}) }
+    if (!isPin(next)) return false
+    this.set({ pins: this.state.pins.map((q) => (q.id === id ? next : q)) })
+    void this.savePins(p.game)
+    return true
   }
 
   placePendingPin(game: string, x: number, y: number): Pin | null {
@@ -1663,21 +1732,35 @@ export class CoachSession {
     if (!d) return null
     // HUNGER's plain map is drawn from the atlas: a pin placed on it is kept in atlas fractions.
     const at = game === 'hunger' ? this.fromSurface(d.map, { x, y }) : { x, y }
-    const p = makePin(game, d.map, at.x, at.y, d.kind, d.label, Date.now(), { note: d.where ?? undefined, loot: d.loot, ...(at.space ? { space: at.space } : {}) })
+    const p = makePin(game, d.map, at.x, at.y, d.kind, d.label, Date.now(), { note: d.where ?? undefined, loot: d.loot, ...(at.space ? { space: at.space } : {}), ...(d.style ? { style: d.style } : {}) })
     this.addPin(p)
     return p
   }
 
   pinsCode(ids: readonly string[]): string {
-    return pinCode(this.state.pins.filter((p) => ids.includes(p.id)))
+    return pinCode(this.state.pins.filter((p) => ids.includes(p.id)), Object.values(this.state.markerStyles).flat())
   }
 
   importPins(code: string): number | null {
-    const got = readPinCode(code, Date.now())
+    const got = readPinCodeFull(code, Date.now())
     if (!got) return null
-    const fresh = got.filter((g) => !this.state.pins.some((p) => p.game === g.game && p.map === g.map && Math.abs(p.x - g.x) < 0.002 && Math.abs(p.y - g.y) < 0.002 && p.kind === g.kind))
+    const fresh = got.pins.filter((g) => !this.state.pins.some((p) => p.game === g.game && p.map === g.map && Math.abs(p.x - g.x) < 0.002 && Math.abs(p.y - g.y) < 0.002 && p.kind === g.kind && p.style === g.style))
     if (fresh.length) {
-      this.set({ pins: [...this.state.pins, ...fresh] })
+      // The squad's own marker types come along (one already here keeps its look).
+      const styles = { ...this.state.markerStyles }
+      for (const g of new Set(fresh.map((p) => p.game))) {
+        const mine = styles[g] ?? []
+        const used = new Set(fresh.filter((p) => p.game === g && p.style).map((p) => p.style))
+        const add = got.styles.filter((s) => used.has(s.id) && !mine.some((m) => m.id === s.id))
+        if (add.length) styles[g] = [...mine, ...add].slice(0, MAX_MARKER_STYLES)
+      }
+      // A marker whose type did not fit stays, as a note.
+      const pins = fresh.map((p) => {
+        if (!p.style || (styles[p.game] ?? []).some((s) => s.id === p.style)) return p
+        const { style: _gone, ...rest } = p
+        return rest
+      })
+      this.set({ pins: [...this.state.pins, ...pins], markerStyles: styles })
       for (const g of new Set(fresh.map((p) => p.game))) void this.savePins(g)
     }
     return fresh.length

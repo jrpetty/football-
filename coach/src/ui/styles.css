@@ -5665,9 +5665,23 @@ td > .swatch {
 .pin-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .pin-layer img { display: block; user-select: none; pointer-events: none; }
 .pin { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; cursor: pointer; }
-.pin-glyph { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--pk, #8ab4ff); color: #0b0d10; font-weight: 800; font-size: 11px; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.8); }
+.pin-glyph { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--pk, #8ab4ff); color: var(--pt, #0b0d10); font-weight: 800; font-size: 11px; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.8); }
 .pin.on .pin-glyph { box-shadow: 0 0 0 3px #fff; }
 .pin.faded { opacity: 0.45; }
+/* HUNGER: marker types of the player's own (Pins tab), and editing a marker. */
+.hm-marker-types { margin-top: 10px; }
+.hm-type-form { display: grid; gap: 8px; margin-top: 6px; }
+.hm-type-row { display: flex; align-items: center; gap: 6px; }
+.hm-type-row input:not(.hm-glyph-input) { flex: 1; min-width: 0; }
+.hm-glyph-input { width: 4.5em; text-align: center; }
+.hm-type-preview { width: 26px; height: 26px; font-size: 14px; flex: none; }
+.hm-glyphs, .hm-colours { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.hm-glyphs .chip { min-width: 30px; justify-content: center; }
+.hm-swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.15); padding: 0; cursor: pointer; }
+.hm-swatch.on { border-color: #fff; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6); }
+.hm-colour-any { width: 34px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+.hm-pin-edit { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.hm-pin-edit input { flex: 1 1 140px; min-width: 0; }
 .pin-label { color: #f2f4f7; font-size: 11px; font-weight: 700; text-shadow: 0 0 3px #000, 0 0 3px #000; white-space: nowrap; }
 .pin-loot { --pk: #f5e04f; } .pin-chest { --pk: #e0a64f; } .pin-key { --pk: #ffd84a; } .pin-boss { --pk: #ff2e7a; } .pin-enemy { --pk: #c76bff; }
 .pin-extract { --pk: #4fd18b; } .pin-spawn { --pk: #9aa4b2; } .pin-trader { --pk: #4cc3ff; } .pin-quest { --pk: #7cf0e0; } .pin-resource { --pk: #8bd36a; }

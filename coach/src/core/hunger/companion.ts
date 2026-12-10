@@ -6,7 +6,7 @@
 
 import type { Card } from '../dayz/companion.ts'
 import type { LookupKind } from '../policy/registry.ts'
-import { makePin, PIN_INFO, pinAgo, pinDraftIn, pinNamed, pinsLine, pinsWithLoot, type Pin, type PinDraft } from '../pins.ts'
+import { makePin, pinAgo, pinDraftIn, pinLook, pinNamed, pinsLine, pinsWithLoot, type MarkerStyle, type Pin, type PinDraft } from '../pins.ts'
 import { hungerAnswer } from './answers.ts'
 import { MAPS, norm, poiNamed, WEAPON_RANGES } from './data.ts'
 import { direction, metres, metresText, reachLine } from '../range.ts'
@@ -19,8 +19,9 @@ export interface HungerCtx {
   readonly raid: RaidClock | null
   readonly raidMinutes: number | null
   readonly notes: readonly RaidNote[]
-  /** The player's pins on this game's maps. */
+  /** The player's pins on this game's maps, and the marker types of their own. */
   readonly pins: readonly Pin[]
+  readonly markerStyles?: readonly MarkerStyle[]
   /** Whether the player has a picture of this map (pins need one to be seen). */
   readonly hasPicture: boolean
   /** Solo, duo or trio, as the player set it. */
@@ -110,7 +111,10 @@ export function hungerReply(question: string, ctx: HungerCtx): HungerReply | nul
       lookup: null,
     }
   }
-  if (/\b(my pins|show (?:my )?pins|what (?:have i|did i) pin|pins on)\b/.test(q)) return { text: pinsLine(onMap, mapName(ctx.map), ctx.now), card: onMap.length ? { type: 'list', title: `Your pins: ${mapName(ctx.map)}`, rows: onMap.map((p) => [p.label, `${PIN_INFO[p.kind].label}${p.note ? ` · ${p.note}` : ''}${PIN_INFO[p.kind].sighting ? ` · ${pinAgo(p.at, ctx.now)}` : ''}`]) } : null, lookup: null }
+  if (/\b(my pins|show (?:my )?pins|what (?:have i|did i) pin|pins on)\b/.test(q)) {
+    const look = (p: Pin) => pinLook(p, ctx.markerStyles)
+    return { text: pinsLine(onMap, mapName(ctx.map), ctx.now, ctx.markerStyles), card: onMap.length ? { type: 'list', title: `Your pins: ${mapName(ctx.map)}`, rows: onMap.map((p) => [p.label, `${look(p).name}${p.note ? ` · ${p.note}` : ''}${look(p).sighting ? ` · ${pinAgo(p.at, ctx.now)}` : ''}`]) } : null, lookup: null }
+  }
   // "Where's my chest / the extract I pinned".
   if (/\b(where(?:'s| is| was)|take me to|how do i get to)\b.*\b(my|i pinned|i marked)\b/.test(q)) {
     const p = pinNamed(q.replace(/\b(where'?s|where is|where was|take me to|how do i get to|my|i pinned|i marked|the)\b/g, ' '), onMap)

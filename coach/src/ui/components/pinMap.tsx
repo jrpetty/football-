@@ -7,7 +7,7 @@
 // same way.
 
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type WheelEvent } from 'react'
-import { PIN_INFO, pinAgo, pinFaded, type Pin } from '../../core/pins.ts'
+import { inkOn, pinAgo, pinFaded, pinLook, type MarkerStyle, type Pin } from '../../core/pins.ts'
 import { metres, metresText, ringPixels, scaleBarM, scaleBarText, type PicPoint, type PicSize } from '../../core/range.ts'
 
 interface Props {
@@ -40,9 +40,11 @@ interface Props {
   readonly describe?: (x: number, y: number) => string | null
   /** A point to mark (the one picked), in fractions of the picture. */
   readonly mark?: PicPoint | null
+  /** Marker types of the player's own: pins of those types show their symbol and colour. */
+  readonly styles?: readonly MarkerStyle[]
 }
 
-export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, focus, range, onMapClick, onSize, overlay, frame, tall, scaleM, onPick, describe, mark }: Props) {
+export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, focus, range, onMapClick, onSize, overlay, frame, tall, scaleM, onPick, describe, mark, styles }: Props) {
   const box = useRef<HTMLDivElement>(null)
   // The pointer readout is written straight into its element: no re-render on every move.
   const readout = useRef<HTMLSpanElement>(null)
@@ -230,24 +232,27 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
           {overlay && size.w > 1 ? overlay(size, view.k) : null}
           {range ? <RangeOverlay range={range} size={size} k={view.k} /> : null}
           {mark ? <span className="pin-mark" style={{ left: `${mark.x * 100}%`, top: `${mark.y * 100}%` }} aria-hidden="true" /> : null}
-          {pins.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className={`pin pin-${p.kind}${pinFaded(p, now) ? ' faded' : ''}${selected === p.id ? ' on' : ''}`}
-              style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}
-              title={`${p.label}${p.note ? ` · ${p.note}` : ''}${PIN_INFO[p.kind].sighting ? ` · ${pinAgo(p.at, now)}` : ''}${p.loot?.length ? ` · found: ${p.loot.join(', ')}` : ''}`}
-              onPointerDown={(e) => e.stopPropagation()}
-              onPointerUp={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation()
-                onSelect?.(p)
-              }}
-            >
-              <span className="pin-glyph">{PIN_INFO[p.kind].glyph}</span>
-              {view.k * size.w > 900 ? <span className="pin-label">{p.label}</span> : null}
-            </button>
-          ))}
+          {pins.map((p) => {
+            const look = pinLook(p, styles)
+            return (
+              <button
+                key={p.id}
+                type="button"
+                className={`pin pin-${look.colour ? 'own' : p.kind}${pinFaded(p, now) ? ' faded' : ''}${selected === p.id ? ' on' : ''}`}
+                style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, ...(look.colour ? markerColours(look.colour) : {}) }}
+                title={`${p.label}${look.colour ? ` · ${look.name}` : ''}${p.note ? ` · ${p.note}` : ''}${look.sighting ? ` · ${pinAgo(p.at, now)}` : ''}${p.loot?.length ? ` · found: ${p.loot.join(', ')}` : ''}`}
+                onPointerDown={(e) => e.stopPropagation()}
+                onPointerUp={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onSelect?.(p)
+                }}
+              >
+                <span className="pin-glyph">{look.glyph}</span>
+                {view.k * size.w > 900 ? <span className="pin-label">{p.label}</span> : null}
+              </button>
+            )
+          })}
         </div>
         {barM ? (
           <div className="pin-map-scale" role="img" aria-label={`Scale bar: ${scaleBarText(barM)}`}>
@@ -271,6 +276,11 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
       </div>
     </div>
   )
+}
+
+/** A marker type's colour, and writing that reads on it, for a pin's symbol (CSS custom properties). */
+export function markerColours(colour: string): Record<string, string> {
+  return { '--pk': colour, '--pt': inkOn(colour) }
 }
 
 /**

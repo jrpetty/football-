@@ -3,8 +3,8 @@
 // the church"), finding pins by place or by what was found there, and share
 // codes for a squad. Only what the player said or clicked.
 
-export { isPin, isPinBook, PIN_KIND_IDS, type LineupPoint, type Pin, type PinBook, type PinKind } from './pinBook.ts'
-import { isPin, PIN_KIND_IDS, type Pin, type PinKind } from './pinBook.ts'
+export { glyphOk, isMarkerStyle, isPin, isPinBook, MARKER_ID, MAX_MARKER_STYLES, PIN_KIND_IDS, type LineupPoint, type MarkerStyle, type Pin, type PinBook, type PinKind } from './pinBook.ts'
+import { isMarkerStyle, isPin, PIN_KIND_IDS, type MarkerStyle, type Pin, type PinKind } from './pinBook.ts'
 
 export interface PinInfo {
   readonly label: string
@@ -50,7 +50,7 @@ export function pinAgo(at: number, now: number): string {
   return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`
 }
 
-export function makePin(game: string, map: string, x: number, y: number, kind: PinKind, label: string, now: number, extra: { note?: string; loot?: readonly string[]; space?: 'atlas' } = {}): Pin {
+export function makePin(game: string, map: string, x: number, y: number, kind: PinKind, label: string, now: number, extra: { note?: string; loot?: readonly string[]; space?: 'atlas'; style?: string } = {}): Pin {
   return {
     id: `pin-${now.toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`,
     game,
@@ -63,7 +63,37 @@ export function makePin(game: string, map: string, x: number, y: number, kind: P
     ...(extra.note ? { note: extra.note.slice(0, 300) } : {}),
     ...(extra.loot?.length ? { loot: extra.loot.slice(0, 30).map((s) => s.slice(0, 80)) } : {}),
     ...(extra.space === 'atlas' ? { space: 'atlas' as const } : {}),
+    ...(extra.style ? { style: extra.style } : {}),
   }
+}
+
+// --- Marker types of the player's own ----------------------------------------------------------------
+
+/** Symbols to pick from (any letter, sign or emoji can be typed). */
+export const MARKER_GLYPHS = ['★', '◆', '●', '▲', '■', '✚', '☠', '⚑', '⌂', '$', '?', '!', '⇩', '⇧', '⚿', '✖'] as const
+/** Colours to pick from (any colour can be chosen). */
+export const MARKER_COLOURS = ['#ff5d5d', '#ffb02e', '#f5e04f', '#5ee08a', '#4fd1e0', '#8ab4ff', '#c76bff', '#ff7ac6', '#d0d4da', '#8b5a2b'] as const
+
+/** A new marker type (null when the name, symbol or colour will not do). */
+export function makeMarkerStyle(name: string, glyph: string, colour: string, now: number): MarkerStyle | null {
+  const s = { id: `mk-${now.toString(36)}${Math.floor(Math.random() * 36 ** 4).toString(36)}`, name: name.trim().slice(0, 40), glyph: glyph.trim(), colour: colour.toLowerCase() }
+  return isMarkerStyle(s) ? s : null
+}
+
+/** Dark or light writing, whichever reads on that colour. */
+export function inkOn(colour: string): string {
+  const n = Number.parseInt(colour.replace('#', ''), 16)
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
+    const s = c / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? '#0b0d10' : '#ffffff'
+}
+
+/** How a pin is drawn and named: its own marker type when it has one, else its kind. */
+export function pinLook(p: Pin, styles: readonly MarkerStyle[] = []): { readonly glyph: string; readonly name: string; readonly colour: string | null; readonly sighting: boolean } {
+  const s = p.style ? styles.find((x) => x.id === p.style) : undefined
+  return s ? { glyph: s.glyph, name: s.name, colour: s.colour, sighting: false } : { glyph: PIN_INFO[p.kind].glyph, name: PIN_INFO[p.kind].label, colour: null, sighting: PIN_INFO[p.kind].sighting }
 }
 
 // --- What the player says ------------------------------------------------------------------------
@@ -140,12 +170,12 @@ export function pinsWithLoot(item: string, pins: readonly Pin[]): Pin[] {
 }
 
 /** "Your pins on Sarlat Farm: 3 chests, 2 extracts, …". */
-export function pinsLine(pins: readonly Pin[], mapName: string, now: number): string {
+export function pinsLine(pins: readonly Pin[], mapName: string, now: number, styles: readonly MarkerStyle[] = []): string {
   if (!pins.length) return `No pins on ${mapName} yet. Say "chest in the barn" or "extract by the bridge" while the map picture is set, or click Pin on the map.`
-  const counts = new Map<PinKind, number>()
-  for (const p of pins) counts.set(p.kind, (counts.get(p.kind) ?? 0) + 1)
-  const seen = pins.filter((p) => PIN_INFO[p.kind].sighting).sort((a, b) => b.at - a.at)
-  const parts = [...counts].filter(([k]) => !PIN_INFO[k].sighting).map(([k, n]) => `${n} ${PIN_INFO[k].label.toLowerCase()}${n > 1 && !/s$/.test(PIN_INFO[k].label) ? 's' : ''}`)
+  const counts = new Map<string, number>()
+  for (const p of pins) if (!pinLook(p, styles).sighting) counts.set(pinLook(p, styles).name, (counts.get(pinLook(p, styles).name) ?? 0) + 1)
+  const seen = pins.filter((p) => pinLook(p, styles).sighting).sort((a, b) => b.at - a.at)
+  const parts = [...counts].map(([name, n]) => `${n} ${name.toLowerCase()}${n > 1 && !/s$/.test(name) ? 's' : ''}`)
   return `Your pins on ${mapName}: ${parts.join(', ') || 'no places yet'}.${seen.length ? ` Latest sighting: ${seen[0].label} at ${seen[0].note ?? 'the pin'}, ${pinAgo(seen[0].at, now)}.` : ''}`
 }
 
@@ -153,25 +183,38 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace
 
 // --- Share codes -----------------------------------------------------------------------------------
 
-export function pinCode(pins: readonly Pin[]): string {
-  const rows = pins.map((p) => [p.game, p.map, Math.round(p.x * 10000), Math.round(p.y * 10000), p.kind, p.label, p.at, p.note ?? '', p.loot ?? [], p.space === 'atlas' ? 1 : 0])
+/** A code a squad mate pastes: the pins, with the marker types of the player's own that they use. */
+export function pinCode(pins: readonly Pin[], styles: readonly MarkerStyle[] = []): string {
+  const rows = pins.map((p) => {
+    const s = p.style ? styles.find((x) => x.id === p.style) : undefined
+    return [p.game, p.map, Math.round(p.x * 10000), Math.round(p.y * 10000), p.kind, p.label, p.at, p.note ?? '', p.loot ?? [], p.space === 'atlas' ? 1 : 0, s ? [s.id, s.name, s.glyph, s.colour] : 0]
+  })
   return `SLPINS1:${b64(JSON.stringify(rows))}`
 }
 
 export function readPinCode(code: string, now: number): Pin[] | null {
+  return readPinCodeFull(code, now)?.pins ?? null
+}
+
+/** The pins in a squad code, and the marker types they use (a code from an older version has none). */
+export function readPinCodeFull(code: string, now: number): { pins: Pin[]; styles: MarkerStyle[] } | null {
   const m = code.trim().match(/^SLPINS1:([A-Za-z0-9+/=]+)$/)
   if (!m) return null
   try {
     const rows = JSON.parse(unb64(m[1])) as unknown
     if (!Array.isArray(rows) || rows.length > 2000) return null
     const out: Pin[] = []
+    const styles = new Map<string, MarkerStyle>()
     rows.forEach((r, i) => {
       if (!Array.isArray(r)) return
-      const [game, map, x, y, kind, label, at, note, loot, space] = r as unknown[]
-      const pin = { id: `shared-${now.toString(36)}-${i}`, game, map, x: Number(x) / 10000, y: Number(y) / 10000, kind, label: String(label ?? '').slice(0, 120), at: Number(at), ...(note ? { note: String(note).slice(0, 300) } : {}), ...(Array.isArray(loot) && loot.length ? { loot: loot.map(String).slice(0, 30) } : {}), ...(space === 1 ? { space: 'atlas' as const } : {}) }
+      const [game, map, x, y, kind, label, at, note, loot, space, look] = r as unknown[]
+      const s = Array.isArray(look) ? { id: look[0], name: look[1], glyph: look[2], colour: look[3] } : null
+      const style = s && isMarkerStyle(s) ? s : null
+      if (style && !styles.has(style.id) && styles.size < 60) styles.set(style.id, style)
+      const pin = { id: `shared-${now.toString(36)}-${i}`, game, map, x: Number(x) / 10000, y: Number(y) / 10000, kind, label: String(label ?? '').slice(0, 120), at: Number(at), ...(note ? { note: String(note).slice(0, 300) } : {}), ...(Array.isArray(loot) && loot.length ? { loot: loot.map(String).slice(0, 30) } : {}), ...(space === 1 ? { space: 'atlas' as const } : {}), ...(style && styles.has(style.id) ? { style: style.id } : {}) }
       if (isPin(pin)) out.push(pin)
     })
-    return out
+    return { pins: out, styles: [...styles.values()] }
   } catch {
     return null
   }
