@@ -416,6 +416,7 @@ public final class Villages {
 
     public static void resetForTests() {
         MADE_UP.clear();
+        HOMES_FIRST.clear();                                             // [tents]
         OutdoorTalk.resetForTests(); OutdoorBases.resetForTests(); OutdoorWeather.resetForTests();   // [roles-d]
         Wheelwrights.resetForTests(); Carters.resetForTests(); TownPlanner.resetForTests(); PostStints.resetForTests();   // [roles-e]
         Perks.resetForTests();                                     // [perks] quiet between the tests; the wonders forgotten
@@ -1787,7 +1788,31 @@ public final class Villages {
      * dozen more while three in four of its folk slept in tents, and seven houses.
      */
     public static boolean homesFirst(UUID villageId) {
-        return com.jrpetty.mcassistant.village.VillageMath.homesFirst(tented(villageId), headcount(villageId));
+        int tents = tented(villageId), folk = headcount(villageId);
+        boolean on = com.jrpetty.mcassistant.village.VillageMath.homesFirst(tents, folk)
+            || HOMES_FIRST.containsKey(villageId) && tents > 0
+                && com.jrpetty.mcassistant.village.VillageMath.tentShare(tents, folk) > com.jrpetty.mcassistant.village.VillageMath.HOMES_FIRST_OFF;
+        if (on) HOMES_FIRST.put(villageId, Boolean.TRUE); else HOMES_FIRST.remove(villageId);
+        return on;
+    }
+
+    /** [tents] Towns whose builders have their homes first: kept so till the tents are down to a tenth (no flapping at the line). */
+    private static final Map<UUID, Boolean> HOMES_FIRST = new ConcurrentHashMap<>();
+
+    /**
+     * [tents] With homes first, the house ahead of a row of terraces or a block of flats: the house is a quarter of a row's
+     * stone and timber for half its homes, and goes up in a day; the row gets the next crew. A soak's terrace lead sat on two
+     * hundred blocks in its pack, a quarter of the row, while the house before it waited on a hundred and forty.
+     */
+    static List<String> houseBeforeTheRows(UUID villageId, List<String> out) {
+        if (!homesFirst(villageId)) return out;
+        int house = out.indexOf("house");
+        if (house < 0) return out;
+        for (int i = 0; i < house; i++) {
+            String p = out.get(i);
+            if (p.startsWith("terrace") || p.equals(Flats.BLOCK)) { out.add(i, out.remove(house)); return out; }
+        }
+        return out;
     }
 
     /**
@@ -2049,9 +2074,9 @@ public final class Villages {
         // [war-prep] and on a war footing, the defences at the head of the list (WarWorks)
         // [perks] and a wonder whose dues are laid by, before the next great work (Wonders.wanted)
         return storehouseFirst(villageId, requestedFirst(villageId, WarWorks.wanted(villageId,
-            KnightManors.wanted(villageId, Civics.wanted(villageId, Wonders.wanted(villageId, Flats.wanted(villageId,   // [civic-land] a knight's manor
+            KnightManors.wanted(villageId, Civics.wanted(villageId, Wonders.wanted(villageId, houseBeforeTheRows(villageId, Flats.wanted(villageId,   // [civic-land] a knight's manor
                 TerraceRows.wanted(villageId,                                                                       // [house34] a terrace before the house
-                ageBeforeTheHouse(villageId, projectsWantedInOrder(villageId))))))))));
+                ageBeforeTheHouse(villageId, projectsWantedInOrder(villageId)))))))))));
     }
 
     /**

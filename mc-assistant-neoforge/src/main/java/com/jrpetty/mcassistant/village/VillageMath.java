@@ -276,6 +276,8 @@ public final class VillageMath {
     /** [tents] From this share in tents (and {@link #HOMES_FIRST_TENTS} tents or more) the town's builders put homes first. */
     public static final double HOMES_FIRST_SHARE = 0.15;
     public static final int HOMES_FIRST_TENTS = 4;
+    /** [tents] Once homes are first, they stay first till the tents are down to this share (Villages.homesFirst). */
+    public static final double HOMES_FIRST_OFF = 0.10;
 
     /** [tents] Do the builders put homes ahead of everything but the age's own buildings: a sixth or more of the town in tents. */
     public static boolean homesFirst(int tents, int folk) {

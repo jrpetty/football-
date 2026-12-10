@@ -342,6 +342,10 @@ public class AgeSoakGameTests {
                 EconSoakGameTests.safe("builders", () -> name + " day " + (day - day0) + " " + builders());
                 if (shedOnly) Kit.log("[AS] " + name + " day " + (day - day0) + " midday " + storehouseLine(level, id));
             }
+            // [tents] The guard keeps the road open: a town whose character closes its borders (its laws, by chance) would pass
+            // it without the tents ever having been tested.
+            if (tentsGuard && com.jrpetty.mcassistant.entity.LawBook.bordersClosed(id))
+                com.jrpetty.mcassistant.entity.LawBook.setForTests(id, com.jrpetty.mcassistant.entity.LawBook.Law.BORDERS, 0);
             if (t >= 1200 && day != lastDay) {
                 lastDay = day;
                 int d = (int) (day - day0);
