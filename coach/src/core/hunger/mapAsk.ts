@@ -596,7 +596,9 @@ function questsAnswer(quests: readonly Quest[], ctx: MapCtx, named: AtlasMapId |
     const elsewhere = [...new Set(places.filter((p) => p.map !== pickMap).map((p) => mapName(p.map)))]
     const atlas = pickMap ? ctx.atlases[pickMap]! : null
     const ordered = atlas ? tourOrder(here, pickMap === ctx.map ? ctx.me : null) : here
-    for (const s of ordered) spots.push({ ...hspot(atlas!, s, spotLabel(s) === q.name || s.c === 'quest' ? `${q.name}: ${spotLabel(s)}` : spotLabel(s)), cat: 'quest', note: `${q.name}${whereLine(atlas!, s) ? ` · ${whereLine(atlas!, s)}` : ''}` })
+    // A quest spot is labelled with its quest; one already named after the quest is not named twice.
+    const label = (s: AtlasSpot) => (norm(spotLabel(s)) === norm(q.name) ? q.name : s.c === 'quest' ? `${q.name}: ${spotLabel(s)}` : spotLabel(s))
+    for (const s of ordered) spots.push({ ...hspot(atlas!, s, label(s)), cat: 'quest', note: `${q.name}${whereLine(atlas!, s) ? ` · ${whereLine(atlas!, s)}` : ''}` })
     const items = questItems(q).map(([i, n]) => `${n} ${i} (you have ${have(ctx.book, i) + (ctx.book.haul[i] ?? 0)})`)
     const notOpen = !fromScreen && (st === 'locked' || st === 'soon') ? ' (not open yet)' : ''
     const steps = q.steps.filter((s) => s.kind !== 'talk').slice(0, 3).map((s) => s.text.replace(/\s*\(.*?\)/g, '').trim())

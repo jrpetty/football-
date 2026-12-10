@@ -62,6 +62,12 @@ test('quests on the map: the drawing names its quests, at most a few; drawn on t
   // On none: the open ones are shown, but not as yours.
   const open = mapAsk('show my quests on the map', { ...CTX, book: EMPTY_STASH })
   assert.notEqual(open?.show?.mine, true)
+  // A quest spot is labelled with its quest; one named after the quest itself is not named twice.
+  assert.ok(one.show!.spots.some((s) => s.label === 'Along The Watchtowers: Galerius Watchtower'), one.show!.spots.map((s) => s.label).join(' | '))
+  const named = { ...FOREST, spots: [...FOREST.spots, { n: 'Along The Watchtowers (quest objective)', c: 'quest' as const, x: 0.6, y: 0.4, q: ['Quest.Reynauld.Q01'] }] }
+  const labels = questMapAnswer([towers], { ...CTX, atlases: { 'sombre-forest': named } }).show!.spots.map((s) => s.label)
+  assert.ok(labels.includes('Along The Watchtowers'), labels.join(' | '))
+  assert.ok(!labels.some((l) => /^(.+): \1$/.test(l)), labels.join(' | '))
   // Done quests are not yours any more, even if still marked as on.
   const done = markActive(markDone(book, 'along-the-watchtowers'), 'along-the-watchtowers')
   assert.deepEqual(myQuests(done), [])
