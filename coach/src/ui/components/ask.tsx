@@ -10,22 +10,8 @@ import type { GameProfile } from '../../core/profile/schema.ts'
 import type { CoachSettings } from '../../core/settings.ts'
 import { usd } from '../format.ts'
 import { MicIcon } from './common.tsx'
+import { suggestedQuestions } from '../suggested.ts'
 import type { CoachSession, QaEntry, SessionState } from '../session.ts'
-
-export function suggestedQuestions(profile: GameProfile): string[] {
-  const out: string[] = []
-  // DayZ: places and guns (a sign spelled the way it looks works too).
-  if (profile.id === 'dayz') out.push("I'm at Turovo", 'What now?', 'Where do I find a canteen?', 'Take me to the nearest hospital', 'Where is Typobo?')
-  const heatmaps = new Set((profile.heatmaps ?? []).map((h) => h.id))
-  if (heatmaps.has('conceded')) out.push('Where do I concede the most?')
-  if (heatmaps.has('turnovers')) out.push('Where are my passes failing?')
-  if (heatmaps.has('deaths')) out.push('Where am I dying most?')
-  if (profile.mistakes?.length) out.push('What mistakes am I making?')
-  if (profile.matchStats) out.push('How are my stats trending?')
-  if (profile.episodes.length) out.push('What patterns have you seen?')
-  out.push('How did that match go?')
-  return out.slice(0, 5)
-}
 
 export function AskBox(props: { state: SessionState; session: CoachSession; profile: GameProfile; settings: CoachSettings; cloud: CloudStatus; compact?: boolean; placeholder?: string }) {
   const [text, setText] = useState('')
@@ -69,7 +55,7 @@ export function AskBox(props: { state: SessionState; session: CoachSession; prof
         </button>
       </form>
       <div className="suggestions">
-        {suggestedQuestions(props.profile).map((q) => (
+        {suggestedQuestions(props.profile, !!props.state.raidClock).map((q) => (
           <button key={q} type="button" className="chip" onClick={() => send(q)} disabled={busy}>
             {q}
           </button>

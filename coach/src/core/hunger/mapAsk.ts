@@ -589,6 +589,8 @@ function questsAnswer(quests: readonly Quest[], ctx: MapCtx, named: AtlasMapId |
   const pickMap = named ?? (isMapId(ctx.map) && quests.some((q) => onMap(q, ctx.map as AtlasMapId).length) ? (ctx.map as AtlasMapId) : (maps.find((m) => quests.some((q) => onMap(q, m).length)) ?? null))
   const lines: string[] = []
   const spots: HSpot[] = []
+  // The quests with a spot in this drawing (a quest done anywhere, or on another map, is not "on the map").
+  const drawnIds: string[] = []
   for (const q of quests.slice(0, QUESTS_DRAWN)) {
     const st = questState(q, ctx.book)
     const places = questPlaces(q)
@@ -599,6 +601,7 @@ function questsAnswer(quests: readonly Quest[], ctx: MapCtx, named: AtlasMapId |
     // A quest spot is labelled with its quest; one already named after the quest is not named twice.
     const label = (s: AtlasSpot) => (norm(spotLabel(s)) === norm(q.name) ? q.name : s.c === 'quest' ? `${q.name}: ${spotLabel(s)}` : spotLabel(s))
     for (const s of ordered) spots.push({ ...hspot(atlas!, s, label(s)), cat: 'quest', note: `${q.name}${whereLine(atlas!, s) ? ` · ${whereLine(atlas!, s)}` : ''}` })
+    if (ordered.length) drawnIds.push(q.id)
     const items = questItems(q).map(([i, n]) => `${n} ${i} (you have ${have(ctx.book, i) + (ctx.book.haul[i] ?? 0)})`)
     const notOpen = !fromScreen && (st === 'locked' || st === 'soon') ? ' (not open yet)' : ''
     const steps = q.steps.filter((s) => s.kind !== 'talk').slice(0, 3).map((s) => s.text.replace(/\s*\(.*?\)/g, '').trim())
@@ -616,7 +619,7 @@ function questsAnswer(quests: readonly Quest[], ctx: MapCtx, named: AtlasMapId |
   const paths: HPath[] = atlas && questSpots.length >= 2 && questSpots.length <= 8 && quests.length === 1 ? [{ pts: [...(me ? [me] : []), ...questSpots.map((s) => ({ x: s.x, y: s.y }))], label: 'a short order', kind: 'alt' }] : []
   return {
     text: `${lead}${lines.join(' ')}${spots.length ? ' Shown on your map.' : ''}${needs}`,
-    show: atlas && spots.length ? { map: atlas.map, title: quests.length === 1 ? quests[0].name : 'Your quests', spots: [...you(me), ...spots.map((s, i) => (quests.length === 1 && questSpots.length <= 8 ? { ...s, step: i + 1 } : s))], paths, quests: quests.slice(0, QUESTS_DRAWN).map((q) => q.id) } : null,
+    show: atlas && spots.length ? { map: atlas.map, title: quests.length === 1 ? quests[0].name : 'Your quests', spots: [...you(me), ...spots.map((s, i) => (quests.length === 1 && questSpots.length <= 8 ? { ...s, step: i + 1 } : s))], paths, quests: drawnIds } : null,
     needsAtlas: wanted ?? undefined,
   }
 }

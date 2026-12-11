@@ -6,6 +6,7 @@
 import {
   addToHaul,
   addToStash,
+  completeQuest,
   currentQuests,
   extractHaul,
   have,
@@ -15,15 +16,16 @@ import {
   markDone,
   needsOf,
   pickupAdvice,
+  questBrief,
   questById,
   questItems,
-  questBrief,
   questNamed,
   questsNeeding,
   questState,
   setCount,
   stashPlan,
   upcomingQuests,
+  usedLine,
   type Quest,
   type StashBook,
 } from './quests.ts'
@@ -95,7 +97,11 @@ export function stashSaid(question: string, book: StashBook): StashTold | null {
   const doneM = q.match(/^(?:i(?:'ve| have)?\s+)?(?:just\s+)?(?:finished|completed|done|did|handed in|turned in|complete)\s+(?:with\s+)?(?:the\s+)?(.+?)(?:\s+quest)?$/)
   if (doneM) {
     const quest = questNamed(doneM[1])
-    if (quest) return { book: markDone(book, quest.id), text: `Ticked off: ${quest.name}.${nextAfter(quest, markDone(book, quest.id))}` }
+    if (quest) {
+      // Its items are handed in (or were left where it said): off the stash, then this raid's haul.
+      const { book: after, used } = completeQuest(book, quest.id)
+      return { book: after, text: `Ticked off: ${quest.name}.${used.length ? ` ${usedLine(used)}` : ''}${nextAfter(quest, after)}` }
+    }
   }
   const onM = q.match(/^(?:i(?:'m| am)\s+(?:on|doing|working on|tracking)|i(?:'ve)?\s+(?:started|accepted|took|picked up|got)|i have|we(?:'re| are)\s+(?:on|doing)|track|start(?:ing)?)\s+(?:the\s+)?(.+?)(?:\s+quest)?$/)
   if (onM && !/\bwhere\b|\?$/.test(question)) {
@@ -222,14 +228,14 @@ export function stashReply(question: string, book: StashBook): StashReply | null
     }
   }
   // "What should I bring / collect / look for next raid?"
-  if (/\b(what (?:should|do) (?:i|we) (?:bring|collect|look for|find|farm|gather|get|loot)|what do (?:i|we) need(?: for (?:my |the )?quests)?$|shopping list|what am i (?:missing|short)|collect next|need for (?:my )?quests)\b/.test(q)) {
+  if (/\b(what (?:should|do) (?:i|we) (?:bring|collect|look for|find|farm|gather|get|loot)|what do (?:i|we) need(?: for (?:my |the )?quests)?$|what do (?:my|the|our) quests need|shopping list|what am i (?:missing|short)|collect next|need for (?:my )?quests)\b/.test(q)) {
     const plan = stashPlan(book)
     const now = plan.now.filter((n) => n.short > 0)
     const soon = plan.soon.filter((n) => n.short > 0)
     const rows = [...now.map((n) => [`${n.short} ${n.item}`, `now: ${n.quests.join(', ')} (you have ${n.have})`] as const), ...soon.map((n) => [`${n.short} ${n.item}`, `soon: ${n.quests.join(', ')}`] as const)]
     const cur = currentQuests(book)
     return {
-      text: rows.length ? `For ${now.length ? 'your quests' : 'the quests that open next'}: ${rows.slice(0, 5).map((r) => r[0]).join(', ')}.${soon.length && now.length ? ` Then for the next ones: ${soon.slice(0, 3).map((n) => `${n.short} ${n.item}`).join(', ')}.` : ''}` : cur.length ? `Your current quests (${cur.map((x) => x.name).join(', ')}) need no items you are short of; they are about going places. Ask "where is ${cur[0].name}".` : 'Tell me which quests you have done ("finished A Warm Welcome") and I can work out what to bring.',
+      text: rows.length ? (now.length ? `For your quests: ${now.slice(0, 5).map((n) => `${n.short} ${n.item}`).join(', ')}.${soon.length ? ` Then for the next ones: ${soon.slice(0, 3).map((n) => `${n.short} ${n.item}`).join(', ')}.` : ''}` : `For the quests that open next: ${soon.slice(0, 5).map((n) => `${n.short} ${n.item}`).join(', ')}.`) : cur.length ? `Your current quests (${cur.map((x) => x.name).join(', ')}) need no items you are short of; they are about going places. Ask "where is ${cur[0].name}".` : 'Tell me which quests you have done ("finished A Warm Welcome") and I can work out what to bring.',
       rows: rows.length ? rows : null,
       title: 'Bring next raid',
     }
@@ -250,7 +256,8 @@ export function stashReply(question: string, book: StashBook): StashReply | null
     const cur = currentQuests(book)
     const soon = upcomingQuests(book)
     const rows = [...cur.map((x) => [x.name, `${questState(x, book) === 'active' ? 'on it' : 'open'} · ${x.giver}`] as const), ...soon.slice(0, 6).map((x) => [x.name, `next · after ${x.requires.map((r) => questById(r)?.name ?? r).join(' and ')}`] as const)]
-    return { text: cur.length ? `${cur.length === 1 ? 'Your quest' : 'Open now'}: ${cur.map((x) => `${x.name} (${x.giver})`).join(', ')}.${soon.length ? ` Next: ${soon.slice(0, 3).map((x) => x.name).join(', ')}.` : ''}` : 'No open story quests left by what you have ticked.', rows, title: 'Quests' }
+    const mine = cur.some((x) => questState(x, book) === 'active')
+    return { text: cur.length ? `${mine ? (cur.length === 1 ? 'Your quest' : 'Your quests') : 'Open now'}: ${cur.map((x) => `${x.name} (${x.giver})`).join(', ')}.${soon.length ? ` Next: ${soon.slice(0, 3).map((x) => x.name).join(', ')}.` : ''}` : 'No open story quests left by what you have ticked.', rows, title: 'Quests' }
   }
   // "What quests need flour?", "what's flour for?"
   const forM = q.match(/^(?:what|which) quests? (?:need|use|want)s?\s+(.+)$/) ?? q.match(/^what(?:'s| is| are)\s+(.+?)\s+(?:for|used for|needed for)$/)

@@ -674,6 +674,24 @@ Then press **Choose the game window**, play, and listen.
     what you are still short of, with Show and Done; **Plot on map** draws
     every quest you are on, leaving out the ones already done, and a quest
     ticked done comes off the map by itself (a quest you start goes on).
+    **Done** hands in what the quest needs: its items come out of the stash
+    (then this raid's haul), with **Undo**; unticking it anywhere (the
+    Quests tab, or saying "not done Making Dough") puts them back while
+    the app is open. **Next up**, at the top, changes with the raid.
+    Before one: which map has the quests you are on (one click to switch,
+    and the Map tab follows), what to take in (items a quest has you leave
+    on the map, like Bait the Bloat's Grey Ham) and what is still to find,
+    each with +1 to count one, and Plan my raid. **Start raid** draws your
+    quests on the map by itself. In the raid: the time left (start heading
+    for a balloon at 10 minutes, go at 5, with Safest way out), what to
+    look out for, and what you carry with about what it is worth; +1 and −
+    count into this raid's haul. For half an hour after it: what it brought
+    out or lost and about what that was worth, quests that now have what
+    they need, what is spare, and the map with most of your quests next.
+    The **quick questions** under the question box change too: between
+    raids, What do my quests need?, Plan my raid, What should I take?, What
+    can I sell?, How am I doing?; in a raid, How long left?, Where next?,
+    Where are the balloons?, Safest way out, What do my quests need?.
     On a wide screen: quests, map, Companion side by side; narrower, the
     map beside the rest; the map's own panels (Plan, Raid, Layers, Pins,
     Quiz, Setup) sit under it.

@@ -136,6 +136,62 @@ export function markActive(b: StashBook, id: string, on = true): StashBook {
   return { ...b, active: [...active] }
 }
 
+/** Items a finished quest took: how many came off the stash, how many off this raid's haul. */
+export interface Used {
+  readonly item: string
+  readonly stash: number
+  readonly haul: number
+}
+
+/**
+ * A quest finished: ticked done, and the items it needs (handed in, or left where it said) come off the stash
+ * first, then this raid's haul, as far as you have them. Returns what was taken, so Undo can put it back. A quest
+ * already done takes nothing.
+ */
+export function completeQuest(b: StashBook, id: string): { book: StashBook; used: Used[] } {
+  const q = questById(id)
+  if (!q) return { book: b, used: [] }
+  let book = markDone(b, id)
+  if (b.done.includes(id)) return { book, used: [] }
+  const used: Used[] = []
+  for (const [item, n] of questItems(q)) {
+    const stash = Math.min(n, book.stash[item] ?? 0)
+    const haul = Math.min(n - stash, book.haul[item] ?? 0)
+    if (!stash && !haul) continue
+    book = { ...book, stash: add(book.stash, item, -stash), haul: add(book.haul, item, -haul) }
+    used.push({ item, stash, haul })
+  }
+  return { book, used }
+}
+
+/** What ticking a quest done took, from the book before and after: the drop in each of its items, stash and haul. */
+export function usedBetween(id: string, before: StashBook, after: StashBook): Used[] {
+  const q = questById(id)
+  if (!q) return []
+  return questItems(q).flatMap(([item]) => {
+    const stash = Math.max(0, (before.stash[item] ?? 0) - (after.stash[item] ?? 0))
+    const haul = Math.max(0, (before.haul[item] ?? 0) - (after.haul[item] ?? 0))
+    return stash || haul ? [{ item, stash, haul }] : []
+  })
+}
+
+/** Undo a quest just finished: not done again, on it again if it was, and what it took put back where it came from. */
+export function undoComplete(b: StashBook, id: string, used: readonly Used[], wasActive: boolean): StashBook {
+  let book = markDone(b, id, false)
+  if (wasActive) book = markActive(book, id)
+  for (const u of used) book = { ...book, stash: add(book.stash, u.item, u.stash), haul: add(book.haul, u.item, u.haul) }
+  return book
+}
+
+/** "3 Grey Ham taken out of your stash." for what a finished quest took ('' when nothing). */
+export function usedLine(used: readonly Used[]): string {
+  if (!used.length) return ''
+  const fromStash = used.some((u) => u.stash > 0)
+  const fromHaul = used.some((u) => u.haul > 0)
+  const where = fromStash && fromHaul ? 'your stash and this raid’s haul' : fromHaul ? 'this raid’s haul' : 'your stash'
+  return `${used.map((u) => `${u.stash + u.haul} ${u.item}`).join(', ')} taken out of ${where}.`
+}
+
 // --- What is open, what is next ---------------------------------------------------------------------
 
 export type QuestState = 'done' | 'active' | 'open' | 'soon' | 'locked'

@@ -986,6 +986,19 @@ await check('HUNGER main screen: opens first with the map, the Companion and you
   const list = '.qn-list[aria-label="Quests you are on"]'
   await win.waitForSelector(`${list} .qn-q:has-text("Along The Watchtowers") >> text=/Where.*Sombre Forest/`, { timeout: 5_000 })
   await win.waitForSelector(`${list} .qn-q:has-text("Bait the Bloat") .qn-short >> text=2 Grey Ham`, { timeout: 5_000 })
+  // Next up, before the raid: where your quests are (the map being played pressed), what to take in (Bait the Bloat
+  // leaves Grey Ham in the forest), and +1 counts one into the stash; the quick questions are for between raids.
+  const nu = '.hunger-main .nu'
+  await win.waitForSelector(`${nu} .nu-phase >> text=Before the raid`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .nu-line >> text=2 of your quests are on Sombre Forest.`, { timeout: 5_000 })
+  const pressed = (await win.locator(`${nu} .nu-map[aria-pressed="true"]`).textContent()).trim()
+  assert(/^Sombre Forest\s*2$/.test(pressed), `the map being played is pressed with its 2 quests, not "${pressed}"`)
+  await win.waitForSelector(`${nu} ul[aria-label="Take in"] li:has-text("Grey Ham") .nu-count >> text=1/3`, { timeout: 5_000 })
+  await win.click(`${nu} button[aria-label="Add one Grey Ham"]`)
+  await win.waitForSelector(`${nu} .nu-said >> text=Grey Ham: 2 in your stash. 1 more for Bait the Bloat.`, { timeout: 5_000 })
+  await win.waitForSelector(`${list} .qn-q:has-text("Bait the Bloat") .qn-short >> text=1 Grey Ham`, { timeout: 5_000 })
+  const chip = (q) => `.hunger-main .askbox .suggestions .chip:text-is("${q}")`
+  assert((await win.locator(chip('Plan my raid')).count()) === 1, 'the between-raids quick questions')
   // Plot on map: every quest you are on, drawn.
   await win.click('.qn button:has-text("Plot on map")')
   await win.waitForSelector('.hunger-main .hm-showing >> text=/^Your quests · 5 on the map/', { timeout: 5_000 })
@@ -994,6 +1007,15 @@ await check('HUNGER main screen: opens first with the map, the Companion and you
   const watchtowersDrawn = () => win.evaluate(() => [...document.querySelectorAll('.pin-map .hz-answer title')].filter((t) => t.textContent.includes('Along The Watchtowers')).length)
   assert((await watchtowersDrawn()) === 4, `four watchtowers drawn, not ${await watchtowersDrawn()}`)
   await win.screenshot({ path: join(out, 'hunger-main.png') })
+  // Done hands in what the quest needs: its Grey Ham comes out of the stash. Undo puts it all back, map included.
+  await win.click(`${list} .qn-q:has-text("Bait the Bloat") button:has-text("Done")`)
+  await win.waitForSelector('.qn-said >> text=Bait the Bloat: done. It is off the map. 2 Grey Ham taken out of your stash.', { timeout: 5_000 })
+  await win.waitForSelector('.hunger-main .hm-showing >> text=/^Along The Watchtowers · 4 on the map/', { timeout: 5_000 })
+  await win.click('.qn .qn-said-row button:has-text("Undo")')
+  await win.waitForSelector('.qn-said >> text=Bait the Bloat: not done after all. Its items are back.', { timeout: 5_000 })
+  await win.waitForSelector(`${list} .qn-q:has-text("Bait the Bloat") .qn-short >> text=1 Grey Ham`, { timeout: 5_000 })
+  await win.waitForSelector('.hunger-main .hm-showing >> text=/^Your quests · 5 on the map/', { timeout: 5_000 })
+  assert((await win.locator('.qn .qn-said-row button:has-text("Undo")').count()) === 0, 'Undo goes once used')
   // Ticked done: off the list and off the map, the other quest still drawn.
   await win.click(`${list} .qn-q:has-text("Along The Watchtowers") button:has-text("Done")`)
   await win.waitForSelector('.qn-said >> text=Along The Watchtowers: done. It is off the map.', { timeout: 5_000 })
@@ -1009,26 +1031,50 @@ await check('HUNGER main screen: opens first with the map, the Companion and you
   await say("I'm on the sweet sylvette quest", '/^On it: Sweet Sylvette\\./')
   await win.waitForSelector('.hunger-main .hm-showing >> text=/^Your quests · 2 on the map/', { timeout: 5_000 })
   assert((await win.locator(`${list} .qn-q`).count()) === 2, 'two quests on the list')
+  // Said done, then said not done: its Grey Ham goes and comes back, and you are on it again.
+  await say('finished bait the bloat', '/^Ticked off: Bait the Bloat\\. 2 Grey Ham taken out of your stash\\./')
+  await win.waitForSelector('.hunger-main .hm-showing >> text=/^Sweet Sylvette · 1 on the map/', { timeout: 5_000 })
+  await say('not done bait the bloat', '/^Unticked: Bait the Bloat\\. Its items are back\\./')
+  await win.waitForSelector(`${list} .qn-q:has-text("Bait the Bloat") .qn-short >> text=1 Grey Ham`, { timeout: 5_000 })
+  await win.waitForSelector('.hunger-main .hm-showing >> text=/^Your quests · 2 on the map/', { timeout: 5_000 })
   // The Companion's card beside the map, its answer not repeated over the map.
   // The boss, not the lore note of the same name.
   await say('how do I beat Pitchskin', '/^Pitchskin: Elite Brute/')
   await win.waitForSelector('.hunger-main .comp-screen h2 >> text=Pitchskin', { timeout: 5_000 })
   assert((await win.locator('.hunger-main .hm-answer').count()) === 0, 'no second copy of the answer over the map')
-  // The raid along the top: the timer, then the end of the raid.
+  // The raid along the top: the timer, then the end of the raid. Starting it draws your quests by itself.
+  await win.click('.qn button:has-text("Plot on map")')
+  await win.waitForSelector('.qn-said >> text=Your quests are off the map.', { timeout: 5_000 })
+  await win.waitForFunction(() => !document.querySelector('.hunger-main .hm-showing'), null, { timeout: 5_000 })
   await win.click('.hmain-bar button:has-text("Start raid")')
   await win.waitForSelector('.hmain-time >> text=/^\\d+:\\d\\d left$/', { timeout: 5_000 })
   await win.waitForSelector('nav button:has-text("Main screen") .count >> text=◷', { timeout: 5_000 })
+  await win.waitForSelector('.hunger-main .hm-showing >> text=/^Your quests · 2 on the map/', { timeout: 5_000 })
+  // Next up in the raid: the time, what to look out for, +1 into this raid's haul with about what it is worth.
+  await win.waitForSelector(`${nu} .nu-phase >> text=In the raid`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .nu-time >> text=/^\\d+ min left: time for your quests\\.$/`, { timeout: 5_000 })
+  assert((await win.locator(chip('How long left?')).count()) === 1, 'the in-raid quick questions')
+  await win.click(`${nu} button[aria-label="Picked up one Grey Ham"]`)
+  await win.waitForSelector(`${nu} .nu-said >> text=Grey Ham: 1 on you, 2 in your stash. Enough for Bait the Bloat.`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} ul[aria-label="Carrying"] li >> text=1 Grey Ham`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .nu-worth >> text=1 item, about 26 copper.`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} >> text=Your quests have every item they need.`, { timeout: 5_000 })
   await win.click('.hmain-bar button:has-text("Stop")')
   await win.waitForSelector('.hmain-bar button:has-text("Start raid")', { timeout: 5_000 })
   await win.click('.hmain-bar button:has-text("Got out")')
-  await win.waitForSelector('.hmain-note >> text=/Logged in your expeditions/', { timeout: 5_000 })
+  await win.waitForSelector('.hmain-note >> text=/^Added 1 item from this raid to your stash, about 26 copper\\. Logged in your expeditions/', { timeout: 5_000 })
   await win.waitForSelector('.hmain-glance >> text=/\\d+ raids? logged: \\d+ got out/', { timeout: 5_000 })
+  // Next up after the raid: what it brought out, the quest that now has what it needs, and where to go next.
+  await win.waitForSelector(`${nu} .nu-phase >> text=After the raid`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .nu-line >> text=Got out of Sombre Forest: 1 item into your stash (about 26 copper).`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .nu-line >> text=/Ready Bait the Bloat: you have what it needs\\./`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .nu-line >> text=/Next raid Sombre Forest has 2 of your quests \\(the map you have picked\\)\\./`, { timeout: 5_000 })
   // The end of the raid clears the drawing; Plot on map draws the quests you are on again, the done one left out.
   await win.waitForFunction(() => !document.querySelector('.hunger-main .hm-showing'), null, { timeout: 5_000 })
   await win.click('.qn button:has-text("Plot on map")')
   await win.waitForSelector('.hunger-main .hm-showing >> text=/^Your quests · 2 on the map/', { timeout: 5_000 })
   assert((await watchtowersDrawn()) === 0, 'the done quest is left out')
-  return { plotted: 5, afterDone: 1, afterStart: 2 }
+  return { plotted: 5, afterDone: 1, afterStart: 2, carried: 1 }
 })
 
 await check('HUNGER level marks: a way down and a key room marked on The Pit II from the level set, counted on its level button, asked for, a type restyled, every level shared in one code and pasted back', async () => {

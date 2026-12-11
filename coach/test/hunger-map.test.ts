@@ -224,6 +224,15 @@ test('the tools save what the player says, and the next tool in the turn sees it
   const done = runHungerTool('quest_progress', { quest: 'along the watchtowers', status: 'done' }, env)
   assert.ok(done.ctx!.book.done.includes('along-the-watchtowers') && !done.ctx!.book.active.includes('along-the-watchtowers'))
   assert.equal(saved.length, 4)
+  // Done takes the quest's items; unticked, the app may put them back, and the turn goes on with the book as saved.
+  const dough = { ...env, ctx: { ...env.ctx, book: { ...env.ctx.book, stash: { Flour: 10 }, active: ['making-dough'] } } }
+  const baked = runHungerTool('quest_progress', { quest: 'making dough', status: 'done' }, dough)
+  assert.match(baked.text, /^Making Dough: done\. 10 Flour taken out of your stash\.$/)
+  assert.equal(baked.ctx!.book.stash.Flour, undefined)
+  const restored = { ...baked.ctx!.book, done: [], stash: { Flour: 10 } }
+  const unticked = runHungerTool('quest_progress', { quest: 'making dough', status: 'active' }, { ...dough, ctx: baked.ctx!, saved: () => restored })
+  assert.match(unticked.text, /^Tracking Making Dough\. Its items are back\. /)
+  assert.equal(unticked.ctx!.book, restored)
   const at = runHungerTool('raid_update', { kind: 'i_am_at', where: 'Pale Quarry' }, env)
   assert.deepEqual(at.ctx!.me, { x: 0.3, y: 0.65 })
   assert.equal(recorded.length, 1)

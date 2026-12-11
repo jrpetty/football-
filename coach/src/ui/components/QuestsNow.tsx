@@ -3,7 +3,7 @@
 // ticked done comes off the map by itself. With none picked, the open story quests are offered.
 
 import { useMemo, useState } from 'react'
-import { currentQuests, markActive, markDone, myQuests, questPlaces, type Quest, type StashBook } from '../../core/hunger/quests.ts'
+import { currentQuests, markActive, myQuests, questPlaces, type Quest, type StashBook } from '../../core/hunger/quests.ts'
 import { itemNeeds, mapName, questSummary } from '../../core/hunger/questView.ts'
 import type { CoachSession, SessionState } from '../session.ts'
 
@@ -25,7 +25,13 @@ export function QuestsNow({ state, session, onQuests, onMap }: Props) {
   const summary = useMemo(() => questSummary(book), [book])
   const needItems = useMemo(() => mine.some((q) => itemNeeds(q, book).length > 0), [book, mine])
   // One live region, on the page from the start: screen readers miss a status that appears with its text.
-  const [said, setSaid] = useState('')
+  const [said, setSaidText] = useState('')
+  // Undo for the quest just ticked done (its items back in the stash); gone with the next thing said.
+  const [undo, setUndo] = useState<(() => string) | null>(null)
+  const setSaid = (text: string, then: (() => string) | null = null) => {
+    setSaidText(text)
+    setUndo(() => then)
+  }
   // Every change starts from the latest book (two quick clicks must not lose one).
   const update = (f: (b: StashBook) => StashBook) => session.setStash(f(session.getState().stash))
   const drawn = new Set(state.mapShow?.quests ?? [])
@@ -39,10 +45,10 @@ export function QuestsNow({ state, session, onQuests, onMap }: Props) {
     session.showOnMap(null)
     setSaid('Your quests are off the map.')
   }
+  // Done: ticked, off the map, and its items out of the stash (handed in, or left where it said).
   const done = (q: Quest) => {
-    const was = drawn.has(q.id)
-    update((b) => markDone(b, q.id))
-    setSaid(`${q.name}: done.${was ? ' It is off the map.' : ''}`)
+    const f = session.finishQuest(q.id)
+    setSaid(f.text, f.undo)
   }
 
   return (
@@ -101,9 +107,16 @@ export function QuestsNow({ state, session, onQuests, onMap }: Props) {
           All quests and your stash
         </button>
       </p>
-      <p className="small qn-said" role="status" title={said || undefined}>
-        {said}
-      </p>
+      <div className="qn-said-row">
+        <p className="small qn-said" role="status" title={said || undefined}>
+          {said}
+        </p>
+        {undo ? (
+          <button type="button" className="link-btn small" onClick={() => setSaid(undo())}>
+            Undo
+          </button>
+        ) : null}
+      </div>
     </section>
   )
 }

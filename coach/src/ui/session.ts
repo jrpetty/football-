@@ -17,7 +17,8 @@ import { hungerReply, hungerSaid, mapIdFrom, type HungerCtx } from '../core/hung
 import { MAPS as HUNGER_MAPS } from '../core/hunger/data.ts'
 import { partyFrom, PARTY_NAMES, raidWarningDue, raidWarningText, type Party, type RaidClock, type RaidNote } from '../core/hunger/raid.ts'
 import { anchorsFrom, EXACT_ALIGN, fitAlign, fromPicture, isAtlasBook, isAtlasMap, isPictureMap, levelOf, locationNamed, nearestLocation, PICTURE_MAPS, pictureWidthM, schematicAlign, schematicSvg, toPicture, type Align, type Atlas, type AtlasMapId } from '../core/hunger/atlas.ts'
-import { EMPTY_STASH, extractHaul, isStashBook, itemNamed, loseHaul, myQuests, pickupAdvice, questById, type StashBook } from '../core/hunger/quests.ts'
+import { addToHaul, addToStash, completeQuest, EMPTY_STASH, extractHaul, isStashBook, itemNamed, loseHaul, markActive, markDone, myQuests, pickupAdvice, questById, undoComplete, usedBetween, usedLine, type StashBook, type Used } from '../core/hunger/quests.ts'
+import { countLine, worthOf, worthText } from '../core/hunger/raidFlow.ts'
 import { stashReply, stashSaid } from '../core/hunger/stashSaid.ts'
 import { EMPTY_QUIZ, isQuizBook, recordAnswer, type QuizBook } from '../core/hunger/quiz.ts'
 import { addExpedition, cleanNote, expeditionId, expeditionReply, isExpeditionBook, noteFromWords, placeSaid, type Expedition, type ExpeditionSpot, type Outcome } from '../core/hunger/expeditions.ts'
@@ -1513,8 +1514,25 @@ export class CoachSession {
   /** Start (or stop, with null) the raid clock; a new raid starts new notes. */
   setRaidClock(clock: RaidClock | null): void {
     if (clock) this.lastClock = clock
+    const fresh = !!clock && !this.state.raidClock
+    if (fresh) this.raidNo++
     // A new raid: new notes, and the map's raid state (balloons up, places looted, the run) starts again.
-    this.set(clock && !this.state.raidClock ? { raidClock: clock, raidNotes: [], raidMap: NO_RAID_MAP } : { raidClock: clock })
+    this.set(fresh ? { raidClock: clock, raidNotes: [], raidMap: NO_RAID_MAP } : { raidClock: clock })
+    if (fresh) this.plotForRaid()
+  }
+
+  /**
+   * A raid starts: the quests you are on are drawn on its map, when they have spots there. A drawing that is not of
+   * quests (a raid plan, a route) stays; quests with no spot on this map draw nothing (the map does not move away).
+   */
+  private plotForRaid(): void {
+    const show = this.state.mapShow
+    if ((show && !show.quests) || !this.liveAllowed()) return
+    const quests = myQuests(this.state.stash).slice(0, QUESTS_DRAWN)
+    const map = this.hungerMap()
+    if (!quests.length || !isAtlasMap(map)) return
+    const a = questMapAnswer(quests, this.mapCtx(), map)
+    if (a.show) this.set({ mapShow: { ...a.show, mine: true, at: Date.now() } })
   }
 
   clearRaidNotes(): void {
@@ -2363,9 +2381,11 @@ export class CoachSession {
     if (!show || !drawn) return
     const book = this.state.stash
     const want = show.mine ? myQuests(book).slice(0, QUESTS_DRAWN).map((q) => q.id) : drawn.filter((id) => !book.done.includes(id))
-    if (want.length === drawn.length && want.every((id, i) => id === drawn[i])) return
     const quests = want.map((id) => questById(id)).filter((q): q is NonNullable<typeof q> => !!q)
     const a = quests.length ? questMapAnswer(quests, this.mapCtx(), show.map) : null
+    // The same quests drawn as before (only the ones with a spot on this map count): leave the drawing as it is.
+    const next = a?.show?.quests ?? []
+    if (a?.show && next.length === drawn.length && next.every((id, i) => id === drawn[i])) return
     this.set({ mapShow: a?.show ? { ...a.show, ...(show.mine ? { mine: true } : {}), at: show.at } : null })
   }
 
@@ -2407,17 +2427,44 @@ export class CoachSession {
 
   // The stash book: saved a moment after the last change.
   private stashTimer: ReturnType<typeof setTimeout> | null = null
-  setStash(book: StashBook): void {
-    const before = new Set(this.state.stash.done)
-    const ticked = book.done.filter((id) => !before.has(id))
+  // Each raid started gets a number, so an untick knows whether a raid's haul is still the one items came off.
+  private raidNo = 0
+  // What each quest ticked done in this session took (the drop in its items), whether you were on it, and in which
+  // raid: an untick by any route (Undo, the Quests tab, "not done X", the coach) puts the items back. Not kept after
+  // a restart.
+  private took = new Map<string, { used: readonly Used[]; active: boolean; raid: number | null }>()
+
+  /** A new stash book. Returns true when unticking a quest put back items that ticking it took. */
+  setStash(next: StashBook): boolean {
+    const prev = this.state.stash
+    const before = new Set(prev.done)
+    const ticked = next.done.filter((id) => !before.has(id))
+    const after = new Set(next.done)
+    const unticked = prev.done.filter((id) => !after.has(id))
+    // One quest ticked: what it took is the drop in its items (two at once could share an item, so neither is kept).
+    if (ticked.length === 1) this.took.set(ticked[0], { used: usedBetween(ticked[0], prev, next), active: prev.active.includes(ticked[0]), raid: this.state.raidClock ? this.raidNo : null })
+    let book = next
+    let back = false
+    for (const id of unticked) {
+      const t = this.took.get(id)
+      this.took.delete(id)
+      if (!t?.used.length) continue
+      // Off this raid's haul and still in that raid: back in the haul. Otherwise that haul has gone (into the stash, or
+      // lost), so the items go back in the stash.
+      const sameRaid = t.raid !== null && !!this.state.raidClock && t.raid === this.raidNo
+      book = undoComplete(book, id, sameRaid ? t.used : t.used.map((u) => ({ item: u.item, stash: u.stash + u.haul, haul: 0 })), false)
+      back = true
+    }
     this.set({ stash: book })
     this.followQuests()
     if (ticked.length) this.noteTicked(ticked)
+    if (unticked.length) this.noteUnticked(unticked)
     if (this.stashTimer) clearTimeout(this.stashTimer)
     this.stashTimer = setTimeout(() => {
       this.stashTimer = null
       void this.bridge.saveDoc('stash', 'hunger', this.state.stash).catch(() => false)
     }, 400)
+    return back
   }
 
   /** The expedition ended: this raid's haul goes into the stash (extracted) or is lost (died). */
@@ -2428,8 +2475,44 @@ export class CoachSession {
     this.setStash(extracted ? extractHaul(b) : loseHaul(b))
     this.resetRaidMap()
     const logged = ' Logged in your expeditions (Progress).'
-    if (extracted) return (n ? `Added ${n} item${n === 1 ? '' : 's'} from this raid to your stash.` : 'Extracted. Nothing was noted in this raid\'s haul.') + logged
-    return (n ? `This raid's haul (${n} item${n === 1 ? '' : 's'}) is gone.` : 'Noted.') + logged
+    const worth = worthText(worthOf(b.haul))
+    if (extracted) return (n ? `Added ${n} item${n === 1 ? '' : 's'} from this raid to your stash${worth ? `, ${worth}` : ''}.` : 'Extracted. Nothing was noted in this raid\'s haul.') + logged
+    return (n ? `This raid's haul (${n} item${n === 1 ? '' : 's'}${worth ? `, ${worth}` : ''}) is gone.` : 'Noted.') + logged
+  }
+
+  /**
+   * HUNGER: one item counted in (+1) or out (−1) with a click: this raid's haul while a raid timer is set, else the
+   * stash. Returns what to say: how many you have and what your quests still want of it.
+   */
+  countItem(item: string, delta: number): string {
+    const inRaid = !!this.state.raidClock
+    const b = this.state.stash
+    this.setStash(inRaid ? addToHaul(b, item, delta) : addToStash(b, item, delta))
+    return countLine(item, this.state.stash, inRaid)
+  }
+
+  /**
+   * HUNGER: a quest finished (Done): ticked off, off the map, and the items it needs taken out of the stash (handed
+   * in, or left where it said). Returns what to say, and Undo, which puts it all back.
+   */
+  finishQuest(id: string): { text: string; undo: (() => string) | null } {
+    const q = questById(id)
+    const b = this.state.stash
+    if (!q || b.done.includes(id)) return { text: q ? `${q.name} is already done.` : 'No such quest.', undo: null }
+    const drawn = !!this.state.mapShow?.quests?.includes(id)
+    const { book, used } = completeQuest(b, id)
+    this.setStash(book)
+    return { text: `${q.name}: done.${drawn ? ' It is off the map.' : ''}${used.length ? ` ${usedLine(used)}` : ''}`, undo: () => this.unfinishQuest(id) }
+  }
+
+  /** HUNGER: a quest unticked (Undo, the Quests tab): not done, on it again if you were, and what it took put back. */
+  unfinishQuest(id: string): string {
+    const q = questById(id)
+    const b = this.state.stash
+    if (!q || !b.done.includes(id)) return q ? `${q.name} is not ticked.` : 'No such quest.'
+    const wasOn = !!this.took.get(id)?.active
+    const back = this.setStash(wasOn ? markActive(markDone(b, id, false), id) : markDone(b, id, false))
+    return `${q.name}: not done after all.${back ? ' Its items are back.' : ''}`
   }
 
   // --- HUNGER: the expedition log ---------------------------------------------------------------
@@ -2448,6 +2531,18 @@ export class CoachSession {
       return
     }
     this.questsSince = [...new Set([...this.questsSince, ...ids])].slice(-100)
+  }
+
+  /** Quests unticked (Undo, or ticked by mistake): no longer logged with this raid, or with the raid just logged. */
+  private noteUnticked(ids: readonly string[]): void {
+    const gone = new Set(ids)
+    this.questsSince = this.questsSince.filter((id) => !gone.has(id))
+    const last = this.state.lastExpedition
+    const e = last ? this.state.expeditions.find((x) => x.id === last.id) : undefined
+    if (!last || !e?.quests?.some((id) => gone.has(id)) || Date.now() - last.at >= 45 * 60_000) return
+    const { quests, ...rest } = e
+    const left = quests.filter((id) => !gone.has(id))
+    this.replaceExpedition(left.length ? { ...rest, quests: left } : rest)
   }
 
   /** Log the expedition that just ended: map, result, the haul as it was, quests ticked, and where it ended when known. */
@@ -2601,8 +2696,11 @@ export class CoachSession {
         this.resetRaidMap()
         return { text: `${stash.text} ${e.place ? `Logged: ${e.outcome === 'died' ? 'died' : 'out'} near ${e.place}.` : 'Logged in your expeditions.'}`, card: null }
       }
-      this.setStash(stash.book)
-      return { text: stash.text, card: null }
+      // "Not done X": as it was before, on it again if you were (what ticking it took comes back in setStash).
+      const left = new Set(stash.book.done)
+      const reopened = this.state.stash.done.filter((id) => !left.has(id) && this.took.get(id)?.active)
+      const back = this.setStash(reopened.reduce((b, id) => markActive(b, id), stash.book))
+      return { text: back ? `${stash.text} Its items are back.` : stash.text, card: null }
     }
     const m = mapSaid(q, this.mapCtx())
     if (m) {
@@ -2933,6 +3031,7 @@ export class CoachSession {
         return loose ? { text: loose.text, card: loose.card, map: null } : null
       },
       setStash: (b) => this.setStash(b),
+      saved: () => this.state.stash,
       record: (a) => this.applyMapAnswer({ ...a, show: null }),
     }
     return hungerTurn({

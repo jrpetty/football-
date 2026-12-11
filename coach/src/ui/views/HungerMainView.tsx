@@ -11,6 +11,7 @@ import { MAPS } from '../../core/hunger/data.ts'
 import { isAtlasMap } from '../../core/hunger/atlas.ts'
 import { expeditionStats, hotspotLine } from '../../core/hunger/expeditions.ts'
 import { minutesLeft, partyFrom, PARTY_NAMES, RAID_WARN_AT, type Party } from '../../core/hunger/raid.ts'
+import { NextUp } from '../components/NextUp.tsx'
 import { QuestsNow } from '../components/QuestsNow.tsx'
 import type { Tab } from '../App.tsx'
 import type { CoachSession, SessionState } from '../session.ts'
@@ -119,6 +120,7 @@ export function HungerMainView({ state, session, profile, settings, capturing, c
           <HungerMapView state={state} session={session} settings={settings} capturing={capturing} cloud={cloud} onSettings={() => onTab('settings')} compact />
         </div>
         <div className="hmain-side">
+          <NextUp state={state} session={session} map={map} now={now} ask={(q) => void session.ask(q, 'text', cloud)} />
           <QuestsNow state={state} session={session} onQuests={() => onTab('quests')} onMap={showMap} />
           <div className="hmain-comp">
             <CompanionView state={state} session={session} profile={profile} settings={settings} cloud={cloud} onOpenMap={showMap} compact />

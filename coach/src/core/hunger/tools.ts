@@ -7,7 +7,7 @@ import { isAtlasMap, whereLine } from './atlas.ts'
 import { catalogueLine, catalogueNamed } from './catalogue.ts'
 import { MAPS } from './data.ts'
 import { mapAsk, mapSaid, needAtlasLine, questMapAnswer, type MapAnswer, type MapCtx, type MapShow } from './mapAsk.ts'
-import { addToHaul, addToStash, currentQuests, have, itemNamed, markActive, markDone, pickupAdvice, questLine, questNamed, questsNeeding, setCount, type StashBook } from './quests.ts'
+import { addToHaul, addToStash, completeQuest, currentQuests, have, itemNamed, markActive, markDone, pickupAdvice, questLine, questNamed, questsNeeding, setCount, usedLine, type StashBook } from './quests.ts'
 import { balloons } from './routes.ts'
 import { stashReply } from './stashSaid.ts'
 
@@ -23,6 +23,8 @@ export interface HungerToolEnv {
   readonly local: (q: string) => { text: string; card: Card | null; map: MapAnswer | null } | null
   /** Save a changed stash book. */
   readonly setStash: (b: StashBook) => void
+  /** The stash book as saved (unticking a quest can put back what ticking it took); without it, the book given. */
+  readonly saved?: () => StashBook
   /** Record what the player said (where they are, looted, balloons); the drawing is the caller's call. */
   readonly record: (a: MapAnswer) => void
 }
@@ -174,16 +176,22 @@ export function runHungerTool(name: string, input: Record<string, unknown>, env:
             : setCount(b, name, n)
           : (where === 'haul' ? addToHaul : addToStash)(b, name, change === 'remove' ? -Math.min(n, now) : n)
       env.setStash(book)
-      const after = where === 'haul' ? (book.haul[name] ?? 0) : have(book, name)
-      return { text: `${where === 'haul' ? 'On you this raid' : 'Stash'}: ${after} ${name}. ${pickupAdvice(name, book)}`, card: null, map: null, ctx: { ...ctx, book } }
+      const kept = env.saved?.() ?? book
+      const after = where === 'haul' ? (kept.haul[name] ?? 0) : have(kept, name)
+      return { text: `${where === 'haul' ? 'On you this raid' : 'Stash'}: ${after} ${name}. ${pickupAdvice(name, kept)}`, card: null, map: null, ctx: { ...ctx, book: kept } }
     }
     case 'quest_progress': {
       const q = questNamed(str('quest'))
       if (!q) return none(`No quest called "${str('quest')}" in the app's list.`)
       const status = str('status')
-      const book = status === 'done' ? markDone(ctx.book, q.id) : markActive(markDone(ctx.book, q.id, false), q.id, status === 'active')
+      // Done: its items are handed in (or were left where it said), so they come off the stash.
+      const finished = status === 'done' ? completeQuest(ctx.book, q.id) : null
+      const book = finished ? finished.book : markActive(markDone(ctx.book, q.id, false), q.id, status === 'active')
       env.setStash(book)
-      return { text: status === 'done' ? `${q.name}: done.` : status === 'active' ? `Tracking ${q.name}. ${questLine(q, book)}` : `${q.name}: not tracked.`, card: null, map: null, ctx: { ...ctx, book } }
+      // Unticked: what ticking it took may be back in the stash (the app keeps that while it is open).
+      const kept = env.saved?.() ?? book
+      const back = !finished && kept !== book ? ' Its items are back.' : ''
+      return { text: finished ? `${q.name}: done.${finished.used.length ? ` ${usedLine(finished.used)}` : ''}` : status === 'active' ? `Tracking ${q.name}.${back} ${questLine(q, kept)}` : `${q.name}: not tracked.${back}`, card: null, map: null, ctx: { ...ctx, book: kept } }
     }
     case 'raid_update': {
       const where = str('where')

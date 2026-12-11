@@ -5,7 +5,7 @@
 import '../hungerQuests.css'
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import type { CoachSettings } from '../../core/settings.ts'
-import { GIVERS, addToHaul, addToStash, markActive, markDone, questPlaces, setCount, stashPlan, stepLine, type Quest, type QuestState, type StashBook } from '../../core/hunger/quests.ts'
+import { GIVERS, addToHaul, addToStash, markActive, questPlaces, setCount, stashPlan, stepLine, type Quest, type QuestState, type StashBook } from '../../core/hunger/quests.ts'
 import { FILTER_WORDS, STATE_WORDS, filterCounts, itemFacts, itemNeeds, itemSearch, mapName, missingRequires, questGroups, questSummary, typeWords, type ItemNeed, type QuestFilter } from '../../core/hunger/questView.ts'
 import type { CoachSession, SessionState } from '../session.ts'
 
@@ -38,6 +38,12 @@ export function HungerQuestsView({ state, session, onOpenMap }: Props) {
 
   // Every change starts from the latest book (two quick clicks must not lose one).
   const update = (f: (b: StashBook) => StashBook) => session.setStash(f(session.getState().stash))
+  // Done takes the quest's items out of the stash; unticking it puts them back (while the app is open).
+  const toggleDone = (id: string, isDone: boolean) => {
+    const text = isDone ? session.unfinishQuest(id) : session.finishQuest(id).text
+    setMapNotes((m) => ({ ...m, [id]: { text, needsAtlas: null } }))
+    setSaid(text)
+  }
 
   const groups = useMemo(() => questGroups(book, filter, search, giver), [book, filter, search, giver])
   const counts = useMemo(() => filterCounts(book), [book])
@@ -136,7 +142,7 @@ export function HungerQuestsView({ state, session, onOpenMap }: Props) {
                       book={book}
                       note={mapNotes[r.quest.id] ?? null}
                       onActive={() => update((b) => markActive(b, r.quest.id, r.state !== 'active'))}
-                      onDone={() => update((b) => markDone(b, r.quest.id, r.state !== 'done'))}
+                      onDone={() => toggleDone(r.quest.id, r.state === 'done')}
                       onItem={(item, n) => update((b) => addToStash(b, item, n))}
                       onShow={() => showOnMap(session.showQuests([r.quest.id]), r.quest.id)}
                       onOpenMap={onOpenMap}

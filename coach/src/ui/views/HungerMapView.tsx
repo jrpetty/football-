@@ -102,6 +102,11 @@ const levelMap = (l: MapLevel): HungerMap => ({ id: l.id, name: l.name, summary:
 
 export function HungerMapView({ state, session, settings, capturing, cloud, onSettings, compact = false }: Props) {
   const [mapId, setMapId] = useState(session.hungerMap())
+  // The map picked somewhere else (Next up on the Main screen, Coach settings, a loading screen read): shown here.
+  const chosen = session.hungerMap()
+  useEffect(() => {
+    setMapId((cur) => ((levelOf(cur)?.parent ?? cur) === chosen ? cur : chosen))
+  }, [chosen])
   // A level under a map (a dungeon or a cave) has its own picture; its map is the one above it.
   const level = levelOf(mapId)
   const parent: HungerMap = MAPS.find((m) => m.id === (level?.parent ?? mapId)) ?? MAPS[0]
