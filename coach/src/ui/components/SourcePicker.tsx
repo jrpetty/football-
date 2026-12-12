@@ -53,6 +53,12 @@ export function SourcePicker(props: { bridge: SightlineBridge; onPick: (id: stri
           Refresh
         </button>
       </div>
+      {kind === 'window' && (
+        <Notice level="info">
+          Some games freeze or crash while their window is shared (HUNGER has). If yours does, share the screen the game is
+          on instead: that reads the finished picture and leaves the game alone.
+        </Notice>
+      )}
       {kind === 'screen' && (
         <Notice level="warning">
           A whole screen shows everything on it — notifications, chats, other apps — and the game may not fill it. Share the game

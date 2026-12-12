@@ -58,7 +58,7 @@ import { SCREEN_CSS, SCREEN_HTML, SCREEN_JS } from './screenPage.ts'
 import { localTileTags } from './atlas.ts'
 import { findCs2CfgFolder, GSI_CFG_NAME, GsiServer } from './gsi.ts'
 import { writeFile } from 'node:fs/promises'
-import { appendFileSync, mkdirSync, renameSync, statSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs'
 import { TtsThread } from './tts/engine.ts'
 import { RecognizerThread, SAMPLE_RATE, MAX_SECONDS } from './stt/recognizer.ts'
 import { isProfileId, Storage } from './storage.ts'
@@ -917,6 +917,20 @@ function registerIpc(): void {
 
 // The app tests (e2e/) run with their own, empty data folder so they never touch the player's.
 if (process.env.SIGHTLINE_USER_DATA) app.setPath('userData', process.env.SIGHTLINE_USER_DATA)
+
+// Sightline draws without the graphics card: running beside a full-screen game, Chromium's GPU process shares the
+// card with it, and players saw the game freeze or crash with the app open. To use the card again, put
+// {"gpu": true} in graphics.json in the app's data folder.
+if (!gpuWanted()) app.disableHardwareAcceleration()
+
+function gpuWanted(): boolean {
+  try {
+    const v: unknown = JSON.parse(readFileSync(join(app.getPath('userData'), 'graphics.json'), 'utf8'))
+    return typeof v === 'object' && v !== null && (v as { gpu?: unknown }).gpu === true
+  } catch {
+    return false
+  }
+}
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
