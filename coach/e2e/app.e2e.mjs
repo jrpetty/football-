@@ -72,6 +72,8 @@ const LEVEL_COLOURS = [
 // HUNGER place positions: a made-up atlas (test/hungerAtlas.ts) in the site's file shape, read from a folder,
 // for each of the three maps; their pictures and the 15 levels' pictures as one-colour tiles.
 const atlasDir = join(userData, 'atlas-fixture')
+// Item pictures for the scan check: made-up patterned pictures under real item names (no game art in the repo).
+const itemsDir = mkdtempSync(join(tmpdir(), 'sightline-e2e-items-'))
 mkdirSync(atlasDir, { recursive: true })
 {
   const { FOREST } = await import('../test/hungerAtlas.ts')
@@ -113,7 +115,7 @@ const app = await _electron.launch({
   executablePath: require('electron'),
   args: ARGS,
   cwd: root,
-  env: { ...process.env, SIGHTLINE_USER_DATA: userData, SIGHTLINE_ATLAS_DIR: atlasDir, SIGHTLINE_HUNGER_MAPS: 'off', ...LINUX_ENV },
+  env: { ...process.env, SIGHTLINE_USER_DATA: userData, SIGHTLINE_ATLAS_DIR: atlasDir, SIGHTLINE_ITEMS_DIR: itemsDir, SIGHTLINE_HUNGER_MAPS: 'off', ...LINUX_ENV },
 })
 const mainLog = []
 app.process().stdout?.on('data', (d) => mainLog.push(String(d).trim()))
@@ -770,8 +772,9 @@ await check('HUNGER map image: Save image writes the map as it shows, your marke
       }
     return n
   }, area)
-  assert(purple > 20, `the marker's purple in the picture: ${purple} pixels`)
   copyFileSync(file, join(out, 'hunger-map-saved.png'))
+  await win.screenshot({ path: join(out, 'hunger-map-saving.png') })
+  assert(purple > 20, `the marker's purple in the picture: ${purple} pixels`)
   return { picture: `${size.width} × ${size.height}`, purple }
 })
 
@@ -1242,6 +1245,122 @@ function solidPng(w, h, rgb) {
   ihdr.set([8, 2, 0, 0, 0], 8)
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
 }
+
+
+/** An RGBA PNG drawn by a function of (x, y) → [r, g, b, a]. */
+function rgbaPng(w, h, px) {
+  const raw = Buffer.alloc(h * (1 + w * 4))
+  for (let y = 0; y < h; y++) {
+    raw[y * (1 + w * 4)] = 0
+    for (let x = 0; x < w; x++) raw.set(px(x, y), y * (1 + w * 4) + 1 + x * 4)
+  }
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4)
+    len.writeUInt32BE(data.length)
+    const td = Buffer.concat([Buffer.from(type), data])
+    const crc = Buffer.alloc(4)
+    crc.writeUInt32BE(zlib.crc32(td) >>> 0)
+    return Buffer.concat([len, td, crc])
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(w, 0)
+  ihdr.writeUInt32BE(h, 4)
+  ihdr.set([8, 6, 0, 0, 0], 8)
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
+}
+
+/** Six made-up item pictures, each a different shape in two colours on a clear background, 64 px. */
+const FAKE_ITEMS = [
+  ['Flour', 'Food/T_UI_Item_Flour.png', (u, v) => (Math.hypot(u, v) < 0.8 ? (v < 0 ? [230, 220, 190] : [150, 120, 80]) : null)],
+  ['Grey Ham', 'Food/T_UI_Item_GreyHam.png', (u, v) => (Math.abs(u) < 0.8 && Math.abs(v) < 0.5 ? (u < 0 ? [170, 60, 60] : [220, 170, 160]) : null)],
+  ['Bezoar', 'Valuables/T_UI_Item_Bezoar.png', (u, v) => (Math.abs(u) + Math.abs(v) < 0.85 ? (u * v > 0 ? [60, 150, 70] : [20, 60, 30]) : null)],
+  ['Brown Betty', 'Weapons/T_UI_Item_BrownBetty.png', (u, v) => (Math.abs(u + v) < 0.25 && Math.abs(u - v) < 1.6 ? (u > 0 ? [120, 80, 40] : [70, 70, 80]) : null)],
+  ['Crude Ampoule', 'Ampoules/T_UI_Item_Crude.png', (u, v) => (Math.abs(u) < 0.3 && Math.abs(v) < 0.85 ? (v > 0.3 ? [200, 40, 50] : [200, 210, 230]) : null)],
+  ['Ambrosia', 'Ampoules/T_UI_Item_Ambrosia.png', (u, v) => { const r = Math.hypot(u, v); return r < 0.85 && r > 0.45 ? (u > 0 ? [240, 200, 60] : [140, 90, 20]) : null }],
+]
+const fakePixel = (shape, size, x, y) => {
+  const c = shape((x / size) * 2 - 1, (y / size) * 2 - 1)
+  return c ? [...c, 255] : [0, 0, 0, 0]
+}
+
+await check('HUNGER item pictures and Scan my stash: the pictures downloaded on a click, shown in the lists, a stash screenshot read slot by slot on this PC and saved', async () => {
+  // The site's item list and pictures, as a folder (the shape hunger-codex.com serves).
+  const rows = FAKE_ITEMS.map(([name, path], i) => `<a class="row" href="/items/fake-${i}/"><img class="thumb" src="/img/Items/${path}" alt="" width="128" height="128"><span class="t"><span class="n">${name}</span></span></a>`)
+  // The list page needs at least 20 items to be taken: the rest share pictures.
+  for (let i = 0; i < 20; i++) rows.push(`<a href="/items/extra-${i}/"><img class="thumb" src="/img/Items/${FAKE_ITEMS[i % 6][1]}"><span class="n">Extra ${i}</span></a>`)
+  writeFileSync(join(itemsDir, 'items.html'), `<html><body>${rows.join('\n')}</body></html>`)
+  for (const [, path, shape] of FAKE_ITEMS) writeFileSync(join(itemsDir, path.replace(/\//g, '_')), rgbaPng(64, 64, (x, y) => fakePixel(shape, 64, x, y)))
+  // A screenshot of the stash: 4 × 2 slots of 80 px at (400, 200) on a 1280 × 720 screen; two slots empty.
+  const layout = ['Flour', 'Flour', 'Grey Ham', 'Bezoar', 'Brown Betty', null, 'Crude Ampoule', null]
+  const shot = join(out, 'hunger-stash-shot.png')
+  writeFileSync(
+    shot,
+    rgbaPng(1280, 720, (x, y) => {
+      const cx = Math.floor((x - 400) / 80)
+      const cy = Math.floor((y - 200) / 80)
+      if (x < 400 || y < 200 || cx > 3 || cy > 1) return [18, 15, 13, 255]
+      const lx = (x - 400) % 80
+      const ly = (y - 200) % 80
+      if (lx < 2 || ly < 2) return [70, 60, 48, 255]
+      const name = layout[cy * 4 + cx]
+      const item = name && FAKE_ITEMS.find((f) => f[0] === name)
+      if (item && lx >= 8 && lx < 72 && ly >= 8 && ly < 72) {
+        const p = fakePixel(item[2], 64, lx - 8, ly - 8)
+        if (p[3]) return [p[0], p[1], p[2], 255]
+      }
+      return [38, 33, 27, 255]
+    }),
+  )
+  await settings({ profileId: 'hunger', profileModeId: 'expedition' })
+  await win.click('nav >> text=Quests & stash')
+  await win.click('.hq-stash button:has-text("Download item pictures")')
+  await win.waitForSelector('.hq-stash .item-pics >> text=/\\d+ item pictures/', { timeout: 15_000 })
+  await win.waitForSelector('.hq-stash .item-pics-strip .item-icon img', { timeout: 5_000 })
+  // Scan: the screenshot picked, the grid drawn over its slots, read on this PC.
+  await win.click('button:has-text("Scan my stash from the screen")')
+  await win.waitForSelector('.scan', { timeout: 5_000 })
+  await win.setInputFiles('.scan input[type=file]', shot)
+  await win.waitForSelector('.scan-shot canvas', { state: 'visible', timeout: 5_000 })
+  await win.fill('.scan input[aria-label="Columns"]', '4')
+  await win.fill('.scan input[aria-label="Rows"]', '2')
+  const box = await win.locator('.scan-shot').boundingBox()
+  await win.mouse.move(box.x + (box.width * 400) / 1280, box.y + (box.height * 200) / 720)
+  await win.mouse.down()
+  await win.mouse.move(box.x + (box.width * 600) / 1280, box.y + (box.height * 300) / 720, { steps: 4 })
+  await win.mouse.move(box.x + (box.width * 720) / 1280, box.y + (box.height * 360) / 720, { steps: 4 })
+  await win.mouse.up()
+  await win.click('.scan button:has-text("Read the slots")')
+  await win.waitForSelector('.scan-found h3 >> text=/^Found 5 items/', { timeout: 20_000 })
+  await win.screenshot({ path: join(out, 'hunger-stash-scan.png') })
+  const flour = (await win.locator('.scan-items li:has-text("Flour")').textContent()).replace(/\s+/g, ' ')
+  assert(/2 slots/.test(flour), `Flour in 2 slots, not "${flour}"`)
+  assert((await win.locator('.scan-cell.empty').count()) === 2, 'the two empty slots seen as empty')
+  await win.click('.scan button:has-text("Save to my stash")')
+  await win.waitForSelector('.scan-saved >> text=Saved 5 items to your stash.', { timeout: 5_000 })
+  await win.click('.scan button[aria-label="Close"]')
+  await win.waitForSelector('.hq-stash .hq-row:has-text("Bezoar") .item-icon img', { timeout: 5_000 })
+  return { unsure: await win.locator('.scan-cell.unsure').count() }
+})
+
+await check('HUNGER map wheel: scrolling over the map zooms it in and out and never scrolls the page', async () => {
+  await settings({ profileId: 'hunger', profileModeId: 'expedition' })
+  await win.click('nav >> text=Main screen')
+  await win.waitForSelector('.hunger-main .pin-map img', { timeout: 10_000 })
+  const scroller = 'main'
+  await win.evaluate((sel) => (document.querySelector(sel).scrollTop = 0), scroller)
+  const width = () => win.evaluate(() => document.querySelector('.hunger-main .pin-layer').getBoundingClientRect().width)
+  const before = await width()
+  const m = await win.locator('.hunger-main .pin-map').boundingBox()
+  await win.mouse.move(m.x + m.width / 2, m.y + Math.min(m.height / 2, 200))
+  await win.mouse.wheel(0, -400)
+  await win.waitForFunction((w) => document.querySelector('.hunger-main .pin-layer').getBoundingClientRect().width > w * 1.2, before, { timeout: 5_000 })
+  const top = await win.evaluate((sel) => document.querySelector(sel).scrollTop, scroller)
+  assert(top === 0, `the page did not scroll (scrolled ${top} px)`)
+  await win.mouse.wheel(0, 400)
+  await win.waitForFunction((w) => document.querySelector('.hunger-main .pin-layer').getBoundingClientRect().width < w * 1.1, before, { timeout: 5_000 })
+  assert((await win.evaluate((sel) => document.querySelector(sel).scrollTop, scroller)) === 0, 'still no page scroll zooming out')
+  return { zoomed: true }
+})
 
 await check('HUNGER your own AI: a local AI at a home address is tested, its models listed, picked, and the Companion answers through it with the app\'s tools; an internet address is refused', async () => {
   // A stand-in for Ollama / LM Studio on this computer: the OpenAI-style /v1 address.

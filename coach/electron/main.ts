@@ -51,6 +51,7 @@ import { MAX_SYNTH_CHARS, NEURAL_VOICES, type ModelState, type TtsModelKey, type
 import { ASR_MODELS, installVad, isInstalled, isVadInstalled, installModel, removeModel, TTS_MODELS, type AsrModelKey } from './models.ts'
 import { fetchOverhead, overheadPage } from './overhead.ts'
 import { fetchAtlas, fetchMapTiles } from './atlas.ts'
+import { deleteItemPictures, fetchItemPictures, loadItemPictures } from './itemPictures.ts'
 import { bundledPicture, bundleTags, hungerBundle, hungerMapsDir } from './hungerMaps.ts'
 import { checkMaps, MapTagStore, type MapSource } from './mapTags.ts'
 import { SecondScreen, type ScreenView } from './secondScreen.ts'
@@ -738,6 +739,15 @@ function registerIpc(): void {
   // HUNGER maps built into the app (scripts/build-hunger-maps.py): read only, nothing fetched.
   const hungerMaps = hungerMapsDir(app.getAppPath())
   handle(CHANNELS.hungerBundle, () => hungerBundle(hungerMaps))
+  // HUNGER item pictures: fetched on the player's click only, kept in their data folder.
+  const pictureDir = () => join(storage.root, 'knowledge', 'hunger.items')
+  let fetchingPictures: Promise<unknown> | null = null
+  handle(CHANNELS.fetchItemPictures, async () => {
+    fetchingPictures ??= fetchItemPictures(pictureDir()).finally(() => (fetchingPictures = null))
+    return fetchingPictures
+  })
+  handle(CHANNELS.loadItemPictures, () => loadItemPictures(pictureDir()))
+  handle(CHANNELS.deleteItemPictures, () => deleteItemPictures(pictureDir()))
   handle(CHANNELS.bundledMapPicture, (mapId) => bundledPicture(hungerMaps, mapId))
   // HUNGER: ask hungermap.wiki whether each map the app has is still the one it serves (304 when it is), on the player's click.
   handle(CHANNELS.checkMapUpdates, async (raw) => {

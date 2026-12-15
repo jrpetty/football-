@@ -226,6 +226,12 @@ export interface SightlineBridge {
   fetchMapTiles(mapId: string): Promise<{ ok: true; cols: number; rows: number; tiles: Uint8Array[] } | { ok: false; error: string }>
   /** HUNGER: the maps built into the app (every map picture, and the three maps' place positions), or null when there are none. */
   hungerBundle(): Promise<{ madeAt: string; pictures: readonly string[]; atlases: Readonly<Record<string, import('../src/core/hunger/atlas.ts').Atlas>> } | null>
+  /** HUNGER: download every item's picture from Hunger Codex (on the player's click) and keep them on this PC. */
+  fetchItemPictures(): Promise<{ ok: true; items: number; pictures: number; failed: number } | { ok: false; error: string }>
+  /** HUNGER: the item pictures kept on this PC (the index and each PNG), or null when none were downloaded. */
+  loadItemPictures(): Promise<{ index: import('../src/core/hunger/itemPictures.ts').PictureIndex; files: Record<string, Uint8Array> } | null>
+  /** HUNGER: delete the item pictures from this PC. */
+  deleteItemPictures(): Promise<void>
   /** HUNGER: one built-in map picture (WebP or PNG), or null. */
   bundledMapPicture(mapId: string): Promise<Uint8Array | null>
   /** HUNGER: ask hungermap.wiki whether each map picture and place-position file the app has is still the one it serves. */

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { NavIcon } from './components/NavIcon.tsx'
 import type { PlatformInfo } from '../../shared/bridge.ts'
 import { DEFAULT_CLOUD, type CloudStatus } from '../../shared/cloud.ts'
 import { spendAlerts } from '../core/estimate.ts'
@@ -130,6 +131,10 @@ export function App() {
   const profile = catalog.profiles.find((p) => p.id === settings.profileId) ?? catalog.profiles[0]
   // The map and companion tabs exist for DayZ and HUNGER.
   const companionGame = profile.id === 'dayz' || profile.id === 'hunger'
+  // The game's look (HUNGER has its own warm palette): one attribute on the page.
+  useEffect(() => {
+    document.documentElement.dataset.game = profile.id
+  }, [profile.id])
   useEffect(() => {
     if ((tab === 'map' || tab === 'companion') && !companionGame) setTab('coach')
     if ((tab === 'main' || tab === 'quests') && profile.id !== 'hunger') setTab('coach')
@@ -340,7 +345,10 @@ export function App() {
             ] as const
           ).map(([id, label, count]) => (
             <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
-              {label}
+              <span className="nav-label">
+                <NavIcon id={id} />
+                {label}
+              </span>
               {count ? <span className={`count${count === '●' ? ' live' : ''}`}>{count}</span> : null}
             </button>
           ))}

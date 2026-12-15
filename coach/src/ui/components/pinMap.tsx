@@ -6,7 +6,7 @@
 // fractions of the picture, so pins fit any picture of the same map framed the
 // same way.
 
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type WheelEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { inkOn, pinAgo, pinFaded, pinLook, type MarkerStyle, type Pin } from '../../core/pins.ts'
 import { metres, metresText, ringPixels, scaleBarM, scaleBarText, type PicPoint, type PicSize } from '../../core/range.ts'
 
@@ -136,10 +136,22 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
     const r = box.current!.getBoundingClientRect()
     return { cx: e.clientX - r.left, cy: e.clientY - r.top }
   }
-  const onWheel = (e: WheelEvent) => {
+  // The wheel (or a trackpad pinch) zooms the picture in and out at the pointer, and never scrolls the page: a
+  // native listener, as React's own wheel handler cannot stop the page scrolling.
+  const wheel = useRef<(e: globalThis.WheelEvent) => void>(() => undefined)
+  wheel.current = (e) => {
+    e.preventDefault()
     const { cx, cy } = local(e)
-    zoomAt(cx, cy, e.deltaY < 0 ? 1.2 : 1 / 1.2)
+    const dy = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY
+    zoomAt(cx, cy, Math.exp(-Math.max(-300, Math.min(300, dy)) * 0.0025))
   }
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const on = (e: globalThis.WheelEvent) => wheel.current(e)
+    el.addEventListener('wheel', on, { passive: false })
+    return () => el.removeEventListener('wheel', on)
+  }, [])
   const onDown = (e: PointerEvent) => {
     drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }
     ;(e.target as Element).setPointerCapture?.(e.pointerId)
@@ -217,7 +229,6 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
         className={`pin-map${placing || onMapClick ? ' placing' : ''}${tall ? ' tall' : ''}`}
         style={wide ? { height: 'auto', minHeight: 240, aspectRatio: `${size.w} / ${size.h}` } : undefined}
         tabIndex={0}
-        onWheel={onWheel}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}

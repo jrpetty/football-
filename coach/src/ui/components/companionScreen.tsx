@@ -3,6 +3,8 @@
 // with its bullet drop, an item's spawns, a step-by-step plan, advice, the
 // kit, a comparison or a list.
 
+import { ItemIcon } from './ItemIcon.tsx'
+import { catalogueItem } from '../../core/hunger/catalogue.ts'
 import { useMemo, useState } from 'react'
 import type { Card } from '../../core/dayz/companion.ts'
 import { HELP_EXAMPLES } from '../../core/dayz/companion.ts'
@@ -335,7 +337,8 @@ function Frame(props: { title: string; kicker: string; onOpen?: () => void; chil
   return (
     <div className="comp-frame">
       <div className="comp-head">
-        <div>
+        {catalogueItem(props.title) ? <ItemIcon name={props.title} size={56} /> : null}
+        <div className="comp-head-text">
           <span className="comp-kicker">{props.kicker}</span>
           <h2>{props.title}</h2>
         </div>

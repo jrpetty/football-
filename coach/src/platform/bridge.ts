@@ -338,6 +338,13 @@ export const browserBridge: SightlineBridge = {
   async hungerBundle() {
     return null
   },
+  async fetchItemPictures() {
+    return { ok: false as const, error: 'Downloading item pictures needs the desktop app.' }
+  },
+  async loadItemPictures() {
+    return null
+  },
+  async deleteItemPictures() {},
   async bundledMapPicture() {
     return null
   },

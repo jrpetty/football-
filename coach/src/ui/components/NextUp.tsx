@@ -7,6 +7,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { MAPS } from '../../core/hunger/data.ts'
 import { myQuests } from '../../core/hunger/quests.ts'
+import { ItemIcon } from './ItemIcon.tsx'
+import { StashScan } from './StashScan.tsx'
 import { verdicts, type ItemVerdict } from '../../core/hunger/inventory.ts'
 import { countOf, questsByMap, questsReady, raidPhase, spare, stillShort, takeIn, timeAdvice, worthOf, worthText, type MapQuests } from '../../core/hunger/raidFlow.ts'
 import type { CoachSession, SessionState } from '../session.ts'
@@ -34,6 +36,7 @@ interface Row {
 
 export function NextUp({ state, session, map, now, ask }: Props) {
   const book = state.stash
+  const [scan, setScan] = useState(false)
   const phase = raidPhase(state.raidClock, state.lastExpedition?.at ?? null, now)
   const mine = useMemo(() => myQuests(book), [book])
   const byMap = useMemo(() => questsByMap(mine), [mine])
@@ -59,7 +62,8 @@ export function NextUp({ state, session, map, now, ask }: Props) {
       {phase === 'before' ? <Before map={map} mine={mine.length} byMap={byMap} carry={takeIn(mine, book, map)} short={short} count={count} pick={pick} ask={ask} /> : null}
       {phase === 'after' ? <After state={state} map={map} byMap={byMap} pick={pick} ask={ask} /> : null}
       <Seen state={state} now={now} />
-      {phase !== 'during' ? <StashCheck state={state} now={now} /> : null}
+      {phase !== 'during' ? <StashCheck state={state} now={now} onScan={() => setScan(true)} /> : null}
+      {scan ? <StashScan session={session} state={state} onClose={() => setScan(false)} /> : null}
       <p className="small nu-said" role="status" title={said || undefined}>
         {said}
       </p>
@@ -90,10 +94,21 @@ function Seen({ state, now }: { state: SessionState; now: number }) {
 }
 
 /** Every item in the stash: need next, save, or you don't need (and about what the spare ones sell for). */
-function StashCheck({ state, now }: { state: SessionState; now: number }) {
+function StashCheck({ state, now, onScan }: { state: SessionState; now: number; onScan: () => void }) {
   const all = useMemo(() => verdicts(state.stash), [state.stash])
   const read = state.itemsRead?.view === 'stash' ? state.itemsRead.at : null
-  if (!all.length) return <p className="small muted nu-line">Open your stash in the Chateau while Sightline watches and it counts every item and tells you what to keep (or tell it what you have).</p>
+  const scanBtn = (
+    <button type="button" className="btn sm nu-scan" onClick={onScan}>
+      ⌗ Scan my stash
+    </button>
+  )
+  if (!all.length)
+    return (
+      <div className="nu-line nu-empty-stash">
+        <p className="small muted">Open your stash in the Chateau while Sightline watches and it counts every item and tells you what to keep, or scan it on this PC.</p>
+        {scanBtn}
+      </div>
+    )
   const next = all.filter((v) => v.verdict === 'next')
   const save = all.filter((v) => v.verdict === 'save')
   const spare = all.filter((v) => v.spare > 0)
@@ -104,6 +119,7 @@ function StashCheck({ state, now }: { state: SessionState; now: number }) {
         <span className="qn-label">Your stash</span> {next.length} needed next · {save.length} to save · {spare.length} you don’t need
         {read ? <span className="muted"> · read {Math.max(0, Math.round((now - read) / 60_000))} min ago</span> : null}
       </summary>
+      <div className="nu-stash-tools">{scanBtn}</div>
       <VerdictList title="Need next" rows={next} show={(v) => `${v.keep} of ${v.have}`} />
       <VerdictList title="Save" rows={save} show={(v) => `${v.keep}`} />
       <VerdictList title={`You don’t need${copper ? ` (about ${worthText({ copper, priced: 1, unpriced: 0 }).replace(/^about /, '')} to sell)` : ''}`} rows={spare} show={(v) => `${v.spare}`} why={(v) => (v.verdict === 'spare' ? v.why : 'more than your quests need')} />
@@ -119,6 +135,7 @@ function VerdictList({ title, rows, show, why = (v) => v.why }: { title: string;
       <ul aria-label={title}>
         {rows.map((v) => (
           <li key={v.item} className="small">
+            <ItemIcon name={v.item} size={24} />
             <span className="nu-count">{show(v)}</span> {v.item} <span className="muted">· {why(v)}</span>
           </li>
         ))}
@@ -159,6 +176,7 @@ function Items({ label, rows, count, inRaid }: { label: string; rows: readonly R
       <ul aria-label={label}>
         {rows.map((r) => (
           <li key={r.item} className={r.have >= r.need ? 'nu-enough' : 'nu-short'}>
+            <ItemIcon name={r.item} size={26} />
             <span className="nu-item" title={r.note}>
               {r.item}
             </span>
@@ -226,6 +244,7 @@ function During({ state, map, now, short, hasQuests, count, ask }: { state: Sess
           <ul aria-label="Carrying">
             {carrying.map(([item, n]) => (
               <li key={item}>
+                <ItemIcon name={item} size={22} />
                 {n} {item}
                 <button type="button" className="nu-minus" onClick={() => count(item, -1)} aria-label={`One ${item} fewer`} title="One fewer (dropped, used, or counted by mistake)">
                   −

@@ -3,7 +3,7 @@
 // over it. Drag to pan, scroll or +/− to zoom, click a spot to see its grid,
 // the nearest town and water, and to mark yourself there.
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { distance, type DayzMap } from '../../core/dayz/places.ts'
 import type { Travel } from '../../core/dayz/terrain.ts'
 import { groundTime, tripTime } from '../../core/dayz/travel.ts'
@@ -133,10 +133,21 @@ export function DayzMapCanvas({ map, here, focus, route, trail, onSetHere, follo
     const r = box.current!.getBoundingClientRect()
     return { px: e.clientX - r.left, py: e.clientY - r.top }
   }
-  const onWheel = (e: WheelEvent) => {
+  // The wheel zooms the map and never scrolls the page (a native listener: React's cannot stop the page scrolling).
+  const wheel = useRef<(e: globalThis.WheelEvent) => void>(() => undefined)
+  wheel.current = (e) => {
+    e.preventDefault()
     const { px: x, py: y } = local(e)
-    setView((v) => zoomAt(map, v, Math.pow(1.0015, -e.deltaY), pointAt(map, v, size, x, y)))
+    const dy = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY
+    setView((v) => zoomAt(map, v, Math.pow(1.0015, -Math.max(-300, Math.min(300, dy))), pointAt(map, v, size, x, y)))
   }
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const on = (e: globalThis.WheelEvent) => wheel.current(e)
+    el.addEventListener('wheel', on, { passive: false })
+    return () => el.removeEventListener('wheel', on)
+  }, [])
   const onPointerDown = (e: PointerEvent) => {
     ;(e.target as Element).setPointerCapture?.(e.pointerId)
     drag.current = { x: e.clientX, y: e.clientY, view, moved: false }
@@ -241,7 +252,6 @@ export function DayzMapCanvas({ map, here, focus, route, trail, onSetHere, follo
         tabIndex={0}
         role="application"
         aria-label={`Map of ${map.name}. Drag to move, scroll or plus and minus to zoom, arrow keys to move, click a spot for its grid.`}
-        onWheel={onWheel}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

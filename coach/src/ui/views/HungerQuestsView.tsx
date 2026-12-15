@@ -5,6 +5,8 @@
 import '../hungerQuests.css'
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import type { CoachSettings } from '../../core/settings.ts'
+import { ItemIcon, ItemPicturesPanel } from '../components/ItemIcon.tsx'
+import { StashScan } from '../components/StashScan.tsx'
 import { GIVERS, addToHaul, addToStash, markActive, questPlaces, setCount, stashPlan, stepLine, type Quest, type QuestState, type StashBook } from '../../core/hunger/quests.ts'
 import { FILTER_WORDS, STATE_WORDS, filterCounts, itemFacts, itemNeeds, itemSearch, mapName, missingRequires, questGroups, questSummary, typeWords, type ItemNeed, type QuestFilter } from '../../core/hunger/questView.ts'
 import type { CoachSession, SessionState } from '../session.ts'
@@ -29,6 +31,7 @@ export function HungerQuestsView({ state, session, onOpenMap }: Props) {
   const book = state.stash
   const [filter, setFilter] = useState<QuestFilter>(() => (state.stash.active.length ? 'active' : 'all'))
   const [search, setSearch] = useState('')
+  const [scan, setScan] = useState(false)
   const [giver, setGiver] = useState<string | null>(null)
   const [raidNote, setRaidNote] = useState<string | null>(null)
   const [mapNotes, setMapNotes] = useState<Readonly<Record<string, MapNote>>>({})
@@ -158,8 +161,12 @@ export function HungerQuestsView({ state, session, onOpenMap }: Props) {
 
         <div className="hq-side">
           <PlanPanel plan={plan} forActive={summary.forActive} />
+          <button type="button" className="btn primary scan-open" onClick={() => setScan(true)}>
+            ⌗ Scan my stash from the screen
+          </button>
           <StashPanel book={book} plan={plan} update={update} onSaid={setSaid} />
         </div>
+        {scan ? <StashScan session={session} state={state} onClose={() => setScan(false)} /> : null}
       </div>
     </div>
   )
@@ -295,6 +302,7 @@ function NeedRow({ n, onAdd }: { n: ItemNeed; onAdd: (d: number) => void }) {
   const pct = Math.min(100, Math.round((got / Math.max(1, n.need)) * 100))
   return (
     <li className={`hq-need${n.enough ? ' ok' : ''}`}>
+      <ItemIcon name={n.item} size={26} />
       <span className="hq-need-name" title={facts.worth ? `Worth ${facts.worth} each` : undefined}>
         {n.item}
       </span>
@@ -456,6 +464,7 @@ function StashPanel({ book, plan, update, onSaid }: StashProps) {
         <h2 id="hq-s-h">Your stash</h2>
         <span className="small muted">{kinds ? `${kinds} ${kinds === 1 ? 'kind' : 'kinds'}, ${total} ${total === 1 ? 'item' : 'items'}` : 'Empty'}</span>
       </div>
+      <ItemPicturesPanel />
       <div className="hq-add">
         <input
           type="search"
@@ -480,7 +489,8 @@ function StashPanel({ book, plan, update, onSaid }: StashProps) {
             return (
               // Arrow keys in the search box move the highlight; a click picks without leaving the box.
               <li key={h} id={`hq-opt-${i}`} role="option" aria-selected={chosen === h} onMouseDown={(e) => e.preventDefault()} onClick={() => setPick(h)}>
-                <span>
+                <span className="hq-opt-name">
+                  <ItemIcon name={h} size={22} />
                   {h}
                   {book.stash[h] ? <span className="muted small"> · {book.stash[h]} in stash</span> : null}
                 </span>
@@ -544,6 +554,7 @@ function CountRow({ name, count, tag, onSet }: { name: string; count: number; ta
   }
   return (
     <li className="hq-row">
+      <ItemIcon name={name} size={30} count={count} />
       <span className="hq-row-name" title={facts.look ?? undefined}>
         {name}
         {tag ? (

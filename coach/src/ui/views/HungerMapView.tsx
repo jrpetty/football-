@@ -326,8 +326,15 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
     try {
       el.scrollIntoView({ block: 'nearest' })
       el.classList.add('capturing')
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-      const r = el.getBoundingClientRect()
+      // Let the scroll settle and reach the screen before taking the picture.
+      let r = el.getBoundingClientRect()
+      for (let i = 0; i < 20; i++) {
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        await new Promise((done) => setTimeout(done, 40))
+        const now = el.getBoundingClientRect()
+        if (i > 0 && now.top === r.top && now.left === r.left) break
+        r = now
+      }
       const shot = await session.captureMapImage({ x: r.left, y: r.top, width: r.width, height: r.height })
       el.classList.remove('capturing')
       if (!shot) return setNote('Could not take the picture of the map.')

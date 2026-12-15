@@ -4,6 +4,7 @@
 // (match history, stored patterns, notes, research) and the "ask the coach"
 // conversation. React reads one immutable state object (useSyncExternalStore).
 
+import { itemPictures } from './itemPictures.ts'
 import type { OverheadInfo, PlayerNotes, SightlineBridge } from '../../shared/bridge.ts'
 import { companionTurn, HELP_EXAMPLES, localReply, type Card, type CompanionContext, type ToolEffects, type Topic } from '../core/dayz/companion.ts'
 import { aiReady, answerName, type CompanionMessage } from '../../shared/cloud.ts'
@@ -461,6 +462,7 @@ export class CoachSession {
   private readonly mosaicSavedAt = new Map<string, number>()
 
   constructor(bridge: SightlineBridge) {
+    itemPictures.init(bridge)
     this.bridge = bridge
     this.speech = createBrowserSpeech(
       {
