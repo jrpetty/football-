@@ -97,7 +97,7 @@
   "signals": [],
   "events": [],
   "vision": {
-    "purpose": "HUNGER (first-person PvPvE extraction game, Napoleonic era). Read only what is plainly on the player's own HUD: the red health bar's fill, the armour bars, the two stamina/energy bars, the status effect icons for bleeding, poison and Maim (with their light/mid/heavy level when shown), the extraction countdown when the player stands in an extraction zone, the name of the weapon in hand when the HUD shows it, any place name shown on screen, the map named on a loading screen, the quest objective in the HUD's quest tracker, the item named in a pick-up prompt, and, when the full-screen in-game map is open, where the player's own position marker is on the frame. Report phase 'menu' in the Chateau, menus, the inventory, the map screen and loading screens; 'round' during an expedition; 'match_end' on the death screen (visibleOutcome failure) or the extraction success screen (visibleOutcome success). Never report other players' positions or anything not visible in this frame.",
+    "purpose": "HUNGER (first-person PvPvE extraction game, Napoleonic era). Read only what is plainly on the player's own HUD: the red health bar's fill, the armour bars, the two stamina/energy bars, the status effect icons for bleeding, poison and Maim (with their light/mid/heavy level when shown), the extraction countdown when the player stands in an extraction zone, the name of the weapon in hand when the HUD shows it, any place name shown on screen, the map named on a loading screen, the quest objective in the HUD's quest tracker, the item named in a pick-up prompt or a picked-up notice, the items and stack counts in an open item grid (the Chateau stash, the backpack, a trader), and, when the full-screen in-game map is open, where the player's own position marker is on the frame. Report phase 'menu' in the Chateau, menus, the inventory, the map screen and loading screens; 'round' during an expedition; 'match_end' on the death screen (visibleOutcome failure) or the extraction success screen (visibleOutcome success). Never report other players' positions or anything not visible in this frame.",
     "sampleIntervalMs": 4000,
     "lookWhenAsked": true,
     "maxLatencyMs": 15000,
@@ -237,6 +237,43 @@
         "type": "string",
         "ttlMs": 8000,
         "description": "The item name in the pick-up prompt or the 'picked up' notice when the player looks at or takes a loose item (e.g. Flour, Thin Mead), exactly as written. Omit when no prompt or notice shows."
+      },
+      {
+        "key": "inventoryView",
+        "label": "Item screen",
+        "type": "enum",
+        "options": [
+          "stash",
+          "backpack",
+          "trader",
+          "none"
+        ],
+        "ttlMs": 8000,
+        "description": "Which item grid is open: 'stash' for the Chateau storage, 'backpack' for the player's own inventory or loadout, 'trader' for a trader's buy or sell screen, 'none' in play and other menus."
+      },
+      {
+        "key": "inventoryItems",
+        "label": "Items shown",
+        "type": "string",
+        "maxLength": 300,
+        "ttlMs": 8000,
+        "description": "Only when an item grid is open (the Chateau stash, the player's backpack or loadout, a trader's sell list): every item shown in the grid with its stack count, as 'Name xN' separated by '; ' (e.g. 'Flour x4; Grey Ham x2; Brown Betty x1'), names exactly as the game writes them (read a hovered tooltip for a name not written on the tile). Left to right, top to bottom. Omit items whose name cannot be read. Omit when no item grid is open."
+      },
+      {
+        "key": "inventoryItems2",
+        "label": "More items shown",
+        "type": "string",
+        "maxLength": 300,
+        "ttlMs": 8000,
+        "description": "Only when inventoryItems is full: the rest of the items in the same grid, the same way ('Name xN; Name xN'). Omit otherwise."
+      },
+      {
+        "key": "pickedUp",
+        "label": "Item just picked up",
+        "type": "string",
+        "maxLength": 60,
+        "ttlMs": 6000,
+        "description": "Only from the notice the game shows when an item has gone INTO the player's inventory (not the prompt shown while only looking at it): the item and how many, as 'Name xN' (e.g. 'Flour x2'). Omit otherwise."
       }
     ],
     "events": [
@@ -252,7 +289,10 @@
       "keys": [
         "placeName",
         "mapName",
-        "weaponInHands"
+        "weaponInHands",
+        "inventoryItems",
+        "inventoryItems2",
+        "pickedUp"
       ]
     }
   },

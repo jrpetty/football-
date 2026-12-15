@@ -1069,6 +1069,10 @@ await check('HUNGER main screen: opens first with the map, the Companion and you
   await win.waitForSelector(`${nu} .nu-line >> text=Got out of Sombre Forest: 1 item into your stash (about 26 copper).`, { timeout: 5_000 })
   await win.waitForSelector(`${nu} .nu-line >> text=/Ready Bait the Bloat: you have what it needs\\./`, { timeout: 5_000 })
   await win.waitForSelector(`${nu} .nu-line >> text=/Next raid Sombre Forest has 2 of your quests \\(the map you have picked\\)\\./`, { timeout: 5_000 })
+  // Your stash, item by item: the Grey Ham a quest you are on needs is under Need next.
+  await win.waitForSelector(`${nu} .nu-stash summary >> text=/\\d+ needed next · \\d+ to save · \\d+ you don’t need/`, { timeout: 5_000 })
+  await win.click(`${nu} .nu-stash summary`)
+  await win.waitForSelector(`${nu} .nu-stash ul[aria-label="Need next"] li:has-text("Grey Ham")`, { timeout: 5_000 })
   // The end of the raid clears the drawing; Plot on map draws the quests you are on again, the done one left out.
   await win.waitForFunction(() => !document.querySelector('.hunger-main .hm-showing'), null, { timeout: 5_000 })
   await win.click('.qn button:has-text("Plot on map")')

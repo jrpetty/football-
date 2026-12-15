@@ -692,6 +692,17 @@ Then press **Choose the game window**, play, and listen.
     raids, What do my quests need?, Plan my raid, What should I take?, What
     can I sell?, How am I doing?; in a raid, How long left?, Where next?,
     Where are the balloons?, Safest way out, What do my quests need?.
+    **Your stash** (under Next up, between raids) sorts every item you
+    own: need next (a quest you are on), save (a quest that opens soon,
+    crafting, your kit) or you don't need (with about what the spare ones
+    sell for). With your screen shared, Sightline reads item grids as you
+    open them: your stash in the Chateau sets the counts by itself, your
+    bag or a trader's list is judged against your stash, and the "added to
+    your inventory" notice during a raid counts the item into this raid's
+    haul. In a raid those readings are held until it ends unless you chose
+    Live (my decision). It reads only the picture you share: nothing is
+    read from the game itself, and HUNGER is watched at 2 frames a second
+    with graphics acceleration off in the app, to leave the game alone.
     On a wide screen: quests, map, Companion side by side; narrower, the
     map beside the rest; the map's own panels (Plan, Raid, Layers, Pins,
     Quiz, Setup) sit under it.

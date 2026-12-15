@@ -19,6 +19,7 @@ import { partyFrom, PARTY_NAMES, raidWarningDue, raidWarningText, type Party, ty
 import { anchorsFrom, EXACT_ALIGN, fitAlign, fromPicture, isAtlasBook, isAtlasMap, isPictureMap, levelOf, locationNamed, nearestLocation, PICTURE_MAPS, pictureWidthM, schematicAlign, schematicSvg, toPicture, type Align, type Atlas, type AtlasMapId } from '../core/hunger/atlas.ts'
 import { addToHaul, addToStash, completeQuest, EMPTY_STASH, extractHaul, isStashBook, itemNamed, loseHaul, markActive, markDone, myQuests, pickupAdvice, questById, undoComplete, usedBetween, usedLine, type StashBook, type Used } from '../core/hunger/quests.ts'
 import { countLine, worthOf, worthText } from '../core/hunger/raidFlow.ts'
+import { parseItemList, stashFromSeen, verdictLine, verdicts, type SeenItem } from '../core/hunger/inventory.ts'
 import { stashReply, stashSaid } from '../core/hunger/stashSaid.ts'
 import { EMPTY_QUIZ, isQuizBook, recordAnswer, type QuizBook } from '../core/hunger/quiz.ts'
 import { addExpedition, cleanNote, expeditionId, expeditionReply, isExpeditionBook, noteFromWords, placeSaid, type Expedition, type ExpeditionSpot, type Outcome } from '../core/hunger/expeditions.ts'
@@ -48,7 +49,7 @@ import { answerLocally, buildDigest, classify, lookupKind, needsScreen } from '.
 import { statusLabel } from '../core/policy/registry.ts'
 import { visionPrefsFor, type CoachSettings } from '../core/settings.ts'
 import type { CoachingMessage, DecisionRecord, GameEvent, GamePhase, MessageCategory, RoundResult, TimelineEntry } from '../core/types.ts'
-import { ReplaySource, ScreenCaptureSource, SimulatedSource, type FrameSink, type FrameSource, type Surface } from '../capture/sources.ts'
+import { DEFAULT_CAPTURE, ReplaySource, ScreenCaptureSource, SimulatedSource, type FrameSink, type FrameSource, type Surface } from '../capture/sources.ts'
 import { aoe2GameReplay, aoe4GameReplay, demoMapFrom, fcMatchReplay, mw4MatchReplay } from '../sim/visionReplay.ts'
 import { mw4DemoPicture, type DemoOfficial } from '../sim/mw4Minimap.ts'
 import { fcDemoPicture } from '../sim/fcMatch.ts'
@@ -259,6 +260,8 @@ export interface SessionState {
   readonly lineup: Readonly<Record<string, readonly LineupPoint[]>>
   /** HUNGER: the last pick-up seen on screen (live help only) and what the coach said about it. */
   readonly pickupNote: { readonly item: string; readonly text: string; readonly at: number } | null
+  /** HUNGER: the item grid last read off the screen (the stash, the backpack, a trader) and what to do with those items. */
+  readonly itemsRead: { readonly view: 'stash' | 'backpack' | 'trader'; readonly items: readonly SeenItem[]; readonly unknown: readonly string[]; readonly line: string; readonly at: number } | null
   /** DayZ: the last server restart warning (for the screen). */
   readonly restartNotice: { readonly text: string; readonly at: number } | null
   /** DayZ: the player's pace on foot against the estimate, one number per timed trip between spots. */
@@ -397,6 +400,7 @@ const INITIAL: SessionState = {
   raidMap: NO_RAID_MAP,
   lineup: {},
   pickupNote: null,
+  itemsRead: null,
   liveView: {},
   heldPos: null,
   liveNote: null,
@@ -1039,7 +1043,8 @@ export class CoachSession {
     this.demoLayout = null
     switch (kind) {
       case 'screen':
-        return ScreenCaptureSource.start(sink, onEnded)
+        // HUNGER is read every few seconds: two pictures a second leave the game more of the machine.
+        return ScreenCaptureSource.start(sink, onEnded, this.profile?.id === 'hunger' ? { ...DEFAULT_CAPTURE, fps: 2 } : DEFAULT_CAPTURE)
       case 'simulation':
         return new SimulatedSource(sink, onEnded, { speed })
       case 'replay-fc': {
@@ -2469,6 +2474,7 @@ export class CoachSession {
 
   /** The expedition ended: this raid's haul goes into the stash (extracted) or is lost (died). */
   endHaul(extracted: boolean): string {
+    this.flushPickups()
     const b = this.state.stash
     const n = Object.values(b.haul).reduce((s, x) => s + x, 0)
     this.recordExpedition(extracted ? 'extracted' : 'died', b.haul)
@@ -2755,6 +2761,12 @@ export class CoachSession {
   private watchHungerScreen(context: Readonly<Record<string, string | number>>): void {
     const obj = typeof context.questObjective === 'string' ? context.questObjective.trim() : ''
     const raw = typeof context.pickupItem === 'string' ? context.pickupItem.trim() : ''
+    // An item grid open (the stash, the backpack, a trader), and items going into your bag.
+    const view = context.inventoryView
+    const grid = [context.inventoryItems, context.inventoryItems2].filter((x): x is string => typeof x === 'string' && !!x.trim()).join('; ')
+    if ((view === 'stash' || view === 'backpack' || view === 'trader') && grid) this.readItems(view, grid)
+    if (typeof context.pickedUp === 'string' && context.pickedUp.trim()) this.pickedUpSeen(context.pickedUp)
+    if (this.heldPickups.length && this.liveAllowed()) this.flushPickups()
     if (!obj && !raw) return
     if (!this.liveAllowed()) return
     if (obj && obj !== this.lastObjective) {
@@ -2775,6 +2787,63 @@ export class CoachSession {
       this.lastPickupSaid = now
       this.speech.enqueue({ id: uid('pickup'), text, category: 'post_event', priority: 'normal', expiresAt: now + 15_000 })
     }
+  }
+
+  // HUNGER: item grids and picked-up notices read off the screen.
+  private lastGrid: { text: string; at: number } | null = null
+  private lastPicked: { text: string; at: number } | null = null
+  private lastItemsSaid = 0
+  // Picked up while live help waits (an expedition, held): added to the haul once it may show, or when the raid ends.
+  private heldPickups: SeenItem[] = []
+
+  /**
+   * An item grid on screen. The Chateau stash (out of an expedition) sets the count of each item seen (items on
+   * another page are left as they were); any grid gets what to do with its items: need next, save, don't need.
+   * During an expedition this is live help, so it waits unless live help is allowed.
+   */
+  private readItems(view: 'stash' | 'backpack' | 'trader', text: string): void {
+    const now = Date.now()
+    if (this.lastGrid && this.lastGrid.text === text && now - this.lastGrid.at < 60_000) return
+    this.lastGrid = { text, at: now }
+    const { items, unknown } = parseItemList(text)
+    if (!items.length) return
+    if (view === 'stash' && !this.expedition.on) this.setStash(stashFromSeen(this.state.stash, items))
+    if (!this.liveAllowed()) return
+    const book = this.state.stash
+    // A backpack or trader grid: judged as if those items were yours, on top of the stash.
+    const judged = view === 'stash' ? book : items.reduce((b, s) => ({ ...b, stash: { ...b.stash, [s.item]: Math.max(b.stash[s.item] ?? 0, s.count) } }), book)
+    const line = verdictLine(judged, items.map((s) => s.item))
+    this.set({ itemsRead: { view, items, unknown, line, at: now } })
+    const s = this.settings
+    if (s && !s.muted && !s.tournament && s.mode !== 'silent' && now - this.lastItemsSaid > 60_000) {
+      this.lastItemsSaid = now
+      const v = verdicts(judged).filter((x) => items.some((i) => i.item === x.item))
+      const n = (k: string) => v.filter((x) => x.verdict === k).length
+      const spare = v.filter((x) => x.spare > 0).length
+      const said = `${view === 'stash' ? 'Your stash' : view === 'backpack' ? 'Your bag' : 'These'}: ${n('next')} needed next, ${n('save')} to save, ${spare} you don't need.`
+      this.speech.enqueue({ id: uid('items'), text: said, category: 'post_event', priority: 'normal', expiresAt: now + 20_000 })
+    }
+  }
+
+  /** "Picked up" on screen during a raid: into this raid's haul (now when live help is allowed, else when it may show). */
+  private pickedUpSeen(text: string): void {
+    const now = Date.now()
+    if (this.lastPicked && this.lastPicked.text === text && now - this.lastPicked.at < 15_000) return
+    this.lastPicked = { text, at: now }
+    if (!this.expedition.on && !this.state.raidClock) return
+    const got = parseItemList(text).items[0]
+    if (!got) return
+    if (!this.liveAllowed()) {
+      this.heldPickups.push(got)
+      return
+    }
+    this.setStash(addToHaul(this.state.stash, got.item, got.count))
+  }
+
+  private flushPickups(): void {
+    const held = this.heldPickups
+    this.heldPickups = []
+    if (held.length) this.setStash(held.reduce((b, s) => addToHaul(b, s.item, s.count), this.state.stash))
   }
 
   // --- HUNGER live map: your marker on the in-game map, onto your saved picture ---------------

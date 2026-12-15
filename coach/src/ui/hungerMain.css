@@ -426,3 +426,23 @@
 .nu-worth {
   flex-basis: 100%;
 }
+
+.nu-seen {
+  border-left: 3px solid var(--accent);
+  padding-left: 8px;
+}
+.nu-stash summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.nu-verdict ul {
+  list-style: none;
+  margin: 4px 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.nu-verdict .nu-count {
+  display: inline-block;
+  min-width: 3.5em;
+}

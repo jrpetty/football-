@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { MAPS } from '../../core/hunger/data.ts'
 import { myQuests } from '../../core/hunger/quests.ts'
+import { verdicts, type ItemVerdict } from '../../core/hunger/inventory.ts'
 import { countOf, questsByMap, questsReady, raidPhase, spare, stillShort, takeIn, timeAdvice, worthOf, worthText, type MapQuests } from '../../core/hunger/raidFlow.ts'
 import type { CoachSession, SessionState } from '../session.ts'
 
@@ -57,10 +58,72 @@ export function NextUp({ state, session, map, now, ask }: Props) {
       {phase === 'during' ? <During state={state} map={map} now={now} short={short} hasQuests={mine.length > 0} count={count} ask={ask} /> : null}
       {phase === 'before' ? <Before map={map} mine={mine.length} byMap={byMap} carry={takeIn(mine, book, map)} short={short} count={count} pick={pick} ask={ask} /> : null}
       {phase === 'after' ? <After state={state} map={map} byMap={byMap} pick={pick} ask={ask} /> : null}
+      <Seen state={state} now={now} />
+      {phase !== 'during' ? <StashCheck state={state} now={now} /> : null}
       <p className="small nu-said" role="status" title={said || undefined}>
         {said}
       </p>
     </section>
+  )
+}
+
+/** What the screen just showed: an item grid judged item by item, or an item being picked up (live help only). */
+function Seen({ state, now }: { state: SessionState; now: number }) {
+  const read = state.itemsRead && now - state.itemsRead.at < 120_000 ? state.itemsRead : null
+  const pick = state.pickupNote && now - state.pickupNote.at < 30_000 ? state.pickupNote : null
+  if (!read && !pick) return null
+  return (
+    <>
+      {read ? (
+        <p className="small nu-line nu-seen">
+          <span className="qn-label">{read.view === 'stash' ? 'Your stash on screen' : read.view === 'backpack' ? 'Your bag on screen' : 'On screen'}</span> {read.line}
+          {read.unknown.length ? <span className="muted"> Not recognised: {read.unknown.slice(0, 4).join(', ')}.</span> : null}
+        </p>
+      ) : null}
+      {pick ? (
+        <p className="small nu-line nu-seen">
+          <span className="qn-label">{pick.item}</span> {pick.text}
+        </p>
+      ) : null}
+    </>
+  )
+}
+
+/** Every item in the stash: need next, save, or you don't need (and about what the spare ones sell for). */
+function StashCheck({ state, now }: { state: SessionState; now: number }) {
+  const all = useMemo(() => verdicts(state.stash), [state.stash])
+  const read = state.itemsRead?.view === 'stash' ? state.itemsRead.at : null
+  if (!all.length) return <p className="small muted nu-line">Open your stash in the Chateau while Sightline watches and it counts every item and tells you what to keep (or tell it what you have).</p>
+  const next = all.filter((v) => v.verdict === 'next')
+  const save = all.filter((v) => v.verdict === 'save')
+  const spare = all.filter((v) => v.spare > 0)
+  const copper = spare.reduce((s, v) => s + v.spareCopper, 0)
+  return (
+    <details className="nu-stash">
+      <summary>
+        <span className="qn-label">Your stash</span> {next.length} needed next · {save.length} to save · {spare.length} you don’t need
+        {read ? <span className="muted"> · read {Math.max(0, Math.round((now - read) / 60_000))} min ago</span> : null}
+      </summary>
+      <VerdictList title="Need next" rows={next} show={(v) => `${v.keep} of ${v.have}`} />
+      <VerdictList title="Save" rows={save} show={(v) => `${v.keep}`} />
+      <VerdictList title={`You don’t need${copper ? ` (about ${worthText({ copper, priced: 1, unpriced: 0 }).replace(/^about /, '')} to sell)` : ''}`} rows={spare} show={(v) => `${v.spare}`} why={(v) => (v.verdict === 'spare' ? v.why : 'more than your quests need')} />
+    </details>
+  )
+}
+
+function VerdictList({ title, rows, show, why = (v) => v.why }: { title: string; rows: readonly ItemVerdict[]; show: (v: ItemVerdict) => string; why?: (v: ItemVerdict) => string }) {
+  if (!rows.length) return null
+  return (
+    <div className="nu-verdict">
+      <b className="small">{title}</b>
+      <ul aria-label={title}>
+        {rows.map((v) => (
+          <li key={v.item} className="small">
+            <span className="nu-count">{show(v)}</span> {v.item} <span className="muted">· {why(v)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
