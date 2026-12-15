@@ -76,6 +76,7 @@ import { iconFieldsFor } from '../core/hud/icons.ts'
 import { hudFieldsFor } from '../core/hud/reader.ts'
 import { compareWithPlayer, compareWithSummary, type TruthReport } from '../core/truth/aoe4world.ts'
 import { autoMomentFor, RecentFrames, type AutoMomentInfo } from '../core/autoMoments.ts'
+import { findMarker, learnMarker, parsePrint, printText, type MarkerPrint, type Rgba } from '../core/hunger/youMarker.ts'
 
 /** A JPEG scaled down to `width` (the original when it is smaller, or when scaling is not available). */
 async function downscaleJpeg(jpeg: ArrayBuffer, width: number): Promise<ArrayBuffer> {
@@ -1032,6 +1033,7 @@ export class CoachSession {
       startedAt: Date.now(),
       clockOrigin: source.kind === 'screen' ? source.now() : 0,
     })
+    this.startFindMe()
     // Commentary on: say whether it can talk in this game and mode, so silence is never a mystery.
     if (settings.commentary && !settings.muted) {
       const line = commentaryStartLine(profile, settings, policy, liveModes(profile, settings))
@@ -1135,6 +1137,7 @@ export class CoachSession {
     this.unsubGameState?.()
     this.unsubGameState = null
     this.source = null
+    this.stopFindMe()
     source?.stop()
     this.speech.stopAll()
     this.cancelTalk()
@@ -2909,18 +2912,18 @@ export class CoachSession {
   }
 
   /** The marker (fractions of the frame) on the map picture: crop, find the view on your saved picture, place yourself. */
-  private async liveLocate(markerX: number, markerY: number): Promise<void> {
+  private async liveLocate(markerX: number, markerY: number, given?: { jpeg: ArrayBuffer | Blob; crop?: Awaited<ReturnType<typeof cropFrame>> }): Promise<void> {
     const now = Date.now()
     if (this.locating || now - this.lastLocate < 2500) return
     this.locating = true
     this.lastLocate = now
     try {
-      const frame = this.state.source?.kind === 'screen' ? await this.snapshot(2560) : null
+      const frame = given ?? (this.state.source?.kind === 'screen' ? await this.snapshot(2560) : null)
       if (!frame) return
       const box = this.mapBox()
       const mx = (markerX - box.x) / box.w
       const my = (markerY - box.y) / box.h
-      const crop = await cropFrame(frame.jpeg, box)
+      const crop = given?.crop ?? (await cropFrame(frame.jpeg, box))
       if (!crop) return
       const map = this.hungerMap()
       const inside = mx >= 0 && mx <= 1 && my >= 0 && my <= 1
@@ -2968,6 +2971,15 @@ export class CoachSession {
   /** "Locate me": one look at the screen now (the in-game map should be open), then place yourself. */
   async locateNow(): Promise<string> {
     if (this.state.source?.kind !== 'screen') return 'Start capture first, open the in-game map, then press Locate me.'
+    // Your marker taught: looked for on this PC first (free, nothing sent).
+    if (this.markerPrint()) {
+      const f = await this.snapshot(2560)
+      if (f) {
+        const said = await this.findMeIn(f.jpeg)
+        if (said && /^(Found you|Position read)/.test(said)) return said
+      }
+      if (!this.cloud || !aiReady(this.cloud)) return this.state.liveNote ?? 'Your marker was not found. Is the in-game map open?'
+    }
     const seen = await this.lookNow()
     const c = this.state.report?.profileId === 'hunger' ? this.state.report.context : {}
     if (!seen) return 'Could not look at the screen just now (screen reading needs your Claude key in Settings).'
@@ -2976,6 +2988,91 @@ export class CoachSession {
     this.lastLocate = 0
     await this.liveLocate(c.markerX, c.markerY)
     return this.state.liveNote ?? 'Done.'
+  }
+
+  // --- Your marker, found on this PC ------------------------------------------------------
+
+  /** The print of your marker on the in-game map (learnt once; a few numbers, never a picture). */
+  markerPrint(): MarkerPrint | null {
+    return parsePrint(this.settings?.context.hunger?.youMarker)
+  }
+
+  /** Whether the app looks for your marker on this PC while capturing (on unless turned off). */
+  findMeOn(): boolean {
+    return this.settings?.context.hunger?.findMe !== 0
+  }
+
+  setFindMe(on: boolean): void {
+    const ctx = this.settings?.context ?? {}
+    this.settingsPatcher?.({ context: { ...ctx, hunger: { ...(ctx.hunger ?? {}), findMe: on ? 1 : 0 } } })
+  }
+
+  /** The map area of a frame or screenshot, for showing it and teaching the marker on it. */
+  async mapAreaOf(picture: ArrayBuffer | Blob): Promise<{ url: string; rgba: Rgba } | null> {
+    const crop = await cropFrame(picture, this.mapBox())
+    return crop ? { url: URL.createObjectURL(crop.png), rgba: crop.rgba } : null
+  }
+
+  /** Learn your marker from a click on it (fractions of the map area). What happened, in words. */
+  teachMarker(rgba: Rgba, fx: number, fy: number): { ok: boolean; text: string; found?: { x: number; y: number; sure: boolean } | null } {
+    const print = learnMarker(rgba, fx * rgba.width, fy * rgba.height)
+    if (!print) return { ok: false, text: 'Nothing stands out from the map there. Click right on your own marker.' }
+    const again = findMarker(rgba, print)
+    const back = again && Math.hypot((again.x - fx) * rgba.width, (again.y - fy) * rgba.height) <= Math.max(6, print.r * rgba.width * 1.5)
+    const ctx = this.settings?.context ?? {}
+    this.settingsPatcher?.({ context: { ...ctx, hunger: { ...(ctx.hunger ?? {}), youMarker: printText(print), findMe: 1 } } })
+    const found = again ? { x: again.x, y: again.y, sure: again.sure } : null
+    return back && again?.sure
+      ? { ok: true, found, text: 'Learnt your marker. Next time the in-game map is open, the app finds you on this PC.' }
+      : { ok: true, found, text: 'Learnt it, but other things on this map look a lot like it, so it may not be sure where you are. Try teaching it on a calmer part of the map.' }
+  }
+
+  forgetMarker(): void {
+    const ctx = this.settings?.context ?? {}
+    this.settingsPatcher?.({ context: { ...ctx, hunger: { ...(ctx.hunger ?? {}), youMarker: '' } } })
+  }
+
+  /**
+   * Look for your marker on this PC in a frame (or a screenshot): crop the map area, find the marker, and when
+   * sure, place you (through the same checks as Locate me: lined up with your map picture, held during an
+   * expedition unless live is your choice). Null when it could not look; otherwise what happened.
+   */
+  async findMeIn(picture: ArrayBuffer | Blob, quiet = false): Promise<string | null> {
+    const print = this.markerPrint()
+    if (!print) return 'Show the app your marker first (Teach my marker).'
+    const box = this.mapBox()
+    const crop = await cropFrame(picture, box)
+    if (!crop) return null
+    const f = findMarker(crop.rgba, print)
+    if (!f || !f.sure) {
+      if (!quiet) this.set({ liveNote: f ? 'Something like your marker is there, but not clearly enough to place you. Is the in-game map open?' : 'Your marker was not found. Is the in-game map open, and the map area set?' })
+      return this.state.liveNote
+    }
+    this.lastLocate = 0
+    await this.liveLocate(box.x + f.x * box.w, box.y + f.y * box.h, { jpeg: picture, crop })
+    return this.state.liveNote ?? 'Done.'
+  }
+
+  /** While capturing: a look every few seconds for your marker, on this PC, only when it was taught and is on. */
+  private findMeTimer: ReturnType<typeof setInterval> | null = null
+  private findMeBusy = false
+
+  private startFindMe(): void {
+    this.stopFindMe()
+    if (this.profile?.id !== 'hunger' || this.state.source?.kind !== 'screen') return
+    this.findMeTimer = setInterval(() => {
+      if (this.findMeBusy || this.locating || !this.findMeOn() || !this.markerPrint() || this.state.source?.kind !== 'screen') return
+      this.findMeBusy = true
+      void this.snapshot(2560)
+        .then((f) => (f ? this.findMeIn(f.jpeg, true) : null))
+        .catch(() => null)
+        .finally(() => (this.findMeBusy = false))
+    }, 3000)
+  }
+
+  private stopFindMe(): void {
+    if (this.findMeTimer) clearInterval(this.findMeTimer)
+    this.findMeTimer = null
   }
 
   /** The current screen frame (while capturing), to crop the in-game map out of; kept in memory only. */

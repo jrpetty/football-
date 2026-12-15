@@ -42,7 +42,7 @@ function canvas(w: number, h: number): { ctx: CanvasRenderingContext2D | Offscre
 }
 
 /** A frame (JPEG) cropped to the map's box: the picture, its size and its luminance. */
-export async function cropFrame(jpeg: ArrayBuffer | Blob, box: Box): Promise<{ png: Blob; gray: Gray; w: number; h: number } | null> {
+export async function cropFrame(jpeg: ArrayBuffer | Blob, box: Box): Promise<{ png: Blob; gray: Gray; w: number; h: number; rgba: { width: number; height: number; data: Uint8ClampedArray } } | null> {
   if (typeof createImageBitmap !== 'function') return null
   const bmp = await createImageBitmap(jpeg instanceof Blob ? jpeg : new Blob([jpeg], { type: 'image/jpeg' })).catch(() => null)
   if (!bmp) return null
@@ -55,7 +55,7 @@ export async function cropFrame(jpeg: ArrayBuffer | Blob, box: Box): Promise<{ p
   c.ctx.drawImage(bmp, sx, sy, w, h, 0, 0, w, h)
   bmp.close()
   const data = c.ctx.getImageData(0, 0, w, h).data
-  return { png: await c.toPng(), gray: grayOf(data, w, h), w, h }
+  return { png: await c.toPng(), gray: grayOf(data, w, h), w, h, rgba: { width: w, height: h, data } }
 }
 
 /** The luminance of a saved picture, for matching views onto it. */

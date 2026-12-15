@@ -685,3 +685,14 @@ details[open] > summary::before {
   border-radius: 12px;
   box-shadow: 0 0 0 1px var(--line) inset, 0 14px 30px -18px rgba(0, 0, 0, 0.9);
 }
+
+/* Teach my marker */
+.you-marker { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 8%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
+.you-swatches { display: inline-flex; gap: 4px; flex: none; }
+.you-swatches i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.7); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4); }
+.teach { display: grid; gap: 12px; width: min(820px, calc(92vw - 48px)); max-width: 100%; }
+.teach-shot { position: relative; justify-self: center; max-width: 100%; border-radius: 10px; overflow: hidden; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4); }
+.teach-shot img { display: block; width: min(640px, 100%); height: auto; cursor: crosshair; user-select: none; }
+.teach-ring { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 3px dashed #f0b84a; pointer-events: none; }
+.teach-ring.sure { border-style: solid; border-color: #4ade80; box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.25); }
+.teach-ok { color: #4ade80; }

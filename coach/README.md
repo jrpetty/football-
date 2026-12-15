@@ -738,7 +738,14 @@ Then press **Choose the game window**, play, and listen.
     places, balloons, quest spots, bosses, locked doors, dungeons, traps,
     resources, player spawns. **Where you are**: "I'm at Black Wood Mill",
     click I'm here, or open the in-game map while capturing and press
-    Locate me (or let it watch for the map). **Way out**: safest keeps
+    Locate me (or let it watch for the map). **Find me on this PC**: show
+    the app your own marker once (Setup → Teach my marker: click it on a
+    picture of the open in-game map); from then on, whenever the in-game
+    map is open while capturing, it finds the marker on this PC every 3
+    seconds (whichever way it points; no screen reading service, nothing
+    sent) and places you, held until the expedition ends unless live help
+    is your choice. A screenshot of the open map works too (Raid → From a
+    screenshot). The wheel over a map zooms it, never the page. **Way out**: safest keeps
     away from the players and shots you reported, bosses and busy places;
     fastest is the shortest run; best is a balance; tell it which balloons
     are up ("the balloon near Sarlat Village is up"). **Loot runs** score
@@ -749,6 +756,16 @@ Then press **Choose the game window**, play, and listen.
     measurements. **Range finder**: click yourself and a target for metres,
     direction and the gun's damage there. **Pins** of your own (loot spots,
     chests, keys, bosses, players seen) and squad share codes.
+  - **Item pictures and Scan my stash.** Quests & stash → Download item
+    pictures fetches every item's picture from Hunger Codex (© Good Fun
+    Corporation) on your click and keeps them on this PC; they show beside
+    items everywhere. **Scan my stash**: on the shared screen (or a
+    screenshot) drag a box over the stash grid and say its columns and
+    rows; each slot is matched with the pictures on this PC; sure ones are
+    taken, unsure ones offer the closest three; counts come from the
+    screen reading when it named the item, else one per slot, and can be
+    changed. Tested on made-up pictures so far: real screens may read
+    less well.
   - **Quests & stash tab.** Every quest by giver with its steps, what it
     needs and how many you have (+ and − to count), "I'm on it" and
     "Done", and "Show on map". What to bring, what comes next, what to

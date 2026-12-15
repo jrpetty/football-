@@ -25,6 +25,7 @@ import { END_COLOURS, RaidEnds, type EndMark } from '../components/raidEnds.tsx'
 import { QuizOverlay, QuizPanel, useMapQuiz } from '../components/MapQuiz.tsx'
 import { RaidPlanner } from '../components/RaidPlanner.tsx'
 import { ScreenShare } from '../components/ScreenShare.tsx'
+import { TeachMarker } from '../components/TeachMarker.tsx'
 import { LEVEL_MARKS, levelAskIn, levelAskLine, levelMarksOf, levelPins, levelSummary } from '../../core/hunger/levelMarks.ts'
 import { agoText, expeditionLine, hotspotLine } from '../../core/hunger/expeditions.ts'
 import '../expeditions.css'
@@ -130,6 +131,8 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
   const [area, setArea] = useState<string | null>(null)
   const [layer, setLayer] = useState<'picture' | 'live'>('picture')
   const [locating, setLocating] = useState(false)
+  const [teach, setTeach] = useState(false)
+  const youPrint = session.markerPrint()
   const [note, setNote] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [spot, setSpot] = useState<{ label: string; x: number; y: number } | null>(null)
@@ -590,6 +593,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
             </div>
           ) : null}
 
+          {teach ? <TeachMarker session={session} capturing={capturing} onClose={() => setTeach(false)} onSaid={setNote} /> : null}
           {area ? (
             <MapCropper
               src={area}
@@ -1108,6 +1112,21 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                     >
                       {locating ? 'Looking…' : 'Locate me'}
                     </button>
+                  )}
+                  {level || !youPrint ? null : (
+                    <label className="btn sm" title="A screenshot of the open in-game map: your marker is found on this PC">
+                      From a screenshot…
+                      <input
+                        type="file"
+                        accept="image/*"
+                        hidden
+                        onChange={(e) => {
+                          const f = e.target.files?.[0]
+                          e.target.value = ''
+                          if (f) void session.findMeIn(f).then((t) => setNote(t ?? 'Could not read that picture.'))
+                        }}
+                      />
+                    </label>
                   )}
                   {placed ? (
                     <button type="button" className="btn sm ghost" onClick={() => session.setMyPos(GAME, map.id, null)}>
@@ -1730,6 +1749,39 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
 
               <div className="hm-block">
                 <h3>Your position from the in-game map</h3>
+                <div className="you-marker">
+                  {youPrint ? (
+                    <>
+                      <span className="you-swatches" aria-hidden="true">
+                        {youPrint.colours.map((c, i) => (
+                          <i key={i} style={{ background: `rgb(${c.join(',')})` }} />
+                        ))}
+                      </span>
+                      <span className="small">
+                        <b>Your marker is learnt.</b> When the in-game map is open, the app finds you on this PC (nothing sent).
+                      </span>
+                    </>
+                  ) : (
+                    <span className="small">
+                      <b>Find me on this PC:</b> show the app your marker once, on the open in-game map, and it finds you every time the map is open, with no screen reading service.
+                    </span>
+                  )}
+                </div>
+                <div className="btn-row small">
+                  <button type="button" className={`btn sm${youPrint ? '' : ' primary'}`} onClick={() => setTeach(true)}>
+                    {youPrint ? 'Teach it again' : 'Teach my marker'}
+                  </button>
+                  {youPrint ? (
+                    <label title="While capturing, looks for your marker every 3 seconds on this PC and places you when the in-game map is open.">
+                      <input type="checkbox" checked={session.findMeOn()} onChange={(e) => session.setFindMe(e.target.checked)} /> Find me while capturing
+                    </label>
+                  ) : null}
+                  {youPrint ? (
+                    <button type="button" className="btn sm ghost" onClick={() => session.forgetMarker()}>
+                      Forget my marker
+                    </button>
+                  ) : null}
+                </div>
                 <div className="btn-row small">
                   <label title="Screen reading looks every few seconds while capturing, and places you whenever the in-game map is open (it costs a little per look; off: only when you press Locate me). Applies from the next capture start.">
                     <input type="checkbox" checked={session.watchingMap()} onChange={(e) => session.setWatchMap(e.target.checked)} /> Watch for the map

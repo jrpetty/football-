@@ -1362,6 +1362,68 @@ await check('HUNGER map wheel: scrolling over the map zooms it in and out and ne
   return { zoomed: true }
 })
 
+await check('HUNGER find me: your marker is taught once on a picture of the open in-game map, then found on this PC in a screenshot and you are placed there', async () => {
+  await settings({ profileId: 'hunger', profileModeId: 'expedition' })
+  await win.click('nav >> text=Map')
+  await win.click('.hm-head [aria-label="Map"] button:has-text("Sombre Forest")')
+  await win.waitForSelector('.pin-map img', { timeout: 5_000 })
+  // A "screenshot" of the open in-game map: the map's picture with the player's arrow drawn on it.
+  const shotWith = (at) =>
+    win.evaluate(async (a) => {
+      const img = document.querySelector('.pin-map img')
+      await img.decode()
+      const c = document.createElement('canvas')
+      // About the size the in-game map fills on a screen.
+      c.width = 1000
+      c.height = Math.round((1000 * img.naturalHeight) / img.naturalWidth)
+      const g = c.getContext('2d')
+      g.drawImage(img, 0, 0, c.width, c.height)
+      const x = a.x * c.width
+      const y = a.y * c.height
+      const tri = (k) => {
+        g.beginPath()
+        for (const t of [0, 2.5, -2.5]) g.lineTo(x + Math.cos(a.angle + t) * 13 * k, y + Math.sin(a.angle + t) * 13 * k)
+        g.closePath()
+        g.fill()
+      }
+      g.fillStyle = '#fafafa'
+      tri(1)
+      g.fillStyle = '#28c8eb'
+      tri(0.68)
+      const url = c.toDataURL('image/png')
+      return url.slice(url.indexOf(',') + 1)
+    }, at)
+  const teachPng = Buffer.from(await shotWith({ x: 0.62, y: 0.35, angle: 0.4 }), 'base64')
+  const findPng = Buffer.from(await shotWith({ x: 0.3, y: 0.7, angle: 2.2 }), 'base64')
+
+  await win.click('.hm-side-tabs button:has-text("Setup")')
+  await win.click('button:has-text("Teach my marker")')
+  await win.setInputFiles('.teach input[type=file]', { name: 'map-open.png', mimeType: 'image/png', buffer: teachPng })
+  const shot = win.locator('.teach-shot img')
+  await shot.waitFor({ timeout: 5_000 })
+  const b = await shot.boundingBox()
+  await win.mouse.click(b.x + b.width * 0.62, b.y + b.height * 0.35)
+  await win.waitForSelector('.teach .teach-ok', { timeout: 5_000 })
+  const said = await win.textContent('.teach [role=status]')
+  assert(/Learnt your marker\. Next time/.test(said), `taught: ${said}`)
+  await win.waitForSelector('.teach-ring.sure', { timeout: 5_000 })
+  await win.screenshot({ path: join(out, 'hunger-teach-marker.png') })
+  await win.click('.teach [aria-label="Close"]')
+  await win.waitForSelector('text=Your marker is learnt.', { timeout: 5_000 })
+
+  await win.click('.hm-side-tabs button:has-text("Raid")')
+  await win.setInputFiles('.hm-panel[aria-label="Raid"] input[type=file]', { name: 'later.png', mimeType: 'image/png', buffer: findPng })
+  await win.waitForSelector('text=Found you on your map.', { timeout: 10_000 })
+  await win.click('.pin-map-tools button:has-text("Whole map")')
+  const layer = await win.locator('.pin-map .pin-layer').boundingBox()
+  const you = await win.locator('.pin-map .hz-you-dot').boundingBox()
+  const fx = (you.x + you.width / 2 - layer.x) / layer.width
+  const fy = (you.y + you.height / 2 - layer.y) / layer.height
+  assert(Math.abs(fx - 0.3) < 0.04 && Math.abs(fy - 0.7) < 0.04, `placed at ${fx.toFixed(3)}, ${fy.toFixed(3)} (the arrow is at 0.3, 0.7)`)
+  await win.screenshot({ path: join(out, 'hunger-found-me.png') })
+  return { placed: `${fx.toFixed(3)}, ${fy.toFixed(3)}` }
+})
+
 await check('HUNGER your own AI: a local AI at a home address is tested, its models listed, picked, and the Companion answers through it with the app\'s tools; an internet address is refused', async () => {
   // A stand-in for Ollama / LM Studio on this computer: the OpenAI-style /v1 address.
   const seen = []
