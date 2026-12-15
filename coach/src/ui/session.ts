@@ -6,7 +6,7 @@
 
 import type { OverheadInfo, PlayerNotes, SightlineBridge } from '../../shared/bridge.ts'
 import { companionTurn, HELP_EXAMPLES, localReply, type Card, type CompanionContext, type ToolEffects, type Topic } from '../core/dayz/companion.ts'
-import type { CompanionMessage } from '../../shared/cloud.ts'
+import { aiReady, answerName, type CompanionMessage } from '../../shared/cloud.ts'
 import { KIT, kitFrom, kitLine, mapOf, parseKitUpdate, parseSetSpot, type Spot } from '../core/dayz/assistant.ts'
 import { pointInfo } from '../core/dayz/mapView.ts'
 import type { DayzMapId } from '../core/dayz/places.ts'
@@ -954,7 +954,7 @@ export class CoachSession {
 
     const policy = policyFor(profile, settings)
     const context = this.contextFor(profile, settings)
-    this.visionEnabled = kind === 'screen' && cloud.available && cloud.settings.enabled && cloud.key.set && !!profile.vision
+    this.visionEnabled = kind === 'screen' && aiReady(cloud) && !!profile.vision
     const vision = this.visionConfig(profile, settings)
     if (vision.enabled) await this.bridge.resetCloudSession().catch(() => undefined)
 
@@ -1299,7 +1299,7 @@ export class CoachSession {
     let hunger = profile.id === 'hunger' ? this.hungerLocal(q) : null
     const local = hunger ? null : answerLocally(intent, profile, report, history)
     // The loose catch-all search only without Claude: with Claude on, an open question goes to it (it has the same look-ups).
-    if (profile.id === 'hunger' && !hunger && !local && !(cloud.available && cloud.settings.enabled && cloud.key.set)) {
+    if (profile.id === 'hunger' && !hunger && !local && !(aiReady(cloud))) {
       const last = searchAll(q, this.state.stash)
       if (last) hunger = { text: last.text, card: last.card, lookup: 'items', map: null }
     }
@@ -1325,7 +1325,7 @@ export class CoachSession {
     let note: string | null = 'Answered on this computer from what the coach recorded.'
     if (companion) text = companion.text
     else if (local) text = local
-    else if (profile.id === 'dayz' && cloud.available && cloud.settings.enabled && cloud.key.set) {
+    else if (profile.id === 'dayz' && aiReady(cloud)) {
       // An open question: Claude, with the companion's tools (the app's own data), and its cards on the screen.
       const r = await this.companionTurn(id, q, profile)
       if (!r.ok) {
@@ -1335,8 +1335,8 @@ export class CoachSession {
       text = r.text
       author = 'ai'
       costUsd = r.costUsd
-      note = `Answered by ${cloud.settings.answerModel}${r.tools.length ? `, using ${[...new Set(r.tools)].map((t) => t.replace(/_/g, ' ')).join(', ')}` : ''} (the app's own data; no screen).`
-    } else if (profile.id === 'hunger' && cloud.available && cloud.settings.enabled && cloud.key.set && !(this.state.source?.kind === 'screen' && needsScreen(q, profile))) {
+      note = `Answered by ${answerName(cloud)}${r.tools.length ? `, using ${[...new Set(r.tools)].map((t) => t.replace(/_/g, ' ')).join(', ')}` : ''} (the app's own data; no screen).`
+    } else if (profile.id === 'hunger' && aiReady(cloud) && !(this.state.source?.kind === 'screen' && needsScreen(q, profile))) {
       // An open HUNGER question: Claude with the HUNGER tools (the maps, routes, quests, stash, damage; no screen).
       const r = await this.hungerTurn(id, q, hold)
       if (!r.ok) {
@@ -1346,8 +1346,8 @@ export class CoachSession {
       text = r.text
       author = 'ai'
       costUsd = r.costUsd
-      note = `Answered by ${cloud.settings.answerModel}${r.tools.length ? `, using ${[...new Set(r.tools)].map((t) => t.replace(/_/g, ' ')).join(', ')}` : ''} (the app's own data; no screen).`
-    } else if (cloud.available && cloud.settings.enabled && cloud.key.set) {
+      note = `Answered by ${answerName(cloud)}${r.tools.length ? `, using ${[...new Set(r.tools)].map((t) => t.replace(/_/g, ' ')).join(', ')}` : ''} (the app's own data; no screen).`
+    } else if (aiReady(cloud)) {
       const policy = policyFor(profile, settings)
       const mode = profile.modes.find((m) => m.id === settings.profileModeId)
       const digest = buildDigest({
@@ -1371,7 +1371,7 @@ export class CoachSession {
       text = r.text
       author = 'ai'
       costUsd = r.costUsd
-      note = `Answered by ${cloud.settings.answerModel} from ${shot ? 'your screen and ' : ''}this session's recorded data${history.length ? ' and your match history' : ''}.`
+      note = `Answered by ${answerName(cloud)} from ${shot ? 'your screen and ' : ''}this session's recorded data${history.length ? ' and your match history' : ''}.`
     } else if (profile.id === 'hunger') {
       text =
         'I did not catch that one. On this computer I know the maps, places and quests, routes and loot runs, damage and health, items, traders and your stash: try "where are the watchtowers", "safest way out", "loot run for money", "do I need flour", "how much health does a Brute have" or "how many shots to kill a Shambler with the Brown Betty". For open chat about anything, add your Claude API key in Settings.'
@@ -3274,7 +3274,7 @@ export class CoachSession {
       this.flash(blocked)
       return
     }
-    if (!(cloud.available && cloud.settings.enabled && cloud.key.set)) {
+    if (!(aiReady(cloud))) {
       this.patchMoment(id, { review: { status: 'error', text: 'Reviewing a moment needs cloud features (Settings).', costUsd: 0 } })
       return
     }
@@ -3325,7 +3325,7 @@ export class CoachSession {
     }
     const report = this.state.report?.profileId === profile.id ? this.state.report : emptyReport(profile)
     const local = localReview(profile, report)
-    const canDeep = cloud.available && cloud.settings.enabled && cloud.key.set
+    const canDeep = aiReady(cloud)
     if (!opts.deep || !canDeep) {
       this.set({ review: { status: 'ready', review: local, note: opts.deep ? 'Claude reviews need cloud features (Settings); this one was built on this computer.' : null, costUsd: 0 } })
       return

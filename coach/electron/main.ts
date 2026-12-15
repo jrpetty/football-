@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url'
 import { basename, dirname, join } from 'node:path'
 import { CHANNELS } from '../shared/channels.ts'
 import type { CaptureSource, PlatformInfo } from '../shared/bridge.ts'
-import { DEFAULT_CLOUD, type CloudSettings, type CloudStatus, type CompanionBlock, type CompanionMessage } from '../shared/cloud.ts'
+import { DEFAULT_CLOUD, localAiUrl, type CloudSettings, type CloudStatus, type CompanionBlock, type CompanionMessage } from '../shared/cloud.ts'
 import { emptyLedger, recordCall, summarizeUsage, type UsageLedger } from '../src/core/usage.ts'
 import { validateProfile, type GameProfile } from '../src/core/profile/schema.ts'
 import { validateReview } from '../src/core/review.ts'
@@ -590,6 +590,8 @@ function registerIpc(): void {
     await storage.saveUsage(usage)
   })
   handle(CHANNELS.setCloudSettings, async (s) => {
+    const url = typeof s === 'object' && s ? (s as { localUrl?: unknown }).localUrl : undefined
+    if (url !== undefined && (typeof url !== 'string' || !localAiUrl(url))) throw new Error('The local AI address must be http:// or https:// on this computer or your home network (for example http://127.0.0.1:11434/v1).')
     cloudSettings = await storage.saveCloud({ ...cloudSettings, ...(typeof s === 'object' && s ? s : {}) })
     return cloudStatus()
   })

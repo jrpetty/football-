@@ -2,7 +2,7 @@ import { isDiscordWebhook } from '../../core/notify.ts'
 import { colourWord, probeIcon } from '../../core/hud/icons.ts'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import type { GsiServerStatus, PlatformInfo, SightlineBridge, VoiceModelStatus } from '../../../shared/bridge.ts'
-import type { CloudStatus } from '../../../shared/cloud.ts'
+import { aiReady, type CloudStatus } from '../../../shared/cloud.ts'
 import type { GameProfile } from '../../core/profile/schema.ts'
 import { COOLDOWN_RANGE, LEARNING_MIN_GAMES, learningPrefsFor, VERBOSITIES, VISION_LIMITS, visionPrefsFor, type CoachSettings, type LearningPrefs, type VisionPrefs } from '../../core/settings.ts'
 import type { Verbosity } from '../../core/types.ts'
@@ -166,9 +166,9 @@ function CloudPanel({ bridge, cloud, onCloud, profile, settings, usage, onUsage 
   return (
     <section className="panel" aria-labelledby="cloud">
       <div className="panel-head">
-        <h2 id="cloud">Cloud vision & answers (Anthropic API)</h2>
-        <span className={`badge ${cloud.available && cloud.settings.enabled && cloud.key.set ? 'ok' : 'neutral'}`}>
-          {!cloud.available ? 'Desktop app only' : cloud.settings.enabled && cloud.key.set ? 'On' : 'Off'}
+        <h2 id="cloud">AI vision & answers</h2>
+        <span className={`badge ${aiReady(cloud) ? 'ok' : 'neutral'}`}>
+          {!cloud.available ? 'Desktop app only' : aiReady(cloud) ? (cloud.settings.provider === 'local' ? 'On · your own AI' : 'On · Claude') : 'Off'}
         </span>
       </div>
       <p className="small" style={{ marginTop: 0 }}>
@@ -180,6 +180,19 @@ function CloudPanel({ bridge, cloud, onCloud, profile, settings, usage, onUsage 
         <Notice level="info">Cloud features need the desktop app: your key is kept by the app’s main process and never reaches a web page.</Notice>
       ) : (
         <>
+          <div className="field">
+            <span className="label">Which AI</span>
+            <div className="btn-row" role="radiogroup" aria-label="Which AI">
+              {(['claude', 'local'] as const).map((p) => (
+                <button key={p} type="button" role="radio" aria-checked={cloud.settings.provider === p} className={`btn sm ${cloud.settings.provider === p ? 'primary' : 'ghost'}`} onClick={() => void apply(bridge.setCloudSettings({ provider: p }))}>
+                  {p === 'claude' ? 'Claude (API key)' : 'My own AI (local)'}
+                </button>
+              ))}
+            </div>
+          </div>
+          {cloud.settings.provider === 'local' ? (
+            <LocalAiFields bridge={bridge} cloud={cloud} apply={apply} />
+          ) : (
           <div className="grid-2">
             <div className="field">
               <label htmlFor="api-key">API key</label>
@@ -260,10 +273,88 @@ function CloudPanel({ bridge, cloud, onCloud, profile, settings, usage, onUsage 
               </span>
             </div>
           </div>
+          )}
           {error ? <Notice level="error">{error}</Notice> : null}
         </>
       )}
     </section>
+  )
+}
+
+/** Your own AI: its address, a test that lists its models, and which model answers and which reads the screen. */
+function LocalAiFields({ bridge, cloud, apply }: { bridge: SightlineBridge; cloud: CloudStatus; apply: (p: Promise<CloudStatus>) => Promise<void> }) {
+  const [url, setUrl] = useState(cloud.settings.localUrl)
+  const [test, setTest] = useState<{ kind: 'idle' } | { kind: 'testing' } | { kind: 'ok'; models: string[] } | { kind: 'error'; error: string }>({ kind: 'idle' })
+  const models = test.kind === 'ok' ? test.models : []
+  const run = () => {
+    setTest({ kind: 'testing' })
+    void bridge.testCloud().then((r) => setTest(r.ok ? { kind: 'ok', models: r.models } : { kind: 'error', error: r.error }))
+  }
+  const [names, setNames] = useState({ localModel: cloud.settings.localModel, localVisionModel: cloud.settings.localVisionModel })
+  const save = (key: 'localModel' | 'localVisionModel') => {
+    if (names[key].trim() !== cloud.settings[key]) void apply(bridge.setCloudSettings({ [key]: names[key].trim() }))
+  }
+  const model = (id: string, label: string, key: 'localModel' | 'localVisionModel', hint: string) => (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        list="local-models"
+        value={names[key]}
+        placeholder={key === 'localVisionModel' ? 'the same as above' : 'e.g. qwen2.5vl:7b'}
+        onChange={(e) => setNames((n) => ({ ...n, [key]: e.target.value }))}
+        onBlur={() => save(key)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') save(key)
+        }}
+      />
+      <span className="muted small">{hint}</span>
+    </div>
+  )
+  return (
+    <>
+      <p className="small">
+        Use an AI you run yourself, on this computer or another one at home: Ollama, LM Studio, llama.cpp, vLLM, Jan or anything with an
+        OpenAI-style address ending in /v1. Nothing is paid per call and screen pictures stay on your own network. Only addresses on this
+        computer or your home network are accepted. Searching the web to build game knowledge still needs Claude.
+      </p>
+      <div className="grid-2">
+        <div className="field">
+          <label htmlFor="local-url">Address</label>
+          <form
+            className="ask-input"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void apply(bridge.setCloudSettings({ localUrl: url })).then(run)
+            }}
+          >
+            <input id="local-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="http://127.0.0.1:11434/v1" />
+            <button type="submit" className="btn" disabled={test.kind === 'testing'}>
+              {test.kind === 'testing' ? 'Testing…' : 'Save & test'}
+            </button>
+          </form>
+          <span className="muted small">Ollama: http://127.0.0.1:11434/v1 · LM Studio: http://127.0.0.1:1234/v1 · llama.cpp: http://127.0.0.1:8080/v1</span>
+          {test.kind === 'ok' ? <Notice level="info">Connected: {test.models.length ? `${test.models.length} model${test.models.length === 1 ? '' : 's'} found.` : 'no models listed (type the name).'}</Notice> : null}
+          {test.kind === 'error' ? <Notice level="error">{test.error}</Notice> : null}
+        </div>
+        <div className="field">
+          <span className="label">Enable</span>
+          <Switch
+            checked={cloud.settings.enabled}
+            onChange={(enabled) => void apply(bridge.setCloudSettings({ enabled }))}
+            label="Use my own AI for vision and answers"
+            hint={cloud.settings.localModel ? undefined : 'Name a model first.'}
+          />
+        </div>
+        {model('local-model', 'Model for answers and the Companion', 'localModel', 'A model that can use tools works best for the Companion.')}
+        {model('local-vision-model', 'Model that reads the screen', 'localVisionModel', 'It must take pictures (a vision model such as Qwen2.5-VL, Gemma 3 or LLaVA). Slower computers: look less often in Screen reading.')}
+      </div>
+      <datalist id="local-models">
+        {models.map((m) => (
+          <option key={m} value={m} />
+        ))}
+      </datalist>
+    </>
   )
 }
 

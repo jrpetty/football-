@@ -5,7 +5,7 @@
 // open ones go to Claude, which uses the same data through tools.
 
 import { useEffect, useRef, useState } from 'react'
-import type { CloudStatus } from '../../../shared/cloud.ts'
+import { aiReady, type CloudStatus } from '../../../shared/cloud.ts'
 import type { GameProfile } from '../../core/profile/schema.ts'
 import type { CoachSettings } from '../../core/settings.ts'
 import { KIT } from '../../core/dayz/assistant.ts'
@@ -44,7 +44,7 @@ export function CompanionView({ state, session, profile, settings, cloud, onOpen
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' })
   }, [state.conversation.length, state.conversation.at(-1)?.status])
-  const claude = cloud.available && cloud.settings.enabled && cloud.key.set
+  const claude = aiReady(cloud)
   const hunger = profile.id === 'hunger'
   const prefs = settings.context.dayz ?? {}
   const beginner = prefs.level === 'New to DayZ'

@@ -26,7 +26,21 @@ export interface CloudSettings {
    * need it (fights, deaths, scouted names, results, new screens, a regular check) also by `visionModel`.
    */
   readonly smartReading: boolean
+  /**
+   * Who does the reading and answering: Claude with your API key, or an AI you run yourself (Ollama, LM Studio,
+   * llama.cpp, vLLM, Jan… anything that speaks the OpenAI-style /v1/chat/completions) on this computer or your
+   * home network. A local AI costs nothing per call; research with web search stays Claude's.
+   */
+  readonly provider: AiProvider
+  /** The local AI's address, up to /v1 (only this computer or a private network address). */
+  readonly localUrl: string
+  /** The local model for answers and the Companion. */
+  readonly localModel: string
+  /** The local model that reads the screen (it must take images); empty: the same as localModel. */
+  readonly localVisionModel: string
 }
+
+export type AiProvider = 'claude' | 'local'
 
 export type VisionThinking = 'auto' | 'off'
 
@@ -40,6 +54,53 @@ export const DEFAULT_CLOUD: CloudSettings = {
   monthlyBudgetUsd: 0,
   stopAtBudget: false,
   smartReading: true,
+  provider: 'claude',
+  localUrl: 'http://127.0.0.1:11434/v1',
+  localModel: '',
+  localVisionModel: '',
+}
+
+/** Whether the AI features can run: switched on, and a key for Claude or a model named for the local AI. */
+export function aiReady(c: CloudStatus): boolean {
+  return c.available && c.settings.enabled && (c.settings.provider === 'local' ? !!c.settings.localModel : c.key.set)
+}
+
+/** The name an answer is credited to: the Claude model, or your own AI's model. */
+export function answerName(c: CloudStatus): string {
+  return c.settings.provider === 'local' ? `your own AI (${c.settings.localModel})` : c.settings.answerModel
+}
+
+/** The name of what reads the screen. */
+export function visionName(c: CloudStatus, claudeLabel: string): string {
+  return c.settings.provider === 'local' ? `your own AI (${c.settings.localVisionModel || c.settings.localModel}), on your own network` : `${claudeLabel} with your key`
+}
+
+/** Claude is the one in use (web research and the costs only apply to it). */
+export function usingClaude(c: CloudStatus): boolean {
+  return c.settings.provider !== 'local'
+}
+
+/**
+ * A local AI's address, cleaned: http(s) to this computer (localhost, 127.x, ::1) or a private network
+ * (10.x, 172.16–31.x, 192.168.x, *.local, *.lan, a bare machine name), with no user name or password in it.
+ * Anything on the internet is refused: screen pictures never leave your own network this way.
+ */
+export function localAiUrl(raw: string): string | null {
+  let u: URL
+  try {
+    u = new URL(raw.trim())
+  } catch {
+    return null
+  }
+  if ((u.protocol !== 'http:' && u.protocol !== 'https:') || u.username || u.password || u.search || u.hash) return null
+  const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  const ip = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
+  const ok = ip
+    ? ip.slice(1).every((n) => Number(n) <= 255) &&
+      (ip[1] === '127' || ip[1] === '10' || (ip[1] === '192' && ip[2] === '168') || (ip[1] === '172' && Number(ip[2]) >= 16 && Number(ip[2]) <= 31) || (ip[1] === '169' && ip[2] === '254'))
+    : h === 'localhost' || h === '::1' || /^f[cd][0-9a-f]{2}:/.test(h) || /^fe80:/.test(h) || /^[a-z0-9-]+$/.test(h) || /\.(local|lan|home|internal|localhost)$/.test(h)
+  if (!ok) return null
+  return `${u.origin}${u.pathname.replace(/\/+$/, '')}`
 }
 
 /** This session's spend, and the month's for the budget. */

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { PlatformInfo } from '../../../shared/bridge.ts'
-import type { CloudStatus } from '../../../shared/cloud.ts'
+import { aiReady, type CloudStatus } from '../../../shared/cloud.ts'
 import type { CoachSettings } from '../../core/settings.ts'
 import type { Tab } from '../App.tsx'
 import { Notice } from '../components/common.tsx'
@@ -19,7 +19,7 @@ interface Props {
 
 export function MomentsView({ state, session, settings, cloud, info, onTab }: Props) {
   const blocked = session.reviewBlocked()
-  const ready = cloud.available && cloud.settings.enabled && cloud.key.set
+  const ready = aiReady(cloud)
   const markKey = info?.markShortcut ?? hotkeyLabel(settings.hotkeys.mark)
   const marked = state.moments.filter((m) => !m.auto)
   const auto = state.moments.filter((m) => m.auto)

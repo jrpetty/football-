@@ -48,7 +48,7 @@ import { cleanMosaic, type StoredMosaic } from '../src/core/map/minimap.ts'
 import { isKnowledgeBase, type KnowledgeBase } from '../src/core/knowledge/base.ts'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import type { Cipher } from './cloud/keystore.ts'
-import { DEFAULT_CLOUD, type CloudSettings, type ResearchBrief } from '../shared/cloud.ts'
+import { DEFAULT_CLOUD, localAiUrl, type CloudSettings, type ResearchBrief } from '../shared/cloud.ts'
 
 /** A stitched map, as JSON, at most this long (a large map is about 1 MB). */
 const MAX_MOSAIC_CHARS = 6_000_000
@@ -503,6 +503,13 @@ export function isProfileId(v: unknown): v is string {
   return typeof v === 'string' && PROFILE_ID.test(v)
 }
 
+/** A local model's name as the server lists it ("llava:13b", "qwen2.5-vl-7b-instruct", "org/model.gguf"). */
+function localModelName(v: unknown, fallback: string): string {
+  if (typeof v !== 'string') return fallback
+  const t = v.trim()
+  return t === '' || /^[\w.:/@+-]{1,120}$/.test(t) ? t : fallback
+}
+
 export function sanitizeCloud(input: unknown, base: CloudSettings): CloudSettings {
   if (typeof input !== 'object' || input === null) return base
   const o = input as Record<string, unknown>
@@ -519,5 +526,9 @@ export function sanitizeCloud(input: unknown, base: CloudSettings): CloudSetting
       typeof o.monthlyBudgetUsd === 'number' && Number.isFinite(o.monthlyBudgetUsd) ? Math.round(Math.min(10_000, Math.max(0, o.monthlyBudgetUsd)) * 100) / 100 : base.monthlyBudgetUsd,
     stopAtBudget: typeof o.stopAtBudget === 'boolean' ? o.stopAtBudget : base.stopAtBudget,
     smartReading: typeof o.smartReading === 'boolean' ? o.smartReading : base.smartReading,
+    provider: o.provider === 'local' || o.provider === 'claude' ? o.provider : base.provider ?? DEFAULT_CLOUD.provider,
+    localUrl: typeof o.localUrl === 'string' ? (localAiUrl(o.localUrl) ?? base.localUrl ?? DEFAULT_CLOUD.localUrl) : base.localUrl ?? DEFAULT_CLOUD.localUrl,
+    localModel: localModelName(o.localModel, base.localModel ?? ''),
+    localVisionModel: localModelName(o.localVisionModel, base.localVisionModel ?? ''),
   }
 }

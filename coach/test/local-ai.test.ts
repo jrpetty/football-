@@ -1,0 +1,146 @@
+// Your own AI (Ollama, LM Studio, llama.cpp…) over the OpenAI-style /v1/chat/completions, without the network:
+// only addresses on this computer or a home network, screen readings checked against the pack, the Companion's
+// tools, and the settings kept clean.
+
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { CloudService } from '../electron/cloud/service.ts'
+import { LocalAi, parseJson, toOpenAi } from '../electron/cloud/local.ts'
+import { sanitizeCloud } from '../electron/storage.ts'
+import { aiReady, DEFAULT_CLOUD, localAiUrl, type CloudSettings, type CloudStatus } from '../shared/cloud.ts'
+import { builtInProfile } from '../src/profiles/index.ts'
+
+const hunger = builtInProfile('hunger')!
+
+type Call = { url: string; body: Record<string, unknown> | null }
+function fakeFetch(replies: ((body: Record<string, unknown> | null) => { status?: number; json: unknown })[]) {
+  const calls: Call[] = []
+  const f = (async (url: string | URL, init?: RequestInit) => {
+    const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null
+    calls.push({ url: String(url), body })
+    const r = replies[Math.min(calls.length - 1, replies.length - 1)](body)
+    const status = r.status ?? 200
+    return new Response(JSON.stringify(r.json), { status, headers: { 'content-type': 'application/json' } })
+  }) as typeof fetch
+  return { f, calls }
+}
+const reply = (content: string, tool_calls?: unknown) => ({ json: { choices: [{ message: { content, ...(tool_calls ? { tool_calls } : {}) }, finish_reason: tool_calls ? 'tool_calls' : 'stop' }] } })
+
+test('only this computer or a home network: anything on the internet is refused', () => {
+  for (const ok of ['http://127.0.0.1:11434/v1', 'http://localhost:1234/v1/', 'http://192.168.1.20:8080/v1', 'http://10.0.0.5/v1', 'http://172.20.1.1:11434/v1', 'http://gaming-pc:11434/v1', 'http://box.local:1234/v1', 'http://[::1]:11434/v1'])
+    assert.ok(localAiUrl(ok), ok)
+  assert.equal(localAiUrl('http://localhost:1234/v1/'), 'http://localhost:1234/v1')
+  for (const bad of ['https://api.example.com/v1', 'http://8.8.8.8/v1', 'http://172.32.0.1/v1', 'ftp://127.0.0.1/v1', 'http://user:pw@127.0.0.1/v1', 'http://127.0.0.1/v1?x=1', 'not a url', 'http://evil.com.local.example.org/v1'])
+    assert.equal(localAiUrl(bad), null, bad)
+})
+
+test('the settings keep a local AI clean: an internet address or an odd model name is not saved', () => {
+  const s = sanitizeCloud({ provider: 'local', localUrl: 'http://127.0.0.1:1234/v1', localModel: 'qwen2.5vl:7b', localVisionModel: 'org/llava-1.6.gguf' }, DEFAULT_CLOUD)
+  assert.equal(s.provider, 'local')
+  assert.equal(s.localModel, 'qwen2.5vl:7b')
+  assert.equal(s.localVisionModel, 'org/llava-1.6.gguf')
+  const t = sanitizeCloud({ localUrl: 'https://example.com/v1', localModel: 'bad name; rm' }, s)
+  assert.equal(t.localUrl, 'http://127.0.0.1:1234/v1')
+  assert.equal(t.localModel, 'qwen2.5vl:7b')
+  assert.equal(sanitizeCloud({ provider: 'other' }, DEFAULT_CLOUD).provider, 'claude')
+  const status = (settings: CloudSettings, key = false): CloudStatus => ({ available: true, settings, key: { set: key, last4: null, persisted: false, encryptionAvailable: true }, spend: { usd: 0, calls: 0, capUsd: 2 } })
+  assert.equal(aiReady(status({ ...s, enabled: true })), true, 'a local model needs no API key')
+  assert.equal(aiReady(status({ ...s, enabled: true, localModel: '' })), false)
+  assert.equal(aiReady(status({ ...DEFAULT_CLOUD, enabled: true })), false, 'Claude needs a key')
+})
+
+test('the test lists the models (OpenAI style and Ollama style)', async () => {
+  const { f, calls } = fakeFetch([() => ({ json: { data: [{ id: 'llava:13b' }, { id: 'qwen2.5vl:7b' }] } })])
+  const r = await new LocalAi('http://127.0.0.1:11434/v1', f).models()
+  assert.deepEqual(r, { ok: true, models: ['llava:13b', 'qwen2.5vl:7b'] })
+  assert.equal(calls[0].url, 'http://127.0.0.1:11434/v1/models')
+  const off = await new LocalAi('http://127.0.0.1:11434/v1', (async () => { throw new TypeError('fetch failed') }) as typeof fetch).models()
+  assert.equal(off.ok, false)
+  const net = await new LocalAi('https://api.example.com/v1', f).models()
+  assert.equal(net.ok, false)
+  assert.equal(calls.length, 1, 'nothing sent to an internet address')
+})
+
+test('a screen reading by your own AI: the picture goes with the question, the reply is tidied and checked against the pack', async () => {
+  const { f, calls } = fakeFetch([
+    () =>
+      reply(
+        '<think>hmm</think>```json\n' +
+          JSON.stringify({ phase: 'menu', phaseConfidence: '0.9', state: [{ key: 'inventoryView', value: 'stash' }, { key: 'inventoryItems', value: 'Flour x4; Grey Ham x2' }, { key: 'madeUp', value: 'x' }], events: [{ type: 'notAnEvent' }] }) +
+          '\n```',
+      ),
+  ])
+  const cloud = new CloudService(() => null, () => ({ ...DEFAULT_CLOUD, enabled: true, provider: 'local', localModel: 'qwen3:8b', localVisionModel: 'qwen2.5vl:7b' }), undefined, { fetch: f })
+  const r = await cloud.analyzeFrame(hunger, { base64: 'AAAA', mediaType: 'image/jpeg' }, {})
+  assert.ok(r.ok, r.ok ? '' : r.error)
+  assert.equal(r.costUsd, 0)
+  assert.deepEqual(
+    r.response.state.map((s) => [s.key, s.value]),
+    [
+      ['inventoryView', 'stash'],
+      ['inventoryItems', 'Flour x4; Grey Ham x2'],
+    ],
+  )
+  assert.equal(r.response.events.length, 0)
+  const body = calls[0].body!
+  assert.equal(calls[0].url, 'http://127.0.0.1:11434/v1/chat/completions')
+  assert.equal(body.model, 'qwen2.5vl:7b', 'the vision model reads the screen')
+  assert.equal((body.response_format as { type: string }).type, 'json_schema')
+  const user = (body.messages as { role: string; content: unknown }[])[1].content as { type: string; image_url?: { url: string } }[]
+  assert.equal(user[0].image_url?.url, 'data:image/jpeg;base64,AAAA')
+  assert.equal(cloud.spend.usd, 0)
+})
+
+test('a server without schemas is asked again with the schema in the instructions', async () => {
+  const { f, calls } = fakeFetch([() => ({ status: 400, json: { error: 'response_format not supported' } }), () => reply('{"headline":"h","strengths":[],"focus":[],"nextMatch":"n"}')])
+  const cloud = new CloudService(() => null, () => ({ ...DEFAULT_CLOUD, enabled: true, provider: 'local', localModel: 'llama3.1:8b' }), undefined, { fetch: f })
+  const r = await cloud.reviewMatch(hunger, '{}', '')
+  assert.ok(r.ok, r.ok ? '' : r.error)
+  assert.equal(calls.length, 2)
+  assert.equal(calls[1].body!.response_format, undefined)
+})
+
+test('answers and the Companion: tool calls come back as the app expects, results go back as tool messages', async () => {
+  const { f, calls } = fakeFetch([() => reply('', [{ id: 'c1', type: 'function', function: { name: 'player_state', arguments: '{}' } }]), () => reply('Head north to the balloon.')])
+  const cloud = new CloudService(() => null, () => ({ ...DEFAULT_CLOUD, enabled: true, provider: 'local', localModel: 'qwen3:8b' }), undefined, { fetch: f })
+  const first = await cloud.companionChat(hunger, [{ role: 'user', content: 'where next?' }], '')
+  assert.ok(first.ok)
+  assert.equal(first.stop, 'tool_use')
+  assert.deepEqual(first.content, [{ type: 'tool_use', id: 'c1', name: 'player_state', input: {} }])
+  assert.ok(((calls[0].body!.tools as unknown[]) ?? []).length > 3, 'the HUNGER tools are offered')
+  const second = await cloud.companionChat(
+    hunger,
+    [
+      { role: 'user', content: 'where next?' },
+      { role: 'assistant', content: first.content },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'c1', content: '{"map":"Sombre Forest"}' }] },
+    ],
+    '',
+  )
+  assert.ok(second.ok)
+  assert.equal(second.stop, 'end_turn')
+  const sent = calls[1].body!.messages as { role: string; tool_call_id?: string; tool_calls?: unknown[] }[]
+  assert.equal(sent.at(-2)?.role, 'assistant')
+  assert.equal(sent.at(-2)?.tool_calls?.length, 1)
+  assert.equal(sent.at(-1)?.role, 'tool')
+  assert.equal(sent.at(-1)?.tool_call_id, 'c1')
+  const ans = await new CloudService(() => null, () => ({ ...DEFAULT_CLOUD, enabled: true, provider: 'local', localModel: 'm' }), undefined, { fetch: fakeFetch([() => reply('Generally, keep moving.')]).f }).ask(hunger, 'tips?', '{}')
+  assert.ok(ans.ok && ans.text === 'Generally, keep moving.')
+})
+
+test('web research stays with Claude; switched off or no model means nothing is sent', async () => {
+  const { f, calls } = fakeFetch([() => reply('x')])
+  const local = (over: Partial<CloudSettings>) => new CloudService(() => null, () => ({ ...DEFAULT_CLOUD, enabled: true, provider: 'local', localModel: 'm', ...over }), undefined, { fetch: f })
+  const research = await local({}).research('HUNGER', '')
+  assert.equal(research.ok, false)
+  assert.equal((await local({ enabled: false }).ask(hunger, 'q', '{}')).ok, false)
+  assert.equal((await local({ localModel: '' }).ask(hunger, 'q', '{}')).ok, false)
+  assert.equal(calls.length, 0)
+})
+
+test('the JSON in a reply is found inside fences or text; the Companion history converts both ways', () => {
+  assert.deepEqual(parseJson('Sure! {"a":1} done'), { a: 1 })
+  assert.equal(parseJson('no json'), undefined)
+  const text = toOpenAi([{ role: 'assistant', content: [{ type: 'tool_use', id: 'x', name: 'n', input: {} }] }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'x', content: 'r' }] }], true)
+  assert.deepEqual(text, [{ role: 'user', content: "(The app's data: r)" }])
+})

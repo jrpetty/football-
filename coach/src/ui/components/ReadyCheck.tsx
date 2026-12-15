@@ -5,7 +5,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import type { PlatformInfo, SightlineBridge, VoiceModelStatus } from '../../../shared/bridge.ts'
-import type { CloudStatus } from '../../../shared/cloud.ts'
+import { aiReady, type CloudStatus } from '../../../shared/cloud.ts'
 import type { ResolvedPolicy } from '../../core/policy/registry.ts'
 import type { GameProfile } from '../../core/profile/schema.ts'
 import type { CoachSettings } from '../../core/settings.ts'
@@ -226,7 +226,7 @@ export function ReadyCheck(props: {
   }
 
   // 5. Seeing the screen.
-  const cloudOn = cloud.available && cloud.settings.enabled && cloud.key.set
+  const cloudOn = aiReady(cloud)
   if (profile.vision) {
     rows.push({
       id: 'cloud',

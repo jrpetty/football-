@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { SightlineBridge } from '../../../shared/bridge.ts'
-import type { CloudStatus } from '../../../shared/cloud.ts'
+import { aiReady, type CloudStatus } from '../../../shared/cloud.ts'
 import { KnowledgePanel } from '../components/KnowledgePanel.tsx'
 import type { GameProfile } from '../../core/profile/schema.ts'
 import type { CoachSettings } from '../../core/settings.ts'
@@ -23,7 +23,7 @@ interface Props {
   onShowOnMap?: (text: string) => void
 }
 
-const cloudReady = (c: CloudStatus) => c.available && c.settings.enabled && c.key.set
+const cloudReady = (c: CloudStatus) => aiReady(c)
 
 export function AskView({ state, session, profile, settings, cloud, bridge, onTab, onShowOnMap }: Props) {
   return (
@@ -144,7 +144,7 @@ function ResearchPanel({ state, session, profile, cloud }: { state: SessionState
           {state.researching ? 'Researching…' : r ? 'Refresh' : 'Research'}
         </button>
       </form>
-      {cloudReady(cloud) ? <ResearchCost model={cloud.settings.answerModel} /> : null}
+      {cloudReady(cloud) && cloud.settings.provider !== 'local' ? <ResearchCost model={cloud.settings.answerModel} /> : null}
       {error ? <Notice level="error">{error}</Notice> : null}
       {r ? (
         <div className="brief">

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { CloudStatus } from '../../../shared/cloud.ts'
+import { aiReady, answerName, type CloudStatus } from '../../../shared/cloud.ts'
 import { storedInsights, toPatternRecords } from '../../core/memory/records.ts'
 import { mistakeLine } from '../../core/language.ts'
 import type { GameProfile } from '../../core/profile/schema.ts'
@@ -61,7 +61,7 @@ export function InsightsView({ state, session, profile, settings, cloud }: Props
   const fights = seenFights.filter((f) => f.taggedLosses + f.taggedWins > 0)
   const unread = seenFights.filter((f) => f.taggedLosses + f.taggedWins === 0)
   const benches = (report?.benchmarks ?? []).filter((b) => b.points.length > 0)
-  const deep = cloud.available && cloud.settings.enabled && cloud.key.set
+  const deep = aiReady(cloud)
   const capturing = state.phase !== 'idle'
   // In modes without live coaching, what this match shows (their side, where you are and die) waits for the match to end.
   const policy = useMemo(() => policyFor(profile, settings), [profile, settings])
@@ -140,7 +140,7 @@ export function InsightsView({ state, session, profile, settings, cloud }: Props
               <ReviewCard review={state.review.review} book={book} onPlaybook={showPlay} />
               <p className="muted small">
                 {state.review.review.author === 'ai'
-                  ? `Written by ${cloud.settings.answerModel} from this session's counts and the playbook${state.review.costUsd ? ` · $${state.review.costUsd.toFixed(3)}` : ''}. Check it against the numbers below.`
+                  ? `Written by ${answerName(cloud)} from this session's counts and the playbook${state.review.costUsd ? ` · $${state.review.costUsd.toFixed(3)}` : ''}. Check it against the numbers below.`
                   : 'Built on this computer from the counts below and the playbook.'}
                 {state.review.note ? ` ${state.review.note}` : ''}
               </p>

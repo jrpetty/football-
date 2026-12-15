@@ -2,7 +2,9 @@
 // Electron main process, holds the player's API key (never sent to the
 // renderer), refuses to do anything unless the player switched cloud features
 // on, enforces a per-session spend cap, and talks only to api.anthropic.com
-// (the base URL is fixed so an environment variable cannot redirect it).
+// (the base URL is fixed so an environment variable cannot redirect it), or,
+// when the player chose a local AI, only to that AI on their own computer or
+// home network (local.ts; the address is checked before each call).
 //
 // Uses:
 //   - describe a sampled frame into the pack's schema (vision recogniser),
@@ -29,6 +31,7 @@ import type { GameProfile } from '../../src/core/profile/schema.ts'
 import type { CloudResult, CloudSettings, CloudSpend, CompanionBlock, CompanionMessage, ResearchBrief, VisionThinking, VisionUsage } from '../../shared/cloud.ts'
 import { COMPANION_SYSTEM, COMPANION_TOOLS } from '../../src/core/dayz/companion.ts'
 import { HUNGER_SYSTEM, HUNGER_TOOLS } from '../../src/core/hunger/toolDefs.ts'
+import { LocalAi } from './local.ts'
 
 export { DEFAULT_CLOUD } from '../../shared/cloud.ts'
 export type { CloudResult, CloudSettings, ResearchBrief }
@@ -43,6 +46,8 @@ export class CloudService {
   private readonly getSettings: () => CloudSettings
   private readonly makeClient: (key: string) => CloudClient
   private client: { key: string; client: CloudClient } | null = null
+  private localAi: { url: string; ai: LocalAi } | null = null
+  private readonly fetchImpl: typeof fetch | undefined
   private spentUsd = 0
   private calls = 0
   private vision: VisionUsage = NO_VISION_USAGE
@@ -59,7 +64,7 @@ export class CloudService {
     getSettings: () => CloudSettings,
     makeClient: (key: string) => CloudClient = (apiKey) => new Anthropic({ apiKey, baseURL: ANTHROPIC_BASE_URL, maxRetries: 1, timeout: 30_000 }),
     /** Every call's usage, for the ledger kept across sessions; and this month's spend so far, for the monthly budget. */
-    opts: { readonly onCall?: (call: UsageCall) => void; readonly monthSpend?: () => number; readonly now?: () => number } = {},
+    opts: { readonly onCall?: (call: UsageCall) => void; readonly monthSpend?: () => number; readonly now?: () => number; readonly fetch?: typeof fetch } = {},
   ) {
     this.getKey = getKey
     this.getSettings = getSettings
@@ -67,6 +72,7 @@ export class CloudService {
     this.onCall = opts.onCall ?? (() => undefined)
     this.monthSpend = opts.monthSpend ?? (() => 0)
     this.now = opts.now ?? (() => Date.now())
+    this.fetchImpl = opts.fetch
   }
 
   get spend(): CloudSpend {
@@ -91,6 +97,11 @@ export class CloudService {
    * features are switched on. Returns the model ids the key can use.
    */
   async testKey(): Promise<{ ok: true; models: string[] } | { ok: false; error: string }> {
+    const s = this.getSettings()
+    if (s.provider === 'local') {
+      const r = await this.local().models()
+      return r.ok ? { ok: true, models: r.models } : { ok: false, error: r.error }
+    }
     const key = this.getKey()
     if (!key) return { ok: false, error: 'No API key is set.' }
     try {
@@ -119,6 +130,12 @@ export class CloudService {
     const ready = this.ready()
     if (!ready.ok) return ready
     const s = this.getSettings()
+    if (s.provider === 'local') {
+      const r = await this.local().json(s.localVisionModel || s.localModel, visionSystemPrompt(profile, extras), visionUserText(profile, context), visionSchema(profile), image.base64, (raw) => cleanLocalReading(profile, raw))
+      this.counted()
+      return r.ok ? { ok: true, costUsd: 0, response: r.value as VisionResponse } : r
+    }
+    if (!ready.client) return { ok: false, error: 'No API key is set.', fatal: true }
     const tiers = this.vision.tiers ?? NO_TIER_STATS
     if (!s.smartReading || s.visionModel === FAST_VISION_MODEL || tiers.off) return this.look(ready.client, profile, image, context, extras, s.visionModel, s.visionThinking, 'single')
     // Smart reading: the fast model first; the chosen model on the same frame only when the look needs it.
@@ -204,6 +221,11 @@ export class CloudService {
       `Session data (JSON, from what was visible on screen):\n${digest}\n\n` +
       (opts.image ? (opts.review ? 'The image is the screen at a moment the player marked during play.\n' : 'The image is the player\'s screen right now.\n') : '') +
       (opts.review ? `Review this marked moment. ${question.slice(0, 1000)}` : `Player's question: ${question.slice(0, 1000)}`)
+    if (!ready.client) {
+      const r = await this.local().text(this.getSettings().localModel, answerSystemPrompt(profile, opts.knowledge ?? '', !!opts.review), prompt, opts.image?.base64 ?? null)
+      this.counted()
+      return r.ok ? { ok: true, costUsd: 0, text: r.text } : r
+    }
     try {
       const msg = await ready.client.beta.messages.create({
         model,
@@ -251,6 +273,11 @@ export class CloudService {
     ]
       .filter(Boolean)
       .join('\n\n')
+    if (!ready.client) {
+      const r = await this.local().companion(this.getSettings().localModel, system, defs, messages)
+      this.counted()
+      return r.ok ? { ok: true, costUsd: 0, content: r.content, stop: r.stop } : r
+    }
     const tools = defs.map((t, i) => ({ ...t, input_schema: t.input_schema as Anthropic.Beta.BetaTool.InputSchema, ...(i === defs.length - 1 ? { cache_control: ANSWER_CACHE } : {}) }))
     try {
       const msg = await ready.client.beta.messages.create({
@@ -282,6 +309,11 @@ export class CloudService {
     const ready = this.ready()
     if (!ready.ok) return ready
     const model = this.getSettings().answerModel
+    if (!ready.client) {
+      const r = await this.local().json(this.getSettings().localModel, answerSystemPrompt(profile, knowledge, true), `Session data (JSON, from what was visible on screen):\n${digest}\n\n${REVIEW_TASK}`, reviewSchema, null)
+      this.counted()
+      return r.ok ? { ok: true, costUsd: 0, review: r.value } : r
+    }
     try {
       const msg = await ready.client.beta.messages.parse({
         model,
@@ -292,13 +324,7 @@ export class CloudService {
         messages: [
           {
             role: 'user',
-            content:
-              `Session data (JSON, from what was visible on screen):\n${digest}\n\n` +
-              'Write the coach\'s review of this session as structured output, not as speech. ' +
-              'headline: one sentence naming the single most important thing, with its count. ' +
-              'strengths: up to two things that went well, each with the count that shows it (empty if none). ' +
-              'focus: up to three things to work on, most important first, only where the data shows them; evidence quotes the counts exactly; principle says what good players do instead; fix is one imperative sentence; drill is a short practice idea or null; playbook is the matching playbook entry id or null. ' +
-              'nextMatch: one sentence to carry into the next match. Fight details read from killcams or replays are probable, not certain: say "likely" where it matters. No causal claims.',
+            content: `Session data (JSON, from what was visible on screen):\n${digest}\n\n${REVIEW_TASK}`,
           },
         ],
       })
@@ -316,6 +342,7 @@ export class CloudService {
     const ready = this.ready()
     if (!ready.ok) return ready
     const model = this.getSettings().answerModel
+    if (!ready.client) return { ok: false, error: 'Research searches the web, which needs Claude (your API key): switch to Claude in Settings for it.', fatal: true }
     if (model.startsWith('claude-haiku')) return { ok: false, error: 'Research needs Opus or Sonnet (web search with filtering).', fatal: true }
     const messages: Anthropic.Beta.BetaMessageParam[] = [
       {
@@ -376,6 +403,7 @@ export class CloudService {
     const ready = this.ready()
     if (!ready.ok) return ready
     const model = this.getSettings().answerModel
+    if (!ready.client) return { ok: false, error: 'Building game knowledge searches the web, which needs Claude (your API key): switch to Claude in Settings for it.', fatal: true }
     if (model.startsWith('claude-haiku')) return { ok: false, error: 'Building game knowledge needs Opus or Sonnet (web search with filtering).', fatal: true }
     const title = profile.game.title
     let costUsd = 0
@@ -449,9 +477,11 @@ export class CloudService {
     }
   }
 
-  private ready(): { ok: true; client: CloudClient } | { ok: false; error: string; fatal: true } {
+  private ready(): { ok: true; client: CloudClient | null } | { ok: false; error: string; fatal: true } {
     const s = this.getSettings()
     if (!s.enabled) return { ok: false, error: 'Cloud features are switched off.', fatal: true }
+    // A local AI: free, so no spend cap; it needs a model named.
+    if (s.provider === 'local') return s.localModel ? { ok: true, client: null } : { ok: false, error: 'Pick a local model in Settings.', fatal: true }
     if (this.spentUsd >= s.sessionCapUsd) {
       return { ok: false, error: `Session spend cap of $${s.sessionCapUsd.toFixed(2)} reached; cloud calls are paused until the next session (or raise the cap on the Usage & cost page).`, fatal: true }
     }
@@ -462,6 +492,17 @@ export class CloudService {
     if (!key) return { ok: false, error: 'No API key is set.', fatal: true }
     if (this.client?.key !== key) this.client = { key, client: this.makeClient(key) }
     return { ok: true, client: this.client.client }
+  }
+
+  private local(): LocalAi {
+    const url = this.getSettings().localUrl
+    if (this.localAi?.url !== url) this.localAi = { url, ai: new LocalAi(url, this.fetchImpl) }
+    return this.localAi.ai
+  }
+
+  /** A local AI call: counted, nothing to pay. */
+  private counted(): void {
+    this.calls++
   }
 
   /** Bills one response at the price of the model that served it, and records it in the ledger. */
@@ -559,6 +600,52 @@ export function visionSchema(profile: GameProfile) {
     unreadable: z.string(),
     screen: z.object({ name: z.string(), kind: z.enum(SCREEN_KINDS as unknown as [string, ...string[]]), summary: z.string() }).nullable(),
   })
+}
+
+/** What a session review is to say (Claude and a local AI alike). */
+const REVIEW_TASK =
+  'Write the coach\'s review of this session as structured output, not as speech. ' +
+  'headline: one sentence naming the single most important thing, with its count. ' +
+  'strengths: up to two things that went well, each with the count that shows it (empty if none). ' +
+  'focus: up to three things to work on, most important first, only where the data shows them; evidence quotes the counts exactly; principle says what good players do instead; fix is one imperative sentence; drill is a short practice idea or null; playbook is the matching playbook entry id or null. ' +
+  'nextMatch: one sentence to carry into the next match. Fight details read from killcams or replays are probable, not certain: say "likely" where it matters. No causal claims.'
+
+/**
+ * A local model's screen reading, tidied before the check: smaller models leave fields out, guess names the
+ * pack does not have or give numbers as text. Anything not in the pack is dropped rather than kept.
+ */
+export function cleanLocalReading(profile: GameProfile, raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object') return raw
+  const o = raw as Record<string, unknown>
+  const v = profile.vision!
+  const keys = new Set(v.state.map((st) => st.key))
+  const types = new Set(v.events.map((e) => e.type))
+  const cells = new Set((profile.zones ?? []).flatMap((zn) => zn.cells.map((c) => c.id)))
+  const attrKeys = new Set(v.events.flatMap((e) => (e.attributes ?? []).map((a) => a.key)))
+  const num = (x: unknown, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : typeof x === 'string' && x.trim() && Number.isFinite(Number(x)) ? Number(x) : d)
+  const arr = (x: unknown) => (Array.isArray(x) ? (x as unknown[]).filter((e): e is Record<string, unknown> => !!e && typeof e === 'object') : [])
+  const str = (x: unknown) => (typeof x === 'string' ? x : typeof x === 'number' || typeof x === 'boolean' ? String(x) : '')
+  const screen = o.screen && typeof o.screen === 'object' ? (o.screen as Record<string, unknown>) : null
+  return {
+    phase: PHASES.includes(o.phase as never) ? o.phase : 'unknown',
+    phaseConfidence: num(o.phaseConfidence, 0.5),
+    visibleOutcome: o.visibleOutcome === 'success' || o.visibleOutcome === 'failure' || o.visibleOutcome === 'unknown' ? o.visibleOutcome : null,
+    visibleHealth: Number.isFinite(num(o.visibleHealth, NaN)) ? num(o.visibleHealth, NaN) : null,
+    state: arr(o.state)
+      .filter((st) => keys.has(str(st.key)) && str(st.value).trim())
+      .map((st) => ({ key: str(st.key), value: str(st.value), confidence: num(st.confidence, 0.6) })),
+    events: arr(o.events)
+      .filter((e) => types.has(str(e.type)))
+      .map((e) => ({
+        type: str(e.type),
+        zone: cells.has(str(e.zone)) ? str(e.zone) : null,
+        attributes: arr(e.attributes).filter((a) => attrKeys.has(str(a.key))).map((a) => ({ key: str(a.key), value: str(a.value) })),
+        confidence: num(e.confidence, 0.6),
+        evidence: str(e.evidence),
+      })),
+    unreadable: str(o.unreadable),
+    screen: screen && str(screen.name) && SCREEN_KINDS.includes(screen.kind as never) ? { name: str(screen.name), kind: screen.kind, summary: str(screen.summary) } : null,
+  }
 }
 
 const reviewSchema = z.object({

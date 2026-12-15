@@ -22,7 +22,7 @@ export function KnowledgePanel({ bridge, profile, cloud }: { bridge: SightlineBr
     return () => clearInterval(t)
   }, [status?.building, refresh])
 
-  const ready = cloud.available && cloud.settings.enabled && cloud.key.set
+  const ready = cloud.available && cloud.settings.enabled && cloud.key.set && cloud.settings.provider !== 'local'
   const pack = knowledgeStats({ sections: profile.knowledge.reference ?? [] })
   const kb = status?.knowledge
   const est = jobEstimate(cloud.settings.answerModel, 'knowledge')

@@ -73,6 +73,18 @@ A short setup walks you through four things:
 1. **Connect Claude.** Paste your Anthropic API key (console.anthropic.com →
    API keys). A free test call confirms it works.
    - The key is stored encrypted on your PC and sent only to Anthropic.
+   - **Or use your own AI** (Settings → AI vision & answers → My own AI):
+     any AI you run with an OpenAI-style address ending in /v1, on this PC
+     or another one at home. That covers Ollama
+     (`http://127.0.0.1:11434/v1`), LM Studio (`http://127.0.0.1:1234/v1`),
+     llama.cpp, vLLM and Jan. **Save & test** lists its models. Name one
+     for answers and the Companion, and a vision model (Qwen2.5-VL,
+     Gemma 3, LLaVA…) to read the screen. Nothing is paid per call, and
+     pictures stay on your own network: only addresses on this PC or a
+     private network are accepted. Building game knowledge searches the
+     web, so it still needs Claude. Small local models read busy screens
+     less well than Claude, and a slow PC may need longer between looks
+     (Screen reading).
 2. **Pick your game and mode.** For example, MW4 Campaign or AoE IV Ranked
    1v1.
 3. **Voice.**

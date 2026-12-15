@@ -18,7 +18,7 @@
 // Linux needs xdotool and an X display (xvfb-run -a node e2e/app.e2e.mjs).
 
 import zlib from 'node:zlib'
-import { request } from 'node:http'
+import { createServer, request } from 'node:http'
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
@@ -1242,6 +1242,55 @@ function solidPng(w, h, rgb) {
   ihdr.set([8, 2, 0, 0, 0], 8)
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
 }
+
+await check('HUNGER your own AI: a local AI at a home address is tested, its models listed, picked, and the Companion answers through it with the app\'s tools; an internet address is refused', async () => {
+  // A stand-in for Ollama / LM Studio on this computer: the OpenAI-style /v1 address.
+  const seen = []
+  const server = createServer((req, res) => {
+    let body = ''
+    req.on('data', (c) => (body += c))
+    req.on('end', () => {
+      seen.push({ url: req.url, body: body ? JSON.parse(body) : null })
+      res.setHeader('content-type', 'application/json')
+      if (req.url === '/v1/models') return res.end(JSON.stringify({ data: [{ id: 'fake-vision' }, { id: 'fake-chat' }] }))
+      if (req.url === '/v1/chat/completions') return res.end(JSON.stringify({ choices: [{ message: { content: 'Bread is warm, the forest is cold: bake it before the raid.' }, finish_reason: 'stop' }] }))
+      res.statusCode = 404
+      res.end('{}')
+    })
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const url = `http://127.0.0.1:${server.address().port}/v1`
+  try {
+    await settings({ profileId: 'hunger', profileModeId: 'expedition' })
+    await win.click('nav >> text=Settings')
+    await win.click('[role="radio"]:has-text("My own AI (local)")')
+    await win.fill('#local-url', 'https://api.example.com/v1')
+    await win.click('button:has-text("Save & test")')
+    await win.waitForSelector('.notice.error >> text=/must be http:\\/\\/ or https:\\/\\/ on this computer or your home network/', { timeout: 5_000 })
+    await win.fill('#local-url', url)
+    await win.click('button:has-text("Save & test")')
+    await win.waitForSelector('text=Connected: 2 models found.', { timeout: 5_000 })
+    await win.fill('#local-model', 'fake-chat')
+    await win.press('#local-model', 'Enter')
+    await win.waitForFunction(() => window.sightline.cloudStatus().then((c) => c.settings.localModel === 'fake-chat'), null, { timeout: 5_000 })
+    await win.click('label.switch:has-text("Use my own AI for vision and answers") input')
+    await win.waitForFunction(() => window.sightline.cloudStatus().then((c) => c.settings.enabled), null, { timeout: 5_000 })
+    await win.waitForSelector('#cloud ~ .badge >> text=On · your own AI', { timeout: 5_000 })
+    await win.click('nav >> text=Companion')
+    const q = 'write me a short poem about bread'
+    await win.fill('.comp-chat input[aria-label="Ask the coach"]', q)
+    await win.press('.comp-chat input[aria-label="Ask the coach"]', 'Enter')
+    await win.waitForSelector('.comp-bot >> text=Bread is warm, the forest is cold', { timeout: 15_000 })
+    const chat = seen.find((r) => r.url === '/v1/chat/completions')
+    assert(chat, 'the question went to the local AI')
+    assert(chat.body.model === 'fake-chat', `asked fake-chat, not ${chat.body.model}`)
+    assert(Array.isArray(chat.body.tools) && chat.body.tools.some((t) => t.function?.name === 'find_on_map'), 'the HUNGER tools were offered')
+    return { requests: seen.length }
+  } finally {
+    await win.evaluate(() => window.sightline.setCloudSettings({ enabled: false, provider: 'claude' }))
+    server.close()
+  }
+})
 
 await app.close()
 

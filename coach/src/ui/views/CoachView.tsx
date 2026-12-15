@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { PlatformInfo } from '../../../shared/bridge.ts'
-import type { CloudStatus } from '../../../shared/cloud.ts'
+import { aiReady, visionName, type CloudStatus } from '../../../shared/cloud.ts'
 import type { EffectiveMode } from '../../core/policy/governor.ts'
 import type { ResolvedPolicy } from '../../core/policy/registry.ts'
 import type { GameProfile } from '../../core/profile/schema.ts'
@@ -51,7 +51,7 @@ export function CoachView(p: Props) {
   return p.state.phase === 'capturing' ? <LiveView {...p} /> : <SetupView {...p} />
 }
 
-const cloudReady = (c: CloudStatus) => c.available && c.settings.enabled && c.key.set
+const cloudReady = (c: CloudStatus) => aiReady(c)
 
 // --- Before capture -------------------------------------------------------------------
 
@@ -242,8 +242,8 @@ function SetupView({ state, session, settings, onSettings, catalog, profile, pol
                 <p className="small">
                   <span className="badge ok">Cloud vision on</span>{' '}
                   {visionPrefsFor(profile, settings).onDemand
-                    ? `Only when you ask something about your screen ("Coach, where am I?"), one ${profile.vision!.crops?.length ? 'set of HUD crops' : 'downscaled frame'} goes to ${modelPrice(cloud.settings.visionModel).label.split(' (')[0]} with your key. Nothing is spent while you don't ask.`
-                    : `Every ${formatMs(visionPrefsFor(profile, settings).intervalMs)}, one ${profile.vision!.crops?.length ? 'set of HUD crops' : 'downscaled frame'} goes to ${modelPrice(cloud.settings.visionModel).label.split(' (')[0]} with your key.`}
+                    ? `Only when you ask something about your screen ("Coach, where am I?"), one ${profile.vision!.crops?.length ? 'set of HUD crops' : 'downscaled frame'} goes to ${visionName(cloud, modelPrice(cloud.settings.visionModel).label.split(' (')[0])}. Nothing is spent while you don't ask.`
+                    : `Every ${formatMs(visionPrefsFor(profile, settings).intervalMs)}, one ${profile.vision!.crops?.length ? 'set of HUD crops' : 'downscaled frame'} goes to ${visionName(cloud, modelPrice(cloud.settings.visionModel).label.split(' (')[0])}.`}
                 </p>
                 <RefreshControl profile={profile} settings={settings} onSettings={onSettings} cloud={cloud} usage={usage} />
                 {est && !visionPrefsFor(profile, settings).onDemand ? (
