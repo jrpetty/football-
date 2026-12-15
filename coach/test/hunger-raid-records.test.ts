@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { isExpedition, type Expedition } from '../src/core/hunger/expeditions.ts'
-import { deathsToFill, gunNames, gunStats, killerChoices, killerStats, raidTip, recordsCsv, recordsReply } from '../src/core/hunger/raidStats.ts'
+import { deathsToFill, gunNames, gunStats, killerChoices, killerStats, killsSaid, killStats, raidTip, recordsCsv, recordsReply } from '../src/core/hunger/raidStats.ts'
 import { craftAnswer, craftPlan, recipeFor, recipes, sellToCover } from '../src/core/hunger/crafting.ts'
 import { EMPTY_STASH } from '../src/core/hunger/quests.ts'
 import { BANNED_CLAIMS } from '../src/core/profile/schema.ts'
@@ -93,4 +93,22 @@ test('craft & trade: what you can make, one short, and spare to sell', () => {
   assert.deepEqual(sellToCover(p2, 0), [])
   assert.match(craftAnswer(EMPTY_STASH), /stash is empty/)
   assert.doesNotMatch(craftAnswer({ ...EMPTY_STASH, stash: have }), BANNED_CLAIMS)
+})
+
+test('kills by who got them: kept, counted, said and answered', () => {
+  assert.ok(isExpedition(ex({ kills: { You: 2, Jon: 3 } })))
+  assert.ok(!isExpedition(ex({ kills: { You: 1.5 } })))
+  assert.ok(!isExpedition(ex({ kills: { You: 100 } })))
+  assert.ok(!isExpedition(ex({ kills: { a: 1, b: 1, c: 1, d: 1, e: 1 } })))
+  const list = [ex({ kills: { You: 2, Jon: 3 } }), ex({ kills: { You: 0, Jon: 1, Jimmy: 4 } })]
+  assert.deepEqual(killStats(list).map((k) => [k.who, k.kills, k.raids, k.best]), [['Jimmy', 4, 1, 4], ['Jon', 4, 2, 3], ['You', 2, 2, 2]])
+  const squad = ['Jon', 'Jimmy']
+  assert.deepEqual(killsSaid('Jon got 3 kills', squad), { who: 'Jon', n: 3 })
+  assert.deepEqual(killsSaid('jimmy had two kills', squad), { who: 'Jimmy', n: 2 })
+  assert.deepEqual(killsSaid('I got 1 kill', squad), { who: 'You', n: 1 })
+  assert.deepEqual(killsSaid('I had no kills', squad), { who: 'You', n: 0 })
+  assert.equal(killsSaid('Bob got 3 kills', squad), null)
+  assert.equal(killsSaid('how many kills does Jon have', squad), null)
+  assert.match(recordsReply('how many kills has Jon got', list) ?? '', /^Player kills: Jon 4 in 2 raids \(best 3\)/)
+  assert.match(recordsCsv(list).split('\r\n')[1], /,You 2; Jon 3,/)
 })

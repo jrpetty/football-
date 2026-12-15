@@ -61,6 +61,41 @@ export function killerStats(list: readonly Expedition[]): { killer: string; n: n
   return [...n].map(([killer, k]) => ({ killer, n: k })).sort((a, b) => b.n - a.n || a.killer.localeCompare(b.killer))
 }
 
+export interface KillRow {
+  readonly who: string
+  readonly kills: number
+  /** Raids with a kill count for them. */
+  readonly raids: number
+  readonly perRaid: number
+  readonly best: number
+}
+
+/** Player kills by who got them (you and your squad), most first; from the raids with kills told. */
+export function killStats(list: readonly Expedition[]): KillRow[] {
+  const rows = new Map<string, { kills: number; raids: number; best: number }>()
+  for (const e of list)
+    for (const [who, n] of Object.entries(e.kills ?? {})) {
+      const r = rows.get(who) ?? { kills: 0, raids: 0, best: 0 }
+      rows.set(who, { kills: r.kills + n, raids: r.raids + 1, best: Math.max(r.best, n) })
+    }
+  return [...rows]
+    .map(([who, r]) => ({ who, kills: r.kills, raids: r.raids, perRaid: r.raids ? r.kills / r.raids : 0, best: r.best }))
+    .sort((a, b) => b.kills - a.kills || a.who.localeCompare(b.who))
+}
+
+/** "Jon got 3 kills", "I had 2 kills", "Jimmy 1 kill", "we got 4 kills": who and how many, or null. */
+export function killsSaid(q: string, squad: readonly string[]): { who: string; n: number } | null {
+  const words: Record<string, number> = { no: 0, zero: 0, none: 0, one: 1, a: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }
+  const m = q.trim().match(/^(i|me|[a-z][\w'-]{0,29})\s+(?:got|had|has|did|made|scored|with)?\s*(\d{1,2}|no|zero|none|one|a|two|three|four|five|six|seven|eight|nine|ten)\s+(?:player\s+)?kills?\b/i)
+  if (!m) return null
+  const raw = m[1].toLowerCase()
+  const n = /^\d+$/.test(m[2]) ? Number(m[2]) : words[m[2].toLowerCase()]
+  if (n === undefined || n > 99) return null
+  if (raw === 'i' || raw === 'me') return { who: 'You', n }
+  const name = squad.find((x) => x.toLowerCase() === raw)
+  return name ? { who: name, n } : null
+}
+
 /** Deaths without a place or a cause noted, to fill in (latest first). */
 export function deathsToFill(list: readonly Expedition[]): Expedition[] {
   return list.filter((e) => e.outcome === 'died' && (!e.at || !e.killedBy)).sort((a, b) => b.endedAt - a.endedAt)
@@ -110,7 +145,7 @@ export function recordsCsv(list: readonly Expedition[]): string {
     const safe = /^[=+\-@]/.test(s) ? `'${s}` : s
     return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
   }
-  const head = ['ended', 'map', 'result', 'minutes', 'place', 'x', 'y', 'killed by', 'guns taken', 'guns used', 'items', 'worth (copper)', 'haul', 'quests', 'party', 'note']
+  const head = ['ended', 'map', 'result', 'minutes', 'place', 'x', 'y', 'killed by', 'kills', 'guns taken', 'guns used', 'items', 'worth (copper)', 'haul', 'quests', 'party', 'note']
   const rows = [...list]
     .sort((a, b) => a.endedAt - b.endedAt)
     .map((e) => [
@@ -122,6 +157,9 @@ export function recordsCsv(list: readonly Expedition[]): string {
       e.at?.x.toFixed(4) ?? '',
       e.at?.y.toFixed(4) ?? '',
       e.killedBy ?? '',
+      Object.entries(e.kills ?? {})
+        .map(([who, n]) => `${who} ${n}`)
+        .join('; '),
       (e.kit ?? []).join('; '),
       (e.gunsUsed ?? []).join('; '),
       itemCount(e),
@@ -143,6 +181,14 @@ export function recordsReply(q: string, list: readonly Expedition[]): string | n
     const k = killerStats(list)
     if (!k.length) return 'No cause noted for your deaths yet. After a death, tap what killed you on the raid recap.'
     return `What has killed you: ${k.slice(0, 4).map((x) => `${x.killer} ${x.n}`).join(', ')}. From the deaths you noted.`
+  }
+  if (/\b(kills?|kill count|fragg?(ed|ing)?)\b/.test(s) && /\b(how many|who|most|total|our|my|stats?)\b/.test(s)) {
+    const all = killStats(list)
+    // The one asked about first ("how many kills has Jon got").
+    const named = all.find((x) => x.who !== 'You' && new RegExp(`\\b${x.who.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(s))
+    const k = named ? [named, ...all.filter((x) => x !== named)] : all
+    if (!k.length) return 'No kills told yet. After a raid, the recap asks how many each of you got.'
+    return `Player kills: ${k.slice(0, 4).map((x) => `${x.who === 'You' ? 'you' : x.who} ${x.kills} in ${x.raids} ${x.raids === 1 ? 'raid' : 'raids'} (best ${x.best})`).join(', ')}.`
   }
   if (/\b(best|which|what)\b.*\b(gun|weapon)s?\b.*\b(best|most|me|with)\b|\bmy guns\b|\bgun stats\b/.test(s)) {
     const g = gunStats(list).filter((x) => x.raids >= 1)

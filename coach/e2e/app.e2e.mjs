@@ -1510,11 +1510,22 @@ await check('HUNGER check my reading, raid records and craft & trade: a screensh
 
   // A raid, then a death: the recap asks where (a tap on its map) and what killed you (a tap).
   const nu = '.hunger-main .nu'
+  await win.click('.hmain-bar [aria-label="Party size"] button:has-text("Duo")').catch(() => win.click('.hmain-bar button:text-is("Duo")'))
   await win.click('.hmain-bar button:has-text("Start raid")')
   await win.waitForSelector(`${nu} .nu-phase >> text=In the raid`, { timeout: 5_000 })
   await win.click('.hmain-bar button:has-text("Died")')
   await win.waitForSelector(`${nu} .recap h3 >> text=Died · Sombre Forest`, { timeout: 5_000 })
   await win.waitForSelector(`${nu} .recap-ask >> text=Where did you die?`, { timeout: 5_000 })
+  // Quick questions: player kills for you and your squadmate (named once, kept for next time).
+  await win.waitForSelector(`${nu} .recap-qq >> text=/Quick questions · 0 of 3/`, { timeout: 5_000 })
+  await win.fill(`${nu} .recap-qq input[aria-label="Squadmate’s name"]`, 'Jon')
+  await win.click(`${nu} .recap-qq button:has-text("Add")`)
+  await win.waitForSelector(`${nu} .recap-kills .recap-who:text-is("Jon")`, { timeout: 5_000 })
+  await win.click(`${nu} button[aria-label="You: one more kill"]`)
+  await win.click(`${nu} button[aria-label="You: one more kill"]`)
+  await win.waitForSelector(`${nu} [aria-label="You kills"]:text-is("2")`, { timeout: 5_000 })
+  await win.click(`${nu} .recap-kills li:has(.recap-who:text-is("Jon")) button:has-text("None")`)
+  await win.waitForSelector(`${nu} [aria-label="Jon kills"]:text-is("0")`, { timeout: 5_000 })
   await win.waitForSelector(`${nu} .recap .gun-pick li.chip >> text=Brown Betty`, { timeout: 5_000 })
   await win.locator(`${nu} .recap-tap`).scrollIntoViewIfNeeded()
   const tap = await win.locator(`${nu} .recap-tap`).boundingBox()
@@ -1534,6 +1545,7 @@ await check('HUNGER check my reading, raid records and craft & trade: a screensh
   await win.click('nav >> text=Progress')
   await win.waitForSelector('.hx table:has(caption:text("Each gun you took in")) th:text-is("Brown Betty")', { timeout: 5_000 })
   await win.waitForSelector('.hx-killers >> text=/What kills you.*Players \\d/', { timeout: 5_000 })
+  await win.waitForSelector('.hx table:has(caption:text("Player kills by who got them")) tr:has(th:text-is("You")) td >> text=2', { timeout: 5_000 })
   assert((await win.locator('.hx button:has-text("Save as a spreadsheet")').count()) === 1, 'the spreadsheet button')
   // Saved on this PC (written a moment after the taps).
   let last = null
@@ -1551,7 +1563,13 @@ await check('HUNGER check my reading, raid records and craft & trade: a screensh
   await win.fill('.hunger-main .comp-chat input[aria-label="Ask the coach"]', 'what can I craft?')
   await win.press('.hunger-main .comp-chat input[aria-label="Ask the coach"]', 'Enter')
   await win.waitForSelector('.hunger-main .comp-msg:has(.comp-you:text-is("what can I craft?")) .comp-bot >> text=/You can make|Nothing can be made|stash is empty/', { timeout: 5_000 })
-  return { verdict: verdict.slice(0, 40), killedBy: last.killedBy, kit: last.kit }
+  // Kills said out loud go on the raid that just ended.
+  await win.fill('.hunger-main .comp-chat input[aria-label="Ask the coach"]', 'Jon got 3 kills')
+  await win.press('.hunger-main .comp-chat input[aria-label="Ask the coach"]', 'Enter')
+  await win.waitForSelector('.hunger-main .comp-msg:has(.comp-you:text-is("Jon got 3 kills")) .comp-bot >> text=Noted: Jon 3 kills on that raid.', { timeout: 5_000 })
+  await win.waitForSelector(`${nu} [aria-label="Jon kills"]:text-is("3")`, { timeout: 5_000 })
+  await win.click('.hmain-bar button:text-is("Solo")')
+  return { verdict: verdict.slice(0, 40), killedBy: last.killedBy, kit: last.kit, kills: last.kills }
 })
 
 await check('HUNGER your own AI and ChatGPT: a local AI at a home address is tested, its models listed, picked, and the Companion answers through it with the app\'s tools; an internet address is refused; then ChatGPT answers with its own key while your own AI reads the screen', async () => {

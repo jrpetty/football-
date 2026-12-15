@@ -45,6 +45,8 @@ export function RaidRecap({ state, session, e, say }: Props) {
         </span>
       </header>
 
+      <QuickQuestions session={session} e={e} say={say} />
+
       <RecapMap session={session} e={e} pick={needSpot || moving} onPick={(p) => {
         session.setExpeditionSpot(e.id, e.map, p)
         setMoving(false)
@@ -149,6 +151,74 @@ function RecapMap({ session, e, pick, onPick }: { session: CoachSession; e: Expe
             onPick({ x: Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)) })
           }}
         />
+      ) : null}
+    </div>
+  )
+}
+
+/** After a raid: how many players each of you killed. You, then your squadmates by name (as many as the party). */
+function QuickQuestions({ session, e, say }: { session: CoachSession; e: Expedition; say: (t: string) => void }) {
+  const names = session.squadNames()
+  const mates = Math.max(0, (e.party ?? 1) - 1)
+  const people = ['You', ...names.slice(0, mates)]
+  const missing = mates - Math.min(mates, names.length)
+  const [typed, setTyped] = useState('')
+  const kills = e.kills ?? {}
+  const told = people.filter((p) => kills[p] !== undefined).length
+  const died = e.outcome === 'died'
+  const asked = people.length + (died ? 2 : 0)
+  const done = told + (died ? (e.at || e.level ? 1 : 0) + (e.killedBy ? 1 : 0) : 0)
+  const set = (who: string, n: number) => {
+    session.setExpeditionKills(e.id, who, n)
+    say(`${who === 'You' ? 'You' : who}: ${n} ${n === 1 ? 'kill' : 'kills'}.`)
+  }
+  return (
+    <div className="recap-row recap-qq">
+      <span className="qn-label">
+        Quick questions <span className="muted">· {done} of {asked}</span>
+      </span>
+      <b className="small">Player kills this raid</b>
+      <ul className="recap-kills" aria-label="Player kills this raid">
+        {people.map((p) => {
+          const n = kills[p]
+          return (
+            <li key={p}>
+              <span className="recap-who">{p}</span>
+              <button type="button" className="btn sm ghost" aria-label={`${p}: one kill fewer`} disabled={!n} onClick={() => set(p, (n ?? 0) - 1)}>
+                −
+              </button>
+              <span className="recap-n" aria-label={`${p} kills`}>
+                {n ?? '?'}
+              </span>
+              <button type="button" className="btn sm ghost" aria-label={`${p}: one more kill`} onClick={() => set(p, (n ?? 0) + 1)}>
+                +
+              </button>
+              {n === undefined ? (
+                <button type="button" className="link-btn small" onClick={() => set(p, 0)}>
+                  None
+                </button>
+              ) : null}
+            </li>
+          )
+        })}
+      </ul>
+      {mates === 0 ? <p className="small muted">Played with friends? Pick Duo or Trio along the top and their kills are asked too.</p> : null}
+      {missing > 0 ? (
+        <form
+          className="gun-add"
+          onSubmit={(ev) => {
+            ev.preventDefault()
+            const t = typed.trim()
+            if (!t) return
+            session.setSquadNames([...names, t])
+            setTyped('')
+          }}
+        >
+          <input type="text" value={typed} onChange={(ev) => setTyped(ev.target.value)} placeholder="Squadmate’s name (kept for next time)" aria-label="Squadmate’s name" maxLength={30} />
+          <button type="submit" className="btn sm" disabled={!typed.trim()}>
+            Add
+          </button>
+        </form>
       ) : null}
     </div>
   )

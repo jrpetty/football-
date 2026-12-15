@@ -165,3 +165,31 @@
   gap: 6px;
   margin: 8px 0;
 }
+.recap-qq {
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--bg-raised);
+}
+.recap-kills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recap-kills li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.recap-who {
+  min-width: 3.5em;
+  font-weight: 600;
+}
+.recap-n {
+  min-width: 1.6em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}

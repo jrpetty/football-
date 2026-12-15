@@ -38,6 +38,8 @@ export interface Expedition {
   readonly gunsUsed?: readonly string[]
   /** What killed you, in a word or two ("Players", "Dreg", "Bleeding", "Don't know"). */
   readonly killedBy?: string
+  /** Player kills in the raid, by who got them ("You", or a squadmate's name), as told after it. */
+  readonly kills?: Readonly<Record<string, number>>
   /** Where you were during it, in order (each time you were placed on the map), on the map it ended on. */
   readonly path?: readonly ExpeditionSpot[]
   /** The haul's value then, in copper (catalogue values change between patches). */
@@ -53,6 +55,8 @@ export const MAX_EXPEDITIONS = 1000
 export const MAX_NOTE = 160
 export const MAX_PATH = 80
 export const MAX_GUNS = 8
+/** You and up to three squadmates by name. */
+export const MAX_KILLERS = 4
 export const EMPTY_EXPEDITIONS: ExpeditionBook = { version: 1, expeditions: [] }
 
 const ID = /^ex-[a-z0-9]{4,24}$/
@@ -96,6 +100,11 @@ export function isExpedition(v: unknown): v is Expedition {
   if (e.kit !== undefined && !names(e.kit)) return false
   if (e.gunsUsed !== undefined && !names(e.gunsUsed)) return false
   if (e.killedBy !== undefined && !isText(e.killedBy, 60)) return false
+  if (e.kills !== undefined) {
+    if (!e.kills || typeof e.kills !== 'object' || Array.isArray(e.kills)) return false
+    const k = Object.entries(e.kills as Record<string, unknown>)
+    if (k.length > MAX_KILLERS || !k.every(([name, n]) => isText(name, 30) && typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 99)) return false
+  }
   if (e.path !== undefined && !(Array.isArray(e.path) && e.path.length <= MAX_PATH && e.path.every(isSpot))) return false
   if (e.worth !== undefined && !(typeof e.worth === 'number' && Number.isInteger(e.worth) && e.worth >= 0 && e.worth <= 1e10)) return false
   return true

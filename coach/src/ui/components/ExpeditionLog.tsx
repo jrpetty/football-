@@ -8,7 +8,7 @@ import type { Tab } from '../App.tsx'
 import type { CoachSession } from '../session.ts'
 import { Notice } from './common.tsx'
 import { END_COLOURS } from './raidEnds.tsx'
-import { deathsToFill, gunStats, killerStats } from '../../core/hunger/raidStats.ts'
+import { deathsToFill, gunStats, killerStats, killStats } from '../../core/hunger/raidStats.ts'
 import { RaidRecap } from './RaidRecap.tsx'
 import '../expeditions.css'
 
@@ -35,6 +35,7 @@ export function ExpeditionLog({ session, onTab }: { session: CoachSession; onTab
   const outs = hotspotLine(list, 'extracted', atlasFor)
   const guns = useMemo(() => gunStats(list), [list])
   const killers = useMemo(() => killerStats(list), [list])
+  const kills = useMemo(() => killStats(list), [list])
   const toFill = useMemo(() => deathsToFill(list), [list])
   const [filling, setFilling] = useState<string | null>(null)
   const [said, setSaid] = useState('')
@@ -145,6 +146,34 @@ export function ExpeditionLog({ session, onTab }: { session: CoachSession; onTab
                       </td>
                       <td>{num(g.itemsOut)}</td>
                       <td>{g.used || <span className="muted">–</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          ) : null}
+          {kills.length ? (
+            <>
+              <h3 className="hx-h3">Player kills</h3>
+              <table className="table hx-table small">
+                <caption className="sr-only">Player kills by who got them</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Who</th>
+                    <th scope="col">Kills</th>
+                    <th scope="col">Raids</th>
+                    <th scope="col">Per raid</th>
+                    <th scope="col">Best raid</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {kills.map((k) => (
+                    <tr key={k.who}>
+                      <th scope="row">{k.who}</th>
+                      <td>{k.kills}</td>
+                      <td>{k.raids}</td>
+                      <td>{num(k.perRaid)}</td>
+                      <td>{k.best}</td>
                     </tr>
                   ))}
                 </tbody>

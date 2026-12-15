@@ -763,8 +763,11 @@ Then press **Choose the game window**, play, and listen.
     **Raid recap** after each raid: where you went and where it ended (tap
     the map when a death spot is not known), what killed you (one tap), the
     guns taken in and seen in your hands, the haul and its rough worth,
-    quests ticked and one tip from your own records. Progress → Expeditions
-    adds **Your guns** (raids, out alive, items out with each), **What
+    quests ticked and one tip from your own records. Quick questions on it:
+    player kills for you and each squadmate by name (+/−, names kept for
+    next time), or say "Jon got 3 kills" to the Companion. Progress → Expeditions
+    adds **Your guns** (raids, out alive, items out with each), **Player
+    kills** (by who, per raid, best raid), **What
     kills you**, **Fill in your deaths** and **Save as a spreadsheet**
     (CSV). Records are kept with "Keep my raid records on this PC" (the
     same switch as Remember my games). **Craft & trade** (Quests & stash):

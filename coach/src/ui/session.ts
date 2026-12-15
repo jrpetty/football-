@@ -20,12 +20,12 @@ import { partyFrom, PARTY_NAMES, raidWarningDue, raidWarningText, type Party, ty
 import { anchorsFrom, EXACT_ALIGN, fitAlign, fromPicture, isAtlasBook, isAtlasMap, isPictureMap, levelOf, locationNamed, nearestLocation, PICTURE_MAPS, pictureWidthM, schematicAlign, schematicSvg, toPicture, type Align, type Atlas, type AtlasMapId } from '../core/hunger/atlas.ts'
 import { addToHaul, addToStash, completeQuest, EMPTY_STASH, extractHaul, isStashBook, itemNamed, loseHaul, markActive, markDone, myQuests, pickupAdvice, questById, undoComplete, usedBetween, usedLine, type StashBook, type Used } from '../core/hunger/quests.ts'
 import { countLine, worthOf, worthText } from '../core/hunger/raidFlow.ts'
-import { gunNames, recordsCsv, recordsReply } from '../core/hunger/raidStats.ts'
+import { gunNames, killsSaid, recordsCsv, recordsReply } from '../core/hunger/raidStats.ts'
 import { craftAnswer } from '../core/hunger/crafting.ts'
 import { parseItemList, stashFromSeen, verdictLine, verdicts, type SeenItem } from '../core/hunger/inventory.ts'
 import { stashReply, stashSaid } from '../core/hunger/stashSaid.ts'
 import { EMPTY_QUIZ, isQuizBook, recordAnswer, type QuizBook } from '../core/hunger/quiz.ts'
-import { addExpedition, cleanNote, expeditionId, expeditionReply, isExpeditionBook, MAX_GUNS, MAX_PATH, noteFromWords, placeSaid, type Expedition, type ExpeditionSpot, type Outcome } from '../core/hunger/expeditions.ts'
+import { addExpedition, cleanNote, expeditionId, expeditionReply, isExpeditionBook, MAX_GUNS, MAX_KILLERS, MAX_PATH, noteFromWords, placeSaid, type Expedition, type ExpeditionSpot, type Outcome } from '../core/hunger/expeditions.ts'
 import { mapAsk, mapSaid, objectiveAnswer, QUESTS_DRAWN, questMapAnswer, routeToPoint, type MapAnswer, type MapCtx, type MapShow, type RouteMemo } from '../core/hunger/mapAsk.ts'
 import { askAnything, searchAll } from '../core/hunger/ask.ts'
 import { hmapCard, hungerTurn, type HungerToolEnv } from '../core/hunger/tools.ts'
@@ -2685,6 +2685,35 @@ export class CoachSession {
     this.replaceExpedition({ ...rest, ...(killedBy ? { killedBy } : {}), ...(kit?.length ? { kit } : {}) })
   }
 
+  /** Your squadmates' names (kept between raids, in Coach settings), for kills after a raid. */
+  squadNames(): string[] {
+    const v = this.settings?.context.hunger?.squad
+    return typeof v === 'string' && v ? v.split('|').filter(Boolean).slice(0, MAX_KILLERS - 1) : []
+  }
+
+  setSquadNames(names: readonly string[]): void {
+    const kept: string[] = []
+    for (const n of [...new Set(names.map((x) => x.replace(/[|<>]/g, ' ').trim().slice(0, 30)).filter((x) => x && x.toLowerCase() !== 'you'))]) {
+      if ([...kept, n].join('|').length > 80 || kept.length >= MAX_KILLERS - 1) break
+      kept.push(n)
+    }
+    const ctx = this.settings?.context ?? {}
+    this.settingsPatcher?.({ context: { ...ctx, hunger: { ...(ctx.hunger ?? {}), squad: kept.join('|') } } })
+  }
+
+  /** How many player kills one of you got in an expedition (null removes the count). */
+  setExpeditionKills(id: string, who: string, n: number | null): void {
+    const e = this.state.expeditions.find((x) => x.id === id)
+    if (!e) return
+    const { kills: _k, ...rest } = e
+    const name = who.trim().slice(0, 30)
+    if (!name) return
+    const { [name]: _old, ...others } = e.kills ?? {}
+    const kills = n === null ? others : { ...others, [name]: Math.max(0, Math.min(99, Math.round(n))) }
+    if (Object.keys(kills).length > MAX_KILLERS) return
+    this.replaceExpedition({ ...rest, ...(Object.keys(kills).length ? { kills } : {}) })
+  }
+
   /** "Keep my raid records on this PC": turns on Remember my games (the log is then saved at once). */
   keepRecords(): void {
     this.settingsPatcher?.({ saveTendencies: true })
@@ -2811,6 +2840,12 @@ export class CoachSession {
   /** HUNGER questions answered on this computer: the stash and quests, the map, damage and health, items, the reference. */
   private hungerLocal(q: string): { text: string; card: Card | null; lookup: LookupKind | null; map: MapAnswer | null } | null {
     if (/\b(what|anything)\b.*\b(can i|could i|to)\b.*\b(craft|make|cook|brew)\b|\bcraft(ing)? (plan|list)\b/i.test(q)) return { text: craftAnswer(this.state.stash), card: null, lookup: 'items', map: null }
+    const said = killsSaid(q, this.squadNames())
+    const lastE = this.state.expeditions.find((x) => x.id === this.state.lastExpedition?.id)
+    if (said && lastE && Date.now() - lastE.endedAt < 6 * 3600_000) {
+      this.setExpeditionKills(lastE.id, said.who, said.n)
+      return { text: `Noted: ${said.who === 'You' ? 'you' : said.who} ${said.n} ${said.n === 1 ? 'kill' : 'kills'} on that raid.`, card: null, lookup: null, map: null }
+    }
     const rec = recordsReply(q, this.state.expeditions)
     if (rec) return { text: rec, card: null, lookup: null, map: null }
     const stash = stashReply(q, this.state.stash)
