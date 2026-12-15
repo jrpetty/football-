@@ -3096,6 +3096,28 @@ export class CoachSession {
     return crop ? { url: URL.createObjectURL(crop.png), rgba: crop.rgba } : null
   }
 
+  /** Whether a map area was set (else the whole screen is read). */
+  hasMapBox(): boolean {
+    return !!parseBox(this.settings?.context.hunger?.mapBox)
+  }
+
+  /**
+   * Check how well a screenshot with the in-game map open reads on this PC: the map area cropped out, and your
+   * marker looked for in it. Nothing is placed or kept; the picture stays in memory.
+   */
+  async checkMapReading(picture: Blob): Promise<{ url: string; rgba: Rgba; width: number; found: { x: number; y: number; sure: boolean; score: number } | null; level: 'good' | 'unsure' | 'missing' | 'untaught'; text: string } | null> {
+    const area = await this.mapAreaOf(picture)
+    if (!area) return null
+    const print = this.markerPrint()
+    const small = area.rgba.width < 360 || area.rgba.height < 360 ? ' The map area is small in this picture: a bigger map on screen reads better.' : ''
+    if (!print) return { ...area, width: area.rgba.width, found: null, level: 'untaught', text: `Click right on your own marker in the picture to teach it.${small}` }
+    const f = findMarker(area.rgba, print)
+    const found = f ? { x: f.x, y: f.y, sure: f.sure, score: f.score } : null
+    if (f?.sure) return { ...area, width: area.rgba.width, found, level: 'good', text: `Found your marker (the green ring on the picture). Check it is on you.${small}` }
+    if (f) return { ...area, width: area.rgba.width, found, level: 'unsure', text: `Found something like your marker, but not clearly. Click your marker below to teach it again on this picture, or make the map area tighter.${small}` }
+    return { ...area, width: area.rgba.width, found: null, level: 'missing', text: `Your marker was not found. Is the map open in this picture, and does the map area cover all of it? If so, click your marker to teach it again.${small}` }
+  }
+
   /** Learn your marker from a click on it (fractions of the map area). What happened, in words. */
   teachMarker(rgba: Rgba, fx: number, fy: number): { ok: boolean; text: string; found?: { x: number; y: number; sure: boolean } | null } {
     const print = learnMarker(rgba, fx * rgba.width, fy * rgba.height)

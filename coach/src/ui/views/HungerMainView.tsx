@@ -13,6 +13,7 @@ import { expeditionStats, hotspotLine } from '../../core/hunger/expeditions.ts'
 import { minutesLeft, partyFrom, PARTY_NAMES, RAID_WARN_AT, type Party } from '../../core/hunger/raid.ts'
 import { NextUp } from '../components/NextUp.tsx'
 import { QuestsNow } from '../components/QuestsNow.tsx'
+import { StartHere } from '../components/StartHere.tsx'
 import type { Tab } from '../App.tsx'
 import type { CoachSession, SessionState } from '../session.ts'
 import { CompanionView } from './CompanionView.tsx'
@@ -113,6 +114,7 @@ export function HungerMainView({ state, session, profile, settings, capturing, c
       <p className="small hmain-note" role="status">
         {note}
       </p>
+      <StartHere state={state} session={session} settings={settings} capturing={capturing} onWatch={() => onTab('coach')} say={setNote} />
 
       <div className="hmain-grid">
         <div className="hmain-map" ref={mapRef}>

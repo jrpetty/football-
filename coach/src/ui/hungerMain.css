@@ -446,3 +446,49 @@
   display: inline-block;
   min-width: 3.5em;
 }
+
+/* --- Start here ------------------------------------------------------------------------------------------ */
+.start .panel-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.start-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.start-list li {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.start-list li.done {
+  opacity: 0.7;
+}
+.start-tick {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  font-size: 0.8rem;
+}
+.start-list li.done .start-tick {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.start-text {
+  display: grid;
+}
+.start-shown {
+  margin: 0 0 8px;
+}

@@ -26,6 +26,7 @@ import { QuizOverlay, QuizPanel, useMapQuiz } from '../components/MapQuiz.tsx'
 import { RaidPlanner } from '../components/RaidPlanner.tsx'
 import { ScreenShare } from '../components/ScreenShare.tsx'
 import { TeachMarker } from '../components/TeachMarker.tsx'
+import { ReadingCheck } from '../components/ReadingCheck.tsx'
 import { LEVEL_MARKS, levelAskIn, levelAskLine, levelMarksOf, levelPins, levelSummary } from '../../core/hunger/levelMarks.ts'
 import { agoText, expeditionLine, hotspotLine } from '../../core/hunger/expeditions.ts'
 import '../expeditions.css'
@@ -132,6 +133,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
   const [layer, setLayer] = useState<'picture' | 'live'>('picture')
   const [locating, setLocating] = useState(false)
   const [teach, setTeach] = useState(false)
+  const [readCheck, setReadCheck] = useState(false)
   const youPrint = session.markerPrint()
   const [note, setNote] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
@@ -593,6 +595,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
             </div>
           ) : null}
 
+          {readCheck ? <ReadingCheck session={session} capturing={capturing} onClose={() => setReadCheck(false)} /> : null}
           {teach ? <TeachMarker session={session} capturing={capturing} onClose={() => setTeach(false)} onSaid={setNote} /> : null}
           {area ? (
             <MapCropper
@@ -1770,6 +1773,9 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 <div className="btn-row small">
                   <button type="button" className={`btn sm${youPrint ? '' : ' primary'}`} onClick={() => setTeach(true)}>
                     {youPrint ? 'Teach it again' : 'Teach my marker'}
+                  </button>
+                  <button type="button" className="btn sm" onClick={() => setReadCheck(true)}>
+                    Check my map reading
                   </button>
                   {youPrint ? (
                     <label title="While capturing, looks for your marker every 3 seconds on this PC and places you when the in-game map is open.">

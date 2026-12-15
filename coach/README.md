@@ -753,7 +753,25 @@ Then press **Choose the game window**, play, and listen.
     seconds (whichever way it points; no screen reading service, nothing
     sent) and places you, held until the expedition ends unless live help
     is your choice. A screenshot of the open map works too (Raid → From a
-    screenshot). The wheel over a map zooms it, never the page. **Way out**: safest keeps
+    screenshot). **Check my map reading** (Setup, or Start here on the
+    Main screen): one screenshot with the map open; it shows the map area
+    it reads, finds your marker or says what to fix (map area, teach it
+    again by clicking it), all on this PC. The wheel over a map zooms it, never the page.
+    **Start here** on the Main screen: map pictures, item pictures, the
+    reading check, your stash, keeping your raid records, the guns you take
+    in and screen watching, one button each, ticked off as you go.
+    **Raid recap** after each raid: where you went and where it ended (tap
+    the map when a death spot is not known), what killed you (one tap), the
+    guns taken in and seen in your hands, the haul and its rough worth,
+    quests ticked and one tip from your own records. Progress → Expeditions
+    adds **Your guns** (raids, out alive, items out with each), **What
+    kills you**, **Fill in your deaths** and **Save as a spreadsheet**
+    (CSV). Records are kept with "Keep my raid records on this PC" (the
+    same switch as Remember my games). **Craft & trade** (Quests & stash):
+    what you can make now (quest needs first), what you are one item short
+    of with where to get it and what spare to sell to cover it, and spare
+    worth selling; or ask "what can I craft?". Values are rough catalogue
+    guides; shop prices can differ. **Way out**: safest keeps
     away from the players and shots you reported, bosses and busy places;
     fastest is the shortest run; best is a balance; tell it which balloons
     are up ("the balloon near Sarlat Village is up"). **Loot runs** score

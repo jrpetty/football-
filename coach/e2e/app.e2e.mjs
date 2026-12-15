@@ -1370,7 +1370,9 @@ await check('HUNGER map wheel: scrolling over the map zooms it in and out and ne
   await win.click('nav >> text=Main screen')
   await win.waitForSelector('.hunger-main .pin-map img', { timeout: 10_000 })
   const scroller = 'main'
-  await win.evaluate((sel) => (document.querySelector(sel).scrollTop = 0), scroller)
+  // Start here sits above the map: bring the map into view, then the page must not move.
+  await win.locator('.hunger-main .pin-map').scrollIntoViewIfNeeded()
+  const top0 = await win.evaluate((sel) => document.querySelector(sel).scrollTop, scroller)
   const width = () => win.evaluate(() => document.querySelector('.hunger-main .pin-layer').getBoundingClientRect().width)
   const before = await width()
   const m = await win.locator('.hunger-main .pin-map').boundingBox()
@@ -1378,10 +1380,10 @@ await check('HUNGER map wheel: scrolling over the map zooms it in and out and ne
   await win.mouse.wheel(0, -400)
   await win.waitForFunction((w) => document.querySelector('.hunger-main .pin-layer').getBoundingClientRect().width > w * 1.2, before, { timeout: 5_000 })
   const top = await win.evaluate((sel) => document.querySelector(sel).scrollTop, scroller)
-  assert(top === 0, `the page did not scroll (scrolled ${top} px)`)
+  assert(top === top0, `the page did not scroll (scrolled ${top - top0} px)`)
   await win.mouse.wheel(0, 400)
   await win.waitForFunction((w) => document.querySelector('.hunger-main .pin-layer').getBoundingClientRect().width < w * 1.1, before, { timeout: 5_000 })
-  assert((await win.evaluate((sel) => document.querySelector(sel).scrollTop, scroller)) === 0, 'still no page scroll zooming out')
+  assert((await win.evaluate((sel) => document.querySelector(sel).scrollTop, scroller)) === top0, 'still no page scroll zooming out')
   return { zoomed: true }
 })
 
@@ -1445,6 +1447,111 @@ await check('HUNGER find me: your marker is taught once on a picture of the open
   assert(Math.abs(fx - 0.3) < 0.04 && Math.abs(fy - 0.7) < 0.04, `placed at ${fx.toFixed(3)}, ${fy.toFixed(3)} (the arrow is at 0.3, 0.7)`)
   await win.screenshot({ path: join(out, 'hunger-found-me.png') })
   return { placed: `${fx.toFixed(3)}, ${fy.toFixed(3)}` }
+})
+
+await check('HUNGER check my reading, raid records and craft & trade: a screenshot checked and judged, Start here, the guns taken in, a death placed by a tap with what killed you, the recap and its records, the craft planner and its answer', async () => {
+  // Check my map reading (Map tab, Setup): a screenshot with the map open, the map area set the first time, a verdict.
+  await win.click('nav >> text=Map')
+  await win.click('.hm-head [aria-label="Map"] button:has-text("Sombre Forest")')
+  await win.waitForSelector('.pin-map img', { timeout: 5_000 })
+  const png = Buffer.from(
+    await win.evaluate(async () => {
+      const img = document.querySelector('.pin-map img')
+      await img.decode()
+      const c = document.createElement('canvas')
+      c.width = 1000
+      c.height = Math.round((1000 * img.naturalHeight) / img.naturalWidth)
+      const g = c.getContext('2d')
+      g.drawImage(img, 0, 0, c.width, c.height)
+      const x = 0.45 * c.width
+      const y = 0.4 * c.height
+      const tri = (k) => {
+        g.beginPath()
+        for (const t of [0, 2.5, -2.5]) g.lineTo(x + Math.cos(1.1 + t) * 13 * k, y + Math.sin(1.1 + t) * 13 * k)
+        g.closePath()
+        g.fill()
+      }
+      g.fillStyle = '#fafafa'
+      tri(1)
+      g.fillStyle = '#28c8eb'
+      tri(0.68)
+      const url = c.toDataURL('image/png')
+      return url.slice(url.indexOf(',') + 1)
+    }),
+    'base64',
+  )
+  await win.click('.hm-side-tabs button:has-text("Setup")')
+  await win.click('button:has-text("Check my map reading")')
+  await win.setInputFiles('.rc input[type=file]', { name: 'map-open.png', mimeType: 'image/png', buffer: png })
+  await win.click('.rc button:has-text("Use the whole picture")', { timeout: 5_000 }).catch(() => undefined)
+  await win.waitForSelector('.rc .rc-verdict', { timeout: 10_000 })
+  const verdict = await win.textContent('.rc .rc-verdict')
+  assert(/^Reads well\./.test(verdict), `verdict: ${verdict}`)
+  await win.waitForSelector('.rc .teach-ring.sure', { timeout: 5_000 })
+  // The ring is drawn on the marker (the arrow is at 0.45, 0.4 of the picture).
+  const pic = await win.locator('.rc .teach-shot img').boundingBox()
+  const ring = await win.locator('.rc .teach-ring').boundingBox()
+  const rx = (ring.x + ring.width / 2 - pic.x) / pic.width
+  const ry = (ring.y + ring.height / 2 - pic.y) / pic.height
+  assert(Math.abs(rx - 0.45) < 0.03 && Math.abs(ry - 0.4) < 0.03, `ring at ${rx.toFixed(3)}, ${ry.toFixed(3)}`)
+  await win.screenshot({ path: join(out, 'hunger-reading-check.png') })
+  await win.click('.rc [aria-label="Close"]')
+
+  // Start here on the Main screen: the guns you take in, picked in one place.
+  await win.click('nav >> text=Main screen')
+  await win.waitForSelector('.start h2 >> text=Start here', { timeout: 5_000 })
+  await win.waitForSelector('.start li.done:has-text("Check my map reading")', { timeout: 5_000 })
+  await win.click('.start button[aria-label="Pick the guns you take in"]')
+  await win.fill('.start .gun-add input', 'brown bet')
+  await win.click('.start .gun-add button:has-text("Add")')
+  await win.waitForSelector('.start .gun-pick li.chip >> text=Brown Betty', { timeout: 5_000 })
+  await win.waitForSelector('.start li.done:has-text("Pick the guns you take in")', { timeout: 5_000 })
+  await win.screenshot({ path: join(out, 'hunger-start-here.png') })
+
+  // A raid, then a death: the recap asks where (a tap on its map) and what killed you (a tap).
+  const nu = '.hunger-main .nu'
+  await win.click('.hmain-bar button:has-text("Start raid")')
+  await win.waitForSelector(`${nu} .nu-phase >> text=In the raid`, { timeout: 5_000 })
+  await win.click('.hmain-bar button:has-text("Died")')
+  await win.waitForSelector(`${nu} .recap h3 >> text=Died · Sombre Forest`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .recap-ask >> text=Where did you die?`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .recap .gun-pick li.chip >> text=Brown Betty`, { timeout: 5_000 })
+  await win.locator(`${nu} .recap-tap`).scrollIntoViewIfNeeded()
+  const tap = await win.locator(`${nu} .recap-tap`).boundingBox()
+  await win.mouse.click(tap.x + tap.width * 0.5, tap.y + tap.height * 0.5)
+  await win.waitForSelector(`${nu} .nu-said >> text=/^Saved where you died/`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .recap-end-died`, { state: 'attached', timeout: 5_000 })
+  await win.click(`${nu} .recap button.chip:text-is("Players")`)
+  await win.waitForSelector(`${nu} .recap button.chip[aria-pressed="true"]:text-is("Players")`, { timeout: 5_000 })
+  const keep = win.locator(`${nu} .recap-keep button`)
+  if (await keep.count()) {
+    await keep.click()
+    await win.waitForFunction(() => !document.querySelector('.hunger-main .nu .recap-keep'), null, { timeout: 5_000 })
+  }
+  await win.screenshot({ path: join(out, 'hunger-raid-recap.png') })
+
+  // The records on Progress: the gun and what killed you; the Companion answers from them.
+  await win.click('nav >> text=Progress')
+  await win.waitForSelector('.hx table:has(caption:text("Each gun you took in")) th:text-is("Brown Betty")', { timeout: 5_000 })
+  await win.waitForSelector('.hx-killers >> text=/What kills you.*Players \\d/', { timeout: 5_000 })
+  assert((await win.locator('.hx button:has-text("Save as a spreadsheet")').count()) === 1, 'the spreadsheet button')
+  // Saved on this PC (written a moment after the taps).
+  let last = null
+  for (let i = 0; i < 20 && !last; i++) {
+    const saved = await win.evaluate(() => window.sightline.loadDoc('expeditions', 'hunger'))
+    last = (saved?.expeditions ?? []).find((e) => e.killedBy === 'Players' && e.kit?.includes('Brown Betty') && e.at) ?? null
+    if (!last) await win.waitForTimeout(250)
+  }
+  assert(last, 'the death with its gun, place and cause is kept on this PC')
+
+  // Craft & trade on the Quests tab, and asked for.
+  await win.click('nav >> text=Quests')
+  await win.waitForSelector('.craft h2 >> text=Craft & trade', { timeout: 5_000 })
+  await win.click('nav >> text=Main screen')
+  await win.fill('.hunger-main .comp-chat input[aria-label="Ask the coach"]', 'what can I craft?')
+  await win.press('.hunger-main .comp-chat input[aria-label="Ask the coach"]', 'Enter')
+  await win.waitForSelector('.hunger-main .comp-msg:has(.comp-you:text-is("what can I craft?")) .comp-bot >> text=/You can make|Nothing can be made|stash is empty/', { timeout: 5_000 })
+  return { verdict: verdict.slice(0, 40), killedBy: last.killedBy, kit: last.kit }
 })
 
 await check('HUNGER your own AI and ChatGPT: a local AI at a home address is tested, its models listed, picked, and the Companion answers through it with the app\'s tools; an internet address is refused; then ChatGPT answers with its own key while your own AI reads the screen', async () => {

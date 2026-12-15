@@ -262,6 +262,7 @@ export function StashScan({ session, state, onClose }: { session: CoachSession; 
             </div>
             {cells ? (
               <div className="scan-results">
+                <ScanVerdict cells={cells} />
                 {unsure.length ? (
                   <div className="scan-unsure">
                     <h3>Not sure about {unsure.length} {unsure.length === 1 ? 'slot' : 'slots'}</h3>
@@ -331,5 +332,23 @@ export function StashScan({ session, state, onClose }: { session: CoachSession; 
         )}
       </div>
     </Modal>
+  )
+}
+
+/** How well this page read: the share of filled slots it was sure of, and what to fix when it is low. */
+function ScanVerdict({ cells }: { cells: readonly CellRead[] }) {
+  const filled = cells.filter((c) => !c.empty)
+  const sureN = filled.filter((c) => sure(c)).length
+  const share = filled.length ? sureN / filled.length : 0
+  const level = !filled.length ? 'missing' : share >= 0.85 ? 'good' : share >= 0.5 ? 'unsure' : 'missing'
+  const text = !filled.length
+    ? 'Every slot looks empty. Is the box over the item grid, with the stash open?'
+    : share >= 0.85
+      ? `Sure of ${sureN} of ${filled.length} filled slots (${Math.round(share * 100)}%).`
+      : `Sure of only ${sureN} of ${filled.length} filled slots (${Math.round(share * 100)}%). Line the box up with the outer edges of the slots, and check the columns and rows match the game.`
+  return (
+    <p className={`rc-verdict rc-${level} scan-verdict`} role="status">
+      <b>{level === 'good' ? 'Reads well.' : level === 'unsure' ? 'Reads partly.' : 'Reads poorly.'}</b> {text}
+    </p>
   )
 }
