@@ -429,3 +429,24 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* --- Craft & trade -------------------------------------------------------------------------------------- */
+.craft-h3 {
+  margin: 10px 0 6px;
+  font-size: 0.95rem;
+}
+.craft-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.craft-list li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.craft-q {
+  margin-left: 6px;
+}

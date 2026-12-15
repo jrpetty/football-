@@ -86,6 +86,7 @@ export const CHANNELS = {
   screenView: 'sightline:screen-view',
   captureMapImage: 'sightline:capture-map-image',
   saveMapImage: 'sightline:save-map-image',
+  saveCsv: 'sightline:save-csv',
   knowledgeStatus: 'sightline:knowledge-status',
   buildKnowledge: 'sightline:build-knowledge',
   deleteKnowledge: 'sightline:delete-knowledge',

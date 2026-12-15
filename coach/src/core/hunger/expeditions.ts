@@ -8,7 +8,7 @@ import { levelOf, locationNamed, nearestLocation, type Atlas } from './atlas.ts'
 import { questById } from './quests.ts'
 import { MAX_EXPEDITIONS, MAX_NOTE, type Expedition, type Outcome } from './expeditionBook.ts'
 
-export { EMPTY_EXPEDITIONS, isExpedition, isExpeditionBook, MAX_EXPEDITIONS, MAX_NOTE, type Expedition, type ExpeditionBook, type ExpeditionSpot, type Outcome } from './expeditionBook.ts'
+export { EMPTY_EXPEDITIONS, isExpedition, isExpeditionBook, MAX_EXPEDITIONS, MAX_GUNS, MAX_NOTE, MAX_PATH, type Expedition, type ExpeditionBook, type ExpeditionSpot, type Outcome } from './expeditionBook.ts'
 
 export const mapName = (id: string): string => MAPS.find((m) => m.id === id)?.name ?? levelOf(id)?.name ?? id
 /** "Sombre Forest", or "The Pit II (under Sombre Forest)". */

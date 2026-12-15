@@ -809,6 +809,19 @@ function registerIpc(): void {
       return { ok: false, error: `Could not save it: ${err instanceof Error ? err.message : String(err)}` }
     }
   })
+  handle(CHANNELS.saveCsv, async (text, name) => {
+    if (!win || typeof text !== 'string' || text.length > 20_000_000) return { ok: false, error: 'Nothing to save.' }
+    const base = (typeof name === 'string' ? name : '').replace(/\.csv$/i, '').replace(/[^A-Za-z0-9 ._-]+/g, '-').replace(/^[-. ]+/, '').slice(0, 80) || 'records'
+    const r = await dialog.showSaveDialog(win, { title: 'Save your raid records', defaultPath: join(app.getPath('documents'), `${base}.csv`), filters: [{ name: 'Spreadsheet (CSV)', extensions: ['csv'] }] })
+    if (r.canceled || !r.filePath) return { ok: false }
+    try {
+      // A byte-order mark so Excel reads the names (accents, dashes) right.
+      await writeFile(r.filePath, `\ufeff${text}`, 'utf8')
+      return { ok: true, name: basename(r.filePath) }
+    } catch (err) {
+      return { ok: false, error: `Could not save it: ${err instanceof Error ? err.message : String(err)}` }
+    }
+  })
   handle(CHANNELS.openOverheadPage, async (id, mapId) => {
     const page = overheadPage(await resolveProfile(id), mapId)
     if (!page) return false

@@ -121,6 +121,7 @@ const bridge: SightlineBridge = {
   screenView: (view) => invoke('sightline:screen-view', view),
   captureMapImage: (rect) => invoke('sightline:capture-map-image', rect),
   saveMapImage: (png, name) => invoke('sightline:save-map-image', png, name),
+  saveCsv: (text, name) => invoke('sightline:save-csv', text, name),
   knowledgeStatus: (id) => invoke('sightline:knowledge-status', id),
   buildKnowledge: (req) => invoke('sightline:build-knowledge', req),
   deleteKnowledge: (id) => invoke('sightline:delete-knowledge', id),

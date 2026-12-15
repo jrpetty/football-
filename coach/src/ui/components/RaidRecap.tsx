@@ -1,0 +1,155 @@
+// HUNGER: the raid recap card, shown after each raid on the Main screen. Where you went (the places you were put
+// on the map), where it ended (tap the map when it is not known), what killed you (one tap), the guns you took in
+// and were seen using, what you brought out or lost and about what it was worth, quests ticked, and one tip from
+// your own records. Everything is kept in your raid records when "Keep my raid records" is on.
+
+import { useId, useMemo, useState } from 'react'
+import { ItemIcon } from './ItemIcon.tsx'
+import { GunPicker } from './GunPicker.tsx'
+import { itemCount, mapName, questNames, raidMinutes } from '../../core/hunger/expeditions.ts'
+import { killerChoices, raidTip } from '../../core/hunger/raidStats.ts'
+import { worthText } from '../../core/hunger/raidFlow.ts'
+import type { Expedition } from '../../core/hunger/expeditions.ts'
+import type { CoachSession, SessionState } from '../session.ts'
+import '../raidRecap.css'
+
+interface Props {
+  readonly state: SessionState
+  readonly session: CoachSession
+  readonly e: Expedition
+  readonly say: (text: string) => void
+}
+
+export function RaidRecap({ state, session, e, say }: Props) {
+  const died = e.outcome === 'died'
+  const mins = raidMinutes(e)
+  const n = itemCount(e)
+  const worth = e.worth ? worthText({ copper: e.worth, priced: 1, unpriced: 0 }) : ''
+  const tip = useMemo(() => raidTip(state.expeditions, e), [state.expeditions, e])
+  const quests = questNames(e)
+  const [moving, setMoving] = useState(false)
+  const needSpot = died && !e.at && !e.level
+  const haul = Object.entries(e.haul).filter(([, k]) => k > 0)
+  const hid = useId()
+
+  return (
+    <article className={`recap recap-${e.outcome}`} aria-labelledby={hid}>
+      <header className="recap-head">
+        <h3 id={hid}>
+          {died ? 'Died' : 'Got out'} · {mapName(e.map)}
+        </h3>
+        <span className="small muted">
+          {mins !== null ? `${Math.max(1, Math.round(mins))} min` : ''}
+          {mins !== null && e.place ? ' · ' : ''}
+          {e.place ? `near ${e.place}` : ''}
+        </span>
+      </header>
+
+      <RecapMap session={session} e={e} pick={needSpot || moving} onPick={(p) => {
+        session.setExpeditionSpot(e.id, e.map, p)
+        setMoving(false)
+        const near = session.getState().expeditions.find((x) => x.id === e.id)?.place
+        say(`Saved where you ${died ? 'died' : 'got out'}${near ? `, near ${near}` : ''}.`)
+      }} />
+      {needSpot ? (
+        <p className="recap-ask">
+          <b>Where did you die?</b> Tap the map above.
+        </p>
+      ) : e.at ? (
+        <p className="small muted recap-moveline">
+          {moving ? 'Tap the right spot on the map.' : null}{' '}
+          <button type="button" className="link-btn" onClick={() => setMoving(!moving)}>
+            {moving ? 'Cancel' : 'Wrong spot? Move it'}
+          </button>
+        </p>
+      ) : null}
+
+      {died ? (
+        <div className="recap-row">
+          <span className="qn-label">What killed you?</span>
+          <div className="chips" role="group" aria-label="What killed you?">
+            {killerChoices().map((k) => (
+              <button key={k} type="button" className={`chip${e.killedBy === k ? ' on' : ''}`} aria-pressed={e.killedBy === k} onClick={() => (session.setExpeditionDetails(e.id, { killedBy: e.killedBy === k ? null : k }), say(e.killedBy === k ? 'Cleared.' : `Saved: ${k}.`))}>
+                {k}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="recap-row">
+        <span className="qn-label">Guns taken in</span>
+        <GunPicker guns={e.kit ?? []} label="Guns taken in" onChange={(kit) => session.setExpeditionDetails(e.id, { kit })} />
+        {e.gunsUsed?.length ? <p className="small muted">Seen in your hands: {e.gunsUsed.join(', ')}.</p> : null}
+      </div>
+
+      <div className="recap-row">
+        <span className="qn-label">{died ? 'Lost' : 'Brought out'}</span>
+        {haul.length ? (
+          <ul className="recap-haul" aria-label={died ? 'Lost' : 'Brought out'}>
+            {haul.map(([item, k]) => (
+              <li key={item} className="small">
+                <ItemIcon name={item} size={22} /> {k} {item}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <span className="small muted">Nothing noted.</span>
+        )}
+        {n ? <span className="small muted">{`${n} ${n === 1 ? 'item' : 'items'}${worth ? `, ${worth}` : ''}.`}</span> : null}
+      </div>
+
+      {quests.length ? (
+        <p className="small recap-row">
+          <span className="qn-label">Quests ticked</span> {quests.join(', ')}
+        </p>
+      ) : null}
+
+      {tip ? (
+        <p className="recap-tip">
+          <span aria-hidden>💡</span> {tip}
+        </p>
+      ) : null}
+
+      {!state.expeditionsKept ? (
+        <div className="recap-keep">
+          <p className="small">Your raid records are only kept until you close the app.</p>
+          <button type="button" className="btn sm primary" onClick={() => (session.keepRecords(), say('Your raid records are now kept on this PC.'))}>
+            Keep my raid records on this PC
+          </button>
+        </div>
+      ) : null}
+    </article>
+  )
+}
+
+/** The map the raid was on, with where you went (a line) and where it ended (a dot); taps place the end when asked. */
+function RecapMap({ session, e, pick, onPick }: { session: CoachSession; e: Expedition; pick: boolean; onPick: (p: { x: number; y: number }) => void }) {
+  const surface = e.level ? null : session.surfaceFor(e.map)
+  if (!surface) return pick ? <p className="small muted">No picture of {mapName(e.map)} yet: get the map pictures on the Map tab, then tap where it ended.</p> : null
+  const pts = (e.path ?? []).map((p) => session.onSurface(e.map, p, surface)).filter((p): p is { x: number; y: number } => !!p)
+  const end = e.at ? session.onSurface(e.map, e.at, surface) : null
+  const h = 100 * surface.aspect
+  return (
+    <div className={`recap-map${pick ? ' picking' : ''}`}>
+      <img src={surface.url} alt={`${mapName(e.map)}${pick ? ': tap where it ended' : ''}`} draggable={false} />
+      <svg viewBox={`0 0 100 ${h}`} preserveAspectRatio="none" aria-hidden>
+        {pts.length >= 2 ? <polyline points={pts.map((p) => `${p.x * 100},${p.y * h}`).join(' ')} className="recap-path" /> : null}
+        {pts[0] ? <circle cx={pts[0].x * 100} cy={pts[0].y * h} r={1.2} className="recap-start" /> : null}
+        {end ? <circle cx={end.x * 100} cy={end.y * h} r={2} className={`recap-end recap-end-${e.outcome}`} /> : null}
+      </svg>
+      {pick ? (
+        <button
+          type="button"
+          className="recap-tap"
+          aria-label={`Tap where the raid ended on ${mapName(e.map)}`}
+          onClick={(ev) => {
+            const r = ev.currentTarget.getBoundingClientRect()
+            if (!r.width || !r.height) return
+            onPick({ x: Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)) })
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}

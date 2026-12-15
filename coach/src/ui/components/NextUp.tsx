@@ -9,6 +9,8 @@ import { MAPS } from '../../core/hunger/data.ts'
 import { myQuests } from '../../core/hunger/quests.ts'
 import { ItemIcon } from './ItemIcon.tsx'
 import { StashScan } from './StashScan.tsx'
+import { RaidRecap } from './RaidRecap.tsx'
+import { GunPicker } from './GunPicker.tsx'
 import { verdicts, type ItemVerdict } from '../../core/hunger/inventory.ts'
 import { countOf, questsByMap, questsReady, raidPhase, spare, stillShort, takeIn, timeAdvice, worthOf, worthText, type MapQuests } from '../../core/hunger/raidFlow.ts'
 import type { CoachSession, SessionState } from '../session.ts'
@@ -59,8 +61,8 @@ export function NextUp({ state, session, map, now, ask }: Props) {
         <span className="badge neutral nu-phase">{PHASE_WORDS[phase]}</span>
       </div>
       {phase === 'during' ? <During state={state} map={map} now={now} short={short} hasQuests={mine.length > 0} count={count} ask={ask} /> : null}
-      {phase === 'before' ? <Before map={map} mine={mine.length} byMap={byMap} carry={takeIn(mine, book, map)} short={short} count={count} pick={pick} ask={ask} /> : null}
-      {phase === 'after' ? <After state={state} map={map} byMap={byMap} pick={pick} ask={ask} /> : null}
+      {phase === 'before' ? <Before session={session} map={map} mine={mine.length} byMap={byMap} carry={takeIn(mine, book, map)} short={short} count={count} pick={pick} ask={ask} /> : null}
+      {phase === 'after' ? <After state={state} session={session} say={setSaid} map={map} byMap={byMap} pick={pick} ask={ask} /> : null}
       <Seen state={state} now={now} />
       {phase !== 'during' ? <StashCheck state={state} now={now} onScan={() => setScan(true)} /> : null}
       {scan ? <StashScan session={session} state={state} onClose={() => setScan(false)} /> : null}
@@ -193,7 +195,7 @@ function Items({ label, rows, count, inRaid }: { label: string; rows: readonly R
   )
 }
 
-function Before({ map, mine, byMap, carry, short, count, pick, ask }: { map: string; mine: number; byMap: ReturnType<typeof questsByMap>; carry: ReturnType<typeof takeIn>; short: ReturnType<typeof stillShort>; count: (item: string, d: number) => void; pick: (id: string) => void; ask: (q: string) => void }) {
+function Before({ session, map, mine, byMap, carry, short, count, pick, ask }: { session: CoachSession; map: string; mine: number; byMap: ReturnType<typeof questsByMap>; carry: ReturnType<typeof takeIn>; short: ReturnType<typeof stillShort>; count: (item: string, d: number) => void; pick: (id: string) => void; ask: (q: string) => void }) {
   const carried = new Set(carry.map((c) => c.item))
   const find = short.filter((n) => !carried.has(n.item))
   return (
@@ -202,6 +204,10 @@ function Before({ map, mine, byMap, carry, short, count, pick, ask }: { map: str
       <p className="small nu-line">{whereLine(map, byMap, mine)}</p>
       {carry.length ? <Items label="Take in" rows={carry.map((c) => ({ item: c.item, have: c.have, need: c.need, note: `${c.quests.join(', ')}: left on ${mapName(map)}` }))} count={count} inRaid={false} /> : null}
       {carry.some((c) => c.have < c.need) ? <p className="small warn-text nu-line">Get these before you go: the quest leaves them on the map.</p> : null}
+      <div className="nu-kit">
+        <span className="qn-label">Guns you’re taking in</span>
+        <GunPicker guns={session.raidKit()} label="Guns you’re taking in" onChange={(g) => session.setRaidKit(g)} />
+      </div>
       {find.length ? <Items label="Still to find" rows={find.slice(0, 6).map((n) => ({ item: n.item, have: n.have, need: n.need, note: n.quests.join(', ') }))} count={count} inRaid={false} /> : null}
       {mine ? (
         <div className="btn-row nu-actions">
@@ -261,22 +267,14 @@ function During({ state, map, now, short, hasQuests, count, ask }: { state: Sess
   )
 }
 
-function After({ state, map, byMap, pick, ask }: { state: SessionState; map: string; byMap: ReturnType<typeof questsByMap>; pick: (id: string) => void; ask: (q: string) => void }) {
+function After({ state, session, say, map, byMap, pick, ask }: { state: SessionState; session: CoachSession; say: (t: string) => void; map: string; byMap: ReturnType<typeof questsByMap>; pick: (id: string) => void; ask: (q: string) => void }) {
   const last = state.expeditions.find((e) => e.id === state.lastExpedition?.id)
   const ready = questsReady(state.stash)
   const sp = spare(state.stash)
-  const n = last ? countOf(last.haul) : 0
-  const worth = last ? worthText(worthOf(last.haul)) : ''
   const best = byMap.best ? byMap.maps.find((m) => m.map === byMap.best) : undefined
   return (
     <>
-      {last ? (
-        <p className="small nu-line">
-          {last.outcome === 'extracted' ? `Got out of ${mapName(last.map)}` : `Died on ${mapName(last.map)}`}
-          {n ? (last.outcome === 'extracted' ? `: ${plural(n, 'item')} into your stash` : `: ${plural(n, 'item')} lost`) : ''}
-          {worth ? ` (${worth})` : ''}.
-        </p>
-      ) : null}
+      {last ? <RaidRecap state={state} session={session} e={last} say={say} /> : null}
       {ready.length ? (
         <p className="small nu-line">
           <span className="qn-label">Ready</span> {ready.map((q) => q.name).join(', ')}: you have what {ready.length === 1 ? 'it needs' : 'they need'}. Press Done when {ready.length === 1 ? 'it is' : 'they are'} finished.

@@ -20,10 +20,12 @@ import { partyFrom, PARTY_NAMES, raidWarningDue, raidWarningText, type Party, ty
 import { anchorsFrom, EXACT_ALIGN, fitAlign, fromPicture, isAtlasBook, isAtlasMap, isPictureMap, levelOf, locationNamed, nearestLocation, PICTURE_MAPS, pictureWidthM, schematicAlign, schematicSvg, toPicture, type Align, type Atlas, type AtlasMapId } from '../core/hunger/atlas.ts'
 import { addToHaul, addToStash, completeQuest, EMPTY_STASH, extractHaul, isStashBook, itemNamed, loseHaul, markActive, markDone, myQuests, pickupAdvice, questById, undoComplete, usedBetween, usedLine, type StashBook, type Used } from '../core/hunger/quests.ts'
 import { countLine, worthOf, worthText } from '../core/hunger/raidFlow.ts'
+import { gunNames, recordsCsv, recordsReply } from '../core/hunger/raidStats.ts'
+import { craftAnswer } from '../core/hunger/crafting.ts'
 import { parseItemList, stashFromSeen, verdictLine, verdicts, type SeenItem } from '../core/hunger/inventory.ts'
 import { stashReply, stashSaid } from '../core/hunger/stashSaid.ts'
 import { EMPTY_QUIZ, isQuizBook, recordAnswer, type QuizBook } from '../core/hunger/quiz.ts'
-import { addExpedition, cleanNote, expeditionId, expeditionReply, isExpeditionBook, noteFromWords, placeSaid, type Expedition, type ExpeditionSpot, type Outcome } from '../core/hunger/expeditions.ts'
+import { addExpedition, cleanNote, expeditionId, expeditionReply, isExpeditionBook, MAX_GUNS, MAX_PATH, noteFromWords, placeSaid, type Expedition, type ExpeditionSpot, type Outcome } from '../core/hunger/expeditions.ts'
 import { mapAsk, mapSaid, objectiveAnswer, QUESTS_DRAWN, questMapAnswer, routeToPoint, type MapAnswer, type MapCtx, type MapShow, type RouteMemo } from '../core/hunger/mapAsk.ts'
 import { askAnything, searchAll } from '../core/hunger/ask.ts'
 import { hmapCard, hungerTurn, type HungerToolEnv } from '../core/hunger/tools.ts'
@@ -1525,7 +1527,11 @@ export class CoachSession {
   setRaidClock(clock: RaidClock | null): void {
     if (clock) this.lastClock = clock
     const fresh = !!clock && !this.state.raidClock
-    if (fresh) this.raidNo++
+    if (fresh) {
+      this.raidNo++
+      this.raidPath = []
+      this.gunsSeen.clear()
+    }
     // A new raid: new notes, and the map's raid state (balloons up, places looted, the run) starts again.
     this.set(fresh ? { raidClock: clock, raidNotes: [], raidMap: NO_RAID_MAP } : { raidClock: clock })
     if (fresh) this.plotForRaid()
@@ -1696,6 +1702,12 @@ export class CoachSession {
   }
 
   /** Save a PNG where the player chooses. */
+  /** HUNGER: every raid record as a spreadsheet table, saved where the player picks. */
+  saveRecordsCsv(): Promise<{ ok: boolean; name?: string; error?: string }> {
+    const day = new Date().toISOString().slice(0, 10)
+    return this.bridge.saveCsv(recordsCsv(this.state.expeditions), `hunger-raids-${day}`).catch((err: unknown) => ({ ok: false, error: String(err) }))
+  }
+
   saveMapImage(png: Uint8Array, name: string): Promise<{ ok: boolean; name?: string; error?: string }> {
     return this.bridge.saveMapImage(png, name).catch((err: unknown) => ({ ok: false, error: String(err) }))
   }
@@ -1729,6 +1741,7 @@ export class CoachSession {
   /** Where the player is on a map picture, or on the atlas (space 'atlas'); null forgets it. */
   setMyPos(game: string, map: string, p: { x: number; y: number; space?: 'atlas' } | null): void {
     if (p) this.posAt[map] = Date.now()
+    if (p && game === 'hunger') this.notePath(map, p)
     else delete this.posAt[map]
     const { [map]: _old, ...rest } = this.state.myPos
     this.set({ myPos: p ? { ...rest, [map]: { x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)), ...(p.space === 'atlas' ? { space: 'atlas' as const } : {}) } } : rest })
@@ -2530,6 +2543,9 @@ export class CoachSession {
 
   // Quests ticked since the last expedition ended; when the player last put themselves on each map; the last raid clock.
   private questsSince: string[] = []
+  /** This raid's places (each time you were put on the map), and the guns seen in your hands: kept with the raid. */
+  private raidPath: { map: string; p: ExpeditionSpot; at: number }[] = []
+  private gunsSeen = new Set<string>()
   private posAt: Record<string, number> = {}
   private lastClock: RaidClock | null = null
 
@@ -2581,11 +2597,16 @@ export class CoachSession {
       place = a && atlas ? nearestLocation(atlas, a)?.n : undefined
     }
     const note = said ? noteFromWords(said, named?.place ?? null) : undefined
+    const kit = this.raidKit().slice(0, MAX_GUNS)
+    const used = [...this.gunsSeen].slice(0, MAX_GUNS)
+    const since = startedAt ?? Math.max(prev, now - 45 * 60_000)
+    const path = this.raidPath.filter((x) => x.map === map && x.at >= since).map((x) => x.p).slice(-MAX_PATH)
     const kept = Object.fromEntries(
       Object.entries(haul)
         .map(([k, n]) => [k, Math.round(n)] as const)
         .filter(([k, n]) => k.length <= 80 && n >= 1 && n <= 1_000_000),
     )
+    const worth = Math.round(worthOf(kept).copper)
     const e: Expedition = {
       id: expeditionId(now),
       map,
@@ -2598,8 +2619,14 @@ export class CoachSession {
       ...(place ? { place } : {}),
       party: partyFrom(this.settings?.context.hunger?.party),
       ...(note ? { note } : {}),
+      ...(kit.length ? { kit } : {}),
+      ...(used.length ? { gunsUsed: used } : {}),
+      ...(path.length >= 2 ? { path } : {}),
+      ...(worth > 0 ? { worth } : {}),
     }
     this.questsSince = []
+    this.raidPath = []
+    this.gunsSeen.clear()
     // The raid is over: the timer stops.
     this.set({ expeditions: addExpedition(this.state.expeditions, e), lastExpedition: { id: e.id, at: now }, raidClock: null })
     void this.saveExpeditions()
@@ -2646,6 +2673,59 @@ export class CoachSession {
     const moved = patch.map && patch.map !== e.map && isAtlasMap(patch.map)
     const base = moved ? (({ at: _a, place: _p, level: _l, ...r }) => r)(rest) : rest
     this.replaceExpedition({ ...base, ...(patch.outcome ? { outcome: patch.outcome } : {}), ...(moved ? { map: patch.map as string } : {}), ...(note ? { note } : {}) })
+  }
+
+  /** What killed you, or the guns you took in, for one expedition (an empty value removes it). */
+  setExpeditionDetails(id: string, patch: { readonly killedBy?: string | null; readonly kit?: readonly string[] }): void {
+    const e = this.state.expeditions.find((x) => x.id === id)
+    if (!e) return
+    const { killedBy: _k, kit: _g, ...rest } = e
+    const killedBy = patch.killedBy === undefined ? e.killedBy : patch.killedBy?.trim().slice(0, 60) || undefined
+    const kit = patch.kit === undefined ? e.kit : [...new Set(patch.kit.map((g) => g.trim().slice(0, 60)).filter(Boolean))].slice(0, MAX_GUNS)
+    this.replaceExpedition({ ...rest, ...(killedBy ? { killedBy } : {}), ...(kit?.length ? { kit } : {}) })
+  }
+
+  /** "Keep my raid records on this PC": turns on Remember my games (the log is then saved at once). */
+  keepRecords(): void {
+    this.settingsPatcher?.({ saveTendencies: true })
+  }
+
+  /** The guns you take in (kept between raids, in Coach settings). */
+  raidKit(): string[] {
+    const v = this.settings?.context.hunger?.kit
+    return typeof v === 'string' && v ? v.split('|').filter(Boolean) : []
+  }
+
+  /** Set the guns you take in: as many as fit in a setting (80 characters). */
+  setRaidKit(guns: readonly string[]): void {
+    const kept: string[] = []
+    for (const g of [...new Set(guns.map((x) => x.replace(/\|/g, ' ').trim()).filter(Boolean))]) {
+      if ([...kept, g].join('|').length > 80 || kept.length >= MAX_GUNS) break
+      kept.push(g)
+    }
+    const ctx = this.settings?.context ?? {}
+    this.settingsPatcher?.({ context: { ...ctx, hunger: { ...(ctx.hunger ?? {}), kit: kept.join('|') } } })
+  }
+
+  /** A place you were in this raid (each time you are put on the map): at most one every 20 s, the last MAX_PATH kept. */
+  private notePath(map: string, p: { x: number; y: number; space?: 'atlas' }): void {
+    if (!this.state.raidClock) return
+    const now = Date.now()
+    const last = this.raidPath.at(-1)
+    const spot: ExpeditionSpot = { x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)), ...(p.space === 'atlas' ? { space: 'atlas' as const } : {}) }
+    if (last && last.map === map && Math.hypot(last.p.x - spot.x, last.p.y - spot.y) < 0.004) return
+    if (last && last.map === map && now - last.at < 20_000) this.raidPath[this.raidPath.length - 1] = { map, p: spot, at: now }
+    else this.raidPath.push({ map, p: spot, at: now })
+    if (this.raidPath.length > MAX_PATH * 2) this.raidPath = this.raidPath.slice(-MAX_PATH)
+  }
+
+  /** A gun seen in your hands, matched to a known name (kept with the raid it was seen in). */
+  private noteGun(read: string): void {
+    const w = read.trim().toLowerCase()
+    if (w.length < 3 || this.gunsSeen.size >= MAX_GUNS) return
+    const known = gunNames()
+    const hit = known.find((g) => g.toLowerCase() === w) ?? known.find((g) => w.includes(g.toLowerCase()) || g.toLowerCase().includes(w))
+    if (hit) this.gunsSeen.add(hit)
   }
 
   removeExpedition(id: string): void {
@@ -2730,6 +2810,9 @@ export class CoachSession {
 
   /** HUNGER questions answered on this computer: the stash and quests, the map, damage and health, items, the reference. */
   private hungerLocal(q: string): { text: string; card: Card | null; lookup: LookupKind | null; map: MapAnswer | null } | null {
+    if (/\b(what|anything)\b.*\b(can i|could i|to)\b.*\b(craft|make|cook|brew)\b|\bcraft(ing)? (plan|list)\b/i.test(q)) return { text: craftAnswer(this.state.stash), card: null, lookup: 'items', map: null }
+    const rec = recordsReply(q, this.state.expeditions)
+    if (rec) return { text: rec, card: null, lookup: null, map: null }
     const stash = stashReply(q, this.state.stash)
     if (stash) return { text: stash.text, card: stash.rows ? { type: 'list', title: stash.title ?? 'Your stash', rows: stash.rows } : null, lookup: 'items', map: null }
     const log = expeditionReply(q, this.state.expeditions, (m) => (isAtlasMap(m) ? (this.state.atlases[m] ?? null) : null), Date.now(), this.hungerMap())
@@ -2951,7 +3034,7 @@ export class CoachSession {
       this.set({ liveView: { ...this.state.liveView, [map]: view }, liveNote: note })
       if (pos && aligned) {
         if (this.liveAllowed()) this.setMyPos('hunger', map, pos)
-        else this.set({ heldPos: { map, pos, at: now }, liveNote: 'Position read from your map; it shows when the expedition ends (Coach settings: live is your choice).' })
+        else (this.notePath(map, pos), this.set({ heldPos: { map, pos, at: now }, liveNote: 'Position read from your map; it shows when the expedition ends (Coach settings: live is your choice).' }))
       }
     } finally {
       this.locating = false
@@ -3654,6 +3737,7 @@ export class CoachSession {
       const c = msg.report.context
       const phase = (msg.status ?? this.state.status)?.visible.phase
       this.trackExpedition(phase, c.mapOpen, Date.now())
+      if (typeof c.weaponInHands === 'string') this.noteGun(c.weaponInHands)
       if (c.mapOpen === 'open' && typeof c.markerX === 'number' && typeof c.markerY === 'number') void this.liveLocate(c.markerX, c.markerY)
       if (this.state.heldPos && this.liveAllowed(phase, c.mapOpen)) {
         const h = this.state.heldPos

@@ -250,6 +250,8 @@ export interface SightlineBridge {
   captureMapImage(rect: { x: number; y: number; width: number; height: number }): Promise<Uint8Array | null>
   /** Save a PNG where the player chooses in a save dialog: the file's name, or nothing when they cancel. */
   saveMapImage(png: Uint8Array, name: string): Promise<{ ok: boolean; name?: string; error?: string }>
+  /** Save a CSV table (raid records) where the player chooses in a save dialog. */
+  saveCsv(text: string, name: string): Promise<{ ok: boolean; name?: string; error?: string }>
   knowledgeStatus(profileId: string): Promise<KnowledgeStatus>
   /** Starts building in the background; poll knowledgeStatus for progress. */
   buildKnowledge(req: { profileId: string; focus: string }): Promise<KnowledgeStatus>

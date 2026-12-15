@@ -1090,7 +1090,9 @@ await check('HUNGER main screen: opens first with the map, the Companion and you
   await win.waitForSelector('.hmain-glance >> text=/\\d+ raids? logged: \\d+ got out/', { timeout: 5_000 })
   // Next up after the raid: what it brought out, the quest that now has what it needs, and where to go next.
   await win.waitForSelector(`${nu} .nu-phase >> text=After the raid`, { timeout: 5_000 })
-  await win.waitForSelector(`${nu} .nu-line >> text=Got out of Sombre Forest: 1 item into your stash (about 26 copper).`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .recap h3 >> text=Got out · Sombre Forest`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .recap ul[aria-label="Brought out"] li >> text=1 Grey Ham`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .recap >> text=1 item, about 26 copper.`, { timeout: 5_000 })
   await win.waitForSelector(`${nu} .nu-line >> text=/Ready Bait the Bloat: you have what it needs\\./`, { timeout: 5_000 })
   await win.waitForSelector(`${nu} .nu-line >> text=/Next raid Sombre Forest has 2 of your quests \\(the map you have picked\\)\\./`, { timeout: 5_000 })
   // Your stash, item by item: the Grey Ham a quest you are on needs is under Need next.

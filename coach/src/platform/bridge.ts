@@ -376,6 +376,9 @@ export const browserBridge: SightlineBridge = {
   async saveMapImage() {
     return { ok: false, error: 'Saving the map as a picture needs the desktop app.' }
   },
+  async saveCsv() {
+    return { ok: false, error: 'Saving a table needs the desktop app.' }
+  },
   async openOverheadPage() {
     return false
   },

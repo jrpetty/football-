@@ -7,6 +7,7 @@ import { useMemo, useState, type KeyboardEvent } from 'react'
 import type { CoachSettings } from '../../core/settings.ts'
 import { ItemIcon, ItemPicturesPanel } from '../components/ItemIcon.tsx'
 import { StashScan } from '../components/StashScan.tsx'
+import { CraftPanel } from '../components/CraftPanel.tsx'
 import { GIVERS, addToHaul, addToStash, markActive, questPlaces, setCount, stashPlan, stepLine, type Quest, type QuestState, type StashBook } from '../../core/hunger/quests.ts'
 import { FILTER_WORDS, STATE_WORDS, filterCounts, itemFacts, itemNeeds, itemSearch, mapName, missingRequires, questGroups, questSummary, typeWords, type ItemNeed, type QuestFilter } from '../../core/hunger/questView.ts'
 import type { CoachSession, SessionState } from '../session.ts'
@@ -165,6 +166,7 @@ export function HungerQuestsView({ state, session, onOpenMap }: Props) {
             ⌗ Scan my stash from the screen
           </button>
           <StashPanel book={book} plan={plan} update={update} onSaid={setSaid} />
+          <CraftPanel book={book} />
         </div>
         {scan ? <StashScan session={session} state={state} onClose={() => setScan(false)} /> : null}
       </div>

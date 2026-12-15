@@ -8,6 +8,8 @@ import type { Tab } from '../App.tsx'
 import type { CoachSession } from '../session.ts'
 import { Notice } from './common.tsx'
 import { END_COLOURS } from './raidEnds.tsx'
+import { deathsToFill, gunStats, killerStats } from '../../core/hunger/raidStats.ts'
+import { RaidRecap } from './RaidRecap.tsx'
 import '../expeditions.css'
 
 const pct = (x: number | null) => (x === null ? '–' : `${Math.round(x * 100)}%`)
@@ -31,6 +33,12 @@ export function ExpeditionLog({ session, onTab }: { session: CoachSession; onTab
   const recent = all ? latest : latest.slice(0, SHOW)
   const dies = hotspotLine(list, 'died', atlasFor)
   const outs = hotspotLine(list, 'extracted', atlasFor)
+  const guns = useMemo(() => gunStats(list), [list])
+  const killers = useMemo(() => killerStats(list), [list])
+  const toFill = useMemo(() => deathsToFill(list), [list])
+  const [filling, setFilling] = useState<string | null>(null)
+  const [said, setSaid] = useState('')
+  const fillE = toFill.find((e) => e.id === filling) ?? (filling ? list.find((e) => e.id === filling) : undefined)
 
   return (
     <section className="panel hx" aria-labelledby="hx-h">
@@ -97,6 +105,57 @@ export function ExpeditionLog({ session, onTab }: { session: CoachSession; onTab
               </tbody>
             </table>
           ) : null}
+          {toFill.length ? (
+            <div className="hx-fill">
+              <h3 className="hx-h3">Fill in your deaths</h3>
+              <p className="small muted">
+                {toFill.length} {toFill.length === 1 ? 'death has' : 'deaths have'} no place or no cause yet. Two taps each: where on the map, and what killed you.
+              </p>
+              <div className="chips" role="group" aria-label="Deaths to fill in">
+                {toFill.slice(0, 8).map((e) => (
+                  <button key={e.id} type="button" className="chip" aria-pressed={filling === e.id} onClick={() => setFilling(filling === e.id ? null : e.id)}>
+                    {whereName(e)} · {agoText(e.endedAt, now)}
+                  </button>
+                ))}
+              </div>
+              {fillE ? <RaidRecap state={state} session={session} e={fillE} say={setSaid} /> : null}
+            </div>
+          ) : null}
+          {guns.length ? (
+            <>
+              <h3 className="hx-h3">Your guns</h3>
+              <table className="table hx-table small">
+                <caption className="sr-only">Each gun you took in</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Gun</th>
+                    <th scope="col">Raids</th>
+                    <th scope="col">Out alive</th>
+                    <th scope="col">Items out per raid</th>
+                    <th scope="col">Seen using</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {guns.slice(0, 12).map((g) => (
+                    <tr key={g.gun}>
+                      <th scope="row">{g.gun}</th>
+                      <td>{g.raids}</td>
+                      <td>
+                        {pct(g.outRate)} <span className="muted">({g.out})</span>
+                      </td>
+                      <td>{num(g.itemsOut)}</td>
+                      <td>{g.used || <span className="muted">–</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          ) : null}
+          {killers.length ? (
+            <p className="small hx-killers">
+              <span className="qn-label">What kills you</span> {killers.slice(0, 5).map((k) => `${k.killer} ${k.n}`).join(' · ')}
+            </p>
+          ) : null}
           <h3 className="hx-h3">Latest</h3>
           <ul className="hx-list">
             {recent.map((e) => (
@@ -119,6 +178,9 @@ export function ExpeditionLog({ session, onTab }: { session: CoachSession; onTab
                 {all ? `Show the latest ${SHOW}` : `Show all ${list.length}`}
               </button>
             ) : null}
+            <button type="button" className="btn sm" onClick={() => void session.saveRecordsCsv().then((r) => setSaid(r.ok ? `Saved ${r.name ?? 'your records'}.` : (r.error ?? '')))}>
+              Save as a spreadsheet
+            </button>
             {clearing ? (
               <>
                 <span className="small">Clear all {list.length} from the log?</span>
@@ -137,6 +199,9 @@ export function ExpeditionLog({ session, onTab }: { session: CoachSession; onTab
           </div>
         </>
       )}
+      <p className="small hx-said" role="status">
+        {said}
+      </p>
       <p className="small muted hx-how">
         Logged when you say "I extracted" or "I died" (add where: "I died at the mill"), or press Got out or Died on the Map tab or the Quests tab. The haul, the raid timer and the quests you tick go with it. Nothing is read from the game for it.
       </p>
