@@ -48,7 +48,7 @@ import { cleanMosaic, type StoredMosaic } from '../src/core/map/minimap.ts'
 import { isKnowledgeBase, type KnowledgeBase } from '../src/core/knowledge/base.ts'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import type { Cipher } from './cloud/keystore.ts'
-import { DEFAULT_CLOUD, localAiUrl, type CloudSettings, type ResearchBrief } from '../shared/cloud.ts'
+import { DEFAULT_CLOUD, localAiUrl, type AiProvider, type CloudSettings, type ResearchBrief } from '../shared/cloud.ts'
 
 /** A stitched map, as JSON, at most this long (a large map is about 1 MB). */
 const MAX_MOSAIC_CHARS = 6_000_000
@@ -510,6 +510,8 @@ function localModelName(v: unknown, fallback: string): string {
   return t === '' || /^[\w.:/@+-]{1,120}$/.test(t) ? t : fallback
 }
 
+const isProvider = (v: unknown): v is AiProvider => v === 'local' || v === 'claude' || v === 'openai'
+
 export function sanitizeCloud(input: unknown, base: CloudSettings): CloudSettings {
   if (typeof input !== 'object' || input === null) return base
   const o = input as Record<string, unknown>
@@ -526,7 +528,11 @@ export function sanitizeCloud(input: unknown, base: CloudSettings): CloudSetting
       typeof o.monthlyBudgetUsd === 'number' && Number.isFinite(o.monthlyBudgetUsd) ? Math.round(Math.min(10_000, Math.max(0, o.monthlyBudgetUsd)) * 100) / 100 : base.monthlyBudgetUsd,
     stopAtBudget: typeof o.stopAtBudget === 'boolean' ? o.stopAtBudget : base.stopAtBudget,
     smartReading: typeof o.smartReading === 'boolean' ? o.smartReading : base.smartReading,
-    provider: o.provider === 'local' || o.provider === 'claude' ? o.provider : base.provider ?? DEFAULT_CLOUD.provider,
+    provider: isProvider(o.provider) ? o.provider : base.provider ?? DEFAULT_CLOUD.provider,
+    // Settings from before screen reading had its own choice: the one AI did both.
+    visionProvider: isProvider(o.visionProvider) ? o.visionProvider : isProvider(o.provider) && !('visionProvider' in o) ? o.provider : isProvider(base.visionProvider) ? base.visionProvider : (base.provider ?? DEFAULT_CLOUD.visionProvider),
+    openaiModel: localModelName(o.openaiModel, base.openaiModel ?? ''),
+    openaiVisionModel: localModelName(o.openaiVisionModel, base.openaiVisionModel ?? ''),
     localUrl: typeof o.localUrl === 'string' ? (localAiUrl(o.localUrl) ?? base.localUrl ?? DEFAULT_CLOUD.localUrl) : base.localUrl ?? DEFAULT_CLOUD.localUrl,
     localModel: localModelName(o.localModel, base.localModel ?? ''),
     localVisionModel: localModelName(o.localVisionModel, base.localVisionModel ?? ''),

@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url'
 import { basename, dirname, join } from 'node:path'
 import { CHANNELS } from '../shared/channels.ts'
 import type { CaptureSource, PlatformInfo } from '../shared/bridge.ts'
-import { DEFAULT_CLOUD, localAiUrl, type CloudSettings, type CloudStatus, type CompanionBlock, type CompanionMessage } from '../shared/cloud.ts'
+import { DEFAULT_CLOUD, localAiUrl, OPENAI_KEY_SHAPE, type CloudSettings, type CloudStatus, type CompanionBlock, type CompanionMessage } from '../shared/cloud.ts'
 import { emptyLedger, recordCall, summarizeUsage, type UsageLedger } from '../src/core/usage.ts'
 import { validateProfile, type GameProfile } from '../src/core/profile/schema.ts'
 import { validateReview } from '../src/core/review.ts'
@@ -130,6 +130,8 @@ const consent = new CaptureConsent()
 let offered = new Map<string, DesktopCapturerSource>()
 let storage: Storage
 let keys: KeyStore
+/** The OpenAI key (ChatGPT), in its own encrypted file. */
+let openaiKeys: KeyStore
 let cloud: CloudService
 let cloudSettings: CloudSettings = DEFAULT_CLOUD
 let settings: CoachSettings | null = null
@@ -408,7 +410,7 @@ function saveUsageSoon(): void {
 }
 
 function cloudStatus(): CloudStatus {
-  return { available: true, settings: cloudSettings, key: keys.status, spend: cloud.spend }
+  return { available: true, settings: cloudSettings, key: keys.status, openaiKey: openaiKeys.status, spend: cloud.spend }
 }
 
 function shortcutLabel(accel: string): string {
@@ -600,8 +602,12 @@ function registerIpc(): void {
     await keys.set(typeof k === 'string' ? k : null)
     return cloudStatus()
   })
+  handle(CHANNELS.setOpenAiKey, async (k) => {
+    await openaiKeys.set(typeof k === 'string' ? k : null)
+    return cloudStatus()
+  })
   handle(CHANNELS.resetCloudSession, () => cloud.resetSession())
-  handle(CHANNELS.testCloud, () => cloud.testKey())
+  handle(CHANNELS.testCloud, (which) => cloud.testKey(which === 'local' || which === 'claude' || which === 'openai' ? which : undefined))
   handle(CHANNELS.analyzeFrame, async (req) => {
     const r = req as { profileId?: unknown; jpeg?: unknown; context?: unknown } | null
     const profile = await resolveProfile(r?.profileId)
@@ -969,6 +975,8 @@ if (!app.requestSingleInstanceLock()) {
     cloudSettings = await storage.loadCloud()
     keys = new KeyStore(join(root, 'secret.bin'), cipher)
     await keys.load()
+    openaiKeys = new KeyStore(join(root, 'secret-openai.bin'), cipher, OPENAI_KEY_SHAPE, 'That does not look like an OpenAI API key (sk-…).')
+    await openaiKeys.load()
     usage = await storage.loadUsage()
     cloud = new CloudService(() => keys.get(), () => cloudSettings, undefined, {
       onCall: (call) => {
@@ -976,6 +984,9 @@ if (!app.requestSingleInstanceLock()) {
         saveUsageSoon()
       },
       monthSpend: () => summarizeUsage(usage, new Date()).thisMonth.usd,
+      openaiKey: () => openaiKeys.get(),
+      // Tests only: a stand-in for OpenAI on this computer (anything else is ignored by the service).
+      ...(process.env.SIGHTLINE_OPENAI_BASE ? { openaiBase: process.env.SIGHTLINE_OPENAI_BASE } : {}),
     })
     // The parts a PC can lack (a port in use, a folder it cannot read) are logged and skipped: the window opens
     // without them.

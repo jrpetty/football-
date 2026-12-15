@@ -275,7 +275,7 @@ function ReadyStep({ settings, cloud }: Props) {
     <div className="ob-section">
       <h2>You’re set</h2>
       <ul className="ob-points">
-        <li>{cloud.settings.provider === 'local' && cloud.settings.localModel ? '✓ Your own AI connected.' : cloud.key.set ? '✓ Claude connected.' : '• Claude not connected yet — Settings → Cloud when you’re ready.'}</li>
+        <li>{cloud.settings.provider === 'local' && cloud.settings.localModel ? '✓ Your own AI connected.' : cloud.settings.provider === 'openai' && cloud.openaiKey?.set ? '✓ ChatGPT connected.' : cloud.key.set ? '✓ Claude connected.' : '• No AI connected yet — Settings → AI vision & answers when you’re ready (your own AI, Claude or ChatGPT).'}</li>
         <li>{settings.voice.voiceURI?.startsWith('neural:') ? '✓ Natural voice ready.' : '• Using your system voice — download a natural voice in Settings.'}</li>
         <li>
           Talk: <kbd>{settings.hotkeys.talk}</kbd> · Mark a moment: <kbd>{settings.hotkeys.mark}</kbd> · Stop: <kbd>{settings.hotkeys.stop.replace('CommandOrControl', 'Ctrl')}</kbd>

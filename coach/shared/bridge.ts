@@ -10,7 +10,7 @@ import type { PatternSnapshot, PatternVerdict } from '../src/core/patterns.ts'
 import type { CoachSettings } from '../src/core/settings.ts'
 import type { VisionResponse } from '../src/core/vision/contract.ts'
 import type { MatchReview } from '../src/core/review.ts'
-import type { CloudResult, CloudSettings, CloudStatus, CompanionBlock, CompanionMessage, ResearchBrief } from './cloud.ts'
+import type { AiProvider, CloudResult, CloudSettings, CloudStatus, CompanionBlock, CompanionMessage, ResearchBrief } from './cloud.ts'
 import type { UsageSummary } from '../src/core/usage.ts'
 import type { SynthResult, TtsModelKey, TtsStatus } from './voices.ts'
 import type { ScreenCatalog } from '../src/core/vision/screens.ts'
@@ -159,9 +159,12 @@ export interface SightlineBridge {
   forgetUsage(): Promise<void>
   setCloudSettings(settings: Partial<CloudSettings>): Promise<CloudStatus>
   setApiKey(key: string | null): Promise<CloudStatus>
+  /** The OpenAI key for ChatGPT (kept encrypted in the main process; never returned). */
+  setOpenAiKey(key: string | null): Promise<CloudStatus>
   resetCloudSession(): Promise<void>
   /** Check the saved key with a free call; lists the models it can use. */
-  testCloud(): Promise<{ ok: true; models: string[] } | { ok: false; error: string }>
+  /** Test one AI (default: the one that answers) and list its models. */
+  testCloud(which?: AiProvider): Promise<{ ok: true; models: string[] } | { ok: false; error: string }>
   analyzeFrame(req: { profileId: string; jpeg: ArrayBuffer; context: Record<string, string | number> }): Promise<CloudResult<{ response: VisionResponse }>>
   /** `image`: the current screen (the player asked about it) or a marked moment (`review`). */
   ask(req: { profileId: string; question: string; digest: string; image?: ArrayBuffer; review?: boolean }): Promise<CloudResult<{ text: string }>>

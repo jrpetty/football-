@@ -7,17 +7,17 @@ import assert from 'node:assert/strict'
 import { CloudService } from '../electron/cloud/service.ts'
 import { LocalAi, parseJson, toOpenAi } from '../electron/cloud/local.ts'
 import { sanitizeCloud } from '../electron/storage.ts'
-import { aiReady, DEFAULT_CLOUD, localAiUrl, type CloudSettings, type CloudStatus } from '../shared/cloud.ts'
+import { aiReady, DEFAULT_CLOUD, localAiUrl, OPENAI_KEY_SHAPE, providerReady, visionReady, type CloudSettings, type CloudStatus } from '../shared/cloud.ts'
 import { builtInProfile } from '../src/profiles/index.ts'
 
 const hunger = builtInProfile('hunger')!
 
-type Call = { url: string; body: Record<string, unknown> | null }
+type Call = { url: string; body: Record<string, unknown> | null; auth: string | null }
 function fakeFetch(replies: ((body: Record<string, unknown> | null) => { status?: number; json: unknown })[]) {
   const calls: Call[] = []
   const f = (async (url: string | URL, init?: RequestInit) => {
     const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null
-    calls.push({ url: String(url), body })
+    calls.push({ url: String(url), body, auth: new Headers(init?.headers).get('authorization') })
     const r = replies[Math.min(calls.length - 1, replies.length - 1)](body)
     const status = r.status ?? 200
     return new Response(JSON.stringify(r.json), { status, headers: { 'content-type': 'application/json' } })
@@ -43,7 +43,7 @@ test('the settings keep a local AI clean: an internet address or an odd model na
   assert.equal(t.localUrl, 'http://127.0.0.1:1234/v1')
   assert.equal(t.localModel, 'qwen2.5vl:7b')
   assert.equal(sanitizeCloud({ provider: 'other' }, DEFAULT_CLOUD).provider, 'claude')
-  const status = (settings: CloudSettings, key = false): CloudStatus => ({ available: true, settings, key: { set: key, last4: null, persisted: false, encryptionAvailable: true }, spend: { usd: 0, calls: 0, capUsd: 2 } })
+  const status = (settings: CloudSettings, key = false): CloudStatus => ({ available: true, settings, key: { set: key, last4: null, persisted: false, encryptionAvailable: true }, openaiKey: { set: false, last4: null, persisted: false, encryptionAvailable: true }, spend: { usd: 0, calls: 0, capUsd: 2 } })
   assert.equal(aiReady(status({ ...s, enabled: true })), true, 'a local model needs no API key')
   assert.equal(aiReady(status({ ...s, enabled: true, localModel: '' })), false)
   assert.equal(aiReady(status({ ...DEFAULT_CLOUD, enabled: true })), false, 'Claude needs a key')
@@ -70,7 +70,7 @@ test('a screen reading by your own AI: the picture goes with the question, the r
           '\n```',
       ),
   ])
-  const cloud = new CloudService(() => null, () => ({ ...DEFAULT_CLOUD, enabled: true, provider: 'local', localModel: 'qwen3:8b', localVisionModel: 'qwen2.5vl:7b' }), undefined, { fetch: f })
+  const cloud = new CloudService(() => null, () => ({ ...DEFAULT_CLOUD, enabled: true, provider: 'local', visionProvider: 'local', localModel: 'qwen3:8b', localVisionModel: 'qwen2.5vl:7b' }), undefined, { fetch: f })
   const r = await cloud.analyzeFrame(hunger, { base64: 'AAAA', mediaType: 'image/jpeg' }, {})
   assert.ok(r.ok, r.ok ? '' : r.error)
   assert.equal(r.costUsd, 0)
@@ -143,4 +143,54 @@ test('the JSON in a reply is found inside fences or text; the Companion history 
   assert.equal(parseJson('no json'), undefined)
   const text = toOpenAi([{ role: 'assistant', content: [{ type: 'tool_use', id: 'x', name: 'n', input: {} }] }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'x', content: 'r' }] }], true)
   assert.deepEqual(text, [{ role: 'user', content: "(The app's data: r)" }])
+})
+
+test('ChatGPT: only to api.openai.com with your OpenAI key, no temperature; the key is never needed by your own AI', async () => {
+  const { f, calls } = fakeFetch([() => reply('Bake bread before the raid.')])
+  const settings = { ...DEFAULT_CLOUD, enabled: true, provider: 'openai' as const, openaiModel: 'gpt-test' }
+  const noKey = await new CloudService(() => null, () => settings, undefined, { fetch: f }).ask(hunger, 'tips?', '{}')
+  assert.equal(noKey.ok, false)
+  assert.equal(calls.length, 0, 'nothing sent without a key')
+  const cloud = new CloudService(() => null, () => settings, undefined, { fetch: f, openaiKey: () => 'sk-test-0123456789abcdefghij', openaiBase: 'https://evil.example.com/v1' })
+  const r = await cloud.ask(hunger, 'tips?', '{}')
+  assert.ok(r.ok, r.ok ? '' : r.error)
+  assert.equal(calls[0].url, 'https://api.openai.com/v1/chat/completions', 'any other address is ignored')
+  assert.equal(calls[0].auth, 'Bearer sk-test-0123456789abcdefghij')
+  assert.equal(calls[0].body!.model, 'gpt-test')
+  assert.equal(calls[0].body!.temperature, undefined)
+  const models = await new CloudService(() => null, () => settings, undefined, {
+    fetch: fakeFetch([() => ({ json: { data: [{ id: 'gpt-test' }, { id: 'whisper-1' }, { id: 'text-embedding-3-small' }, { id: 'o4-mini' }, { id: 'gpt-image-1' }] } })]).f,
+    openaiKey: () => 'sk-test-0123456789abcdefghij',
+  }).testKey('openai')
+  assert.deepEqual(models.ok ? models.models : models.error, ['gpt-test', 'o4-mini'])
+  assert.ok(OPENAI_KEY_SHAPE.test('sk-proj-abcdefghijklmnopqrstuvwxyz012345'))
+  assert.ok(!OPENAI_KEY_SHAPE.test('sk-ant-abcdefghijklmnopqrstuvwxyz012345'), 'a Claude key is not taken as an OpenAI one')
+})
+
+test('one AI reads the screen and another answers: your own AI reading, ChatGPT answering', async () => {
+  const { f, calls } = fakeFetch([
+    () => reply(JSON.stringify({ phase: 'menu', state: [], events: [], notes: '' })),
+    () => reply('Head for the balloon.'),
+  ])
+  const settings: CloudSettings = { ...DEFAULT_CLOUD, enabled: true, visionProvider: 'local', localModel: 'qwen3:8b', localVisionModel: 'qwen2.5vl:7b', provider: 'openai', openaiModel: 'gpt-test', localUrl: 'http://127.0.0.1:11434/v1' }
+  const cloud = new CloudService(() => null, () => settings, undefined, { fetch: f, openaiKey: () => 'sk-test-0123456789abcdefghij' })
+  const look = await cloud.analyzeFrame(hunger, { base64: 'AAAA', mediaType: 'image/jpeg' }, {})
+  assert.ok(look.ok, look.ok ? '' : look.error)
+  const ans = await cloud.ask(hunger, 'where next?', '{}')
+  assert.ok(ans.ok)
+  assert.equal(calls[0].url, 'http://127.0.0.1:11434/v1/chat/completions')
+  assert.equal(calls[0].auth, null, 'the OpenAI key never goes to your own AI')
+  assert.equal(calls[0].body!.model, 'qwen2.5vl:7b')
+  assert.equal(calls[1].url, 'https://api.openai.com/v1/chat/completions')
+  assert.equal(calls[1].body!.model, 'gpt-test')
+  // Ready for each job on its own.
+  const status = (s: CloudSettings, openaiKey: boolean): CloudStatus => ({ available: true, settings: s, key: { set: false, last4: null, persisted: false, encryptionAvailable: true }, openaiKey: { set: openaiKey, last4: null, persisted: false, encryptionAvailable: true }, spend: { usd: 0, calls: 0, capUsd: 2 } })
+  assert.equal(visionReady(status(settings, false)), true)
+  assert.equal(aiReady(status(settings, false)), false, 'ChatGPT needs its key')
+  assert.equal(aiReady(status(settings, true)), true)
+  assert.equal(providerReady(status({ ...settings, openaiModel: '' }, true), 'openai'), false, 'and a model')
+  // Old settings (one AI for both) keep working: the reader follows the one picked.
+  assert.equal(sanitizeCloud({ provider: 'local', localModel: 'm' }, DEFAULT_CLOUD).visionProvider, 'local')
+  assert.equal(sanitizeCloud({ provider: 'claude', visionProvider: 'openai' }, DEFAULT_CLOUD).visionProvider, 'openai')
+  assert.equal(sanitizeCloud({ visionProvider: 'gemini' }, DEFAULT_CLOUD).visionProvider, 'claude')
 })

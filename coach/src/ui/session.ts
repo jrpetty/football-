@@ -7,7 +7,7 @@
 import { itemPictures } from './itemPictures.ts'
 import type { OverheadInfo, PlayerNotes, SightlineBridge } from '../../shared/bridge.ts'
 import { companionTurn, HELP_EXAMPLES, localReply, type Card, type CompanionContext, type ToolEffects, type Topic } from '../core/dayz/companion.ts'
-import { aiReady, answerName, type CompanionMessage } from '../../shared/cloud.ts'
+import { aiReady, answerName, visionReady, type CompanionMessage } from '../../shared/cloud.ts'
 import { KIT, kitFrom, kitLine, mapOf, parseKitUpdate, parseSetSpot, type Spot } from '../core/dayz/assistant.ts'
 import { pointInfo } from '../core/dayz/mapView.ts'
 import type { DayzMapId } from '../core/dayz/places.ts'
@@ -957,7 +957,7 @@ export class CoachSession {
 
     const policy = policyFor(profile, settings)
     const context = this.contextFor(profile, settings)
-    this.visionEnabled = kind === 'screen' && aiReady(cloud) && !!profile.vision
+    this.visionEnabled = kind === 'screen' && visionReady(cloud) && !!profile.vision
     const vision = this.visionConfig(profile, settings)
     if (vision.enabled) await this.bridge.resetCloudSession().catch(() => undefined)
 
@@ -2978,7 +2978,7 @@ export class CoachSession {
         const said = await this.findMeIn(f.jpeg)
         if (said && /^(Found you|Position read)/.test(said)) return said
       }
-      if (!this.cloud || !aiReady(this.cloud)) return this.state.liveNote ?? 'Your marker was not found. Is the in-game map open?'
+      if (!this.cloud || !visionReady(this.cloud)) return this.state.liveNote ?? 'Your marker was not found. Is the in-game map open?'
     }
     const seen = await this.lookNow()
     const c = this.state.report?.profileId === 'hunger' ? this.state.report.context : {}

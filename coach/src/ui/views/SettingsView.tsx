@@ -2,7 +2,7 @@ import { isDiscordWebhook } from '../../core/notify.ts'
 import { colourWord, probeIcon } from '../../core/hud/icons.ts'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import type { GsiServerStatus, PlatformInfo, SightlineBridge, VoiceModelStatus } from '../../../shared/bridge.ts'
-import { aiReady, type CloudStatus } from '../../../shared/cloud.ts'
+import { AI_PROVIDERS, aiReady, PROVIDER_LABEL, providerReady, usingClaude, visionReady, type CloudStatus } from '../../../shared/cloud.ts'
 import type { GameProfile } from '../../core/profile/schema.ts'
 import { COOLDOWN_RANGE, LEARNING_MIN_GAMES, learningPrefsFor, VERBOSITIES, VISION_LIMITS, visionPrefsFor, type CoachSettings, type LearningPrefs, type VisionPrefs } from '../../core/settings.ts'
 import type { Verbosity } from '../../core/types.ts'
@@ -167,32 +167,70 @@ function CloudPanel({ bridge, cloud, onCloud, profile, settings, usage, onUsage 
     <section className="panel" aria-labelledby="cloud">
       <div className="panel-head">
         <h2 id="cloud">AI vision & answers</h2>
-        <span className={`badge ${aiReady(cloud) ? 'ok' : 'neutral'}`}>
-          {!cloud.available ? 'Desktop app only' : aiReady(cloud) ? (cloud.settings.provider === 'local' ? 'On · your own AI' : 'On · Claude') : 'Off'}
+        <span className={`badge ${aiReady(cloud) || visionReady(cloud) ? 'ok' : 'neutral'}`}>
+          {!cloud.available
+            ? 'Desktop app only'
+            : aiReady(cloud) || visionReady(cloud)
+              ? cloud.settings.provider === cloud.settings.visionProvider
+                ? `On · ${cloud.settings.provider === 'local' ? 'your own AI' : PROVIDER_LABEL[cloud.settings.provider]}`
+                : `On · reads: ${PROVIDER_LABEL[cloud.settings.visionProvider]} · answers: ${PROVIDER_LABEL[cloud.settings.provider]}`
+              : 'Off'}
         </span>
       </div>
       <p className="small" style={{ marginTop: 0 }}>
-        With your own API key, Claude can read game screens the built-in recognisers can’t (scores, minimaps, banners, statistics),
-        answer open questions, and research each game. Off by default. Frames sent are downscaled (or only the pack’s HUD crops), go
-        directly to Anthropic with your key, and are not stored by Sightline.
+        An AI can read game screens the built-in recognisers can’t (scores, minimaps, banners, statistics, your stash), answer open
+        questions and talk in the Companion. Pick one for each job: your own AI (on this PC or your home network, free per call),
+        Claude or ChatGPT (each with your own key, billed to your account). Off by default. Frames sent are downscaled (or only the
+        pack’s HUD crops), go straight to the AI you picked, and are not stored by Sightline. Researching a game on the web uses Claude.
       </p>
       {!cloud.available ? (
         <Notice level="info">Cloud features need the desktop app: your key is kept by the app’s main process and never reaches a web page.</Notice>
       ) : (
         <>
-          <div className="field">
-            <span className="label">Which AI</span>
-            <div className="btn-row" role="radiogroup" aria-label="Which AI">
-              {(['claude', 'local'] as const).map((p) => (
-                <button key={p} type="button" role="radio" aria-checked={cloud.settings.provider === p} className={`btn sm ${cloud.settings.provider === p ? 'primary' : 'ghost'}`} onClick={() => void apply(bridge.setCloudSettings({ provider: p }))}>
-                  {p === 'claude' ? 'Claude (API key)' : 'My own AI (local)'}
-                </button>
-              ))}
-            </div>
+          <div className="ai-jobs">
+            <Switch
+              checked={cloud.settings.enabled}
+              onChange={(enabled) => void apply(bridge.setCloudSettings({ enabled }))}
+              label="Use AI for screen reading and answers"
+              hint={providerReady(cloud, cloud.settings.provider) || providerReady(cloud, cloud.settings.visionProvider) ? undefined : 'Set up the AI you picked below first.'}
+            />
+            {(
+              [
+                ['visionProvider', 'Reads the screen', 'Every look at your screen while capturing (and stash reading).'],
+                ['provider', 'Answers & the Companion', 'Questions, the Companion, reviews of a session or a moment.'],
+              ] as const
+            ).map(([field, label, hint]) => (
+              <div className="ai-job" key={field}>
+                <span className="label">{label}</span>
+                <div className="segmented" role="radiogroup" aria-label={label}>
+                  {AI_PROVIDERS.map((p) => (
+                    <button key={p} type="button" role="radio" aria-checked={cloud.settings[field] === p} onClick={() => void apply(bridge.setCloudSettings({ [field]: p }))}>
+                      {PROVIDER_LABEL[p]}
+                      <span className={`ai-dot${providerReady(cloud, p) ? ' ready' : ''}`} aria-label={providerReady(cloud, p) ? 'set up' : 'not set up'} />
+                    </button>
+                  ))}
+                </div>
+                <span className="muted small">{hint}</span>
+              </div>
+            ))}
           </div>
-          {cloud.settings.provider === 'local' ? (
-            <LocalAiFields bridge={bridge} cloud={cloud} apply={apply} />
-          ) : (
+          {[cloud.settings.provider, cloud.settings.visionProvider].includes('local') ? (
+            <div className="ai-card">
+              <h3>Your own AI</h3>
+              <LocalAiFields bridge={bridge} cloud={cloud} apply={apply} />
+            </div>
+          ) : null}
+          {[cloud.settings.provider, cloud.settings.visionProvider].includes('openai') ? (
+            <div className="ai-card">
+              <h3>ChatGPT</h3>
+              <OpenAiFields bridge={bridge} cloud={cloud} apply={apply} />
+            </div>
+          ) : null}
+          <details className="ai-card" open={usingClaude(cloud)}>
+            <summary>
+              <h3>Claude</h3>
+              <span className="muted small">{usingClaude(cloud) ? '' : 'not picked above; its key is used for web research'}</span>
+            </summary>
           <div className="grid-2">
             <div className="field">
               <label htmlFor="api-key">API key</label>
@@ -219,15 +257,6 @@ function CloudPanel({ bridge, cloud, onCloud, profile, settings, usage, onUsage 
                 </form>
               )}
               <span className="muted small">Create one in the Anthropic Console. Usage is billed to your account.</span>
-            </div>
-            <div className="field">
-              <span className="label">Enable</span>
-              <Switch
-                checked={cloud.settings.enabled}
-                onChange={(enabled) => void apply(bridge.setCloudSettings({ enabled }))}
-                label="Use Claude for vision, answers and research"
-                hint={cloud.key.set ? undefined : 'Add a key first.'}
-              />
             </div>
             <div className="field">
               <label htmlFor="vision-model">Vision model</label>
@@ -273,11 +302,94 @@ function CloudPanel({ bridge, cloud, onCloud, profile, settings, usage, onUsage 
               </span>
             </div>
           </div>
-          )}
+          </details>
           {error ? <Notice level="error">{error}</Notice> : null}
         </>
       )}
     </section>
+  )
+}
+
+/** ChatGPT: your OpenAI key (kept encrypted by the app, sent only to OpenAI), its models listed, which model does what. */
+function OpenAiFields({ bridge, cloud, apply }: { bridge: SightlineBridge; cloud: CloudStatus; apply: (p: Promise<CloudStatus>) => Promise<void> }) {
+  const [key, setKey] = useState('')
+  const [test, setTest] = useState<{ kind: 'idle' } | { kind: 'testing' } | { kind: 'ok'; models: string[] } | { kind: 'error'; error: string }>({ kind: 'idle' })
+  const run = () => {
+    setTest({ kind: 'testing' })
+    void bridge.testCloud('openai').then((r) => setTest(r.ok ? { kind: 'ok', models: r.models } : { kind: 'error', error: r.error }))
+  }
+  const models = test.kind === 'ok' ? test.models : []
+  const [names, setNames] = useState({ openaiModel: cloud.settings.openaiModel, openaiVisionModel: cloud.settings.openaiVisionModel })
+  const save = (k: 'openaiModel' | 'openaiVisionModel', v = names[k]) => {
+    if (v.trim() !== cloud.settings[k]) void apply(bridge.setCloudSettings({ [k]: v.trim() }))
+  }
+  const model = (id: string, label: string, k: 'openaiModel' | 'openaiVisionModel', hint: string) => (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        list="openai-models"
+        value={names[k]}
+        placeholder={k === 'openaiVisionModel' ? 'the same as above' : 'press Test to list your models'}
+        onChange={(e) => setNames((n) => ({ ...n, [k]: e.target.value }))}
+        onBlur={() => save(k)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') save(k)
+        }}
+      />
+      <span className="muted small">{hint}</span>
+    </div>
+  )
+  return (
+    <>
+      <p className="small">
+        ChatGPT with your own OpenAI API key (from platform.openai.com; a ChatGPT Plus subscription is not an API key). Calls are
+        billed to your OpenAI account: the app counts them, and your OpenAI usage page shows the cost. The key is kept encrypted on
+        this PC and sent only to api.openai.com.
+      </p>
+      <div className="grid-2">
+        <div className="field">
+          <label htmlFor="openai-key">OpenAI API key</label>
+          {cloud.openaiKey?.set ? (
+            <div className="btn-row">
+              <code>sk-…{cloud.openaiKey.last4}</code>
+              <span className="muted small">{cloud.openaiKey.persisted ? 'saved, encrypted by your OS' : 'this session only (OS encryption unavailable)'}</span>
+              <button type="button" className="btn sm" disabled={test.kind === 'testing'} onClick={run}>
+                {test.kind === 'testing' ? 'Testing…' : 'Test'}
+              </button>
+              <button type="button" className="btn sm ghost danger" onClick={() => void apply(bridge.setOpenAiKey(null))}>
+                Remove
+              </button>
+            </div>
+          ) : (
+            <form
+              className="ask-input"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void apply(bridge.setOpenAiKey(key)).then(() => {
+                  setKey('')
+                  run()
+                })
+              }}
+            >
+              <input id="openai-key" type="password" autoComplete="off" placeholder="sk-…" value={key} onChange={(e) => setKey(e.target.value)} />
+              <button type="submit" className="btn" disabled={!key.trim()}>
+                Save key
+              </button>
+            </form>
+          )}
+          {test.kind === 'ok' ? <Notice level="info">Connected: {models.length ? `${models.length} chat model${models.length === 1 ? '' : 's'} on your account.` : 'no chat models listed (type the name).'}</Notice> : null}
+          {test.kind === 'error' ? <Notice level="error">{test.error}</Notice> : null}
+        </div>
+        {model('openai-model', 'Model for answers and the Companion', 'openaiModel', 'Any chat model on your account; one that uses tools works best for the Companion.')}
+        {model('openai-vision-model', 'Model that reads the screen', 'openaiVisionModel', 'It must take pictures. Reading the screen every few seconds costs per look: a smaller model keeps it cheap.')}
+      </div>
+      <datalist id="openai-models">
+        {models.map((m) => (
+          <option key={m} value={m} />
+        ))}
+      </datalist>
+    </>
   )
 }
 
@@ -288,7 +400,7 @@ function LocalAiFields({ bridge, cloud, apply }: { bridge: SightlineBridge; clou
   const models = test.kind === 'ok' ? test.models : []
   const run = () => {
     setTest({ kind: 'testing' })
-    void bridge.testCloud().then((r) => setTest(r.ok ? { kind: 'ok', models: r.models } : { kind: 'error', error: r.error }))
+    void bridge.testCloud('local').then((r) => setTest(r.ok ? { kind: 'ok', models: r.models } : { kind: 'error', error: r.error }))
   }
   const [names, setNames] = useState({ localModel: cloud.settings.localModel, localVisionModel: cloud.settings.localVisionModel })
   const save = (key: 'localModel' | 'localVisionModel') => {
@@ -336,15 +448,6 @@ function LocalAiFields({ bridge, cloud, apply }: { bridge: SightlineBridge; clou
           <span className="muted small">Ollama: http://127.0.0.1:11434/v1 · LM Studio: http://127.0.0.1:1234/v1 · llama.cpp: http://127.0.0.1:8080/v1</span>
           {test.kind === 'ok' ? <Notice level="info">Connected: {test.models.length ? `${test.models.length} model${test.models.length === 1 ? '' : 's'} found.` : 'no models listed (type the name).'}</Notice> : null}
           {test.kind === 'error' ? <Notice level="error">{test.error}</Notice> : null}
-        </div>
-        <div className="field">
-          <span className="label">Enable</span>
-          <Switch
-            checked={cloud.settings.enabled}
-            onChange={(enabled) => void apply(bridge.setCloudSettings({ enabled }))}
-            label="Use my own AI for vision and answers"
-            hint={cloud.settings.localModel ? undefined : 'Name a model first.'}
-          />
         </div>
         {model('local-model', 'Model for answers and the Companion', 'localModel', 'A model that can use tools works best for the Companion.')}
         {model('local-vision-model', 'Model that reads the screen', 'localVisionModel', 'It must take pictures (a vision model such as Qwen2.5-VL, Gemma 3 or LLaVA). Slower computers: look less often in Screen reading.')}

@@ -27,11 +27,18 @@ export interface CloudSettings {
    */
   readonly smartReading: boolean
   /**
-   * Who does the reading and answering: Claude with your API key, or an AI you run yourself (Ollama, LM Studio,
-   * llama.cpp, vLLM, Jan… anything that speaks the OpenAI-style /v1/chat/completions) on this computer or your
-   * home network. A local AI costs nothing per call; research with web search stays Claude's.
+   * Who answers (questions, the Companion, reviews): Claude with your API key, ChatGPT with your OpenAI key, or
+   * an AI you run yourself (Ollama, LM Studio, llama.cpp, vLLM, Jan… anything that speaks the OpenAI-style
+   * /v1/chat/completions) on this computer or your home network. A local AI costs nothing per call; research
+   * with web search stays Claude's.
    */
   readonly provider: AiProvider
+  /** Who reads the screen: the same three choices, picked on its own (your own AI reading, Claude answering…). */
+  readonly visionProvider: AiProvider
+  /** The ChatGPT model for answers and the Companion (from your OpenAI account's list). */
+  readonly openaiModel: string
+  /** The ChatGPT model that reads the screen (it must take pictures); empty: the same as openaiModel. */
+  readonly openaiVisionModel: string
   /** The local AI's address, up to /v1 (only this computer or a private network address). */
   readonly localUrl: string
   /** The local model for answers and the Companion. */
@@ -40,7 +47,14 @@ export interface CloudSettings {
   readonly localVisionModel: string
 }
 
-export type AiProvider = 'claude' | 'local'
+export type AiProvider = 'claude' | 'local' | 'openai'
+
+export const AI_PROVIDERS: readonly AiProvider[] = ['local', 'claude', 'openai']
+
+/** OpenAI's API: the only address a ChatGPT key is ever sent to. */
+export const OPENAI_BASE_URL = 'https://api.openai.com/v1'
+
+export const PROVIDER_LABEL: Record<AiProvider, string> = { local: 'Your own AI', claude: 'Claude', openai: 'ChatGPT' }
 
 export type VisionThinking = 'auto' | 'off'
 
@@ -55,30 +69,55 @@ export const DEFAULT_CLOUD: CloudSettings = {
   stopAtBudget: false,
   smartReading: true,
   provider: 'claude',
+  visionProvider: 'claude',
+  openaiModel: '',
+  openaiVisionModel: '',
   localUrl: 'http://127.0.0.1:11434/v1',
   localModel: '',
   localVisionModel: '',
 }
 
-/** Whether the AI features can run: switched on, and a key for Claude or a model named for the local AI. */
-export function aiReady(c: CloudStatus): boolean {
-  return c.available && c.settings.enabled && (c.settings.provider === 'local' ? !!c.settings.localModel : c.key.set)
+/** Whether one AI is set up: a key for Claude or ChatGPT (and a ChatGPT model), a model named for your own AI. */
+export function providerReady(c: CloudStatus, p: AiProvider): boolean {
+  if (p === 'local') return !!c.settings.localModel
+  if (p === 'openai') return !!c.openaiKey?.set && !!c.settings.openaiModel
+  return c.key.set
 }
 
-/** The name an answer is credited to: the Claude model, or your own AI's model. */
+/** Whether answers can run: switched on, and the AI that answers set up. */
+export function aiReady(c: CloudStatus): boolean {
+  return c.available && c.settings.enabled && providerReady(c, c.settings.provider)
+}
+
+/** Whether screen reading can run: switched on, and the AI that reads the screen set up. */
+export function visionReady(c: CloudStatus): boolean {
+  return c.available && c.settings.enabled && providerReady(c, c.settings.visionProvider ?? c.settings.provider)
+}
+
+/** The name an answer is credited to: the Claude model, ChatGPT's model, or your own AI's model. */
 export function answerName(c: CloudStatus): string {
-  return c.settings.provider === 'local' ? `your own AI (${c.settings.localModel})` : c.settings.answerModel
+  const s = c.settings
+  return s.provider === 'local' ? `your own AI (${s.localModel})` : s.provider === 'openai' ? `ChatGPT (${s.openaiModel})` : s.answerModel
 }
 
 /** The name of what reads the screen. */
 export function visionName(c: CloudStatus, claudeLabel: string): string {
-  return c.settings.provider === 'local' ? `your own AI (${c.settings.localVisionModel || c.settings.localModel}), on your own network` : `${claudeLabel} with your key`
+  const s = c.settings
+  const p = s.visionProvider ?? s.provider
+  return p === 'local'
+    ? `your own AI (${s.localVisionModel || s.localModel}), on your own network`
+    : p === 'openai'
+      ? `ChatGPT (${s.openaiVisionModel || s.openaiModel}) with your OpenAI key`
+      : `${claudeLabel} with your key`
 }
 
-/** Claude is the one in use (web research and the costs only apply to it). */
+/** Claude is in use for something (web research and the cost estimates only apply to it). */
 export function usingClaude(c: CloudStatus): boolean {
-  return c.settings.provider !== 'local'
+  return c.settings.provider === 'claude' || (c.settings.visionProvider ?? c.settings.provider) === 'claude'
 }
+
+/** An OpenAI API key's shape (sk-… or sk-proj-…), never an Anthropic one. */
+export const OPENAI_KEY_SHAPE = /^sk-(?!ant-)[A-Za-z0-9_-]{20,400}$/
 
 /**
  * A local AI's address, cleaned: http(s) to this computer (localhost, 127.x, ::1) or a private network
@@ -154,7 +193,10 @@ export interface CloudStatus {
   /** False in the browser preview: cloud features need the desktop app. */
   readonly available: boolean
   readonly settings: CloudSettings
+  /** The Anthropic key (Claude). */
   readonly key: KeyStatus
+  /** The OpenAI key (ChatGPT); never sent anywhere but api.openai.com. */
+  readonly openaiKey: KeyStatus
   readonly spend: CloudSpend
 }
 

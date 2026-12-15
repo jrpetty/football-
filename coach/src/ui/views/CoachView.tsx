@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { PlatformInfo } from '../../../shared/bridge.ts'
-import { aiReady, visionName, type CloudStatus } from '../../../shared/cloud.ts'
+import { visionReady, visionName, type CloudStatus } from '../../../shared/cloud.ts'
 import type { EffectiveMode } from '../../core/policy/governor.ts'
 import type { ResolvedPolicy } from '../../core/policy/registry.ts'
 import type { GameProfile } from '../../core/profile/schema.ts'
@@ -51,7 +51,7 @@ export function CoachView(p: Props) {
   return p.state.phase === 'capturing' ? <LiveView {...p} /> : <SetupView {...p} />
 }
 
-const cloudReady = (c: CloudStatus) => aiReady(c)
+const cloudReady = (c: CloudStatus) => visionReady(c)
 
 // --- Before capture -------------------------------------------------------------------
 

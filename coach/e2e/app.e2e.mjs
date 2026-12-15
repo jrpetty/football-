@@ -74,6 +74,27 @@ const LEVEL_COLOURS = [
 const atlasDir = join(userData, 'atlas-fixture')
 // Item pictures for the scan check: made-up patterned pictures under real item names (no game art in the repo).
 const itemsDir = mkdtempSync(join(tmpdir(), 'sightline-e2e-items-'))
+// A stand-in for OpenAI on this computer (the app accepts no other address in its place): what was asked, with
+// which key, is kept to check.
+const openaiSeen = []
+const openaiFake = createServer((req, res) => {
+  let body = ''
+  req.on('data', (c) => (body += c))
+  req.on('end', () => {
+    openaiSeen.push({ url: req.url, auth: req.headers.authorization ?? null, body: body ? JSON.parse(body) : null })
+    res.setHeader('content-type', 'application/json')
+    if (req.headers.authorization !== 'Bearer sk-test-e2e-0123456789abcdefghij') {
+      res.statusCode = 401
+      return res.end('{}')
+    }
+    if (req.url === '/v1/models') return res.end(JSON.stringify({ data: [{ id: 'gpt-fake' }, { id: 'whisper-1' }, { id: 'gpt-fake-mini' }] }))
+    if (req.url === '/v1/chat/completions') return res.end(JSON.stringify({ choices: [{ message: { content: 'ChatGPT here: rye bread keeps longest.' }, finish_reason: 'stop' }] }))
+    res.statusCode = 404
+    res.end('{}')
+  })
+})
+await new Promise((r) => openaiFake.listen(0, '127.0.0.1', r))
+const OPENAI_BASE = `http://127.0.0.1:${openaiFake.address().port}/v1`
 mkdirSync(atlasDir, { recursive: true })
 {
   const { FOREST } = await import('../test/hungerAtlas.ts')
@@ -115,7 +136,7 @@ const app = await _electron.launch({
   executablePath: require('electron'),
   args: ARGS,
   cwd: root,
-  env: { ...process.env, SIGHTLINE_USER_DATA: userData, SIGHTLINE_ATLAS_DIR: atlasDir, SIGHTLINE_ITEMS_DIR: itemsDir, SIGHTLINE_HUNGER_MAPS: 'off', ...LINUX_ENV },
+  env: { ...process.env, SIGHTLINE_USER_DATA: userData, SIGHTLINE_ATLAS_DIR: atlasDir, SIGHTLINE_ITEMS_DIR: itemsDir, SIGHTLINE_OPENAI_BASE: OPENAI_BASE, SIGHTLINE_HUNGER_MAPS: 'off', ...LINUX_ENV },
 })
 const mainLog = []
 app.process().stdout?.on('data', (d) => mainLog.push(String(d).trim()))
@@ -1424,7 +1445,7 @@ await check('HUNGER find me: your marker is taught once on a picture of the open
   return { placed: `${fx.toFixed(3)}, ${fy.toFixed(3)}` }
 })
 
-await check('HUNGER your own AI: a local AI at a home address is tested, its models listed, picked, and the Companion answers through it with the app\'s tools; an internet address is refused', async () => {
+await check('HUNGER your own AI and ChatGPT: a local AI at a home address is tested, its models listed, picked, and the Companion answers through it with the app\'s tools; an internet address is refused; then ChatGPT answers with its own key while your own AI reads the screen', async () => {
   // A stand-in for Ollama / LM Studio on this computer: the OpenAI-style /v1 address.
   const seen = []
   const server = createServer((req, res) => {
@@ -1444,7 +1465,8 @@ await check('HUNGER your own AI: a local AI at a home address is tested, its mod
   try {
     await settings({ profileId: 'hunger', profileModeId: 'expedition' })
     await win.click('nav >> text=Settings')
-    await win.click('[role="radio"]:has-text("My own AI (local)")')
+    await win.click('[role="radiogroup"][aria-label="Reads the screen"] [role="radio"]:has-text("Your own AI")')
+    await win.click('[role="radiogroup"][aria-label="Answers & the Companion"] [role="radio"]:has-text("Your own AI")')
     await win.fill('#local-url', 'https://api.example.com/v1')
     await win.click('button:has-text("Save & test")')
     await win.waitForSelector('.notice.error >> text=/must be http:\\/\\/ or https:\\/\\/ on this computer or your home network/', { timeout: 5_000 })
@@ -1454,7 +1476,7 @@ await check('HUNGER your own AI: a local AI at a home address is tested, its mod
     await win.fill('#local-model', 'fake-chat')
     await win.press('#local-model', 'Enter')
     await win.waitForFunction(() => window.sightline.cloudStatus().then((c) => c.settings.localModel === 'fake-chat'), null, { timeout: 5_000 })
-    await win.click('label.switch:has-text("Use my own AI for vision and answers") input')
+    await win.click('label.switch:has-text("Use AI for screen reading and answers") input')
     await win.waitForFunction(() => window.sightline.cloudStatus().then((c) => c.settings.enabled), null, { timeout: 5_000 })
     await win.waitForSelector('#cloud ~ .badge >> text=On · your own AI', { timeout: 5_000 })
     await win.click('nav >> text=Companion')
@@ -1466,9 +1488,35 @@ await check('HUNGER your own AI: a local AI at a home address is tested, its mod
     assert(chat, 'the question went to the local AI')
     assert(chat.body.model === 'fake-chat', `asked fake-chat, not ${chat.body.model}`)
     assert(Array.isArray(chat.body.tools) && chat.body.tools.some((t) => t.function?.name === 'find_on_map'), 'the HUNGER tools were offered')
-    return { requests: seen.length }
+    assert(!seen.some((r) => r.auth), 'no key went to your own AI')
+
+    // ChatGPT answers while your own AI keeps reading the screen.
+    await win.click('nav >> text=Settings')
+    await win.click('[role="radiogroup"][aria-label="Answers & the Companion"] [role="radio"]:has-text("ChatGPT")')
+    await win.fill('#openai-key', 'sk-ant-not-an-openai-key-0123456789')
+    await win.click('.ai-card:has(h3:has-text("ChatGPT")) button:has-text("Save key")')
+    await win.waitForSelector('.notice.error >> text=That does not look like an OpenAI API key', { timeout: 5_000 })
+    await win.fill('#openai-key', 'sk-test-e2e-0123456789abcdefghij')
+    await win.click('.ai-card:has(h3:has-text("ChatGPT")) button:has-text("Save key")')
+    await win.waitForSelector('text=Connected: 2 chat models on your account.', { timeout: 5_000 })
+    await win.fill('#openai-model', 'gpt-fake')
+    await win.press('#openai-model', 'Enter')
+    await win.waitForFunction(() => window.sightline.cloudStatus().then((c) => c.settings.openaiModel === 'gpt-fake' && c.openaiKey.set && c.settings.visionProvider === 'local'), null, { timeout: 5_000 })
+    await win.waitForSelector('#cloud ~ .badge >> text=On · reads: Your own AI · answers: ChatGPT', { timeout: 5_000 })
+    const keyShown = await win.evaluate(() => window.sightline.cloudStatus().then((c) => JSON.stringify(c)))
+    assert(!keyShown.includes('0123456789abcdefghij'), 'the page never sees the OpenAI key')
+    await win.screenshot({ path: join(out, 'ai-per-job.png') })
+    await win.click('nav >> text=Companion')
+    await win.fill('.comp-chat input[aria-label="Ask the coach"]', 'which bread keeps longest, in a poem')
+    await win.press('.comp-chat input[aria-label="Ask the coach"]', 'Enter')
+    await win.waitForSelector('.comp-bot >> text=ChatGPT here: rye bread keeps longest.', { timeout: 15_000 })
+    const gpt = openaiSeen.find((r) => r.url === '/v1/chat/completions')
+    assert(gpt && gpt.body.model === 'gpt-fake' && gpt.auth === 'Bearer sk-test-e2e-0123456789abcdefghij', 'ChatGPT asked with the key and model')
+    assert(gpt.body.temperature === undefined, 'no temperature for ChatGPT')
+    return { ownAi: seen.length, chatgpt: openaiSeen.length }
   } finally {
-    await win.evaluate(() => window.sightline.setCloudSettings({ enabled: false, provider: 'claude' }))
+    await win.evaluate(() => window.sightline.setCloudSettings({ enabled: false, provider: 'claude', visionProvider: 'claude' }))
+    await win.evaluate(() => window.sightline.setOpenAiKey(null))
     server.close()
   }
 })
@@ -1570,6 +1618,7 @@ if (!process.env.E2E_ONLY || BUILT_IN.includes(process.env.E2E_ONLY)) {
   await app2.close()
   rmSync(userData2, { recursive: true, force: true })
 }
+openaiFake.close()
 rmSync(userData, { recursive: true, force: true })
 writeFileSync(join(out, 'results.json'), JSON.stringify({ results, logs: logs.slice(-80), main: mainLog.slice(-80) }, null, 1))
 console.log(`\n${results.length - failed} of ${results.length} passed`)

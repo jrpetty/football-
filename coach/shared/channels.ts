@@ -27,6 +27,7 @@ export const CHANNELS = {
   forgetUsage: 'sightline:forget-usage',
   setCloudSettings: 'sightline:set-cloud-settings',
   setApiKey: 'sightline:set-api-key',
+  setOpenAiKey: 'sightline:set-openai-key',
   resetCloudSession: 'sightline:reset-cloud-session',
   analyzeFrame: 'sightline:analyze-frame',
   ask: 'sightline:ask',

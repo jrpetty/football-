@@ -24,9 +24,15 @@ export class KeyStore {
   private readonly path: string
   private readonly cipher: Cipher
 
-  constructor(path: string, cipher: Cipher) {
+  private readonly shape: RegExp
+  private readonly wrong: string
+
+  /** A store for one key: Anthropic's by default; another shape (OpenAI's) with its own message. */
+  constructor(path: string, cipher: Cipher, shape: RegExp = KEY_SHAPE, wrong = 'That does not look like an Anthropic API key (sk-ant-…).') {
     this.path = path
     this.cipher = cipher
+    this.shape = shape
+    this.wrong = wrong
   }
 
   async load(): Promise<void> {
@@ -51,7 +57,7 @@ export class KeyStore {
       return this.status
     }
     const trimmed = key.trim()
-    if (!KEY_SHAPE.test(trimmed)) throw new Error('That does not look like an Anthropic API key (sk-ant-…).')
+    if (!this.shape.test(trimmed)) throw new Error(this.wrong)
     this.key = trimmed
     if (this.cipher.available) {
       await writeFile(this.path, this.cipher.encrypt(trimmed))

@@ -73,7 +73,15 @@ A short setup walks you through four things:
 1. **Connect Claude.** Paste your Anthropic API key (console.anthropic.com →
    API keys). A free test call confirms it works.
    - The key is stored encrypted on your PC and sent only to Anthropic.
-   - **Or use your own AI** (Settings → AI vision & answers → My own AI):
+   - **Pick an AI for each job** (Settings → AI vision & answers): one
+     reads the screen, one answers questions and talks in the Companion.
+     Each can be your own AI, Claude or **ChatGPT** (your OpenAI API key
+     from platform.openai.com, kept encrypted and sent only to
+     api.openai.com; **Test** lists your chat models; calls are billed to
+     your OpenAI account, so the app counts them but does not price them).
+     For example: your own AI reads the screen for free while Claude or
+     ChatGPT answers. A green dot shows which are set up.
+   - **Your own AI** (Settings → AI vision & answers → Your own AI):
      any AI you run with an OpenAI-style address ending in /v1, on this PC
      or another one at home. That covers Ollama
      (`http://127.0.0.1:11434/v1`), LM Studio (`http://127.0.0.1:1234/v1`),

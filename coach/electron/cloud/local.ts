@@ -1,7 +1,9 @@
-// A local AI the player runs themselves (Ollama, LM Studio, llama.cpp, vLLM, Jan…), spoken to over the
-// OpenAI-style /v1/chat/completions that all of them offer. Main process only. The address is checked to be
-// this computer or a private network (shared/cloud.ts localAiUrl) before every call, so screen pictures and
-// questions never go to the internet this way. Nothing here touches the game.
+// A local AI the player runs themselves (Ollama, LM Studio, llama.cpp, vLLM, Jan…), or ChatGPT with the
+// player's OpenAI key (OpenAI's own address only), spoken to over the
+// OpenAI-style /v1/chat/completions that all of them offer. Main process only. Your own AI's address is checked
+// to be this computer or a private network (shared/cloud.ts localAiUrl) before every call, so its screen
+// pictures and questions stay on your network; ChatGPT's is OpenAI's fixed address (OPENAI_BASE_URL), the only
+// place the OpenAI key is sent. Nothing here touches the game.
 
 import type { z } from 'zod/v4'
 import { z as zod } from 'zod/v4'
@@ -30,31 +32,80 @@ interface ChatReply {
 /** Local models are slower than the cloud: a screen reading may take a while on a home GPU. */
 const TIMEOUT_MS = 120_000
 
+export interface OpenAiStyleOptions {
+  /** What the AI is called in messages ("local AI", "ChatGPT"). */
+  readonly name?: string
+  /** The address check made before every call (the local AI's: this computer or a private network). */
+  readonly check?: (url: string) => string | null
+  /** A bearer key (ChatGPT's), read each call from the main process's key store. */
+  readonly key?: () => string | null
+  /** Leave out temperature (OpenAI's newer models take only their default). */
+  readonly noTemperature?: boolean
+  /** Some services need the key named: what to say when it is missing. */
+  readonly needsKey?: string
+}
+
+/**
+ * An AI spoken to over the OpenAI-style /v1/chat/completions: your own (any address on this computer or your
+ * home network) or ChatGPT (OpenAI's own address only, with your OpenAI key).
+ */
 export class LocalAi {
   private readonly baseUrl: string
   private readonly fetchImpl: typeof fetch
+  private readonly name: string
+  private readonly check: (url: string) => string | null
+  private readonly key: (() => string | null) | null
+  private readonly noTemperature: boolean
+  private readonly needsKey: string | null
 
-  constructor(baseUrl: string, fetchImpl: typeof fetch = fetch) {
+  constructor(baseUrl: string, fetchImpl: typeof fetch = fetch, opts: OpenAiStyleOptions = {}) {
     this.baseUrl = baseUrl
     this.fetchImpl = fetchImpl
+    this.name = opts.name ?? 'local AI'
+    this.check = opts.check ?? localAiUrl
+    this.key = opts.key ?? null
+    this.noTemperature = !!opts.noTemperature
+    this.needsKey = opts.needsKey ?? null
   }
 
   private base(): string | null {
-    return localAiUrl(this.baseUrl)
+    return this.check(this.baseUrl)
+  }
+
+  /** Headers for a call; null when a key is needed and none is set. */
+  private headers(json: boolean): Record<string, string> | null {
+    const h: Record<string, string> = json ? { 'content-type': 'application/json' } : {}
+    if (!this.key) return h
+    const k = this.key()
+    if (!k) return null
+    h.authorization = `Bearer ${k}`
+    return h
+  }
+
+  /** "The local AI" or "ChatGPT", to start a sentence. */
+  private the(): string {
+    return this.name === 'local AI' ? 'The local AI' : this.name
+  }
+
+  private badAddress(): string {
+    return this.name === 'local AI' ? 'The local AI address must be this computer or your home network.' : `${this.the()} address is not allowed.`
   }
 
   /** The models the server has (GET /models), to check it is there and to pick from. */
   async models(): Promise<LocalResult<{ models: string[] }>> {
     const base = this.base()
-    if (!base) return { ok: false, error: 'The local AI address must be this computer or your home network.', fatal: true }
+    if (!base) return { ok: false, error: this.badAddress(), fatal: true }
+    const headers = this.headers(false)
+    if (!headers) return { ok: false, error: this.needsKey ?? 'No key is set.', fatal: true }
     try {
-      const res = await this.fetchImpl(`${base}/models`, { signal: AbortSignal.timeout(10_000) })
-      if (!res.ok) return { ok: false, error: `The local AI answered ${res.status}. Check the address (it usually ends in /v1).` }
+      const res = await this.fetchImpl(`${base}/models`, { headers, signal: AbortSignal.timeout(10_000) })
+      if (res.status === 401) return { ok: false, error: `${this.the()} refused the key.` }
+      if (!res.ok) return { ok: false, error: `${this.the()} answered ${res.status}.${this.name === 'local AI' ? ' Check the address (it usually ends in /v1).' : ''}` }
       const body = (await res.json()) as { data?: { id?: unknown }[]; models?: { name?: unknown; model?: unknown }[] }
       const ids = (body.data ?? []).map((m) => m.id).concat((body.models ?? []).map((m) => m.name ?? m.model))
       return { ok: true, models: ids.filter((x): x is string => typeof x === 'string').slice(0, 200) }
     } catch (err) {
-      return { ok: false, error: reach(err) }
+      return { ok: false, error: reach(err, this.name) }
     }
   }
 
@@ -75,9 +126,9 @@ export class LocalAi {
     if (!r.ok && /\b(400|422)\b/.test(r.error)) r = await ask(false)
     if (!r.ok) return r
     const raw = parseJson(r.text)
-    if (raw === undefined) return { ok: false, error: 'The local AI did not reply with JSON.' }
+    if (raw === undefined) return { ok: false, error: `${this.the()} did not reply with JSON.` }
     const parsed = schema.safeParse(clean(raw))
-    return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: 'The local AI reply did not match what was asked for.' }
+    return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: `${this.the()} reply did not match what was asked for.` }
   }
 
   /** A plain answer (with a picture when there is one). */
@@ -88,7 +139,7 @@ export class LocalAi {
     ])
     if (!r.ok) return r
     const text = stripThinking(r.text)
-    return text ? { ok: true, text } : { ok: false, error: 'The local AI gave an empty answer.' }
+    return text ? { ok: true, text } : { ok: false, error: `${this.the()} gave an empty answer.` }
   }
 
   /** One turn of the Companion: the AI answers or asks for the app's tools (the renderer runs them). */
@@ -101,25 +152,28 @@ export class LocalAi {
     if (!r.ok) return r
     const text = stripThinking(r.text)
     const content: CompanionBlock[] = [...(text ? [{ type: 'text' as const, text }] : []), ...r.toolCalls.map((c) => ({ type: 'tool_use' as const, ...c }))]
-    if (!content.length) return { ok: false, error: 'The local AI gave an empty answer.' }
+    if (!content.length) return { ok: false, error: `${this.the()} gave an empty answer.` }
     return { ok: true, content, stop: r.toolCalls.length ? 'tool_use' : 'end_turn' }
   }
 
   private async chat(model: string, messages: ChatMessage[], extra: Record<string, unknown> = {}): Promise<LocalResult<ChatReply>> {
     const base = this.base()
-    if (!base) return { ok: false, error: 'The local AI address must be this computer or your home network.', fatal: true }
-    if (!model) return { ok: false, error: 'Pick a local model in Settings.', fatal: true }
+    if (!base) return { ok: false, error: this.badAddress(), fatal: true }
+    if (!model) return { ok: false, error: `Pick a ${this.name === 'local AI' ? 'local' : this.name} model in Settings.`, fatal: true }
+    const headers = this.headers(true)
+    if (!headers) return { ok: false, error: this.needsKey ?? 'No key is set.', fatal: true }
     try {
       const res = await this.fetchImpl(`${base}/chat/completions`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ model, messages, stream: false, temperature: 0.2, ...extra }),
+        headers,
+        body: JSON.stringify({ model, messages, stream: false, ...(this.noTemperature ? {} : { temperature: 0.2 }), ...extra }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       })
-      if (res.status === 429) return { ok: false, error: 'The local AI is busy.', retryAfterMs: 10_000 }
+      if (res.status === 429) return { ok: false, error: `${this.the()} is busy (or the account is out of credit).`, retryAfterMs: 10_000 }
+      if (res.status === 401) return { ok: false, error: `${this.the()} refused the key.`, fatal: true }
       if (!res.ok) {
         const detail = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200)
-        return { ok: false, error: `The local AI answered ${res.status}${detail ? `: ${detail}` : ''}`, ...(res.status === 404 ? { fatal: true } : {}) }
+        return { ok: false, error: `${this.the()} answered ${res.status}${detail ? `: ${detail}` : ''}`, ...(res.status === 404 ? { fatal: true } : {}) }
       }
       const body = (await res.json()) as {
         choices?: { message?: { content?: unknown; tool_calls?: { id?: unknown; function?: { name?: unknown; arguments?: unknown } }[] }; finish_reason?: unknown }[]
@@ -136,7 +190,7 @@ export class LocalAi {
       })
       return { ok: true, text, toolCalls, finish: typeof choice?.finish_reason === 'string' ? choice.finish_reason : null }
     } catch (err) {
-      return { ok: false, error: reach(err) }
+      return { ok: false, error: reach(err, this.name) }
     }
   }
 }
@@ -187,8 +241,8 @@ function stripThinking(text: string): string {
   return text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim()
 }
 
-function reach(err: unknown): string {
+function reach(err: unknown, who = 'local AI'): string {
   const name = err instanceof Error ? err.name : ''
-  if (name === 'TimeoutError' || name === 'AbortError') return 'The local AI took too long to answer.'
-  return 'Could not reach the local AI. Is it running, and is the address right?'
+  if (name === 'TimeoutError' || name === 'AbortError') return `${who === 'local AI' ? 'The local AI' : who} took too long to answer.`
+  return who === 'local AI' ? 'Could not reach the local AI. Is it running, and is the address right?' : `Could not reach ${who}. Is this PC online?`
 }

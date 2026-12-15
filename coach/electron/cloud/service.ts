@@ -28,7 +28,7 @@ import { cleanKnowledge, KNOWLEDGE_SECTIONS, playbookText, type KnowledgeBase, t
 /** Prompt budget for the pack's coaching playbook in answers and reviews. */
 const PLAYBOOK_CHARS = 32_000
 import type { GameProfile } from '../../src/core/profile/schema.ts'
-import type { CloudResult, CloudSettings, CloudSpend, CompanionBlock, CompanionMessage, ResearchBrief, VisionThinking, VisionUsage } from '../../shared/cloud.ts'
+import { localAiUrl, OPENAI_BASE_URL, type AiProvider, type CloudResult, type CloudSettings, type CloudSpend, type CompanionBlock, type CompanionMessage, type ResearchBrief, type VisionThinking, type VisionUsage } from '../../shared/cloud.ts'
 import { COMPANION_SYSTEM, COMPANION_TOOLS } from '../../src/core/dayz/companion.ts'
 import { HUNGER_SYSTEM, HUNGER_TOOLS } from '../../src/core/hunger/toolDefs.ts'
 import { LocalAi } from './local.ts'
@@ -47,7 +47,10 @@ export class CloudService {
   private readonly makeClient: (key: string) => CloudClient
   private client: { key: string; client: CloudClient } | null = null
   private localAi: { url: string; ai: LocalAi } | null = null
+  private openAi: LocalAi | null = null
   private readonly fetchImpl: typeof fetch | undefined
+  private readonly getOpenAiKey: () => string | null
+  private readonly openaiBase: string
   private spentUsd = 0
   private calls = 0
   private vision: VisionUsage = NO_VISION_USAGE
@@ -64,7 +67,16 @@ export class CloudService {
     getSettings: () => CloudSettings,
     makeClient: (key: string) => CloudClient = (apiKey) => new Anthropic({ apiKey, baseURL: ANTHROPIC_BASE_URL, maxRetries: 1, timeout: 30_000 }),
     /** Every call's usage, for the ledger kept across sessions; and this month's spend so far, for the monthly budget. */
-    opts: { readonly onCall?: (call: UsageCall) => void; readonly monthSpend?: () => number; readonly now?: () => number; readonly fetch?: typeof fetch } = {},
+    opts: {
+      readonly onCall?: (call: UsageCall) => void
+      readonly monthSpend?: () => number
+      readonly now?: () => number
+      readonly fetch?: typeof fetch
+      /** The OpenAI key (ChatGPT), from its own store in the main process. */
+      readonly openaiKey?: () => string | null
+      /** OpenAI's address; only a stand-in on this computer may replace it (tests). */
+      readonly openaiBase?: string
+    } = {},
   ) {
     this.getKey = getKey
     this.getSettings = getSettings
@@ -73,6 +85,8 @@ export class CloudService {
     this.monthSpend = opts.monthSpend ?? (() => 0)
     this.now = opts.now ?? (() => Date.now())
     this.fetchImpl = opts.fetch
+    this.getOpenAiKey = opts.openaiKey ?? (() => null)
+    this.openaiBase = opts.openaiBase && (opts.openaiBase === OPENAI_BASE_URL || isLoopbackStandIn(opts.openaiBase)) ? opts.openaiBase : OPENAI_BASE_URL
   }
 
   get spend(): CloudSpend {
@@ -96,11 +110,17 @@ export class CloudService {
    * Check the key with a free call (listing models), whether or not cloud
    * features are switched on. Returns the model ids the key can use.
    */
-  async testKey(): Promise<{ ok: true; models: string[] } | { ok: false; error: string }> {
+  async testKey(which?: AiProvider): Promise<{ ok: true; models: string[] } | { ok: false; error: string }> {
     const s = this.getSettings()
-    if (s.provider === 'local') {
+    const p = which ?? s.provider
+    if (p === 'local') {
       const r = await this.local().models()
       return r.ok ? { ok: true, models: r.models } : { ok: false, error: r.error }
+    }
+    if (p === 'openai') {
+      const r = await this.openai().models()
+      // Only the models that chat (not pictures, speech or embeddings).
+      return r.ok ? { ok: true, models: r.models.filter((m) => /^(gpt-|o\d|chatgpt)/i.test(m) && !/(audio|realtime|transcribe|tts|image|search|embedding)/i.test(m)).sort() } : { ok: false, error: r.error }
     }
     const key = this.getKey()
     if (!key) return { ok: false, error: 'No API key is set.' }
@@ -127,15 +147,14 @@ export class CloudService {
     context: Readonly<Record<string, string | number>>,
     extras: PromptExtras = {},
   ): Promise<CloudResult<{ response: VisionResponse }>> {
-    const ready = this.ready()
+    const ready = this.ready('vision')
     if (!ready.ok) return ready
     const s = this.getSettings()
-    if (s.provider === 'local') {
-      const r = await this.local().json(s.localVisionModel || s.localModel, visionSystemPrompt(profile, extras), visionUserText(profile, context), visionSchema(profile), image.base64, (raw) => cleanLocalReading(profile, raw))
+    if (!ready.client) {
+      const r = await ready.ai.json(ready.model, visionSystemPrompt(profile, extras), visionUserText(profile, context), visionSchema(profile), image.base64, (raw) => cleanLocalReading(profile, raw))
       this.counted()
       return r.ok ? { ok: true, costUsd: 0, response: r.value as VisionResponse } : r
     }
-    if (!ready.client) return { ok: false, error: 'No API key is set.', fatal: true }
     const tiers = this.vision.tiers ?? NO_TIER_STATS
     if (!s.smartReading || s.visionModel === FAST_VISION_MODEL || tiers.off) return this.look(ready.client, profile, image, context, extras, s.visionModel, s.visionThinking, 'single')
     // Smart reading: the fast model first; the chosen model on the same frame only when the look needs it.
@@ -147,7 +166,7 @@ export class CloudService {
       return !!c && (c.value === normReading(value) || now - c.at < RECHECK_KEY_MS)
     }
     const why = needsDetail(profile, fast.response, { known: knownScreenNames(extras.screens), audit: (tiers.fast + 1) % AUDIT_EVERY === 0, confirmed })
-    if (!why || !this.ready().ok) {
+    if (!why || !this.ready('vision').ok) {
       this.vision = { ...this.vision, tiers: addTierStats(this.vision.tiers ?? NO_TIER_STATS, true, null) }
       return fast
     }
@@ -222,7 +241,7 @@ export class CloudService {
       (opts.image ? (opts.review ? 'The image is the screen at a moment the player marked during play.\n' : 'The image is the player\'s screen right now.\n') : '') +
       (opts.review ? `Review this marked moment. ${question.slice(0, 1000)}` : `Player's question: ${question.slice(0, 1000)}`)
     if (!ready.client) {
-      const r = await this.local().text(this.getSettings().localModel, answerSystemPrompt(profile, opts.knowledge ?? '', !!opts.review), prompt, opts.image?.base64 ?? null)
+      const r = await ready.ai.text(ready.model, answerSystemPrompt(profile, opts.knowledge ?? '', !!opts.review), prompt, opts.image?.base64 ?? null)
       this.counted()
       return r.ok ? { ok: true, costUsd: 0, text: r.text } : r
     }
@@ -274,7 +293,7 @@ export class CloudService {
       .filter(Boolean)
       .join('\n\n')
     if (!ready.client) {
-      const r = await this.local().companion(this.getSettings().localModel, system, defs, messages)
+      const r = await ready.ai.companion(ready.model, system, defs, messages)
       this.counted()
       return r.ok ? { ok: true, costUsd: 0, content: r.content, stop: r.stop } : r
     }
@@ -310,7 +329,7 @@ export class CloudService {
     if (!ready.ok) return ready
     const model = this.getSettings().answerModel
     if (!ready.client) {
-      const r = await this.local().json(this.getSettings().localModel, answerSystemPrompt(profile, knowledge, true), `Session data (JSON, from what was visible on screen):\n${digest}\n\n${REVIEW_TASK}`, reviewSchema, null)
+      const r = await ready.ai.json(ready.model, answerSystemPrompt(profile, knowledge, true), `Session data (JSON, from what was visible on screen):\n${digest}\n\n${REVIEW_TASK}`, reviewSchema, null)
       this.counted()
       return r.ok ? { ok: true, costUsd: 0, review: r.value } : r
     }
@@ -339,7 +358,7 @@ export class CloudService {
 
   /** Research a game on the web: fundamentals, common mistakes, what good looks like, dated patch notes, with sources. */
   async research(gameTitle: string, focus: string): Promise<CloudResult<{ brief: ResearchBrief }>> {
-    const ready = this.ready()
+    const ready = this.ready('claude')
     if (!ready.ok) return ready
     const model = this.getSettings().answerModel
     if (!ready.client) return { ok: false, error: 'Research searches the web, which needs Claude (your API key): switch to Claude in Settings for it.', fatal: true }
@@ -400,7 +419,7 @@ export class CloudService {
     focus: string,
     onProgress: (stage: string) => void = () => {},
   ): Promise<CloudResult<{ knowledge: KnowledgeBase }>> {
-    const ready = this.ready()
+    const ready = this.ready('claude')
     if (!ready.ok) return ready
     const model = this.getSettings().answerModel
     if (!ready.client) return { ok: false, error: 'Building game knowledge searches the web, which needs Claude (your API key): switch to Claude in Settings for it.', fatal: true }
@@ -477,11 +496,22 @@ export class CloudService {
     }
   }
 
-  private ready(): { ok: true; client: CloudClient | null } | { ok: false; error: string; fatal: true } {
+  /**
+   * The AI for a job: screen reading ('vision') or answers ('answer') go to the one chosen for each; 'claude' is
+   * research with web search, Claude's only. Your own AI and ChatGPT come back as an OpenAI-style client.
+   */
+  private ready(job: 'vision' | 'answer' | 'claude' = 'answer'): Ready {
     const s = this.getSettings()
     if (!s.enabled) return { ok: false, error: 'Cloud features are switched off.', fatal: true }
+    const p: AiProvider = job === 'claude' ? 'claude' : job === 'vision' ? (s.visionProvider ?? s.provider) : s.provider
     // A local AI: free, so no spend cap; it needs a model named.
-    if (s.provider === 'local') return s.localModel ? { ok: true, client: null } : { ok: false, error: 'Pick a local model in Settings.', fatal: true }
+    if (p === 'local') return s.localModel ? { ok: true, client: null, ai: this.local(), model: job === 'vision' ? s.localVisionModel || s.localModel : s.localModel } : { ok: false, error: 'Pick a local model in Settings.', fatal: true }
+    // ChatGPT: billed by OpenAI to your account (see its usage page); the app counts the calls.
+    if (p === 'openai') {
+      if (!this.getOpenAiKey()) return { ok: false, error: 'No OpenAI key is set (Settings → AI vision & answers).', fatal: true }
+      if (!s.openaiModel) return { ok: false, error: 'Pick a ChatGPT model in Settings.', fatal: true }
+      return { ok: true, client: null, ai: this.openai(), model: job === 'vision' ? s.openaiVisionModel || s.openaiModel : s.openaiModel }
+    }
     if (this.spentUsd >= s.sessionCapUsd) {
       return { ok: false, error: `Session spend cap of $${s.sessionCapUsd.toFixed(2)} reached; cloud calls are paused until the next session (or raise the cap on the Usage & cost page).`, fatal: true }
     }
@@ -492,6 +522,14 @@ export class CloudService {
     if (!key) return { ok: false, error: 'No API key is set.', fatal: true }
     if (this.client?.key !== key) this.client = { key, client: this.makeClient(key) }
     return { ok: true, client: this.client.client }
+  }
+
+  private openai(): LocalAi {
+    if (!this.openAi) {
+      const base = this.openaiBase
+      this.openAi = new LocalAi(base, this.fetchImpl, { name: 'ChatGPT', check: (u) => (u === base ? u : null), key: this.getOpenAiKey, noTemperature: true, needsKey: 'No OpenAI key is set (Settings → AI vision & answers).' })
+    }
+    return this.openAi
   }
 
   private local(): LocalAi {
@@ -529,6 +567,19 @@ export class CloudService {
     })
     return usd
   }
+}
+
+type Ready =
+  | { readonly ok: true; readonly client: CloudClient }
+  | { readonly ok: true; readonly client: null; readonly ai: LocalAi; readonly model: string }
+  | { readonly ok: false; readonly error: string; readonly fatal: true }
+
+/** A stand-in for OpenAI on this computer (tests only): http on 127.0.0.1 or localhost. */
+function isLoopbackStandIn(url: string): boolean {
+  const ok = localAiUrl(url)
+  if (!ok) return false
+  const h = new URL(ok).hostname
+  return h === '127.0.0.1' || h === 'localhost'
 }
 
 /**

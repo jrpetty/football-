@@ -696,3 +696,15 @@ details[open] > summary::before {
 .teach-ring { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 3px dashed #f0b84a; pointer-events: none; }
 .teach-ring.sure { border-style: solid; border-color: #4ade80; box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.25); }
 .teach-ok { color: #4ade80; }
+
+/* AI per job */
+.ai-jobs { display: grid; gap: 14px; padding: 14px 16px; margin: 6px 0 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 6%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); }
+.ai-job { display: grid; gap: 6px; }
+.ai-job .segmented button { display: inline-flex; align-items: center; gap: 7px; }
+.ai-dot { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, currentColor 30%, transparent); }
+.ai-dot.ready { background: #4ade80; box-shadow: 0 0 6px rgba(74, 222, 128, 0.6); }
+.ai-card { margin: 0 0 14px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--panel, #1a1714) 70%, transparent); }
+.ai-card h3 { margin: 0 0 8px; font-size: 15px; }
+.ai-card > summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; list-style: none; }
+.ai-card > summary h3 { margin: 0; }
+.ai-card[open] > summary { margin-bottom: 10px; }

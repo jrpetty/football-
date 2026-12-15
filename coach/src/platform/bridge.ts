@@ -59,6 +59,7 @@ const CLOUD_UNAVAILABLE: CloudStatus = {
   available: false,
   settings: DEFAULT_CLOUD,
   key: { set: false, last4: null, persisted: false, encryptionAvailable: false },
+  openaiKey: { set: false, last4: null, persisted: false, encryptionAvailable: false },
   spend: { usd: 0, calls: 0, capUsd: DEFAULT_CLOUD.sessionCapUsd },
 }
 
@@ -172,6 +173,9 @@ export const browserBridge: SightlineBridge = {
     return CLOUD_UNAVAILABLE
   },
   async setApiKey() {
+    return CLOUD_UNAVAILABLE
+  },
+  async setOpenAiKey() {
     return CLOUD_UNAVAILABLE
   },
   async resetCloudSession() {},
