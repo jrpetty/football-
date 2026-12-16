@@ -116,9 +116,29 @@ export interface Challenge {
   /** False when you own too few weapons and the roll used every weapon in the game. */
   readonly fromStash: boolean
   readonly seed: number
+  /** A game mode (a way to play the raid, with a goal) rather than a kit challenge. */
+  readonly game: boolean
+  /** What counts as beating it; the app checks it from what you count and say, where it can. */
+  readonly goal: Goal | null
 }
 
-export type ChallengeMode = 'fun' | 'hard' | 'any'
+/**
+ * What beating a game mode takes. The app knows some of it from what you tell it: kills said or counted, the haul
+ * you count, quests ticked, the raid timer, got out or died. 'count' is a tally you keep ("chased", or +1);
+ * 'ask' is asked after the raid.
+ */
+export type Goal =
+  | { readonly kind: 'count'; readonly n: number; readonly what: string; readonly words: readonly string[]; readonly out: boolean }
+  | { readonly kind: 'kills'; readonly n: number; readonly out: boolean }
+  | { readonly kind: 'nokills' }
+  | { readonly kind: 'worth'; readonly copper: number }
+  | { readonly kind: 'items'; readonly items: readonly { readonly item: string; readonly n: number }[] }
+  | { readonly kind: 'quests'; readonly n: number }
+  | { readonly kind: 'fast'; readonly min: number }
+  | { readonly kind: 'late'; readonly min: number }
+  | { readonly kind: 'ask' }
+
+export type ChallengeMode = 'fun' | 'hard' | 'any' | 'game'
 
 export interface ChallengeInput {
   /** Item names you own (stash) plus the guns you take in. */
@@ -131,6 +151,10 @@ export interface ChallengeInput {
   readonly mode: ChallengeMode
   /** Leave this one out (a re-roll gives something new). */
   readonly not?: string
+  /** A game mode picked by name (mode 'game'). */
+  readonly pick?: string
+  /** How many quests you are on (Quest sprint needs two). */
+  readonly quests?: number
 }
 
 interface Ctx {
@@ -139,14 +163,16 @@ interface Ctx {
   readonly people: readonly string[]
   readonly atlas: Atlas | null
   readonly map: string
+  readonly quests: number
   pick<T>(list: readonly T[]): T
 }
 interface Template {
   readonly id: string
   readonly title: string
   readonly hard: boolean
+  readonly game?: true
   readonly fits: (c: Ctx) => boolean
-  readonly make: (c: Ctx) => { blurb: string; kit: Challenge['kit']; rules: string[]; stops?: Stop[]; out?: Stop | null }
+  readonly make: (c: Ctx) => { blurb: string; kit: Challenge['kit']; rules: string[]; stops?: Stop[]; out?: Stop | null; goal?: Goal }
 }
 
 const guns = (c: Ctx) => c.pool.filter(isGun)
@@ -440,7 +466,270 @@ const TWISTS = [
   'Bring out one thing that is no use to anyone, as a trophy.',
 ]
 
-export const CHALLENGE_IDS = TEMPLATES.map((t) => t.id)
+
+/** Things to bring out for a scavenger hunt: common finds from containers (food, materials, medicine, valuables). */
+let huntPool: string[] | null = null
+function scavengeable(): string[] {
+  huntPool ??= CATALOGUE.filter((c) => ['food', 'material', 'medicine', 'valuable'].includes(c.category) && /Containers:/.test(c.where ?? '') && !/may not be obtainable/i.test(c.where ?? '') && tierOf(c.rarity) <= 1).map((c) => c.name)
+  return huntPool
+}
+
+/**
+ * Game modes: ways to play a raid, built on how HUNGER works. Gunfire alerts the whole map; red smoke (Deadsmoke)
+ * marks a rival party at a balloon; the last balloon starts a 10-minute countdown; noise draws the infected; Bloats
+ * burst; a well-timed block parries and stuns; voice is proximity chat; the first balloon lands some minutes in.
+ */
+const GAME_MODES: readonly Template[] = [
+  {
+    id: 'shot-chaser',
+    title: 'Shot chaser',
+    hard: false,
+    game: true,
+    fits: () => true,
+    make: () => ({
+      blurb: 'Gunfire alerts the whole map. Go to every shot you hear.',
+      kit: [],
+      rules: ['Hear a shot, head for it, however far. No ignoring one.', 'Say "chased" when you get there (or press +1).', 'Chase three, then get out if you can.'],
+      goal: { kind: 'count', n: 3, what: 'shots chased', words: ['chased', 'got there', 'at the shots', 'found the shooter'], out: false },
+    }),
+  },
+  {
+    id: 'smoke-diver',
+    title: 'Deadsmoke diver',
+    hard: true,
+    game: true,
+    fits: () => true,
+    make: () => ({
+      blurb: 'Red smoke at a balloon means another party is in the zone. Go in, not away.',
+      kit: [],
+      rules: ['See red smoke: go to that balloon.', 'Say "dived" when you are in the zone with them.', 'Get out by a smoking balloon.'],
+      goal: { kind: 'count', n: 1, what: 'smoke dives', words: ['dived', 'in the smoke', 'at the smoke'], out: true },
+    }),
+  },
+  {
+    id: 'last-balloon',
+    title: 'Last balloon',
+    hard: true,
+    game: true,
+    fits: () => true,
+    make: () => ({
+      blurb: 'Stay until the final countdown. Leave with under three minutes on the clock.',
+      kit: [],
+      rules: ['Start the raid timer (say "30 minutes left" or press Start raid).', 'Ignore the early balloons.', 'Get out with three minutes or less left.'],
+      goal: { kind: 'late', min: 3 },
+    }),
+  },
+  {
+    id: 'speedrun',
+    title: 'Speedrun',
+    hard: false,
+    game: true,
+    fits: () => true,
+    make: (c) => {
+      const min = c.pick([10, 12, 15])
+      return {
+        blurb: `Out on an early balloon: within ${min} minutes of the start.`,
+        kit: [],
+        rules: ['Press Start raid as you land.', 'Loot on the way, never off it.', `Out within ${min} minutes.`],
+        goal: { kind: 'fast', min },
+      }
+    },
+  },
+  {
+    id: 'ghost',
+    title: 'Ghost',
+    hard: false,
+    game: true,
+    fits: () => true,
+    make: () => ({
+      blurb: 'Nobody knows you were there. No player kills, no gunfire, out with loot.',
+      kit: [],
+      rules: ['No gun fired: a shot tells the whole map.', 'Walk, do not sprint, near anyone.', 'No player kills. Get out.'],
+      goal: { kind: 'nokills' },
+    }),
+  },
+  {
+    id: 'hoarder',
+    title: 'Hoarder',
+    hard: false,
+    game: true,
+    fits: () => true,
+    make: (c) => {
+      const copper = c.pick([300, 500, 800])
+      return {
+        blurb: `Bring out about ${copper >= 100 ? `${copper / 100} silver` : `${copper} copper`} of loot.`,
+        kit: [],
+        rules: ['Count what you pick up (+1 in Next up, or say "picked up 2 flour").', 'Fill the bag, then go.'],
+        goal: { kind: 'worth', copper },
+      }
+    },
+  },
+  {
+    id: 'scavenger',
+    title: 'Scavenger hunt',
+    hard: false,
+    game: true,
+    fits: () => scavengeable().length >= 3,
+    make: (c) => {
+      const pool = [...scavengeable()]
+      const items: { item: string; n: number }[] = []
+      while (items.length < 3 && pool.length) items.push({ item: pool.splice(Math.floor(c.r() * pool.length), 1)[0]!, n: 1 })
+      return {
+        blurb: `Bring out ${items.map((x) => x.item).join(', ')}.`,
+        kit: [],
+        rules: ['Find each one and count it (+1, or say "picked up a …").', 'All three out alive.'],
+        goal: { kind: 'items', items },
+      }
+    },
+  },
+  {
+    id: 'quest-sprint',
+    title: 'Quest sprint',
+    hard: false,
+    game: true,
+    fits: (c) => c.quests >= 2,
+    make: () => ({
+      blurb: 'Two of your quests in one raid, then out.',
+      kit: [],
+      rules: ['Plan my raid first.', 'Tick each quest as you finish it.', 'Quest progress counts only if you get out.'],
+      goal: { kind: 'quests', n: 2 },
+    }),
+  },
+  {
+    id: 'bounty',
+    title: 'Bounty hunter',
+    hard: true,
+    game: true,
+    fits: () => true,
+    make: () => ({
+      blurb: 'Take down a player, then get out alive.',
+      kit: [],
+      rules: ['Hunt a party: follow the shots.', 'Say "got a kill" when you do.', 'Then get out.'],
+      goal: { kind: 'kills', n: 1, out: true },
+    }),
+  },
+  {
+    id: 'puppet-master',
+    title: 'Puppet master',
+    hard: false,
+    game: true,
+    fits: () => true,
+    make: () => ({
+      blurb: 'Noise draws the infected. Lead a crowd of them onto another party.',
+      kit: [],
+      rules: ['Make noise near a group of infected, then run them at a rival party.', 'Say "lured" when it works.'],
+      goal: { kind: 'count', n: 1, what: 'lures', words: ['lured', 'lured them'], out: false },
+    }),
+  },
+  {
+    id: 'parry-king',
+    title: 'Parry king',
+    hard: false,
+    game: true,
+    fits: () => true,
+    make: () => ({
+      blurb: 'A well-timed block parries and stuns. Open every melee fight with one.',
+      kit: [],
+      rules: ['Each infected you kill starts with a parry.', 'Never block on an empty melee bar.', 'Say "parried" for each parry kill.'],
+      goal: { kind: 'count', n: 3, what: 'parry kills', words: ['parried', 'parry kill'], out: false },
+    }),
+  },
+  {
+    id: 'bloat-bowling',
+    title: 'Bloat bowling',
+    hard: false,
+    game: true,
+    fits: () => true,
+    make: () => ({
+      blurb: 'Bloats burst. Pop them in the middle of a crowd.',
+      kit: [],
+      rules: ['Shoot or strike Bloats only when other infected are next to them.', 'Keep your distance: the burst poisons. Take an antidote.', 'Say "popped" for each one.'],
+      goal: { kind: 'count', n: 2, what: 'Bloats popped', words: ['popped', 'bowled'], out: false },
+    }),
+  },
+  {
+    id: 'diplomat',
+    title: 'Diplomat',
+    hard: false,
+    game: true,
+    fits: () => true,
+    make: () => ({
+      blurb: 'Voice is proximity chat. Talk to every party you meet before anything else.',
+      kit: [],
+      rules: ['Hello first, every time.', 'Shoot only if they shoot first.', 'Say "talked" for each party you talked to.'],
+      goal: { kind: 'count', n: 1, what: 'parties talked to', words: ['talked', 'said hi', 'made friends'], out: false },
+    }),
+  },
+  {
+    id: 'trap-dodger',
+    title: 'Trap dodger',
+    hard: true,
+    game: true,
+    fits: () => true,
+    make: () => ({
+      blurb: 'Traps sit at fixed spots (Sombre Forest has the most). Set none off.',
+      kit: [],
+      rules: ['Set off a trap and the run is lost.', 'Mark each trap you spot on the map.', 'Get out.'],
+      goal: { kind: 'ask' },
+    }),
+  },
+  {
+    id: 'vip',
+    title: 'VIP escort',
+    hard: false,
+    game: true,
+    fits: (c) => c.people.length > 1,
+    make: (c) => {
+      const vip = c.pick(c.people)
+      const blade = worstBlade(c)
+      return {
+        blurb: `${vip === 'You' ? 'You are' : `${vip} is`} the VIP: carries the loot, barely armed. Everyone else keeps them alive.`,
+        kit: blade ? [{ who: vip, take: [blade.name] }] : [],
+        rules: [`${vip} carries all the loot and fights with nothing better${blade ? ` than the ${blade.name}` : ''}.`, `${vip} must get out. If ${vip === 'You' ? 'you die' : `${vip} dies`}, the run is lost.`],
+        goal: { kind: 'ask' },
+      }
+    },
+  },
+  {
+    id: 'lone-wolves',
+    title: 'Lone wolves',
+    hard: true,
+    game: true,
+    fits: (c) => c.people.length > 1 && !!c.atlas && balloons(c.atlas).length > 0,
+    make: (c) => {
+      const b = c.pick(balloons(c.atlas!))
+      return {
+        blurb: `Split up at the start, no talking, meet at ${b.label}.`,
+        kit: [],
+        rules: ['Go separate ways from the spawn.', 'No voice until you meet again.', `Everyone out at ${b.label}.`],
+        out: { label: b.label, x: b.spot.x, y: b.spot.y },
+        goal: { kind: 'ask' },
+      }
+    },
+  },
+  {
+    id: 'hide-seek',
+    title: 'Hide and seek',
+    hard: false,
+    game: true,
+    fits: (c) => c.people.length > 1 && places(c.atlas).length > 0,
+    make: (c) => {
+      const p = c.pick(places(c.atlas))
+      const hider = c.pick(c.people)
+      return {
+        blurb: `${hider === 'You' ? 'You hide' : `${hider} hides`} within 100 m of ${p.n}; the rest have five minutes to find ${hider === 'You' ? 'you' : 'them'}.`,
+        kit: [],
+        rules: [`${hider === 'You' ? 'You go' : `${hider} goes`} to ${p.n} first and ${hider === 'You' ? 'hide' : 'hides'}.`, 'Seekers count to sixty, then search. Five minutes.', 'Say "found" when found.'],
+        stops: [{ label: p.n, x: p.x, y: p.y }],
+        goal: { kind: 'count', n: 1, what: 'found', words: ['found', 'found them', 'found you'], out: false },
+      }
+    },
+  },
+]
+
+export const GAME_MODE_LIST: readonly { readonly id: string; readonly title: string; readonly hard: boolean; readonly squad: boolean }[] = GAME_MODES.map((t) => ({ id: t.id, title: t.title, hard: t.hard, squad: ['vip', 'lone-wolves', 'hide-seek'].includes(t.id) }))
+
+export const CHALLENGE_IDS = [...TEMPLATES, ...GAME_MODES].map((t) => t.id)
 
 /** Roll a challenge for the next raid. */
 export function rollChallenge(inp: ChallengeInput): Challenge {
@@ -449,25 +738,91 @@ export function rollChallenge(inp: ChallengeInput): Challenge {
   // Too little to roll from (no gun and no melee weapon): roll from every weapon in the game, and say so.
   const fromStash = own.some(isGun) || own.some((a) => a.kind === 'melee')
   const pool = fromStash ? own : arsenal()
-  const ctx: Ctx = { r, pool, people: inp.people.length ? inp.people : ['You'], atlas: inp.atlas, map: inp.map, pick: <T,>(l: readonly T[]) => l[Math.floor(r() * l.length)]! }
-  const hard = inp.mode === 'hard' ? true : inp.mode === 'fun' ? false : r() < 0.3
-  const can = TEMPLATES.filter((t) => t.hard === hard && t.id !== inp.not && t.fits(ctx))
-  const list = can.length ? can : TEMPLATES.filter((t) => t.id !== inp.not && t.fits(ctx))
-  const t = ctx.pick(list.length ? list : TEMPLATES.filter((x) => x.id === 'treasure'))
+  const ctx: Ctx = { r, pool, people: inp.people.length ? inp.people : ['You'], atlas: inp.atlas, map: inp.map, quests: inp.quests ?? 0, pick: <T,>(l: readonly T[]) => l[Math.floor(r() * l.length)]! }
+  let t: Template
+  if (inp.mode === 'game') {
+    const named = inp.pick ? GAME_MODES.find((g) => g.id === inp.pick && g.fits(ctx)) : undefined
+    const can = GAME_MODES.filter((g) => g.id !== inp.not && g.fits(ctx))
+    t = named ?? ctx.pick(can.length ? can : GAME_MODES.filter((g) => g.id === 'shot-chaser'))
+  } else {
+    const hard = inp.mode === 'hard' ? true : inp.mode === 'fun' ? false : r() < 0.3
+    const can = TEMPLATES.filter((x) => x.hard === hard && x.id !== inp.not && x.fits(ctx))
+    const list = can.length ? can : TEMPLATES.filter((x) => x.id !== inp.not && x.fits(ctx))
+    t = ctx.pick(list.length ? list : TEMPLATES.filter((x) => x.id === 'treasure'))
+  }
   const m = t.make(ctx)
   const rules = [...m.rules]
-  // Some fun ones get a twist (not one that repeats a rule already there).
-  if (!t.hard && r() < 0.5) {
+  // Some fun kit challenges get a twist (not one that repeats a rule already there).
+  if (!t.game && !t.hard && r() < 0.5) {
     const twist = ctx.pick(TWISTS.filter((x) => !(m.out && /balloon/.test(x))))
     if (!rules.includes(twist)) rules.push(`Twist: ${twist}`)
   }
   const stops = (m.stops ?? []).map((s) => ({ ...s, label: s.label || (inp.atlas ? (nearestLocation(inp.atlas, s)?.n ?? 'Here') : 'Here') }))
-  return { id: t.id, title: t.title, hard: t.hard, blurb: m.blurb, kit: m.kit, rules, stops, out: m.out ?? null, fromStash, seed: inp.seed >>> 0 }
+  return { id: t.id, title: t.title, hard: t.hard, blurb: m.blurb, kit: m.kit, rules, stops, out: m.out ?? null, fromStash, seed: inp.seed >>> 0, game: !!t.game, goal: m.goal ?? null }
+}
+
+/** Where a goal stands: what you have told the app so far, and the raid's end (out is null until it ends). */
+export interface GoalState {
+  readonly count: number
+  /** Player kills by all of you. */
+  readonly kills: number
+  /** The haul (counted) and its worth in copper. */
+  readonly haul: Readonly<Record<string, number>>
+  readonly worth: number
+  readonly quests: number
+  /** Minutes since the raid timer started, and left on it (null without it). */
+  readonly minIn: number | null
+  readonly minLeft: number | null
+  readonly out: boolean | null
+}
+
+const money = (c: number) => (c >= 100 ? `${Math.floor(c / 100)} silver${c % 100 ? ` ${c % 100} copper` : ''}` : `${c} copper`)
+
+/** How a goal stands now ("Shots chased: 2 of 3"), and, once the raid is over, whether it was met (null: ask). */
+export function goalCheck(g: Goal, s: GoalState): { readonly done: boolean | null; readonly line: string } {
+  const ended = s.out !== null
+  const alive = s.out === true
+  switch (g.kind) {
+    case 'count': {
+      const met = s.count >= g.n
+      return { done: ended ? met && (!g.out || alive) : null, line: `${g.what.charAt(0).toUpperCase()}${g.what.slice(1)}: ${s.count} of ${g.n}${g.out ? ', then out' : ''}.` }
+    }
+    case 'kills':
+      return { done: ended ? s.kills >= g.n && (!g.out || alive) : null, line: `Player kills: ${s.kills} of ${g.n}${g.out ? ', then out' : ''}.` }
+    case 'nokills':
+      return { done: ended ? s.kills === 0 && alive : null, line: s.kills ? `${s.kills} player ${s.kills === 1 ? 'kill' : 'kills'}: not a ghost any more.` : 'No player kills so far.' }
+    case 'worth':
+      return { done: ended ? alive && s.worth >= g.copper : null, line: `Carrying about ${money(Math.round(s.worth))} of ${money(g.copper)}.` }
+    case 'items': {
+      const got = g.items.filter((x) => (s.haul[x.item] ?? 0) >= x.n)
+      return { done: ended ? alive && got.length === g.items.length : null, line: `Found ${got.length} of ${g.items.length}${got.length < g.items.length ? `: still ${g.items.filter((x) => !got.includes(x)).map((x) => x.item).join(', ')}` : ''}.` }
+    }
+    case 'quests':
+      return { done: ended ? alive && s.quests >= g.n : null, line: `Quests ticked: ${s.quests} of ${g.n}.` }
+    case 'fast':
+      if (s.minIn === null) return { done: null, line: `Out within ${g.min} minutes (start the raid timer to time it).` }
+      return { done: ended ? alive && s.minIn <= g.min : null, line: `${Math.floor(s.minIn)} of ${g.min} minutes gone.` }
+    case 'late':
+      if (s.minLeft === null) return { done: null, line: `Out with ${g.min} minutes or less left (start the raid timer).` }
+      return { done: ended ? alive && s.minLeft <= g.min : null, line: s.minLeft > g.min ? `${Math.ceil(s.minLeft)} minutes left: wait for the last ${g.min}.` : 'In the last minutes: go now.' }
+    default:
+      return { done: null, line: '' }
+  }
+}
+
+/** Words said in the raid that add one to a 'count' goal ("chased", "parried"), or null. */
+export function tallySaid(q: string, g: Goal | null): number | null {
+  if (!g || g.kind !== 'count') return null
+  const t = q.toLowerCase().replace(/[.!?]+$/, '').trim()
+  if (/^(tally|plus one|\+1|one more)$/.test(t)) return 1
+  const n = /\b(two|2)\b/.test(t) ? 2 : /\b(three|3)\b/.test(t) ? 3 : 1
+  return g.words.some((w) => new RegExp(`(^|\\b)${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\b|$)`).test(t)) ? n : null
 }
 
 /** The challenge in a few sentences (for the Companion). */
 export function challengeText(c: Challenge): string {
   const kit = c.kit.length ? ` ${c.kit.map((k) => `${k.who}: ${k.take.join(' and ')}`).join('. ')}.` : ''
+  if (c.game) return `Game mode, ${c.title}${c.hard ? ' (hard)' : ''}. ${c.blurb}${kit} Rules: ${c.rules.join(' ')}`
   return `${c.hard ? 'Hard' : 'Fun'} challenge, ${c.title}. ${c.blurb}${kit} Rules: ${c.rules.join(' ')}${c.fromStash ? '' : ' (Rolled from every weapon in the game: tell me what is in your stash to roll from yours.)'}`
 }
 

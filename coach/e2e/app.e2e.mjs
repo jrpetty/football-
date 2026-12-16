@@ -1607,7 +1607,7 @@ await check('HUNGER check my reading, raid records and craft & trade: a screensh
   return { verdict: verdict.slice(0, 40), killedBy: last.killedBy, kit: last.kit, kills: last.kills }
 })
 
-await check('HUNGER challenge mode: off until turned on, a hard roll then a re-roll, rolled by voice, taken on, its rules and kills in the raid, asked after it; the briefing, the week and money', async () => {
+await check('HUNGER challenge mode: off until turned on, a hard roll then a re-roll, rolled by voice, taken on, its rules and kills in the raid, asked after it; a game mode counted and scored; the briefing, the week and money', async () => {
   const nu = '.hunger-main .nu'
   const ask = async (q, reply) => {
     await win.fill('.hunger-main .comp-chat input[aria-label="Ask the coach"]', q)
@@ -1654,6 +1654,23 @@ await check('HUNGER challenge mode: off until turned on, a hard roll then a re-r
   }
   assert(last, 'the challenge beaten is kept with the raid')
   assert(last.kills?.You === 2, `kills on the raid: ${JSON.stringify(last.kills)}`)
+  // A game mode: Shot chaser, picked from the list; "chased" said and +1 pressed count; scored by itself after.
+  await win.click(`${nu} .ch [aria-label="Kind of challenge"] button:text-is("Game modes")`)
+  await win.click(`${nu} .ch-modes button:has-text("Shot chaser")`)
+  await win.waitForSelector(`${nu} .ch-card .ch-tag.ch-game`, { timeout: 5_000 })
+  await win.click(`${nu} .ch button:has-text("Take it on")`)
+  await win.click('.hmain-bar button:has-text("Start raid")')
+  await ask('chased', 'Shots chased: 1 of 3.')
+  await win.click(`${nu} .ch-goal button[aria-label="One more: shots chased"]`)
+  await win.click(`${nu} .ch-goal button[aria-label="One more: shots chased"]`)
+  await win.waitForSelector(`${nu} .ch-goal b >> text=Shots chased: 3 of 3.`, { timeout: 5_000 })
+  await win.screenshot({ path: join(out, 'hunger-game-mode.png') })
+  await win.click('.hmain-bar button:has-text("Died")')
+  for (let i = 0; i < 6 && !(await win.locator('.rq h3:has-text("Shot chaser")').count()); i++) await win.click('.rq .rq-foot button:has-text("Skip")')
+  await win.waitForSelector('.rq h3 >> text=/^Shot chaser: beaten, by your count \\(3\\)\\. Right\\?$/', { timeout: 5_000 })
+  await win.click('.rq button:has-text("Yes, beat it")')
+  await win.waitForFunction(() => !document.querySelector('.rq'), null, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .ch >> text=Beaten 2 of 2 challenges.`, { timeout: 5_000 })
   // The briefing, by voice; the week and money on Progress.
   await ask('brief me', '/^Sombre Forest: you got out of \\d+ of \\d+ raids? here\\./')
   await win.click('nav >> text=Progress')

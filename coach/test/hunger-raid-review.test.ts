@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { isExpedition, type Expedition } from '../src/core/hunger/expeditions.ts'
 import { briefingText, deathReview, mapBriefing, moneyLine, moneyStats, weekSummary } from '../src/core/hunger/raidReview.ts'
 import { killsSaid } from '../src/core/hunger/raidStats.ts'
-import { arsenal, challengeStats, challengeText, CHALLENGE_IDS, rollChallenge, yourArms } from '../src/core/hunger/challenge.ts'
+import { arsenal, challengeStats, challengeText, CHALLENGE_IDS, GAME_MODE_LIST, goalCheck, rollChallenge, tallySaid, yourArms, type GoalState } from '../src/core/hunger/challenge.ts'
 import { BANNED_CLAIMS } from '../src/core/profile/schema.ts'
 import { FOREST } from './hungerAtlas.ts'
 
@@ -143,4 +143,75 @@ test('challenges on the record: checked when loaded, and counted', () => {
   assert.equal(s.tried, 2)
   assert.equal(s.beaten, 1)
   assert.equal(s.byTitle[0]?.title, 'Knife party')
+})
+
+const st = (o: Partial<GoalState>): GoalState => ({ count: 0, kills: 0, haul: {}, worth: 0, quests: 0, minIn: null, minLeft: null, out: null, ...o })
+
+test('every game mode can be picked by name, has rules and a goal, and reads cleanly', () => {
+  assert.ok(GAME_MODE_LIST.length >= 12)
+  for (const m of GAME_MODE_LIST) {
+    const c = rollChallenge({ have: ['Pricker'], people: ['You', 'Jon'], map: 'sombre-forest', atlas: FOREST, seed: 9, mode: 'game', pick: m.id, quests: 3 })
+    assert.equal(c.id, m.id)
+    assert.ok(c.game && c.goal, m.id)
+    assert.ok(c.rules.length >= 1)
+    const t = challengeText(c)
+    assert.match(t, /^Game mode, /)
+    assert.ok(!BANNED_CLAIMS.test(t), t)
+    assert.ok(!/\bYou (hides|goes)\b/.test(t), t)
+  }
+  // Kit challenges never roll a game mode, and a random game mode is one.
+  for (let seed = 1; seed < 100; seed++) {
+    assert.equal(rollChallenge({ have: ['Pricker'], people: ['You'], map: 'x', atlas: null, seed, mode: 'any' }).game, false)
+    assert.equal(rollChallenge({ have: [], people: ['You'], map: 'x', atlas: null, seed, mode: 'game' }).game, true)
+  }
+  // Squad modes need a squad; Quest sprint needs two quests.
+  const solo = new Set(Array.from({ length: 300 }, (_, seed) => rollChallenge({ have: [], people: ['You'], map: 'sombre-forest', atlas: FOREST, seed, mode: 'game', quests: 0 }).id))
+  for (const id of ['vip', 'lone-wolves', 'hide-seek', 'quest-sprint']) assert.ok(!solo.has(id), id)
+})
+
+test('Shot chaser: "chased" counts, a kill does not; the goal is checked at the end', () => {
+  const c = rollChallenge({ have: [], people: ['You'], map: 'x', atlas: null, seed: 1, mode: 'game', pick: 'shot-chaser' })
+  assert.equal(tallySaid('chased', c.goal), 1)
+  assert.equal(tallySaid('Got there!', c.goal), 1)
+  assert.equal(tallySaid('chased two', c.goal), 2)
+  assert.equal(tallySaid('tally', c.goal), 1)
+  assert.equal(tallySaid('got a kill', c.goal), null)
+  assert.equal(tallySaid('chasedown', c.goal), null)
+  assert.equal(goalCheck(c.goal!, st({ count: 2 })).line, 'Shots chased: 2 of 3.')
+  assert.equal(goalCheck(c.goal!, st({ count: 2 })).done, null)
+  assert.equal(goalCheck(c.goal!, st({ count: 3, out: false })).done, true)
+  assert.equal(goalCheck(c.goal!, st({ count: 2, out: true })).done, false)
+  // Not a tally goal: nothing counts.
+  assert.equal(tallySaid('chased', rollChallenge({ have: [], people: ['You'], map: 'x', atlas: null, seed: 1, mode: 'game', pick: 'ghost' }).goal), null)
+})
+
+test('goals the app can check by itself: kills, ghost, worth, items, quests, fast, late', () => {
+  const g = (pick: string) => rollChallenge({ have: [], people: ['You'], map: 'x', atlas: null, seed: 4, mode: 'game', pick, quests: 3 }).goal!
+  assert.equal(goalCheck(g('bounty'), st({ kills: 1, out: true })).done, true)
+  assert.equal(goalCheck(g('bounty'), st({ kills: 1, out: false })).done, false)
+  assert.equal(goalCheck(g('ghost'), st({ kills: 0, out: true })).done, true)
+  assert.equal(goalCheck(g('ghost'), st({ kills: 1, out: true })).done, false)
+  const w = g('hoarder')
+  assert.equal(w.kind, 'worth')
+  assert.equal(goalCheck(w, st({ worth: 10_000, out: true })).done, true)
+  assert.equal(goalCheck(w, st({ worth: 10_000, out: false })).done, false)
+  const items = g('scavenger')
+  assert.equal(items.kind, 'items')
+  const all = Object.fromEntries((items.kind === 'items' ? items.items : []).map((x) => [x.item, x.n]))
+  assert.equal(goalCheck(items, st({ haul: all, out: true })).done, true)
+  assert.match(goalCheck(items, st({ haul: {} })).line, /^Found 0 of 3: still /)
+  assert.equal(goalCheck(g('quest-sprint'), st({ quests: 2, out: true })).done, true)
+  const fast = g('speedrun')
+  assert.equal(goalCheck(fast, st({ minIn: 5, out: true })).done, true)
+  assert.equal(goalCheck(fast, st({ minIn: 40, out: true })).done, false)
+  assert.equal(goalCheck(fast, st({ out: true })).done, null)
+  assert.equal(goalCheck(g('last-balloon'), st({ minLeft: 2, out: true })).done, true)
+  assert.equal(goalCheck(g('last-balloon'), st({ minLeft: 9, out: true })).done, false)
+  assert.equal(goalCheck(g('trap-dodger'), st({ out: true })).done, null)
+})
+
+test('a game mode on the record keeps its score', () => {
+  assert.ok(isExpedition(ex({ challenge: { title: 'Shot chaser', done: true, game: true, score: 3 } })))
+  assert.ok(!isExpedition(ex({ challenge: { title: 'Shot chaser', score: -1 } })))
+  assert.ok(!isExpedition(ex({ challenge: { title: 'Shot chaser', game: false } as never })))
 })

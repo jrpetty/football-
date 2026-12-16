@@ -357,3 +357,15 @@
   gap: 4px;
   align-items: center;
 }
+.ch-game {
+  color: var(--info);
+}
+.ch-modes {
+  flex-wrap: wrap;
+}
+.ch-goal {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+}

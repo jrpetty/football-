@@ -100,7 +100,7 @@ export function RaidQuestions({ state, session }: { state: SessionState; session
   } else if (step.kind === 'challenge') {
     body = (
       <>
-        <h3>Did you beat the challenge, {e.challenge?.title}?</h3>
+        <h3>{e.challenge?.done === undefined ? `Did you beat the challenge, ${e.challenge?.title}?` : `${e.challenge.title}: ${e.challenge.done ? 'beaten' : 'not beaten'}, by your count${e.challenge.score !== undefined ? ` (${e.challenge.score})` : ''}. Right?`}</h3>
         <div className="rq-choices" role="group" aria-label="Did you beat the challenge?">
           <button type="button" className={`btn${e.challenge?.done === true ? ' primary' : ''}`} onClick={() => (session.setExpeditionChallenge(e.id, true), next())}>
             Yes, beat it

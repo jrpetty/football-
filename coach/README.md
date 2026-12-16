@@ -800,7 +800,22 @@ Then press **Choose the game window**, play, and listen.
     bones, Iron stomach, Long way home and Boss hunt. Some fun ones add a
     twist. Take it on, and its rules show in the raid; afterwards the quick
     questions ask if you beat it ("Beaten 3 of 5 challenges"). Nothing
-    watches the game: the rules are yours to keep. **Way out**: safest keeps
+    watches the game: the rules are yours to keep. **Game modes**
+    (Challenge mode → Game modes, pick one or Random, or say "play Shot
+    chaser"): ways to play a raid built on how HUNGER works. Shot chaser
+    (gunfire alerts the whole map: go to every shot), Deadsmoke diver (go
+    to the red-smoke balloon, not away), Last balloon (out with three
+    minutes or less on the timer), Speedrun (out early), Ghost (no player
+    kills, out with loot), Hoarder (bring out a set worth), Scavenger hunt
+    (three named finds), Quest sprint (two quests in one raid), Bounty
+    hunter (a player kill, then out), Puppet master (lead the infected
+    onto another party), Parry king, Bloat bowling, Diplomat (proximity
+    chat first), Trap dodger; with a squad, VIP escort, Lone wolves and
+    Hide and seek. In the raid Next up shows how it stands ("Shots chased:
+    2 of 3") with +1; say "chased", "parried", "popped", "lured" and so
+    on. When the raid ends the app scores what it can from what you
+    counted and said (kills, haul, worth, quests, the raid timer, got out
+    or died) and asks you to confirm; the rest it asks. **Way out**: safest keeps
     away from the players and shots you reported, bosses and busy places;
     fastest is the shortest run; best is a balance; tell it which balloons
     are up ("the balloon near Sarlat Village is up"). **Loot runs** score

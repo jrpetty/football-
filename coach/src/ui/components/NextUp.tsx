@@ -236,7 +236,7 @@ function During({ state, session, map, now, short, hasQuests, count, ask }: { st
   return (
     <>
       <p className={`nu-time nu-t-${t.level}`}>{t.text}</p>
-      <ChallengeRules state={state} />
+      <ChallengeRules state={state} session={session} />
       <Kills state={state} session={session} />
       {t.level === 'head' || t.level === 'go' ? (
         <div className="btn-row nu-actions">

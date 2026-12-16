@@ -3,7 +3,7 @@
 // During the raid, only the rules you took on (your own plan, so it shows whatever the live help setting).
 
 import { useState } from 'react'
-import { challengeStats, type ChallengeMode } from '../../core/hunger/challenge.ts'
+import { challengeStats, GAME_MODE_LIST, type ChallengeMode } from '../../core/hunger/challenge.ts'
 import type { CoachSession, SessionState } from '../session.ts'
 import { ItemIcon } from './ItemIcon.tsx'
 
@@ -11,6 +11,7 @@ const MODES: readonly [ChallengeMode, string][] = [
   ['fun', 'Fun'],
   ['hard', 'Hard'],
   ['any', 'Either'],
+  ['game', 'Game modes'],
 ]
 
 export function ChallengeCard({ state, session }: { state: SessionState; session: CoachSession }) {
@@ -43,15 +44,26 @@ export function ChallengeCard({ state, session }: { state: SessionState; session
               </button>
             ))}
           </div>
-          <button type="button" className="btn sm primary" onClick={() => (session.rollChallenge(mode), setSaid(''))}>
-            {ch ? 'Re-roll' : 'Roll'}
+          <button type="button" className="btn sm primary" onClick={() => (mode === 'game' ? session.playGameMode() : session.rollChallenge(mode), setSaid(''))}>
+            {mode === 'game' ? 'Random mode' : ch ? 'Re-roll' : 'Roll'}
           </button>
+        </div>
+      ) : null}
+      {!ch?.taken && mode === 'game' ? (
+        <div className="chips ch-modes" role="group" aria-label="Game modes">
+          {GAME_MODE_LIST.filter((g) => !g.squad || session.squadSize() > 1).map((g) => (
+            <button key={g.id} type="button" className="chip" aria-pressed={ch?.c.id === g.id} onClick={() => (session.playGameMode(g.id), setSaid(''))}>
+              {g.title}
+              {g.hard ? ' ·hard' : ''}
+            </button>
+          ))}
         </div>
       ) : null}
       {ch ? (
         <div className="ch-card">
           <div className="ch-title">
             <b>{ch.c.title}</b>
+            {ch.c.game ? <span className="ch-tag ch-game">Game mode</span> : null}
             <span className={`ch-tag ${ch.c.hard ? 'ch-hard' : 'ch-fun'}`}>{ch.c.hard ? 'Hard' : 'Fun'}</span>
             {ch.taken ? <span className="ch-tag ch-on">Taken on</span> : null}
           </div>
@@ -111,13 +123,31 @@ export function ChallengeCard({ state, session }: { state: SessionState; session
   )
 }
 
-/** During the raid: the rules you took on, small. */
-export function ChallengeRules({ state }: { state: SessionState }) {
+/** During the raid: the rules you took on, small, and how a game mode stands (with +1 for a tally). */
+export function ChallengeRules({ state, session }: { state: SessionState; session: CoachSession }) {
   const ch = state.challenge
   if (!ch?.taken) return null
+  const g = session.goalNow()
   return (
     <div className="ch ch-during small" aria-label="Your challenge">
-      <span className="qn-label">🎲 {ch.c.title}</span> {ch.c.rules.join(' ')}
+      <div>
+        <span className="qn-label">🎲 {ch.c.title}</span> {ch.c.rules.join(' ')}
+      </div>
+      {g?.line ? (
+        <div className="ch-goal">
+          <b>{g.line}</b>
+          {ch.c.goal?.kind === 'count' ? (
+            <>
+              <button type="button" className="nu-minus" onClick={() => session.tallyMode(1)} aria-label={`One more: ${ch.c.goal.what}`}>
+                +1
+              </button>
+              <button type="button" className="nu-minus" onClick={() => session.tallyMode(-1)} aria-label={`One fewer: ${ch.c.goal.what}`}>
+                −
+              </button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }

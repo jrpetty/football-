@@ -23,7 +23,7 @@ import { countLine, worthOf, worthText } from '../core/hunger/raidFlow.ts'
 import { gunNames, killsSaid, recordsCsv, recordsReply } from '../core/hunger/raidStats.ts'
 import { craftAnswer } from '../core/hunger/crafting.ts'
 import { briefingText, deathReview, mapBriefing, moneyLine, moneyStats, weekSummary, type DeathReview, type MapBriefing, type Money, type WeekSummary } from '../core/hunger/raidReview.ts'
-import { challengeText, rollChallenge, type Challenge, type ChallengeMode } from '../core/hunger/challenge.ts'
+import { challengeText, GAME_MODE_LIST, goalCheck, rollChallenge, tallySaid, type Challenge, type ChallengeMode } from '../core/hunger/challenge.ts'
 import { parseItemList, stashFromSeen, verdictLine, verdicts, type SeenItem } from '../core/hunger/inventory.ts'
 import { stashReply, stashSaid } from '../core/hunger/stashSaid.ts'
 import { EMPTY_QUIZ, isQuizBook, recordAnswer, type QuizBook } from '../core/hunger/quiz.ts'
@@ -260,6 +260,8 @@ export interface SessionState {
   readonly raidKills: Readonly<Record<string, number>>
   /** HUNGER challenge mode: the challenge rolled for the next raid, and whether you took it on. */
   readonly challenge: { readonly c: Challenge; readonly taken: boolean } | null
+  /** HUNGER game modes: the tally this raid ("chased", "parried", or +1). */
+  readonly modeCount: number
   /** HUNGER: what the map quiz remembers (per map, each place: right, wrong, the last answer), kept on this PC. */
   readonly quiz: QuizBook
   /** HUNGER: what the Map tab draws: the last answer (places, a quest, a route, a loot run), in atlas fractions. */
@@ -409,6 +411,7 @@ const INITIAL: SessionState = {
   askAbout: null,
   raidKills: {},
   challenge: null,
+  modeCount: 0,
   quiz: EMPTY_QUIZ,
   mapShow: null,
   raidPlan: null,
@@ -2642,13 +2645,13 @@ export class CoachSession {
       ...(worth > 0 ? { worth } : {}),
       ...(Object.keys(kills).length ? { kills } : {}),
       stashWorth,
-      ...(this.state.challenge?.taken ? { challenge: { title: this.state.challenge.c.title.slice(0, 60) } } : {}),
+      ...(this.state.challenge?.taken ? { challenge: this.challengeResult(outcome, kept, worth, kills, startedAt, now) } : {}),
     }
     this.questsSince = []
     this.raidPath = []
     this.gunsSeen.clear()
     // The raid is over: the timer stops.
-    this.set({ expeditions: addExpedition(this.state.expeditions, e), lastExpedition: { id: e.id, at: now }, raidClock: null, raidKills: {}, askAbout: this.settings?.context.hunger?.askAfter === 0 ? null : e.id, ...(this.state.challenge?.taken ? { challenge: null } : {}) })
+    this.set({ expeditions: addExpedition(this.state.expeditions, e), lastExpedition: { id: e.id, at: now }, raidClock: null, raidKills: {}, modeCount: 0, askAbout: this.settings?.context.hunger?.askAfter === 0 ? null : e.id, ...(this.state.challenge?.taken ? { challenge: null } : {}) })
     void this.saveExpeditions()
     return e
   }
@@ -2843,7 +2846,66 @@ export class CoachSession {
     if (!ch) return
     const mine = ch.c.kit.find((k) => k.who === 'You')?.take ?? []
     if (mine.length) this.setRaidKit(mine)
-    this.set({ challenge: { ...ch, taken: true } })
+    this.set({ challenge: { ...ch, taken: true }, modeCount: 0 })
+  }
+
+  /** A game mode by name ("play Shot chaser"), or at random. */
+  playGameMode(id?: string, seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0): Challenge {
+    const map = this.hungerMap()
+    const party = partyFrom(this.settings?.context.hunger?.party)
+    const people = ['You', ...this.squadNames().slice(0, party - 1)]
+    while (people.length < party) people.push(`Squadmate ${people.length}`)
+    const have = [...Object.entries(this.state.stash.stash).filter(([, n]) => n > 0).map(([k]) => k), ...this.raidKit()]
+    const c = rollChallenge({ have, people, map, atlas: isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null, seed, mode: 'game', quests: this.state.stash.active.length, ...(id ? { pick: id } : this.state.challenge ? { not: this.state.challenge.c.id } : {}) })
+    this.set({ challenge: { c, taken: false } })
+    return c
+  }
+
+  /** Party size (1 to 3), as set. */
+  squadSize(): number {
+    return partyFrom(this.settings?.context.hunger?.party)
+  }
+
+  /** One more (or one fewer) on the game mode's tally. */
+  tallyMode(d: number): void {
+    this.set({ modeCount: Math.max(0, Math.min(999, this.state.modeCount + d)) })
+  }
+
+  /** How the game mode taken on stands now ("Shots chased: 2 of 3."), or null. */
+  goalNow(now = Date.now()): { done: boolean | null; line: string } | null {
+    const g = this.state.challenge?.taken ? this.state.challenge.c.goal : null
+    if (!g) return null
+    const clock = this.state.raidClock
+    const haul = this.state.stash.haul
+    return goalCheck(g, {
+      count: this.state.modeCount,
+      kills: Object.values(this.state.raidKills).reduce((a, b) => a + b, 0),
+      haul,
+      worth: worthOf(haul).copper,
+      quests: this.questsSince.length,
+      minIn: clock ? (now - clock.setAt) / 60_000 : null,
+      minLeft: clock ? (clock.endsAt - now) / 60_000 : null,
+      out: null,
+    })
+  }
+
+  /** The challenge on the raid's record: a game mode is scored from what you counted and said, where it can be. */
+  private challengeResult(outcome: Outcome, haul: Readonly<Record<string, number>>, worth: number, kills: Readonly<Record<string, number>>, startedAt: number | undefined, now: number): NonNullable<Expedition['challenge']> {
+    const c = this.state.challenge!.c
+    const base = { title: c.title.slice(0, 60), ...(c.game ? { game: true as const } : {}) }
+    if (!c.goal) return base
+    const clock = this.state.raidClock
+    const r = goalCheck(c.goal, {
+      count: this.state.modeCount,
+      kills: Object.values(kills).reduce((a, b) => a + b, 0),
+      haul,
+      worth,
+      quests: this.questsSince.length,
+      minIn: clock ? (now - clock.setAt) / 60_000 : startedAt ? (now - startedAt) / 60_000 : null,
+      minLeft: clock ? (clock.endsAt - now) / 60_000 : null,
+      out: outcome === 'extracted',
+    })
+    return { ...base, ...(r.done === null ? {} : { done: r.done }), ...(c.goal.kind === 'count' ? { score: Math.min(999, this.state.modeCount) } : {}) }
   }
 
   dropChallenge(): void {
@@ -2970,6 +3032,16 @@ export class CoachSession {
     if (Object.keys(next).length <= MAX_KILLERS) this.set({ raidKills: next })
   }
 
+  /** A game mode's tally said in the raid ("chased", "parried"). */
+  private tallyTold(q: string): string | null {
+    const ch = this.state.challenge
+    if (!ch?.taken || !this.state.raidClock) return null
+    const n = tallySaid(q, ch.c.goal)
+    if (!n) return null
+    this.tallyMode(n)
+    return this.goalNow()?.line ?? null
+  }
+
   private killsTold(q: string): string | null {
     const said = killsSaid(q, this.squadNames())
     if (said && this.state.raidClock) {
@@ -2987,6 +3059,8 @@ export class CoachSession {
   }
 
   private hungerTold(q: string): { text: string; card: Card | null } | null {
+    const tally = this.tallyTold(q)
+    if (tally) return { text: tally, card: null }
     const kills = this.killsTold(q)
     if (kills) return { text: kills, card: null }
     const stash = stashSaid(q, this.state.stash)
@@ -3027,6 +3101,13 @@ export class CoachSession {
       const on = !/\boff\b/i.test(q)
       this.setChallengesOn(on)
       return { text: on ? 'Challenge mode is on. Say "roll a challenge", or press Roll in Next up.' : 'Challenge mode is off.', card: null, lookup: null, map: null }
+    }
+    if (/\b(game modes?|play (a |me a )?(game mode|mode)|(play|start|try) [a-z' ]{3,20})\b/i.test(q)) {
+      const named = GAME_MODE_LIST.find((g) => new RegExp(`\\b${g.title.toLowerCase().replace(/[^a-z ]/g, '')}\\b`).test(q.toLowerCase().replace(/[^a-z ]/g, '')))
+      if (named || /\bgame modes?\b|\bplay (a |me a )?(game mode|mode)\b/i.test(q)) {
+        if (!this.challengesOn()) return { text: 'Challenge mode is off. Say "turn on challenge mode", or press Challenge mode in Next up.', card: null, lookup: null, map: null }
+        return { text: challengeText(this.playGameMode(named?.id)), card: null, lookup: null, map: null }
+      }
     }
     if (/\b((roll|give me|gimme|new|another)\b.{0,20}\bchallenge|challenge me|random kit|kit randomi[sz]er|randomi[sz]e (my )?kit|re-?roll)\b/i.test(q)) {
       if (!this.challengesOn()) return { text: 'Challenge mode is off. Say "turn on challenge mode", or press Challenge mode in Next up.', card: null, lookup: null, map: null }
