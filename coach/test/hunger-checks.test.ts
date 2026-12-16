@@ -4,7 +4,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { atlasFrom, isAtlas, keysNote, keyTier, locationNamed, withKeySpots, type Atlas, type AtlasMapId, type AtlasSpot } from '../src/core/hunger/atlas.ts'
 import { CHECK_RADIUS_M, KEY_RADIUS_M, checkLine, checkSpots, checksNear, keyRound, keyRoundLine, keySpots, keyToTick, keyUse, vaultOf } from '../src/core/hunger/checks.ts'
@@ -13,9 +13,15 @@ import { EMPTY_STASH, addToHaul, markActive, setCount } from '../src/core/hunger
 import { HUNGER_SYSTEM, HUNGER_TOOLS } from '../src/core/hunger/toolDefs.ts'
 import { runHungerTool, type HungerToolEnv } from '../src/core/hunger/tools.ts'
 import { BANNED_CLAIMS } from '../src/core/profile/schema.ts'
+import { FOREST as MADE_UP } from './hungerAtlas.ts'
 
-const raw = (map: AtlasMapId) => JSON.parse(readFileSync(join(import.meta.dirname, '..', 'build-assets', 'hunger-maps', `${map}.json`), 'utf8'))
-const load = (map: AtlasMapId): Atlas => atlasFrom(raw(map), map, new Date('2026-01-01T00:00:00Z'))!
+// The built-in maps are made by `npm run maps` and are not in the repository: where they have not been built
+// (a fresh checkout), the tests on the real maps are skipped and the made-up map below still runs.
+const DIR = join(import.meta.dirname, '..', 'build-assets', 'hunger-maps')
+const BUILT = (['sarlat-farm', 'jacques-bridge', 'sombre-forest'] as const).every((m) => existsSync(join(DIR, `${m}.json`)))
+const real = BUILT ? test : test.skip
+const raw = (map: AtlasMapId) => JSON.parse(readFileSync(join(DIR, `${map}.json`), 'utf8'))
+const load = (map: AtlasMapId): Atlas => (BUILT ? atlasFrom(raw(map), map, new Date('2026-01-01T00:00:00Z'))! : (null as unknown as Atlas))
 const FARM = load('sarlat-farm')
 const BRIDGE = load('jacques-bridge')
 const FOREST = load('sombre-forest')
@@ -27,7 +33,7 @@ const at = (atlas: Atlas, place: string) => {
 const ctx = (map: AtlasMapId, place: string | null, more: Partial<MapCtx> = {}): MapCtx => ({ map, atlases: ALL, me: place ? at(ALL[map], place) : null, book: EMPTY_STASH, sightings: [], minutesIn: 4, minutesLeft: 21, party: 1, active: [], visited: [], checked: [], route: null, objective: null, ...more })
 const clean = (text: string) => assert.equal(BANNED_CLAIMS.test(text), false, text)
 
-test('the map data keeps which keys a spot can hold, with each key\'s share; a file without loot tables still reads', () => {
+real('the map data keeps which keys a spot can hold, with each key\'s share; a file without loot tables still reads', () => {
   for (const a of Object.values(ALL)) {
     assert.ok(isAtlas(a), a.map)
     const keyed = a.spots.filter((s) => s.k)
@@ -53,7 +59,7 @@ test('the map data keeps which keys a spot can hold, with each key\'s share; a f
   assert.equal(isAtlas({ ...FARM, spots: [{ ...dungeon, k: 'gold' }, ...FARM.spots.filter((s) => s.c === 'location')] }), false)
 })
 
-test('which key spots are must-checks: a silver, gold or named key at 5% or more, or keys as half the loot', () => {
+real('which key spots are must-checks: a silver, gold or named key at 5% or more, or keys as half the loot', () => {
   const spot = (k: AtlasSpot['k']): AtlasSpot => ({ n: 'Loose loot: X', c: 'container', x: 0.5, y: 0.5, ...(k ? { k } : {}) })
   assert.equal(keyTier(spot(undefined)), null)
   assert.equal(keyTier(spot([['Bronze Key', 11.1]])), 'maybe')
@@ -70,7 +76,7 @@ test('which key spots are must-checks: a silver, gold or named key at 5% or more
   assert.ok(keySpots(FARM, null).some((c) => c.must && !c.u && /Undercroft Key 30%/.test(c.note)))
 })
 
-test('a copy of the positions fetched by an older version gets its key spots from the built-in copy, once', () => {
+real('a copy of the positions fetched by an older version gets its key spots from the built-in copy, once', () => {
   const old: Atlas = { ...FARM, fetchedAt: '2026-06-01T00:00:00.000Z', spots: FARM.spots.map(({ k: _k, ...s }) => s) }
   assert.equal(old.spots.some((s) => s.k), false)
   const fixed = withKeySpots(old, FARM)
@@ -87,7 +93,7 @@ test('a copy of the positions fetched by an older version gets its key spots fro
   assert.equal(withKeySpots(moved, FARM).spots.length, moved.spots.length + 1)
 })
 
-test('around a spot: key spawns first, then doors with the key you hold, quest containers, the best containers; ticks move to the end', () => {
+real('around a spot: key spawns first, then doors with the key you hold, quest containers, the best containers; ticks move to the end', () => {
   const me = at(FARM, 'The Undercroft')
   const set = checksNear(FARM, me, { book: EMPTY_STASH, checked: [] })
   const musts = set.checks.filter((c) => c.must)
@@ -138,7 +144,7 @@ test('around a spot: key spawns first, then doors with the key you hold, quest c
   assert.match(checkLine(far, 'you', FARM), /^Nothing that stands out within 100 m of you\. The nearest key spawn not checked is \d+ m [a-z-]+, by /)
 })
 
-test('the words: what to check, the key round and what the keys open; no banned claims on any map', () => {
+real('the words: what to check, the key round and what the keys open; no banned claims on any map', () => {
   const set = checksNear(FARM, at(FARM, 'The Undercroft'), { book: EMPTY_STASH, checked: [] })
   const line = checkLine(set, 'you', FARM)
   assert.match(line, /^Around you: 6 key spawns to check, the nearest \d+ m [a-z-]+, below ground \(Silver Key 28%, Gold Key 10%, Abbott Room Key 7\.5%, Bishop's Crypt Key 5%\)\. Also: /)
@@ -167,7 +173,7 @@ test('the words: what to check, the key round and what the keys open; no banned 
   }
 })
 
-test('asked: what to check here or at a place, where keys spawn, one key; doors, traders and loot runs keep their answers', () => {
+real('asked: what to check here or at a place, where keys spawn, one key; doors, traders and loot runs keep their answers', () => {
   const here = mapAsk('what should I check here', ctx('sarlat-farm', 'The Undercroft'))!
   assert.match(here.text, /^Around you: 6 key spawns to check/)
   assert.equal(here.show!.title, 'Worth checking near you')
@@ -211,7 +217,7 @@ test('asked: what to check here or at a place, where keys spawn, one key; doors,
   assert.match(mapAsk('where should I loot', ctx('sarlat-farm', 'Sarlat Village'))!.text, /^Loot run from /)
 })
 
-test('said: "checked the key spot" ticks the nearest one not ticked; a place can be named; "looted the mill" is still a place', () => {
+real('said: "checked the key spot" ticks the nearest one not ticked; a place can be named; "looted the mill" is still a place', () => {
   const c0 = ctx('sarlat-farm', 'The Undercroft')
   const first = mapSaid('checked the key spot', c0)!
   assert.match(first.text, /^Ticked: the key spawn .* \(1 of 7 on Sarlat Farm\)\. Next key spawn: \d+ m [a-z-]+, below ground\.$/)
@@ -239,7 +245,7 @@ test('said: "checked the key spot" ticks the nearest one not ticked; a place can
   assert.match(mapAsk('what should I check here', { ...c0, checked: first.checked })!.text, /^Around you: 5 key spawns to check/)
 })
 
-test('the AI\'s tool: check_here around the player, at a place, the key spawns, one key; a key spawn ticked through raid_update', () => {
+real('the AI\'s tool: check_here around the player, at a place, the key spawns, one key; a key spawn ticked through raid_update', () => {
   const recorded: string[][] = []
   const env = (c: MapCtx): HungerToolEnv => ({ ctx: c, held: null, local: () => null, setStash: () => {}, record: (a) => void (a.checked && recorded.push([...a.checked])) })
   const c0 = ctx('sarlat-farm', 'The Undercroft')
@@ -262,4 +268,93 @@ test('the AI\'s tool: check_here around the player, at a place, the key spawns, 
   assert.equal(tick.ctx!.checked!.length, 1)
   assert.match(runHungerTool('raid_update', { kind: 'key_checked', where: 'the undercroft' }, env({ ...c0, me: null })).text, /^Ticked: /)
   assert.equal(JSON.parse(runHungerTool('player_state', {}, env({ ...c0, checked: tick.ctx!.checked })).text).keySpawnsChecked, '1 of 7')
+})
+
+// A made-up map (not the fan atlas's data), so this runs on any checkout: two key spawns below ground about
+// 135 m and 140 m south-east of Deadcliff Camp, and a chest where a bronze key is a small part of the loot.
+const KEYS: AtlasSpot['k'] = [['Silver Key', 50], ['Gold Key', 10]]
+const MADE: Atlas = {
+  ...MADE_UP,
+  spots: [
+    ...MADE_UP.spots,
+    { n: 'Loose loot: Keys Dungeon', c: 'container', x: 0.62, y: 0.62, u: 1, k: KEYS },
+    { n: 'Loose loot: Keys Dungeon', c: 'container', x: 0.63, y: 0.615, u: 1, k: KEYS },
+    { n: 'Small Chest', c: 'container', x: 0.3, y: 0.3, k: [['Bronze Key', 11]] },
+  ],
+}
+
+test('on a made-up map: keys read from loot tables, must-checks first, ticked by voice, asked and answered', () => {
+  // Which spots are must-checks.
+  const spot = (k: AtlasSpot['k']): AtlasSpot => ({ n: 'Loose loot: X', c: 'container', x: 0.5, y: 0.5, ...(k ? { k } : {}) })
+  assert.equal(keyTier(spot(undefined)), null)
+  assert.equal(keyTier(spot([['Bronze Key', 28.1]])), 'maybe')
+  assert.equal(keyTier(spot([['Undercroft Key', 30]])), 'must')
+  assert.equal(keyTier(spot([['Bronze Key', 75], ['Silver Key', 4]])), 'must')
+  assert.ok(isAtlas(MADE))
+  assert.equal(keySpots(MADE, null).filter((c) => c.must).length, 2)
+  assert.equal(keySpots(MADE, null).filter((c) => !c.must).length, 1)
+
+  // The site's file form: a kind whose loot table holds keys gives its markers the keys, best share first.
+  const per = 4096 / (1350 * 100)
+  const file = {
+    slug: 'sombre-forest',
+    name: 'Sombre Forest',
+    image_size: [4096, 4096],
+    transform: { x_px: [per, 0, 0], y_px: [0, per, 0] },
+    kinds: [
+      { cat: 'location', sub: 'Deadcliff Camp', name: 'Deadcliff Camp', ref: null },
+      { cat: 'container', sub: 'loot_node', name: 'Loose loot: Keys Dungeon', ref: { kind: 'loot_table', id: 'T1' } },
+      { cat: 'container', sub: 'loot_node', name: 'Loose loot: Coins', ref: { kind: 'loot_table', id: 'T2' } },
+    ],
+    markers: [
+      ['m0', 0, 0.55 * 4096, 0.55 * 4096, 0],
+      ['k0', 1, 0.62 * 4096, 0.62 * 4096, 1],
+      ['c0', 2, 0.5 * 4096, 0.5 * 4096, 0],
+    ],
+    refs: {
+      items: { ID_Key_Silver: { name: 'Silver Key' }, ID_Key_Gold: { name: 'Gold Key' }, ID_Money_Copper: { name: 'Copper' } },
+      loot_tables: {
+        T1: { name: 'Keys', entries: [{ item: 'ID_Key_Gold', share: 0.1 }, { item: 'ID_Money_Copper', share: 0.4 }, { item: 'ID_Key_Silver', share: 0.5 }] },
+        T2: { name: 'Coins', entries: [{ item: 'ID_Money_Copper', share: 1 }] },
+      },
+    },
+  }
+  const read = atlasFrom(file, 'sombre-forest', new Date('2026-01-01T00:00:00Z'))!
+  const keyed = read.spots.filter((s) => s.k)
+  assert.equal(keyed.length, 1)
+  assert.deepEqual(keyed[0].k, KEYS)
+  assert.equal(keyed[0].u, 1)
+  assert.equal(keysNote(keyed[0]), 'Silver Key 50%, Gold Key 10%')
+
+  // Around Deadcliff Camp: the two key spawns lead the list, nearest first, each with distance and direction.
+  const me = at(MADE, 'Deadcliff Camp')
+  const set = checksNear(MADE, me, { book: EMPTY_STASH, checked: [] })
+  assert.deepEqual(set.checks.slice(0, 2).map((c) => [c.kind, c.must, c.dir, c.u]), [['key', true, 'south-east', 1], ['key', true, 'south-east', 1]])
+  assert.ok(set.checks[0].m > 125 && set.checks[0].m < set.checks[1].m && set.checks[1].m < 145)
+  assert.equal(set.keysLeft, 2)
+  const line = checkLine(set, 'you', MADE)
+  assert.match(line, /^Around you: 2 key spawns to check, the nearest 13\d m south-east, below ground \(Silver Key 50%, Gold Key 10%\)/)
+  assert.ok(line.includes('Other players go for the key spots too, so go in ready.'))
+  clean(line)
+  assert.equal(checkSpots(set.checks).filter((s) => s.cat === 'key' && s.step).length, 2)
+
+  // Said and asked.
+  const c0: MapCtx = { map: 'sombre-forest', atlases: { 'sombre-forest': MADE }, me, book: EMPTY_STASH, sightings: [], minutesIn: 4, minutesLeft: 21, party: 1, active: [], visited: [], checked: [], route: null, objective: null }
+  const first = mapSaid('checked the key spot', c0)!
+  assert.match(first.text, /^Ticked: the key spawn .* \(1 of 2 on Sombre Forest\)\. Next key spawn: 15 m north-east, below ground\.$/, 'measured from the spot just checked')
+  assert.deepEqual(first.checked, [set.checks[0].id])
+  const second = mapSaid('no key here', { ...c0, checked: first.checked })!
+  assert.match(second.text, /\(2 of 2 on Sombre Forest\)\. That is every key spawn on this map\.$/)
+  assert.equal(second.checked!.length, 2)
+  const after = checksNear(MADE, me, { book: EMPTY_STASH, checked: second.checked! })
+  assert.equal(after.keysLeft, 0)
+  assert.equal(after.checks.filter((c) => c.kind === 'key').every((c) => c.done), true)
+  const here = mapAsk('what should I check here', { ...c0, checked: first.checked })!
+  assert.match(here.text, /^Around you: a key spawn to check 1[34]\d m south-east, below ground/)
+  const where = mapAsk('where do keys spawn', c0)!
+  assert.match(where.text, /^2 key spawns on Sombre Forest: 2 by Deadcliff Camp \(below ground\)\. They can hold: Silver Key \(up to 50%\), Gold Key \(up to 10%\)\./)
+  clean(where.text)
+  const round = keyRound(MADE, me, first.checked)
+  assert.deepEqual([round.spots.length, round.done, round.maybe], [2, 1, 1])
+  clean(keyRoundLine(MADE, round, me))
 })
