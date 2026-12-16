@@ -4,8 +4,9 @@
 // Statements change this raid's map state: "the balloon near Sarlat Village is up", "looted the mill",
 // "clear the map".
 
-import { CAT_WORDS, atlasMetres, bearing, itemSpots, locationNamed, locationsLike, regionIn, roundM, spotLabel, whereLine, type Atlas, type AtlasCat, type AtlasMapId, type AtlasSpot, type HPath, type HSpot } from './atlas.ts'
+import { CAT_WORDS, atlasMetres, bearing, itemSpots, locationNamed, locationsLike, nearWords, regionIn, roundM, spotLabel, whereLine, type Atlas, type AtlasCat, type AtlasMapId, type AtlasSpot, type HPath, type HSpot } from './atlas.ts'
 import { catalogueItem, catalogueNamed, realLook, whereParts } from './catalogue.ts'
+import { CHECK_RADIUS_M, checkLine, checkSpots, checksNear, keyRound, keyRoundLine, keySpots, keyToTick, KEY_CAUTION } from './checks.ts'
 import { MAPS, norm, poiNamed } from './data.ts'
 import { currentQuests, giverNamed, have, itemNamed, questFromObjective, questItems, questNamed, questPlaces, questState, spotsOfQuest, type Quest, type StashBook } from './quests.ts'
 import type { Party } from './raid.ts'
@@ -58,6 +59,8 @@ export interface MapCtx {
   readonly active: readonly string[]
   /** Places looted this raid. */
   readonly visited: readonly string[]
+  /** Key spawns and other checks ticked this raid (their ids). */
+  readonly checked?: readonly string[]
   readonly route: RouteMemo | null
   /** The quest objective read off the screen (the tracker in the corner), when there is one. */
   readonly objective?: string | null
@@ -90,6 +93,8 @@ export interface MapAnswer {
   readonly active?: readonly string[]
   /** Places looted this raid (the whole list). */
   readonly visited?: readonly string[]
+  /** Checks ticked this raid (the whole list). */
+  readonly checked?: readonly string[]
   /** Take the drawing off the map. */
   readonly clear?: boolean
   /** The answer needs this map's place positions, which are not on this computer yet. */
@@ -227,6 +232,26 @@ export function mapSaid(question: string, ctx: MapCtx): MapAnswer | null {
       show: listed.length ? { map: atlas.map, title: 'Balloons up this raid', spots: [...you(ctx.me), ...listed.map((b) => hspot(atlas, b.spot, b.label))] } : null,
     }
   }
+  // "Checked the key spot", "key spawn empty", "no key here": tick the nearest key spawn not ticked yet.
+  const keyDone =
+    q.match(/^(?:i |we |i've |we've |just )?(?:checked|cleared|looted|done|did|hit|searched)\s+(?:the |that |this |a |another )?(?:key (?:spawn|spot|room|place|location)s?|keys?)(?:\s+(?:at|in|by|near|around)\s+(?:the\s+)?(.+))?$/) ??
+    q.match(/^(?:the |that |this )?key (?:spawn|spot|room|place)s? (?:is |was |are )?(?:checked|done|clear|cleared|empty|looted)(?:\s+(?:at|in|by|near|around)\s+(?:the\s+)?(.+))?$/) ??
+    q.match(/^(?:no keys?|nothing|empty) (?:here|there|at the key (?:spawn|spot))$/)
+  if (keyDone && atlas) {
+    const place = keyDone[1] ? locationNamed(atlas, keyDone[1]) : null
+    const from = place ?? ctx.me
+    if (!from) return { text: `Which key spot? ${noMe(atlas.map)} Or say "checked the key spot at" a place.`, show: null }
+    const hit = keyToTick(atlas, from, ctx.checked ?? [])
+    if (!hit) return { text: `No key spawn left to tick within reach of ${place ? place.n : 'you'}.`, show: null }
+    const checked = [...new Set([...(ctx.checked ?? []), hit.id])]
+    const round = keyRound(atlas, { x: hit.x, y: hit.y }, checked)
+    const next = round.spots.filter((c) => !c.done).sort((x, y) => x.m - y.m)[0]
+    return {
+      text: `Ticked: the key spawn ${nearWords(atlas, hit) ?? `in ${regionIn(atlas, hit)}`} (${round.done} of ${round.spots.length} on ${atlas.name}).${next ? ` Next key spawn: ${roundM(next.m)} m ${next.dir}${next.u ? ', below ground' : ''}.` : ' That is every key spawn on this map.'}`,
+      checked,
+      show: null,
+    }
+  }
   // "Looted the mill", "done with Black Wood Mill", "cleared the garrison".
   const looted = q.match(/^(?:i |we |i've |we've |just )?(?:looted|cleared|emptied|done with|finished (?:looting )?|checked|been to|visited)\s+(?:the\s+)?(.+)$/)
   if (looted && atlas) {
@@ -267,6 +292,12 @@ const RUN_WORDS =
 /** "plan my raid", "raid plan", "plan a route through my quests": one route through the quests you are on. */
 const RAID_PLAN_WORDS = /\b(plan (?:a |my |our |the |this |the next |my next )?(?:raid|expedition)|raid plan|plan (?:a |the )?route (?:through|for) (?:my|our|the) quests)\b/
 const NEXT_WORDS = /\b(where next|what next|next stop|where now|where to next|go next|next place|where should (?:i|we) go next|where do (?:i|we) go next)\b/
+
+/** "what should I check here", "anything worth looting near me", "what's around the mill": the checks around a spot. */
+const CHECK_WORDS =
+  /\b(?:what (?:should|do|can|shall|could) (?:i|we) (?:check|search|open)|what to check|check ?list|must[- ]checks?|(?:what|anything|something)\b.*\b(?:worth|good|check|loot|search|open)\w*\b.*\b(?:here|near(?:by)?|around|close|this (?:area|place|spot))|what(?:'s| is| are)? (?:near|around|close to) (?:me|us|here)|(?:loot|checks?|things to check|spots?) (?:near|around|close to) (?:me|us|here)|^(?:check|loot|search) (?:here|near me|nearby|around here|this area|around me)$)\b/
+/** "where do keys spawn", "key spots", "where can I find a gold key": the key spawns on the map (not the doors). */
+const KEY_WORDS = /\bkey (?:spawns?|spots?|locations?|places?|round|run|rooms?)\b|\bwhere\b.*\bkeys?\b|\b(?:find|get|farm|need) (?:a |an |the |some |more )?(?:[a-z']+ ){0,3}keys?\b|\bkeys? (?:spawn|drop|come from)\b|\bdungeon keys?\b/
 
 /** Which way out the question wants. */
 export function routeMode(q: string): RouteMode {
@@ -338,6 +369,51 @@ export function mapAsk(question: string, ctx: MapCtx): MapAnswer | null {
     if (me && atlas) {
       const plan = extractPlan(atlas, me, dangers, 'best', here ? ctx.active : [])
       return { text: `Your run is done. ${extractLine(plan, me, here ? ctx.minutesLeft : null)}`, show: { map: atlas.map, title: 'Way out', ...extractDrawing(plan, me) } }
+    }
+  }
+
+  // Where keys can spawn (the must-checks), or one kind of key.
+  if (KEY_WORDS.test(q) && !/\bdoors?\b|\b(?:sell|sells|buy|cost|worth|price|opens?|unlock\w*|used?)\b|\bfor$/.test(q) && atlas) {
+    const all = keySpots(atlas, me, here ? (ctx.checked ?? []) : [])
+    const round = keyRound(atlas, me, here ? (ctx.checked ?? []) : [])
+    // One key named ("gold key", "bishop's crypt key"): the spots that can hold it. Not on this map: the item's own answer below.
+    const holds = (a: Atlas, key: string) => a.spots.filter((s) => s.k?.some(([n]) => n === key))
+    const known = Object.values(ctx.atlases).flatMap((a) => (a ? a.spots.flatMap((s) => (s.k ?? []).map(([n]) => n)) : []))
+    const asked = [...new Set(known)].sort((x, y) => y.length - x.length).find((n) => norm(q).includes(norm(n))) ?? null
+    const pool = asked ? all.filter((c) => holds(atlas, asked).some((s) => s.x === c.x && s.y === c.y)) : all.filter((c) => c.must)
+    // A key that spawns on another map: say which.
+    if (asked && !pool.length) {
+      const elsewhere = Object.values(ctx.atlases).flatMap((a) => (a && a.map !== atlas.map && holds(a, asked).length ? [`${a.name} (${holds(a, asked).length} ${holds(a, asked).length === 1 ? 'spot' : 'spots'})`] : []))
+      if (elsewhere.length) return { text: `The map data shows no spot for the ${asked.replace(/^The /, '')} on ${atlas.name}. It can spawn on ${elsewhere.join(' and ')}.`, show: null }
+    }
+    if (pool.length) {
+      const order = [...pool].sort((x, y) => Number(x.done) - Number(y.done) || x.m - y.m)
+      const info = asked ? catalogueItem(asked) : null
+      // One key: the containers the catalogue says it comes from are drawn too (the nearest of them).
+      const boxes = asked && info ? nearestFirst(itemSpots(atlas, asked, info.where ?? null).spots, me, 40) : []
+      const spots: HSpot[] = [...you(me), ...checkSpots(order.map((c) => ({ ...c, must: true }))), ...boxes.map((s) => hspot(atlas, s))]
+      const text = asked
+        ? `${asked} on ${atlas.name}: ${pool.length} ${pool.length === 1 ? 'spot' : 'spots'} can hold it${me ? `, the nearest ${roundM(order[0].m)} m ${order[0].dir}${order[0].u ? ', below ground' : ''}` : ''}: ${order[0].note.replace(/; below ground$/, '')}.${info?.where && /container|dropped|sold/i.test(info.where) ? ` Also: ${info.where}${boxes.length ? ` (${boxes.length} of those containers are on the map too)` : ''}.` : ''} ${KEY_CAUTION} This is where it can turn up, not what is there now. Shown on your map.`
+        : `${keyRoundLine(atlas, round, me)} Shown on your map.`
+      return { text, show: { map: atlas.map, title: asked ? `${asked}: where it can spawn` : `Key spawns on ${atlas.name}`, caption: `${pool.length} ${pool.length === 1 ? 'spot' : 'spots'}${round.done && !asked ? ` · ${round.done} checked` : ''}`, spots } }
+    }
+    // A map copy with no key data at all: the older answers below (containers, the reference) still serve.
+  }
+
+  // What to check around you, or around a place you name.
+  if (CHECK_WORDS.test(q) && atlas) {
+    const place = locationNamed(atlas, q)
+    const from = place ?? me
+    if (!from) {
+      const round = keyRound(atlas, null, here ? (ctx.checked ?? []) : [])
+      return { text: `${noMe(atlas.map)} Then I can list what is worth checking around you.${round.spots.length ? ` On this map: ${keyRoundLine(atlas, round, null, true)}` : ''}`, show: round.spots.length ? { map: atlas.map, title: `Key spawns on ${atlas.name}`, spots: checkSpots(round.spots) } : null }
+    }
+    const set = checksNear(atlas, from, { book: ctx.book, checked: here ? (ctx.checked ?? []) : [] })
+    const where = place ? place.n : 'you'
+    const drawn = checkSpots(set.checks)
+    return {
+      text: checkLine(set, where, atlas),
+      show: drawn.length || set.nextKey ? { map: atlas.map, title: `Worth checking ${place ? `at ${place.n}` : 'near you'}`, caption: `within ${CHECK_RADIUS_M} m; key spawns further`, spots: [...(place ? [] : you(me)), ...(drawn.length ? drawn : checkSpots([set.nextKey!]))] } : null,
     }
   }
 

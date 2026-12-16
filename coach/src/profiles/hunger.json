@@ -87,6 +87,17 @@
       "help": "By default the coach holds its answers and what it reads from your screen until each expedition ends: HUNGER's EULA bars third-party software aligned with the game. Live shows your position, routes, your tracker's quest and pick-up advice during the expedition. Live is your decision and risk."
     },
     {
+      "id": "keyCalls",
+      "label": "Say when a key spawn is near",
+      "kind": "choice",
+      "options": [
+        "On",
+        "Off"
+      ],
+      "default": "On",
+      "help": "In a raid, when the spot you are shown at comes within about 120 m of a key spawn you have not ticked, the coach says so once. From the map's loot tables and your own position: where a key can be, not what is there now. Held with the rest of live help when that is off."
+    },
+    {
       "id": "mapBox",
       "label": "Where the map is on your screen",
       "kind": "text",

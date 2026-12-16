@@ -41,6 +41,12 @@ export const HUNGER_TOOLS: readonly HungerToolDef[] = [
     input_schema: { type: 'object', properties: { focus: { type: 'string', enum: ['any', 'money', 'weapons', 'armour', 'medical', 'ammo', 'keys', 'food', 'materials', 'quest'] } } },
   },
   {
+    name: 'check_here',
+    description:
+      "What is worth checking around the player, or around a place they name: key spawns first (the must-checks: spots that can hold the dungeon keys), then locked doors and whether the player holds the key, containers that hold what their quests need, and the best containers, each with distance and direction, drawn on the map. With keys_only: every key spawn on the map, what the keys open, and how many are ticked this raid. With key: the spots that can hold that key. It says where things can be (the game's loot tables), not what is there now.",
+    input_schema: { type: 'object', properties: { where: { type: 'string' }, keys_only: { type: 'boolean' }, key: { type: 'string' } } },
+  },
+  {
     name: 'where_next',
     description: 'The next stop on the loot run the player is on, drawn on the map (or a short recommendation when there is no run).',
     input_schema: { type: 'object', properties: {} },
@@ -87,8 +93,8 @@ export const HUNGER_TOOLS: readonly HungerToolDef[] = [
   },
   {
     name: 'raid_update',
-    description: 'Record what the player says about this raid: where they are (i_am_at), a place they looted, a balloon that is up or down.',
-    input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['i_am_at', 'looted', 'balloon_up', 'balloon_down'] }, where: { type: 'string' } }, required: ['kind', 'where'] },
+    description: 'Record what the player says about this raid: where they are (i_am_at), a place they looted, a balloon that is up or down, a key spawn they checked (key_checked; where is the place it is at, or "here").',
+    input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['i_am_at', 'looted', 'balloon_up', 'balloon_down', 'key_checked'] }, where: { type: 'string' } }, required: ['kind', 'where'] },
   },
   {
     name: 'lookup',
@@ -108,6 +114,8 @@ export const HUNGER_SYSTEM = [
     '- "where is the mill", "show me the watchtowers", "where can I find flour": find_on_map {"what":"watchtowers"}',
     '- "get me out", "safest way out", "nearest balloon": way_out {"mode":"safest"} (or "fastest", or "best" when they do not say)',
     '- "how do I get to Gunline Fort": route_to {"to":"Gunline Fort"}',
+    '- "what should I check here", "anything good near me", "what is worth looting at the mill": check_here {} (or {"where":"the mill"})',
+    '- "where do keys spawn", "key spots", "where can I find a gold key": check_here {"keys_only":true} (or {"key":"Gold Key"}); "checked the key spot": raid_update {"kind":"key_checked","where":"here"}',
     '- "plan a loot run for money", "where should I loot": loot_run {"focus":"money"}; "where next": where_next {}',
     '- "what does Making Dough need", "what are my quests": quest_info {"quest":"Making Dough"} (no quest named: {})',
     '- "what is tavern wine worth", "do I need flour": item_info {"item":"flour"}',

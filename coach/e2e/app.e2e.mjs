@@ -124,9 +124,19 @@ mkdirSync(atlasDir, { recursive: true })
         image_size: [4096, 4096],
         transform: { x_px: [per, 0, 0], y_px: [0, per, 0] },
         counts: {},
-        kinds: FOREST.spots.map((p) => ({ cat: CAT[p.c], sub: p.n, name: p.n, ref: null })),
-        markers: FOREST.spots.map((p, i) => [`m${i}`, i, p.x * 4096, p.y * 4096, 0, [0, 0, 0], ...(p.q ? [p.q] : [])]),
-        refs: { quests: Object.fromEntries(Object.entries(FOREST.quests).map(([id, title]) => [id, { title }])) },
+        // Two key spawns below ground, as the site lists them: a loose-loot kind whose loot table holds keys.
+        // About 135 m from Deadcliff Camp and 150 m from Black Wood Mill (in reach of the check list, out of a place's own loot).
+        kinds: [...FOREST.spots.map((p) => ({ cat: CAT[p.c], sub: p.n, name: p.n, ref: null })), { cat: 'container', sub: 'loot_node', name: 'Loose loot: Keys Map 03 Dungeon', ref: { kind: 'loot_table', id: 'LIT_Keys_M03_Dungeon' } }],
+        markers: [
+          ...FOREST.spots.map((p, i) => [`m${i}`, i, p.x * 4096, p.y * 4096, 0, [0, 0, 0], ...(p.q ? [p.q] : [])]),
+          ['k0', FOREST.spots.length, 0.62 * 4096, 0.62 * 4096, 1],
+          ['k1', FOREST.spots.length, 0.63 * 4096, 0.615 * 4096, 1],
+        ],
+        refs: {
+          quests: Object.fromEntries(Object.entries(FOREST.quests).map(([id, title]) => [id, { title }])),
+          items: { ID_Key_Silver: { name: 'Silver Key' }, ID_Key_Gold: { name: 'Gold Key' }, ID_Money_Copper: { name: 'Copper Coin' } },
+          loot_tables: { LIT_Keys_M03_Dungeon: { name: 'Keys Map 03 Dungeon', entries: [{ item: 'ID_Key_Silver', share: 0.5 }, { item: 'ID_Money_Copper', share: 0.4 }, { item: 'ID_Key_Gold', share: 0.1 }] } },
+        },
       }),
     )
     // Its map picture: a 2 × 2 grid of one-colour tiles (the order shows in the colours).
@@ -1939,6 +1949,63 @@ await check('HUNGER challenge board, spawn and measuring: the board on its own m
   await win.waitForSelector('.train .tr-said >> text=It has not heard a shot in the last five minutes.', { timeout: 5_000 })
   assert((await win.locator('.train .tr-measure').count()) === 0, 'the measure closes')
   return { title, spawn, kept }
+})
+
+await check('HUNGER what to check near you: key spawns from the map data are the must-checks in Next up, with distance and direction from where you said you are; ticked by click and by voice; asked in the Companion and drawn on the map; the Key spawns layer', async () => {
+  const nu = '.hunger-main .nu'
+  const ask = async (q, reply) => {
+    await win.fill('.hunger-main .comp-chat input[aria-label="Ask the coach"]', q)
+    await win.press('.hunger-main .comp-chat input[aria-label="Ask the coach"]', 'Enter')
+    await win.waitForSelector(`.hunger-main .comp-msg:has(.comp-you:text-is("${q}")) .comp-bot >> text=${reply}`, { timeout: 5_000 })
+  }
+  await win.click('nav >> text=Main screen')
+  await win.click('.hmain-bar button:has-text("Start raid")')
+  await win.waitForSelector(`${nu} .nu-phase >> text=In the raid`, { timeout: 5_000 })
+  // You say where you are: the list is measured from there, the key spawns first.
+  await ask("I'm at Deadcliff Camp", '/^Got it: you\'re at Deadcliff Camp/')
+  await win.waitForSelector(`${nu} .nu-checks[aria-label="Worth checking near you"]`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .nu-checks-head >> text=Key spawns: 0 of 2 checked`, { timeout: 5_000 })
+  assert((await win.locator(`${nu} .nu-check.must`).count()) === 2, 'both key spawns are must-checks')
+  const first = (await win.textContent(`${nu} .nu-check.must >> nth=0`)).replace(/\s+/g, ' ').trim()
+  assert(/^Must check ?Key spawn ?1[23]\d m south-east ?Below ground · ?Silver Key 50%, Gold Key 10%$/.test(first), `the key spawn line: ${first}`)
+  await win.locator(`${nu} .nu-checks`).screenshot({ path: join(out, 'hunger-checks.png') })
+  // Shown on the map, numbered.
+  await win.click(`${nu} .nu-checks button:has-text("Show on map")`)
+  await win.waitForSelector(`${nu} .nu-checks-said >> text=Worth checking near you: on your map.`, { timeout: 5_000 })
+  await win.waitForSelector('.hunger-main .hm-showing >> text=/^Worth checking near you/', { timeout: 5_000 })
+  assert((await win.locator('.hunger-main svg .hz-answer .hz-keyspot').count()) >= 2, 'key spawns drawn as keys')
+  // Ticked by a click, then by voice; the count follows and the ticked one drops to the end.
+  // A click, not check(): the ticked line moves to the end, and check() would go on to tick the one that takes its place.
+  await win.click(`${nu} .nu-check.must >> nth=0 >> input[type=checkbox]`)
+  await win.waitForSelector(`${nu} .nu-checks-head >> text=Key spawns: 1 of 2 checked`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .nu-check.done`, { timeout: 5_000 })
+  await ask('What should I check here?', '/^Around you: a key spawn to check 1[234]\\d m south-east, below ground \\(Silver Key 50%, Gold Key 10%\\)/')
+  await ask('checked the key spot', '/^Ticked: the key spawn .* \\(2 of 2 on .*\\)\\. That is every key spawn on this map\\.$/')
+  await win.waitForSelector(`${nu} .nu-checks-head >> text=Key spawns: 2 of 2 checked`, { timeout: 5_000 })
+  assert((await win.locator(`${nu} .nu-check.done`).count()) === 2, 'both ticked')
+  // Unticked again by a click.
+  await win.click(`${nu} .nu-check.done >> nth=0 >> input[type=checkbox]`)
+  await win.waitForSelector(`${nu} .nu-checks-head >> text=Key spawns: 1 of 2 checked`, { timeout: 5_000 })
+  // Where keys spawn on the map, and one kind of key.
+  await ask('Where do keys spawn?', '/^2 key spawns on .*: 2 by Deadcliff Camp \\(below ground\\)\\. They can hold: Silver Key \\(up to 50%\\), Gold Key \\(up to 10%\\)\\./')
+  await ask('where can I find a gold key', '/^Gold Key on .*: 2 spots can hold it/')
+  // A new raid starts with nothing ticked.
+  await win.click('.hmain-bar button:has-text("Died")')
+  await skipAsk()
+  await win.click('.hmain-bar button:has-text("Start raid")')
+  await win.waitForSelector(`${nu} .nu-checks-head >> text=Key spawns: 0 of 2 checked`, { timeout: 5_000 })
+  await win.click('.hmain-bar button:has-text("Died")')
+  await skipAsk()
+  // The Map tab: its own layer, drawn as keys.
+  await win.click('nav >> text=/^Map$/')
+  await win.click('.hm-side-tabs button:has-text("Layers")')
+  await win.waitForSelector('.hm-layers label:has-text("Key spawns") >> text=(2)', { timeout: 10_000 })
+  await win.check('.hm-layers label:has-text("Key spawns") input')
+  await win.waitForFunction(() => document.querySelectorAll('.hm-main svg .hz-layer .hz-keyspot').length === 2, null, { timeout: 5_000 })
+  await win.locator('.hm-main').screenshot({ path: join(out, 'hunger-key-layer.png') })
+  await win.uncheck('.hm-layers label:has-text("Key spawns") input')
+  await win.waitForFunction(() => document.querySelectorAll('.hm-main svg .hz-layer .hz-keyspot').length === 0, null, { timeout: 5_000 })
+  return { first }
 })
 
 await check('HUNGER your own AI and ChatGPT: a local AI at a home address is tested, its models listed, picked, and the Companion answers through it with the app\'s tools; an internet address is refused; then ChatGPT answers with its own key while your own AI reads the screen', async () => {

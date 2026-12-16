@@ -376,7 +376,7 @@ const catOf = new Map(CATALOGUE.map((i) => [i.name, i.category]))
 const JUNK = /pile of dirt|corpse|kindling|pile of ash|latrine|slop bin/i
 
 /** A weapon lying in the open ("Auster", "Basilisk - Rapier"): the atlas lists them with the containers. */
-const weaponSpawn = (name: string) => catOf.get(name) === 'weapon' || catOf.get(name.split(' - ').pop()!.trim()) === 'weapon'
+export const weaponSpawn = (name: string) => catOf.get(name) === 'weapon' || catOf.get(name.split(' - ').pop()!.trim()) === 'weapon'
 
 function focusShare(name: string, focus: Exclude<FocusKind, 'quest'>): number {
   if (focus === 'weapons' && weaponSpawn(name)) return 1

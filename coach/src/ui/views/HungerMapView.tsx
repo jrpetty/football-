@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { CloudStatus } from '../../../shared/cloud.ts'
 import type { CoachSettings } from '../../core/settings.ts'
 import { MAPS, WEAPON_RANGES, type HungerMap } from '../../core/hunger/data.ts'
-import { ATLAS_SITE, fromPicture, isAtlasMap, isPictureMap, levelOf, linedUp, linePair, MAP_LEVELS, nearWords, PICTURE_MAPS, toPicture, whereLine, type AtlasSpot, type MapLevel } from '../../core/hunger/atlas.ts'
+import { ATLAS_SITE, fromPicture, isAtlasMap, isPictureMap, keyTier, levelOf, linedUp, linePair, MAP_LEVELS, nearWords, PICTURE_MAPS, toPicture, whereLine, type AtlasSpot, type MapLevel } from '../../core/hunger/atlas.ts'
 import { balloons } from '../../core/hunger/routes.ts'
 import { damageRings, direction, metres, metresText, reachLine, widthFrom, type PicPoint, type PicSize } from '../../core/range.ts'
 import { minutesLeft, RAID_WARN_AT } from '../../core/hunger/raid.ts'
@@ -66,6 +66,8 @@ const QUICK: readonly { readonly q: string; readonly label: string }[] = [
   { q: 'safest way out', label: 'Safest way out' },
   { q: 'fastest way out', label: 'Fastest way out' },
   { q: 'loot run', label: 'Loot run' },
+  { q: 'what should I check here', label: 'Check near me' },
+  { q: 'where do keys spawn', label: 'Key spawns' },
   { q: 'show my quests on the map', label: 'My quests' },
   { q: 'where are the balloons', label: 'Balloons' },
   { q: 'where are the bosses', label: 'Bosses' },
@@ -1301,7 +1303,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
               ) : null}
               <ul className="hm-layers" hidden={!!level}>
                 {LAYERS.map((l) => {
-                  const n = atlas ? atlas.spots.filter((s) => s.c === l.id && !(l.id === 'extract' && s.u)).length : 0
+                  const n = atlas ? atlas.spots.filter((s) => (l.id === 'key' ? keyTier(s) === 'must' : s.c === l.id && !(l.id === 'extract' && s.u))).length : 0
                   return (
                     <li key={l.id}>
                       <label title={l.hint}>

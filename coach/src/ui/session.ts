@@ -17,7 +17,8 @@ import { dueWarning, parseRestarts, warningText } from '../core/dayz/server.ts'
 import { hungerReply, hungerSaid, mapIdFrom, type HungerCtx } from '../core/hunger/companion.ts'
 import { MAPS as HUNGER_MAPS } from '../core/hunger/data.ts'
 import { partyFrom, PARTY_NAMES, raidWarningDue, raidWarningText, type Party, type RaidClock, type RaidNote } from '../core/hunger/raid.ts'
-import { anchorsFrom, EXACT_ALIGN, fitAlign, fromPicture, isAtlasBook, isAtlasMap, isPictureMap, levelOf, locationNamed, nearestLocation, PICTURE_MAPS, pictureWidthM, schematicAlign, schematicSvg, toPicture, type Align, type Atlas, type AtlasMapId, type HPath, type HSpot } from '../core/hunger/atlas.ts'
+import { checkSpots, checksNear, keyRound, keySpots, type Check, type CheckSet, type KeyRound } from '../core/hunger/checks.ts'
+import { anchorsFrom, EXACT_ALIGN, fitAlign, fromPicture, isAtlasBook, isAtlasMap, isPictureMap, levelOf, locationNamed, nearestLocation, PICTURE_MAPS, pictureWidthM, roundM, schematicAlign, schematicSvg, toPicture, withKeySpots, type Align, type Atlas, type AtlasMapId, type HPath, type HSpot } from '../core/hunger/atlas.ts'
 import { addToHaul, addToStash, completeQuest, EMPTY_STASH, extractHaul, isStashBook, itemNamed, loseHaul, markActive, markDone, myQuests, pickupAdvice, questById, undoComplete, usedBetween, usedLine, type StashBook, type Used } from '../core/hunger/quests.ts'
 import { countLine, worthOf, worthText } from '../core/hunger/raidFlow.ts'
 import { gunNames, killsSaid, recordsCsv, recordsReply } from '../core/hunger/raidStats.ts'
@@ -308,17 +309,22 @@ export interface SessionState extends TrainState {
 
 export type ShownMosaic = StoredMosaic & { readonly synthetic?: boolean }
 
+/** HUNGER: how close a key spawn is before the coach says so (metres). */
+const KEY_CALL_M = 120
+
 /** HUNGER: this raid on the map. */
 export interface RaidMap {
   /** Balloons the player said are up, by map (balloon keys). */
   readonly active: Readonly<Record<string, readonly string[]>>
   /** Places looted this raid. */
   readonly visited: readonly string[]
+  /** Key spawns and other checks ticked this raid (their ids). */
+  readonly checked: readonly string[]
   /** The loot run being followed (for "where next"). */
   readonly route: RouteMemo | null
 }
 
-export const NO_RAID_MAP: RaidMap = { active: {}, visited: [], route: null }
+export const NO_RAID_MAP: RaidMap = { active: {}, visited: [], checked: [], route: null }
 
 /** HUNGER: a raid plan and what it was made from ('best', 'here' or a spawn's key for the start). */
 export interface RaidPlanState {
@@ -1565,6 +1571,7 @@ export class CoachSession {
       this.train.raidStarted()
     }
     // A new raid: new notes, and the map's raid state (balloons up, places looted, the run) starts again.
+    if (fresh) this.keyCalled.clear()
     this.set(fresh ? { raidClock: clock, raidNotes: [], raidMap: NO_RAID_MAP, raidSpawn: null } : { raidClock: clock })
     if (fresh) this.plotForRaid()
     if (!clock) this.afterHold()
@@ -1688,7 +1695,11 @@ export class CoachSession {
     for (const [id, a] of Object.entries(this.bundle?.atlases ?? {})) {
       if (!isAtlasMap(id)) continue
       const mine = atlases[id]
-      if (mine && Date.parse(mine.fetchedAt) >= Date.parse(a.fetchedAt)) continue
+      if (mine && Date.parse(mine.fetchedAt) >= Date.parse(a.fetchedAt)) {
+        // A copy fetched by an older version of the app does not say which spots can hold keys.
+        atlases[id] = withKeySpots(mine, a)
+        continue
+      }
       atlases[id] = a
       builtInAtlases[id] = true
     }
@@ -1780,6 +1791,29 @@ export class CoachSession {
     const { [map]: _old, ...rest } = this.state.myPos
     this.set({ myPos: p ? { ...rest, [map]: { x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)), ...(p.space === 'atlas' ? { space: 'atlas' as const } : {}) } } : rest })
     void this.savePins(game)
+    if (p && game === 'hunger') this.keyCallout(map)
+  }
+
+  /** Key spawns already called out this raid (their ids). */
+  private readonly keyCalled = new Set<string>()
+
+  /**
+   * HUNGER: in a raid, when the spot you are shown at comes near a key spawn not ticked yet, say so once (Coach
+   * settings: "Say when a key spawn is near"). From the map data and your own spot; held with live help.
+   */
+  private keyCallout(map: string): void {
+    const st = this.settings
+    if (!this.state.raidClock || !st || st.context.hunger?.keyCalls === 'Off' || !this.liveAllowed()) return
+    const atlas = isAtlasMap(map) ? this.state.atlases[map] : undefined
+    const me = this.meAtlas(map)
+    if (!atlas || !me) return
+    const near = keySpots(atlas, me, this.state.raidMap.checked).filter((c) => c.must && !c.done && c.m <= KEY_CALL_M && !this.keyCalled.has(c.id))
+    if (!near.length) return
+    for (const c of near) this.keyCalled.add(c.id)
+    const k = near[0]
+    const text = `${near.length === 1 ? 'Key spawn' : `${near.length} key spawns`} close: ${near.length === 1 ? '' : 'the nearest '}${roundM(k.m)} metres ${k.dir}${k.u ? ', below ground' : ''}. Worth a check.`
+    this.flash(text)
+    if (!st.muted && !st.tournament && st.mode !== 'silent') this.speech.enqueue({ id: uid('keyspot'), text, category: 'post_event', priority: 'normal', expiresAt: Date.now() + 20_000 })
   }
 
   /** HUNGER: you, at a point clicked on (or said for) the map's surface: kept on the atlas when the surface is the plain map. */
@@ -2373,6 +2407,7 @@ export class CoachSession {
       party: partyFrom(this.settings?.context.hunger?.party),
       active: this.state.raidMap.active[map] ?? [],
       visited: this.state.raidMap.visited,
+      checked: this.state.raidMap.checked,
       route: this.state.raidMap.route,
       objective,
       raidLength: Number.isFinite(length) && length > 0 ? length : 25,
@@ -2384,8 +2419,8 @@ export class CoachSession {
     const map = this.hungerMap()
     if (a.me) this.setMyPos('hunger', map, { ...a.me, space: 'atlas' })
     const rm = this.state.raidMap
-    if (a.active || a.visited || a.route !== undefined)
-      this.set({ raidMap: { active: a.active ? { ...rm.active, [map]: a.active } : rm.active, visited: a.visited ?? rm.visited, route: a.route !== undefined ? a.route : rm.route } })
+    if (a.active || a.visited || a.checked || a.route !== undefined)
+      this.set({ raidMap: { active: a.active ? { ...rm.active, [map]: a.active } : rm.active, visited: a.visited ?? rm.visited, checked: a.checked ?? rm.checked, route: a.route !== undefined ? a.route : rm.route } })
     if (a.clear) this.set({ mapShow: null })
     else if (a.show) this.set({ mapShow: { ...a.show, at: Date.now() } })
     if (a.raidPlan) this.set({ raidPlan: { map: a.raidPlan.map, picks: a.raidPlan.ids, start: a.raidPlan.startKind === 'here' ? 'here' : 'best', raidMin: a.raidPlan.raidMin, plan: a.raidPlan, text: raidPlanLine(a.raidPlan) } })
@@ -2504,8 +2539,40 @@ export class CoachSession {
     this.set({ raidMap: { ...rm, visited: looted ? [...new Set([...rm.visited, label])] : rm.visited.filter((v) => v !== label) } })
   }
 
+  /** Tick a check (a key spawn, a door, a container) done this raid, or untick it. */
+  setChecked(id: string, done: boolean): void {
+    const rm = this.state.raidMap
+    this.set({ raidMap: { ...rm, checked: done ? [...new Set([...rm.checked, id])].slice(-200) : rm.checked.filter((v) => v !== id) } })
+  }
+
+  /**
+   * HUNGER: what is worth checking around you on a map, key spawns first, and the map's key round. From the place
+   * positions and where you are (a spot you gave, or one that may be shown): what can be there, not what is there
+   * now. `held` when it comes from live help that is off during an expedition.
+   */
+  checksNow(map: string): { readonly set: CheckSet | null; readonly round: KeyRound | null; readonly held: boolean; readonly located: boolean } {
+    const atlas = isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null
+    if (!atlas) return { set: null, round: null, held: false, located: false }
+    const me = this.meAtlas(map)
+    const checked = this.state.raidMap.checked
+    const round = keyRound(atlas, me, checked)
+    // Held like any HUNGER answer while live help is off during an expedition (fails closed).
+    const held = !this.liveAllowed()
+    return { set: me && !held ? checksNear(atlas, me, { book: this.state.stash, checked }) : null, round: held ? null : round, held, located: !!me }
+  }
+
+  /** Draw checks on the map (the Next up list's "Show on map"). */
+  showChecks(map: string, checks: readonly Check[], title: string): string {
+    if (!isAtlasMap(map) || !checks.length) return 'Nothing to show.'
+    if (!this.liveAllowed()) return 'Not drawn: live help is off during expeditions (Coach settings).'
+    const me = this.meAtlas(map)
+    this.showOnMap({ map, title, spots: [...(me ? [{ label: 'You', x: me.x, y: me.y, cat: 'you' as const }] : []), ...checkSpots(checks)] })
+    return `${title}: on your map.`
+  }
+
   /** Forget this raid's map state (balloons up, places looted, the run) and the drawing. */
   resetRaidMap(): void {
+    this.keyCalled.clear()
     this.set({ raidMap: NO_RAID_MAP, mapShow: null })
   }
 

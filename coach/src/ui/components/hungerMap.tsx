@@ -5,18 +5,19 @@
 // by its line-up (or on the plain map, which is drawn from the atlas itself).
 
 import { useId } from 'react'
-import { toPicture, type AtlasCat, type AtlasSpot, type HPath, type HSpot } from '../../core/hunger/atlas.ts'
+import { keysNote, keyTier, toPicture, type AtlasCat, type AtlasSpot, type HPath, type HSpot } from '../../core/hunger/atlas.ts'
 import type { MapShow } from '../../core/hunger/mapAsk.ts'
 import { ringPixels } from '../../core/range.ts'
 import type { MapSurface } from '../session.ts'
 
 /** The atlas layers the Map tab can switch on. */
-export type LayerId = 'location' | 'extract' | 'quest' | 'boss' | 'door' | 'dungeon' | 'trap' | 'resource' | 'spawn'
+export type LayerId = 'location' | 'extract' | 'quest' | 'key' | 'boss' | 'door' | 'dungeon' | 'trap' | 'resource' | 'spawn'
 
 export const LAYERS: readonly { readonly id: LayerId; readonly label: string; readonly hint: string }[] = [
   { id: 'location', label: 'Places', hint: 'Named places: forts, mills, villages, towers' },
   { id: 'extract', label: 'Balloons', hint: 'Every balloon (extraction) spot; only some are up each raid' },
   { id: 'quest', label: 'Quest spots', hint: 'Quest objectives the atlas marks' },
+  { id: 'key', label: 'Key spawns', hint: 'Spots that can hold a dungeon key (from the game\'s loot tables): the must-checks' },
   { id: 'boss', label: 'Bosses', hint: 'Miniboss spawn spots' },
   { id: 'door', label: 'Locked doors', hint: 'Bronze, Silver, Gold and Pit key doors' },
   { id: 'dungeon', label: 'Dungeons', hint: 'Dungeon entrances' },
@@ -55,7 +56,7 @@ const keyOf = (p: Pt) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`
 const DOOR_FILL: Readonly<Record<string, string>> = { bronze: '#c8834a', silver: '#c9d1d9', gold: '#f2c94c', pit: '#a374ff' }
 
 /** A spot's look: a small shape per kind (sizes in screen pixels). */
-function Glyph({ cat, x, y, px, name, up, big }: { cat: AtlasCat | 'pin' | 'you'; x: number; y: number; px: number; name?: string; up?: boolean; big?: boolean }) {
+function Glyph({ cat, x, y, px, name, up, big }: { cat: AtlasCat | 'pin' | 'you' | 'key'; x: number; y: number; px: number; name?: string; up?: boolean; big?: boolean }) {
   const s = (big ? 1.45 : 1) * px
   switch (cat) {
     case 'location':
@@ -106,6 +107,15 @@ function Glyph({ cat, x, y, px, name, up, big }: { cat: AtlasCat | 'pin' | 'you'
       return <circle cx={x} cy={y} r={3.5 * s} className="hz-spawn" strokeWidth={1.4 * px} />
     case 'container':
       return <rect x={x - 3.5 * s} y={y - 3.5 * s} width={7 * s} height={7 * s} className="hz-box" strokeWidth={1 * px} />
+    case 'key':
+      // A key spawn: a gold diamond with a keyhole.
+      return (
+        <g className="hz-keyspot">
+          <polygon points={`${x},${y - 7.5 * s} ${x + 6.5 * s},${y} ${x},${y + 7.5 * s} ${x - 6.5 * s},${y}`} strokeWidth={1.4 * px} />
+          <circle cx={x} cy={y - 1.2 * s} r={1.7 * s} className="hz-keyspot-hole" />
+          <rect x={x - 0.8 * s} y={y - 0.4 * s} width={1.6 * s} height={3.6 * s} className="hz-keyspot-hole" />
+        </g>
+      )
     case 'you':
       return null
     default:
@@ -142,12 +152,14 @@ export function HungerDrawing({ surface, size, k, show, layers, me, rings, ballo
   const atlas = surface.atlas
   const zoomed = k * size.w > 1300
   const up = new Set(balloonsUp ?? [])
-  const layerSpots: { s: AtlasSpot; p: Pt }[] = []
+  const layerSpots: { s: AtlasSpot; p: Pt; key?: true }[] = []
   if (atlas && layers?.size)
     for (const s of atlas.spots) {
-      if (!layers.has(s.c as LayerId) || (s.c === 'extract' && s.u)) continue
+      // Key spawns are containers with a keys table: their own layer, drawn as keys.
+      const key = s.c === 'container' && layers.has('key') && keyTier(s) === 'must'
+      if (!key && (s.c === 'container' || !layers.has(s.c as LayerId) || (s.c === 'extract' && s.u))) continue
       const p = P(s)
-      if (p) layerSpots.push({ s, p })
+      if (p) layerSpots.push({ s, p, ...(key ? { key: true as const } : {}) })
     }
   const spots = (show?.spots ?? []).map((s) => ({ s, p: s.cat === 'you' ? null : P(s) })).filter((x): x is { s: HSpot; p: Pt } => !!x.p)
   const many = spots.length > 14
@@ -196,11 +208,11 @@ export function HungerDrawing({ surface, size, k, show, layers, me, rings, ballo
         : null}
 
       {/* Layers. */}
-      {layerSpots.map(({ s, p }, i) => (
-        <g key={`l${i}`} className="hz-layer" {...click(s.n, s.x, s.y)}>
-          <title>{s.n}</title>
-          <Glyph cat={s.c} x={p.x} y={p.y} px={px} name={s.n} up={s.c === 'extract' && up.has(keyOf(s))} />
-          {labels && !marked(p) && (s.c === 'location' ? zoomed || k * size.w > 700 : zoomed && s.c !== 'resource' && s.c !== 'trap') ? (
+      {layerSpots.map(({ s, p, key }, i) => (
+        <g key={`l${i}`} className="hz-layer" {...click(key ? 'Key spawn' : s.n, s.x, s.y)}>
+          <title>{key ? `Key spawn: ${keysNote(s)}${s.u ? ' (below ground)' : ''}` : s.n}</title>
+          <Glyph cat={key ? 'key' : s.c} x={p.x} y={p.y} px={px} name={s.n} up={s.c === 'extract' && up.has(keyOf(s))} />
+          {labels && !key && !marked(p) && (s.c === 'location' ? zoomed || k * size.w > 700 : zoomed && s.c !== 'resource' && s.c !== 'trap') ? (
             <text x={p.x + 7 * px} y={p.y + 4 * px} fontSize={(s.c === 'location' ? 12 : 10.5) * px} strokeWidth={3.2 * px} className={`hz-label${s.c === 'location' ? ' hz-label-place' : ''}`}>
               {s.n.replace(/\s*\(quest objective\)\s*$/i, '')}
             </text>

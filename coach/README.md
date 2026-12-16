@@ -934,6 +934,29 @@ Then press **Choose the game window**, play, and listen.
       starts this raid's path, and the place tracker starts from it: a
       recognised view is only believed at a spot you could have run to
       since. With learning on, the view at the spawn is learnt too.
+    - **Check near you.** In a raid, Next up lists what is worth checking
+      around the spot you are shown at, each with how far and which way.
+      **Key spawns come first and are marked "Must check"**: the spots
+      whose loot table can hold a dungeon key (silver, gold, the Undercroft
+      Key, the Bishop's Crypt, Bloodbox and Ambrose's Tithe keys and the
+      rest), with each key's share ("Silver Key 28%, Gold Key 10%") and
+      "below ground" when they are in the dungeon. After them: vaults a
+      named key opens, locked doors and whether you carry the key,
+      containers that can hold what your quests are short of, and the
+      best containers close by (within 100 m; key spawns within 200 m).
+      Tick each one as you clear it, or say "checked the key spot"; the
+      count ("Key spawns: 2 of 7 checked") starts again each raid. Ask
+      "what should I check here", "what is worth looting at the mill",
+      "where do keys spawn" or "where can I find a gold key"; **Show on
+      map** numbers the key spawns, and the Map tab has a **Key spawns**
+      layer. When you come within about 120 m of a key spawn you have not
+      ticked, the coach says so once (Coach settings: "Say when a key
+      spawn is near"). Before a raid the same panel shows where the map's
+      key spawns are. It is where things *can* be, from the game's loot
+      tables in the fan atlas: not what is there now, and nothing about
+      other players beyond the plain caution that key spots are busy.
+      During an expedition it is held with the rest of live help unless
+      live is your choice.
     - **Sound.** Off until you turn it on; Windows only for now. The
       app hears what the PC plays, in memory, and says what a listener
       could: a shot or explosion, about how near (near, mid or far, from

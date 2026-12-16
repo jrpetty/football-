@@ -502,3 +502,24 @@
 .nu-spawn { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-sunken); }
 .nu-spawn .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .nu-spawn p { margin: 0; }
+
+/* Next up: what to check near you, key spawns first. */
+.nu-checks { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-sunken); }
+.nu-checks p { margin: 0; }
+.nu-checks-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nu-checks-head .btn { margin-left: auto; }
+.nu-checks ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.nu-check label { display: grid; grid-template-columns: auto auto 1fr; align-items: start; gap: 8px; padding: 5px 6px; border-radius: 6px; cursor: pointer; line-height: 1.35; }
+.nu-check label:hover { background: var(--surface-hover, rgba(127, 127, 127, 0.1)); }
+.nu-check input { margin-top: 3px; }
+.nu-check.must label { background: rgba(242, 201, 76, 0.1); box-shadow: inset 3px 0 0 #f2c94c; }
+.nu-check.done .nu-check-what { opacity: 0.55; text-decoration: line-through; }
+.nu-check-kind { font-size: 11px; font-weight: 600; letter-spacing: 0.02em; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; color: var(--text-muted, inherit); margin-top: 1px; }
+.nu-check.must .nu-check-kind { background: #f2c94c; border-color: #f2c94c; color: #1a1300; }
+.nu-check-what { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.nu-check-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.nu-check-top strong { min-width: 0; overflow-wrap: anywhere; }
+.nu-check-where { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 12.5px; }
+.nu-check-note { font-size: 12.5px; }
+.nu-check-boss { color: var(--warn, #d9822b); }
+.nu-checks-places strong { font-variant-numeric: tabular-nums; }

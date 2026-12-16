@@ -8,6 +8,7 @@ import { catalogueLine, catalogueNamed } from './catalogue.ts'
 import { MAPS } from './data.ts'
 import { mapAsk, mapSaid, needAtlasLine, questMapAnswer, type MapAnswer, type MapCtx, type MapShow } from './mapAsk.ts'
 import { addToHaul, addToStash, completeQuest, currentQuests, have, itemNamed, markActive, markDone, pickupAdvice, questLine, questNamed, questsNeeding, setCount, usedLine, type StashBook } from './quests.ts'
+import { keyRound } from './checks.ts'
 import { balloons } from './routes.ts'
 import { stashReply } from './stashSaid.ts'
 
@@ -73,6 +74,7 @@ export function runHungerTool(name: string, input: Record<string, unknown>, env:
         questsDone: book.done.length,
         balloonsUp: atlas ? balloons(atlas).filter((b) => ctx.active.includes(b.key)).map((b) => b.label) : [],
         looted: ctx.visited,
+        keySpawnsChecked: atlas ? `${keyRound(atlas, null, ctx.checked ?? []).done} of ${keyRound(atlas, null, ctx.checked ?? []).spots.length}` : null,
         lootRun: ctx.route ? { stops: ctx.route.stops.map((s) => `${s.label}${ctx.visited.includes(s.label) ? ' (looted)' : ''}`), out: ctx.route.extract?.label ?? null } : null,
         stash: top(book.stash),
         haul: top(book.haul),
@@ -102,6 +104,13 @@ export function runHungerTool(name: string, input: Record<string, unknown>, env:
     case 'loot_run': {
       const focus = str('focus')
       return mapOut(mapAsk(focus && focus !== 'any' ? `loot run for ${focus}` : 'loot run', ctx), ctx) ?? needAtlas()
+    }
+    case 'check_here': {
+      if (!atlas) return needAtlas()
+      const key = str('key')
+      const where = str('where')
+      const q = key ? `where can i find ${/\bkey\b/i.test(key) ? key : `${key} key`}` : input.keys_only === true ? 'where do keys spawn' : where ? `what should i check at ${where}` : 'what should i check here'
+      return mapOut(mapAsk(q, ctx), ctx) ?? none(key ? `The map data shows no spot for "${key}" on ${mapName(ctx.map)}.` : 'Nothing to list.')
     }
     case 'where_next':
       return mapOut(mapAsk('where next', ctx), ctx) ?? mapOut(mapAsk('loot run', ctx), ctx) ?? needAtlas()
@@ -197,11 +206,21 @@ export function runHungerTool(name: string, input: Record<string, unknown>, env:
       const where = str('where')
       if (!where) return none('Say where.')
       const kind = str('kind')
-      const said = kind === 'i_am_at' ? `i'm at ${where}` : kind === 'looted' ? `looted ${where}` : kind === 'balloon_down' ? `the balloon near ${where} is down` : `the balloon near ${where} is up`
+      const here = /^(?:here|me|us|this (?:one|spot|place)|where (?:i am|we are))$/i.test(where)
+      const said =
+        kind === 'key_checked'
+          ? `checked the key spot${here ? '' : ` at ${where}`}`
+          : kind === 'i_am_at'
+            ? `i'm at ${where}`
+            : kind === 'looted'
+              ? `looted ${where}`
+              : kind === 'balloon_down'
+                ? `the balloon near ${where} is down`
+                : `the balloon near ${where} is up`
       const a = mapSaid(said, ctx)
       if (!a) return atlas ? none(`No place "${where}" on ${mapName(ctx.map)}.`) : needAtlas()
       env.record(a)
-      return { text: a.text, card: null, map: null, ctx: { ...ctx, ...(a.me ? { me: a.me } : {}), ...(a.active ? { active: a.active } : {}), ...(a.visited ? { visited: a.visited } : {}) } }
+      return { text: a.text, card: null, map: null, ctx: { ...ctx, ...(a.me ? { me: a.me } : {}), ...(a.active ? { active: a.active } : {}), ...(a.visited ? { visited: a.visited } : {}), ...(a.checked ? { checked: a.checked } : {}) } }
     }
     case 'lookup': {
       const q = str('question')

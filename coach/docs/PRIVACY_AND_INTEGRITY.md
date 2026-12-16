@@ -122,6 +122,16 @@
     two points the player clicked (where they stood, where a squadmate fired
     a reference shot from); it sets the near / mid / far limits like a typed
     distance does. Neither works out, draws or stores where anyone else is.
+  - "Check near you" and the key spawn list use two things only: the fan
+    atlas's map data built into the app (which loose-loot spots roll from a
+    keys table, and each key's share of that table) and the player's own
+    shown spot or a place they name. It lists where a key or a container
+    can be, never what is there now, and never where another player is: the
+    one line about other players is a fixed caution that key spots are
+    busy. Ticks are the player's own and last one raid. During an
+    expedition the list, its map drawing and the spoken "key spawn close"
+    line are held with the rest of live help unless live is the player's
+    choice.
   - Neither was tuned on real HUNGER footage or audio (only synthetic
     scenes and sounds), so how well they work in the game is not known yet.
 - **Blocked capture.** Some games block capture (protected or excluded

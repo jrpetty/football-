@@ -5,7 +5,7 @@ import type { GameProfile } from '../core/profile/schema.ts'
 /** One-click questions for the game. HUNGER: the ones that matter between raids, or during one (with a raid timer set). */
 export function suggestedQuestions(profile: GameProfile, raid = false): string[] {
   if (profile.id === 'hunger')
-    return raid ? ['How long left?', 'Where next?', 'Where are the balloons?', 'Safest way out', 'What do my quests need?'] : ['What do my quests need?', 'Plan my raid', 'What should I take?', 'What can I sell?', 'How am I doing?']
+    return raid ? ['How long left?', 'What should I check here?', 'Where next?', 'Safest way out', 'What do my quests need?'] : ['What do my quests need?', 'Plan my raid', 'Where do keys spawn?', 'What should I take?', 'What can I sell?']
   const out: string[] = []
   // DayZ: places and guns (a sign spelled the way it looks works too).
   if (profile.id === 'dayz') out.push("I'm at Turovo", 'What now?', 'Where do I find a canteen?', 'Take me to the nearest hospital', 'Where is Typobo?')

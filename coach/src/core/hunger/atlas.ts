@@ -71,6 +71,11 @@ export interface AtlasSpot {
   readonly q?: readonly string[]
   /** Below ground (a dungeon level). */
   readonly u?: 1
+  /**
+   * Keys this spot can hold, from its loot table: the key's name and its share of that table in percent
+   * (["Silver Key", 27.5]). What can turn up there, not what is there now.
+   */
+  readonly k?: readonly (readonly [string, number])[]
 }
 
 /** A place to show on the player's map, in atlas fractions ('you' is the player; 'pin' one of their pins). */
@@ -78,7 +83,8 @@ export interface HSpot {
   readonly label: string
   readonly x: number
   readonly y: number
-  readonly cat: AtlasCat | 'pin' | 'you'
+  /** 'key' is a spot that can hold a key. */
+  readonly cat: AtlasCat | 'pin' | 'you' | 'key'
   readonly note?: string
   /** Below ground (a dungeon level). */
   readonly u?: 1
@@ -143,7 +149,7 @@ export function atlasFrom(raw: unknown, map: AtlasMapId, now: Date = new Date())
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
   const size = Array.isArray(r.image_size) ? (r.image_size as unknown[]).map(Number) : []
-  const kinds = Array.isArray(r.kinds) ? (r.kinds as { cat?: unknown; sub?: unknown; name?: unknown }[]) : null
+  const kinds = Array.isArray(r.kinds) ? (r.kinds as { cat?: unknown; sub?: unknown; name?: unknown; ref?: unknown }[]) : null
   const markers = Array.isArray(r.markers) ? (r.markers as unknown[]) : null
   const tf = r.transform as { x_px?: unknown } | undefined
   const xp = Array.isArray(tf?.x_px) ? (tf!.x_px as unknown[]).map(Number) : []
@@ -152,6 +158,8 @@ export function atlasFrom(raw: unknown, map: AtlasMapId, now: Date = new Date())
   const pxPerUnit = Math.hypot(xp[0], xp[1])
   const widthM = pxPerUnit > 0 ? size[0] / pxPerUnit / 100 : NaN
   if (!Number.isFinite(widthM) || widthM < 100 || widthM > 20_000) return null
+  const keysOf = keyReader(r.refs)
+  const keyed = new Map<number, AtlasSpot['k'] | null>()
   const spots: AtlasSpot[] = []
   const seen = new Set<string>()
   for (const m of markers) {
@@ -170,7 +178,10 @@ export function atlasFrom(raw: unknown, map: AtlasMapId, now: Date = new Date())
     if (seen.has(key)) continue
     seen.add(key)
     const q = m.flatMap((v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string' && /^Quest\.[A-Za-z]+\.[A-Z]+\d+$/.test(s)) : []))
-    spots.push({ n, c: cat, x, y, ...(q.length ? { q } : {}), ...(m[4] === 1 ? { u: 1 as const } : {}) })
+    const ki = Number(m[1])
+    if (cat === 'container' && !keyed.has(ki)) keyed.set(ki, keysOf(k.ref))
+    const keys = cat === 'container' ? keyed.get(ki) : null
+    spots.push({ n, c: cat, x, y, ...(q.length ? { q } : {}), ...(m[4] === 1 ? { u: 1 as const } : {}), ...(keys ? { k: keys } : {}) })
   }
   if (!spots.some((s) => s.c === 'location')) return null
   const refs = (r.refs as { quests?: Record<string, { title?: unknown; name?: unknown }> } | undefined)?.quests ?? {}
@@ -178,6 +189,74 @@ export function atlasFrom(raw: unknown, map: AtlasMapId, now: Date = new Date())
   for (const [id, v] of Object.entries(refs)) if (/^Quest\.[A-Za-z]+\.[A-Z]+\d+$/.test(id) && v && typeof (v.title ?? v.name) === 'string') quests[id] = tidy(String(v.title ?? v.name))
   return { version: 1, map, name: tidy(String(r.name ?? map)), widthM: Math.round(widthM), spots, quests, fetchedAt: now.toISOString() }
 }
+
+/**
+ * Reads which keys a kind of spot can hold, from the site's reference tables: the spot's loot table (or its
+ * loot source's table), the entries that are keys, and each one's share of the table.
+ */
+function keyReader(refs: unknown): (ref: unknown) => AtlasSpot['k'] | null {
+  const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
+  const all = obj(refs)
+  const items = obj(all.items)
+  const tables = obj(all.loot_tables)
+  const sources = obj(all.loot_sources)
+  return (ref) => {
+    const r = obj(ref)
+    const id = typeof r.id === 'string' ? r.id : null
+    if (!id) return null
+    const tableId = r.kind === 'loot_table' ? id : r.kind === 'loot_source' ? obj(sources[id]).table : null
+    const entries = typeof tableId === 'string' ? obj(tables[tableId]).entries : null
+    if (!Array.isArray(entries)) return null
+    const out: [string, number][] = []
+    for (const e of entries) {
+      const item = typeof obj(e).item === 'string' ? (obj(e).item as string) : ''
+      const share = Number(obj(e).share)
+      const name = typeof obj(items[item]).name === 'string' ? tidy(obj(items[item]).name as string) : ''
+      if (!name || !(share > 0) || share > 1 || !(/^ID_Key_/.test(item) || /\bkey$/i.test(name))) continue
+      out.push([name.slice(0, 60), Math.round(share * 1000) / 10])
+    }
+    return out.length ? out.sort((a, b) => b[1] - a[1]).slice(0, MAX_KEYS) : null
+  }
+}
+const MAX_KEYS = 6
+const isKeys = (v: unknown) => v === undefined || (Array.isArray(v) && v.length > 0 && v.length <= MAX_KEYS && v.every((e) => Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && e[0].length <= 60 && typeof e[1] === 'number' && e[1] > 0 && e[1] <= 100))
+
+/**
+ * A copy of the place positions fetched by an older version of the app has no keys on its spots. They are
+ * taken from the copy built into the app: onto the same spot when it is still there (within about 15 m),
+ * else the built-in spot is added.
+ */
+export function withKeySpots(atlas: Atlas, from: Atlas | null | undefined): Atlas {
+  if (!from || from.map !== atlas.map || atlas.spots.some((s) => s.k)) return atlas
+  const src = from.spots.filter((s) => s.k)
+  if (!src.length) return atlas
+  const reach = 15 / atlas.widthM
+  const left = new Set(src)
+  const spots = atlas.spots.map((s) => {
+    if (s.c !== 'container') return s
+    let hit: AtlasSpot | null = null
+    for (const o of left) if (o.n === s.n && !o.u === !s.u && Math.hypot(o.x - s.x, o.y - s.y) <= reach && (!hit || Math.hypot(o.x - s.x, o.y - s.y) < Math.hypot(hit.x - s.x, hit.y - s.y))) hit = o
+    if (!hit) return s
+    left.delete(hit)
+    return { ...s, k: hit.k }
+  })
+  return { ...atlas, spots: [...spots, ...left] }
+}
+
+export const keyPct = (p: number) => `${p >= 10 ? Math.round(p) : Math.round(p * 10) / 10}%`
+
+/**
+ * How much a key spot matters. 'must': it can hold a silver, gold or named key at 5% or more, or keys are half
+ * or more of what turns up there. 'maybe': a key is a small part of its loot.
+ */
+export function keyTier(s: AtlasSpot): 'must' | 'maybe' | null {
+  if (!s.k?.length) return null
+  const total = s.k.reduce((a, [, p]) => a + p, 0)
+  return total >= 50 || s.k.some(([n, p]) => n !== 'Bronze Key' && p >= 5) ? 'must' : 'maybe'
+}
+
+/** "Silver Key 28%, Gold Key 10%, Abbott Room Key 8%". */
+export const keysNote = (s: AtlasSpot, n = 4) => (s.k ?? []).slice(0, n).map(([name, p]) => `${name} ${keyPct(p)}`).join(', ')
 
 export function isAtlas(v: unknown): v is Atlas {
   if (!v || typeof v !== 'object') return false
@@ -195,7 +274,7 @@ export function isAtlas(v: unknown): v is Atlas {
     a.spots.length <= 20_000 &&
     a.spots.every((s: unknown) => {
       const p = s as Record<string, unknown>
-      return !!p && typeof p.n === 'string' && (ATLAS_CATS as readonly unknown[]).includes(p.c) && typeof p.x === 'number' && typeof p.y === 'number' && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1
+      return !!p && typeof p.n === 'string' && (ATLAS_CATS as readonly unknown[]).includes(p.c) && typeof p.x === 'number' && typeof p.y === 'number' && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1 && isKeys(p.k)
     })
   )
 }

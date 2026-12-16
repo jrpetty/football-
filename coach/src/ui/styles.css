@@ -5783,6 +5783,7 @@ td > .swatch {
 .hz-key-location { border-radius: 50%; background: #e9e2d0; }
 .hz-key-extract { border-radius: 50% 50% 45% 45%; background: #4fd18b; }
 .hz-key-quest { background: #ffd34d; clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 60%, 80% 100%, 50% 76%, 20% 100%, 30% 60%, 0 38%, 38% 36%); border: 0; }
+.hz-key-key { background: #f2c94c; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); border: 0; width: 12px; height: 12px; }
 .hz-key-boss { border-radius: 50%; background: #ff5d5d; }
 .hz-key-door { border-radius: 3px; background: #c9d1d9; }
 .hz-key-dungeon { background: #a374ff; clip-path: polygon(50% 0, 100% 100%, 0 100%); border: 0; }
@@ -5809,6 +5810,8 @@ td > .swatch {
 .hz-res { fill: #7bd389; stroke: #000; }
 .hz-spawn { fill: none; stroke: #fff; }
 .hz-box { fill: #e0b866; stroke: #000; }
+.hz-keyspot polygon { fill: #f2c94c; stroke: #1a1300; }
+.hz-keyspot-hole { fill: #1a1300; stroke: none; }
 .hz-halo { fill: rgba(255, 255, 255, 0.12); stroke: rgba(255, 255, 255, 0.55); stroke-width: 0; }
 .hz-answer .hz-halo { animation: hz-halo 1.8s ease-out 2; }
 @keyframes hz-halo { from { fill: rgba(255, 255, 255, 0.4); } to { fill: rgba(255, 255, 255, 0.08); } }
