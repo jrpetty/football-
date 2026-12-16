@@ -3,7 +3,7 @@
 // During the raid, only the rules you took on (your own plan, so it shows whatever the live help setting).
 
 import { useState } from 'react'
-import { challengeStats, GAME_MODE_LIST, type ChallengeMode } from '../../core/hunger/challenge.ts'
+import { challengeStats, GAME_MODE_LIST, rankResults, readResults, type ChallengeMode } from '../../core/hunger/challenge.ts'
 import type { CoachSession, SessionState } from '../session.ts'
 import { ItemIcon } from './ItemIcon.tsx'
 
@@ -17,6 +17,12 @@ const MODES: readonly [ChallengeMode, string][] = [
 export function ChallengeCard({ state, session }: { state: SessionState; session: CoachSession }) {
   const [mode, setMode] = useState<ChallengeMode>('fun')
   const [said, setSaid] = useState('')
+  const [codeIn, setCodeIn] = useState('')
+  const [codeSaid, setCodeSaid] = useState('')
+  const copy = (text: string, ok: string) => void (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('no clipboard'))).then(
+    () => setCodeSaid(ok),
+    () => setCodeSaid(text),
+  )
   if (!session.challengesOn())
     return (
       <div className="ch ch-off">
@@ -59,6 +65,28 @@ export function ChallengeCard({ state, session }: { state: SessionState; session
           ))}
         </div>
       ) : null}
+      {!ch?.taken ? (
+        <div className="ch-codes small">
+          <button type="button" className="btn sm" onClick={() => (session.weeklyChallenge(), setSaid(''), setCodeSaid('This week\u2019s challenge: the same for everyone until Monday.'))} title="One game mode and map for everyone this week. Play it and compare results.">
+            📅 This week: {session.weeklyTitle()}
+          </button>
+          <form
+            className="ch-codein"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const got = session.useChallengeCode(codeIn)
+              setCodeSaid(got ? `Code read: ${got.title}.` : 'That is not a challenge code. They look like HG-ABCD-EFGH-JKLM-N.')
+              if (got) setCodeIn('')
+              setSaid('')
+            }}
+          >
+            <input value={codeIn} onChange={(e) => setCodeIn(e.target.value)} placeholder="Squad code: HG-…" aria-label="Challenge code from your squad" maxLength={40} spellCheck={false} />
+            <button type="submit" className="btn sm" disabled={!codeIn.trim()}>
+              Use code
+            </button>
+          </form>
+        </div>
+      ) : null}
       {ch ? (
         <div className="ch-card">
           <div className="ch-title">
@@ -88,6 +116,13 @@ export function ChallengeCard({ state, session }: { state: SessionState; session
               <li key={r}>{r}</li>
             ))}
           </ul>
+          <p className="small ch-code">
+            Code <code>{ch.code}</code>
+            <button type="button" className="link-btn small" onClick={() => copy(ch.code, 'Code copied. Send it to your squad: they get the same challenge.')}>
+              Copy code
+            </button>
+            {ch.weekly ? <span className="ch-tag ch-game">This week</span> : null}
+          </p>
           {!ch.c.fromStash ? <p className="small muted">Rolled from every weapon in the game: scan your stash or tell me what you have to roll from yours.</p> : null}
           <div className="btn-row">
             {!ch.taken ? (
@@ -114,10 +149,95 @@ export function ChallengeCard({ state, session }: { state: SessionState; session
       ) : (
         <p className="small muted">Roll for a random kit from what you own, with house rules: knife-only runs, no shooting, go here then there, dry feet…</p>
       )}
+      {codeSaid ? (
+        <p className="small muted" role="status">
+          {codeSaid}
+        </p>
+      ) : null}
       {st.tried ? (
         <p className="small muted">
           Beaten {st.beaten} of {st.tried} challenges.
         </p>
+      ) : null}
+      <SquadResults state={state} session={session} />
+    </div>
+  )
+}
+
+/** Your result line for the last coded challenge, and a box to paste the squad's lines into for a ranked table. */
+export function SquadResults({ state, session }: { state: SessionState; session: CoachSession }) {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  const [said, setSaid] = useState('')
+  const last = state.expeditions.find((e) => e.challenge?.code)
+  if (!last) return null
+  const mine = session.resultFor(last.id)
+  const rows = rankResults(readResults(`${mine ?? ''}\n${text}`).filter((r) => r.code === last.challenge!.code))
+  const others = readResults(text).filter((r) => r.code !== last.challenge!.code).length
+  return (
+    <div className="ch-results small" aria-label="Squad results">
+      <div className="btn-row">
+        <button type="button" className="link-btn small" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Hide squad results' : `Compare with your squad: ${last.challenge!.title}`}
+        </button>
+      </div>
+      {open ? (
+        <>
+          <label className="ch-name">
+            Your name on results
+            <input defaultValue={session.myName()} placeholder="Me" maxLength={30} onBlur={(e) => session.setMyName(e.target.value)} aria-label="Your name on results" />
+          </label>
+          {mine ? (
+            <p>
+              <code>{mine}</code>{' '}
+              <button
+                type="button"
+                className="link-btn small"
+                onClick={() =>
+                  void (navigator.clipboard?.writeText(mine) ?? Promise.reject(new Error('no clipboard'))).then(
+                    () => setSaid('Result copied. Paste it in your squad chat.'),
+                    () => setSaid('Could not copy: select the line above.'),
+                  )
+                }
+              >
+                Copy my result
+              </button>
+            </p>
+          ) : null}
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="Paste your squad's result lines here, one per line" aria-label="Squad result lines" maxLength={4000} spellCheck={false} />
+          {rows.length ? (
+            <table className="ch-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Who</th>
+                  <th>Result</th>
+                  <th>Score</th>
+                  <th>Raid</th>
+                  <th>Kills</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={`${r.who}-${i}`}>
+                    <td>{i + 1}</td>
+                    <td>{r.who}</td>
+                    <td>{r.done === null ? 'not scored' : r.done ? 'beaten' : 'not beaten'}</td>
+                    <td>{r.score ?? '·'}</td>
+                    <td>{r.out ? 'got out' : 'died'}</td>
+                    <td>{r.kills}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : null}
+          {others ? <p className="muted">{others} pasted line{others === 1 ? ' is' : 's are'} for a different code, left out.</p> : null}
+          {said ? (
+            <p className="muted" role="status">
+              {said}
+            </p>
+          ) : null}
+        </>
       ) : null}
     </div>
   )

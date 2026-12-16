@@ -5,7 +5,7 @@
 
 import { WEAPONS } from './data.ts'
 import { CATALOGUE } from './catalogue.ts'
-import { type Atlas, nearestLocation } from './atlas.ts'
+import { ATLAS_MAPS, type Atlas, nearestLocation } from './atlas.ts'
 import { balloons } from './routes.ts'
 import { spawnPoints } from './raidPlan.ts'
 import { mapBriefing } from './raidReview.ts'
@@ -744,6 +744,8 @@ export function rollChallenge(inp: ChallengeInput): Challenge {
     const named = inp.pick ? GAME_MODES.find((g) => g.id === inp.pick && g.fits(ctx)) : undefined
     const can = GAME_MODES.filter((g) => g.id !== inp.not && g.fits(ctx))
     t = named ?? ctx.pick(can.length ? can : GAME_MODES.filter((g) => g.id === 'shot-chaser'))
+  } else if (inp.pick && TEMPLATES.some((x) => x.id === inp.pick && x.fits(ctx))) {
+    t = TEMPLATES.find((x) => x.id === inp.pick)!
   } else {
     const hard = inp.mode === 'hard' ? true : inp.mode === 'fun' ? false : r() < 0.3
     const can = TEMPLATES.filter((x) => x.hard === hard && x.id !== inp.not && x.fits(ctx))
@@ -838,4 +840,117 @@ export function challengeStats(list: readonly { readonly challenge?: { readonly 
     by.set(e.challenge!.title, b)
   }
   return { tried: tried.length, beaten: beaten.length, byTitle: [...by].map(([title, v]) => ({ title, ...v })).sort((a, b) => b.tried - a.tried) }
+}
+
+// --- Challenge codes -----------------------------------------------------------------------------------
+// A short code carries one challenge or game mode (which one, its seed and the map), so a squad, or anyone,
+// gets the same one: the same rules, stops, goal and numbers. Kits still come from each person's own stash.
+
+const ALL = () => [...TEMPLATES, ...GAME_MODES]
+const B32 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+export interface ChallengeCode {
+  readonly id: string
+  readonly game: boolean
+  readonly seed: number
+  /** The map it was rolled for (stops and balloons are on it), or null. */
+  readonly map: string | null
+}
+
+function check(bytes: readonly number[]): number {
+  let c = 0x5a
+  for (const b of bytes) c = ((c * 31) ^ b) & 0xff
+  return c
+}
+
+/** "HG-ABCD-EFGH-JKLM-NP": version, which one, map, seed and a check. */
+export function challengeCode(c: { readonly id: string; readonly seed: number }, map: string | null): string {
+  const i = ALL().findIndex((t) => t.id === c.id)
+  if (i < 0) throw new Error('unknown challenge')
+  const m = map ? (ATLAS_MAPS as readonly string[]).indexOf(map) : -1
+  const seed = c.seed >>> 0
+  const bytes = [1, i, m + 1, (seed >>> 24) & 0xff, (seed >>> 16) & 0xff, (seed >>> 8) & 0xff, seed & 0xff]
+  bytes.push(check(bytes))
+  let bits = 0
+  let acc = 0
+  let out = ''
+  for (const b of bytes) {
+    acc = (acc << 8) | b
+    bits += 8
+    while (bits >= 5) {
+      out += B32[(acc >>> (bits - 5)) & 31]
+      bits -= 5
+    }
+  }
+  if (bits) out += B32[(acc << (5 - bits)) & 31]
+  return `HG-${out.match(/.{1,4}/g)!.join('-')}`
+}
+
+/** A code pasted or said back to what it carries, or null when it is not a challenge code (or mistyped). */
+export function readChallengeCode(text: string): ChallengeCode | null {
+  const m = /\bHG[-\s]*((?:[A-Z2-9][-\s]*){13})/i.exec(text)
+  if (!m) return null
+  const chars = m[1]!.replace(/[-\s]/g, '').toUpperCase().replace(/O/g, '0').replace(/[I1]/g, 'J')
+  let acc = 0
+  let bits = 0
+  const bytes: number[] = []
+  for (const ch of chars) {
+    const v = B32.indexOf(ch)
+    if (v < 0) return null
+    acc = ((acc << 5) | v) & 0xffff
+    bits += 5
+    if (bits >= 8) {
+      bytes.push((acc >>> (bits - 8)) & 0xff)
+      bits -= 8
+    }
+  }
+  if (bytes.length < 8 || bytes[0] !== 1 || check(bytes.slice(0, 7)) !== bytes[7]) return null
+  const t = ALL()[bytes[1]!]
+  if (!t) return null
+  const mapI = bytes[2]! - 1
+  const seed = ((bytes[3]! << 24) | (bytes[4]! << 16) | (bytes[5]! << 8) | bytes[6]!) >>> 0
+  return { id: t.id, game: !!t.game, seed, map: mapI >= 0 ? (ATLAS_MAPS[mapI] ?? null) : null }
+}
+
+/** The week's challenge: the same game mode, seed and map for everyone in the same week (Monday to Sunday, UTC). */
+export function weeklyChallenge(now: number): ChallengeCode & { readonly week: number } {
+  const day = Math.floor(now / 86_400_000)
+  const week = Math.floor((day + 3) / 7) // weeks start on Monday (1 Jan 1970 was a Thursday)
+  const r = rng(week * 2654435761)
+  const open = GAME_MODES.filter((g) => !['vip', 'lone-wolves', 'hide-seek', 'quest-sprint'].includes(g.id))
+  const t = open[Math.floor(r() * open.length)]!
+  const map = ATLAS_MAPS[Math.floor(r() * ATLAS_MAPS.length)]!
+  return { id: t.id, game: true, seed: Math.floor(r() * 0xffffffff) >>> 0, map, week }
+}
+
+/** One line to paste to your squad after the raid: the code, the result and the numbers. */
+export function resultLine(code: string, title: string, r: { readonly done?: boolean; readonly score?: number; readonly out: boolean; readonly kills: number; readonly worth: number }, who: string): string {
+  return `${code} · ${who}: ${title}, ${r.done === true ? 'beaten' : r.done === false ? 'not beaten' : 'not scored'}${r.score !== undefined ? `, score ${r.score}` : ''}, ${r.out ? 'got out' : 'died'}, ${r.kills} ${r.kills === 1 ? 'kill' : 'kills'}, ${money(Math.round(r.worth))}`
+}
+
+export interface SquadResult {
+  readonly code: string
+  readonly who: string
+  readonly title: string
+  readonly done: boolean | null
+  readonly score: number | null
+  readonly out: boolean
+  readonly kills: number
+}
+
+/** Result lines pasted from the squad back to rows (one per line; lines that are not results are left out). */
+export function readResults(text: string): SquadResult[] {
+  const out: SquadResult[] = []
+  for (const line of text.split(/\r?\n/)) {
+    const m = /(HG-[A-Z0-9-]+)\s*·\s*([^:]{1,30}):\s*([^,]{1,40}),\s*(beaten|not beaten|not scored)(?:,\s*score (\d{1,3}))?,\s*(got out|died),\s*(\d{1,2}) kills?/i.exec(line)
+    if (!m) continue
+    out.push({ code: m[1]!.toUpperCase(), who: m[2]!.trim(), title: m[3]!.trim(), done: /^beaten$/i.test(m[4]!) ? true : /^not beaten$/i.test(m[4]!) ? false : null, score: m[5] ? Number(m[5]) : null, out: /got out/i.test(m[6]!), kills: Number(m[7]) })
+  }
+  return out
+}
+
+/** Best first: beaten, then score, then got out, then kills. */
+export function rankResults(rows: readonly SquadResult[]): SquadResult[] {
+  const v = (r: SquadResult) => (r.done ? 1e6 : 0) + (r.score ?? 0) * 1e3 + (r.out ? 100 : 0) + r.kills
+  return [...rows].sort((a, b) => v(b) - v(a) || a.who.localeCompare(b.who))
 }

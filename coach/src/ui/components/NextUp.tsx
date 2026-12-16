@@ -11,6 +11,7 @@ import { ItemIcon } from './ItemIcon.tsx'
 import { StashScan } from './StashScan.tsx'
 import { RaidRecap } from './RaidRecap.tsx'
 import { GunPicker } from './GunPicker.tsx'
+import { ShareCard } from './ShareCard.tsx'
 import { ChallengeCard, ChallengeRules } from './ChallengeCard.tsx'
 import { DeathReviewLine, MapBriefingCard, QuestRaidsCard } from './RaidInsights.tsx'
 import { verdicts, type ItemVerdict } from '../../core/hunger/inventory.ts'
@@ -305,6 +306,7 @@ function After({ state, session, say, map, byMap, pick, ask }: { state: SessionS
         </>
       ) : null}
       <ChallengeCard state={state} session={session} />
+      <ShareCard state={state} session={session} />
       <div className="btn-row nu-actions">
         <button type="button" className="btn sm ghost" onClick={() => ask('How am I doing?')}>
           How am I doing?

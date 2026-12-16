@@ -22,8 +22,9 @@ import { addToHaul, addToStash, completeQuest, EMPTY_STASH, extractHaul, isStash
 import { countLine, worthOf, worthText } from '../core/hunger/raidFlow.ts'
 import { gunNames, killsSaid, recordsCsv, recordsReply } from '../core/hunger/raidStats.ts'
 import { craftAnswer } from '../core/hunger/crafting.ts'
+import { sessionCard, sessionCardText } from '../core/hunger/shareCard.ts'
 import { briefingText, deathReview, mapBriefing, moneyLine, moneyStats, weekSummary, type DeathReview, type MapBriefing, type Money, type WeekSummary } from '../core/hunger/raidReview.ts'
-import { challengeText, GAME_MODE_LIST, goalCheck, rollChallenge, tallySaid, type Challenge, type ChallengeMode } from '../core/hunger/challenge.ts'
+import { challengeCode, challengeText, GAME_MODE_LIST, goalCheck, readChallengeCode, resultLine, rollChallenge, tallySaid, weeklyChallenge, type Challenge, type ChallengeCode, type ChallengeMode } from '../core/hunger/challenge.ts'
 import { parseItemList, stashFromSeen, verdictLine, verdicts, type SeenItem } from '../core/hunger/inventory.ts'
 import { stashReply, stashSaid } from '../core/hunger/stashSaid.ts'
 import { EMPTY_QUIZ, isQuizBook, recordAnswer, type QuizBook } from '../core/hunger/quiz.ts'
@@ -259,7 +260,7 @@ export interface SessionState {
   /** HUNGER: player kills said during this raid, by who ("You", a squadmate). */
   readonly raidKills: Readonly<Record<string, number>>
   /** HUNGER challenge mode: the challenge rolled for the next raid, and whether you took it on. */
-  readonly challenge: { readonly c: Challenge; readonly taken: boolean } | null
+  readonly challenge: { readonly c: Challenge; readonly taken: boolean; readonly code: string; readonly weekly?: boolean } | null
   /** HUNGER game modes: the tally this raid ("chased", "parried", or +1). */
   readonly modeCount: number
   /** HUNGER: what the map quiz remembers (per map, each place: right, wrong, the last answer), kept on this PC. */
@@ -2836,8 +2837,57 @@ export class CoachSession {
     const people = ['You', ...this.squadNames().slice(0, party - 1)]
     while (people.length < party) people.push(`Squadmate ${people.length}`)
     const c = rollChallenge({ have, people, map, atlas: isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null, seed, mode, ...(this.state.challenge ? { not: this.state.challenge.c.id } : {}) })
-    this.set({ challenge: { c, taken: false } })
+    this.set({ challenge: { c, taken: false, code: challengeCode(c, isAtlasMap(map) ? map : null) } })
     return c
+  }
+
+  /** A challenge code from a squadmate (or the week's): the same challenge or game mode, on its map. Null: not a code. */
+  useChallengeCode(text: string, weekly = false): Challenge | null {
+    const code = readChallengeCode(text)
+    if (!code) return null
+    return this.rollFromCode(code, weekly)
+  }
+
+  /** This week's challenge (the same for everyone this week). */
+  weeklyChallenge(now = Date.now()): Challenge {
+    return this.rollFromCode(weeklyChallenge(now), true)
+  }
+
+  /** What this week's challenge is, without rolling it. */
+  weeklyTitle(now = Date.now()): string {
+    const w = weeklyChallenge(now)
+    return GAME_MODE_LIST.find((g) => g.id === w.id)?.title ?? 'Challenge'
+  }
+
+  private rollFromCode(code: ChallengeCode, weekly: boolean): Challenge {
+    if (code.map && code.map !== this.hungerMap()) this.setHungerMap(code.map)
+    const map = code.map ?? this.hungerMap()
+    const party = partyFrom(this.settings?.context.hunger?.party)
+    const people = ['You', ...this.squadNames().slice(0, party - 1)]
+    while (people.length < party) people.push(`Squadmate ${people.length}`)
+    const have = [...Object.entries(this.state.stash.stash).filter(([, n]) => n > 0).map(([k]) => k), ...this.raidKit()]
+    const c = rollChallenge({ have, people, map, atlas: isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null, seed: code.seed, mode: code.game ? 'game' : 'any', pick: code.id, quests: Math.max(2, this.state.stash.active.length) })
+    this.set({ challenge: { c, taken: false, code: challengeCode(c, code.map), ...(weekly ? { weekly: true } : {}) } })
+    return c
+  }
+
+  /** Your name on result lines (kept in Coach settings; empty: "Me"). */
+  myName(): string {
+    const v = this.settings?.context.hunger?.me
+    return typeof v === 'string' && v.trim() ? v.trim().slice(0, 30) : ''
+  }
+
+  setMyName(name: string): void {
+    const ctx = this.settings?.context ?? {}
+    this.settingsPatcher?.({ context: { ...ctx, hunger: { ...(ctx.hunger ?? {}), me: name.replace(/[|<>·:]/g, ' ').trim().slice(0, 30) } } })
+  }
+
+  /** The line to paste to your squad for a raid played with a challenge code. Null without one. */
+  resultFor(id: string): string | null {
+    const e = this.state.expeditions.find((x) => x.id === id)
+    if (!e?.challenge?.code) return null
+    const kills = Object.values(e.kills ?? {}).reduce((a, b) => a + b, 0)
+    return resultLine(e.challenge.code, e.challenge.title, { ...(e.challenge.done === undefined ? {} : { done: e.challenge.done }), ...(e.challenge.score === undefined ? {} : { score: e.challenge.score }), out: e.outcome === 'extracted', kills: e.kills?.You ?? kills, worth: e.outcome === 'extracted' ? (e.worth ?? 0) : 0 }, this.myName() || 'Me')
   }
 
   /** Take the rolled challenge on: your kit becomes the guns you take in, and it is asked about when the raid ends. */
@@ -2857,7 +2907,7 @@ export class CoachSession {
     while (people.length < party) people.push(`Squadmate ${people.length}`)
     const have = [...Object.entries(this.state.stash.stash).filter(([, n]) => n > 0).map(([k]) => k), ...this.raidKit()]
     const c = rollChallenge({ have, people, map, atlas: isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null, seed, mode: 'game', quests: this.state.stash.active.length, ...(id ? { pick: id } : this.state.challenge ? { not: this.state.challenge.c.id } : {}) })
-    this.set({ challenge: { c, taken: false } })
+    this.set({ challenge: { c, taken: false, code: challengeCode(c, isAtlasMap(map) ? map : null) } })
     return c
   }
 
@@ -2892,7 +2942,7 @@ export class CoachSession {
   /** The challenge on the raid's record: a game mode is scored from what you counted and said, where it can be. */
   private challengeResult(outcome: Outcome, haul: Readonly<Record<string, number>>, worth: number, kills: Readonly<Record<string, number>>, startedAt: number | undefined, now: number): NonNullable<Expedition['challenge']> {
     const c = this.state.challenge!.c
-    const base = { title: c.title.slice(0, 60), ...(c.game ? { game: true as const } : {}) }
+    const base = { title: c.title.slice(0, 60), ...(c.game ? { game: true as const } : {}), code: this.state.challenge!.code }
     if (!c.goal) return base
     const clock = this.state.raidClock
     const r = goalCheck(c.goal, {
@@ -3102,6 +3152,15 @@ export class CoachSession {
       this.setChallengesOn(on)
       return { text: on ? 'Challenge mode is on. Say "roll a challenge", or press Roll in Next up.' : 'Challenge mode is off.', card: null, lookup: null, map: null }
     }
+    const coded = readChallengeCode(q)
+    if (coded) {
+      if (!this.challengesOn()) this.setChallengesOn(true)
+      return { text: challengeText(this.rollFromCode(coded, false)), card: null, lookup: null, map: null }
+    }
+    if (/\b(weekly challenge|this week'?s challenge|challenge of the week)\b/i.test(q)) {
+      if (!this.challengesOn()) this.setChallengesOn(true)
+      return { text: `This week's: ${challengeText(this.weeklyChallenge())}`, card: null, lookup: null, map: null }
+    }
     if (/\b(game modes?|play (a |me a )?(game mode|mode)|(play|start|try) [a-z' ]{3,20})\b/i.test(q)) {
       const named = GAME_MODE_LIST.find((g) => new RegExp(`\\b${g.title.toLowerCase().replace(/[^a-z ]/g, '')}\\b`).test(q.toLowerCase().replace(/[^a-z ]/g, '')))
       if (named || /\bgame modes?\b|\bplay (a |me a )?(game mode|mode)\b/i.test(q)) {
@@ -3116,6 +3175,10 @@ export class CoachSession {
     }
     if (/\b(death review|where do i keep dying|why do i keep dying|review my deaths)\b/i.test(q)) return { text: this.showDeathReview(), card: null, lookup: null, map: null }
     if (/\b(money|copper|silver|gold|earn(ed|ing)?|profit|per hour)\b/i.test(q) && /\b(how much|my|per hour|made|tracker|best)\b/i.test(q) && !/\bworth\b.*\b(item|this)\b/i.test(q)) return { text: moneyLine(this.money()), card: null, lookup: null, map: null }
+    if (/\b(share card|session (card|summary)|how was (tonight|the session|my session)|tonight'?s session)\b/i.test(q)) {
+      const c = sessionCard(this.state.expeditions, Date.now())
+      return { text: c ? `${sessionCardText(c, this.myName())} The picture is under Progress: Share card.` : 'No raids logged in the last day, so there is no session to share yet.', card: null, lookup: null, map: null }
+    }
     if (/\b(my week|this week|weekly|week summary|how was (my|the) week)\b/i.test(q)) return { text: this.week().text, card: null, lookup: null, map: null }
     const rec = recordsReply(q, this.state.expeditions)
     if (rec) return { text: rec, card: null, lookup: null, map: null }

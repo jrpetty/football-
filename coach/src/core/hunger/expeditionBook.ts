@@ -47,7 +47,7 @@ export interface Expedition {
   /** Your stash's value just after the raid, in copper (for the money tracker). */
   readonly stashWorth?: number
   /** The challenge taken on (challenge mode), and whether you beat it (unset until told). */
-  readonly challenge?: { readonly title: string; readonly done?: boolean; readonly game?: true; readonly score?: number }
+  readonly challenge?: { readonly title: string; readonly done?: boolean; readonly game?: true; readonly score?: number; readonly code?: string }
 }
 
 export interface ExpeditionBook {
@@ -114,7 +114,7 @@ export function isExpedition(v: unknown): v is Expedition {
   if (e.stashWorth !== undefined && !(typeof e.stashWorth === 'number' && Number.isInteger(e.stashWorth) && e.stashWorth >= 0 && e.stashWorth <= 1e12)) return false
   if (e.challenge !== undefined) {
     const c = e.challenge as Record<string, unknown> | null
-    if (!c || typeof c !== 'object' || Array.isArray(c) || !isText(c.title, 60) || (c.done !== undefined && typeof c.done !== 'boolean') || (c.game !== undefined && c.game !== true) || (c.score !== undefined && !(typeof c.score === 'number' && Number.isInteger(c.score) && c.score >= 0 && c.score <= 999)) || Object.keys(c).some((k) => !['title', 'done', 'game', 'score'].includes(k))) return false
+    if (!c || typeof c !== 'object' || Array.isArray(c) || !isText(c.title, 60) || (c.done !== undefined && typeof c.done !== 'boolean') || (c.game !== undefined && c.game !== true) || (c.score !== undefined && !(typeof c.score === 'number' && Number.isInteger(c.score) && c.score >= 0 && c.score <= 999)) || (c.code !== undefined && !(typeof c.code === 'string' && /^HG-[A-Z2-9-]{8,24}$/.test(c.code))) || Object.keys(c).some((k) => !['title', 'done', 'game', 'score', 'code'].includes(k))) return false
   }
   return true
 }

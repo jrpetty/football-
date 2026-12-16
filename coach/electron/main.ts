@@ -800,7 +800,7 @@ function registerIpc(): void {
     } catch {
       folder = app.getPath('documents')
     }
-    const r = await dialog.showSaveDialog(win, { title: 'Save the map as a picture', defaultPath: join(folder, `${base}.png`), filters: [{ name: 'PNG picture', extensions: ['png'] }] })
+    const r = await dialog.showSaveDialog(win, { title: 'Save the picture', defaultPath: join(folder, `${base}.png`), filters: [{ name: 'PNG picture', extensions: ['png'] }] })
     if (r.canceled || !r.filePath) return { ok: false }
     try {
       await writeFile(r.filePath, png)
