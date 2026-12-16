@@ -1876,6 +1876,71 @@ await check('HUNGER codes, share card and Train it: a challenge code shared and 
   return { code, mine, card: drawn, scenes: scenes.scenes.length, notes: train.notes.length }
 })
 
+await check('HUNGER challenge board, spawn and measuring: the board on its own menu item, a square loaded, marked beaten and taken back, the rank, the board by voice; the spawn picked at raid start; a reference distance measured on the map', async () => {
+  const nu = '.hunger-main .nu'
+  const ask = async (q, reply) => {
+    await win.fill('.hunger-main .comp-chat input[aria-label="Ask the coach"]', q)
+    await win.press('.hunger-main .comp-chat input[aria-label="Ask the coach"]', 'Enter')
+    await win.waitForSelector(`.hunger-main .comp-msg:has(.comp-you:text-is("${q}")) .comp-bot >> text=${reply}`, { timeout: 5_000 })
+  }
+  await win.click('nav >> text=Challenges')
+  await win.waitForSelector('.challenges .board h2 >> text=Challenge board', { timeout: 10_000 })
+  assert((await win.locator('.board .board-sq').count()) === 24, 'eight squares on each of three maps')
+  assert((await win.locator('.board .board-map').count()) === 3, 'three maps')
+  await win.waitForSelector('.board .board-score[aria-label="0 of 24 beaten. Rank: Fresh off the balloon"]', { timeout: 5_000 })
+  // A challenge taken on earlier is dropped first; then the next square loads into the card below.
+  if (await win.locator('.challenges .ch button:has-text("Drop it")').count()) await win.click('.challenges .ch button:has-text("Drop it")')
+  await win.click('.board button:has-text("Play the next one")')
+  await win.waitForSelector('.board [role=status] >> text=/^Loaded: /', { timeout: 5_000 })
+  await win.waitForSelector('.board .board-sq.now', { timeout: 5_000 })
+  const title = (await win.textContent('.board .board-sq.now .board-t')).trim()
+  await win.waitForSelector(`.challenges .ch >> text=${title}`, { timeout: 5_000 })
+  await win.click('.board button:has-text("Mark this one beaten")')
+  await win.waitForSelector('.board .board-score[aria-label="1 of 24 beaten. Rank: Recruit"]', { timeout: 5_000 })
+  await win.waitForSelector('.board .board-sq.now.beaten', { timeout: 5_000 })
+  await win.locator('.challenges .board').screenshot({ path: join(out, 'hunger-challenge-board.png') })
+  // Kept as one number with the other HUNGER settings.
+  const kept = await win.evaluate(async () => (await window.sightline.loadSettings()).context?.hunger?.board)
+  assert(Number.isInteger(kept) && kept > 0, 'the board is kept')
+  await win.click('nav >> text=Main screen')
+  await ask('challenge board', '/Challenge board 1 of 24 \\(.*\\)\\. Rank: Recruit\\. Next: /')
+  await win.click('nav >> text=Challenges')
+  await win.click('.board button:has-text("Mark this one not beaten")')
+  await win.waitForSelector('.board .board-score[aria-label="0 of 24 beaten. Rank: Fresh off the balloon"]', { timeout: 5_000 })
+  assert(await win.isDisabled('.board button:has-text("Reset board")'), 'nothing to reset')
+
+  // The spawn: asked at the start of a raid, picked from the map's spawn points; you are put there.
+  await win.click('nav >> text=Main screen')
+  await win.click('.hmain-bar button:has-text("Start raid")')
+  await win.waitForSelector(`${nu} .nu-spawn >> text=Where did you spawn?`, { timeout: 5_000 })
+  const spawn = (await win.textContent(`${nu} .nu-spawn .chip >> nth=0`)).trim()
+  await win.click(`${nu} .nu-spawn .chip >> nth=0`)
+  await win.waitForSelector(`${nu} .nu-spawn-set >> text=/^Started /`, { timeout: 5_000 })
+  await win.locator(nu).screenshot({ path: join(out, 'hunger-spawn.png') })
+  await ask('do players spawn near the mill', '/./')
+  await win.waitForSelector(`${nu} .nu-spawn-set >> text=/^Started /`, { timeout: 5_000 })
+  await win.click('.hmain-bar button:has-text("Died")')
+  await skipAsk()
+
+  // A reference distance measured on the map: you are on it already (your own pick), one click for the shooter.
+  await win.click('nav >> text=Train it')
+  await win.click('.train [role=tablist] button:has-text("Sound")')
+  await win.click('.train button:has-text("Measure it on the map")')
+  await win.waitForSelector('.train .tr-measure', { timeout: 5_000 })
+  const tap = win.locator('.train .tr-measure .tr-tap')
+  const box = await tap.boundingBox()
+  const first = (await win.textContent('.train .tr-measure p >> nth=0')).trim()
+  if (/^Click where you were standing/.test(first)) await tap.click({ position: { x: box.width * 0.3, y: box.height * 0.3 } })
+  await win.waitForSelector('.train .tr-measure p >> text=/now click where the shot was fired from\\.$/', { timeout: 5_000 })
+  await tap.click({ position: { x: box.width * 0.7, y: box.height * 0.6 } })
+  await win.waitForSelector('.train .tr-measure p >> text=/^\\d+ m between the two\\.$/', { timeout: 5_000 })
+  await win.locator('.train .tr-measure').screenshot({ path: join(out, 'hunger-measure.png') })
+  await win.click('.train .tr-measure button:has-text("for the latest shot")')
+  await win.waitForSelector('.train .tr-said >> text=It has not heard a shot in the last five minutes.', { timeout: 5_000 })
+  assert((await win.locator('.train .tr-measure').count()) === 0, 'the measure closes')
+  return { title, spawn, kept }
+})
+
 await check('HUNGER your own AI and ChatGPT: a local AI at a home address is tested, its models listed, picked, and the Companion answers through it with the app\'s tools; an internet address is refused; then ChatGPT answers with its own key while your own AI reads the screen', async () => {
   // A stand-in for Ollama / LM Studio on this computer: the OpenAI-style /v1 address.
   const seen = []
@@ -1895,7 +1960,7 @@ await check('HUNGER your own AI and ChatGPT: a local AI at a home address is tes
   const url = `http://127.0.0.1:${server.address().port}/v1`
   try {
     await settings({ profileId: 'hunger', profileModeId: 'expedition' })
-    await win.click('nav >> text=Settings')
+    await win.click('nav >> text=/^Settings$/')
     await win.click('[role="radiogroup"][aria-label="Reads the screen"] [role="radio"]:has-text("Your own AI")')
     await win.click('[role="radiogroup"][aria-label="Answers & the Companion"] [role="radio"]:has-text("Your own AI")')
     await win.fill('#local-url', 'https://api.example.com/v1')
@@ -1922,7 +1987,7 @@ await check('HUNGER your own AI and ChatGPT: a local AI at a home address is tes
     assert(!seen.some((r) => r.auth), 'no key went to your own AI')
 
     // ChatGPT answers while your own AI keeps reading the screen.
-    await win.click('nav >> text=Settings')
+    await win.click('nav >> text=/^Settings$/')
     await win.click('[role="radiogroup"][aria-label="Answers & the Companion"] [role="radio"]:has-text("ChatGPT")')
     await win.fill('#openai-key', 'sk-ant-not-an-openai-key-0123456789')
     await win.click('.ai-card:has(h3:has-text("ChatGPT")) button:has-text("Save key")')

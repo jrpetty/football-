@@ -36,7 +36,7 @@ export function StartHere({ state, session, settings, capturing, onWatch, say }:
   const [check, setCheck] = useState(false)
   const [scan, setScan] = useState(false)
   const hidden = settings.context.hunger?.startHidden === 1
-  const [open, setOpen] = useState(true)
+  const [chosen, setOpen] = useState<boolean | null>(null)
   const missing = PICTURE_MAPS.filter((id) => !state.mapPictures[id]).length
   const steps: Step[] = [
     {
@@ -99,6 +99,8 @@ export function StartHere({ state, session, settings, capturing, onWatch, say }:
     },
   ]
   const left = steps.filter((s) => !s.done).length
+  // Folded on its own once everything is ticked; your own Fold or Open wins.
+  const open = chosen ?? left > 0
   const hide = (on: boolean) => {
     const ctx = settings.context
     session.settingsPatcher?.({ context: { ...ctx, hunger: { ...(ctx.hunger ?? {}), startHidden: on ? 1 : 0 } } })

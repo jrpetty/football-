@@ -398,6 +398,57 @@ function Notes({ session, map, onOpenMap }: { state: SessionState; session: Coac
 
 // --- Sound ---------------------------------------------------------------------------------------
 
+/**
+ * A reference shot's distance measured on the map, not typed: click where you stood and where your squadmate fired
+ * from. Both points are yours to give; nothing here says where anyone else is.
+ */
+function Measure({ state, session, map, use }: { state: SessionState; session: CoachSession; map: string; use: (metres: number) => void }) {
+  const [open, setOpen] = useState(false)
+  const [a, setA] = useState<Pt | null>(null)
+  const [b, setB] = useState<Pt | null>(null)
+  const surface = session.surfaceFor(map)
+  // Where the app has you (shown only when your position is not being held back for the raid).
+  const me = !session.gameHeld() && state.myPos[map] ? session.onSurface(map, state.myPos[map]!) : null
+  const from = a ?? me
+  const metres = from && b && surface?.widthM ? Math.round(Math.hypot((b.x - from.x) * surface.widthM, (b.y - from.y) * surface.widthM * surface.aspect)) : null
+  if (!open)
+    return (
+      <div className="btn-row">
+        <button type="button" className="btn sm" onClick={() => setOpen(true)} title="Click where you stood and where your squadmate fired from, and the distance is worked out for you.">
+          📏 Measure it on the map
+        </button>
+      </div>
+    )
+  return (
+    <div className="tr-measure">
+      <p className="small">
+        {!from ? 'Click where you were standing.' : !b ? `${a ? 'You' : 'You are on the map already'}: now click where the shot was fired from.` : metres !== null ? `${metres} m between the two.` : 'This map has no scale yet: line it up on the Map tab first.'}
+      </p>
+      <TrainMap session={session} map={map} hint={!from ? 'Click where you were' : 'Click where the shot was fired from'} onPick={(p) => (!from ? setA(p) : setB(p))}>
+        {(h) => (
+          <>
+            {from && b ? <line x1={from.x * 100} y1={from.y * h} x2={b.x * 100} y2={b.y * h} className="tr-rule" /> : null}
+            {from ? <circle cx={from.x * 100} cy={from.y * h} r={1.1} className="tr-rule-a" /> : null}
+            {b ? <circle cx={b.x * 100} cy={b.y * h} r={1.1} className="tr-rule-b" /> : null}
+          </>
+        )}
+      </TrainMap>
+      <div className="btn-row">
+        <button type="button" className="btn sm primary" disabled={metres === null || metres < 5 || metres > 3000} onClick={() => (use(metres!), setA(null), setB(null), setOpen(false))}>
+          {metres !== null ? `Use ${metres} m for the latest shot` : 'Use for the latest shot'}
+        </button>
+        <button type="button" className="btn sm ghost" onClick={() => (setA(null), setB(null))}>
+          Start again
+        </button>
+        <button type="button" className="btn sm ghost" onClick={() => (setA(null), setB(null), setOpen(false))}>
+          Close
+        </button>
+      </div>
+    </div>
+  )
+}
+
+
 function Meter({ session, on }: { session: CoachSession; on: boolean }) {
   const [level, setLevel] = useState(-100)
   useEffect(() => {
@@ -568,6 +619,10 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
           <p className="small">
             Show it how far shots are. Have a squadmate fire from a distance you know, then type the metres next to that shot above (or say "that shot was 300 metres"). With references, near means {BAND_WORDS.near.toLowerCase()}, mid {BAND_WORDS.mid.toLowerCase()} and far {BAND_WORDS.far.toLowerCase()}. It still says only near, mid or far: no metres to a shooter, and no direction.
           </p>
+          <Measure state={state} session={session} map={session.hungerMap()} use={(m) => {
+            const n = t.latestShot(Date.now(), 5 * 60_000)
+            setSaid(n === null ? 'It has not heard a shot in the last five minutes. Have the shot fired while it listens, then measure.' : t.tellDistance(n, m))
+          }} />
           {refs.length ? <p className={`small${note.odd !== null ? ' tr-warn' : ' muted'}`}>{note.text}</p> : null}
           {refs.length ? (
             <ul className="tr-notes small" aria-label="Reference shots">

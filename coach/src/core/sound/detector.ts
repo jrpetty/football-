@@ -179,12 +179,6 @@ function shapeOf(steps: readonly Float32Array[]): Float32Array {
   return out
 }
 
-/** How alike a stretch of sound is to a taught one (−1..1). */
-export function likeSound(a: readonly Float32Array[], b: readonly Float32Array[]): number {
-  if (a.length !== b.length || !a.length) return 0
-  return cosine(shapeOf(a), shapeOf(b))
-}
-
 /** Cut a taught sound down to its loud part (so silence around it is not part of what is matched). */
 export function trimSteps(steps: readonly Float32Array[]): Float32Array[] {
   if (!steps.length) return []

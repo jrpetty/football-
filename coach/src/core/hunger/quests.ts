@@ -46,8 +46,6 @@ const d = questsData as unknown as { givers: Giver[]; quests: Quest[]; unknown: 
 
 export const QUEST_LIST: readonly Quest[] = d.quests
 export const GIVERS: readonly Giver[] = d.givers
-export const QUEST_UNKNOWN: readonly string[] = d.unknown
-export const QUEST_SOURCES = d.sources
 const byId = new Map(QUEST_LIST.map((q) => [q.id, q]))
 export const questById = (id: string) => byId.get(id) ?? null
 
@@ -374,8 +372,6 @@ export function questBrief(q: Quest, b: StashBook = EMPTY_STASH): string {
     .filter(Boolean)
     .join(' ')
 }
-
-export const giverQuests = (g: Giver) => QUEST_LIST.filter((q) => q.giver === g.name)
 
 /** A quest's spots on this map: its objectives (by the game's quest id or title) and the places its steps name here. */
 export function spotsOfQuest(atlas: Atlas, q: Quest): AtlasSpot[] {

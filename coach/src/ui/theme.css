@@ -711,3 +711,69 @@ details[open] > summary::before {
 .rc-verdict { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--warn-soft); }
 .rc-verdict.rc-good { background: rgba(74, 222, 128, 0.14); }
 .rc-verdict.rc-missing { background: var(--live-soft); }
+
+/* The side menu in three parts: what you use while playing, "More" (folded), and set-up. */
+.nav .nav-more {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-top: 6px;
+}
+.nav-caret {
+  display: inline-block;
+  width: 17px;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1;
+  transition: transform 0.16s var(--ease);
+}
+.nav-caret.open {
+  transform: rotate(90deg);
+}
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.nav-group button {
+  color: var(--text-3);
+}
+.nav-sep {
+  height: 1px;
+  background: var(--line);
+  margin: 8px 6px;
+}
+
+/* The game and when help may speak, in the top bar: one plain line, opens Policy & privacy. */
+button.topbar-policy {
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 999px;
+  padding: 5px 12px;
+  gap: 8px;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button.topbar-policy:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+.topbar-game {
+  font-weight: 600;
+  color: var(--text);
+}
+.topbar-when {
+  color: var(--warn);
+}
+.topbar-policy.live .topbar-when {
+  color: var(--accent-2);
+}
+
+.nav {
+  overflow-y: auto;
+}

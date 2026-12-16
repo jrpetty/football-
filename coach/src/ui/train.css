@@ -59,3 +59,10 @@
 .train .tr-form input.tr-mono { font-family: ui-monospace, monospace; font-size: 12px; }
 .train .btn-row input.tr-m { width: 190px; flex: none; }
 .train .tr-heard .tr-dist input { width: 56px; padding: 1px 6px; font-size: 12px; }
+
+/* Measuring a reference shot on the map. */
+.tr-measure { display: flex; flex-direction: column; gap: 8px; }
+.tr-measure p { margin: 0; }
+.tr-rule { stroke: var(--accent); stroke-width: 0.5; stroke-dasharray: 1.5 1; }
+.tr-rule-a { fill: var(--accent-2); stroke: #000; stroke-width: 0.2; }
+.tr-rule-b { fill: var(--warn); stroke: #000; stroke-width: 0.2; }

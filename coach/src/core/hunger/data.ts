@@ -149,7 +149,6 @@ export const clean = (s: string) =>
     .replace(/\s+([.,;])/g, '$1')
     .trim()
 
-export const VERSION = w.version
 export const MAPS: readonly HungerMap[] = w.maps
 export const EXTRACTION: readonly string[] = w.extraction.map(clean)
 export const HUB = w.hub
@@ -173,9 +172,6 @@ export const CONTROLS: readonly string[] = r.controls.map(clean)
 export const TIPS: readonly string[] = r.tips.map((t) => clean(t.text))
 export const GLOSSARY: readonly Term[] = r.glossary.map((g) => ({ ...g, meaning: clean(g.meaning) }))
 export const ROADMAP: readonly string[] = r.roadmap.map(clean)
-export const POLICY = r.policy
-export const UNKNOWN: readonly string[] = [...w.unknown, ...i.unknown, ...r.unknown].map(clean)
-export const SOURCES = { world: w.sources, arsenal: a.sources, items: i.sources, rules: r.sources }
 
 /** Every source title and link, for the card footers and the docs. */
 export function allSources(): Source[] {

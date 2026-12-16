@@ -27,7 +27,8 @@ import { noteKind, notesText, NOTE_KINDS, type NoteKind } from '../core/hunger/t
 import { metresSaid, soundLine } from '../core/sound/detector.ts'
 import { TRAIN_START, TrainHub, type TrainState } from './train.ts'
 import { briefingText, deathReview, mapBriefing, moneyLine, moneyStats, weekSummary, type DeathReview, type MapBriefing, type Money, type WeekSummary } from '../core/hunger/raidReview.ts'
-import { challengeCode, challengeText, GAME_MODE_LIST, goalCheck, GUN_ONLY_LIST, readChallengeCode, resultLine, rollChallenge, tallySaid, weeklyChallenge, type Challenge, type ChallengeCode, type ChallengeMode } from '../core/hunger/challenge.ts'
+import { BOARD, boardLine, boardProgress, boardSquare, isBeaten, readBoard, setBeaten, type BoardSquare } from '../core/hunger/board.ts'
+import { CHALLENGE_LIST, challengeCode, challengeText, GAME_MODE_LIST, goalCheck, readChallengeCode, resultLine, rollChallenge, tallySaid, weeklyChallenge, type Challenge, type ChallengeCode, type ChallengeMode } from '../core/hunger/challenge.ts'
 import { parseItemList, stashFromSeen, verdictLine, verdicts, type SeenItem } from '../core/hunger/inventory.ts'
 import { stashReply, stashSaid } from '../core/hunger/stashSaid.ts'
 import { EMPTY_QUIZ, isQuizBook, recordAnswer, type QuizBook } from '../core/hunger/quiz.ts'
@@ -229,6 +230,8 @@ export interface SessionState extends TrainState {
   /** HUNGER: the in-game map as last seen on screen (kept in memory), with your marker; whether it lined up with your saved picture. */
   readonly liveView: Readonly<Record<string, { readonly url: string; readonly pos: { readonly x: number; readonly y: number } | null; readonly at: number; readonly aligned: boolean }>>
   /** Your position read during an expedition, held until it ends (unless you chose live). */
+  /** Where this raid started, as you told it (the place tracker starts from there). */
+  readonly raidSpawn: { readonly map: string; readonly key: string; readonly label: string; readonly at: number } | null
   readonly heldPos: { readonly map: string; readonly pos: { readonly x: number; readonly y: number; readonly space?: 'atlas' }; readonly at: number } | null
   /** What the live map did last ("Found you on your saved picture", "Map open, no marker seen"…). */
   readonly liveNote: string | null
@@ -349,11 +352,6 @@ export interface MapSurface {
 
 export type { ListenState } from './voiceInput.ts'
 
-/** The stitched map for a map name, if there is one. */
-export function mosaicFor(mosaics: Readonly<Record<string, ShownMosaic>>, map: string | null | undefined): ShownMosaic | null {
-  return map ? (mosaics[map.toLowerCase()] ?? null) : null
-}
-
 export interface ReviewState {
   readonly status: 'idle' | 'working' | 'ready'
   readonly review: MatchReview | null
@@ -425,6 +423,7 @@ const INITIAL: SessionState = {
   pickupNote: null,
   itemsRead: null,
   liveView: {},
+  raidSpawn: null,
   heldPos: null,
   liveNote: null,
   overheads: {},
@@ -1566,7 +1565,7 @@ export class CoachSession {
       this.train.raidStarted()
     }
     // A new raid: new notes, and the map's raid state (balloons up, places looted, the run) starts again.
-    this.set(fresh ? { raidClock: clock, raidNotes: [], raidMap: NO_RAID_MAP } : { raidClock: clock })
+    this.set(fresh ? { raidClock: clock, raidNotes: [], raidMap: NO_RAID_MAP, raidSpawn: null } : { raidClock: clock })
     if (fresh) this.plotForRaid()
     if (!clock) this.afterHold()
   }
@@ -1786,6 +1785,46 @@ export class CoachSession {
   /** HUNGER: you, at a point clicked on (or said for) the map's surface: kept on the atlas when the surface is the plain map. */
   placeMe(map: string, p: { x: number; y: number } | null): void {
     this.setMyPos('hunger', map, p ? this.fromSurface(map, p) : null)
+  }
+
+  /** The map's spawn points, each named by the place next to it. */
+  spawns(map: string = this.hungerMap()): readonly { readonly key: string; readonly label: string }[] {
+    const atlas = isAtlasMap(map) ? this.state.atlases[map] : undefined
+    return atlas ? spawnPoints(atlas).map((b) => ({ key: b.key, label: b.label.replace(/^Spawn /, '') })) : []
+  }
+
+  /**
+   * "I spawned here": you are put on the map there (your own word, so it shows in any raid), and the place tracker
+   * starts from it: a view is only believed when you could have run there since. With learning on, the view at the
+   * spawn is learnt too.
+   */
+  spawnedAt(key: string, map: string = this.hungerMap()): string {
+    const atlas = isAtlasMap(map) ? this.state.atlases[map] : undefined
+    const b = atlas ? spawnPoints(atlas).find((x) => x.key === key) : undefined
+    if (!b) return 'That spawn point is not on this map.'
+    const now = Date.now()
+    const pos = { x: b.spot.x, y: b.spot.y, space: 'atlas' as const }
+    this.setMyPos('hunger', map, pos)
+    this.notePath(map, pos)
+    this.train.onSpawn(map, { x: b.spot.x, y: b.spot.y, s: 'a' }, now)
+    this.set({ raidSpawn: { map, key, label: b.label, at: now } })
+    const follows = this.train.seeOn() && this.state.source?.kind === 'screen'
+    return `Start set: ${b.label.replace(/^Spawn /, '')}. ${follows ? 'It follows you from here through the views it has learnt.' : 'To be followed from here, turn on "Place me from the view" under Train it and capture the game.'} Opening your map in game puts you exactly.`
+  }
+
+  /** "I spawned near the mill": the spawn point by the place named. Null: not that. */
+  private spawnSaid(q: string): string | null {
+    const m = /(?:i|we)(?:'ve| have)? (?:just )?spawned(.*)$|spawn(?:ed)? (?:is|was)? ?(?:at|near|by|next to)(.*)$/i.exec(q)
+    // "Do players spawn near the mill?" is a question, not where you started.
+    if (!m || /^\s*(do|does|did|where|what|which|can|could|is|are|how|who|why|when)\b/i.test(q) || /\?\s*$/.test(q)) return null
+    const map = this.hungerMap()
+    const atlas = isAtlasMap(map) ? this.state.atlases[map] : undefined
+    if (!atlas) return 'This map has no place positions yet, so I cannot set a spawn on it.'
+    const place = locationNamed(atlas, m[1] ?? m[2] ?? '')
+    if (!place) return 'Which place did you spawn by? Say "I spawned near" and a place on this map, or pick it under Next up.'
+    const near = spawnPoints(atlas).map((b) => ({ b, d: Math.hypot(b.spot.x - place.x, b.spot.y - place.y) })).sort((a, b) => a.d - b.d)[0]
+    if (!near || near.d * atlas.widthM > 400) return `No spawn point is known within 400 m of ${place.n}. Open your map in game and I will read where you are.`
+    return this.spawnedAt(near.b.key, map)
   }
 
   /** HUNGER: a pin of a kind (or a marker type of the player's own) at a point on the map's surface ("Pin here"). */
@@ -2674,7 +2713,8 @@ export class CoachSession {
     // The raid is over: the timer stops.
     this.set({ expeditions: addExpedition(this.state.expeditions, e), lastExpedition: { id: e.id, at: now }, raidClock: null, raidKills: {}, modeCount: 0, askAbout: this.settings?.context.hunger?.askAfter === 0 ? null : e.id, ...(this.state.challenge?.taken ? { challenge: null } : {}) })
     void this.saveExpeditions()
-    queueMicrotask(() => this.train.release())
+    queueMicrotask(() => (this.train.release(), this.afterHold()))
+    if (e.challenge?.done) this.boardBeaten(e.challenge.code, e.id)
     return e
   }
 
@@ -2887,9 +2927,9 @@ export class CoachSession {
     const before = this.hungerMap()
     const c = this.rollFromCode(code, weekly)
     const bits: string[] = []
-    if (code.map && code.map !== before) bits.push(`The map is now ${(this.profile?.knowledge.maps?.find((m) => m.id === code.map)?.name ?? code.map)}: the code is for it.`)
+    if (code.map && code.map !== before) bits.push(`The map is now ${this.hungerMapName(code.map)}: the code is for it.`)
     if (c.id !== code.id) {
-      const meant = [...GAME_MODE_LIST, ...GUN_ONLY_LIST].find((g) => g.id === code.id)?.title
+      const meant = CHALLENGE_LIST.find((g) => g.id === code.id)?.title
       bits.push(`${meant ? `The code is for "${meant}"` : 'The code is for another challenge'}, which does not fit your party size here, so this is a different one. Set the party size to match your squad and enter the code again.`)
     }
     const note = bits.join(' ')
@@ -3020,6 +3060,65 @@ export class CoachSession {
     const { done: _was, ...rest } = e.challenge
     // The mode, its score and its code stay with the raid; only "beaten" changes.
     this.replaceExpedition({ ...e, challenge: { ...rest, ...(done === null ? {} : { done }) } })
+    if (done) this.boardBeaten(e.challenge.code, e.id)
+    // "No" on the raid that ticked the square (a mis-click put right) takes the tick back; an older win stays.
+    else if (this.boardTick?.raid === e.id) (this.setBoardSquare(this.boardTick.n, false), (this.boardTick = null))
+  }
+
+  // --- The challenge board: the same squares for everyone, a map at a time --------------------------
+
+  private boardTick: { n: number; raid: string } | null = null
+
+  /** Which board squares are beaten (kept in Coach settings as one number, so it needs no raid log). */
+  boardMask(): number {
+    return readBoard(this.settings?.context.hunger?.board)
+  }
+
+  setBoardSquare(n: number, beaten: boolean): void {
+    const next = setBeaten(this.boardMask(), n, beaten)
+    if (next === this.boardMask()) return
+    const ctx = this.settings?.context ?? {}
+    this.settingsPatcher?.({ context: { ...ctx, hunger: { ...(ctx.hunger ?? {}), board: next } } })
+  }
+
+  resetBoard(): void {
+    const ctx = this.settings?.context ?? {}
+    this.settingsPatcher?.({ context: { ...ctx, hunger: { ...(ctx.hunger ?? {}), board: 0 } } })
+    this.boardTick = null
+  }
+
+  /** A raid beat a challenge: when it is a board square, the square is ticked. */
+  private boardBeaten(code: string | undefined, raid: string): void {
+    const sq = code ? boardSquare(code) : null
+    if (!sq || isBeaten(this.boardMask(), sq.n)) return
+    this.setBoardSquare(sq.n, true)
+    this.boardTick = { n: sq.n, raid }
+    const p = boardProgress(setBeaten(this.boardMask(), sq.n, true))
+    const map = p.maps.find((m) => m.map === sq.map)
+    this.flash(`Board: "${sq.title}" beaten. ${p.done} of ${p.total}${map?.cleared ? `, and ${this.hungerMapName(sq.map)} is cleared` : ''}.`)
+  }
+
+  /** Load a board square: its challenge, on its map, ready to take on. */
+  playBoard(n: number): { c: Challenge; note: string } | null {
+    const sq = BOARD[n]
+    const code = sq ? readChallengeCode(sq.code) : null
+    if (!sq || !code) return null
+    if (!this.challengesOn()) this.setChallengesOn(true)
+    const r = this.codeRolled(code, false)
+    return { c: r.c, note: r.note }
+  }
+
+  /** The square the challenge now loaded belongs to, or null. */
+  boardNow(): BoardSquare | null {
+    return this.state.challenge ? boardSquare(this.state.challenge.code) : null
+  }
+
+  hungerMapName(map: string): string {
+    return this.profile?.knowledge.maps?.find((m) => m.id === map)?.name ?? map.replace(/-/g, ' ')
+  }
+
+  boardLine(): string {
+    return boardLine(this.boardMask(), (m) => this.hungerMapName(m), this.myName())
   }
 
   /** The guns you take in (kept between raids, in Coach settings). */
@@ -3172,6 +3271,8 @@ export class CoachSession {
       this.applyMapAnswer(live ? m : { ...m, show: null })
       return { text: live ? m.text : firstSentence(m.text), card: live && m.show ? hmapCard(m.show) : null }
     }
+    const spawned = this.spawnSaid(q)
+    if (spawned) return { text: spawned, card: null }
     // "Mark a trap here" is a squad note (Train it); other "mark ... here" lines are pins.
     const noted = this.noteSaid(q)
     if (noted) return { text: noted, card: null }
@@ -3200,6 +3301,17 @@ export class CoachSession {
     const asksAbout = /^\s*(how|what|where|who|when|why|which|should|is|are|do|does|did|will|would|has|have|can i|could i)\b/i.test(q)
     const plain = (text: string) => ({ text, card: null, lookup: null, map: null })
     const onOne = () => (this.state.challenge?.taken && this.state.raidClock ? `You are on "${this.state.challenge.c.title}" this raid. Roll another when the raid ends, or from Next up.` : null)
+    if (/\b(challenge )?board\b/i.test(q) && /\b(challenge|next|how|where|my|our|the) .{0,20}\bboard\b|\bboard (challenge|square|progress)\b/i.test(q) && !/\b(skate|floor|key|black|white|notice|on board|board up|boarded)\b/i.test(q)) {
+      const p = boardProgress(this.boardMask(), this.hungerMap())
+      if (/\b(next|play|start|give me|load)\b/i.test(q) && !asksAbout) {
+        const busy = onOne()
+        if (busy) return plain(busy)
+        if (!p.next) return plain('The board is done: all 24 beaten.')
+        const r = this.playBoard(p.next.n)
+        return plain(r ? `Board square ${p.next.n + 1}, on ${this.hungerMapName(p.next.map)}. ${challengeText(r.c)}` : 'That square could not be loaded.')
+      }
+      return plain(`${this.boardLine()}${p.next ? ` Next: "${p.next.title}" on ${this.hungerMapName(p.next.map)}. Say "next board challenge" to load it.` : ' All beaten.'}`)
+    }
     if (/\bchallenge code\b|\bcode (for|of) (this|the|my|our) (challenge|game mode)\b/i.test(q) && !readChallengeCode(q)) {
       const ch = this.state.challenge
       return plain(ch ? `The code for "${ch.c.title}" is ${ch.code}. It is on the challenge card, with a button to copy it.` : 'No challenge is rolled yet. Roll one, and its code is on the card.')

@@ -345,4 +345,3 @@ export function hungerAnswer(question: string, party: Party = 1): HungerAnswer |
   return null
 }
 
-export { firstRunSteps as FIRST_RUN }

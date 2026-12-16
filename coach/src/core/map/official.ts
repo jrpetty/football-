@@ -661,16 +661,6 @@ export function placePieces(off: OfficialMap, pieces: readonly (PieceImage & { r
   return out
 }
 
-/** Aligns without blocking a page: a step, then a pause. */
-export async function alignPieceAsync(p: PieceImage, off: OfficialMap, opts: { readonly scale?: number } = {}): Promise<Alignment | null> {
-  const it = alignSteps(p, off, opts)
-  for (;;) {
-    const r = it.next()
-    if (r.done) return r.value
-    await new Promise((res) => setTimeout(res, 0))
-  }
-}
-
 /** A stitched-map point on the official image. */
 export function toOfficial(a: Alignment, x: number, y: number): { x: number; y: number } {
   return { x: a.s * x + a.tx, y: a.s * y + a.ty }
@@ -679,17 +669,6 @@ export function toOfficial(a: Alignment, x: number, y: number): { x: number; y: 
 /** Is an alignment good enough to draw on? */
 export function usable(a: Alignment | null | undefined): a is Alignment {
   return !!a && (a.manual === true || (a.ncc >= ALIGN_MIN && a.coverage >= 0.7 && (a.margin ?? 1) >= ALIGN_MARGIN))
-}
-
-/**
- * Where a 3×3 grid cell of the pack's reference (laid over the playable
- * area's bounding box, north up) lies on the image, in image pixels.
- */
-export function gridCell(off: OfficialMap, cell: string): { x: number; y: number } | null {
-  const c = { nw: [0, 0], n: [1, 0], ne: [2, 0], w: [0, 1], c: [1, 1], e: [2, 1], sw: [0, 2], s: [1, 2], se: [2, 2] }[cell]
-  if (!c) return null
-  const b = off.box
-  return { x: (b.x0 + ((c[0] + 0.5) / 3) * (b.x1 - b.x0)) / off.k, y: (b.y0 + ((c[1] + 0.5) / 3) * (b.y1 - b.y0)) / off.k }
 }
 
 /**

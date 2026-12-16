@@ -115,6 +115,12 @@
     where the player is or which way they face. During an expedition what it
     hears is counted and shown at the end unless live help is the player's
     choice.
+  - "I spawned here" and "Measure it on the map" take only what the player
+    clicks. The spawn pick puts the player at the spawn point they chose and
+    gives the place tracker its start. The measure is the distance between
+    two points the player clicked (where they stood, where a squadmate fired
+    a reference shot from); it sets the near / mid / far limits like a typed
+    distance does. Neither works out, draws or stores where anyone else is.
   - Neither was tuned on real HUNGER footage or audio (only synthetic
     scenes and sounds), so how well they work in the game is not known yet.
 - **Blocked capture.** Some games block capture (protected or excluded

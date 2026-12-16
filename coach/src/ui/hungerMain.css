@@ -472,6 +472,11 @@
 .start-list li.done {
   opacity: 0.7;
 }
+@media (min-width: 1100px) {
+  .start-list {
+    grid-template-columns: 1fr 1fr;
+  }
+}
 .start-tick {
   display: grid;
   place-items: center;
@@ -492,3 +497,8 @@
 .start-shown {
   margin: 0 0 8px;
 }
+
+/* "Where did you spawn?" at the start of a raid. */
+.nu-spawn { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-sunken); }
+.nu-spawn .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.nu-spawn p { margin: 0; }

@@ -826,6 +826,9 @@ export const GUN_ONLY_LIST: readonly { readonly id: string; readonly title: stri
 
 export const CHALLENGE_IDS = [...TEMPLATES, ...GAME_MODES].map((t) => t.id)
 
+/** Every challenge and game mode by name (the board, and messages about a code). */
+export const CHALLENGE_LIST: readonly { readonly id: string; readonly title: string; readonly hard: boolean; readonly game: boolean }[] = [...TEMPLATES, ...GAME_MODES].map((t) => ({ id: t.id, title: t.title, hard: t.hard, game: !!t.game }))
+
 /** Roll a challenge for the next raid. */
 export function rollChallenge(inp: ChallengeInput): Challenge {
   // Three sets of draws from one seed, so a challenge read back from its code is the one its sender saw:

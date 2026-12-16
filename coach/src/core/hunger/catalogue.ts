@@ -24,8 +24,6 @@ export interface CatalogueItem {
 const c = catalogueData as unknown as { items: CatalogueItem[]; unknown: string[]; sources: { title: string; url: string }[] }
 
 export const CATALOGUE: readonly CatalogueItem[] = c.items
-export const CATALOGUE_UNKNOWN: readonly string[] = c.unknown
-export const CATALOGUE_SOURCES = c.sources
 const byName = new Map(CATALOGUE.map((i) => [norm(i.name), i]))
 
 /** Our reference's names where the game data spells an item another way. */

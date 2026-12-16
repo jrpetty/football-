@@ -106,7 +106,7 @@ export function HungerMainView({ state, session, profile, settings, capturing, c
         {capturing ? (
           <span className="badge ok hmain-watch">Watching your screen</span>
         ) : (
-          <button type="button" className="link-btn small hmain-watch" onClick={() => onTab('coach')} title="Screen watching starts on the Coach tab">
+          <button type="button" className="link-btn small hmain-watch" onClick={() => onTab('coach')} title="Screen watching starts under Coach settings">
             Not watching your screen
           </button>
         )}

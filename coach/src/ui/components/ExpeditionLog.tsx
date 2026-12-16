@@ -237,9 +237,11 @@ export function ExpeditionLog({ session, onTab }: { session: CoachSession; onTab
       <p className="small hx-said" role="status">
         {said}
       </p>
-      <p className="small muted hx-how">
-        Logged when you say "I extracted" or "I died" (add where: "I died at the mill"), or press Got out or Died on the Map tab or the Quests tab. The haul, the raid timer and the quests you tick go with it. Nothing is read from the game for it.
-      </p>
+      {list.length ? (
+        <p className="small muted hx-how">
+          Logged when you say "I extracted" or "I died" (add where: "I died at the mill"), or press Got out or Died on the Map tab or the Quests tab. The haul, the raid timer and the quests you tick go with it. Nothing is read from the game for it.
+        </p>
+      ) : null}
       {!state.expeditionsKept ? <Notice level="info">"Remember my games" is off (Settings → Memory): the expedition log is not saved, and lasts until you close the app.</Notice> : null}
     </section>
   )

@@ -55,9 +55,6 @@ export function heightsFor(map: DayzMapId): Heights {
   return H
 }
 
-/** How far the heights can be off (from the build's left-out points). */
-export const heightError = (map: DayzMapId) => DATA[map].errorM ?? null
-
 /** Height at a world point (x east, y north), between square centres. */
 export function heightAt(H: Heights, x: number, y: number): number {
   const G = H.size

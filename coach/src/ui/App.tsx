@@ -12,7 +12,6 @@ import { BUILT_IN_PROFILES } from '../profiles/index.ts'
 import { MicIcon } from './components/common.tsx'
 import { Onboarding } from './components/Onboarding.tsx'
 import { SourcePicker } from './components/SourcePicker.tsx'
-import { PolicyBadge } from './components/viz.tsx'
 import { policyFor } from './policy.ts'
 import { CoachSession, type SourceChoice } from './session.ts'
 import { AskView } from './views/AskView.tsx'
@@ -28,13 +27,15 @@ import { InsightsView } from './views/InsightsView.tsx'
 import { MomentsView } from './views/MomentsView.tsx'
 import { PrivacyView } from './views/PrivacyView.tsx'
 import { HungerQuestsView } from './views/HungerQuestsView.tsx'
+import { HungerChallengesView } from './views/HungerChallengesView.tsx'
 import { HungerTrainView } from './views/HungerTrainView.tsx'
+import { boardProgress } from '../core/hunger/board.ts'
 import { ReviewView } from './views/ReviewView.tsx'
 import { SettingsView } from './views/SettingsView.tsx'
 import { UsageView } from './views/UsageView.tsx'
 import { usd } from './format.ts'
 
-export type Tab = 'main' | 'coach' | 'companion' | 'insights' | 'moments' | 'ask' | 'map' | 'quests' | 'train' | 'progress' | 'history' | 'review' | 'usage' | 'settings' | 'privacy'
+export type Tab = 'main' | 'coach' | 'companion' | 'insights' | 'moments' | 'ask' | 'map' | 'quests' | 'challenges' | 'train' | 'progress' | 'history' | 'review' | 'usage' | 'settings' | 'privacy'
 
 export interface ProfileCatalog {
   readonly profiles: readonly GameProfile[]
@@ -60,6 +61,13 @@ export function App() {
   const [usage, setUsage] = useState<UsageSummary | null>(null)
   const [catalog, setCatalog] = useState<ProfileCatalog>({ profiles: BUILT_IN_PROFILES, rejected: [] })
   const [tab, setTab] = useState<Tab>('coach')
+  const [moreWanted, setMoreWanted] = useState(() => {
+    try {
+      return localStorage.getItem('sightline.nav.more') === '1'
+    } catch {
+      return false
+    }
+  })
   // DayZ map: the spot the player set, and a place asked to be shown (kept while the app is open).
   const [mapFocus, setMapFocus] = useState<MapFocus | null>(null)
   const [picking, setPicking] = useState(false)
@@ -140,7 +148,7 @@ export function App() {
   }, [profile.id])
   useEffect(() => {
     if ((tab === 'map' || tab === 'companion') && !companionGame) setTab('coach')
-    if ((tab === 'main' || tab === 'quests' || tab === 'train') && profile.id !== 'hunger') setTab('coach')
+    if ((tab === 'main' || tab === 'quests' || tab === 'challenges' || tab === 'train') && profile.id !== 'hunger') setTab('coach')
   }, [tab, companionGame, profile.id])
   // HUNGER opens on its Main screen (the map, the Companion and your quests together); picking it later does not move you.
   const opened = useRef(false)
@@ -194,6 +202,53 @@ export function App() {
     [bridge, session, profile, settings, cloud, catalog.profiles],
   )
 
+  // The side menu: what you use while playing first, the rest under "More", set-up at the bottom.
+  type NavItem = readonly [Tab, string, string | number | null]
+  const hungerNav = profile.id === 'hunger'
+  const item: Record<string, NavItem> = {
+    main: ['main', 'Main screen', state.raidClock ? '◷' : null],
+    coach: ['coach', hungerNav ? 'Coach settings' : 'Coach', capturing ? '●' : null],
+    companion: ['companion', 'Companion', state.conversation.filter((e) => e.card && e.status === 'answered').length || null],
+    insights: ['insights', 'Insights', state.report?.insights.filter((i) => i.insight.grade !== 'insufficient').length || null],
+    moments: ['moments', 'Decisions', state.moments.length || null],
+    ask: ['ask', 'Ask the coach', state.conversation.length || null],
+    map: ['map', 'Map', profile.id === 'dayz' ? (state.spot ? '◉' : null) : state.raidClock ? '◷' : null],
+    quests: ['quests', 'Quests & stash', state.stash.active.length || null],
+    challenges: ['challenges', 'Challenges', boardProgress(session.boardMask()).done || null],
+    train: ['train', 'Train it', state.listening ? '◉' : null],
+    progress: ['progress', 'Progress', state.progress.practice && session.progress.currentFocus() ? '◆' : null],
+    history: ['history', 'History', state.history.length || null],
+    review: ['review', 'Session timeline', state.timeline.filter((e) => e.type === 'message').length || null],
+    usage: ['usage', 'Usage & cost', null],
+    settings: ['settings', 'Settings', null],
+    privacy: ['privacy', 'Policy & privacy', null],
+  }
+  const pickNav = (ids: string) => ids.split(' ').map((id) => item[id]!)
+  const navMain = pickNav(hungerNav ? 'main map quests challenges companion train progress' : `coach${companionGame ? ' companion map' : ''} insights moments ask progress history`)
+  const navMore = pickNav(hungerNav ? 'insights moments ask history review usage' : 'review usage')
+  const navFoot = pickNav(hungerNav ? 'coach settings privacy' : 'settings privacy')
+  // "More" stays as you left it, and opens by itself when you are on one of its screens.
+  const moreOpen = moreWanted || navMore.some(([id]) => id === tab)
+  const toggleMore = () => {
+    const next = !moreOpen
+    setMoreWanted(next)
+    try {
+      localStorage.setItem('sightline.nav.more', next ? '1' : '0')
+    } catch {
+      // No storage: it is only remembered until the app closes.
+    }
+    if (!next && navMore.some(([id]) => id === tab)) setTab(navMain[0]![0])
+  }
+  const navButton = ([id, label, count]: NavItem) => (
+    <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
+      <span className="nav-label">
+        <NavIcon id={id} />
+        {label}
+      </span>
+      {count ? <span className={`count${count === '●' ? ' live' : ''}`}>{count}</span> : null}
+    </button>
+  )
+
   const talkLabel = state.talk === 'recording' ? 'Listening… tap to send' : state.talk === 'transcribing' ? 'Transcribing…' : 'Talk'
   const alwaysOn = settings.voiceInput && settings.listen === 'always'
   const listen = state.listen
@@ -231,17 +286,18 @@ export function App() {
               ? `${state.source?.kind === 'screen' ? 'Watching' : 'Demo'}: ${state.source?.label}`
               : state.phase === 'starting'
                 ? 'Waiting for you to choose what to share…'
-                : 'Not capturing. Nothing is being watched.'}
+                : 'Not capturing'}
           </span>
         </div>
-        <div className="topbar-policy" title={policy.reasons[0]}>
-          <span className="muted small">{profile.game.title}</span>
-          <PolicyBadge policy={policy} />
-          <span className="badge neutral" title={effective.downgradeReason ?? MODE_INFO[effective.mode].summary}>
-            {MODE_INFO[effective.mode].label}
-            {effective.downgradeReason ? ' ↓' : ''}
-          </span>
-        </div>
+        <button
+          type="button"
+          className={`topbar-policy${policy.scope.has('live') ? ' live' : ''}`}
+          onClick={() => setTab('privacy')}
+          title={[policy.reasons[0], `${MODE_INFO[effective.mode].label}: ${effective.downgradeReason ?? MODE_INFO[effective.mode].summary}`, 'Click for Policy & privacy.'].filter(Boolean).join('\n')}
+        >
+          <span className="topbar-game">{profile.game.title}</span>
+          <span className="topbar-when">{policy.scope.has('live') ? 'Live help' : profile.id === 'hunger' ? 'Help after the raid' : 'Help after the match'}</span>
+        </button>
         <div className="spacer" />
         {cloudOn || cloud.spend.calls > 0 ? (
           <button
@@ -330,31 +386,22 @@ export function App() {
 
       <div className="body">
         <nav className="nav" aria-label="Sections">
-          {(
-            [
-              ...(profile.id === 'hunger' ? ([['main', 'Main screen', state.raidClock ? '◷' : null]] as const) : []),
-              ['coach', 'Coach', capturing ? '●' : null],
-              ...(companionGame ? ([['companion', 'Companion', state.conversation.filter((e) => e.card && e.status === 'answered').length || null]] as const) : []),
-              ['insights', 'Insights', state.report?.insights.filter((i) => i.insight.grade !== 'insufficient').length || null],
-              ['moments', 'Decisions', state.moments.length || null],
-              ['ask', 'Ask the coach', state.conversation.length || null],
-              ...(profile.id === 'dayz' ? ([['map', 'Map', state.spot ? '◉' : null]] as const) : profile.id === 'hunger' ? ([['map', 'Map', state.raidClock ? '◷' : null], ['quests', 'Quests & stash', state.stash.active.length || null], ['train', 'Train it', state.listening ? '◉' : null]] as const) : []),
-              ['progress', 'Progress', state.progress.practice && session.progress.currentFocus() ? '◆' : null],
-              ['history', 'History', state.history.length || null],
-              ['review', 'Session timeline', state.timeline.filter((e) => e.type === 'message').length || null],
-              ['usage', 'Usage & cost', null],
-              ['settings', 'Settings', null],
-              ['privacy', 'Policy & privacy', null],
-            ] as const
-          ).map(([id, label, count]) => (
-            <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
-              <span className="nav-label">
-                <NavIcon id={id} />
-                {label}
-              </span>
-              {count ? <span className={`count${count === '●' ? ' live' : ''}`}>{count}</span> : null}
-            </button>
-          ))}
+          {navMain.map(navButton)}
+          {navMore.length ? (
+            <>
+              <button type="button" className="nav-more" aria-expanded={moreOpen} onClick={toggleMore}>
+                <span className="nav-label">
+                  <span className={`nav-caret${moreOpen ? ' open' : ''}`} aria-hidden="true">
+                    ›
+                  </span>
+                  More
+                </span>
+              </button>
+              {moreOpen ? <div className="nav-group">{navMore.map(navButton)}</div> : null}
+            </>
+          ) : null}
+          <div className="nav-sep" aria-hidden="true" />
+          {navFoot.map(navButton)}
           <div className="nav-foot">
             Screen pixels only. No game memory, no input, no overlays.
             {info?.stopShortcut ? (
@@ -464,6 +511,7 @@ export function App() {
           {tab === 'main' && profile.id === 'hunger' && <HungerMainView state={state} session={session} profile={profile} settings={settings} capturing={capturing} cloud={cloud} onTab={setTab} />}
           {tab === 'map' && profile.id === 'hunger' && <HungerMapView state={state} session={session} settings={settings} capturing={capturing} cloud={cloud} onSettings={() => setTab('settings')} />}
           {tab === 'quests' && profile.id === 'hunger' && <HungerQuestsView state={state} session={session} settings={settings} capturing={capturing} onOpenMap={() => setTab('map')} />}
+          {tab === 'challenges' && profile.id === 'hunger' && <HungerChallengesView state={state} session={session} />}
           {tab === 'train' && profile.id === 'hunger' && <HungerTrainView state={state} session={session} capturing={capturing} onOpenMap={() => setTab('map')} />}
           {tab === 'progress' && <ProgressView session={session} profile={profile} settings={settings} onSettings={updateSettings} bridge={bridge} onTab={setTab} />}
           {tab === 'history' && <HistoryView state={state} session={session} profile={profile} settings={settings} onSettings={updateSettings} bridge={bridge} onTab={setTab} />}

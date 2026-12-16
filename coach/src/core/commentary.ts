@@ -116,11 +116,6 @@ export function checkpointLine(spec: BenchmarkSpec, atSec: number, actual: numbe
   return finish(`${m}:${s}, ${actual} ${spec.noun}: ${verdict}.${mine}`)
 }
 
-/** A plain description when there is nothing better: "Under attack." */
-export function fallbackLine(ev: GameEvent): string {
-  return finish(`${humanize(ev.label)}.`)
-}
-
 /**
  * Said once when capture starts with commentary on: that it will talk, or why it will stay quiet
  * during play (so silence is never taken for a fault), and where it can talk instead. A status

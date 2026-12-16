@@ -45,8 +45,6 @@ export const FALLBACK_PRICES: readonly ModelPrice[] = [
   { id: 'claude-sonnet-5', label: 'Claude Sonnet 5', input: 2, output: 10, cacheRead: 0.2, fallbacks: false },
 ]
 
-export const DEFAULT_MODEL = 'claude-opus-5-5'
-
 /** A selectable model's price (the default model's when unknown). */
 export function modelPrice(id: string): ModelPrice {
   return MODELS.find((m) => m.id === id) ?? MODELS[0]

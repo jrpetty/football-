@@ -687,6 +687,14 @@ Then press **Choose the game window**, play, and listen.
   "30 minutes left", warnings at 10, 5, 2 and 1 minutes; routes and loot
   runs fit the time left. **Raid notes**: "two players at Gunline Fort",
   "heard shots by the mill".
+  - **The side menu with HUNGER**: Main screen, Map, Quests & stash,
+    Challenges, Companion, Train it and Progress; **More** folds away
+    Insights, Decisions, Ask the coach, History, Session timeline and
+    Usage & cost; at the foot, **Coach settings** (the game, map, party
+    size, live help and capture: the Coach screen of other games),
+    Settings and Policy & privacy. The button in the top bar says when
+    help is given ("Help after the raid" or "Live help") and opens the
+    policy page.
   - **Main screen** (where the app opens with HUNGER): the map, the
     Companion and the quests you are on together, with the raid timer,
     Got out and Died, and your party size along the top. A question asked
@@ -845,6 +853,16 @@ Then press **Choose the game window**, play, and listen.
     theirs back and the app ranks them (beaten, score, got out, kills).
     Nothing is sent by the app: codes and results travel by your own
     copy and paste.
+  - **Challenge board** (Challenges in the side menu). Twenty-four
+    squares, eight on each map (Sarlat Farm, Jacques Bridge, Sombre
+    Forest), easier first, the same for everyone: each square is a
+    challenge code, so a squad racing the board plays the same thing.
+    Click a square (or "Play the next one"), take it on, and beat it in
+    a raid: it ticks itself when you answer "Yes, beat it" after the
+    raid, or mark it by hand. Ranks at 1, 6, 12, 18 and all 24; a map
+    with all eight is cleared. "Copy my progress" gives one line for
+    your squad. Say "challenge board" or "next board challenge". What is
+    kept is one number on this PC.
   - **Share card.** Progress (and Next up after a raid) → Share card
     draws your latest session as a picture: raid by raid, got out,
     player kills by who, what you brought out, challenges, maps. Copy
@@ -878,6 +896,12 @@ Then press **Choose the game window**, play, and listen.
       the map briefing ("From your squad's notes…"), draw on the Map tab
       ("show our notes"), and travel to your squad as one code. Say
       "mark a trap here" to note where you are.
+    - **I spawned here.** For the first five minutes of a raid, Next up
+      asks "Where did you spawn?" with the map's spawn points (or say
+      "I spawned near the mill"). You are put there (your own word), it
+      starts this raid's path, and the place tracker starts from it: a
+      recognised view is only believed at a spot you could have run to
+      since. With learning on, the view at the spawn is learnt too.
     - **Sound.** Off until you turn it on; Windows only for now. The
       app hears what the PC plays, in memory, and says what a listener
       could: a shot or explosion, about how near (near, mid or far, from
@@ -899,7 +923,11 @@ Then press **Choose the game window**, play, and listen.
       distances work best; a louder gun reads as nearer; if two of them
       cannot both be right, it says which is the odd one out). It still says
       only near, mid or far: no metres to a shooter, no direction, and it
-      does not use where you are or which way you face. Save a clip with
+      does not use where you are or which way you face. **Measure it on
+      the map**: instead of typing the metres, click where you stood and
+      where your squadmate fired from, and the distance between your two
+      clicks is used for the latest shot heard. Both points are yours to
+      give; it is only for reference shots. Save a clip with
       its distance and the **distance quiz** plays it back and asks how
       far it was, so you learn to judge it yourself. Untested on real
       HUNGER audio: the detector is tuned on synthetic shots.

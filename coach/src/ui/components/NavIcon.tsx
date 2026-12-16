@@ -9,6 +9,7 @@ const PATHS: Record<string, string> = {
   ask: 'M12 21a9 9 0 1 0-8-4.9L3 21l4.9-1A9 9 0 0 0 12 21zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5M12 16.5v.01',
   map: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',
   quests: 'M6 3h9l3 3v15H6zM9 9h6M9 13h6M9 17h4',
+  challenges: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7zM6.5 7.5l1 1 2-2M15.5 16.5l1 1 2-2',
   train: 'M2 9l10-5 10 5-10 5zM6 11.2V16c2 2.2 10 2.2 12 0v-4.8M22 9v5',
   progress: 'M3 17l6-6 4 4 8-8M15 7h6v6',
   history: 'M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4',

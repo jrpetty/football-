@@ -536,6 +536,3 @@ export function schematicSvg(atlas: Atlas): string {
     .join('')
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}"><rect width="${S}" height="${S}" fill="#1d2420"/><g stroke="#2f3a33" stroke-width="1">${lines.join('')}</g><g fill="#56665b" font-family="sans-serif" font-size="13">${letters}</g><text x="${S - 12}" y="${S - 14}" text-anchor="end" fill="#56665b" font-family="sans-serif" font-size="14">${atlas.name.replace(/[<&>]/g, '')} · plain map from the atlas's places</text></svg>`
 }
-
-/** The grid square of a point on the plain map ("C4"). */
-export const gridRef = (p: { x: number; y: number }) => `${'ABCDEFGH'[Math.min(7, Math.max(0, Math.floor(p.x * 8)))]}${Math.min(8, Math.max(1, Math.floor(p.y * 8) + 1))}`

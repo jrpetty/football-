@@ -4,7 +4,7 @@
 // busiest loot spots where players tend to meet. The app does not know cliffs, rivers or walls: lines
 // are a plan to follow with your eyes open, not a path finder.
 
-import { atlasMetres, bearing, lootiestPlaces, nearestLocation, regionIn, roundM, spotLabel, whereLine, type Atlas, type AtlasSpot, type HPath, type HSpot } from './atlas.ts'
+import { atlasMetres, bearing, lootiestPlaces, nearestLocation, regionIn, roundM, spotLabel, type Atlas, type AtlasSpot, type HPath, type HSpot } from './atlas.ts'
 import { CATALOGUE, containerInfo } from './catalogue.ts'
 import { norm } from './data.ts'
 import { have, stashPlan, questSpotsFor, type StashBook } from './quests.ts'
@@ -663,18 +663,6 @@ export function runPaths(plan: RunPlan): HPath[] {
     ...(plan.extract ? [{ pts: plan.extract.path.pts, label: `out · ${roundM(plan.extract.path.metres)} m`, kind: 'extract' as const }] : []),
   ]
 }
-
-/** "Where next?" on a run: the first stop not yet reached. */
-export function nextStop(atlas: Atlas, plan: { stops: readonly { label: string; x: number; y: number }[] }, me: Pt | null, visited: readonly string[]): string | null {
-  const left = plan.stops.filter((s) => !visited.includes(s.label))
-  if (!left.length) return null
-  const n = left[0]
-  const d = me ? ` ${roundM(atlasMetres(atlas, me, n))} m ${bearing(me, n)} (${minText(minutesFor(atlasMetres(atlas, me, n)))})` : ''
-  return `Next: ${n.label}${d}.${left[1] ? ` Then ${left[1].label}.` : ''}`
-}
-
-/** "where am I", in words, from an atlas point. */
-export const hereLine = (atlas: Atlas, me: Pt) => whereLine(atlas, me)
 
 /** The way out as spots and lines for the map. */
 export function extractDrawing(plan: ExtractPlan, from: Pt): { spots: HSpot[]; paths: HPath[] } {

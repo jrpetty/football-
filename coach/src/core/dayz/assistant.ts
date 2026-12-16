@@ -5,7 +5,7 @@
 // spawns. Everything from the built-in data and what you told it; nothing read
 // off the screen, nothing guessed about other players.
 
-import { bearing, DAYZ_MAPS, dayzMap, distance, findPlace, km, neighbours, placesIn, type DayzMap, type DayzMapId, type DayzPlace, type PlaceMatch } from './places.ts'
+import { bearing, DAYZ_MAPS, dayzMap, distance, findPlace, km, neighbours, placesIn, type DayzMap, type DayzMapId, type DayzPlace } from './places.ts'
 import { parsePosition } from './mapView.ts'
 import { pointsOf, type StopKind, STOP_LABELS } from './lootRun.ts'
 import { footTime, straightSeconds } from './travel.ts'
@@ -24,12 +24,6 @@ export interface Spot {
 
 /** The map a spot is on. */
 export const mapOf = (s: { readonly map?: DayzMapId } | null | undefined): DayzMap => DAYZ_MAPS.find((m) => m.id === (s?.map ?? 'chernarus'))!
-
-/** A spot as a place, for the planners that start from a place. */
-export function spotPlace(s: Spot): PlaceMatch {
-  const place: DayzPlace = { name: s.label, kind: 'local', facilities: [], x: s.x, y: s.y }
-  return { place, map: mapOf(s), via: 'name' }
-}
 
 /** "I'm at Turovo", "I am near 135 012", "set my spot to Berezino": the spot, or null. */
 export function parseSetSpot(question: string, prefer: DayzMapId = 'chernarus'): Spot | null {
@@ -80,7 +74,6 @@ export function parseKitUpdate(question: string): { have: string[]; lost: string
 }
 
 export const kitFrom = (s: string | number | undefined): Set<string> => new Set(String(s ?? '').split(',').filter((x) => KIT.some((k) => k.id === x)))
-export const kitTo = (have: Set<string>): string => KIT.filter((k) => have.has(k.id)).map((k) => k.id).join(',')
 
 export function kitLine(have: Set<string>): string {
   const missing = KIT.filter((k) => !have.has(k.id))

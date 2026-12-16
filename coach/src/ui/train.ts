@@ -150,6 +150,15 @@ export class TrainHub {
     this.take(this.learner.fix({ map, x: kept.x, y: kept.y, s: kept.s, at }, sp.widthM), sp.widthM)
   }
 
+  /** Where the raid starts, told by you: the tracker starts from there, and with learning on the view there is learnt. */
+  onSpawn(map: string, kept: { x: number; y: number; s: 'a' | 'p' }, at = Date.now()): void {
+    this.tracker.known(kept.x, kept.y, at)
+    if (!this.learnOn()) return
+    const sp = this.host.space(map)
+    if (sp.s !== kept.s) return
+    this.take(this.learner.fix({ map, x: kept.x, y: kept.y, s: kept.s, at }, sp.widthM), sp.widthM)
+  }
+
   private take(add: ReturnType<SceneLearner['fix']>, widthM: number): number {
     if (!add.length) return 0
     const r = addScenes(this.host.get().scenes, add, widthM)

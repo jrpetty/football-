@@ -1,6 +1,6 @@
 import { isDiscordWebhook } from '../../core/notify.ts'
 import { colourWord, probeIcon } from '../../core/hud/icons.ts'
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import type { GsiServerStatus, PlatformInfo, SightlineBridge, VoiceModelStatus } from '../../../shared/bridge.ts'
 import { AI_PROVIDERS, aiReady, PROVIDER_LABEL, providerReady, usingClaude, visionReady, type CloudStatus } from '../../../shared/cloud.ts'
 import type { GameProfile } from '../../core/profile/schema.ts'
@@ -43,12 +43,34 @@ interface Props {
   onUsage: () => void
 }
 
-export function SettingsView({ settings, onSettings, session, info, catalog, bridge, cloud, onCloud, profile, usage, onUsage }: Props) {
+/** "Jump to" chips for the sections on the page: the list is long, and what you want is usually one of them. */
+function Jump({ page, game }: { page: RefObject<HTMLDivElement | null>; game: string }) {
+  const [list, setList] = useState<readonly { id: string; label: string }[]>([])
+  useEffect(() => {
+    const heads = page.current?.querySelectorAll<HTMLHeadingElement>('h2[id]') ?? []
+    setList([...heads].map((h) => ({ id: h.id, label: (h.textContent ?? '').replace(/\s*[:(].*$/, '').trim() })).filter((x) => x.label))
+  }, [page, game])
+  if (list.length < 4) return null
   return (
-    <div className="page">
+    <div className="jump" role="navigation" aria-label="Jump to a section">
+      <span className="small muted">Jump to</span>
+      {list.map((x) => (
+        <button key={x.id} type="button" className="chip" onClick={() => document.getElementById(x.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+          {x.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function SettingsView({ settings, onSettings, session, info, catalog, bridge, cloud, onCloud, profile, usage, onUsage }: Props) {
+  const page = useRef<HTMLDivElement>(null)
+  return (
+    <div className="page" ref={page}>
       <div>
         <h1>Settings</h1>
         <p className="lede">How the coach sounds, when it may speak, how it sees, what it remembers, and how you talk to it.</p>
+        <Jump page={page} game={profile.id} />
       </div>
 
       <CloudPanel bridge={bridge} cloud={cloud} onCloud={onCloud} profile={profile} settings={settings} usage={usage} onUsage={onUsage} />

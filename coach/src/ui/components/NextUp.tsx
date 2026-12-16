@@ -229,6 +229,49 @@ function Before({ state, session, map, mine, byMap, carry, short, count, pick, a
   )
 }
 
+/** "Where did you spawn?": asked for the first minutes of a raid. Your answer is where the place tracker starts from. */
+function Spawn({ state, session, map, now }: { state: SessionState; session: CoachSession; map: string; now: number }) {
+  const [said, setSaid] = useState('')
+  const [open, setOpen] = useState(false)
+  const clock = state.raidClock
+  const set = state.raidSpawn?.map === map ? state.raidSpawn : null
+  const spawns = session.spawns(map)
+  if (!clock || !spawns.length) return null
+  // Asked for the first five minutes; after that it is one small line you can open.
+  const early = now - clock.setAt < 5 * 60_000
+  if (set && !open)
+    return (
+      <p className="small nu-line nu-spawn-set">
+        Started {set.label.replace(/^Spawn /, '')}.{' '}
+        <button type="button" className="link-btn small" onClick={() => setOpen(true)}>
+          Change
+        </button>
+        {said ? <span className="muted"> {said}</span> : null}
+      </p>
+    )
+  if (!early && !open)
+    return (
+      <p className="small nu-line">
+        <button type="button" className="link-btn small" onClick={() => setOpen(true)}>
+          Set where you spawned
+        </button>
+      </p>
+    )
+  return (
+    <div className="nu-spawn" aria-label="Where you spawned">
+      <span className="qn-label">Where did you spawn?</span>
+      <div className="chips">
+        {spawns.map((s) => (
+          <button key={s.key} type="button" className="chip" aria-pressed={set?.key === s.key} onClick={() => (setSaid(session.spawnedAt(s.key, map)), setOpen(false))}>
+            {s.label}
+          </button>
+        ))}
+      </div>
+      <p className="small muted">Pick it while you are still there. The app then keeps track of you from that spot, and it is the start of this raid's path.</p>
+    </div>
+  )
+}
+
 function During({ state, session, map, now, short, hasQuests, count, ask }: { state: SessionState; session: CoachSession; map: string; now: number; short: ReturnType<typeof stillShort>; hasQuests: boolean; count: (item: string, d: number) => void; ask: (q: string) => void }) {
   const t = timeAdvice(state.raidClock!, now)
   const carrying = Object.entries(state.stash.haul).filter(([, n]) => n > 0)
@@ -237,6 +280,7 @@ function During({ state, session, map, now, short, hasQuests, count, ask }: { st
   return (
     <>
       <p className={`nu-time nu-t-${t.level}`}>{t.text}</p>
+      <Spawn state={state} session={session} map={map} now={now} />
       <ChallengeRules state={state} session={session} />
       <Kills state={state} session={session} />
       {t.level === 'head' || t.level === 'go' ? (
