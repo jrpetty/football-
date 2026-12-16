@@ -3028,7 +3028,7 @@ export class CoachSession {
       this.setChallengesOn(on)
       return { text: on ? 'Challenge mode is on. Say "roll a challenge", or press Roll in Next up.' : 'Challenge mode is off.', card: null, lookup: null, map: null }
     }
-    if (/\b(roll (a|me a|another|the)? ?challenge|challenge me|random kit|kit randomi[sz]er|randomi[sz]e (my )?kit|re-?roll)\b/i.test(q)) {
+    if (/\b((roll|give me|gimme|new|another)\b.{0,20}\bchallenge|challenge me|random kit|kit randomi[sz]er|randomi[sz]e (my )?kit|re-?roll)\b/i.test(q)) {
       if (!this.challengesOn()) return { text: 'Challenge mode is off. Say "turn on challenge mode", or press Challenge mode in Next up.', card: null, lookup: null, map: null }
       const mode: ChallengeMode = /\b(hard|tough|difficult)\b/i.test(q) ? 'hard' : /\b(fun|easy)\b/i.test(q) ? 'fun' : 'any'
       return { text: challengeText(this.rollChallenge(mode)), card: null, lookup: null, map: null }
