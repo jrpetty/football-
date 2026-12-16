@@ -800,7 +800,8 @@ Then press **Choose the game window**, play, and listen.
     bones, Iron stomach, Long way home and Boss hunt. Some fun ones add a
     twist. **Gun only** (its own button, or say "gun only challenge"):
     One gun, Pistols only, Long guns only and Budget gun (the cheapest
-    gun you own), each with no melee weapon and no grenades; with no gun
+    gun you own), each with no melee weapon and no grenades; roll one at
+    random or pick it by name (or say "pistol only challenge"); with no gun
     in your stash it rolls from every gun in the game and says so. Take
     it on, and its rules show in the raid; afterwards the quick
     questions ask if you beat it ("Beaten 3 of 5 challenges"). Nothing
@@ -895,7 +896,8 @@ Then press **Choose the game window**, play, and listen.
       the metres beside that shot (or say "that shot was 300 metres").
       From then on near means under 100 m, mid 100 to 300 m and far over
       300 m, fitted to your references (two or three at different
-      distances work best; a louder gun reads as nearer). It still says
+      distances work best; a louder gun reads as nearer; if two of them
+      cannot both be right, it says which is the odd one out). It still says
       only near, mid or far: no metres to a shooter, no direction, and it
       does not use where you are or which way you face. Save a clip with
       its distance and the **distance quiz** plays it back and asks how

@@ -44,8 +44,6 @@
 .tr-near { border: 1px solid var(--line-strong); border-radius: 999px; padding: 0 7px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
 .tr-tell { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
 .tr-dist { display: flex; gap: 6px; align-items: center; }
-.train .tr-dist input { width: 52px; padding: 1px 6px; font-size: 12px; }
-.train input.tr-m { width: 190px; }
 .tr-meter { flex: 1; min-width: 100px; height: 8px; background: var(--bg-sunken); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .tr-meter div { height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); transition: width 0.12s linear; }
 .tr-quiz { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
@@ -54,3 +52,10 @@
 .train input[type='text'], .train input:not([type]) { width: 100%; }
 
 .tr-notes li.tr-odd { color: var(--warn); }
+
+/* Forms in a card: one line, the box takes the room (a card is a column, so no flex-basis here: it would be a height). */
+.tr-form { display: flex; gap: 6px; align-items: center; }
+.train .tr-form input { flex: 1; min-width: 0; width: auto; }
+.train .tr-form input.tr-mono { font-family: ui-monospace, monospace; font-size: 12px; }
+.train .btn-row input.tr-m { width: 190px; flex: none; }
+.train .tr-heard .tr-dist input { width: 56px; padding: 1px 6px; font-size: 12px; }

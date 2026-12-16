@@ -325,14 +325,14 @@ function Notes({ session, map, onOpenMap }: { state: SessionState; session: Coac
             </button>
           </div>
           <form
-            className="ch-codein"
+            className="tr-form"
             onSubmit={(e) => {
               e.preventDefault()
               setSaid(t.useNotesCode(code))
               setCode('')
             }}
           >
-            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Squad notes code: HN1.…" aria-label="Squad notes code" spellCheck={false} />
+            <input className="tr-mono" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Squad notes code: HN1.…" aria-label="Squad notes code" spellCheck={false} />
             <button type="submit" className="btn sm" disabled={!code.trim()}>
               Add their notes
             </button>
@@ -445,7 +445,7 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
             </button>
           </div>
           <form
-            className="ch-codein"
+            className="tr-form"
             onSubmit={(e) => {
               e.preventDefault()
               setSaid(t.teachSound(name, 'note'))
