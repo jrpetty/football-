@@ -74,11 +74,12 @@ const noteId = (at: number) => `n${at.toString(36)}-${(seq++ % 1296).toString(36
 const clean = (t: string) => t.replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_NOTE_TEXT)
 
 /** Add a note; one of the same kind within MERGE_M counts up instead (and takes the new words, if any). */
-export function addNote(book: TrainBook, n: { map: string; x: number; y: number; s: 'a' | 'p'; kind: NoteKind; text?: string; from?: string; n?: number }, widthM: number, at: number): { book: TrainBook; note: MapNote; merged: boolean } {
+export function addNote(book: TrainBook, n: { map: string; x: number; y: number; s: 'a' | 'p'; kind: NoteKind; text?: string; from?: string; n?: number; takeMost?: boolean }, widthM: number, at: number): { book: TrainBook; note: MapNote; merged: boolean } {
   const text = n.text ? clean(n.text) : ''
   const near = book.notes.find((o) => o.map === n.map && o.s === n.s && o.kind === n.kind && Math.hypot(o.x - n.x, o.y - n.y) * widthM <= MERGE_M)
   if (near) {
-    const note: MapNote = { ...near, n: Math.min(999, near.n + (n.n ?? 1)), at, ...(text ? { text } : {}) }
+    // A squadmate's code carries their count: take the larger, so pasting the same code twice changes nothing.
+    const note: MapNote = { ...near, n: Math.min(999, n.takeMost ? Math.max(near.n, n.n ?? 1) : near.n + (n.n ?? 1)), at, ...(text ? { text } : {}) }
     return { book: { version: 1, notes: book.notes.map((o) => (o === near ? note : o)) }, note, merged: true }
   }
   const note: MapNote = { id: noteId(at), map: n.map, x: Math.min(1, Math.max(0, n.x)), y: Math.min(1, Math.max(0, n.y)), s: n.s, kind: n.kind, n: Math.min(999, Math.max(1, n.n ?? 1)), at, ...(text ? { text } : {}), ...(n.from ? { from: n.from.slice(0, 30) } : {}) }
@@ -103,10 +104,19 @@ export function notesCode(book: TrainBook, map: string): string | null {
 }
 
 export function readNotesCode(code: string): { map: string; notes: { kind: NoteKind; x: number; y: number; s: 'a' | 'p'; n: number; text?: string }[] } | null {
-  const m = /HN1\.([A-Za-z0-9_-]{8,60000})/.exec(code.replace(/\s+/g, ''))
-  if (!m) return null
+  // The code as pasted: on its own, with words after it ("… have fun"), or broken over lines by a chat app.
+  const whole = /HN1\.([A-Za-z0-9_-]{8,200000})/
+  for (const text of [code, code.replace(/\s+/g, '')]) {
+    const m = whole.exec(text)
+    const got = m ? notesFrom(m[1]!) : null
+    if (got) return got
+  }
+  return null
+}
+
+function notesFrom(body: string): { map: string; notes: { kind: NoteKind; x: number; y: number; s: 'a' | 'p'; n: number; text?: string }[] } | null {
   try {
-    const v = JSON.parse(unb64u(m[1]!)) as unknown
+    const v = JSON.parse(unb64u(body)) as unknown
     if (!Array.isArray(v) || typeof v[0] !== 'string' || !/^[a-z0-9-]{1,40}$/.test(v[0]) || !Array.isArray(v[1]) || v[1].length > 400) return null
     const notes: { kind: NoteKind; x: number; y: number; s: 'a' | 'p'; n: number; text?: string }[] = []
     for (const r of v[1] as unknown[]) {
@@ -131,7 +141,7 @@ export function mergeNotes(book: TrainBook, code: string, widthFor: (map: string
   let added = 0
   let merged = 0
   for (const n of got.notes) {
-    const r = addNote(b, { map: got.map, ...n, from }, widthFor(got.map), at)
+    const r = addNote(b, { map: got.map, ...n, from, takeMost: true }, widthFor(got.map), at)
     b = r.book
     if (r.merged) merged++
     else added++

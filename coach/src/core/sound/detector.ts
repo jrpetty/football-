@@ -310,6 +310,8 @@ export class SoundEngine {
     }
     // A full-scale sine is about −6 dB here; +6 puts 0 at "as loud as it gets".
     const level = db(total) + 6
+    // A broken sample (not a number) must not poison the running levels: leave this frame out.
+    if (!Number.isFinite(level)) return
     this.level = level
     // Spectral flux: how much louder each band got since the last frame.
     let flux = 0
@@ -339,41 +341,49 @@ export class SoundEngine {
     hist.push(flux)
     if (hist.length > 140) hist.shift()
 
-    const p = this.pending
-    if (p) {
-      p.frames++
-      p.env.push(level)
-      if (level > p.peak) {
-        p.peak = level
-        p.peakFrame = p.frames
-        p.low = low / (total || 1)
-        p.mid = mid / (total || 1)
-        p.high = high / (total || 1)
-      }
-      if (p.frames <= 3) for (let b = 0; b < MELS; b++) p.shape[b] = Math.max(p.shape[b]!, bands[b]!)
-      const done = p.frames * this.frameMs >= 900 || (p.frames * this.frameMs >= 180 && level < p.peak - 26)
-      if (done) {
-        this.pending = null
-        const e = this.classify(p)
-        if (e) {
-          out.push(e)
-          if (e.kind === 'shot' && !e.yours) {
-            this.shots.push(e.at)
-            this.shots = this.shots.filter((t) => e.at - t <= FIGHT_MS)
-            if (this.shots.length >= FIGHT_SHOTS && e.at - this.lastFight > 30_000) {
-              this.lastFight = e.at
-              out.push({ kind: 'fight', at: e.at, level: e.level, near: e.near, conf: Math.min(1, this.shots.length / 8), shots: this.shots.length, shape: e.shape })
-            }
-          }
-        }
-      }
-      return
-    }
     // An onset: a sudden jump well above the usual, and clearly above the quiet level.
     const strict = this.tuning.strict
-    if (this.frameNo > 20 && flux > Math.max(6 + strict * 0.3, mean + 3.2 * sd + 2) && level > Math.max(-62 + strict, this.floor + 14 + strict) && at - this.lastOnset > 90) {
+    const onset = this.frameNo > 20 && flux > Math.max(6 + strict * 0.3, mean + 3.2 * sd + 2) && level > Math.max(-62 + strict, this.floor + 14 + strict) && at - this.lastOnset > 90
+    const p = this.pending
+    if (p) {
+      // The next shot of a burst lands on the tail of this one: close this one here, so each is counted.
+      if (onset && p.frames * this.frameMs >= 90) {
+        this.finish(p, out)
+      } else {
+        p.frames++
+        p.env.push(level)
+        // The peak belongs to the attack (the first 70 ms). A louder sound later is another sound, not this one's peak.
+        if (level > p.peak && p.frames * this.frameMs <= 70) {
+          p.peak = level
+          p.peakFrame = p.frames
+          p.low = low / (total || 1)
+          p.mid = mid / (total || 1)
+          p.high = high / (total || 1)
+        }
+        if (p.frames <= 3) for (let b = 0; b < MELS; b++) p.shape[b] = Math.max(p.shape[b]!, bands[b]!)
+        if (p.frames * this.frameMs >= 900 || (p.frames * this.frameMs >= 180 && level < p.peak - 26)) this.finish(p, out)
+        return
+      }
+    }
+    if (onset) {
       this.lastOnset = at
       this.pending = { at, frames: 1, peak: level, peakFrame: 1, env: [level], low: low / (total || 1), mid: mid / (total || 1), high: high / (total || 1), shape: Float32Array.from(bands), attack: flux }
+    }
+  }
+
+  /** A sound is over (it died away, or the next one began): say what it was, and count a burst of shots as a fight. */
+  private finish(p: Pending, out: SoundEvent[]): void {
+    this.pending = null
+    const e = this.classify(p)
+    if (!e) return
+    out.push(e)
+    if (e.kind === 'shot' && !e.yours) {
+      this.shots.push(e.at)
+      this.shots = this.shots.filter((t) => e.at - t <= FIGHT_MS)
+      if (this.shots.length >= FIGHT_SHOTS && e.at - this.lastFight > 30_000) {
+        this.lastFight = e.at
+        out.push({ kind: 'fight', at: e.at, level: e.level, near: e.near, conf: Math.min(1, this.shots.length / 8), shots: this.shots.length, shape: e.shape })
+      }
     }
   }
 
@@ -396,7 +406,8 @@ export class SoundEngine {
     const wide = shape.filter((v) => v > 0.45).length / MELS
     if (rise > 70) return null
     const kind: 'shot' | 'explosion' = p.low > 0.6 && decay >= 300 ? 'explosion' : 'shot'
-    if (kind === 'shot' && (wide < 0.4 || decay > 800 || decay < 20)) return null
+    // A shot rings on, even a far one; a click with no tail (a footstep, a UI tick) is not one.
+    if (kind === 'shot' && (wide < 0.4 || decay > 800 || decay < 45)) return null
     // Near, mid or far: how loud against your own shot (or full scale), and how dull (far sounds lose their top end).
     const ref = (this.tuning.ref ?? -6) + this.tuning.nudge
     const drop = ref - p.peak

@@ -156,16 +156,24 @@ export interface ChallengeInput {
   readonly pick?: string
   /** How many quests you are on (Quest sprint needs two). */
   readonly quests?: number
+  /** Your own name, as your squad types it: so "who is the VIP" comes out the same on each of your PCs. */
+  readonly me?: string
 }
 
 interface Ctx {
+  /** The shared draws: numbers, places, who. The same for everyone with the same seed, whatever they own. */
   readonly r: () => number
   readonly pool: readonly Arm[]
   readonly people: readonly string[]
   readonly atlas: Atlas | null
   readonly map: string
   readonly quests: number
+  /** One of a list by the shared draws (places, numbers). */
   pick<T>(list: readonly T[]): T
+  /** One of a list from your own stash: its own draws, so what you own never changes the rules or the numbers. */
+  kit<T>(list: readonly T[]): T
+  /** One of the squad, the same one on each of your PCs when you have typed each other's names. */
+  who(): string
 }
 interface Template {
   readonly id: string
@@ -223,7 +231,7 @@ const FIRST_KITS: readonly Template[] = [
     fits: (c) => guns(c).length > 0 && melee(c).length > 0,
     make: (c) => ({
       blurb: 'One gun and one melee weapon each, picked at random from what you own.',
-      kit: each(c, () => [c.pick(guns(c)).name, c.pick(melee(c)).name]),
+      kit: each(c, () => [c.kit(guns(c)).name, c.kit(melee(c)).name]),
       rules: ['Only what you rolled. Guns you find go in the bag, not in your hands.'],
     }),
   },
@@ -234,7 +242,7 @@ const FIRST_KITS: readonly Template[] = [
     fits: (c) => pistols(c).length > 0 && melee(c).some((a) => a.hands !== 2),
     make: (c) => ({
       blurb: 'A pistol and a one-handed blade. No rifles.',
-      kit: each(c, () => [c.pick(pistols(c)).name, c.pick(melee(c).filter((a) => a.hands !== 2)).name]),
+      kit: each(c, () => [c.kit(pistols(c)).name, c.kit(melee(c).filter((a) => a.hands !== 2)).name]),
       rules: ['No rifles, even ones you find.', 'Pistol to open a fight, blade to finish it.'],
     }),
   },
@@ -248,7 +256,7 @@ const FIRST_KITS: readonly Template[] = [
       const g = thrown(c)
       return {
         blurb: `Everyone takes the ${b.name}${g.length ? ' and one grenade' : ''}. Nothing else to fight with.`,
-        kit: each(c, () => [b.name, ...(g.length ? [c.pick(g).name] : [])]),
+        kit: each(c, () => [b.name, ...(g.length ? [c.kit(g).name] : [])]),
         rules: ['Blades only. Grenades only if you rolled one.', 'Sneak up: hits from behind count double for bragging.'],
       }
     },
@@ -260,7 +268,7 @@ const FIRST_KITS: readonly Template[] = [
     fits: (c) => thrown(c).length > 0 && melee(c).length > 0,
     make: (c) => ({
       blurb: 'Grenades and a melee weapon. No guns.',
-      kit: each(c, () => [...new Set([c.pick(thrown(c)).name, c.pick(thrown(c)).name])].concat(c.pick(melee(c)).name)),
+      kit: each(c, () => [...new Set([c.kit(thrown(c)).name, c.kit(thrown(c)).name])].concat(c.kit(melee(c)).name)),
       rules: ['No guns.', 'Throw first, ask later. Pick up every grenade you see.'],
     }),
   },
@@ -288,7 +296,7 @@ const FIRST_KITS: readonly Template[] = [
     fits: (c) => twoHanded(c).length > 0,
     make: (c) => ({
       blurb: 'A two-handed melee weapon each. No guns.',
-      kit: each(c, () => [c.pick(twoHanded(c)).name]),
+      kit: each(c, () => [c.kit(twoHanded(c)).name]),
       rules: ['No guns.', 'Heavy attacks only on the first swing of a fight.'],
     }),
   },
@@ -314,7 +322,7 @@ const FIRST_KITS: readonly Template[] = [
     fits: (c) => guns(c).length > 0 && melee(c).length > 0,
     make: (c) => ({
       blurb: 'One gun with five rounds, and a melee weapon.',
-      kit: each(c, () => [c.pick(guns(c)).name, c.pick(melee(c)).name]),
+      kit: each(c, () => [c.kit(guns(c)).name, c.kit(melee(c)).name]),
       rules: ['Take in five rounds. Ammo you find counts.', 'Make each shot count; melee for the rest.'],
     }),
   },
@@ -352,8 +360,8 @@ const FIRST_KITS: readonly Template[] = [
     hard: false,
     fits: (c) => c.people.length > 1 && guns(c).length > 0 && melee(c).length > 0,
     make: (c) => {
-      const g = c.pick(guns(c)).name
-      const m = c.pick(melee(c)).name
+      const g = c.kit(guns(c)).name
+      const m = c.kit(melee(c)).name
       return {
         blurb: `The whole squad takes the ${g} and the ${m}.`,
         kit: each(c, () => [g, m]),
@@ -369,7 +377,7 @@ const FIRST_KITS: readonly Template[] = [
     fits: (c) => melee(c).length > 0,
     make: (c) => ({
       blurb: 'One melee weapon each. No guns, no grenades.',
-      kit: each(c, () => [c.pick(melee(c)).name]),
+      kit: each(c, () => [c.kit(melee(c)).name]),
       rules: ['No firearms and no grenades, even ones you find.', 'Get out with at least one thing worth selling.'],
     }),
   },
@@ -407,7 +415,7 @@ const FIRST_KITS: readonly Template[] = [
       const p = pistols(c)
       return {
         blurb: `No armour. One melee weapon${p.length ? ' and one pistol' : ''}.`,
-        kit: each(c, () => [c.pick(melee(c)).name, ...(p.length ? [c.pick(p).name] : [])]),
+        kit: each(c, () => [c.kit(melee(c)).name, ...(p.length ? [c.kit(p).name] : [])]),
         rules: ['No armour, not even what you find.'],
       }
     },
@@ -419,7 +427,7 @@ const FIRST_KITS: readonly Template[] = [
     fits: (c) => guns(c).length > 0 || melee(c).length > 0,
     make: (c) => ({
       blurb: 'No healing items. Any one weapon you own, picked at random.',
-      kit: each(c, () => [c.pick(c.pool.filter((a) => a.kind !== 'thrown')).name]),
+      kit: each(c, () => [c.kit(c.pool.filter((a) => a.kind !== 'thrown')).name]),
       rules: ['Bandages and medicine stay in the stash. Food you find is fine.'],
     }),
   },
@@ -448,7 +456,7 @@ const FIRST_KITS: readonly Template[] = [
       const spot = c.atlas!.spots.find((s) => s.c === 'boss' && !s.u && s.n.toLowerCase().includes(b.name.toLowerCase()))
       return {
         blurb: `Kill ${b.name}${b.near ? ` near ${b.near}` : ''} with melee only.`,
-        kit: each(c, () => [c.pick(melee(c)).name]),
+        kit: each(c, () => [c.kit(melee(c)).name]),
         rules: [`${b.name} goes down before you leave.`, 'Melee only on the boss.', ...(b.tip ? [`Tip: ${b.tip}`] : [])],
         stops: spot ? [{ label: b.name, x: spot.x, y: spot.y }] : [],
       }
@@ -465,7 +473,7 @@ const LATER_KITS: readonly Template[] = [
     fits: (c) => guns(c).length > 0,
     make: (c) => ({
       blurb: 'One gun each, picked at random from what you own. Nothing else to fight with.',
-      kit: each(c, () => [c.pick(guns(c)).name]),
+      kit: each(c, () => [c.kit(guns(c)).name]),
       rules: ['Gun only: no melee weapon, no grenades.', 'Out of ammo means running, not swinging.', 'Guns you find go in the bag, not in your hands.'],
     }),
   },
@@ -476,7 +484,7 @@ const LATER_KITS: readonly Template[] = [
     fits: (c) => pistols(c).length > 0,
     make: (c) => ({
       blurb: 'A pistol each from what you own. No long guns, no blades.',
-      kit: each(c, () => [c.pick(pistols(c)).name]),
+      kit: each(c, () => [c.kit(pistols(c)).name]),
       rules: ['Pistols only, even for infected.', 'No melee weapon, no grenades.', 'A pistol you find may replace yours; a rifle may not.'],
     }),
   },
@@ -487,7 +495,7 @@ const LATER_KITS: readonly Template[] = [
     fits: (c) => c.pool.some((a) => a.kind === 'rifle'),
     make: (c) => ({
       blurb: 'A rifle each from what you own, and nothing for close work.',
-      kit: each(c, () => [c.pick(c.pool.filter((a) => a.kind === 'rifle')).name]),
+      kit: each(c, () => [c.kit(c.pool.filter((a) => a.kind === 'rifle')).name]),
       rules: ['Rifle only: no pistol, no melee weapon, no grenades.', 'Keep your distance: every fight is a long one.'],
     }),
   },
@@ -735,7 +743,7 @@ const GAME_MODES: readonly Template[] = [
     game: true,
     fits: (c) => c.people.length > 1,
     make: (c) => {
-      const vip = c.pick(c.people)
+      const vip = c.who()
       const blade = worstBlade(c)
       return {
         blurb: `${vip === 'You' ? 'You are' : `${vip} is`} the VIP: carries the loot, barely armed. Everyone else keeps them alive.`,
@@ -770,7 +778,7 @@ const GAME_MODES: readonly Template[] = [
     fits: (c) => c.people.length > 1 && places(c.atlas).length > 0,
     make: (c) => {
       const p = c.pick(places(c.atlas))
-      const hider = c.pick(c.people)
+      const hider = c.who()
       return {
         blurb: `${hider === 'You' ? 'You hide' : `${hider} hides`} within 100 m of ${p.n}; the rest have five minutes to find ${hider === 'You' ? 'you' : 'them'}.`,
         kit: [],
@@ -820,39 +828,78 @@ export const CHALLENGE_IDS = [...TEMPLATES, ...GAME_MODES].map((t) => t.id)
 
 /** Roll a challenge for the next raid. */
 export function rollChallenge(inp: ChallengeInput): Challenge {
-  const r = rng(inp.seed)
+  // Three sets of draws from one seed, so a challenge read back from its code is the one its sender saw:
+  // which challenge (not needed when it is named), its numbers and places, and the kit from your own stash.
+  const seed = inp.seed >>> 0
+  const sel = rng((seed ^ 0x9e3779b9) >>> 0)
+  const r = rng(seed)
+  const kitR = rng((seed ^ 0x85ebca6b) >>> 0)
+  const tw = rng((seed ^ 0xc2b2ae35) >>> 0)
   const own = yourArms(inp.have)
+  const people = inp.people.length ? inp.people : ['You']
+  // The squad by name, in a fixed order: "You" stands for your own name when you have given it.
+  const me = (inp.me ?? '').trim()
+  const roster = me ? [me, ...people.slice(1)].sort((a, z) => a.toLowerCase().localeCompare(z.toLowerCase())) : people
+  const at = <T,>(draw: () => number, l: readonly T[]) => l[Math.floor(draw() * l.length)]!
+  const ctxFor = (pool: readonly Arm[]): Ctx => ({
+    r,
+    pool,
+    people,
+    atlas: inp.atlas,
+    map: inp.map,
+    quests: inp.quests ?? 0,
+    pick: (l) => at(r, l),
+    kit: (l) => at(kitR, l),
+    who: () => {
+      const name = at(r, roster)
+      return me && name === me ? 'You' : name
+    },
+  })
   // Too little to roll from (no gun and no melee weapon): roll from every weapon in the game, and say so.
   // A gun-only kit with no gun in the stash is rolled from every gun in the game instead.
   const gunOnly = inp.mode === 'guns' || GUN_ONLY.includes(inp.pick ?? '')
-  const fromStash = gunOnly ? own.some(isGun) : own.some(isGun) || own.some((a) => a.kind === 'melee')
-  const pool = fromStash ? own : arsenal()
-  const ctx: Ctx = { r, pool, people: inp.people.length ? inp.people : ['You'], atlas: inp.atlas, map: inp.map, quests: inp.quests ?? 0, pick: <T,>(l: readonly T[]) => l[Math.floor(r() * l.length)]! }
-  let t: Template
-  if (inp.mode === 'game') {
-    const named = inp.pick ? GAME_MODES.find((g) => g.id === inp.pick && g.fits(ctx)) : undefined
-    const can = GAME_MODES.filter((g) => g.id !== inp.not && g.fits(ctx))
-    t = named ?? ctx.pick(can.length ? can : GAME_MODES.filter((g) => g.id === 'shot-chaser'))
-  } else if (inp.pick && TEMPLATES.some((x) => x.id === inp.pick && x.fits(ctx))) {
-    t = TEMPLATES.find((x) => x.id === inp.pick)!
-  } else if (inp.mode === 'guns') {
-    const can = LATER_KITS.filter((x) => x.id !== inp.not && x.fits(ctx))
-    t = ctx.pick(can.length ? can : LATER_KITS.filter((x) => x.id === 'one-gun'))
-  } else {
-    const hard = inp.mode === 'hard' ? true : inp.mode === 'fun' ? false : r() < 0.3
-    const can = TEMPLATES.filter((x) => x.hard === hard && x.id !== inp.not && x.fits(ctx))
-    const list = can.length ? can : TEMPLATES.filter((x) => x.id !== inp.not && x.fits(ctx))
-    t = ctx.pick(list.length ? list : TEMPLATES.filter((x) => x.id === 'treasure'))
+  let fromStash = gunOnly ? own.some(isGun) : own.some(isGun) || own.some((a) => a.kind === 'melee')
+  let ctx = ctxFor(fromStash ? own : arsenal())
+  const named = inp.pick ? (inp.mode === 'game' ? GAME_MODES : TEMPLATES).find((x) => x.id === inp.pick) : undefined
+  let t: Template | undefined
+  if (named?.fits(ctx)) t = named
+  else if (named && !named.game && fromStash) {
+    // A kit named by a code or a button that your stash cannot make (no pistol for Pistols only): the same
+    // challenge, rolled from every weapon in the game, and marked as such.
+    // (Then from the weapons the data is unsure can be had yet, such as grenades: a code still means the same thing.)
+    for (const pool of [arsenal(), arms().all]) {
+      const wide = ctxFor(pool)
+      if (!named.fits(wide)) continue
+      t = named
+      ctx = wide
+      fromStash = false
+      break
+    }
+  }
+  if (!t) {
+    if (inp.mode === 'game') {
+      const can = GAME_MODES.filter((g) => g.id !== inp.not && g.fits(ctx))
+      t = at(sel, can.length ? can : GAME_MODES.filter((g) => g.id === 'shot-chaser'))
+    } else if (inp.mode === 'guns') {
+      const can = LATER_KITS.filter((x) => x.id !== inp.not && x.fits(ctx))
+      t = at(sel, can.length ? can : LATER_KITS.filter((x) => x.id === 'one-gun'))
+    } else {
+      const hard = inp.mode === 'hard' ? true : inp.mode === 'fun' ? false : sel() < 0.3
+      const can = TEMPLATES.filter((x) => x.hard === hard && x.id !== inp.not && x.fits(ctx))
+      const list = can.length ? can : TEMPLATES.filter((x) => x.id !== inp.not && x.fits(ctx))
+      t = at(sel, list.length ? list : TEMPLATES.filter((x) => x.id === 'treasure'))
+    }
   }
   const m = t.make(ctx)
   const rules = [...m.rules]
-  // Some fun kit challenges get a twist (not one that repeats a rule already there).
-  if (!t.game && !t.hard && r() < 0.5) {
-    const twist = ctx.pick(TWISTS.filter((x) => !(m.out && /balloon/.test(x))))
-    if (!rules.includes(twist)) rules.push(`Twist: ${twist}`)
+  // Some fun kit challenges get a twist (drawn apart from the kit, so the squad gets the same one; left off when
+  // it would clash with the way out).
+  if (!t.game && !t.hard && tw() < 0.5) {
+    const twist = at(tw, TWISTS)
+    if (!(m.out && /balloon/.test(twist)) && !rules.includes(twist)) rules.push(`Twist: ${twist}`)
   }
   const stops = (m.stops ?? []).map((s) => ({ ...s, label: s.label || (inp.atlas ? (nearestLocation(inp.atlas, s)?.n ?? 'Here') : 'Here') }))
-  return { id: t.id, title: t.title, hard: t.hard, blurb: m.blurb, kit: m.kit, rules, stops, out: m.out ?? null, fromStash, seed: inp.seed >>> 0, game: !!t.game, goal: m.goal ?? null }
+  return { id: t.id, title: t.title, hard: t.hard, blurb: m.blurb, kit: m.kit, rules, stops, out: m.out ?? null, fromStash, seed, game: !!t.game, goal: m.goal ?? null }
 }
 
 /** Where a goal stands: what you have told the app so far, and the raid's end (out is null until it ends). */
@@ -907,15 +954,26 @@ export function goalCheck(g: Goal, s: GoalState): { readonly done: boolean | nul
 /** Words said in the raid that add one to a 'count' goal ("chased", "parried"), or null. */
 export function tallySaid(q: string, g: Goal | null): number | null {
   if (!g || g.kind !== 'count') return null
-  const t = q.toLowerCase().replace(/[.!?]+$/, '').trim()
+  const t = q.toLowerCase().replace(/[.!?,]+/g, ' ').replace(/\s+/g, ' ').trim()
   if (/^(tally|plus one|\+1|one more)$/.test(t)) return 1
-  // A question about them ("how many zombies are near the mill?") is not a tally.
-  if (/^(how|what|where|who|when|why|which|is|are|do|does|can|could|should|will|any)\b/.test(t)) return null
-  const words = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
-  const d = /\b(\d{1,2})\b/.exec(t)
-  const w = words.findIndex((x) => new RegExp(`\\b${x}\\b`).test(t))
-  const n = d ? Math.min(20, Math.max(1, Number(d[1]))) : w >= 0 ? w + 2 : 1
-  return g.words.some((w) => new RegExp(`(^|\\b)${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\b|$)`).test(t)) ? n : null
+  // Only a short call-out counts, with the word at its heart: "zombie", "three zombies", "killed 12 infected",
+  // "seven zombies down", "chased two". A sentence that merely mentions the word ("no zombies here", "there are
+  // three zombies by the church") is left for the coach to answer.
+  if (t.split(' ').length > 6) return null
+  const NUM = '(\\d{1,2}|a|an|one|another|two|three|four|five|six|seven|eight|nine|ten)'
+  const LEAD = "(?:(?:i|we) )?(?:(?:just|have|'ve) )?(?:(?:killed|got|dropped|shot|cleared|popped|downed|did|made|that's|thats) )?"
+  const TAIL = '(?: (?:down|dead|killed|cleared|gone|done|more|again))?'
+  const value = (w: string | undefined): number => {
+    if (!w || w === 'a' || w === 'an' || w === 'one' || w === 'another') return 1
+    if (/^\d+$/.test(w)) return Math.min(20, Math.max(1, Number(w)))
+    return ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'].indexOf(w) + 2
+  }
+  for (const w of g.words) {
+    const word = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const m = new RegExp(`^${LEAD}(?:${NUM} )?(?:more )?${word}(?: ${NUM})?${TAIL}$`).exec(t)
+    if (m) return value(m[1] ?? m[2])
+  }
+  return null
 }
 
 /** The challenge in a few sentences (for the Companion). */
@@ -1015,12 +1073,15 @@ export function readChallengeCode(text: string): ChallengeCode | null {
 }
 
 /** The week's challenge: the same game mode, seed and map for everyone in the same week (Monday to Sunday, UTC). */
+/** The game modes the weekly challenge draws from (solo ones), in a fixed order. Changing this list changes which
+ *  mode a week gets, so people on an older version would see a different one: add to it only with a new version. */
+const WEEKLY: readonly string[] = ['shot-chaser', 'smoke-diver', 'last-balloon', 'speedrun', 'ghost', 'hoarder', 'scavenger', 'bounty', 'puppet-master', 'parry-king', 'bloat-bowling', 'diplomat', 'trap-dodger', 'exterminator', 'no-survivors']
+
 export function weeklyChallenge(now: number): ChallengeCode & { readonly week: number } {
   const day = Math.floor(now / 86_400_000)
   const week = Math.floor((day + 3) / 7) // weeks start on Monday (1 Jan 1970 was a Thursday)
   const r = rng(week * 2654435761)
-  const open = GAME_MODES.filter((g) => !['vip', 'lone-wolves', 'hide-seek', 'quest-sprint'].includes(g.id))
-  const t = open[Math.floor(r() * open.length)]!
+  const t = { id: WEEKLY[Math.floor(r() * WEEKLY.length)]! }
   const map = ATLAS_MAPS[Math.floor(r() * ATLAS_MAPS.length)]!
   return { id: t.id, game: true, seed: Math.floor(r() * 0xffffffff) >>> 0, map, week }
 }

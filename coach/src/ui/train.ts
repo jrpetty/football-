@@ -152,7 +152,7 @@ export class TrainHub {
   private take(add: ReturnType<SceneLearner['fix']>, widthM: number): number {
     if (!add.length) return 0
     const r = addScenes(this.host.get().scenes, add, widthM)
-    if (r.added || r.common) {
+    if (r.added || r.common || r.updated) {
       this.host.set({ scenes: r.book, sceneNote: r.added ? `Learnt ${r.added} view${r.added === 1 ? '' : 's'} of where you are.` : this.host.get().sceneNote })
       this.save('scenes')
     }

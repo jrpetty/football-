@@ -77,8 +77,9 @@ test('gun-only challenges: only guns you own, one each, no melee or grenades; wi
   // One picked by name ("pistols only") is that one; one that cannot be rolled (no rifle owned) gives another gun-only kit.
   assert.equal(rollChallenge({ have, people: ['You'], map: 'x', atlas: null, seed: 8, mode: 'guns', pick: 'pistols-only' }).id, 'pistols-only')
   const noRifle = rollChallenge({ have: ['Snub', 'Pricker'], people: ['You'], map: 'x', atlas: null, seed: 8, mode: 'guns', pick: 'long-guns' })
-  assert.ok(['one-gun', 'pistols-only', 'budget-gun'].includes(noRifle.id))
-  assert.deepEqual(noRifle.kit[0]!.take, ['Snub'])
+  assert.equal(noRifle.id, 'long-guns')
+  assert.equal(noRifle.fromStash, false)
+  assert.equal(kinds.get(noRifle.kit[0]!.take[0]!), 'rifle')
   // A re-roll gives a different one.
   for (let seed = 1; seed < 40; seed++) assert.notEqual(rollChallenge({ have, people: ['You'], map: 'x', atlas: null, seed, mode: 'guns', not: 'one-gun' }).id, 'one-gun')
   // Blades only in the stash: rolled from every gun in the game, and marked as not from the stash.
@@ -96,6 +97,15 @@ test('infected hunts: a tally by voice with numbers, questions left alone, beate
   assert.equal(tallySaid('Three zombies!', g), 3)
   assert.equal(tallySaid('killed 12 infected', g), 12)
   assert.equal(tallySaid('seven zombies down', g), 7)
+  // Sentences that only mention them are not tallies, and a number elsewhere in the sentence is not the count.
+  for (const q of ["killed one zombie at 12 o'clock", 'there are three zombies by the church', 'I think I am infected', 'no zombies here', 'avoid the zombies', 'a zombie and two players', 'mark infected here', 'there are 12 infected at the mill']) assert.equal(tallySaid(q, g), null, q)
+  assert.equal(tallySaid('another one', g), 1)
+  assert.equal(tallySaid('got two more zombies', g), 2)
+  assert.equal(tallySaid('we just killed 4 zombies', g), 4)
+  const chase = rollChallenge({ have: [], people: ['You'], map: 'x', atlas: null, seed: 2, mode: 'game', pick: 'shot-chaser' }).goal
+  assert.equal(tallySaid('got there in 5 minutes', chase), null)
+  assert.equal(tallySaid('got there', chase), 1)
+  assert.equal(tallySaid('chased two', chase), 2)
   assert.equal(tallySaid('how many zombies are at the mill?', g), null)
   assert.equal(tallySaid('where are the infected', g), null)
   assert.equal(tallySaid('nice weather', g), null)
@@ -111,6 +121,37 @@ test('infected hunts: a tally by voice with numbers, questions left alone, beate
   assert.equal(all.hard, true)
   assert.equal(goalCheck(all.goal!, at(30, false)).done, false)
   assert.equal(goalCheck(all.goal!, at(12, true)).done, true)
+})
+
+test('a code gives the challenge its sender saw: same rules, numbers, stops and goal, whatever each of you owns or how many you are', () => {
+  const rich = ['Pricker', 'Dagger', 'Brown Betty', 'Snub', 'Club', 'Ceramic Grenade']
+  const poor = ['Club']
+  let checked = 0
+  for (let seed = 1; seed <= 300; seed++) {
+    for (const mode of ['fun', 'hard', 'any', 'game', 'guns'] as const) {
+      const sent = rollChallenge({ have: rich, people: ['You'], map: 'sarlat-farm', atlas: null, seed, mode })
+      const code = readChallengeCode(challengeCode(sent, 'sarlat-farm'))!
+      // The receiver: another stash, a bigger party, and only the code.
+      const got = rollChallenge({ have: poor, people: ['You', 'Jon', 'Sam'], map: code.map!, atlas: null, seed: code.seed, mode: code.game ? 'game' : 'any', pick: code.id })
+      assert.equal(got.id, sent.id, `${mode} ${seed}`)
+      assert.deepEqual(got.goal, sent.goal, `${mode} ${seed} goal`)
+      assert.deepEqual(got.stops, sent.stops)
+      assert.equal(challengeCode(got, code.map), challengeCode(sent, 'sarlat-farm'))
+      // Rules that do not name a weapon or a person are word for word the same (the kit is each player's own).
+      const plain = (c: typeof sent) => c.rules.filter((r) => /^Twist: /.test(r) || c.game)
+      assert.deepEqual(plain(got), plain(sent), `${mode} ${seed} rules`)
+      if (sent.game) assert.equal(got.blurb, sent.blurb)
+      checked++
+    }
+  }
+  assert.equal(checked, 1500)
+  // Squad modes name the same person on each PC when you have typed each other's names.
+  for (let seed = 1; seed <= 40; seed++) {
+    const a = rollChallenge({ have: [], people: ['You', 'Bob'], me: 'Alice', map: 'x', atlas: null, seed, mode: 'game', pick: 'vip' })
+    const b = rollChallenge({ have: [], people: ['You', 'Alice'], me: 'Bob', map: 'x', atlas: null, seed, mode: 'game', pick: 'vip' })
+    const who = (blurb: string, self: string) => (/^You are/.test(blurb) ? self : blurb.split(' ')[0])
+    assert.equal(who(a.blurb, 'Alice'), who(b.blurb, 'Bob'), `seed ${seed}`)
+  }
 })
 
 test('weekly challenge: the same all week, a solo game mode on a real map, and it changes over the weeks', () => {
@@ -350,7 +391,14 @@ test('map notes: clicks on the same spot count up, a code carries them to a squa
   const got = mergeNotes(mine, `here you go ${code}`, () => 1500, 10)!
   assert.equal(got.added, 2)
   assert.equal(got.merged, 1)
-  assert.equal(got.book.notes.find((n) => n.kind === 'players')!.n, 3)
+  // Their count of 2 beats my 1; pasting the same code again changes nothing; words after the code are fine.
+  assert.equal(got.book.notes.find((n) => n.kind === 'players')!.n, 2)
+  const twice = mergeNotes(got.book, code, () => 1500, 11)!
+  assert.deepEqual(twice.book.notes.map((n) => n.n), got.book.notes.map((n) => n.n))
+  assert.equal(twice.added, 0)
+  assert.equal(readNotesCode(`${code} have fun`)?.notes.length, 3)
+  assert.equal(readNotesCode(`${code}\nBob, today 21:14`)?.notes.length, 3)
+  assert.equal(readNotesCode(`${code.slice(0, 30)}\n${code.slice(30)}`)?.notes.length, 3)
   const sum = notesSummary(b, 'sarlat-farm')
   assert.equal(sum.find((s) => s.kind === 'players')!.total, 2)
   const text = notesText(b, 'sarlat-farm', (n) => (n.x === 0.2 ? 'near the Mill' : null))
@@ -419,6 +467,20 @@ test('sound: shots by how near, an explosion, and footsteps, a tone and silence 
     assert.ok(!BANNED_CLAIMS.test(said))
   }
   assert.equal(run(new SoundEngine(44100), audio(5, () => undefined)).length, 0)
+})
+
+test('sound: shots close together are each counted, a louder one after a quieter one too; a broken sample does not stop it hearing', () => {
+  for (const [gap, tail] of [[0.3, 120], [0.2, 80], [0.5, 150]] as const) {
+    const ev = run(new SoundEngine(R), audio(8, (b, r) => { for (let i = 0; i < 6; i++) shot(b, r, 2 + i * gap, 0.3, tail) }))
+    assert.equal(ev.filter((e) => e.kind === 'shot').length, 6, `gap ${gap}`)
+    assert.equal(ev.filter((e) => e.kind === 'fight').length, 1, `gap ${gap}`)
+  }
+  const rising = run(new SoundEngine(R), audio(6, (b, r) => { shot(b, r, 2, 0.1, 100); shot(b, r, 2.25, 0.4, 100) }))
+  assert.equal(rising.filter((e) => e.kind === 'shot').length, 2)
+  const broken = audio(6, (b, r) => { shot(b, r, 1, 0.3); shot(b, r, 4, 0.3) })
+  broken[R * 2] = Number.NaN
+  broken[R * 3] = Number.POSITIVE_INFINITY
+  assert.equal(run(new SoundEngine(R), broken).filter((e) => e.kind === 'shot').length, 2)
 })
 
 test('sound: a burst of shots is a fight; counts add up for the raid summary', () => {

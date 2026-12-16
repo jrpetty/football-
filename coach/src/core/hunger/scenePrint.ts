@@ -406,11 +406,12 @@ const sceneId = (at: number) => `s${at.toString(36)}-${(seq++ % 1296).toString(3
  * Add learnt views to the book. A view that already has a twin nearby is left out (nothing new); one whose twin
  * is far away marks both as common (it does not tell places apart). Oldest between-readings views go first when full.
  */
-export function addScenes(book: SceneBook, add: readonly { readonly v: Uint8Array; readonly fix: Fix; readonly r: number; readonly src: SceneSource }[], widthM: number): { book: SceneBook; added: number; common: number } {
-  if (!add.length) return { book, added: 0, common: 0 }
+export function addScenes(book: SceneBook, add: readonly { readonly v: Uint8Array; readonly fix: Fix; readonly r: number; readonly src: SceneSource }[], widthM: number): { book: SceneBook; added: number; common: number; updated: number } {
+  if (!add.length) return { book, added: 0, common: 0, updated: 0 }
   let scenes = [...book.scenes]
   let added = 0
   let common = 0
+  let updated = 0
   for (const a of add) {
     const same = scenes.map((sc, i) => ({ sc, i })).filter((e) => e.sc.map === a.fix.map && e.sc.s === a.fix.s)
     let skip = false
@@ -421,9 +422,12 @@ export function addScenes(book: SceneBook, add: readonly { readonly v: Uint8Arra
       const sim = sceneLike(a.v, v)
       if (sim < 0.95) continue
       const d = Math.hypot(e.sc.x - a.fix.x, e.sc.y - a.fix.y) * widthM
-      if (d <= 40 && !e.sc.common) {
-        // A twin from the same spot: keep the surer of the two.
-        if (a.r < e.sc.r - 5) scenes[e.i] = { ...e.sc, x: a.fix.x, y: a.fix.y, r: Math.round(a.r), src: a.src, at: a.fix.at }
+      if (d <= 40) {
+        // A twin from the same spot (a view that looks the same everywhere included): keep the surer of the two.
+        if (a.r < e.sc.r - 5) {
+          scenes[e.i] = { ...e.sc, x: clamp01(a.fix.x), y: clamp01(a.fix.y), r: Math.round(Math.min(500, Math.max(1, a.r))), src: a.src, at: a.fix.at }
+          updated++
+        }
         skip = true
         break
       }
@@ -450,7 +454,7 @@ export function addScenes(book: SceneBook, add: readonly { readonly v: Uint8Arra
   }
   for (const map of new Set(scenes.map((s) => s.map))) trim((s) => s.map === map, MAX_SCENES_PER_MAP)
   trim(() => true, MAX_SCENES)
-  return { book: { version: 1, scenes }, added, common }
+  return { book: { version: 1, scenes }, added, common, updated }
 }
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n))
