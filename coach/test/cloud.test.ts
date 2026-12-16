@@ -29,7 +29,11 @@ test('the system prompt carries the pack schema, zones and honesty rules; contex
   assert.match(p, /box-left = inside the box, left side/)
   assert.match(p, /attribute buildUp \(one of cross, cutback/)
   assert.match(visionUserText(fc, { side: 'away', teamName: 'MCI' }), /Your side on the scoreboard: away\. Your team .*: MCI\./)
-  assert.equal(visionUserText(fc, {}), 'Describe this frame.')
+  assert.equal(visionUserText(fc, {}), 'Read this frame now: the screen first, then each state key, then events. Report only what you can see in it.')
+  // The job is spelled out as steps, and every key the pack declares is named.
+  assert.match(p, /DO THIS, IN ORDER:\n1\. Screen\./)
+  assert.match(p, /never fill a gap with a guess/)
+  for (const st of fc.vision!.state) assert.ok(p.includes(`- ${st.key} (`), st.key)
 })
 
 test('the validator keeps only what the pack declares, within range', () => {

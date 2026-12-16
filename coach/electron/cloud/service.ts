@@ -20,13 +20,27 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import { z } from 'zod/v4'
 import { costOf, modelPrice, servedPrice, type Usage } from '../../src/core/vision/cost.ts'
 import type { UsageCall, UsageFeature } from '../../src/core/usage.ts'
-import { PHASES, visionSystemPrompt, visionUserText, type PromptExtras, type VisionResponse } from '../../src/core/vision/contract.ts'
+import { EXAMPLE_VALUE, PHASES, visionExample, visionSystemPrompt, visionUserText, type PromptExtras, type VisionResponse } from '../../src/core/vision/contract.ts'
 import { SCREEN_KINDS } from '../../src/core/vision/screens.ts'
 import { addTierStats, AUDIT_EVERY, compareReadings, detailSpec, FAST_VISION_MODEL, knownScreenNames, needsDetail, normReading, NO_TIER_STATS, RECHECK_KEY_MS } from '../../src/core/vision/tiers.ts'
 import { cleanKnowledge, KNOWLEDGE_SECTIONS, playbookText, type KnowledgeBase, type KnowledgeSectionId } from '../../src/core/knowledge/base.ts'
 
 /** Prompt budget for the pack's coaching playbook in answers and reviews. */
 const PLAYBOOK_CHARS = 32_000
+
+/**
+ * Your own AI is usually loaded with a few thousand tokens of context; past that a server drops the start of the
+ * prompt, which is where its instructions are. So it gets a short reference unless the player says it has room.
+ */
+const HOME = { visionKnowledge: 4000, screens: 1500, playbook: 3000, knowledge: 5000, digest: 6000 } as const
+
+/** Text cut to a budget at the end of a line. */
+function clip(text: string, max: number): string {
+  if (text.length <= max) return text
+  const cut = text.slice(0, max)
+  const nl = cut.lastIndexOf('\n')
+  return (nl > max * 0.6 ? cut.slice(0, nl) : cut).trimEnd()
+}
 import type { GameProfile } from '../../src/core/profile/schema.ts'
 import { localAiUrl, OPENAI_BASE_URL, type AiProvider, type CloudResult, type CloudSettings, type CloudSpend, type CompanionBlock, type CompanionMessage, type ResearchBrief, type VisionThinking, type VisionUsage } from '../../shared/cloud.ts'
 import { COMPANION_SYSTEM, COMPANION_TOOLS } from '../../src/core/dayz/companion.ts'
@@ -151,7 +165,9 @@ export class CloudService {
     if (!ready.ok) return ready
     const s = this.getSettings()
     if (!ready.client) {
-      const r = await ready.ai.json(ready.model, visionSystemPrompt(profile, extras), visionUserText(profile, context), visionSchema(profile), image.base64, (raw) => cleanLocalReading(profile, raw))
+      const short = this.shortFor('vision')
+      const ex: PromptExtras = short ? { ...(extras.screens ? { screens: clip(extras.screens, HOME.screens) } : {}), ...(extras.knowledge ? { knowledge: clip(extras.knowledge, HOME.visionKnowledge) } : {}) } : extras
+      const r = await ready.ai.json(ready.model, visionSystemPrompt(profile, ex), visionUserText(profile, context), visionSchema(profile), image.base64, (raw) => cleanLocalReading(profile, raw), { example: visionExample(profile) })
       this.counted()
       return r.ok ? { ok: true, costUsd: 0, response: r.value as VisionResponse } : r
     }
@@ -236,12 +252,13 @@ export class CloudService {
     const ready = this.ready()
     if (!ready.ok) return ready
     const model = this.getSettings().answerModel
+    const short = !ready.client && this.shortFor('answer')
     const prompt =
-      `Session data (JSON, from what was visible on screen):\n${digest}\n\n` +
+      `Session data (JSON, from what was visible on screen):\n${short ? clip(digest, HOME.digest) : digest}\n\n` +
       (opts.image ? (opts.review ? 'The image is the screen at a moment the player marked during play.\n' : 'The image is the player\'s screen right now.\n') : '') +
       (opts.review ? `Review this marked moment. ${question.slice(0, 1000)}` : `Player's question: ${question.slice(0, 1000)}`)
     if (!ready.client) {
-      const r = await ready.ai.text(ready.model, answerSystemPrompt(profile, opts.knowledge ?? '', !!opts.review), prompt, opts.image?.base64 ?? null)
+      const r = await ready.ai.text(ready.model, answerSystemPrompt(profile, opts.knowledge ?? '', !!opts.review, short), prompt, opts.image?.base64 ?? null)
       this.counted()
       return r.ok ? { ok: true, costUsd: 0, text: r.text } : r
     }
@@ -284,11 +301,12 @@ export class CloudService {
     const model = this.getSettings().answerModel
     const hunger = profile.id === 'hunger'
     const defs = hunger ? HUNGER_TOOLS : COMPANION_TOOLS
+    const short = !ready.client && this.shortFor('answer')
     const system = [
       hunger ? HUNGER_SYSTEM : COMPANION_SYSTEM,
       profile.knowledge.prohibitedAdvice.length ? `Never give: ${profile.knowledge.prohibitedAdvice.join('; ')}.` : '',
-      profile.knowledge.playbook?.length ? `Survival playbook (general knowledge, not observations):\n${playbookText(profile.knowledge.playbook, 12_000)}` : '',
-      knowledge ? `Game reference (background, may be out of date):\n${knowledge.slice(0, 20_000)}` : '',
+      profile.knowledge.playbook?.length ? `Survival playbook (general knowledge, not observations):\n${playbookText(profile.knowledge.playbook, short ? HOME.playbook : 12_000)}` : '',
+      knowledge ? `Game reference (background, may be out of date):\n${short ? clip(knowledge, HOME.knowledge) : knowledge.slice(0, 20_000)}` : '',
     ]
       .filter(Boolean)
       .join('\n\n')
@@ -329,7 +347,8 @@ export class CloudService {
     if (!ready.ok) return ready
     const model = this.getSettings().answerModel
     if (!ready.client) {
-      const r = await ready.ai.json(ready.model, answerSystemPrompt(profile, knowledge, true), `Session data (JSON, from what was visible on screen):\n${digest}\n\n${REVIEW_TASK}`, reviewSchema, null)
+      const short = this.shortFor('answer')
+      const r = await ready.ai.json(ready.model, answerSystemPrompt(profile, knowledge, true, short), `Session data (JSON, from what was visible on screen):\n${short ? clip(digest, HOME.digest) : digest}\n\n${REVIEW_TASK}`, reviewSchema, null, undefined, { example: REVIEW_EXAMPLE })
       this.counted()
       return r.ok ? { ok: true, costUsd: 0, review: r.value } : r
     }
@@ -532,6 +551,12 @@ export class CloudService {
     return this.openAi
   }
 
+  /** Whether this job runs on your own AI with the short reference (see HOME). */
+  private shortFor(job: 'vision' | 'answer'): boolean {
+    const s = this.getSettings()
+    return (job === 'vision' ? (s.visionProvider ?? s.provider) : s.provider) === 'local' && !s.localFullReference
+  }
+
   private local(): LocalAi {
     const url = this.getSettings().localUrl
     if (this.localAi?.url !== url) this.localAi = { url, ai: new LocalAi(url, this.fetchImpl) }
@@ -661,6 +686,14 @@ const REVIEW_TASK =
   'focus: up to three things to work on, most important first, only where the data shows them; evidence quotes the counts exactly; principle says what good players do instead; fix is one imperative sentence; drill is a short practice idea or null; playbook is the matching playbook entry id or null. ' +
   'nextMatch: one sentence to carry into the next match. Fight details read from killcams or replays are probable, not certain: say "likely" where it matters. No causal claims.'
 
+/** A well-formed review, to show a model the shape (never shown to the player). */
+const REVIEW_EXAMPLE = {
+  headline: 'One sentence on the most important thing, with its count from the data.',
+  strengths: ['Something that went well, with the count that shows it.'],
+  focus: [{ evidence: 'The counts from the data, quoted exactly.', principle: 'What good players do instead.', fix: 'One instruction, as a sentence.', drill: null, playbook: null }],
+  nextMatch: 'One sentence to carry into the next match.',
+}
+
 /**
  * A local model's screen reading, tidied before the check: smaller models leave fields out, guess names the
  * pack does not have or give numbers as text. Anything not in the pack is dropped rather than kept.
@@ -683,7 +716,7 @@ export function cleanLocalReading(profile: GameProfile, raw: unknown): unknown {
     visibleOutcome: o.visibleOutcome === 'success' || o.visibleOutcome === 'failure' || o.visibleOutcome === 'unknown' ? o.visibleOutcome : null,
     visibleHealth: Number.isFinite(num(o.visibleHealth, NaN)) ? num(o.visibleHealth, NaN) : null,
     state: arr(o.state)
-      .filter((st) => keys.has(str(st.key)) && str(st.value).trim())
+      .filter((st) => keys.has(str(st.key)) && str(st.value).trim() && str(st.value) !== EXAMPLE_VALUE && !/^<[^>]*>$/.test(str(st.value).trim()))
       .map((st) => ({ key: str(st.key), value: str(st.value), confidence: num(st.confidence, 0.6) })),
     events: arr(o.events)
       .filter((e) => types.has(str(e.type)))
@@ -743,22 +776,22 @@ function knowledgeResearchPrompt(profile: GameProfile, focus: string): string {
     .join('\n')
 }
 
-function answerSystemPrompt(profile: GameProfile, knowledge: string, review: boolean): string {
+function answerSystemPrompt(profile: GameProfile, knowledge: string, review: boolean, short = false): string {
   const concepts = profile.knowledge.concepts.map((c) => `- ${c.title}: ${c.summary}`).join('\n')
   return [
     `You are Sightline, a calm, encouraging gameplay coach for ${profile.game.title}. You answer the player out loud, so use plain spoken sentences, no lists or markdown, at most ${review ? 150 : 120} words.`,
     review
-      ? 'For a marked moment: say briefly what was happening on screen, what decision the player appears to be making, whether it looks sound, one better option if there is one, and what to watch for next time. Base it only on what is visible and in the data; say so when the screen cannot tell.'
-      : 'If an image of the screen is attached, the player is asking about it: read it carefully (menus, HUD, numbers, the situation) and answer from it. Tell the player what to do when they ask, as clear, practical advice.',
-    'You only know what the session data shows: events read from the player\'s screen, counts, zones (approximate), fight circumstances read from killcams or replays (probable, not certain; untagged ones are counted, not guessed), benchmarks against the clock, mistakes, graded patterns, match statistics, the player\'s own notes, and an optional research brief.',
+      ? 'YOUR TASK, for a marked moment: say briefly what was happening on screen, what decision the player appears to be making, whether it looks sound, one better option if there is one, and what to watch for next time. Base it only on what is visible and in the data; say so when the screen cannot tell.'
+      : 'YOUR TASK: answer the player\'s question, which comes last in their message. Do it in this order. 1. Find what the session data (and the picture, if one is attached) says about it. 2. Give the answer in the first sentence. 3. Add the count or reading it rests on. 4. If they asked what to do, end with one clear, practical thing to do. If an image of the screen is attached, the player is asking about it: read it carefully (menus, HUD, numbers, the situation) and answer from it.',
+    'WHAT YOU KNOW: only what the session data shows: events read from the player\'s screen, counts, zones (approximate), fight circumstances read from killcams or replays (probable, not certain; untagged ones are counted, not guessed), benchmarks against the clock, mistakes, graded patterns, match statistics, the player\'s own notes, and an optional research brief.',
     'When the data shows a weakness, coach it with the matching playbook entry: what good players do instead, the fix, and the drill if there is one. Prefer the playbook over generic tips, and do not present playbook knowledge as something you saw.',
-    'Rules: separate what you saw this session ("In this session I saw…") from general advice ("Generally…"). Quote counts exactly as given. Never invent statistics, positions or opponent information. Patterns are associations, never causes: do not say "because" or "caused". If the data cannot answer the question, say so briefly and suggest what to watch next time.',
+    'RULES: separate what you saw this session ("In this session I saw…") from general advice ("Generally…"). Quote counts exactly as given. Never invent statistics, positions or opponent information. Patterns are associations, never causes: do not say "because" or "caused". If the data cannot answer the question, say so briefly and suggest what to watch next time.',
     profile.knowledge.prohibitedAdvice.length ? `Never give: ${profile.knowledge.prohibitedAdvice.join('; ')}.` : '',
-    concepts ? `Coaching concepts for this game (general knowledge, not observations):\n${concepts}` : '',
+    concepts ? `Coaching concepts for this game (general knowledge, not observations):\n${short ? clip(concepts, HOME.playbook) : concepts}` : '',
     profile.knowledge.playbook?.length
-      ? `Coaching playbook: how good players and coaches judge play in this game, with fixes (general knowledge from pro, coach and guide sources; not observations):\n${playbookText(profile.knowledge.playbook, PLAYBOOK_CHARS)}`
+      ? `Coaching playbook: how good players and coaches judge play in this game, with fixes (general knowledge from pro, coach and guide sources; not observations):\n${playbookText(profile.knowledge.playbook, short ? HOME.playbook : PLAYBOOK_CHARS)}`
       : '',
-    knowledge ? `Game reference (background knowledge, may be out of date; not observations):\n${knowledge}` : '',
+    knowledge ? `Game reference (background knowledge, may be out of date; not observations):\n${short ? clip(knowledge, HOME.knowledge) : knowledge}` : '',
   ]
     .filter(Boolean)
     .join('\n\n')

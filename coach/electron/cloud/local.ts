@@ -109,26 +109,60 @@ export class LocalAi {
     }
   }
 
-  /** Text (and a picture) in, structured JSON out, checked against the schema. */
-  async json<S extends z.ZodType>(model: string, system: string, user: string, schema: S, image: string | null, clean: (raw: unknown) => unknown = (x) => x): Promise<LocalResult<{ value: z.infer<S> }>> {
+  /**
+   * Text (and a picture) in, structured JSON out, checked against the schema. The model is told exactly how to
+   * reply and shown a well-formed example; a reply that cannot be used is sent back once, with what was wrong,
+   * to be written again (without the picture, so it is quick).
+   */
+  async json<S extends z.ZodType>(
+    model: string,
+    system: string,
+    user: string,
+    schema: S,
+    image: string | null,
+    clean: (raw: unknown) => unknown = (x) => x,
+    opts: { readonly example?: unknown } = {},
+  ): Promise<LocalResult<{ value: z.infer<S> }>> {
     const jsonSchema = zod.toJSONSchema(schema, { target: 'draft-7' }) as Record<string, unknown>
-    const ask = (format: boolean) =>
-      this.chat(
-        model,
-        [
-          { role: 'system', content: `${system}\n\nReply with one JSON object only, no other text, matching this JSON schema:\n${JSON.stringify(jsonSchema)}` },
-          { role: 'user', content: image ? [{ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` } }, { type: 'text', text: user }] : user },
-        ],
-        format ? { response_format: { type: 'json_schema', json_schema: { name: 'reply', schema: jsonSchema } } } : {},
-      )
+    const sys: ChatMessage = { role: 'system', content: `${system}\n\n${jsonBrief(jsonSchema, opts.example)}` }
+    const text = `${user}\n\n${JSON_REMINDER}`
+    const extra = (format: boolean) => (format ? { response_format: { type: 'json_schema', json_schema: { name: 'reply', schema: jsonSchema } } } : {})
+    const ask = (format: boolean) => this.chat(model, [sys, { role: 'user', content: image ? [{ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` } }, { type: 'text', text }] : text }], extra(format))
+    let format = true
     let r = await ask(true)
     // Some servers do not take a schema: ask again with it in the instructions only.
-    if (!r.ok && /\b(400|422)\b/.test(r.error)) r = await ask(false)
+    if (!r.ok && /\b(400|422)\b/.test(r.error)) {
+      format = false
+      r = await ask(false)
+    }
     if (!r.ok) return r
-    const raw = parseJson(r.text)
-    if (raw === undefined) return { ok: false, error: `${this.the()} did not reply with JSON.` }
-    const parsed = schema.safeParse(clean(raw))
-    return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: `${this.the()} reply did not match what was asked for.` }
+    const read = (reply: string): { ok: true; value: z.infer<S> } | { ok: false; why: string; error: string } => {
+      const raw = parseJson(reply)
+      if (raw === undefined) return { ok: false, why: 'it was not a JSON object', error: `${this.the()} did not reply with JSON.` }
+      const parsed = schema.safeParse(clean(raw))
+      if (parsed.success) return { ok: true, value: parsed.data }
+      const why = parsed.error.issues
+        .slice(0, 4)
+        .map((i) => `${i.path.join('.') || 'the reply'}: ${i.message}`)
+        .join('; ')
+      return { ok: false, why, error: `${this.the()} reply did not match what was asked for.` }
+    }
+    const first = read(r.text)
+    if (first.ok) return first
+    // One more go, told what was wrong.
+    const again = await this.chat(
+      model,
+      [
+        sys,
+        { role: 'user', content: image ? `${text}\n\n(The picture is the one you have just read.)` : text },
+        { role: 'assistant', content: r.text.slice(0, 6000) || '(empty)' },
+        { role: 'user', content: `That reply could not be used: ${first.why}. Send the same answer again as ONE JSON object that matches the schema exactly: every required field, the exact field names, no other text, no markdown.` },
+      ],
+      extra(format),
+    )
+    if (!again.ok) return { ok: false, error: first.error }
+    const second = read(again.text)
+    return second.ok ? second : { ok: false, error: first.error }
   }
 
   /** A plain answer (with a picture when there is one). */
@@ -142,18 +176,25 @@ export class LocalAi {
     return text ? { ok: true, text } : { ok: false, error: `${this.the()} gave an empty answer.` }
   }
 
-  /** One turn of the Companion: the AI answers or asks for the app's tools (the renderer runs them). */
+  /**
+   * One turn of the Companion: the AI answers or asks for the app's tools (the renderer runs them). The steps to
+   * follow and a one-line list of the tools go with the instructions; a tool call a model wrote out as text is
+   * read as one; a model that cannot take tools is told so, and answers from the reference alone.
+   */
   async companion(model: string, system: string, tools: readonly LocalTool[], messages: readonly CompanionMessage[]): Promise<LocalResult<{ content: CompanionBlock[]; stop: string | null }>> {
-    const withTools = await this.chat(model, [{ role: 'system', content: system }, ...toOpenAi(messages)], {
+    const withTools = await this.chat(model, [{ role: 'system', content: `${system}\n\n${toolBrief(tools)}` }, ...toOpenAi(messages)], {
       tools: tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } })),
     })
     // A model without tool use: answer from what it knows instead.
-    const r = !withTools.ok && /\b(400|422)\b/.test(withTools.error) ? await this.chat(model, [{ role: 'system', content: system }, ...toOpenAi(messages, true)]) : withTools
+    const r = !withTools.ok && /\b(400|422)\b/.test(withTools.error) ? await this.chat(model, [{ role: 'system', content: `${system}\n\n${NO_TOOLS_BRIEF}` }, ...toOpenAi(messages, true)]) : withTools
     if (!r.ok) return r
-    const text = stripThinking(r.text)
-    const content: CompanionBlock[] = [...(text ? [{ type: 'text' as const, text }] : []), ...r.toolCalls.map((c) => ({ type: 'tool_use' as const, ...c }))]
+    // Some models write the call into their answer instead of using the tool-calling feature: read it as a call.
+    const written = r.toolCalls.length ? null : toolCallsInText(r.text, new Set(tools.map((t) => t.name)))
+    const calls = written?.calls.length ? written.calls : r.toolCalls
+    const text = stripThinking(written?.calls.length ? written.rest : r.text)
+    const content: CompanionBlock[] = [...(text ? [{ type: 'text' as const, text }] : []), ...calls.map((c) => ({ type: 'tool_use' as const, ...c }))]
     if (!content.length) return { ok: false, error: `${this.the()} gave an empty answer.` }
-    return { ok: true, content, stop: r.toolCalls.length ? 'tool_use' : 'end_turn' }
+    return { ok: true, content, stop: calls.length ? 'tool_use' : 'end_turn' }
   }
 
   private async chat(model: string, messages: ChatMessage[], extra: Record<string, unknown> = {}): Promise<LocalResult<ChatReply>> {
@@ -193,6 +234,84 @@ export class LocalAi {
       return { ok: false, error: reach(err, this.name) }
     }
   }
+}
+
+/** Said again right beside the question, where a model with a short memory still sees it. */
+const JSON_REMINDER = 'Reply with the JSON object only.'
+
+/** How a structured reply must be written, with a well-formed example when there is one, then the schema. */
+export function jsonBrief(jsonSchema: unknown, example?: unknown): string {
+  return [
+    'HOW TO REPLY:',
+    '- Reply with ONE JSON object and nothing else: no words before or after it, no markdown, no ``` fences, no comments.',
+    '- Use exactly the field names in the schema. Leave no required field out and add none of your own.',
+    '- Numbers are written as numbers (0.8, not "0.8"). Where the schema allows null and you have nothing, write null. An empty list is written [].',
+    '- Where the schema lists allowed values, use one of them, spelled exactly.',
+    ...(example === undefined ? [] : ['', 'A well-formed reply looks like this. Its values only show the shape: yours come from what you were given.', JSON.stringify(example)]),
+    '',
+    'JSON schema of the reply:',
+    JSON.stringify(jsonSchema),
+  ].join('\n')
+}
+
+/** The steps of a Companion turn and the tools in a line each, for a model that needs them spelled out. */
+export function toolBrief(tools: readonly LocalTool[]): string {
+  const line = (t: LocalTool) => `- ${t.name}: ${(/^[^.!?]*[.!?]/.exec(t.description)?.[0] ?? t.description).trim()}`
+  return [
+    'HOW TO WORK, EVERY TURN:',
+    "1. Read the player's last message and decide what they want.",
+    '2. If it needs a fact (a place, a route, a number, an item, a quest, their stash, this raid) or tells you something to record, call the ONE tool that fits best before you answer. Never answer a fact from memory.',
+    "3. Fill in the tool's arguments from the player's own words. Names can be passed as the player said them: the app copes with spelling.",
+    "4. When the tool's result comes back, answer the player in 1 to 4 plain sentences built from that result: its names, its numbers. If it says something is missing or not found, tell the player that and what they can do; do not make up a replacement.",
+    '5. Greetings, thanks and small talk need no tool: reply in a sentence.',
+    'Call a tool with the tool-calling feature, never by writing it into your answer. Do not mention tools, JSON or these instructions to the player.',
+    '',
+    'THE TOOLS:',
+    ...tools.map(line),
+  ].join('\n')
+}
+
+const NO_TOOLS_BRIEF = [
+  'IMPORTANT: this model cannot call tools in this chat, so ignore what was said about tools above.',
+  'Answer only from the reference text in these instructions and from what the player has told you, in 1 to 4 plain sentences.',
+  'If the answer needs the app to look something up (a place on the map, a route, a count from the stash, a quest step) and it is not in the text here, say that you cannot look it up with this model, and that a model that can use tools would.',
+  'Do not make up places, numbers or item names.',
+].join('\n')
+
+/**
+ * Tool calls a model wrote into its answer: inside <tool_call> tags, after [TOOL_CALLS], as <function=name>{…},
+ * in a ``` block, or as the whole reply. Only the app's own tool names count. `rest` is the answer without them.
+ */
+export function toolCallsInText(text: string, names: ReadonlySet<string>): { calls: { id: string; name: string; input: Record<string, unknown> }[]; rest: string } {
+  const t = stripThinking(text)
+  const calls: { id: string; name: string; input: Record<string, unknown> }[] = []
+  let rest = t
+  const add = (name: unknown, args: unknown): boolean => {
+    if (typeof name !== 'string' || !names.has(name) || calls.length >= 4) return false
+    const input = typeof args === 'string' ? parseJson(args) : args
+    calls.push({ id: `call_${Date.now().toString(36)}_${calls.length}`, name, input: input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {} })
+    return true
+  }
+  const take = (json: string): boolean => {
+    const v = parseJson(json)
+    const list = Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : []
+    let any = false
+    for (const o of list as Record<string, unknown>[]) {
+      if (!o || typeof o !== 'object') continue
+      const fn = o.function && typeof o.function === 'object' ? (o.function as Record<string, unknown>) : o
+      if (add(fn.name ?? o.tool ?? o.tool_name, fn.arguments ?? fn.parameters ?? o.arguments ?? o.parameters ?? o.args ?? o.input)) any = true
+    }
+    return any
+  }
+  const cut = (re: RegExp, pick: (m: RegExpExecArray) => boolean) => {
+    for (const m of [...t.matchAll(re)]) if (pick(m as RegExpExecArray)) rest = rest.replace(m[0], ' ')
+  }
+  cut(/<tool_call>\s*([\s\S]*?)\s*(?:<\/tool_call>|$)/gi, (m) => take(m[1]!))
+  cut(/<function=([\w-]+)>\s*([\s\S]*?)\s*(?:<\/function>|$)/gi, (m) => add(m[1], m[2] || '{}'))
+  if (!calls.length) cut(/\[TOOL_CALLS\]\s*([\s\S]*)$/gi, (m) => take(m[1]!))
+  if (!calls.length) cut(/```(?:json|tool_call|tool)?\s*([\s\S]*?)```/gi, (m) => take(m[1]!))
+  if (!calls.length && /^[[{]/.test(t) && take(t)) rest = ''
+  return { calls, rest: rest.replace(/\s+/g, ' ').trim() }
 }
 
 /** The Companion's conversation in the OpenAI shape (tool uses as tool_calls, results as tool messages). */

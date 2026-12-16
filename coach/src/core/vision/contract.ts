@@ -47,18 +47,30 @@ export function visionSystemPrompt(profile: GameProfile, extras: PromptExtras = 
   if (!v) throw new Error(`${profile.id} has no vision schema`)
   const zones = new Map((profile.zones ?? []).map((z) => [z.id, z]))
   const lines: string[] = [
-    `You are the vision recogniser of a screen-only gameplay coach. You see one frame captured from the player's own screen in ${profile.game.title}.`,
-    'Describe ONLY what is plainly visible in this frame. Never infer hidden information (fog of war, off-screen positions, opponents\' inputs or private data). Never guess a number you cannot read: leave it out.',
-    'Confidence is your probability (0 to 1) that the reading is correct. Use low confidence for blurry, partial or ambiguous elements.',
-    'Respond only in the required JSON shape. "state" lists only the keys you could read. "events" lists only things clearly happening in this frame; an empty list is a good answer.',
+    `ROLE. You are the vision recogniser of a screen-only gameplay coach. You see one frame captured from the player's own screen in ${profile.game.title}. Your whole job is to report what is visible in this one frame, in the JSON shape asked for. You do not coach, explain or chat.`,
     '',
-    `What to look at: ${v.purpose}`,
+    `WHAT TO LOOK AT. ${v.purpose}`,
     '',
+    'DO THIS, IN ORDER:',
+    '1. Screen. Decide what screen this is, and fill "screen" (name, kind, summary) and "phase".',
+    '2. State. Go through the state keys below one at a time. Add a key only when you can plainly read it in this frame, with the value as shown and your confidence. A key you cannot read is left out: never fill a gap with a guess, a usual value or something from memory.',
+    '3. Events. Add an event only when its cue is visible in this frame, with a few words of evidence. No cue, no event: an empty list is a good answer.',
+    '4. Outcome and health. Fill visibleOutcome and visibleHealth only from a result banner or a health bar you can see; otherwise null.',
+    '5. Unreadable. If something asked for is on screen but too small, blurred or cut off to read, name it in "unreadable"; otherwise an empty string.',
+    '',
+    'RULES:',
+    '- Describe ONLY what is plainly visible in this frame. Never infer hidden information (fog of war, off-screen positions, opponents\' inputs or private data).',
+    '- Never guess a number you cannot read: leave it out. Copy names and numbers as they appear; do not round, translate or correct them.',
+    '- Confidence is your probability (0 to 1) that the reading is correct. Use low confidence for blurry, partial or ambiguous elements.',
+    '- Use only the state keys, event types, zones and attribute options listed below, spelled exactly as listed. Anything else is thrown away.',
+    '- Respond only in the required JSON shape, with no other text. "state" lists only the keys you could read. "events" lists only things clearly happening in this frame.',
+    '',
+    'FIELDS:',
     'phase: one of menu (menus, lobby, loading), round (normal play), combat (fighting), round_end (a round/half ended: result banner or half-time), match_end (final result or post-match statistics), unknown.',
     'visibleOutcome: success or failure only if a result banner or screen shows the player won or lost; otherwise null.',
     'visibleHealth: the player\'s own health as a fraction 0-1 only if a health bar is clearly visible; otherwise null.',
     '',
-    'State keys:',
+    'State keys (each value is written as text, even a number):',
     ...v.state.map((s) => `- ${s.key} (${describeType(s)}): ${s.description}`),
   ]
   if (v.events.length) {
@@ -90,8 +102,32 @@ export function visionUserText(profile: GameProfile, context: Readonly<Record<st
   const ctx = (profile.playerContext ?? [])
     .filter((c) => context[c.id] !== undefined && context[c.id] !== '')
     .map((c) => `${c.label}: ${context[c.id]}`)
-  return ctx.length ? `Player context. ${ctx.join('. ')}.\nDescribe this frame.` : 'Describe this frame.'
+  return ctx.length ? `Player context. ${ctx.join('. ')}.\n${READ_NOW}` : READ_NOW
 }
+
+const READ_NOW = 'Read this frame now: the screen first, then each state key, then events. Report only what you can see in it.'
+
+/**
+ * A well-formed reading for this pack, to show a model the shape (its values are placeholders, not readings).
+ * Smaller models follow an example far better than a schema.
+ */
+export function visionExample(profile: GameProfile): unknown {
+  const v = profile.vision
+  if (!v) throw new Error(`${profile.id} has no vision schema`)
+  return {
+    phase: 'round',
+    phaseConfidence: 0.9,
+    visibleOutcome: null,
+    visibleHealth: null,
+    state: v.state.slice(0, 2).map((s) => ({ key: s.key, value: s.type === 'enum' ? s.options![0]! : EXAMPLE_VALUE, confidence: 0.8 })),
+    events: [],
+    unreadable: '',
+    screen: { name: 'In match', kind: 'gameplay', summary: '' },
+  }
+}
+
+/** The placeholder an example reading carries where a value read off the screen goes (never kept as a reading). */
+export const EXAMPLE_VALUE = '<the value as shown on screen>'
 
 function describeType(s: VisionStateSpec): string {
   if (s.type === 'enum') return `one of ${s.options!.join(', ')}`

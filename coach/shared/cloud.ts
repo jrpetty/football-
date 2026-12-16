@@ -45,6 +45,11 @@ export interface CloudSettings {
   readonly localModel: string
   /** The local model that reads the screen (it must take images); empty: the same as localModel. */
   readonly localVisionModel: string
+  /**
+   * Give your own AI the whole game reference. Off (the default): a short one, so the instructions fit the few
+   * thousand tokens of context most local models are loaded with.
+   */
+  readonly localFullReference?: boolean
 }
 
 export type AiProvider = 'claude' | 'local' | 'openai'
@@ -75,6 +80,7 @@ export const DEFAULT_CLOUD: CloudSettings = {
   localUrl: 'http://127.0.0.1:11434/v1',
   localModel: '',
   localVisionModel: '',
+  localFullReference: false,
 }
 
 /** Whether one AI is set up: a key for Claude or ChatGPT (and a ChatGPT model), a model named for your own AI. */

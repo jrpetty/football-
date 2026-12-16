@@ -791,3 +791,5 @@ button.topbar-policy:hover {
 .ai-ideas li { padding: 6px 10px; }
 .ai-ideas li.too-big { opacity: 0.55; }
 .ai-find [role='status'] { margin: 10px 0 0; }
+.ai-brief { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.ai-brief ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }

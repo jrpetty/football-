@@ -539,5 +539,6 @@ export function sanitizeCloud(input: unknown, base: CloudSettings): CloudSetting
     localUrl: typeof o.localUrl === 'string' ? (localAiUrl(o.localUrl) ?? base.localUrl ?? DEFAULT_CLOUD.localUrl) : base.localUrl ?? DEFAULT_CLOUD.localUrl,
     localModel: localModelName(o.localModel, base.localModel ?? ''),
     localVisionModel: localModelName(o.localVisionModel, base.localVisionModel ?? ''),
+    localFullReference: typeof o.localFullReference === 'boolean' ? o.localFullReference : (base.localFullReference ?? false),
   }
 }

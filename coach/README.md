@@ -108,6 +108,23 @@ A short setup walks you through four things:
      downloads no model itself. Sizes are rough, and the picks are made
      from model names, so change them under Your own AI if they are not
      the ones you want.
+   - **What every AI is told.** Each job has a plain brief: its role,
+     the task as numbered steps, the rules, and the fields to fill.
+     Screen reading: the screen first, then each state key (left out
+     when it cannot be read, never guessed), then events only with a
+     visible cue. Answers: find it in the session data, answer in the
+     first sentence, give the count it rests on, end with one thing to
+     do. The Companion: a "which tool for what the player says" guide
+     with example arguments for every tool. Your own AI and ChatGPT
+     also get how a JSON reply must be written, a well-formed example
+     for that game, and a reminder beside the question; a reply in the
+     wrong shape is sent back once, saying what was wrong (without the
+     picture). A tool call a model writes into its answer (`<tool_call>`,
+     `[TOOL_CALLS]`, a fenced block) is read as a call; a model that
+     cannot call tools is told so and answers from the reference only.
+     Your own AI gets a short reference so the brief fits a small
+     context; **Send the full game reference** turns that off. Load
+     local models with a context length of 8,000 tokens or more.
 2. **Pick your game and mode.** For example, MW4 Campaign or AoE IV Ranked
    1v1.
 3. **Voice.**

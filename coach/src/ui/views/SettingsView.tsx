@@ -619,6 +619,24 @@ function LocalAiFields({ bridge, cloud, apply }: { bridge: SightlineBridge; clou
         {model('local-model', 'Model for answers and the Companion', 'localModel', 'A model that can use tools works best for the Companion.')}
         {model('local-vision-model', 'Model that reads the screen', 'localVisionModel', 'It must take pictures (a vision model such as Qwen2.5-VL, Gemma 3 or LLaVA). Slower computers: look less often in Screen reading.')}
       </div>
+      <div className="ai-brief">
+        <span className="label">Giving it the best chance</span>
+        <ul className="small">
+          <li>
+            Load the model with a <b>context length of 8,000 tokens or more</b> (Ollama: Settings → Context length; LM Studio: the Context
+            Length box when you load the model). With less, the model loses the start of its instructions and its replies come back in the
+            wrong shape.
+          </li>
+          <li>The app sends each model step-by-step instructions, an example of a well-formed reply, and asks once more when a reply cannot be used.</li>
+          <li>For the Companion, a model that can call tools (Qwen 2.5, Llama 3.1 or later, Mistral) answers from the app’s own data. One that cannot is told to answer from the reference only.</li>
+        </ul>
+        <Switch
+          checked={!!cloud.settings.localFullReference}
+          onChange={(localFullReference) => void apply(bridge.setCloudSettings({ localFullReference }))}
+          label="Send the full game reference"
+          hint="Off: a short reference, so the instructions fit a small context. On: everything Claude gets; only with a context length of 32,000 tokens or more."
+        />
+      </div>
       <datalist id="local-models">
         {models.map((m) => (
           <option key={m} value={m} />

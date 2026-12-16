@@ -194,3 +194,136 @@ test('one AI reads the screen and another answers: your own AI reading, ChatGPT 
   assert.equal(sanitizeCloud({ provider: 'claude', visionProvider: 'openai' }, DEFAULT_CLOUD).visionProvider, 'openai')
   assert.equal(sanitizeCloud({ visionProvider: 'gemini' }, DEFAULT_CLOUD).visionProvider, 'claude')
 })
+
+// --- What the AIs are told, and what is done when a reply comes back wrong -----------------------------
+
+import { z } from 'zod/v4'
+import { jsonBrief, toolBrief, toolCallsInText } from '../electron/cloud/local.ts'
+import { EXAMPLE_VALUE, visionExample } from '../src/core/vision/contract.ts'
+import { COMPANION_SYSTEM, COMPANION_TOOLS } from '../src/core/dayz/companion.ts'
+import { HUNGER_SYSTEM, HUNGER_TOOLS } from '../src/core/hunger/toolDefs.ts'
+import { visionSchema } from '../electron/cloud/service.ts'
+
+const sysOf = (c: Call) => String((c.body!.messages as { role: string; content: unknown }[])[0]!.content)
+const lastUser = (c: Call) => (c.body!.messages as { role: string; content: unknown }[]).filter((m) => m.role === 'user').at(-1)!.content
+
+test('a screen reading is briefed in steps, shown a well-formed example and reminded beside the picture', async () => {
+  const good = { phase: 'menu', phaseConfidence: 0.9, visibleOutcome: null, visibleHealth: null, state: [], events: [], unreadable: '', screen: null }
+  const { f, calls } = fakeFetch([() => reply(JSON.stringify(good))])
+  const cloud = new CloudService(() => null, () => ({ ...DEFAULT_CLOUD, enabled: true, provider: 'local', visionProvider: 'local', localModel: 'gemma3:12b' }), undefined, { fetch: f })
+  const r = await cloud.analyzeFrame(hunger, { base64: 'AAAA', mediaType: 'image/jpeg' }, {}, { knowledge: `${'A line of game reference.\n'.repeat(400)}THE END OF THE REFERENCE` })
+  assert.ok(r.ok)
+  assert.equal(calls.length, 1, 'a good reply is not asked for twice')
+  const sys = sysOf(calls[0])
+  for (const part of ['ROLE. You are the vision recogniser', 'DO THIS, IN ORDER:', 'RULES:', 'HOW TO REPLY:', 'Reply with ONE JSON object and nothing else', 'A well-formed reply looks like this.', 'JSON schema of the reply:']) assert.ok(sys.includes(part), part)
+  // The steps come before the reference, and the reference is cut short so the steps stay in a small context.
+  assert.ok(sys.indexOf('DO THIS, IN ORDER:') < sys.indexOf('Game reference'))
+  assert.ok(!sys.includes('THE END OF THE REFERENCE') && sys.length < 16_000, `${sys.length}`)
+  // The example is this pack's own shape, and it passes the pack's check.
+  const example = visionExample(hunger)
+  assert.ok(sys.includes(JSON.stringify(example)))
+  assert.ok(visionSchema(hunger).safeParse(example).success)
+  const parts = lastUser(calls[0]) as { type: string; text?: string }[]
+  assert.equal(parts[0]!.type, 'image_url')
+  assert.match(parts[1]!.text!, /^Read this frame now: .*\n\nReply with the JSON object only\.$/s)
+
+  // With "the full reference" on, nothing is cut.
+  const full = fakeFetch([() => reply(JSON.stringify(good))])
+  const roomy = new CloudService(() => null, () => ({ ...DEFAULT_CLOUD, enabled: true, provider: 'local', visionProvider: 'local', localModel: 'gemma3:12b', localFullReference: true }), undefined, { fetch: full.f })
+  await roomy.analyzeFrame(hunger, { base64: 'AAAA', mediaType: 'image/jpeg' }, {}, { knowledge: `${'A line of game reference.\n'.repeat(400)}THE END OF THE REFERENCE` })
+  assert.ok(sysOf(full.calls[0]).includes('THE END OF THE REFERENCE'))
+})
+
+test('a reading that copies the example is not kept as a reading', async () => {
+  const copied = { ...(visionExample(hunger) as Record<string, unknown>) }
+  const { f } = fakeFetch([() => reply(JSON.stringify(copied))])
+  const cloud = new CloudService(() => null, () => ({ ...DEFAULT_CLOUD, enabled: true, provider: 'local', visionProvider: 'local', localModel: 'moondream' }), undefined, { fetch: f })
+  const r = await cloud.analyzeFrame(hunger, { base64: 'AAAA', mediaType: 'image/jpeg' }, {})
+  assert.ok(r.ok)
+  assert.ok(r.response.state.every((s) => s.value !== EXAMPLE_VALUE && !/^</.test(s.value)), JSON.stringify(r.response.state))
+})
+
+test('a reply in the wrong shape is sent back once, with what was wrong and without the picture', async () => {
+  const schema = z.object({ headline: z.string(), count: z.number() })
+  const { f, calls } = fakeFetch([() => reply('Sure! Here is the review: the headline is "Good raid".'), () => reply('{"headline":"Good raid","count":3}')])
+  const ai = new LocalAi('http://127.0.0.1:11434/v1', f)
+  const r = await ai.json('qwen2.5:7b', 'You review raids.', 'Review this.', schema, 'AAAA', undefined, { example: { headline: 'One sentence.', count: 0 } })
+  assert.deepEqual(r, { ok: true, value: { headline: 'Good raid', count: 3 } })
+  assert.equal(calls.length, 2)
+  const again = calls[1].body!.messages as { role: string; content: unknown }[]
+  assert.deepEqual(again.map((m) => m.role), ['system', 'user', 'assistant', 'user'])
+  assert.equal(typeof again[1]!.content, 'string', 'the picture is not sent twice')
+  assert.match(String(again[3]!.content), /^That reply could not be used: it was not a JSON object\. Send the same answer again as ONE JSON object/)
+  // A wrong field is named.
+  const wrong = fakeFetch([() => reply('{"headline":"Good raid","count":"three"}'), () => reply('{"headline":"Good raid","count":3}')])
+  const r2 = await new LocalAi('http://127.0.0.1:11434/v1', wrong.f).json('m', 's', 'u', schema, null)
+  assert.ok(r2.ok)
+  assert.match(String((wrong.calls[1].body!.messages as { content: unknown }[])[3]!.content), /could not be used: count: /)
+  // Wrong twice: it fails as before, after two tries and no more.
+  const never = fakeFetch([() => reply('no json here')])
+  const r3 = await new LocalAi('http://127.0.0.1:11434/v1', never.f).json('m', 's', 'u', schema, null)
+  assert.deepEqual(r3, { ok: false, error: 'The local AI did not reply with JSON.' })
+  assert.equal(never.calls.length, 2)
+  assert.match(jsonBrief({ type: 'object' }), /^HOW TO REPLY:/)
+  assert.ok(!jsonBrief({ type: 'object' }).includes('A well-formed reply'))
+})
+
+test('the Companion is told how to work a turn and which tool does what; every tool is in the guide', () => {
+  for (const [system, tools] of [[HUNGER_SYSTEM, HUNGER_TOOLS], [COMPANION_SYSTEM, COMPANION_TOOLS]] as const) {
+    assert.match(system, /Which tool for what the player says/)
+    for (const t of tools) assert.match(system, new RegExp(`[:;/] ${t.name}\\b|or ${t.name}\\b|${t.name} \\{|${t.name},`), `${t.name} is in the guide`)
+    const brief = toolBrief(tools)
+    assert.match(brief, /^HOW TO WORK, EVERY TURN:\n1\. /)
+    assert.match(brief, /Never answer a fact from memory/)
+    for (const t of tools) assert.ok(brief.includes(`- ${t.name}: `), t.name)
+    // A line a tool: its first sentence only.
+    assert.ok(brief.split('\n').filter((l) => l.startsWith('- ')).every((l) => l.length < 420))
+  }
+  // The examples in the HUNGER guide send arguments the tools take.
+  for (const m of HUNGER_SYSTEM.matchAll(/\b([a-z_]+) (\{[^{}]*\})/g)) {
+    const tool = HUNGER_TOOLS.find((t) => t.name === m[1])
+    if (!tool) continue
+    const props = Object.keys((tool.input_schema as { properties?: Record<string, unknown> }).properties ?? {})
+    for (const k of Object.keys(JSON.parse(m[2]!))) assert.ok(props.includes(k), `${tool.name} takes ${k}`)
+  }
+})
+
+test('a tool call a model wrote into its answer is read as a call; a model without tools is told to answer plainly', async () => {
+  const names = new Set(HUNGER_TOOLS.map((t) => t.name))
+  const one = (text: string) => toolCallsInText(text, names)
+  assert.deepEqual(one('<tool_call>\n{"name": "find_on_map", "arguments": {"what": "watchtowers"}}\n</tool_call>').calls.map((c) => [c.name, c.input]), [['find_on_map', { what: 'watchtowers' }]])
+  assert.deepEqual(one('Let me look.\n```json\n{"name":"way_out","parameters":{"mode":"safest"}}\n```').calls.map((c) => [c.name, c.input]), [['way_out', { mode: 'safest' }]])
+  assert.equal(one('Let me look.\n```json\n{"name":"way_out","parameters":{"mode":"safest"}}\n```').rest, 'Let me look.')
+  assert.deepEqual(one('<function=damage>{"weapon":"Jager","enemy":"Brute"}</function>').calls.map((c) => [c.name, c.input]), [['damage', { weapon: 'Jager', enemy: 'Brute' }]])
+  assert.deepEqual(one('[TOOL_CALLS] [{"name":"player_state","arguments":{}}]').calls.map((c) => c.name), ['player_state'])
+  assert.deepEqual(one('{"name":"lookup","arguments":"{\\"question\\":\\"who sells keys\\"}"}').calls.map((c) => [c.name, c.input]), [['lookup', { question: 'who sells keys' }]])
+  // Not one of the app's tools, or just an answer: left alone.
+  assert.deepEqual(one('{"name":"delete_everything","arguments":{}}').calls, [])
+  assert.deepEqual(one('The mill is north of the bridge.'), { calls: [], rest: 'The mill is north of the bridge.' })
+
+  const { f, calls } = fakeFetch([() => reply('<tool_call>{"name":"find_on_map","arguments":{"what":"watchtowers"}}</tool_call>')])
+  const r = await new LocalAi('http://127.0.0.1:11434/v1', f).companion('hermes3:8b', HUNGER_SYSTEM, HUNGER_TOOLS, [{ role: 'user', content: 'where are the watchtowers' }])
+  assert.ok(r.ok)
+  assert.equal(r.stop, 'tool_use')
+  assert.deepEqual(r.content.map((b) => (b.type === 'tool_use' ? [b.name, b.input] : b.type)), [['find_on_map', { what: 'watchtowers' }]])
+  assert.ok(sysOf(calls[0]).includes('HOW TO WORK, EVERY TURN:') && sysOf(calls[0]).startsWith(HUNGER_SYSTEM.slice(0, 60)))
+
+  const plain = fakeFetch([() => ({ status: 400, json: { error: 'this model does not support tools' } }), () => reply('I cannot look that up with this model.')])
+  const r2 = await new LocalAi('http://127.0.0.1:11434/v1', plain.f).companion('gemma3:4b', HUNGER_SYSTEM, HUNGER_TOOLS, [{ role: 'user', content: 'where are the watchtowers' }])
+  assert.ok(r2.ok && r2.stop === 'end_turn')
+  assert.equal(plain.calls[1].body!.tools, undefined)
+  assert.match(sysOf(plain.calls[1]), /IMPORTANT: this model cannot call tools in this chat/)
+  assert.ok(!sysOf(plain.calls[1]).includes('HOW TO WORK, EVERY TURN:'))
+})
+
+test('answers by your own AI: the task is spelled out and the reference is kept short', async () => {
+  const { f, calls } = fakeFetch([() => reply('You got out of two of three raids.')])
+  const cloud = new CloudService(() => null, () => ({ ...DEFAULT_CLOUD, enabled: true, provider: 'local', localModel: 'qwen2.5:7b' }), undefined, { fetch: f })
+  const r = await cloud.ask(hunger, 'how am I doing?', '{"raids":3}', { knowledge: `${'A line of game reference.\n'.repeat(1000)}THE END OF THE REFERENCE` })
+  assert.ok(r.ok)
+  const sys = sysOf(calls[0])
+  assert.match(sys, /YOUR TASK: answer the player's question, which comes last in their message\./)
+  assert.match(sys, /2\. Give the answer in the first sentence\./)
+  assert.ok(!sys.includes('THE END OF THE REFERENCE'))
+  assert.match(String(lastUser(calls[0])), /Player's question: how am I doing\?$/)
+})
