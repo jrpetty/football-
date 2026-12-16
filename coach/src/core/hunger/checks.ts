@@ -36,6 +36,8 @@ export interface Check {
   readonly dir: string
   /** How many spots the line stands for (containers of one kind are one line). */
   readonly count: number
+  /** Every spot of a line that stands for several (for the map), nearest first. */
+  readonly spots?: readonly { readonly x: number; readonly y: number; readonly u?: 1 }[]
   /** Ticked this raid. */
   readonly done: boolean
 }
@@ -47,7 +49,52 @@ export interface CheckOpts {
   /** How far to look for doors and containers, and for key spawns (they are worth a longer walk). */
   readonly radiusM?: number
   readonly keyRadiusM?: number
+  /** Only these kinds (all of them when left out). */
+  readonly show?: readonly CheckFilter[]
+  /** Every line in reach: no cap on how many lines of loot, doors and the rest. */
+  readonly full?: boolean
 }
+
+/** The kinds the list can show or hide. A key spot is 'key' when it is a must-check, else 'maybe'. */
+export type CheckFilter = 'key' | 'maybe' | 'vault' | 'door' | 'quest' | 'loot'
+export const CHECK_FILTERS: readonly { readonly id: CheckFilter; readonly label: string; readonly hint: string }[] = [
+  { id: 'key', label: 'Key spawns', hint: 'Spots that can hold a dungeon key: the must-checks' },
+  { id: 'maybe', label: 'Small-chance keys', hint: 'Containers where a key is a small part of the loot' },
+  { id: 'vault', label: 'Vaults', hint: 'Vaults that a named key opens' },
+  { id: 'door', label: 'Locked doors', hint: 'Locked doors, and whether you hold the key' },
+  { id: 'quest', label: 'Quest items', hint: 'Containers that can hold what your quests are short of' },
+  { id: 'loot', label: 'Loot', hint: 'The best containers, and guns lying in the open' },
+]
+/** How far the list looks: near you, wider, or the whole map. Key spawns get a longer reach. */
+export type CheckReach = 'near' | 'wide' | 'map'
+export const CHECK_REACH: readonly { readonly id: CheckReach; readonly label: string; readonly m: number; readonly keyM: number }[] = [
+  { id: 'near', label: 'Near me', m: 100, keyM: 200 },
+  { id: 'wide', label: 'Wider', m: 250, keyM: 400 },
+  { id: 'map', label: 'Whole map', m: Infinity, keyM: Infinity },
+]
+
+/** What the player chose to see: which kinds, how far, kept on the map or not, ticked ones or not. */
+export interface CheckView {
+  readonly show: readonly CheckFilter[]
+  readonly reach: CheckReach
+  /** Kept drawn on the map, following the player. */
+  readonly onMap: boolean
+  /** Ticked lines stay in the list (at the end). */
+  readonly ticked: boolean
+}
+export const DEFAULT_CHECK_VIEW: CheckView = { show: CHECK_FILTERS.map((f) => f.id), reach: 'near', onMap: false, ticked: true }
+
+/** A saved view read back: anything that is not one comes back as the default. */
+export function readCheckView(v: unknown): CheckView {
+  if (!v || typeof v !== 'object') return DEFAULT_CHECK_VIEW
+  const r = v as Record<string, unknown>
+  const show = Array.isArray(r.show) ? CHECK_FILTERS.map((f) => f.id).filter((id) => (r.show as unknown[]).includes(id)) : DEFAULT_CHECK_VIEW.show
+  const reach = CHECK_REACH.find((x) => x.id === r.reach)?.id ?? 'near'
+  return { show, reach, onMap: r.onMap === true, ticked: r.ticked !== false }
+}
+
+/** Which toggle a line belongs to. */
+export const filterOf = (c: Pick<Check, 'kind' | 'must'>): CheckFilter => (c.kind === 'key' ? (c.must ? 'key' : 'maybe') : c.kind)
 
 export const CHECK_RADIUS_M = 100
 export const KEY_RADIUS_M = 200
@@ -104,16 +151,19 @@ export interface CheckSet {
   readonly boss: string | null
 }
 
-/** What is worth checking around a spot, in the order to do it. */
-export function checksNear(atlas: Atlas, from: Pt, opts: CheckOpts): CheckSet {
+type Ranked = Check & { readonly rank: number }
+
+/** Every line in reach of a spot, ranked, before any toggle or cap. */
+function gather(atlas: Atlas, from: Pt, opts: CheckOpts): { readonly out: Ranked[]; readonly keys: Check[]; readonly radius: number; readonly keyRadius: number } {
   const radius = opts.radiusM ?? CHECK_RADIUS_M
   const keyRadius = opts.keyRadiusM ?? KEY_RADIUS_M
   const dist = (s: Pt) => atlasMetres(atlas, from, s)
-  const make = (kind: CheckKind, s: AtlasSpot, label: string, note: string, extra: Partial<Check> & { readonly rank?: number } = {}): Check & { readonly rank: number } => {
+  const make = (kind: CheckKind, s: AtlasSpot, label: string, note: string, extra: Partial<Check> & { readonly rank?: number } = {}): Ranked => {
     const id = idOf(kind[0], s)
     return { id, kind, must: false, label, note, x: s.x, y: s.y, ...(s.u ? { u: 1 as const } : {}), m: dist(s), dir: bearing(from, s), count: 1, done: opts.checked.includes(id), rank: 0, ...extra }
   }
-  const out: (Check & { readonly rank: number })[] = []
+  const out: Ranked[] = []
+  const group = (spots: readonly AtlasSpot[]) => (spots.length > 1 ? { spots: [...spots].sort((x, y) => dist(x) - dist(y)).slice(0, 40).map((x) => ({ x: x.x, y: x.y, ...(x.u ? { u: 1 as const } : {}) })) } : {})
 
   // Key spawns: the must-checks within the longer reach, the others within the short one.
   const keys = keySpots(atlas, from, opts.checked)
@@ -150,23 +200,30 @@ export function checksNear(atlas: Atlas, from: Pt, opts: CheckOpts): CheckSet {
     if (gives.length) {
       const [it, p] = gives[0]
       const n = short.get(it)!
-      out.push(make('quest', nearest, label, `can hold ${it} (${pct(p)}): ${n.quests[0] ?? 'your quest'} needs ${n.short} more`, { count: spots.length, rank: 700 - dist(nearest) / 10 }))
+      out.push(make('quest', nearest, label, `can hold ${it} (${pct(p)}): ${n.quests[0] ?? 'your quest'} needs ${n.short} more`, { count: spots.length, ...group(spots), rank: 700 - dist(nearest) / 10 }))
       continue
     }
     const open = weaponSpawn(name) || /\bRecipe - /.test(name)
     const w = containerWeight(name, null)
     if (!open && w < GOOD_WEIGHT) continue
     const worth = info && info.ev >= 100 ? `about ${moneyText(Math.round(info.ev / 100) * 100)} each on average` : open ? 'lying in the open' : 'valuables'
-    out.push(make('loot', nearest, open ? name : label, worth, { count: spots.length, rank: (open ? 520 : 500 + Math.min(40, w * 2)) - dist(nearest) / 10 }))
+    out.push(make('loot', nearest, open ? name : label, worth, { count: spots.length, ...group(spots), rank: (open ? 520 : 500 + Math.min(40, w * 2)) - dist(nearest) / 10 }))
   }
 
+  return { out, keys, radius, keyRadius }
+}
+
+/** What is worth checking around a spot, in the order to do it. */
+export function checksNear(atlas: Atlas, from: Pt, opts: CheckOpts): CheckSet {
+  const { out, keys, radius, keyRadius } = gather(atlas, from, opts)
+  const shown = opts.show ? out.filter((c) => opts.show!.includes(filterOf(c))) : out
   // Not ticked first, in rank order; at most six that are not must-check key spawns (those all stay).
-  const ordered = out.sort((a, b) => Number(a.done) - Number(b.done) || b.rank - a.rank)
+  const ordered = shown.sort((a, b) => Number(a.done) - Number(b.done) || b.rank - a.rank)
   const checks: Check[] = []
   let others = 0
   let loot = 0
   for (const { rank: _rank, ...c } of ordered) {
-    if (c.kind !== 'key' || !c.must) {
+    if (!opts.full && (c.kind !== 'key' || !c.must)) {
       // Plain loot takes four lines at most, so a door or a vault close by still gets one.
       if (others >= 6 || (c.kind === 'loot' && loot >= 4)) continue
       others++
@@ -174,7 +231,7 @@ export function checksNear(atlas: Atlas, from: Pt, opts: CheckOpts): CheckSet {
     }
     checks.push(c)
   }
-  const boss = atlas.spots.find((s) => s.c === 'boss' && dist(s) <= radius)
+  const boss = Number.isFinite(radius) ? atlas.spots.find((s) => s.c === 'boss' && atlasMetres(atlas, from, s) <= radius) : undefined
   return {
     checks,
     keysLeft: checks.filter((c) => c.must && !c.done).length,
@@ -183,23 +240,149 @@ export function checksNear(atlas: Atlas, from: Pt, opts: CheckOpts): CheckSet {
   }
 }
 
+/** The list as the player chose to see it, with how many lines each toggle holds in reach. */
+export interface ViewSet extends CheckSet {
+  /** Lines in reach per toggle, whether shown or not. */
+  readonly counts: Readonly<Record<CheckFilter, number>>
+  /** Lines in reach that the toggles hide. */
+  readonly hidden: number
+  /** Measured from the player (false: no spot known, so the whole map from its middle and no distances). */
+  readonly located: boolean
+  readonly reach: CheckReach
+}
+
+/**
+ * The checks for a view: the kinds switched on, as far as the reach goes. With the default view near the
+ * player the list is the short one (checksNear); any other choice lists every line of the kinds asked for.
+ * With no spot known the whole map is listed, measured from its middle.
+ */
+export function viewChecks(atlas: Atlas, from: Pt | null, opts: Pick<CheckOpts, 'book' | 'checked'>, view: CheckView): ViewSet {
+  const reach = from ? view.reach : 'map'
+  const r = CHECK_REACH.find((x) => x.id === reach)!
+  const at = from ?? { x: 0.5, y: 0.5 }
+  const base = { ...opts, radiusM: r.m, keyRadiusM: r.keyM }
+  const all = gather(atlas, at, base).out
+  const counts = Object.fromEntries(CHECK_FILTERS.map((f) => [f.id, 0])) as Record<CheckFilter, number>
+  for (const c of all) counts[filterOf(c)]++
+  const plain = reach === 'near' && view.show.length === CHECK_FILTERS.length
+  const set = checksNear(atlas, at, { ...base, show: view.show, full: !plain })
+  const checks = view.ticked ? set.checks : set.checks.filter((c) => !c.done)
+  return { ...set, checks, counts, hidden: all.filter((c) => !view.show.includes(filterOf(c))).length, located: !!from, reach }
+}
+
+/** A check as a mark on the map: its toggle, ticked or not, and its number when it is a must-check still to do. */
+export interface CheckMark {
+  readonly id: string
+  readonly label: string
+  readonly note: string
+  readonly x: number
+  readonly y: number
+  readonly u?: 1
+  readonly kind: CheckFilter
+  readonly done: boolean
+  readonly step?: number
+  /** One of several spots of the same line: drawn, but only the nearest carries the name. */
+  readonly quiet?: true
+}
+
+/** The view's checks as marks for the map: every spot of a line that stands for several, at most `max` in all. */
+export function checkMarks(checks: readonly Check[], max = 120): CheckMark[] {
+  let step = 0
+  const out: CheckMark[] = []
+  for (const c of checks) {
+    const kind = filterOf(c)
+    const pts = c.spots ?? [{ x: c.x, y: c.y, ...(c.u ? { u: 1 as const } : {}) }]
+    const n = c.must && !c.done ? ++step : 0
+    pts.forEach((p, i) => out.push({ id: `${c.id}${i ? `#${i}` : ''}`, label: c.label, note: c.note.replace(/; below ground$/, ''), x: p.x, y: p.y, ...(p.u ? { u: 1 as const } : {}), kind, done: c.done, ...(n && !i ? { step: n } : {}), ...(i ? { quiet: true as const } : {}) }))
+  }
+  return out.slice(0, max)
+}
+
+const KIND_WORDS: readonly (readonly [CheckFilter, RegExp])[] = [
+  ['maybe', /^(?:small[- ]chance|maybe|possible|other) keys?(?: spots?)?$/],
+  ['key', /^(?:the )?(?:dungeon )?keys?(?: spawns?| spots?)?$/],
+  ['vault', /^(?:the )?vaults?$/],
+  ['door', /^(?:the )?(?:locked )?doors?$/],
+  ['quest', /^(?:the |my )?quest (?:items?|containers?|loot|stuff|things)$/],
+  ['loot', /^(?:the )?(?:loot|containers?|chests?|boxes)$/],
+]
+const kindsSaid = (words: string): CheckFilter[] | null => {
+  const out: CheckFilter[] = []
+  for (const part of words.split(/\s*(?:,|\band\b|&)\s*/).filter(Boolean)) {
+    const hit = KIND_WORDS.find(([, re]) => re.test(part.trim()))
+    if (!hit) return null
+    if (!out.includes(hit[0])) out.push(hit[0])
+  }
+  return out.length ? out : null
+}
+const names = (ids: readonly CheckFilter[]) => {
+  const l = ids.map((id) => CHECK_FILTERS.find((f) => f.id === id)!.label.toLowerCase())
+  return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : (l[0] ?? 'nothing')
+}
+/** The view in a sentence: "The check list shows key spawns and vaults, near you (100 m; key spawns 200 m), kept on your map." */
+export function viewLine(view: CheckView): string {
+  const r = CHECK_REACH.find((x) => x.id === view.reach)!
+  const all = view.show.length === CHECK_FILTERS.length
+  const what = !view.show.length ? 'nothing (every kind is switched off)' : all ? 'everything' : names(view.show)
+  const far = r.id === 'map' ? 'across the whole map' : `${r.id === 'near' ? 'near you' : 'wider'} (${r.m} m; key spawns ${r.keyM} m)`
+  return `The check list shows ${what}, ${far}${view.onMap ? ', kept on your map' : ''}${view.ticked ? '' : ', without the ticked lines'}.`
+}
+const inOrder = (ids: readonly CheckFilter[]) => CHECK_FILTERS.map((f) => f.id).filter((id) => ids.includes(id))
+
+/**
+ * A spoken or typed change to the check view: "only show keys", "hide loot", "show doors too",
+ * "show everything to check", "checks on the map", "checks off the map", "check the whole map",
+ * "check wider", "near me only", "hide ticked". Null when the words are about something else.
+ */
+export function viewSaid(q: string, view: CheckView): { readonly view: CheckView; readonly text: string } | null {
+  const said = q.toLowerCase().replace(/[.!?]+$/, '').replace(/\s+/g, ' ').trim()
+  const tail = '(?: (?:in|on|from|to) (?:the |my )?(?:check ?list|checks|list))?'
+  const only = said.match(new RegExp(`^(?:(?:only|just) (?:show |list |check )?(?:me )?|(?:show|list|check) (?:me )?(?:only|just) )(.+?)${tail}$`))
+  if (only) {
+    const k = kindsSaid(only[1])
+    if (k) return { view: { ...view, show: inOrder(k) }, text: `The check list now shows only ${names(inOrder(k))}.` }
+  }
+  const hide = said.match(new RegExp(`^(?:hide|drop|remove|leave out) (.+?)${tail}$`))
+  if (hide) {
+    const k = kindsSaid(hide[1])
+    if (k) {
+      const show = view.show.filter((id) => !k.includes(id))
+      return { view: { ...view, show }, text: `Hidden from the check list: ${names(k)}.${show.length ? '' : ' Nothing is left switched on.'}` }
+    }
+  }
+  const add = said.match(/^(?:show|list|add|bring back) (?:me )?(.+?) (?:too|as well|again|back|(?:in|on|to) (?:the |my )?(?:check ?list|checks|list))$/)
+  if (add) {
+    const k = kindsSaid(add[1])
+    if (k) return { view: { ...view, show: inOrder([...view.show, ...k]) }, text: `Back in the check list: ${names(k)}.` }
+  }
+  if (/^(?:show|list) (?:me )?(?:everything|all(?: of it| checks| the checks)?)(?: to check| (?:in|on) (?:the |my )?(?:check ?list|list))?$|^reset (?:the |my )?(?:check ?list|checks)$/.test(said)) return { view: { ...view, show: DEFAULT_CHECK_VIEW.show, ticked: true }, text: 'The check list shows everything again.' }
+  if (/^(?:(?:keep|put|draw|show|pin) (?:the |my )?(?:checks?|check ?list|things to check) on (?:the |my )?map|checks? on (?:the |my )?map)$/.test(said)) return { view: { ...view, onMap: true }, text: 'The check list stays on your map and follows you.' }
+  if (/^(?:(?:take|get|clear|hide|remove) (?:the |my )?(?:checks?|check ?list|things to check) (?:off|from) (?:the |my )?map|checks? off (?:the |my )?map|hide (?:the |my )?(?:checks|check ?list))$/.test(said)) return { view: { ...view, onMap: false }, text: 'The check list is off your map.' }
+  if (/^(?:check|checks? (?:for|across|on)|list|look (?:at|across)) (?:the )?(?:whole|entire|full) map$|^whole map (?:checks?|check ?list)$/.test(said)) return { view: { ...view, reach: 'map' }, text: 'The check list covers the whole map.' }
+  if (/^(?:check|look|checks?) (?:a bit |a little )?(?:wider|further|farther)(?: out)?$|^wider (?:checks?|check ?list)$/.test(said)) return { view: { ...view, reach: 'wide' }, text: 'The check list looks wider: 250 m, and 400 m for key spawns.' }
+  if (/^(?:(?:only |just )?(?:check|checks?) near me only|(?:back to |only |just )near me|near me only|(?:check|checks?) close(?: by)? only)$/.test(said)) return { view: { ...view, reach: 'near' }, text: 'The check list is back to near you: 100 m, and 200 m for key spawns.' }
+  const tick = said.match(/^(hide|show) (?:the )?(?:ticked|checked|done)(?: ones| checks| lines)?$/)
+  if (tick) return { view: { ...view, ticked: tick[1] === 'show' }, text: tick[1] === 'show' ? 'Ticked lines stay in the check list.' : 'Ticked lines are hidden from the check list.' }
+  return null
+}
+
 const whereOf = (c: Check) => `${roundM(c.m)} m ${c.dir}${c.u ? ', below ground' : ''}`
 /** The caution that goes with any key spot: general, and never about where anyone is. */
 export const KEY_CAUTION = 'Other players go for the key spots too, so go in ready.'
 
 /** The list in a sentence or two, for the Companion and the voice. */
-export function checkLine(set: CheckSet, where: string, atlas: Atlas): string {
+export function checkLine(set: CheckSet, where: string, atlas: Atlas, reachM: number | null = CHECK_RADIUS_M): string {
   const todo = set.checks.filter((c) => !c.done)
   const keys = todo.filter((c) => c.must)
   const rest = todo.filter((c) => !c.must).slice(0, 4)
   const ticked = set.checks.filter((c) => c.must && c.done).length
   if (!todo.length) {
     const next = set.nextKey
-    return `Nothing that stands out within ${CHECK_RADIUS_M} m of ${where}${ticked ? ` (${ticked} key ${ticked === 1 ? 'spawn' : 'spawns'} here ticked)` : ''}.${next ? ` The nearest key spawn not checked is ${roundM(next.m)} m ${next.dir}${nearName(atlas, next)}.` : ''}`
+    return `Nothing that stands out ${reachM === null ? `on the map from ${where}` : `within ${reachM} m of ${where}`}${ticked ? ` (${ticked} key ${ticked === 1 ? 'spawn' : 'spawns'} here ticked)` : ''}.${next ? ` The nearest key spawn not checked is ${roundM(next.m)} m ${next.dir}${nearName(atlas, next)}.` : ''}`
   }
   const lead = keys.length ? `${keys.length === 1 ? 'a key spawn to check' : `${keys.length} key spawns to check, the nearest`} ${whereOf(keys[0])} (${keys[0].note.replace(/; below ground$/, '')})` : ''
   const also = rest.map((c) => `${c.label.replace(/^An? /, (m) => m.toLowerCase())} ${whereOf(c)} (${c.note})`).join('; ')
-  return `Around ${where}: ${lead}${lead && also ? '. Also: ' : ''}${also}.${set.boss ? ` A miniboss can spawn here (${set.boss}).` : ''}${keys.length ? ` ${KEY_CAUTION} Say "checked the key spot" as you clear each one.` : ''}`
+  return `${reachM === null ? `Across the map from ${where}` : `Around ${where}`}: ${lead}${lead && also ? '. Also: ' : ''}${also}.${set.boss ? ` A miniboss can spawn here (${set.boss}).` : ''}${keys.length ? ` ${KEY_CAUTION} Say "checked the key spot" as you clear each one.` : ''}`
 }
 
 const nearName = (atlas: Atlas, p: Pt) => {

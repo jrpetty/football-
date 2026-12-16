@@ -16,7 +16,8 @@ import { ChallengeCard, ChallengeRules } from './ChallengeCard.tsx'
 import { DeathReviewLine, MapBriefingCard, QuestRaidsCard } from './RaidInsights.tsx'
 import { verdicts, type ItemVerdict } from '../../core/hunger/inventory.ts'
 import { countOf, questsByMap, questsReady, raidPhase, spare, stillShort, takeIn, timeAdvice, worthOf, worthText, type MapQuests } from '../../core/hunger/raidFlow.ts'
-import { CHECK_RADIUS_M, KEY_CAUTION, type Check } from '../../core/hunger/checks.ts'
+import { CHECK_REACH, KEY_CAUTION, type Check } from '../../core/hunger/checks.ts'
+import { CheckToggles } from './CheckToggles.tsx'
 import { roundM } from '../../core/hunger/atlas.ts'
 import type { CoachSession, SessionState } from '../session.ts'
 
@@ -282,110 +283,98 @@ const CHECK_KIND: Readonly<Record<Check['kind'], string>> = { key: 'Key', vault:
  * tick for the raid. Without a spot for you: the map's key spawns. What can be there, from the game's loot tables.
  */
 function Checks({ state, session, map, raid }: { state: SessionState; session: CoachSession; map: string; raid: boolean }) {
-  const [said, setSaid] = useState('')
   const [all, setAll] = useState(false)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const now = useMemo(() => session.checksNow(map), [session, map, state.myPos, state.raidMap.checked, state.stash, state.atlases, state.raidClock, state.status, state.report, state.mapPictures])
+  const now = useMemo(() => session.checksNow(map), [session, map, state.myPos, state.raidMap.checked, state.checkView, state.stash, state.atlases, state.raidClock, state.status, state.report, state.mapPictures])
   if (now.held) return raid ? <p className="small muted nu-line nu-checks-held">What to check near you waits for the end of the expedition: live help is off (Coach settings).</p> : null
   const round = now.round
-  if (!round || (!round.spots.length && !now.set)) return null
   const set = now.set
+  if (!round || !set) return null
+  const view = state.checkView
   const mapName = MAPS.find((m) => m.id === map)?.name ?? map
   const tick = (c: Check, on: boolean) => session.setChecked(c.id, on)
   // Key spawns side by side share a loot table: say the keys once, not on every row.
   const row = (c: Check, i: number, rows: readonly Check[]) => {
     const prev = rows[i - 1]
     const same = i > 0 && c.kind === 'key' && prev?.kind === 'key' && prev.note === c.note && !!prev.u === !!c.u
-    return rowOf(c, same)
-  }
-  const rowOf = (c: Check, same: boolean) => (
-    <li key={c.id} className={`nu-check nu-check-${c.kind}${c.must ? ' must' : ''}${c.done ? ' done' : ''}`}>
-      <label>
-        <input type="checkbox" checked={c.done} onChange={(e) => tick(c, e.target.checked)} aria-label={`${c.label}, ${roundM(c.m)} metres ${c.dir}: checked`} />
-        <span className={`nu-check-kind k-${c.kind}`}>{c.must ? 'Must check' : CHECK_KIND[c.kind]}</span>
-        <span className="nu-check-what">
-          <span className="nu-check-top">
-            <strong>{c.label}</strong>
-            <span className="nu-check-where">
-              {roundM(c.m)} m {c.dir}
+    return (
+      <li key={c.id} className={`nu-check nu-check-${c.kind}${c.must ? ' must' : ''}${c.done ? ' done' : ''}`}>
+        <label>
+          <input type="checkbox" checked={c.done} onChange={(e) => tick(c, e.target.checked)} aria-label={`${c.label}${set.located ? `, ${roundM(c.m)} metres ${c.dir}` : ''}: checked`} />
+          <span className={`nu-check-kind k-${c.kind}`}>{c.must ? 'Must check' : CHECK_KIND[c.kind]}</span>
+          <span className="nu-check-what">
+            <span className="nu-check-top">
+              <strong>{c.label}</strong>
+              {set.located ? (
+                <span className="nu-check-where">
+                  {roundM(c.m)} m {c.dir}
+                </span>
+              ) : null}
+            </span>
+            <span className="muted nu-check-note">
+              {c.u ? 'Below ground · ' : ''}
+              {same ? 'same keys' : c.note.replace(/; below ground$/, '')}
             </span>
           </span>
-          <span className="muted nu-check-note">
-            {c.u ? 'Below ground · ' : ''}
-            {same ? 'same keys as the one above' : c.note.replace(/; below ground$/, '')}
-          </span>
-        </span>
-      </label>
-    </li>
-  )
-  const keysLeft = round.spots.length - round.done
-  // In a raid with your spot known: the list around you. Else the map's key spawns, by place.
-  if (raid && set) {
-    const list = all ? set.checks : set.checks.slice(0, 7)
-    return (
-      <div className="nu-checks" aria-label="Worth checking near you">
-        <div className="nu-checks-head">
-          <span className="qn-label">Check near you</span>
+        </label>
+      </li>
+    )
+  }
+  const reach = CHECK_REACH.find((r) => r.id === set.reach)!
+  const within = Number.isFinite(reach.m) ? `within ${reach.m} m` : `on ${mapName}`
+  const list = all ? set.checks : set.checks.slice(0, 7)
+  const onMap = view.onMap ? session.checkOverlay(map).length : 0
+  // With your spot known: the list around you. Without it: the map's key spawns by place, and the toggles for the map.
+  return (
+    <div className="nu-checks" aria-label={set.located ? 'Worth checking near you' : 'Key spawns on this map'}>
+      <div className="nu-checks-head">
+        <span className="qn-label">{set.located ? (set.reach === 'map' ? `Check on ${mapName}` : 'Check near you') : `Key spawns on ${mapName}`}</span>
+        {raid || set.located ? (
           <span className="small muted">
             Key spawns: {round.done} of {round.spots.length} checked
           </span>
-          {set.checks.some((c) => !c.done) ? (
-            <button type="button" className="btn sm" onClick={() => setSaid(session.showChecks(map, set.checks, 'Worth checking near you'))}>
-              Show on map
-            </button>
-          ) : null}
-        </div>
-        {list.length ? (
+        ) : null}
+      </div>
+      <CheckToggles session={session} view={view} counts={set.counts} located={set.located} />
+      {set.located ? (
+        list.length ? (
           <ul>{list.map(row)}</ul>
         ) : (
-          <p className="small muted">
-            Nothing that stands out within {CHECK_RADIUS_M} m.
-            {set.nextKey ? ` Nearest key spawn not checked: ${roundM(set.nextKey.m)} m ${set.nextKey.dir}${set.nextKey.u ? ', below ground' : ''}.` : keysLeft ? '' : ' Every key spawn on this map is ticked.'}
+          <p className="small muted nu-checks-none">
+            {view.show.length ? `Nothing of what is switched on ${within}.` : 'Every kind is switched off. Switch one on above.'}
+            {set.nextKey && view.show.includes('key') ? ` Nearest key spawn not checked: ${roundM(set.nextKey.m)} m ${set.nextKey.dir}${set.nextKey.u ? ', below ground' : ''}.` : ''}
           </p>
-        )}
-        {set.checks.length > 7 ? (
-          <button type="button" className="link-btn small" onClick={() => setAll(!all)}>
-            {all ? 'Fewer' : `All ${set.checks.length}`}
-          </button>
-        ) : null}
-        {set.boss ? <p className="small nu-check-boss">A miniboss can spawn here.</p> : null}
-        <p className="small muted">
-          {set.keysLeft ? `${KEY_CAUTION} ` : ''}Where things can be, from the game's loot tables: not what is there now.
-        </p>
-        <p className="small nu-checks-said" role="status">
-          {said}
-        </p>
-      </div>
-    )
-  }
-  if (!round.spots.length) return null
-  return (
-    <div className="nu-checks nu-checks-map" aria-label="Key spawns on this map">
-      <div className="nu-checks-head">
-        <span className="qn-label">Key spawns on {mapName}</span>
-        {raid ? (
-          <span className="small muted">
-            {round.done} of {round.spots.length} checked
-          </span>
-        ) : null}
-        <button type="button" className="btn sm" onClick={() => setSaid(session.showChecks(map, round.spots, `Key spawns on ${mapName}`))}>
-          Show on map
+        )
+      ) : round.spots.length ? (
+        <>
+          <p className="small nu-checks-places">
+            {round.places.map((p, i) => (
+              <span key={p.name}>
+                {i ? ' · ' : ''}
+                <strong>{p.n}</strong> by {p.name}
+                {p.under ? ' (below ground)' : ''}
+              </span>
+            ))}
+          </p>
+          <p className="small muted">
+            They can hold: {round.keys.slice(0, 5).map(([n, p]) => `${n} (up to ${p >= 10 ? Math.round(p) : p}%)`).join(', ')}. {raid ? 'Pick your spawn above, or say “I’m at” a place, and the list follows you.' : 'In a raid the list follows you, with the key spawns first.'}
+          </p>
+        </>
+      ) : (
+        <p className="small muted">The map data shows no key spawns on {mapName}.</p>
+      )}
+      {set.located && set.checks.length > 7 ? (
+        <button type="button" className="link-btn small" onClick={() => setAll(!all)}>
+          {all ? 'Fewer' : `All ${set.checks.length}`}
         </button>
-      </div>
-      <p className="small nu-checks-places">
-        {round.places.map((p, i) => (
-          <span key={p.name}>
-            {i ? ' · ' : ''}
-            <strong>{p.n}</strong> by {p.name}
-            {p.under ? ' (below ground)' : ''}
-          </span>
-        ))}
-      </p>
+      ) : null}
+      {set.hidden ? <p className="small muted nu-checks-hidden">{set.hidden === 1 ? '1 more line is' : `${set.hidden} more lines are`} switched off above.</p> : null}
+      {set.located && set.boss ? <p className="small nu-check-boss">A miniboss can spawn here.</p> : null}
       <p className="small muted">
-        They can hold: {round.keys.slice(0, 5).map(([n, p]) => `${n} (up to ${p >= 10 ? Math.round(p) : p}%)`).join(', ')}. {raid ? 'Pick your spawn above, or say “I’m at” a place, and the list follows you.' : 'In a raid the list follows you, with the key spawns first.'}
+        {set.keysLeft || !set.located ? `${KEY_CAUTION} ` : ''}Where things can be, from the game's loot tables: not what is there now.
       </p>
       <p className="small nu-checks-said" role="status">
-        {said}
+        {view.onMap ? (onMap ? `On your map: ${onMap} ${onMap === 1 ? 'mark' : 'marks'}${set.located ? ', following you' : ''}.` : 'On your map: nothing to draw with these toggles.') : ''}
       </p>
     </div>
   )

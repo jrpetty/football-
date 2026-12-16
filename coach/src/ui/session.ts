@@ -17,7 +17,7 @@ import { dueWarning, parseRestarts, warningText } from '../core/dayz/server.ts'
 import { hungerReply, hungerSaid, mapIdFrom, type HungerCtx } from '../core/hunger/companion.ts'
 import { MAPS as HUNGER_MAPS } from '../core/hunger/data.ts'
 import { partyFrom, PARTY_NAMES, raidWarningDue, raidWarningText, type Party, type RaidClock, type RaidNote } from '../core/hunger/raid.ts'
-import { checkSpots, checksNear, keyRound, keySpots, type Check, type CheckSet, type KeyRound } from '../core/hunger/checks.ts'
+import { DEFAULT_CHECK_VIEW, checkMarks, keyRound, keySpots, readCheckView, viewChecks, type CheckMark, type CheckView, type KeyRound, type ViewSet } from '../core/hunger/checks.ts'
 import { anchorsFrom, EXACT_ALIGN, fitAlign, fromPicture, isAtlasBook, isAtlasMap, isPictureMap, levelOf, locationNamed, nearestLocation, PICTURE_MAPS, pictureWidthM, roundM, schematicAlign, schematicSvg, toPicture, withKeySpots, type Align, type Atlas, type AtlasMapId, type HPath, type HSpot } from '../core/hunger/atlas.ts'
 import { addToHaul, addToStash, completeQuest, EMPTY_STASH, extractHaul, isStashBook, itemNamed, loseHaul, markActive, markDone, myQuests, pickupAdvice, questById, undoComplete, usedBetween, usedLine, type StashBook, type Used } from '../core/hunger/quests.ts'
 import { countLine, worthOf, worthText } from '../core/hunger/raidFlow.ts'
@@ -278,6 +278,8 @@ export interface SessionState extends TrainState {
   readonly raidPlan: RaidPlanState | null
   /** HUNGER: this raid on the map: balloons up (by map), places looted, the loot run being followed. */
   readonly raidMap: RaidMap
+  /** HUNGER: what the check list shows (kinds, reach, kept on the map). Remembered on this PC. */
+  readonly checkView: CheckView
   /** HUNGER: places clicked on the player's own picture to line it up with the atlas, by map. */
   readonly lineup: Readonly<Record<string, readonly LineupPoint[]>>
   /** HUNGER: the last pick-up seen on screen (live help only) and what the coach said about it. */
@@ -324,7 +326,17 @@ export interface RaidMap {
   readonly route: RouteMemo | null
 }
 
-export const NO_RAID_MAP: RaidMap = { active: {}, visited: [], checked: [], route: null }
+export // What the check list shows is remembered on this PC (a convenience only).
+const CHECK_VIEW_KEY = 'sightline.hunger.checkView'
+function savedCheckView(): CheckView {
+  try {
+    return readCheckView(JSON.parse(localStorage.getItem(CHECK_VIEW_KEY) ?? 'null'))
+  } catch {
+    return DEFAULT_CHECK_VIEW
+  }
+}
+
+const NO_RAID_MAP: RaidMap = { active: {}, visited: [], checked: [], route: null }
 
 /** HUNGER: a raid plan and what it was made from ('best', 'here' or a spawn's key for the start). */
 export interface RaidPlanState {
@@ -425,6 +437,7 @@ const INITIAL: SessionState = {
   mapShow: null,
   raidPlan: null,
   raidMap: NO_RAID_MAP,
+  checkView: DEFAULT_CHECK_VIEW,
   lineup: {},
   pickupNote: null,
   itemsRead: null,
@@ -498,6 +511,7 @@ export class CoachSession {
   constructor(bridge: SightlineBridge) {
     itemPictures.init(bridge)
     this.bridge = bridge
+    this.state = { ...this.state, checkView: savedCheckView() }
     this.speech = createBrowserSpeech(
       {
         onStart: (id) => this.updateSpeech(id, 'speaking'),
@@ -2408,6 +2422,7 @@ export class CoachSession {
       active: this.state.raidMap.active[map] ?? [],
       visited: this.state.raidMap.visited,
       checked: this.state.raidMap.checked,
+      view: this.state.checkView,
       route: this.state.raidMap.route,
       objective,
       raidLength: Number.isFinite(length) && length > 0 ? length : 25,
@@ -2421,6 +2436,7 @@ export class CoachSession {
     const rm = this.state.raidMap
     if (a.active || a.visited || a.checked || a.route !== undefined)
       this.set({ raidMap: { active: a.active ? { ...rm.active, [map]: a.active } : rm.active, visited: a.visited ?? rm.visited, checked: a.checked ?? rm.checked, route: a.route !== undefined ? a.route : rm.route } })
+    if (a.view) this.setCheckView(a.view)
     if (a.clear) this.set({ mapShow: null })
     else if (a.show) this.set({ mapShow: { ...a.show, at: Date.now() } })
     if (a.raidPlan) this.set({ raidPlan: { map: a.raidPlan.map, picks: a.raidPlan.ids, start: a.raidPlan.startKind === 'here' ? 'here' : 'best', raidMin: a.raidPlan.raidMin, plan: a.raidPlan, text: raidPlanLine(a.raidPlan) } })
@@ -2550,7 +2566,7 @@ export class CoachSession {
    * positions and where you are (a spot you gave, or one that may be shown): what can be there, not what is there
    * now. `held` when it comes from live help that is off during an expedition.
    */
-  checksNow(map: string): { readonly set: CheckSet | null; readonly round: KeyRound | null; readonly held: boolean; readonly located: boolean } {
+  checksNow(map: string): { readonly set: ViewSet | null; readonly round: KeyRound | null; readonly held: boolean; readonly located: boolean } {
     const atlas = isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null
     if (!atlas) return { set: null, round: null, held: false, located: false }
     const me = this.meAtlas(map)
@@ -2558,16 +2574,28 @@ export class CoachSession {
     const round = keyRound(atlas, me, checked)
     // Held like any HUNGER answer while live help is off during an expedition (fails closed).
     const held = !this.liveAllowed()
-    return { set: me && !held ? checksNear(atlas, me, { book: this.state.stash, checked }) : null, round: held ? null : round, held, located: !!me }
+    return { set: held ? null : viewChecks(atlas, me, { book: this.state.stash, checked }, this.state.checkView), round: held ? null : round, held, located: !!me }
   }
 
-  /** Draw checks on the map (the Next up list's "Show on map"). */
-  showChecks(map: string, checks: readonly Check[], title: string): string {
-    if (!isAtlasMap(map) || !checks.length) return 'Nothing to show.'
-    if (!this.liveAllowed()) return 'Not drawn: live help is off during expeditions (Coach settings).'
-    const me = this.meAtlas(map)
-    this.showOnMap({ map, title, spots: [...(me ? [{ label: 'You', x: me.x, y: me.y, cat: 'you' as const }] : []), ...checkSpots(checks)] })
-    return `${title}: on your map.`
+  /** Change what the check list shows (kinds, reach, kept on the map, ticked lines). Remembered on this PC. */
+  setCheckView(patch: Partial<CheckView>): void {
+    const view = readCheckView({ ...this.state.checkView, ...patch })
+    this.set({ checkView: view })
+    try {
+      localStorage.setItem(CHECK_VIEW_KEY, JSON.stringify(view))
+    } catch {
+      // Storage unavailable: the choice lasts until the app closes.
+    }
+  }
+
+  /**
+   * The check list as marks for the map, when the player keeps it there: the kinds and reach of the view,
+   * measured from where they are, so it follows them. Held like the list itself (fails closed).
+   */
+  checkOverlay(map: string): readonly CheckMark[] {
+    if (!this.state.checkView.onMap) return []
+    const set = this.checksNow(map).set
+    return set ? checkMarks(set.checks) : []
   }
 
   /** Forget this raid's map state (balloons up, places looted, the run) and the drawing. */

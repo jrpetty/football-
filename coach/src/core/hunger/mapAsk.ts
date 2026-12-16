@@ -6,7 +6,7 @@
 
 import { CAT_WORDS, atlasMetres, bearing, itemSpots, locationNamed, locationsLike, nearWords, regionIn, roundM, spotLabel, whereLine, type Atlas, type AtlasCat, type AtlasMapId, type AtlasSpot, type HPath, type HSpot } from './atlas.ts'
 import { catalogueItem, catalogueNamed, realLook, whereParts } from './catalogue.ts'
-import { CHECK_RADIUS_M, checkLine, checkSpots, checksNear, keyRound, keyRoundLine, keySpots, keyToTick, KEY_CAUTION } from './checks.ts'
+import { CHECK_REACH, DEFAULT_CHECK_VIEW, checkLine, checkSpots, keyRound, keyRoundLine, keySpots, keyToTick, KEY_CAUTION, viewChecks, viewSaid, type CheckView } from './checks.ts'
 import { MAPS, norm, poiNamed } from './data.ts'
 import { currentQuests, giverNamed, have, itemNamed, questFromObjective, questItems, questNamed, questPlaces, questState, spotsOfQuest, type Quest, type StashBook } from './quests.ts'
 import type { Party } from './raid.ts'
@@ -61,6 +61,8 @@ export interface MapCtx {
   readonly visited: readonly string[]
   /** Key spawns and other checks ticked this raid (their ids). */
   readonly checked?: readonly string[]
+  /** What the player chose to see in the check list (kinds, reach, on the map). */
+  readonly view?: CheckView
   readonly route: RouteMemo | null
   /** The quest objective read off the screen (the tracker in the corner), when there is one. */
   readonly objective?: string | null
@@ -95,6 +97,8 @@ export interface MapAnswer {
   readonly visited?: readonly string[]
   /** Checks ticked this raid (the whole list). */
   readonly checked?: readonly string[]
+  /** The check view after a spoken change ("only show keys", "checks on the map"). */
+  readonly view?: CheckView
   /** Take the drawing off the map. */
   readonly clear?: boolean
   /** The answer needs this map's place positions, which are not on this computer yet. */
@@ -203,6 +207,9 @@ export function mapSaid(question: string, ctx: MapCtx): MapAnswer | null {
   const q = clean(question)
   if (/^(?:clear|hide|reset|remove) (?:the |my )?(?:map|highlights?|route|run|marks|markers|drawing)$/.test(q)) return { text: 'Map cleared.', show: null, clear: true, route: null }
   const atlas = isMapId(ctx.map) ? (ctx.atlases[ctx.map] ?? null) : null
+  // "Only show keys", "hide loot", "checks on the map", "check the whole map": the check view.
+  const viewed = viewSaid(q, ctx.view ?? DEFAULT_CHECK_VIEW)
+  if (viewed) return { text: viewed.text, show: null, view: viewed.view }
   // "I'm at Black Wood Mill", "we're by the Pale Quarry balloon".
   const at = q.match(/^(?:i'?m|i am|im|we'?re|we are|were)\s+(?:at|in|by|near|on|inside|next to|outside)\s+(?:the\s+)?(.+)$/)?.[1]
   if (at && atlas && !/\b(solo|duo|trio|stash|base|chateau|raid|expedition|map)\b/.test(at)) {
@@ -408,12 +415,16 @@ export function mapAsk(question: string, ctx: MapCtx): MapAnswer | null {
       const round = keyRound(atlas, null, here ? (ctx.checked ?? []) : [])
       return { text: `${noMe(atlas.map)} Then I can list what is worth checking around you.${round.spots.length ? ` On this map: ${keyRoundLine(atlas, round, null, true)}` : ''}`, show: round.spots.length ? { map: atlas.map, title: `Key spawns on ${atlas.name}`, spots: checkSpots(round.spots) } : null }
     }
-    const set = checksNear(atlas, from, { book: ctx.book, checked: here ? (ctx.checked ?? []) : [] })
+    // Around you: the kinds and reach you chose for the list. Around a place you name: the short list there.
+    const view = !place && ctx.view ? ctx.view : DEFAULT_CHECK_VIEW
+    const set = viewChecks(atlas, from, { book: ctx.book, checked: here ? (ctx.checked ?? []) : [] }, { ...view, ticked: true })
     const where = place ? place.n : 'you'
     const drawn = checkSpots(set.checks)
+    const reach = CHECK_REACH.find((r) => r.id === set.reach)!
+    const off = set.hidden ? ` ${set.hidden} more ${set.hidden === 1 ? 'line is' : 'lines are'} hidden by your toggles (say "show everything to check").` : ''
     return {
-      text: checkLine(set, where, atlas),
-      show: drawn.length || set.nextKey ? { map: atlas.map, title: `Worth checking ${place ? `at ${place.n}` : 'near you'}`, caption: `within ${CHECK_RADIUS_M} m; key spawns further`, spots: [...(place ? [] : you(me)), ...(drawn.length ? drawn : checkSpots([set.nextKey!]))] } : null,
+      text: `${checkLine(set, where, atlas, Number.isFinite(reach.m) ? reach.m : null)}${off}`,
+      show: drawn.length || set.nextKey ? { map: atlas.map, title: `Worth checking ${place ? `at ${place.n}` : 'near you'}`, caption: Number.isFinite(reach.m) ? `within ${reach.m} m; key spawns further` : 'the whole map', spots: [...(place ? [] : you(me)), ...(drawn.length ? drawn : checkSpots([set.nextKey!]))] } : null,
     }
   }
 

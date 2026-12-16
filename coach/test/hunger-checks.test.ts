@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { atlasFrom, isAtlas, keysNote, keyTier, locationNamed, withKeySpots, type Atlas, type AtlasMapId, type AtlasSpot } from '../src/core/hunger/atlas.ts'
-import { CHECK_RADIUS_M, KEY_RADIUS_M, checkLine, checkSpots, checksNear, keyRound, keyRoundLine, keySpots, keyToTick, keyUse, vaultOf } from '../src/core/hunger/checks.ts'
+import { CHECK_FILTERS, CHECK_RADIUS_M, DEFAULT_CHECK_VIEW, KEY_RADIUS_M, checkLine, checkMarks, checkSpots, checksNear, filterOf, keyRound, keyRoundLine, keySpots, keyToTick, keyUse, readCheckView, vaultOf, viewChecks, viewLine, viewSaid, type CheckView } from '../src/core/hunger/checks.ts'
 import { mapAsk, mapSaid, type MapCtx } from '../src/core/hunger/mapAsk.ts'
 import { EMPTY_STASH, addToHaul, markActive, setCount } from '../src/core/hunger/quests.ts'
 import { HUNGER_SYSTEM, HUNGER_TOOLS } from '../src/core/hunger/toolDefs.ts'
@@ -280,6 +280,7 @@ const MADE: Atlas = {
     { n: 'Loose loot: Keys Dungeon', c: 'container', x: 0.62, y: 0.62, u: 1, k: KEYS },
     { n: 'Loose loot: Keys Dungeon', c: 'container', x: 0.63, y: 0.615, u: 1, k: KEYS },
     { n: 'Small Chest', c: 'container', x: 0.3, y: 0.3, k: [['Bronze Key', 11]] },
+    { n: 'Reinforced Ranged Weapon Chest', c: 'container', x: 0.712, y: 0.702 },
   ],
 }
 
@@ -357,4 +358,123 @@ test('on a made-up map: keys read from loot tables, must-checks first, ticked by
   const round = keyRound(MADE, me, first.checked)
   assert.deepEqual([round.spots.length, round.done, round.maybe], [2, 1, 1])
   clean(keyRoundLine(MADE, round, me))
+})
+
+test('the view: kinds switched on or off, how far it looks, ticked lines, and the marks for the map', () => {
+  // A saved view read back: junk is the default, a part is filled in, unknown kinds are dropped.
+  assert.deepEqual(readCheckView(null), DEFAULT_CHECK_VIEW)
+  assert.deepEqual(readCheckView('keys'), DEFAULT_CHECK_VIEW)
+  assert.deepEqual(readCheckView({ show: ['loot', 'key', 'gold'], reach: 'far', onMap: true }), { show: ['key', 'loot'], reach: 'near', onMap: true, ticked: true })
+  assert.deepEqual(readCheckView({ show: [], reach: 'map', ticked: false }), { show: [], reach: 'map', onMap: false, ticked: false })
+  assert.deepEqual(DEFAULT_CHECK_VIEW.show, CHECK_FILTERS.map((f) => f.id))
+
+  const me = at(MADE, 'Deadcliff Camp')
+  const opts = { book: EMPTY_STASH, checked: [] as string[] }
+  // The default view near you is the short list.
+  const plain = viewChecks(MADE, me, opts, DEFAULT_CHECK_VIEW)
+  assert.deepEqual(plain.checks.map((c) => c.id), checksNear(MADE, me, opts).checks.map((c) => c.id))
+  assert.equal(plain.located, true)
+  assert.equal(plain.reach, 'near')
+  assert.equal(plain.counts.key, 2)
+  assert.equal(plain.hidden, 0)
+
+  // Only key spawns: the two must-checks, and the count of what the toggles hide.
+  const keys = viewChecks(MADE, me, opts, { ...DEFAULT_CHECK_VIEW, show: ['key'] })
+  assert.deepEqual(keys.checks.map((c) => filterOf(c)), ['key', 'key'])
+  assert.deepEqual(keys.counts, plain.counts, 'the counts are of what is in reach, shown or not')
+  assert.equal(keys.hidden, Object.values(plain.counts).reduce((a, b) => a + b, 0) - 2)
+  assert.equal(viewChecks(MADE, me, opts, { ...DEFAULT_CHECK_VIEW, show: [] }).checks.length, 0)
+
+  // Further out: the whole map has the doors, the small-chance key and every good container, with no cap.
+  const map = viewChecks(MADE, me, opts, { ...DEFAULT_CHECK_VIEW, reach: 'map' })
+  assert.equal(map.counts.door, 2)
+  assert.equal(map.counts.maybe, 1)
+  assert.equal(plain.counts.door, 0, 'no door within 100 m of the camp')
+  assert.ok(map.checks.length > plain.checks.length)
+  assert.equal(map.boss, null, 'a miniboss somewhere on the map is not "here"')
+  const wide = viewChecks(MADE, me, opts, { ...DEFAULT_CHECK_VIEW, reach: 'wide' })
+  assert.ok(wide.checks.length >= plain.checks.length && wide.checks.length <= map.checks.length)
+  for (const c of wide.checks) assert.ok(c.m <= (c.must ? 400 : 250), `${c.label} ${c.m}`)
+
+  // No spot known: the whole map, measured from its middle, and said so.
+  const blind = viewChecks(MADE, null, opts, { ...DEFAULT_CHECK_VIEW, show: ['key', 'door'] })
+  assert.equal(blind.located, false)
+  assert.equal(blind.reach, 'map')
+  assert.deepEqual(blind.checks.map((c) => c.kind).sort(), ['door', 'door', 'key', 'key'])
+
+  // Ticked lines: last in the list, or out of it.
+  const one = [plain.checks[0].id]
+  const kept = viewChecks(MADE, me, { ...opts, checked: one }, { ...DEFAULT_CHECK_VIEW, show: ['key'] })
+  assert.deepEqual(kept.checks.map((c) => c.done), [false, true])
+  const gone = viewChecks(MADE, me, { ...opts, checked: one }, { ...DEFAULT_CHECK_VIEW, show: ['key'], ticked: false })
+  assert.deepEqual(gone.checks.map((c) => c.done), [false])
+
+  // On the map: a mark per spot (two chests are two marks), must-checks still to do are numbered, ticked ones flagged.
+  const mill = viewChecks(MADE, at(MADE, 'Black Wood Mill'), { ...opts, checked: one }, { ...DEFAULT_CHECK_VIEW, reach: 'wide' })
+  const marks = checkMarks(mill.checks)
+  const crates = mill.checks.find((c) => /weapon chests/i.test(c.label))
+  assert.ok(crates && crates.count === 2 && crates.spots?.length === 2, 'two chests, one line')
+  assert.equal(marks.filter((m) => /weapon chests/i.test(m.label)).length, 2)
+  assert.deepEqual(marks.filter((m) => m.kind === 'key').map((m) => [m.done, m.step ?? 0]).sort(), [[false, 1], [true, 0]])
+  assert.deepEqual(marks.filter((m) => /weapon chests/i.test(m.label)).map((m) => !!m.quiet), [false, true], 'the nearest of a line carries its name')
+  assert.equal(new Set(marks.map((m) => m.id)).size, marks.length, 'every mark has its own id')
+  assert.equal(checkMarks(mill.checks, 3).length, 3)
+})
+
+test('the view by voice and through the AI: only, hide, show again, the map, the reach; other words are left alone', () => {
+  const v0 = DEFAULT_CHECK_VIEW
+  const say = (q: string, v: CheckView = v0) => viewSaid(q, v)
+  assert.deepEqual(say('only show keys')!.view.show, ['key'])
+  assert.deepEqual(say('Just show me key spawns and vaults.')!.view.show, ['key', 'vault'])
+  assert.deepEqual(say('show only locked doors')!.view.show, ['door'])
+  assert.deepEqual(say('hide loot')!.view.show, ['key', 'maybe', 'vault', 'door', 'quest'])
+  assert.deepEqual(say('hide the doors and loot from the check list')!.view.show, ['key', 'maybe', 'vault', 'quest'])
+  assert.deepEqual(say('hide small-chance keys')!.view.show, ['key', 'vault', 'door', 'quest', 'loot'])
+  assert.deepEqual(say('show doors too', { ...v0, show: ['key'] })!.view.show, ['key', 'door'])
+  assert.deepEqual(say('show quest items again', { ...v0, show: ['key'] })!.view.show, ['key', 'quest'])
+  assert.deepEqual(say('show everything to check', { ...v0, show: ['key'], ticked: false })!.view, v0)
+  assert.equal(say('checks on the map')!.view.onMap, true)
+  assert.equal(say('keep the check list on my map')!.view.onMap, true)
+  assert.equal(say('take the checks off the map', { ...v0, onMap: true })!.view.onMap, false)
+  assert.equal(say('check the whole map')!.view.reach, 'map')
+  assert.equal(say('check wider')!.view.reach, 'wide')
+  assert.equal(say('near me only', { ...v0, reach: 'map' })!.view.reach, 'near')
+  assert.equal(say('hide ticked')!.view.ticked, false)
+  assert.equal(say('show ticked', { ...v0, ticked: false })!.view.ticked, true)
+  for (const r of [say('only show keys')!, say('hide loot')!, say('checks on the map')!, say('check the whole map')!]) clean(r.text)
+  // Words for other things keep their own answers.
+  for (const q of ['checked the key spot', 'no key here', 'where do keys spawn', 'show me the doors', 'where are the locked doors', 'hide map', 'clear the map', 'looted the mill', 'what should I check here', 'check near me', 'show bosses', 'only show keys on the moon']) assert.equal(say(q), null, q)
+
+  assert.equal(viewLine(v0), 'The check list shows everything, near you (100 m; key spawns 200 m).')
+  assert.equal(viewLine({ show: ['key', 'vault'], reach: 'map', onMap: true, ticked: false }), 'The check list shows key spawns and vaults, across the whole map, kept on your map, without the ticked lines.')
+  clean(viewLine({ ...v0, show: [] }))
+
+  // Said in the Companion: the view comes back for the app to keep, and the list's answer follows it.
+  const me = at(MADE, 'Deadcliff Camp')
+  const c0: MapCtx = { map: 'sombre-forest', atlases: { 'sombre-forest': MADE }, me, book: EMPTY_STASH, sightings: [], minutesIn: 4, minutesLeft: 21, party: 1, active: [], visited: [], checked: [], route: null, objective: null }
+  const only = mapSaid('only show keys', c0)!
+  assert.deepEqual(only.view!.show, ['key'])
+  assert.equal(only.show, null)
+  const mill = { ...c0, me: at(MADE, 'Black Wood Mill') }
+  const all = mapAsk('what should I check here', mill)!
+  const keysOnly = mapAsk('what should I check here', { ...mill, view: only.view })!
+  assert.match(all.text, /Also: /)
+  assert.doesNotMatch(keysOnly.text, /Also: /)
+  assert.match(keysOnly.text, /^Around you: 2 key spawns to check.* more lines? (?:is|are) hidden by your toggles/)
+  assert.match(mapAsk('what should I check here', { ...c0, view: { ...v0, reach: 'map' } })!.text, /^Across the map from you: 2 key spawns to check/)
+  // A place named is listed in full, whatever the toggles say.
+  assert.match(mapAsk('what should I check at Black Wood Mill', { ...c0, view: only.view })!.text, /^Around Black Wood Mill: .*Also: /)
+
+  // The AI's tool.
+  const tool = HUNGER_TOOLS.find((t) => t.name === 'check_view')!
+  assert.ok(tool && tool.description.length < 600)
+  assert.match(HUNGER_SYSTEM, /check_view \{"only":\["key"\]\}/)
+  const views: CheckView[] = []
+  const env = (c: MapCtx): HungerToolEnv => ({ ctx: c, held: null, local: () => null, setStash: () => {}, record: (a) => void (a.view && views.push(a.view)) })
+  const t1 = runHungerTool('check_view', { only: ['key', 'vault'], on_map: true }, env(c0))
+  assert.equal(t1.text, 'The check list shows key spawns and vaults, near you (100 m; key spawns 200 m), kept on your map.')
+  assert.deepEqual(views[0], { show: ['key', 'vault'], reach: 'near', onMap: true, ticked: true })
+  const t2 = runHungerTool('check_view', { hide: ['vault'], show: ['door'], reach: 'map', nonsense: 1, only: 'keys' }, env(t1.ctx!))
+  assert.deepEqual(views[1], { show: ['key', 'door'], reach: 'map', onMap: true, ticked: true })
+  assert.equal(JSON.parse(runHungerTool('player_state', {}, env(t2.ctx!)).text).checkList, 'The check list shows key spawns and locked doors, across the whole map, kept on your map.')
 })

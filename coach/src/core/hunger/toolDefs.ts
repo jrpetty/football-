@@ -47,6 +47,22 @@ export const HUNGER_TOOLS: readonly HungerToolDef[] = [
     input_schema: { type: 'object', properties: { where: { type: 'string' }, keys_only: { type: 'boolean' }, key: { type: 'string' } } },
   },
   {
+    name: 'check_view',
+    description:
+      "Change what the player's check list shows, when they ask to see or hide kinds of things: only (show just these kinds), show (add kinds back), hide (take kinds out); reach (near: 100 m, wide: 250 m, map: the whole map); on_map (keep the list drawn on the map, following the player); ticked (keep ticked lines in the list). Kinds: key (key spawns), maybe (small-chance keys), vault, door, quest, loot. Send only what changes.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        only: { type: 'array', items: { type: 'string', enum: ['key', 'maybe', 'vault', 'door', 'quest', 'loot'] } },
+        show: { type: 'array', items: { type: 'string', enum: ['key', 'maybe', 'vault', 'door', 'quest', 'loot'] } },
+        hide: { type: 'array', items: { type: 'string', enum: ['key', 'maybe', 'vault', 'door', 'quest', 'loot'] } },
+        reach: { type: 'string', enum: ['near', 'wide', 'map'] },
+        on_map: { type: 'boolean' },
+        ticked: { type: 'boolean' },
+      },
+    },
+  },
+  {
     name: 'where_next',
     description: 'The next stop on the loot run the player is on, drawn on the map (or a short recommendation when there is no run).',
     input_schema: { type: 'object', properties: {} },
@@ -116,6 +132,7 @@ export const HUNGER_SYSTEM = [
     '- "how do I get to Gunline Fort": route_to {"to":"Gunline Fort"}',
     '- "what should I check here", "anything good near me", "what is worth looting at the mill": check_here {} (or {"where":"the mill"})',
     '- "where do keys spawn", "key spots", "where can I find a gold key": check_here {"keys_only":true} (or {"key":"Gold Key"}); "checked the key spot": raid_update {"kind":"key_checked","where":"here"}',
+    '- "only show me key spawns", "hide the loot", "keep the checks on the map", "check the whole map": check_view {"only":["key"]} (or {"hide":["loot"]}, {"on_map":true}, {"reach":"map"})',
     '- "plan a loot run for money", "where should I loot": loot_run {"focus":"money"}; "where next": where_next {}',
     '- "what does Making Dough need", "what are my quests": quest_info {"quest":"Making Dough"} (no quest named: {})',
     '- "what is tavern wine worth", "do I need flour": item_info {"item":"flour"}',

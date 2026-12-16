@@ -523,3 +523,26 @@
 .nu-check-note { font-size: 12.5px; }
 .nu-check-boss { color: var(--warn, #d9822b); }
 .nu-checks-places strong { font-variant-numeric: tabular-nums; }
+
+/* The check list's toggles: kinds, reach, on the map, ticked lines. */
+.ck-toggles { display: flex; flex-direction: column; gap: 6px; }
+.ck-kinds { display: flex; flex-wrap: wrap; gap: 5px; }
+.ck-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 7px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text-muted, inherit); font: inherit; font-size: 12px; line-height: 1.5; cursor: pointer; opacity: 0.6; }
+.ck-chip:hover { opacity: 0.85; }
+.ck-chip.on { opacity: 1; color: var(--text, inherit); background: var(--surface-hover, rgba(127, 127, 127, 0.12)); border-color: var(--line-strong, var(--line)); }
+.ck-chip:focus-visible { outline: 2px solid var(--accent, #4cc3ff); outline-offset: 1px; }
+.ck-chip:not(.on) .ck-dot { background: transparent !important; }
+.ck-dot { width: 9px; height: 9px; border-radius: 2px; border: 1.5px solid currentColor; flex: none; }
+.ck-key .ck-dot { background: #f2c94c; border-color: #f2c94c; transform: rotate(45deg) scale(0.85); }
+.ck-maybe .ck-dot { border-color: #f2c94c; transform: rotate(45deg) scale(0.85); }
+.ck-maybe.on .ck-dot { background: rgba(242, 201, 76, 0.25); }
+.ck-vault .ck-dot { background: #b98cff; border-color: #b98cff; }
+.ck-door .ck-dot { background: #c8834a; border-color: #c8834a; border-radius: 3px; }
+.ck-quest .ck-dot { background: #ffd866; border-color: #ffd866; border-radius: 50%; }
+.ck-loot .ck-dot { background: #e0b866; border-color: #e0b866; }
+.ck-n { font-variant-numeric: tabular-nums; font-size: 11px; opacity: 0.75; }
+.ck-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.ck-switch { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.ck-quick { display: inline-flex; gap: 10px; margin-left: auto; }
+.hm-checks-on { padding: 4px 2px; }
+.hm-checkview .ck-toggles { margin: 4px 0 6px; }

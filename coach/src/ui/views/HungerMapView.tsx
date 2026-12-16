@@ -21,6 +21,7 @@ import { livePins, MARKER_COLOURS, MARKER_GLYPHS, PIN_INFO, PIN_KINDS, pinAgo, p
 import { MapCropper, markerColours, PinMapCanvas } from '../components/pinMap.tsx'
 import { mapImageName, mapImageWithFooter } from '../mapImage.ts'
 import { HungerDrawing, LAYERS, showBox, type LayerId } from '../components/hungerMap.tsx'
+import { CheckToggles } from '../components/CheckToggles.tsx'
 import { END_COLOURS, RaidEnds, type EndMark } from '../components/raidEnds.tsx'
 import { QuizOverlay, QuizPanel, useMapQuiz } from '../components/MapQuiz.tsx'
 import { RaidPlanner } from '../components/RaidPlanner.tsx'
@@ -488,6 +489,22 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                 setNote(done >= 2 ? `Lined up from ${done} places. A third, far from the others, checks it.` : `${lineTarget.n} placed. Now click the next place.`)
               }
             : undefined
+  // The check list kept on the map (the surface only: a dungeon level has no place positions).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const checksNow = useMemo(() => (level ? null : session.checksNow(map.id)), [session, map.id, level, state.myPos, state.raidMap.checked, state.checkView, state.stash, state.atlases, state.raidClock, state.status, state.report])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const checkMarksOn = useMemo(() => (level ? [] : session.checkOverlay(map.id)), [checksNow])
+  // Switched on: fly to them once (after that the map stays where you put it).
+  const overlayOn = state.checkView.onMap
+  const overlayWas = useRef(overlayOn)
+  useEffect(() => {
+    if (overlayOn && !overlayWas.current && surface && isAtlasMap(map.id) && checkMarksOn.length) {
+      const b = showBox(surface, { map: map.id, title: '', spots: [{ label: 'You', x: 0, y: 0, cat: 'you' }, ...checkMarksOn.map((c) => ({ label: c.label, x: c.x, y: c.y, cat: 'container' as const }))] }, me)
+      if (b) setFly({ box: { x0: b.x0 - 0.05, y0: b.y0 - 0.05, x1: b.x1 + 0.05, y1: b.y1 + 0.05 }, nonce: Date.now() })
+    }
+    overlayWas.current = overlayOn
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overlayOn])
   const box = surface && show ? showBox(surface, show, me) : null
   const shownFrame = box && show ? { box, nonce: show.at } : null
   // The latest of the two: an answer's drawing, or a place found by name.
@@ -586,6 +603,18 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
               ) : (
                 <p className="small warn-text">{fresh.note}</p>
               )}
+            </div>
+          ) : null}
+          {overlayOn && !level ? (
+            <div className="hm-checks-on small">
+              <b>Check list on the map</b>
+              <span className="muted">
+                {' '}
+                · {checksNow?.held ? 'held until the expedition ends (live help is off)' : `${checkMarksOn.length} ${checkMarksOn.length === 1 ? 'mark' : 'marks'}${checksNow?.set?.located ? ', following you' : ''}`}
+              </span>{' '}
+              <button type="button" className="link-btn" onClick={() => session.setCheckView({ onMap: false })}>
+                Take off
+              </button>
             </div>
           ) : null}
           {show ? (
@@ -699,7 +728,7 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                     <QuizOverlay round={quiz.round} item={quiz.item} align={surface.align} aspect={surface.aspect} size={size} k={k} />
                   ) : (
                   <>
-                    <HungerDrawing surface={surface} size={size} k={k} show={show} layers={layers} labels={labels} me={me} rings={ringsOn && tool !== 'range' ? rings : []} balloonsUp={up} onSpot={(s) => (setSpot(s), setSelected(null), setEndPick(null))} />
+                    <HungerDrawing surface={surface} size={size} k={k} show={show} layers={layers} checks={checkMarksOn} labels={labels} me={me} rings={ringsOn && tool !== 'range' ? rings : []} balloonsUp={up} onSpot={(s) => (setSpot(s), setSelected(null), setEndPick(null))} />
                     {endsOn ? <RaidEnds ends={ends} size={size} k={k} widthM={scaleKnown ? widthM : null} selected={endPick} onPick={markingE || pending || movingPin ? undefined : (id) => (setEndPick(id), setSelected(null), setSpot(null), setPicked(null))} /> : null}
                   </>
                   )
@@ -1321,6 +1350,21 @@ export function HungerMapView({ state, session, settings, capturing, cloud, onSe
                   </label>
                   <p className="small muted">Click anything drawn to get a route to it, or anywhere else for what is there. Positions come from a fan atlas of the first weeks of Early Access: patches can move things.</p>
                 </>
+              )}
+              {level || !atlas ? null : (
+                <div className="hm-block hm-checkview">
+                  <h3>What to check</h3>
+                  {checksNow?.held ? (
+                    <p className="small muted">Held until the expedition ends: live help is off (Coach settings).</p>
+                  ) : (
+                    <>
+                      <CheckToggles session={session} view={state.checkView} counts={checksNow?.set?.counts ?? null} located={!!checksNow?.set?.located} />
+                      <p className="small muted">
+                        Switch kinds on or off, choose how far to look, and tick “On the map” to keep them drawn. The same choices drive the list on the Main screen. Where things can be, from the game's loot tables: not what is there now.
+                      </p>
+                    </>
+                  )}
+                </div>
               )}
               <div className="hm-block hm-ends">
                 <h3>Where your raids ended</h3>

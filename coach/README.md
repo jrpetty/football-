@@ -947,9 +947,18 @@ Then press **Choose the game window**, play, and listen.
       Tick each one as you clear it, or say "checked the key spot"; the
       count ("Key spawns: 2 of 7 checked") starts again each raid. Ask
       "what should I check here", "what is worth looting at the mill",
-      "where do keys spawn" or "where can I find a gold key"; **Show on
-      map** numbers the key spawns, and the Map tab has a **Key spawns**
-      layer. When you come within about 120 m of a key spawn you have not
+      "where do keys spawn" or "where can I find a gold key"; the Map tab
+      has a **Key spawns** layer. **Toggles** above the list choose what
+      you see: a switch per kind (key spawns, small-chance keys, vaults,
+      locked doors, quest items, loot) with how many of each are in reach;
+      how far it looks (**Near me**, **Wider**: 250 m and 400 m for key
+      spawns, or the **Whole map**); **On the map**, which keeps what is
+      switched on drawn on your map and following you, key spawns
+      numbered and ticked ones marked; and **Hide ticked**. "Keys only"
+      and "Everything" are one click. The same toggles are on the Map
+      tab (Layers), work by voice ("only show keys", "hide loot", "show
+      doors too", "checks on the map", "check the whole map", "near me
+      only") and through the AI, and are remembered on this PC. When you come within about 120 m of a key spawn you have not
       ticked, the coach says so once (Coach settings: "Say when a key
       spawn is near"). Before a raid the same panel shows where the map's
       key spawns are. It is where things *can* be, from the game's loot

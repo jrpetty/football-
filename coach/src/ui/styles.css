@@ -5812,6 +5812,12 @@ td > .swatch {
 .hz-box { fill: #e0b866; stroke: #000; }
 .hz-keyspot polygon { fill: #f2c94c; stroke: #1a1300; }
 .hz-keyspot-hole { fill: #1a1300; stroke: none; }
+.hz-check-maybe { fill: rgba(26, 19, 0, 0.55); stroke: #f2c94c; }
+.hz-check-vault rect { fill: #b98cff; stroke: #1a1300; }
+.hz-check.done > :not(title):not(.hz-check-tick) { opacity: 0.38; }
+.hz-check-tick { fill: none; stroke: #6fe39a; stroke-linecap: round; stroke-linejoin: round; }
+.hz-check-step circle { stroke: #f2c94c; }
+.hz-label-check { font-weight: 600; }
 .hz-halo { fill: rgba(255, 255, 255, 0.12); stroke: rgba(255, 255, 255, 0.55); stroke-width: 0; }
 .hz-answer .hz-halo { animation: hz-halo 1.8s ease-out 2; }
 @keyframes hz-halo { from { fill: rgba(255, 255, 255, 0.4); } to { fill: rgba(255, 255, 255, 0.08); } }

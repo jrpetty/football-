@@ -6,6 +6,7 @@
 
 import { useId } from 'react'
 import { keysNote, keyTier, toPicture, type AtlasCat, type AtlasSpot, type HPath, type HSpot } from '../../core/hunger/atlas.ts'
+import type { CheckFilter, CheckMark } from '../../core/hunger/checks.ts'
 import type { MapShow } from '../../core/hunger/mapAsk.ts'
 import { ringPixels } from '../../core/range.ts'
 import type { MapSurface } from '../session.ts'
@@ -45,6 +46,8 @@ export interface DrawProps {
   readonly rings?: readonly { readonly m: number; readonly label: string }[]
   /** Balloons marked up this raid (keys "x,y" to 3 places), drawn brighter. */
   readonly balloonsUp?: readonly string[]
+  /** The check list kept on the map (the kinds the player switched on), following them. */
+  readonly checks?: readonly CheckMark[]
   /** Labels on layer places (the answer's spots are labelled anyway when there are few). */
   readonly labels?: boolean
   /** A drawn spot was clicked (spots of the answer and of the layers). */
@@ -123,6 +126,33 @@ function Glyph({ cat, x, y, px, name, up, big }: { cat: AtlasCat | 'pin' | 'you'
   }
 }
 
+/** A check's look on the map, by the toggle it belongs to. */
+function CheckGlyph({ kind, x, y, px, name }: { kind: CheckFilter; x: number; y: number; px: number; name: string }) {
+  const s = 1.2 * px
+  switch (kind) {
+    case 'key':
+      return <Glyph cat="key" x={x} y={y} px={px} big />
+    case 'maybe':
+      // A small-chance key spot: the key diamond, hollow.
+      return <polygon points={`${x},${y - 6 * s} ${x + 5 * s},${y} ${x},${y + 6 * s} ${x - 5 * s},${y}`} className="hz-check-maybe" strokeWidth={1.8 * px} />
+    case 'vault':
+      // A vault: a strongbox with a keyhole.
+      return (
+        <g className="hz-check-vault">
+          <rect x={x - 6 * s} y={y - 5 * s} width={12 * s} height={10 * s} rx={1.6 * s} strokeWidth={1.4 * px} />
+          <circle cx={x} cy={y - 0.8 * s} r={1.6 * s} className="hz-keyspot-hole" />
+          <rect x={x - 0.7 * s} y={y} width={1.4 * s} height={2.8 * s} className="hz-keyspot-hole" />
+        </g>
+      )
+    case 'door':
+      return <Glyph cat="door" x={x} y={y} px={px} name={name} big />
+    case 'quest':
+      return <Glyph cat="quest" x={x} y={y} px={px} />
+    default:
+      return <Glyph cat="container" x={x} y={y} px={px} big />
+  }
+}
+
 /** Halfway along a line (by length), and which way it runs there, for its label. */
 function midOf(pts: readonly Pt[]): Pt | null {
   if (pts.length < 2) return null
@@ -139,7 +169,7 @@ function midOf(pts: readonly Pt[]): Pt | null {
 }
 
 /** Everything drawn over the picture, as one SVG in the picture's pixels. */
-export function HungerDrawing({ surface, size, k, show, layers, me, rings, balloonsUp, labels = true, onSpot }: DrawProps) {
+export function HungerDrawing({ surface, size, k, show, layers, checks, me, rings, balloonsUp, labels = true, onSpot }: DrawProps) {
   const uid = useId().replace(/:/g, '')
   const px = 1 / k
   const al = surface.align
@@ -165,6 +195,9 @@ export function HungerDrawing({ surface, size, k, show, layers, me, rings, ballo
   const many = spots.length > 14
   // A place the answer marks is labelled once, by the answer.
   const marked = (p: Pt) => spots.some((x) => Math.hypot(x.p.x - p.x, x.p.y - p.y) < 14 * px)
+  // The check list kept on the map; a spot the answer already marks is drawn once, by the answer.
+  const checkPts = (checks ?? []).map((c) => ({ c, p: P(c) })).filter((x): x is { c: CheckMark; p: Pt } => !!x.p && !spots.some((a) => Math.hypot(a.p.x - x.p!.x, a.p.y - x.p!.y) < 3 * px))
+  const fewChecks = checkPts.length <= 12
   const paths = (show?.paths ?? []).map((path) => ({ path, pts: path.pts.map(P).filter((p): p is Pt => !!p) })).filter((x) => x.pts.length >= 2)
   const youP = me ? { x: me.x * size.w, y: me.y * size.h } : null
   const youInShow = show?.spots.find((s) => s.cat === 'you')
@@ -215,6 +248,28 @@ export function HungerDrawing({ surface, size, k, show, layers, me, rings, ballo
           {labels && !key && !marked(p) && (s.c === 'location' ? zoomed || k * size.w > 700 : zoomed && s.c !== 'resource' && s.c !== 'trap') ? (
             <text x={p.x + 7 * px} y={p.y + 4 * px} fontSize={(s.c === 'location' ? 12 : 10.5) * px} strokeWidth={3.2 * px} className={`hz-label${s.c === 'location' ? ' hz-label-place' : ''}`}>
               {s.n.replace(/\s*\(quest objective\)\s*$/i, '')}
+            </text>
+          ) : null}
+        </g>
+      ))}
+
+      {/* The check list, when it is kept on the map. */}
+      {checkPts.map(({ c, p }) => (
+        <g key={`c${c.id}`} className={`hz-check hz-check-k-${c.kind}${c.done ? ' done' : ''}`} {...click(c.label, c.x, c.y)}>
+          <title>{`${c.label}${c.u ? ' (below ground)' : ''} · ${c.note}${c.done ? ' · ticked' : ''}`}</title>
+          <CheckGlyph kind={c.kind} x={p.x} y={p.y} px={px} name={c.label} />
+          {c.done ? <polyline points={`${p.x - 4 * px},${p.y} ${p.x - 1 * px},${p.y + 3.5 * px} ${p.x + 5 * px},${p.y - 4 * px}`} className="hz-check-tick" strokeWidth={2.4 * px} /> : null}
+          {c.step ? (
+            <g className="hz-step hz-check-step">
+              <circle cx={p.x + 10 * px} cy={p.y - 10 * px} r={8.5 * px} strokeWidth={1.6 * px} />
+              <text x={p.x + 10 * px} y={p.y - 6.6 * px} fontSize={10.5 * px} textAnchor="middle">
+                {c.step}
+              </text>
+            </g>
+          ) : null}
+          {labels && !c.done && !c.quiet && (fewChecks || zoomed || c.step) ? (
+            <text x={p.x + 11 * px} y={p.y + (c.step ? 12 : 4) * px} fontSize={11.5 * px} strokeWidth={3.2 * px} className="hz-label hz-label-check">
+              {c.label}
             </text>
           ) : null}
         </g>

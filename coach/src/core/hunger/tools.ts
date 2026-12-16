@@ -8,7 +8,7 @@ import { catalogueLine, catalogueNamed } from './catalogue.ts'
 import { MAPS } from './data.ts'
 import { mapAsk, mapSaid, needAtlasLine, questMapAnswer, type MapAnswer, type MapCtx, type MapShow } from './mapAsk.ts'
 import { addToHaul, addToStash, completeQuest, currentQuests, have, itemNamed, markActive, markDone, pickupAdvice, questLine, questNamed, questsNeeding, setCount, usedLine, type StashBook } from './quests.ts'
-import { keyRound } from './checks.ts'
+import { CHECK_FILTERS, CHECK_REACH, DEFAULT_CHECK_VIEW, keyRound, viewLine, type CheckFilter, type CheckView } from './checks.ts'
 import { balloons } from './routes.ts'
 import { stashReply } from './stashSaid.ts'
 
@@ -74,6 +74,7 @@ export function runHungerTool(name: string, input: Record<string, unknown>, env:
         questsDone: book.done.length,
         balloonsUp: atlas ? balloons(atlas).filter((b) => ctx.active.includes(b.key)).map((b) => b.label) : [],
         looted: ctx.visited,
+        checkList: viewLine(ctx.view ?? DEFAULT_CHECK_VIEW),
         keySpawnsChecked: atlas ? `${keyRound(atlas, null, ctx.checked ?? []).done} of ${keyRound(atlas, null, ctx.checked ?? []).spots.length}` : null,
         lootRun: ctx.route ? { stops: ctx.route.stops.map((s) => `${s.label}${ctx.visited.includes(s.label) ? ' (looted)' : ''}`), out: ctx.route.extract?.label ?? null } : null,
         stash: top(book.stash),
@@ -111,6 +112,19 @@ export function runHungerTool(name: string, input: Record<string, unknown>, env:
       const where = str('where')
       const q = key ? `where can i find ${/\bkey\b/i.test(key) ? key : `${key} key`}` : input.keys_only === true ? 'where do keys spawn' : where ? `what should i check at ${where}` : 'what should i check here'
       return mapOut(mapAsk(q, ctx), ctx) ?? none(key ? `The map data shows no spot for "${key}" on ${mapName(ctx.map)}.` : 'Nothing to list.')
+    }
+    case 'check_view': {
+      const kinds = (k: string): CheckFilter[] => (Array.isArray(input[k]) ? CHECK_FILTERS.map((f) => f.id).filter((id) => (input[k] as unknown[]).includes(id)) : [])
+      const was = ctx.view ?? DEFAULT_CHECK_VIEW
+      const only = kinds('only')
+      const base = only.length ? only : was.show
+      const hide = kinds('hide')
+      const show = CHECK_FILTERS.map((f) => f.id).filter((id) => (base.includes(id) || kinds('show').includes(id)) && !hide.includes(id))
+      const reach = CHECK_REACH.find((r) => r.id === input.reach)?.id ?? was.reach
+      const view: CheckView = { show, reach, onMap: typeof input.on_map === 'boolean' ? input.on_map : was.onMap, ticked: typeof input.ticked === 'boolean' ? input.ticked : was.ticked }
+      const a: MapAnswer = { text: viewLine(view), show: null, view }
+      env.record(a)
+      return { text: a.text, card: null, map: a, ctx: { ...ctx, view } }
     }
     case 'where_next':
       return mapOut(mapAsk('where next', ctx), ctx) ?? mapOut(mapAsk('loot run', ctx), ctx) ?? needAtlas()

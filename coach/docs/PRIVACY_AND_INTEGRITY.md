@@ -128,7 +128,10 @@
     shown spot or a place they name. It lists where a key or a container
     can be, never what is there now, and never where another player is: the
     one line about other players is a fixed caution that key spots are
-    busy. Ticks are the player's own and last one raid. During an
+    busy. Ticks are the player's own and last one raid. The toggles (which
+    kinds show, how far the list looks, kept on the map or not) are a
+    choice saved in this PC's app storage and nowhere else; drawn on the
+    map they are the same list, held the same way. During an
     expedition the list, its map drawing and the spoken "key spawn close"
     line are held with the rest of live help unless live is the player's
     choice.

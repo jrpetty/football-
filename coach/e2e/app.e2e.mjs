@@ -1951,7 +1951,7 @@ await check('HUNGER challenge board, spawn and measuring: the board on its own m
   return { title, spawn, kept }
 })
 
-await check('HUNGER what to check near you: key spawns from the map data are the must-checks in Next up, with distance and direction from where you said you are; ticked by click and by voice; asked in the Companion and drawn on the map; the Key spawns layer', async () => {
+await check('HUNGER what to check near you: key spawns from the map data are the must-checks in Next up, with distance and direction from where you said you are; ticked by click and by voice; toggles for each kind, the reach and keeping them on the map, by click and by voice; asked in the Companion; the Key spawns layer', async () => {
   const nu = '.hunger-main .nu'
   const ask = async (q, reply) => {
     await win.fill('.hunger-main .comp-chat input[aria-label="Ask the coach"]', q)
@@ -1969,15 +1969,50 @@ await check('HUNGER what to check near you: key spawns from the map data are the
   const first = (await win.textContent(`${nu} .nu-check.must >> nth=0`)).replace(/\s+/g, ' ').trim()
   assert(/^Must check ?Key spawn ?1[23]\d m south-east ?Below ground · ?Silver Key 50%, Gold Key 10%$/.test(first), `the key spawn line: ${first}`)
   await win.locator(`${nu} .nu-checks`).screenshot({ path: join(out, 'hunger-checks.png') })
-  // Shown on the map, numbered.
-  await win.click(`${nu} .nu-checks button:has-text("Show on map")`)
-  await win.waitForSelector(`${nu} .nu-checks-said >> text=Worth checking near you: on your map.`, { timeout: 5_000 })
-  await win.waitForSelector('.hunger-main .hm-showing >> text=/^Worth checking near you/', { timeout: 5_000 })
-  assert((await win.locator('.hunger-main svg .hz-answer .hz-keyspot').count()) >= 2, 'key spawns drawn as keys')
+  // The toggles. Kept on the map: the key spawns are drawn as keys, numbered, and the map says so.
+  const chip = (name) => `${nu} .ck-chip:has-text("${name}")`
+  assert((await win.locator(`${nu} .ck-chip`).count()) === 6, 'a toggle per kind')
+  assert((await win.locator(`${nu} .ck-chip[aria-pressed="true"]`).count()) === 6, 'everything is on to start with')
+  assert((await win.textContent(chip('Key spawns'))).replace(/\s+/g, '') === 'Keyspawns2', 'the key spawn toggle counts them')
+  assert((await win.locator('.hunger-main svg .hz-check').count()) === 0, 'nothing on the map until it is switched on')
+  await win.check(`${nu} .ck-switch:has-text("On the map") input`)
+  await win.waitForSelector(`${nu} .nu-checks-said >> text=/^On your map: \\d+ marks?, following you\\.$/`, { timeout: 5_000 })
+  await win.waitForSelector('.hunger-main .hm-checks-on >> text=Check list on the map', { timeout: 5_000 })
+  assert((await win.locator('.hunger-main svg .hz-check .hz-keyspot').count()) === 2, 'key spawns drawn as keys')
+  assert((await win.locator('.hunger-main svg .hz-check .hz-check-step').count()) === 2, 'and numbered')
+  // The whole map: more lines and more marks; keys only: just the two; everything again.
+  await win.click(`${nu} .ck-toggles [role=radio]:has-text("Whole map")`)
+  await win.waitForSelector(`${nu} .nu-checks-head >> text=/^Check on /`, { timeout: 5_000 })
+  await win.waitForFunction(() => document.querySelectorAll('.hunger-main svg .hz-check').length > 2, null, { timeout: 5_000 })
+  const wholeMap = await win.locator('.hunger-main svg .hz-check').count()
+  assert((await win.locator(`${nu} .ck-chip:has-text("Locked doors") .ck-n`).textContent()) === '2', 'both doors on the map are counted')
+  await win.click(`${nu} .ck-quick button:has-text("Keys only")`)
+  await win.waitForFunction(() => document.querySelectorAll('.hunger-main svg .hz-check').length === 2, null, { timeout: 5_000 })
+  assert((await win.locator(`${nu} .nu-check`).count()) === 2, 'the list is the two key spawns')
+  assert((await win.locator(`${nu} .ck-chip[aria-pressed="true"]`).count()) === 1, 'one toggle on')
+  await win.waitForSelector(`${nu} .nu-checks-hidden >> text=/more lines? (is|are) switched off above/`, { timeout: 5_000 })
+  await win.click(chip('Locked doors'))
+  await win.waitForFunction(() => document.querySelectorAll('.hunger-main svg .hz-check').length === 4, null, { timeout: 5_000 })
+  assert((await win.locator('.hunger-main svg .hz-check.hz-check-k-door').count()) === 2, 'the doors join the keys on the map')
+  await win.locator('.hunger-main').screenshot({ path: join(out, 'hunger-check-view.png') })
+  // By voice too: hidden and brought back.
+  await ask('hide doors', '/^Hidden from the check list: locked doors\\.$/')
+  await win.waitForSelector(`${chip('Locked doors')}[aria-pressed="false"]`, { timeout: 5_000 })
+  await ask('show everything to check', '/^The check list shows everything again\\.$/')
+  await win.waitForFunction((n) => document.querySelectorAll('.hunger-main svg .hz-check').length === n, wholeMap, { timeout: 5_000 })
+  await ask('near me only', '/^The check list is back to near you/')
+  await win.waitForSelector(`${nu} .nu-checks-head >> text=Check near you`, { timeout: 5_000 })
+  await win.waitForFunction(() => document.querySelectorAll('.hunger-main svg .hz-check').length === 2, null, { timeout: 5_000 })
   // Ticked by a click, then by voice; the count follows and the ticked one drops to the end.
   // A click, not check(): the ticked line moves to the end, and check() would go on to tick the one that takes its place.
   await win.click(`${nu} .nu-check.must >> nth=0 >> input[type=checkbox]`)
   await win.waitForSelector(`${nu} .nu-checks-head >> text=Key spawns: 1 of 2 checked`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .nu-check.done`, { timeout: 5_000 })
+  // The ticked one is ticked on the map; hidden from the list and the map on request.
+  await win.waitForFunction(() => document.querySelectorAll('.hunger-main svg .hz-check.done').length === 1, null, { timeout: 5_000 })
+  await win.check(`${nu} .ck-switch:has-text("Hide ticked") input`)
+  await win.waitForFunction(() => document.querySelectorAll('.hunger-main .nu .nu-check').length === 1 && document.querySelectorAll('.hunger-main svg .hz-check').length === 1, null, { timeout: 5_000 })
+  await win.uncheck(`${nu} .ck-switch:has-text("Hide ticked") input`)
   await win.waitForSelector(`${nu} .nu-check.done`, { timeout: 5_000 })
   await ask('What should I check here?', '/^Around you: a key spawn to check 1[234]\\d m south-east, below ground \\(Silver Key 50%, Gold Key 10%\\)/')
   await ask('checked the key spot', '/^Ticked: the key spawn .* \\(2 of 2 on .*\\)\\. That is every key spawn on this map\\.$/')
@@ -1989,6 +2024,10 @@ await check('HUNGER what to check near you: key spawns from the map data are the
   // Where keys spawn on the map, and one kind of key.
   await ask('Where do keys spawn?', '/^2 key spawns on .*: 2 by Deadcliff Camp \\(below ground\\)\\. They can hold: Silver Key \\(up to 50%\\), Gold Key \\(up to 10%\\)\\./')
   await ask('where can I find a gold key', '/^Gold Key on .*: 2 spots can hold it/')
+  // The choice is kept: off the map again by voice, and the marks go.
+  await ask('take the checks off the map', '/^The check list is off your map\\.$/')
+  await win.waitForFunction(() => document.querySelectorAll('.hunger-main svg .hz-check').length === 0, null, { timeout: 5_000 })
+  assert(!(await win.isChecked(`${nu} .ck-switch:has-text("On the map") input`)), 'the switch follows')
   // A new raid starts with nothing ticked.
   await win.click('.hmain-bar button:has-text("Died")')
   await skipAsk()
@@ -2000,6 +2039,7 @@ await check('HUNGER what to check near you: key spawns from the map data are the
   await win.click('nav >> text=/^Map$/')
   await win.click('.hm-side-tabs button:has-text("Layers")')
   await win.waitForSelector('.hm-layers label:has-text("Key spawns") >> text=(2)', { timeout: 10_000 })
+  assert((await win.locator('.hm-checkview .ck-chip').count()) === 6, 'the same toggles on the Map tab')
   await win.check('.hm-layers label:has-text("Key spawns") input')
   await win.waitForFunction(() => document.querySelectorAll('.hm-main svg .hz-layer .hz-keyspot').length === 2, null, { timeout: 5_000 })
   await win.locator('.hm-main').screenshot({ path: join(out, 'hunger-key-layer.png') })
