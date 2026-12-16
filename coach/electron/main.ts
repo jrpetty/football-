@@ -40,6 +40,7 @@ import type { CoachSettings, Hotkeys } from '../src/core/settings.ts'
 import { BUILT_IN_PROFILES } from '../src/profiles/index.ts'
 import { KeyStore, type Cipher } from './cloud/keystore.ts'
 import { CloudService } from './cloud/service.ts'
+import { scanLocalAis } from './cloud/discover.ts'
 import { CaptureConsent, isSourceId } from './consent.ts'
 import type { PromptExtras } from '../src/core/vision/contract.ts'
 import { screensForPrompt } from '../src/core/vision/screens.ts'
@@ -627,6 +628,7 @@ function registerIpc(): void {
   })
   handle(CHANNELS.resetCloudSession, () => cloud.resetSession())
   handle(CHANNELS.testCloud, (which) => cloud.testKey(which === 'local' || which === 'claude' || which === 'openai' ? which : undefined))
+  handle(CHANNELS.scanLocalAis, () => scanLocalAis(() => app.getGPUInfo('complete')))
   handle(CHANNELS.analyzeFrame, async (req) => {
     const r = req as { profileId?: unknown; jpeg?: unknown; context?: unknown } | null
     const profile = await resolveProfile(r?.profileId)

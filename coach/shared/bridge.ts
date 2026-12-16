@@ -10,6 +10,7 @@ import type { PatternSnapshot, PatternVerdict } from '../src/core/patterns.ts'
 import type { CoachSettings } from '../src/core/settings.ts'
 import type { VisionResponse } from '../src/core/vision/contract.ts'
 import type { MatchReview } from '../src/core/review.ts'
+import type { LocalAiScan } from './localAis.ts'
 import type { AiProvider, CloudResult, CloudSettings, CloudStatus, CompanionBlock, CompanionMessage, ResearchBrief } from './cloud.ts'
 import type { UsageSummary } from '../src/core/usage.ts'
 import type { SynthResult, TtsModelKey, TtsStatus } from './voices.ts'
@@ -167,6 +168,8 @@ export interface SightlineBridge {
   /** Check the saved key with a free call; lists the models it can use. */
   /** Test one AI (default: the one that answers) and list its models. */
   testCloud(which?: AiProvider): Promise<{ ok: true; models: string[] } | { ok: false; error: string }>
+  /** Look for local AIs on this PC (their usual addresses on this computer only) and say what the PC has. */
+  scanLocalAis(): Promise<LocalAiScan>
   analyzeFrame(req: { profileId: string; jpeg: ArrayBuffer; context: Record<string, string | number> }): Promise<CloudResult<{ response: VisionResponse }>>
   /** `image`: the current screen (the player asked about it) or a marked moment (`review`). */
   ask(req: { profileId: string; question: string; digest: string; image?: ArrayBuffer; review?: boolean }): Promise<CloudResult<{ text: string }>>

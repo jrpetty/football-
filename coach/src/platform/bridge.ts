@@ -397,6 +397,9 @@ export const browserBridge: SightlineBridge = {
   async testCloud() {
     return { ok: false as const, error: 'Cloud features need the desktop app.' }
   },
+  async scanLocalAis() {
+    return { found: [], installed: [], pc: { ramGb: 0, cpu: '', gpus: [] } }
+  },
 }
 
 export function getBridge(): SightlineBridge {

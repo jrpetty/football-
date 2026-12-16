@@ -777,3 +777,17 @@ button.topbar-policy:hover {
 .nav {
   overflow-y: auto;
 }
+
+/* Local AIs on this PC: found ones, and what would fit. */
+.ai-find-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ai-find-head h3 { margin: 0 0 2px; }
+.ai-found, .ai-ideas { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.ai-found li, .ai-ideas li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.ai-found-text { display: grid; gap: 2px; min-width: 0; }
+.ai-found-text .small { overflow-wrap: anywhere; }
+.ai-fit { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ai-fit p { margin: 4px 0 8px; }
+.ai-fit-card select { margin-left: 4px; }
+.ai-ideas li { padding: 6px 10px; }
+.ai-ideas li.too-big { opacity: 0.55; }
+.ai-find [role='status'] { margin: 10px 0 0; }

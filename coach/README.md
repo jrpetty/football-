@@ -93,6 +93,21 @@ A short setup walks you through four things:
      web, so it still needs Claude. Small local models read busy screens
      less well than Claude, and a slow PC may need longer between looks
      (Screen reading).
+   - **Find AIs on this PC** (same panel, "Local AIs on this PC"). One
+     button looks for the local AIs you already have: Ollama, LM Studio,
+     Jan, GPT4All, KoboldCpp, Text Generation WebUI, llama.cpp or
+     LocalAI, and vLLM, each at its usual address on this computer.
+     Every one that answers is listed with its models, and **Use this
+     AI** connects it in one click: it becomes the AI for answers and
+     the Companion, a model that takes pictures (picked by its name)
+     reads the screen, and AI is switched on. An app that is installed
+     but not answering is named, with how to start its server. **What
+     fits this PC** reads the PC's memory and graphics card and lists
+     models that would run on it, with the Ollama command to copy; if
+     the card's memory cannot be read you pick it from a list. The app
+     downloads no model itself. Sizes are rough, and the picks are made
+     from model names, so change them under Your own AI if they are not
+     the ones you want.
 2. **Pick your game and mode.** For example, MW4 Campaign or AoE IV Ranked
    1v1.
 3. **Voice.**

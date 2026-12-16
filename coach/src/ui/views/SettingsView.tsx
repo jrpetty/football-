@@ -10,6 +10,7 @@ import { playEstimate } from '../../core/estimate.ts'
 import type { UsageSummary } from '../../core/usage.ts'
 import { modelPrice, MODELS } from '../../core/vision/cost.ts'
 import { DEFAULT_CAPTURE } from '../../capture/sources.ts'
+import { fitFor, KNOWN_LOCAL_AIS, pickModels, type LocalAiFound, type LocalAiScan } from '../../../shared/localAis.ts'
 import type { ProfileCatalog } from '../App.tsx'
 import { Notice, Segmented, Switch } from '../components/common.tsx'
 import { VoicePanel } from '../components/VoicePanel.tsx'
@@ -236,6 +237,7 @@ function CloudPanel({ bridge, cloud, onCloud, profile, settings, usage, onUsage 
               </div>
             ))}
           </div>
+          <FindLocalAis bridge={bridge} cloud={cloud} apply={apply} />
           {[cloud.settings.provider, cloud.settings.visionProvider].includes('local') ? (
             <div className="ai-card">
               <h3>Your own AI</h3>
@@ -415,6 +417,144 @@ function OpenAiFields({ bridge, cloud, apply }: { bridge: SightlineBridge; cloud
   )
 }
 
+/**
+ * Local AIs on this PC: one button looks for the ones already installed (at their usual addresses on this computer),
+ * one click connects one, and the PC's memory says which other models would fit.
+ */
+function FindLocalAis({ bridge, cloud, apply }: { bridge: SightlineBridge; cloud: CloudStatus; apply: (p: Promise<CloudStatus>) => Promise<void> }) {
+  const [scan, setScan] = useState<LocalAiScan | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [said, setSaid] = useState('')
+  const [card, setCard] = useState<number | null>(null)
+  const look = () => {
+    setBusy(true)
+    setSaid('')
+    void bridge
+      .scanLocalAis()
+      .then(setScan, () => setSaid('Could not look on this PC.'))
+      .finally(() => setBusy(false))
+  }
+  const use = (f: LocalAiFound) => {
+    const p = pickModels(f.models)
+    if (!p.answers) return setSaid(`${f.name} answered but lists no chat model. Download or load one in ${f.name}, then look again.`)
+    const reads = p.vision ? { visionProvider: 'local' as const, localVisionModel: p.vision } : { localVisionModel: '' }
+    void apply(bridge.setCloudSettings({ enabled: true, provider: 'local', localUrl: f.url, localModel: p.answers, ...reads })).then(() =>
+      setSaid(
+        `Connected to ${f.name}. Answers and the Companion: ${p.answers}. ${
+          p.vision ? `Screen reading: ${p.vision}.` : 'None of its models looks like it takes pictures, so screen reading was left as it was: get a vision model (below), or pick Claude or ChatGPT for it.'
+        } Picked by name: change them under Your own AI if they are not the ones you want.`,
+      ),
+    )
+  }
+  const known = scan && scan.pc.gpus.some((g) => g.vramGb)
+  const fit = scan && scan.pc.ramGb ? fitFor(scan.pc, known ? null : card) : null
+  const usingUrl = [cloud.settings.provider, cloud.settings.visionProvider].includes('local') ? cloud.settings.localUrl : null
+  const copy = (tag: string) => {
+    const line = `ollama pull ${tag}`
+    void (navigator.clipboard?.writeText(line) ?? Promise.reject(new Error('no clipboard'))).then(
+      () => setSaid(`Copied: ${line}. Paste it in a terminal (Ollama), or search "${tag.split(':')[0]}" in LM Studio or Jan. Then look again.`),
+      () => setSaid(`In a terminal: ${line}`),
+    )
+  }
+  return (
+    <div className="ai-card ai-find" aria-label="Local AIs on this PC">
+      <div className="ai-find-head">
+        <div>
+          <h3>Local AIs on this PC</h3>
+          <span className="muted small">Ollama, LM Studio, Jan, GPT4All, KoboldCpp, llama.cpp and others: free per call, and screen pictures stay on your PC.</span>
+        </div>
+        <button type="button" className="btn primary" onClick={look} disabled={busy}>
+          {busy ? 'Looking…' : scan ? 'Look again' : 'Find AIs on this PC'}
+        </button>
+      </div>
+      {scan ? (
+        <>
+          {scan.found.length ? (
+            <ul className="ai-found">
+              {scan.found.map((f) => {
+                const p = pickModels(f.models)
+                return (
+                  <li key={f.id}>
+                    <span className="ai-found-text">
+                      <b>{f.name}</b> <span className="muted small">{f.url.replace(/^http:\/\//, '').replace(/\/v1$/, '')}</span>
+                      <span className="small">
+                        {f.models.length ? `${f.models.length} model${f.models.length === 1 ? '' : 's'}.` : 'Running, with no model yet.'}
+                        {p.answers ? ` Answers: ${p.answers}.` : ''}
+                        {p.vision ? ` Screen reading: ${p.vision}.` : f.models.length ? ' No vision model.' : ''}
+                      </span>
+                    </span>
+                    <button type="button" className="btn sm" onClick={() => use(f)} disabled={!f.models.length} aria-label={`Use ${f.name}`}>
+                      {usingUrl === f.url ? 'Use again' : 'Use this AI'}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <p className="small">No local AI answered on this PC. If you have one, open it and press Look again; if you have none, Ollama or LM Studio are the easy ones to start with.</p>
+          )}
+          {scan.installed.map((id) => {
+            const k = KNOWN_LOCAL_AIS.find((x) => x.id === id)
+            return k ? (
+              <p className="small" key={id}>
+                <b>{k.name}</b> looks installed but is not answering. {k.start} Then press Look again.
+              </p>
+            ) : null
+          })}
+          {fit ? (
+            <div className="ai-fit">
+              <span className="label">What fits this PC</span>
+              <p className="small">
+                {fit.line}
+                {scan.pc.gpus.length ? ` Card: ${scan.pc.gpus.map((g) => `${g.name}${g.vramGb ? ` (${g.vramGb} GB)` : ''}`).join(', ')}.` : ''}
+              </p>
+              {!known ? (
+                <label className="small ai-fit-card">
+                  My graphics card has{' '}
+                  <select value={card ?? 0} onChange={(e) => setCard(Number(e.target.value) || null)} aria-label="Graphics card memory">
+                    <option value={0}>none, or not sure</option>
+                    {[4, 6, 8, 10, 12, 16, 24].map((g) => (
+                      <option key={g} value={g}>
+                        {g} GB
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              <ul className="ai-ideas">
+                {fit.ideas.map((m) => (
+                  <li key={m.tag} className={m.fits ? '' : 'too-big'}>
+                    <span>
+                      <b>{m.name}</b>{' '}
+                      <span className="muted small">
+                        about {m.needGb} GB · {[m.vision ? 'reads the screen' : '', m.tools ? 'answers with the app’s tools' : m.vision ? 'answers' : ''].filter(Boolean).join(', ')}
+                        {m.tag === fit.vision?.tag || m.tag === fit.answers?.tag ? ' · best fit' : ''}
+                      </span>
+                    </span>
+                    {m.fits ? (
+                      <button type="button" className="link-btn small" onClick={() => copy(m.tag)} aria-label={`Copy the command to get ${m.name}`}>
+                        Copy “ollama pull {m.tag}”
+                      </button>
+                    ) : (
+                      <span className="muted small">too big for this PC</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <p className="muted small">Sizes are rough, for the usual 4-bit builds. Two different models take turns in memory, so one that reads the screen can do both jobs more quickly. The app downloads nothing itself: you get a model in Ollama, LM Studio or Jan, then press Look again.</p>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+      {said ? (
+        <p className="small" role="status">
+          {said}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 /** Your own AI: its address, a test that lists its models, and which model answers and which reads the screen. */
 function LocalAiFields({ bridge, cloud, apply }: { bridge: SightlineBridge; cloud: CloudStatus; apply: (p: Promise<CloudStatus>) => Promise<void> }) {
   const [url, setUrl] = useState(cloud.settings.localUrl)
@@ -425,6 +565,11 @@ function LocalAiFields({ bridge, cloud, apply }: { bridge: SightlineBridge; clou
     void bridge.testCloud('local').then((r) => setTest(r.ok ? { kind: 'ok', models: r.models } : { kind: 'error', error: r.error }))
   }
   const [names, setNames] = useState({ localModel: cloud.settings.localModel, localVisionModel: cloud.settings.localVisionModel })
+  // Set from elsewhere ("Use this AI"): the boxes follow.
+  useEffect(() => {
+    setUrl(cloud.settings.localUrl)
+    setNames({ localModel: cloud.settings.localModel, localVisionModel: cloud.settings.localVisionModel })
+  }, [cloud.settings.localUrl, cloud.settings.localModel, cloud.settings.localVisionModel])
   const save = (key: 'localModel' | 'localVisionModel') => {
     if (names[key].trim() !== cloud.settings[key]) void apply(bridge.setCloudSettings({ [key]: names[key].trim() }))
   }

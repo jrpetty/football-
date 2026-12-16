@@ -92,6 +92,7 @@ export const CHANNELS = {
   buildKnowledge: 'sightline:build-knowledge',
   deleteKnowledge: 'sightline:delete-knowledge',
   testCloud: 'sightline:test-cloud',
+  scanLocalAis: 'sightline:scan-local-ais',
   reviewMatch: 'sightline:review-match',
   companionChat: 'sightline:companion-chat',
   gsiStatus: 'sightline:gsi-status',

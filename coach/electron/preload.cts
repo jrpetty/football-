@@ -82,6 +82,7 @@ const bridge: SightlineBridge = {
   talkEnded: () => ipcRenderer.send('sightline:talk-ended'),
   onMarkMoment: (cb) => listen('sightline:mark-moment', cb),
   testCloud: (which) => invoke('sightline:test-cloud', which),
+  scanLocalAis: () => invoke('sightline:scan-local-ais'),
   loadScreens: (id) => invoke('sightline:load-screens', id),
   saveScreens: (c) => invoke('sightline:save-screens', c),
   loadHudBook: (id) => invoke('sightline:load-hud-book', id),

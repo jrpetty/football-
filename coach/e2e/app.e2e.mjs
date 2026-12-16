@@ -2009,7 +2009,37 @@ await check('HUNGER your own AI and ChatGPT: a local AI at a home address is tes
     const gpt = openaiSeen.find((r) => r.url === '/v1/chat/completions')
     assert(gpt && gpt.body.model === 'gpt-fake' && gpt.auth === 'Bearer sk-test-e2e-0123456789abcdefghij', 'ChatGPT asked with the key and model')
     assert(gpt.body.temperature === undefined, 'no temperature for ChatGPT')
-    return { ownAi: seen.length, chatgpt: openaiSeen.length }
+
+    // Find AIs on this PC: a local AI answering at LM Studio's usual address is found, listed with its models,
+    // and one click connects it (answers and screen reading, picked by name). Skipped when that port is taken.
+    const lm = createServer((req, res) => {
+      res.setHeader('content-type', 'application/json')
+      res.end(req.url === '/v1/models' ? JSON.stringify({ object: 'list', data: [{ id: 'qwen2.5-7b-instruct' }, { id: 'gemma-3-12b-it' }, { id: 'text-embedding-nomic-embed-text-v1.5' }] }) : '{}')
+    })
+    const lmUp = await new Promise((r) => (lm.once('error', () => r(false)), lm.listen(1234, '127.0.0.1', () => r(true))))
+    let found = null
+    try {
+      await win.click('nav >> text=/^Settings$/')
+      await win.click('.ai-find button:has-text("Find AIs on this PC")')
+      await win.waitForSelector('.ai-find .ai-fit >> text=What fits this PC', { timeout: 15_000 })
+      assert((await win.locator('.ai-find .ai-ideas li').count()) >= 8, 'models that could be run at home are listed')
+      found = await win.evaluate(() => window.sightline.scanLocalAis())
+      assert(found.pc.ramGb > 0 && Array.isArray(found.installed), 'the PC is described')
+      if (lmUp) {
+        await win.waitForSelector('.ai-find .ai-found li:has-text("LM Studio") >> text=3 models. Answers: qwen2.5-7b-instruct. Screen reading: gemma-3-12b-it.', { timeout: 5_000 })
+        await win.click('.ai-find button[aria-label="Use LM Studio"]')
+        await win.waitForSelector('.ai-find [role=status] >> text=/^Connected to LM Studio\\. Answers and the Companion: qwen2\\.5-7b-instruct\\. Screen reading: gemma-3-12b-it\\./', { timeout: 5_000 })
+        const now = await win.evaluate(() => window.sightline.cloudStatus().then((c) => c.settings))
+        assert(now.enabled && now.provider === 'local' && now.visionProvider === 'local' && now.localUrl === 'http://127.0.0.1:1234/v1', 'connected in one click')
+        assert(now.localModel === 'qwen2.5-7b-instruct' && now.localVisionModel === 'gemma-3-12b-it', 'its models picked')
+        await win.waitForFunction(() => document.querySelector('#local-url')?.value === 'http://127.0.0.1:1234/v1', null, { timeout: 5_000 })
+        await win.waitForSelector('#cloud ~ .badge >> text=On · your own AI', { timeout: 5_000 })
+      }
+      await win.locator('.ai-find').screenshot({ path: join(out, 'local-ais-found.png') })
+    } finally {
+      lm.close()
+    }
+    return { ownAi: seen.length, chatgpt: openaiSeen.length, lmStudioPortFree: lmUp, pc: found?.pc ?? null }
   } finally {
     await win.evaluate(() => window.sightline.setCloudSettings({ enabled: false, provider: 'claude', visionProvider: 'claude' }))
     await win.evaluate(() => window.sightline.setOpenAiKey(null))
