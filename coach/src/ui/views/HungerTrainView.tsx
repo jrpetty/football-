@@ -8,8 +8,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ATLAS_MAPS } from '../../core/hunger/atlas.ts'
 import { mapName } from '../../core/hunger/questView.ts'
 import { NOTE_KINDS, noteKind, type NoteKind } from '../../core/hunger/trainBook.ts'
-import { soundLine } from '../../core/sound/detector.ts'
-import { CLIP_LABELS, clipQuestion, MAX_CLIPS } from '../../core/sound/soundBook.ts'
+import { BAND_WORDS, metresSaid, soundLine } from '../../core/sound/detector.ts'
+import { CLIP_LABELS, clipQuestion, distanceQuestion, MAX_CLIPS } from '../../core/sound/soundBook.ts'
 import type { CoachSession, SessionState } from '../session.ts'
 
 interface Props {
@@ -389,14 +389,24 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
   const [said, setSaid] = useState('')
   const [name, setName] = useState('')
   const [label, setLabel] = useState<string>(CLIP_LABELS[0])
-  const [quiz, setQuiz] = useState<{ id: string; right: string; choices: readonly string[]; picked: string | null } | null>(null)
+  const [quiz, setQuiz] = useState<{ id: string; right: string; choices: readonly string[]; picked: string | null; far?: true } | null>(null)
   const [score, setScore] = useState({ right: 0, asked: 0 })
+  const [dist, setDist] = useState<Record<number, string>>({})
+  const [clipM, setClipM] = useState('')
+  const refs = state.sounds.tuning.refs ?? []
+  const withM = state.sounds.clips.filter((c) => c.m !== undefined).length
   const on = t.soundOn()
   const hidden = !!state.raidClock && !session.liveAllowed()
   const ask = (not?: string) => {
     const q = clipQuestion(state.sounds, Math.random, not)
     if (!q) return setSaid('The quiz needs at least two clips with different labels.')
     setQuiz({ id: q.clip.id, right: q.clip.label, choices: q.choices, picked: null })
+    t.playClip(q.clip.id)
+  }
+  const askFar = (not?: string) => {
+    const q = distanceQuestion(state.sounds, Math.random, not)
+    if (!q) return setSaid('The distance quiz needs at least two clips saved with a distance.')
+    setQuiz({ id: q.clip.id, right: q.answer, choices: q.choices, picked: null, far: true })
     t.playClip(q.clip.id)
   }
   return (
@@ -498,6 +508,20 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
                               Was {n}
                             </button>
                           ))}
+                        <form
+                          className="tr-dist"
+                          onSubmit={(e) => {
+                            e.preventDefault()
+                            const m = metresSaid(dist[h.n] ?? '')
+                            setSaid(m === null ? 'Give a distance between 5 and 3000 metres.' : t.tellDistance(h.n, m))
+                            if (m !== null) setDist({ ...dist, [h.n]: '' })
+                          }}
+                        >
+                          <input value={dist[h.n] ?? ''} onChange={(e) => setDist({ ...dist, [h.n]: e.target.value })} placeholder="m" inputMode="numeric" maxLength={5} aria-label="How far away that shot was, in metres" />
+                          <button type="submit" className="link-btn small" disabled={!(dist[h.n] ?? '').trim()} title="You know how far that shot was (a squadmate fired it, or you measured it on the map): keep it as a reference.">
+                            It was this far
+                          </button>
+                        </form>
                       </span>
                     ) : null}
                   </li>
@@ -505,6 +529,26 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
               </ul>
               {!state.heard.length ? <p className="small muted">{state.listening ? 'Listening… shots and explosions show here as they happen.' : 'Press Listen, then play.'}</p> : null}
             </>
+          )}
+        </div>
+        <div className="tr-card">
+          <h3>Reference shots</h3>
+          <p className="small">
+            Show it how far shots are. Have a squadmate fire from a distance you know, then type the metres next to that shot above (or say "that shot was 300 metres"). With references, near means {BAND_WORDS.near.toLowerCase()}, mid {BAND_WORDS.mid.toLowerCase()} and far {BAND_WORDS.far.toLowerCase()}. It still says only near, mid or far: no metres to a shooter, and no direction.
+          </p>
+          {refs.length ? (
+            <ul className="tr-notes small" aria-label="Reference shots">
+              {refs.map((r, i) => (
+                <li key={`${i}-${r.m}-${r.level}`}>
+                  {r.m} m <span className="muted">{Math.round(r.level)} dB{r.dull ? ', dull' : ''}</span>
+                  <button type="button" className="link-btn small" onClick={() => t.dropRef(i)}>
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="small muted">None yet. Two or three at different distances (say 50 m, 150 m and 400 m) work best. A louder gun reads as nearer than a quiet one at the same distance.</p>
           )}
         </div>
         <div className="tr-card">
@@ -517,11 +561,15 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
                 <option key={l}>{l}</option>
               ))}
             </select>
-            <button type="button" className="btn sm" disabled={!state.listening || state.sounds.clips.length >= MAX_CLIPS} onClick={() => setSaid(t.saveClip(label))}>
+            <input className="tr-m" value={clipM} onChange={(e) => setClipM(e.target.value)} placeholder="How far (m), if known" inputMode="numeric" maxLength={5} aria-label="How far away it was, in metres (optional)" />
+            <button type="button" className="btn sm" disabled={!state.listening || state.sounds.clips.length >= MAX_CLIPS} onClick={() => (setSaid(t.saveClip(label, metresSaid(clipM) ?? undefined)), setClipM(''))}>
               Save the last 4 s
             </button>
             <button type="button" className="btn sm primary" disabled={state.sounds.clips.length < 2} onClick={() => ask()}>
               Quiz me
+            </button>
+            <button type="button" className="btn sm" disabled={withM < 2} onClick={() => askFar()} title="Hear a clip you saved with a distance and say how far it was. Needs two clips saved with a distance.">
+              Distance quiz
             </button>
             {score.asked ? (
               <span className="small muted">
@@ -532,7 +580,7 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
           {quiz ? (
             <div className="tr-quiz" aria-label="Sound quiz">
               <p className="small">
-                What was that?{' '}
+                {quiz.far ? 'How far was that?' : 'What was that?'}{' '}
                 <button type="button" className="link-btn small" onClick={() => t.playClip(quiz.id)}>
                   Play again
                 </button>
@@ -553,7 +601,7 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
               {quiz.picked ? (
                 <p className="small">
                   {quiz.picked === quiz.right ? 'Right.' : `It was: ${quiz.right}.`}{' '}
-                  <button type="button" className="link-btn small" onClick={() => ask(quiz.id)}>
+                  <button type="button" className="link-btn small" onClick={() => (quiz.far ? askFar(quiz.id) : ask(quiz.id))}>
                     Next
                   </button>
                 </p>
@@ -563,7 +611,8 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
           <ul className="tr-notes small" aria-label="Saved clips">
             {state.sounds.clips.map((c) => (
               <li key={c.id}>
-                {c.label} <span className="muted">{new Date(c.at).toLocaleDateString()}</span>
+                {c.label}
+                {c.m !== undefined ? ` · ${c.m} m` : ''} <span className="muted">{new Date(c.at).toLocaleDateString()}</span>
                 <button type="button" className="link-btn small" onClick={() => t.playClip(c.id)}>
                   Play
                 </button>

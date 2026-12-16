@@ -28,6 +28,8 @@ export interface SoundEvent {
   readonly shots?: number
   /** The shape of the sound (24 numbers), for "that was not a shot" and "that is my gun". */
   readonly shape: readonly number[]
+  /** How dull it was (0, 3 or 8: far sounds lose their top end), for a shot or an explosion. */
+  readonly dull?: number
 }
 
 export interface SoundTemplate {
@@ -51,7 +53,21 @@ export interface SoundTuning {
   readonly rejects: readonly (readonly number[])[]
   /** Nudges from "that was close" / "that was far" (dB). */
   readonly nudge: number
+  /** Shots you gave a distance for ("that one was about 300 m"): they set where near, mid and far begin. */
+  readonly refs?: readonly ShotRef[]
 }
+
+/** One reference shot: how far you said it was, how loud it was (dB below full scale) and how dull (0, 3 or 8). */
+export interface ShotRef {
+  readonly m: number
+  readonly level: number
+  readonly dull: number
+}
+
+export const MAX_REFS = 24
+/** With reference shots, near is under NEAR_UNDER_M metres and far is over FAR_OVER_M. */
+export const NEAR_UNDER_M = 100
+export const FAR_OVER_M = 300
 
 export const DEFAULT_TUNING: SoundTuning = { ref: null, own: null, strict: 0, rejects: [], nudge: 0 }
 export const MAX_REJECTS = 16
@@ -386,11 +402,12 @@ export class SoundEngine {
     const drop = ref - p.peak
     const dull = p.high < 0.03 ? 8 : p.high < 0.1 ? 3 : 0
     const far = drop + dull
-    const near: Nearness = far < 14 ? 'near' : far < 32 ? 'mid' : 'far'
+    // With reference shots you gave distances for, those decide the band; else the yardstick does.
+    const near: Nearness = bandFromRefs(this.tuning, p.peak, dull) ?? (far < 14 ? 'near' : far < 32 ? 'mid' : 'far')
     const own = this.tuning.own
     const yours = !!own && this.tuning.ref !== null && cosine(own, shape) >= 0.975 && Math.abs(p.peak - this.tuning.ref) <= 5
     const conf = Math.max(0.2, Math.min(1, (p.attack - 5) / 14)) * (wide > 0.6 ? 1 : 0.8)
-    return { kind, at: p.at, level: Math.round(p.peak * 10) / 10, near, conf: Math.round(conf * 100) / 100, shape, ...(yours ? { yours: true as const } : {}) }
+    return { kind, at: p.at, level: Math.round(p.peak * 10) / 10, near, conf: Math.round(conf * 100) / 100, shape, dull, ...(yours ? { yours: true as const } : {}) }
   }
 
   private matchTemplates(at: number, out: SoundEvent[]): void {
@@ -428,6 +445,54 @@ export function wasNear(t: SoundTuning, e: { near: Nearness }, said: Nearness): 
   return d ? { ...t, nudge: Math.max(-24, Math.min(24, t.nudge + d * 6)) } : t
 }
 
+// Reference shots. Sound falls off by about 20 dB for each ten times the distance, and loses its top end, so a
+// shot's loudness and dullness say roughly how far it was once you have told the app the distance of a few.
+// What comes out is still only near, mid or far: no metres, and no direction.
+
+const faintness = (level: number, dull: number) => -level + dull
+
+/** Which band a sound falls in by your reference shots, or null with none. Only the band leaves this file. */
+function bandFromRefs(t: SoundTuning, level: number, dull: number): Nearness | null {
+  const refs = t.refs ?? []
+  if (!refs.length) return null
+  const xs = refs.map((r) => faintness(r.level, r.dull))
+  const ys = refs.map((r) => Math.log10(r.m))
+  const mx = xs.reduce((a, b) => a + b, 0) / xs.length
+  const my = ys.reduce((a, b) => a + b, 0) / ys.length
+  let sxx = 0
+  let sxy = 0
+  for (let i = 0; i < xs.length; i++) {
+    sxx += (xs[i]! - mx) ** 2
+    sxy += (xs[i]! - mx) * (ys[i]! - my)
+  }
+  // The slope from your references when they are spread out enough to trust; else the textbook 20 dB a decade.
+  const spread = Math.max(...xs) - Math.min(...xs)
+  const slope = refs.length >= 2 && spread >= 3 && sxx > 0 ? Math.max(0.02, Math.min(0.12, sxy / sxx)) : 0.05
+  const logM = my + slope * (faintness(level, dull) + t.nudge - mx)
+  return logM < Math.log10(NEAR_UNDER_M) ? 'near' : logM <= Math.log10(FAR_OVER_M) ? 'mid' : 'far'
+}
+
+/** "That shot was about 300 m": keep it as a reference (newest kept, MAX_REFS at most). Null: not a usable distance. */
+export function shotWas(t: SoundTuning, e: { readonly level: number; readonly dull?: number }, metres: number): SoundTuning | null {
+  if (!Number.isFinite(metres) || metres < 5 || metres > 3000) return null
+  const ref: ShotRef = { m: Math.round(metres), level: Math.round(e.level * 10) / 10, dull: e.dull ?? 0 }
+  return { ...t, refs: [...(t.refs ?? []), ref].slice(-MAX_REFS) }
+}
+
+export const dropRef = (t: SoundTuning, i: number): SoundTuning => ({ ...t, refs: (t.refs ?? []).filter((_, k) => k !== i) })
+
+/** Which band a distance you typed falls in. */
+export const bandOfMetres = (m: number): Nearness => (m < NEAR_UNDER_M ? 'near' : m <= FAR_OVER_M ? 'mid' : 'far')
+export const BAND_WORDS: Record<Nearness, string> = { near: `Under ${NEAR_UNDER_M} m`, mid: `${NEAR_UNDER_M} to ${FAR_OVER_M} m`, far: `Over ${FAR_OVER_M} m` }
+
+/** A distance said or typed: "300", "300 m", "about 300 metres", "half a k" is not read. Null: none. */
+export function metresSaid(q: string): number | null {
+  const m = /\b(\d{1,4})\s*(m|metres?|meters?)\b/i.exec(q) ?? /^\s*(\d{1,4})\s*$/.exec(q)
+  if (!m) return null
+  const n = Number(m[1])
+  return n >= 5 && n <= 3000 ? n : null
+}
+
 export function isTuning(v: unknown): v is SoundTuning {
   if (!v || typeof v !== 'object') return false
   const t = v as Record<string, unknown>
@@ -437,7 +502,14 @@ export function isTuning(v: unknown): v is SoundTuning {
     (t.own === null || shape(t.own)) &&
     typeof t.strict === 'number' && t.strict >= 0 && t.strict <= 12 &&
     Array.isArray(t.rejects) && t.rejects.length <= MAX_REJECTS && t.rejects.every(shape) &&
-    typeof t.nudge === 'number' && Math.abs(t.nudge) <= 24
+    typeof t.nudge === 'number' && Math.abs(t.nudge) <= 24 &&
+    (t.refs === undefined ||
+      (Array.isArray(t.refs) && t.refs.length <= MAX_REFS &&
+        t.refs.every((r: unknown) => {
+          if (!r || typeof r !== 'object') return false
+          const x = r as Record<string, unknown>
+          return Object.keys(x).length === 3 && typeof x.m === 'number' && Number.isInteger(x.m) && x.m >= 5 && x.m <= 3000 && typeof x.level === 'number' && x.level <= 12 && x.level >= -100 && (x.dull === 0 || x.dull === 3 || x.dull === 8)
+        })))
   )
 }
 

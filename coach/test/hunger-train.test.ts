@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { challengeCode, readChallengeCode, readResults, rankResults, resultLine, rollChallenge, weeklyChallenge, GAME_MODE_LIST } from '../src/core/hunger/challenge.ts'
+import { arsenal, challengeCode, CHALLENGE_IDS, goalCheck, readChallengeCode, readResults, rankResults, resultLine, rollChallenge, tallySaid, weeklyChallenge, GAME_MODE_LIST } from '../src/core/hunger/challenge.ts'
 import { isExpeditionBook, type Expedition } from '../src/core/hunger/expeditionBook.ts'
 import { addScenes, EMPTY_SCENES, isSceneBook, matchScene, sceneCoverage, sceneIndex, SceneLearner, sceneLike, scenePrintOf, SceneTracker, printOf, printText, PRINT_LEN, type SceneBook } from '../src/core/hunger/scenePrint.ts'
 import { sessionCard, sessionCardText, sessionRaids } from '../src/core/hunger/shareCard.ts'
 import { addNote, EMPTY_TRAIN, isTrainBook, mergeNotes, noteRisk, notesCode, notesSummary, notesText, readNotesCode } from '../src/core/hunger/trainBook.ts'
 import { BANNED_CLAIMS } from '../src/core/profile/schema.ts'
-import { countSound, DEFAULT_TUNING, framesText, isTemplate, isTuning, myShot, NO_SOUNDS, notAShot, SoundEngine, soundLine, soundSaid, trimSteps, wasNear, type SoundEvent } from '../src/core/sound/detector.ts'
-import { addClip, clipQuestion, clipSamples, clipText, EMPTY_SOUNDS, isSoundBook, MAX_CLIPS, removeClip } from '../src/core/sound/soundBook.ts'
+import { BAND_WORDS, bandOfMetres, countSound, DEFAULT_TUNING, dropRef, framesText, isTemplate, isTuning, MAX_REFS, metresSaid, myShot, NO_SOUNDS, notAShot, shotWas, SoundEngine, soundLine, soundSaid, trimSteps, wasNear, type SoundEvent } from '../src/core/sound/detector.ts'
+import { addClip, clipQuestion, clipSamples, clipText, distanceQuestion, EMPTY_SOUNDS, isSoundBook, MAX_CLIPS, removeClip } from '../src/core/sound/soundBook.ts'
 
 function rng(seed: number) {
   let a = seed >>> 0
@@ -35,6 +35,77 @@ test('challenge codes: the same code gives the same challenge on the same map; a
   assert.equal(readChallengeCode('hello there'), null)
   // In a sentence, as said to the coach.
   assert.equal(readChallengeCode(`use code ${code} please`)?.id, 'shot-chaser')
+})
+
+test('challenge codes stay the same when challenges are added: the first codes still read as they did, new ones go at the end', () => {
+  // Codes made before the gun-only kits and infected hunts were added (seed 777, Sarlat Farm).
+  const old: Record<string, string> = { roulette: 'HG-AEAA-CAAA-ANES-6', treasure: 'HG-AEES-CAAA-ANEV-4', 'shot-chaser': 'HG-AEKA-CAAA-ANE7-S' }
+  for (const [id, code] of Object.entries(old)) {
+    assert.deepEqual(readChallengeCode(code), { id, game: id === 'shot-chaser', seed: 777, map: 'sarlat-farm' })
+    const c = rollChallenge({ have: [], people: ['You'], map: 'sarlat-farm', atlas: null, seed: 777, mode: id === 'shot-chaser' ? 'game' : 'any', pick: id })
+    assert.equal(challengeCode(c, 'sarlat-farm'), code)
+  }
+  for (const id of ['one-gun', 'pistols-only', 'long-guns', 'budget-gun', 'exterminator', 'no-survivors']) {
+    assert.ok(CHALLENGE_IDS.includes(id), id)
+    const game = GAME_MODE_LIST.some((g) => g.id === id)
+    const c = rollChallenge({ have: [], people: ['You'], map: 'sarlat-farm', atlas: null, seed: 5, mode: game ? 'game' : 'any', pick: id })
+    assert.equal(c.id, id)
+    assert.equal(readChallengeCode(challengeCode(c, null))?.id, id)
+  }
+})
+
+test('gun-only challenges: only guns you own, one each, no melee or grenades; with no gun owned they roll from every gun and say so', () => {
+  const have = ['Pricker', 'Dagger', 'Brown Betty', 'Snub', 'Club', 'Ceramic Grenade']
+  const kinds = new Map(arsenal().map((a) => [a.name, a.kind]))
+  const ids = new Set<string>()
+  for (let seed = 1; seed < 120; seed++) {
+    const c = rollChallenge({ have, people: ['You', 'Jon'], map: 'x', atlas: null, seed, mode: 'guns' })
+    ids.add(c.id)
+    assert.ok(c.fromStash)
+    assert.equal(c.kit.length, 2)
+    for (const k of c.kit) {
+      assert.equal(k.take.length, 1)
+      assert.ok(have.includes(k.take[0]!), k.take[0])
+      assert.ok(['rifle', 'pistol', 'gun'].includes(kinds.get(k.take[0]!)!), k.take[0])
+    }
+    assert.ok(c.rules.some((r) => /no melee|no blades|only/i.test(r)))
+    if (c.id === 'pistols-only') for (const k of c.kit) assert.equal(kinds.get(k.take[0]!), 'pistol')
+    if (c.id === 'long-guns') for (const k of c.kit) assert.equal(kinds.get(k.take[0]!), 'rifle')
+    if (c.id === 'budget-gun') assert.equal(c.kit[0]!.take[0], c.kit[1]!.take[0])
+  }
+  assert.deepEqual([...ids].sort(), ['budget-gun', 'long-guns', 'one-gun', 'pistols-only'])
+  // A re-roll gives a different one.
+  for (let seed = 1; seed < 40; seed++) assert.notEqual(rollChallenge({ have, people: ['You'], map: 'x', atlas: null, seed, mode: 'guns', not: 'one-gun' }).id, 'one-gun')
+  // Blades only in the stash: rolled from every gun in the game, and marked as not from the stash.
+  const none = rollChallenge({ have: ['Pricker', 'Club'], people: ['You'], map: 'x', atlas: null, seed: 3, mode: 'guns' })
+  assert.equal(none.fromStash, false)
+  assert.ok(['rifle', 'pistol', 'gun'].includes(kinds.get(none.kit[0]!.take[0]!)!))
+})
+
+test('infected hunts: a tally by voice with numbers, questions left alone, beaten at the target and scored past it', () => {
+  const ex = rollChallenge({ have: [], people: ['You'], map: 'x', atlas: null, seed: 11, mode: 'game', pick: 'exterminator' })
+  assert.equal(ex.id, 'exterminator')
+  const g = ex.goal!
+  assert.ok(g.kind === 'count' && [10, 15, 20].includes(g.n))
+  assert.equal(tallySaid('zombie', g), 1)
+  assert.equal(tallySaid('Three zombies!', g), 3)
+  assert.equal(tallySaid('killed 12 infected', g), 12)
+  assert.equal(tallySaid('seven zombies down', g), 7)
+  assert.equal(tallySaid('how many zombies are at the mill?', g), null)
+  assert.equal(tallySaid('where are the infected', g), null)
+  assert.equal(tallySaid('nice weather', g), null)
+  const n = g.kind === 'count' ? g.n : 0
+  const at = (count: number, out: boolean | null) => ({ count, out, kills: 0, haul: {}, worth: 0, quests: 0, minIn: 20, minLeft: 5 })
+  assert.equal(goalCheck(g, at(n - 1, true)).done, false)
+  assert.equal(goalCheck(g, at(3, null)).line, `Infected killed: 3 of ${n}.`)
+  // Dying does not undo the kills.
+  assert.equal(goalCheck(g, at(n + 4, false)).done, true)
+  // Every zombie in sight: the count only stands if you get out.
+  const all = rollChallenge({ have: [], people: ['You'], map: 'x', atlas: null, seed: 11, mode: 'game', pick: 'no-survivors' })
+  assert.equal(all.title, 'Every zombie in sight')
+  assert.equal(all.hard, true)
+  assert.equal(goalCheck(all.goal!, at(30, false)).done, false)
+  assert.equal(goalCheck(all.goal!, at(12, true)).done, true)
 })
 
 test('weekly challenge: the same all week, a solo game mode on a real map, and it changes over the weeks', () => {
@@ -378,6 +449,75 @@ test('sound: a taught sound is heard again in the noise, once; "not a shot", "my
   assert.equal(two(nudged)[1]!.near, 'far')
   const rejected = notAShot(DEFAULT_TUNING, a)
   assert.equal(two(rejected).filter((x) => Math.round(x.at / 1000) === 2).length, 0)
+})
+
+test('reference shots: distances you give set where near, mid and far begin; only the band comes out; bad ones are refused', () => {
+  const b = audio(12, (b, r) => {
+    shot(b, r, 2, 0.5)
+    shot(b, r, 4, 0.12, 110, 0.4)
+    shot(b, r, 6, 0.03, 130, 0.15)
+    shot(b, r, 8, 0.07, 120, 0.3)
+  })
+  const plain = run(new SoundEngine(R), b)
+  assert.equal(plain.length, 4)
+  // You say how far the first three were: 40 m, 180 m and 450 m.
+  let t = DEFAULT_TUNING
+  t = shotWas(t, plain[0]!, 40)!
+  t = shotWas(t, plain[1]!, 180)!
+  t = shotWas(t, plain[2]!, 450)!
+  assert.ok(isTuning(t))
+  assert.equal(t.refs!.length, 3)
+  const tuned = run(new SoundEngine(R, t), b)
+  assert.deepEqual(tuned.map((e) => e.near), ['near', 'mid', 'far', 'mid'])
+  // Say instead that they were all far off: the same sounds now count as further.
+  let u = shotWas(DEFAULT_TUNING, plain[0]!, 250)!
+  u = shotWas(u, plain[1]!, 900)!
+  assert.deepEqual(run(new SoundEngine(R, u), b).map((e) => e.near), ['mid', 'far', 'far', 'far'])
+  // One reference alone works too (the usual fall-off with distance from there).
+  const one = shotWas(DEFAULT_TUNING, plain[1]!, 150)!
+  assert.deepEqual(run(new SoundEngine(R, one), b).map((e) => e.near).slice(0, 3), ['near', 'mid', 'far'])
+  // What comes out is still a band and nothing else: no metres, no direction.
+  for (const e of tuned) {
+    assert.deepEqual(Object.keys(e).filter((k) => /dir|bearing|angle|pan|left|right|where|pos|metres|^m$|dist/i.test(k)), [])
+    assert.ok(!/\b(north|south|east|west|left|right|behind|ahead|metres?|meters?|\d+ ?m)\b/i.test(soundSaid(e)!))
+  }
+  assert.equal(shotWas(t, plain[0]!, 2), null)
+  assert.equal(shotWas(t, plain[0]!, 9000), null)
+  assert.equal(shotWas(t, plain[0]!, Number.NaN), null)
+  assert.equal(dropRef(t, 0).refs!.length, 2)
+  let many = DEFAULT_TUNING
+  for (let i = 0; i < MAX_REFS + 5; i++) many = shotWas(many, plain[0]!, 50 + i)!
+  assert.equal(many.refs!.length, MAX_REFS)
+  assert.ok(isTuning(many))
+  assert.ok(!isTuning({ ...t, refs: [{ m: 100, level: -20, dull: 0, x: 0.4, y: 0.2 }] }))
+  assert.ok(!isTuning({ ...t, refs: [{ m: 100.5, level: -20, dull: 0 }] }))
+  assert.ok(isTuning(DEFAULT_TUNING))
+  assert.equal(metresSaid('that shot was about 300 metres'), 300)
+  assert.equal(metresSaid('120'), 120)
+  assert.equal(metresSaid('far away'), null)
+  assert.equal(metresSaid('4 m'), null)
+  assert.deepEqual([bandOfMetres(60), bandOfMetres(100), bandOfMetres(300), bandOfMetres(301)], ['near', 'mid', 'mid', 'far'])
+})
+
+test('distance quiz: clips saved with a distance are asked by band; fewer than two is no quiz', () => {
+  const tone = new Float32Array(R * 5)
+  for (let i = 0; i < tone.length; i++) tone[i] = 0.3 * Math.sin((2 * Math.PI * 440 * i) / R)
+  let book = addClip(EMPTY_SOUNDS, tone, R, 'Rifle shot', 1, 60)!
+  book = addClip(book, tone, R, 'Pistol shot', 2)!
+  assert.equal(book.clips[0]!.m, 60)
+  assert.equal(book.clips[1]!.m, undefined)
+  assert.equal(distanceQuestion(book, rng(1)), null)
+  book = addClip(book, tone, R, 'Rifle shot', 3, 420)!
+  assert.ok(isSoundBook(book))
+  for (let i = 0; i < 20; i++) {
+    const q = distanceQuestion(book, rng(i))!
+    assert.ok(q.clip.m !== undefined)
+    assert.deepEqual(q.choices, [BAND_WORDS.near, BAND_WORDS.mid, BAND_WORDS.far])
+    assert.equal(q.answer, q.clip.m === 60 ? BAND_WORDS.near : BAND_WORDS.far)
+  }
+  assert.equal(distanceQuestion(book, rng(1), book.clips[0]!.id)!.clip.m, 420)
+  assert.ok(!isSoundBook({ ...book, clips: [{ ...book.clips[0]!, m: 1 }] }))
+  assert.equal(addClip(EMPTY_SOUNDS, tone, R, 'x', 1, 99999)!.clips[0]!.m, undefined)
 })
 
 test('sound clips: saved small, played back close to what went in, capped, and the quiz offers the right label', () => {

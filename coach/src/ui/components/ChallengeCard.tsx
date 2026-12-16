@@ -11,6 +11,7 @@ const MODES: readonly [ChallengeMode, string][] = [
   ['fun', 'Fun'],
   ['hard', 'Hard'],
   ['any', 'Either'],
+  ['guns', 'Gun only'],
   ['game', 'Game modes'],
 ]
 

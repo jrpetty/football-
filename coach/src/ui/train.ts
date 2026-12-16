@@ -8,7 +8,7 @@
 
 import { addScenes, EMPTY_SCENES, isSceneBook, matchScene, sceneCoverage, sceneIndex, SceneLearner, scenePrintOf, SceneTracker, type SceneBook, type SceneIndex, type SceneMatch } from '../core/hunger/scenePrint.ts'
 import { addNote, clearNotes, EMPTY_TRAIN, isTrainBook, mergeNotes, notesCode, removeNote, type MapNote, type NoteKind, type TrainBook } from '../core/hunger/trainBook.ts'
-import { countSound, framesText, myShot, NO_SOUNDS, notAShot, SoundEngine, soundSaid, trimSteps, wasNear, type Nearness, type SoundCounts, type SoundEvent, type SoundTemplate } from '../core/sound/detector.ts'
+import { countSound, dropRef, FAR_OVER_M, framesText, myShot, NEAR_UNDER_M, NO_SOUNDS, notAShot, shotWas, SoundEngine, soundSaid, trimSteps, wasNear, type Nearness, type SoundCounts, type SoundEvent, type SoundTemplate } from '../core/sound/detector.ts'
 import { addClip, clipSamples, CLIP_RATE, EMPTY_SOUNDS, isSoundBook, MAX_CLIPS, MAX_TEMPLATES, removeClip, type SoundBook } from '../core/sound/soundBook.ts'
 import { smallRgba } from './liveMap.ts'
 
@@ -518,12 +518,40 @@ export class TrainHub {
   }
 
   /** Save the last four seconds as a clip for the sound trainer. The only audio ever kept; it may hold voices. */
-  saveClip(label: string): string {
+  /** "That shot was about 300 m": kept as a reference for where near, mid and far begin. */
+  tellDistance(n: number, metres: number): string {
+    const e = this.eventNumbered(n)
+    if (!e || (e.kind !== 'shot' && e.kind !== 'explosion')) return 'Pick a shot it heard in the last little while.'
+    const s = this.host.get().sounds
+    const tuning = shotWas(s.tuning, e, metres)
+    if (!tuning) return 'Give a distance between 5 and 3000 metres.'
+    this.host.set({ sounds: { ...s, tuning } })
+    if (this.engine) this.engine.tuning = tuning
+    this.save('sounds', true)
+    const k = tuning.refs?.length ?? 0
+    return `Kept as a reference at ${Math.round(metres)} m (${k} so far). Near is under ${NEAR_UNDER_M} m, far is over ${FAR_OVER_M} m.`
+  }
+
+  /** The newest shot heard, for "that shot was 300 metres". */
+  latestShot(now = Date.now(), withinMs = 30_000): number | null {
+    const i = this.events.findIndex((e) => (e.kind === 'shot' || e.kind === 'explosion') && !e.yours)
+    return i < 0 || now - this.events[i]!.at > withinMs ? null : this.eventNo - i
+  }
+
+  dropRef(i: number): void {
+    const s = this.host.get().sounds
+    const tuning = dropRef(s.tuning, i)
+    this.host.set({ sounds: { ...s, tuning } })
+    if (this.engine) this.engine.tuning = tuning
+    this.save('sounds', true)
+  }
+
+  saveClip(label: string, metres?: number): string {
     const last = this.lastSeconds(4000)
     if (!last) return 'Start listening first.'
     const s = this.host.get().sounds
     if (s.clips.length >= MAX_CLIPS) return `The trainer keeps ${MAX_CLIPS} clips: delete one first.`
-    const next = addClip(s, last, this.ringRate, label, Date.now())
+    const next = addClip(s, last, this.ringRate, label, Date.now(), metres)
     if (!next) return 'Nothing to save yet.'
     this.host.set({ sounds: next })
     this.save('sounds', true)

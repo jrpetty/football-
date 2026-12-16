@@ -24,7 +24,7 @@ import { gunNames, killsSaid, recordsCsv, recordsReply } from '../core/hunger/ra
 import { craftAnswer } from '../core/hunger/crafting.ts'
 import { sessionCard, sessionCardText } from '../core/hunger/shareCard.ts'
 import { noteKind, notesText, NOTE_KINDS, type NoteKind } from '../core/hunger/trainBook.ts'
-import { soundLine } from '../core/sound/detector.ts'
+import { metresSaid, soundLine } from '../core/sound/detector.ts'
 import { TRAIN_START, TrainHub, type TrainState } from './train.ts'
 import { briefingText, deathReview, mapBriefing, moneyLine, moneyStats, weekSummary, type DeathReview, type MapBriefing, type Money, type WeekSummary } from '../core/hunger/raidReview.ts'
 import { challengeCode, challengeText, GAME_MODE_LIST, goalCheck, readChallengeCode, resultLine, rollChallenge, tallySaid, weeklyChallenge, type Challenge, type ChallengeCode, type ChallengeMode } from '../core/hunger/challenge.ts'
@@ -3180,9 +3180,13 @@ export class CoachSession {
         return { text: challengeText(this.playGameMode(named?.id)), card: null, lookup: null, map: null }
       }
     }
-    if (/\b((roll|give me|gimme|new|another)\b.{0,20}\bchallenge|challenge me|random kit|kit randomi[sz]er|randomi[sz]e (my )?kit|re-?roll)\b/i.test(q)) {
+    if (/\b(zombies?|infected)\b.{0,12}\b(challenge|mode|hunt)\b|\b(kill|clear) (every|all the|as many) (zombies?|infected)\b/i.test(q) && !/^(how|what|where|who|when|why)\b/i.test(q.trim())) {
       if (!this.challengesOn()) return { text: 'Challenge mode is off. Say "turn on challenge mode", or press Challenge mode in Next up.', card: null, lookup: null, map: null }
-      const mode: ChallengeMode = /\b(hard|tough|difficult)\b/i.test(q) ? 'hard' : /\b(fun|easy)\b/i.test(q) ? 'fun' : 'any'
+      return { text: challengeText(this.playGameMode(/\b(every|all|in sight|clear)\b/i.test(q) ? 'no-survivors' : 'exterminator')), card: null, lookup: null, map: null }
+    }
+    if (/\b((roll|give me|gimme|new|another)\b.{0,30}\bchallenge|(guns?|pistols?|rifles?)[ -]only (challenge|run|raid)|challenge me|random kit|kit randomi[sz]er|randomi[sz]e (my )?kit|re-?roll)\b/i.test(q)) {
+      if (!this.challengesOn()) return { text: 'Challenge mode is off. Say "turn on challenge mode", or press Challenge mode in Next up.', card: null, lookup: null, map: null }
+      const mode: ChallengeMode = /\b(guns?|pistols?|rifles?)[ -]only\b/i.test(q) ? 'guns' : /\b(hard|tough|difficult)\b/i.test(q) ? 'hard' : /\b(fun|easy)\b/i.test(q) ? 'fun' : 'any'
       return { text: challengeText(this.rollChallenge(mode)), card: null, lookup: null, map: null }
     }
     if (/\b(death review|where do i keep dying|why do i keep dying|review my deaths)\b/i.test(q)) return { text: this.showDeathReview(), card: null, lookup: null, map: null }
@@ -3487,6 +3491,14 @@ export class CoachSession {
     if (/\bthat was (my|my own) (gun|shot)\b|\bthat'?s my (gun|shot)\b/i.test(q)) {
       const last = this.state.heard.find((h) => h.kind === 'shot')
       return last ? t.tell(last.n, 'mine') : 'Fire a shot while it is listening, then say this again.'
+    }
+    // "That shot was 300 metres": a reference for where near, mid and far begin (never a distance to a shooter).
+    const farSaid = /\bthat (shot|one|bang|explosion)?\s*(was|is|came from)\s+(about |around |roughly )?(\d{1,4})\s*(m|metres?|meters?)\b/i.exec(q)
+    if (farSaid) {
+      const m = metresSaid(farSaid[0])
+      const n = t.latestShot()
+      if (m === null) return 'Give a distance between 5 and 3000 metres.'
+      return n === null ? 'It has not heard a shot in the last half minute. Turn on game sound under Train it, then say it right after the shot.' : t.tellDistance(n, m)
     }
     const how = /\bthat (shot |one )?was (close|near|mid|far|far away|distant)\b/i.exec(q)
     if (how) {

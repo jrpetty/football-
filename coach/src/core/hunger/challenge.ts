@@ -138,7 +138,8 @@ export type Goal =
   | { readonly kind: 'late'; readonly min: number }
   | { readonly kind: 'ask' }
 
-export type ChallengeMode = 'fun' | 'hard' | 'any' | 'game'
+/** 'guns' rolls only the gun-only kits. */
+export type ChallengeMode = 'fun' | 'hard' | 'any' | 'game' | 'guns'
 
 export interface ChallengeInput {
   /** Item names you own (stash) plus the guns you take in. */
@@ -214,7 +215,7 @@ function farBalloon(c: Ctx, from: Stop | null): Stop | null {
   return { label: b.label, x: b.spot.x, y: b.spot.y }
 }
 
-const TEMPLATES: readonly Template[] = [
+const FIRST_KITS: readonly Template[] = [
   {
     id: 'roulette',
     title: 'Roulette',
@@ -454,6 +455,60 @@ const TEMPLATES: readonly Template[] = [
     },
   },
 ]
+
+/** Gun-only kits. Added after the first challenge codes, so they sit at the end of the code order (LATER). */
+const LATER_KITS: readonly Template[] = [
+  {
+    id: 'one-gun',
+    title: 'One gun',
+    hard: false,
+    fits: (c) => guns(c).length > 0,
+    make: (c) => ({
+      blurb: 'One gun each, picked at random from what you own. Nothing else to fight with.',
+      kit: each(c, () => [c.pick(guns(c)).name]),
+      rules: ['Gun only: no melee weapon, no grenades.', 'Out of ammo means running, not swinging.', 'Guns you find go in the bag, not in your hands.'],
+    }),
+  },
+  {
+    id: 'pistols-only',
+    title: 'Pistols only',
+    hard: false,
+    fits: (c) => pistols(c).length > 0,
+    make: (c) => ({
+      blurb: 'A pistol each from what you own. No long guns, no blades.',
+      kit: each(c, () => [c.pick(pistols(c)).name]),
+      rules: ['Pistols only, even for infected.', 'No melee weapon, no grenades.', 'A pistol you find may replace yours; a rifle may not.'],
+    }),
+  },
+  {
+    id: 'long-guns',
+    title: 'Long guns only',
+    hard: false,
+    fits: (c) => c.pool.some((a) => a.kind === 'rifle'),
+    make: (c) => ({
+      blurb: 'A rifle each from what you own, and nothing for close work.',
+      kit: each(c, () => [c.pick(c.pool.filter((a) => a.kind === 'rifle')).name]),
+      rules: ['Rifle only: no pistol, no melee weapon, no grenades.', 'Keep your distance: every fight is a long one.'],
+    }),
+  },
+  {
+    id: 'budget-gun',
+    title: 'Budget gun',
+    hard: true,
+    fits: (c) => guns(c).length > 0,
+    make: (c) => {
+      const g = [...guns(c)].sort(cheap)[0]!
+      return {
+        blurb: `Everyone takes the ${g.name}: the cheapest gun you own. Gun only.`,
+        kit: each(c, () => [g.name]),
+        rules: ['Only that gun, all raid. No melee weapon, no grenades.', 'A better gun you find goes in the bag until you are out.'],
+      }
+    },
+  },
+]
+
+const TEMPLATES: readonly Template[] = [...FIRST_KITS, ...LATER_KITS]
+const GUN_ONLY: readonly string[] = LATER_KITS.map((t) => t.id)
 
 /** A twist on top, for some of the fun ones. */
 const TWISTS = [
@@ -725,6 +780,35 @@ const GAME_MODES: readonly Template[] = [
       }
     },
   },
+  {
+    id: 'exterminator',
+    title: 'Exterminator',
+    hard: false,
+    game: true,
+    fits: () => true,
+    make: (c) => {
+      const n = 10 + 5 * Math.floor(c.r() * 3)
+      return {
+        blurb: `Kill as many infected as you can. ${n} beats it; every one after that is score.`,
+        kit: [],
+        rules: ['Every infected counts, whatever you kill it with.', 'Gunfire brings more of them, and players: that is the game.', 'Say "zombie" for each kill ("three zombies" for three), or press +1.'],
+        goal: { kind: 'count', n, what: 'infected killed', words: ['zombie', 'zombies', 'infected', 'zombie down', 'another one'], out: false },
+      }
+    },
+  },
+  {
+    id: 'no-survivors',
+    title: 'Every zombie in sight',
+    hard: true,
+    game: true,
+    fits: () => true,
+    make: () => ({
+      blurb: 'If you can see an infected, it dies before you move on. No sneaking past, no leaving one behind.',
+      kit: [],
+      rules: ['Every infected you see must die before you loot, heal or leave.', 'Running from one you have seen ends the challenge.', 'Say "zombie" for each kill; get out to keep the score.'],
+      goal: { kind: 'count', n: 12, what: 'infected cleared', words: ['zombie', 'zombies', 'infected', 'cleared', 'another one'], out: true },
+    }),
+  },
 ]
 
 export const GAME_MODE_LIST: readonly { readonly id: string; readonly title: string; readonly hard: boolean; readonly squad: boolean }[] = GAME_MODES.map((t) => ({ id: t.id, title: t.title, hard: t.hard, squad: ['vip', 'lone-wolves', 'hide-seek'].includes(t.id) }))
@@ -736,7 +820,9 @@ export function rollChallenge(inp: ChallengeInput): Challenge {
   const r = rng(inp.seed)
   const own = yourArms(inp.have)
   // Too little to roll from (no gun and no melee weapon): roll from every weapon in the game, and say so.
-  const fromStash = own.some(isGun) || own.some((a) => a.kind === 'melee')
+  // A gun-only kit with no gun in the stash is rolled from every gun in the game instead.
+  const gunOnly = inp.mode === 'guns' || GUN_ONLY.includes(inp.pick ?? '')
+  const fromStash = gunOnly ? own.some(isGun) : own.some(isGun) || own.some((a) => a.kind === 'melee')
   const pool = fromStash ? own : arsenal()
   const ctx: Ctx = { r, pool, people: inp.people.length ? inp.people : ['You'], atlas: inp.atlas, map: inp.map, quests: inp.quests ?? 0, pick: <T,>(l: readonly T[]) => l[Math.floor(r() * l.length)]! }
   let t: Template
@@ -746,6 +832,9 @@ export function rollChallenge(inp: ChallengeInput): Challenge {
     t = named ?? ctx.pick(can.length ? can : GAME_MODES.filter((g) => g.id === 'shot-chaser'))
   } else if (inp.pick && TEMPLATES.some((x) => x.id === inp.pick && x.fits(ctx))) {
     t = TEMPLATES.find((x) => x.id === inp.pick)!
+  } else if (inp.mode === 'guns') {
+    const can = LATER_KITS.filter((x) => x.id !== inp.not && x.fits(ctx))
+    t = ctx.pick(can.length ? can : LATER_KITS.filter((x) => x.id === 'one-gun'))
   } else {
     const hard = inp.mode === 'hard' ? true : inp.mode === 'fun' ? false : r() < 0.3
     const can = TEMPLATES.filter((x) => x.hard === hard && x.id !== inp.not && x.fits(ctx))
@@ -817,7 +906,12 @@ export function tallySaid(q: string, g: Goal | null): number | null {
   if (!g || g.kind !== 'count') return null
   const t = q.toLowerCase().replace(/[.!?]+$/, '').trim()
   if (/^(tally|plus one|\+1|one more)$/.test(t)) return 1
-  const n = /\b(two|2)\b/.test(t) ? 2 : /\b(three|3)\b/.test(t) ? 3 : 1
+  // A question about them ("how many zombies are near the mill?") is not a tally.
+  if (/^(how|what|where|who|when|why|which|is|are|do|does|can|could|should|will|any)\b/.test(t)) return null
+  const words = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+  const d = /\b(\d{1,2})\b/.exec(t)
+  const w = words.findIndex((x) => new RegExp(`\\b${x}\\b`).test(t))
+  const n = d ? Math.min(20, Math.max(1, Number(d[1]))) : w >= 0 ? w + 2 : 1
   return g.words.some((w) => new RegExp(`(^|\\b)${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\b|$)`).test(t)) ? n : null
 }
 
@@ -846,7 +940,12 @@ export function challengeStats(list: readonly { readonly challenge?: { readonly 
 // A short code carries one challenge or game mode (which one, its seed and the map), so a squad, or anyone,
 // gets the same one: the same rules, stops, goal and numbers. Kits still come from each person's own stash.
 
-const ALL = () => [...TEMPLATES, ...GAME_MODES]
+/** The order behind challenge codes. It must never change: new challenges go at the end (LATER), wherever they sit in the lists. */
+const LATER = ['one-gun', 'pistols-only', 'long-guns', 'budget-gun', 'exterminator', 'no-survivors']
+const ALL = () => {
+  const all = [...TEMPLATES, ...GAME_MODES]
+  return [...all.filter((t) => !LATER.includes(t.id)), ...LATER.map((id) => all.find((t) => t.id === id)!)]
+}
 const B32 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 export interface ChallengeCode {

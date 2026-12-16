@@ -1625,6 +1625,15 @@ await check('HUNGER challenge mode: off until turned on, a hard roll then a re-r
   const first = await win.textContent(`${nu} .ch-card .ch-title b`)
   await win.click(`${nu} .ch button:text-is("Re-roll")`)
   await win.waitForFunction((t) => document.querySelector('.hunger-main .nu .ch-card .ch-title b')?.textContent !== t, first, { timeout: 5_000 })
+  // Gun only: one gun each and no blades; then an infected hunt asked for by voice.
+  await win.click(`${nu} .ch [aria-label="Kind of challenge"] button:text-is("Gun only")`)
+  await win.click(`${nu} .ch button:text-is("Re-roll")`)
+  await win.waitForSelector(`${nu} .ch-card .ch-title b >> text=/^(One gun|Pistols only|Long guns only|Budget gun)$/`, { timeout: 5_000 })
+  assert((await win.locator(`${nu} .ch-rules li`).allTextContents()).some((r) => /no melee weapon/i.test(r)), 'a gun-only rule')
+  assert((await win.locator(`${nu} .ch-kit li`).count()) >= 1, 'a gun for each of you')
+  await ask('zombie challenge', '/^Game mode, Exterminator\\. Kill as many infected as you can/')
+  await ask('kill every zombie in sight', '/^Game mode, Every zombie in sight \\(hard\\)/')
+  await win.click(`${nu} .ch [aria-label="Kind of challenge"] button:text-is("Fun")`)
   await ask('roll me a fun challenge', '/^Fun challenge, /')
   await win.waitForSelector(`${nu} .ch-card .ch-tag.ch-fun`, { timeout: 5_000 })
   assert((await win.locator(`${nu} .ch-rules li`).count()) >= 1, 'house rules')
@@ -1768,12 +1777,18 @@ await check('HUNGER codes, share card and Train it: a challenge code shared and 
     const house = (Math.floor((x + seed * 53) / 90) % 3 === 0 && y < h + 70) || (x + seed * 11) % 61 < 6
     return house ? [150, 120 + (seed * 20) % 60, 90, 255] : [60, 90 + ((x * 7 + y * 13) % 9) * 3, 40, 255]
   })
+  // A click on the training map at a fraction of it. The map can be below the fold on a small screen (the Windows
+  // build machine's is 1024x768), so the click goes through the element, which scrolls it into view first.
+  const tapAt = async (fx, fy) => {
+    const tap = win.locator('.train .tr-tap')
+    const b = await tap.boundingBox()
+    await tap.click({ position: { x: b.width * fx, y: b.height * fy } })
+  }
   const teachAt = async (seed, fx, fy, reply) => {
     await win.setInputFiles('.train input[type=file]', { name: `view-${seed}.png`, mimeType: 'image/png', buffer: scene(seed) })
     await win.waitForSelector('.train >> text=Using a screenshot', { timeout: 5_000 })
     if ((await win.getAttribute('.train button:has-text("Teach: I am here")', 'aria-pressed')) !== 'true') await win.click('.train button:has-text("Teach: I am here")')
-    const box = await win.locator('.train .tr-tap').boundingBox()
-    await win.mouse.click(box.x + box.width * fx, box.y + box.height * fy)
+    await tapAt(fx, fy)
     await win.waitForSelector(`.train .tr-said >> text=${reply}`, { timeout: 5_000 })
   }
   await teachAt(1, 0.3, 0.4, 'Learnt this view here.')
@@ -1804,8 +1819,7 @@ await check('HUNGER codes, share card and Train it: a challenge code shared and 
   await win.click('.train button:has-text("Where is this?")')
   await win.waitForSelector('.train .tr-said >> text=That view is too dark or flat', { timeout: 5_000 })
   await win.click('.train button:has-text("Forget near a click")')
-  const fbox = await win.locator('.train .tr-tap').boundingBox()
-  await win.mouse.click(fbox.x + fbox.width * 0.7, fbox.y + fbox.height * 0.6)
+  await tapAt(0.7, 0.6)
   await win.waitForSelector('.train .tr-said >> text=Forgot 1 view within 60 m of there.', { timeout: 5_000 })
   await win.click('.train button:has-text("Forget near a click")')
 
@@ -1813,13 +1827,12 @@ await check('HUNGER codes, share card and Train it: a challenge code shared and 
   await win.click('.train [role=tablist] button:has-text("Map notes")')
   await win.click('.train [aria-label="Kind of note"] button:has-text("Trap")')
   await win.fill('.train input[aria-label="Words for the note"]', 'bear trap by the gate')
-  const nbox = await win.locator('.train .tr-tap').boundingBox()
-  await win.mouse.click(nbox.x + nbox.width * 0.5, nbox.y + nbox.height * 0.5)
+  await tapAt(0.5, 0.5)
   await win.waitForSelector('.train .tr-said >> text=Trap: Noted.', { timeout: 5_000 })
-  await win.mouse.click(nbox.x + nbox.width * 0.5, nbox.y + nbox.height * 0.5)
+  await tapAt(0.5, 0.5)
   await win.waitForSelector('.train .tr-said >> text=Trap: Noted again: 2 times there now.', { timeout: 5_000 })
   await win.click('.train [aria-label="Kind of note"] button:has-text("Good loot")')
-  await win.mouse.click(nbox.x + nbox.width * 0.2, nbox.y + nbox.height * 0.3)
+  await tapAt(0.2, 0.3)
   await win.waitForSelector('.train .tr-notes li >> text=/Trap ×2/', { timeout: 5_000 })
   await win.waitForSelector('.train .tr-card >> text=/From your squad.s notes\\. Good loot: .*Trap: .*\\(2 times\\): bear trap by the gate\\./', { timeout: 5_000 })
   await win.screenshot({ path: join(out, 'hunger-train-notes.png') })
@@ -1843,6 +1856,10 @@ await check('HUNGER codes, share card and Train it: a challenge code shared and 
   await win.click('.train button:has-text("Listen")')
   await win.waitForSelector(process.platform === 'win32' ? '.train .tr-said' : '.train .tr-said >> text=Game sound works on Windows only for now.', { timeout: 10_000 })
   if (process.platform !== 'win32') assert((await win.locator('.train button:has-text("Stop listening")').count()) === 0, 'not listening')
+  // Reference shots and the distance quiz are there, empty until shots are given a distance.
+  await win.waitForSelector('.train .tr-card:has(h3:text-is("Reference shots")) >> text=/^None yet\\./', { timeout: 5_000 })
+  assert(await win.isDisabled('.train button:has-text("Distance quiz")'), 'the distance quiz waits for two clips with a distance')
+  await win.locator('.train .tr-card:has(h3:text-is("Reference shots"))').scrollIntoViewIfNeeded()
   await win.screenshot({ path: join(out, 'hunger-train-sound.png') })
   await win.uncheck('.train .tr-switch:has-text("Game sound") input')
 

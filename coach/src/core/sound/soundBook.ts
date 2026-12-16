@@ -2,7 +2,7 @@
 // the short clips you chose to save for the sound trainer. Clips are the only audio ever kept: each one is saved
 // by you pressing Save, four seconds at telephone quality, and you can delete any of them.
 
-import { DEFAULT_TUNING, isTemplate, isTuning, type SoundTemplate, type SoundTuning } from './detector.ts'
+import { BAND_WORDS, bandOfMetres, DEFAULT_TUNING, isTemplate, isTuning, type SoundTemplate, type SoundTuning } from './detector.ts'
 
 export const CLIP_RATE = 8000
 export const CLIP_MS = 4000
@@ -16,6 +16,8 @@ export interface SoundClip {
   readonly at: number
   /** Telephone-quality sound (8 kHz, one byte a sample), base64. */
   readonly u: string
+  /** How far away you said it was (metres), for the distance quiz. */
+  readonly m?: number
 }
 
 export interface SoundBook {
@@ -38,7 +40,7 @@ export function isSoundBook(v: unknown): v is SoundBook {
     b.clips.every((c: unknown) => {
       if (!c || typeof c !== 'object') return false
       const e = c as Record<string, unknown>
-      return typeof e.id === 'string' && /^[a-z0-9-]{3,40}$/.test(e.id) && typeof e.label === 'string' && e.label.length >= 1 && e.label.length <= 30 && typeof e.at === 'number' && Number.isFinite(e.at) && typeof e.u === 'string' && e.u.length >= 400 && e.u.length <= MAX_CLIP_B64 && /^[A-Za-z0-9+/]+=*$/.test(e.u)
+      return typeof e.id === 'string' && /^[a-z0-9-]{3,40}$/.test(e.id) && typeof e.label === 'string' && e.label.length >= 1 && e.label.length <= 30 && typeof e.at === 'number' && Number.isFinite(e.at) && typeof e.u === 'string' && e.u.length >= 400 && e.u.length <= MAX_CLIP_B64 && /^[A-Za-z0-9+/]+=*$/.test(e.u) && (e.m === undefined || (typeof e.m === 'number' && Number.isInteger(e.m) && e.m >= 5 && e.m <= 3000))
     })
   )
 }
@@ -84,7 +86,7 @@ export function clipSamples(u: string): Float32Array | null {
 }
 
 let seq = 0
-export function addClip(book: SoundBook, samples: Float32Array, rate: number, label: string, at: number): SoundBook | null {
+export function addClip(book: SoundBook, samples: Float32Array, rate: number, label: string, at: number, metres?: number): SoundBook | null {
   if (book.clips.length >= MAX_CLIPS) return null
   const small = toClipRate(samples.subarray(Math.max(0, samples.length - Math.round((rate * CLIP_MS) / 1000))), rate)
   if (small.length < CLIP_RATE / 4) return null
@@ -92,7 +94,7 @@ export function addClip(book: SoundBook, samples: Float32Array, rate: number, la
   let peak = 0
   for (let i = 0; i < small.length; i++) peak = Math.max(peak, Math.abs(small[i]!))
   if (peak > 0.001 && peak < 0.5) for (let i = 0; i < small.length; i++) small[i]! *= 0.5 / peak
-  const clip: SoundClip = { id: `c${at.toString(36)}-${(seq++ % 1296).toString(36)}`, label: label.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 30) || 'Other', at, u: clipText(small) }
+  const clip: SoundClip = { id: `c${at.toString(36)}-${(seq++ % 1296).toString(36)}`, label: label.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 30) || 'Other', at, u: clipText(small), ...(metres !== undefined && Number.isFinite(metres) && metres >= 5 && metres <= 3000 ? { m: Math.round(metres) } : {}) }
   return { ...book, clips: [...book.clips, clip] }
 }
 
@@ -106,4 +108,13 @@ export function clipQuestion(book: SoundBook, rand: () => number, not?: string):
   const clip = pool[Math.floor(rand() * pool.length)] ?? book.clips[0]!
   const others = labels.filter((l) => l !== clip.label).sort(() => rand() - 0.5).slice(0, 3)
   return { clip, choices: [clip.label, ...others].sort(() => rand() - 0.5) }
+}
+
+/** A distance question: a clip you gave a distance for, and the three bands to choose from. Null with fewer than two such clips. */
+export function distanceQuestion(book: SoundBook, rand: () => number, not?: string): { readonly clip: SoundClip; readonly choices: readonly string[]; readonly answer: string } | null {
+  const have = book.clips.filter((c) => c.m !== undefined)
+  if (have.length < 2) return null
+  const pool = have.filter((c) => c.id !== not)
+  const clip = pool[Math.floor(rand() * pool.length)] ?? have[0]!
+  return { clip, choices: [BAND_WORDS.near, BAND_WORDS.mid, BAND_WORDS.far], answer: BAND_WORDS[bandOfMetres(clip.m!)] }
 }

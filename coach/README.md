@@ -798,7 +798,11 @@ Then press **Choose the game window**, play, and listen.
     Matching outfits; and hard ones: No shooting, Worst blade only (the
     Pricker, if you own one), Dry feet (you cannot touch water), Bare
     bones, Iron stomach, Long way home and Boss hunt. Some fun ones add a
-    twist. Take it on, and its rules show in the raid; afterwards the quick
+    twist. **Gun only** (its own button, or say "gun only challenge"):
+    One gun, Pistols only, Long guns only and Budget gun (the cheapest
+    gun you own), each with no melee weapon and no grenades; with no gun
+    in your stash it rolls from every gun in the game and says so. Take
+    it on, and its rules show in the raid; afterwards the quick
     questions ask if you beat it ("Beaten 3 of 5 challenges"). Nothing
     watches the game: the rules are yours to keep. **Game modes**
     (Challenge mode → Game modes, pick one or Random, or say "play Shot
@@ -810,7 +814,11 @@ Then press **Choose the game window**, play, and listen.
     (three named finds), Quest sprint (two quests in one raid), Bounty
     hunter (a player kill, then out), Puppet master (lead the infected
     onto another party), Parry king, Bloat bowling, Diplomat (proximity
-    chat first), Trap dodger; with a squad, VIP escort, Lone wolves and
+    chat first), Trap dodger, Exterminator (kill as many infected as you
+    can: ten, fifteen or twenty beats it; say "zombie", or "three
+    zombies", for each) and Every zombie in sight (any infected you see
+    dies before you move on; twelve and out; say "zombie challenge" or
+    "kill every zombie in sight" to start one); with a squad, VIP escort, Lone wolves and
     Hide and seek. In the raid Next up shows how it stands ("Shots chased:
     2 of 3") with +1; say "chased", "parried", "popped", "lured" and so
     on. When the raid ends the app scores what it can from what you
@@ -882,8 +890,17 @@ Then press **Choose the game window**, play, and listen.
       shown at the end, unless live help is your choice. The **sound
       trainer** saves the last four seconds as a clip only when you
       press Save (a clip can hold voice chat: the app says so), and
-      quizzes you on your clips. Untested on real HUNGER audio: the
-      detector is tuned on synthetic shots.
+      quizzes you on your clips. **Reference shots**: show it how far
+      shots are. Have a squadmate fire from a distance you know and type
+      the metres beside that shot (or say "that shot was 300 metres").
+      From then on near means under 100 m, mid 100 to 300 m and far over
+      300 m, fitted to your references (two or three at different
+      distances work best; a louder gun reads as nearer). It still says
+      only near, mid or far: no metres to a shooter, no direction, and it
+      does not use where you are or which way you face. Save a clip with
+      its distance and the **distance quiz** plays it back and asks how
+      far it was, so you learn to judge it yourself. Untested on real
+      HUNGER audio: the detector is tuned on synthetic shots.
   - **Item pictures and Scan my stash.** Quests & stash → Download item
     pictures fetches every item's picture from Hunger Codex (© Good Fun
     Corporation) on your click and keeps them on this PC; they show beside
