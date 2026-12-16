@@ -13,6 +13,7 @@ import { atlasMetres, bearing, keyPct as pct, keysNote, keyTier, nearestLocation
 import { catalogueItem, containerInfo, moneyText } from './catalogue.ts'
 import { have, type StashBook } from './quests.ts'
 import { stillShort } from './raidFlow.ts'
+import { findsOf, rateWords, spotLog, type KeyLog } from './keyLog.ts'
 import { containerWeight, plural, weaponSpawn, type Pt } from './routes.ts'
 
 export type CheckKind = 'key' | 'vault' | 'door' | 'quest' | 'loot'
@@ -40,6 +41,10 @@ export interface Check {
   readonly spots?: readonly { readonly x: number; readonly y: number; readonly u?: 1 }[]
   /** Ticked this raid. */
   readonly done: boolean
+  /** A key spot: the keys it can hold, best share first. */
+  readonly keys?: readonly string[]
+  /** A key spot the player has checked before: their own checks and finds there. */
+  readonly mine?: { readonly checks: number; readonly finds: number }
 }
 
 export interface CheckOpts {
@@ -49,6 +54,8 @@ export interface CheckOpts {
   /** How far to look for doors and containers, and for key spawns (they are worth a longer walk). */
   readonly radiusM?: number
   readonly keyRadiusM?: number
+  /** The player's own key log, for "yours: 3 keys in 12 checks" on key spots. */
+  readonly log?: KeyLog | null
   /** Only these kinds (all of them when left out). */
   readonly show?: readonly CheckFilter[]
   /** Every line in reach: no cap on how many lines of loot, doors and the rest. */
@@ -129,14 +136,15 @@ const JUNK = /pile of dirt|corpse|kindling|pile of ash|latrine|slop bin/i
 const GOOD_WEIGHT = 5.5
 
 /** Every spot on the map that can hold a key, the must-checks first, each measured from `from` (the map's middle when null). */
-export function keySpots(atlas: Atlas, from: Pt | null, checked: readonly string[] = []): Check[] {
+export function keySpots(atlas: Atlas, from: Pt | null, checked: readonly string[] = [], log: KeyLog | null = null): Check[] {
   const c = from ?? { x: 0.5, y: 0.5 }
   return atlas.spots
     .filter((s) => s.k)
     .map((s): Check => {
       const must = keyTier(s) === 'must'
       const id = idOf('k', s)
-      return { id, kind: 'key', must, label: must ? 'Key spawn' : 'May hold a key', note: `${keysNote(s)}${s.u ? '; below ground' : ''}`, x: s.x, y: s.y, ...(s.u ? { u: 1 as const } : {}), m: atlasMetres(atlas, c, s), dir: bearing(c, s), count: 1, done: checked.includes(id) }
+      const mine = spotLog(log, atlas.map, id)
+      return { id, kind: 'key', must, label: must ? 'Key spawn' : 'May hold a key', note: `${keysNote(s)}${s.u ? '; below ground' : ''}`, x: s.x, y: s.y, ...(s.u ? { u: 1 as const } : {}), m: atlasMetres(atlas, c, s), dir: bearing(c, s), count: 1, keys: s.k!.map(([n]) => n), ...(mine ? { mine: { checks: mine.checks, finds: findsOf(mine) } } : {}), done: checked.includes(id) }
     })
     .sort((a, b) => Number(b.must) - Number(a.must) || a.m - b.m)
 }
@@ -166,7 +174,7 @@ function gather(atlas: Atlas, from: Pt, opts: CheckOpts): { readonly out: Ranked
   const group = (spots: readonly AtlasSpot[]) => (spots.length > 1 ? { spots: [...spots].sort((x, y) => dist(x) - dist(y)).slice(0, 40).map((x) => ({ x: x.x, y: x.y, ...(x.u ? { u: 1 as const } : {}) })) } : {})
 
   // Key spawns: the must-checks within the longer reach, the others within the short one.
-  const keys = keySpots(atlas, from, opts.checked)
+  const keys = keySpots(atlas, from, opts.checked, opts.log ?? null)
   for (const k of keys) if (k.m <= (k.must ? keyRadius : radius)) out.push({ ...k, rank: k.must ? 1000 - k.m / 10 : 450 - k.m / 10 })
 
   const near = atlas.spots.filter((s) => (s.c === 'container' || s.c === 'door') && dist(s) <= radius)
@@ -256,7 +264,7 @@ export interface ViewSet extends CheckSet {
  * player the list is the short one (checksNear); any other choice lists every line of the kinds asked for.
  * With no spot known the whole map is listed, measured from its middle.
  */
-export function viewChecks(atlas: Atlas, from: Pt | null, opts: Pick<CheckOpts, 'book' | 'checked'>, view: CheckView): ViewSet {
+export function viewChecks(atlas: Atlas, from: Pt | null, opts: Pick<CheckOpts, 'book' | 'checked' | 'log'>, view: CheckView): ViewSet {
   const reach = from ? view.reach : 'map'
   const r = CHECK_REACH.find((x) => x.id === reach)!
   const at = from ?? { x: 0.5, y: 0.5 }
@@ -293,7 +301,7 @@ export function checkMarks(checks: readonly Check[], max = 120): CheckMark[] {
     const kind = filterOf(c)
     const pts = c.spots ?? [{ x: c.x, y: c.y, ...(c.u ? { u: 1 as const } : {}) }]
     const n = c.must && !c.done ? ++step : 0
-    pts.forEach((p, i) => out.push({ id: `${c.id}${i ? `#${i}` : ''}`, label: c.label, note: c.note.replace(/; below ground$/, ''), x: p.x, y: p.y, ...(p.u ? { u: 1 as const } : {}), kind, done: c.done, ...(n && !i ? { step: n } : {}), ...(i ? { quiet: true as const } : {}) }))
+    pts.forEach((p, i) => out.push({ id: `${c.id}${i ? `#${i}` : ''}`, label: c.label, note: `${c.note.replace(/; below ground$/, '')}${c.mine ? ` · yours: ${rateWords(c.mine.checks, c.mine.finds)}` : ''}`, x: p.x, y: p.y, ...(p.u ? { u: 1 as const } : {}), kind, done: c.done, ...(n && !i ? { step: n } : {}), ...(i ? { quiet: true as const } : {}) }))
   }
   return out.slice(0, max)
 }
@@ -380,7 +388,7 @@ export function checkLine(set: CheckSet, where: string, atlas: Atlas, reachM: nu
     const next = set.nextKey
     return `Nothing that stands out ${reachM === null ? `on the map from ${where}` : `within ${reachM} m of ${where}`}${ticked ? ` (${ticked} key ${ticked === 1 ? 'spawn' : 'spawns'} here ticked)` : ''}.${next ? ` The nearest key spawn not checked is ${roundM(next.m)} m ${next.dir}${nearName(atlas, next)}.` : ''}`
   }
-  const lead = keys.length ? `${keys.length === 1 ? 'a key spawn to check' : `${keys.length} key spawns to check, the nearest`} ${whereOf(keys[0])} (${keys[0].note.replace(/; below ground$/, '')})` : ''
+  const lead = keys.length ? `${keys.length === 1 ? 'a key spawn to check' : `${keys.length} key spawns to check, the nearest`} ${whereOf(keys[0])} (${keys[0].note.replace(/; below ground$/, '')}${keys[0].mine ? `; yours: ${rateWords(keys[0].mine.checks, keys[0].mine.finds)}` : ''})` : ''
   const also = rest.map((c) => `${c.label.replace(/^An? /, (m) => m.toLowerCase())} ${whereOf(c)} (${c.note})`).join('; ')
   return `${reachM === null ? `Across the map from ${where}` : `Around ${where}`}: ${lead}${lead && also ? '. Also: ' : ''}${also}.${set.boss ? ` A miniboss can spawn here (${set.boss}).` : ''}${keys.length ? ` ${KEY_CAUTION} Say "checked the key spot" as you clear each one.` : ''}`
 }
@@ -400,11 +408,13 @@ export interface KeyRound {
   readonly keys: readonly (readonly [string, number])[]
   /** Spots where a key is a small part of the loot. */
   readonly maybe: number
+  /** The player's own checks and finds over these spots (null: none logged). */
+  readonly mine: { readonly checks: number; readonly finds: number } | null
 }
 
 /** This map's key round: every must-check key spawn, by place, and what they can hold. */
-export function keyRound(atlas: Atlas, from: Pt | null, checked: readonly string[] = []): KeyRound {
-  const all = keySpots(atlas, from, checked)
+export function keyRound(atlas: Atlas, from: Pt | null, checked: readonly string[] = [], log: KeyLog | null = null): KeyRound {
+  const all = keySpots(atlas, from, checked, log)
   const spots = all.filter((c) => c.must)
   const places = new Map<string, { n: number; left: number; under: boolean }>()
   const best = new Map<string, number>()
@@ -420,6 +430,7 @@ export function keyRound(atlas: Atlas, from: Pt | null, checked: readonly string
     places: [...places].map(([name, p]) => ({ name, ...p })).sort((a, b) => b.n - a.n),
     keys: [...best].sort((a, b) => b[1] - a[1]),
     maybe: all.length - spots.length,
+    mine: all.some((c) => c.mine) ? { checks: all.reduce((n, c) => n + (c.mine?.checks ?? 0), 0), finds: all.reduce((n, c) => n + (c.mine?.finds ?? 0), 0) } : null,
   }
 }
 
@@ -440,7 +451,7 @@ export function keyRoundLine(atlas: Atlas, round: KeyRound, me: Pt | null, short
   if (short) return `${round.spots.length} key ${round.spots.length === 1 ? 'spawn' : 'spawns'} on ${atlas.name}: ${where}. They can hold: ${holds}. ${KEY_CAUTION}`
   const left = round.spots.filter((c) => !c.done)
   const nearest = me && left.length ? left.reduce((a, b) => (b.m < a.m ? b : a)) : null
-  return `${round.spots.length} key ${round.spots.length === 1 ? 'spawn' : 'spawns'} on ${atlas.name}: ${where}. They can hold: ${holds}.${uses.length ? ` ${cap(uses.join('; '))}.` : ''}${round.done ? ` Checked this raid: ${round.done} of ${round.spots.length}.` : ''}${nearest ? ` Nearest not checked: ${whereOf(nearest)}.` : ''}${round.maybe ? ` ${round.maybe} more ${round.maybe === 1 ? 'spot' : 'spots'} can hold a key as a small part of the loot.` : ''} ${KEY_CAUTION} This is where keys can turn up, from the game's loot tables: not what is there now.`
+  return `${round.spots.length} key ${round.spots.length === 1 ? 'spawn' : 'spawns'} on ${atlas.name}: ${where}. They can hold: ${holds}.${uses.length ? ` ${cap(uses.join('; '))}.` : ''}${round.done ? ` Checked this raid: ${round.done} of ${round.spots.length}.` : ''}${nearest ? ` Nearest not checked: ${whereOf(nearest)}.` : ''}${round.maybe ? ` ${round.maybe} more ${round.maybe === 1 ? 'spot' : 'spots'} can hold a key as a small part of the loot.` : ''} ${KEY_CAUTION} This is where keys can turn up, from the game's loot tables: not what is there now.${round.mine ? ` Your own log here: ${rateWords(round.mine.checks, round.mine.finds)}.` : ''}`
 }
 
 /** The checks as spots for the map: key spawns numbered in the order to do them. */
@@ -454,4 +465,16 @@ export function checkSpots(checks: readonly Check[]): HSpot[] {
 /** The key spawn a "checked it" is about: the nearest one not ticked within reach of the spot. */
 export function keyToTick(atlas: Atlas, from: Pt, checked: readonly string[], reachM = KEY_RADIUS_M): Check | null {
   return keySpots(atlas, from, checked).find((c) => c.must && !c.done && c.m <= reachM) ?? null
+}
+
+/**
+ * The spot a "found a key" is about: within reach of the player, one that can hold that key when it was
+ * named, one with no find this raid before one with, the nearest first. Null: none in reach.
+ */
+export function keySpotFor(atlas: Atlas, from: Pt, key: string | null, found: readonly { readonly id: string }[] = [], reachM = KEY_RADIUS_M): Check | null {
+  const near = keySpots(atlas, from).filter((c) => c.m <= reachM)
+  const holds = key ? near.filter((c) => c.keys?.includes(key)) : []
+  const pool = holds.length ? holds : near
+  const had = (c: Check) => Number(found.some((f) => f.id === c.id))
+  return [...pool].sort((a, b) => had(a) - had(b) || a.m - b.m)[0] ?? null
 }

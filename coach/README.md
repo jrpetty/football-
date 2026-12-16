@@ -964,6 +964,19 @@ Then press **Choose the game window**, play, and listen.
       key spawns are. It is where things *can* be, from the game's loot
       tables in the fan atlas: not what is there now, and nothing about
       other players beyond the plain caution that key spots are busy.
+      **Spawn opener:** the moment you pick your spawn, a "From your
+      spawn" card (and one spoken line) gives the nearest key spawns
+      with how far and which way (spawns side by side are one stop), and,
+      for the two quests you are on where it costs least, a key
+      spawn that is on the way with how many metres it adds. "Show on
+      map" draws them. **Key log:** when a spot gives you a key, press
+      **Found a key** on its line (or say "found a gold key", or "found
+      a key at the mill"). Every tick of a key spot counts as a check
+      and every find as a key, so each spot shows your own rate ("3
+      keys in 12 checks") next to the loot-table chance, and "my key
+      log" reads the map's total and your best spot. It is your own
+      count, kept with your raid records only when Remember my games is
+      on, and "Clear my key log" empties it.
       During an expedition it is held with the rest of live help unless
       live is your choice.
     - **Sound.** Off until you turn it on; Windows only for now. The

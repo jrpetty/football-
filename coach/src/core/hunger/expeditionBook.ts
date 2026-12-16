@@ -3,6 +3,9 @@
 // "I extracted" or "I died" (or presses a button) and the coach notes what it already knew.
 // Kept apart from the reference data so the main process can check it without loading the reference.
 
+// (keyLog.ts has no imports of its own either.)
+import { isKeyLog, type KeyLog } from './keyLog.ts'
+
 export type Outcome = 'extracted' | 'died'
 
 /** A point as pins keep it: atlas fractions (space 'atlas') on the three maps, picture fractions on a level. */
@@ -55,6 +58,8 @@ export interface Expedition {
 export interface ExpeditionBook {
   readonly version: 1
   readonly expeditions: readonly Expedition[]
+  /** The player's own key log (checks and finds per key spot), kept with the raid records. */
+  readonly keyLog?: KeyLog
 }
 
 export const MAX_EXPEDITIONS = 1000
@@ -135,5 +140,6 @@ export function isExpeditionBook(v: unknown): v is ExpeditionBook {
     if (!isExpedition(e) || ids.has(e.id)) return false
     ids.add(e.id)
   }
+  if (b.keyLog !== undefined && !isKeyLog(b.keyLog)) return false
   return true
 }

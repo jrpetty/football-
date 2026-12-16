@@ -17,6 +17,9 @@ import { dueWarning, parseRestarts, warningText } from '../core/dayz/server.ts'
 import { hungerReply, hungerSaid, mapIdFrom, type HungerCtx } from '../core/hunger/companion.ts'
 import { MAPS as HUNGER_MAPS } from '../core/hunger/data.ts'
 import { partyFrom, PARTY_NAMES, raidWarningDue, raidWarningText, type Party, type RaidClock, type RaidNote } from '../core/hunger/raid.ts'
+import { EMPTY_KEY_LOG, UNNAMED_KEY, noteCheck, noteFind, type KeyLog } from '../core/hunger/keyLog.ts'
+import { keyFoundSaid } from '../core/hunger/keyLogView.ts'
+import { spawnOpener, type Opener } from '../core/hunger/opener.ts'
 import { DEFAULT_CHECK_VIEW, checkMarks, keyRound, keySpots, readCheckView, viewChecks, type CheckMark, type CheckView, type KeyRound, type ViewSet } from '../core/hunger/checks.ts'
 import { anchorsFrom, EXACT_ALIGN, fitAlign, fromPicture, isAtlasBook, isAtlasMap, isPictureMap, levelOf, locationNamed, nearestLocation, PICTURE_MAPS, pictureWidthM, roundM, schematicAlign, schematicSvg, toPicture, withKeySpots, type Align, type Atlas, type AtlasMapId, type HPath, type HSpot } from '../core/hunger/atlas.ts'
 import { addToHaul, addToStash, completeQuest, EMPTY_STASH, extractHaul, isStashBook, itemNamed, loseHaul, markActive, markDone, myQuests, pickupAdvice, questById, undoComplete, usedBetween, usedLine, type StashBook, type Used } from '../core/hunger/quests.ts'
@@ -34,7 +37,7 @@ import { parseItemList, stashFromSeen, verdictLine, verdicts, type SeenItem } fr
 import { stashReply, stashSaid } from '../core/hunger/stashSaid.ts'
 import { EMPTY_QUIZ, isQuizBook, recordAnswer, type QuizBook } from '../core/hunger/quiz.ts'
 import { addExpedition, cleanNote, expeditionId, expeditionReply, isExpeditionBook, MAX_GUNS, MAX_KILLERS, MAX_PATH, noteFromWords, placeSaid, type Expedition, type ExpeditionSpot, type Outcome } from '../core/hunger/expeditions.ts'
-import { mapAsk, mapSaid, objectiveAnswer, QUESTS_DRAWN, questMapAnswer, routeToPoint, type MapAnswer, type MapCtx, type MapShow, type RouteMemo } from '../core/hunger/mapAsk.ts'
+import { mapAsk, mapSaid, objectiveAnswer, QUESTS_DRAWN, questMapAnswer, routeToPoint, type KeyFind, type MapAnswer, type MapCtx, type MapShow, type RouteMemo } from '../core/hunger/mapAsk.ts'
 import { askAnything, searchAll } from '../core/hunger/ask.ts'
 import { hmapCard, hungerTurn, type HungerToolEnv } from '../core/hunger/tools.ts'
 import { imageType, stitchTiles } from './mapTiles.ts'
@@ -280,6 +283,10 @@ export interface SessionState extends TrainState {
   readonly raidMap: RaidMap
   /** HUNGER: what the check list shows (kinds, reach, kept on the map). Remembered on this PC. */
   readonly checkView: CheckView
+  /** HUNGER: your own key log: checks and finds per key spot. Kept with the raid records (Remember my games). */
+  readonly keyLog: KeyLog
+  /** HUNGER: what to open this raid with, from the spawn you picked (the nearest key spawns, the ones on the way to a quest). */
+  readonly spawnOpener: (Opener & { readonly map: string; readonly at: number }) | null
   /** HUNGER: places clicked on the player's own picture to line it up with the atlas, by map. */
   readonly lineup: Readonly<Record<string, readonly LineupPoint[]>>
   /** HUNGER: the last pick-up seen on screen (live help only) and what the coach said about it. */
@@ -322,11 +329,13 @@ export interface RaidMap {
   readonly visited: readonly string[]
   /** Key spawns and other checks ticked this raid (their ids). */
   readonly checked: readonly string[]
+  /** Keys a key spot gave you this raid (your own word). */
+  readonly found: readonly KeyFind[]
   /** The loot run being followed (for "where next"). */
   readonly route: RouteMemo | null
 }
 
-export // What the check list shows is remembered on this PC (a convenience only).
+// What the check list shows is remembered on this PC (a convenience only).
 const CHECK_VIEW_KEY = 'sightline.hunger.checkView'
 function savedCheckView(): CheckView {
   try {
@@ -336,7 +345,7 @@ function savedCheckView(): CheckView {
   }
 }
 
-const NO_RAID_MAP: RaidMap = { active: {}, visited: [], checked: [], route: null }
+export const NO_RAID_MAP: RaidMap = { active: {}, visited: [], checked: [], found: [], route: null }
 
 /** HUNGER: a raid plan and what it was made from ('best', 'here' or a spawn's key for the start). */
 export interface RaidPlanState {
@@ -438,6 +447,8 @@ const INITIAL: SessionState = {
   raidPlan: null,
   raidMap: NO_RAID_MAP,
   checkView: DEFAULT_CHECK_VIEW,
+  keyLog: EMPTY_KEY_LOG,
+  spawnOpener: null,
   lineup: {},
   pickupNote: null,
   itemsRead: null,
@@ -1586,7 +1597,7 @@ export class CoachSession {
     }
     // A new raid: new notes, and the map's raid state (balloons up, places looted, the run) starts again.
     if (fresh) this.keyCalled.clear()
-    this.set(fresh ? { raidClock: clock, raidNotes: [], raidMap: NO_RAID_MAP, raidSpawn: null } : { raidClock: clock })
+    this.set(fresh ? { raidClock: clock, raidNotes: [], raidMap: NO_RAID_MAP, raidSpawn: null, spawnOpener: null } : { raidClock: clock })
     if (fresh) this.plotForRaid()
     if (!clock) this.afterHold()
   }
@@ -1679,6 +1690,7 @@ export class CoachSession {
         builtInPictures: Object.fromEntries((this.bundle?.pictures ?? []).map((id) => [id, true as const])),
         stash: isStashBook(stashDoc) ? stashDoc : EMPTY_STASH,
         expeditions: isExpeditionBook(expDoc) ? [...expDoc.expeditions] : [],
+        keyLog: isExpeditionBook(expDoc) && expDoc.keyLog ? expDoc.keyLog : EMPTY_KEY_LOG,
         expeditionsKept: !!this.settings?.saveTendencies,
         quiz: isQuizBook(quizDoc) ? quizDoc : EMPTY_QUIZ,
       })
@@ -1852,10 +1864,18 @@ export class CoachSession {
     if (!b) return 'That spawn point is not on this map.'
     const now = Date.now()
     const pos = { x: b.spot.x, y: b.spot.y, space: 'atlas' as const }
+    // What to open the raid with: the nearest key spawns, and the ones on the way to a quest you are on.
+    // Held with the check list while live help is off during an expedition (fails closed).
+    const st = this.settings
+    const opener = atlas && this.state.raidClock && this.liveAllowed() ? spawnOpener(atlas, b.spot, { book: this.state.stash, checked: this.state.raidMap.checked, log: this.state.keyLog }) : null
+    const say = !!opener && !!st && st.context.hunger?.keyCalls !== 'Off'
+    // Said here once, so "key spawn close" does not say the same spots again.
+    if (opener && say) for (const k of opener.keys) if (k.m <= KEY_CALL_M) for (const id of k.ids) this.keyCalled.add(id)
     this.setMyPos('hunger', map, pos)
     this.notePath(map, pos)
     this.train.onSpawn(map, { x: b.spot.x, y: b.spot.y, s: 'a' }, now)
-    this.set({ raidSpawn: { map, key, label: b.label, at: now } })
+    this.set({ raidSpawn: { map, key, label: b.label, at: now }, spawnOpener: opener ? { ...opener, map, at: now } : null })
+    if (opener && say && st && !st.muted && !st.tournament && st.mode !== 'silent') this.speech.enqueue({ id: uid('spawn-open'), text: opener.short, category: 'post_event', priority: 'normal', expiresAt: now + 25_000 })
     const follows = this.train.seeOn() && this.state.source?.kind === 'screen'
     return `Start set: ${b.label.replace(/^Spawn /, '')}. ${follows ? 'It follows you from here through the views it has learnt.' : 'To be followed from here, turn on "Place me from the view" under Train it and capture the game.'} Opening your map in game puts you exactly.`
   }
@@ -1872,7 +1892,22 @@ export class CoachSession {
     if (!place) return 'Which place did you spawn by? Say "I spawned near" and a place on this map, or pick it under Next up.'
     const near = spawnPoints(atlas).map((b) => ({ b, d: Math.hypot(b.spot.x - place.x, b.spot.y - place.y) })).sort((a, b) => a.d - b.d)[0]
     if (!near || near.d * atlas.widthM > 400) return `No spawn point is known within 400 m of ${place.n}. Open your map in game and I will read where you are.`
-    return this.spawnedAt(near.b.key, map)
+    const set = this.spawnedAt(near.b.key, map)
+    const opener = this.state.spawnOpener
+    return opener && opener.map === map ? `Start set: ${near.b.label.replace(/^Spawn /, '')}. ${opener.text}` : set
+  }
+
+  /** Draw the spawn opener on the map (its "Show on map"). */
+  showOpener(): string {
+    const o = this.state.spawnOpener
+    if (!o) return 'Nothing to show.'
+    if (!this.liveAllowed()) return 'Not drawn: live help is off during expeditions (Coach settings).'
+    this.showOnMap(o.show)
+    return 'On your map: the nearest key spawns from your spawn.'
+  }
+
+  dismissOpener(): void {
+    if (this.state.spawnOpener) this.set({ spawnOpener: null })
   }
 
   /** HUNGER: a pin of a kind (or a marker type of the player's own) at a point on the map's surface ("Pin here"). */
@@ -2423,6 +2458,8 @@ export class CoachSession {
       visited: this.state.raidMap.visited,
       checked: this.state.raidMap.checked,
       view: this.state.checkView,
+      keyLog: this.state.keyLog,
+      found: this.state.raidMap.found,
       route: this.state.raidMap.route,
       objective,
       raidLength: Number.isFinite(length) && length > 0 ? length : 25,
@@ -2434,8 +2471,8 @@ export class CoachSession {
     const map = this.hungerMap()
     if (a.me) this.setMyPos('hunger', map, { ...a.me, space: 'atlas' })
     const rm = this.state.raidMap
-    if (a.active || a.visited || a.checked || a.route !== undefined)
-      this.set({ raidMap: { active: a.active ? { ...rm.active, [map]: a.active } : rm.active, visited: a.visited ?? rm.visited, checked: a.checked ?? rm.checked, route: a.route !== undefined ? a.route : rm.route } })
+    if (a.active || a.visited || a.route !== undefined) this.set({ raidMap: { ...rm, active: a.active ? { ...rm.active, [map]: a.active } : rm.active, visited: a.visited ?? rm.visited, route: a.route !== undefined ? a.route : rm.route } })
+    if (a.checked || a.found) this.syncRaidKeys(map, a.checked ?? rm.checked, a.found ?? rm.found)
     if (a.view) this.setCheckView(a.view)
     if (a.clear) this.set({ mapShow: null })
     else if (a.show) this.set({ mapShow: { ...a.show, at: Date.now() } })
@@ -2556,9 +2593,49 @@ export class CoachSession {
   }
 
   /** Tick a check (a key spawn, a door, a container) done this raid, or untick it. */
-  setChecked(id: string, done: boolean): void {
+  setChecked(id: string, done: boolean, map: string = this.hungerMap()): void {
     const rm = this.state.raidMap
-    this.set({ raidMap: { ...rm, checked: done ? [...new Set([...rm.checked, id])].slice(-200) : rm.checked.filter((v) => v !== id) } })
+    // Unticked: a key it was said to give this raid goes with the tick.
+    this.syncRaidKeys(map, done ? [...new Set([...rm.checked, id])].slice(-200) : rm.checked.filter((v) => v !== id), done ? rm.found : rm.found.filter((f) => f.id !== id))
+  }
+
+  /**
+   * This raid's ticks and finds, and your key log with them: a key spot newly ticked is one more check there,
+   * a key newly found is one more find (a tick or a find taken back comes off again). Other ticks only move.
+   */
+  private syncRaidKeys(map: string, checked: readonly string[], found: readonly KeyFind[]): void {
+    const rm = this.state.raidMap
+    let log = this.state.keyLog
+    const key = (id: string) => id.startsWith('k:')
+    const same = (a: KeyFind, b: KeyFind) => a.id === b.id && a.key === b.key
+    // Finds taken back first (a find needs its check), then ticks, then new finds.
+    for (const f of rm.found) if (!found.some((x) => same(x, f))) log = noteFind(log, map, f.id, f.key, -1)
+    for (const id of rm.checked) if (key(id) && !checked.includes(id)) log = noteCheck(log, map, id, -1)
+    for (const id of checked) if (key(id) && !rm.checked.includes(id)) log = noteCheck(log, map, id, 1)
+    const day = new Date().toISOString().slice(0, 10)
+    for (const f of found) if (!rm.found.some((x) => same(x, f))) log = noteFind(log, map, f.id, f.key, 1, day)
+    const changed = log !== this.state.keyLog
+    this.set({ raidMap: { ...rm, checked, found }, ...(changed ? { keyLog: log } : {}) })
+    if (changed) void this.saveExpeditions()
+  }
+
+  /** "Found a key" on a key spot's line: the spot is ticked and the key counted in your key log. */
+  foundKey(id: string, key: string | null, map: string = this.hungerMap()): void {
+    const rm = this.state.raidMap
+    if (rm.found.some((f) => f.id === id)) return
+    this.syncRaidKeys(map, [...new Set([...rm.checked, id])].slice(-200), [...rm.found, { id, key: (key ?? UNNAMED_KEY).slice(0, 60) }])
+  }
+
+  /** Take back this raid's "found a key" on a spot (the tick stays). */
+  unfoundKey(id: string, map: string = this.hungerMap()): void {
+    const rm = this.state.raidMap
+    this.syncRaidKeys(map, rm.checked, rm.found.filter((f) => f.id !== id))
+  }
+
+  /** Forget your key log (every map). This raid's ticks stay. */
+  clearKeyLog(): void {
+    this.set({ keyLog: EMPTY_KEY_LOG, raidMap: { ...this.state.raidMap, found: [] } })
+    void this.saveExpeditions()
   }
 
   /**
@@ -2571,10 +2648,10 @@ export class CoachSession {
     if (!atlas) return { set: null, round: null, held: false, located: false }
     const me = this.meAtlas(map)
     const checked = this.state.raidMap.checked
-    const round = keyRound(atlas, me, checked)
+    const round = keyRound(atlas, me, checked, this.state.keyLog)
     // Held like any HUNGER answer while live help is off during an expedition (fails closed).
     const held = !this.liveAllowed()
-    return { set: held ? null : viewChecks(atlas, me, { book: this.state.stash, checked }, this.state.checkView), round: held ? null : round, held, located: !!me }
+    return { set: held ? null : viewChecks(atlas, me, { book: this.state.stash, checked, log: this.state.keyLog }, this.state.checkView), round: held ? null : round, held, located: !!me }
   }
 
   /** Change what the check list shows (kinds, reach, kept on the map, ticked lines). Remembered on this PC. */
@@ -2601,7 +2678,7 @@ export class CoachSession {
   /** Forget this raid's map state (balloons up, places looted, the run) and the drawing. */
   resetRaidMap(): void {
     this.keyCalled.clear()
-    this.set({ raidMap: NO_RAID_MAP, mapShow: null })
+    this.set({ raidMap: NO_RAID_MAP, mapShow: null, spawnOpener: null })
   }
 
   /** Line your picture up with the atlas: a named place clicked on the picture. Two or more line it up. */
@@ -2824,7 +2901,7 @@ export class CoachSession {
     const kept = !!this.settings?.saveTendencies
     if (this.state.expeditionsKept !== kept) this.set({ expeditionsKept: kept })
     if (!kept) return
-    const ok = await this.bridge.saveDoc('expeditions', 'hunger', { version: 1, expeditions: this.state.expeditions }).catch(() => false)
+    const ok = await this.bridge.saveDoc('expeditions', 'hunger', { version: 1, expeditions: this.state.expeditions, ...(Object.keys(this.state.keyLog.maps).length ? { keyLog: this.state.keyLog } : {}) }).catch(() => false)
     if (!ok && retry) setTimeout(() => void this.saveExpeditions(false), 800)
   }
 
@@ -3345,6 +3422,16 @@ export class CoachSession {
     if (tally) return { text: tally, card: null }
     const kills = this.killsTold(q)
     if (kills) return { text: kills, card: null }
+    // "Found a gold key": logged against the key spot it came from (your key log), and counted in the haul as before.
+    const kf = keyFoundSaid(q)
+    const kfMap = this.hungerMap()
+    const from = kf && isAtlasMap(kfMap) && this.state.atlases[kfMap] ? mapSaid(q, this.mapCtx()) : null
+    if (kf && from) {
+      this.applyMapAnswer({ ...from, show: null })
+      const haul = stashSaid(kf.key ? `found a ${kf.key}` : 'found a key', this.state.stash)
+      if (haul && !haul.ended) this.setStash(haul.book)
+      return { text: haul && !haul.ended ? `${from.text} ${haul.text}` : from.text, card: null }
+    }
     const stash = stashSaid(q, this.state.stash)
     if (stash) {
       if (stash.ended) {

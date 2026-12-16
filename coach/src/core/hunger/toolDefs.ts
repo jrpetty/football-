@@ -109,8 +109,9 @@ export const HUNGER_TOOLS: readonly HungerToolDef[] = [
   },
   {
     name: 'raid_update',
-    description: 'Record what the player says about this raid: where they are (i_am_at), a place they looted, a balloon that is up or down, a key spawn they checked (key_checked; where is the place it is at, or "here").',
-    input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['i_am_at', 'looted', 'balloon_up', 'balloon_down', 'key_checked'] }, where: { type: 'string' } }, required: ['kind', 'where'] },
+    description:
+      'Record what the player says about this raid: where they are (i_am_at), a place they looted, a balloon that is up or down, a key spawn they checked and found empty (key_checked), or a key a key spot gave them (key_found, with key: the key\'s name; it goes in their own key log, so also add it to the haul with update_stash). For the key kinds, where is the place the spot is at, or "here".',
+    input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['i_am_at', 'looted', 'balloon_up', 'balloon_down', 'key_checked', 'key_found'] }, where: { type: 'string' }, key: { type: 'string' } }, required: ['kind', 'where'] },
   },
   {
     name: 'lookup',
@@ -132,6 +133,7 @@ export const HUNGER_SYSTEM = [
     '- "how do I get to Gunline Fort": route_to {"to":"Gunline Fort"}',
     '- "what should I check here", "anything good near me", "what is worth looting at the mill": check_here {} (or {"where":"the mill"})',
     '- "where do keys spawn", "key spots", "where can I find a gold key": check_here {"keys_only":true} (or {"key":"Gold Key"}); "checked the key spot": raid_update {"kind":"key_checked","where":"here"}',
+    '- "found a gold key", "this spot gave me the crypt key": raid_update {"kind":"key_found","where":"here","key":"Gold Key"}; "my key log", "which key spot is best for me": lookup {"question":"my key log"}',
     '- "only show me key spawns", "hide the loot", "keep the checks on the map", "check the whole map": check_view {"only":["key"]} (or {"hide":["loot"]}, {"on_map":true}, {"reach":"map"})',
     '- "plan a loot run for money", "where should I loot": loot_run {"focus":"money"}; "where next": where_next {}',
     '- "what does Making Dough need", "what are my quests": quest_info {"quest":"Making Dough"} (no quest named: {})',

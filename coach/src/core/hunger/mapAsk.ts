@@ -6,7 +6,9 @@
 
 import { CAT_WORDS, atlasMetres, bearing, itemSpots, locationNamed, locationsLike, nearWords, regionIn, roundM, spotLabel, whereLine, type Atlas, type AtlasCat, type AtlasMapId, type AtlasSpot, type HPath, type HSpot } from './atlas.ts'
 import { catalogueItem, catalogueNamed, realLook, whereParts } from './catalogue.ts'
-import { CHECK_REACH, DEFAULT_CHECK_VIEW, checkLine, checkSpots, keyRound, keyRoundLine, keySpots, keyToTick, KEY_CAUTION, viewChecks, viewSaid, type CheckView } from './checks.ts'
+import { CHECK_REACH, DEFAULT_CHECK_VIEW, checkLine, checkSpots, keyRound, keyRoundLine, keySpotFor, keySpots, keyToTick, KEY_CAUTION, viewChecks, viewSaid, type CheckView } from './checks.ts'
+import { UNNAMED_KEY, findsOf, rateWords, spotLog, type KeyLog } from './keyLog.ts'
+import { keyFoundSaid, keyLogLine, keyStats } from './keyLogView.ts'
 import { MAPS, norm, poiNamed } from './data.ts'
 import { currentQuests, giverNamed, have, itemNamed, questFromObjective, questItems, questNamed, questPlaces, questState, spotsOfQuest, type Quest, type StashBook } from './quests.ts'
 import type { Party } from './raid.ts'
@@ -63,11 +65,21 @@ export interface MapCtx {
   readonly checked?: readonly string[]
   /** What the player chose to see in the check list (kinds, reach, on the map). */
   readonly view?: CheckView
+  /** The player's own key log (checks and finds per key spot). */
+  readonly keyLog?: KeyLog | null
+  /** Keys the player said a spot gave them this raid. */
+  readonly found?: readonly KeyFind[]
   readonly route: RouteMemo | null
   /** The quest objective read off the screen (the tracker in the corner), when there is one. */
   readonly objective?: string | null
   /** How long a raid lasts (Coach settings), for a raid plan made before the raid timer runs. */
   readonly raidLength?: number
+}
+
+/** A key a spot gave the player this raid: the spot's check id and the key's name. */
+export interface KeyFind {
+  readonly id: string
+  readonly key: string
 }
 
 /** What to draw: spots and lines in atlas fractions on one map. */
@@ -99,6 +111,8 @@ export interface MapAnswer {
   readonly checked?: readonly string[]
   /** The check view after a spoken change ("only show keys", "checks on the map"). */
   readonly view?: CheckView
+  /** Keys found at key spots this raid (the whole list), after "found a gold key". */
+  readonly found?: readonly KeyFind[]
   /** Take the drawing off the map. */
   readonly clear?: boolean
   /** The answer needs this map's place positions, which are not on this computer yet. */
@@ -239,6 +253,28 @@ export function mapSaid(question: string, ctx: MapCtx): MapAnswer | null {
       show: listed.length ? { map: atlas.map, title: 'Balloons up this raid', spots: [...you(ctx.me), ...listed.map((b) => hspot(atlas, b.spot, b.label))] } : null,
     }
   }
+  // "Found a gold key", "got the crypt key at the undercroft": logged against the key spot it came from, and the spot ticked.
+  const kf = keyFoundSaid(q)
+  if (kf && atlas) {
+    const place = kf.where ? locationNamed(atlas, kf.where) : null
+    const from = place ?? ctx.me
+    if (!from) return { text: `Which spot gave it? ${noMe(atlas.map)} Or say "found a key at" a place, or press Found a key on its line.`, show: null }
+    const spot = keySpotFor(atlas, from, kf.key, ctx.found ?? [])
+    if (!spot) return { text: `The map data has no key spot within reach of ${place ? place.n : 'you'}, so where it came from is not logged.`, show: null }
+    const key = kf.key ?? (spot.keys?.length === 1 ? spot.keys[0] : UNNAMED_KEY)
+    const was = spotLog(ctx.keyLog, atlas.map, spot.id)
+    const ticked = (ctx.checked ?? []).includes(spot.id)
+    const by = nearWords(atlas, spot) ?? `in ${regionIn(atlas, spot)}`
+    // One find per check: a second key from the same spot in the same raid is not counted twice.
+    if (ticked && (ctx.found ?? []).some((f) => f.id === spot.id)) return { text: `The key spot ${by} already has a key logged this raid.`, show: null }
+    const checks = (was?.checks ?? 0) + (ticked ? 0 : 1)
+    return {
+      text: `Logged: ${key} from the key spot ${by}. Yours there: ${rateWords(Math.max(checks, findsOf(was) + 1), findsOf(was) + 1)}.`,
+      checked: [...new Set([...(ctx.checked ?? []), spot.id])],
+      found: [...(ctx.found ?? []), { id: spot.id, key }],
+      show: null,
+    }
+  }
   // "Checked the key spot", "key spawn empty", "no key here": tick the nearest key spawn not ticked yet.
   const keyDone =
     q.match(/^(?:i |we |i've |we've |just )?(?:checked|cleared|looted|done|did|hit|searched)\s+(?:the |that |this |a |another )?(?:key (?:spawn|spot|room|place|location)s?|keys?)(?:\s+(?:at|in|by|near|around)\s+(?:the\s+)?(.+))?$/) ??
@@ -251,7 +287,7 @@ export function mapSaid(question: string, ctx: MapCtx): MapAnswer | null {
     const hit = keyToTick(atlas, from, ctx.checked ?? [])
     if (!hit) return { text: `No key spawn left to tick within reach of ${place ? place.n : 'you'}.`, show: null }
     const checked = [...new Set([...(ctx.checked ?? []), hit.id])]
-    const round = keyRound(atlas, { x: hit.x, y: hit.y }, checked)
+    const round = keyRound(atlas, { x: hit.x, y: hit.y }, checked, ctx.keyLog ?? null)
     const next = round.spots.filter((c) => !c.done).sort((x, y) => x.m - y.m)[0]
     return {
       text: `Ticked: the key spawn ${nearWords(atlas, hit) ?? `in ${regionIn(atlas, hit)}`} (${round.done} of ${round.spots.length} on ${atlas.name}).${next ? ` Next key spawn: ${roundM(next.m)} m ${next.dir}${next.u ? ', below ground' : ''}.` : ' That is every key spawn on this map.'}`,
@@ -379,10 +415,19 @@ export function mapAsk(question: string, ctx: MapCtx): MapAnswer | null {
     }
   }
 
+  // The player's own key log: "my key log", "key hit rate", "how many keys have I found", "my best key spot".
+  if (/\bkey (?:log|stats?|hit ?rate|record|luck|finds?)\b|\bhow many keys (?:have (?:i|we)|did (?:i|we))\b|\bmy best key (?:spot|spawn)s?\b/.test(q) && atlas) {
+    const stats = keyStats(ctx.keyLog, atlas)
+    const line = keyLogLine(atlas, stats)
+    if (!line) return { text: `No key checks logged on ${atlas.name} yet. Tick key spawns as you check them, and say "found a gold key" (or press Found a key) when one gives you a key: your own hit rate builds up from there.`, show: null }
+    const best = stats.spots.filter((x) => x.finds > 0).slice(0, 8)
+    return { text: line, show: best.length ? { map: atlas.map, title: 'Your key finds', caption: 'your own log', spots: [...you(me), ...best.map((x, i) => ({ label: rateWords(x.checks, x.finds), x: x.x, y: x.y, cat: 'key' as const, step: i + 1 }))] } : null }
+  }
+
   // Where keys can spawn (the must-checks), or one kind of key.
   if (KEY_WORDS.test(q) && !/\bdoors?\b|\b(?:sell|sells|buy|cost|worth|price|opens?|unlock\w*|used?)\b|\bfor$/.test(q) && atlas) {
-    const all = keySpots(atlas, me, here ? (ctx.checked ?? []) : [])
-    const round = keyRound(atlas, me, here ? (ctx.checked ?? []) : [])
+    const all = keySpots(atlas, me, here ? (ctx.checked ?? []) : [], ctx.keyLog ?? null)
+    const round = keyRound(atlas, me, here ? (ctx.checked ?? []) : [], ctx.keyLog ?? null)
     // One key named ("gold key", "bishop's crypt key"): the spots that can hold it. Not on this map: the item's own answer below.
     const holds = (a: Atlas, key: string) => a.spots.filter((s) => s.k?.some(([n]) => n === key))
     const known = Object.values(ctx.atlases).flatMap((a) => (a ? a.spots.flatMap((s) => (s.k ?? []).map(([n]) => n)) : []))
@@ -412,12 +457,12 @@ export function mapAsk(question: string, ctx: MapCtx): MapAnswer | null {
     const place = locationNamed(atlas, q)
     const from = place ?? me
     if (!from) {
-      const round = keyRound(atlas, null, here ? (ctx.checked ?? []) : [])
+      const round = keyRound(atlas, null, here ? (ctx.checked ?? []) : [], ctx.keyLog ?? null)
       return { text: `${noMe(atlas.map)} Then I can list what is worth checking around you.${round.spots.length ? ` On this map: ${keyRoundLine(atlas, round, null, true)}` : ''}`, show: round.spots.length ? { map: atlas.map, title: `Key spawns on ${atlas.name}`, spots: checkSpots(round.spots) } : null }
     }
     // Around you: the kinds and reach you chose for the list. Around a place you name: the short list there.
     const view = !place && ctx.view ? ctx.view : DEFAULT_CHECK_VIEW
-    const set = viewChecks(atlas, from, { book: ctx.book, checked: here ? (ctx.checked ?? []) : [] }, { ...view, ticked: true })
+    const set = viewChecks(atlas, from, { book: ctx.book, checked: here ? (ctx.checked ?? []) : [], log: ctx.keyLog ?? null }, { ...view, ticked: true })
     const where = place ? place.n : 'you'
     const drawn = checkSpots(set.checks)
     const reach = CHECK_REACH.find((r) => r.id === set.reach)!

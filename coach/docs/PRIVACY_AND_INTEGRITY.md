@@ -135,6 +135,14 @@
     expedition the list, its map drawing and the spoken "key spawn close"
     line are held with the rest of live help unless live is the player's
     choice.
+  - The spawn opener uses the spawn the player picks themselves and the
+    same map data: the nearest key spawns and the ones on the way to their
+    own active quests. It is held with live help like the list. The key log
+    is the player's own count (ticks of key spots and the keys they say a
+    spot gave them), by map and spot, with no times beyond the day of the
+    last find and nothing about anyone else. It is written to disk only
+    inside the raid records file, so only with Remember my games on, and
+    "Clear my key log" empties it.
   - Neither was tuned on real HUNGER footage or audio (only synthetic
     scenes and sounds), so how well they work in the game is not known yet.
 - **Blocked capture.** Some games block capture (protected or excluded

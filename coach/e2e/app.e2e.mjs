@@ -1926,7 +1926,16 @@ await check('HUNGER challenge board, spawn and measuring: the board on its own m
   const spawn = (await win.textContent(`${nu} .nu-spawn .chip >> nth=0`)).trim()
   await win.click(`${nu} .nu-spawn .chip >> nth=0`)
   await win.waitForSelector(`${nu} .nu-spawn-set >> text=/^Started /`, { timeout: 5_000 })
+  // The opener: straight away, the nearest key spawns from that spawn, each with how far and which way.
+  await win.waitForSelector(`${nu} .nu-opener >> text=From your spawn`, { timeout: 5_000 })
+  assert((await win.locator(`${nu} .nu-opener ol li`).count()) === 1, 'the two key spawns side by side are one stop')
+  const opener = (await win.textContent(`${nu} .nu-opener ol li >> nth=0`)).replace(/\s+/g, ' ').trim()
+  assert(/^2 key spawns \d+ m [a-z-]+, below ground ?, side by side( · by .+?)? ?Silver Key 50%, Gold Key 10%/.test(opener), `the opener line: ${opener}`)
   await win.locator(nu).screenshot({ path: join(out, 'hunger-spawn.png') })
+  await win.click(`${nu} .nu-opener button:has-text("Show on map")`)
+  await win.waitForSelector(`${nu} .nu-opener [role=status] >> text=On your map: the nearest key spawns from your spawn.`, { timeout: 5_000 })
+  await win.click(`${nu} .nu-opener button:has-text("Close")`)
+  await win.waitForFunction(() => !document.querySelector('.hunger-main .nu .nu-opener'), null, { timeout: 5_000 })
   await ask('do players spawn near the mill', '/./')
   await win.waitForSelector(`${nu} .nu-spawn-set >> text=/^Started /`, { timeout: 5_000 })
   await win.click('.hmain-bar button:has-text("Died")')
@@ -1967,7 +1976,7 @@ await check('HUNGER what to check near you: key spawns from the map data are the
   await win.waitForSelector(`${nu} .nu-checks-head >> text=Key spawns: 0 of 2 checked`, { timeout: 5_000 })
   assert((await win.locator(`${nu} .nu-check.must`).count()) === 2, 'both key spawns are must-checks')
   const first = (await win.textContent(`${nu} .nu-check.must >> nth=0`)).replace(/\s+/g, ' ').trim()
-  assert(/^Must check ?Key spawn ?1[23]\d m south-east ?Below ground · ?Silver Key 50%, Gold Key 10%$/.test(first), `the key spawn line: ${first}`)
+  assert(/^Must check ?Key spawn ?1[23]\d m south-east ?Below ground · ?Silver Key 50%, Gold Key 10% ?Found a key$/.test(first), `the key spawn line: ${first}`)
   await win.locator(`${nu} .nu-checks`).screenshot({ path: join(out, 'hunger-checks.png') })
   // The toggles. Kept on the map: the key spawns are drawn as keys, numbered, and the map says so.
   const chip = (name) => `${nu} .ck-chip:has-text("${name}")`
@@ -2021,6 +2030,25 @@ await check('HUNGER what to check near you: key spawns from the map data are the
   // Unticked again by a click.
   await win.click(`${nu} .nu-check.done >> nth=0 >> input[type=checkbox]`)
   await win.waitForSelector(`${nu} .nu-checks-head >> text=Key spawns: 1 of 2 checked`, { timeout: 5_000 })
+  // Found a key: the spot not ticked yet gave a Gold Key. It is ticked, the key is on its line, and your own count starts.
+  await win.waitForSelector(`${nu} .nu-keylog-hint`, { state: 'detached', timeout: 5_000 })
+  await win.click(`${nu} .nu-check-key:not(.done) .nu-check-found button:has-text("Found a key")`)
+  assert((await win.locator(`${nu} .nu-found-pick .chip`).count()) === 3, 'the two keys it can hold, or another key')
+  await win.click(`${nu} .nu-found-pick .chip:has-text("Gold Key")`)
+  await win.waitForSelector(`${nu} .nu-checks-head >> text=Key spawns: 2 of 2 checked`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .nu-check .nu-found-on >> text=Found this raid: Gold Key`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .nu-check:has(.nu-found-on) .nu-check-mine >> text=Yours: 1 key in 1 check`, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} details.nu-keylog summary >> text=/^Your key log: 1 key in 2 checks$/`, { timeout: 5_000 })
+  await win.click(`${nu} details.nu-keylog summary`)
+  await win.locator(`${nu} .nu-checks`).screenshot({ path: join(out, 'hunger-key-log.png') })
+  // Taken back: the tick stays, the find goes.
+  await win.click(`${nu} .nu-check:has(.nu-found-on) button:has-text("Undo")`)
+  await win.waitForSelector(`${nu} details.nu-keylog summary >> text=/^Your key log: no key in 2 checks$/`, { timeout: 5_000 })
+  assert((await win.locator(`${nu} .nu-check.done`).count()) === 2, 'both still ticked')
+  // By voice: logged against the nearest key spot, and your log read back.
+  await ask('found a gold key', '/^Logged: Gold Key from the key spot .*\\. Yours there: 1 key in 1 check\\./')
+  await win.waitForSelector(`${nu} .nu-check .nu-found-on >> text=Found this raid: Gold Key`, { timeout: 5_000 })
+  await ask('my key log', '/^Your key log on .*: 1 key in 2 checks over 2 spots\\. Found: Gold Key 1\\.$/')
   // Where keys spawn on the map, and one kind of key.
   await ask('Where do keys spawn?', '/^2 key spawns on .*: 2 by Deadcliff Camp \\(below ground\\)\\. They can hold: Silver Key \\(up to 50%\\), Gold Key \\(up to 10%\\)\\./')
   await ask('where can I find a gold key', '/^Gold Key on .*: 2 spots can hold it/')
@@ -2033,6 +2061,14 @@ await check('HUNGER what to check near you: key spawns from the map data are the
   await skipAsk()
   await win.click('.hmain-bar button:has-text("Start raid")')
   await win.waitForSelector(`${nu} .nu-checks-head >> text=Key spawns: 0 of 2 checked`, { timeout: 5_000 })
+  // Your key log carries over to the next raid: each spot shows your own rate. Cleared on request.
+  assert((await win.locator(`${nu} .nu-found-on`).count()) === 0, 'no find in the new raid')
+  await win.waitForSelector(`${nu} .nu-check .nu-check-mine >> text=Yours: 1 key in 1 check`, { timeout: 5_000 })
+  assert((await win.locator(`${nu} .nu-check .nu-check-mine`).count()) === 2, 'your rate on both spots')
+  await win.click(`${nu} details.nu-keylog summary`)
+  await win.click(`${nu} details.nu-keylog button:has-text("Clear my key log")`)
+  await win.waitForSelector(`${nu} .nu-keylog-hint`, { timeout: 5_000 })
+  assert((await win.locator(`${nu} .nu-check .nu-check-mine`).count()) === 0, 'the log is empty again')
   await win.click('.hmain-bar button:has-text("Died")')
   await skipAsk()
   // The Map tab: its own layer, drawn as keys.
