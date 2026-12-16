@@ -107,7 +107,7 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
     const el = box.current
     if (!p || !el) return
     const k = Math.max(view.k, Math.min(el.clientWidth / size.w, el.clientHeight / size.h) * 2.5)
-    setView({ k, x: el.clientWidth / 2 - p.x * size.w * k, y: el.clientHeight / 2 - p.y * size.h * k })
+    setView(keepIn({ k, x: el.clientWidth / 2 - p.x * size.w * k, y: el.clientHeight / 2 - p.y * size.h * k }))
   }, [focus?.nonce])
 
   // Fly to a part of the picture (an answer's drawing), with a margin; never closer than 4 times the whole-map fit.
@@ -121,16 +121,33 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
     const k = Math.min(whole * 4, Math.max(whole, Math.min(el.clientWidth / (bw * 1.35), el.clientHeight / (bh * 1.35))))
     const cx = ((x0 + x1) / 2) * size.w
     const cy = ((y0 + y1) / 2) * size.h
-    setView({ k, x: el.clientWidth / 2 - cx * k, y: el.clientHeight / 2 - cy * k })
+    setView(keepIn({ k, x: el.clientWidth / 2 - cx * k, y: el.clientHeight / 2 - cy * k }))
   }, [frame?.nonce, size.w, size.h])
 
+  /**
+   * Keep the map in the window: never smaller than the whole map, and never dragged off. Along a side where the
+   * map is smaller than the window it sits in the middle; along a side where it is bigger, no gap shows at its edge.
+   */
+  const keepIn = (v: { k: number; x: number; y: number }) => {
+    const el = box.current
+    if (!el || size.w <= 1 || !el.clientWidth || !el.clientHeight) return v
+    const W = el.clientWidth
+    const H = el.clientHeight
+    const whole = Math.min(W / size.w, H / size.h)
+    const k = Math.max(v.k, whole)
+    const pw = size.w * k
+    const ph = size.h * k
+    const x = pw <= W ? (W - pw) / 2 : Math.min(0, Math.max(W - pw, v.x))
+    const y = ph <= H ? (H - ph) / 2 : Math.min(0, Math.max(H - ph, v.y))
+    return { k, x, y }
+  }
   const zoomAt = (cx: number, cy: number, f: number) =>
     setView((v) => {
-      // Up to 20 screen pixels a picture pixel, or 16 times the whole-map view for a small picture.
+      // From the whole map in to 20 screen pixels a picture pixel (or 16 times the whole map for a small picture).
       const el = box.current
       const whole = el && size.w > 1 ? Math.min(el.clientWidth / size.w, el.clientHeight / size.h) : 1
-      const k = Math.min(Math.max(v.k * f, Math.min(0.05, whole / 2)), Math.max(20, whole * 16))
-      return { k, x: cx - ((cx - v.x) * k) / v.k, y: cy - ((cy - v.y) * k) / v.k }
+      const k = Math.min(Math.max(v.k * f, whole), Math.max(20, whole * 16))
+      return keepIn({ k, x: cx - ((cx - v.x) * k) / v.k, y: cy - ((cy - v.y) * k) / v.k })
     })
   const local = (e: { clientX: number; clientY: number }) => {
     const r = box.current!.getBoundingClientRect()
@@ -175,7 +192,7 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
     const dx = e.clientX - d.x
     const dy = e.clientY - d.y
     if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true
-    if (d.moved) setView((v) => ({ ...v, x: d.vx + dx, y: d.vy + dy }))
+    if (d.moved) setView((v) => keepIn({ ...v, x: d.vx + dx, y: d.vy + dy }))
   }
   const onUp = (e: PointerEvent) => {
     const d = drag.current
@@ -201,10 +218,10 @@ export function PinMapCanvas({ src, pins, placing, onPlace, onSelect, selected, 
       '-': () => zoomAt(cx, cy, 1 / 1.3),
       _: () => zoomAt(cx, cy, 1 / 1.3),
       '0': () => fit(size.w, size.h),
-      ArrowLeft: () => setView((v) => ({ ...v, x: v.x + step })),
-      ArrowRight: () => setView((v) => ({ ...v, x: v.x - step })),
-      ArrowUp: () => setView((v) => ({ ...v, y: v.y + step })),
-      ArrowDown: () => setView((v) => ({ ...v, y: v.y - step })),
+      ArrowLeft: () => setView((v) => keepIn({ ...v, x: v.x + step })),
+      ArrowRight: () => setView((v) => keepIn({ ...v, x: v.x - step })),
+      ArrowUp: () => setView((v) => keepIn({ ...v, y: v.y + step })),
+      ArrowDown: () => setView((v) => keepIn({ ...v, y: v.y - step })),
     }
     const act = keys[e.key]
     if (!act || e.ctrlKey || e.metaKey || e.altKey) return

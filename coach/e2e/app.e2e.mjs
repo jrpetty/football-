@@ -1384,7 +1384,21 @@ await check('HUNGER map wheel: scrolling over the map zooms it in and out and ne
   await win.mouse.wheel(0, 400)
   await win.waitForFunction((w) => document.querySelector('.hunger-main .pin-layer').getBoundingClientRect().width < w * 1.1, before, { timeout: 5_000 })
   assert((await win.evaluate((sel) => document.querySelector(sel).scrollTop, scroller)) === top0, 'still no page scroll zooming out')
-  return { zoomed: true }
+  // Zooming out stops at the whole map (never a speck in the window), and a drag cannot pull it out of view.
+  for (let i = 0; i < 6; i++) await win.mouse.wheel(0, 600)
+  await win.waitForTimeout(200)
+  const out = await width()
+  assert(Math.abs(out - before) <= before * 0.02, `the whole map is as far out as it goes (${Math.round(out)} px, whole ${Math.round(before)} px)`)
+  await win.mouse.down()
+  await win.mouse.move(m.x + m.width / 2 + 400, m.y + 50, { steps: 5 })
+  await win.mouse.up()
+  const inView = await win.evaluate(() => {
+    const box = document.querySelector('.hunger-main .pin-map')?.getBoundingClientRect()
+    const pic = document.querySelector('.hunger-main .pin-layer').getBoundingClientRect()
+    return box ? { l: pic.left - box.left, r: box.right - pic.right, t: pic.top - box.top, b: box.bottom - pic.bottom } : null
+  })
+  assert(inView && inView.l >= -1 && inView.r >= -1 && inView.t >= -1 && inView.b >= -1, `the whole map stays in the window after a drag: ${JSON.stringify(inView)}`)
+  return { zoomed: true, whole: Math.round(before) }
 })
 
 await check('HUNGER find me: your marker is taught once on a picture of the open in-game map, then found on this PC in a screenshot and you are placed there', async () => {
