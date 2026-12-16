@@ -1,5 +1,5 @@
 /* Sightline theme layer: depth, type and motion over the base styles. Loaded last. Each game can set its own
-   palette on <html data-game="…">; HUNGER gets warm ember and old gold. System fonts only (no network). */
+   palette on <html data-game="…">; HUNGER gets cool slate and steel blue. System fonts only (no network). */
 
 :root {
   --bg: #090c12;
@@ -23,28 +23,28 @@
   --rar-legendary: #f0a23b;
 }
 
-/* HUNGER: a candle-lit Chateau — warm charcoal, ember accent, gold for what matters. */
+/* HUNGER: cool slate and steel blue, calm and easy to read beside the game; red only for what is urgent. */
 :root[data-game='hunger'] {
-  --bg: #0c0a09;
-  --bg-raised: #120f0d;
-  --bg-sunken: #080706;
-  --panel: #17130f;
-  --panel-2: #1f1a15;
-  --line: #2d261e;
-  --line-strong: #43382b;
-  --text: #f1e9dc;
-  --text-2: #c2b6a3;
-  --text-3: #8c8070;
-  --accent: #e0a44a;
-  --accent-ink: #2a1703;
-  --accent-soft: rgba(224, 164, 74, 0.14);
-  --accent-2: #c2502e;
-  --glow: rgba(224, 164, 74, 0.25);
-  --live: #e2553f;
-  --live-soft: rgba(226, 85, 63, 0.15);
-  --info: #8fb4e8;
-  --info-soft: rgba(143, 180, 232, 0.13);
-  --strong: #e0a44a;
+  --bg: #0a0e14;
+  --bg-raised: #0f141c;
+  --bg-sunken: #070a0f;
+  --panel: #131a24;
+  --panel-2: #18202c;
+  --line: #232c3a;
+  --line-strong: #334055;
+  --text: #e8edf4;
+  --text-2: #b3bdcb;
+  --text-3: #7f8a9b;
+  --accent: #5b93ff;
+  --accent-ink: #061430;
+  --accent-soft: rgba(91, 147, 255, 0.14);
+  --accent-2: #2fb3a6;
+  --glow: rgba(91, 147, 255, 0.22);
+  --live: #e5484d;
+  --live-soft: rgba(229, 72, 77, 0.15);
+  --info: #5fc4d8;
+  --info-soft: rgba(95, 196, 216, 0.13);
+  --strong: #9cbcff;
 }
 
 body {
