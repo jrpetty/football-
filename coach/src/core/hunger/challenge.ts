@@ -813,6 +813,9 @@ const GAME_MODES: readonly Template[] = [
 
 export const GAME_MODE_LIST: readonly { readonly id: string; readonly title: string; readonly hard: boolean; readonly squad: boolean }[] = GAME_MODES.map((t) => ({ id: t.id, title: t.title, hard: t.hard, squad: ['vip', 'lone-wolves', 'hide-seek'].includes(t.id) }))
 
+/** The gun-only kits, to pick one by name. */
+export const GUN_ONLY_LIST: readonly { readonly id: string; readonly title: string; readonly hard: boolean }[] = LATER_KITS.map((t) => ({ id: t.id, title: t.title, hard: t.hard }))
+
 export const CHALLENGE_IDS = [...TEMPLATES, ...GAME_MODES].map((t) => t.id)
 
 /** Roll a challenge for the next raid. */

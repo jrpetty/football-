@@ -31,6 +31,10 @@ export interface SessionCard {
   readonly to: number
   /** Minutes in raids, where a raid clock was running. */
   readonly minutes: number
+  /** The longest run of raids in a row that you got out of. */
+  readonly streak: number
+  /** Challenges beaten, of those scored. */
+  readonly beaten: number
   readonly headline: string
 }
 
@@ -87,6 +91,12 @@ export function sessionCard(list: readonly Expedition[], now: number): SessionCa
   const killRows = [...kills].map(([who, n]) => ({ who, n })).filter((k) => k.n > 0).sort((a, b) => b.n - a.n || (a.who === 'You' ? -1 : b.who === 'You' ? 1 : a.who.localeCompare(b.who)))
   const totalKills = killRows.reduce((a, k) => a + k.n, 0)
   const out = raids.filter((e) => e.outcome === 'extracted').length
+  let streak = 0
+  let run = 0
+  for (const e of raids) {
+    run = e.outcome === 'extracted' ? run + 1 : 0
+    streak = Math.max(streak, run)
+  }
   return {
     raids: raids.length,
     out,
@@ -103,6 +113,8 @@ export function sessionCard(list: readonly Expedition[], now: number): SessionCa
     from: raids[0]!.startedAt ?? raids[0]!.endedAt,
     to: raids[raids.length - 1]!.endedAt,
     minutes,
+    streak,
+    beaten: challenges.filter((c) => c.done).length,
     headline: headline({ raids: raids.length, out, totalKills, worth, beaten: challenges.filter((c) => c.done).length }),
   }
 }
@@ -111,7 +123,7 @@ export function sessionCard(list: readonly Expedition[], now: number): SessionCa
 export function sessionCardText(c: SessionCard, who = ''): string {
   return [
     `HUNGER session${who ? `, ${who}` : ''}: ${c.headline}.`,
-    `${c.raids} raid${c.raids === 1 ? '' : 's'}, out of ${c.out}.`,
+    `${c.raids} raid${c.raids === 1 ? '' : 's'}, out of ${c.out}${c.streak >= 3 ? ` (${c.streak} in a row)` : ''}.`,
     c.totalKills ? `Kills: ${c.kills.map((k) => `${k.who} ${k.n}`).join(', ')}.` : '',
     c.worth ? `Brought out ${c.worthText}.` : '',
     c.quests ? `${c.quests} quest${c.quests === 1 ? '' : 's'} ticked.` : '',

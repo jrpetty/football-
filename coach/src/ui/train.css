@@ -52,3 +52,5 @@
 .chip.tr-right { border-color: var(--accent-2); color: var(--accent-2); }
 .chip.tr-wrong { border-color: var(--live); color: var(--live); }
 .train input[type='text'], .train input:not([type]) { width: 100%; }
+
+.tr-notes li.tr-odd { color: var(--warn); }

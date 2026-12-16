@@ -1631,6 +1631,9 @@ await check('HUNGER challenge mode: off until turned on, a hard roll then a re-r
   await win.waitForSelector(`${nu} .ch-card .ch-title b >> text=/^(One gun|Pistols only|Long guns only|Budget gun)$/`, { timeout: 5_000 })
   assert((await win.locator(`${nu} .ch-rules li`).allTextContents()).some((r) => /no melee weapon/i.test(r)), 'a gun-only rule')
   assert((await win.locator(`${nu} .ch-kit li`).count()) >= 1, 'a gun for each of you')
+  await win.click(`${nu} .ch [aria-label="Gun-only challenges"] button:has-text("Budget gun")`)
+  await win.waitForSelector(`${nu} .ch-card .ch-title b >> text=/^Budget gun$/`, { timeout: 5_000 })
+  await ask('pistol only challenge', '/^(Fun|Hard) challenge, (Pistols only|One gun|Budget gun)\\./')
   await ask('zombie challenge', '/^Game mode, Exterminator\\. Kill as many infected as you can/')
   await ask('kill every zombie in sight', '/^Game mode, Every zombie in sight \\(hard\\)/')
   await win.click(`${nu} .ch [aria-label="Kind of challenge"] button:text-is("Fun")`)
@@ -1807,7 +1810,7 @@ await check('HUNGER codes, share card and Train it: a challenge code shared and 
     return { x: c.cx.baseVal.value / vb.width, y: c.cy.baseVal.value / vb.height }
   })
   assert(Math.abs(ring.x - 0.3) < 0.03 && Math.abs(ring.y - 0.4) < 0.03, `the ring is where it was taught: ${JSON.stringify(ring)}`)
-  await win.screenshot({ path: join(out, 'hunger-train-places.png') })
+  await win.locator('.train').screenshot({ path: join(out, 'hunger-train-places.png') })
   let scenes = null
   for (let i = 0; i < 20 && (scenes?.scenes?.length ?? 0) < 2; i++) {
     scenes = await win.evaluate(() => window.sightline.loadDoc('scenes', 'hunger'))
@@ -1860,7 +1863,7 @@ await check('HUNGER codes, share card and Train it: a challenge code shared and 
   await win.waitForSelector('.train .tr-card:has(h3:text-is("Reference shots")) >> text=/^None yet\\./', { timeout: 5_000 })
   assert(await win.isDisabled('.train button:has-text("Distance quiz")'), 'the distance quiz waits for two clips with a distance')
   await win.locator('.train .tr-card:has(h3:text-is("Reference shots"))').scrollIntoViewIfNeeded()
-  await win.screenshot({ path: join(out, 'hunger-train-sound.png') })
+  await win.locator('.train').screenshot({ path: join(out, 'hunger-train-sound.png') })
   await win.uncheck('.train .tr-switch:has-text("Game sound") input')
 
   // By voice: what it has learnt, the notes in the briefing, a note where you are.

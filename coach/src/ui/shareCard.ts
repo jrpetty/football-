@@ -59,12 +59,24 @@ export function drawShareCard(canvas: HTMLCanvasElement, c: SessionCard, who: st
   g.font = `500 16px ${FONT}`
   g.fillText('raid by raid: green out alive, red died', 48, 190)
 
-  // Stat tiles
+  // Stat tiles. The fourth is whatever the session has most to say about: the haul, else quests, challenges or time.
+  const span = c.to - c.from
+  const clock = (ms: number) => (ms >= 3_600_000 ? `${Math.floor(ms / 3_600_000)} h ${Math.round((ms % 3_600_000) / 60_000)} min` : `${Math.max(1, Math.round(ms / 60_000))} min`)
+  const scored = c.challenges.filter((x) => x.done !== null).length
+  const fourth: [string, string, string] = c.worth
+    ? ['Brought out', c.worthText, c.best && c.raids > 1 ? `best haul ${c.best.text}` : '']
+    : c.quests
+      ? ['Quests ticked', String(c.quests), c.raids ? `${(c.quests / c.raids).toFixed(1)} a raid` : '']
+      : scored
+        ? ['Challenges', `${c.beaten} of ${scored}`, 'beaten']
+        : c.minutes
+          ? ['In raids', clock(c.minutes * 60_000), '']
+          : ['Brought out', 'Nothing', 'no haul counted']
   const tiles: [string, string, string][] = [
-    ['Raids', String(c.raids), c.minutes ? `${c.minutes} min in raids` : ''],
-    ['Got out', `${c.out} of ${c.raids}`, `${Math.round((c.out / c.raids) * 100)}%`],
+    ['Raids', String(c.raids), c.minutes ? `${clock(c.minutes * 60_000)} in raids` : span > 10 * 60_000 ? `over ${clock(span)}` : ''],
+    ['Got out', `${c.out} of ${c.raids}`, `${Math.round((c.out / c.raids) * 100)}%${c.streak >= 2 ? `  ·  ${c.streak} in a row` : ''}`],
     ['Player kills', String(c.totalKills), c.raids ? `${(c.totalKills / c.raids).toFixed(1)} a raid` : ''],
-    ['Brought out', c.worth ? c.worthText : '·', c.best ? `best haul ${c.best.text}` : ''],
+    fourth,
   ]
   const tw = (W - 96 - 3 * 16) / 4
   tiles.forEach(([label, value, sub], i) => {
@@ -123,7 +135,7 @@ export function drawShareCard(canvas: HTMLCanvasElement, c: SessionCard, who: st
     g.fill()
     g.fillStyle = C.text
     g.font = `600 20px ${FONT}`
-    const tail = `${ch.done === null ? 'not scored' : ch.done ? 'beaten' : 'not beaten'}${ch.score !== null ? `  ·  ${ch.score}` : ''}`
+    const tail = `${ch.done === null ? 'not scored' : ch.done ? 'beaten' : 'not beaten'}${ch.score !== null ? `  ·  score ${ch.score}` : ''}`
     g.fillText(fit(g, ch.title, 300), rx + 26, y + 20)
     g.fillStyle = C.text2
     g.font = `500 18px ${FONT}`

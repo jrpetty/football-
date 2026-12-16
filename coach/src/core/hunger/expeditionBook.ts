@@ -47,7 +47,8 @@ export interface Expedition {
   /** Your stash's value just after the raid, in copper (for the money tracker). */
   readonly stashWorth?: number
   /** The challenge taken on (challenge mode), and whether you beat it (unset until told). */
-  readonly challenge?: { readonly title: string; readonly done?: boolean; readonly game?: true; readonly score?: number; readonly code?: string }  /** What the sound engine counted in the raid (when it was listening): others' shots by how near, explosions, busy fights. */
+  readonly challenge?: { readonly title: string; readonly done?: boolean; readonly game?: true; readonly score?: number; readonly code?: string }
+  /** What the sound engine counted in the raid (when it was listening): others' shots by how near, explosions, busy fights. */
   readonly sounds?: { readonly shots: number; readonly near: number; readonly mid: number; readonly far: number; readonly explosions: number; readonly fights: number }
 }
 

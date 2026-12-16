@@ -479,6 +479,29 @@ export function shotWas(t: SoundTuning, e: { readonly level: number; readonly du
   return { ...t, refs: [...(t.refs ?? []), ref].slice(-MAX_REFS) }
 }
 
+/** What your references add up to, in a line: how many, and whether they agree (a louder shot should be the nearer one). */
+export function refsNote(t: SoundTuning): { readonly odd: number | null; readonly text: string } {
+  const refs = t.refs ?? []
+  if (!refs.length) return { odd: null, text: '' }
+  if (refs.length === 1) return { odd: null, text: 'One reference: it works from the usual fall-off with distance. One or two more, nearer and further, make it surer.' }
+  // The pair most at odds: one both fainter (by 4 dB or more) and said to be much nearer than the other.
+  let odd: number | null = null
+  let worst = 0
+  for (let i = 0; i < refs.length; i++)
+    for (let j = 0; j < refs.length; j++) {
+      const fainter = faintness(refs[i]!.level, refs[i]!.dull) - faintness(refs[j]!.level, refs[j]!.dull)
+      const nearer = Math.log10(refs[j]!.m / refs[i]!.m)
+      if (fainter >= 4 && nearer >= 0.18 && fainter * nearer > worst) {
+        worst = fainter * nearer
+        odd = i
+      }
+    }
+  if (odd !== null) return { odd, text: `Two of these disagree: the ${refs[odd]!.m} m one was quieter than one you said was further away. A different gun, or a wall in between, does that: remove the odd one out.` }
+  const ms = refs.map((r) => r.m)
+  const wide = Math.max(...ms) / Math.min(...ms) >= 3
+  return { odd: null, text: wide ? `${refs.length} references that agree, from ${Math.min(...ms)} m to ${Math.max(...ms)} m.` : `${refs.length} references, all at about the same distance: add one much nearer or much further.` }
+}
+
 export const dropRef = (t: SoundTuning, i: number): SoundTuning => ({ ...t, refs: (t.refs ?? []).filter((_, k) => k !== i) })
 
 /** Which band a distance you typed falls in. */

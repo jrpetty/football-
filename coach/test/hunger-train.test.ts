@@ -6,7 +6,7 @@ import { addScenes, EMPTY_SCENES, isSceneBook, matchScene, sceneCoverage, sceneI
 import { sessionCard, sessionCardText, sessionRaids } from '../src/core/hunger/shareCard.ts'
 import { addNote, EMPTY_TRAIN, isTrainBook, mergeNotes, noteRisk, notesCode, notesSummary, notesText, readNotesCode } from '../src/core/hunger/trainBook.ts'
 import { BANNED_CLAIMS } from '../src/core/profile/schema.ts'
-import { BAND_WORDS, bandOfMetres, countSound, DEFAULT_TUNING, dropRef, framesText, isTemplate, isTuning, MAX_REFS, metresSaid, myShot, NO_SOUNDS, notAShot, shotWas, SoundEngine, soundLine, soundSaid, trimSteps, wasNear, type SoundEvent } from '../src/core/sound/detector.ts'
+import { BAND_WORDS, bandOfMetres, refsNote, countSound, DEFAULT_TUNING, dropRef, framesText, isTemplate, isTuning, MAX_REFS, metresSaid, myShot, NO_SOUNDS, notAShot, shotWas, SoundEngine, soundLine, soundSaid, trimSteps, wasNear, type SoundEvent } from '../src/core/sound/detector.ts'
 import { addClip, clipQuestion, clipSamples, clipText, distanceQuestion, EMPTY_SOUNDS, isSoundBook, MAX_CLIPS, removeClip } from '../src/core/sound/soundBook.ts'
 
 function rng(seed: number) {
@@ -74,6 +74,11 @@ test('gun-only challenges: only guns you own, one each, no melee or grenades; wi
     if (c.id === 'budget-gun') assert.equal(c.kit[0]!.take[0], c.kit[1]!.take[0])
   }
   assert.deepEqual([...ids].sort(), ['budget-gun', 'long-guns', 'one-gun', 'pistols-only'])
+  // One picked by name ("pistols only") is that one; one that cannot be rolled (no rifle owned) gives another gun-only kit.
+  assert.equal(rollChallenge({ have, people: ['You'], map: 'x', atlas: null, seed: 8, mode: 'guns', pick: 'pistols-only' }).id, 'pistols-only')
+  const noRifle = rollChallenge({ have: ['Snub', 'Pricker'], people: ['You'], map: 'x', atlas: null, seed: 8, mode: 'guns', pick: 'long-guns' })
+  assert.ok(['one-gun', 'pistols-only', 'budget-gun'].includes(noRifle.id))
+  assert.deepEqual(noRifle.kit[0]!.take, ['Snub'])
   // A re-roll gives a different one.
   for (let seed = 1; seed < 40; seed++) assert.notEqual(rollChallenge({ have, people: ['You'], map: 'x', atlas: null, seed, mode: 'guns', not: 'one-gun' }).id, 'one-gun')
   // Blades only in the stash: rolled from every gun in the game, and marked as not from the stash.
@@ -155,6 +160,11 @@ test('share card: the latest run of raids, counted', () => {
   assert.equal(c.challenges[0]?.title, 'Shot chaser')
   assert.equal(c.quests, 1)
   assert.equal(c.minutes, 20)
+  assert.equal(c.streak, 2)
+  assert.equal(c.beaten, 1)
+  const five = sessionCard([1, 2, 3, 4, 5].map((i) => raid(`ex-bbb${i}`, now - (6 - i) * 20 * 60_000, i === 2 ? 'died' : 'extracted')), now)!
+  assert.equal(five.streak, 3)
+  assert.match(sessionCardText(five), /5 raids, out of 4 \(3 in a row\)/)
   const text = sessionCardText(c, 'Jon')
   assert.match(text, /3 raids, out of 2/)
   assert.ok(!BANNED_CLAIMS.test(text))
@@ -492,6 +502,15 @@ test('reference shots: distances you give set where near, mid and far begin; onl
   assert.ok(!isTuning({ ...t, refs: [{ m: 100, level: -20, dull: 0, x: 0.4, y: 0.2 }] }))
   assert.ok(!isTuning({ ...t, refs: [{ m: 100.5, level: -20, dull: 0 }] }))
   assert.ok(isTuning(DEFAULT_TUNING))
+  // The line under the list: one reference, references that agree, and a pair that cannot both be right.
+  assert.equal(refsNote(DEFAULT_TUNING).text, '')
+  assert.match(refsNote(one).text, /^One reference/)
+  assert.deepEqual(refsNote(t), { odd: null, text: '3 references that agree, from 40 m to 450 m.' })
+  const clash = shotWas(t, plain[2]!, 30)!
+  assert.equal(refsNote(clash).odd, 3)
+  assert.match(refsNote(clash).text, /^Two of these disagree: the 30 m one was quieter/)
+  assert.ok(!BANNED_CLAIMS.test(refsNote(clash).text))
+  assert.match(refsNote(shotWas(shotWas(DEFAULT_TUNING, plain[0]!, 200)!, plain[0]!, 210)!).text, /about the same distance/)
   assert.equal(metresSaid('that shot was about 300 metres'), 300)
   assert.equal(metresSaid('120'), 120)
   assert.equal(metresSaid('far away'), null)

@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ATLAS_MAPS } from '../../core/hunger/atlas.ts'
 import { mapName } from '../../core/hunger/questView.ts'
 import { NOTE_KINDS, noteKind, type NoteKind } from '../../core/hunger/trainBook.ts'
-import { BAND_WORDS, metresSaid, soundLine } from '../../core/sound/detector.ts'
+import { BAND_WORDS, metresSaid, refsNote, soundLine } from '../../core/sound/detector.ts'
 import { CLIP_LABELS, clipQuestion, distanceQuestion, MAX_CLIPS } from '../../core/sound/soundBook.ts'
 import type { CoachSession, SessionState } from '../session.ts'
 
@@ -389,11 +389,12 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
   const [said, setSaid] = useState('')
   const [name, setName] = useState('')
   const [label, setLabel] = useState<string>(CLIP_LABELS[0])
-  const [quiz, setQuiz] = useState<{ id: string; right: string; choices: readonly string[]; picked: string | null; far?: true } | null>(null)
+  const [quiz, setQuiz] = useState<{ id: string; right: string; choices: readonly string[]; picked: string | null; far?: true; m?: number } | null>(null)
   const [score, setScore] = useState({ right: 0, asked: 0 })
   const [dist, setDist] = useState<Record<number, string>>({})
   const [clipM, setClipM] = useState('')
   const refs = state.sounds.tuning.refs ?? []
+  const note = refsNote(state.sounds.tuning)
   const withM = state.sounds.clips.filter((c) => c.m !== undefined).length
   const on = t.soundOn()
   const hidden = !!state.raidClock && !session.liveAllowed()
@@ -406,7 +407,7 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
   const askFar = (not?: string) => {
     const q = distanceQuestion(state.sounds, Math.random, not)
     if (!q) return setSaid('The distance quiz needs at least two clips saved with a distance.')
-    setQuiz({ id: q.clip.id, right: q.answer, choices: q.choices, picked: null, far: true })
+    setQuiz({ id: q.clip.id, right: q.answer, choices: q.choices, picked: null, far: true, ...(q.clip.m !== undefined ? { m: q.clip.m } : {}) })
     t.playClip(q.clip.id)
   }
   return (
@@ -536,10 +537,11 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
           <p className="small">
             Show it how far shots are. Have a squadmate fire from a distance you know, then type the metres next to that shot above (or say "that shot was 300 metres"). With references, near means {BAND_WORDS.near.toLowerCase()}, mid {BAND_WORDS.mid.toLowerCase()} and far {BAND_WORDS.far.toLowerCase()}. It still says only near, mid or far: no metres to a shooter, and no direction.
           </p>
+          {refs.length ? <p className={`small${note.odd !== null ? ' tr-warn' : ' muted'}`}>{note.text}</p> : null}
           {refs.length ? (
             <ul className="tr-notes small" aria-label="Reference shots">
               {refs.map((r, i) => (
-                <li key={`${i}-${r.m}-${r.level}`}>
+                <li key={`${i}-${r.m}-${r.level}`} className={note.odd === i ? 'tr-odd' : undefined}>
                   {r.m} m <span className="muted">{Math.round(r.level)} dB{r.dull ? ', dull' : ''}</span>
                   <button type="button" className="link-btn small" onClick={() => t.dropRef(i)}>
                     Remove
@@ -600,7 +602,8 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
               </div>
               {quiz.picked ? (
                 <p className="small">
-                  {quiz.picked === quiz.right ? 'Right.' : `It was: ${quiz.right}.`}{' '}
+                  {quiz.picked === quiz.right ? 'Right.' : `It was: ${quiz.right}.`}
+                  {quiz.far && quiz.m !== undefined ? ` You saved it at ${quiz.m} m.` : ''}{' '}
                   <button type="button" className="link-btn small" onClick={() => (quiz.far ? askFar(quiz.id) : ask(quiz.id))}>
                     Next
                   </button>

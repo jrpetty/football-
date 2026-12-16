@@ -2838,13 +2838,13 @@ export class CoachSession {
   }
 
   /** Roll a challenge from what you own (the stash and the guns you take in), for you and your squad. */
-  rollChallenge(mode: ChallengeMode = 'any', seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0): Challenge {
+  rollChallenge(mode: ChallengeMode = 'any', seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0, pick?: string): Challenge {
     const map = this.hungerMap()
     const have = [...Object.entries(this.state.stash.stash).filter(([, n]) => n > 0).map(([k]) => k), ...this.raidKit()]
     const party = partyFrom(this.settings?.context.hunger?.party)
     const people = ['You', ...this.squadNames().slice(0, party - 1)]
     while (people.length < party) people.push(`Squadmate ${people.length}`)
-    const c = rollChallenge({ have, people, map, atlas: isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null, seed, mode, ...(this.state.challenge ? { not: this.state.challenge.c.id } : {}) })
+    const c = rollChallenge({ have, people, map, atlas: isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null, seed, mode, ...(pick ? { pick } : this.state.challenge ? { not: this.state.challenge.c.id } : {}) })
     this.set({ challenge: { c, taken: false, code: challengeCode(c, isAtlasMap(map) ? map : null) } })
     return c
   }
@@ -3184,10 +3184,12 @@ export class CoachSession {
       if (!this.challengesOn()) return { text: 'Challenge mode is off. Say "turn on challenge mode", or press Challenge mode in Next up.', card: null, lookup: null, map: null }
       return { text: challengeText(this.playGameMode(/\b(every|all|in sight|clear)\b/i.test(q) ? 'no-survivors' : 'exterminator')), card: null, lookup: null, map: null }
     }
-    if (/\b((roll|give me|gimme|new|another)\b.{0,30}\bchallenge|(guns?|pistols?|rifles?)[ -]only (challenge|run|raid)|challenge me|random kit|kit randomi[sz]er|randomi[sz]e (my )?kit|re-?roll)\b/i.test(q)) {
+    if (/\b((roll|give me|gimme|new|another)\b.{0,30}\bchallenge|(guns?|pistols?|rifles?|long guns?)[ -]only (challenge|run|raid)|(budget|cheapest) gun (challenge|run|raid)|challenge me|random kit|kit randomi[sz]er|randomi[sz]e (my )?kit|re-?roll)\b/i.test(q)) {
       if (!this.challengesOn()) return { text: 'Challenge mode is off. Say "turn on challenge mode", or press Challenge mode in Next up.', card: null, lookup: null, map: null }
-      const mode: ChallengeMode = /\b(guns?|pistols?|rifles?)[ -]only\b/i.test(q) ? 'guns' : /\b(hard|tough|difficult)\b/i.test(q) ? 'hard' : /\b(fun|easy)\b/i.test(q) ? 'fun' : 'any'
-      return { text: challengeText(this.rollChallenge(mode)), card: null, lookup: null, map: null }
+      const mode: ChallengeMode = /\b(guns?|pistols?|rifles?|long guns?)[ -]only\b|\b(budget|cheapest) gun\b/i.test(q) ? 'guns' : /\b(hard|tough|difficult)\b/i.test(q) ? 'hard' : /\b(fun|easy)\b/i.test(q) ? 'fun' : 'any'
+      // "Pistol only", "rifle only", "budget gun": that one by name.
+      const gun = mode !== 'guns' ? undefined : /\bpistols?[ -]only\b/i.test(q) ? 'pistols-only' : /\b(rifles?|long guns?)[ -]only\b/i.test(q) ? 'long-guns' : /\b(budget|cheapest) gun\b/i.test(q) ? 'budget-gun' : undefined
+      return { text: challengeText(this.rollChallenge(mode, undefined, gun)), card: null, lookup: null, map: null }
     }
     if (/\b(death review|where do i keep dying|why do i keep dying|review my deaths)\b/i.test(q)) return { text: this.showDeathReview(), card: null, lookup: null, map: null }
     if (/\b(money|copper|silver|gold|earn(ed|ing)?|profit|per hour)\b/i.test(q) && /\b(how much|my|per hour|made|tracker|best)\b/i.test(q) && !/\bworth\b.*\b(item|this)\b/i.test(q)) return { text: moneyLine(this.money()), card: null, lookup: null, map: null }

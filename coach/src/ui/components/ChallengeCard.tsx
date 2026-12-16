@@ -3,7 +3,7 @@
 // During the raid, only the rules you took on (your own plan, so it shows whatever the live help setting).
 
 import { useState } from 'react'
-import { challengeStats, GAME_MODE_LIST, rankResults, readResults, type ChallengeMode } from '../../core/hunger/challenge.ts'
+import { challengeStats, GAME_MODE_LIST, GUN_ONLY_LIST, rankResults, readResults, type ChallengeMode } from '../../core/hunger/challenge.ts'
 import type { CoachSession, SessionState } from '../session.ts'
 import { ItemIcon } from './ItemIcon.tsx'
 
@@ -60,6 +60,16 @@ export function ChallengeCard({ state, session }: { state: SessionState; session
         <div className="chips ch-modes" role="group" aria-label="Game modes">
           {GAME_MODE_LIST.filter((g) => !g.squad || session.squadSize() > 1).map((g) => (
             <button key={g.id} type="button" className="chip" aria-pressed={ch?.c.id === g.id} onClick={() => (session.playGameMode(g.id), setSaid(''))}>
+              {g.title}
+              {g.hard ? ' ·hard' : ''}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {!ch?.taken && mode === 'guns' ? (
+        <div className="chips ch-modes" role="group" aria-label="Gun-only challenges">
+          {GUN_ONLY_LIST.map((g) => (
+            <button key={g.id} type="button" className="chip" aria-pressed={ch?.c.id === g.id} onClick={() => (session.rollChallenge('guns', undefined, g.id), setSaid(''))}>
               {g.title}
               {g.hard ? ' ·hard' : ''}
             </button>
@@ -263,6 +273,11 @@ export function ChallengeRules({ state, session }: { state: SessionState; sessio
               <button type="button" className="nu-minus" onClick={() => session.tallyMode(1)} aria-label={`One more: ${ch.c.goal.what}`}>
                 +1
               </button>
+              {ch.c.goal.n >= 10 ? (
+                <button type="button" className="nu-minus" onClick={() => session.tallyMode(5)} aria-label={`Five more: ${ch.c.goal.what}`}>
+                  +5
+                </button>
+              ) : null}
               <button type="button" className="nu-minus" onClick={() => session.tallyMode(-1)} aria-label={`One fewer: ${ch.c.goal.what}`}>
                 −
               </button>
