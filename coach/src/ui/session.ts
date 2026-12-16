@@ -23,6 +23,9 @@ import { countLine, worthOf, worthText } from '../core/hunger/raidFlow.ts'
 import { gunNames, killsSaid, recordsCsv, recordsReply } from '../core/hunger/raidStats.ts'
 import { craftAnswer } from '../core/hunger/crafting.ts'
 import { sessionCard, sessionCardText } from '../core/hunger/shareCard.ts'
+import { noteKind, notesText, NOTE_KINDS, type NoteKind } from '../core/hunger/trainBook.ts'
+import { soundLine } from '../core/sound/detector.ts'
+import { TRAIN_START, TrainHub, type TrainState } from './train.ts'
 import { briefingText, deathReview, mapBriefing, moneyLine, moneyStats, weekSummary, type DeathReview, type MapBriefing, type Money, type WeekSummary } from '../core/hunger/raidReview.ts'
 import { challengeCode, challengeText, GAME_MODE_LIST, goalCheck, readChallengeCode, resultLine, rollChallenge, tallySaid, weeklyChallenge, type Challenge, type ChallengeCode, type ChallengeMode } from '../core/hunger/challenge.ts'
 import { parseItemList, stashFromSeen, verdictLine, verdicts, type SeenItem } from '../core/hunger/inventory.ts'
@@ -176,7 +179,7 @@ export interface MapPicture {
   readonly builtIn?: boolean
 }
 
-export interface SessionState {
+export interface SessionState extends TrainState {
   readonly phase: Phase
   readonly source: { readonly kind: FrameSource['kind']; readonly label: string; readonly surface: Surface } | null
   readonly startedAt: number | null
@@ -226,7 +229,7 @@ export interface SessionState {
   /** HUNGER: the in-game map as last seen on screen (kept in memory), with your marker; whether it lined up with your saved picture. */
   readonly liveView: Readonly<Record<string, { readonly url: string; readonly pos: { readonly x: number; readonly y: number } | null; readonly at: number; readonly aligned: boolean }>>
   /** Your position read during an expedition, held until it ends (unless you chose live). */
-  readonly heldPos: { readonly map: string; readonly pos: { readonly x: number; readonly y: number }; readonly at: number } | null
+  readonly heldPos: { readonly map: string; readonly pos: { readonly x: number; readonly y: number; readonly space?: 'atlas' }; readonly at: number } | null
   /** What the live map did last ("Found you on your saved picture", "Map open, no marker seen"…). */
   readonly liveNote: string | null
   /** HUNGER: the raid clock the player started, and what they noted this raid. */
@@ -362,6 +365,7 @@ export interface ReviewState {
 const NO_REVIEW: ReviewState = { status: 'idle', review: null, note: null, costUsd: 0 }
 
 const INITIAL: SessionState = {
+  ...TRAIN_START,
   phase: 'idle',
   source: null,
   startedAt: null,
@@ -1547,6 +1551,7 @@ export class CoachSession {
       this.raidPath = []
       this.gunsSeen.clear()
       this.set({ raidKills: {} })
+      this.train.raidStarted()
     }
     // A new raid: new notes, and the map's raid state (balloons up, places looted, the run) starts again.
     this.set(fresh ? { raidClock: clock, raidNotes: [], raidMap: NO_RAID_MAP } : { raidClock: clock })
@@ -1644,6 +1649,7 @@ export class CoachSession {
         expeditionsKept: !!this.settings?.saveTendencies,
         quiz: isQuizBook(quizDoc) ? quizDoc : EMPTY_QUIZ,
       })
+    await this.train.load()
     // Sharing to a phone or tablet still on (the window was reloaded): keep sending it what to show.
     void this.screenStatus().catch(() => undefined)
   }
@@ -2646,6 +2652,7 @@ export class CoachSession {
       ...(worth > 0 ? { worth } : {}),
       ...(Object.keys(kills).length ? { kills } : {}),
       stashWorth,
+      ...(this.state.raidSounds.shots || this.state.raidSounds.explosions ? { sounds: { shots: this.state.raidSounds.shots, near: this.state.raidSounds.near, mid: this.state.raidSounds.mid, far: this.state.raidSounds.far, explosions: this.state.raidSounds.explosions, fights: this.state.raidSounds.fights } } : {}),
       ...(this.state.challenge?.taken ? { challenge: this.challengeResult(outcome, kept, worth, kills, startedAt, now) } : {}),
     }
     this.questsSince = []
@@ -2654,6 +2661,7 @@ export class CoachSession {
     // The raid is over: the timer stops.
     this.set({ expeditions: addExpedition(this.state.expeditions, e), lastExpedition: { id: e.id, at: now }, raidClock: null, raidKills: {}, modeCount: 0, askAbout: this.settings?.context.hunger?.askAfter === 0 ? null : e.id, ...(this.state.challenge?.taken ? { challenge: null } : {}) })
     void this.saveExpeditions()
+    queueMicrotask(() => this.train.release())
     return e
   }
 
@@ -3145,13 +3153,15 @@ export class CoachSession {
   /** HUNGER questions answered on this computer: the stash and quests, the map, damage and health, items, the reference. */
   private hungerLocal(q: string): { text: string; card: Card | null; lookup: LookupKind | null; map: MapAnswer | null } | null {
     if (/\b(what|anything)\b.*\b(can i|could i|to)\b.*\b(craft|make|cook|brew)\b|\bcraft(ing)? (plan|list)\b/i.test(q)) return { text: craftAnswer(this.state.stash), card: null, lookup: 'items', map: null }
-    if (/\b(brief(ing)?|brief me|what('s| is) on (this|the) map|map card)\b/i.test(q)) return { text: briefingText(this.briefing()), card: null, lookup: null, map: null }
+    if (/\b(brief(ing)?|brief me|what('s| is) on (this|the) map|map card)\b/i.test(q)) return { text: [briefingText(this.briefing()), this.notesLine()].filter(Boolean).join(' '), card: null, lookup: null, map: null }
     if (/\b(plan (my|the) quests|quests? (over|across|in) (several|more|multiple) raids|which raids?|split (my )?quests)\b/i.test(q)) return { text: questRaidsLine(this.questRaidPlan()), card: null, lookup: null, map: null }
     if (/\b(challenge mode|challenges)\b/i.test(q) && /\b(turn|switch|put)\b.*\b(on|off)\b|\b(on|off)\b.*\b(challenge mode|challenges)\b/i.test(q)) {
       const on = !/\boff\b/i.test(q)
       this.setChallengesOn(on)
       return { text: on ? 'Challenge mode is on. Say "roll a challenge", or press Roll in Next up.' : 'Challenge mode is off.', card: null, lookup: null, map: null }
     }
+    const trained = this.trainSaid(q)
+    if (trained) return { text: trained, card: null, lookup: null, map: null }
     const coded = readChallengeCode(q)
     if (coded) {
       if (!this.challengesOn()) this.setChallengesOn(true)
@@ -3363,9 +3373,146 @@ export class CoachSession {
     return this.settings?.context.hunger?.livePosition === 'Live (my decision)'
   }
 
+  // --- Train it: places learnt from the view, squad notes, game sound ---------------------------------
+
+  readonly train: TrainHub = new TrainHub({
+    get: () => this.state,
+    set: (patch) => this.set(patch),
+    loadDoc: (kind) => this.bridge.loadDoc(kind, 'hunger'),
+    saveDoc: (kind, doc) => this.bridge.saveDoc(kind, 'hunger', doc),
+    ctx: (key) => this.settings?.context.hunger?.[key],
+    setCtx: (key, value) => {
+      const ctx = this.settings?.context ?? {}
+      this.settingsPatcher?.({ context: { ...ctx, hunger: { ...(ctx.hunger ?? {}), [key]: value } } })
+    },
+    map: () => this.hungerMap(),
+    space: (map) => this.trainSpace(map),
+    keep: (map, p) => {
+      if (!this.surfaceFor(map)) return null
+      const k = this.fromSurface(map, p)
+      const a = k.space === 'atlas' ? k : this.toAtlas(map, k)
+      return a ? { x: a.x, y: a.y, s: 'a' } : { x: k.x, y: k.y, s: 'p' }
+    },
+    show: (map, p) => this.onSurface(map, p.s === 'a' ? { x: p.x, y: p.y, space: 'atlas' } : { x: p.x, y: p.y }),
+    frame: async (w) => (this.state.source?.kind === 'screen' ? ((await this.snapshot(w))?.jpeg ?? null) : null),
+    capturing: () => this.profile?.id === 'hunger' && this.state.source?.kind === 'screen',
+    liveAllowed: () => this.liveAllowed(),
+    inRaid: () => !!this.state.raidClock || this.expedition.on,
+    place: (map, p, r) => {
+      const pos = p.s === 'a' ? { x: p.x, y: p.y, space: 'atlas' as const } : { x: p.x, y: p.y }
+      if (this.liveAllowed()) {
+        this.setMyPos('hunger', map, pos)
+        this.set({ liveNote: `Recognised where you are from the view (within about ${r} m).` })
+        return true
+      }
+      this.notePath(map, pos)
+      this.set({ heldPos: { map, pos, at: Date.now() }, liveNote: 'Recognised where you are from the view; it shows when the expedition ends (Coach settings: live is your choice).' })
+      return false
+    },
+    say: (text, key) => {
+      const st = this.settings
+      this.set({ liveNote: text })
+      if (st && !st.muted && !st.tournament && st.mode !== 'silent') this.speech.enqueue({ id: uid(key), text, category: 'post_event', priority: 'normal', expiresAt: Date.now() + 6000 })
+    },
+    lastBalloon: () => {
+      const now = Date.now()
+      const text = 'Last balloon call heard: ten minutes on the clock.'
+      this.setRaidClock({ endsAt: now + 10 * 60_000, setAt: this.state.raidClock?.setAt ?? now })
+      this.set({ liveNote: text })
+      const st = this.settings
+      if (st && !st.muted && !st.tournament) this.speech.enqueue({ id: uid('balloon'), text, category: 'post_event', priority: 'high', expiresAt: now + 20_000 })
+    },
+    armSound: () => this.bridge.armGameSound(),
+  })
+
+  /** How places and notes are kept on a map: on the atlas when the map is lined up with it, else on your picture; and its width in metres. */
+  private trainSpace(map: string): { s: 'a' | 'p'; widthM: number } {
+    const surface = this.surfaceFor(map)
+    const atlas = isAtlasMap(map) ? this.state.atlases[map] : undefined
+    if (atlas && (!surface || surface.align)) return { s: 'a', widthM: atlas.widthM }
+    return { s: 'p', widthM: surface?.widthM ?? this.state.mapScales[map] ?? 1000 }
+  }
+
+  /** Your squad's notes on a map, in a sentence or two (for the briefing). */
+  notesLine(map: string = this.hungerMap()): string {
+    const atlas = isAtlasMap(map) ? this.state.atlases[map] : undefined
+    return notesText(this.state.train, map, (n) => {
+      const near = atlas && n.s === 'a' ? nearestLocation(atlas, n) : null
+      return near ? `near ${near.n}` : null
+    })
+  }
+
+  /** Draw a map's notes on the Map tab. */
+  showNotes(map: string = this.hungerMap()): string {
+    if (this.state.raidClock && !this.liveAllowed()) return 'Not drawn: live help is off during expeditions (Coach settings). It is drawn between raids.'
+    const spots: HSpot[] = []
+    for (const n of this.state.train.notes) {
+      if (n.map !== map || n.s !== 'a') continue
+      const k = noteKind(n.kind)
+      spots.push({ label: `${k.glyph} ${k.name}${n.n > 1 ? ` ×${n.n}` : ''}`, x: n.x, y: n.y, cat: 'pin', ...(n.text ? { note: n.text } : {}) })
+    }
+    if (!spots.length || !isAtlasMap(map)) return 'No notes to draw on this map yet. Add some under Train it.'
+    this.showOnMap({ map, title: 'Your squad\u2019s notes', caption: `${spots.length} spot${spots.length === 1 ? '' : 's'}`, spots: spots.slice(0, 120), paths: [] })
+    return `Drew ${spots.length} note${spots.length === 1 ? '' : 's'} on the map.`
+  }
+
+  /** Things said about the trainer: learning places, squad notes, game sound. Null when it is about none of them. */
+  private trainSaid(q: string): string | null {
+    const t = this.train
+    if (/\b(start|turn on|begin)\b.{0,20}\blearn(ing)? (the )?(places|map|views)\b|\blearn (the )?(places|map) (while|as) (i|we) play\b/i.test(q)) return (t.setLearn(true), 'Learning places while you play: each time your marker is read off the in-game map, the views around it are learnt as numbers. No pictures are kept.')
+    if (/\b(stop|turn off)\b.{0,20}\blearn(ing)? (the )?(places|map|views)\b/i.test(q)) return (t.setLearn(false), 'Stopped learning places. What it has learnt is kept until you forget it under Train it.')
+    if (/\b(what (have|did) you (learnt?|learned)|how much (of the map )?(do you know|have you learnt?|have you learned)|place coverage)\b/i.test(q)) {
+      const c = t.coverage(this.hungerMap())
+      return c.views ? `On this map: ${c.views} learnt view${c.views === 1 ? '' : 's'} (${c.taught} taught by you, ${c.fixes} from your marker, ${c.paths} from between readings), covering about ${c.percent}% of the map.` : 'Nothing learnt on this map yet. Turn on "Learn places while I play" under Train it, and open the in-game map now and then.'
+    }
+    if (/\b(our|squad|my|the) notes\b|\bwhat do we know about (this|the) map\b/i.test(q)) return /\b(show|draw|plot)\b/i.test(q) ? this.showNotes() : this.notesLine() || 'No notes on this map yet. Add them under Train it, or say "mark a trap here".'
+    const mark = /\b(?:mark|note|add)\b\s+(?:an?\s+|the\s+|some\s+)?(good loot|loot|players?(?: seen)?|shots?(?: heard)?|infected|traps?|danger|spawn(?: point)?|balloon|quiet(?: way)?)\b.{0,12}\bhere\b[:,.]?\s*(.*)$/i.exec(q)
+    if (mark) {
+      const w = mark[1]!.toLowerCase()
+      const kind = (NOTE_KINDS.find((k) => w.startsWith(k.id.slice(0, 4)) || k.name.toLowerCase().startsWith(w.slice(0, 4)))?.id ?? 'note') as NoteKind
+      return this.noteHere(kind, mark[2] ?? '')
+    }
+    if (/\b(listen to|hear) the game\b|\b(start|turn on) (the )?(game )?sound\b|\bstart listening\b/i.test(q)) {
+      if (!t.soundOn()) return 'Game sound is off. Turn it on under Train it, Sound: it hears the PC\u2019s sound on this PC only, and nothing is recorded.'
+      void t.listen()
+      return 'Starting to listen to the game sound.'
+    }
+    if (/\bstop listening\b|\b(stop|turn off) (the )?(game )?sound\b/i.test(q)) return (t.stopListening(), 'Stopped listening.')
+    if (/\b(that|it) was(n'?t| not) a (gun)?shot\b|\bnot a (gun)?shot\b/i.test(q)) {
+      const last = this.state.heard.find((h) => h.kind === 'shot' || h.kind === 'explosion')
+      return last ? t.tell(last.n, 'not') : 'It has not told you about a shot lately.'
+    }
+    if (/\bthat was (my|my own) (gun|shot)\b|\bthat'?s my (gun|shot)\b/i.test(q)) {
+      const last = this.state.heard.find((h) => h.kind === 'shot')
+      return last ? t.tell(last.n, 'mine') : 'Fire a shot while it is listening, then say this again.'
+    }
+    const how = /\bthat (shot |one )?was (close|near|mid|far|far away|distant)\b/i.exec(q)
+    if (how) {
+      const last = this.state.heard.find((h) => h.kind === 'shot' && !h.yours)
+      return last ? t.tell(last.n, /close|near/i.test(how[2]!) ? 'near' : /mid/i.test(how[2]!) ? 'mid' : 'far') : 'It has not told you about a shot lately.'
+    }
+    if (/\bwhat (did|have) you (hear|heard)\b|\b(shots?|sounds?) heard\b|\bhow many shots\b/i.test(q)) {
+      if (!this.state.listening && !this.state.raidSounds.shots) return 'It is not listening to the game sound. Turn it on under Train it, Sound.'
+      if (this.state.raidClock && !this.liveAllowed()) return 'It is counting what it hears; the count shows when the expedition ends (Coach settings: live is your choice).'
+      return `This raid: ${soundLine(this.state.raidSounds)}`
+    }
+    return null
+  }
+
+  /** A note where you are now ("mark a trap here"). */
+  private noteHere(kind: NoteKind, text: string): string {
+    const map = this.hungerMap()
+    const me = this.state.myPos[map]
+    const at = me ? this.onSurface(map, me) : null
+    if (!at) return 'I do not know where you are on the map: put yourself on it first, or add the note under Train it.'
+    const r = this.train.addNote(map, at, kind, text)
+    return r.ok ? `${noteKind(kind).name}: ${r.text}` : r.text
+  }
+
   /** The marker (fractions of the frame) on the map picture: crop, find the view on your saved picture, place yourself. */
   private async liveLocate(markerX: number, markerY: number, given?: { jpeg: ArrayBuffer | Blob; crop?: Awaited<ReturnType<typeof cropFrame>> }): Promise<void> {
     const now = Date.now()
+    this.train.sawMap(now)
     if (this.locating || now - this.lastLocate < 2500) return
     this.locating = true
     this.lastLocate = now
@@ -3402,6 +3549,9 @@ export class CoachSession {
       const note = !inside ? 'Map open, but your marker was not inside the map area. Check Set map area.' : aligned ? 'Found you on your map.' : 'Map seen, but it did not line up with your saved picture: showing the live view.'
       this.set({ liveView: { ...this.state.liveView, [map]: view }, liveNote: note })
       if (pos && aligned) {
+        // A sure reading of where you are: the views around this moment can be learnt from it.
+        const a = this.toAtlas(map, pos)
+        this.train.onFix(map, a ? { x: a.x, y: a.y, s: 'a' } : { x: pos.x, y: pos.y, s: 'p' }, now)
         if (this.liveAllowed()) this.setMyPos('hunger', map, pos)
         else (this.notePath(map, pos), this.set({ heldPos: { map, pos, at: now }, liveNote: 'Position read from your map; it shows when the expedition ends (Coach settings: live is your choice).' }))
       }
@@ -3534,6 +3684,7 @@ export class CoachSession {
   private startFindMe(): void {
     this.stopFindMe()
     if (this.profile?.id !== 'hunger' || this.state.source?.kind !== 'screen') return
+    this.train.start()
     this.findMeTimer = setInterval(() => {
       if (this.findMeBusy || this.locating || !this.findMeOn() || !this.markerPrint() || this.state.source?.kind !== 'screen') return
       this.findMeBusy = true
@@ -3547,6 +3698,7 @@ export class CoachSession {
   private stopFindMe(): void {
     if (this.findMeTimer) clearInterval(this.findMeTimer)
     this.findMeTimer = null
+    this.train.stop()
   }
 
   /** The current screen frame (while capturing), to crop the in-game map out of; kept in memory only. */
@@ -4132,7 +4284,7 @@ export class CoachSession {
       if (c.mapOpen === 'open' && typeof c.markerX === 'number' && typeof c.markerY === 'number') void this.liveLocate(c.markerX, c.markerY)
       if (this.state.heldPos && this.liveAllowed(phase, c.mapOpen)) {
         const h = this.state.heldPos
-        queueMicrotask(() => (this.setMyPos('hunger', h.map, h.pos), this.set({ heldPos: null, liveNote: 'The expedition is over: your last position from the map is on the Map tab.' })))
+        queueMicrotask(() => (this.setMyPos('hunger', h.map, h.pos), this.set({ heldPos: null, liveNote: 'The expedition is over: your last position from the map is on the Map tab.' }), this.train.release()))
       }
       hungerScreen = c
     }

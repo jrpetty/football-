@@ -3,6 +3,7 @@
 // and were seen using, what you brought out or lost and about what it was worth, quests ticked, and one tip from
 // your own records. Everything is kept in your raid records when "Keep my raid records" is on.
 
+import { soundLine } from '../../core/sound/detector.ts'
 import { useId, useMemo, useState } from 'react'
 import { ItemIcon } from './ItemIcon.tsx'
 import { GunPicker } from './GunPicker.tsx'
@@ -46,6 +47,7 @@ export function RaidRecap({ state, session, e, say }: Props) {
       </header>
 
       <QuickQuestions session={session} e={e} say={say} />
+      {e.sounds ? <p className="small muted">Heard: {soundLine({ ...e.sounds, yours: 0 })}</p> : null}
 
       <RecapMap session={session} e={e} pick={needSpot || moving} onPick={(p) => {
         session.setExpeditionSpot(e.id, e.map, p)

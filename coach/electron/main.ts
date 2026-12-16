@@ -126,6 +126,8 @@ const ANSWER_MAPS_CHARS = 20_000
 const ANSWER_MAP_CHARS = 14_000
 
 const consent = new CaptureConsent()
+/** A second, separate grant for hearing the PC's sound output (game sound). */
+const soundConsent = new CaptureConsent()
 /** The sources last shown in the picker. Only these can be chosen. */
 let offered = new Map<string, DesktopCapturerSource>()
 let storage: Storage
@@ -317,7 +319,18 @@ function hardenSession(): void {
       // Grant only the source the player just chose in the picker; otherwise deny.
       const sourceId = consent.take()
       const source = sourceId ? offered.get(sourceId) : undefined
-      callback(source ? { video: source } : {})
+      if (source) return callback({ video: source })
+      // Game sound: only after the player switched it on and pressed Listen (one request per press), and only
+      // on Windows, where the PC's own sound output can be heard without any driver. The page stops the picture
+      // track at once: it is asked for only so that the sound can come with it.
+      if (soundConsent.take() && process.platform === 'win32' && settings?.context?.hunger?.gameSound === 1) {
+        void desktopCapturer
+          .getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } })
+          .then((screens) => callback(screens[0] ? { video: screens[0], audio: 'loopback' } : {}))
+          .catch(() => callback({}))
+        return
+      }
+      callback({})
     },
     // On macOS 15+ the OS shows its own picker and permission prompt instead.
     { useSystemPicker: true },
@@ -544,6 +557,12 @@ function registerIpc(): void {
       kind: s.id.startsWith('screen:') ? 'screen' : 'window',
       thumbnail: s.thumbnail.isEmpty() ? '' : s.thumbnail.toDataURL(),
     }))
+  })
+  handle(CHANNELS.armGameSound, () => {
+    if (process.platform !== 'win32') return { ok: false, error: 'Game sound works on Windows only for now.' }
+    if (settings?.context?.hunger?.gameSound !== 1) return { ok: false, error: 'Game sound is switched off.' }
+    soundConsent.choose('screen:0:0')
+    return { ok: true }
   })
   handle(CHANNELS.chooseSource, (id) => {
     if (!isSourceId(id) || !offered.has(id)) throw new Error('Invalid capture source')

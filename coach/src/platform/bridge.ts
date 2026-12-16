@@ -88,6 +88,9 @@ export const browserBridge: SightlineBridge = {
     return []
   },
   async chooseSource() {},
+  async armGameSound() {
+    return { ok: false, error: 'Game sound needs the desktop app on Windows.' }
+  },
   setCaptureState(active, label) {
     document.title = active ? `● Capturing ${label ?? ''} — Sightline` : 'Sightline Coach'
   },

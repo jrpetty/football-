@@ -31,7 +31,7 @@ export interface GamePlayerBuild {
 }
 
 /** Player documents kept per game pack: the AoE4World history, the practice plan, saved build orders. */
-export type DocKind = 'aoe4world' | 'practice' | 'builds' | 'marks' | 'pins' | 'stash' | 'atlas' | 'expeditions' | 'quiz'
+export type DocKind = 'aoe4world' | 'practice' | 'builds' | 'marks' | 'pins' | 'stash' | 'atlas' | 'expeditions' | 'quiz' | 'scenes' | 'train' | 'sounds'
 
 /** An official overhead map image kept for a map. */
 export interface OverheadInfo {
@@ -127,6 +127,8 @@ export interface SightlineBridge {
   listSources(): Promise<CaptureSource[]>
   /** Record the player's explicit choice; it authorises exactly one capture request, briefly. */
   chooseSource(id: string): Promise<void>
+  /** Game sound (Windows): arms one request for the PC's sound output, only when the player has switched game sound on. */
+  armGameSound(): Promise<{ ok: boolean; error?: string }>
   /** Tell the shell whether capture is active, for its title indicator. */
   setCaptureState(active: boolean, label: string | null): void
 

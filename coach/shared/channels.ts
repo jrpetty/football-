@@ -5,6 +5,7 @@ export const CHANNELS = {
   info: 'sightline:info',
   listSources: 'sightline:list-sources',
   chooseSource: 'sightline:choose-source',
+  armGameSound: 'sightline:arm-game-sound',
   captureState: 'sightline:capture-state',
   loadSettings: 'sightline:load-settings',
   saveSettings: 'sightline:save-settings',

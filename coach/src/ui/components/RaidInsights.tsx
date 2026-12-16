@@ -12,7 +12,8 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 /** Before a raid: the map you picked, in one card. */
 export function MapBriefingCard({ session, map }: { session: CoachSession; map: string }) {
   const b = session.briefing(map)
-  if (!b.bosses.length && !b.raids) return null
+  const notes = session.notesLine(map)
+  if (!b.bosses.length && !b.raids && !notes) return null
   return (
     <div className="ri ri-brief" aria-label={`Briefing: ${b.name}`}>
       <span className="qn-label">Briefing · {b.name}</span>
@@ -37,6 +38,7 @@ export function MapBriefingCard({ session, map }: { session: CoachSession; map: 
       ) : (
         <p className="small muted ri-line">No raids logged here yet: your death and way-out spots show after a few.</p>
       )}
+      {notes ? <p className="small ri-line">{notes}</p> : null}
     </div>
   )
 }

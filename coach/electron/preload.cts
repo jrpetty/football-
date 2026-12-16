@@ -20,6 +20,7 @@ const bridge: SightlineBridge = {
   info: () => invoke('sightline:info'),
   listSources: () => invoke('sightline:list-sources'),
   chooseSource: (id) => invoke('sightline:choose-source', id),
+  armGameSound: () => invoke('sightline:arm-game-sound'),
   setCaptureState: (active, label) => ipcRenderer.send('sightline:capture-state', active, label),
   loadSettings: () => invoke('sightline:load-settings'),
   saveSettings: (s) => invoke('sightline:save-settings', s),

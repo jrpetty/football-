@@ -72,3 +72,18 @@ export async function grayOfBlob(blob: Blob): Promise<Gray | null> {
   bmp.close()
   return grayOf(c.ctx.getImageData(0, 0, w, h).data, w, h)
 }
+
+/** A frame or screenshot scaled down to at most `maxW` wide, as pixels (in memory only): for the scene print. */
+export async function smallRgba(picture: ArrayBuffer | Blob, maxW = 480): Promise<{ width: number; height: number; data: Uint8ClampedArray } | null> {
+  if (typeof createImageBitmap !== 'function') return null
+  const bmp = await createImageBitmap(picture instanceof Blob ? picture : new Blob([picture], { type: 'image/jpeg' })).catch(() => null)
+  if (!bmp) return null
+  const k = Math.min(1, maxW / bmp.width)
+  const w = Math.max(8, Math.round(bmp.width * k))
+  const h = Math.max(8, Math.round(bmp.height * k))
+  const c = canvas(w, h)
+  if (!c) return null
+  c.ctx.drawImage(bmp, 0, 0, w, h)
+  bmp.close()
+  return { width: w, height: h, data: c.ctx.getImageData(0, 0, w, h).data }
+}

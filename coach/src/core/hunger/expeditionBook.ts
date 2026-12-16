@@ -47,7 +47,8 @@ export interface Expedition {
   /** Your stash's value just after the raid, in copper (for the money tracker). */
   readonly stashWorth?: number
   /** The challenge taken on (challenge mode), and whether you beat it (unset until told). */
-  readonly challenge?: { readonly title: string; readonly done?: boolean; readonly game?: true; readonly score?: number; readonly code?: string }
+  readonly challenge?: { readonly title: string; readonly done?: boolean; readonly game?: true; readonly score?: number; readonly code?: string }  /** What the sound engine counted in the raid (when it was listening): others' shots by how near, explosions, busy fights. */
+  readonly sounds?: { readonly shots: number; readonly near: number; readonly mid: number; readonly far: number; readonly explosions: number; readonly fights: number }
 }
 
 export interface ExpeditionBook {
@@ -115,6 +116,11 @@ export function isExpedition(v: unknown): v is Expedition {
   if (e.challenge !== undefined) {
     const c = e.challenge as Record<string, unknown> | null
     if (!c || typeof c !== 'object' || Array.isArray(c) || !isText(c.title, 60) || (c.done !== undefined && typeof c.done !== 'boolean') || (c.game !== undefined && c.game !== true) || (c.score !== undefined && !(typeof c.score === 'number' && Number.isInteger(c.score) && c.score >= 0 && c.score <= 999)) || (c.code !== undefined && !(typeof c.code === 'string' && /^HG-[A-Z2-9-]{8,24}$/.test(c.code))) || Object.keys(c).some((k) => !['title', 'done', 'game', 'score', 'code'].includes(k))) return false
+  }
+  if (e.sounds !== undefined) {
+    const c = e.sounds as Record<string, unknown> | null
+    const keys = ['shots', 'near', 'mid', 'far', 'explosions', 'fights']
+    if (!c || typeof c !== 'object' || Array.isArray(c) || Object.keys(c).length !== keys.length || !keys.every((k) => typeof c[k] === 'number' && Number.isInteger(c[k]) && (c[k] as number) >= 0 && (c[k] as number) <= 9999)) return false
   }
   return true
 }
