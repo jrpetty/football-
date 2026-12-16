@@ -27,7 +27,7 @@ import { noteKind, notesText, NOTE_KINDS, type NoteKind } from '../core/hunger/t
 import { metresSaid, soundLine } from '../core/sound/detector.ts'
 import { TRAIN_START, TrainHub, type TrainState } from './train.ts'
 import { briefingText, deathReview, mapBriefing, moneyLine, moneyStats, weekSummary, type DeathReview, type MapBriefing, type Money, type WeekSummary } from '../core/hunger/raidReview.ts'
-import { challengeCode, challengeText, GAME_MODE_LIST, goalCheck, readChallengeCode, resultLine, rollChallenge, tallySaid, weeklyChallenge, type Challenge, type ChallengeCode, type ChallengeMode } from '../core/hunger/challenge.ts'
+import { challengeCode, challengeText, GAME_MODE_LIST, goalCheck, GUN_ONLY_LIST, readChallengeCode, resultLine, rollChallenge, tallySaid, weeklyChallenge, type Challenge, type ChallengeCode, type ChallengeMode } from '../core/hunger/challenge.ts'
 import { parseItemList, stashFromSeen, verdictLine, verdicts, type SeenItem } from '../core/hunger/inventory.ts'
 import { stashReply, stashSaid } from '../core/hunger/stashSaid.ts'
 import { EMPTY_QUIZ, isQuizBook, recordAnswer, type QuizBook } from '../core/hunger/quiz.ts'
@@ -441,6 +441,13 @@ const INITIAL: SessionState = {
 
 type Mutable<T> = { -readonly [K in keyof T]?: T[K] }
 
+/** What belongs to one capture: starting another clears these and nothing else of the same game. */
+const CAPTURE_ONLY: readonly (keyof SessionState)[] = [
+  'source', 'startedAt', 'clockOrigin', 'status', 'report', 'timeline', 'captions', 'framesSkipped', 'error', 'visionCostUsd',
+  'matches', 'saved', 'trail', 'spot', 'pendingMark', 'restartNotice', 'pendingPin', 'atlasNote', 'pickupNote', 'itemsRead',
+  'liveView', 'liveNote', 'talk', 'talkError', 'moments', 'toast', 'review', 'sceneSeen', 'sceneNote', 'soundNote',
+]
+
 let seq = 0
 const uid = (p: string) => `${p}-${Date.now().toString(36)}-${(++seq).toString(36)}`
 
@@ -551,6 +558,8 @@ export class CoachSession {
     this.voice.sync()
     // Questions are about one game; a new game starts a new conversation.
     if (changedPack && this.state.phase === 'idle') this.set({ conversation: [] })
+    // Game sound is for one game: a switch stops it.
+    if (changedPack) this.train.stopListening()
     if (first || changedPack || changedOptIn) await this.reloadPlayerData()
   }
 
@@ -960,8 +969,11 @@ export class CoachSession {
     const samePack = this.state.profileId === profile.id
     this.set({ phase: 'starting', error: null })
     if (!samePack) await this.reloadPlayerData()
+    // Same game: only what belongs to one capture starts again. The player's own data (kit, pins, map
+    // pictures, stash, raid clock, challenge, taught places, notes and sounds) is theirs and stays.
+    const fresh = Object.fromEntries(CAPTURE_ONLY.map((k) => [k, INITIAL[k]])) as Partial<SessionState>
     this.set({
-      ...INITIAL,
+      ...(samePack ? { ...this.state, ...fresh } : INITIAL),
       phase: 'starting',
       profileId: profile.id,
       history: this.state.history,
@@ -1199,7 +1211,7 @@ export class CoachSession {
     const now = new Date()
     this.restartCheckedAt = now
     const settings = this.settings
-    if (settings && this.profile?.id === 'hunger') this.checkRaidClock(prev.getTime(), now.getTime())
+    if (settings && this.profile?.id === 'hunger') (this.checkRaidClock(prev.getTime(), now.getTime()), this.afterHold())
     if (!settings || this.profile?.id !== 'dayz') return
     const restarts = parseRestarts(String(settings.context.dayz?.restarts ?? ''))
     const due = dueWarning(restarts, prev, now)
@@ -1556,6 +1568,7 @@ export class CoachSession {
     // A new raid: new notes, and the map's raid state (balloons up, places looted, the run) starts again.
     this.set(fresh ? { raidClock: clock, raidNotes: [], raidMap: NO_RAID_MAP } : { raidClock: clock })
     if (fresh) this.plotForRaid()
+    if (!clock) this.afterHold()
   }
 
   /**
@@ -2844,27 +2857,43 @@ export class CoachSession {
     const party = partyFrom(this.settings?.context.hunger?.party)
     const people = ['You', ...this.squadNames().slice(0, party - 1)]
     while (people.length < party) people.push(`Squadmate ${people.length}`)
-    const c = rollChallenge({ have, people, map, atlas: isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null, seed, mode, ...(pick ? { pick } : this.state.challenge ? { not: this.state.challenge.c.id } : {}) })
+    const c = rollChallenge({ have, people, map, ...(this.myName() ? { me: this.myName() } : {}), atlas: isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null, seed, mode, ...(pick ? { pick } : this.state.challenge ? { not: this.state.challenge.c.id } : {}) })
     this.set({ challenge: { c, taken: false, code: challengeCode(c, isAtlasMap(map) ? map : null) } })
     return c
   }
 
   /** A challenge code from a squadmate (or the week's): the same challenge or game mode, on its map. Null: not a code. */
-  useChallengeCode(text: string, weekly = false): Challenge | null {
+  useChallengeCode(text: string, weekly = false): (Challenge & { readonly note: string }) | null {
     const code = readChallengeCode(text)
     if (!code) return null
-    return this.rollFromCode(code, weekly)
+    const r = this.codeRolled(code, weekly)
+    return { ...r.c, note: r.note }
   }
 
   /** This week's challenge (the same for everyone this week). */
-  weeklyChallenge(now = Date.now()): Challenge {
-    return this.rollFromCode(weeklyChallenge(now), true)
+  weeklyChallenge(now = Date.now()): Challenge & { readonly note: string } {
+    const r = this.codeRolled(weeklyChallenge(now), true)
+    return { ...r.c, note: r.note }
   }
 
   /** What this week's challenge is, without rolling it. */
   weeklyTitle(now = Date.now()): string {
     const w = weeklyChallenge(now)
     return GAME_MODE_LIST.find((g) => g.id === w.id)?.title ?? 'Challenge'
+  }
+
+  /** A code rolled, and what to say about it: the challenge, the map it moved you to, and when it could not be the sender's. */
+  codeRolled(code: ChallengeCode, weekly: boolean): { c: Challenge; said: string; note: string } {
+    const before = this.hungerMap()
+    const c = this.rollFromCode(code, weekly)
+    const bits: string[] = []
+    if (code.map && code.map !== before) bits.push(`The map is now ${(this.profile?.knowledge.maps?.find((m) => m.id === code.map)?.name ?? code.map)}: the code is for it.`)
+    if (c.id !== code.id) {
+      const meant = [...GAME_MODE_LIST, ...GUN_ONLY_LIST].find((g) => g.id === code.id)?.title
+      bits.push(`${meant ? `The code is for "${meant}"` : 'The code is for another challenge'}, which does not fit your party size here, so this is a different one. Set the party size to match your squad and enter the code again.`)
+    }
+    const note = bits.join(' ')
+    return { c, said: [challengeText(c), note].filter(Boolean).join(' '), note }
   }
 
   private rollFromCode(code: ChallengeCode, weekly: boolean): Challenge {
@@ -2874,7 +2903,7 @@ export class CoachSession {
     const people = ['You', ...this.squadNames().slice(0, party - 1)]
     while (people.length < party) people.push(`Squadmate ${people.length}`)
     const have = [...Object.entries(this.state.stash.stash).filter(([, n]) => n > 0).map(([k]) => k), ...this.raidKit()]
-    const c = rollChallenge({ have, people, map, atlas: isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null, seed: code.seed, mode: code.game ? 'game' : 'any', pick: code.id, quests: Math.max(2, this.state.stash.active.length) })
+    const c = rollChallenge({ have, people, map, ...(this.myName() ? { me: this.myName() } : {}), atlas: isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null, seed: code.seed, mode: code.game ? 'game' : 'any', pick: code.id, quests: Math.max(2, this.state.stash.active.length) })
     this.set({ challenge: { c, taken: false, code: challengeCode(c, code.map), ...(weekly ? { weekly: true } : {}) } })
     return c
   }
@@ -2894,8 +2923,7 @@ export class CoachSession {
   resultFor(id: string): string | null {
     const e = this.state.expeditions.find((x) => x.id === id)
     if (!e?.challenge?.code) return null
-    const kills = Object.values(e.kills ?? {}).reduce((a, b) => a + b, 0)
-    return resultLine(e.challenge.code, e.challenge.title, { ...(e.challenge.done === undefined ? {} : { done: e.challenge.done }), ...(e.challenge.score === undefined ? {} : { score: e.challenge.score }), out: e.outcome === 'extracted', kills: e.kills?.You ?? kills, worth: e.outcome === 'extracted' ? (e.worth ?? 0) : 0 }, this.myName() || 'Me')
+    return resultLine(e.challenge.code, e.challenge.title, { ...(e.challenge.done === undefined ? {} : { done: e.challenge.done }), ...(e.challenge.score === undefined ? {} : { score: e.challenge.score }), out: e.outcome === 'extracted', kills: e.kills?.You ?? 0, worth: e.outcome === 'extracted' ? (e.worth ?? 0) : 0 }, this.myName() || 'Me')
   }
 
   /** Take the rolled challenge on: your kit becomes the guns you take in, and it is asked about when the raid ends. */
@@ -2914,7 +2942,7 @@ export class CoachSession {
     const people = ['You', ...this.squadNames().slice(0, party - 1)]
     while (people.length < party) people.push(`Squadmate ${people.length}`)
     const have = [...Object.entries(this.state.stash.stash).filter(([, n]) => n > 0).map(([k]) => k), ...this.raidKit()]
-    const c = rollChallenge({ have, people, map, atlas: isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null, seed, mode: 'game', quests: this.state.stash.active.length, ...(id ? { pick: id } : this.state.challenge ? { not: this.state.challenge.c.id } : {}) })
+    const c = rollChallenge({ have, people, map, ...(this.myName() ? { me: this.myName() } : {}), atlas: isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null, seed, mode: 'game', quests: this.state.stash.active.length, ...(id ? { pick: id } : this.state.challenge ? { not: this.state.challenge.c.id } : {}) })
     this.set({ challenge: { c, taken: false, code: challengeCode(c, isAtlasMap(map) ? map : null) } })
     return c
   }
@@ -3144,6 +3172,9 @@ export class CoachSession {
       this.applyMapAnswer(live ? m : { ...m, show: null })
       return { text: live ? m.text : firstSentence(m.text), card: live && m.show ? hmapCard(m.show) : null }
     }
+    // "Mark a trap here" is a squad note (Train it); other "mark ... here" lines are pins.
+    const noted = this.noteSaid(q)
+    if (noted) return { text: noted, card: null }
     const told = hungerSaid(q, this.hungerContext())
     if (told) {
       this.applyHungerSaid(told)
@@ -3164,28 +3195,47 @@ export class CoachSession {
     }
     const trained = this.trainSaid(q)
     if (trained) return { text: trained, card: null, lookup: null, map: null }
+    // A question about the game ("should I try the last balloon", "can I kill all the infected with a knife") is not
+    // a request to start a challenge; and one taken on for the raid being played is not swapped by a passing remark.
+    const asksAbout = /^\s*(how|what|where|who|when|why|which|should|is|are|do|does|did|will|would|has|have|can i|could i)\b/i.test(q)
+    const plain = (text: string) => ({ text, card: null, lookup: null, map: null })
+    const onOne = () => (this.state.challenge?.taken && this.state.raidClock ? `You are on "${this.state.challenge.c.title}" this raid. Roll another when the raid ends, or from Next up.` : null)
+    if (/\bchallenge code\b|\bcode (for|of) (this|the|my|our) (challenge|game mode)\b/i.test(q) && !readChallengeCode(q)) {
+      const ch = this.state.challenge
+      return plain(ch ? `The code for "${ch.c.title}" is ${ch.code}. It is on the challenge card, with a button to copy it.` : 'No challenge is rolled yet. Roll one, and its code is on the card.')
+    }
     const coded = readChallengeCode(q)
     if (coded) {
+      const busy = onOne()
+      if (busy) return plain(busy)
       if (!this.challengesOn()) this.setChallengesOn(true)
-      return { text: challengeText(this.rollFromCode(coded, false)), card: null, lookup: null, map: null }
+      return plain(this.codeRolled(coded, false).said)
     }
     if (/\b(weekly challenge|this week'?s challenge|challenge of the week)\b/i.test(q)) {
+      const busy = onOne()
+      if (busy) return plain(busy)
       if (!this.challengesOn()) this.setChallengesOn(true)
-      return { text: `This week's: ${challengeText(this.weeklyChallenge())}`, card: null, lookup: null, map: null }
+      return plain(`This week's: ${this.codeRolled(weeklyChallenge(Date.now()), true).said}`)
     }
-    if (/\b(game modes?|play (a |me a )?(game mode|mode)|(play|start|try) [a-z' ]{3,20})\b/i.test(q)) {
+    if (!asksAbout && /\b(game modes?|play (a |me a )?(game mode|mode)|(play|start|try) [a-z' ]{3,20})\b/i.test(q)) {
       const named = GAME_MODE_LIST.find((g) => new RegExp(`\\b${g.title.toLowerCase().replace(/[^a-z ]/g, '')}\\b`).test(q.toLowerCase().replace(/[^a-z ]/g, '')))
       if (named || /\bgame modes?\b|\bplay (a |me a )?(game mode|mode)\b/i.test(q)) {
         if (!this.challengesOn()) return { text: 'Challenge mode is off. Say "turn on challenge mode", or press Challenge mode in Next up.', card: null, lookup: null, map: null }
+        const busy = onOne()
+        if (busy) return plain(busy)
         return { text: challengeText(this.playGameMode(named?.id)), card: null, lookup: null, map: null }
       }
     }
-    if (/\b(zombies?|infected)\b.{0,12}\b(challenge|mode|hunt)\b|\b(kill|clear) (every|all the|as many) (zombies?|infected)\b/i.test(q) && !/^(how|what|where|who|when|why)\b/i.test(q.trim())) {
+    if (/\b(zombies?|infected)\b.{0,12}\b(challenge|mode|hunt)\b|\b(kill|clear) (every|all the|as many) (zombies?|infected)\b/i.test(q) && !asksAbout) {
       if (!this.challengesOn()) return { text: 'Challenge mode is off. Say "turn on challenge mode", or press Challenge mode in Next up.', card: null, lookup: null, map: null }
+      const busy = onOne()
+      if (busy) return plain(busy)
       return { text: challengeText(this.playGameMode(/\b(every|all|in sight|clear)\b/i.test(q) ? 'no-survivors' : 'exterminator')), card: null, lookup: null, map: null }
     }
-    if (/\b((roll|give me|gimme|new|another)\b.{0,30}\bchallenge|(guns?|pistols?|rifles?|long guns?)[ -]only (challenge|run|raid)|(budget|cheapest) gun (challenge|run|raid)|challenge me|random kit|kit randomi[sz]er|randomi[sz]e (my )?kit|re-?roll)\b/i.test(q)) {
+    if (/\b((roll|give me|gimme|new|another)\b.{0,30}\bchallenge|(guns?|pistols?|rifles?|long guns?)[ -]only (challenge|run|raid)|(budget|cheapest) gun (challenge|run|raid)|challenge me|random kit|kit randomi[sz]er|randomi[sz]e (my )?kit|re-?roll)\b/i.test(q) && !asksAbout) {
       if (!this.challengesOn()) return { text: 'Challenge mode is off. Say "turn on challenge mode", or press Challenge mode in Next up.', card: null, lookup: null, map: null }
+      const busy = onOne()
+      if (busy) return plain(busy)
       const mode: ChallengeMode = /\b(guns?|pistols?|rifles?|long guns?)[ -]only\b|\b(budget|cheapest) gun\b/i.test(q) ? 'guns' : /\b(hard|tough|difficult)\b/i.test(q) ? 'hard' : /\b(fun|easy)\b/i.test(q) ? 'fun' : 'any'
       // "Pistol only", "rifle only", "budget gun": that one by name.
       const gun = mode !== 'guns' ? undefined : /\bpistols?[ -]only\b/i.test(q) ? 'pistols-only' : /\b(rifles?|long guns?)[ -]only\b/i.test(q) ? 'long-guns' : /\b(budget|cheapest) gun\b/i.test(q) ? 'budget-gun' : undefined
@@ -3376,6 +3426,15 @@ export class CoachSession {
     return phase === 'menu' || phase === 'match_end' || phase === 'round_end'
   }
 
+  /**
+   * Whether what comes from the game itself (the view, its sound) waits for the end of the expedition. With the
+   * screen not captured there is no phase to read, so the raid clock is what says you are in one.
+   */
+  gameHeld(): boolean {
+    if (this.liveChosen()) return false
+    return !!this.state.raidClock || this.expedition.on || !this.liveAllowed()
+  }
+
   /** Whether live help is on by your choice (Coach settings). */
   liveChosen(): boolean {
     return this.settings?.context.hunger?.livePosition === 'Live (my decision)'
@@ -3404,7 +3463,7 @@ export class CoachSession {
     show: (map, p) => this.onSurface(map, p.s === 'a' ? { x: p.x, y: p.y, space: 'atlas' } : { x: p.x, y: p.y }),
     frame: async (w) => (this.state.source?.kind === 'screen' ? ((await this.snapshot(w))?.jpeg ?? null) : null),
     capturing: () => this.profile?.id === 'hunger' && this.state.source?.kind === 'screen',
-    liveAllowed: () => this.liveAllowed(),
+    held: () => this.gameHeld(),
     inRaid: () => !!this.state.raidClock || this.expedition.on,
     place: (map, p, r) => {
       const pos = p.s === 'a' ? { x: p.x, y: p.y, space: 'atlas' as const } : { x: p.x, y: p.y }
@@ -3473,56 +3532,86 @@ export class CoachSession {
       const c = t.coverage(this.hungerMap())
       return c.views ? `On this map: ${c.views} learnt view${c.views === 1 ? '' : 's'} (${c.taught} taught by you, ${c.fixes} from your marker, ${c.paths} from between readings), covering about ${c.percent}% of the map.` : 'Nothing learnt on this map yet. Turn on "Learn places while I play" under Train it, and open the in-game map now and then.'
     }
-    if (/\b(our|squad|my|the) notes\b|\bwhat do we know about (this|the) map\b/i.test(q)) return /\b(show|draw|plot)\b/i.test(q) ? this.showNotes() : this.notesLine() || 'No notes on this map yet. Add them under Train it, or say "mark a trap here".'
-    const mark = /\b(?:mark|note|add)\b\s+(?:an?\s+|the\s+|some\s+)?(good loot|loot|players?(?: seen)?|shots?(?: heard)?|infected|traps?|danger|spawn(?: point)?|balloon|quiet(?: way)?)\b.{0,12}\bhere\b[:,.]?\s*(.*)$/i.exec(q)
-    if (mark) {
-      const w = mark[1]!.toLowerCase()
-      const kind = (NOTE_KINDS.find((k) => w.startsWith(k.id.slice(0, 4)) || k.name.toLowerCase().startsWith(w.slice(0, 4)))?.id ?? 'note') as NoteKind
-      return this.noteHere(kind, mark[2] ?? '')
-    }
-    if (/\b(listen to|hear) the game\b|\b(start|turn on) (the )?(game )?sound\b|\bstart listening\b/i.test(q)) {
+    if (/\b(our|squad|map) notes\b|\bnotes (on|for|about) (this|the) map\b|\bwhat do we know about (this|the) map\b/i.test(q)) return /\b(show|draw|plot)\b/i.test(q) ? this.showNotes() : this.notesLine() || 'No notes on this map yet. Add them under Train it, or say "mark a trap here".'
+    const noted = this.noteSaid(q)
+    if (noted) return noted
+    if (/\b(listen to|hear) the game\b|\b(start|turn on) (the )?game sound\b|\bstart listening to the game\b/i.test(q)) {
       if (!t.soundOn()) return 'Game sound is off. Turn it on under Train it, Sound: it hears the PC\u2019s sound on this PC only, and nothing is recorded.'
       void t.listen()
       return 'Starting to listen to the game sound.'
     }
-    if (/\bstop listening\b|\b(stop|turn off) (the )?(game )?sound\b/i.test(q)) return (t.stopListening(), 'Stopped listening.')
-    if (/\b(that|it) was(n'?t| not) a (gun)?shot\b|\bnot a (gun)?shot\b/i.test(q)) {
-      const last = this.state.heard.find((h) => h.kind === 'shot' || h.kind === 'explosion')
-      return last ? t.tell(last.n, 'not') : 'It has not told you about a shot lately.'
+    if (/\bstop (listening to|hearing) the game\b|\b(stop|turn off) (the )?game sound\b/i.test(q)) return (t.stopListening(), 'Stopped listening to the game sound.')
+    // About a sound it just heard: only while it is listening, and only one from the last half minute.
+    const hearing = this.state.listening
+    if (hearing && /\b(that|it) was(n'?t| not) a (gun)?shot\b|^\W*not a (gun)?shot\W*$/i.test(q)) {
+      const n = t.latestShot(Date.now(), 30_000, { yours: true })
+      return n === null ? 'It has not heard a shot in the last half minute.' : t.tell(n, 'not')
     }
-    if (/\bthat was (my|my own) (gun|shot)\b|\bthat'?s my (gun|shot)\b/i.test(q)) {
-      const last = this.state.heard.find((h) => h.kind === 'shot')
-      return last ? t.tell(last.n, 'mine') : 'Fire a shot while it is listening, then say this again.'
+    if (hearing && /\bthat was (my|my own) (gun|shot)\b|\bthat'?s my (gun|shot)\b/i.test(q)) {
+      const n = t.latestShot(Date.now(), 30_000, { explosions: false })
+      return n === null ? 'Fire a shot while it is listening, then say this again.' : t.tell(n, 'mine')
     }
     // "That shot was 300 metres": a reference for where near, mid and far begin (never a distance to a shooter).
-    const farSaid = /\bthat (shot|one|bang|explosion)?\s*(was|is|came from)\s+(about |around |roughly )?(\d{1,4})\s*(m|metres?|meters?)\b/i.exec(q)
+    const farSaid = hearing ? /\bthat (shot|one|bang|explosion)?\s*(was|is|came from)\s+(about |around |roughly )?(\d{1,4})\s*(m|metres?|meters?)\b/i.exec(q) : null
     if (farSaid) {
       const m = metresSaid(farSaid[0])
       const n = t.latestShot()
       if (m === null) return 'Give a distance between 5 and 3000 metres.'
       return n === null ? 'It has not heard a shot in the last half minute. Turn on game sound under Train it, then say it right after the shot.' : t.tellDistance(n, m)
     }
-    const how = /\bthat (shot |one )?was (close|near|mid|far|far away|distant)\b/i.exec(q)
+    const how = hearing ? /\bthat (shot|one|bang|gunshot) was (close|near|mid|mid range|far|far away|distant)\b/i.exec(q) : null
     if (how) {
-      const last = this.state.heard.find((h) => h.kind === 'shot' && !h.yours)
-      return last ? t.tell(last.n, /close|near/i.test(how[2]!) ? 'near' : /mid/i.test(how[2]!) ? 'mid' : 'far') : 'It has not told you about a shot lately.'
+      const n = t.latestShot(Date.now(), 30_000, { explosions: false })
+      return n === null ? 'It has not heard a shot in the last half minute.' : t.tell(n, /close|near/i.test(how[2]!) ? 'near' : /mid/i.test(how[2]!) ? 'mid' : 'far')
     }
-    if (/\bwhat (did|have) you (hear|heard)\b|\b(shots?|sounds?) heard\b|\bhow many shots\b/i.test(q)) {
+    if (/\bwhat (did|have) you (hear|heard)\b|\b(shots?|gunfire|explosions?) (heard|did you hear|have you heard)\b|\bhow many (shots|explosions) (did|have) (you|i|we) (hear|heard)\b|\bheard any (shots|gunfire)\b/i.test(q)) {
       if (!this.state.listening && !this.state.raidSounds.shots) return 'It is not listening to the game sound. Turn it on under Train it, Sound.'
-      if (this.state.raidClock && !this.liveAllowed()) return 'It is counting what it hears; the count shows when the expedition ends (Coach settings: live is your choice).'
+      if (this.gameHeld()) return 'It is counting what it hears; the count shows when the expedition ends (Coach settings: live is your choice).'
       return `This raid: ${soundLine(this.state.raidSounds)}`
     }
     return null
   }
 
+  /** "Mark a trap here": a squad note where you are. Null: not that. */
+  private noteSaid(q: string): string | null {
+    const mark = /\b(?:mark|note|add)\b\s+(?:an?\s+|the\s+|some\s+)?(good loot|loot|players?(?: seen)?|shots?(?: heard)?|infected|traps?|danger|spawn(?: point)?|balloon|quiet(?: way)?)\b.{0,12}\bhere\b[:,.]?\s*(.*)$/i.exec(q)
+    if (!mark) return null
+    const w = mark[1]!.toLowerCase()
+    const kind = (NOTE_KINDS.find((k) => w.startsWith(k.id.slice(0, 4)) || k.name.toLowerCase().startsWith(w.slice(0, 4)))?.id ?? 'note') as NoteKind
+    return this.noteHere(kind, mark[2] ?? '')
+  }
+
+  // Notes said in an expedition with live help off: put on the map when it ends, like your position.
+  private heldNotes: { map: string; pos: { x: number; y: number; space?: 'atlas' }; kind: NoteKind; text: string }[] = []
+
   /** A note where you are now ("mark a trap here"). */
   private noteHere(kind: NoteKind, text: string): string {
     const map = this.hungerMap()
+    if (this.gameHeld()) {
+      // Where you are is itself held: the note waits with it, from the last reading of your map (two minutes at most).
+      const h = this.state.heldPos
+      if (!h || h.map !== map || Date.now() - h.at > 120_000) return 'I have not read where you are in the last two minutes: open your map in game for a moment, then say it again.'
+      this.heldNotes = [...this.heldNotes, { map, pos: h.pos, kind, text }].slice(-40)
+      return `${noteKind(kind).name}: noted where you are. It goes on the map when the expedition ends.`
+    }
     const me = this.state.myPos[map]
     const at = me ? this.onSurface(map, me) : null
     if (!at) return 'I do not know where you are on the map: put yourself on it first, or add the note under Train it.'
     const r = this.train.addNote(map, at, kind, text)
     return r.ok ? `${noteKind(kind).name}: ${r.text}` : r.text
+  }
+
+  /** Nothing holds help back any more: sounds heard and notes said during the expedition show. */
+  private afterHold(): void {
+    if (this.gameHeld()) return
+    this.train.sync()
+    if (!this.heldNotes.length) return
+    const notes = this.heldNotes
+    this.heldNotes = []
+    for (const n of notes) {
+      const at = this.onSurface(n.map, n.pos)
+      if (at) this.train.addNote(n.map, at, n.kind, n.text)
+    }
   }
 
   /** The marker (fractions of the frame) on the map picture: crop, find the view on your saved picture, place yourself. */
@@ -4300,7 +4389,7 @@ export class CoachSession {
       if (c.mapOpen === 'open' && typeof c.markerX === 'number' && typeof c.markerY === 'number') void this.liveLocate(c.markerX, c.markerY)
       if (this.state.heldPos && this.liveAllowed(phase, c.mapOpen)) {
         const h = this.state.heldPos
-        queueMicrotask(() => (this.setMyPos('hunger', h.map, h.pos), this.set({ heldPos: null, liveNote: 'The expedition is over: your last position from the map is on the Map tab.' }), this.train.release()))
+        queueMicrotask(() => (this.setMyPos('hunger', h.map, h.pos), this.afterHold(), this.set({ heldPos: null, liveNote: 'The expedition is over: your last position from the map is on the Map tab.' }), this.train.release()))
       }
       hungerScreen = c
     }

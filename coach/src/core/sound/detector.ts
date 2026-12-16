@@ -575,6 +575,16 @@ export function countSound(c: SoundCounts, e: SoundEvent): SoundCounts {
   return { ...c, shots: c.shots + 1, [e.near]: c[e.near] + 1 }
 }
 
+/** Take one event back out of the count (it was told to be something else). */
+export function uncountSound(c: SoundCounts, e: SoundEvent): SoundCounts {
+  const less = (n: number) => Math.max(0, n - 1)
+  if (e.kind === 'explosion') return { ...c, explosions: less(c.explosions) }
+  if (e.kind === 'fight') return { ...c, fights: less(c.fights) }
+  if (e.kind !== 'shot') return c
+  if (e.yours) return { ...c, yours: less(c.yours) }
+  return { ...c, shots: less(c.shots), [e.near]: less(c[e.near]) }
+}
+
 export function soundLine(c: SoundCounts): string {
   if (!c.shots && !c.explosions && !c.yours) return 'No shots heard.'
   const bits = [

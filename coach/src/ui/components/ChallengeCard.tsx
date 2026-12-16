@@ -78,7 +78,7 @@ export function ChallengeCard({ state, session }: { state: SessionState; session
       ) : null}
       {!ch?.taken ? (
         <div className="ch-codes small">
-          <button type="button" className="btn sm" onClick={() => (session.weeklyChallenge(), setSaid(''), setCodeSaid('This week\u2019s challenge: the same for everyone until Monday.'))} title="One game mode and map for everyone this week. Play it and compare results.">
+          <button type="button" className="btn sm" onClick={() => (setCodeSaid(`This week\u2019s challenge: the same for everyone until Monday. ${session.weeklyChallenge().note}`.trim()), setSaid(''))} title="One game mode and map for everyone this week. Play it and compare results.">
             📅 This week: {session.weeklyTitle()}
           </button>
           <form
@@ -86,7 +86,7 @@ export function ChallengeCard({ state, session }: { state: SessionState; session
             onSubmit={(e) => {
               e.preventDefault()
               const got = session.useChallengeCode(codeIn)
-              setCodeSaid(got ? `Code read: ${got.title}.` : 'That is not a challenge code. They look like HG-ABCD-EFGH-JKLM-N.')
+              setCodeSaid(got ? `Code read: ${got.title}. ${got.note}`.trim() : 'That is not a challenge code. They look like HG-ABCD-EFGH-JKLM-N.')
               if (got) setCodeIn('')
               setSaid('')
             }}
@@ -197,7 +197,7 @@ export function SquadResults({ state, session }: { state: SessionState; session:
         <>
           <label className="ch-name">
             Your name on results
-            <input defaultValue={session.myName()} placeholder="Me" maxLength={30} onBlur={(e) => session.setMyName(e.target.value)} aria-label="Your name on results" />
+            <input defaultValue={session.myName()} placeholder="Me" maxLength={30} onChange={(e) => session.setMyName(e.target.value)} aria-label="Your name on results" />
           </label>
           {mine ? (
             <p>

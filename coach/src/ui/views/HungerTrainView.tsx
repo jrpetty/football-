@@ -103,6 +103,21 @@ export function HungerTrainView({ state, session, capturing, onOpenMap }: Props)
 
 type PlaceMode = 'none' | 'teach' | 'forget'
 
+/** A button that asks once more before doing what cannot be undone. */
+function Sure({ className, disabled, onYes, children }: { className: string; disabled?: boolean; onYes: () => void; children: ReactNode }) {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    if (!armed) return
+    const id = setTimeout(() => setArmed(false), 4000)
+    return () => clearTimeout(id)
+  }, [armed])
+  return (
+    <button type="button" className={className} disabled={disabled} onBlur={() => setArmed(false)} onClick={() => (armed ? (setArmed(false), onYes()) : setArmed(true))}>
+      {armed ? 'Sure? Click again' : children}
+    </button>
+  )
+}
+
 function Places({ state, session, map, capturing }: { state: SessionState; session: CoachSession; map: string; capturing: boolean }) {
   const t = session.train
   const [mode, setMode] = useState<PlaceMode>('none')
@@ -110,10 +125,12 @@ function Places({ state, session, map, capturing }: { state: SessionState; sessi
   const [said, setSaid] = useState('')
   const [found, setFound] = useState<{ at: Pt | null; r: number; sure: boolean; top: { x: number; y: number; score: number }[] } | null>(null)
   const file = useRef<HTMLInputElement>(null)
+  // In an expedition with live help off, new dots would show where you have just been: they wait for the end.
+  const held = session.gameHeld()
   const cov = t.coverage(map)
-  const dots = t.sceneDots(map)
+  const dots = held ? [] : t.sceneDots(map)
   const surface = session.surfaceFor(map)
-  const seen = state.sceneSeen && state.sceneSeen.map === map && !state.sceneSeen.held ? state.sceneSeen : null
+  const seen = !held && state.sceneSeen && state.sceneSeen.map === map && !state.sceneSeen.held ? state.sceneSeen : null
   const seenAt = seen ? session.onSurface(map, seen.space === 'a' ? { x: seen.x, y: seen.y, space: 'atlas' } : { x: seen.x, y: seen.y }) : null
   const ringR = (m: number) => (surface?.widthM ? Math.max(1.2, (m / surface.widthM) * 100) : 2.5)
   // A screenshot pasted anywhere on this page.
@@ -152,24 +169,28 @@ function Places({ state, session, map, capturing }: { state: SessionState; sessi
         </div>
         <div className="tr-card">
           <h3>{mapName(map)}</h3>
-          <div className="tr-stats">
-            <span>
-              <b>{cov.views}</b> views
-            </span>
-            <span>
-              <b>{cov.percent}%</b> of the map
-            </span>
-            <span>
-              <b>{cov.taught}</b> taught
-            </span>
-            <span>
-              <b>{cov.fixes}</b> from marker
-            </span>
-            <span>
-              <b>{cov.paths}</b> between
-            </span>
-          </div>
-          {cov.common ? <p className="small muted">{cov.common} look the same all over the map (menus, plain trees): they are never used to place you.</p> : null}
+          {held ? (
+            <p className="small muted">In an expedition: what it learns, and where, shows when the expedition ends (Coach settings: live is your choice).</p>
+          ) : (
+            <div className="tr-stats">
+              <span>
+                <b>{cov.views}</b> views
+              </span>
+              <span>
+                <b>{cov.percent}%</b> of the map
+              </span>
+              <span>
+                <b>{cov.taught}</b> taught
+              </span>
+              <span>
+                <b>{cov.fixes}</b> from marker
+              </span>
+              <span>
+                <b>{cov.paths}</b> between
+              </span>
+            </div>
+          )}
+          {cov.common && !held ? <p className="small muted">{cov.common} look the same all over the map (menus, plain trees): they are never used to place you.</p> : null}
           <div className="btn-row">
             <button type="button" className="btn sm primary" aria-pressed={mode === 'teach'} onClick={() => (setMode(mode === 'teach' ? 'none' : 'teach'), setSaid(mode === 'teach' ? '' : shot ? 'Click the map where the screenshot was taken.' : 'Stand still in the game, then click the map where you are.'))}>
               📍 Teach: I am here
@@ -203,12 +224,12 @@ function Places({ state, session, map, capturing }: { state: SessionState; sessi
             <button type="button" className="btn sm ghost" aria-pressed={mode === 'forget'} onClick={() => (setMode(mode === 'forget' ? 'none' : 'forget'), setSaid(mode === 'forget' ? '' : 'Click the map: views learnt within 60 m of there are forgotten.'))}>
               Forget near a click
             </button>
-            <button type="button" className="btn sm ghost" disabled={!cov.views} onClick={() => setSaid(`Forgot ${t.forgetScenes(map)} views on ${mapName(map)}.`)}>
+            <Sure className="btn sm ghost" disabled={!cov.views} onYes={() => setSaid(`Forgot ${t.forgetScenes(map)} views on ${mapName(map)}.`)}>
               Forget this map
-            </button>
-            <button type="button" className="btn sm ghost" disabled={!state.scenes.scenes.length} onClick={() => setSaid(`Forgot all ${t.forgetScenes(null)} learnt views.`)}>
+            </Sure>
+            <Sure className="btn sm ghost" disabled={!state.scenes.scenes.length} onYes={() => setSaid(`Forgot all ${t.forgetScenes(null)} learnt views.`)}>
               Forget all
-            </button>
+            </Sure>
           </div>
           <p className="small tr-said" role="status">
             {said || state.sceneNote || ''}
@@ -306,7 +327,13 @@ function Notes({ session, map, onOpenMap }: { state: SessionState; session: Coac
               })}
           </ul>
           <div className="btn-row">
-            <button type="button" className="btn sm" disabled={!notes.length} onClick={() => (setSaid(session.showNotes(map)), onOpenMap())}>
+            <button
+              type="button"
+              className="btn sm"
+              disabled={!notes.some((n) => n.note.s === 'a')}
+              title={notes.length && !notes.some((n) => n.note.s === 'a') ? 'These notes are on your own map picture, which is not lined up with the place map yet: they show here, and on the Map tab once it is lined up.' : undefined}
+              onClick={() => (setSaid(session.showNotes(map)), onOpenMap())}
+            >
               Show on the Map tab
             </button>
             <button
@@ -320,16 +347,18 @@ function Notes({ session, map, onOpenMap }: { state: SessionState; session: Coac
             >
               Copy squad code
             </button>
-            <button type="button" className="btn sm ghost" disabled={!notes.length} onClick={() => (t.clearNotes(map), setSaid('Notes on this map cleared.'))}>
+            <Sure className="btn sm ghost" disabled={!notes.length} onYes={() => (t.clearNotes(map), setSaid('Notes on this map cleared.'))}>
               Clear this map
-            </button>
+            </Sure>
           </div>
           <form
             className="tr-form"
             onSubmit={(e) => {
               e.preventDefault()
-              setSaid(t.useNotesCode(code))
-              setCode('')
+              const r = t.useNotesCode(code)
+              setSaid(r)
+              // A code that did not read stays in the box to be fixed.
+              if (r.startsWith('Added')) setCode('')
             }}
           >
             <input className="tr-mono" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Squad notes code: HN1.…" aria-label="Squad notes code" spellCheck={false} />
@@ -397,7 +426,8 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
   const note = refsNote(state.sounds.tuning)
   const withM = state.sounds.clips.filter((c) => c.m !== undefined).length
   const on = t.soundOn()
-  const hidden = !!state.raidClock && !session.liveAllowed()
+  const hidden = session.gameHeld()
+  const kinds = new Set(state.sounds.clips.map((c) => c.label)).size
   const ask = (not?: string) => {
     const q = clipQuestion(state.sounds, Math.random, not)
     if (!q) return setSaid('The quiz needs at least two clips with different labels.')
@@ -429,7 +459,7 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
                 ■ Stop listening
               </button>
             )}
-            <Meter session={session} on={state.listening} />
+            <Meter session={session} on={state.listening && !hidden} />
           </div>
           <p className="small tr-said" role="status">
             {said || state.soundNote || ''}
@@ -448,8 +478,9 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
             className="tr-form"
             onSubmit={(e) => {
               e.preventDefault()
-              setSaid(t.teachSound(name, 'note'))
-              setName('')
+              const r = t.teachSound(name, 'note')
+              setSaid(r)
+              if (r.startsWith('Learnt')) setName('')
             }}
           >
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Another sound: “boss roar”" aria-label="Name of the sound" />
@@ -564,10 +595,16 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
               ))}
             </select>
             <input className="tr-m" value={clipM} onChange={(e) => setClipM(e.target.value)} placeholder="How far (m), if known" inputMode="numeric" maxLength={5} aria-label="How far away it was, in metres (optional)" />
-            <button type="button" className="btn sm" disabled={!state.listening || state.sounds.clips.length >= MAX_CLIPS} onClick={() => (setSaid(t.saveClip(label, metresSaid(clipM) ?? undefined)), setClipM(''))}>
+            <button type="button" className="btn sm" disabled={!state.listening || state.sounds.clips.length >= MAX_CLIPS} onClick={() => {
+                const m = clipM.trim() ? metresSaid(clipM) : undefined
+                if (m === null) return setSaid('Give a distance between 5 and 3000 metres, or leave it empty.')
+                setSaid(t.saveClip(label, m))
+                setClipM('')
+              }}
+            >
               Save the last 4 s
             </button>
-            <button type="button" className="btn sm primary" disabled={state.sounds.clips.length < 2} onClick={() => ask()}>
+            <button type="button" className="btn sm primary" disabled={kinds < 2} onClick={() => ask()} title={kinds < 2 ? 'Needs clips of at least two different kinds.' : undefined}>
               Quiz me
             </button>
             <button type="button" className="btn sm" disabled={withM < 2} onClick={() => askFar()} title="Hear a clip you saved with a distance and say how far it was. Needs two clips saved with a distance.">
@@ -625,9 +662,9 @@ function Sound({ state, session }: { state: SessionState; session: CoachSession 
               </li>
             ))}
           </ul>
-          <button type="button" className="link-btn small" onClick={() => (t.forgetSounds(), setQuiz(null), setSaid('Forgot everything taught about sound.'))}>
+          <Sure className="link-btn small" onYes={() => (t.forgetSounds(), setQuiz(null), setSaid('Forgot everything taught about sound.'))}>
             Forget all taught sounds, tuning and clips
-          </button>
+          </Sure>
         </div>
       </div>
     </div>

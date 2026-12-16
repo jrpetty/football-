@@ -7,6 +7,7 @@ import { sessionCard, sessionCardText, sessionRaids } from '../src/core/hunger/s
 import { addNote, EMPTY_TRAIN, isTrainBook, mergeNotes, noteRisk, notesCode, notesSummary, notesText, readNotesCode } from '../src/core/hunger/trainBook.ts'
 import { BANNED_CLAIMS } from '../src/core/profile/schema.ts'
 import { BAND_WORDS, bandOfMetres, refsNote, countSound, DEFAULT_TUNING, dropRef, framesText, isTemplate, isTuning, MAX_REFS, metresSaid, myShot, NO_SOUNDS, notAShot, shotWas, SoundEngine, soundLine, soundSaid, trimSteps, wasNear, type SoundEvent } from '../src/core/sound/detector.ts'
+import { TRAIN_START, TrainHub, type TrainState } from '../src/ui/train.ts'
 import { addClip, clipQuestion, clipSamples, clipText, distanceQuestion, EMPTY_SOUNDS, isSoundBook, MAX_CLIPS, removeClip } from '../src/core/sound/soundBook.ts'
 
 function rng(seed: number) {
@@ -628,4 +629,80 @@ test('expedition records keep a challenge code and sound counts, and refuse bad 
   assert.ok(isExpeditionBook(ok))
   assert.ok(!isExpeditionBook({ version: 1, expeditions: [raid('ex-aaa1', 1_797_000_000_000, 'died', { challenge: { title: 'x', code: 'nope' } })] }))
   assert.ok(!isExpeditionBook({ version: 1, expeditions: [raid('ex-aaa1', 1_797_000_000_000, 'died', { sounds: { shots: 3, near: 1, mid: 1, far: 1, explosions: 0, fights: 0, east: 2 } as never })] }))
+})
+
+// --- The hub: what is held in an expedition, and what the rows do --------------------------------
+
+function hub(o: { held?: boolean; inRaid?: boolean } = {}) {
+  let state: TrainState = { ...TRAIN_START }
+  const said: string[] = []
+  const flags = { held: !!o.held, inRaid: !!o.inRaid }
+  const h = new TrainHub({
+    get: () => state,
+    set: (p) => (state = { ...state, ...p }),
+    loadDoc: async () => null,
+    saveDoc: async () => true,
+    ctx: () => 1,
+    setCtx: () => undefined,
+    map: () => 'sarlat-farm',
+    space: () => ({ s: 'a', widthM: 1500 }),
+    keep: (_m, p) => ({ ...p, s: 'a' }),
+    show: (_m, p) => ({ x: p.x, y: p.y }),
+    frame: async () => null,
+    capturing: () => false,
+    held: () => flags.held,
+    inRaid: () => flags.inRaid,
+    place: () => true,
+    say: (t) => void said.push(t),
+    lastBalloon: () => undefined,
+    armSound: async () => ({ ok: false }),
+  })
+  const play = (b: Float32Array, t0: number) => {
+    for (let i = 0; i < b.length; i += 4096) h.feed(b.subarray(i, Math.min(b.length, i + 4096)), R, t0 + (Math.min(b.length, i + 4096) / R) * 1000)
+  }
+  return { h, said, flags, play, state: () => state }
+}
+
+test('the hub: in an expedition with live help off, sounds are counted but not shown or said until it ends', async () => {
+  const x = hub({ held: true, inRaid: true })
+  x.play(audio(8, (b, r) => { shot(b, r, 2, 0.5); shot(b, r, 5, 0.5) }), 1_000_000)
+  assert.equal(x.state().raidSounds.shots, 2)
+  assert.deepEqual(x.state().heard, [])
+  assert.deepEqual(x.said, [])
+  // "Where is this?" waits too.
+  assert.match((await x.h.whereIs('sarlat-farm')).text, /when the expedition ends/)
+  // Still held: the timer changes nothing.
+  x.h.sync()
+  assert.deepEqual(x.state().heard, [])
+  x.flags.held = false
+  x.h.sync()
+  assert.equal(x.state().heard.length, 2)
+  assert.deepEqual(x.said, [])
+})
+
+test('the hub: rows keep their numbers, and this raid\'s count follows what you tell it', () => {
+  const x = hub({ inRaid: true })
+  x.play(audio(11, (b, r) => { shot(b, r, 2, 0.5); shot(b, r, 5, 0.5); shot(b, r, 8, 0.5) }), 1_000_000)
+  const rows = x.state().heard
+  assert.deepEqual(rows.map((h) => h.n), [3, 2, 1])
+  assert.equal(x.state().raidSounds.shots, 3)
+  // "Not a shot" on the middle one: it goes, the others keep their numbers, and the count drops.
+  x.h.tell(2, 'not')
+  assert.deepEqual(x.state().heard.map((h) => h.n), [3, 1])
+  assert.equal(x.state().raidSounds.shots, 2)
+  // "Was far" on a row: the row says far, and the bands follow.
+  const was = x.state().heard.find((h) => h.n === 3)!.near
+  x.h.tell(3, was === 'far' ? 'near' : 'far')
+  const now = x.state().heard.find((h) => h.n === 3)!.near
+  assert.notEqual(now, was)
+  assert.equal(x.state().raidSounds[now], was === now ? 2 : 1)
+  assert.equal(x.state().raidSounds.near + x.state().raidSounds.mid + x.state().raidSounds.far, 2)
+  // "My gun": not one of the others' shots any more.
+  x.h.tell(1, 'mine')
+  assert.equal(x.state().raidSounds.shots, 1)
+  assert.equal(x.state().raidSounds.yours, 1)
+  assert.equal(x.state().heard.find((h) => h.n === 1)!.yours, true)
+  // The latest shot by number, only while it is fresh.
+  assert.equal(x.h.latestShot(1_000_000 + 9_000), 3)
+  assert.equal(x.h.latestShot(1_000_000 + 60_000), null)
 })

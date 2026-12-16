@@ -39,7 +39,7 @@ export function ShareCard({ state, session }: { state: SessionState; session: Co
                   const png = ref.current ? await canvasPng(ref.current) : null
                   if (!png) return setSaid('Could not make the picture.')
                   const r = await session.saveMapImage(png, `hunger-session-${new Date(card.to).toISOString().slice(0, 10)}`)
-                  setSaid(r.ok ? `Saved${r.name ? ` as ${r.name}` : ''}.` : r.error ? 'Not saved.' : 'Not saved.')
+                  setSaid(r.ok ? `Saved${r.name ? ` as ${r.name}` : ''}.` : r.error ? 'Could not save the picture. Copy it instead, or try another folder.' : 'Not saved: you closed the save box.')
                 })()
               }
             >
@@ -50,7 +50,7 @@ export function ShareCard({ state, session }: { state: SessionState; session: Co
             </button>
             <label className="ch-name small">
               Name
-              <input defaultValue={who} placeholder="Me" maxLength={30} onBlur={(e) => session.setMyName(e.target.value)} aria-label="Your name on the card" />
+              <input defaultValue={who} placeholder="Me" maxLength={30} onChange={(e) => session.setMyName(e.target.value)} aria-label="Your name on the card" />
             </label>
           </div>
           {said ? (

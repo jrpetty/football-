@@ -192,7 +192,8 @@ export function recordsReply(q: string, list: readonly Expedition[]): string | n
     if (!k.length) return 'No cause noted for your deaths yet. After a death, tap what killed you on the raid recap.'
     return `What has killed you: ${k.slice(0, 4).map((x) => `${x.killer} ${x.n}`).join(', ')}. From the deaths you noted.`
   }
-  if (/\b(kills?|kill count|fragg?(ed|ing)?)\b/.test(s) && /\b(how many|who|most|total|our|my|stats?)\b/.test(s)) {
+  // "How many shots to kill a bloat" is about the game, not your tally.
+  if (/\b(kills?|kill count|fragg?(ed|ing)?)\b/.test(s) && /\b(how many|who|most|total|our|my|stats?)\b/.test(s) && !/\b(shots?|hits?|bullets?|rounds?|arrows?|swings?|to kill|does it take)\b/.test(s)) {
     const all = killStats(list)
     // The one asked about first ("how many kills has Jon got").
     const named = all.find((x) => x.who !== 'You' && new RegExp(`\\b${x.who.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(s))

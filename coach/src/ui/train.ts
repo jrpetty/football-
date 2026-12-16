@@ -8,7 +8,7 @@
 
 import { addScenes, EMPTY_SCENES, isSceneBook, matchScene, sceneCoverage, sceneIndex, SceneLearner, scenePrintOf, SceneTracker, type SceneBook, type SceneIndex, type SceneMatch } from '../core/hunger/scenePrint.ts'
 import { addNote, clearNotes, EMPTY_TRAIN, isTrainBook, mergeNotes, notesCode, removeNote, type MapNote, type NoteKind, type TrainBook } from '../core/hunger/trainBook.ts'
-import { countSound, dropRef, FAR_OVER_M, framesText, myShot, NEAR_UNDER_M, NO_SOUNDS, notAShot, shotWas, SoundEngine, soundSaid, trimSteps, wasNear, type Nearness, type SoundCounts, type SoundEvent, type SoundTemplate } from '../core/sound/detector.ts'
+import { countSound, dropRef, FAR_OVER_M, framesText, myShot, NEAR_UNDER_M, NO_SOUNDS, notAShot, shotWas, SoundEngine, soundSaid, trimSteps, uncountSound, wasNear, type Nearness, type SoundCounts, type SoundEvent, type SoundTemplate } from '../core/sound/detector.ts'
 import { addClip, clipSamples, CLIP_RATE, EMPTY_SOUNDS, isSoundBook, MAX_CLIPS, MAX_TEMPLATES, removeClip, type SoundBook } from '../core/sound/soundBook.ts'
 import { smallRgba } from './liveMap.ts'
 
@@ -55,7 +55,8 @@ export interface TrainHost {
   show(map: string, p: { x: number; y: number; s: 'a' | 'p' }): { x: number; y: number } | null
   frame(maxW: number): Promise<ArrayBuffer | null>
   capturing(): boolean
-  liveAllowed(): boolean
+  /** In an expedition with live help not chosen: what comes from the game (the view, its sound) waits for the end. */
+  held(): boolean
   inRaid(): boolean
   /** Place the player (live when allowed, else held until the raid ends). True when shown now. */
   place(map: string, p: { x: number; y: number; s: 'a' | 'p' }, r: number): boolean
@@ -202,7 +203,7 @@ export class TrainHub {
     if (placed) {
       const live = this.host.place(map, { x: placed.x, y: placed.y, s: idx.space }, placed.r)
       this.host.set({ sceneSeen: { map, x: placed.x, y: placed.y, space: idx.space, r: placed.r, agree: placed.agree, score: m?.score ?? 0, at: now, placed: true, held: !live, why: live ? `Recognised where you are from the view (within about ${placed.r} m).` : 'Recognised where you are; it shows when the expedition ends (Coach settings: live is your choice).' } })
-    } else if (m && this.host.liveAllowed()) {
+    } else if (m && !this.host.held()) {
       const old = this.host.get().sceneSeen
       // A guess is only shown in the trainer, and never replaces a placing from the last 20 s.
       if (!old?.placed || now - old.at > 20_000) this.host.set({ sceneSeen: { map, x: m.x, y: m.y, space: idx.space, r: m.r, agree: m.agree, score: m.score, at: now, placed: false, held: false, why: m.sure ? 'Looks familiar: one more look to be sure.' : m.why } })
@@ -232,6 +233,7 @@ export class TrainHub {
 
   /** "Where is this?": what the library makes of a view (now, or a screenshot). Nothing is placed. */
   async whereIs(map: string, picture?: Blob | null): Promise<{ ok: boolean; text: string; match?: SceneMatch; at?: { x: number; y: number } | null; top?: { x: number; y: number; score: number }[] }> {
+    if (this.host.held()) return { ok: false, text: 'In an expedition: it says where a view is when the expedition ends (Coach settings: live is your choice).' }
     const v = await this.printOf(picture)
     if (typeof v === 'string') return { ok: false, text: v }
     const idx = this.indexFor(map)
@@ -322,10 +324,14 @@ export class TrainHub {
   private ring: Float32Array | null = null
   private ringAt = 0
   private ringRate = 48000
-  private events: SoundEvent[] = []
+  // Each event keeps the number it was given (rows on the panel are told about by number).
+  private events: { n: number; e: SoundEvent; counted: boolean }[] = []
   private eventNo = 0
   private lastSaid = 0
-  private held: SoundEvent[] = []
+  private waiting = 0
+  private starting = false
+  /** Not listened to until then: a clip being played back is not the game. */
+  private deafUntil = 0
   /** The level now (dB below full scale), for the meter; read by the panel on a timer. */
   level = -100
 
@@ -341,7 +347,16 @@ export class TrainHub {
   /** Start hearing the PC's sound output (Windows). The picture that comes with the request is dropped at once. */
   async listen(): Promise<string> {
     if (!this.soundOn()) return 'Game sound is switched off.'
-    if (this.stream) return 'Already listening.'
+    if (this.stream || this.starting) return 'Already listening.'
+    this.starting = true
+    try {
+      return await this.open()
+    } finally {
+      this.starting = false
+    }
+  }
+
+  private async open(): Promise<string> {
     const armed = await this.host.armSound().catch((e: unknown) => ({ ok: false, error: String(e) }))
     if (!armed.ok) {
       this.host.set({ soundNote: armed.error ?? 'Game sound could not start.' })
@@ -350,6 +365,11 @@ export class TrainHub {
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })
       for (const t of stream.getVideoTracks()) (t.stop(), stream.removeTrack(t))
+      // Switched off (or the game changed) while the request was open: nothing is listened to.
+      if (!this.soundOn()) {
+        for (const t of stream.getTracks()) t.stop()
+        return 'Game sound is switched off.'
+      }
       if (!stream.getAudioTracks().length) {
         for (const t of stream.getTracks()) t.stop()
         throw new Error('no sound came with it')
@@ -411,22 +431,23 @@ export class TrainHub {
       ring[this.ringAt] = samples[i]!
       this.ringAt = (this.ringAt + 1) % ring.length
     }
+    if (endAt < this.deafUntil) return
     const got = this.engine.push(samples, endAt)
     this.level = this.engine.level
     for (const e of got) this.heardOne(e)
   }
 
   private heardOne(e: SoundEvent): void {
-    const live = this.host.liveAllowed()
+    const live = !this.host.held()
     const inRaid = this.host.inRaid()
     if (inRaid) this.host.set({ raidSounds: countSound(this.host.get().raidSounds, e) })
-    this.events = [e, ...this.events].slice(0, 30)
-    this.eventNo++
+    this.events = [{ n: ++this.eventNo, e, counted: inRaid }, ...this.events].slice(0, 30)
     if (!live) {
       // Kept for the end of the raid: counted above, nothing shown or said now.
-      this.held.push(e)
+      this.waiting++
       return
     }
+    this.waiting = 0
     this.showHeard()
     if (e.kind === 'heard') {
       const t = this.host.get().sounds.templates.find((x) => x.id === e.id)
@@ -445,25 +466,38 @@ export class TrainHub {
   }
 
   private showHeard(): void {
-    let n = this.eventNo
-    this.host.set({ heard: this.events.slice(0, 12).map((e) => ({ n: n--, kind: e.kind, at: e.at, near: e.near, level: e.level, conf: e.conf, yours: !!e.yours, ...(e.name ? { name: e.name } : {}), ...(e.shots ? { shots: e.shots } : {}) })) })
+    this.host.set({ heard: this.events.slice(0, 12).map(({ n, e }) => ({ n, kind: e.kind, at: e.at, near: e.near, level: e.level, conf: e.conf, yours: !!e.yours, ...(e.name ? { name: e.name } : {}), ...(e.shots ? { shots: e.shots } : {}) })) })
   }
 
   /** The raid ended (or live help came on): what was held back can show. */
   release(): void {
-    if (this.held.length) {
-      this.held = []
+    if (this.waiting) {
+      this.waiting = 0
       this.showHeard()
     }
   }
 
+  /** Called on a timer: what was held shows as soon as nothing holds it. */
+  sync(): void {
+    if (this.waiting && !this.host.held()) this.release()
+  }
+
   raidStarted(): void {
     this.host.set({ raidSounds: NO_SOUNDS })
-    this.held = []
+    this.waiting = 0
+    for (const x of this.events) x.counted = false
   }
 
   private eventNumbered(n: number): SoundEvent | null {
-    return this.events[this.eventNo - n] ?? null
+    return this.events.find((x) => x.n === n)?.e ?? null
+  }
+
+  /** The row's event as you told it, with this raid's count kept in step. */
+  private retell(e: SoundEvent, to: SoundEvent): void {
+    const row = this.events.find((x) => x.e === e)
+    if (!row) return
+    if (row.counted) this.host.set({ raidSounds: countSound(uncountSound(this.host.get().raidSounds, e), to) })
+    row.e = to
   }
 
   /** Tell it about something it heard: not a shot, my own gun, or how near it really was. */
@@ -475,12 +509,17 @@ export class TrainHub {
     this.host.set({ sounds: { ...s, tuning } })
     if (this.engine) this.engine.tuning = tuning
     this.save('sounds', true)
+    const shown = !this.host.held()
     if (what === 'not') {
-      this.events = this.events.filter((x) => x !== e)
-      this.eventNo--
-      this.showHeard()
+      const row = this.events.find((x) => x.e === e)
+      if (row?.counted) this.host.set({ raidSounds: uncountSound(this.host.get().raidSounds, e) })
+      this.events = this.events.filter((x) => x.e !== e)
+      if (shown) this.showHeard()
       return 'Noted: sounds like that are left out from now on.'
     }
+    // The row says what you told it, and this raid's count follows.
+    this.retell(e, what === 'mine' ? { ...e, yours: true } : { ...e, near: what })
+    if (shown) this.showHeard()
     return what === 'mine' ? 'Learnt your own shot: it is the yardstick for "near", and it is not counted as someone else\'s.' : `Noted: sounds like that count as ${what}.`
   }
 
@@ -533,9 +572,9 @@ export class TrainHub {
   }
 
   /** The newest shot heard, for "that shot was 300 metres". */
-  latestShot(now = Date.now(), withinMs = 30_000): number | null {
-    const i = this.events.findIndex((e) => (e.kind === 'shot' || e.kind === 'explosion') && !e.yours)
-    return i < 0 || now - this.events[i]!.at > withinMs ? null : this.eventNo - i
+  latestShot(now = Date.now(), withinMs = 30_000, o: { explosions?: boolean; yours?: boolean } = {}): number | null {
+    const row = this.events.find(({ e }) => (e.kind === 'shot' || (o.explosions !== false && e.kind === 'explosion')) && (o.yours || !e.yours))
+    return !row || now - row.e.at > withinMs ? null : row.n
   }
 
   dropRef(i: number): void {
@@ -575,6 +614,8 @@ export class TrainHub {
     src.buffer = buf
     src.connect(this.player.destination)
     src.start()
+    // Its own playback comes back through the PC's sound: not listened to until it has finished.
+    this.deafUntil = Date.now() + (data.length / CLIP_RATE) * 1000 + 400
   }
 
   resetTuning(): void {

@@ -91,7 +91,11 @@ export function drawShareCard(canvas: HTMLCanvasElement, c: SessionCard, who: st
     g.font = `600 16px ${FONT}`
     g.fillText(label.toUpperCase(), x + 18, 246)
     g.fillStyle = C.text
-    g.font = `700 ${value.length > 14 ? 24 : value.length > 9 ? 30 : 44}px ${FONT}`
+    // As large as fits the tile: long money ("1 gold 23 silver 45 copper") steps down, and only then is cut.
+    for (let size = 44; size >= 18; size -= 2) {
+      g.font = `700 ${size}px ${FONT}`
+      if (g.measureText(value).width <= tw - 36) break
+    }
     g.fillText(fit(g, value, tw - 36), x + 18, 300)
     g.fillStyle = C.text2
     g.font = `500 16px ${FONT}`
