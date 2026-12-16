@@ -52,6 +52,16 @@ async function check(name, fn) {
   }
 }
 
+/** HUNGER: the quick questions pop up when a raid is logged; close them (checks that are not about them). */
+async function skipAsk() {
+  const shown = await win.waitForSelector('.rq', { timeout: 3_000 }).then(
+    () => true,
+    () => false,
+  )
+  if (shown) await win.click('.rq button[aria-label="Close"]')
+  await win.waitForFunction(() => !document.querySelector('.rq'), null, { timeout: 3_000 })
+}
+
 function assert(cond, message) {
   if (!cond) throw new Error(message)
 }
@@ -811,6 +821,13 @@ await check('HUNGER expedition log: died at a named place by voice, got out by t
   await say('picked up 3 flour', '/Picked up: 3/')
   // Said out loud: the haul is lost, the raid is logged where it ended.
   await say('I died at Pale Quarry', '/Logged: died near Pale Quarry\./')
+  // The quick questions pop up at once, one at a time, each with Skip: kills, then what killed you (the place was said).
+  await win.waitForSelector('.rq .eyebrow >> text=/^Quick questions · 1 of \\d+$/', { timeout: 5_000 })
+  await win.waitForSelector('.rq h2 >> text=Died · Sombre Forest', { timeout: 5_000 })
+  await win.click('.rq [aria-label="Your kills"] button:text-is("2")')
+  await win.waitForSelector('.rq h3 >> text=What killed you?', { timeout: 5_000 })
+  await win.click('.rq [aria-label="What killed you?"] button:text-is("Players")')
+  while (await win.locator('.rq').count()) await win.click('.rq .rq-foot button:has-text("Skip"), .rq .rq-foot button:has-text("Finish")')
   // The Map tab: its mark, a cross, where Pale Quarry is.
   await win.click('nav >> text=Map')
   await win.click('.hm-head [aria-label="Map"] button:has-text("Sombre Forest")')
@@ -820,6 +837,7 @@ await check('HUNGER expedition log: died at a named place by voice, got out by t
   // The button: got out, then where it ended marked with a click.
   await win.click('.hm-side-tabs button:has-text("Raid")')
   await win.click('.hm-raid-end button:has-text("Got out")')
+  await skipAsk()
   await win.waitForSelector('.hm-last-end >> text=/^Logged: Got out on Sombre Forest, just now/', { timeout: 5_000 })
   await win.click('.hm-last-end button:has-text("Mark where it ended")')
   await win.waitForSelector('text=/Click the map where the raid ended/', { timeout: 5_000 })
@@ -869,6 +887,7 @@ await check('HUNGER expedition log: died at a named place by voice, got out by t
   await win.click('nav >> text=Map')
   await win.click('.hm-side-tabs button:has-text("Raid")')
   await win.click('.hm-raid-end button:has-text("Died")')
+  await skipAsk()
   await win.click('nav >> text=Progress')
   await win.waitForFunction(() => document.querySelectorAll('.hx-list .hx-row').length === 3, null, { timeout: 5_000 })
   await win.reload()
@@ -1086,6 +1105,7 @@ await check('HUNGER main screen: opens first with the map, the Companion and you
   await win.click('.hmain-bar button:has-text("Stop")')
   await win.waitForSelector('.hmain-bar button:has-text("Start raid")', { timeout: 5_000 })
   await win.click('.hmain-bar button:has-text("Got out")')
+  await skipAsk()
   await win.waitForSelector('.hmain-note >> text=/^Added 1 item from this raid to your stash, about 26 copper\\. Logged in your expeditions/', { timeout: 5_000 })
   await win.waitForSelector('.hmain-glance >> text=/\\d+ raids? logged: \\d+ got out/', { timeout: 5_000 })
   // Next up after the raid: what it brought out, the quest that now has what it needs, and where to go next.
@@ -1528,6 +1548,7 @@ await check('HUNGER check my reading, raid records and craft & trade: a screensh
   await win.click('.hmain-bar button:has-text("Start raid")')
   await win.waitForSelector(`${nu} .nu-phase >> text=In the raid`, { timeout: 5_000 })
   await win.click('.hmain-bar button:has-text("Died")')
+  await skipAsk()
   await win.waitForSelector(`${nu} .recap h3 >> text=Died · Sombre Forest`, { timeout: 5_000 })
   await win.waitForSelector(`${nu} .recap-ask >> text=Where did you die?`, { timeout: 5_000 })
   // Quick questions: player kills for you and your squadmate (named once, kept for next time).
@@ -1584,6 +1605,66 @@ await check('HUNGER check my reading, raid records and craft & trade: a screensh
   await win.waitForSelector(`${nu} [aria-label="Jon kills"]:text-is("3")`, { timeout: 5_000 })
   await win.click('.hmain-bar button:text-is("Solo")')
   return { verdict: verdict.slice(0, 40), killedBy: last.killedBy, kit: last.kit, kills: last.kills }
+})
+
+await check('HUNGER challenge mode: off until turned on, a hard roll then a re-roll, rolled by voice, taken on, its rules and kills in the raid, asked after it; the briefing, the week and money', async () => {
+  const nu = '.hunger-main .nu'
+  const ask = async (q, reply) => {
+    await win.fill('.hunger-main .comp-chat input[aria-label="Ask the coach"]', q)
+    await win.press('.hunger-main .comp-chat input[aria-label="Ask the coach"]', 'Enter')
+    await win.waitForSelector(`.hunger-main .comp-msg:has(.comp-you:text-is("${q}")) .comp-bot >> text=${reply}`, { timeout: 5_000 })
+  }
+  await win.click('nav >> text=Main screen')
+  // Off by default: rolling by voice says how to turn it on.
+  await ask('roll a challenge', '/Challenge mode is off/')
+  await win.click(`${nu} .ch-off button:has-text("Challenge mode")`)
+  await win.waitForSelector(`${nu} .ch >> text=/Roll for a random kit/`, { timeout: 5_000 })
+  await win.click(`${nu} .ch [aria-label="Kind of challenge"] button:text-is("Hard")`)
+  await win.click(`${nu} .ch button:text-is("Roll")`)
+  await win.waitForSelector(`${nu} .ch-card .ch-tag.ch-hard`, { timeout: 5_000 })
+  const first = await win.textContent(`${nu} .ch-card .ch-title b`)
+  await win.click(`${nu} .ch button:text-is("Re-roll")`)
+  await win.waitForFunction((t) => document.querySelector('.hunger-main .nu .ch-card .ch-title b')?.textContent !== t, first, { timeout: 5_000 })
+  await ask('roll me a fun challenge', '/^Fun challenge, /')
+  await win.waitForSelector(`${nu} .ch-card .ch-tag.ch-fun`, { timeout: 5_000 })
+  assert((await win.locator(`${nu} .ch-rules li`).count()) >= 1, 'house rules')
+  const title = (await win.textContent(`${nu} .ch-card .ch-title b`)).trim()
+  await win.screenshot({ path: join(out, 'hunger-challenge.png') })
+  await win.click(`${nu} .ch button:has-text("Take it on")`)
+  await win.waitForSelector(`${nu} .ch-tag.ch-on`, { timeout: 5_000 })
+  // In the raid: the rules taken on, and kills counted with +1 or said out loud.
+  await win.click('.hmain-bar button:has-text("Start raid")')
+  await win.waitForSelector(`${nu} .ch-during >> text=${title}`, { timeout: 5_000 })
+  await win.click(`${nu} .nu-kills button[aria-label="You: one more kill"]`)
+  await ask('got a kill', 'Kill noted (2 this raid).')
+  await win.waitForSelector(`${nu} .nu-kill:has-text("You") b:text-is("2")`, { timeout: 5_000 })
+  // Got out: the pop-up has the kills already, and asks about the challenge last.
+  await win.click('.hmain-bar button:has-text("Got out")')
+  await win.waitForSelector('.rq h2 >> text=Got out · Sombre Forest', { timeout: 5_000 })
+  await win.waitForSelector('.rq [aria-label="Your kills"] button.primary:text-is("2")', { timeout: 5_000 })
+  for (let i = 0; i < 6 && !(await win.locator('.rq h3:has-text("Did you beat the challenge")').count()); i++) await win.click('.rq .rq-foot button:has-text("Skip")')
+  await win.click('.rq button:has-text("Yes, beat it")')
+  await win.waitForFunction(() => !document.querySelector('.rq'), null, { timeout: 5_000 })
+  await win.waitForSelector(`${nu} .ch >> text=Beaten 1 of 1 challenges.`, { timeout: 5_000 })
+  let last = null
+  for (let i = 0; i < 20 && !last; i++) {
+    const saved = await win.evaluate(() => window.sightline.loadDoc('expeditions', 'hunger'))
+    last = (saved?.expeditions ?? []).find((e) => e.challenge?.title === title && e.challenge.done === true) ?? null
+    if (!last) await win.waitForTimeout(250)
+  }
+  assert(last, 'the challenge beaten is kept with the raid')
+  assert(last.kills?.You === 2, `kills on the raid: ${JSON.stringify(last.kills)}`)
+  // The briefing, by voice; the week and money on Progress.
+  await ask('brief me', '/^Sombre Forest: you got out of \\d+ of \\d+ raids? here\\./')
+  await win.click('nav >> text=Progress')
+  await win.waitForSelector('.ri-week h3 >> text=Your week', { timeout: 10_000 })
+  await win.waitForSelector('.ri-week tr:has(th:text-is("Raids")) td', { timeout: 5_000 })
+  await win.screenshot({ path: join(out, 'hunger-week-money.png'), fullPage: true })
+  // Turned off, it goes back to one small button.
+  await win.click('nav >> text=Main screen')
+  await win.click(`${nu} .ch button:has-text("Turn off")`)
+  await win.waitForSelector(`${nu} .ch-off`, { timeout: 5_000 })
+  return { title, challenge: last?.challenge ?? null, kills: last?.kills ?? null, money: await win.locator('.ri-money').count() }
 })
 
 await check('HUNGER your own AI and ChatGPT: a local AI at a home address is tested, its models listed, picked, and the Companion answers through it with the app\'s tools; an internet address is refused; then ChatGPT answers with its own key while your own AI reads the screen', async () => {

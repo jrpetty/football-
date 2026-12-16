@@ -774,7 +774,33 @@ Then press **Choose the game window**, play, and listen.
     what you can make now (quest needs first), what you are one item short
     of with where to get it and what spare to sell to cover it, and spare
     worth selling; or ask "what can I craft?". Values are rough catalogue
-    guides; shop prices can differ. **Way out**: safest keeps
+    guides; shop prices can differ. **The quick questions pop up** the
+    moment you press Died or Got out (or say it): one at a time, each with
+    Skip, then gone; "Don't ask after raids" turns them off. **Say it in
+    the raid** instead of alt-tabbing: "got a kill", "Jon got a kill",
+    "player at the mill", "picked up 2 flour"; Next up shows the kills so
+    far with +1. **Briefing** (Next up, before a raid, or "brief me"): the
+    map's bosses and how to beat them, where you die most and where you get
+    out most. **Plan my quests over raids** splits the quests you are on by
+    map and raid ("Raid 1, Sombre Forest: …"). **Death review** ("where do
+    I keep dying?", after a death, and on Progress): "3 of your last 5
+    deaths were within 100 m of Pale Quarry, all to players", with a way
+    round drawn on the map. Progress adds **Money** (brought out, lost,
+    per hour of timed raids, best map and way out, your stash's worth over
+    time) and **Your week** (raids, got out, money and kills a raid for
+    each of you against the week before, best gun and map). **Challenge
+    mode** (off until you press it in Next up, or say "turn on challenge
+    mode"): Fun, Hard or Either, then Roll for a random kit from what you
+    own (your stash and the guns you take in) for you and each squadmate,
+    with house rules: Roulette, Duellist, Knife party, Grenadier, Tour
+    guide (go here, then there, then out at one balloon, drawn on the
+    map), Big swing, Bargain bin, Five rounds, Swap meet, Treasure run,
+    Matching outfits; and hard ones: No shooting, Worst blade only (the
+    Pricker, if you own one), Dry feet (you cannot touch water), Bare
+    bones, Iron stomach, Long way home and Boss hunt. Some fun ones add a
+    twist. Take it on, and its rules show in the raid; afterwards the quick
+    questions ask if you beat it ("Beaten 3 of 5 challenges"). Nothing
+    watches the game: the rules are yours to keep. **Way out**: safest keeps
     away from the players and shots you reported, bosses and busy places;
     fastest is the shortest run; best is a balance; tell it which balloons
     are up ("the balloon near Sarlat Village is up"). **Loot runs** score

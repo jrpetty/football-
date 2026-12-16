@@ -87,9 +87,19 @@ export function killStats(list: readonly Expedition[]): KillRow[] {
 export function killsSaid(q: string, squad: readonly string[]): { who: string; n: number } | null {
   const words: Record<string, number> = { no: 0, zero: 0, none: 0, one: 1, a: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }
   const m = q.trim().match(/^(i|me|[a-z][\w'-]{0,29})\s+(?:got|had|has|did|made|scored|with)?\s*(\d{1,2}|no|zero|none|one|a|two|three|four|five|six|seven|eight|nine|ten)\s+(?:player\s+)?kills?\b/i)
-  if (!m) return null
-  const raw = m[1].toLowerCase()
-  const n = /^\d+$/.test(m[2]) ? Number(m[2]) : words[m[2].toLowerCase()]
+  // "got a kill", "Jon killed a player", "I just killed someone", "killed two": one (or the number said).
+  const k = m ? null : q.trim().match(/^(?:(i|me|[a-z][\w'-]{0,29})\s+)?(?:just\s+)?(?:got|killed|downed|dropped)\s+(?:a|one|1|(\d{1,2}|two|three|four|five))?\s*(?:kill|player|players|guy|guys|someone|him|her|them|one)\b/i)
+  if (!m && !k) return null
+  if (k) {
+    const who = (k[1] ?? 'i').toLowerCase()
+    const n = !k[2] ? 1 : /^\d+$/.test(k[2]) ? Number(k[2]) : words[k[2].toLowerCase()]
+    if (who === 'i' || who === 'me') return { who: 'You', n }
+    const name = squad.find((x) => x.toLowerCase() === who)
+    return name ? { who: name, n } : null
+  }
+  // "got 2 kills" with no one named is you.
+  const raw = /^(got|had|did|made|scored|just)$/i.test(m![1]) ? 'i' : m![1].toLowerCase()
+  const n = /^\d+$/.test(m![2]) ? Number(m![2]) : words[m![2].toLowerCase()]
   if (n === undefined || n > 99) return null
   if (raw === 'i' || raw === 'me') return { who: 'You', n }
   const name = squad.find((x) => x.toLowerCase() === raw)

@@ -19,6 +19,7 @@ import { AskView } from './views/AskView.tsx'
 import { DayzMapView, type MapFocus } from './views/DayzMapView.tsx'
 import { HungerMapView } from './views/HungerMapView.tsx'
 import { HungerMainView } from './views/HungerMainView.tsx'
+import { RaidQuestions } from './components/RaidQuestions.tsx'
 import { CompanionView } from './views/CompanionView.tsx'
 import { CoachView } from './views/CoachView.tsx'
 import { HistoryView } from './views/HistoryView.tsx'
@@ -458,6 +459,7 @@ export function App() {
             />
           )}
           {tab === 'map' && profile.id === 'dayz' && <DayzMapView state={state} settings={settings} policy={policy} capturing={capturing} session={session} focus={mapFocus} />}
+          {profile.id === 'hunger' && state.askAbout ? <RaidQuestions state={state} session={session} /> : null}
           {tab === 'main' && profile.id === 'hunger' && <HungerMainView state={state} session={session} profile={profile} settings={settings} capturing={capturing} cloud={cloud} onTab={setTab} />}
           {tab === 'map' && profile.id === 'hunger' && <HungerMapView state={state} session={session} settings={settings} capturing={capturing} cloud={cloud} onSettings={() => setTab('settings')} />}
           {tab === 'quests' && profile.id === 'hunger' && <HungerQuestsView state={state} session={session} settings={settings} capturing={capturing} onOpenMap={() => setTab('map')} />}

@@ -44,6 +44,10 @@ export interface Expedition {
   readonly path?: readonly ExpeditionSpot[]
   /** The haul's value then, in copper (catalogue values change between patches). */
   readonly worth?: number
+  /** Your stash's value just after the raid, in copper (for the money tracker). */
+  readonly stashWorth?: number
+  /** The challenge taken on (challenge mode), and whether you beat it (unset until told). */
+  readonly challenge?: { readonly title: string; readonly done?: boolean }
 }
 
 export interface ExpeditionBook {
@@ -107,6 +111,11 @@ export function isExpedition(v: unknown): v is Expedition {
   }
   if (e.path !== undefined && !(Array.isArray(e.path) && e.path.length <= MAX_PATH && e.path.every(isSpot))) return false
   if (e.worth !== undefined && !(typeof e.worth === 'number' && Number.isInteger(e.worth) && e.worth >= 0 && e.worth <= 1e10)) return false
+  if (e.stashWorth !== undefined && !(typeof e.stashWorth === 'number' && Number.isInteger(e.stashWorth) && e.stashWorth >= 0 && e.stashWorth <= 1e12)) return false
+  if (e.challenge !== undefined) {
+    const c = e.challenge as Record<string, unknown> | null
+    if (!c || typeof c !== 'object' || Array.isArray(c) || !isText(c.title, 60) || (c.done !== undefined && typeof c.done !== 'boolean') || Object.keys(c).some((k) => k !== 'title' && k !== 'done')) return false
+  }
   return true
 }
 

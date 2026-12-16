@@ -126,7 +126,7 @@ export function RaidRecap({ state, session, e, say }: Props) {
 }
 
 /** The map the raid was on, with where you went (a line) and where it ended (a dot); taps place the end when asked. */
-function RecapMap({ session, e, pick, onPick }: { session: CoachSession; e: Expedition; pick: boolean; onPick: (p: { x: number; y: number }) => void }) {
+export function RecapMap({ session, e, pick, onPick }: { session: CoachSession; e: Expedition; pick: boolean; onPick: (p: { x: number; y: number }) => void }) {
   const surface = e.level ? null : session.surfaceFor(e.map)
   if (!surface) return pick ? <p className="small muted">No picture of {mapName(e.map)} yet: get the map pictures on the Map tab, then tap where it ended.</p> : null
   const pts = (e.path ?? []).map((p) => session.onSurface(e.map, p, surface)).filter((p): p is { x: number; y: number } => !!p)

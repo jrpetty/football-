@@ -408,3 +408,46 @@ export function raidPlanDrawing(plan: RaidPlan): { spots: HSpot[]; paths: HPath[
     ],
   }
 }
+
+// --- Quests over several raids ------------------------------------------------------------------------
+
+export interface QuestRaid {
+  readonly map: AtlasMapId
+  readonly mapName: string
+  readonly ids: readonly string[]
+  readonly names: readonly string[]
+  readonly totalMin: number
+}
+
+/**
+ * The quests you are on, split into raids: the map with the most of them first, as many as fit one raid there
+ * (the planner leaves out the costliest), the rest in the next raid on that map; then the next map. Quests a map
+ * cannot route (no objective on any map you have) are named in `elsewhere`.
+ */
+export function questRaids(atlases: readonly Atlas[], book: StashBook, raidMin: number, maxRaids = 6): { raids: QuestRaid[]; elsewhere: string[] } {
+  const mine = new Set(book.active)
+  const per = atlases
+    .map((a) => ({ atlas: a, ids: plannableQuests(a, book).filter((p) => mine.has(p.quest.id)).map((p) => p.quest.id) }))
+    .filter((x) => x.ids.length)
+  const placed = new Set<string>()
+  const raids: QuestRaid[] = []
+  while (raids.length < maxRaids) {
+    const left = per.map((x) => ({ ...x, ids: x.ids.filter((id) => !placed.has(id)) })).filter((x) => x.ids.length)
+    if (!left.length) break
+    left.sort((a, b) => b.ids.length - a.ids.length || a.atlas.name.localeCompare(b.atlas.name))
+    const { atlas, ids } = left[0]
+    const plan = planRaid(atlas, { ids, book, raidMin, start: { kind: 'best' }, dangers: [] })
+    // A quest that does not fit even alone still gets a raid of its own.
+    const take = plan?.ids.length ? plan.ids : ids.slice(0, 1)
+    for (const id of take) placed.add(id)
+    raids.push({ map: atlas.map, mapName: atlas.name, ids: take, names: take.map((id) => questById(id)?.name ?? id), totalMin: plan?.ids.length ? plan.totalMin : 0 })
+  }
+  const elsewhere = [...mine].filter((id) => !placed.has(id)).map((id) => questById(id)?.name ?? id)
+  return { raids, elsewhere }
+}
+
+export function questRaidsLine(r: { raids: readonly QuestRaid[]; elsewhere: readonly string[] }): string {
+  if (!r.raids.length) return r.elsewhere.length ? `None of your quests have a spot on a map yet: ${r.elsewhere.join(', ')}.` : 'Press “I’m on it” on some quests first.'
+  const lines = r.raids.map((x, i) => `Raid ${i + 1}, ${x.mapName}: ${x.names.join(', ')}${x.totalMin ? ` (about ${Math.round(x.totalMin)} min)` : ''}`)
+  return `${lines.join('. ')}.${r.elsewhere.length ? ` Not planned yet (no spot on a map, or more raids needed): ${r.elsewhere.join(', ')}.` : ''}`
+}

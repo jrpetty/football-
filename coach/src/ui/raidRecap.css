@@ -193,3 +193,167 @@
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
+.rq {
+  display: grid;
+  gap: 14px;
+  width: min(560px, calc(92vw - 48px));
+}
+.rq-body {
+  display: grid;
+  gap: 10px;
+}
+.rq-body h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.rq-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rq-n {
+  min-width: 52px;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+.rq-foot {
+  justify-content: space-between;
+  align-items: center;
+}
+.rq-off {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.rq-squad {
+  display: grid;
+  gap: 6px;
+}
+.ri,
+.ch {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ri-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.ri-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+}
+.ri-line {
+  margin: 0;
+}
+.ri-chart {
+  margin: 4px 0 0;
+}
+.ri-chart svg {
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  display: block;
+}
+.ri-axis {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.ri-line-mark {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ri-dot {
+  fill: var(--accent);
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+.ri-table {
+  max-width: 420px;
+}
+.ri-better {
+  color: var(--accent);
+}
+.ri-worse {
+  color: var(--live);
+}
+.ch-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.ch-taken .ch-card {
+  border-color: var(--accent);
+}
+.ch-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 1.05rem;
+}
+.ch-tag {
+  font-size: 0.75rem;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+}
+.ch-fun {
+  color: var(--accent);
+}
+.ch-hard {
+  color: var(--live);
+}
+.ch-on {
+  color: var(--accent);
+}
+.ch-kit,
+.ch-rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.ch-rules li::before {
+  content: '• ';
+}
+.ch-kit li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.ch-who {
+  min-width: 70px;
+  font-weight: 600;
+}
+.ch-item {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.ch-during {
+  display: block;
+}
+.nu-kills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 6px;
+}
+.nu-kill {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}

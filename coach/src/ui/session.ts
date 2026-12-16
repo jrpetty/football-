@@ -17,11 +17,13 @@ import { dueWarning, parseRestarts, warningText } from '../core/dayz/server.ts'
 import { hungerReply, hungerSaid, mapIdFrom, type HungerCtx } from '../core/hunger/companion.ts'
 import { MAPS as HUNGER_MAPS } from '../core/hunger/data.ts'
 import { partyFrom, PARTY_NAMES, raidWarningDue, raidWarningText, type Party, type RaidClock, type RaidNote } from '../core/hunger/raid.ts'
-import { anchorsFrom, EXACT_ALIGN, fitAlign, fromPicture, isAtlasBook, isAtlasMap, isPictureMap, levelOf, locationNamed, nearestLocation, PICTURE_MAPS, pictureWidthM, schematicAlign, schematicSvg, toPicture, type Align, type Atlas, type AtlasMapId } from '../core/hunger/atlas.ts'
+import { anchorsFrom, EXACT_ALIGN, fitAlign, fromPicture, isAtlasBook, isAtlasMap, isPictureMap, levelOf, locationNamed, nearestLocation, PICTURE_MAPS, pictureWidthM, schematicAlign, schematicSvg, toPicture, type Align, type Atlas, type AtlasMapId, type HPath, type HSpot } from '../core/hunger/atlas.ts'
 import { addToHaul, addToStash, completeQuest, EMPTY_STASH, extractHaul, isStashBook, itemNamed, loseHaul, markActive, markDone, myQuests, pickupAdvice, questById, undoComplete, usedBetween, usedLine, type StashBook, type Used } from '../core/hunger/quests.ts'
 import { countLine, worthOf, worthText } from '../core/hunger/raidFlow.ts'
 import { gunNames, killsSaid, recordsCsv, recordsReply } from '../core/hunger/raidStats.ts'
 import { craftAnswer } from '../core/hunger/crafting.ts'
+import { briefingText, deathReview, mapBriefing, moneyLine, moneyStats, weekSummary, type DeathReview, type MapBriefing, type Money, type WeekSummary } from '../core/hunger/raidReview.ts'
+import { challengeText, rollChallenge, type Challenge, type ChallengeMode } from '../core/hunger/challenge.ts'
 import { parseItemList, stashFromSeen, verdictLine, verdicts, type SeenItem } from '../core/hunger/inventory.ts'
 import { stashReply, stashSaid } from '../core/hunger/stashSaid.ts'
 import { EMPTY_QUIZ, isQuizBook, recordAnswer, type QuizBook } from '../core/hunger/quiz.ts'
@@ -30,8 +32,8 @@ import { mapAsk, mapSaid, objectiveAnswer, QUESTS_DRAWN, questMapAnswer, routeTo
 import { askAnything, searchAll } from '../core/hunger/ask.ts'
 import { hmapCard, hungerTurn, type HungerToolEnv } from '../core/hunger/tools.ts'
 import { imageType, stitchTiles } from './mapTiles.ts'
-import { dangersFrom, type RouteMode, type Sighting } from '../core/hunger/routes.ts'
-import { planRaid as planRaidRoute, raidPlanDrawing, raidPlanLine, type RaidPlan } from '../core/hunger/raidPlan.ts'
+import { balloons, costGrid, dangersFrom, gridPath, type Danger, type RouteMode, type Sighting } from '../core/hunger/routes.ts'
+import { planRaid as planRaidRoute, questRaids, questRaidsLine, raidPlanDrawing, raidPlanLine, spawnPoints, type RaidPlan } from '../core/hunger/raidPlan.ts'
 import { withLevelMark } from '../core/hunger/levelMarks.ts'
 import type { LookupKind } from '../core/policy/registry.ts'
 import type { LineupPoint } from '../core/pinBook.ts'
@@ -252,6 +254,12 @@ export interface SessionState {
   readonly expeditionsKept: boolean
   /** The expedition logged last this session (the Map tab offers to mark where it ended). */
   readonly lastExpedition: { readonly id: string; readonly at: number } | null
+  /** HUNGER: the raid just logged, for the quick questions pop-up (null when answered or closed). */
+  readonly askAbout: string | null
+  /** HUNGER: player kills said during this raid, by who ("You", a squadmate). */
+  readonly raidKills: Readonly<Record<string, number>>
+  /** HUNGER challenge mode: the challenge rolled for the next raid, and whether you took it on. */
+  readonly challenge: { readonly c: Challenge; readonly taken: boolean } | null
   /** HUNGER: what the map quiz remembers (per map, each place: right, wrong, the last answer), kept on this PC. */
   readonly quiz: QuizBook
   /** HUNGER: what the Map tab draws: the last answer (places, a quest, a route, a loot run), in atlas fractions. */
@@ -398,6 +406,9 @@ const INITIAL: SessionState = {
   expeditions: [],
   expeditionsKept: false,
   lastExpedition: null,
+  askAbout: null,
+  raidKills: {},
+  challenge: null,
   quiz: EMPTY_QUIZ,
   mapShow: null,
   raidPlan: null,
@@ -1531,6 +1542,7 @@ export class CoachSession {
       this.raidNo++
       this.raidPath = []
       this.gunsSeen.clear()
+      this.set({ raidKills: {} })
     }
     // A new raid: new notes, and the map's raid state (balloons up, places looted, the run) starts again.
     this.set(fresh ? { raidClock: clock, raidNotes: [], raidMap: NO_RAID_MAP } : { raidClock: clock })
@@ -2607,6 +2619,11 @@ export class CoachSession {
         .filter(([k, n]) => k.length <= 80 && n >= 1 && n <= 1_000_000),
     )
     const worth = Math.round(worthOf(kept).copper)
+    const kills = Object.fromEntries(Object.entries(this.state.raidKills).slice(0, MAX_KILLERS))
+    // The stash after this raid (what was brought out goes into it).
+    const after: Record<string, number> = { ...this.state.stash.stash }
+    if (outcome === 'extracted') for (const [k, n] of Object.entries(kept)) after[k] = (after[k] ?? 0) + n
+    const stashWorth = Math.round(worthOf(after).copper)
     const e: Expedition = {
       id: expeditionId(now),
       map,
@@ -2623,12 +2640,15 @@ export class CoachSession {
       ...(used.length ? { gunsUsed: used } : {}),
       ...(path.length >= 2 ? { path } : {}),
       ...(worth > 0 ? { worth } : {}),
+      ...(Object.keys(kills).length ? { kills } : {}),
+      stashWorth,
+      ...(this.state.challenge?.taken ? { challenge: { title: this.state.challenge.c.title.slice(0, 60) } } : {}),
     }
     this.questsSince = []
     this.raidPath = []
     this.gunsSeen.clear()
     // The raid is over: the timer stops.
-    this.set({ expeditions: addExpedition(this.state.expeditions, e), lastExpedition: { id: e.id, at: now }, raidClock: null })
+    this.set({ expeditions: addExpedition(this.state.expeditions, e), lastExpedition: { id: e.id, at: now }, raidClock: null, raidKills: {}, askAbout: this.settings?.context.hunger?.askAfter === 0 ? null : e.id, ...(this.state.challenge?.taken ? { challenge: null } : {}) })
     void this.saveExpeditions()
     return e
   }
@@ -2714,9 +2734,142 @@ export class CoachSession {
     this.replaceExpedition({ ...rest, ...(Object.keys(kills).length ? { kills } : {}) })
   }
 
+  /** The quick questions pop-up is done with (answered, skipped or closed). */
+  closeAsk(): void {
+    if (this.state.askAbout) this.set({ askAbout: null })
+  }
+
+  /** Whether the quick questions pop up when a raid ends (on unless turned off). */
+  askAfterOn(): boolean {
+    return this.settings?.context.hunger?.askAfter !== 0
+  }
+
+  setAskAfter(on: boolean): void {
+    const ctx = this.settings?.context ?? {}
+    this.settingsPatcher?.({ context: { ...ctx, hunger: { ...(ctx.hunger ?? {}), askAfter: on ? 1 : 0 } } })
+  }
+
+  /** HUNGER: the briefing card for a map (bosses, where you die and get out most). */
+  briefing(map: string = this.hungerMap()): MapBriefing {
+    return mapBriefing(map, isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null, this.state.expeditions)
+  }
+
+  /** HUNGER: the quests you are on, split into raids by map. */
+  questRaidPlan(): ReturnType<typeof questRaids> {
+    const atlases = Object.values(this.state.atlases).filter((a): a is Atlas => !!a)
+    const min = Number(this.settings?.context.hunger?.raidMinutes ?? 25)
+    return questRaids(atlases, this.state.stash, Number.isFinite(min) && min > 0 ? min : 25)
+  }
+
+  /** HUNGER: where your latest deaths on a map bunch up, or null. */
+  deathReviewFor(map: string = this.hungerMap()): DeathReview | null {
+    const atlas = isAtlasMap(map) ? this.state.atlases[map] : null
+    if (!atlas) return null
+    return deathReview(map, atlas, this.state.expeditions, (e, p) => this.toAtlas(e.map, p))
+  }
+
+  /** Draw a death review on the map: where your deaths bunch up, and a way round it to the place you get out most. */
+  showDeathReview(map: string = this.hungerMap()): string {
+    const r = this.deathReviewFor(map)
+    const atlas = isAtlasMap(map) ? this.state.atlases[map] : null
+    if (!r || !atlas) return 'Not enough deaths with a place on this map to see a pattern yet.'
+    // During an expedition, drawings are live help: only when it is your choice.
+    if (this.state.raidClock && !this.liveAllowed()) return r.text
+    const deaths = this.state.expeditions
+      .filter((e) => e.map === map && e.outcome === 'died' && e.at && !e.level)
+      .slice(-r.looked)
+      .map((e) => this.toAtlas(map, e.at!))
+      .filter((p): p is { x: number; y: number } => !!p)
+    const spots: HSpot[] = deaths.map((p, i) => ({ label: i === deaths.length - 1 ? 'Your latest death' : 'You died here', x: p.x, y: p.y, cat: 'pin', note: 'death' }))
+    spots.push({ label: `Deaths bunch up${r.place ? ` near ${r.place}` : ''}`, x: r.at.x, y: r.at.y, cat: 'trap' })
+    // A way round: from where those raids came from (or the nearest spawn) to the balloon you use most, keeping well away.
+    const avoid: Danger = { x: r.at.x, y: r.at.y, w: 8, rM: Math.max(120, r.within * 1.5), kind: 'hotspot', why: `where you keep dying${r.place ? ` near ${r.place}` : ''}` }
+    const from = r.from ?? spawnPoints(atlas).map((b) => b.spot).sort((a, b) => Math.hypot(a.x - r.at.x, a.y - r.at.y) - Math.hypot(b.x - r.at.x, b.y - r.at.y))[0] ?? null
+    const outPlace = mapBriefing(map, atlas, this.state.expeditions).outNear[0]?.place
+    const all = balloons(atlas)
+    const outSpot = outPlace ? locationNamed(atlas, outPlace) : null
+    const far = [...all].sort((a, b) => Math.hypot(b.spot.x - r.at.x, b.spot.y - r.at.y) - Math.hypot(a.spot.x - r.at.x, a.spot.y - r.at.y))
+    const to = outSpot ? ([...all].sort((a, b) => Math.hypot(a.spot.x - outSpot.x, a.spot.y - outSpot.y) - Math.hypot(b.spot.x - outSpot.x, b.spot.y - outSpot.y))[0] ?? far[0]) : far[0]
+    const paths: HPath[] = []
+    if (from && to) {
+      const pts = gridPath(costGrid(atlas, [...dangersFrom(atlas, []), avoid], 'safest'), from, to.spot)
+      if (pts.length >= 2) paths.push({ pts, label: `A way round to ${to.label}`, kind: 'extract' })
+    }
+    this.showOnMap({ map: map as AtlasMapId, title: 'Where you keep dying', caption: r.place ? `near ${r.place}` : undefined, spots, paths })
+    return `${r.text}${paths.length ? ' A way round is drawn on the map.' : ''}`
+  }
+
+  /** HUNGER: the money side of your raids. */
+  money(): Money {
+    return moneyStats(this.state.expeditions)
+  }
+
+  /** HUNGER: the last 7 days against the 7 before. */
+  week(now = Date.now()): WeekSummary {
+    return weekSummary(this.state.expeditions, now)
+  }
+
   /** "Keep my raid records on this PC": turns on Remember my games (the log is then saved at once). */
   keepRecords(): void {
     this.settingsPatcher?.({ saveTendencies: true })
+  }
+
+  /** Challenge mode (off unless turned on): a random kit and house rules for the next raid. */
+  challengesOn(): boolean {
+    return this.settings?.context.hunger?.challenges === 1
+  }
+
+  setChallengesOn(on: boolean): void {
+    const ctx = this.settings?.context ?? {}
+    this.settingsPatcher?.({ context: { ...ctx, hunger: { ...(ctx.hunger ?? {}), challenges: on ? 1 : 0 } } })
+    if (!on && this.state.challenge) this.set({ challenge: null })
+  }
+
+  /** Roll a challenge from what you own (the stash and the guns you take in), for you and your squad. */
+  rollChallenge(mode: ChallengeMode = 'any', seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0): Challenge {
+    const map = this.hungerMap()
+    const have = [...Object.entries(this.state.stash.stash).filter(([, n]) => n > 0).map(([k]) => k), ...this.raidKit()]
+    const party = partyFrom(this.settings?.context.hunger?.party)
+    const people = ['You', ...this.squadNames().slice(0, party - 1)]
+    while (people.length < party) people.push(`Squadmate ${people.length}`)
+    const c = rollChallenge({ have, people, map, atlas: isAtlasMap(map) ? (this.state.atlases[map] ?? null) : null, seed, mode, ...(this.state.challenge ? { not: this.state.challenge.c.id } : {}) })
+    this.set({ challenge: { c, taken: false } })
+    return c
+  }
+
+  /** Take the rolled challenge on: your kit becomes the guns you take in, and it is asked about when the raid ends. */
+  takeChallenge(): void {
+    const ch = this.state.challenge
+    if (!ch) return
+    const mine = ch.c.kit.find((k) => k.who === 'You')?.take ?? []
+    if (mine.length) this.setRaidKit(mine)
+    this.set({ challenge: { ...ch, taken: true } })
+  }
+
+  dropChallenge(): void {
+    if (this.state.challenge) this.set({ challenge: null })
+  }
+
+  /** The challenge's stops and balloon on the map (between raids, or live when it is your choice). */
+  showChallenge(): string {
+    const ch = this.state.challenge?.c
+    const map = this.hungerMap()
+    if (!ch || (!ch.stops.length && !ch.out)) return 'Nothing to draw for this challenge.'
+    if (this.state.raidClock && !this.liveAllowed()) return 'Not drawn: live help is off during expeditions (Coach settings). It is drawn between raids.'
+    if (!isAtlasMap(map)) return 'Pick a map first.'
+    const spots: HSpot[] = ch.stops.map((p, i) => ({ label: `${i + 1}. ${p.label}`, x: p.x, y: p.y, cat: 'pin', note: 'challenge' }))
+    if (ch.out) spots.push({ label: `Out: ${ch.out.label}`, x: ch.out.x, y: ch.out.y, cat: 'extract' })
+    const pts = [...ch.stops, ...(ch.out ? [ch.out] : [])].map((p) => ({ x: p.x, y: p.y }))
+    const paths: HPath[] = pts.length >= 2 ? [{ pts, label: ch.title, kind: 'run' }] : []
+    this.showOnMap({ map: map as AtlasMapId, title: `Challenge: ${ch.title}`, caption: ch.blurb, spots, paths })
+    return `${ch.title} is drawn on the map.`
+  }
+
+  /** Whether you beat the challenge in an expedition (null: not said). */
+  setExpeditionChallenge(id: string, done: boolean | null): void {
+    const e = this.state.expeditions.find((x) => x.id === id)
+    if (!e?.challenge) return
+    this.replaceExpedition({ ...e, challenge: { title: e.challenge.title, ...(done === null ? {} : { done }) } })
   }
 
   /** The guns you take in (kept between raids, in Coach settings). */
@@ -2807,7 +2960,35 @@ export class CoachSession {
   }
 
   /** HUNGER: something the player told the coach, applied at once (their own records). Advice in the reply waits like any answer. */
+  /** Kills said: during a raid they add up for it; after one they set the count on the raid just logged. */
+  /** One more (or one fewer) player kill this raid, for you or a squadmate (the +1 in Next up). */
+  addRaidKill(who: string, d: 1 | -1): void {
+    if (!this.state.raidClock) return
+    const n = Math.max(0, Math.min(99, (this.state.raidKills[who] ?? 0) + d))
+    const { [who]: _old, ...rest } = this.state.raidKills
+    const next = n ? { ...rest, [who]: n } : rest
+    if (Object.keys(next).length <= MAX_KILLERS) this.set({ raidKills: next })
+  }
+
+  private killsTold(q: string): string | null {
+    const said = killsSaid(q, this.squadNames())
+    if (said && this.state.raidClock) {
+      const n = (this.state.raidKills[said.who] ?? 0) + Math.max(1, said.n)
+      if (Object.keys({ ...this.state.raidKills, [said.who]: n }).length <= MAX_KILLERS) this.set({ raidKills: { ...this.state.raidKills, [said.who]: Math.min(99, n) } })
+      const total = this.state.raidKills[said.who] ?? n
+      return `${said.who === 'You' ? 'Kill' : `${said.who}: kill`} noted (${total} this raid).`
+    }
+    const lastE = this.state.expeditions.find((x) => x.id === this.state.lastExpedition?.id)
+    if (said && lastE && Date.now() - lastE.endedAt < 6 * 3600_000) {
+      this.setExpeditionKills(lastE.id, said.who, said.n)
+      return `Noted: ${said.who === 'You' ? 'you' : said.who} ${said.n} ${said.n === 1 ? 'kill' : 'kills'} on that raid.`
+    }
+    return null
+  }
+
   private hungerTold(q: string): { text: string; card: Card | null } | null {
+    const kills = this.killsTold(q)
+    if (kills) return { text: kills, card: null }
     const stash = stashSaid(q, this.state.stash)
     if (stash) {
       if (stash.ended) {
@@ -2840,12 +3021,21 @@ export class CoachSession {
   /** HUNGER questions answered on this computer: the stash and quests, the map, damage and health, items, the reference. */
   private hungerLocal(q: string): { text: string; card: Card | null; lookup: LookupKind | null; map: MapAnswer | null } | null {
     if (/\b(what|anything)\b.*\b(can i|could i|to)\b.*\b(craft|make|cook|brew)\b|\bcraft(ing)? (plan|list)\b/i.test(q)) return { text: craftAnswer(this.state.stash), card: null, lookup: 'items', map: null }
-    const said = killsSaid(q, this.squadNames())
-    const lastE = this.state.expeditions.find((x) => x.id === this.state.lastExpedition?.id)
-    if (said && lastE && Date.now() - lastE.endedAt < 6 * 3600_000) {
-      this.setExpeditionKills(lastE.id, said.who, said.n)
-      return { text: `Noted: ${said.who === 'You' ? 'you' : said.who} ${said.n} ${said.n === 1 ? 'kill' : 'kills'} on that raid.`, card: null, lookup: null, map: null }
+    if (/\b(brief(ing)?|brief me|what('s| is) on (this|the) map|map card)\b/i.test(q)) return { text: briefingText(this.briefing()), card: null, lookup: null, map: null }
+    if (/\b(plan (my|the) quests|quests? (over|across|in) (several|more|multiple) raids|which raids?|split (my )?quests)\b/i.test(q)) return { text: questRaidsLine(this.questRaidPlan()), card: null, lookup: null, map: null }
+    if (/\b(challenge mode|challenges)\b/i.test(q) && /\b(turn|switch|put)\b.*\b(on|off)\b|\b(on|off)\b.*\b(challenge mode|challenges)\b/i.test(q)) {
+      const on = !/\boff\b/i.test(q)
+      this.setChallengesOn(on)
+      return { text: on ? 'Challenge mode is on. Say "roll a challenge", or press Roll in Next up.' : 'Challenge mode is off.', card: null, lookup: null, map: null }
     }
+    if (/\b(roll (a|me a|another|the)? ?challenge|challenge me|random kit|kit randomi[sz]er|randomi[sz]e (my )?kit|re-?roll)\b/i.test(q)) {
+      if (!this.challengesOn()) return { text: 'Challenge mode is off. Say "turn on challenge mode", or press Challenge mode in Next up.', card: null, lookup: null, map: null }
+      const mode: ChallengeMode = /\b(hard|tough|difficult)\b/i.test(q) ? 'hard' : /\b(fun|easy)\b/i.test(q) ? 'fun' : 'any'
+      return { text: challengeText(this.rollChallenge(mode)), card: null, lookup: null, map: null }
+    }
+    if (/\b(death review|where do i keep dying|why do i keep dying|review my deaths)\b/i.test(q)) return { text: this.showDeathReview(), card: null, lookup: null, map: null }
+    if (/\b(money|copper|silver|gold|earn(ed|ing)?|profit|per hour)\b/i.test(q) && /\b(how much|my|per hour|made|tracker|best)\b/i.test(q) && !/\bworth\b.*\b(item|this)\b/i.test(q)) return { text: moneyLine(this.money()), card: null, lookup: null, map: null }
+    if (/\b(my week|this week|weekly|week summary|how was (my|the) week)\b/i.test(q)) return { text: this.week().text, card: null, lookup: null, map: null }
     const rec = recordsReply(q, this.state.expeditions)
     if (rec) return { text: rec, card: null, lookup: null, map: null }
     const stash = stashReply(q, this.state.stash)

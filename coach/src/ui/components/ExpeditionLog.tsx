@@ -10,6 +10,7 @@ import { Notice } from './common.tsx'
 import { END_COLOURS } from './raidEnds.tsx'
 import { deathsToFill, gunStats, killerStats, killStats } from '../../core/hunger/raidStats.ts'
 import { RaidRecap } from './RaidRecap.tsx'
+import { DeathReviewLine, MoneyCard, WeekCard } from './RaidInsights.tsx'
 import '../expeditions.css'
 
 const pct = (x: number | null) => (x === null ? '–' : `${Math.round(x * 100)}%`)
@@ -152,6 +153,9 @@ export function ExpeditionLog({ session, onTab }: { session: CoachSession; onTab
               </table>
             </>
           ) : null}
+          <WeekCard state={state} session={session} />
+          <MoneyCard state={state} session={session} />
+          <DeathReviewLine session={session} map={session.hungerMap()} />
           {kills.length ? (
             <>
               <h3 className="hx-h3">Player kills</h3>
