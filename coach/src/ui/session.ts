@@ -2989,7 +2989,9 @@ export class CoachSession {
   setExpeditionChallenge(id: string, done: boolean | null): void {
     const e = this.state.expeditions.find((x) => x.id === id)
     if (!e?.challenge) return
-    this.replaceExpedition({ ...e, challenge: { title: e.challenge.title, ...(done === null ? {} : { done }) } })
+    const { done: _was, ...rest } = e.challenge
+    // The mode, its score and its code stay with the raid; only "beaten" changes.
+    this.replaceExpedition({ ...e, challenge: { ...rest, ...(done === null ? {} : { done }) } })
   }
 
   /** The guns you take in (kept between raids, in Coach settings). */

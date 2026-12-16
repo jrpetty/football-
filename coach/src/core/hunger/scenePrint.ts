@@ -334,6 +334,10 @@ export interface Fix {
 const RUN = 7.5
 const VIEW_KEEP_MS = 150_000
 const FIX_WINDOW_MS = 5_000
+/** The first view after the map closes may come a little later (the look before it was still the map). */
+const AFTER_MS = 8_000
+/** An easy pace (m/s): how far you have probably gone a few seconds after closing the map. */
+const WALK = 4
 const PATH_MAX_MS = 120_000
 const PATH_MAX_M = 450
 
@@ -353,11 +357,11 @@ export class SceneLearner {
     while (this.views.length && at - this.views[0]!.at > VIEW_KEEP_MS) this.views.shift()
     // The first view after a reading (the map just closed): you are still about there.
     const p = this.pending
-    if (p && at > p.at && at - p.at <= FIX_WINDOW_MS) {
+    if (p && at > p.at && at - p.at <= AFTER_MS) {
       this.pending = null
-      return [{ v, fix: p, r: 15 + RUN * ((at - p.at) / 1000), src: 'fix' }]
+      return [{ v, fix: p, r: 15 + WALK * ((at - p.at) / 1000), src: 'fix' }]
     }
-    if (p && at - p.at > FIX_WINDOW_MS) this.pending = null
+    if (p && at - p.at > AFTER_MS) this.pending = null
     return []
   }
 
@@ -366,7 +370,7 @@ export class SceneLearner {
     const out: { v: Uint8Array; fix: Fix; r: number; src: SceneSource }[] = []
     const prev = this.last
     const before = [...this.views].reverse().find((w) => w.at < f.at && f.at - w.at <= FIX_WINDOW_MS)
-    if (before) out.push({ v: before.v, fix: f, r: 15 + RUN * ((f.at - before.at) / 1000), src: 'fix' })
+    if (before) out.push({ v: before.v, fix: f, r: 15 + WALK * ((f.at - before.at) / 1000), src: 'fix' })
     if (prev && prev.map === f.map && prev.s === f.s && f.at > prev.at) {
       const dt = f.at - prev.at
       const dist = Math.hypot(f.x - prev.x, f.y - prev.y) * widthM
@@ -380,7 +384,8 @@ export class SceneLearner {
         }
       }
     }
-    // Views up to this reading are used; what comes next starts again from here.
+    // Views up to this reading are used; what comes next starts again from here. While the map stays open the
+    // readings keep coming: the "after" view is the first one once they stop.
     this.views = []
     this.last = f
     this.pending = f

@@ -177,7 +177,7 @@ export class TrainHub {
     const see = this.seeOn() && this.host.get().scenes.scenes.some((s) => s.map === map)
     if (!learn && !see) return
     // The in-game map was just on screen: that frame is the map, not the world.
-    if (now - this.mapSeenAt < 3200) return
+    if (now - this.mapSeenAt < 4500) return
     this.busy = true
     try {
       const jpeg = await this.host.frame(640)

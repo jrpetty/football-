@@ -826,6 +826,64 @@ Then press **Choose the game window**, play, and listen.
     measurements. **Range finder**: click yourself and a target for metres,
     direction and the gun's damage there. **Pins** of your own (loot spots,
     chests, keys, bosses, players seen) and squad share codes.
+  - **Challenge codes, the weekly challenge and squad results.** Every
+    challenge and game mode has a code (`HG-XXXX-XXXX-XXXX-X`): Copy
+    code, a squadmate types it under "Use code" (or says "use code
+    HG-…"), and they get the same challenge on the same map, with a kit
+    from their own stash. **This week** is one game mode and map, the
+    same for everyone until Monday. After a coded raid, "Compare with
+    your squad" gives your result as one line to paste in chat; paste
+    theirs back and the app ranks them (beaten, score, got out, kills).
+    Nothing is sent by the app: codes and results travel by your own
+    copy and paste.
+  - **Share card.** Progress (and Next up after a raid) → Share card
+    draws your latest session as a picture: raid by raid, got out,
+    player kills by who, what you brought out, challenges, maps. Copy
+    picture, Save as PNG or Copy as text. Made on this PC from your own
+    expedition log.
+  - **Train it** (its own tab). Three things you can teach the app, all
+    kept on this PC and all forgettable:
+    - **Places: recognise where I am from the view.** The app describes
+      a game view as 270 numbers (the directions of edges across a grid
+      and coarse colour: never a picture, and it cannot be turned back
+      into one). With "Learn places while I play" on, each time your own
+      marker is read off the in-game map the views just before and after
+      are learnt at that spot, and the views between two readings are
+      learnt along the line between them. You can also teach by hand:
+      stand still, press "Teach: I am here" and click the map, or use a
+      screenshot. When a later view looks like learnt ones, and several
+      looks in a row agree on a spot you could have reached, the app
+      puts **you** on the map without the in-game map being open (held
+      until the expedition ends unless live help is your choice, like
+      every other reading). "Where is this?" tests a view and shows the
+      candidates. Views that look the same all over the map (menus, the
+      inventory, plain forest) are marked and never used. Honest limits:
+      it needs two or three views per spot, forest and fog look alike so
+      it stays quiet there, and night or weather change the picture. It
+      was tuned on made-up scenes and has not been tried on real HUNGER
+      footage; the coverage numbers show how much it has to go on. It
+      only ever places the player; nothing looks for other players.
+    - **Map notes.** Pick a kind (good loot, players seen, shots heard,
+      infected, trap, danger, spawn point, balloon, quiet way, note) and
+      click the map; the same spot clicked again counts up. Notes go in
+      the map briefing ("From your squad's notes…"), draw on the Map tab
+      ("show our notes"), and travel to your squad as one code. Say
+      "mark a trap here" to note where you are.
+    - **Sound.** Off until you turn it on; Windows only for now. The
+      app hears what the PC plays, in memory, and says what a listener
+      could: a shot or explosion, about how near (near, mid or far, from
+      how loud and how dull it is against your own shot), a busy fight
+      (five shots in fifteen seconds), and a sound you taught it (press
+      "That was the last-balloon call" within four seconds of hearing
+      it: next time, the raid clock goes to ten minutes). It does **not**
+      work out direction or anyone's position, does not listen to words,
+      and records nothing. Tell it "Not a shot", "My gun" or "Was far"
+      and it adjusts. During an expedition what it hears is counted and
+      shown at the end, unless live help is your choice. The **sound
+      trainer** saves the last four seconds as a clip only when you
+      press Save (a clip can hold voice chat: the app says so), and
+      quizzes you on your clips. Untested on real HUNGER audio: the
+      detector is tuned on synthetic shots.
   - **Item pictures and Scan my stash.** Quests & stash → Download item
     pictures fetches every item's picture from Hunger Codex (© Good Fun
     Corporation) on your click and keeps them on this PC; they show beside

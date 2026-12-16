@@ -46,6 +46,10 @@
 | HUNGER map versions | `userData/hunger-map-tags.json`: the version tags (ETags) hungermap.wiki gave the map tiles and place-position files fetched on this PC, to check for map updates. Nothing about the player | Until the data folder is deleted |
 | Start-up problems | `userData/logs/main.log` (and `main.old.log`): the time and the error when the app could not start, a page did not load or stopped, or an error nothing else caught (the message and where in the code). No game data, no keys, nothing the player typed; never sent anywhere | Until the data folder is deleted (about the last 256 KB is kept) |
 | HUNGER map quiz | `userData/quiz/hunger.json`, encrypted where available: per map, the places asked about, with how often each was right and wrong, the last answer and when. Kept whenever the quiz is used (the player's own practice, like the stash) | Until "Start again from nothing" for a map, "Forget", or deleting that game's data |
+| HUNGER learnt places (Train it → Places; "Learn places while I play" is off by default) | `userData/scenes/hunger.json`, encrypted where available: per learnt view, the map, a point on it, when, how it was learnt (your marker, between two marker readings, or taught by you) and the view as 270 numbers (edge directions on a 10×4 grid and coarse colour on a 5×2 grid). **No frame, screenshot or thumbnail**, and the numbers cannot be turned back into a picture. At most 1,500 views a map. Frames and pasted screenshots are read in memory and discarded | Until "Forget near a click", "Forget this map", "Forget all", "Forget", or deleting that game's data |
+| HUNGER map notes (Train it → Map notes) | `userData/train/hunger.json`, encrypted where available: the notes the player clicked onto the map (kind, point, count, up to 80 characters of their words, and "squad" for ones from a code). Shared only by a code the player copies and pastes themselves | Until removed, "Clear this map", "Forget", or deleting that game's data |
+| Game sound (Train it → Sound; off by default, Windows only) | The PC's sound output is heard in the window **in memory only**: the last 4.2 seconds are held to teach a sound or save a clip, then overwritten. Nothing is recorded, written or sent, and speech is never transcribed. `userData/sounds/hunger.json` keeps: the tuning (the loudness and 24-number shape of the player's own shot, shapes they said were not shots), taught sounds as numbers (up to 80 steps × 24 loudness values, not audio), and **clips the player saved by pressing "Save the last 4 s"** (up to 24, four seconds each at 8 kHz, one byte a sample). A clip holds whatever was playing, voice chat included; the app says so beside the button | Until a clip or taught sound is deleted, "Forget all taught sounds, tuning and clips", "Forget", or deleting that game's data |
+| Challenge codes, results, share card | A code holds only which challenge, which map and a random seed. A result line and the share card are made from the player's own expedition log and leave the PC only when the player copies or saves them. The player's name for results is in `settings.json` (up to 30 characters, "Me" if empty) | With the settings / the expedition log |
 | Build orders | `userData/builds/<pack>.json`, encrypted: the builds the player saved (from their own games or public AoE4World games) and the one in use per civilisation | Until deleted, "Forget", or deleting that game's data |
 | Counter-Strike 2 demos (the player opens one) | Read on this computer in a worker thread (`electron/cs2demo.ts`, demoparser2); the file is never changed or sent. What the window gets: the map, players' names and SteamIDs, rounds, kills, damage, blinds, grenade detonations with positions, and each round's buys | Memory only, until the app closes; the player's own SteamID is kept in `settings.json` to find them in the next demo |
 | Discord webhook (opt-in) | `userData/settings.json` (the address is the key to post in that channel; it is shown as a password field) | Until removed in Settings → Discord |
@@ -91,6 +95,24 @@
   streaming and recording software and never interacts with game processes.
   Whether a given anti-cheat or tournament ruleset permits a coaching app at
   all is a per-title, per-event question.
+- **Recognising where the player is, and game sound (HUNGER, Train it).**
+  Both are new and neither has been put to the publisher or checked against
+  the game's anti-cheat rules. What they do and do not do:
+  - Place recognition places **only the player**, from the player's own
+    screen, at a spot the game's own map would also show them. It reads
+    nothing but captured frames, and during an expedition its result is
+    held until the end unless the player chose live help (their decision,
+    shown as such). It never looks for other players.
+  - Game sound uses the operating system's loopback of the PC's own sound
+    output (Windows), the path recording software uses, granted one press
+    at a time and only with the switch on. It reports what a listener could:
+    a shot or explosion, near / mid / far from loudness and dullness, a count.
+    **It works out no direction and no position** (stereo is mixed to one
+    channel before anything is measured), and during an expedition what it
+    hears is counted and shown at the end unless live help is the player's
+    choice.
+  - Neither was tuned on real HUNGER footage or audio (only synthetic
+    scenes and sounds), so how well they work in the game is not known yet.
 - **Blocked capture.** Some games block capture (protected or excluded
   windows give black frames) or use exclusive fullscreen. The coach then
   reports that it cannot see, and infers nothing. It does not try to work

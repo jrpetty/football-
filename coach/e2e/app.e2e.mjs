@@ -1684,6 +1684,178 @@ await check('HUNGER challenge mode: off until turned on, a hard roll then a re-r
   return { title, challenge: last?.challenge ?? null, kills: last?.kills ?? null, money: await win.locator('.ri-money').count() }
 })
 
+await check('HUNGER codes, share card and Train it: a challenge code shared and read back, the weekly challenge, a squad result table; the session as a picture; a view taught from a screenshot and found again, map notes counted and briefed, a notes code, and game sound off by default and refused off Windows', async () => {
+  const nu = '.hunger-main .nu'
+  const ask = async (q, reply) => {
+    await win.fill('.hunger-main .comp-chat input[aria-label="Ask the coach"]', q)
+    await win.press('.hunger-main .comp-chat input[aria-label="Ask the coach"]', 'Enter')
+    await win.waitForSelector(`.hunger-main .comp-msg:has(.comp-you:text-is("${q}")) .comp-bot >> text=${reply}`, { timeout: 5_000 })
+  }
+  await win.click('nav >> text=Main screen')
+  await win.click(`${nu} .ch-off button:has-text("Challenge mode")`)
+  // A game mode has a code; the code typed back in (any case) gives the same mode.
+  await win.click(`${nu} .ch [aria-label="Kind of challenge"] button:text-is("Game modes")`)
+  await win.click(`${nu} .ch-modes button:has-text("Speedrun")`)
+  await win.waitForSelector(`${nu} .ch-code code`, { timeout: 5_000 })
+  const code = (await win.textContent(`${nu} .ch-code code`)).trim()
+  assert(/^HG-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]$/.test(code), `a code: ${code}`)
+  await win.click(`${nu} .ch-modes button:has-text("Ghost")`)
+  await win.fill(`${nu} .ch-codein input`, 'HG-AAAA-AAAA-AAAA-A')
+  await win.click(`${nu} .ch-codein button:has-text("Use code")`)
+  await win.waitForSelector(`${nu} .ch >> text=That is not a challenge code.`, { timeout: 5_000 })
+  await win.fill(`${nu} .ch-codein input`, code.toLowerCase())
+  await win.click(`${nu} .ch-codein button:has-text("Use code")`)
+  await win.waitForSelector(`${nu} .ch >> text=Code read: Speedrun.`, { timeout: 5_000 })
+  assert((await win.textContent(`${nu} .ch-code code`)).trim() === code, 'the same code back')
+  // The weekly challenge, by its button and by voice; then the code again, said to the coach.
+  await win.click(`${nu} .ch-codes button:has-text("This week:")`)
+  await win.waitForSelector(`${nu} .ch-code .ch-tag:text-is("This week")`, { timeout: 5_000 })
+  await ask('weekly challenge', "/^This week's: Game mode, /")
+  await ask(`use code ${code}`, '/^Game mode, Speedrun/')
+  // Played with the code: the result line, and a squadmate's line pasted in makes a table.
+  await win.click(`${nu} .ch button:has-text("Take it on")`)
+  await win.click('.hmain-bar button:has-text("Start raid")')
+  await win.click('.hmain-bar button:has-text("Got out")')
+  await win.waitForSelector('.rq', { timeout: 5_000 })
+  for (let i = 0; i < 8 && (await win.locator('.rq').count()) && !(await win.locator('.rq button:has-text("Yes, beat it")').count()); i++) await win.click('.rq .rq-foot button:has-text("Skip")')
+  if (await win.locator('.rq button:has-text("Yes, beat it")').count()) await win.click('.rq button:has-text("Yes, beat it")')
+  await win.waitForFunction(() => !document.querySelector('.rq'), null, { timeout: 5_000 })
+  await win.click(`${nu} .ch-results button:has-text("Compare with your squad")`)
+  await win.fill(`${nu} .ch-results input[aria-label="Your name on results"]`, 'Tester')
+  await win.locator(`${nu} .ch-results input[aria-label="Your name on results"]`).blur()
+  await win.waitForSelector(`${nu} .ch-results code >> text=/^${code} · Tester: Speedrun, /`, { timeout: 5_000 })
+  const mine = (await win.textContent(`${nu} .ch-results code`)).trim()
+  await win.fill(`${nu} .ch-results textarea`, `gg\n${code} · Jon: Speedrun, beaten, score 9, got out, 3 kills, 2 silver\nHG-ZZZZ-ZZZZ-ZZZZ-Z · Sam: Ghost, beaten, got out, 0 kills, nothing`)
+  await win.waitForSelector(`${nu} .ch-table tbody tr:nth-child(2)`, { timeout: 5_000 })
+  assert((await win.locator(`${nu} .ch-table tbody tr`).count()) === 2, 'two rows for this code')
+  await win.waitForSelector(`${nu} .ch-results >> text=1 pasted line is for a different code, left out.`, { timeout: 5_000 })
+  await win.screenshot({ path: join(out, 'hunger-codes.png') })
+  let coded = null
+  for (let i = 0; i < 20 && !coded; i++) {
+    const saved = await win.evaluate(() => window.sightline.loadDoc('expeditions', 'hunger'))
+    coded = (saved?.expeditions ?? []).find((e) => e.challenge?.code === code) ?? null
+    if (!coded) await win.waitForTimeout(250)
+  }
+  assert(coded?.challenge.code === code && coded.challenge.game === true, 'the code is kept with the raid')
+  await win.click(`${nu} .ch button:has-text("Turn off")`)
+
+  // The share card: the session drawn on this PC.
+  await ask('share card', '/^HUNGER session, Tester: .*\\d+ raids?, out of \\d+\\./')
+  await win.click('nav >> text=Progress')
+  await win.click('.share button:has-text("session:")')
+  await win.waitForSelector('.share canvas.share-canvas', { timeout: 5_000 })
+  const drawn = await win.evaluate(() => {
+    const c = document.querySelector('.share canvas')
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+    const seen = new Set()
+    for (let i = 0; i < d.length; i += 4 * 997) seen.add(`${d[i]},${d[i + 1]},${d[i + 2]}`)
+    return { w: c.width, h: c.height, colours: seen.size, label: c.getAttribute('aria-label') }
+  })
+  assert(drawn.w === 1200 && drawn.h === 675 && drawn.colours > 8, `the card is drawn: ${JSON.stringify(drawn)}`)
+  assert(/^HUNGER session, Tester: /.test(drawn.label), 'the card says the same in words')
+  await win.locator('.share').scrollIntoViewIfNeeded()
+  await win.locator('.share').screenshot({ path: join(out, 'hunger-share-card.png') })
+
+  // Train it. Places: nothing learnt, learning off; a screenshot taught at a click, known again, and found.
+  await win.click('nav >> text=Train it')
+  await win.waitForSelector('.train h2 >> text=Train it', { timeout: 5_000 })
+  await win.click('.train [aria-label="Map"] button:text-is("Sarlat Farm")')
+  assert(!(await win.isChecked('.train .tr-switch:has-text("Learn places while I play") input')), 'learning places is off until turned on')
+  await win.waitForSelector('.train .tr-stats >> text=/^0 views$/', { timeout: 5_000 })
+  const scene = (seed) => rgbaPng(640, 360, (x, y) => {
+    const h = 150 + Math.round(30 * Math.sin((x + seed * 37) / 40))
+    if (y < h) return [120, 150, 190 - Math.round(y / 4), 255]
+    const house = (Math.floor((x + seed * 53) / 90) % 3 === 0 && y < h + 70) || (x + seed * 11) % 61 < 6
+    return house ? [150, 120 + (seed * 20) % 60, 90, 255] : [60, 90 + ((x * 7 + y * 13) % 9) * 3, 40, 255]
+  })
+  const teachAt = async (seed, fx, fy, reply) => {
+    await win.setInputFiles('.train input[type=file]', { name: `view-${seed}.png`, mimeType: 'image/png', buffer: scene(seed) })
+    await win.waitForSelector('.train >> text=Using a screenshot', { timeout: 5_000 })
+    if ((await win.getAttribute('.train button:has-text("Teach: I am here")', 'aria-pressed')) !== 'true') await win.click('.train button:has-text("Teach: I am here")')
+    const box = await win.locator('.train .tr-tap').boundingBox()
+    await win.mouse.click(box.x + box.width * fx, box.y + box.height * fy)
+    await win.waitForSelector(`.train .tr-said >> text=${reply}`, { timeout: 5_000 })
+  }
+  await teachAt(1, 0.3, 0.4, 'Learnt this view here.')
+  await teachAt(1, 0.3, 0.4, 'It already knows this view from here.')
+  await teachAt(2, 0.7, 0.6, 'Learnt this view here.')
+  await win.waitForSelector('.train .tr-stats >> text=/^2 views$/', { timeout: 5_000 })
+  assert((await win.locator('.train .tr-map circle.tr-dot.tr-taught').count()) === 2, 'two dots on the map')
+  await win.click('.train button:has-text("Teach: I am here")')
+  await win.setInputFiles('.train input[type=file]', { name: 'view-1.png', mimeType: 'image/png', buffer: scene(1) })
+  await win.click('.train button:has-text("Where is this?")')
+  await win.waitForSelector('.train .tr-said >> text=/Best likeness (9\\d|100)%/', { timeout: 5_000 })
+  await win.waitForSelector('.train .tr-map circle.tr-ring', { timeout: 5_000 })
+  const ring = await win.evaluate(() => {
+    const c = document.querySelector('.train .tr-map circle.tr-ring')
+    const vb = c.ownerSVGElement.viewBox.baseVal
+    return { x: c.cx.baseVal.value / vb.width, y: c.cy.baseVal.value / vb.height }
+  })
+  assert(Math.abs(ring.x - 0.3) < 0.03 && Math.abs(ring.y - 0.4) < 0.03, `the ring is where it was taught: ${JSON.stringify(ring)}`)
+  await win.screenshot({ path: join(out, 'hunger-train-places.png') })
+  let scenes = null
+  for (let i = 0; i < 20 && (scenes?.scenes?.length ?? 0) < 2; i++) {
+    scenes = await win.evaluate(() => window.sightline.loadDoc('scenes', 'hunger'))
+    if ((scenes?.scenes?.length ?? 0) < 2) await win.waitForTimeout(250)
+  }
+  assert(scenes.scenes.length === 2 && scenes.scenes.every((s) => s.src === 'taught' && s.map === 'sarlat-farm' && s.p.length === 360 && !('jpeg' in s) && !('png' in s)), 'two prints kept as numbers, no picture')
+  // A blank picture is refused; forgetting near a click removes one.
+  await win.setInputFiles('.train input[type=file]', { name: 'black.png', mimeType: 'image/png', buffer: solidPng(320, 180, [8, 8, 8]) })
+  await win.click('.train button:has-text("Where is this?")')
+  await win.waitForSelector('.train .tr-said >> text=That view is too dark or flat', { timeout: 5_000 })
+  await win.click('.train button:has-text("Forget near a click")')
+  const fbox = await win.locator('.train .tr-tap').boundingBox()
+  await win.mouse.click(fbox.x + fbox.width * 0.7, fbox.y + fbox.height * 0.6)
+  await win.waitForSelector('.train .tr-said >> text=Forgot 1 view within 60 m of there.', { timeout: 5_000 })
+  await win.click('.train button:has-text("Forget near a click")')
+
+  // Map notes: a trap clicked twice counts up; in the briefing; a code carries them.
+  await win.click('.train [role=tablist] button:has-text("Map notes")')
+  await win.click('.train [aria-label="Kind of note"] button:has-text("Trap")')
+  await win.fill('.train input[aria-label="Words for the note"]', 'bear trap by the gate')
+  const nbox = await win.locator('.train .tr-tap').boundingBox()
+  await win.mouse.click(nbox.x + nbox.width * 0.5, nbox.y + nbox.height * 0.5)
+  await win.waitForSelector('.train .tr-said >> text=Trap: Noted.', { timeout: 5_000 })
+  await win.mouse.click(nbox.x + nbox.width * 0.5, nbox.y + nbox.height * 0.5)
+  await win.waitForSelector('.train .tr-said >> text=Trap: Noted again: 2 times there now.', { timeout: 5_000 })
+  await win.click('.train [aria-label="Kind of note"] button:has-text("Good loot")')
+  await win.mouse.click(nbox.x + nbox.width * 0.2, nbox.y + nbox.height * 0.3)
+  await win.waitForSelector('.train .tr-notes li >> text=/Trap ×2/', { timeout: 5_000 })
+  await win.waitForSelector('.train .tr-card >> text=/From your squad.s notes\\. Good loot: .*Trap: .*\\(2 times\\): bear trap by the gate\\./', { timeout: 5_000 })
+  await win.screenshot({ path: join(out, 'hunger-train-notes.png') })
+  let train = null
+  for (let i = 0; i < 20 && (train?.notes?.length ?? 0) < 2; i++) {
+    train = await win.evaluate(() => window.sightline.loadDoc('train', 'hunger'))
+    if ((train?.notes?.length ?? 0) < 2) await win.waitForTimeout(250)
+  }
+  assert(train.notes.length === 2 && train.notes.find((n) => n.kind === 'trap').n === 2, 'notes kept, counted')
+  await win.fill('.train input[aria-label="Squad notes code"]', 'not a code')
+  await win.click('.train button:has-text("Add their notes")')
+  await win.waitForSelector('.train .tr-said >> text=That is not a notes code.', { timeout: 5_000 })
+
+  // Sound: off until turned on; on this computer (not Windows) Listen is refused in words, and nothing is heard.
+  await win.click('.train [role=tablist] button:has-text("Sound")')
+  assert(!(await win.isChecked('.train .tr-switch:has-text("Game sound") input')), 'game sound is off until turned on')
+  assert(await win.isDisabled('.train button:has-text("Listen")'), 'Listen waits for the switch')
+  const armedOff = await win.evaluate(() => window.sightline.armGameSound())
+  assert(armedOff.ok === false, 'the main process refuses game sound while it is switched off (or off Windows)')
+  await win.check('.train .tr-switch:has-text("Game sound") input')
+  await win.click('.train button:has-text("Listen")')
+  await win.waitForSelector(process.platform === 'win32' ? '.train .tr-said' : '.train .tr-said >> text=Game sound works on Windows only for now.', { timeout: 10_000 })
+  if (process.platform !== 'win32') assert((await win.locator('.train button:has-text("Stop listening")').count()) === 0, 'not listening')
+  await win.screenshot({ path: join(out, 'hunger-train-sound.png') })
+  await win.uncheck('.train .tr-switch:has-text("Game sound") input')
+
+  // By voice: what it has learnt, the notes in the briefing, a note where you are.
+  await win.click('nav >> text=Main screen')
+  await ask('what have you learnt', '/^On this map: 1 learnt view \\(1 taught by you/')
+  await ask('brief me', '/From your squad.s notes\\./')
+  await ask('start learning places', '/^Learning places while you play/')
+  await ask('stop learning places', '/^Stopped learning places\\./')
+  await ask('listen to the game', '/^Game sound is off\\./')
+  return { code, mine, card: drawn, scenes: scenes.scenes.length, notes: train.notes.length }
+})
+
 await check('HUNGER your own AI and ChatGPT: a local AI at a home address is tested, its models listed, picked, and the Companion answers through it with the app\'s tools; an internet address is refused; then ChatGPT answers with its own key while your own AI reads the screen', async () => {
   // A stand-in for Ollama / LM Studio on this computer: the OpenAI-style /v1 address.
   const seen = []

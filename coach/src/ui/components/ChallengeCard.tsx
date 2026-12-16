@@ -169,7 +169,8 @@ export function SquadResults({ state, session }: { state: SessionState; session:
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [said, setSaid] = useState('')
-  const last = state.expeditions.find((e) => e.challenge?.code)
+  // The newest raid played with a code (the log is kept oldest first).
+  const last = state.expeditions.reduce<(typeof state.expeditions)[number] | null>((best, e) => (e.challenge?.code && (!best || e.endedAt > best.endedAt) ? e : best), null)
   if (!last) return null
   const mine = session.resultFor(last.id)
   const rows = rankResults(readResults(`${mine ?? ''}\n${text}`).filter((r) => r.code === last.challenge!.code))
