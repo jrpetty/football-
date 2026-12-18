@@ -1,0 +1,139 @@
+/* HUNGER map quiz (the Map tab's Quiz tab). Uses the app's tokens (styles.css); classes start with mq-. */
+
+.mq {
+  display: grid;
+  gap: 8px;
+}
+
+.mq p {
+  margin: 0;
+}
+
+.mq-ask {
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.mq-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mq-choice {
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+}
+
+.mq-choice.right,
+.mq-choice.right:disabled {
+  border-color: #12a594;
+  color: var(--text);
+  opacity: 1;
+}
+
+.mq-choice.wrong,
+.mq-choice.wrong:disabled {
+  border-color: #e5484d;
+  opacity: 1;
+}
+
+.mq-said.ok span {
+  color: #12a594;
+}
+
+.mq-said.miss span {
+  color: #e5484d;
+}
+
+.mq-score {
+  font-size: 15px;
+}
+
+.mq-missed {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.mq-kinds {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+/* On the map. */
+.mq-target-ring {
+  fill: none;
+  stroke: #f5c542;
+  stroke-width: 3;
+  animation: mq-pulse 1.4s ease-in-out infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+
+.mq-target-dot {
+  fill: #f5c542;
+  stroke: #0b0d10;
+  stroke-width: 1.5;
+}
+
+@keyframes mq-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mq-target-ring {
+    animation: none;
+  }
+}
+
+.mq-line.ok {
+  stroke: #12a594;
+}
+
+.mq-line.miss {
+  stroke: #e5484d;
+}
+
+.mq-guess circle {
+  fill: #fff;
+  stroke: #0b0d10;
+  stroke-width: 2;
+}
+
+.mq-answer circle {
+  fill: none;
+  stroke-width: 3;
+}
+
+.mq-answer.ok circle {
+  stroke: #12a594;
+}
+
+.mq-answer.miss circle {
+  stroke: #e5484d;
+}
+
+.mq-answer .mq-answer-dot {
+  stroke: #0b0d10;
+  stroke-width: 1.2;
+}
+
+.mq-answer.ok .mq-answer-dot {
+  fill: #12a594;
+}
+
+.mq-answer.miss .mq-answer-dot {
+  fill: #e5484d;
+}

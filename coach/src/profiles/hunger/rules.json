@@ -1,0 +1,1058 @@
+{
+  "readAt": "2026-12-09",
+  "version": "Early Access launch build (3 Dec 2026) plus Hotfix 1 (5 Dec 2026); no public version number found (SteamDB lists launch build 27083183)",
+  "policy": {
+    "antiCheat": "Easy Anti-Cheat, kernel level (Steam store page notice 'Uses Kernel Level Anti-Cheat'; SteamDB lists EasyAntiCheat). The studio confirmed its anti-cheat integration in Missive X.",
+    "thirdParty": [
+      {
+        "quote": "One of the largest milestones completed during this period has been the implementation of our anti-cheat solution. Maintaining fair and competitive gameplay is a major priority for us, and having this system integrated well ahead of launch gives us a strong foundation moving forward.",
+        "url": "https://store.steampowered.com/news/app/1752080/view/526488194423718482",
+        "about": "tools"
+      },
+      {
+        "quote": "Uses Kernel Level Anti-Cheat",
+        "url": "https://store.steampowered.com/app/1752080/HUNGER/",
+        "about": "tools"
+      },
+      {
+        "quote": "Requires agreement to a 3rd-party EULA",
+        "url": "https://store.steampowered.com/app/1752080/HUNGER/",
+        "about": "other"
+      },
+      {
+        "quote": "HUNGER will not support Linux at Early Access launch. This is an intentional decision given the additional complexities surrounding anti-cheat, compatibility, testing and ongoing maintenance.",
+        "url": "https://store.steampowered.com/news/app/1752080/view/678516304865394742",
+        "about": "tools"
+      },
+      {
+        "quote": "HUNGER currently supports Windows only. Linux, SteamOS, Steam Deck and Proton compatibility are not supported at this time.",
+        "url": "https://store.steampowered.com/app/1752080/HUNGER/",
+        "about": "other"
+      },
+      {
+        "quote": "HUNGER® is a registered trademark of Good Fun Corporation Limited in the United Kingdom and elsewhere.",
+        "url": "https://store.steampowered.com/app/1752080/HUNGER/",
+        "about": "ip"
+      },
+      {
+        "quote": "Once you are accepted into the Creator Program, post content using #playHUNGER to be eligible for more exclusive content from GOOD FUN CORPORATION.",
+        "url": "https://www.keymailer.co/goodfuncorp/HUNGERcreatorprogram",
+        "about": "ip"
+      },
+      {
+        "quote": "...distributing \"auto,\" \"macro,\" or \"cheat utility\" programs as well as providing hacked/modded game software through Discord is prohibited",
+        "url": "https://discord.com/community/developing-server-rules",
+        "about": "macros"
+      }
+    ],
+    "modes": [
+      "No offline mode found: online only (Steam lists Online PvP and Online Co-op).",
+      "No private or community servers found.",
+      "No practice range, training or tutorial mode found.",
+      "No PvE-only mode at launch; Ordeals (PvE challenges) are planned for later in 2027 and are not live.",
+      "Chateau social hub between Expeditions: quests, stash, loadout; no other players' matches are affected there.",
+      "Matchmaking split by party size since Hotfix 1: solo players meet only solos, duos only duos, trios only trios."
+    ],
+    "ip": "No fan-content or IP usage policy from Good Fun Corporation was found. HUNGER is a registered trademark of Good Fun Corporation Limited. A Creator Program for content creators exists (Keymailer, hashtag #playHUNGER). Fan sites such as HungerMap state they are independent and not affiliated, and some use data-mined game files; no official approval or objection was found. Low-risk practice for a fan tool: use names for factual reference only, show a clear non-affiliation notice, and avoid official logos, key art and data-mined assets unless permission is given.",
+    "summary": "No HUNGER EULA text, terms of service, code of conduct or studio statement about overlays, map sites, companion apps, macros or AI assistants could be read or found (the Steam EULA page, version 4, was not reachable from this session). The game runs kernel-level Easy Anti-Cheat. A companion that only captures the screen with consent, reads no game memory, sends no input and draws nothing over the game is the lowest-risk design, but it is not explicitly approved. Keep the app in its own window or on a second screen, never hook or inject into the game process, offer no macros or automated input, and favour detailed coaching in the Chateau hub and after the match. Live voice tips during an Expedition are a grey area: no rule found allows or bans them. Read the EULA at store.steampowered.com/eula/1752080_eula_0 before release and consider asking Good Fun Corporation directly.",
+    "sources": [
+      0,
+      1,
+      2,
+      3,
+      6,
+      7,
+      9,
+      10,
+      11,
+      33,
+      42,
+      43,
+      44
+    ]
+  },
+  "mechanics": [
+    {
+      "topic": "health",
+      "text": "Each life starts with 100 health; health comes back only through Medicine items in a dedicated Medicine slot.",
+      "sources": [
+        24
+      ]
+    },
+    {
+      "topic": "health",
+      "text": "Ampoules heal fast in a burst; blood bags heal slowly but can be used repeatedly.",
+      "sources": [
+        24
+      ]
+    },
+    {
+      "topic": "health",
+      "text": "Armour absorbs damage before health and stays broken until repaired with Armour Tongs (reusable, slow) or Armour Plates (single use, instant).",
+      "sources": [
+        23
+      ]
+    },
+    {
+      "topic": "bleeding",
+      "text": "Shambler hits apply Bleed, which damages you while moving; the faster you move, the more damage.",
+      "sources": [
+        24,
+        25
+      ]
+    },
+    {
+      "topic": "bleeding",
+      "text": "Listed debuffs include Light, Mid and Heavy Bleed, Blind, and Light, Mid and Heavy Poison.",
+      "sources": [
+        25
+      ]
+    },
+    {
+      "topic": "other",
+      "text": "A Bloat explosion applies Poison, which an Antidote cures.",
+      "sources": [
+        24
+      ]
+    },
+    {
+      "topic": "stamina",
+      "text": "There are two bars: one pays for melee (swings, blocks, feints) and one for movement (sprint, jump, vault); guides differ on names and on what dodge and feint cost.",
+      "sources": [
+        23
+      ]
+    },
+    {
+      "topic": "stamina",
+      "text": "A block with an empty melee bar breaks; a well-timed block parries and briefly stuns the attacker.",
+      "sources": [
+        23
+      ]
+    },
+    {
+      "topic": "stamina",
+      "text": "Dodging works in any direction but costs a lot of stamina.",
+      "sources": [
+        23
+      ]
+    },
+    {
+      "topic": "hunger",
+      "text": "'The Hunger' is the name for the infected creatures; the store plans more than eight further types of Hunger.",
+      "sources": [
+        0,
+        50
+      ]
+    },
+    {
+      "topic": "hunger",
+      "text": "Food gives timed buffs such as faster stamina regeneration; buffs from the same food category do not stack (fan guide).",
+      "sources": [
+        23
+      ]
+    },
+    {
+      "topic": "plague",
+      "text": "The setting is an alternate, plague-ravaged Napoleonic Europe where most people turned into the Hunger.",
+      "sources": [
+        0,
+        50
+      ]
+    },
+    {
+      "topic": "noise",
+      "text": "A developer said firing a gun alerts everyone on the map.",
+      "sources": [
+        13
+      ]
+    },
+    {
+      "topic": "noise",
+      "text": "Footsteps alert nearby enemies and players; sprinting is louder than walking.",
+      "sources": [
+        30
+      ]
+    },
+    {
+      "topic": "noise",
+      "text": "A 'Sensitive Hearing' audio option makes footsteps easier to pick out without raising gunfire volume.",
+      "sources": [
+        30
+      ]
+    },
+    {
+      "topic": "noise",
+      "text": "The Cunning mastery tree has two noise-reduction skills.",
+      "sources": [
+        30
+      ]
+    },
+    {
+      "topic": "death",
+      "text": "Death loses the gear you carried and the loot from that run; XP and levels are kept.",
+      "sources": [
+        15,
+        26
+      ]
+    },
+    {
+      "topic": "death",
+      "text": "Items in the stash are safe; a Lockbox (for example Silver Pocket or Charon's Oyster) keeps its contents if you die, but it is not available from the start.",
+      "sources": [
+        15,
+        36
+      ]
+    },
+    {
+      "topic": "death",
+      "text": "If a server crashes, gear is reported to return to the stash within about 10 minutes.",
+      "sources": [
+        34
+      ]
+    },
+    {
+      "topic": "other",
+      "text": "There are no forced wipes; characters, stash items and cosmetics persist. Open Beta progress did not carry into Early Access.",
+      "sources": [
+        35,
+        19
+      ]
+    },
+    {
+      "topic": "squad",
+      "text": "Play solo, duo or trio; three is the maximum party size.",
+      "sources": [
+        0,
+        14
+      ]
+    },
+    {
+      "topic": "squad",
+      "text": "Since Hotfix 1, matchmaking is split by party size, and the MMR bracket follows the highest-level party member.",
+      "sources": [
+        4
+      ]
+    },
+    {
+      "topic": "squad",
+      "text": "Solo players get the largest XP bonus, duos a smaller one, trios none.",
+      "sources": [
+        14
+      ]
+    },
+    {
+      "topic": "squad",
+      "text": "The Open Beta changelog reportedly reduced the solo-queue XP modifier (low confidence).",
+      "sources": [
+        45
+      ]
+    },
+    {
+      "topic": "squad",
+      "text": "Voice chat is proximity VOIP, so nearby enemies can hear you.",
+      "sources": [
+        0,
+        14
+      ]
+    },
+    {
+      "topic": "squad",
+      "text": "Downed teammates are revived with the interact key; self-revive comes only from the Anastasis mastery (Survival tree).",
+      "sources": [
+        29
+      ]
+    },
+    {
+      "topic": "raid",
+      "text": "A match is called an Expedition; you leave by balloon.",
+      "sources": [
+        12,
+        16
+      ]
+    },
+    {
+      "topic": "raid",
+      "text": "Stand in an active balloon zone for 30 seconds, then interact with the balloon yourself to leave.",
+      "sources": [
+        16,
+        31
+      ]
+    },
+    {
+      "topic": "raid",
+      "text": "Leaving the zone makes the timer count back down instead of resetting at once.",
+      "sources": [
+        16
+      ]
+    },
+    {
+      "topic": "raid",
+      "text": "Red smoke (community name Deadsmoke) shows when another party is inside the extraction zone.",
+      "sources": [
+        31,
+        32
+      ]
+    },
+    {
+      "topic": "raid",
+      "text": "When the last balloon arrives, a 10-minute countdown starts; anyone not out at zero is lost.",
+      "sources": [
+        16
+      ]
+    },
+    {
+      "topic": "raid",
+      "text": "First balloon reportedly appears about 5 to 7 minutes in (player reports, low confidence).",
+      "sources": [
+        16
+      ]
+    },
+    {
+      "topic": "raid",
+      "text": "Quest progress counts only after a successful extraction.",
+      "sources": [
+        26,
+        32
+      ]
+    },
+    {
+      "topic": "raid",
+      "text": "After a crash or lost connection you have 5 minutes to reconnect; leaving on purpose (menu or Alt+F4) blocks reconnecting.",
+      "sources": [
+        4
+      ]
+    },
+    {
+      "topic": "other",
+      "text": "Three Expedition maps at launch: Sarlat Farm, Jacques Bridge and Sombre Forest.",
+      "sources": [
+        0,
+        37
+      ]
+    },
+    {
+      "topic": "other",
+      "text": "Six playable Living: Eva, Gabriel, Hugo, Marie, Otto and Serine, each with a passive, a tactical and an ultimate; no classes.",
+      "sources": [
+        38,
+        39
+      ]
+    },
+    {
+      "topic": "other",
+      "text": "Masteries are shared across Living in five trees: Cunning, Physiology, Survival, Martial and Arms.",
+      "sources": [
+        38
+      ]
+    },
+    {
+      "topic": "other",
+      "text": "Louis the Stashmaster keeps your stash; expansion slots unlock as your reputation with him rises.",
+      "sources": [
+        2,
+        36
+      ]
+    },
+    {
+      "topic": "other",
+      "text": "More than forty melee and ranged weapons at launch.",
+      "sources": [
+        0
+      ]
+    },
+    {
+      "topic": "other",
+      "text": "Windows only; no Linux, SteamOS, Steam Deck or Proton support at launch.",
+      "sources": [
+        0,
+        46
+      ]
+    }
+  ],
+  "controls": [
+    "Fan-guide defaults (sources 20, 21, 22); Early Access may change them. Rebind via Esc > Options > Key Bindings.",
+    "WASD move, Shift sprint, Ctrl crouch, Space jump or vault, F interact.",
+    "Left mouse attack, right mouse block.",
+    "Q tactical ability, E ultimate ability.",
+    "Alt plus a direction to dodge.",
+    "R feint or reload.",
+    "Number row for equipment: 3 medicine, 6 throwables.",
+    "Tab inventory, J journal, M map."
+  ],
+  "tips": [
+    {
+      "text": "Stay on Sarlat Farm, or Jacques Bridge at most, until you extract reliably.",
+      "sources": [
+        26
+      ]
+    },
+    {
+      "text": "Do not overstay; extract with what you have rather than chase full value.",
+      "sources": [
+        28
+      ]
+    },
+    {
+      "text": "Do not get attached to gear; expect to lose what you carry.",
+      "sources": [
+        27
+      ]
+    },
+    {
+      "text": "Shoot only when needed; gunfire reveals you to the whole map.",
+      "sources": [
+        13,
+        30
+      ]
+    },
+    {
+      "text": "Walk rather than sprint when sneaking.",
+      "sources": [
+        30
+      ]
+    },
+    {
+      "text": "Turn on Sensitive Hearing to pick out footsteps.",
+      "sources": [
+        30
+      ]
+    },
+    {
+      "text": "Red smoke at a balloon means a rival party is in the zone: reposition quietly or wait.",
+      "sources": [
+        31,
+        32
+      ]
+    },
+    {
+      "text": "Stay inside the zone for the full 30 seconds, then press interact on the balloon.",
+      "sources": [
+        16
+      ]
+    },
+    {
+      "text": "Watch for the final-balloon warning; you then have 10 minutes to get out.",
+      "sources": [
+        16
+      ]
+    },
+    {
+      "text": "Once unlocked, put your most valuable item in the Lockbox; quest items in it still need an extraction to count.",
+      "sources": [
+        15,
+        32
+      ]
+    },
+    {
+      "text": "Repair armour between fights.",
+      "sources": [
+        23
+      ]
+    },
+    {
+      "text": "Do not block with an empty melee bar; the block breaks.",
+      "sources": [
+        23
+      ]
+    },
+    {
+      "text": "Save stamina before dodging; dodges cost a lot.",
+      "sources": [
+        23
+      ]
+    },
+    {
+      "text": "Clear threats before reviving a teammate.",
+      "sources": [
+        29
+      ]
+    },
+    {
+      "text": "Eva is often picked for solo play; Marie for co-op.",
+      "sources": [
+        38,
+        39
+      ]
+    },
+    {
+      "text": "If you drop out, relaunch within 5 minutes to rejoin; quitting by menu or Alt+F4 forfeits the run.",
+      "sources": [
+        4
+      ]
+    },
+    {
+      "text": "If Easy Anti-Cheat kicks you mid-run, closing overlay programs such as the Discord overlay is a common fix (fan guide).",
+      "sources": [
+        33
+      ]
+    }
+  ],
+  "glossary": [
+    {
+      "term": "Living",
+      "meaning": "A playable survivor character (six at launch).",
+      "sources": [
+        38,
+        39,
+        50
+      ]
+    },
+    {
+      "term": "the Hunger",
+      "meaning": "The infected creatures that most people turned into; the AI enemies.",
+      "sources": [
+        0,
+        50
+      ]
+    },
+    {
+      "term": "Expedition",
+      "meaning": "A match or raid on one of the maps.",
+      "sources": [
+        12
+      ]
+    },
+    {
+      "term": "Chateau",
+      "meaning": "The social hub between Expeditions.",
+      "sources": [
+        48
+      ]
+    },
+    {
+      "term": "Balloon",
+      "meaning": "The extraction point; stand in its zone, then interact to leave.",
+      "sources": [
+        16
+      ]
+    },
+    {
+      "term": "Deadsmoke",
+      "meaning": "Community name for red smoke at a balloon when another party is in the zone.",
+      "sources": [
+        32,
+        31
+      ]
+    },
+    {
+      "term": "Lockbox",
+      "meaning": "Container that keeps its contents when you die.",
+      "sources": [
+        15
+      ]
+    },
+    {
+      "term": "Stash",
+      "meaning": "Safe storage in the hub, run by Louis the Stashmaster.",
+      "sources": [
+        2,
+        36
+      ]
+    },
+    {
+      "term": "Mastery",
+      "meaning": "Talent from one of five shared trees: Cunning, Physiology, Survival, Martial, Arms.",
+      "sources": [
+        38
+      ]
+    },
+    {
+      "term": "Tactical / Ultimate",
+      "meaning": "A Living's two active abilities (default Q and E).",
+      "sources": [
+        39,
+        20
+      ]
+    },
+    {
+      "term": "Missive",
+      "meaning": "The studio's numbered development posts on Steam.",
+      "sources": [
+        2,
+        5
+      ]
+    },
+    {
+      "term": "First Helpings",
+      "meaning": "Free launch DLC with three Rare Cosmetic Schemas, claimable until 17 December 2026.",
+      "sources": [
+        8
+      ]
+    },
+    {
+      "term": "Ordeals (Trials)",
+      "meaning": "Planned PvE challenge mode, not live yet.",
+      "sources": [
+        17,
+        49
+      ]
+    },
+    {
+      "term": "Battlegrounds",
+      "meaning": "Planned PvP mode, not live yet.",
+      "sources": [
+        47,
+        48
+      ]
+    },
+    {
+      "term": "MMR",
+      "meaning": "Matchmaking rating; in HUNGER the bracket follows the highest-level party member.",
+      "sources": [
+        4
+      ]
+    },
+    {
+      "term": "PvPvE",
+      "meaning": "Players fight both other players and AI enemies in the same match.",
+      "sources": [
+        0
+      ]
+    },
+    {
+      "term": "Extract / exfil",
+      "meaning": "Leave the match alive with your loot.",
+      "sources": [
+        41
+      ]
+    },
+    {
+      "term": "Extract camper",
+      "meaning": "A player who waits at an extraction point to kill people leaving.",
+      "sources": [
+        41
+      ]
+    },
+    {
+      "term": "Rat / ratting",
+      "meaning": "Playing passively, avoiding fights, looting quietly and slipping out.",
+      "sources": [
+        41
+      ]
+    },
+    {
+      "term": "Chad",
+      "meaning": "A fully kitted, confident player who wins on gear.",
+      "sources": [
+        40,
+        41
+      ]
+    },
+    {
+      "term": "Timmy",
+      "meaning": "An undergeared or inexperienced player.",
+      "sources": [
+        40
+      ]
+    },
+    {
+      "term": "Third party",
+      "meaning": "Joining a fight late while two other groups wear each other down.",
+      "sources": [
+        40
+      ]
+    },
+    {
+      "term": "Gear fear",
+      "meaning": "Reluctance to use good gear in case you lose it.",
+      "sources": [
+        40
+      ]
+    },
+    {
+      "term": "Wipe",
+      "meaning": "A periodic reset of all progress in some extraction games; HUNGER has no forced wipes.",
+      "sources": [
+        41,
+        35
+      ]
+    }
+  ],
+  "roadmap": [
+    "Early Access launched 3 December 2026 at 10:00 GMT on Steam (sources 5, 19).",
+    "Hotfix 1 (5 December 2026): Connection Lost fixes, crash fixes, 5-minute reconnect, matchmaking by party size (source 4).",
+    "First Helpings free DLC claimable until 17 December 2026 (source 8).",
+    "Update 1 planned for Q2 2027: mailbox, weapon specialisation, Steam achievements, new weapons, a new map, new enemies, new questlines, cosmetics (fan reports of the official roadmap; sources 17, 47, 48).",
+    "Later in 2027: Ordeals (PvE), Battlegrounds (PvP), throwables and another Living (sources 47, 48).",
+    "Studio estimates about two years in Early Access (source 0).",
+    "Full-version plans: more weapons, two more Expedition locations, three more Chateau areas, more than six more Living, more than eight more Hunger types (source 0).",
+    "Linux support is wanted later but not at launch (sources 0, 6).",
+    "Known issues: rough launch connections; Steam reviews about 77% positive of 1,661 English reviews on 7 December; complaints about stutter, blurry upscaling, disconnects and hard-to-place footsteps (source 18).",
+    "Known issue: the reconnect option can still appear after a server crash (source 4)."
+  ],
+  "unknown": [
+    "Full text of the HUNGER EULA (Steam, version 4): not readable from this session, so no third-party software clause is verified.",
+    "Any Good Fun Corporation terms of service, code of conduct or official Discord rules.",
+    "Any studio statement on overlays, map sites, companion apps, screen readers, streaming tools, macros or AI assistants.",
+    "Whether Easy Anti-Cheat in HUNGER reacts to screen-capture software.",
+    "Formal fan-content or IP usage policy (names, data, images).",
+    "Whether friendly fire is on.",
+    "Server regions and whether players can pick a region.",
+    "Maximum Expedition length and player cap per map (only spawn counts of 16 to 18 are reported).",
+    "Light and darkness mechanics, day and night cycle.",
+    "Any player infection, plague, sanity or fear status.",
+    "Whether a hunger or thirst meter exists; guides describe food only as timed buffs.",
+    "Bleed-out timer when downed.",
+    "Official keybind list and exact public version number.",
+    "Release status on the Epic Games Store (still listed as Coming Soon in search results)."
+  ],
+  "sources": [
+    {
+      "title": "HUNGER on Steam (store page)",
+      "url": "https://store.steampowered.com/app/1752080/HUNGER/",
+      "kind": "official",
+      "date": null,
+      "confidence": "high"
+    },
+    {
+      "title": "Hunger EULA (Steam, version 4) - text not retrieved",
+      "url": "https://store.steampowered.com/eula/1752080_eula_0",
+      "kind": "eula",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "Missive X - The Stash + Development Update",
+      "url": "https://store.steampowered.com/news/app/1752080/view/526488194423718482",
+      "kind": "official",
+      "date": null,
+      "confidence": "high"
+    },
+    {
+      "title": "HUNGER Tech Test 3 - 29th June - Patch Notes",
+      "url": "https://store.steampowered.com/news/app/1752080/view/687509549434798576",
+      "kind": "official",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "Hotfix 1 Deployed",
+      "url": "https://store.steampowered.com/news/app/1752080/view/678516939583129258",
+      "kind": "official",
+      "date": "2026-12-05",
+      "confidence": "high"
+    },
+    {
+      "title": "Missive XXIV - Early Access is now LIVE!",
+      "url": "https://store.steampowered.com/news/app/1752080/view/678516304865397741",
+      "kind": "official",
+      "date": "2026-12-03",
+      "confidence": "high"
+    },
+    {
+      "title": "Missive XXI - Pricing, Editions, and Cosmetic Schemas",
+      "url": "https://store.steampowered.com/news/app/1752080/view/678516304865394742",
+      "kind": "official",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "Hunger on SteamDB",
+      "url": "https://steamdb.info/app/1752080/info/",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "HUNGER - First Helpings (Steam DLC)",
+      "url": "https://store.steampowered.com/app/5430490/HUNGER_First_Helpings/",
+      "kind": "official",
+      "date": null,
+      "confidence": "high"
+    },
+    {
+      "title": "HUNGER Creator Program (Keymailer)",
+      "url": "https://www.keymailer.co/goodfuncorp/HUNGERcreatorprogram",
+      "kind": "official",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "Privacy Policy - HUNGER - Good Fun Corporation",
+      "url": "https://playhunger.com/privacy-policy/",
+      "kind": "official",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "Steam Community hub: Hunger",
+      "url": "https://steamcommunity.com/app/1752080",
+      "kind": "forum",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "HUNGER launches in Early Access on December 3 (Gematsu)",
+      "url": "https://www.gematsu.com/2026/11/hunger-launches-in-early-access-on-december-3",
+      "kind": "review",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "Hunger Is An RPG In Extraction Shooter Clothing (Screen Rant interview)",
+      "url": "https://screenrant.com/hunger-interview/",
+      "kind": "review",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "Can You Play HUNGER Solo? Party Size, Solo XP Bonus and PvE (Metaforge)",
+      "url": "https://metaforge.app/hunger/hunger-solo-squads-party-size",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "What Do You Lose When You Die in HUNGER? (Metaforge)",
+      "url": "https://metaforge.app/hunger/hunger-what-do-you-lose-when-you-die",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "How to Extract in HUNGER (Metaforge)",
+      "url": "https://metaforge.app/hunger/hunger-how-to-extract",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "HUNGER Roadmap: Early Access, Price, First Helpings and Update 1 (Metaforge)",
+      "url": "https://metaforge.app/hunger/hunger-roadmap",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "HUNGER Launch: Player Peak and Steam Reviews (Metaforge)",
+      "url": "https://metaforge.app/hunger/hunger-launch-player-peak-reviews",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "HUNGER Early Access Release Guide (hungers.wiki)",
+      "url": "https://hungers.wiki/updates/early-access/",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "HUNGER Controls & Keybinds Guide (hungers.wiki)",
+      "url": "https://hungers.wiki/tools/controls/",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "All Controls & Keybinds for PC (GMTreks)",
+      "url": "https://gmtreks.com/hunger/page/01M90BE964DRW760YAA1WK17ZZ",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "HUNGER Controls: All PC and Xbox Controller Keybinds (Magic Game World)",
+      "url": "https://www.magicgameworld.com/hunger-controls-all-pc-and-xbox-controller-keybinds/",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "HUNGER Combat Guide: Melee, Blocking, Guns and Stamina (hunger-game.wiki)",
+      "url": "https://hunger-game.wiki/guides/hunger-combat-guide",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "Game guide (HUNGER Companion)",
+      "url": "https://hunger-companion.com/guide",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "Status effects (HUNGER Companion)",
+      "url": "https://hunger-companion.com/effects",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "Beginner Tips for Your First Expedition (GMTreks)",
+      "url": "https://gmtreks.com/hunger/page/01M8V3KYBDJXG9TSCDT9C3B8PH",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "HUNGER: Beginner's Guide, 10 Tips to Start (Closed Beta) (AFK Times)",
+      "url": "https://afktimes.com/en/hunger/guides/beginners-guide-tips/",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "10 Common Beginner Mistakes To Avoid In HUNGER (Rexnor)",
+      "url": "https://rexnor.tv/10-common-beginner-mistakes-to-avoid-in-hunger-beginner-guide-2026/",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "How to Revive & Self-Revive Guide (GMTreks)",
+      "url": "https://gmtreks.com/hunger/page/01M90DP18DKNHYNZNKN7JN4WTS",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "How to Avoid Noise Traps & Environmental Hazards (GMTreks)",
+      "url": "https://gmtreks.com/hunger/page/01M90HE6N0YDDPGRHGBXMF4MSV",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "HUNGER Extraction Guide: Balloons, Red Smoke & Lockbox (Whisper of the House)",
+      "url": "https://www.whisperofthehouse.com/hunger/extraction",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "HUNGER Extraction Guide: Balloons, Timers and Deadsmoke (hunger-game.wiki)",
+      "url": "https://hunger-game.wiki/guides/hunger-extraction-guide",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "How to Fix Crashes & Common Errors (GMTreks)",
+      "url": "https://gmtreks.com/hunger/page/01M90HGSERQSYVJEDXN7PJ341X",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "HUNGER FAQ: Early Access, Price, Editions, Wipe (hungerguide.de)",
+      "url": "https://hungerguide.de/en/faq/",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "Does HUNGER Have Wipes? (Metaforge)",
+      "url": "https://metaforge.app/hunger/hunger-wipes-endgame",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "Stash (Hunger Codex)",
+      "url": "https://hunger-codex.com/stash/",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "All Maps Compared (GMTreks)",
+      "url": "https://gmtreks.com/hunger/page/01M90EWRK25FRF81T3R8B2MFBM",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "HUNGER Best Classes: All 6 Living (Whisper of the House)",
+      "url": "https://www.whisperofthehouse.com/hunger/best-classes",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "HUNGER Characters: All 6 Living and Their Abilities (Timesaver)",
+      "url": "https://timesaver.gg/blog/hunger-extraction-rpg-characters-classes",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "Dark and Darker Terms and Slang Explained (Metabot)",
+      "url": "https://metabot.gg/en/darkanddarker/guides/terminology-and-slang-glossary",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "Tarkov glossary (TarkovForge)",
+      "url": "https://tarkovforge.com/lore/glossary",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "Developing Server Rules (Discord)",
+      "url": "https://discord.com/community/developing-server-rules",
+      "kind": "official",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "waibcam/hunger-overlay (GitHub fan project)",
+      "url": "https://github.com/waibcam/hunger-overlay",
+      "kind": "forum",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "HungerMap (independent fan project)",
+      "url": "https://hungermap.app/",
+      "kind": "wiki",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "HUNGER Hotfix 1 Patch Notes (Timesaver)",
+      "url": "https://timesaver.gg/blog/hunger-hotfix-1-patch-notes-connection-lost-reconnect",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "HUNGER (GamingOnLinux item database)",
+      "url": "https://www.gamingonlinux.com/itemdb/app/47787/hunger/",
+      "kind": "review",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "HUNGER Roadmap: Update 1 in Q2 2027 (Timesaver)",
+      "url": "https://timesaver.gg/blog/hunger-roadmap-update-1-early-access",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "Early Access Roadmap & Update 1 Guide (GMTreks)",
+      "url": "https://gmtreks.com/hunger/page/01M90GYASXMF30EBRY1K9BDT9H",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    },
+    {
+      "title": "HUNGER Roadmap: Update 1, New Maps and Classes (hunger-game.wiki)",
+      "url": "https://hunger-game.wiki/guides/hunger-roadmap",
+      "kind": "guide",
+      "date": null,
+      "confidence": "low"
+    },
+    {
+      "title": "What Is HUNGER? Everything to Know Before Early Access (Metaforge)",
+      "url": "https://metaforge.app/hunger/what-is-hunger",
+      "kind": "guide",
+      "date": null,
+      "confidence": "medium"
+    }
+  ]
+}
