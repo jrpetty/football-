@@ -1,0 +1,158 @@
+{
+ "variants": {
+  "facing=north,wood=oak": {
+   "model": "mc_assistant:block/picnic_table_oak"
+  },
+  "facing=north,wood=spruce": {
+   "model": "mc_assistant:block/picnic_table_spruce"
+  },
+  "facing=north,wood=birch": {
+   "model": "mc_assistant:block/picnic_table_birch"
+  },
+  "facing=north,wood=jungle": {
+   "model": "mc_assistant:block/picnic_table_jungle"
+  },
+  "facing=north,wood=acacia": {
+   "model": "mc_assistant:block/picnic_table_acacia"
+  },
+  "facing=north,wood=dark_oak": {
+   "model": "mc_assistant:block/picnic_table_dark_oak"
+  },
+  "facing=north,wood=mangrove": {
+   "model": "mc_assistant:block/picnic_table_mangrove"
+  },
+  "facing=north,wood=cherry": {
+   "model": "mc_assistant:block/picnic_table_cherry"
+  },
+  "facing=north,wood=bamboo": {
+   "model": "mc_assistant:block/picnic_table_bamboo"
+  },
+  "facing=north,wood=crimson": {
+   "model": "mc_assistant:block/picnic_table_crimson"
+  },
+  "facing=north,wood=warped": {
+   "model": "mc_assistant:block/picnic_table_warped"
+  },
+  "facing=east,wood=oak": {
+   "model": "mc_assistant:block/picnic_table_oak",
+   "y": 90
+  },
+  "facing=east,wood=spruce": {
+   "model": "mc_assistant:block/picnic_table_spruce",
+   "y": 90
+  },
+  "facing=east,wood=birch": {
+   "model": "mc_assistant:block/picnic_table_birch",
+   "y": 90
+  },
+  "facing=east,wood=jungle": {
+   "model": "mc_assistant:block/picnic_table_jungle",
+   "y": 90
+  },
+  "facing=east,wood=acacia": {
+   "model": "mc_assistant:block/picnic_table_acacia",
+   "y": 90
+  },
+  "facing=east,wood=dark_oak": {
+   "model": "mc_assistant:block/picnic_table_dark_oak",
+   "y": 90
+  },
+  "facing=east,wood=mangrove": {
+   "model": "mc_assistant:block/picnic_table_mangrove",
+   "y": 90
+  },
+  "facing=east,wood=cherry": {
+   "model": "mc_assistant:block/picnic_table_cherry",
+   "y": 90
+  },
+  "facing=east,wood=bamboo": {
+   "model": "mc_assistant:block/picnic_table_bamboo",
+   "y": 90
+  },
+  "facing=east,wood=crimson": {
+   "model": "mc_assistant:block/picnic_table_crimson",
+   "y": 90
+  },
+  "facing=east,wood=warped": {
+   "model": "mc_assistant:block/picnic_table_warped",
+   "y": 90
+  },
+  "facing=south,wood=oak": {
+   "model": "mc_assistant:block/picnic_table_oak"
+  },
+  "facing=south,wood=spruce": {
+   "model": "mc_assistant:block/picnic_table_spruce"
+  },
+  "facing=south,wood=birch": {
+   "model": "mc_assistant:block/picnic_table_birch"
+  },
+  "facing=south,wood=jungle": {
+   "model": "mc_assistant:block/picnic_table_jungle"
+  },
+  "facing=south,wood=acacia": {
+   "model": "mc_assistant:block/picnic_table_acacia"
+  },
+  "facing=south,wood=dark_oak": {
+   "model": "mc_assistant:block/picnic_table_dark_oak"
+  },
+  "facing=south,wood=mangrove": {
+   "model": "mc_assistant:block/picnic_table_mangrove"
+  },
+  "facing=south,wood=cherry": {
+   "model": "mc_assistant:block/picnic_table_cherry"
+  },
+  "facing=south,wood=bamboo": {
+   "model": "mc_assistant:block/picnic_table_bamboo"
+  },
+  "facing=south,wood=crimson": {
+   "model": "mc_assistant:block/picnic_table_crimson"
+  },
+  "facing=south,wood=warped": {
+   "model": "mc_assistant:block/picnic_table_warped"
+  },
+  "facing=west,wood=oak": {
+   "model": "mc_assistant:block/picnic_table_oak",
+   "y": 90
+  },
+  "facing=west,wood=spruce": {
+   "model": "mc_assistant:block/picnic_table_spruce",
+   "y": 90
+  },
+  "facing=west,wood=birch": {
+   "model": "mc_assistant:block/picnic_table_birch",
+   "y": 90
+  },
+  "facing=west,wood=jungle": {
+   "model": "mc_assistant:block/picnic_table_jungle",
+   "y": 90
+  },
+  "facing=west,wood=acacia": {
+   "model": "mc_assistant:block/picnic_table_acacia",
+   "y": 90
+  },
+  "facing=west,wood=dark_oak": {
+   "model": "mc_assistant:block/picnic_table_dark_oak",
+   "y": 90
+  },
+  "facing=west,wood=mangrove": {
+   "model": "mc_assistant:block/picnic_table_mangrove",
+   "y": 90
+  },
+  "facing=west,wood=cherry": {
+   "model": "mc_assistant:block/picnic_table_cherry",
+   "y": 90
+  },
+  "facing=west,wood=bamboo": {
+   "model": "mc_assistant:block/picnic_table_bamboo",
+   "y": 90
+  },
+  "facing=west,wood=crimson": {
+   "model": "mc_assistant:block/picnic_table_crimson",
+   "y": 90
+  },
+  "facing=west,wood=warped": {
+   "model": "mc_assistant:block/picnic_table_warped",
+   "y": 90
+  }
+ }
+}

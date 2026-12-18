@@ -1,0 +1,188 @@
+{
+  "render_type": "minecraft:cutout",
+  "ambientocclusion": false,
+  "textures": {
+    "pole": "mc_assistant:block/golf_flag_pole",
+    "cloth": "mc_assistant:block/golf_flag_cloth",
+    "particle": "mc_assistant:block/golf_flag_cloth"
+  },
+  "elements": [
+    {
+      "from": [
+        7,
+        -4,
+        7
+      ],
+      "to": [
+        9,
+        31,
+        9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#pole"
+        },
+        "south": {
+          "texture": "#pole"
+        },
+        "east": {
+          "texture": "#pole"
+        },
+        "west": {
+          "texture": "#pole"
+        },
+        "up": {
+          "texture": "#pole"
+        },
+        "down": {
+          "texture": "#pole"
+        }
+      }
+    },
+    {
+      "from": [
+        9,
+        21,
+        7.5
+      ],
+      "to": [
+        17,
+        31,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            8,
+            10
+          ],
+          "texture": "#cloth"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            8,
+            10
+          ],
+          "texture": "#cloth"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            8,
+            1
+          ],
+          "texture": "#cloth"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            8,
+            1
+          ],
+          "texture": "#cloth"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            1,
+            10
+          ],
+          "texture": "#cloth"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            1,
+            10
+          ],
+          "texture": "#cloth"
+        }
+      }
+    },
+    {
+      "from": [
+        16.5,
+        20.5,
+        7.5
+      ],
+      "to": [
+        24.5,
+        30.5,
+        8.5
+      ],
+      "rotation": {
+        "angle": -22.5,
+        "axis": "y",
+        "origin": [
+          16.5,
+          25,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            0,
+            16,
+            10
+          ],
+          "texture": "#cloth"
+        },
+        "south": {
+          "uv": [
+            8,
+            0,
+            16,
+            10
+          ],
+          "texture": "#cloth"
+        },
+        "up": {
+          "uv": [
+            8,
+            0,
+            16,
+            1
+          ],
+          "texture": "#cloth"
+        },
+        "down": {
+          "uv": [
+            8,
+            0,
+            16,
+            1
+          ],
+          "texture": "#cloth"
+        },
+        "east": {
+          "uv": [
+            15,
+            0,
+            16,
+            10
+          ],
+          "texture": "#cloth"
+        },
+        "west": {
+          "uv": [
+            8,
+            0,
+            9,
+            10
+          ],
+          "texture": "#cloth"
+        }
+      }
+    }
+  ]
+}

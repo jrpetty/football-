@@ -1,0 +1,35 @@
+{
+ "parent": "minecraft:recipes/root",
+ "criteria": {
+  "has_the_recipe": {
+   "trigger": "minecraft:recipe_unlocked",
+   "conditions": {
+    "recipe": "mc_assistant:litter_bin"
+   }
+  },
+  "in_the_world": {
+   "trigger": "minecraft:tick"
+  }
+ },
+ "requirements": [
+  [
+   "has_the_recipe",
+   "in_the_world"
+  ]
+ ],
+ "rewards": {
+  "recipes": [
+   "mc_assistant:litter_bin",
+   "mc_assistant:litter_bin_spruce",
+   "mc_assistant:litter_bin_birch",
+   "mc_assistant:litter_bin_jungle",
+   "mc_assistant:litter_bin_acacia",
+   "mc_assistant:litter_bin_dark_oak",
+   "mc_assistant:litter_bin_mangrove",
+   "mc_assistant:litter_bin_cherry",
+   "mc_assistant:litter_bin_bamboo",
+   "mc_assistant:litter_bin_crimson",
+   "mc_assistant:litter_bin_warped"
+  ]
+ }
+}

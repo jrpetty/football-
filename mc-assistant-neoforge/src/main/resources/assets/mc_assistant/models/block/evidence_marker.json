@@ -1,0 +1,146 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "card": "mc_assistant:block/evidence_marker",
+    "particle": "mc_assistant:block/evidence_marker"
+  },
+  "elements": [
+    {
+      "from": [
+        5,
+        0,
+        6
+      ],
+      "to": [
+        11,
+        5,
+        7
+      ],
+      "rotation": {
+        "origin": [
+          8,
+          0,
+          6.5
+        ],
+        "axis": "x",
+        "angle": -22.5
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#card"
+        },
+        "south": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#card"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            14,
+            4
+          ],
+          "texture": "#card"
+        },
+        "east": {
+          "uv": [
+            2,
+            2,
+            4,
+            14
+          ],
+          "texture": "#card"
+        },
+        "west": {
+          "uv": [
+            2,
+            2,
+            4,
+            14
+          ],
+          "texture": "#card"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        0,
+        9
+      ],
+      "to": [
+        11,
+        5,
+        10
+      ],
+      "rotation": {
+        "origin": [
+          8,
+          0,
+          9.5
+        ],
+        "axis": "x",
+        "angle": 22.5
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#card"
+        },
+        "south": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#card"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            14,
+            4
+          ],
+          "texture": "#card"
+        },
+        "east": {
+          "uv": [
+            2,
+            2,
+            4,
+            14
+          ],
+          "texture": "#card"
+        },
+        "west": {
+          "uv": [
+            2,
+            2,
+            4,
+            14
+          ],
+          "texture": "#card"
+        }
+      }
+    }
+  ]
+}

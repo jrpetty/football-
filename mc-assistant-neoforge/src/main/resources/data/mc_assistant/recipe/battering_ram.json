@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " O ",
+    "HF ",
+    "W W"
+  ],
+  "key": {
+    "O": {
+      "item": "mc_assistant:hide_roof"
+    },
+    "H": {
+      "item": "mc_assistant:ram_head"
+    },
+    "F": {
+      "item": "mc_assistant:timber_frame"
+    },
+    "W": {
+      "item": "mc_assistant:wagon_wheel"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "mc_assistant:battering_ram"
+  }
+}

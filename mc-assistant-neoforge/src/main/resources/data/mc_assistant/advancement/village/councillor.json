@@ -1,0 +1,28 @@
+{
+  "parent": "mc_assistant:village/citizen",
+  "display": {
+    "icon": {
+      "id": "minecraft:lectern"
+    },
+    "title": {
+      "text": "A Seat at the Table"
+    },
+    "description": {
+      "text": "Take a seat on a town's council: elected, co-opted, or offered by the winner"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "granted": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "granted"
+    ]
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/iron_bars_cap_alt",
+  "textures": {
+    "particle": "mc_assistant:block/crime_tape",
+    "bars": "mc_assistant:block/crime_tape",
+    "edge": "mc_assistant:block/crime_tape_edge"
+  },
+  "render_type": "minecraft:cutout"
+}

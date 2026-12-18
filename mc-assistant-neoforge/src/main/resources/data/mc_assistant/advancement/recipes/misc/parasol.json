@@ -1,0 +1,40 @@
+{
+ "parent": "minecraft:recipes/root",
+ "criteria": {
+  "has_the_recipe": {
+   "trigger": "minecraft:recipe_unlocked",
+   "conditions": {
+    "recipe": "mc_assistant:parasol"
+   }
+  },
+  "in_the_world": {
+   "trigger": "minecraft:tick"
+  }
+ },
+ "requirements": [
+  [
+   "has_the_recipe",
+   "in_the_world"
+  ]
+ ],
+ "rewards": {
+  "recipes": [
+   "mc_assistant:parasol",
+   "mc_assistant:parasol_orange",
+   "mc_assistant:parasol_magenta",
+   "mc_assistant:parasol_light_blue",
+   "mc_assistant:parasol_yellow",
+   "mc_assistant:parasol_lime",
+   "mc_assistant:parasol_pink",
+   "mc_assistant:parasol_gray",
+   "mc_assistant:parasol_light_gray",
+   "mc_assistant:parasol_cyan",
+   "mc_assistant:parasol_purple",
+   "mc_assistant:parasol_blue",
+   "mc_assistant:parasol_brown",
+   "mc_assistant:parasol_green",
+   "mc_assistant:parasol_red",
+   "mc_assistant:parasol_black"
+  ]
+ }
+}

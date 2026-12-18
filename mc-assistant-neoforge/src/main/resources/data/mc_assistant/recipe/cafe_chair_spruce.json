@@ -1,0 +1,26 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "decorations",
+ "pattern": [
+  "T  ",
+  "TSS",
+  "T T"
+ ],
+ "key": {
+  "S": {
+   "item": "minecraft:spruce_slab"
+  },
+  "T": {
+   "item": "minecraft:stick"
+  }
+ },
+ "result": {
+  "id": "mc_assistant:cafe_chair",
+  "count": 2,
+  "components": {
+   "minecraft:block_state": {
+    "wood": "spruce"
+   }
+  }
+ }
+}

@@ -1,0 +1,46 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "minecraft:block/iron_block",
+    "base": "minecraft:block/smooth_stone",
+    "side": "minecraft:block/smooth_stone_slab_side",
+    "frame": "minecraft:block/iron_block",
+    "dark": "minecraft:block/anvil",
+    "fire": "minecraft:block/furnace_front_on",
+    "furnace": "minecraft:block/furnace_side",
+    "gold": "minecraft:block/gold_block"
+  },
+  "elements": [
+    { "from": [1, 0, 1], "to": [15, 4, 15], "faces": {
+      "north": { "uv": [1, 12, 15, 16], "texture": "#side" }, "south": { "uv": [1, 12, 15, 16], "texture": "#side" },
+      "east": { "uv": [1, 12, 15, 16], "texture": "#side" }, "west": { "uv": [1, 12, 15, 16], "texture": "#side" },
+      "up": { "uv": [1, 1, 15, 15], "texture": "#base" }, "down": { "uv": [1, 1, 15, 15], "texture": "#base", "cullface": "down" } } },
+    { "from": [4, 4, 3], "to": [12, 9, 11], "faces": {
+      "north": { "uv": [4, 3, 12, 8], "texture": "#fire" }, "south": { "uv": [4, 3, 12, 8], "texture": "#furnace" },
+      "east": { "uv": [3, 3, 11, 8], "texture": "#furnace" }, "west": { "uv": [3, 3, 11, 8], "texture": "#furnace" },
+      "up": { "uv": [4, 3, 12, 11], "texture": "#furnace" } } },
+    { "from": [2, 4, 12], "to": [4, 15, 14], "faces": {
+      "north": { "uv": [0, 0, 2, 11], "texture": "#frame" }, "south": { "uv": [0, 0, 2, 11], "texture": "#frame" },
+      "east": { "uv": [0, 0, 2, 11], "texture": "#frame" }, "west": { "uv": [0, 0, 2, 11], "texture": "#frame" },
+      "up": { "uv": [0, 0, 2, 2], "texture": "#frame" } } },
+    { "from": [12, 4, 12], "to": [14, 15, 14], "faces": {
+      "north": { "uv": [0, 0, 2, 11], "texture": "#frame" }, "south": { "uv": [0, 0, 2, 11], "texture": "#frame" },
+      "east": { "uv": [0, 0, 2, 11], "texture": "#frame" }, "west": { "uv": [0, 0, 2, 11], "texture": "#frame" },
+      "up": { "uv": [0, 0, 2, 2], "texture": "#frame" } } },
+    { "from": [2, 13, 6], "to": [14, 15, 14], "faces": {
+      "north": { "uv": [2, 0, 14, 2], "texture": "#frame" }, "south": { "uv": [2, 0, 14, 2], "texture": "#frame" },
+      "east": { "uv": [6, 0, 14, 2], "texture": "#frame" }, "west": { "uv": [6, 0, 14, 2], "texture": "#frame" },
+      "up": { "uv": [2, 6, 14, 14], "texture": "#frame" }, "down": { "uv": [2, 6, 14, 14], "texture": "#frame" } } },
+    { "from": [7, 9, 6.5], "to": [9, 13, 8.5], "faces": {
+      "north": { "uv": [7, 3, 9, 7], "texture": "#dark" }, "south": { "uv": [7, 3, 9, 7], "texture": "#dark" },
+      "east": { "uv": [7, 3, 9, 7], "texture": "#dark" }, "west": { "uv": [7, 3, 9, 7], "texture": "#dark" } } },
+    { "from": [3, 15, 7], "to": [13, 16, 8], "faces": {
+      "north": { "uv": [3, 0, 13, 1], "texture": "#dark" }, "south": { "uv": [3, 0, 13, 1], "texture": "#dark" },
+      "east": { "uv": [7, 0, 8, 1], "texture": "#dark" }, "west": { "uv": [7, 0, 8, 1], "texture": "#dark" },
+      "up": { "uv": [3, 7, 13, 8], "texture": "#dark" } } },
+    { "from": [6.5, 4, 0.5], "to": [9.5, 4.5, 2.5], "faces": {
+      "north": { "uv": [6, 0, 9, 1], "texture": "#gold" }, "up": { "uv": [6, 0, 9, 2], "texture": "#gold" },
+      "east": { "uv": [0, 0, 2, 1], "texture": "#gold" }, "west": { "uv": [0, 0, 2, 1], "texture": "#gold" } } }
+  ]
+}

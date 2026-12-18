@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "minecraft:gold_ingot" },
+    { "item": "minecraft:honeycomb" },
+    { "item": "minecraft:red_dye" },
+    { "item": "minecraft:string" }
+  ],
+  "result": {
+    "count": 1,
+    "id": "mc_assistant:seal_of_office"
+  }
+}

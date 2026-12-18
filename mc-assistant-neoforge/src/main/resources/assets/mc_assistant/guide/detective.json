@@ -1,0 +1,178 @@
+{
+  "category": "defence",
+  "entries": [
+    {
+      "id": "defence_detective",
+      "title": "Detective work and the Crime Board",
+      "icon": "mc_assistant:crime_board",
+      "kind": "howto",
+      "q": [
+        "how do i solve a crime",
+        "crime board",
+        "who did it",
+        "how do i find the culprit",
+        "detective",
+        "case notes",
+        "where are the clues",
+        "how do clues work",
+        "lead strength",
+        "follow a case"
+      ],
+      "kw": [
+        "detective",
+        "clue",
+        "crime",
+        "board",
+        "culprit",
+        "evidence",
+        "case"
+      ],
+      "answer": "Now and then a folk commits a real crime and leaves clues behind. Follow them, question the folk they point to, and the guilty give themselves away.",
+      "more": [
+        "Crimes range from shoplifting and pickpocketing to burglary, vandalism, fraud, assault and, rarely, murder.",
+        "Each crime leaves a different amount of evidence: one clue, several, plenty, or only faint ones that cross at the culprit. Every case can be solved, and no clue is ever false.",
+        "The Crime Board pins up every open case: its clues joined by red string, the suspects they leave, the evidence bagged and everybody's notes, the watch's included."
+      ],
+      "steps": [
+        "Open a case at a Crime Board block, with a case notebook, or from Your life \u2192 Crimes.",
+        "Take the case so your questions go to it, or let the watch work it.",
+        "Walk the scene with a magnifying glass, right-click each trace to bag it, and ask the folk the clues point to.",
+        "Accuse the culprit, then the watch makes the arrest and the court weighs the evidence."
+      ],
+      "controls": [
+        "[Right-click] a Crime Board block \u2192 the pinboard",
+        "[Use] a magnifying glass \u2192 traces glint",
+        "[Right-click] a trace \u2192 bag it as evidence",
+        "[Use] a case notebook \u2192 the board"
+      ],
+      "items": [
+        "mc_assistant:crime_board",
+        "mc_assistant:magnifying_glass",
+        "mc_assistant:case_notebook",
+        "mc_assistant:evidence_bag"
+      ],
+      "tips": [
+        "Lead strength on the board tells you how close the clues have got, never the answer.",
+        "Post a bounty and it goes to whoever cracks the case.",
+        "Rain washes boot prints away: look early."
+      ],
+      "related": [
+        "defence_crime",
+        "defence_questioning",
+        "defence_crime_scene"
+      ],
+      "covers": [
+        "item:crime_board",
+        "item:magnifying_glass",
+        "item:case_notebook",
+        "item:evidence_bag",
+        "screen:CrimeBoardScreen"
+      ]
+    },
+    {
+      "id": "defence_questioning",
+      "title": "Questioning, accusing and searching",
+      "icon": "minecraft:spyglass",
+      "kind": "howto",
+      "q": [
+        "how do i question a villager",
+        "where were you last night",
+        "accuse a villager",
+        "how do i know who is lying",
+        "search a house",
+        "false accusation",
+        "i accused the wrong person",
+        "how to get a confession",
+        "whose is this"
+      ],
+      "kw": [
+        "question",
+        "accuse",
+        "confess",
+        "search",
+        "alibi",
+        "tell",
+        "lie"
+      ],
+      "answer": "Ask a light question about the case: the guilty always show a tell, a slip of the tongue or a nervous glance, while the innocent give an alibi.",
+      "more": [
+        "The guilty never lie their way clear: there is always a spoken tell and a visible one. Pressed, they crack; pressed again, they confess and name any accomplice.",
+        "Accusing the wrong folk hurts: they take it badly, those who saw think less of you, and a constable who keeps getting it wrong loses the badge. An apology mends some of it.",
+        "A sworn constable can search any house; each chest is gone through in turn and anything tied to a case is bagged and tagged."
+      ],
+      "steps": [
+        "Talk \u2192 Town \u2192 The watch \u2192 Where were you? / Know anything about it? / Did you see what happened?",
+        "Hold a bagged piece of evidence and ask Whose is this?",
+        "The truth, now presses a suspect; Accuse them shows what's at stake first.",
+        "Constables: Search your house goes through their chests."
+      ],
+      "controls": [
+        "[Right-click] a folk \u2192 Town \u2192 The watch"
+      ],
+      "items": [],
+      "tips": [
+        "A witness only says what it saw: from far off or in the dark it is vague, never wrong.",
+        "Wrongful arrests cost compensation: pay it with About that compensation."
+      ],
+      "related": [
+        "defence_detective",
+        "defence_crime"
+      ],
+      "covers": []
+    },
+    {
+      "id": "defence_crime_scene",
+      "title": "Crime scenes and bodies",
+      "icon": "mc_assistant:crime_tape",
+      "kind": "what",
+      "q": [
+        "crime scene tape",
+        "evidence marker",
+        "why is there a body",
+        "dead body",
+        "examine a body",
+        "cause of death",
+        "coroner",
+        "how long do bodies stay",
+        "my body has my items"
+      ],
+      "kw": [
+        "body",
+        "scene",
+        "tape",
+        "marker",
+        "coroner",
+        "funeral",
+        "corpse"
+      ],
+      "answer": "Every death leaves a body where it fell. The watch tapes off a crime scene, marks each trace, and a healer examines the body for the cause and the hour.",
+      "more": [
+        "Right-click a body to examine it: who, the cause, the wounds, how long since, and what it had on it.",
+        "Bodies are buried at the funeral, taken by the undertaker, or quietly removed after a while; never while a case still needs the coroner.",
+        "Onlookers gather at the tape; the crier calls the news; the scene is cleaned up when the case closes."
+      ],
+      "steps": [
+        "Right-click a body \u2192 its page: cause, wounds, time since death.",
+        "Bag its belongings as evidence, or send for the undertaker."
+      ],
+      "controls": [
+        "[Right-click] a body \u2192 examine it"
+      ],
+      "items": [
+        "mc_assistant:crime_tape",
+        "mc_assistant:evidence_marker"
+      ],
+      "tips": [
+        "Server owners can set how long bodies stay, how many there can be, and whether a player's body keeps its things."
+      ],
+      "related": [
+        "defence_detective",
+        "defence_questioning"
+      ],
+      "covers": [
+        "item:crime_tape",
+        "item:evidence_marker"
+      ]
+    }
+  ]
+}
