@@ -1,0 +1,66 @@
+name: Sightline coach CI
+
+# Typecheck, test and build the coach package whenever it changes. The unit
+# tests run the whole engine on synthetic frames, with no Electron binary; the
+# app job then drives the built app itself (e2e/app.e2e.mjs) under xvfb.
+on:
+  push:
+    paths: ['coach/**', '.github/workflows/coach-ci.yml']
+  pull_request:
+    paths: ['coach/**', '.github/workflows/coach-ci.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: coach
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: coach/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx vite build
+      - run: npm run profile:check -- src/profiles/*.json
+
+  app:
+    # Pinned: on the ubuntu-26.04 image (Xvfb 21.1.22) xdotool's key presses do not reach the
+    # app's global shortcut, with the key mapped and the shortcut registered; on 24.04 they do.
+    # The same test passes on Windows, where players use the app.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: coach
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: coach/package-lock.json
+      # xkb-data gives Xvfb a full keyboard map, so the function keys have key codes to grab.
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xdotool xkb-data x11-xkb-utils x11-xserver-utils
+      - name: Keyboard check
+        run: xvfb-run -a sh -c 'setxkbmap -query; xmodmap -pk | grep -w F7'
+      - run: npm ci
+      - run: npm run build
+      - name: App tests (talk key, commentary, ranked quiet, "why didn't it say that?")
+        run: xvfb-run -a node e2e/app.e2e.mjs e2e-output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coach-app-tests-linux
+          path: coach/e2e-output
+          retention-days: 14

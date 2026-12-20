@@ -1,0 +1,389 @@
+/* --- Raid recap (after a raid) and the gun picker ------------------------------------------------------- */
+.recap {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  border-left: 4px solid var(--accent);
+}
+.recap-died {
+  border-left-color: var(--live);
+}
+.recap-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.recap-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.recap-row {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.recap-ask {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--live-soft);
+}
+.recap-moveline {
+  margin: 0;
+}
+.recap-map {
+  position: relative;
+  width: min(420px, 100%);
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+}
+.recap-map.picking {
+  outline: 2px solid var(--live);
+  outline-offset: 2px;
+}
+.recap-map img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.recap-map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.recap-path {
+  fill: none;
+  stroke: var(--info);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+  stroke-dasharray: 1.6 1;
+}
+.recap-start {
+  fill: var(--info);
+}
+.recap-end {
+  stroke: #000;
+  stroke-width: 0.5;
+}
+.recap-end-died {
+  fill: var(--live);
+}
+.recap-end-extracted {
+  fill: var(--accent);
+}
+.recap-tap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: crosshair;
+}
+.recap-tap:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.recap-haul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recap-haul li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.recap-tip {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+.recap-keep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--warn-soft);
+}
+.recap-keep p {
+  margin: 0;
+}
+.recap .chips,
+.gun-pick .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gun-pick {
+  display: grid;
+  gap: 6px;
+}
+.gun-pick li.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.chip-x {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+.gun-add {
+  display: flex;
+  gap: 6px;
+  max-width: 360px;
+}
+.gun-add input {
+  flex: 1;
+  min-width: 0;
+}
+.nu-kit {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+.recap-qq {
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--bg-raised);
+}
+.recap-kills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recap-kills li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.recap-who {
+  min-width: 3.5em;
+  font-weight: 600;
+}
+.recap-n {
+  min-width: 1.6em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.rq {
+  display: grid;
+  gap: 14px;
+  width: min(560px, calc(92vw - 48px));
+}
+.rq-body {
+  display: grid;
+  gap: 10px;
+}
+.rq-body h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.rq-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rq-n {
+  min-width: 52px;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+.rq-foot {
+  justify-content: space-between;
+  align-items: center;
+}
+.rq-off {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.rq-squad {
+  display: grid;
+  gap: 6px;
+}
+.ri,
+.ch {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ri-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.ri-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+}
+.ri-line {
+  margin: 0;
+}
+.ri-chart {
+  margin: 4px 0 0;
+}
+.ri-chart svg {
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  display: block;
+}
+.ri-axis {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.ri-line-mark {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ri-dot {
+  fill: var(--accent);
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+.ri-table {
+  max-width: 420px;
+}
+.ri-better {
+  color: var(--accent);
+}
+.ri-worse {
+  color: var(--live);
+}
+.ch-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.ch-taken .ch-card {
+  border-color: var(--accent);
+}
+.ch-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 1.05rem;
+}
+.ch-tag {
+  font-size: 0.75rem;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+}
+.ch-fun {
+  color: var(--accent);
+}
+.ch-hard {
+  color: var(--live);
+}
+.ch-on {
+  color: var(--accent);
+}
+.ch-kit,
+.ch-rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.ch-rules li::before {
+  content: '• ';
+}
+.ch-kit li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.ch-who {
+  min-width: 70px;
+  font-weight: 600;
+}
+.ch-item {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.ch-during {
+  display: block;
+}
+.nu-kills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 6px;
+}
+.nu-kill {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.ch-game {
+  color: var(--info);
+}
+.ch-modes {
+  flex-wrap: wrap;
+}
+.ch-goal {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+/* Challenge codes and squad results */
+.ch-codes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.ch-codein { display: flex; gap: 6px; flex: 1 1 220px; }
+.ch-codein input { flex: 1; min-width: 0; font-family: ui-monospace, monospace; text-transform: uppercase; }
+.ch-code code, .ch-results code { background: var(--bg-sunken); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; user-select: all; }
+.ch-code { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ch-results textarea { width: 100%; margin: 6px 0; font-family: ui-monospace, monospace; font-size: 12px; }
+.ch-name { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.ch-name input { width: 160px; }
+.ch-table { width: 100%; border-collapse: collapse; }
+.ch-table th, .ch-table td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--line); }
+.ch-table th { color: var(--text-3); font-weight: 600; }
+.ch-table tbody tr:first-child td { color: var(--strong); font-weight: 600; }
+
+/* Share card */
+.share { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.share-canvas { width: 100%; max-width: 760px; height: auto; border-radius: 8px; border: 1px solid var(--line); display: block; margin: 8px 0; }
