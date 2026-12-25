@@ -47,7 +47,8 @@ export function alerts(ui) {
   const out = []
   const g = ui.game
   const need = dailyNeeds()
-  const flow = campFlow()
+  // the top bar keeps a copy that is at most a second old
+  const flow = ui.flowCache || campFlow()
   for (const k of ['food', 'water']) {
     // fresh eggs and milk feed people too
     const fresh = k === 'food' ? ['eggs', 'milk'] : []

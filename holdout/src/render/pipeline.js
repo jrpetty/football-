@@ -157,12 +157,23 @@ export class Pipeline {
     if (!d.on || !(dt > 0) || dt > 0.25) return
     d.ema += (dt - d.ema) * 0.05
     d.t += dt
+    d.since = (d.since || 0) + dt
     if (d.t < 2.5) return
     d.t = 0
     let k = d.scale
-    if (d.ema > 1 / 42 && k > 0.6) k = Math.max(0.6, k - 0.1)
-    else if (d.ema < 1 / 56 && k < 1) k = Math.min(1, k + 0.1)
+    // a step up that has to come straight back down doubles the wait before
+    // the next try (every step reallocates all the screen buffers)
+    d.upWait ??= 5
+    if (d.ema > 1 / 42 && k > 0.6) {
+      k = Math.max(0.6, k - 0.1)
+      if (d.lastUp && d.since < 8) d.upWait = Math.min(120, d.upWait * 2)
+      d.lastUp = false
+    } else if (d.ema < 1 / 56 && k < 1 && d.since > d.upWait) {
+      k = Math.min(1, k + 0.1)
+      d.lastUp = true
+    }
     if (k === d.scale) return
+    d.since = 0
     d.scale = Math.round(k * 10) / 10
     this.renderer.setPixelRatio(this.ratio())
     this.resize(this.size.w, this.size.h)

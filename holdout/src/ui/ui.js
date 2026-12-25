@@ -452,6 +452,11 @@ export class UI {
     const scroll = this.panel.querySelector('.pbody')?.scrollTop || 0
     const content = this.panelFn()
     if (!content) return this.closePanel()
+    // a live panel that would look the same keeps its DOM: no relayout, and
+    // hover and focus stay where they were
+    const html = content.outerHTML
+    if (!force && html === this.panelHTML) return
+    this.panelHTML = html
     this.panel.innerHTML = ''
     this.panel.append(content)
     const body = this.panel.querySelector('.pbody')
@@ -1025,9 +1030,11 @@ export class UI {
         this.flowT = 1
         this.flowCache = campFlow()
         this.nav.querySelector('[data-nav=journal]')?.classList.toggle('badge', storyBadge() > 0)
+        // measuring the interface forces a layout: once a second is plenty
+        // (opening and closing panels measure straight away)
+        this.coverLabels()
       }
       this.updateTop()
-      this.coverLabels()
       if (!this.briefEl.hidden && !S.raid) renderBrief(this)
       renderWatch(this, this.watchEl)
       this.alertT = (this.alertT ?? 0) - 0.25
