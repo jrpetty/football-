@@ -25,6 +25,7 @@ uniform vec3 uSunCol;
 uniform float uNight;
 uniform float uCloud;
 uniform float uTime;
+uniform float uBright;
 varying vec3 vDir;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
@@ -64,16 +65,25 @@ void main() {
     float tw = 0.7 + 0.3 * sin(uTime * 2.0 + s * 40.0);
     col += vec3(0.9, 0.92, 1.0) * step(0.9975, s) * tw * uNight * smoothstep(0.02, 0.3, h) * (1.0 - uCloud) * 1.4;
   }
-  // clouds, laid on a high flat sheet and drifting
+  // clouds, laid on a high flat sheet and drifting: sunlit tops, shaded
+  // undersides (a second look toward the sun says how much cloud is in the
+  // way), a silver rim round the sun
   if (h > 0.0) {
-    vec2 uv = d.xz / (h + 0.12) * 0.55 + vec2(uTime * 0.006, uTime * 0.002);
-    float n = fbm(uv * 1.3);
-    float cov = smoothstep(0.62 - uCloud * 0.4, 0.92 - uCloud * 0.3, n) * smoothstep(0.0, 0.18, h);
-    vec3 lit = mix(uHorizon * 1.12 + uSunCol * 0.08 * day, uHorizon * 0.55, smoothstep(0.5, 1.0, n) * 0.6);
-    lit = mix(lit, uHorizon * 0.35, uNight * 0.6);
-    lit += uSunCol * pow(sd, 10.0) * 0.25 * day;
-    col = mix(col, lit, cov * 0.9);
+    vec2 uv = d.xz / (h + 0.1) * 0.5 + vec2(uTime * 0.006, uTime * 0.002);
+    float n = fbm(uv * 1.2);
+    float n2 = fbm(uv * 1.2 + uSunDir.xz * 0.14);
+    float cov = smoothstep(0.5 - uCloud * 0.3, 0.82 - uCloud * 0.25, n) * smoothstep(0.0, 0.2, h);
+    float shade = clamp(0.45 + (n2 - n) * 3.5, 0.0, 1.0);
+    vec3 sunlit = mix(vec3(1.0), uSunCol, 0.35) * (1.15 - uCloud * 0.55);
+    vec3 under = mix(uHorizon, uZenith, 0.3) * 0.62;
+    vec3 lit = mix(sunlit, under, clamp(shade * 0.85 + smoothstep(0.7, 1.0, n) * 0.25, 0.0, 1.0));
+    lit = mix(lit, uHorizon * 0.32, uNight * 0.85);
+    lit += uSunCol * pow(sd, 8.0) * 0.4 * day * (1.0 - cov * 0.5);
+    col = mix(col, lit, cov * 0.92);
   }
+  // the open sky is far brighter than the ground it lights; at the horizon
+  // it meets the fog colour exactly
+  col *= mix(1.0, uBright, smoothstep(0.0, 0.25, h));
   gl_FragColor = vec4(col, 1.0);
 }`
 export class SkyDome {
@@ -86,6 +96,7 @@ export class SkyDome {
       uNight: { value: 0 },
       uCloud: { value: 0 },
       uTime: { value: 0 },
+      uBright: { value: 1 },
     }
     const m = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, fog: false })
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), m)
@@ -97,16 +108,19 @@ export class SkyDome {
 }
 
 // hour → [fog/background, sunColour, sunIntensity, hemiSky, hemiGround, hemiInt, envInt, exposure]
+// The sky's environment light already fills the shade, so the hemisphere
+// light stays low by day: form comes from the sun. Night is properly dark,
+// a cool moon and little ambient, so fires, lamps and torches carry it.
 const KEYS = [
-  [0, '#141e34', '#9cb0e0', 3.4, '#5a70a8', '#20232c', 2.2, 0.2, 1.15],
-  [4.6, '#1a253c', '#a0b2dc', 3.3, '#5e74aa', '#22252e', 2.1, 0.22, 1.15],
-  [5.8, '#c48a68', '#ffae74', 3.6, '#b8a08e', '#4a3c2e', 0.9, 0.4, 0.76],
-  [7.2, '#a9b8c0', '#fff0da', 6.2, '#d0dae0', '#5c5242', 0.55, 0.62, 0.56],
-  [13, '#a8b8c0', '#fff2e0', 7.0, '#d8dcda', '#605646', 0.55, 0.58, 0.56],
-  [17.4, '#bba78e', '#ffd7a2', 6.0, '#d0c0aa', '#56493a', 0.55, 0.62, 0.58],
-  [19.4, '#b06648', '#ff8a4e', 3.6, '#9c7c78', '#382c24', 0.6, 0.4, 0.7],
-  [20.8, '#2c2c48', '#98a0d4', 3.0, '#50578c', '#1e1e28', 1.6, 0.2, 1.06],
-  [24, '#141e34', '#9cb0e0', 3.4, '#5a70a8', '#20232c', 2.2, 0.2, 1.15],
+  [0, '#0e1528', '#8ea6e0', 1.0, '#33406e', '#101219', 0.45, 0.09, 1.6],
+  [4.6, '#131b30', '#93a8dc', 1.05, '#38467a', '#12141b', 0.48, 0.1, 1.55],
+  [5.8, '#c08466', '#ffa86e', 3.0, '#b49a8c', '#463828', 0.55, 0.32, 0.92],
+  [7.2, '#a9b8c0', '#ffe9cf', 6.0, '#cdd8e0', '#5a5040', 0.4, 0.55, 0.57],
+  [13, '#a8b8c2', '#fff3e4', 7.0, '#d6dce0', '#5e5444', 0.34, 0.52, 0.53],
+  [17.4, '#b9a58c', '#ffd29a', 6.0, '#d0c0aa', '#54473a', 0.4, 0.55, 0.57],
+  [19.4, '#a85e42', '#ff8144', 4.2, '#8e7488', '#36291f', 0.45, 0.34, 0.76],
+  [20.8, '#232644', '#8fa0d8', 1.2, '#3c4878', '#16161f', 0.55, 0.13, 1.35],
+  [24, '#0e1528', '#8ea6e0', 1.0, '#33406e', '#101219', 0.45, 0.09, 1.6],
 ]
 const _a = new THREE.Color()
 const _b = new THREE.Color()
@@ -150,7 +164,7 @@ export class Atmosphere {
     const s = this.sun.shadow
     s.bias = -0.0004
     s.normalBias = 0.035
-    s.radius = 2.5
+    s.radius = 1.8
     s.camera.near = 1
     s.camera.far = shadowFar
     scene.add(this.sun, this.sun.target)
@@ -246,11 +260,13 @@ export class Atmosphere {
     this.sun.position.set(fx + dir.x * sd, dir.y * sd, fz + dir.z * sd)
     // environment lighting from the physical sky (re-baked when the sun moves)
     const sunForSky = day ? dir : new THREE.Vector3(dir.x, -0.15, dir.z)
-    if (sunForSky.distanceTo(this.lastEnvSun) > 0.05 || !this.envRT) {
+    if (sunForSky.distanceTo(this.lastEnvSun) > 0.08 || !this.envRT) {
       this.lastEnvSun.copy(sunForSky)
       this.sky.material.uniforms.sunPosition.value.copy(sunForSky)
       this.sky.material.uniforms.turbidity.value = 5 + wm.cloud * 8
-      const rt = this.pmrem.fromScene(this.skyScene, 0, 1, 2000)
+      // a 128 bake is plenty for sky light and rough reflections, and a quarter
+      // of the work (it reallocates every time)
+      const rt = this.pmrem.fromScene(this.skyScene, 0, 1, 2000, { size: 128 })
       this.envRT?.dispose()
       this.envRT = rt
       this.scene.environment = rt.texture
@@ -270,6 +286,7 @@ export class Atmosphere {
       U.uNight.value = nf
       U.uCloud.value = clamp(0.18 + wm.cloud * 0.8, 0, 1)
       U.uTime.value = performance.now() / 1000
+      U.uBright.value = lerp(2.1, 1.1, nf) * (1 - wm.cloud * 0.25)
       D.mesh.position.copy(view.camera.position)
     }
     return { exposure: k.exp, saturation: wm.sat, night: nightFactor(hour) }

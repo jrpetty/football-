@@ -26,12 +26,14 @@ export const MAT_DEFS = {
   steel: { rough: 0.32, metal: 0.85 },
   chrome: { rough: 0.15, metal: 1, clean: true },
   rust: { tex: 'rust', scale: 1, rough: 0.92, metal: 0.25 },
-  corrugated: { tex: 'corrugated', scale: 2, rough: 0.55, metal: 0.45, side: THREE.DoubleSide },
-  roofmetal: { tex: 'roofmetal', scale: 3, rough: 0.5, metal: 0.4 },
+  corrugated: { tex: 'corrugated', scale: 2, rough: 0.66, metal: 0.4, normalScale: 0.7, side: THREE.DoubleSide },
+  roofmetal: { tex: 'roofmetal', scale: 3, rough: 0.6, metal: 0.38, normalScale: 0.75 },
   concrete: { tex: 'concrete', scale: 3, rough: 0.9 },
   pavers: { tex: 'pavers', scale: 2, rough: 0.88 },
-  asphalt: { tex: 'asphalt', scale: 6, rough: 0.85 },
-  road: { tex: 'asphaltWorn', scale: 7, rough: 0.9 },
+  // the road textures carry their own wear; world-space weathering on a
+  // big flat road reads as camouflage paint
+  asphalt: { tex: 'asphalt', scale: 6, rough: 0.85, clean: true },
+  road: { tex: 'asphaltWorn', scale: 7, rough: 0.9, clean: true },
   brick: { tex: 'brick', scale: 2.2, rough: 0.9 },
   siding: { tex: 'siding', scale: 1.6, rough: 0.72 },
   plaster: { tex: 'plaster', scale: 2.5, rough: 0.92 },
@@ -57,7 +59,7 @@ export const MAT_DEFS = {
   curtain: { tex: 'curtain', scale: 6, rough: 1, metal: 0.5, clean: true },
   roofTar: { tex: 'gravel', scale: 3, rough: 0.95 },
   glass: { rough: 0.05, metal: 0.2, transparent: true, opacity: 0.38, clean: true },
-  water: { rough: 0.04, metal: 0.3, transparent: true, opacity: 0.75, clean: true },
+  water: { tex: 'water', scale: 7, normalScale: 0.4, rough: 0.08, metal: 0.1, transparent: true, opacity: 0.8, clean: true },
   // Emissive light sources; bloom picks these up.
   glowWarm: { emissive: '#ffbe6a', ei: 3.2, rough: 0.5, clean: true },
   glowWhite: { emissive: '#fff6e0', ei: 4, rough: 0.5, clean: true },
@@ -194,7 +196,7 @@ if (uWeather > 0.0 || uSnow > 0.0) {
   float g = (1.0 - smoothstep(0.0, gh, vWW.y)) * (1.0 - up) * uWeather;
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.6, 0.53, 0.45), g * 0.6);
   // dust on top faces
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.44, 0.4, 0.33), up * smoothstep(0.35, 0.8, nA.g) * 0.14 * uWeather);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.44, 0.4, 0.33), up * smoothstep(0.45, 0.85, nA.g) * 0.08 * uWeather);
   // rain streaks down walls
   float side = 1.0 - abs(vWN.y);
   float st = texture2D(tWNoise, vec2((vWW.x + vWW.z) * 1.9, vWW.y * 0.07)).g;
@@ -253,7 +255,11 @@ export function withWeather(m, key, extra = null, cacheKey = '') {
     weatherShader(sh, m.alphaTest > 0, FOLIAGE_KEYS.has(key))
     extra?.(sh, r)
   }
-  m.customProgramCacheKey = () => 'wx3-' + key + cacheKey
+  // the patch is the same for every material of a kind: share one program
+  // per kind (three's own key still splits by maps, flags and alpha test).
+  // A material with an extra patch keeps a key of its own.
+  const lite = FOLIAGE_KEYS.has(key)
+  m.customProgramCacheKey = extra ? () => 'wx3-' + key + cacheKey : () => 'wx3-' + (lite ? 'f' : 'n') + (m.alphaTest > 0 ? 'a' : '')
   m.userData.weather = true
   return m
 }

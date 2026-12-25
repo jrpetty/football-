@@ -46,6 +46,75 @@ function boxUV(g, w, h, d, ts, grain = false) {
     else uv.setXY(i, (uv.getX(i) * su) / ts, (uv.getY(i) * sv) / ts)
   }
 }
+// A box with its edges and corners cut at 45°: flat faces, a narrow bevel
+// strip along every edge and a facet on every corner. A real object never
+// has a razor edge; the bevels catch a line of light and the eye reads the
+// shape at once. UVs come out as boxUV expects them (0..1 across each face).
+const _ca = new THREE.Vector3()
+const _cb = new THREE.Vector3()
+function chamferBoxGeometry(w, h, d, b) {
+  const hx = w / 2
+  const hy = h / 2
+  const hz = d / 2
+  const pos = []
+  const nor = []
+  const uvs = []
+  const P = (sx, sy, sz, f) =>
+    f === 0 ? [sx * hx, sy * (hy - b), sz * (hz - b)] : f === 1 ? [sx * (hx - b), sy * hy, sz * (hz - b)] : [sx * (hx - b), sy * (hy - b), sz * hz]
+  const uvOf = (p, n) => {
+    const ax = Math.abs(n[0])
+    const ay = Math.abs(n[1])
+    const az = Math.abs(n[2])
+    if (ax >= ay && ax >= az) return [(n[0] > 0 ? -p[2] : p[2]) / d + 0.5, p[1] / h + 0.5]
+    if (ay >= ax && ay >= az) return [p[0] / w + 0.5, (n[1] > 0 ? -p[2] : p[2]) / d + 0.5]
+    return [(n[2] > 0 ? p[0] : -p[0]) / w + 0.5, p[1] / h + 0.5]
+  }
+  const tri = (a, c, e, n) => {
+    // wind it to face outwards
+    _ca.set(c[0] - a[0], c[1] - a[1], c[2] - a[2])
+    _cb.set(e[0] - a[0], e[1] - a[1], e[2] - a[2])
+    _ca.cross(_cb)
+    const v = _ca.x * n[0] + _ca.y * n[1] + _ca.z * n[2] < 0 ? [a, e, c] : [a, c, e]
+    for (const q of v) {
+      pos.push(q[0], q[1], q[2])
+      nor.push(n[0], n[1], n[2])
+      const t = uvOf(q, n)
+      uvs.push(t[0], t[1])
+    }
+  }
+  const quad = (a, c, e, f, n) => {
+    tri(a, c, e, n)
+    tri(a, e, f, n)
+  }
+  const S = Math.SQRT1_2
+  const C = 1 / Math.sqrt(3)
+  for (const s of [-1, 1]) {
+    // the six faces
+    quad(P(s, -1, -1, 0), P(s, 1, -1, 0), P(s, 1, 1, 0), P(s, -1, 1, 0), [s, 0, 0])
+    quad(P(-1, s, -1, 1), P(1, s, -1, 1), P(1, s, 1, 1), P(-1, s, 1, 1), [0, s, 0])
+    quad(P(-1, -1, s, 2), P(1, -1, s, 2), P(1, 1, s, 2), P(-1, 1, s, 2), [0, 0, s])
+  }
+  for (const a of [-1, 1])
+    for (const c of [-1, 1]) {
+      // the twelve edge strips
+      quad(P(a, c, -1, 0), P(a, c, 1, 0), P(a, c, 1, 1), P(a, c, -1, 1), [a * S, c * S, 0])
+      quad(P(-1, a, c, 1), P(1, a, c, 1), P(1, a, c, 2), P(-1, a, c, 2), [0, a * S, c * S])
+      quad(P(a, -1, c, 0), P(a, 1, c, 0), P(a, 1, c, 2), P(a, -1, c, 2), [a * S, 0, c * S])
+      // and the eight corners
+      for (const e of [-1, 1]) tri(P(a, c, e, 0), P(a, c, e, 1), P(a, c, e, 2), [a * C, c * C, e * C])
+    }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  return g
+}
+// How much to bevel a box: a few millimetres to two centimetres, by size;
+// paper-thin slabs and specks stay square.
+export const bevelFor = (w, h, d) => {
+  const m = Math.min(w, h, d)
+  return m < 0.03 ? 0 : Math.min(0.02, m * 0.12)
+}
 function scaleUV(g, su, sv) {
   const uv = g.attributes.uv
   if (!uv) return
@@ -137,7 +206,9 @@ export class Builder {
     const m = o.mat || 'plain'
     const ts = o.uv ?? texScale(m)
     let g
+    const bv = o.r || o.sharp ? 0 : bevelFor(w, h, d)
     if (o.r) g = new RoundedBoxGeometry(w, h, d, o.seg ?? 2, Math.min(o.r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001))
+    else if (bv) g = chamferBoxGeometry(w, h, d, bv)
     else g = new THREE.BoxGeometry(w, h, d)
     boxUV(g, w, h, d, ts, texGrain(m))
     return this.add(g, o)

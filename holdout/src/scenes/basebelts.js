@@ -411,7 +411,9 @@ function decalMat(kind) {
   if (!decalMats[kind]) {
     const tk = kind === 'io' ? 'two' : 'one'
     decalTex[tk] ??= decalTexture(tk === 'two')
-    decalMats[kind] = new THREE.MeshBasicMaterial({ map: decalTex[tk], color: POD_COL[kind], transparent: true, opacity: 0.88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
+    // painted on the ground, lit like the ground (a glowing arrow read as a
+    // debug marker at night), with just enough of its own light to find
+    decalMats[kind] = new THREE.MeshStandardMaterial({ map: decalTex[tk], color: POD_COL[kind], emissive: POD_COL[kind], emissiveMap: decalTex[tk], emissiveIntensity: 0.14, roughness: 0.85, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
   }
   return decalMats[kind]
 }

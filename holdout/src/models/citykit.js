@@ -118,6 +118,8 @@ export const BRICKS = ['#ffffff', '#e8d8d0', '#d0c0b8', '#f0e0c8', '#c8b0a0']
 export const PLASTER = ['#d8ccb4', '#c8bca8', '#b8b0a0', '#d0c4b0', '#a8a49c', '#c8b49c', '#bcc4c0']
 
 // ---------------------------------------------------------------- trees
+// Trees for the city map, where they are a few pixels across: plain low-poly
+// crowns (there are tens of thousands of them).
 export function mapTreeModel(kind) {
   const b = new Builder()
   const bark = { mat: 'bark', color: '#86786a' }
@@ -127,18 +129,18 @@ export function mapTreeModel(kind) {
     b.cyl(0.2, 0.34, 3.4, { ...bark, y: 1.7, seg: 7 })
     b.beam([0, 2.6, 0], [1.3, 3.9, 0.3], 0.2, 0.2, bark)
     b.beam([0, 2.8, 0], [-1.1, 4.1, -0.5], 0.18, 0.18, bark)
-    b.ico(2.5, { ...leaf, y: 5.1, detail: 1, noise: 0.32, sy: 0.82 })
-    b.ico(1.9, { ...leaf, x: 1.6, y: 4.4, z: 0.4, detail: 1, noise: 0.34 })
-    b.ico(1.8, { ...leaf, x: -1.4, y: 4.6, z: -0.6, detail: 1, noise: 0.34 })
-    b.ico(1.5, { ...leaf, x: 0.3, y: 6.0, z: -1.0, detail: 1, noise: 0.3 })
+    b.ico(2.5, { ...leaf, y: 5.1, detail: 0, noise: 0.32, sy: 0.82 })
+    b.ico(1.9, { ...leaf, x: 1.6, y: 4.4, z: 0.4, detail: 0, noise: 0.34 })
+    b.ico(1.8, { ...leaf, x: -1.4, y: 4.6, z: -0.6, detail: 0, noise: 0.34 })
+    b.ico(1.5, { ...leaf, x: 0.3, y: 6.0, z: -1.0, detail: 0, noise: 0.3 })
   } else if (kind === 'maple') {
     b.cyl(0.16, 0.26, 2.6, { ...bark, y: 1.3, seg: 6 })
-    b.ico(1.9, { ...leaf, y: 4.0, detail: 1, noise: 0.3, sy: 1.15 })
-    b.ico(1.3, { ...leaf, x: 0.9, y: 3.4, z: 0.5, detail: 1, noise: 0.3 })
-    b.ico(1.2, { ...leaf, x: -0.8, y: 4.6, z: -0.3, detail: 1, noise: 0.3 })
+    b.ico(1.9, { ...leaf, y: 4.0, detail: 0, noise: 0.3, sy: 1.15 })
+    b.ico(1.3, { ...leaf, x: 0.9, y: 3.4, z: 0.5, detail: 0, noise: 0.3 })
+    b.ico(1.2, { ...leaf, x: -0.8, y: 4.6, z: -0.3, detail: 0, noise: 0.3 })
   } else if (kind === 'poplar') {
     b.cyl(0.14, 0.22, 2.2, { ...bark, y: 1.1, seg: 6 })
-    b.ico(1.3, { ...leaf, y: 5.0, detail: 1, noise: 0.24, sy: 3.0 })
+    b.ico(1.3, { ...leaf, y: 5.0, detail: 0, noise: 0.24, sy: 3.0 })
   } else if (kind === 'pine') {
     b.cyl(0.14, 0.26, 2.4, { ...bark, y: 1.2, seg: 6 })
     for (let k = 0; k < 4; k++) b.cone(2.3 - k * 0.48, 2.7 - k * 0.2, { ...needle, y: 2.9 + k * 1.45, seg: 9, ry: k * 0.7 })
@@ -152,15 +154,15 @@ export function mapTreeModel(kind) {
     b.beam([0, 4.2, 0], [0.3, 5.6, -1.2], 0.08, 0.08, { ...bark, color: '#7a6e64' })
     b.beam([0.7, 3.8, 0.2], [1.6, 4.2, 1.0], 0.07, 0.07, { ...bark, color: '#7a6e64' })
   } else if (kind === 'bush') {
-    b.ico(1.0, { ...leaf, y: 0.6, detail: 1, noise: 0.35, sy: 0.7 })
-    b.ico(0.75, { ...leaf, x: 0.8, y: 0.45, z: 0.3, detail: 1, noise: 0.35, sy: 0.75 })
-    b.ico(0.7, { ...leaf, x: -0.6, y: 0.4, z: -0.4, detail: 1, noise: 0.35, sy: 0.75 })
+    b.ico(1.0, { ...leaf, y: 0.6, detail: 0, noise: 0.35, sy: 0.7 })
+    b.ico(0.75, { ...leaf, x: 0.8, y: 0.45, z: 0.3, detail: 0, noise: 0.35, sy: 0.75 })
+    b.ico(0.7, { ...leaf, x: -0.6, y: 0.4, z: -0.4, detail: 0, noise: 0.35, sy: 0.75 })
   } else if (kind === 'clump') {
     // a mass of forest canopy for distant woods
     b.cyl(0.25, 0.4, 3.6, { ...bark, y: 1.8, seg: 5 })
-    b.ico(3.6, { ...leaf, y: 6.2, detail: 1, noise: 0.34, sy: 0.8 })
-    b.ico(2.6, { ...leaf, x: 2.8, y: 5.2, z: 1.2, detail: 1, noise: 0.34, sy: 0.85 })
-    b.ico(2.4, { ...leaf, x: -2.5, y: 5.4, z: -1.5, detail: 1, noise: 0.34, sy: 0.85 })
+    b.ico(3.6, { ...leaf, y: 6.2, detail: 0, noise: 0.34, sy: 0.8 })
+    b.ico(2.6, { ...leaf, x: 2.8, y: 5.2, z: 1.2, detail: 0, noise: 0.34, sy: 0.85 })
+    b.ico(2.4, { ...leaf, x: -2.5, y: 5.4, z: -1.5, detail: 0, noise: 0.34, sy: 0.85 })
   } else if (kind === 'firclump') {
     b.cyl(0.25, 0.4, 3, { ...bark, y: 1.5, seg: 5 })
     b.cone(4.2, 9, { ...needle, y: 7, seg: 7 })
@@ -568,7 +570,7 @@ export function flatRoof(b, w, d, y, o = {}) {
       b.box(2.2, 0.35, 1.4, { mat: 'mapGlass', color: '#6a7a84', x, y: y + 0.25, z })
     } else {
       // tarp-covered junk / survivor camp on the roof
-      b.box(1.8, 0.5, 1.4, { mat: 'canvas', color: '#3f74b0', x, y: y + 0.3, z, ry: rnd() })
+      b.box(1.8, 0.5, 1.4, { mat: 'canvas', color: '#4d6780', x, y: y + 0.3, z, ry: rnd() })
     }
   }
   if (o.hatch !== false) b.box(1.8, 2.4, 2.4, { mat: o.parMat || 'concrete', color: o.parColor || '#a8a49c', x: w / 2 - 2.2, y: y + 1.2, z: -d / 2 + 2.4 })

@@ -9,6 +9,9 @@ import {
 import { N8AOPostPass } from 'n8ao'
 import { FowEffect } from './fow.js'
 
+// what counts as a light worth a glow, in exposed (seen) brightness
+const BLOOM = { threshold: 1.05, fpThreshold: 1.35, intensity: 0.75 }
+
 const exposureFrag = /* glsl */ `
 uniform float exposure;
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
@@ -46,7 +49,7 @@ export class GradeEffect extends Effect {
     super('GradeEffect', gradeFrag, {
       uniforms: new Map([
         ['saturation', new THREE.Uniform(1.1)],
-        ['contrast', new THREE.Uniform(1.14)],
+        ['contrast', new THREE.Uniform(1.22)],
         ['warmth', new THREE.Uniform(0.45)],
         ['coolShadows', new THREE.Uniform(0.5)],
         ['tint', new THREE.Uniform(new THREE.Vector3(1, 1, 1))],
@@ -85,7 +88,7 @@ class OverlayPass extends Pass {
 export const QUALITY = {
   low: { label: 'Low', dpr: 1, shadow: 1024, ao: null, bloom: false, smaa: SMAAPreset.LOW, tilt: false, grain: false },
   medium: { label: 'Medium', dpr: 1, shadow: 1024, ao: 'Low', aoHalf: true, bloom: true, smaa: SMAAPreset.MEDIUM, tilt: false, grain: true },
-  high: { label: 'High', dpr: 1.5, shadow: 1536, ao: 'Medium', aoHalf: true, bloom: true, smaa: SMAAPreset.HIGH, tilt: true, grain: true },
+  high: { label: 'High', dpr: 1.5, shadow: 2048, ao: 'Medium', aoHalf: true, bloom: true, smaa: SMAAPreset.HIGH, tilt: true, grain: true },
   ultra: { label: 'Ultra', dpr: 2, shadow: 4096, ao: 'High', aoHalf: false, bloom: true, smaa: SMAAPreset.ULTRA, tilt: true, grain: true },
 }
 
@@ -112,6 +115,18 @@ export class Pipeline {
     // automatic resolution: a slow machine trades a little sharpness for a
     // steady frame rate, and gets it back when frames are quick again
     this.dyn = { on: true, scale: 1, ema: 1 / 60, t: 0 }
+  }
+  // Is this a laptop or phone's built-in graphics (as far as the browser says)?
+  integratedGPU() {
+    try {
+      const gl = this.renderer.getContext()
+      const ext = gl.getExtension('WEBGL_debug_renderer_info')
+      const name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).toLowerCase()
+      if (/nvidia|geforce|quadro|rtx|gtx|radeon rx|radeon pro|apple m[0-9]/.test(name)) return false
+      return /intel|iris|uhd|hd graphics|radeon\(tm\) graphics|vega [0-9] |mali|adreno|powervr|swiftshader|llvmpipe/.test(name)
+    } catch {
+      return false
+    }
   }
   setQuality(q) {
     this.quality = QUALITY[q] ? q : 'high'
@@ -172,9 +187,12 @@ export class Pipeline {
     if (Q.ao) {
       ao = new N8AOPostPass(scene, camera, this.size.w, this.size.h)
       ao.setQualityMode(Q.ao)
-      ao.configuration.aoRadius = 1.8
+      // contact shading, not a second shadow: the vertex ground-AO and the
+      // shadow maps already darken plenty, and strong AO here smears dark
+      // halos round everything
+      ao.configuration.aoRadius = 1.2
       ao.configuration.distanceFalloff = 1.0
-      ao.configuration.intensity = 3.2
+      ao.configuration.intensity = 1.7
       ao.configuration.color = new THREE.Color('#1c140c')
       ao.configuration.halfRes = !!Q.aoHalf
       ao.configuration.gammaCorrection = false
@@ -195,48 +213,75 @@ export class Pipeline {
       composer.addPass(new EffectPass(camera, fow))
     }
     composer.addPass(new OverlayPass(this))
+    // HDR to display: exposure, bloom (scaled with the exposure in render(),
+    // so a lamp glows the same by day and by night), AgX tone mapping and
+    // the grade, all in one pass
     const exposure = new ExposureEffect(this.exposure)
     const effects = [exposure]
     let bloom = null
     if (Q.bloom) {
-      bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.6, luminanceSmoothing: 0.4, intensity: 0.9, radius: 0.72, levels: 7 })
+      bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: BLOOM.threshold, luminanceSmoothing: 0.35, intensity: BLOOM.intensity, radius: 0.7, levels: 5 })
       effects.push(bloom)
     }
-    const tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })
+    const tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX })
     const grade = new GradeEffect()
-    const vignette = new VignetteEffect({ offset: 0.3, darkness: 0.55 })
-    effects.push(tone, grade, vignette)
-    if (Q.grain) {
-      const noise = new NoiseEffect({ premultiply: true, blendFunction: BlendFunction.SCREEN })
-      noise.blendMode.opacity.value = 0.035
-      effects.push(noise)
-    }
+    effects.push(tone, grade)
     composer.addPass(new EffectPass(camera, ...effects))
+    // anti-aliasing on the tone-mapped picture, before anything blurs or
+    // dithers it; the lens (focus, vignette, grain) comes last
+    const lens = () => {
+      const fx = [new VignetteEffect({ offset: 0.32, darkness: 0.5 })]
+      if (Q.grain) {
+        const noise = new NoiseEffect({ premultiply: true, blendFunction: BlendFunction.SCREEN })
+        noise.blendMode.opacity.value = 0.028
+        fx.push(noise)
+      }
+      return fx
+    }
     let tilt = null
     let tiltPass = null
+    let lensPass = null
+    const smaa = new SMAAEffect({ preset: Q.smaa })
     if (Q.tilt && this.tiltShift) {
-      tilt = new TiltShiftEffect({ offset: 0.0, rotation: 0, focusArea: 0.9, feather: 0.42, kernelSize: KernelSize.SMALL, resolutionScale: 0.5 })
+      composer.addPass(new EffectPass(camera, smaa))
+      tilt = new TiltShiftEffect({ offset: 0.0, rotation: 0, focusArea: 0.95, feather: 0.5, kernelSize: KernelSize.SMALL, resolutionScale: 0.5 })
       // kept here, not on the effect: a pass held by its own effect would
       // make dispose() chase itself round in circles
-      tiltPass = new EffectPass(camera, tilt)
+      tiltPass = new EffectPass(camera, tilt, ...lens())
+      // first person turns the focus off but keeps the lens
+      lensPass = new EffectPass(camera, ...lens())
+      lensPass.enabled = false
       composer.addPass(tiltPass)
-    }
-    composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: Q.smaa })))
+      composer.addPass(lensPass)
+      tiltPass.renderToScreen = true
+      lensPass.renderToScreen = false
+    } else composer.addPass(new EffectPass(camera, smaa, ...lens()))
     composer.setSize(this.size.w, this.size.h)
-    c = { composer, ao, bloom, grade, exposure, tilt, tiltPass, tone, fow }
+    c = { composer, ao, bloom, grade, exposure, tilt, tiltPass, lensPass, tone, fow }
     this.composers.set(scene, c)
     return c
   }
   render(scene, camera, dt) {
     const c = this.composerFor(scene, camera)
-    if (c.tiltPass) c.tiltPass.enabled = !this.firstPerson
-    // up close a sunlit white wall fills the view: only lights should glow
+    const exp = this.exposure * (this.exposureMul ?? 1)
+    // the composer only sends its last pass to the screen: whichever of the
+    // two lens passes is on this frame has to be that one
+    if (c.tiltPass && c.tiltPass.enabled === this.firstPerson) {
+      c.tiltPass.enabled = !this.firstPerson
+      c.tiltPass.renderToScreen = !this.firstPerson
+      c.lensPass.enabled = this.firstPerson
+      c.lensPass.renderToScreen = this.firstPerson
+    }
+    // bloom reads the picture before exposure: scale its threshold and
+    // strength by the exposure so it sees what the eye sees. Up close a
+    // sunlit white wall fills the view: only lights should glow
     if (c.bloom) {
       const lm = c.bloom.luminanceMaterial
-      const t = this.firstPerson ? 2.6 : 1.6
-      if (lm.threshold !== t) lm.threshold = t
+      const t = (this.firstPerson ? BLOOM.fpThreshold : BLOOM.threshold) / Math.max(0.05, exp)
+      if (Math.abs(lm.threshold - t) > 1e-3) lm.threshold = t
+      c.bloom.intensity = (c.bloomMul ?? 1) * BLOOM.intensity * Math.min(1.6, exp)
     }
-    c.exposure.uniforms.get('exposure').value = this.exposure * (this.exposureMul ?? 1)
+    c.exposure.uniforms.get('exposure').value = exp
     c.composer.render(dt)
   }
   // Called by scenes to tune the look per time of day.
@@ -247,7 +292,7 @@ export class Pipeline {
     if (contrast != null) c.grade.set('contrast', contrast)
     if (warmth != null) c.grade.set('warmth', warmth)
     if (tint) c.grade.set('tint', tint)
-    if (bloom != null && c.bloom) c.bloom.intensity = bloom
+    if (bloom != null) c.bloomMul = bloom
   }
   forget(scene) {
     const c = this.composers.get(scene)

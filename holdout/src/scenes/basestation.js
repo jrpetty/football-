@@ -456,7 +456,8 @@ export class StationView {
         switch (E.kind) {
           case 'campfire':
             fx.ember(v, 0.4)
-            if (Math.random() < 0.35) fx.smoke(v.clone().setY(p.y + 1.0), { size: 0.8, life: 4, color: '#5a5450', a: 0.22, vy: 1 })
+            if (Math.random() < 0.4) fx.fireGlow(v.clone().setY(p.y - 0.1))
+            if (Math.random() < 0.35) fx.smoke(v.clone().setY(p.y + 1.1), { size: 0.8, life: 4.5, color: '#4e4844', a: 0.24, vy: 1 })
             break
           case 'smoke':
           case 'chimney':

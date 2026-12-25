@@ -51,6 +51,9 @@ export class VMLayer {
       this.sun.position.copy(_v).multiplyScalar(5)
     }
     this.scene.environment = worldScene.environment
+    // the layer is in view space: turn the sky the other way so reflections
+    // stay put in the world as you look round
+    this.scene.environmentRotation.setFromQuaternion(inv)
     // the sky's environment map is bright at the horizon, and a gun and
     // forearms are seen edge-on, where that reflection is strongest: they
     // take a third of it (still all its colour), the sun and sky do the rest

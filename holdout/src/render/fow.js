@@ -79,10 +79,11 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   // memory: what you saw, cold and dim; the world beyond the play area a little brighter
   float memK = mix(uMem * 1.35, uMem, inside);
   vec3 memc = mix(vec3(lum), c, 0.28) * vec3(0.7, 0.78, 0.9) * memK;
-  // unseen: slow drifting smoke over near-black
-  vec2 q = wp.xz * 0.22;
-  float n = fowNoise(q + vec2(uTime * 0.035, uTime * 0.021)) * 0.62 + fowNoise(q * 2.7 - vec2(uTime * 0.05, -uTime * 0.03)) * 0.38;
-  vec3 fogc = uFog * (0.3 + 1.5 * n * n);
+  // unseen: a slow, soft drifting haze over near-black (broad and low in
+  // contrast: strong blotches read as camouflage paint on the street)
+  vec2 q = wp.xz * 0.12;
+  float n = fowNoise(q + vec2(uTime * 0.03, uTime * 0.018)) * 0.5 + fowNoise(q * 2.1 - vec2(uTime * 0.045, -uTime * 0.026)) * 0.32 + fowNoise(q * 4.4 + vec2(uTime * 0.06, uTime * 0.04)) * 0.18;
+  vec3 fogc = uFog * (0.42 + 0.7 * n);
   vec3 hid = mix(fogc, memc, mem);
   hid += edge * mem * vec3(0.022, 0.032, 0.045) * (1.0 + uNight * 1.5);
   hid += mem * vec3(0.004, 0.006, 0.009) * uNight;

@@ -48,6 +48,8 @@ function squadMarker(kind) {
   return b.build()
 }
 
+const MAP_TINT = new THREE.Vector3(1.02, 0.99, 0.93)
+
 export class CityMap {
   constructor(game) {
     this.game = game
@@ -200,11 +202,11 @@ export class CityMap {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
     g.setIndex(idx)
     g.computeVertexNormals()
-    const n = texSet('noise').normalMap.clone()
+    const n = texSet('water').normalMap.clone()
     n.wrapS = n.wrapT = THREE.RepeatWrapping
     n.needsUpdate = true
     this.waterNormal = n
-    const m = new THREE.MeshStandardMaterial({ color: '#2e4a50', roughness: 0.07, metalness: 0.25, normalMap: n, normalScale: new THREE.Vector2(0.5, 0.5), transparent: true, opacity: 0.94 })
+    const m = new THREE.MeshStandardMaterial({ color: '#2a454c', roughness: 0.12, metalness: 0.1, normalMap: n, normalScale: new THREE.Vector2(0.35, 0.35), transparent: true, opacity: 0.94 })
     const water = new THREE.Mesh(g, m)
     water.receiveShadow = true
     water.renderOrder = 1
@@ -849,7 +851,7 @@ export class CityMap {
       [-20, 4],
       [10, -15],
     ]
-    for (const [tx, tz] of tents) P.add('tent', cx + tx, cz + tz, { ry: R() * 0.4, c: pick(R, ['#7c8158', '#d8c49c', '#4f6e4a', '#3f74b0']) })
+    for (const [tx, tz] of tents) P.add('tent', cx + tx, cz + tz, { ry: R() * 0.4, c: pick(R, ['#7c8158', '#d8c49c', '#4f6e4a', '#4d6780']) })
     for (const [sx, sz, w, d] of [
       [16, 12, 9, 7],
       [-16, 16, 7, 6],
@@ -1406,7 +1408,8 @@ export class CityMap {
     this.scene.fog.near = view.rig.dist * 1.35
     this.scene.fog.far = view.rig.dist * 3.4 + 700
     this.game.pipe.exposure = a.exposure
-    this.game.pipe.grade(this.scene, { saturation: a.saturation * 1.05 })
+    // a city weeks after the fall: dusty, a little drained, warm in the haze
+    this.game.pipe.grade(this.scene, { saturation: a.saturation * 0.96, tint: MAP_TINT })
     setNightGlow(night)
     tickFlames(this.t)
     wind.time.value = this.t

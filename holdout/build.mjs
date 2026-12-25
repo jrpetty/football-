@@ -15,7 +15,20 @@ const out = outArg >= 0 ? resolve(args[outArg + 1]) : join(here, '..', 'holdout.
 // --debug keeps names readable, for profiling
 const debug = args.includes('--debug')
 
+// the texture worker, built first and handed to the page as a string (it
+// starts as a blob: worker, so the game stays one self-contained file)
+const worker = await build({
+  entryPoints: [join(here, 'src', 'render', 'texworker.js')],
+  bundle: true,
+  format: 'iife',
+  minify: true,
+  target: 'es2020',
+  write: false,
+  legalComments: 'none',
+  logLevel: 'warning',
+})
 const res = await build({
+  define: { __TEXWORKER__: JSON.stringify(worker.outputFiles[0].text) },
   entryPoints: [join(here, 'src', 'main.js')],
   bundle: true,
   format: 'iife',

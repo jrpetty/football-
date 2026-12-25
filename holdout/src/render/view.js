@@ -374,6 +374,7 @@ export class Labels {
       for (const r of B) if (x >= r.left - 40 && x <= r.right + 40 && y >= r.top && y <= r.bottom + 30) return true
       return false
     }
+    const anchors = []
     const crowd = []
     for (const it of this.items) {
       if (it.life) {
@@ -415,11 +416,16 @@ export class Labels {
         continue
       }
       this.place(it, x, y, show)
+      // a station's status tag is somewhere name tags must not sit
+      const sc = it.el.classList
+      if (sc.contains('slabel') && !sc.contains('empty')) anchors.push({ x, y })
     }
     // name tags that would overlap: the most important of each cluster wins
     crowd.sort((a, b) => b.k - a.k)
     const kept = []
     for (const c of crowd) {
+      // a name tag under a station's status tag steps down below it
+      if (anchors.some((o) => Math.abs(o.x - c.x) < 90 && Math.abs(o.y - c.y) < 34)) c.y += 34
       const clash = kept.some((o) => Math.abs(o.x - c.x) < 62 && Math.abs(o.y - c.y) < 26)
       if (clash) {
         show(c.it, false)

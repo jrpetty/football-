@@ -217,7 +217,7 @@ const TERRAIN_NORMAL = /* glsl */ `
   vec3 N = normalize(vTN);
   vec3 T = normalize(vec3(1.0, 0.0, 0.0) - N * N.x);
   vec3 B = normalize(cross(T, N));
-  vec3 wn = normalize(T * tn.x - B * tn.y + N * tn.z);
+  vec3 wn = normalize(T * tn.x + B * tn.y + N * tn.z);
   normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);
 }
 `
@@ -301,6 +301,10 @@ const WIND_PARS = /* glsl */ `
 uniform float uWindTime;
 uniform float uWindStrength;
 `
+// Blades and leaf cards are two-sided, but three flips the normal on a back
+// face: half of every field faced away from the sun and went dark, a speckle
+// of false shadow. Both sides keep the authored (upward or outward) normal.
+const SAME_NORMAL_BOTH_SIDES = THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')
 // Sway grass by blade height (colour channel carries base→tip).
 function grassMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: THREE.DoubleSide })
@@ -311,6 +315,7 @@ function grassMaterial() {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uSnow;')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.44, 0.41), uSnow * 0.65);')
+      .replace('#include <normal_fragment_begin>', SAME_NORMAL_BOTH_SIDES)
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\n' + WIND_PARS + '\nuniform float uSnow;')
       .replace(
@@ -327,7 +332,7 @@ transformed.y *= 1.0 - 0.6 * uSnow;
 #endif`,
       )
   }
-  m.customProgramCacheKey = () => 'grass-v1'
+  m.customProgramCacheKey = () => 'grass-v2'
   return m
 }
 // Foliage sway for instanced trees (canopy moves more higher up).
@@ -338,6 +343,7 @@ export function foliageMaterial(key = 'leaf') {
   const m = cloneMat(mat(key), (sh) => {
     sh.uniforms.uWindTime = wind.time
     sh.uniforms.uWindStrength = wind.strength
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', SAME_NORMAL_BOTH_SIDES)
     if (broadleaf) {
       // seasons: in autumn each tree turns its own gold, orange or red; in
       // winter what is left goes brown under the snow

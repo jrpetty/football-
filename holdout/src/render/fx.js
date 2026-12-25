@@ -109,6 +109,7 @@ void main() {
 }`
 const PFRAG = /* glsl */ `
 uniform sampler2D map;
+uniform float light;
 varying vec4 vColor;
 varying float vSpin;
 #include <fog_pars_fragment>
@@ -117,7 +118,7 @@ void main() {
   float s = sin(vSpin), co = cos(vSpin);
   vec2 uv = vec2(c.x * co - c.y * s, c.x * s + c.y * co) + 0.5;
   vec4 t = texture2D(map, uv);
-  gl_FragColor = vec4(vColor.rgb, vColor.a * t.a);
+  gl_FragColor = vec4(vColor.rgb * light, vColor.a * t.a);
   if (gl_FragColor.a < 0.003) discard;
   #include <fog_fragment>
 }`
@@ -137,7 +138,7 @@ class Cloud {
     g.setAttribute('spin', new THREE.BufferAttribute(this.spin, 1).setUsage(THREE.DynamicDrawUsage))
     g.setDrawRange(0, 0)
     this.mat = new THREE.ShaderMaterial({
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: texture }, scale: { value: 600 } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: texture }, scale: { value: 600 }, light: { value: 1 } }]),
       vertexShader: PVERT,
       fragmentShader: PFRAG,
       transparent: true,
@@ -224,19 +225,38 @@ float noise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
+float fbm(vec2 p) {
+  float s = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) { s += a * noise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
+  return s;
+}
+// Three tongues of flame licking up through rising, warped turbulence; the
+// colour comes from the heat: deep red at the edges, orange, yellow, and a
+// white-hot core low down.
 void main() {
   vec2 uv = vUv;
-  float t = time * 2.2 + seed * 10.0;
-  float n = noise(vec2(uv.x * 4.0, uv.y * 3.0 - t * 1.6)) * 0.6 + noise(vec2(uv.x * 9.0, uv.y * 7.0 - t * 3.0)) * 0.4;
+  float t = time + seed * 10.0;
+  vec2 q = vec2(uv.x * 3.2, uv.y * 2.4 - t * 2.1);
+  float warp = fbm(q * 1.6 + vec2(0.0, -t * 0.7));
+  float n = fbm(q + vec2(warp * 0.9, 0.0));
   float x = (uv.x - 0.5) * 2.0;
-  float w = (1.0 - uv.y) * 0.9 + 0.12;
-  float shape = 1.0 - smoothstep(w * 0.55, w, abs(x + (n - 0.5) * 0.5 * uv.y));
-  shape *= smoothstep(0.0, 0.12, uv.y) * (1.0 - smoothstep(0.55 + n * 0.35, 1.0, uv.y));
-  float core = shape * (1.0 - uv.y);
-  vec3 col = mix(vec3(1.0, 0.25, 0.04), vec3(1.0, 0.62, 0.18), core);
-  col = mix(col, vec3(1.0, 0.95, 0.7), smoothstep(0.55, 1.0, core));
-  float a = shape * (0.55 + n * 0.45);
-  if (a < 0.01) discard;
+  float tongues = 0.0;
+  for (int k = 0; k < 3; k++) {
+    float fk = float(k);
+    float off = (fk - 1.0) * 0.34 + sin(t * 1.3 + fk * 2.1 + seed * 6.0) * 0.07;
+    float top = 0.62 + 0.3 * (0.5 + 0.5 * sin(t * 3.1 + fk * 1.9 + seed * 3.0)) - abs(fk - 1.0) * 0.12;
+    float w = max(0.0, 1.0 - uv.y / top) * 0.46 + 0.03;
+    float d = abs(x - off * (1.0 - uv.y * 0.8) + (n - 0.5) * 0.7 * uv.y);
+    tongues = max(tongues, 1.0 - smoothstep(w * 0.35, w, d));
+  }
+  float shape = tongues * smoothstep(0.0, 0.1, uv.y);
+  float heat = shape * (1.05 - uv.y) * (0.55 + 0.75 * n);
+  if (heat < 0.02) discard;
+  vec3 col = vec3(1.0, 0.16, 0.03) * smoothstep(0.0, 0.25, heat)
+    + vec3(0.0, 0.42, 0.08) * smoothstep(0.2, 0.55, heat)
+    + vec3(0.0, 0.32, 0.5) * smoothstep(0.5, 0.95, heat);
+  float a = clamp(heat * 1.7, 0.0, 1.0);
   gl_FragColor = vec4(col * intensity, a);
 }`
 const flameMats = []
@@ -266,12 +286,13 @@ export function tickFlames(t) {
 // ---------------------------------------------------------------- FX manager
 const _up = new THREE.Vector3(0, 1, 0)
 const C = (h) => new THREE.Color(h)
+const TRACER_GEO = new THREE.BoxGeometry(0.03, 0.03, 1)
 export class FX {
   constructor(scene) {
     this.scene = scene
     // debris chunks
     this.maxDebris = 500
-    this.debris = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshStandardMaterial({ roughness: 0.8 }), this.maxDebris)
+    this.debris = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.038, 0), new THREE.MeshStandardMaterial({ roughness: 0.6, flatShading: true }), this.maxDebris)
     this.debris.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     this.debris.frustumCulled = false
     this.debris.count = 0
@@ -282,10 +303,13 @@ export class FX {
     this.smokeC = new Cloud(scene, { max: 500, additive: false, texture: puffTex() })
     this.decals = []
     this.tracers = []
+    this.tracerPool = []
     this.rings = []
     this.emitters = []
     this.lights = []
-    for (let i = 0; i < 3; i++) {
+    // flashes (muzzle, explosion) share two lights: every light in a scene is
+    // paid for on every lit pixel, lit or not
+    for (let i = 0; i < 2; i++) {
       const l = new THREE.PointLight('#ffb060', 0, 9, 2)
       l.position.set(0, -50, 0)
       scene.add(l)
@@ -312,9 +336,10 @@ export class FX {
     }
   }
   blood(pos, big = false) {
-    this.burst(new THREE.Vector3(pos.x, pos.y || 1, pos.z), '#5e1010', big ? 14 : 6, 2.2, 0.7, 2, 0.9)
-    for (let i = 0; i < (big ? 8 : 3); i++) {
-      this.glow.spawn({ x: pos.x, y: (pos.y || 1) + Math.random() * 0.3, z: pos.z, vx: (Math.random() - 0.5) * 2, vy: Math.random() * 2, vz: (Math.random() - 0.5) * 2, g: -9, life: 0.4, age: 0, s0: 0.12, s1: 0.05, a: 0, c0: C('#000') })
+    // droplets thrown off, and a quick dark mist where the blow landed
+    this.burst(new THREE.Vector3(pos.x, pos.y || 1, pos.z), '#4e0a0a', big ? 16 : 7, 2.4, 0.7, 2, 0.45)
+    for (let i = 0; i < (big ? 5 : 2); i++) {
+      this.smokeC.spawn({ x: pos.x + (Math.random() - 0.5) * 0.15, y: (pos.y || 1) + Math.random() * 0.2, z: pos.z + (Math.random() - 0.5) * 0.15, vx: (Math.random() - 0.5) * 1.2, vy: Math.random() * 0.6, vz: (Math.random() - 0.5) * 1.2, life: 0.35 + Math.random() * 0.2, age: 0, s0: 0.14, s1: big ? 0.75 : 0.45, a: 0.55, c0: C('#5c0b0b'), c1: C('#2e0505'), rot: Math.random() * 6, vr: 0, fadeIn: 0.02 })
     }
     if (big || Math.random() < 0.5) this.decal(pos, big ? 1.2 : 0.6, '#4a0c0c', bloodTex())
   }
@@ -338,10 +363,15 @@ export class FX {
     this.decals.push(d)
   }
   // ---- guns
+  // Tracers come from a pool: a shot used to make (and throw away) a mesh,
+  // a geometry and a material of its own.
   tracer(from, to, color = '#ffd890') {
     const len = from.distanceTo(to)
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(4), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }))
-    m.scale.z = len
+    let m = this.tracerPool.pop()
+    if (!m) m = new THREE.Mesh(TRACER_GEO, new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))
+    m.material.color.set(color).multiplyScalar(4)
+    m.material.opacity = 0.9
+    m.scale.set(1, 1, len)
     m.position.copy(from).lerp(to, 0.5)
     m.lookAt(to)
     this.scene.add(m)
@@ -368,6 +398,10 @@ export class FX {
   }
   ember(pos, spread = 0.3) {
     this.glow.spawn({ x: pos.x + (Math.random() - 0.5) * spread, y: pos.y, z: pos.z + (Math.random() - 0.5) * spread, vx: (Math.random() - 0.5) * 0.6, vy: 1 + Math.random() * 1.5, vz: (Math.random() - 0.5) * 0.6, g: -0.2, life: 1.2 + Math.random(), age: 0, s0: 0.07, s1: 0.02, a: 1, c0: C('#ffb050').multiplyScalar(3), c1: C('#ff4010'), fadeIn: 0.05 })
+  }
+  // a breath of warm light round the base of a fire, rising and fading
+  fireGlow(pos, size = 1.4) {
+    this.glow.spawn({ x: pos.x + (Math.random() - 0.5) * 0.2, y: pos.y, z: pos.z + (Math.random() - 0.5) * 0.2, vx: 0, vy: 0.35, vz: 0, life: 0.7 + Math.random() * 0.4, age: 0, s0: size, s1: size * 1.25, a: 0.16, c0: C('#ff8a34').multiplyScalar(1.6), c1: C('#ff4a10'), fadeIn: 0.25 })
   }
   sparks(pos, n = 8, color = '#ffc860') {
     for (let i = 0; i < n; i++) {
@@ -408,6 +442,11 @@ export class FX {
     this.emitters = this.emitters.filter((x) => x !== e)
   }
   // ---- rain
+  // Smoke and dust are lit by the scene, not glowing: dim them at night
+  // (glows, sparks and embers keep their own light).
+  setLight(k) {
+    this.smokeC.mat.uniforms.light.value = k
+  }
   setRain(intensity, focus) {
     if (intensity <= 0) {
       if (this.rain) this.rain.mesh.visible = false
@@ -514,8 +553,7 @@ export class FX {
       t.t -= dt
       if (t.t <= 0) {
         this.scene.remove(t.m)
-        t.m.geometry.dispose()
-        t.m.material.dispose()
+        this.tracerPool.push(t.m)
         this.tracers.splice(i, 1)
       }
     }
@@ -556,7 +594,22 @@ export class FX {
       this.rain.mesh.instanceMatrix.needsUpdate = true
     }
   }
+  // Everything this made, for a scene that is going away (a run ends).
   dispose() {
     for (const d of this.decals) d.material.dispose()
+    for (const t of this.tracers) t.m.material.dispose()
+    for (const m of this.tracerPool) m.material.dispose()
+    for (const c of [this.glow, this.smokeC]) {
+      c.points.geometry.dispose()
+      c.mat.dispose()
+    }
+    this.debris.geometry.dispose()
+    this.debris.material.dispose()
+    this.debris.dispose()
+    if (this.rain) {
+      this.rain.mesh.geometry.dispose()
+      this.rain.mesh.material.dispose()
+      this.rain.mesh.dispose?.()
+    }
   }
 }
