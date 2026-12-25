@@ -23,7 +23,7 @@ export const COL = {
   rubber: '#1d1d1d',
   canvas: '#d8c49c',
   canvasOlive: '#7c8158',
-  tarpBlue: '#4d6780',
+  tarpBlue: '#56646e',
   tarpGreen: '#4f6e4a',
   tarpOrange: '#b5683c',
   rope: '#b49c74',

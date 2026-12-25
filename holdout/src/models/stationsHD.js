@@ -1159,7 +1159,7 @@ export const HD = {
     if (L === 1) {
       // a tarp funnel on four poles draining into a barrel
       for (const [x, z] of [[-1.2, -1.2], [1.2, -1.2], [1.2, 1.2], [-1.2, 1.2]]) pole(b, x, z, 1.9, { r: 0.045 })
-      roof(b, I, (r) => r.cloth(2.5, 2.5, { mat: 'canvas', color: '#4d6780', corners: [1.85, 1.85, 1.8, 1.8], sag: 0.65, seed: 5, segX: 12, segZ: 12, y: 0 }))
+      roof(b, I, (r) => r.cloth(2.5, 2.5, { mat: 'canvas', color: '#56646e', corners: [1.85, 1.85, 1.8, 1.8], sag: 0.65, seed: 5, segX: 12, segZ: 12, y: 0 }))
       b.cyl(0.05, 0.05, 0.3, { mat: 'plastic', color: '#2a4a7a', y: 1.05, seg: 8 })
       barrel(b, { x: 0, z: 0, color: '#2a5a8a', open: true, contents: '#3a5a6a', fill: 0.8 })
       barrel(b, { x: 0.85, z: 0.75, color: '#3a6a4a', open: true, contents: '#3a5a6a', fill: 0.5 })
@@ -2148,7 +2148,7 @@ export const HD = {
     const rnd = seeded(2200 + L)
     if (L === 1) {
       // stacks of salvage under a tarp lean-to
-      canopy(b, I, { x: 0, z: -0.3, w: 4.4, d: 3.0, hf: 2.3, hb: 1.9, color: '#4e6880', seed: 7 })
+      canopy(b, I, { x: 0, z: -0.3, w: 4.4, d: 3.0, hf: 2.3, hb: 1.9, color: '#56646e', seed: 7 })
       pallet(b, { x: -1.3, z: -0.8 })
       for (let i = 0; i < 3; i++) crate(b, { x: -1.6 + (i % 2) * 0.62, y: 0.13 + Math.floor(i / 2) * 0.5, z: -0.8 + (i % 2) * 0.05, ry: i * 0.1 })
       pallet(b, { x: 0.1, z: -0.8 })

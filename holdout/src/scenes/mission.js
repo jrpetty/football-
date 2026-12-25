@@ -98,6 +98,8 @@ function lootQuality(level) {
 // Exterior walls facing the camera drop to waist height. The test runs per
 // vertex: which outside wall of which building it sits on, and whether that
 // wall faces the camera.
+const _tf = new THREE.Vector3()
+const _tr = new THREE.Vector3()
 // Cut-away uniforms per floor: floor 0 holds the rectangles, the direction
 // and the height, which the upper floors share; each floor has its own count.
 const CUT_US = []
@@ -164,7 +166,7 @@ export class Mission {
     // fire light comes from a fixed pool: adding a light mid-run would make
     // every material on the street compile its shader again
     this.fireLights = []
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       const l = new THREE.PointLight('#ff8a3a', 0, 10, 1.6)
       l.position.set(0, -50, 0)
       this.scene.add(l)
@@ -1268,16 +1270,15 @@ export class Mission {
     this.scene.add(fill)
     this.evacRing = ring
     view.labels.add(h('div.evac-tag', 'EVAC'), new THREE.Vector3(E.x, 0.3, E.z + E.r + 0.4), { scene: this.scene })
-    // headlights at night
+    // headlights at night: one light for the pair (every light in the scene
+    // is paid for on every lit pixel)
     this.vanLights = []
     if (this.vanGroup) {
-      for (const s of [-1, 1]) {
-        const l = new THREE.SpotLight('#fff0d0', 0, 26, 0.5, 0.6, 1.4)
-        l.position.set(lv.van.x + 2.6, 1.0, lv.van.z + s * 0.7)
-        l.target.position.set(lv.van.x + 14, 0, lv.van.z + s * 1.5)
-        this.scene.add(l, l.target)
-        this.vanLights.push(l)
-      }
+      const l = new THREE.SpotLight('#fff0d0', 0, 26, 0.62, 0.6, 1.4)
+      l.position.set(lv.van.x + 2.6, 1.0, lv.van.z)
+      l.target.position.set(lv.van.x + 14, 0, lv.van.z)
+      this.scene.add(l, l.target)
+      this.vanLights.push(l)
     }
   }
 
@@ -2668,8 +2669,9 @@ export class Mission {
   }
   updateLights(night) {
     if (!this.torches) {
+      // one per squad place (four)
       this.torches = []
-      for (let k = 0; k < 5; k++) {
+      for (let k = 0; k < 4; k++) {
         const l = new THREE.SpotLight('#fff2dc', 0, 22, 0.55, 0.55, 1.3)
         l.castShadow = false
         this.scene.add(l, l.target)
@@ -2687,8 +2689,8 @@ export class Mission {
         // the player's torch is in their hand, pointing where they look
         // (over the shoulder: from their chest)
         const cam = view.camera
-        const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion)
-        const r = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion)
+        const f = _tf.set(0, 0, -1).applyQuaternion(cam.quaternion)
+        const r = _tr.set(1, 0, 0).applyQuaternion(cam.quaternion)
         if (this.game.fp?.isThird()) {
           const p = a.rpos
           l.position.set(p.x, p.y + 1.35 * (a.data.look?.height || 1), p.z).addScaledVector(f, 0.35).addScaledVector(r, 0.12)
@@ -2697,13 +2699,13 @@ export class Mission {
         l.intensity = this.fpTorchOn() ? 120 * Math.max(night, this.fpTorch ? 0.85 : 0) * (a.st.nightSight ? 1.3 : 1) : 0
         return
       }
-      const fwd = new THREE.Vector3(Math.sin(a.heading), 0, Math.cos(a.heading))
+      const fwd = _tf.set(Math.sin(a.heading), 0, Math.cos(a.heading))
       const p = a.rpos
       l.position.set(p.x + fwd.x * 0.3, p.y + 1.45, p.z + fwd.z * 0.3)
       l.target.position.set(p.x + fwd.x * 8, p.y, p.z + fwd.z * 8)
       l.intensity = 160 * night * (a.st.nightSight ? 1.3 : 1)
     })
-    for (const l of this.vanLights) l.intensity = 220 * night
+    for (const l of this.vanLights) l.intensity = 330 * night
   }
 
   // ---------------------------------------------------------------- HUD

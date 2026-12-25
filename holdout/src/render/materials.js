@@ -108,6 +108,7 @@ export function mat(key) {
   m.userData.key = key
   m.userData.noShadow = !!d.noShadow
   if (!d.clean) withWeather(m, key)
+  if (key === 'skin') skinShader(m)
   if (d.night) {
     m.userData.night = d.ei
     m.emissiveIntensity = 0
@@ -248,6 +249,25 @@ export function weatherShader(sh, late = false, lite = false) {
     .replace('#include <common>', '#include <common>\nvarying vec3 vWW;\nvarying vec3 vWN;\nuniform sampler2D tWNoise;\nuniform float uWeather;\nuniform float uSnow;\nuniform vec4 uSnowHole;\nuniform float uIndoorK;\nuniform float uFpSpec;\nuniform int uIndoorN;\nuniform vec4 uIndoorR[8];\nuniform float uIndoorTop[8];')
     .replace(late ? '#include <alphatest_fragment>' : '#include <color_fragment>', (late ? '#include <alphatest_fragment>\n' : '#include <color_fragment>\n') + (lite ? WEATHER_FRAG_LITE : WEATHER_FRAG))
     .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + INDOOR_FRAG)
+}
+// Skin: light scatters under it, so its edges glow a little warm where they
+// turn away from the eye, in step with the light around (a soft sheen at
+// noon, nothing at all in the dark). Plain plastic otherwise.
+function skinShader(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <aomap_fragment>',
+      `#include <aomap_fragment>
+{
+  float skinRim = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
+  skinRim = skinRim * skinRim * skinRim;
+  vec3 skinWarm = vec3(1.0, 0.58, 0.42);
+  reflectedLight.indirectDiffuse += reflectedLight.indirectDiffuse * skinWarm * (0.18 + skinRim * 0.7);
+  reflectedLight.directDiffuse += reflectedLight.directDiffuse * skinWarm * skinRim * 0.35;
+}`
+    )
+  }
+  m.customProgramCacheKey = () => 'skin-v1'
 }
 // Give a material the weathering layer; extra patches run after it.
 export function withWeather(m, key, extra = null, cacheKey = '') {

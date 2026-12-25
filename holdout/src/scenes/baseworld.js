@@ -592,7 +592,7 @@ export class BaseWorld {
           lampPost(B, { h: 2.4, ry: 0 })
           this.decorLights.push({ x: p.x, z: p.z })
         } else if (k < 0.84) {
-          B.cloth(2.0, 1.4, { mat: 'canvas', color: pick(rnd, ['#4d6780', '#4f6e4a', '#8a7a5a']), corners: [0.7, 0.75, 0.55, 0.6], sag: -0.25, seed: Math.floor(rnd() * 99) })
+          B.cloth(2.0, 1.4, { mat: 'canvas', color: pick(rnd, ['#56646e', '#4f6e4a', '#8a7a5a']), corners: [0.7, 0.75, 0.55, 0.6], sag: -0.25, seed: Math.floor(rnd() * 99) })
         } else if (k < 0.88) wheelbarrow(B, { ry: rnd() * 3 })
         else if (k < 0.93) cinderBlocks(B, { n: 3 + Math.floor(rnd() * 4), seed: Math.floor(rnd() * 99) })
       })

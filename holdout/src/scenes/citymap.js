@@ -5,6 +5,7 @@
 // Pick a location (its pin shows the danger level), pick a squad, roll out.
 import { leadsAt } from '../game/story.js'
 import * as THREE from 'three'
+import { CullView } from '../render/instcull.js'
 import { view, screenRay } from '../render/view.js'
 import { Atmosphere, nightFactor } from '../render/sky.js'
 import { FX, makeFlame, tickFlames, ringTex } from '../render/fx.js'
@@ -851,7 +852,7 @@ export class CityMap {
       [-20, 4],
       [10, -15],
     ]
-    for (const [tx, tz] of tents) P.add('tent', cx + tx, cz + tz, { ry: R() * 0.4, c: pick(R, ['#7c8158', '#d8c49c', '#4f6e4a', '#4d6780']) })
+    for (const [tx, tz] of tents) P.add('tent', cx + tx, cz + tz, { ry: R() * 0.4, c: pick(R, ['#7c8158', '#d8c49c', '#4f6e4a', '#56646e']) })
     for (const [sx, sz, w, d] of [
       [16, 12, 9, 7],
       [-16, 16, 7, 6],
@@ -885,11 +886,12 @@ export class CityMap {
       set.set(list)
       this.inst.push(set)
     }
-    for (const k of ['oak', 'maple', 'poplar', 'pine', 'spruce', 'dead']) make('tree-' + k, mapTreeModel(k), { tint: ['leaf', 'needle'], wind: true })
-    make('bush', mapTreeModel('bush'), { tint: ['leaf'], shadow: false })
-    make('clump', mapTreeModel('clump'), { tint: ['leaf'] })
-    make('firclump', mapTreeModel('firclump'), { tint: ['needle'] })
-    make('hedge', mapTreeModel('hedge'), { tint: ['leaf'], shadow: false })
+    const lite = { lite: true }
+    for (const k of ['oak', 'maple', 'poplar', 'pine', 'spruce', 'dead']) make('tree-' + k, mapTreeModel(k, lite), { tint: ['leaf', 'needle'], wind: true })
+    make('bush', mapTreeModel('bush', lite), { tint: ['leaf'], shadow: false })
+    make('clump', mapTreeModel('clump', lite), { tint: ['leaf'] })
+    make('firclump', mapTreeModel('firclump', lite), { tint: ['needle'] })
+    make('hedge', mapTreeModel('hedge', lite), { tint: ['leaf'], shadow: false })
     for (const k of VEH) make('car-' + k, mapVehicleModel(k), { tint: ['paint'] })
     make('bus-school', mapVehicleModel('schoolbus'), { tint: ['paint'] })
     make('car-burnt', mapVehicleModel('sedan', { burnt: true }), {})
@@ -1415,6 +1417,12 @@ export class CityMap {
     wind.time.value = this.t
     this.waterNormal.offset.set(this.t * 0.012, this.t * 0.006)
     this.updateFires(dt, night)
+    // pack the trees, cars and props in view (only when the view has moved)
+    const V = (this.cullView ??= new CullView())
+    if (this.inst?.length && V.moved(view.camera, this.atmo.sun, view.rig.target)) {
+      V.capture(view.camera, this.atmo.sun, view.rig.target)
+      for (const set of this.inst) set.cull(V)
+    }
     for (const L of this.markers) {
       const m = L.marker
       const sel = this.sel === L.loc
