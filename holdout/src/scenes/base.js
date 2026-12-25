@@ -30,7 +30,7 @@ import { icon } from '../ui/icons.js'
 
 export const GHOST_OK = new THREE.MeshStandardMaterial({ color: '#9ae6a0', emissive: '#3a8a4a', emissiveIntensity: 0.5, transparent: true, opacity: 0.55, depthWrite: false })
 export const GHOST_BAD = new THREE.MeshStandardMaterial({ color: '#ff8a8a', emissive: '#a02020', emissiveIntensity: 0.6, transparent: true, opacity: 0.5, depthWrite: false })
-const LIGHTS = 8
+const LIGHTS = 6
 const _tint = new THREE.Vector3(1, 1, 1)
 
 export class BaseScene {
@@ -70,6 +70,12 @@ export class BaseScene {
       this.scene.add(s, s.target)
       this.spots.push(s)
     }
+    // the first-person torch, there from the start (off): a light added later
+    // would make every material in the camp compile its shader again
+    this.fpTorchL = new THREE.SpotLight('#fff2dc', 0, 22, 0.55, 0.55, 1.3)
+    this.fpTorchL.castShadow = false
+    this.fpTorchL.position.set(0, -20, 0)
+    this.scene.add(this.fpTorchL, this.fpTorchL.target)
     this.cursor = this.makeCursor()
     this.plotLabels = new Map()
     this.offs = []
@@ -637,13 +643,14 @@ export class BaseScene {
     const bm = night * (S.raid?.blood ? 1 : S.nextRaid?.blood && S.nextRaid.at - S.time < 90 ? clamp(1 - (S.nextRaid.at - S.time) / 90, 0, 1) : 0)
     this.bloodK = (this.bloodK || 0) + (bm - (this.bloodK || 0)) * Math.min(1, dt * 0.8)
     _tint.set(1 + this.bloodK * 0.32, 1 - this.bloodK * 0.22, 1 - this.bloodK * 0.26)
-    this.game.pipe.grade(this.scene, { saturation: a.saturation * 1.08 * (1 + this.bloodK * 0.2), tint: _tint })
+    this.game.pipe.grade(this.scene, { saturation: a.saturation * 1.2 * (1 + this.bloodK * 0.2), tint: _tint })
     setNightGlow(night)
     tickFlames(this.t)
     wind.time.value = this.t
     wind.strength.value = S.weather?.type === 'rain' ? 1.8 : S.weather?.type === 'overcast' ? 1.3 : 1
     const rain = S.weather?.type === 'rain' ? 1 : 0
     const snowing = S.weather?.type === 'snow' ? 1 : 0
+    this.fx.setLight(1 - night * 0.8)
     this.fx.setRain(rain * 0.9, view.rig.target)
     this.fx.setSnow(snowing, view.rig.target)
     // snow settles through winter and melts in spring
@@ -708,7 +715,12 @@ export class BaseScene {
     this.fx.setViewport(window.innerHeight, view.camera.fov)
     // smoke, sparks and dust hang still while the camp is paused
     this.fx.update(simDt > 0 || S.raid ? dt : 0)
-    setAmbience(S.raid ? 0.06 : 0.035)
+    // the wind bed, only when its level changes (each call schedules audio)
+    const amb = S.raid ? 0.06 : 0.035
+    if (amb !== this.ambLevel) {
+      this.ambLevel = amb
+      setAmbience(amb)
+    }
   }
 }
 Object.assign(BaseScene.prototype, RaidMixin, RaidNetMixin, BeltMixin, BaseFPMixin)

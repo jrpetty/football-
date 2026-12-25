@@ -21,6 +21,7 @@ import { carModel, vanModel, pickupModel } from '../models/vehicles.js'
 import { pineModel, broadleafModel } from '../models/nature.js'
 import { throwableModel } from '../models/weapons.js'
 import { plateMat } from '../models/detail.js'
+import { sack, tire } from '../models/parts.js'
 import { InstSet, PropList, mapTreeModel, mapVehicleModel, mapPropModel } from '../models/citykit.js'
 import * as CB from '../models/citybuildings.js'
 import { locationModel } from '../models/citylandmarks.js'
@@ -97,6 +98,19 @@ function lootQuality(level) {
 // Exterior walls facing the camera drop to waist height. The test runs per
 // vertex: which outside wall of which building it sits on, and whether that
 // wall faces the camera.
+// Cut-away uniforms per floor: floor 0 holds the rectangles, the direction
+// and the height, which the upper floors share; each floor has its own count.
+const CUT_US = []
+const CUT_MATS = new Map()
+function cutUniforms(k) {
+  if (!CUT_US[k]) {
+    const base = CUT_US[0]
+    CUT_US[k] = base
+      ? { rects: base.rects, n: { value: 0 }, dir: base.dir, y: base.y }
+      : { rects: { value: Array.from({ length: 8 }, () => new THREE.Vector4(1e5, 1e5, 0, 0)) }, n: { value: 0 }, dir: { value: new THREE.Vector2(0, 1) }, y: { value: 0 } }
+  }
+  return CUT_US[k]
+}
 function cutaway(base, U) {
   return cloneMat(base, (sh) => {
     sh.uniforms.uCutR = U.rects
@@ -420,11 +434,22 @@ export class Mission {
     }
     while (rects.length < 8) rects.push(new THREE.Vector4(1e5, 1e5, 0, 0))
     this.cutN = Math.min(8, lv.buildings.length)
-    this.cutU = { rects: { value: rects }, n: { value: this.cutN }, dir: { value: new THREE.Vector2(0, 1) }, y: { value: CUT_Y } }
+    // the cut-away materials live for the whole session (their shaders
+    // compile once), so their uniforms do too: each run fills them in
+    const U0 = cutUniforms(0)
+    for (let i = 0; i < 8; i++) U0.rects.value[i].copy(rects[i])
+    U0.n.value = this.cutN
+    U0.dir.value.set(0, 1)
+    U0.y.value = CUT_Y
+    this.cutU = U0
     // each floor cuts its own walls, and only the floor being looked at does
     this.cutUs = [this.cutU]
-    for (let k = 1; k < (this.F ? lv.levels : 1); k++) this.cutUs.push({ rects: this.cutU.rects, n: { value: 0 }, dir: this.cutU.dir, y: this.cutU.y })
-    this.cutMats = new Map()
+    for (let k = 1; k < (this.F ? lv.levels : 1); k++) {
+      const U = cutUniforms(k)
+      U.n.value = 0
+      this.cutUs.push(U)
+    }
+    this.cutMats = CUT_MATS
     this.buildGround()
     this.buildStreet()
     this.buildBuilding()
@@ -436,8 +461,8 @@ export class Mission {
   }
   cutMat(key, k = 0) {
     const id = key + '|' + k
-    if (!this.cutMats.has(id)) this.cutMats.set(id, cutaway(mat(key), this.cutUs[k] || this.cutU))
-    return this.cutMats.get(id)
+    if (!CUT_MATS.has(id)) CUT_MATS.set(id, cutaway(mat(key), cutUniforms(k)))
+    return CUT_MATS.get(id)
   }
   buildGround() {
     const lv = this.lv
@@ -467,7 +492,7 @@ export class Mission {
     const X1 = lv.x0 + lv.W0 + 40
     const len = X1 - X0
     const xm = (X0 + X1) / 2
-    b.box(len, 0.1, lv.roadW, { mat: 'road', color: '#8e8c88', x: xm, y: -0.03, z: (lv.zRoad0 + lv.zRoad1) / 2, ao: 0, shadow: false })
+    b.box(len, 0.1, lv.roadW, { mat: 'road', color: '#86847f', x: xm, y: -0.03, z: (lv.zRoad0 + lv.zRoad1) / 2, ao: 0, shadow: false, sharp: true })
     for (const [z0, z1] of [
       [lv.zFront, lv.zRoad0],
       [lv.zRoad1, lv.zFar],
@@ -481,16 +506,16 @@ export class Mission {
     const zc = (lv.zRoad0 + lv.zRoad1) / 2
     for (let x = X0; x < X1; x += 6) b.box(3, 0.01, 0.13, { mat: 'plain', color: '#b0903a', x, y: 0.025, z: zc, shadow: false, ao: 0 })
     for (const s of [-1, 1]) b.box(len, 0.01, 0.1, { mat: 'plain', color: '#9e9a90', x: xm, y: 0.025, z: zc + s * (lv.roadW / 2 - 0.6), shadow: false, ao: 0 })
-    // patches, cracks, manholes, drains
-    for (let k = 0; k < 40; k++) {
+    // utility cuts, cracks, manholes: square to the road, a shade off its colour
+    for (let k = 0; k < 18; k++) {
       const x = X0 + Math.random() * len
       const z = lv.zRoad0 + 0.6 + Math.random() * (lv.roadW - 1.2)
       const r = Math.random()
-      if (r < 0.45) b.box(0.6 + Math.random() * 2, 0.02, 0.5 + Math.random() * 1.4, { mat: 'road', color: '#6a6864', x, y: 0.024, z, ry: Math.random() * 3, shadow: false, ao: 0 })
-      else if (r < 0.55) b.cyl(0.42, 0.42, 0.01, { mat: 'metal', color: '#4a4a48', x, y: 0.026, z, seg: 14, shadow: false })
-      else if (r < 0.8) b.box(0.08, 0.02, 2 + Math.random() * 4, { mat: 'plain', color: '#2e2e2c', x, y: 0.0255, z, ry: Math.random() * 3, shadow: false, ao: 0 })
-      else b.box(0.3, 0.1, 0.3, { mat: 'concrete', color: '#8a867e', x, y: 0.06, z, rx: Math.random(), ry: Math.random() * 3 })
+      if (r < 0.4) b.box(0.8 + Math.random() * 2.4, 0.012, 0.6 + Math.random() * 1.2, { mat: 'road', color: '#7c7a76', x, y: 0.022, z, ry: Math.random() < 0.5 ? 0 : Math.PI / 2, shadow: false, ao: 0, sharp: true })
+      else if (r < 0.55) b.cyl(0.42, 0.42, 0.01, { mat: 'metal', color: '#4a4a48', x, y: 0.026, z, seg: 16, shadow: false })
+      else b.box(0.05, 0.012, 1.5 + Math.random() * 4, { mat: 'plain', color: '#2a2a28', x, y: 0.0235, z, ry: Math.random() * 3, shadow: false, ao: 0 })
     }
+    this.dressStreet(b, X0, len)
     for (let x = X0 + 8; x < X1; x += 22) b.box(0.8, 0.04, 0.4, { mat: 'steel', color: '#3a3c3a', x, y: 0.03, z: lv.zRoad0 + 0.3, shadow: false })
     this.addStatic(b)
     // street lamps (dark: the grid is down)
@@ -515,6 +540,94 @@ export class Mission {
       }
     }
     this.addStatic(pb)
+  }
+  // A street left behind: litter and bin bags along the curbs, dead leaves
+  // in the gutters, skid marks and dark stains on the road, knocked-over
+  // cones, loose tyres, a bin on its side spilling rubbish, rubble.
+  dressStreet(b, X0, len) {
+    const lv = this.lv
+    const R = Math.random
+    const pickc = (a) => a[Math.floor(R() * a.length)]
+    const SIDE = 0.152 // the top of a sidewalk
+    const ROAD = 0.021
+    const gutters = [lv.zRoad0 + 0.25, lv.zRoad1 - 0.25]
+    const walks = [[lv.zFront + 0.3, lv.zRoad0 - 0.3], [lv.zRoad1 + 0.3, lv.zFar - 0.3]]
+    const paper = ['#e6e2d6', '#d6cfbb', '#c4bca6', '#b6b2a6', '#d8c8a0']
+    const litter = (x, y, z) => b.box(0.14 + R() * 0.14, 0.004, 0.18 + R() * 0.12, { mat: 'plain', color: pickc(paper), x, y: y + 0.002, z, ry: R() * 6, rx: (R() - 0.5) * 0.12, shadow: false, ao: 0 })
+    const can = (x, y, z) => b.cyl(0.032, 0.032, 0.12, { mat: R() < 0.3 ? 'glass' : 'metal', color: pickc(['#a83a2a', '#3a6a3a', '#b8bcc0', '#5a3a1e', '#2a4a7a']), x, y: y + 0.032, z, rz: Math.PI / 2, ry: R() * 6, seg: 8, shadow: false })
+    // paper and cans everywhere, thickest in the gutters
+    for (let k = 0; k < 160; k++) {
+      const x = X0 + R() * len
+      if (R() < 0.55) {
+        const z = pickc(gutters) + (R() - 0.5) * 0.5
+        R() < 0.82 ? litter(x, ROAD, z) : can(x, ROAD, z)
+      } else {
+        const w = pickc(walks)
+        const z = w[0] + R() * (w[1] - w[0])
+        R() < 0.85 ? litter(x, SIDE, z) : can(x, SIDE, z)
+      }
+    }
+    // dead leaves drifted against the curbs
+    const leaf = ['#6a4a22', '#8a5a26', '#5a4628', '#7a6434', '#4a3a22']
+    for (let k = 0; k < 26; k++) {
+      const x = X0 + R() * len
+      const z0 = pickc(gutters)
+      for (let j = 0; j < 14; j++) b.box(0.07 + R() * 0.04, 0.006, 0.05 + R() * 0.03, { mat: 'plain', color: pickc(leaf), x: x + (R() - 0.5) * 1.4, y: ROAD + 0.003 + R() * 0.01, z: z0 + (R() - 0.5) * 0.35, ry: R() * 6, rx: (R() - 0.5) * 0.4, shadow: false, ao: 0 })
+    }
+    // black bin bags heaped by the curb
+    for (let k = 0; k < 9; k++) {
+      const x = X0 + R() * len
+      const w = pickc(walks)
+      const z = R() < 0.5 ? w[1] - 0.35 : w[0] + 0.35
+      const n = 2 + Math.floor(R() * 3)
+      for (let j = 0; j < n; j++) sack(b, { color: pickc(['#1c1e20', '#26282a', '#2e3032', '#3a3d2e']), w: 0.46, d: 0.5, h: 0.4, x: x + (R() - 0.5) * 0.9, y: SIDE, z: z + (R() - 0.5) * 0.4, ry: R() * 6 })
+    }
+    // skid marks, in pairs
+    for (let k = 0; k < 5; k++) {
+      const x = X0 + R() * len
+      const z = lv.zRoad0 + 1 + R() * (lv.roadW - 2)
+      const l = 3 + R() * 6
+      const ry = (R() - 0.5) * 0.5
+      for (const off of [-0.8, 0.8]) b.box(l, 0.004, 0.16, { mat: 'plain', color: '#1c1c1c', x: x - Math.sin(ry) * off, y: ROAD + 0.003, z: z + Math.cos(ry) * off, ry, shadow: false, ao: 0, sharp: true })
+    }
+    // dark stains: oil, and worse
+    for (let k = 0; k < 7; k++) b.cyl(0.35 + R() * 0.8, 0.35 + R() * 0.8, 0.004, { mat: 'plain', color: pickc(['#221a16', '#1e1c1a', '#2c1610']), x: X0 + R() * len, y: ROAD + 0.002, z: lv.zRoad0 + 0.8 + R() * (lv.roadW - 1.6), seg: 11, shadow: false, ao: 0 })
+    // cones, some knocked over
+    for (let k = 0; k < 4; k++) {
+      const x = X0 + R() * len
+      const z = lv.zRoad0 + 0.8 + R() * (lv.roadW - 1.6)
+      const down = R() < 0.5
+      b.at({ x, y: down ? ROAD + 0.12 : ROAD, z, ry: R() * 6, rz: down ? Math.PI / 2 - 0.25 : 0 }, () => {
+        b.box(0.34, 0.035, 0.34, { mat: 'rubber', color: '#2a2a2a', y: 0.018 })
+        b.cyl(0.025, 0.14, 0.5, { mat: 'plastic', color: '#d4602c', y: 0.28, seg: 12 })
+        b.cyl(0.085, 0.1, 0.07, { mat: 'plastic', color: '#e8e4dc', y: 0.3, seg: 12 })
+      })
+    }
+    // loose tyres
+    for (let k = 0; k < 3; k++) {
+      const w = pickc(walks)
+      tire(b, { x: X0 + R() * len, y: SIDE + 0.11, z: w[0] + R() * (w[1] - w[0]), rx: 0, ry: R() * 6 })
+    }
+    // a bin on its side, spilling
+    for (let k = 0; k < 2; k++) {
+      const x = X0 + R() * len
+      const w = pickc(walks)
+      const z = w[0] + R() * (w[1] - w[0])
+      const ry = R() * 6
+      b.at({ x, y: SIDE + 0.26, z, ry }, () => {
+        b.cyl(0.25, 0.22, 0.72, { mat: 'metal', color: '#5a5e5a', rz: Math.PI / 2, seg: 14, open: true })
+        b.cyl(0.255, 0.255, 0.04, { mat: 'metal', color: '#4a4e4a', x: -0.36, rz: Math.PI / 2, seg: 14 })
+      })
+      for (let j = 0; j < 9; j++) litter(x + Math.cos(ry) * (0.5 + R() * 0.9) + (R() - 0.5) * 0.4, SIDE, z - Math.sin(ry) * (0.5 + R() * 0.9) + (R() - 0.5) * 0.4)
+    }
+    // rubble against the buildings: bricks, a broken block or two
+    for (let k = 0; k < 6; k++) {
+      const x = X0 + R() * len
+      const w = walks[0]
+      const z = w[0] + 0.1 + R() * 0.4
+      for (let j = 0; j < 8; j++) b.box(0.21, 0.065, 0.1, { mat: 'brick', color: '#ffffff', x: x + (R() - 0.5) * 0.9, y: SIDE + 0.03 + R() * 0.06, z: z + (R() - 0.5) * 0.5, rx: (R() - 0.5) * 1.2, ry: R() * 6, rz: (R() - 0.5) * 1.2 })
+      if (R() < 0.5) b.box(0.39, 0.19, 0.19, { mat: 'concrete', color: '#9a968e', x: x + 0.3, y: SIDE + 0.09, z, ry: R() * 6, rz: (R() - 0.5) * 0.4 })
+    }
   }
   addStatic(b, root = this.scene) {
     const g = b.build({ index: false })
@@ -2256,6 +2369,26 @@ export class Mission {
   }
 
   // ---------------------------------------------------------------- loop
+  // The keys that matter right now, in one line at the bottom.
+  updateHint() {
+    const el = this.hintEl
+    if (!el) return
+    const hide = !!this.game.fp?.active || this.over || !!this.remote
+    el.hidden = hide
+    if (hide) return
+    const sel = [...this.selected]
+    const left = this.hordeIn - this.elapsed
+    let keys
+    if (this.hordeOn || left < 30) keys = [['', 'Time to go: everyone into the green circle'], ['Tab', 'select everyone'], ['Right-click', 'move']]
+    else if (!sel.length) keys = [['Click', 'select a survivor'], ['Drag', 'select several'], ['Tab', 'everyone']]
+    else if (sel.some((a) => (a.pack?.load || 0) > 0)) keys = [['Right-click', 'move, attack or search'], ['', 'carry finds back to the van']]
+    else keys = [['Right-click', 'move, attack or search'], ['Space', 'pause']]
+    const sig = keys.map((k) => k.join(':')).join('|')
+    if (sig === this.hintSig) return
+    this.hintSig = sig
+    el.innerHTML = ''
+    for (const [k, t] of keys) el.append(h('span', k ? h('kbd', k) : null, t))
+  }
   update(dt) {
     WEATHER.uSnow.value = season().heat ? 0.6 : 0
     if (!this.snowHole) {
@@ -2274,12 +2407,18 @@ export class Mission {
     WEATHER.uSnowHole.value.set(...this.snowHole)
     WEATHER.uAutumn.value = leafTurn()
     if (this.over) return
+    this.hintT = (this.hintT ?? 0) - dt
+    if (this.hintT <= 0) {
+      this.hintT = 0.3
+      this.updateHint()
+    }
     const hr = hour()
     const night = nightFactor(hr)
     const a = this.atmo.update(hr, view.rig.target, view.rig.dist, dt)
     this.game.pipe.exposure = a.exposure
-    this.game.pipe.grade(this.scene, { saturation: a.saturation * 1.05 })
+    this.game.pipe.grade(this.scene, { saturation: a.saturation * 1.12 })
     setNightGlow(night)
+    this.fx?.setLight?.(1 - night * 0.8)
     tickFlames(performance.now() / 1000)
     wind.time.value = performance.now() / 1000
     // the cutaway follows the camera around
@@ -2593,7 +2732,10 @@ export class Mission {
       ),
       this.haulEl,
       h('div.mbottom', (this.squadEl = h('div.squad')), this.utilEl, h('div.mact', h('button.btn.ghost', { onclick: () => this.selectAll(), 'data-tip': 'Select everyone <kbd>Tab</kbd>' }, 'All'), this.extractBtn)),
-      (this.helpEl = h('div.mhelp', h('b', 'Supply run'), ' You only see what your people see: rooms reveal as you walk in, and ripples mark what they hear. Click a survivor (or drag a box), then right-click to move, attack or search. Watch for traps. Bring finds to the van, then everyone into the green circle to leave.')),
+      // the whole idea, once, on a first run; after that a line of the keys
+      // that matter right now (see updateHint)
+      (this.helpEl = (S.stats?.runs || 0) === 0 ? h('div.mhelp', h('b', 'Supply run'), ' You only see what your people see: rooms reveal as you walk in, and ripples mark what they hear. Click a survivor (or drag a box), then right-click to move, attack or search. Watch for traps. Bring finds to the van, then everyone into the green circle to leave.') : null),
+      (this.hintEl = h('div.mhint')),
       this.toastEl,
       this.menu,
       this.tip,
@@ -2601,7 +2743,7 @@ export class Mission {
       (this.pauseEl = h('div.pausebanner', { hidden: true }, 'PAUSED · Space to resume')),
     )
     document.getElementById('hud').appendChild(this.root)
-    setTimeout(() => this.helpEl?.remove(), 16000)
+    setTimeout(() => this.helpEl?.remove(), 40000)
     this.aimRing = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: ringTex(), color: new THREE.Color('#ff9a40').multiplyScalar(1.6), transparent: true, depthWrite: false }))
     this.aimRing.rotation.x = -Math.PI / 2
     this.aimRing.visible = false
@@ -2834,7 +2976,6 @@ export class Mission {
     this.scene.traverse((o) => {
       if (o.isMesh) o.geometry?.dispose?.()
     })
-    for (const m of this.cutMats.values()) m.dispose()
     this.terrain?.mesh.geometry.dispose()
     this.atmo.dispose()
     this.fx.dispose()

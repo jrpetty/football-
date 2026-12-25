@@ -12,6 +12,31 @@ import { deed } from '../game/deeds.js'
 import { rand, pick, chance, weighted, clamp, angleLerp } from '../core/util.js'
 import { soundAt } from '../world/sound.js'
 
+// Chevrons on the ground outside the wall where the dead are coming in.
+let ARROW_TEX = null
+function arrowTex() {
+  if (ARROW_TEX) return ARROW_TEX
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const g = c.getContext('2d')
+  g.strokeStyle = '#fff'
+  g.lineWidth = 26
+  g.lineJoin = 'round'
+  g.lineCap = 'round'
+  for (const [y, a] of [[70, 1], [140, 0.7], [210, 0.4]]) {
+    g.globalAlpha = a
+    g.beginPath()
+    g.moveTo(52, y + 46)
+    g.lineTo(128, y - 18)
+    g.lineTo(204, y + 46)
+    g.stroke()
+  }
+  ARROW_TEX = new THREE.CanvasTexture(c)
+  return ARROW_TEX
+}
+const SIDE_NAME = { n: 'north', s: 'south', e: 'east', w: 'west' }
+const SIDE_YAW = { n: Math.PI, s: 0, w: -Math.PI / 2, e: Math.PI / 2 }
+
 const _v = new THREE.Vector3()
 
 export const RaidMixin = {
@@ -57,7 +82,11 @@ export const RaidMixin = {
   },
   onKill(z) {
     S.stats.kills++
-    if (S.raid) S.raid.killed++
+    if (S.raid) {
+      S.raid.killed++
+      // the last of them falls in slow motion
+      if (S.raid.spawned >= S.raid.count && !this.zombies.some((x) => !x.dead && x !== z)) this.game.slowmo = 1.4
+    }
   },
   onDowned(a) {
     this.game.ui?.toast(`${a.data.first} is down!`, 'bad')
@@ -107,7 +136,31 @@ export const RaidMixin = {
     sfx('alarm')
     setAmbience(0.06)
     this.game.ui?.raidHud(true)
+    // where they are coming from: chevrons on the ground, and the news
+    this.raidArrows = []
+    for (const side of [...new Set([S.raid.side, S.raid.side2].filter(Boolean))]) {
+      const c = this.sideCenter(side, -3.5)
+      // drawn over the clutter outside the wall (parked cars cut it to pieces)
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: arrowTex(), color: new THREE.Color('#ff3a2a').multiplyScalar(2.2), transparent: true, opacity: 0.9, depthWrite: false, depthTest: false }))
+      m.rotation.x = -Math.PI / 2
+      m.renderOrder = 6
+      const grp = new THREE.Group()
+      grp.position.set(c.x, 0.08, c.z)
+      grp.rotation.y = SIDE_YAW[side]
+      grp.add(m)
+      this.scene.add(grp)
+      this.raidArrows.push(grp)
+    }
+    const where = [...new Set([S.raid.side, S.raid.side2].filter(Boolean))].map((x) => SIDE_NAME[x]).join(' and ')
+    this.game.ui?.banner?.(R.blood ? 'Blood Moon' : R.finale ? 'The last night' : 'The horde', `${R.count} infected at the ${where} wall`, 'bad')
     log(`A horde of ${R.count} is at the fence!`, 'bad')
+  },
+  clearRaidArrows() {
+    for (const g of this.raidArrows || []) {
+      this.scene.remove(g)
+      g.traverse((o) => o.isMesh && (o.geometry.dispose(), o.material.dispose()))
+    }
+    this.raidArrows = []
   },
   sideCenter(side, inset = 0) {
     const b = bounds()
@@ -266,6 +319,11 @@ export const RaidMixin = {
   updateRaid(dt) {
     const R = S.raid
     R.t += dt
+    // the chevrons pulse while the dead are still coming, then fade
+    for (const g of this.raidArrows || []) {
+      const m = g.children[0].material
+      m.opacity = R.spawned < R.count ? 0.55 + 0.4 * Math.sin(R.t * 4) : Math.max(0, m.opacity - dt * 0.6)
+    }
     const rate = R.count / 42
     R.acc += dt * rate
     while (R.acc >= 1 && R.spawned < R.count) {
@@ -402,16 +460,19 @@ export const RaidMixin = {
     const net = this.game.net
     if (NET.role !== 'client') scheduleRaid()
     setAmbience(0.035)
+    this.clearRaidArrows()
     this.people.setVisible(true)
     this.people.sync()
     this.fence.refresh()
     this.game.ui?.raidHud(false)
+    this.game.ui?.banner?.(won ? 'The wall held' : 'They broke through', won ? `${report.killed} of the dead put down` : 'The camp was ransacked', won ? 'good' : 'bad')
     log(won ? `The horde is dead. ${report.killed} zombies put down.` : 'The horde broke through and ransacked the camp.', won ? 'good' : 'bad')
     if (net?.captain) net.captainDone(report, R.finale)
     if (R.finale && NET.role !== 'client') return finishGame(won)
     // the camp fell with them: the ending has the floor
     if (S.over) return
-    this.game.ui?.raidReport(report)
+    // the report once the banner has had its moment
+    setTimeout(() => this.game.ui?.raidReport(report), 2400)
   },
 
   // ---------------------------------------------------------------- night wanderers

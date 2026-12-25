@@ -277,17 +277,25 @@ export function renderCrew(ui) {
     hp: (s) => s.hp / survivorStats(s).maxHp,
   }[crewSort]
   list.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0))
-  const head = h('div.crewhead', h('span', 'Survivor'), h('span', 'Job · weapon'), ...SKILL_KEYS.map((k) => h('span.sk', { 'data-tip': SKILLS[k].name }, SKILLS[k].short)), h('span', 'Health'))
-  const rows = list.map((s) => {
+  // a card per person: a face, what they are doing, what they are best at
+  const cards = list.map((s) => {
     const job = s.job ? S.stations.find((x) => x.id === s.job) : null
     const st = survivorStats(s)
+    const doing = s.status === 'mission' ? ['On a run', 'away'] : s.status === 'outpost' ? ['At an outpost', 'away'] : s.status === 'scout' ? ['Scouting', 'away'] : s.status === 'injured' ? ['Injured', 'hurt'] : job ? [STATIONS[job.type].name, 'work'] : ['No job', 'idle']
+    const best = [...SKILL_KEYS].sort((p, q) => s.skills[q] - s.skills[p]).slice(0, 3)
+    const hpk = s.hp / st.maxHp
     return h(
-      'div.crewrow' + (s.status === 'injured' ? '.hurt' : s.status === 'mission' || s.status === 'outpost' || s.status === 'scout' ? '.away' : ''),
+      'button.crewcard.' + doing[1],
       { onclick: () => ui.openSurvivor(s.id) },
-      h('span.cr-name', h('img.por.sm', { src: ui.game.portrait(s) }), h('span', h('b', leaderChip(s, true), fullName(s), s.perkChoices?.length ? h('i.perktag', { 'data-tip': 'A perk to choose' }, '★') : null, s.infection > 0 ? h('i.inftag', { 'data-tip': `${infectionStage(s)} · ${Math.round(s.infection)}%` }, `${Math.round(s.infection)}%`) : null), h('small', OCCUPATIONS[s.occ].name))),
-      h('span.cr-job', h('span', s.status === 'mission' ? 'On a run' : s.status === 'outpost' ? 'At an outpost' : s.status === 'scout' ? 'Scouting' : job ? STATIONS[job.type].name : h('em', 'None')), h('small.cr-wpn', st.weapon.name)),
-      ...SKILL_KEYS.map((k) => h('span.sk' + (s.skills[k] >= 6 ? '.hi' : s.skills[k] <= 1 ? '.lo' : ''), { 'data-tip': `${SKILLS[k].name} ${s.skills[k]}` }, s.skills[k])),
-      h('span.cr-hp', bar(s.hp / st.maxHp, s.status === 'injured' ? 'hp.low' : 'hp')),
+      h('img.por.cc-por', { src: ui.game.portrait(s) }),
+      h(
+        'div.cc-main',
+        h('div.cc-name', h('b', leaderChip(s, true), fullName(s)), s.perkChoices?.length ? h('i.perktag', { 'data-tip': 'A perk to choose' }, '★') : null, s.infection > 0 ? h('i.inftag', { 'data-tip': `${infectionStage(s)} · ${Math.round(s.infection)}%` }, `${Math.round(s.infection)}%`) : null),
+        h('small.cc-occ', `${OCCUPATIONS[s.occ].name} · level ${survivorLevel(s)}`),
+        h('span.cc-doing', doing[0]),
+        h('div.cc-skills', best.map((k) => h('span.cc-sk' + (s.skills[k] >= 6 ? '.hi' : ''), { 'data-tip': `${SKILLS[k].name} ${s.skills[k]}` }, SKILLS[k].name, h('b', s.skills[k])))),
+        h('div.cc-foot', h('span.cc-wpn', st.weapon.name), h('span.cc-hp', bar(hpk, hpk < 0.4 || s.status === 'injured' ? 'hp.low' : 'hp'))),
+      ),
     )
   })
   const idle = S.survivors.filter((s) => !s.job && s.status === 'ok').length
@@ -296,7 +304,7 @@ export function renderCrew(ui) {
     `${plural(S.survivors.length, 'survivor')} · ${idle} without a job`,
     [
       seg([['name', 'Name'], ['job', 'Job'], ['level', 'Level'], ['hp', 'Health']], crewSort, (v) => ((crewSort = v), ui.refreshPanel())),
-      h('div.crew', head, rows),
+      h('div.crewcards', cards),
       h('p.note', 'Click someone to see their sheet, change their job or swap their gear.'),
     ],
     { icon: 'people' },

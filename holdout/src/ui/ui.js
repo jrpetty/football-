@@ -47,6 +47,43 @@ const NAV = [
   { id: 'journal', label: 'Journal', key: 'J', icon: 'book' },
 ]
 
+// A top-bar number that rolls to its new value, the chip flashing green for
+// a gain and red for a loss, so a haul landing or a meal eaten is felt.
+function tickCounter(el, v) {
+  const b = el.querySelector('b')
+  const prev = el._v
+  el._v = v
+  if (prev == null || Math.abs(v - prev) < 1) {
+    if (!el._rolling) b.textContent = fmt(v)
+    return
+  }
+  if (Math.abs(v - prev) >= 2) {
+    el.classList.remove('gain', 'loss')
+    void el.offsetWidth
+    el.classList.add(v > prev ? 'gain' : 'loss')
+    clearTimeout(el._flashT)
+    el._flashT = setTimeout(() => el.classList.remove('gain', 'loss'), 800)
+  }
+  const from = el._rolling ? el._shown ?? prev : prev
+  const t0 = performance.now()
+  el._rolling = true
+  const step = () => {
+    const k = Math.min(1, (performance.now() - t0) / 450)
+    const e = 1 - (1 - k) * (1 - k)
+    el._shown = from + (el._v - from) * e
+    b.textContent = fmt(el._shown)
+    if (k < 1) requestAnimationFrame(step)
+    else {
+      el._rolling = false
+      b.textContent = fmt(el._v)
+    }
+  }
+  requestAnimationFrame(step)
+}
+
+// always on the top bar; the rest appear when they start to matter
+const CORE_RES = new Set(['food', 'water', 'meds', 'wood', 'scrap', 'ammo'])
+
 export class UI {
   constructor(game) {
     this.game = game
@@ -280,7 +317,15 @@ export class UI {
     this.seasonEl.classList.toggle('cold', !!S.cold)
     this.clockEl.textContent = clockStr()
     const flow = this.flowCache || {}
+    // day one shows what day one is about; metal, parts, fuel and cash join
+    // the bar once they matter (a run brings them home, a station uses them,
+    // or the camp is a few days old), and stay
+    S.reveal ??= {}
+    const later = day() >= 3 || (S.stats?.runs || 0) > 0
     for (const [k, el] of Object.entries(this.resEls)) {
+      if (!CORE_RES.has(k) && !S.reveal[k] && (later || flow[k])) S.reveal[k] = true
+      el.hidden = !CORE_RES.has(k) && !S.reveal[k]
+      if (el.hidden) continue
       let v
       let cap
       let rate
@@ -293,7 +338,7 @@ export class UI {
         cap = capOf(k)
         rate = flow[k] || 0
       }
-      el.querySelector('b').textContent = fmt(v)
+      tickCounter(el, v)
       const f = el.querySelector('.fill')
       if (cap !== Infinity) f.style.width = `${clamp(v / cap, 0, 1) * 100}%`
       else f.style.width = '0'
@@ -307,6 +352,8 @@ export class UI {
       el.setAttribute('data-tip', this.resTip(k, v, cap, rate))
     }
     const p = power()
+    if (!S.reveal.power && (p.supply > 0 || p.demand > 0)) S.reveal.power = true
+    this.pwEl.hidden = !S.reveal.power
     this.pwEl.querySelector('b').textContent = `${fmt(p.used)}/${fmt(p.supply)}`
     this.pwEl.classList.toggle('short', p.demand > p.supply + 0.01)
     this.pwEl.setAttribute('data-tip', `<b>Power</b>${p.supply ? `${p.supply} available, ${p.demand} wanted.` : 'No power. Build a Generator or Solar Array.'}`)
@@ -748,7 +795,7 @@ export class UI {
               ? 'Only one per camp'
               : d.req ? Object.entries(d.req).map(([t, l]) => `${STATIONS[t].name} L${l}`).join(', ') : ''
           return h(
-            'button.bcard' + (!req ? '.locked' : !ok ? '.poor' : ''),
+            'button.bcard' + (!req ? '.locked' : !ok ? '.poor' : '') + (this.coachType === type ? '.coach' : ''),
             {
               onclick: () => {
                 if (!req) return this.toast(reqTxt.startsWith('Milestone') || reqTxt.startsWith('Only') ? reqTxt : `Needs ${reqTxt}`, 'bad'), sfx('error')
@@ -762,6 +809,14 @@ export class UI {
             req ? costList(cost, { small: true }) : h('div.bc-lock', h('i', { html: icon('lock') }), reqTxt),
           )
         }))
+    // what can be built now, then a taste of what comes next; the rest stays
+    // out of the way until it is near
+    if (this.buildCat !== 'walls') {
+      const open = cards.filter((c) => !c.classList.contains('locked'))
+      const shut = cards.filter((c) => c.classList.contains('locked'))
+      cards = open.concat(shut.slice(0, 2))
+      if (shut.length > 2) cards.push(h('div.bc-more', `${shut.length - 2} more unlock as the camp grows`))
+    }
     D.append(tabs, h('div.dcards', cards))
   }
   // The belt tool: pick any free pod to start a belt from.
@@ -868,6 +923,16 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- raid HUD
+  // A big line across the middle of the screen for the moments that matter:
+  // the horde arriving, the wall holding or falling.
+  banner(title, sub = '', kind = '') {
+    this.bannerEl?.remove()
+    const el = h('div.bigbanner' + (kind ? '.' + kind : ''), h('b', title), sub ? h('span', sub) : null)
+    this.root.append(el)
+    this.bannerEl = el
+    setTimeout(() => el.classList.add('out'), 2600)
+    setTimeout(() => el.remove(), 3300)
+  }
   raidHud(on) {
     this.raidbar.hidden = !on
     this.nav.classList.toggle('dim', on)

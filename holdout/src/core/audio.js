@@ -42,6 +42,9 @@ export function setVolume(v) {
   if (master) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.05)
 }
 export const soundOn = () => enabled
+// the soundtrack (core/music.js) plays through the same context and volume
+export const audioContext = () => ctx
+export const masterBus = () => master
 export const getVolume = () => volume
 
 function noise(dur, { type = 'lowpass', freq = 1000, q = 1, gain = 0.5, attack = 0.002, decay = dur, freqEnd = null, pan = 0 } = {}) {

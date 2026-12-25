@@ -22,10 +22,21 @@ const bench = (ui) => {
   if (st) ui.openStation(st.id)
 }
 export const GUIDE = [
-  { goal: 'buildFilter', title: 'Clean water', text: 'Everyone drinks every day and the rain barrel will not keep up. Press Build and put down a Water Filter.', nav: 'build' },
-  { goal: 'firstRun', title: 'Your first run', text: 'Open the map and send two or three people to a house nearby. Search what you can, carry it to the van and get out before dark.', nav: 'map' },
-  { goal: 'craft', title: 'Arm them', text: 'Click the Workbench and queue a weapon. Better gear makes every fight shorter.', show: bench },
-  { goal: 'surviveHorde', title: 'Hold the wall', text: 'The horde comes at night. Everyone in camp takes the wall: select a defender and right-click to move them to a gap.', nav: null },
+  {
+    goal: 'buildFilter',
+    title: 'Clean water',
+    text: 'Everyone drinks every day and the rain barrel will not keep up. Build a Water Filter (under Production), then put someone to work on it.',
+    short: 'Build a Water Filter and put someone on it',
+    nav: 'build',
+    show: (ui) => {
+      ui.buildCat = 'production'
+      ui.coachType = 'filter'
+      ui.toggleBuild(true)
+    },
+  },
+  { goal: 'firstRun', title: 'Your first run', short: 'Send two or three people to a house nearby', text: 'Open the map and send two or three people to a house nearby. Search what you can, carry it to the van and get out before dark.', nav: 'map' },
+  { goal: 'craft', title: 'Arm them', short: 'Queue a weapon at the Workbench', text: 'Click the Workbench and queue a weapon. Better gear makes every fight shorter.', show: bench },
+  { goal: 'surviveHorde', title: 'Hold the wall', short: 'Get everyone to the wall when the horde comes', text: 'The horde comes at night. Everyone in camp takes the wall: select a defender and right-click to move them to a gap.', nav: null },
 ]
 export const guideOn = () => !!S && !S.guideOff && !S.mp && day() <= 4 && GUIDE.some((g) => !S.goals?.[g.goal])
 const guideStep = () => GUIDE.findIndex((g) => !S.goals?.[g.goal])
@@ -40,7 +51,8 @@ export function alerts(ui) {
   for (const k of ['food', 'water']) {
     // fresh eggs and milk feed people too
     const fresh = k === 'food' ? ['eggs', 'milk'] : []
-    const net = (flow[k] || 0) + fresh.reduce((a, f) => a + (flow[f] || 0), 0) - need[k]
+    // campFlow is already net of what everyone eats and drinks
+    const net = (flow[k] || 0) + fresh.reduce((a, f) => a + Math.max(0, flow[f] || 0), 0)
     if (net >= 0) continue
     const days = ((S.res[k] || 0) + fresh.reduce((a, f) => a + (S.res[f] || 0), 0)) / -net
     if (days < 3) out.push({ sev: days < 1.2 ? 'bad' : 'warn', key: k, text: `${RES[k].name} runs out in ${days < 1 ? gameDur(days * 1440) : `${days.toFixed(1)} days`}`, sub: `${fmt(-net)} more used than made each day`, act: 'Production', fn: () => ui.openProduction() })
@@ -213,6 +225,22 @@ export function renderBrief(ui) {
   const sig = JSON.stringify([open, gi, ui.problemKey, alertRules().filter((r) => r.on).length, A.map((a) => [a.key, a.sev, a.text, a.sub]), N.map((n) => [n.text, n.sub])])
   // the button the guide points at glows
   for (const b of ui.nav?.querySelectorAll('[data-nav]') || []) b.classList.toggle('coach', gi >= 0 && b.dataset.nav === GUIDE[gi].nav)
+  // the current step stays on screen when a panel covers the brief, or the
+  // brief is folded away
+  let ob = ui.objEl
+  if (!ob) {
+    ob = ui.objEl = h('div.objective')
+    el.after(ob)
+  }
+  const osig = gi >= 0 ? `${gi}|${open}` : ''
+  if (ob.dataset.sig !== osig) {
+    ob.dataset.sig = osig
+    ob.innerHTML = ''
+    ob.hidden = gi < 0
+    if (gi >= 0) ob.append(h('small', `Step ${gi + 1} of ${GUIDE.length}`), h('b', GUIDE[gi].title), h('span', GUIDE[gi].short || ''))
+    ob.classList.toggle('show', !open)
+  }
+  if (gi !== 0) ui.coachType = null
   if (sig === ui.briefSig) return
   ui.briefSig = sig
   const bad = A.filter((a) => a.sev === 'bad').length

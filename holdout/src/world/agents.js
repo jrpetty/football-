@@ -837,6 +837,15 @@ export class ZombieAgent extends Agent {
     this.hp -= real
     this.world.fx.blood(this.chestPos(this.def.crawl ? 0.3 : 1.2))
     this.ch.flinch()
+    // a number off the hit, seen from above (first person has its own marks)
+    if (from?.faction === 'survivor' && real >= 1 && !from.fp && this.world.scene) {
+      const now = performance.now()
+      if (now - (this.numT || 0) > 140) {
+        this.numT = now
+        const big = real >= 40 || this.hp <= 0
+        view.labels.float(this.world.scene, this.chestPos(1.9), String(Math.round(real)), big ? 'dmg big' : 'dmg')
+      }
+    }
     this.label.hidden = false
     // a knock-down blow (a sledge always; a pan's ring now and then)
     if (o.knock && (o.knock >= 1 || Math.random() < o.knock) && !this.def.crawl && this.type !== 'brute') this.stun = 1.3
@@ -954,7 +963,7 @@ export class ZombieAgent extends Agent {
           anim = 'zidle'
         } else {
           this.repath -= dt
-          if (this.repath <= 0 || !this.path) {
+          if (this.repath <= 0 || (!this.path && this.repath < 0.35)) {
             this.repath = 0.6
             this.moveTo(t.pos.x, t.pos.z)
           }
@@ -986,7 +995,7 @@ export class ZombieAgent extends Agent {
           anim = this.def.crawl ? 'zcrawl' : 'zattack'
         } else {
           this.repath -= dt
-          if (this.repath <= 0 || !this.path) {
+          if (this.repath <= 0 || (!this.path && this.repath < 0.35)) {
             this.repath = 0.5 + Math.random() * 0.3
             // shut in behind a barricade? then break it down (a path would
             // only lead up to the wall)

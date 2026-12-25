@@ -5,6 +5,7 @@ import { Pipeline } from './render/pipeline.js'
 import { initView, view, groundAt } from './render/view.js'
 import { pregenerate } from './render/texgen.js'
 import { initAudio, sfx, setSound, setVolume } from './core/audio.js'
+import { initMusic, setMood, setMusicVolume } from './core/music.js'
 import { S, newGame, hasSave, load, save, day, hour, log, gain, workersOf, removeLink, wipeSave, buildCost, newStation, pay, canAfford, completeGoal, backupSave, vehicleOf, wearVehicle, NET, MP_SAVE_KEY, playerOf, DISTRICTS, MODES, killSurvivor, getS, setSite } from './game/state.js'
 import { Session, readIntent, writeIntent, me, initMp } from './net/mp.js'
 import { Coop } from './net/coop.js'
@@ -138,6 +139,12 @@ class Game {
       }
     }
     this.makeCity()
+    // a first visit picks its graphics level from the graphics card: an
+    // integrated chip starts on Medium (pixel ratio 1, lighter effects)
+    if (!saved && !S.settings.qualityPicked) {
+      S.settings.qualityPicked = true
+      if (this.pipe.integratedGPU()) S.settings.quality = 'medium'
+    }
     this.applySettings(true)
     this.base = new BaseScene(this)
     this.scene = this.base
@@ -166,7 +173,10 @@ class Game {
     }
     requestAnimationFrame(loop)
     this.startTicker()
-    const unlock = () => initAudio()
+    const unlock = () => {
+      initAudio()
+      initMusic()
+    }
     window.addEventListener('pointerdown', unlock)
     window.addEventListener('keydown', unlock)
     window.addEventListener('beforeunload', (e) => {
@@ -212,6 +222,7 @@ class Game {
         localStorage.setItem('holdout.mpsettings', JSON.stringify(st))
       } catch {}
     }
+    setMusicVolume(st.music ?? 0.5)
     const q = st.quality || 'high'
     const tilt = st.tilt !== false
     this.pipe.setAutoRes(st.autoRes !== false)
@@ -235,18 +246,20 @@ class Game {
       h(
         'div.tcard',
         h('div.logo.huge', 'HOLDOUT'),
-        h('p.tag', 'The city fell weeks ago. A handful of you made it to an old lumber yard on the edge of town. Keep them alive.'),
+        h('p.tag', 'The city fell weeks ago. A handful of you got out. Keep them alive.'),
         h(
           'ul.tfeat',
-          h('li', h('b', 'Build a machine. '), 'Belt forges, labs and machine shops into production lines, from scrap to steel to circuits. Unlock tiers, study schematics, overclock with power cores.'),
-          h('li', h('b', 'See only what they see. '), 'Runs are dark until your people walk in. Scouts sense through walls; the nearsighted miss what is coming.'),
-          h('li', h('b', 'Survive the seasons. '), 'Bites infect, winters freeze, Blood Moons bring the dead in force. Hordes grow with everything you build.'),
-          h('li', h('b', 'Call the coast. '), 'Rebuild the old broadcast mast in five phases, then hold the last night. A campaign for weeks, not hours.'),
+          h('li', h('b', 'Scavenge by day. '), 'Lead your people into a dark, silent city. Every room is unknown until someone walks in, and every shot draws the dead.'),
+          h('li', h('b', 'Hold the wall by night. '), 'The dead come at dusk. Build your camp, arm your crew and stand on the wall.'),
+          h('li', h('b', 'Your camp lives on. '), 'It keeps working while you are away, and friends can join yours with a link.'),
+          h('li', h('b', 'Grow a stronghold. '), 'Workshops, production lines, the old radio mast: a campaign for weeks, not hours.'),
         ),
         h(
           'div.tbtns',
-          saved ? h('button.btn.go.big', { onclick: () => this.start(false) }, `Continue · Day ${day()}`) : h('button.btn.go.big', { onclick: () => this.chooseMode() }, 'Start'),
-          saved ? h('button.btn.big.ghost', { onclick: () => this.confirmNew() }, 'New camp') : null,
+          // a first camp starts straight away (the lumber yard, places restock);
+          // where to camp and what is left of the city are for those who ask
+          saved ? h('button.btn.go.big', { onclick: () => this.start(false) }, `Continue · Day ${day()}`) : h('button.btn.go.big', { onclick: () => ((S.mode = 'restock'), this.pickSite('lumber'), this.start(false)) }, 'Start'),
+          saved ? h('button.btn.big.ghost', { onclick: () => this.confirmNew() }, 'New camp') : h('button.btn.big.ghost', { onclick: () => this.chooseMode() }, 'Custom camp'),
           h('button.btn.big.ghost', { onclick: () => this.showLobby() }, 'Multiplayer'),
           h('button.btn.big.ghost', { onclick: () => this.ui?.openSettings() ?? this.quickSettings() }, 'Settings'),
         ),
@@ -255,6 +268,8 @@ class Game {
     )
     document.getElementById('hud').append(el)
     this.titleEl = el
+    // the camp behind the title is a backdrop: no name tags over it
+    document.body.classList.add('at-title')
     view.rig.jump(56, 58, 54)
     if (this.joinFailed) this.showLobby(this.joinFailed)
     else if (/^#join[A-Za-z0-9]{5}$/.test(location.hash)) this.showLobby(null, location.hash.slice(5).toUpperCase())
@@ -466,9 +481,11 @@ class Game {
   }
   start() {
     initAudio()
+    initMusic()
     sfx('click')
     this.titleEl?.remove()
     this.titleEl = null
+    document.body.classList.remove('at-title')
     if (!this.ui) this.ui = new UI(this)
     this.ui.showCamp(true)
     view.input.handler = this.base
@@ -919,11 +936,17 @@ class Game {
     const simDt = dt * (speed || 0)
     if (this.running && !paused && simDt > 0 && NET.role === 'client') this.net.guestTick(simDt)
     else if (this.running && !paused && simDt > 0) {
-      let left = simDt
-      while (left > 0) {
-        const step = Math.min(0.25, left)
-        econTick(step)
-        left -= step
+      // the camp's economy steps ten times a second, not every frame: the
+      // same time passes, at a fraction of the cost in a big late-game camp
+      this.econAcc = (this.econAcc || 0) + simDt
+      if (this.econAcc >= 0.1 || S.raid) {
+        let left = this.econAcc
+        this.econAcc = 0
+        while (left > 0) {
+          const step = Math.min(0.25, left)
+          econTick(step)
+          left -= step
+        }
       }
       this.saveT -= dt
       if (this.saveT <= 0) {
@@ -959,8 +982,14 @@ class Game {
     if (this.fp.active) this.fp.update(dt)
     else view.rig.update(dt)
     const scene = this.scene
+    // a moment of slow motion (the last of a horde falling)
+    let slow = 1
+    if (this.slowmo > 0) {
+      this.slowmo -= dt
+      slow = 0.3
+    }
     if (scene) {
-      scene.update(dt, this.titleEl ? dt : simDt)
+      scene.update(dt * slow, (this.titleEl ? dt : simDt) * slow)
       if (scene.render) scene.render(dt)
       else this.pipe.render(scene.scene, view.camera, dt)
       this.pings.update(dt, scene.scene)
@@ -968,6 +997,25 @@ class Game {
       this.pipe.adapt(dt)
     }
     this.ui?.update(dt)
+    this.moodT = (this.moodT ?? 0) - dt
+    if (this.moodT <= 0) {
+      this.moodT = 0.5
+      setMood(this.musicMood())
+    }
+  }
+  // What the soundtrack should be playing.
+  musicMood() {
+    if (this.titleEl || !S) return 'menu'
+    if (this.ending) return 'night'
+    const h = hour()
+    const dark = h >= 20 || h < 5.5
+    if (this.mission && this.scene === this.mission) return this.mission.hordeOn ? 'danger' : 'tense'
+    if (S.raid) return 'danger'
+    if (this.scene === this.base) {
+      const I = raidIntel()
+      if (I && I.in < 60) return 'tense'
+    }
+    return dark ? 'night' : 'calm'
   }
 }
 

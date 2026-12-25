@@ -9,6 +9,7 @@ import { upkeepNeeds, campFlow, stationFlow, power, powerNeed, isAutomated, boil
 import { QUALITY as GFXQ } from '../render/pipeline.js'
 import { sfx } from '../core/audio.js'
 import { volumeControl } from './volume.js'
+import { setMusicVolume } from '../core/music.js'
 import { fpsOn, setFps } from './fps.js'
 import { paceMode, setPace } from '../render/pacer.js'
 import { fpPrefs, saveFpPrefs } from '../render/firstperson.js'
@@ -371,10 +372,26 @@ export function renderSettings(ui) {
     h('h4', 'Display'),
     row(h('span', { 'data-tip': 'Frames a second, how long a frame takes and the worst recent one, bottom right. F3 turns it on and off.' }, 'FPS counter'), seg([[true, 'On'], [false, 'Off']], fpsOn(), (v) => (setFps(v), ui.closeModal(), ui.openSettings()))),
     row('Volume', volumeControl(g, { wide: true })),
+    row(
+      'Music',
+      h('input.vol-slider.music-slider', {
+        type: 'range',
+        min: 0,
+        max: 100,
+        step: 1,
+        value: String(Math.round((S.settings.music ?? 0.5) * 100)),
+        'aria-label': 'Music volume',
+        oninput: (e) => {
+          S.settings.music = +e.target.value / 100
+          setMusicVolume(S.settings.music)
+        },
+        onchange: () => g.applySettings?.(),
+      }),
+    ),
     row('Full screen', seg([[true, 'On'], [false, 'Off']], isFullscreen(), (v) => v !== isFullscreen() && toggleFullscreen(ui).then(() => (ui.closeModal(), ui.openSettings())))),
     row(h('span', { 'data-tip': 'Make the menus, panels and buttons bigger or smaller.' }, 'Interface size'), seg([[0.9, '90%'], [1, '100%'], [1.15, '115%'], [1.3, '130%']], st.uiScale || 1, (v) => ((st.uiScale = v), g.applySettings(), ui.closeModal(), ui.openSettings()))),
     canNotify() ? row(h('span', { 'data-tip': 'A desktop notification when the horde is coming, the horde is here or someone is at the gate, while the game is in a background tab.' }, 'Background alerts'), seg([[true, 'On'], [false, 'Off']], !!st.notify && Notification.permission === 'granted', async (v) => ((st.notify = v && (await askNotify())), v && !st.notify && ui.toast('The browser blocked notifications for this page.', 'bad'), ui.closeModal(), ui.openSettings()))) : null,
-    S && ui.game.running && !S.mp ? row(h('span', { 'data-tip': 'The five-step first day in the camp brief, top right.' }, 'First-day guide'), seg([[true, 'On'], [false, 'Off']], !S.guideOff, (v) => ((S.guideOff = !v), (ui.briefSig = null), ui.closeModal(), ui.openSettings()))) : null,
+    S && ui.game.running && !S.mp ? row(h('span', { 'data-tip': 'The four-step first day in the camp brief, top right.' }, 'First-day guide'), seg([[true, 'On'], [false, 'Off']], !S.guideOff, (v) => ((S.guideOff = !v), (ui.briefSig = null), ui.closeModal(), ui.openSettings()))) : null,
     h('p.note', 'Controls: drag or WASD to move, scroll to zoom, right-drag or Q/E to rotate. Space pauses, 1–3 set the speed, 4 skips ahead.'),
     S && ui.game.running ? row(h('span', { 'data-tip': MODES[modeOf()].desc }, 'Game mode'), h('b', `${MODES[modeOf()].name} · ${MODES[modeOf()].short.toLowerCase()}`)) : null,
     S && !S.over && ui.game.running ? saveSection(ui) : null,
