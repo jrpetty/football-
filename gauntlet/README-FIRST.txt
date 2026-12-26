@@ -18,7 +18,7 @@ No typing needed. Just clicks.
 
 4. Click "Home" in the menu on the left and follow the next big button:
    "Run the 2p Quick Check", then "See the results", then "Open the Presenter".
-   Lost? Press the round "Help" button at the bottom right of any page.
+   Lost? Press "How to use Gauntlet" near the bottom of the menu, or "Help" at the top of any page.
    Want every tool? Press "Show all tools" at the bottom of the menu.
 
 5. Next time: double-click "Gauntlet" on your desktop.

@@ -28,6 +28,7 @@ export type PageKey =
   | 'grading'
   | 'methodology'
   | 'guide'
+  | 'howto'
   | 'gallery'
   | 'gallery-vote'
   | 'inbox'
@@ -88,6 +89,7 @@ export function pageKeyFor(path: string): PageKey {
     case 'review':
     case 'grading':
     case 'methodology':
+    case 'howto':
     case 'inbox':
     case 'grade':
     case 'costs':
@@ -278,11 +280,11 @@ export const SECTIONS: NavSection[] = [
     id: 'about',
     label: 'About',
     icon: 'about',
-    to: '/methodology',
-    blurb: 'How the scoring works, and a plain-English guide for viewers.',
-    keys: ['methodology', 'guide'],
+    to: '/howto',
+    blurb: 'How to use Gauntlet, how the scoring works, and a plain-English guide for viewers.',
+    keys: ['howto', 'methodology', 'guide'],
     tabs: [],
-    paths: ['/methodology', '/guide'],
+    paths: ['/howto', '/methodology', '/guide'],
     simple: false,
   },
 ];
@@ -348,6 +350,7 @@ export const ROUTE_EXAMPLES: Record<Exclude<PageKey, 'unknown'>, string> = {
   grading: '/grading',
   methodology: '/methodology',
   guide: '/guide',
+  howto: '/howto',
   gallery: '/gallery',
   'gallery-vote': '/gallery/run-1/vote',
   inbox: '/inbox',

@@ -62,16 +62,16 @@ const ARENA_GAME: PageHelp = {
 export const PAGE_HELP: Record<PageKey, PageHelp> = {
   home: {
     title: 'Home',
-    purpose: 'Your starting point. It shows what to do next, how your last test went and what you’ve spent this month.',
+    purpose: 'Your starting point: who is winning, how your last test went and what you’ve spent this month.',
     steps: [
-      'Follow the “Getting started” steps from the top: each one has a big button.',
-      'Or pick a card under “What do you want to do?”.',
-      'Use the sidebar on the left to move around. “Show all tools” at the bottom reveals every page.',
+      'The bars show each model’s average score out of 100. Press “Full leaderboard” for the detail.',
+      'Press “Run a test” to give models a new set of questions.',
+      'Use the menu on the left to move around. “Show all tools” reveals every page.',
     ],
     faqs: [
-      { q: 'Where did the leaderboard go?', a: 'It’s under Results in the sidebar (or the “See the leaderboard” card).' },
-      { q: 'Where are all the other pages?', a: 'Press “Show all tools” at the bottom of the sidebar. Nothing has been removed.' },
-      { q: 'Will these tips show up in my video?', a: 'No. Press B for Broadcast mode before recording: tips, the Help button and the checklist all hide.' },
+      { q: 'What is the thin line across the bars?', a: 'The score you would get by guessing. Every real model should be well past it.' },
+      { q: 'Where are all the other pages?', a: 'Press “Show all tools” near the bottom of the menu.' },
+      { q: 'Will the menus show up in my video?', a: 'No. Press B for Broadcast mode before recording and they all hide.' },
     ],
     links: [
       { label: 'Run a test', to: '/run/new' },
@@ -253,6 +253,16 @@ export const PAGE_HELP: Record<PageKey, PageHelp> = {
     faqs: [{ q: 'Can a judge mark its own company’s model?', a: 'Never. Judges from the same company are left out automatically.' }],
     links: [{ label: 'Viewer guide', to: '/guide' }],
     doc: { file: 'docs/METHODOLOGY.md', section: 'Methodology' },
+  },
+  howto: {
+    title: 'How to use Gauntlet',
+    purpose: 'The whole app explained: what it does, how to run a test, what every number and colour means, and how to fix problems.',
+    steps: ['Use the list on the left to jump to a part.', 'Press “Print or save as PDF” to keep a copy.'],
+    faqs: [],
+    links: [
+      { label: 'Run a test', to: '/run/new' },
+      { label: 'How scoring works', to: '/methodology' },
+    ],
   },
   guide: {
     title: 'Viewer guide',

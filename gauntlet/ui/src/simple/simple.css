@@ -58,7 +58,12 @@
   font-weight: 500;
   text-align: left;
 }
+a.nav-mode-btn[aria-current='page'] {
+  background: var(--surface-3);
+  color: var(--text-1);
+}
 .nav-mode-btn:hover {
+  text-decoration: none;
   background: var(--surface-3);
   color: var(--text-1);
 }

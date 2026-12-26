@@ -73,22 +73,24 @@ see the results → make video slides). Or click **Run a test** → pick models 
 
 ## Dashboard
 
-The sidebar starts in **simple mode**: six task-named items.
+The full guide is in the app: **How to use Gauntlet**, near the bottom of the menu. The sidebar starts in **simple mode**:
+eight task-named items.
 
 | Sidebar item | What's inside (tabs at the top of the page) |
 |---|---|
-| **Home** | What to do next, your latest run, money spent this month (in £) and what's waiting to be pasted. |
+| **Home** | Who is winning, your latest run, money spent this month (in £) and what's waiting to be pasted. |
 | **Run a test** | Start a test · Tournaments (Arena) · Test library · Cost planner |
 | **Results** | Leaderboard · Best on each test · Past runs · History |
+| **Business** | Business home · Which model for this job? · Business Ladder · Business tests · Business results |
+| **Everyday Life** | Personal admin tests and results |
 | **Make a video** | Presenter · Head to Head · Studio · The Gallery |
-| **Copy & paste tests** | Manual Inbox · Grading Station · Blind review · Grade one answer |
+| **Copy & paste** | Manual Inbox · Grading Station · Blind review · Grade one answer |
 | **Settings** | API keys · Budget · Models |
 
 **Show all tools** at the bottom of the sidebar reveals every page, grouped under the same headings (hover a heading
 for what it's for). Nothing is ever removed: every page keeps its address, so old links and bookmarks still work. The
-first time you open a page, a short tip says what it's for; the **Help** button (bottom right) explains any page step
-by step, and **Show tips again** in it brings the tips back. Broadcast mode (**B**) hides the tips, the Help button
-and the checklist, so recordings stay clean.
+**Help** button in the top bar explains any page step by step. Broadcast mode (**B**) hides the menus, so recordings stay
+clean.
 
 Every page, as named in **Show all tools**:
 
@@ -100,11 +102,11 @@ Every page, as named in **Show all tools**:
 | **Runs / Run detail** | History with resume/export/delete. Results matrix (tests × models). The inspector shows every case's transcript, timing, tokens, cost, score breakdown, judge rationales, artifacts (playable games, SVGs, screenshots) and the **Replay player** for simulations. |
 | **Tests / Test Builder** | Browse the library with the exact prompts. Create, duplicate, validate and save new tests without writing code. |
 | **Models** | Add or edit models, pricing and effort. API key status per provider, ping a model, discover the model ids your key can access. |
-| **Manual Inbox** (Copy & paste tests) | Prompts waiting for copy & paste models: copy, paste the reply, submit. |
+| **Manual Inbox** (Copy & paste) | Prompts waiting for copy & paste models: copy, paste the reply, submit. |
 | **Grader** | Paste any model's reply to one case and get it graded instantly (doesn't touch the leaderboard). |
 | **Cost Planner** | Estimated cost of every test for every model, before you spend anything. |
 | **Blind Review** | Rate open-ended outputs (games, illustrations) side by side with identities hidden, and arbitrate cases where the judges disagreed. |
-| **Methodology** | The scoring and reproducibility rules, generated from the live configuration. |
+| **How scoring works** | The scoring and reproducibility rules, generated from the live configuration. |
 | **New Model Day** | A model just launched: add it, ping it, see what each suite costs, run it under a cap, get its rank and video title ideas. |
 | **History** | Gauntlet Index against release date, one line per model family, with the biggest jumps. |
 | **Viewer Challenge** | Import viewer questions (Google Form CSV), review them, write a private held-out test, present "submitted by @name" slides. |

@@ -33,13 +33,15 @@ No typing, no commands. You need a Windows computer and about ten minutes.
 
 ## Finding your way around
 
-The sidebar shows six things: **Home**, **Run a test**, **Results**, **Make a video**, **Copy & paste tests** and
-**Settings**. Related pages sit in tabs at the top (for example Results → Leaderboard | Best on each test | Past runs |
-History). Want every tool? Press **Show all tools** at the bottom of the sidebar (press **Simple menu** to go back).
+Press **How to use Gauntlet** near the bottom of the menu for the full guide: what everything does, what every number and
+colour means, and how to make a video.
 
-Stuck on a page? Press the round **Help** button at the bottom right: it says what the page is for, how to use it step
-by step, and answers common questions. The first time you open a page, a short tip appears at the top; press **×** to
-hide it, or **Show tips again** in the Help panel to bring them all back. None of this shows in Broadcast mode (**B**).
+The menu on the left has **Home**, **Run a test**, **Results**, **Business**, **Everyday Life**, **Make a video**,
+**Copy & paste** and **Settings**. Related pages are tabs along the top (for example Results → Leaderboard | Best on each
+test | Past runs | History). Want every tool? Press **Show all tools** (press **Simple menu** to go back).
+
+Stuck on a page? Press **Help** in the top bar: it says what the page is for, how to use it step by step, and answers
+common questions. None of this shows in Broadcast mode (**B**).
 
 ![The welcome page](docs/screenshots/easy-setup/01-welcome-first-run.png)
 

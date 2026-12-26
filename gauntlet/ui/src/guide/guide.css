@@ -1,0 +1,363 @@
+/* The in-app guide (HowToPage.tsx): a long read with a contents list that follows along. */
+.howto-page {
+  max-width: 1080px;
+}
+.howto {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: var(--s-8);
+  align-items: start;
+}
+.howto-toc {
+  position: sticky;
+  top: calc(var(--topbar-h) + 24px);
+}
+.howto-toc ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.howto-toc button {
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--text-3);
+  font-size: 0.95rem;
+  text-align: left;
+}
+.howto-toc button:hover {
+  color: var(--text-1);
+}
+.howto-toc button.on {
+  background: var(--surface-3);
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.howto-body {
+  font-size: 1.07rem;
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.howto-body > section {
+  scroll-margin-top: calc(var(--topbar-h) + 20px);
+}
+.howto-body > section + section {
+  margin-top: 64px;
+  padding-top: 40px;
+  border-top: 1px solid var(--border);
+}
+.howto-body h2 {
+  font-size: 2rem;
+  color: var(--text-1);
+  margin-bottom: 16px;
+}
+.howto-body h3 {
+  font-size: 1.25rem;
+  color: var(--text-1);
+  margin: 32px 0 8px;
+}
+.howto-body p,
+.howto-body ul {
+  max-width: 68ch;
+}
+.howto-body p + p {
+  margin-top: 12px;
+}
+.howto-body b {
+  color: var(--text-1);
+  font-weight: 600;
+}
+.howto-body .lead {
+  font-size: 1.3rem;
+  line-height: 1.45;
+  color: var(--text-1);
+  margin-bottom: 20px;
+}
+.howto-body ul {
+  margin: 12px 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 8px;
+}
+.howto-body kbd {
+  margin: 0 1px;
+}
+
+/* Numbered steps */
+.ht-steps,
+.ht-key {
+  list-style: none;
+  counter-reset: n;
+  margin: 14px 0 18px;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  max-width: 72ch;
+}
+.ht-steps > li,
+.ht-key > li {
+  counter-increment: n;
+  position: relative;
+  padding-left: 44px;
+}
+.ht-steps > li::before,
+.ht-key > li::before {
+  content: counter(n);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 28px;
+  font-family: var(--font-display);
+  font-stretch: var(--num-stretch);
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1.1;
+  color: var(--text-1);
+}
+
+/* What it does, in four steps */
+.ht-flow {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-5);
+}
+.ht-flow li {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding-top: 14px;
+  border-top: 3px solid var(--text-1);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.ht-flow b {
+  font-size: 1.05rem;
+}
+
+/* The labelled leaderboard row */
+.ht-anatomy {
+  margin: 8px 0 24px;
+  padding: 44px var(--s-5) var(--s-4);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-1);
+}
+.ht-row {
+  display: grid;
+  grid-template-columns: auto auto auto minmax(90px, 1fr) 56px 56px;
+  align-items: center;
+  gap: var(--s-4);
+}
+.ht-cell {
+  position: relative;
+}
+.ht-cell::before {
+  content: attr(data-n);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translateX(-50%);
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--text-1);
+  color: var(--bg);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.ht-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.25;
+}
+.ht-who small {
+  display: block;
+  color: var(--text-3);
+}
+.ht-score {
+  font-family: var(--font-display);
+  font-stretch: var(--num-stretch);
+  font-weight: 700;
+  font-size: 2rem;
+  color: var(--text-1);
+  line-height: 1;
+}
+.ht-bar {
+  height: 10px;
+  border-radius: 4px;
+  background: var(--surface-3);
+}
+.ht-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+}
+.ht-bar em {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  border: 2px solid var(--text-1);
+  border-width: 0 2px;
+}
+.ht-plain {
+  background: color-mix(in srgb, var(--text-1) 9%, transparent);
+}
+.ht-anatomy figcaption {
+  margin-top: 18px;
+  color: var(--text-3);
+  font-size: var(--fs-small);
+}
+
+.howto-body .ht-bands {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+}
+.ht-bands li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ht-bands .mcell {
+  padding: 6px 12px;
+  border-radius: 5px;
+  font-weight: 650;
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+
+/* Term and meaning */
+.ht-pairs {
+  margin: 14px 0;
+  display: grid;
+  grid-template-columns: minmax(7rem, 12rem) minmax(0, 1fr);
+  max-width: 76ch;
+}
+.ht-pairs > dt,
+.ht-pairs > dd {
+  margin: 0;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+}
+.ht-pairs > dt {
+  padding-right: 20px;
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+/* Every screen */
+.ht-screens {
+  margin: 12px 0 0;
+}
+.ht-screens > div {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  gap: 4px 20px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+.ht-screens dt a {
+  color: var(--text-1);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 3px;
+}
+.ht-screens dt small {
+  display: block;
+  color: var(--text-3);
+}
+.ht-screens dd {
+  margin: 0;
+}
+.ht-screens dd p + p {
+  margin-top: 2px;
+  color: var(--text-3);
+}
+
+@media (max-width: 960px) {
+  .howto {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-6);
+  }
+  .howto-toc {
+    position: static;
+  }
+  .howto-toc button {
+    min-height: 44px;
+    padding-left: 0;
+    color: var(--text-1);
+    text-decoration: underline;
+    text-decoration-color: var(--accent-line);
+    text-underline-offset: 4px;
+  }
+  .howto-toc button.on {
+    background: none;
+    font-weight: 400;
+  }
+}
+@media (max-width: 720px) {
+  .ht-flow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-4);
+  }
+  .ht-pairs,
+  .ht-screens > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ht-pairs > dt {
+    padding-bottom: 0;
+  }
+  .ht-pairs > dd {
+    padding-top: 2px;
+    border-top: 0;
+  }
+  .ht-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 48px;
+  }
+  .howto-body h2 {
+    font-size: 1.7rem;
+  }
+}
+
+@media print {
+  .sidebar,
+  .topbar,
+  .howto-toc,
+  .howto-page .page-head .actions {
+    display: none !important;
+  }
+  .app,
+  .howto {
+    display: block !important;
+  }
+  .howto-body {
+    font-size: 11pt;
+    color: #222;
+  }
+  .howto-body > section {
+    break-inside: auto;
+  }
+  .howto-body h2,
+  .howto-body h3,
+  .ht-anatomy,
+  .ht-screens > div {
+    break-inside: avoid;
+    break-after: avoid;
+  }
+}

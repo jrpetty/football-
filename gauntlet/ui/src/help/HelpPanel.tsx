@@ -45,6 +45,9 @@ export function HelpButton({ pageKey }: { pageKey: PageKey }) {
         width={460}
         foot={
           <div className="help-foot">
+            <Link to="/howto" className="btn sm" onClick={() => setOpen(false)}>
+              <Icon.Book /> Read the full guide
+            </Link>
             <button type="button" className="btn sm ghost" onClick={() => setSimpleMode(!simple)}>
               <SimpleIcon.Grid /> {simple ? 'Show all tools' : 'Simple menu'}
             </button>

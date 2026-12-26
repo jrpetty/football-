@@ -57,6 +57,7 @@ const ArenaTournamentPage = lazy(() => import('./pages/ArenaTournamentPage.tsx')
 const ArenaGamePage = lazy(() => import('./pages/ArenaGamePage.tsx'));
 const ArenaCardPage = lazy(() => import('./pages/ArenaCardPage.tsx'));
 const ArenaJudgePage = lazy(() => import('./pages/ArenaJudgePage.tsx'));
+const HowToPage = lazy(() => import('./guide/HowToPage.tsx'));
 const ViewerGuidePage = lazy(() => import('./pages/ViewerGuidePage.tsx'));
 // Head to Head (ui/src/versus/)
 const VersusPage = lazy(() => import('./versus/VersusPage.tsx'));
@@ -115,7 +116,8 @@ const NAV: NavItem[] = [
   { to: '/history', label: 'History', icon: Icon.Chart, match: (p) => p.startsWith('/history') },
   { to: '/challenge', label: 'Viewer Challenge', icon: Icon.Flag, match: (p) => p.startsWith('/challenge') },
   { to: '/publish', label: 'Publish', icon: Icon.Upload, match: (p) => p.startsWith('/publish') },
-  { to: '/methodology', label: 'Methodology', icon: Icon.Book, section: 'About', match: (p) => p.startsWith('/methodology') },
+  { to: '/howto', label: 'How to use Gauntlet', icon: Icon.Book, section: 'About', match: (p) => p.startsWith('/howto') },
+  { to: '/methodology', label: 'How scoring works', icon: Icon.Target, match: (p) => p.startsWith('/methodology') },
   { to: '/guide', label: 'Viewer guide', icon: Icon.Info, match: (p) => p.startsWith('/guide') },
 ];
 
@@ -175,7 +177,8 @@ function resolve(parts: string[], query?: URLSearchParams): Resolved {
   if (a === 'keys') return { el: <KeysPage />, crumb: 'API Keys' };
   if (a === 'review') return { el: <ReviewPage />, crumb: 'Blind Review' };
   if (a === 'grading') return { el: <GradingStationPage />, crumb: 'Grading Station' };
-  if (a === 'methodology') return { el: <MethodologyPage />, crumb: 'Methodology' };
+  if (a === 'howto') return { el: <HowToPage />, crumb: 'How to use Gauntlet' };
+  if (a === 'methodology') return { el: <MethodologyPage />, crumb: 'How scoring works' };
   if (a === 'guide') return b === 'show' ? { el: <ViewerGuidePage show />, crumb: 'Viewer guide', bare: true } : { el: <ViewerGuidePage />, crumb: 'Viewer guide' };
   if (a === 'gallery') {
     if (b && c === 'vote') return { el: <GalleryVotePage key={b} runId={b} />, crumb: 'Blind vote' };

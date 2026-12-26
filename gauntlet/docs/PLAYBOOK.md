@@ -4,14 +4,17 @@ A practical checklist for running a benchmark you can put on video and defend in
 
 ## Finding your way around
 
-The sidebar starts simple, with six items named after what you want to do:
+The full guide is in the app: **How to use Gauntlet**, near the bottom of the menu. In short, the menu on the left has
+eight items named after what you want to do, and a section's pages are tabs along the top:
 
-* **Home**: the "Getting started" steps (add a key → run the 2p Quick Check → see the results → make video slides,
-  each ticked off as you do it), big "What do you want to do?" cards, your latest run, this month's spending and what
-  is waiting in the copy & paste inbox.
+* **Home**: the current standings, your latest run, this month's spending and what is waiting to be pasted. Before
+  your first results it shows the set-up steps instead (add a key → run the 2p Quick Check → see the results → make
+  video slides).
 * **Run a test** (tabs: Start a test · Tournaments · Test library · Cost planner). "New Run" in this playbook means
   this page.
 * **Results** (Leaderboard · Best on each test · Past runs · History).
+* **Business** (Business home · Which model for this job? · Business Ladder · Business tests · Business results).
+* **Everyday Life** (one page).
 * **Make a video** (Presenter · Head to Head · Studio · The Gallery).
 * **Copy & paste** (Manual Inbox · Grading Station · Blind review · Grade one answer).
 * **Settings** (API keys · Budget · Models).
@@ -20,9 +23,8 @@ The sidebar starts simple, with six items named after what you want to do:
 Grader and the rest), grouped under the same headings; **Simple menu** goes back. The choice is remembered. Every
 page keeps its address, so links in this playbook (`#/versus`, `#/inbox` …) work in both modes.
 
-Each page shows a one-line tip the first time you open it, and the round **Help** button (bottom right) explains the
-page step by step. **Help → Show tips again** brings the tips back. Press **B** for Broadcast mode before recording:
-tips, the Help button and the Home checklist all disappear.
+Every page has a **Help** button in the top bar that says what the page is for, step by step. A small dot on it means
+you haven't opened that page's help yet. Press **B** for Broadcast mode before recording: the menus and Help disappear.
 
 ## 1. Plan (5 minutes, $0)
 

@@ -48,6 +48,7 @@ const HINTS: Record<string, string> = {
   '/history': 'How models have changed over time',
   '/challenge': 'Questions written by your viewers',
   '/publish': 'Turn results into a website for viewers',
+  '/howto': 'What Gauntlet does, how to work it and what everything means',
   '/methodology': 'How scoring works and why it is fair',
   '/guide': 'Plain-English explanations for viewers',
   '/business': 'The Business area: what it measures, the six business scenarios',
@@ -103,6 +104,12 @@ export function SidebarNav({ items, path, manualCount }: { items: MenuItem[]; pa
         </nav>
       )}
       <div className="nav-mode">
+        {simple && (
+          <Link to="/howto" className="nav-mode-btn" aria-current={path.startsWith('/howto') ? 'page' : undefined}>
+            <Icon.Book />
+            <span>How to use Gauntlet</span>
+          </Link>
+        )}
         <button type="button" className="nav-mode-btn" onClick={() => setSimpleMode(!simple)} aria-pressed={!simple} title={simple ? 'Show every page, grouped. Nothing is hidden for good.' : 'Back to the short, simple menu'}>
           {simple ? <SimpleIcon.Grid /> : <Icon.ChevronRight style={{ transform: 'rotate(180deg)' }} />}
           <span>{simple ? 'Show all tools' : 'Simple menu'}</span>

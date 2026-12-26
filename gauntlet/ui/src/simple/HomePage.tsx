@@ -23,7 +23,7 @@ const ACTIONS: Array<{ to: string; title: string; text: string }> = [
   { to: '/versus', title: 'Compare two models', text: 'Side by side, question by question' },
   { to: '/present', title: 'Make a video', text: 'Full-screen slides, ready to record' },
   { to: '/business/jobs', title: 'Find a model for a job', text: 'Invoices, CVs, support emails and more' },
-  { to: '/run/new?copy=1', title: 'Test a chatbot by copy & paste', text: 'For chatbots with no API key' },
+  { to: '/howto', title: 'Learn how it works', text: 'The full guide, in plain English' },
 ];
 
 /** The leaderboard Home shows: the flagship suite when it has results. */
