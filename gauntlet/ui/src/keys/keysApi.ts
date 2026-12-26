@@ -115,11 +115,11 @@ export const keysApi = {
 // ── mock mode ────────────────────────────────────────────────────────────────
 
 const MOCK_KEYS: KeyStatus[] = [
-  { providerId: 'anthropic', label: 'Anthropic', env: 'ANTHROPIC_API_KEY', set: true, source: 'file', masked: 'sk-ant-…9f2c', getKeyUrl: 'https://console.anthropic.com/settings/keys', steps: 'Sign in → Settings → API Keys → Create Key. Add credit under Billing.', models: [{ id: 'claude-opus-5-5', label: 'Claude Opus 5.5' }, { id: 'claude-sonnet-5', label: 'Claude Sonnet 5' }, { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5' }] },
-  { providerId: 'openai', label: 'OpenAI', env: 'OPENAI_API_KEY', set: true, source: 'file', masked: 'sk-proj…71ab', getKeyUrl: 'https://platform.openai.com/api-keys', steps: 'Sign in → API keys → Create new secret key. Add credit under Billing.', models: [{ id: 'gpt-5.6-sol', label: 'GPT-5.6 Sol' }, { id: 'gpt-5.6-terra', label: 'GPT-5.6 Terra' }, { id: 'gpt-5.6-luna', label: 'GPT-5.6 Luna' }] },
-  { providerId: 'google', label: 'Google Gemini', env: 'GEMINI_API_KEY', set: false, source: null, masked: null, getKeyUrl: 'https://aistudio.google.com/apikey', steps: 'Sign in with Google → Get API key → Create API key.', models: [{ id: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro' }, { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash' }] },
+  { providerId: 'anthropic', label: 'Anthropic', env: 'ANTHROPIC_API_KEY', set: true, source: 'file', masked: 'sk-ant-…9f2c', getKeyUrl: 'https://console.anthropic.com/settings/keys', steps: 'Sign in → Settings → API Keys → Create Key. Add credit under Billing.', models: [{ id: 'claude-opus-5-6', label: 'Claude Opus 5.6' }, { id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' }, { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' }] },
+  { providerId: 'openai', label: 'OpenAI', env: 'OPENAI_API_KEY', set: true, source: 'file', masked: 'sk-proj…71ab', getKeyUrl: 'https://platform.openai.com/api-keys', steps: 'Sign in → API keys → Create new secret key. Add credit under Billing.', models: [{ id: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' }, { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' }, { id: 'gpt-6-luna', label: 'GPT-6 Luna' }] },
+  { providerId: 'google', label: 'Google Gemini', env: 'GEMINI_API_KEY', set: false, source: null, masked: null, getKeyUrl: 'https://aistudio.google.com/apikey', steps: 'Sign in with Google → Get API key → Create API key.', models: [{ id: 'gemini-4-carbon', label: 'Gemini 4 Carbon' }, { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' }] },
   { providerId: 'xai', label: 'xAI', env: 'XAI_API_KEY', set: false, source: null, masked: null, getKeyUrl: 'https://console.x.ai', steps: 'Sign in → API Keys → Create API key. Add credit under Billing.', models: [{ id: 'grok-4.7', label: 'Grok 4.7' }] },
-  { providerId: 'deepseek', label: 'DeepSeek', env: 'DEEPSEEK_API_KEY', set: false, source: null, masked: null, getKeyUrl: 'https://platform.deepseek.com/api_keys', steps: 'Sign in → API keys → Create new API key. Top up under Billing.', models: [{ id: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash' }] },
+  { providerId: 'deepseek', label: 'DeepSeek', env: 'DEEPSEEK_API_KEY', set: false, source: null, masked: null, getKeyUrl: 'https://platform.deepseek.com/api_keys', steps: 'Sign in → API keys → Create new API key. Top up under Billing.', models: [{ id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' }] },
   { providerId: 'mistral', label: 'Mistral', env: 'MISTRAL_API_KEY', set: false, source: null, masked: null, getKeyUrl: 'https://console.mistral.ai/api-keys', steps: 'Sign in → API Keys → Create new key.', models: [] },
   { providerId: 'openrouter', label: 'OpenRouter', env: 'OPENROUTER_API_KEY', set: false, source: null, masked: null, getKeyUrl: 'https://openrouter.ai/keys', steps: 'Sign in → Keys → Create Key. One key reaches models from many companies.', models: [] },
   { providerId: 'groq', label: 'Groq', env: 'GROQ_API_KEY', set: false, source: null, masked: null, getKeyUrl: 'https://console.groq.com/keys', steps: 'Sign in → API Keys → Create API Key.', models: [] },
@@ -141,17 +141,17 @@ const MOCK_STORAGE: Storage = {
 
 /** Every model OpenRouter reaches in the demo, with its slug (null = not available via OpenRouter). */
 const MOCK_ROUTES: Array<[string, string, string, string, string | null, number, number]> = [
-  ['claude-opus-5-5', 'Claude Opus 5.5', 'Anthropic', 'anthropic', 'anthropic/claude-opus-5.5', 4, 20],
-  ['claude-sonnet-5', 'Claude Sonnet 5', 'Anthropic', 'anthropic', 'anthropic/claude-sonnet-5', 2, 10],
+  ['claude-opus-5-6', 'Claude Opus 5.6', 'Anthropic', 'anthropic', 'anthropic/claude-opus-5.6', 4, 20],
+  ['claude-sonnet-5-6', 'Claude Sonnet 5.6', 'Anthropic', 'anthropic', 'anthropic/claude-sonnet-5.6', 2, 10],
   ['claude-haiku-4-5', 'Claude Haiku 4.5', 'Anthropic', 'anthropic', 'anthropic/claude-haiku-4.5', 1, 5],
-  ['gpt-5.6-sol', 'GPT-5.6 Sol', 'OpenAI', 'openai', 'openai/gpt-5.6-sol', 5, 30],
-  ['gpt-5.6-terra', 'GPT-5.6 Terra', 'OpenAI', 'openai', 'openai/gpt-5.6-terra', 2.5, 15],
-  ['gpt-5-mini', 'GPT-5 mini', 'OpenAI', 'openai', 'openai/gpt-5-mini', 0.25, 2],
-  ['gemini-3.1-pro', 'Gemini 3.1 Pro', 'Google', 'google', 'google/gemini-3.1-pro-preview', 2, 12],
-  ['gemini-3.5-flash', 'Gemini 3.5 Flash', 'Google', 'google', 'google/gemini-3.5-flash', 1.5, 9],
+  ['gpt-6.3-astra', 'GPT-6.3 Astra', 'OpenAI', 'openai', 'openai/gpt-6.3-astra', 8, 40],
+  ['gpt-6.2-sol', 'GPT-6.2 Sol', 'OpenAI', 'openai', 'openai/gpt-6.2-sol', 2, 10],
+  ['gpt-6-luna', 'GPT-6 Luna', 'OpenAI', 'openai', 'openai/gpt-6-luna', 0.1, 0.5],
+  ['gemini-4-carbon', 'Gemini 4 Carbon', 'Google', 'google', 'google/gemini-4-carbon', 4, 20],
+  ['gemini-3.8-flash', 'Gemini 3.8 Flash', 'Google', 'google', 'google/gemini-3.8-flash', 1.5, 7.5],
   ['grok-4.7', 'Grok 4.7', 'xAI', 'xai', 'x-ai/grok-4.7', 2, 6],
-  ['deepseek-v4-flash', 'DeepSeek V4 Flash', 'DeepSeek', 'deepseek', 'deepseek/deepseek-v4-flash', 0.3, 1.2],
-  ['claude-fable-5-1', 'Claude Fable 5.1', 'Anthropic', 'anthropic', null, 10, 50],
+  ['deepseek-v4-pro', 'DeepSeek V4 Pro', 'DeepSeek', 'deepseek', 'deepseek/deepseek-v4-pro', 1.32, 3.96],
+  ['claude-fable-5-2', 'Claude Fable 5.2', 'Anthropic', 'anthropic', null, 8, 40],
 ];
 let mockRouting: 'auto' | 'on' | 'off' = 'auto';
 

@@ -14,6 +14,7 @@ import { useBudget } from '../budget/budgetApi.ts';
 import { ModelPicker, Options, StartBar, StartPanel, Step } from '../components/setup/SetupParts.tsx';
 import { BudgetRunLine, budgetBlocker, budgetClamp } from '../budget/BudgetParts.tsx';
 import { displayCurrency } from '../money.ts';
+import { newestModels } from '../../../src/core/lifecycle.ts';
 import { CopyPasteRunPanel } from '../manual-models/CopyPasteRunPanel.tsx';
 import { SetupPrompt } from '../simple/SetupPrompt.tsx';
 
@@ -42,6 +43,14 @@ function presetSelection(param: string | null, enabled: ContestantView[]): Set<s
   for (const c of ready) if (picked.length < 2 && !picked.some((p) => p.vendor === c.vendor)) picked.push(c);
   for (const c of ready) if (picked.length < 2 && !picked.includes(c)) picked.push(c);
   return new Set(picked.map((c) => c.id));
+}
+
+/** What is ticked when the page opens: each company's newest models you have a key for, and the random baseline. Keeps the first price sensible. */
+function firstPick(enabled: ContestantView[]): Set<string> {
+  const newest = newestModels(enabled);
+  const usable = enabled.filter((c) => c.hasKey && !isManual(c));
+  const picked = usable.filter((c) => newest.has(c.id) || c.providerType === 'mock');
+  return new Set((picked.some((c) => c.providerType !== 'mock') ? picked : usable).map((c) => c.id));
 }
 
 function TriCheck({ checked, indeterminate, onChange, label }: { checked: boolean; indeterminate: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -263,7 +272,7 @@ export default function NewRunPage() {
   // Defaults once data arrives.
   useEffect(() => {
     if (!data.data) return;
-    setSelected((s) => s ?? presetSelection(query.get('models'), enabled) ?? new Set(enabled.filter((c) => (c.hasKey || isManual(c)) && !isManual(c)).map((c) => c.id)));
+    setSelected((s) => s ?? presetSelection(query.get('models'), enabled) ?? firstPick(enabled));
   }, [data.data, enabled]);
   useEffect(() => {
     if (meta) {
@@ -543,6 +552,9 @@ export default function NewRunPage() {
               }
               tools={
                 <>
+                  <button className="btn sm ghost" onClick={() => setSelected(firstPick(enabled))}>
+                    Newest
+                  </button>
                   <button className="btn sm ghost" onClick={() => setSelected(new Set(enabled.map((c) => c.id)))}>
                     All
                   </button>

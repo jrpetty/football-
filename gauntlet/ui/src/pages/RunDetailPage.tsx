@@ -3,7 +3,7 @@ import { api, exportUrl } from '../api.ts';
 import { useAsync, useInterval, useLocalStorage } from '../hooks.ts';
 import { Link, navigate, pathOf, setQuery, useRoute } from '../router.tsx';
 import { useMeta, useToast, useViewerCaption } from '../context.tsx';
-import { CategoryChip, ConfirmDialog, ErrorState, HashTag, LoadingPage, ModelChip, PageHead, Progress, RunStatusBadge, Tabs } from '../components/ui.tsx';
+import { Callout, CategoryChip, ConfirmDialog, ErrorState, HashTag, LoadingPage, ModelChip, PageHead, Progress, RunStatusBadge, Tabs } from '../components/ui.tsx';
 import { RunLimitsChips } from '../components/SpendLimits.tsx';
 import { Icon } from '../components/icons.tsx';
 import { isBaseline } from '../components/leaderboard/util.ts';
@@ -157,6 +157,14 @@ export default function RunDetailPage({ runId }: { runId: string }) {
         }
       />
 
+      {Object.entries(m.servedAs ?? {}).map(([id, served]) => {
+        const label = [...m.contestants, ...m.judges].find((c) => c.id === id)?.label ?? id.replace(/@judge$/, '');
+        return (
+          <Callout key={id} tone="warn" icon={<Icon.Alert />}>
+            <b>{label} was not really {label}.</b> Its company answered with {served} instead. Don’t publish these results under the name {label}.
+          </Callout>
+        );
+      })}
       {m.error && (
         <div className={spendStop ? 'callout warn run-error' : 'callout bad run-error'} role="alert">
           {spendStop ? <Icon.Dollar /> : <Icon.Alert />}

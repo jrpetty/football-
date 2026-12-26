@@ -1293,3 +1293,8 @@
     min-height: 120px;
   }
 }
+
+/* Models switched off by their makers: folded away under the live list. */
+.mdl-gone {
+  margin-top: var(--s-4, 16px);
+}

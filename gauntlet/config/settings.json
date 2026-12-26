@@ -2,7 +2,7 @@
   "judges": [
     "claude-sonnet-5",
     "gpt-5.6-terra",
-    "gemini-3.5-flash"
+    "gemini-3.8-flash"
   ],
   "defaultRepeats": 3,
   "defaultConcurrency": 6,

@@ -117,12 +117,26 @@ export interface Contestant {
   imagePricing?: ImagePricing;
   /** Image-generation request options (size, quality, …); see src/providers/image-gen.ts. */
   imageOptions?: ImageOptions;
+  /** Its maker has switched it off, or has said when it will (src/core/lifecycle.ts). Display and start checks only, not part of the config hash. */
+  lifecycle?: ModelLifecycle;
+  /** Other names its maker's API may report for this same model (src/core/lifecycle.ts). */
+  servedNames?: string[];
   /** OpenRouter model slug (e.g. "anthropic/claude-opus-4.6"), overriding the automatic match (src/core/openrouter.ts). Optional. */
   openrouterModel?: string;
   /** Set when this contestant ran through OpenRouter instead of its own company's API (recorded in run manifests). */
   route?: ContestantRoute;
   /** Copy & paste contestants made from the model catalogue: which model, through which app, with which settings (src/manual-models/). */
   manualModel?: ManualModelInfo;
+}
+
+export interface ModelLifecycle {
+  /** The day it is switched off, or starts answering as another model (YYYY-MM-DD). */
+  off: string;
+  /** Contestant id of the model to use instead. */
+  replacedBy?: string;
+  /** One plain sentence: what its maker did. */
+  note: string;
+  source?: string;
 }
 
 /** Where a copy & paste reply was typed: the company's own chat app, an API playground, OpenRouter's chat, Poe, an arena site… */
@@ -992,6 +1006,8 @@ export interface RunManifest {
   stopReason?: 'spend-limit';
   /** Money spent on cases that were stopped half-way by the spend limit (not in any result; counted towards the cap on resume). */
   unrecordedCostUsd?: number;
+  /** Contestant or judge id → the model that actually answered, when a company answered with a different one (src/core/lifecycle.ts). */
+  servedAs?: Record<string, string>;
 }
 
 /** The limits a run was started with, recorded in its manifest so a video can disclose them. All money in USD. */

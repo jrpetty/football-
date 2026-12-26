@@ -1,6 +1,6 @@
 {
   "$comment": "Model catalogue for copy & paste testing (src/manual-models/identity.ts and store.ts). Data only: add a model by copying an entry. released is YYYY-MM; releaseDate, retiredDate and shutdownDate are YYYY-MM-DD (retiredDate may be YYYY-MM when only the month is known). status: available | deprecated (still works until shutdownDate) | retired | unverified (could not confirm). verifiedAt is the day the entry was checked against its source; null when the status or availability could not be confirmed. access.mayStillBeOn lists places a model MIGHT still be reachable: these were NOT checked.",
-  "checkedAt": "2026-10-14",
+  "checkedAt": "2026-12-26",
   "vendors": [
     {
       "id": "Anthropic",
@@ -617,6 +617,66 @@
       "verifiedAt": "2026-09-29"
     },
     {
+      "id": "claude-fable-5-2",
+      "label": "Claude Fable 5.2",
+      "vendor": "Anthropic",
+      "family": "Claude",
+      "released": "2026-11",
+      "releaseDate": "2026-11-09",
+      "apiModelId": "claude-fable-5-2",
+      "status": "available",
+      "access": {
+        "api": "yes",
+        "chatApp": "yes"
+      },
+      "vision": true,
+      "reasoning": true,
+      "tier": "flagship",
+      "notes": "",
+      "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+      "verifiedAt": "2026-12-26"
+    },
+    {
+      "id": "claude-opus-5-6",
+      "label": "Claude Opus 5.6",
+      "vendor": "Anthropic",
+      "family": "Claude",
+      "released": "2026-12",
+      "releaseDate": "2026-12-21",
+      "apiModelId": "claude-opus-5-6",
+      "status": "available",
+      "access": {
+        "api": "yes",
+        "chatApp": "yes"
+      },
+      "vision": true,
+      "reasoning": true,
+      "tier": "flagship",
+      "notes": "",
+      "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+      "verifiedAt": "2026-12-26"
+    },
+    {
+      "id": "claude-sonnet-5-6",
+      "label": "Claude Sonnet 5.6",
+      "vendor": "Anthropic",
+      "family": "Claude",
+      "released": "2026-12",
+      "releaseDate": "2026-12-21",
+      "apiModelId": "claude-sonnet-5-6",
+      "status": "available",
+      "access": {
+        "api": "yes",
+        "chatApp": "yes"
+      },
+      "vision": true,
+      "reasoning": true,
+      "tier": "mid",
+      "notes": "",
+      "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+      "verifiedAt": "2026-12-26"
+    },
+    {
       "id": "gpt-4",
       "label": "GPT-4",
       "vendor": "OpenAI",
@@ -624,10 +684,9 @@
       "released": "2023-03",
       "releaseDate": "2023-03-14",
       "apiModelId": "gpt-4-0613",
-      "status": "deprecated",
-      "shutdownDate": "2026-10-23",
+      "status": "retired",
       "access": {
-        "api": "until-shutdown",
+        "api": "no",
         "chatApp": "no",
         "mayStillBeOn": [
           "OpenRouter",
@@ -637,9 +696,10 @@
       "vision": false,
       "reasoning": false,
       "tier": "flagship",
-      "notes": "Launched before Claude 3 (included as the classic baseline). Deprecated: the API shuts it down on 23 Oct 2026. Not in ChatGPT.",
+      "notes": "OpenAI's switch-off date was 23 Oct 2026.",
       "source": "https://therouter.ai/news/openai-legacy-model-deprecation-wave-july-october-2026/",
-      "verifiedAt": "2026-09-29"
+      "verifiedAt": "2026-12-26",
+      "retiredDate": "2026-10-23"
     },
     {
       "id": "gpt-4-turbo",
@@ -649,10 +709,9 @@
       "released": "2024-04",
       "releaseDate": "2024-04-09",
       "apiModelId": "gpt-4-turbo-2024-04-09",
-      "status": "deprecated",
-      "shutdownDate": "2026-10-23",
+      "status": "retired",
       "access": {
-        "api": "until-shutdown",
+        "api": "no",
         "chatApp": "no",
         "mayStillBeOn": [
           "OpenRouter",
@@ -662,9 +721,10 @@
       "vision": true,
       "reasoning": false,
       "tier": "flagship",
-      "notes": "Deprecated: the API shuts it down on 23 Oct 2026. Not in ChatGPT.",
+      "notes": "OpenAI's switch-off date was 23 Oct 2026.",
       "source": "https://therouter.ai/news/openai-legacy-model-deprecation-wave-july-october-2026/",
-      "verifiedAt": "2026-09-29"
+      "verifiedAt": "2026-12-26",
+      "retiredDate": "2026-10-23"
     },
     {
       "id": "gpt-4o",
@@ -674,7 +734,7 @@
       "released": "2024-05",
       "releaseDate": "2024-05-13",
       "apiModelId": "gpt-4o",
-      "status": "available",
+      "status": "deprecated",
       "access": {
         "api": "yes",
         "chatApp": "no",
@@ -686,9 +746,10 @@
       "vision": true,
       "reasoning": false,
       "tier": "flagship",
-      "notes": "Removed from ChatGPT on 13 Feb 2026 but still on the API (the gpt-4o-2024-05-13 snapshot shuts down 23 Oct 2026; chatgpt-4o-latest was retired 17 Feb 2026). Use the API playground.",
+      "notes": "Removed from ChatGPT on 13 Feb 2026. Still on the API until 14 Jan 2027. Use the API playground.",
       "source": "https://openai.com/index/retiring-gpt-4o-and-older-models/",
-      "verifiedAt": "2026-09-29"
+      "verifiedAt": "2026-12-26",
+      "shutdownDate": "2027-01-14"
     },
     {
       "id": "gpt-4o-mini",
@@ -772,10 +833,9 @@
       "released": "2024-12",
       "releaseDate": "2024-12-05",
       "apiModelId": "o1-2024-12-17",
-      "status": "deprecated",
-      "shutdownDate": "2026-10-23",
+      "status": "retired",
       "access": {
-        "api": "until-shutdown",
+        "api": "no",
         "chatApp": "no",
         "mayStillBeOn": [
           "OpenRouter",
@@ -785,9 +845,10 @@
       "vision": true,
       "reasoning": true,
       "tier": "flagship",
-      "notes": "Deprecated: the API shuts it down on 23 Oct 2026.",
+      "notes": "OpenAI's switch-off date was 23 Oct 2026.",
       "source": "https://therouter.ai/news/openai-legacy-model-deprecation-wave-july-october-2026/",
-      "verifiedAt": "2026-09-29"
+      "verifiedAt": "2026-12-26",
+      "retiredDate": "2026-10-23"
     },
     {
       "id": "o3-mini",
@@ -797,10 +858,9 @@
       "released": "2025-01",
       "releaseDate": "2025-01-31",
       "apiModelId": "o3-mini-2025-01-31",
-      "status": "deprecated",
-      "shutdownDate": "2026-10-23",
+      "status": "retired",
       "access": {
-        "api": "until-shutdown",
+        "api": "no",
         "chatApp": "no",
         "mayStillBeOn": [
           "OpenRouter",
@@ -810,9 +870,10 @@
       "vision": false,
       "reasoning": true,
       "tier": "small",
-      "notes": "Deprecated: the API shuts it down on 23 Oct 2026.",
+      "notes": "OpenAI's switch-off date was 23 Oct 2026.",
       "source": "https://therouter.ai/news/openai-legacy-model-deprecation-wave-july-october-2026/",
-      "verifiedAt": "2026-09-29"
+      "verifiedAt": "2026-12-26",
+      "retiredDate": "2026-10-23"
     },
     {
       "id": "gpt-4-5",
@@ -871,10 +932,9 @@
       "released": "2025-04",
       "releaseDate": "2025-04-16",
       "apiModelId": "o3-2025-04-16",
-      "status": "deprecated",
-      "shutdownDate": "2026-12-11",
+      "status": "retired",
       "access": {
-        "api": "until-shutdown",
+        "api": "no",
         "chatApp": "no",
         "mayStillBeOn": [
           "OpenRouter",
@@ -884,9 +944,10 @@
       "vision": true,
       "reasoning": true,
       "tier": "flagship",
-      "notes": "Left ChatGPT on 26 Aug 2026. Deprecated on the API: removal 11 Dec 2026.",
+      "notes": "OpenAI's switch-off date was 11 Dec 2026.",
       "source": "https://therouter.ai/news/openai-gpt5-o3-snapshot-deprecation-december-2026/",
-      "verifiedAt": "2026-09-29"
+      "verifiedAt": "2026-12-26",
+      "retiredDate": "2026-12-11"
     },
     {
       "id": "o4-mini",
@@ -896,10 +957,9 @@
       "released": "2025-04",
       "releaseDate": "2025-04-16",
       "apiModelId": "o4-mini-2025-04-16",
-      "status": "deprecated",
-      "shutdownDate": "2026-10-23",
+      "status": "retired",
       "access": {
-        "api": "until-shutdown",
+        "api": "no",
         "chatApp": "no",
         "mayStillBeOn": [
           "OpenRouter",
@@ -909,9 +969,10 @@
       "vision": true,
       "reasoning": true,
       "tier": "small",
-      "notes": "Removed from ChatGPT in Feb 2026. The API shuts it down on 23 Oct 2026.",
+      "notes": "OpenAI's switch-off date was 23 Oct 2026.",
       "source": "https://therouter.ai/news/openai-legacy-model-deprecation-wave-july-october-2026/",
-      "verifiedAt": "2026-09-29"
+      "verifiedAt": "2026-12-26",
+      "retiredDate": "2026-10-23"
     },
     {
       "id": "gpt-5",
@@ -921,10 +982,9 @@
       "released": "2025-08",
       "releaseDate": "2025-08-07",
       "apiModelId": "gpt-5-2025-08-07",
-      "status": "deprecated",
-      "shutdownDate": "2026-12-11",
+      "status": "retired",
       "access": {
-        "api": "until-shutdown",
+        "api": "no",
         "chatApp": "unknown",
         "mayStillBeOn": [
           "OpenRouter",
@@ -934,9 +994,10 @@
       "vision": true,
       "reasoning": true,
       "tier": "flagship",
-      "notes": "Deprecated on the API: removal 11 Dec 2026.",
+      "notes": "OpenAI's switch-off date was 11 Dec 2026.",
       "source": "https://therouter.ai/news/openai-gpt5-o3-snapshot-deprecation-december-2026/",
-      "verifiedAt": "2026-09-29"
+      "verifiedAt": "2026-12-26",
+      "retiredDate": "2026-12-11"
     },
     {
       "id": "gpt-5-mini",
@@ -946,10 +1007,9 @@
       "released": "2025-08",
       "releaseDate": "2025-08-07",
       "apiModelId": "gpt-5-mini-2025-08-07",
-      "status": "deprecated",
-      "shutdownDate": "2026-12-11",
+      "status": "retired",
       "access": {
-        "api": "until-shutdown",
+        "api": "no",
         "chatApp": "unknown",
         "mayStillBeOn": [
           "OpenRouter",
@@ -959,9 +1019,10 @@
       "vision": true,
       "reasoning": true,
       "tier": "small",
-      "notes": "Deprecated on the API: removal 11 Dec 2026.",
+      "notes": "OpenAI's switch-off date was 11 Dec 2026.",
       "source": "https://therouter.ai/news/openai-gpt5-o3-snapshot-deprecation-december-2026/",
-      "verifiedAt": "2026-09-29"
+      "verifiedAt": "2026-12-26",
+      "retiredDate": "2026-12-11"
     },
     {
       "id": "gpt-5-1",
@@ -1116,6 +1177,86 @@
       "verifiedAt": "2026-09-29"
     },
     {
+      "id": "gpt-6-3-astra",
+      "label": "GPT-6.3 Astra",
+      "vendor": "OpenAI",
+      "family": "GPT",
+      "released": "2026-12",
+      "releaseDate": "2026-12-11",
+      "apiModelId": "gpt-6.3-astra",
+      "status": "available",
+      "access": {
+        "api": "yes",
+        "chatApp": "unknown"
+      },
+      "vision": true,
+      "reasoning": true,
+      "tier": "flagship",
+      "notes": "Check that your chat app offers it: only the API was confirmed.",
+      "source": "https://github.com/sst/models.dev",
+      "verifiedAt": "2026-12-26"
+    },
+    {
+      "id": "gpt-6-2-sol",
+      "label": "GPT-6.2 Sol",
+      "vendor": "OpenAI",
+      "family": "GPT",
+      "released": "2026-11",
+      "releaseDate": "2026-11-17",
+      "apiModelId": "gpt-6.2-sol",
+      "status": "available",
+      "access": {
+        "api": "yes",
+        "chatApp": "unknown"
+      },
+      "vision": true,
+      "reasoning": true,
+      "tier": "flagship",
+      "notes": "Check that your chat app offers it: only the API was confirmed.",
+      "source": "https://github.com/sst/models.dev",
+      "verifiedAt": "2026-12-26"
+    },
+    {
+      "id": "gpt-6-1-terra",
+      "label": "GPT-6.1 Terra",
+      "vendor": "OpenAI",
+      "family": "GPT",
+      "released": "2026-10",
+      "releaseDate": "2026-10-26",
+      "apiModelId": "gpt-6.1-terra",
+      "status": "available",
+      "access": {
+        "api": "yes",
+        "chatApp": "unknown"
+      },
+      "vision": true,
+      "reasoning": true,
+      "tier": "mid",
+      "notes": "Check that your chat app offers it: only the API was confirmed.",
+      "source": "https://github.com/sst/models.dev",
+      "verifiedAt": "2026-12-26"
+    },
+    {
+      "id": "gpt-6-luna",
+      "label": "GPT-6 Luna",
+      "vendor": "OpenAI",
+      "family": "GPT",
+      "released": "2026-09",
+      "releaseDate": "2026-09-22",
+      "apiModelId": "gpt-6-luna",
+      "status": "available",
+      "access": {
+        "api": "yes",
+        "chatApp": "unknown"
+      },
+      "vision": true,
+      "reasoning": true,
+      "tier": "small",
+      "notes": "Check that your chat app offers it: only the API was confirmed.",
+      "source": "https://github.com/sst/models.dev",
+      "verifiedAt": "2026-12-26"
+    },
+    {
       "id": "gemini-1-5-pro",
       "label": "Gemini 1.5 Pro",
       "vendor": "Google",
@@ -1196,10 +1337,9 @@
       "released": "2025-03",
       "releaseDate": "2025-03-25",
       "apiModelId": "gemini-2.5-pro",
-      "status": "deprecated",
-      "shutdownDate": "2026-10-16",
+      "status": "retired",
       "access": {
-        "api": "until-shutdown",
+        "api": "no",
         "chatApp": "unknown",
         "mayStillBeOn": [
           "OpenRouter",
@@ -1209,9 +1349,10 @@
       "vision": true,
       "reasoning": true,
       "tier": "flagship",
-      "notes": "Deprecated: shuts down on the Gemini API on 16 Oct 2026 (20 Oct on Google Cloud).",
+      "notes": "The name still answers on the API, but with Gemini 3.8 Flash.",
       "source": "https://ai.google.dev/gemini-api/docs/deprecations (read via search summaries)",
-      "verifiedAt": "2026-09-29"
+      "verifiedAt": "2026-12-26",
+      "retiredDate": "2026-12-01"
     },
     {
       "id": "gemini-2-5-flash",
@@ -1221,10 +1362,9 @@
       "released": "2025-04",
       "releaseDate": "2025-04-17",
       "apiModelId": "gemini-2.5-flash",
-      "status": "deprecated",
-      "shutdownDate": "2026-10-16",
+      "status": "retired",
       "access": {
-        "api": "until-shutdown",
+        "api": "no",
         "chatApp": "unknown",
         "mayStillBeOn": [
           "OpenRouter",
@@ -1234,9 +1374,10 @@
       "vision": true,
       "reasoning": true,
       "tier": "small",
-      "notes": "Deprecated: shuts down on the Gemini API on 16 Oct 2026 (20 Oct on Google Cloud).",
+      "notes": "The name still answers on the API, but with Gemini 3.5 Flash-Lite.",
       "source": "https://ai.google.dev/gemini-api/docs/deprecations (read via search summaries)",
-      "verifiedAt": "2026-09-29"
+      "verifiedAt": "2026-12-26",
+      "retiredDate": "2026-12-01"
     },
     {
       "id": "gemini-3-pro",
@@ -1314,17 +1455,98 @@
       "released": "2026-05",
       "releaseDate": "2026-05-19",
       "apiModelId": "gemini-3.5-flash",
-      "status": "available",
+      "status": "retired",
       "access": {
-        "api": "yes",
+        "api": "no",
         "chatApp": "yes"
       },
       "vision": true,
       "reasoning": true,
       "tier": "small",
-      "notes": "Launched at Google I/O 2026. (Gemini 3.5 Pro was announced but, as of Sep 2026, not released.)",
+      "notes": "The name still answers on the API, but with Gemini 3.6 Flash.",
       "source": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-3-5/",
-      "verifiedAt": "2026-09-29"
+      "verifiedAt": "2026-12-26",
+      "retiredDate": "2026-10-08"
+    },
+    {
+      "id": "gemini-4-carbon",
+      "label": "Gemini 4 Carbon",
+      "vendor": "Google",
+      "family": "Gemini",
+      "released": "2026-11",
+      "releaseDate": "2026-11-10",
+      "apiModelId": "gemini-4-carbon",
+      "status": "available",
+      "access": {
+        "api": "yes",
+        "chatApp": "unknown"
+      },
+      "vision": true,
+      "reasoning": true,
+      "tier": "flagship",
+      "notes": "Check that your chat app offers it: only the API was confirmed.",
+      "source": "https://github.com/sst/models.dev",
+      "verifiedAt": "2026-12-26"
+    },
+    {
+      "id": "gemini-4-neon",
+      "label": "Gemini 4 Neon",
+      "vendor": "Google",
+      "family": "Gemini",
+      "released": "2026-11",
+      "releaseDate": "2026-11-18",
+      "apiModelId": "gemini-4-neon",
+      "status": "available",
+      "access": {
+        "api": "yes",
+        "chatApp": "unknown"
+      },
+      "vision": true,
+      "reasoning": true,
+      "tier": "flagship",
+      "notes": "Check that your chat app offers it: only the API was confirmed.",
+      "source": "https://github.com/sst/models.dev",
+      "verifiedAt": "2026-12-26"
+    },
+    {
+      "id": "gemini-4-hydrogen",
+      "label": "Gemini 4 Hydrogen",
+      "vendor": "Google",
+      "family": "Gemini",
+      "released": "2026-11",
+      "releaseDate": "2026-11-12",
+      "apiModelId": "gemini-4-hydrogen",
+      "status": "available",
+      "access": {
+        "api": "yes",
+        "chatApp": "unknown"
+      },
+      "vision": true,
+      "reasoning": true,
+      "tier": "mid",
+      "notes": "Check that your chat app offers it: only the API was confirmed.",
+      "source": "https://github.com/sst/models.dev",
+      "verifiedAt": "2026-12-26"
+    },
+    {
+      "id": "gemini-3-8-flash",
+      "label": "Gemini 3.8 Flash",
+      "vendor": "Google",
+      "family": "Gemini",
+      "released": "2026-09",
+      "releaseDate": "2026-09-02",
+      "apiModelId": "gemini-3.8-flash",
+      "status": "available",
+      "access": {
+        "api": "yes",
+        "chatApp": "unknown"
+      },
+      "vision": true,
+      "reasoning": true,
+      "tier": "small",
+      "notes": "Check that your chat app offers it: only the API was confirmed.",
+      "source": "https://github.com/sst/models.dev",
+      "verifiedAt": "2026-12-26"
     },
     {
       "id": "grok-2",
@@ -1382,9 +1604,9 @@
       "released": "2025-07",
       "releaseDate": "2025-07-09",
       "apiModelId": "grok-4",
-      "status": "unverified",
+      "status": "retired",
       "access": {
-        "api": "unknown",
+        "api": "no",
         "chatApp": "unknown",
         "mayStillBeOn": [
           "OpenRouter",
@@ -1394,9 +1616,10 @@
       "vision": true,
       "reasoning": true,
       "tier": "flagship",
-      "notes": "Not in xAI's current API model list (secondary source, Sep 2026); it may still answer on the API.",
+      "notes": "The name still answers on the API, but with Grok 4.3.",
       "source": "https://www.ai-toolbox.co/grok-models/grok-models-explained-2026 (secondary source)",
-      "verifiedAt": null
+      "verifiedAt": "2026-12-26",
+      "retiredDate": "2026-05-15"
     },
     {
       "id": "grok-4-1",
@@ -1656,6 +1879,26 @@
       "verifiedAt": "2026-09-29"
     },
     {
+      "id": "mistral-large-4",
+      "label": "Mistral Large 4",
+      "vendor": "Mistral",
+      "family": "Mistral",
+      "released": "2026-10",
+      "releaseDate": "2026-10-05",
+      "apiModelId": "mistral-large-4",
+      "status": "available",
+      "access": {
+        "api": "yes",
+        "chatApp": "unknown"
+      },
+      "vision": true,
+      "reasoning": true,
+      "tier": "flagship",
+      "notes": "Check that your chat app offers it: only the API was confirmed.",
+      "source": "https://github.com/sst/models.dev",
+      "verifiedAt": "2026-12-26"
+    },
+    {
       "id": "deepseek-v3",
       "label": "DeepSeek V3",
       "vendor": "DeepSeek",
@@ -1756,6 +1999,46 @@
       "notes": "V4 and V4-Pro launched 24 Apr 2026. DeepSeek's API now serves V4.1 models for older V4 names, so the exact status is unclear.",
       "source": "https://deepseekai.guide/news/deepseek-v4-release-date/",
       "verifiedAt": null
+    },
+    {
+      "id": "deepseek-v4-pro",
+      "label": "DeepSeek V4 Pro",
+      "vendor": "DeepSeek",
+      "family": "DeepSeek",
+      "released": "2026-08",
+      "releaseDate": "2026-08-13",
+      "apiModelId": "deepseek-v4-pro",
+      "status": "available",
+      "access": {
+        "api": "yes",
+        "chatApp": "unknown"
+      },
+      "vision": false,
+      "reasoning": true,
+      "tier": "flagship",
+      "notes": "Check that your chat app offers it: only the API was confirmed.",
+      "source": "https://github.com/sst/models.dev",
+      "verifiedAt": "2026-12-26"
+    },
+    {
+      "id": "deepseek-v4-1-flash",
+      "label": "DeepSeek V4.1 Flash",
+      "vendor": "DeepSeek",
+      "family": "DeepSeek",
+      "released": "2026-12",
+      "releaseDate": "2026-12-14",
+      "apiModelId": "deepseek-flash",
+      "status": "available",
+      "access": {
+        "api": "yes",
+        "chatApp": "unknown"
+      },
+      "vision": true,
+      "reasoning": true,
+      "tier": "small",
+      "notes": "Check that your chat app offers it: only the API was confirmed.",
+      "source": "https://github.com/sst/models.dev",
+      "verifiedAt": "2026-12-26"
     },
     {
       "id": "qwen-2-5-72b",

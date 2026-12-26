@@ -10,6 +10,7 @@ import { fmtCost, fmtDate, fmtMs, fmtPricePerM, fmtTokens, slugify } from '../fo
 import type { Contestant, ContestantOptions, ContestantView, PingResult, ProviderView } from '../types.ts';
 import { Link } from '../router.tsx';
 import { Fold } from './Fold.tsx';
+import { isSwitchedOff, lifecycleLine } from '../../../src/core/lifecycle.ts';
 
 const EFFORTS: Array<NonNullable<ContestantOptions['effort']>> = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -341,6 +342,8 @@ function ModelRow({ c, provider, ping, onPing, onToggle, onEdit, onDelete }: { c
   const manual = c.providerType === 'manual';
   const needsKey = !manual && Boolean(provider?.apiKeyEnv);
   const traits = [c.vendor, manual && 'copy & paste', c.vision && 'sees images', c.imageOutput && (c.imageOnly ? 'only paints' : 'paints')].filter(Boolean).join(' · ');
+  const life = lifecycleLine(c);
+  const gone = isSwitchedOff(c);
   const panel = `model-${c.id}`;
   return (
     <div className={cx('mdl-row', !c.enabled && 'off', open && 'open')}>
@@ -351,6 +354,7 @@ function ModelRow({ c, provider, ping, onPing, onToggle, onEdit, onDelete }: { c
             <b>{c.label}</b>
             <span>
               {traits}
+              {life && <span className="mdl-warn"> · {life}</span>}
               {needsKey && !c.hasKey && (
                 <span className="mdl-warn" title={`${provider?.apiKeyEnv} is not set`} data-dev>
                   {' '}
@@ -371,7 +375,7 @@ function ModelRow({ c, provider, ping, onPing, onToggle, onEdit, onDelete }: { c
         <span className="mdl-price">{manual ? <span className="muted">free</span> : fmtPricePerM(c.pricing?.inputPerM)}</span>
         <span className="mdl-price">{manual ? '' : fmtPricePerM(c.pricing?.outputPerM)}</span>
         <span className="mdl-switch" data-dev>
-          <Switch checked={c.enabled} onChange={onToggle} label={`${c.enabled ? 'Disable' : 'Enable'} ${c.label}`} />
+          <Switch checked={c.enabled && !gone} disabled={gone} onChange={onToggle} label={`${c.enabled ? 'Disable' : 'Enable'} ${c.label}`} />
         </span>
       </div>
       {open && (
@@ -499,7 +503,12 @@ export default function ModelsPage() {
 
   const missingKeys = providers.filter((p) => p.type !== 'manual' && p.type !== 'mock' && p.apiKeyEnv && !p.hasKey);
 
-  const on = cons.filter((c) => c.enabled).length;
+  const gone = cons.filter((c) => isSwitchedOff(c));
+  const live = cons.filter((c) => !isSwitchedOff(c));
+  const on = live.filter((c) => c.enabled).length;
+  const row = (c: ContestantView) => (
+    <ModelRow key={c.id} c={c} provider={providers.find((x) => x.id === c.provider)} ping={pings[c.id]} onPing={() => void ping(c)} onToggle={(v) => void toggle(c, v)} onEdit={() => setEditing({ c: toContestant(c), isNew: false })} onDelete={() => setConfirm(c)} />
+  );
 
   return (
     <div className="page dk-page">
@@ -537,7 +546,7 @@ export default function ModelsPage() {
         <section aria-label="Models" className="mdl-section">
           <div className="mdl-cols" aria-hidden="true">
             <span>
-              <b className="tnum">{on}</b> of {cons.length} switched on
+              <b className="tnum">{on}</b> of {live.length} switched on
             </span>
             <span>Thinking</span>
             <span title="US dollars per 1M tokens of text">Reading, 1M tokens</span>
@@ -545,10 +554,15 @@ export default function ModelsPage() {
             <span />
           </div>
           <div className="card mdl-list">
-            {cons.map((c) => (
-              <ModelRow key={c.id} c={c} provider={providers.find((x) => x.id === c.provider)} ping={pings[c.id]} onPing={() => void ping(c)} onToggle={(v) => void toggle(c, v)} onEdit={() => setEditing({ c: toContestant(c), isNew: false })} onDelete={() => setConfirm(c)} />
-            ))}
+            {live.map(row)}
           </div>
+          {gone.length > 0 && (
+            <div className="mdl-gone">
+              <Fold title="Gone" hint={`${gone.length} switched off by their makers. Old results stay; new runs aren’t possible.`}>
+                <div className="card mdl-list">{gone.map(row)}</div>
+              </Fold>
+            </div>
+          )}
         </section>
       )}
 

@@ -26,7 +26,8 @@ import type {
   TestSnapshot,
   TranscriptEntry,
 } from '../core/types.ts';
-import { createAdapter } from '../providers/index.ts';
+import { createAdapter, type ProviderAdapter } from '../providers/index.ts';
+import { assertNotSwitchedOff, isSwitchedOff, lifecycleLine, servedByAnother } from '../core/lifecycle.ts';
 import { effectiveContestant, ensureFreshCatalog } from '../core/openrouter.ts';
 import { manualEvents } from '../providers/manual.ts';
 import { PROGRAMS } from '../programs/index.ts';
@@ -213,6 +214,8 @@ export function planRun(req: RunRequest): RunPlan {
     const p = providerOf(c);
     if (!p) warnings.push(`${c.label}: provider "${c.provider}" is not configured`);
     else if (!hasApiKey(p)) warnings.push(`${c.label}: ${p.apiKeyEnv} is not set — its jobs will fail`);
+    const life = lifecycleLine(c);
+    if (life) warnings.push(isSwitchedOff(c) ? `${c.label} can't be tested any more. ${life}` : `${c.label}: ${life}`);
     if (!c.pricing.verifiedAt) warnings.push(`${c.label}: pricing is unverified — cost figures may be wrong`);
   }
   const routed = contestants.filter((c) => c.route);
@@ -228,6 +231,10 @@ export function planRun(req: RunRequest): RunPlan {
         continue;
       }
       const j = effectiveContestant(found, providers);
+      if (isSwitchedOff(j)) {
+        warnings.push(`Judge ${j.label} is not used: ${lifecycleLine(j)}`);
+        continue;
+      }
       plannedJudges.push(asJudge(j, settings.judgeEffort));
       const p = providerOf(j);
       if (!p || !hasApiKey(p)) {
@@ -540,6 +547,7 @@ export async function startRun(req: RunRequest): Promise<string> {
   // Routed models use OpenRouter's current slugs and prices: refresh the cached model list first when it is old.
   await ensureFreshCatalog();
   const plan = planRun(req);
+  assertNotSwitchedOff(plan.contestants, loadContestants());
   // "My budget": the hard stop refuses to start when the month's budget is used up, and lowers the limit to what is left.
   const budgetGate = gateStart(plan.maxCostUsd, 'run');
   plan.maxCostUsd = budgetGate.capUsd;
@@ -684,13 +692,26 @@ function launch(manifest: RunManifest, tests: Array<LoadedTest & { caseFilter?: 
       return s;
     };
     const targets = new Map<string, CallTarget | Error>();
+    // Every reply names the model that wrote it: when it is clearly not the one asked for, say so once and record it.
+    const watchServed = (c: Contestant, adapter: ProviderAdapter): ProviderAdapter => ({
+      ...adapter,
+      complete: async (r) => {
+        const res = await adapter.complete(r);
+        if (servedByAnother(c, res.servedModel) && !manifest.servedAs?.[c.id]) {
+          manifest.servedAs = { ...manifest.servedAs, [c.id]: res.servedModel };
+          writeManifest(manifest);
+          emit({ type: 'log', runId: manifest.id, level: 'warn', message: `${c.label}: its company answered with a different model (${res.servedModel}). Don't publish these results under the name ${c.label}.`, at: now() });
+        }
+        return res;
+      },
+    });
     const targetFor = (c: Contestant): CallTarget => {
       let t = targets.get(c.id);
       if (!t) {
         try {
           const p = providers.find((x) => x.id === c.provider);
           if (!p) throw new Error(`Provider "${c.provider}" is not configured`);
-          t = { contestant: c, adapter: createAdapter(c, p, { noRoute: true }), semaphore: semFor(p) };
+          t = { contestant: c, adapter: watchServed(c, createAdapter(c, p, { noRoute: true })), semaphore: semFor(p) };
         } catch (e) {
           t = e as Error;
         }

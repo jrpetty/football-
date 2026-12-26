@@ -13,6 +13,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contestantConfigHash, hasApiKey, loadContestants, loadProviders, loadSettings, snapshotContestant } from '../core/config.ts';
 import { effectiveContestant } from '../core/openrouter.ts';
+import { assertNotSwitchedOff, isSwitchedOff, lifecycleLine } from '../core/lifecycle.ts';
 import { contentHash, sha256 } from '../core/hash.ts';
 import { ROOT } from '../core/paths.ts';
 import { createRng, hashString } from '../core/rng.ts';
@@ -129,6 +130,10 @@ export function arenaJudgePool(): { judges: Contestant[]; warnings: string[] } {
     }
     const p = providers.find((x) => x.id === j.provider);
     if (!p || p.type === 'manual') continue;
+    if (isSwitchedOff(j)) {
+      warnings.push(`Judge ${j.label} is not used: ${lifecycleLine(j)}`);
+      continue;
+    }
     if (!hasApiKey(p)) {
       warnings.push(`Judge ${j.label}: no API key — left off the panel`);
       continue;
@@ -501,6 +506,7 @@ export async function waitForTournament(id: string): Promise<void> {
 
 export function startTournament(req: ArenaRequest): string {
   const plan = planTournament(req);
+  assertNotSwitchedOff(plan.entrants, loadContestants());
   // "My budget": the hard stop refuses to start when the month's budget is used up, and lowers the limit to what is left.
   const budgetGate = gateStart(plan.settings.maxCostUsd, 'tournament');
   if (budgetGate.clamped) plan.settings = { ...plan.settings, maxCostUsd: budgetGate.capUsd, budgetNote: budgetGate.message };

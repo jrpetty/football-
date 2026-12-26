@@ -11,6 +11,7 @@ import { ModelMonogram } from '../viz/ModelBadge.tsx';
 import { isBaseline } from '../leaderboard/util.ts';
 import { fmtPricePerM } from '../../format.ts';
 import { copiedByHandText } from '../../../../src/manual-models/identity.ts';
+import { newestModels } from '../../../../src/core/lifecycle.ts';
 import type { ContestantView } from '../../types.ts';
 import '../../styles/setup.css';
 
@@ -82,8 +83,14 @@ function ModelTile({ c, on, order, onToggle }: { c: ContestantView; on: boolean;
 
 /** Every enabled model as a tick box, in three groups: ready now, waiting for a key, answered by copy & paste. */
 export function ModelPicker({ models, isOn, onToggle, orderOf, copyPaste }: { models: ContestantView[]; isOn: (id: string) => boolean; onToggle: (id: string) => void; orderOf?: (id: string) => number; copyPaste?: ReactNode }) {
-  const ready = models.filter((c) => !manual(c) && !needsKey(c));
-  const locked = models.filter(needsKey);
+  const newest = newestModels(models);
+  // The random baseline belongs with the models people start with.
+  const isNew = (c: ContestantView) => newest.has(c.id) || c.providerType === 'mock';
+  const canRun = models.filter((c) => !manual(c) && !needsKey(c));
+  const older = canRun.filter((c) => !isNew(c));
+  const ready = older.length < canRun.length ? canRun.filter(isNew) : canRun;
+  const rest = older.length < canRun.length ? older : [];
+  const locked = models.filter(needsKey).sort((a, b) => Number(isNew(b)) - Number(isNew(a)));
   const byHand = models.filter(manual);
   const tiles = (cs: ContestantView[]) => (
     <div className="su-models">
@@ -95,6 +102,15 @@ export function ModelPicker({ models, isOn, onToggle, orderOf, copyPaste }: { mo
   return (
     <div className="su-groups">
       {ready.length > 0 && tiles(ready)}
+      {rest.length > 0 && (
+        <div className="su-group">
+          <div className="su-group-h">
+            <b>Earlier models</b>
+            <span>for “has it got better?” comparisons</span>
+          </div>
+          {tiles(rest)}
+        </div>
+      )}
       {locked.length > 0 && (
         <div className="su-group">
           <div className="su-group-h">

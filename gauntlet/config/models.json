@@ -99,6 +99,93 @@
   ],
   "contestants": [
     {
+      "id": "claude-fable-5-2",
+      "label": "Claude Fable 5.2",
+      "vendor": "Anthropic",
+      "provider": "anthropic",
+      "model": "claude-fable-5-2",
+      "color": "#8F3B22",
+      "enabled": true,
+      "maxOutputTokens": 128000,
+      "maxOutputTokensSource": "platform.claude.com model page, checked 2026-12-26",
+      "vision": true,
+      "contextWindow": 1000000,
+      "options": {
+        "effort": "high",
+        "supportsTemperature": false
+      },
+      "pricing": {
+        "inputPerM": 8,
+        "outputPerM": 40,
+        "cachedInputPerM": 0.2,
+        "cacheWritePerM": 10,
+        "source": "Anthropic pricing page (platform.claude.com/docs/en/about-claude/pricing), checked 2026-12-26",
+        "verifiedAt": "2026-12-26"
+      },
+      "family": "Claude",
+      "tier": "flagship",
+      "releaseDate": "2026-11-09",
+      "notes": "Anthropic's most capable widely available model. Thinking is always on."
+    },
+    {
+      "id": "claude-opus-5-6",
+      "label": "Claude Opus 5.6",
+      "vendor": "Anthropic",
+      "provider": "anthropic",
+      "model": "claude-opus-5-6",
+      "color": "#B9512F",
+      "enabled": true,
+      "maxOutputTokens": 128000,
+      "maxOutputTokensSource": "platform.claude.com model page, checked 2026-12-26",
+      "vision": true,
+      "contextWindow": 1000000,
+      "options": {
+        "effort": "high",
+        "supportsTemperature": false
+      },
+      "pricing": {
+        "inputPerM": 4,
+        "outputPerM": 20,
+        "cachedInputPerM": 0.2,
+        "cacheWritePerM": 5,
+        "source": "Anthropic pricing page (platform.claude.com/docs/en/about-claude/pricing), checked 2026-12-26",
+        "verifiedAt": "2026-12-26"
+      },
+      "family": "Claude",
+      "tier": "flagship",
+      "releaseDate": "2026-12-21",
+      "notes": "Current Opus. Its own default effort is medium; Gauntlet runs it at high like the other Claude models."
+    },
+    {
+      "id": "claude-sonnet-5-6",
+      "label": "Claude Sonnet 5.6",
+      "vendor": "Anthropic",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-6",
+      "color": "#EE9A6B",
+      "enabled": true,
+      "maxOutputTokens": 128000,
+      "maxOutputTokensSource": "platform.claude.com model page, checked 2026-12-26",
+      "vision": true,
+      "contextWindow": 1000000,
+      "options": {
+        "effort": "high",
+        "supportsTemperature": false
+      },
+      "pricing": {
+        "inputPerM": 2,
+        "outputPerM": 10,
+        "cachedInputPerM": 0.1,
+        "cacheWritePerM": 2.5,
+        "source": "Anthropic pricing page (platform.claude.com/docs/en/about-claude/pricing), checked 2026-12-26",
+        "verifiedAt": "2026-12-26"
+      },
+      "family": "Claude",
+      "tier": "mid",
+      "releaseDate": "2026-12-21",
+      "notes": "Current Sonnet. Its own default effort is medium; Gauntlet runs it at high like the other Claude models."
+    },
+    {
       "id": "claude-fable-5-1",
       "label": "Claude Fable 5.1",
       "vendor": "Anthropic",
@@ -123,7 +210,8 @@
         "verifiedAt": "2026-06-24"
       },
       "family": "Claude",
-      "tier": "flagship"
+      "tier": "flagship",
+      "releaseDate": "2026-09-01"
     },
     {
       "id": "claude-opus-5-5",
@@ -150,7 +238,8 @@
         "verifiedAt": "2026-06-24"
       },
       "family": "Claude",
-      "tier": "flagship"
+      "tier": "flagship",
+      "releaseDate": "2026-09-22"
     },
     {
       "id": "claude-opus-5",
@@ -177,7 +266,8 @@
         "verifiedAt": "2026-06-24"
       },
       "family": "Claude",
-      "tier": "flagship"
+      "tier": "flagship",
+      "releaseDate": "2026-07-24"
     },
     {
       "id": "claude-sonnet-5-5",
@@ -206,7 +296,7 @@
       "family": "Claude",
       "tier": "mid",
       "releaseDate": "2026-09-28",
-      "notes": "Current Sonnet (successor to Claude Sonnet 5). Thinking can't be switched off; Gauntlet runs it at effort high like the other Claude models."
+      "notes": "Released 28 September 2026, since replaced by Claude Sonnet 5.6. Thinking can't be switched off; Gauntlet runs it at effort high like the other Claude models."
     },
     {
       "id": "claude-sonnet-5",
@@ -233,7 +323,8 @@
         "verifiedAt": "2026-06-24"
       },
       "family": "Claude",
-      "tier": "mid"
+      "tier": "mid",
+      "releaseDate": "2026-06-30"
     },
     {
       "id": "claude-haiku-5-5",
@@ -268,7 +359,8 @@
       },
       "family": "Claude",
       "tier": "small",
-      "notes": "Current Haiku (successor to Claude Haiku 4.5). Default effort is medium on the API; Gauntlet sets high explicitly like the other Claude models. Uses a newer tokenizer (~30% more tokens for the same text than Haiku 4.5)."
+      "notes": "Current Haiku (successor to Claude Haiku 4.5). Default effort is medium on the API; Gauntlet sets high explicitly like the other Claude models. Uses a newer tokenizer (~30% more tokens for the same text than Haiku 4.5).",
+      "releaseDate": "2026-10-07"
     },
     {
       "id": "claude-haiku-4-5",
@@ -300,6 +392,139 @@
       "openrouterModel": "anthropic/claude-haiku-4.5"
     },
     {
+      "id": "gpt-6.3-astra",
+      "label": "GPT-6.3 Astra",
+      "vendor": "OpenAI",
+      "provider": "openai",
+      "model": "gpt-6.3-astra",
+      "color": "#0B7A5E",
+      "enabled": true,
+      "maxOutputTokens": 128000,
+      "maxOutputTokensSource": "OpenAI limit (128,000) as recorded by models.dev, 2026-12-26",
+      "vision": true,
+      "contextWindow": 1050000,
+      "options": {
+        "effort": "high",
+        "supportsTemperature": false
+      },
+      "pricing": {
+        "inputPerM": 8,
+        "outputPerM": 40,
+        "cachedInputPerM": 0.4,
+        "longPrompt": {
+          "aboveTokens": 272000,
+          "inputPerM": 16,
+          "outputPerM": 60.0,
+          "cachedInputPerM": 0.8
+        },
+        "source": "OpenAI's published price as recorded in the LiteLLM and models.dev price lists, 2026-12-26 (OpenAI's own page could not be opened from the build machine): check openai.com/api/pricing",
+        "verifiedAt": null
+      },
+      "family": "GPT",
+      "tier": "flagship",
+      "releaseDate": "2026-12-11",
+      "notes": "OpenAI's top model. Prompts over 272,000 tokens cost double for input."
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "label": "GPT-6.2 Sol",
+      "vendor": "OpenAI",
+      "provider": "openai",
+      "model": "gpt-6.2-sol",
+      "color": "#17B890",
+      "enabled": true,
+      "maxOutputTokens": 128000,
+      "maxOutputTokensSource": "OpenAI limit (128,000) as recorded by models.dev, 2026-12-26",
+      "vision": true,
+      "contextWindow": 1050000,
+      "options": {
+        "effort": "high",
+        "supportsTemperature": false
+      },
+      "pricing": {
+        "inputPerM": 2,
+        "outputPerM": 10,
+        "cachedInputPerM": 0.1,
+        "longPrompt": {
+          "aboveTokens": 272000,
+          "inputPerM": 4,
+          "outputPerM": 15.0,
+          "cachedInputPerM": 0.2
+        },
+        "source": "OpenAI's published price as recorded in the LiteLLM and models.dev price lists, 2026-12-26 (OpenAI's own page could not be opened from the build machine): check openai.com/api/pricing",
+        "verifiedAt": null
+      },
+      "family": "GPT",
+      "tier": "flagship",
+      "releaseDate": "2026-11-17"
+    },
+    {
+      "id": "gpt-6.1-terra",
+      "label": "GPT-6.1 Terra",
+      "vendor": "OpenAI",
+      "provider": "openai",
+      "model": "gpt-6.1-terra",
+      "color": "#4CC9A6",
+      "enabled": true,
+      "maxOutputTokens": 128000,
+      "maxOutputTokensSource": "OpenAI limit (128,000) as recorded by models.dev, 2026-12-26",
+      "vision": true,
+      "contextWindow": 1050000,
+      "options": {
+        "effort": "high",
+        "supportsTemperature": false
+      },
+      "pricing": {
+        "inputPerM": 1,
+        "outputPerM": 5,
+        "cachedInputPerM": 0.05,
+        "longPrompt": {
+          "aboveTokens": 272000,
+          "inputPerM": 2,
+          "outputPerM": 7.5,
+          "cachedInputPerM": 0.1
+        },
+        "source": "OpenAI's published price as recorded in the LiteLLM and models.dev price lists, 2026-12-26 (OpenAI's own page could not be opened from the build machine): check openai.com/api/pricing",
+        "verifiedAt": null
+      },
+      "family": "GPT",
+      "tier": "mid",
+      "releaseDate": "2026-10-26"
+    },
+    {
+      "id": "gpt-6-luna",
+      "label": "GPT-6 Luna",
+      "vendor": "OpenAI",
+      "provider": "openai",
+      "model": "gpt-6-luna",
+      "color": "#8FDCC5",
+      "enabled": true,
+      "maxOutputTokens": 128000,
+      "maxOutputTokensSource": "OpenAI limit (128,000) as recorded by models.dev, 2026-12-26",
+      "vision": true,
+      "contextWindow": 1050000,
+      "options": {
+        "effort": "high",
+        "supportsTemperature": false
+      },
+      "pricing": {
+        "inputPerM": 0.1,
+        "outputPerM": 0.5,
+        "cachedInputPerM": 0.01,
+        "longPrompt": {
+          "aboveTokens": 272000,
+          "inputPerM": 0.2,
+          "outputPerM": 0.75,
+          "cachedInputPerM": 0.02
+        },
+        "source": "OpenAI's published price as recorded in the LiteLLM and models.dev price lists, 2026-12-26 (OpenAI's own page could not be opened from the build machine): check openai.com/api/pricing",
+        "verifiedAt": null
+      },
+      "family": "GPT",
+      "tier": "small",
+      "releaseDate": "2026-09-22"
+    },
+    {
       "id": "gpt-5.6-sol",
       "label": "GPT-5.6 Sol",
       "vendor": "OpenAI",
@@ -323,7 +548,8 @@
       },
       "notes": "Model id and price taken from third-party sources. Confirm with Models → Discover and OpenAI's pricing page before publishing results.",
       "family": "GPT",
-      "tier": "flagship"
+      "tier": "flagship",
+      "releaseDate": "2026-07-09"
     },
     {
       "id": "gpt-5.6-terra",
@@ -347,9 +573,10 @@
         "source": "Third-party price trackers disagree ($2/$12 vs $2.50/$15) — verify on openai.com/api/pricing",
         "verifiedAt": null
       },
-      "notes": "Conflicting third-party prices. Verify before publishing cost figures.",
+      "notes": "Conflicting third-party prices. Verify before publishing cost figures. OpenAI has since lowered the price to $2 in, $12 out; the old price is kept so earlier results still count, so costs shown are on the high side.",
       "family": "GPT",
-      "tier": "mid"
+      "tier": "mid",
+      "releaseDate": "2026-07-09"
     },
     {
       "id": "gpt-5.6-luna",
@@ -373,9 +600,120 @@
         "source": "Third-party price trackers disagree ($0.20/$1.20 vs $1/$6) — verify on openai.com/api/pricing",
         "verifiedAt": null
       },
-      "notes": "Conflicting third-party prices. Verify before publishing cost figures.",
+      "notes": "Conflicting third-party prices. Verify before publishing cost figures. OpenAI has since lowered the price to $0.20 in, $1.20 out; the old price is kept so earlier results still count, so costs shown are on the high side.",
       "family": "GPT",
-      "tier": "small"
+      "tier": "small",
+      "releaseDate": "2026-07-09"
+    },
+    {
+      "id": "gemini-4-carbon",
+      "label": "Gemini 4 Carbon",
+      "vendor": "Google",
+      "provider": "google",
+      "model": "gemini-4-carbon",
+      "color": "#1B4FBF",
+      "enabled": true,
+      "maxOutputTokens": 65536,
+      "maxOutputTokensSource": "Google limit (65,536) as recorded by models.dev, 2026-12-26",
+      "vision": true,
+      "contextWindow": 1048576,
+      "options": {
+        "effort": "high",
+        "supportsTemperature": true
+      },
+      "pricing": {
+        "inputPerM": 4,
+        "outputPerM": 20,
+        "cachedInputPerM": 0.2,
+        "source": "Google's published price as recorded in the LiteLLM and models.dev price lists, 2026-12-26 (Google's own page could not be opened from the build machine): check ai.google.dev/pricing",
+        "verifiedAt": null
+      },
+      "family": "Gemini",
+      "tier": "flagship",
+      "releaseDate": "2026-11-10",
+      "notes": "Google's top model."
+    },
+    {
+      "id": "gemini-4-neon",
+      "label": "Gemini 4 Neon",
+      "vendor": "Google",
+      "provider": "google",
+      "model": "gemini-4-neon",
+      "color": "#3F7DF0",
+      "enabled": true,
+      "maxOutputTokens": 65536,
+      "maxOutputTokensSource": "Google limit (65,536) as recorded by models.dev, 2026-12-26",
+      "vision": true,
+      "contextWindow": 1048576,
+      "options": {
+        "effort": "high",
+        "supportsTemperature": true
+      },
+      "pricing": {
+        "inputPerM": 3,
+        "outputPerM": 15,
+        "cachedInputPerM": 0.15,
+        "source": "Google's published price as recorded in the LiteLLM and models.dev price lists, 2026-12-26 (Google's own page could not be opened from the build machine): check ai.google.dev/pricing",
+        "verifiedAt": null
+      },
+      "family": "Gemini",
+      "tier": "flagship",
+      "releaseDate": "2026-11-18"
+    },
+    {
+      "id": "gemini-4-hydrogen",
+      "label": "Gemini 4 Hydrogen",
+      "vendor": "Google",
+      "provider": "google",
+      "model": "gemini-4-hydrogen",
+      "color": "#79A7F7",
+      "enabled": true,
+      "maxOutputTokens": 65536,
+      "maxOutputTokensSource": "Google limit (65,536) as recorded by models.dev, 2026-12-26",
+      "vision": true,
+      "contextWindow": 1048576,
+      "options": {
+        "effort": "high",
+        "supportsTemperature": true
+      },
+      "pricing": {
+        "inputPerM": 1.5,
+        "outputPerM": 7.5,
+        "cachedInputPerM": 0.075,
+        "source": "Google's published price as recorded in the LiteLLM and models.dev price lists, 2026-12-26 (Google's own page could not be opened from the build machine): check ai.google.dev/pricing",
+        "verifiedAt": null
+      },
+      "family": "Gemini",
+      "tier": "mid",
+      "releaseDate": "2026-11-12"
+    },
+    {
+      "id": "gemini-3.8-flash",
+      "label": "Gemini 3.8 Flash",
+      "vendor": "Google",
+      "provider": "google",
+      "model": "gemini-3.8-flash",
+      "color": "#A9C7FB",
+      "enabled": true,
+      "maxOutputTokens": 65536,
+      "maxOutputTokensSource": "Google limit (65,536) as recorded by models.dev, 2026-12-26",
+      "vision": true,
+      "contextWindow": 1048576,
+      "options": {
+        "effort": "high",
+        "supportsTemperature": false
+      },
+      "pricing": {
+        "inputPerM": 1.5,
+        "outputPerM": 7.5,
+        "cachedInputPerM": 0.15,
+        "source": "Price from 1 January 2027 ($1.50 in, $7.50 out). Google's launch price of $0.75 / $3.75 ends on 31 December 2026, so runs before then cost about half of what Gauntlet shows. From models.dev and press reports, checked 2026-12-26",
+        "verifiedAt": null
+      },
+      "family": "Gemini",
+      "tier": "small",
+      "releaseDate": "2026-09-02",
+      "notes": "Google does not accept a temperature setting for this model."
     },
     {
       "id": "gemini-3.1-pro",
@@ -402,7 +740,8 @@
       },
       "family": "Gemini",
       "tier": "flagship",
-      "openrouterModel": "google/gemini-3.1-pro-preview"
+      "openrouterModel": "google/gemini-3.1-pro-preview",
+      "releaseDate": "2026-02-19"
     },
     {
       "id": "gemini-3.5-flash",
@@ -411,7 +750,7 @@
       "provider": "google",
       "model": "gemini-3.5-flash",
       "color": "#8AB4F8",
-      "enabled": true,
+      "enabled": false,
       "maxOutputTokens": 65536,
       "maxOutputTokensSource": "Google DeepMind model card (65,536 output), checked via search 2026-09-28",
       "vision": true,
@@ -428,7 +767,14 @@
         "verifiedAt": null
       },
       "family": "Gemini",
-      "tier": "mid"
+      "tier": "mid",
+      "lifecycle": {
+        "off": "2026-10-08",
+        "replacedBy": "gemini-3.8-flash",
+        "note": "Google now answers with Gemini 3.6 Flash instead.",
+        "source": "https://aistudio.google.com/docs/deprecations"
+      },
+      "releaseDate": "2026-05-19"
     },
     {
       "id": "grok-4.7",
@@ -452,7 +798,93 @@
         "verifiedAt": null
       },
       "family": "Grok",
-      "tier": "flagship"
+      "tier": "flagship",
+      "releaseDate": "2026-09-21"
+    },
+    {
+      "id": "deepseek-v4-pro",
+      "label": "DeepSeek V4 Pro",
+      "vendor": "DeepSeek",
+      "provider": "deepseek",
+      "model": "deepseek-v4-pro",
+      "color": "#2F49D1",
+      "enabled": true,
+      "maxOutputTokens": 393216,
+      "maxOutputTokensSource": "DeepSeek limit (393,216) as recorded by models.dev, 2026-12-26",
+      "vision": false,
+      "contextWindow": 1048576,
+      "options": {
+        "supportsTemperature": true
+      },
+      "pricing": {
+        "inputPerM": 1.32,
+        "outputPerM": 3.96,
+        "cachedInputPerM": 0.044,
+        "source": "Peak-hour rate (weekdays, Chinese working hours); other times cost half. From LiteLLM and models.dev, checked 2026-12-26: check api-docs.deepseek.com",
+        "verifiedAt": null
+      },
+      "family": "DeepSeek",
+      "tier": "flagship",
+      "releaseDate": "2026-08-13",
+      "notes": "Thinks at high effort by default. Reads text only."
+    },
+    {
+      "id": "deepseek-v4.1-flash",
+      "label": "DeepSeek V4.1 Flash",
+      "vendor": "DeepSeek",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "color": "#8FA2FF",
+      "enabled": true,
+      "maxOutputTokens": 393216,
+      "maxOutputTokensSource": "DeepSeek limit (393,216) as recorded by models.dev, 2026-12-26",
+      "vision": true,
+      "contextWindow": 1048576,
+      "options": {
+        "supportsTemperature": true
+      },
+      "pricing": {
+        "inputPerM": 0.3,
+        "outputPerM": 1.2,
+        "cachedInputPerM": 0.006,
+        "source": "Peak-hour rate (weekdays, Chinese working hours); other times cost half. From LiteLLM and models.dev, checked 2026-12-26: check api-docs.deepseek.com",
+        "verifiedAt": null
+      },
+      "family": "DeepSeek",
+      "tier": "small",
+      "releaseDate": "2026-12-14",
+      "notes": "DeepSeek serves its newest Flash under the name deepseek-flash.",
+      "servedNames": [
+        "deepseek-v4.1-flash",
+        "deepseek-v4-flash"
+      ]
+    },
+    {
+      "id": "mistral-large-4",
+      "label": "Mistral Large 4",
+      "vendor": "Mistral",
+      "provider": "mistral",
+      "model": "mistral-large-4",
+      "color": "#FA5A0F",
+      "enabled": true,
+      "maxOutputTokens": 262144,
+      "maxOutputTokensSource": "Mistral limit (262,144) as recorded by models.dev, 2026-12-26",
+      "vision": true,
+      "contextWindow": 1048576,
+      "options": {
+        "supportsTemperature": true
+      },
+      "pricing": {
+        "inputPerM": 0.7,
+        "outputPerM": 2.1,
+        "cachedInputPerM": 0.07,
+        "source": "Mistral's published price as recorded in the LiteLLM and models.dev price lists, 2026-12-26: check mistral.ai/pricing",
+        "verifiedAt": null
+      },
+      "family": "Mistral",
+      "tier": "flagship",
+      "releaseDate": "2026-10-05",
+      "notes": "Thinks at high effort by default."
     },
     {
       "id": "deepseek-v4-flash",
@@ -461,7 +893,7 @@
       "provider": "deepseek",
       "model": "deepseek-v4-flash",
       "color": "#4D6BFE",
-      "enabled": true,
+      "enabled": false,
       "maxOutputTokens": 393216,
       "maxOutputTokensSource": "api-docs.deepseek.com Chat Completions: max_tokens 1..384K (393,216), checked via search 2026-09-28",
       "vision": false,
@@ -476,7 +908,14 @@
         "verifiedAt": null
       },
       "family": "DeepSeek",
-      "tier": "mid"
+      "tier": "mid",
+      "lifecycle": {
+        "off": "2026-09-10",
+        "replacedBy": "deepseek-v4.1-flash",
+        "note": "DeepSeek now answers with V4.1 Flash instead.",
+        "source": "https://api-docs.deepseek.com/quick_start/pricing"
+      },
+      "releaseDate": "2026-04-24"
     },
     {
       "id": "claude-fable-5",
@@ -503,7 +942,8 @@
         "verifiedAt": "2026-06-24"
       },
       "family": "Claude",
-      "tier": "flagship"
+      "tier": "flagship",
+      "releaseDate": "2026-06-09"
     },
     {
       "id": "claude-opus-4-8",
@@ -530,7 +970,8 @@
         "verifiedAt": "2026-06-24"
       },
       "family": "Claude",
-      "tier": "flagship"
+      "tier": "flagship",
+      "releaseDate": "2026-05-28"
     },
     {
       "id": "claude-opus-4-7",
@@ -557,7 +998,8 @@
         "verifiedAt": "2026-06-24"
       },
       "family": "Claude",
-      "tier": "flagship"
+      "tier": "flagship",
+      "releaseDate": "2026-04-16"
     },
     {
       "id": "claude-opus-4-6",
@@ -614,7 +1056,8 @@
       },
       "family": "Claude",
       "tier": "mid",
-      "openrouterModel": "anthropic/claude-sonnet-4.6"
+      "openrouterModel": "anthropic/claude-sonnet-4.6",
+      "releaseDate": "2026-02-17"
     },
     {
       "id": "gpt-5.5",
@@ -639,7 +1082,8 @@
         "verifiedAt": null
       },
       "family": "GPT",
-      "tier": "flagship"
+      "tier": "flagship",
+      "releaseDate": "2026-04-23"
     },
     {
       "id": "gpt-5",
@@ -648,7 +1092,7 @@
       "provider": "openai",
       "model": "gpt-5",
       "color": "#0B6E56",
-      "enabled": true,
+      "enabled": false,
       "maxOutputTokens": 128000,
       "maxOutputTokensSource": "unverified: OpenAI model page value (128,000), not rechecked 2026-09-28",
       "vision": true,
@@ -666,7 +1110,13 @@
       "family": "GPT",
       "tier": "flagship",
       "releaseDate": "2025-08-07",
-      "openrouterModel": "openai/gpt-5"
+      "openrouterModel": "openai/gpt-5",
+      "lifecycle": {
+        "off": "2026-12-11",
+        "replacedBy": "gpt-6.2-sol",
+        "note": "OpenAI switched it off.",
+        "source": "https://developers.openai.com/api/docs/deprecations"
+      }
     },
     {
       "id": "gpt-5-mini",
@@ -675,7 +1125,7 @@
       "provider": "openai",
       "model": "gpt-5-mini",
       "color": "#5FCFAE",
-      "enabled": true,
+      "enabled": false,
       "maxOutputTokens": 128000,
       "maxOutputTokensSource": "unverified: OpenAI model page value (128,000), not rechecked 2026-09-28",
       "vision": true,
@@ -693,7 +1143,13 @@
       "family": "GPT",
       "tier": "mid",
       "releaseDate": "2025-08-07",
-      "openrouterModel": "openai/gpt-5-mini"
+      "openrouterModel": "openai/gpt-5-mini",
+      "lifecycle": {
+        "off": "2026-12-11",
+        "replacedBy": "gpt-6.1-terra",
+        "note": "OpenAI switched it off.",
+        "source": "https://developers.openai.com/api/docs/deprecations"
+      }
     },
     {
       "id": "gpt-4o",
@@ -720,7 +1176,13 @@
       "family": "GPT",
       "tier": "flagship",
       "releaseDate": "2024-05-13",
-      "openrouterModel": "openai/gpt-4o"
+      "openrouterModel": "openai/gpt-4o",
+      "lifecycle": {
+        "off": "2027-01-14",
+        "replacedBy": "gpt-6-luna",
+        "note": "OpenAI switches it off.",
+        "source": "https://developers.openai.com/api/docs/deprecations"
+      }
     },
     {
       "id": "gemini-2.5-pro",
@@ -729,7 +1191,7 @@
       "provider": "google",
       "model": "gemini-2.5-pro",
       "color": "#3367D6",
-      "enabled": true,
+      "enabled": false,
       "maxOutputTokens": 65536,
       "maxOutputTokensSource": "unverified: Gemini API documented value, not rechecked",
       "vision": true,
@@ -748,7 +1210,13 @@
       "family": "Gemini",
       "tier": "flagship",
       "releaseDate": "2025-03-25",
-      "openrouterModel": "google/gemini-2.5-pro"
+      "openrouterModel": "google/gemini-2.5-pro",
+      "lifecycle": {
+        "off": "2026-12-01",
+        "replacedBy": "gemini-3.8-flash",
+        "note": "Google now answers with Gemini 3.8 Flash instead.",
+        "source": "https://ai.google.dev/gemini-api/docs/deprecations"
+      }
     },
     {
       "id": "gemini-2.5-flash",
@@ -757,7 +1225,7 @@
       "provider": "google",
       "model": "gemini-2.5-flash",
       "color": "#AECBFA",
-      "enabled": true,
+      "enabled": false,
       "maxOutputTokens": 65536,
       "maxOutputTokensSource": "unverified: Gemini API documented value, not rechecked",
       "vision": true,
@@ -775,7 +1243,13 @@
       "family": "Gemini",
       "tier": "mid",
       "releaseDate": "2025-04-17",
-      "openrouterModel": "google/gemini-2.5-flash"
+      "openrouterModel": "google/gemini-2.5-flash",
+      "lifecycle": {
+        "off": "2026-12-01",
+        "replacedBy": "gemini-3.8-flash",
+        "note": "Google now answers with Gemini 3.5 Flash-Lite instead.",
+        "source": "https://ai.google.dev/gemini-api/docs/deprecations"
+      }
     },
     {
       "id": "grok-4",
@@ -784,7 +1258,7 @@
       "provider": "xai",
       "model": "grok-4",
       "color": "#71717A",
-      "enabled": true,
+      "enabled": false,
       "maxOutputTokens": 128000,
       "maxOutputTokensSource": "unverified: third-party listings claim 256K (now redirected to a newer Grok); conservative 128K",
       "vision": true,
@@ -801,7 +1275,96 @@
       "family": "Grok",
       "tier": "flagship",
       "releaseDate": "2025-07-09",
-      "openrouterModel": "x-ai/grok-4"
+      "openrouterModel": "x-ai/grok-4",
+      "lifecycle": {
+        "off": "2026-05-15",
+        "replacedBy": "grok-4.7",
+        "note": "xAI now answers with Grok 4.3 instead.",
+        "source": "https://docs.x.ai/developers/migration/may-15-retirement"
+      }
+    },
+    {
+      "id": "gpt-image-2.6",
+      "label": "GPT Image 2.6",
+      "vendor": "OpenAI",
+      "provider": "openai",
+      "model": "gpt-image-2.6-sunburst",
+      "color": "#0F9D76",
+      "enabled": true,
+      "imageOutput": true,
+      "imageOnly": true,
+      "imageOptions": {
+        "size": "1536x1024",
+        "quality": "high"
+      },
+      "options": {},
+      "pricing": {
+        "inputPerM": 5,
+        "outputPerM": 30,
+        "cachedInputPerM": 1.25,
+        "source": "Text in $5, picture out $30 per 1M tokens. OpenAI's published price as recorded in the LiteLLM and models.dev price lists, 2026-12-26 (OpenAI's own page could not be opened from the build machine): check openai.com/api/pricing",
+        "verifiedAt": null
+      },
+      "family": "GPT Image",
+      "releaseDate": "2026-10-28",
+      "notes": "OpenAI's best picture model (GPT Image 2.6 Sunburst). Billed by the size of the picture, so the estimate is approximate and the real cost is recorded after each painting."
+    },
+    {
+      "id": "nano-banana-3",
+      "label": "Nano Banana 3",
+      "vendor": "Google",
+      "provider": "google",
+      "model": "gemini-nano-banana-3",
+      "color": "#E0B400",
+      "enabled": true,
+      "imageOutput": true,
+      "imageOnly": true,
+      "options": {},
+      "pricing": {
+        "inputPerM": 1.5,
+        "outputPerM": 30,
+        "source": "Text in $1.50, picture out $30 per 1M tokens (any words it writes cost less, so this can only overstate). Google's published price as recorded in the LiteLLM and models.dev price lists, 2026-12-26 (Google's own page could not be opened from the build machine): check ai.google.dev/pricing",
+        "verifiedAt": null
+      },
+      "family": "Gemini Image",
+      "releaseDate": "2026-12-08",
+      "notes": "Google's newest picture model."
+    },
+    {
+      "id": "grok-imagine-2",
+      "label": "Grok Imagine 2.0",
+      "vendor": "xAI",
+      "provider": "xai",
+      "model": "grok-imagine-image-2.0",
+      "color": "#6E6A80",
+      "enabled": true,
+      "imageOutput": true,
+      "imageOnly": true,
+      "imageOptions": {
+        "size": null,
+        "quality": "medium",
+        "responseFormat": "b64_json"
+      },
+      "options": {},
+      "pricing": {
+        "inputPerM": 0,
+        "outputPerM": 0,
+        "source": "xAI bills pictures one by one (see imagePricing).",
+        "verifiedAt": null
+      },
+      "imagePricing": {
+        "perImage": {
+          "*": {
+            "low": 0.04,
+            "medium": 0.06
+          }
+        },
+        "source": "xAI's own price list as recorded by models.dev on 2026-11-12: $0.04 low, $0.06 medium at the standard size.",
+        "verifiedAt": null
+      },
+      "family": "Grok Image",
+      "releaseDate": "2026-08-07",
+      "notes": "xAI's current picture model, at medium quality."
     },
     {
       "id": "gpt-image-1",
@@ -810,7 +1373,7 @@
       "provider": "openai",
       "model": "gpt-image-1",
       "color": "#1FB58F",
-      "enabled": true,
+      "enabled": false,
       "imageOutput": true,
       "imageOnly": true,
       "imageOptions": {
@@ -846,7 +1409,14 @@
         "verifiedAt": null
       },
       "family": "GPT Image",
-      "notes": "Picture-only model for The Gallery Masterpiece (OpenAI Images API). Text tests are skipped for it. Quality 'high' at 1536x1024 costs about $0.25 per painting; set imageOptions.quality to 'medium' (about $0.063) to save money."
+      "notes": "Picture-only model for The Gallery Masterpiece (OpenAI Images API). Text tests are skipped for it. Quality 'high' at 1536x1024 costs about $0.25 per painting; set imageOptions.quality to 'medium' (about $0.063) to save money.",
+      "lifecycle": {
+        "off": "2026-10-23",
+        "replacedBy": "gpt-image-2.6",
+        "note": "OpenAI switched it off.",
+        "source": "https://developers.openai.com/api/docs/deprecations"
+      },
+      "releaseDate": "2025-04-24"
     },
     {
       "id": "gemini-2.5-flash-image",
@@ -875,7 +1445,14 @@
         "verifiedAt": null
       },
       "family": "Gemini Image",
-      "notes": "Picture-only model for The Gallery Masterpiece (generateContent with image output). Text tests are skipped for it."
+      "notes": "Picture-only model for The Gallery Masterpiece (generateContent with image output). Text tests are skipped for it.",
+      "lifecycle": {
+        "off": "2027-03-15",
+        "replacedBy": "nano-banana-3",
+        "note": "Google switches it off.",
+        "source": "https://ai.google.dev/gemini-api/docs/deprecations"
+      },
+      "releaseDate": "2025-10-02"
     },
     {
       "id": "gemini-3-pro-image",
@@ -884,7 +1461,7 @@
       "provider": "google",
       "model": "gemini-3-pro-image-preview",
       "color": "#1A5FD6",
-      "enabled": true,
+      "enabled": false,
       "imageOutput": true,
       "imageOnly": true,
       "options": {},
@@ -904,7 +1481,14 @@
         "verifiedAt": null
       },
       "family": "Gemini Image",
-      "notes": "Picture-only model for The Gallery Masterpiece. Preview model id: change 'model' when Google publishes the stable one."
+      "notes": "Picture-only model for The Gallery Masterpiece. Preview model id: change 'model' when Google publishes the stable one.",
+      "lifecycle": {
+        "off": "2026-06-25",
+        "replacedBy": "nano-banana-3",
+        "note": "Google switched off this preview version.",
+        "source": "https://ai.google.dev/gemini-api/docs/deprecations"
+      },
+      "releaseDate": "2025-11-20"
     },
     {
       "id": "grok-2-image",
@@ -913,7 +1497,7 @@
       "provider": "xai",
       "model": "grok-2-image-1212",
       "color": "#52525B",
-      "enabled": true,
+      "enabled": false,
       "imageOutput": true,
       "imageOnly": true,
       "imageOptions": {
@@ -938,7 +1522,13 @@
         "verifiedAt": null
       },
       "family": "Grok Image",
-      "notes": "Picture-only model for The Gallery Masterpiece (xAI's OpenAI-compatible /images/generations). xAI does not take a size or quality, so it paints at its own fixed size."
+      "notes": "Picture-only model for The Gallery Masterpiece (xAI's OpenAI-compatible /images/generations). xAI does not take a size or quality, so it paints at its own fixed size.",
+      "lifecycle": {
+        "off": "2026-05-15",
+        "replacedBy": "grok-imagine-2",
+        "note": "No longer in xAI's list of picture models (exact date not confirmed).",
+        "source": "https://docs.x.ai/developers/release-notes"
+      }
     },
     {
       "id": "manual-chat",
