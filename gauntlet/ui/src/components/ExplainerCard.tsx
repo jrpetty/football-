@@ -13,6 +13,7 @@ import { SkeletonRows, cx } from './ui.tsx';
 import { Link } from '../router.tsx';
 import { ladderSpecOf } from '../ladders.ts';
 import { RungThumb, hasRungThumb } from './viz/rung-thumbs/index.tsx';
+import { PaperThumb } from '../business/PaperThumb.tsx';
 import { MarkingGuide } from './MarkingGuide.tsx';
 import { Icon } from './icons.tsx';
 import { isBaseline } from './leaderboard/util.ts';
@@ -117,6 +118,9 @@ function LadderPicture({ testId }: { testId: string }) {
   );
 }
 
+/** Business and Everyday Life questions are documents, so they are shown as documents. */
+const isPaperTest = (id: string): boolean => /^(work|life)\./.test(id);
+
 export function TestHero({ testId, explainer }: { testId: string; explainer: TestExplainer | undefined }) {
   const sample = useTestSample(explainer ? testId : null);
   const recorded = useAsync(() => (explainer ? recordedFor(testId).catch(() => null) : Promise.resolve(null)), [testId, !!explainer]);
@@ -128,11 +132,14 @@ export function TestHero({ testId, explainer }: { testId: string; explainer: Tes
           <LadderPicture testId={testId} />
         ) : (
           sample.data &&
-          !sample.data.images.some((i) => i.path) && (
-            <div className="td-pic" aria-hidden="true">
-              <ExplainIcon name={explainer.icon} />
-            </div>
-          )
+          !sample.data.images.some((i) => i.path) &&
+          (isPaperTest(testId) ? (
+              <PaperThumb testId={testId} kind={sample.data.kind === 'program' ? 'agent' : 'prompt'} className="td-paper" />
+            ) : (
+              <div className="td-pic" aria-hidden="true">
+                <ExplainIcon name={explainer.icon} />
+              </div>
+            ))
         )}
         <SampleQuestion sample={sample.data} loading={sample.loading} />
         {sample.error && <p className="muted">Sample not available: {sample.error.message}</p>}

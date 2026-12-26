@@ -8,7 +8,6 @@ import { Icon } from '../components/icons.tsx';
 import { SourceBadge } from './TestsPage.tsx';
 import { fmtInt, fmtTokens, prettyJson } from '../format.ts';
 import type { ScorerSpec, TestDetail } from '../types.ts';
-import { Jargon } from '../components/clarity/Jargon.tsx';
 import { plainCaseName } from '../components/clarity/plain.ts';
 import { CaseImages, VisionBadge } from '../components/VisionImage.tsx';
 import { AboutTest, TestHero } from '../components/ExplainerCard.tsx';
@@ -195,7 +194,7 @@ export default function TestDetailPage({ testId }: { testId: string }) {
               <summary>
                 <Icon.ChevronRight />
                 <span className="td-case-n">
-                  <Jargon dev={r.caseId} plain={plainCaseName(r.caseId)} />
+                  <span title={r.caseId}>{plainCaseName(r.caseId)}</span>
                 </span>
                 <span className="td-case-p">{r.turns[0] ? r.turns[0].trim().split('\n')[0] : r.notes}</span>
                 {r.turns.length > 1 && <span className="badge">{r.turns.length} turns</span>}
