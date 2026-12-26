@@ -9,6 +9,10 @@ Four tools for running the channel, all in the dashboard's **Channel** section a
 | [Viewer Challenge](#viewer-challenge) | Turn questions from viewers into a private test, with credit on screen. |
 | [Publish](PUBLISHING.md) | Export a free public leaderboard website. |
 
+A model whose maker has switched it off is listed under **Models → Gone** and can't start a new run, because many companies keep
+the old name working and answer with a newer model. If a company does that without warning, the run says so and its content
+pack is marked not ready.
+
 ---
 
 ## New Model Day

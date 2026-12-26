@@ -15,4 +15,8 @@ data/arena/
 # Launcher state (start-gauntlet.bat)
 .shortcut-made
 data/manual-models/
+
+# Content agent link (portable mode keeps these in the app folder)
+/content/
+/connect.mjs
 ui/dist-demo/

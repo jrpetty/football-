@@ -167,7 +167,8 @@ test('site export: re-export removes stale pages; refuses to write into a foreig
 
 test('history: family lines by release date, biggest jumps, undated and no-result models', () => {
   const board = boards.combinedLeaderboard('core');
-  const contestants = config.loadContestants();
+  // One model with results but no release date (every shipped model has one now).
+  const contestants = config.loadContestants().map((c) => (c.id === 'claude-opus-5-5' ? { ...c, releaseDate: undefined } : c));
   const h = history.buildHistory(board, contestants, { exclude: new Set(['random-baseline']) });
   const gpt = h.families.find((f) => f.family === 'GPT')!;
   assert.deepEqual(gpt.points.map((p) => p.contestantId), ['gpt-4o', 'gpt-5']);

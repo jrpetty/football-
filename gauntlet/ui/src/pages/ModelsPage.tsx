@@ -10,6 +10,7 @@ import { fmtCost, fmtDate, fmtMs, fmtPricePerM, fmtTokens, slugify } from '../fo
 import type { Contestant, ContestantOptions, ContestantView, PingResult, ProviderView } from '../types.ts';
 import { Link } from '../router.tsx';
 import { Fold } from './Fold.tsx';
+import { imagePrice } from '../../../src/core/image-output.ts';
 import { isSwitchedOff, lifecycleLine } from '../../../src/core/lifecycle.ts';
 
 const EFFORTS: Array<NonNullable<ContestantOptions['effort']>> = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
@@ -344,6 +345,7 @@ function ModelRow({ c, provider, ping, onPing, onToggle, onEdit, onDelete }: { c
   const traits = [c.vendor, manual && 'copy & paste', c.vision && 'sees images', c.imageOutput && (c.imageOnly ? 'only paints' : 'paints')].filter(Boolean).join(' · ');
   const life = lifecycleLine(c);
   const gone = isSwitchedOff(c);
+  const picture = c.imageOnly ? imagePrice(c.imagePricing, c.imageOptions?.size ?? undefined, c.imageOptions?.quality ?? undefined) : null;
   const panel = `model-${c.id}`;
   return (
     <div className={cx('mdl-row', !c.enabled && 'off', open && 'open')}>
@@ -355,13 +357,13 @@ function ModelRow({ c, provider, ping, onPing, onToggle, onEdit, onDelete }: { c
             <span>
               {traits}
               {life && <span className="mdl-warn"> · {life}</span>}
-              {needsKey && !c.hasKey && (
+              {!gone && needsKey && !c.hasKey && (
                 <span className="mdl-warn" title={`${provider?.apiKeyEnv} is not set`} data-dev>
                   {' '}
                   · no API key
                 </span>
               )}
-              {!manual && !c.pricing?.verifiedAt && (
+              {!gone && !manual && !c.pricing?.verifiedAt && (
                 <span className="mdl-warn" title="Nobody has checked this price, so costs may be wrong" data-dev>
                   {' '}
                   · price not verified
@@ -372,8 +374,8 @@ function ModelRow({ c, provider, ping, onPing, onToggle, onEdit, onDelete }: { c
           <Icon.ChevronDown className="mdl-chev" data-dev />
         </button>
         <span className="mdl-effort">{c.options?.effort ?? <span className="muted">default</span>}</span>
-        <span className="mdl-price">{manual ? <span className="muted">free</span> : fmtPricePerM(c.pricing?.inputPerM)}</span>
-        <span className="mdl-price">{manual ? '' : fmtPricePerM(c.pricing?.outputPerM)}</span>
+        <span className="mdl-price">{manual ? <span className="muted">free</span> : picture !== null ? '' : fmtPricePerM(c.pricing?.inputPerM)}</span>
+        <span className="mdl-price">{manual ? '' : picture !== null ? `$${picture.toFixed(2)} a picture` : fmtPricePerM(c.pricing?.outputPerM)}</span>
         <span className="mdl-switch" data-dev>
           <Switch checked={c.enabled && !gone} disabled={gone} onChange={onToggle} label={`${c.enabled ? 'Disable' : 'Enable'} ${c.label}`} />
         </span>

@@ -11,6 +11,7 @@ import { ModelMonogram } from '../viz/ModelBadge.tsx';
 import { isBaseline } from '../leaderboard/util.ts';
 import { fmtPricePerM } from '../../format.ts';
 import { copiedByHandText } from '../../../../src/manual-models/identity.ts';
+import { imagePrice } from '../../../../src/core/image-output.ts';
 import { newestModels } from '../../../../src/core/lifecycle.ts';
 import type { ContestantView } from '../../types.ts';
 import '../../styles/setup.css';
@@ -50,6 +51,7 @@ const needsKey = (c: ContestantView) => !c.hasKey && !manual(c) && c.providerTyp
 
 function ModelTile({ c, on, order, onToggle }: { c: ContestantView; on: boolean; order?: number; onToggle: () => void }) {
   const base = isBaseline({ contestantId: c.id, vendor: c.vendor, label: c.label });
+  const picture = c.imageOnly ? imagePrice(c.imagePricing, c.imageOptions?.size ?? undefined, c.imageOptions?.quality ?? undefined) : null;
   const id = c.manualModel ? copiedByHandText(c.manualModel) : c.model;
   const maker = `${c.vendor}${c.providerLabel && c.providerLabel !== c.vendor ? ` · ${c.providerLabel}` : ''}`;
   return (
@@ -60,7 +62,7 @@ function ModelTile({ c, on, order, onToggle }: { c: ContestantView; on: boolean;
         <strong>{c.label}</strong>
         <span className="su-sub tnum">
           <span>{base ? 'Random guesses' : c.vendor}</span>
-          {manual(c) ? null : c.providerType === 'mock' ? <span>free</span> : <span className="su-nowrap">{fmtPricePerM(c.pricing?.inputPerM)} / {fmtPricePerM(c.pricing?.outputPerM)}</span>}
+          {manual(c) ? null : c.providerType === 'mock' ? <span>free</span> : <span className="su-nowrap">{picture !== null ? `$${picture.toFixed(2)} a picture` : `${fmtPricePerM(c.pricing?.inputPerM)} / ${fmtPricePerM(c.pricing?.outputPerM)}`}</span>}
         </span>
         {(c.via === 'openrouter' || (!manual(c) && !c.pricing?.verifiedAt)) && (
           <span className="su-flags">

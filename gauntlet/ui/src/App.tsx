@@ -48,6 +48,7 @@ const ChannelSlidesPage = lazy(() => import('./channel/ChannelSlidesPage.tsx'));
 const KeysPage = lazy(() => import('./keys/KeysPage.tsx'));
 const BudgetPage = lazy(() => import('./budget/BudgetPage.tsx'));
 const StudioPage = lazy(() => import('./pages/StudioPage.tsx'));
+const ContentPage = lazy(() => import('./content/ContentPage.tsx'));
 const OverlayPage = lazy(() => import('./pages/OverlayPage.tsx'));
 const WatchPage = lazy(() => import('./pages/WatchPage.tsx'));
 const GameJamPage = lazy(() => import('./pages/GameJamPage.tsx'));
@@ -102,6 +103,7 @@ const NAV: NavItem[] = [
   { to: '/life', label: 'Everyday Life', icon: AreaIcon.Life, match: (p) => p.startsWith('/life') },
   { to: '/present', label: 'Presenter', icon: Icon.Present, match: (p) => p.startsWith('/present') },
   { to: '/studio', label: 'Studio', icon: Icon.Clapper, match: (p) => p.startsWith('/studio') },
+  { to: '/content', label: 'Content agent', icon: SimpleIcon.Agent, match: (p) => p.startsWith('/content') },
   { to: '/gallery', label: 'The Gallery', icon: Icon.Image, match: (p) => p.startsWith('/gallery') },
   { to: '/inbox', label: 'Manual Inbox', icon: Icon.Inbox, badge: 'manual', match: (p) => p.startsWith('/inbox') },
   { to: '/grading', label: 'Grading Station', icon: Icon.Target, match: (p) => p.startsWith('/grading') },
@@ -193,6 +195,7 @@ function resolve(parts: string[], query?: URLSearchParams): Resolved {
   if (a === 'history') return { el: <HistoryPage />, crumb: 'Model history' };
   if (a === 'challenge') return { el: <ChallengePage />, crumb: 'Viewer Challenge' };
   if (a === 'slides' && b) return { el: <ChannelSlidesPage key={b} kind={b} />, crumb: 'Presenter', bare: true };
+  if (a === 'content') return { el: <ContentPage />, crumb: 'Content agent' };
   if (a === 'studio') return { el: <StudioPage key={b ?? 'pick'} runId={b} />, crumb: 'Studio' };
   if (a === 'overlay') return { el: <OverlayPage key={b ?? 'latest'} runId={b ?? 'latest'} />, crumb: 'Overlay', bare: true };
   if (a === 'arena') {

@@ -71,6 +71,14 @@ export function activeProgress(runId: string): ActiveRun['progress'] | null {
   return active.get(runId)?.progress ?? null;
 }
 
+const finishedListeners = new Set<(runId: string) => void>();
+
+/** Called with every run's id once it has ended and its files are written. */
+export function onRunFinished(cb: (runId: string) => void): () => void {
+  finishedListeners.add(cb);
+  return () => finishedListeners.delete(cb);
+}
+
 export function subscribe(runId: string, listener: (e: RunEvent) => void): () => void {
   const run = active.get(runId);
   if (!run) return () => {};
@@ -833,6 +841,7 @@ function launch(manifest: RunManifest, tests: Array<LoadedTest & { caseFilter?: 
       emit({ type: 'run.status', runId: manifest.id, status: manifest.status, at: now(), error: manifest.error });
       active.delete(manifest.id);
       events.emit('end');
+      for (const cb of finishedListeners) cb(manifest.id);
     }
   })();
 }

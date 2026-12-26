@@ -401,6 +401,9 @@ function Video() {
         <li>
           Open <Link to="/studio">Studio</Link> for a draft script, the best moments and thumbnails.
         </li>
+        <li>
+          Does another AI chat write your posts? Open <Link to="/content">Content agent</Link>, copy the message and paste it there. From then on it can pick up every finished run by itself.
+        </li>
       </ol>
       <h3>Broadcast mode</h3>
       <p>

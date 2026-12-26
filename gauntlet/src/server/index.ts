@@ -35,7 +35,7 @@ import {
 import type { CaseResult, RunEvent, RunRequest, TestDefinition } from '../core/types.ts';
 import { HARNESS_VERSION, PROTOCOL_VERSION } from '../core/version.ts';
 import { businessJobs, businessLadder, combinedLeaderboard, ladderBoard, runLeaderboard, scoreAnswers } from '../engine/leaderboards.ts';
-import { activeProgress, cancelRun, estimateRun, isActive, recoverInterruptedRuns, resumeRun, startRun, subscribe } from '../engine/runner.ts';
+import { activeProgress, cancelRun, estimateRun, isActive, onRunFinished, recoverInterruptedRuns, resumeRun, startRun, subscribe } from '../engine/runner.ts';
 import { reviewQueue, submitHumanScore } from '../engine/review.ts';
 import { artifactPath, deleteRun, listRunIds, listRuns, readManifest, readResults, toLite } from '../engine/store.ts';
 import { remarkAllRuns, remarkSummaryLine } from '../engine/remark.ts';
@@ -63,6 +63,8 @@ import { registerMoneyRoutes } from './money-routes.ts';
 import { registerBudgetRoutes } from '../budget/routes.ts';
 import { recordSpend } from '../budget/spend.ts';
 import { registerGradingRoutes } from '../grading/routes.ts';
+import { registerContentRoutes } from '../content/routes.ts';
+import { catchUp, expectCatchUp, prepareContentLink, saveFinishedRun, setContentBase } from '../content/store.ts';
 import { registerManualModelRoutes } from '../manual-models/routes.ts';
 
 class HttpError extends Error {
@@ -630,6 +632,8 @@ registerBudgetRoutes({ route, httpError: (status, message) => new HttpError(stat
 // Grading Station: human / AI / both grading, grading specs, 30-word summaries (src/grading/).
 registerGradingRoutes({ route, httpError: (status, message, details) => new HttpError(status, message, details) });
 // Copy & paste models: model catalogue, "Which model are you using?", reassigning, Best on each test (src/manual-models/).
+// The content agent link: content packs for the owner's writing assistant (src/content/routes.ts).
+registerContentRoutes({ route, httpError: (status, message) => new HttpError(status, message), streaming: STREAMING });
 registerManualModelRoutes({ route, httpError: (status, message) => new HttpError(status, message) });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -640,12 +644,21 @@ export function startServer(opts: { port: number; host: string; remark?: boolean
   // Answers stored under older marking rules are marked again from their stored replies (no model is called).
   // Runs already re-marked under the current rules are skipped at once, so this is instant after the first start.
   if (opts.remark ?? !process.env.NODE_TEST_CONTEXT) {
+    expectCatchUp();
     setImmediate(() => {
       remarkAllRuns({ isActive })
         .then((s) => {
           if (s.runs > 0) console.log(`[gauntlet] ${remarkSummaryLine(s)}`);
+          // Packs for the content agent: fill in what is missing, and refresh them when marks changed.
+          return catchUp({ refresh: s.runs > 0 });
         })
-        .catch((e) => console.warn(`[gauntlet] Re-marking stopped: ${(e as Error).message} (it continues on the next start)`));
+        .then((n) => {
+          if (n > 0) console.log(`[gauntlet] ${n} content ${n === 1 ? 'pack' : 'packs'} saved for your content agent`);
+        })
+        .catch((e) => {
+          console.warn(`[gauntlet] Re-marking stopped: ${(e as Error).message} (it continues on the next start)`);
+          return catchUp();
+        });
     });
   }
   const server = createServer(async (req, res) => {
@@ -695,6 +708,11 @@ export function startServer(opts: { port: number; host: string; remark?: boolean
   return new Promise((resolve) => {
     server.listen(opts.port, opts.host, () => {
       const url = `http://${opts.host === '0.0.0.0' ? 'localhost' : opts.host}:${opts.port}`;
+      setContentBase(url);
+      if (!process.env.NODE_TEST_CONTEXT) {
+        prepareContentLink();
+        onRunFinished((id) => void saveFinishedRun(id));
+      }
       resolve({
         url,
         close: () => new Promise<void>((r) => server.close(() => r())),

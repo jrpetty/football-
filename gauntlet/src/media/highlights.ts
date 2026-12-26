@@ -636,6 +636,8 @@ function testWins(env: Env): Highlight[] {
     const b = ranked[1];
     const margin = b ? a.score - b.score : 0;
     if (b && margin <= 0) continue;
+    // Under two points is a draw (as in Head to Head): "close race" tells that story, never a win "by 0 points".
+    if (b && margin < 0.02) continue;
     const slide = slideOf(slides, 'result', t.id);
     out.push({
       id: `big-win:${t.id}:${a.id}`,

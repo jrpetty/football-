@@ -40,6 +40,7 @@ export type PageKey =
   | 'history'
   | 'challenge'
   | 'studio'
+  | 'content'
   | 'overlay'
   | 'slides'
   | 'arena'
@@ -99,6 +100,7 @@ export function pageKeyFor(path: string): PageKey {
     case 'history':
     case 'challenge':
     case 'studio':
+    case 'content':
     case 'overlay':
     case 'slides':
     case 'versus':
@@ -238,14 +240,15 @@ export const SECTIONS: NavSection[] = [
     icon: 'video',
     to: '/present',
     blurb: 'Turn results into full-screen slides, head-to-heads and clips to record.',
-    keys: ['present', 'slides', 'versus', 'studio', 'overlay', 'gallery', 'gallery-vote', 'newmodel', 'challenge', 'publish'],
+    keys: ['present', 'slides', 'versus', 'studio', 'content', 'overlay', 'gallery', 'gallery-vote', 'newmodel', 'challenge', 'publish'],
     tabs: [
       { label: 'Presenter', to: '/present', keys: ['present'], hint: 'Full-screen slides that explain a run' },
       { label: 'Head to Head', to: '/versus', keys: ['versus'], hint: 'Two models, side by side' },
       { label: 'Studio', to: '/studio', keys: ['studio'], hint: 'Highlights, script, thumbnails and OBS overlays' },
+      { label: 'Content agent', to: '/content', keys: ['content'], hint: 'Hand finished runs to the assistant that writes your videos and posts' },
       { label: 'The Gallery', to: '/gallery', keys: ['gallery', 'gallery-vote'], hint: 'The pictures models painted' },
     ],
-    paths: ['/present', '/versus', '/studio', '/gallery', '/newmodel', '/challenge', '/publish'],
+    paths: ['/present', '/versus', '/studio', '/content', '/gallery', '/newmodel', '/challenge', '/publish'],
   },
   {
     id: 'copy',
@@ -362,6 +365,7 @@ export const ROUTE_EXAMPLES: Record<Exclude<PageKey, 'unknown'>, string> = {
   history: '/history',
   challenge: '/challenge',
   studio: '/studio',
+  content: '/content',
   overlay: '/overlay',
   slides: '/slides/history',
   arena: '/arena',

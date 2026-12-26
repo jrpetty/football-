@@ -15,6 +15,7 @@ import { CardsPanel } from '../components/studio/CardsPanel.tsx';
 import { OverlayPanel } from '../components/studio/OverlayPanel.tsx';
 import { StudioVersusCard } from '../versus/StudioVersusCard.tsx';
 import { StudioGalleryCard } from '../gallery/StudioGalleryCard.tsx';
+import { SendToAgent } from '../content/SendToAgent.tsx';
 import { HIGHLIGHT_LABELS } from '../../../src/media/highlights.ts';
 import type { Highlight, HighlightType, RunListItem, StudioPayload } from '../types.ts';
 import '../styles/studio.css';
@@ -180,6 +181,7 @@ function Studio({ runId }: { runId: string }) {
                 ))}
               </select>
             )}
+            <SendToAgent runId={s.runId} />
             <Link to={pathOf('present', s.runId)} className="btn">
               <Icon.Present /> Present
             </Link>

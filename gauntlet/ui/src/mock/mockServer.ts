@@ -65,7 +65,8 @@ import {
 import type { MockRun, RunSpec } from './fixtures.ts';
 import { mockTurnImages } from './vision.ts';
 import { toScoreAnswer } from '../../../src/core/score-explain.ts';
-import { mockExport, mockOverlay, mockPolish, mockPolishEstimate, mockStudio } from './studioMock.ts';
+import { mockExport, mockOverlay, mockPolish, mockPolishEstimate, mockStudio, mockStudioInput } from './studioMock.ts';
+import { mockContentSettings, mockContentStatus, mockPack, mockSaved } from './contentMock.ts';
 import { finalizeLive, liveAnswerText, thinkTicks } from './liveMock.ts';
 import { answerGalleryRequest, galleryManualRequests } from './galleryMock.ts';
 import { answerMockManualModel, mockManualContestants, mockManualModelRequests, rememberMockRequests } from './manualModelsMock.ts';
@@ -1020,6 +1021,17 @@ export async function handle(method: string, fullPath: string, body: unknown): P
       if (c === 'render') throw new ApiError('Demo mode: PNGs are rendered in your browser.', 409, { fallback: 'browser' });
       if (c === 'export') return mockExport(payload);
       throw new ApiError('Not found', 404);
+    }
+    case 'GET content':
+    case 'POST content':
+    case 'PUT content': {
+      // The content agent link (contentMock.ts): the demo's packs are always marked "not ready: demo data".
+      const done = [...specs.values()].filter((s) => s.status === 'completed').sort((x, y) => y.createdAt.localeCompare(x.createdAt));
+      const pack = (id: string) => mockPack(mockStudioInput(getRun(id), tests, contestants), mockStudio(getRun(id), tests, contestants));
+      if (method === 'PUT') return mockContentSettings(body as { auto?: boolean; folder?: string }, done.slice(0, 4).map((s) => pack(s.id)));
+      if (method === 'POST') return mockSaved(pack(b));
+      if (b) return pack(b === 'latest' ? (done[0]?.id ?? '') : b);
+      return mockContentStatus(done.slice(0, 4).map((s) => pack(s.id)));
     }
     case 'POST review': {
       const req = body as ReviewScoreRequest;

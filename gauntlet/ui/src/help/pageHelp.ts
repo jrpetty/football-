@@ -375,6 +375,18 @@ export const PAGE_HELP: Record<PageKey, PageHelp> = {
     doc: { file: PLAYBOOK, section: '4b. Making the video (Studio)' },
     guide: { text: 'Studio gives you highlights, a script and thumbnails for any run. Pick a run to start.' },
   },
+  content: {
+    title: 'Content agent',
+    purpose: 'Hands every finished run to the AI assistant that writes your videos and posts.',
+    steps: ['Press “Copy the message”.', 'Paste it into your content agent’s chat. It sets itself up.', 'After that, each finished run is saved for it with the facts, title ideas, a script and pictures.'],
+    faqs: [
+      { q: 'Can it spend my money?', a: 'Not through this link. It can read results and price a test. Only you can press Start.' },
+      { q: 'Can it see my API keys?', a: 'The link never shows them. They stay in their own file, which the message does not mention.' },
+      { q: 'Will it post by itself?', a: 'The message tells it to show you every draft first and never to post on its own.' },
+    ],
+    links: [{ label: 'Studio', to: '/studio' }],
+    guide: { text: 'Copy one message, paste it into your content agent’s chat, and finished runs turn into drafts.' },
+  },
   overlay: {
     title: 'OBS overlay',
     purpose: 'A transparent scoreboard to add to OBS as a browser source while you record.',

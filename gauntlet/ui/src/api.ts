@@ -5,6 +5,7 @@
  * page URL to serve bundled fixtures instead of the network (for demos and
  * screenshots without a server).
  */
+import type { ContentStatus, PackSummary } from '../../src/content/pack.ts';
 import type {
   CaseResult,
   CaseResultLite,
@@ -164,6 +165,9 @@ export const api = {
   studioPolish: (runId: string, modelId: string, text: string, confirmCostUsd: number) => request<PolishResult>('POST', `/api/studio/${enc(runId)}/polish`, { modelId, text, confirmCostUsd }),
   studioRender: (runId: string, spec: CardSpec) => request<RenderResult>('POST', `/api/studio/${enc(runId)}/render`, { spec }),
   studioExport: (runId: string, body: { style?: CardStyle; headline?: string; markdown?: string; text?: string }) => request<ExportResult>('POST', `/api/studio/${enc(runId)}/export`, body),
+  content: () => request<ContentStatus>('GET', '/api/content'),
+  contentSave: (runId: string) => request<PackSummary & { path: string }>('POST', `/api/content/${enc(runId)}/save`),
+  contentSettings: (patch: { auto?: boolean; folder?: string }) => request<ContentStatus>('PUT', '/api/content/settings', patch),
   overlay: (runId: string) => request<OverlayData>('GET', `/api/overlay/${enc(runId)}`),
 };
 

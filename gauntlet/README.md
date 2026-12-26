@@ -83,7 +83,7 @@ eight task-named items.
 | **Results** | Leaderboard · Best on each test · Past runs · History |
 | **Business** | Business home · Which model for this job? · Business Ladder · Business tests · Business results |
 | **Everyday Life** | Personal admin tests and results |
-| **Make a video** | Presenter · Head to Head · Studio · The Gallery |
+| **Make a video** | Presenter · Head to Head · Studio · Content agent · The Gallery |
 | **Copy & paste** | Manual Inbox · Grading Station · Blind review · Grade one answer |
 | **Settings** | API keys · Budget · Models |
 

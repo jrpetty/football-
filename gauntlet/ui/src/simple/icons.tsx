@@ -14,6 +14,12 @@ function Svg({ children, ...p }: P & { children: ReactNode }) {
 }
 
 export const SimpleIcon = {
+  Agent: (p: P) => (
+    <Svg {...p}>
+      <path d="M4 5.5h16v10.5h-8.5L7 20v-4H4z" />
+      <path d="M8.5 10.8h7M12.7 8l2.8 2.8-2.8 2.8" />
+    </Svg>
+  ),
   Home: (p: P) => (
     <Svg {...p}>
       <path d="M3 10.5 12 3l9 7.5" />

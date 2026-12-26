@@ -28,6 +28,8 @@ export interface Settings {
    * "auto" (default) and "on" = on whenever an OpenRouter key is saved; "off" = never. A direct key always wins.
    */
   openrouterRouting?: 'auto' | 'on' | 'off';
+  /** Content packs for the owner's writing assistant (src/content/): saved after every run unless auto is false; folder overrides the default. */
+  content?: { auto?: boolean; folder?: string };
 }
 
 interface ModelsFile {

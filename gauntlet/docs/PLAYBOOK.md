@@ -162,6 +162,16 @@ builds the raw material for the video. Nothing here calls a model or costs money
      `pos=tl|tr|bl|br` (or `top|bottom` for the ticker), `safe=0` to ignore the 5% TV-safe margin, `scale=1.3`
      to make it bigger.
 
+## 4c. Handing it to your content agent
+
+If another AI chat writes your videos and posts, link it once: **Make a video → Content agent → Copy the message**, then
+paste it into that chat. It adds Gauntlet's tools and learns where finished runs are saved. After that:
+
+- Every finished run is saved for it: the facts, title ideas, a description, a script and pictures.
+- Runs that would mislead viewers (stopped early, failed answers, answered by a different model) are marked **not ready** with the reason.
+- It can compare two models and tell you what a test would cost. Only you can start one.
+- For one particular run, press **Copy for my content agent** in Studio.
+
 ## Running the show (Presenter)
 
 Open a run and press **Present** (or go to `#/present/<run id>`). The Presenter is a full-screen deck made

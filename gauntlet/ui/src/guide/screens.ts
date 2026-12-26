@@ -130,6 +130,7 @@ export const GUIDE_SCREENS: GuideGroup[] = [
       { to: '/present', name: 'Presenter', shows: 'Full-screen slides that explain a run: each test, the best moments, then the final ranking.', use: 'Pick a run, press the right arrow to move on, and record your screen.' },
       { to: '/versus', name: 'Head to Head', shows: 'Two models side by side on every question they both answered.', use: 'Pick two models. It has its own full-screen slides.' },
       { to: '/studio', name: 'Studio', shows: 'The most dramatic moments of a run, a draft script, thumbnails and overlays for OBS.', use: 'Pick a run, copy what you need, download the thumbnails.' },
+      { to: '/content', name: 'Content agent', shows: 'One message to copy, and every finished run saved with its facts, title ideas, script and pictures.', use: 'Paste the message into the chat that writes your videos and posts. You do this once.' },
       { to: '/gallery', name: 'The Gallery', shows: 'The pictures models painted, hung like an exhibition.', use: 'Click a painting to see what it was asked for and how it scored. Needs a run of the Art tests.' },
       { to: '/newmodel', name: 'New Model Day', shows: 'Five steps for the day a new model comes out.', use: 'Add it, check it answers, see the price, run it, find out where it ranks.', hidden: true },
       { to: '/challenge', name: 'Viewer Challenge', shows: 'Questions sent in by your viewers.', use: 'Approve the good ones and run them as a private test no AI has seen.', hidden: true },

@@ -259,6 +259,25 @@ has no image output* or *Skipped — picture-only model*.
 `GET /overlay/<runId>?view=…` (outside `/api`) redirects to the dashboard's transparent overlay page
 (`/#/overlay/<runId>?view=…`), which live-updates from `/api/runs/:id/events`. `runId` may also be `demo`.
 
+## Content agent link
+
+Finished runs as content packs for the assistant that writes the videos and posts (`src/content/`). Reading only needs
+this computer; nothing here can start a run or spend money.
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/api/content` | The content folder, the message to paste into the assistant's chat, and every saved pack (newest first) |
+| GET | `/api/content/latest`, `/api/content/:runId` | One pack: result, standings, moments, titles, description, script, cautions, rules |
+| GET | `/api/content/:runId/images/:file` | One of its pictures |
+| POST | `/api/content/:runId/save` | Save or refresh a run's pack now (this computer only) |
+| PUT | `/api/content/settings` | `{auto?, folder?}`: save every finished run, and where (this computer only) |
+
+A pack with `ready: false` must not be posted; `problems` says why. `allowedNumbers` lists every number the results back up.
+
+The same data is available as MCP tools: `list_results`, `get_content`, `get_thumbnail`, `compare_models`,
+`list_tests_and_models`, `price_a_test`. Gauntlet writes a launcher, `connect.mjs`, into the user folder on every start, so the
+link keeps working after an update. `node src/cli.ts content` prints the set-up message.
+
 ## Head to Head (versus)
 
 Read-only; no model is called. Shapes are in [`src/versus/types.ts`](../src/versus/types.ts).

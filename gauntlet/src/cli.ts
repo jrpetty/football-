@@ -20,6 +20,8 @@ import { callWithRetry } from './engine/recorder.ts';
 import { Semaphore } from './engine/semaphore.ts';
 import { computeCost } from './core/cost.ts';
 import { startServer } from './server/index.ts';
+import { connectInfo, contentDir, prepareContentLink, saveFinishedRun, savePack } from './content/store.ts';
+import { connectMessage } from './content/message.ts';
 import { manualEvents, submitManual, failManual } from './providers/manual.ts';
 import { gradePasted } from './engine/grade.ts';
 import { readFileSync } from 'node:fs';
@@ -96,6 +98,8 @@ Usage: node src/cli.ts <command> [options]
   report <runId> [--format table|md|json]    Leaderboard for one run
   leaderboard [--suite core] [--format table|md|json]
                                              Combined leaderboard across all runs
+  content [save [runId]]                     Link your content agent: prints the message to paste into its chat;
+                                             "save" writes one run's content pack now
   tests | models | suites                    List the library
   show <testId>                              Print the exact prompts of a test
   prompts [--suite core] [--answers]         Print the whole prompt book (Markdown) for publishing
@@ -234,6 +238,8 @@ async function finishRun(runId: string): Promise<void> {
     console.log('\n' + leaderboardTable(board));
     console.log(c.dim(`\nFull results: node src/cli.ts report ${runId} --format md  ·  dashboard: node src/cli.ts serve`));
   }
+  const pack = await saveFinishedRun(runId);
+  if (pack) console.log(c.dim(`Content pack for your content agent: ${join(contentDir(), pack.folder)}`));
   await closeBrowser();
 }
 
@@ -291,6 +297,21 @@ async function main(): Promise<void> {
       console.log(c.bold(`Resuming ${runId}`));
       attachConsole(runId);
       await finishRun(runId);
+      return;
+    }
+
+    case 'content': {
+      if (positional[0] === 'save') {
+        const id = positional[1] ?? listRuns()[0]?.id;
+        if (!id) return console.log('No runs yet.');
+        const pack = await savePack(id);
+        console.log(`${pack.ready ? c.green('Ready') : c.yellow(`Saved, but not ready to post: ${pack.problems.join(' ')}`)}\n${join(contentDir(), pack.folder)}`);
+        await closeBrowser();
+        return;
+      }
+      prepareContentLink();
+      console.log(c.dim('Paste this into your content agent\'s chat:\n'));
+      console.log(connectMessage(connectInfo()));
       return;
     }
 
