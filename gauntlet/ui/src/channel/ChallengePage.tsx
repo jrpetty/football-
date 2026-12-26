@@ -195,11 +195,6 @@ export default function ChallengePage() {
   return (
     <div className="page ch-page">
       <PageHead
-        eyebrow={
-          <span className="row" style={{ gap: 8 }}>
-            <Icon.Inbox style={{ width: 14, height: 14 }} /> Channel
-          </span>
-        }
         title="Viewer Challenge"
         sub="Your viewers write the questions. You check them. The approved ones become a private test no AI has ever seen."
         actions={

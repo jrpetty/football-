@@ -17,7 +17,7 @@
 /* Diff: a short key and a light entrance for changed lines. */
 .ca-difflegend {
   margin-left: 10px;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 500;
   color: var(--text-3);
 }
@@ -88,7 +88,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   color: var(--text-2);
 }
 .ca-spend-key span {
@@ -130,7 +130,9 @@
 }
 .ca-reveal-num {
   font-size: 5rem;
-  font-weight: 900;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1;
   letter-spacing: -0.03em;
 }
@@ -140,9 +142,7 @@
 }
 .ca-reveal-stamp {
   font-size: 1.1rem;
-  font-weight: 900;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-weight: 700;
   padding: 4px 16px;
   border-radius: 6px;
   border: 3px solid currentColor;

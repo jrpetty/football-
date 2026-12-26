@@ -1,7 +1,12 @@
 /*
  * Gauntlet design tokens.
- * Every colour in the UI is a variable defined here. Dark is the default
- * ("broadcast studio"); light is selected via <html data-theme="light">.
+ * Every colour in the UI is a variable defined here. Dark is the default;
+ * light is selected via <html data-theme="light">.
+ *
+ * The rule behind the palette: the app itself is ink on graphite (or ink on
+ * paper). Strong colour belongs to the contestants, their scores and the two
+ * area accents, so the eye goes to the result and Gauntlet never wears one
+ * model's colour.
  * Chart colours follow the validated reference palette (see dataviz notes in
  * src/components/charts/palette.ts).
  */
@@ -11,33 +16,30 @@
   color-scheme: dark;
 
   /* Planes & surfaces */
-  --bg: #05080d;
-  --bg-glow-1: rgba(34, 211, 238, 0.075);
-  --bg-glow-2: rgba(167, 139, 250, 0.065);
-  --surface-1: #0c1118;
-  --surface-2: #111823;
-  --surface-3: #18212e;
-  --surface-4: #202b3b;
-  --surface-inset: #080c12;
-  --overlay: rgba(2, 5, 9, 0.72);
-  --border: rgba(150, 175, 210, 0.11);
-  --border-strong: rgba(150, 175, 210, 0.2);
-  --hairline: rgba(255, 255, 255, 0.04);
+  --bg: #0e0f11;
+  --surface-1: #17181b;
+  --surface-2: #1e2023;
+  --surface-3: #282a2e;
+  --surface-4: #34373c;
+  --surface-inset: #0a0b0c;
+  --overlay: rgba(5, 5, 6, 0.74);
+  --border: rgba(255, 255, 255, 0.075);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --hairline: rgba(255, 255, 255, 0.045);
 
   /* Ink */
-  --text-1: #eef3fa;
-  --text-2: #a8b4c6;
-  --text-3: #8a96a8; /* AA (4.5:1) on every surface up to --surface-4 */
-  --text-inverse: #05080d;
+  --text-1: #f5f5f3;
+  --text-2: #b9bbbe;
+  --text-3: #9b9ea3; /* AA (4.5:1) on every surface up to --surface-4 */
+  --text-inverse: #0e0f11;
 
   /* Brand */
-  --accent: #22d3ee;
-  --accent-strong: #67e8f9;
-  --accent-ink: #03141a;
-  --accent-soft: rgba(34, 211, 238, 0.13);
-  --accent-line: rgba(34, 211, 238, 0.45);
-  --accent-2: #a78bfa;
-  --brand-grad: linear-gradient(100deg, #22d3ee 0%, #7dd3fc 38%, #a78bfa 100%);
+  --accent: #f5f5f3;
+  --accent-strong: #ffffff;
+  --accent-ink: #0e0f11;
+  --accent-soft: rgba(255, 255, 255, 0.085);
+  --accent-line: rgba(255, 255, 255, 0.42);
+  --accent-2: #b9bbbe;
   --live: #ff3b4e;
   --live-soft: rgba(255, 59, 78, 0.16);
   --live-fill: #dc2537; /* behind white text (AA) */
@@ -65,9 +67,9 @@
 
   /* Chart chrome */
   --chart-surface: var(--surface-1);
-  --grid: #1c2533;
-  --axis: #2f3b4d;
-  --chart-label: #8d99ab;
+  --grid: #26282c;
+  --axis: #3c3f45;
+  --chart-label: #9b9ea3;
 
   /* Sequential (blue ramp, anchor flipped for dark: low recedes into the surface) */
   --seq-0: #0d2a4d;
@@ -80,17 +82,19 @@
   --seq-7: #5598e7;
   --seq-8: #86b6ef;
 
-  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 30px -12px rgba(0, 0, 0, 0.6);
-  --shadow-2: 0 24px 60px -20px rgba(0, 0, 0, 0.75), 0 0 0 1px var(--border);
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+  --shadow-1: none;
+  --shadow-2: 0 24px 70px -18px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--border);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px #6ea8ff;
 
   /* Areas outside the benchmark (ui/src/business/): Business (gold) and Everyday Life (rose) */
+  /* The pressed half of a segmented control sits above its track. */
+  --seg-on: var(--surface-4);
+
   --area-business: #f2b84b;
   --area-business-strong: #f9d68f;
   --area-business-soft: rgba(242, 184, 75, 0.12);
   --area-business-line: rgba(242, 184, 75, 0.42);
   --area-business-ink: #1d1404;
-  --area-business-grad: linear-gradient(100deg, #f9d68f 0%, #f2b84b 45%, #f08a4b 100%);
   --area-life: #f47fb6;
   --area-life-soft: rgba(244, 127, 182, 0.12);
   --area-life-line: rgba(244, 127, 182, 0.42);
@@ -100,35 +104,34 @@
 :root[data-theme='light'] {
   color-scheme: light;
 
-  --bg: #eef1f5;
-  --bg-glow-1: rgba(8, 145, 178, 0.07);
-  --bg-glow-2: rgba(124, 58, 237, 0.05);
+  --bg: #f3f3f1;
   --surface-1: #ffffff;
-  --surface-2: #f7f9fb;
-  --surface-3: #eef2f6;
-  --surface-4: #e3e8ef;
-  --surface-inset: #f3f5f8;
-  --overlay: rgba(15, 23, 42, 0.42);
-  --border: rgba(15, 30, 55, 0.11);
-  --border-strong: rgba(15, 30, 55, 0.2);
-  --hairline: rgba(15, 30, 55, 0.05);
+  --surface-2: #f7f7f5;
+  --surface-3: #e8e8e4;
+  --surface-4: #dadad5;
+  --surface-inset: #f4f4f2;
+  --overlay: rgba(20, 20, 22, 0.44);
+  --border: rgba(20, 20, 22, 0.095);
+  --border-strong: rgba(20, 20, 22, 0.2);
+  --hairline: rgba(20, 20, 22, 0.05);
 
-  --text-1: #0b1220;
-  --text-2: #465266;
-  --text-3: #586478;
+  --text-1: #141517;
+  --text-2: #4a4c50;
+  --text-3: #62656a;
   --text-inverse: #ffffff;
 
   /* Deep enough to be readable as link text on every light surface (AA), and behind white text. */
-  --accent: #0c6d87;
-  --accent-strong: #0a5a70;
+  --accent: #17181a;
+  --accent-strong: #000000;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(8, 145, 178, 0.1);
-  --accent-line: rgba(8, 145, 178, 0.45);
-  --accent-2: #7c3aed;
-  --brand-grad: linear-gradient(100deg, #0891b2 0%, #0284c7 40%, #7c3aed 100%);
+  --accent-soft: rgba(20, 20, 22, 0.065);
+  --accent-line: rgba(20, 20, 22, 0.5);
+  --accent-2: #4a4c50;
   --live: #e11d48;
   --live-soft: rgba(225, 29, 72, 0.1);
   --live-fill: #e11d48;
+
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px #2563eb;
 
   --good-text: #006300;
   --good-soft: rgba(12, 163, 12, 0.12);
@@ -146,9 +149,9 @@
   --bronze-deep: #7f4520;
 
   --chart-surface: var(--surface-1);
-  --grid: #e6e9ee;
-  --axis: #c3c9d3;
-  --chart-label: #586478;
+  --grid: #e7e7e4;
+  --axis: #c6c6c2;
+  --chart-label: #62656a;
 
   --seq-0: #e6f0fc;
   --seq-1: #cde2fb;
@@ -160,15 +163,14 @@
   --seq-7: #1c5cab;
   --seq-8: #104281;
 
-  --shadow-1: 0 1px 2px rgba(15, 30, 55, 0.06), 0 8px 24px -14px rgba(15, 30, 55, 0.18);
-  --shadow-2: 0 24px 60px -24px rgba(15, 30, 55, 0.35), 0 0 0 1px var(--border);
+  --shadow-1: 0 1px 2px rgba(20, 20, 22, 0.05);
+  --shadow-2: 0 24px 60px -22px rgba(20, 20, 22, 0.32), 0 0 0 1px var(--border);
 
   --area-business: #96530a;
   --area-business-strong: #763f05;
   --area-business-soft: rgba(180, 100, 9, 0.1);
   --area-business-line: rgba(180, 100, 9, 0.4);
   --area-business-ink: #ffffff;
-  --area-business-grad: linear-gradient(100deg, #b86b0a 0%, #a25a07 45%, #c2410c 100%);
   --area-life: #be185d;
   --area-life-soft: rgba(190, 24, 93, 0.09);
   --area-life-line: rgba(190, 24, 93, 0.38);
@@ -176,20 +178,24 @@
 }
 
 :root {
-  --font-sans: 'Inter', 'InterVariable', 'SF Pro Text', system-ui, -apple-system, 'Segoe UI', Roboto,
+  --font-sans: 'Inter Variable', 'Inter', 'InterVariable', 'SF Pro Text', system-ui, -apple-system, 'Segoe UI', Roboto,
     'Helvetica Neue', Arial, sans-serif;
+  /* Titles and scores: a sports-scoreboard grotesque (variable width). Bundled, so it looks the same offline and on Windows. */
+  --font-display: 'Archivo Variable', 'Archivo', 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  /* Figures run a little narrower than words, like a scoreboard. */
+  --num-stretch: 88%;
   --font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, 'Cascadia Code', Menlo, Consolas, 'Liberation Mono',
     monospace;
   --font-emoji: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
 
-  /* Type scale (base 14px = 1rem). One scale for the whole app: display / h1 / h2 / h3 / body / small / micro. */
-  --fs-display: 2.86rem; /* 40px: hero titles */
-  --fs-h1: 2rem; /* 28px: page titles */
-  --fs-h2: 1.43rem; /* 20px: section titles */
-  --fs-h3: 1.143rem; /* 16px: card titles */
-  --fs-body: 1rem; /* 14px */
-  --fs-small: 0.857rem; /* 12px: secondary text, table headers */
-  --fs-micro: 0.75rem; /* 10.5px: eyebrows, chip labels */
+  /* Type scale (base 15px = 1rem). One scale for the whole app: display / h1 / h2 / h3 / body / small / micro. */
+  --fs-display: 3rem; /* 45px: hero titles */
+  --fs-h1: 2.1rem; /* 32px: page titles */
+  --fs-h2: 1.4rem; /* 21px: section titles */
+  --fs-h3: 1.13rem; /* 17px: card titles */
+  --fs-body: 1rem; /* 15px */
+  --fs-small: 0.88rem; /* 13px: secondary text, table headers */
+  --fs-micro: 0.82rem; /* 12px: labels, chips */
   --lh-tight: 1.15;
   --lh-snug: 1.3;
   --lh-body: 1.55;
@@ -213,14 +219,14 @@
   --area-benchmark: var(--accent);
   --area-benchmark-soft: var(--accent-soft);
 
-  --r-xs: 4px;
+  --r-xs: 3px;
   --r-sm: 6px;
-  --r-md: 10px;
-  --r-lg: 14px;
-  --r-xl: 20px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-xl: 16px;
 
-  --sidebar-w: 232px;
-  --topbar-h: 58px;
+  --sidebar-w: 224px;
+  --topbar-h: 60px;
   --page-pad: 32px;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);

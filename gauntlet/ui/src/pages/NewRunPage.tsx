@@ -446,7 +446,7 @@ export default function NewRunPage() {
 
   return (
     <div className="page">
-      <PageHead eyebrow="Plan" title="Run a test" sub="Pick a set of tests and the models to compare, check the price, then press Start. Every model gets exactly the same questions." />
+      <PageHead title="Run a test" sub="Pick a set of tests and the models to compare, check the price, then press Start. Every model gets exactly the same questions." />
 
       {enabled.length === 0 ? (
         <div className="card">

@@ -1,36 +1,41 @@
 /**
- * The floating "?" button on every page and the Help side panel it opens: what the page is for, how to use
- * it step by step, common questions and where to read more. Hidden in Broadcast mode so recordings stay clean.
+ * The Help button in the top bar and the side panel it opens: what the page is for, how to use it step by
+ * step, common questions and where to read more. A small dot marks pages whose help has not been opened yet.
+ * Hidden in Broadcast mode so recordings stay clean.
  */
 import { useEffect, useState } from 'react';
 import { Drawer } from '../components/ui.tsx';
 import { Icon } from '../components/icons.tsx';
 import { Link } from '../router.tsx';
-import { useToast } from '../context.tsx';
 import { SimpleIcon } from '../simple/icons.tsx';
-import { isSimpleMode, resetTips, setSimpleMode, useSimplePrefs } from '../simple/prefs.ts';
+import { dismissGuide, dismissedGuides, isSimpleMode, setSimpleMode, useSimplePrefs } from '../simple/prefs.ts';
 import type { PageKey } from '../simple/nav.ts';
 import { helpFor } from './pageHelp.ts';
 
 export function HelpButton({ pageKey }: { pageKey: PageKey }) {
   const [open, setOpen] = useState(false);
   const simple = useSimplePrefs(isSimpleMode);
-  const toast = useToast();
+  const read = useSimplePrefs(dismissedGuides);
   const help = helpFor(pageKey);
 
-  useEffect(() => {
-    const on = () => setOpen(true);
-    window.addEventListener('gauntlet:open-help', on);
-    return () => window.removeEventListener('gauntlet:open-help', on);
-  }, []);
   // A new page closes the panel.
   useEffect(() => setOpen(false), [pageKey]);
 
   return (
     <>
-      <button type="button" className="help-fab no-broadcast" onClick={() => setOpen(true)} aria-label="Help for this page" title="Help for this page">
+      <button
+        type="button"
+        className="btn ghost sm help-btn no-broadcast"
+        onClick={() => {
+          setOpen(true);
+          dismissGuide(pageKey);
+        }}
+        aria-label="Help for this page"
+        title="What this page is for and how to use it"
+      >
         <SimpleIcon.Question />
-        <span>Help</span>
+        <span className="hide-mobile">Help</span>
+        {help.guide && !read.has(pageKey) && <i className="help-dot" aria-hidden="true" />}
       </button>
       <Drawer
         open={open}
@@ -40,16 +45,6 @@ export function HelpButton({ pageKey }: { pageKey: PageKey }) {
         width={460}
         foot={
           <div className="help-foot">
-            <button
-              type="button"
-              className="btn sm"
-              onClick={() => {
-                resetTips();
-                toast.success('Tips will show again on every page.');
-              }}
-            >
-              <SimpleIcon.Lightbulb /> Show tips again
-            </button>
             <button type="button" className="btn sm ghost" onClick={() => setSimpleMode(!simple)}>
               <SimpleIcon.Grid /> {simple ? 'Show all tools' : 'Simple menu'}
             </button>
@@ -57,7 +52,14 @@ export function HelpButton({ pageKey }: { pageKey: PageKey }) {
         }
       >
         <div className="help-panel">
-          <p className="help-purpose">{help.purpose}</p>
+          <div className="help-purpose">
+            <p>{help.guide?.text ?? help.purpose}</p>
+            {help.guide?.next && (
+              <Link to={help.guide.next.to} className="btn primary sm" onClick={() => setOpen(false)}>
+                {help.guide.next.label}
+              </Link>
+            )}
+          </div>
 
           {help.steps.length > 0 && (
             <section>
@@ -108,7 +110,7 @@ export function HelpButton({ pageKey }: { pageKey: PageKey }) {
           )}
 
           <p className="help-tip">
-            <kbd>B</kbd> Broadcast mode hides this button, the tips and the checklist, so your recordings stay clean.
+            <kbd>B</kbd> turns on Broadcast mode: the menus disappear so your recordings stay clean.
           </p>
         </div>
       </Drawer>

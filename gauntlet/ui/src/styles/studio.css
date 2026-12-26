@@ -72,7 +72,7 @@
   border-radius: 12px;
   display: grid;
   place-items: center;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 1.1rem;
   background: color-mix(in srgb, var(--hl) 16%, transparent);
   color: var(--hl);
@@ -89,9 +89,7 @@
   font-size: 0.8rem;
 }
 .hl-type {
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--hl);
 }
 .hl-meta {
@@ -162,7 +160,7 @@
 }
 .hl-cue code {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--text-2);
   background: var(--surface-inset);
   border: 1px solid var(--border);
@@ -255,7 +253,9 @@ html[data-broadcast='on'] .hl-list {
 }
 .polish-cost .tnum {
   font-size: 1.5rem;
-  font-weight: 800;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
 }
 
 /* ─────────── Cards ─────────── */
@@ -369,7 +369,7 @@ html[data-broadcast='on'] .hl-list {
   align-items: center;
   gap: 6px;
   margin-top: 6px;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--text-2);
 }
 .gal-item figcaption .ellipsis {
@@ -401,9 +401,7 @@ html[data-broadcast='on'] .hl-list {
   place-items: center;
   background: linear-gradient(135deg, rgba(59, 130, 246, 0.25), rgba(16, 185, 129, 0.18) 45%, rgba(236, 72, 153, 0.2));
   color: rgba(255, 255, 255, 0.35);
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-weight: 700;
   font-size: 0.8rem;
 }
 .ov-preview iframe {

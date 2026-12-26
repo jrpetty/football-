@@ -23,11 +23,6 @@ export default function LifePage() {
   return (
     <div className="page biz-page life-page" data-area="life">
       <PageHead
-        eyebrow={
-          <span className="biz-eyebrow life">
-            <AreaIcon.Life /> {info.name}
-          </span>
-        }
         title="Everyday Life"
         sub={info.blurb}
         actions={

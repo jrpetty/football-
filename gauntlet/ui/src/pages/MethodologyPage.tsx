@@ -28,7 +28,6 @@ export default function MethodologyPage() {
   return (
     <div className="page method">
       <PageHead
-        eyebrow="About the numbers"
         title="Methodology"
         sub="Gauntlet is built so anyone can reproduce a published score: same prompts, same bytes, same seeds, same scoring — recorded with every result."
         actions={

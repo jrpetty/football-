@@ -69,7 +69,7 @@ export default function AudioView({ file, content, height }: ViewerProps) {
     const g = c.getContext('2d')!;
     g.scale(dpr, dpr);
     const css = getComputedStyle(c);
-    const on = css.getPropertyValue('--wave-on').trim() || '#22d3ee';
+    const on = css.getPropertyValue('--wave-on').trim() || '#f5f5f3';
     const off = css.getPropertyValue('--wave-off').trim() || '#445';
     const bw = w / peaks.length;
     peaks.forEach((p, i) => {

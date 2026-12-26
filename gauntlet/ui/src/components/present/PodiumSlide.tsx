@@ -218,7 +218,7 @@ export function PodiumSlide({ rows, tests, baseline, reveal, scoreName = 'Gauntl
           )}
         </div>
       </div>
-      {st.winner && !reduced && rows[0] && <Confetti colors={['#f2c14e', '#ffe58a', rows[0].color, '#22d3ee', '#a78bfa', '#ffffff']} />}
+      {st.winner && !reduced && rows[0] && <Confetti colors={['#f2c14e', '#ffe58a', rows[0].color, '#ffffff', rows[0].color, '#ffffff']} />}
     </div>
   );
 }

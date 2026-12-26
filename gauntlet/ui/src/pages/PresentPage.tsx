@@ -1652,11 +1652,6 @@ export default function PresentPage({ runId }: { runId: string }) {
   return (
     <div className={cx('deck', !ctrl && 'hide-cursor')}>
       <div ref={stageRef} className={cx('deck-stage', vertical && 'vertical')} style={{ transform: `translate(-50%, -50%) scale(${scale})` }} data-slide={slide.kind}>
-        <div className="deck-bg" aria-hidden="true">
-          <div className="glow a" />
-          <div className="glow b" />
-          <div className="grid" />
-        </div>
         <header className="d-top">
           <span className="d-brand">
             <BrandMark className="d-mark" />

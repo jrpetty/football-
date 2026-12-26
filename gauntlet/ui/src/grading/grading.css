@@ -32,7 +32,7 @@
   line-height: 1.45;
 }
 .ps-src {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   color: var(--text-3);
   white-space: nowrap;
 }
@@ -120,10 +120,8 @@
 }
 .gs-q-test {
   padding: 12px 8px 4px;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 .gs-q {
@@ -167,12 +165,12 @@
   white-space: nowrap;
 }
 .gs-q-case {
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   color: var(--text-3);
 }
 .gs-need {
   flex-shrink: 0;
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   font-weight: 650;
   padding: 2px 7px;
   border-radius: 999px;
@@ -266,17 +264,17 @@
   line-height: 1.1;
 }
 .gs-ih-score .k {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 0.8rem;
   color: var(--text-3);
 }
 .gs-ih-score .v {
   font-size: 2.2rem;
-  font-weight: 800;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
 }
 .gs-ih-score .s {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   color: var(--text-3);
 }
 .gs-graded-on {
@@ -316,7 +314,7 @@
   border-radius: 50%;
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   font-weight: 700;
 }
 
@@ -330,10 +328,8 @@
 .gs-card-k {
   display: block;
   margin-bottom: 8px;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 .gs-toggle {
@@ -381,7 +377,7 @@
 .gs-turn-k {
   display: inline-block;
   margin-bottom: 4px;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 700;
   color: var(--accent);
 }
@@ -426,8 +422,8 @@
   height: 20px;
   flex-shrink: 0;
   border-radius: 6px;
-  font-size: 0.78rem;
-  font-weight: 800;
+  font-size: 0.8rem;
+  font-weight: 700;
   background: var(--surface-3);
 }
 .gs-checks li.pass .ck {
@@ -442,7 +438,7 @@
   color: var(--text-2);
 }
 .gs-ck-d {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
 }
 .gs-answer {
   margin-top: 12px;
@@ -592,8 +588,8 @@
   min-width: 0;
 }
 .hp-crit-w {
-  font-size: 0.78rem;
-  font-weight: 800;
+  font-size: 0.8rem;
+  font-weight: 700;
   padding: 2px 7px;
   border-radius: 999px;
   color: var(--accent);
@@ -602,7 +598,7 @@
 }
 .hp-crit-val {
   font-size: 1.15rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 .hp-crit-val .muted {
   font-size: 0.8rem;
@@ -642,11 +638,11 @@
   border-color: currentColor;
 }
 .hp-anchor-v {
-  font-weight: 800;
+  font-weight: 700;
   font-size: 0.95rem;
 }
 .hp-anchor kbd {
-  font-size: 0.62rem;
+  font-size: 0.8rem;
   padding: 0 4px;
 }
 .hp-anchor-text {
@@ -655,7 +651,7 @@
   color: var(--text-2);
 }
 .hp-req-rule {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   margin: 4px 0 6px;
 }
 .hp-reqs {
@@ -694,7 +690,7 @@
 .hp-req-id {
   flex-shrink: 0;
   width: 20px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--text-3);
 }
 .hp-req-t {
@@ -714,7 +710,7 @@
   background: var(--surface-2);
   color: var(--text-2);
   cursor: pointer;
-  font-weight: 800;
+  font-weight: 700;
 }
 .rq.met.on {
   background: var(--good);
@@ -771,7 +767,7 @@
   text-transform: capitalize;
 }
 .hp-label-s {
-  font-weight: 800;
+  font-weight: 700;
 }
 .hp-label-s.good {
   color: var(--good-text);
@@ -783,7 +779,7 @@
   color: var(--warn-text);
 }
 .hp-foot-note {
-  font-size: 0.76rem;
+  font-size: 0.8rem;
 }
 .hp-rules {
   padding: 8px 10px;
@@ -799,7 +795,7 @@
   gap: 4px;
 }
 .hp-note .label {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--text-2);
 }
 .hp-total {
@@ -808,7 +804,7 @@
   gap: 6px;
   padding: 10px 14px;
   border-radius: 12px;
-  background: var(--brand-grad);
+  background: var(--accent);
   color: var(--accent-ink);
 }
 .hp-total.pending {
@@ -821,11 +817,13 @@
 }
 .hp-total-v {
   font-size: 2rem;
-  font-weight: 900;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1;
 }
 .hp-total-hint {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   margin-left: 8px;
 }
 
@@ -877,7 +875,7 @@
 }
 .ap-v-score {
   font-size: 1.1rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 .ap-v p {
   margin: 6px 0 0;
@@ -938,7 +936,7 @@
   background: var(--accent-2);
 }
 .ag-v {
-  font-weight: 800;
+  font-weight: 700;
   text-align: right;
 }
 .cd-total {
@@ -952,7 +950,9 @@
 }
 .cd-v {
   font-size: 2rem;
-  font-weight: 900;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
 }
 .cd-total .muted {
   flex-basis: 100%;

@@ -30,7 +30,6 @@ export default function PresentPickerPage() {
   return (
     <div className="page">
       <PageHead
-        eyebrow="Episode presenter"
         title="Present a run"
         sub="Turn any run into a full-screen 16:9 slideshow for recording: every slide explains itself in plain English, and the whole deck is driven from the keyboard."
       />

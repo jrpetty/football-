@@ -405,11 +405,6 @@ export default function GradingStationPage() {
   return (
     <div className="page gs-page">
       <PageHead
-        eyebrow={
-          <span className="row" style={{ gap: 8 }}>
-            <Icon.Target style={{ width: 14, height: 14 }} /> Grading station
-          </span>
-        }
         title="Grade every answer: you, the AI, or both"
         sub="Each answer is shown with its exact brief, everything it produced and what the test is really graded on. Model names stay hidden until you reveal them."
         actions={

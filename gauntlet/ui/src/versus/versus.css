@@ -32,10 +32,8 @@
   max-width: 380px;
 }
 .vx-pick > span {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 .vx-swap {
@@ -129,8 +127,9 @@
   place-items: center;
   background: var(--text-1);
   color: var(--bg);
-  font-weight: 900;
+  font-weight: 700;
   font-size: 1.9rem;
+  font-family: var(--font-display);
   letter-spacing: -0.02em;
   box-shadow: 0 0 0 0.35rem var(--surface-1), 0 14px 34px -10px rgba(0, 0, 0, 0.6);
   animation: vx-stamp 520ms var(--ease-out) 520ms both;
@@ -182,8 +181,9 @@
   place-items: center;
   background: var(--c);
   color: var(--ink);
-  font-weight: 900;
+  font-weight: 700;
   font-size: 1.7rem;
+  font-family: var(--font-display);
   letter-spacing: -0.03em;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent), 0 12px 26px -12px var(--c);
 }
@@ -199,7 +199,8 @@
 }
 .vx-name {
   font-size: 1.6rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1.08;
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
@@ -248,7 +249,7 @@
   gap: 18px;
   padding-bottom: 10px;
   border-bottom: 2px solid var(--border-strong);
-  font-weight: 800;
+  font-weight: 700;
 }
 .vx-tape-h span {
   white-space: nowrap;
@@ -260,8 +261,6 @@
 }
 .vx-tape-h b {
   font-size: 0.8rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 .vx-tape-row {
@@ -280,11 +279,9 @@
   font-weight: 700;
   font-size: 0.95rem;
   color: var(--text-2);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 .vx-tape-k small {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
@@ -292,6 +289,8 @@
 }
 .vx-tape-v {
   font-size: 1.3rem;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
   font-weight: 700;
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
@@ -307,7 +306,7 @@
 }
 .vx-tape-v.best {
   color: var(--text-1);
-  font-weight: 800;
+  font-weight: 700;
 }
 .vx-tape-v.best::after {
   content: ' ★';
@@ -416,10 +415,8 @@
   min-width: 0;
 }
 .vx-round-k {
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 700;
   color: var(--text-3);
 }
 .vx-round-name {
@@ -473,7 +470,9 @@
 }
 .vx-num {
   font-size: 1.9rem;
-  font-weight: 900;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   color: var(--text-1);
@@ -499,7 +498,7 @@
   max-width: 100%;
   padding: 7px 14px 7px 10px;
   border-radius: 999px;
-  font-weight: 800;
+  font-weight: 700;
   background: color-mix(in srgb, var(--c) 18%, var(--surface-1));
   border: 2px solid var(--c);
   color: var(--text-1);
@@ -549,10 +548,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 700;
   color: var(--warn-text);
 }
 .vx-moment-k svg {
@@ -591,10 +588,8 @@
   overflow: hidden;
 }
 .vx-moment-q span {
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 700;
   color: var(--text-3);
   margin-right: 6px;
 }
@@ -634,7 +629,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-weight: 800;
+  font-weight: 700;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -653,9 +648,7 @@
   gap: 4px;
   flex: none;
   font-size: 0.8rem;
-  font-weight: 900;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: 700;
   padding: 3px 10px 3px 6px;
   border-radius: 999px;
   color: #fff;
@@ -678,10 +671,8 @@
   min-width: 0;
 }
 .vx-ans-final span {
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 700;
   color: var(--text-3);
   flex: none;
 }
@@ -772,7 +763,9 @@
   align-items: center;
   gap: 14px;
   font-size: 4.2rem;
-  font-weight: 900;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
@@ -822,14 +815,12 @@
 .vx-stat-k {
   display: grid;
   text-align: center;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 0.95rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-2);
 }
 .vx-stat-k small {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
@@ -837,7 +828,9 @@
 }
 .vx-stat-v {
   font-size: 1.5rem;
-  font-weight: 800;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--text-2);
 }
@@ -1053,7 +1046,6 @@
 }
 .vxd .vx-round-k {
   font-size: 19px;
-  letter-spacing: 0.2em;
   color: var(--accent);
 }
 .vxd .vx-round-name {
@@ -1083,9 +1075,7 @@
 }
 .vxd-running-k {
   font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--text-3);
 }
 .vxd-running-row {
@@ -1096,7 +1086,7 @@
 }
 .vxd-rn {
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 700;
   max-width: 190px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1104,8 +1094,10 @@
 }
 .vxd-rv {
   font-size: 64px;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
   line-height: 1;
-  font-weight: 900;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   display: inline-block;
 }
@@ -1151,7 +1143,7 @@
   align-items: end;
   gap: 20px;
   font-size: 28px;
-  font-weight: 800;
+  font-weight: 700;
 }
 .vxd-bars-names span {
   white-space: nowrap;
@@ -1164,8 +1156,6 @@
 .vxd-bars-names .vxd-out {
   font-size: 18px;
   font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 .vx-bars.big {

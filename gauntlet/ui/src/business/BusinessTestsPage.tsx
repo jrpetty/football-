@@ -9,7 +9,6 @@ import { Link, pathOf, useRoute } from '../router.tsx';
 import { useViewerCaption } from '../context.tsx';
 import { ErrorState, LoadingPage, PageHead, cx } from '../components/ui.tsx';
 import { ExplainIcon } from '../components/viz/ExplainIcon.tsx';
-import { AreaIcon } from '../simple/icons.tsx';
 import { businessApi } from './businessApi.ts';
 import { DemoNote, LevelTag, ScenarioGlyph, scenarioStyle } from './LadderParts.tsx';
 import { runBusinessHref } from './BusinessHomePage.tsx';
@@ -40,11 +39,6 @@ export default function BusinessTestsPage() {
   return (
     <div className="page biz-page biz-tests" data-area="business">
       <PageHead
-        eyebrow={
-          <span className="biz-eyebrow">
-            <AreaIcon.Business /> Business
-          </span>
-        }
         title="Business tests"
         sub="Every test on the Business Ladder, by business area and level. Each one is a real job, marked by machine against answers worked out by a solver."
         actions={

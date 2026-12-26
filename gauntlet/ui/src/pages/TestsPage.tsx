@@ -94,7 +94,6 @@ export default function TestsPage() {
   return (
     <div className="page">
       <PageHead
-        eyebrow="Lab"
         title="Test Library"
         sub="Every test is versioned and hashed. Change a prompt, answer or scorer and the hash changes — old results stop counting, by design."
         actions={

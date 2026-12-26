@@ -13,7 +13,7 @@ The sidebar starts simple, with six items named after what you want to do:
   this page.
 * **Results** (Leaderboard · Best on each test · Past runs · History).
 * **Make a video** (Presenter · Head to Head · Studio · The Gallery).
-* **Copy & paste tests** (Manual Inbox · Grading Station · Blind review · Grade one answer).
+* **Copy & paste** (Manual Inbox · Grading Station · Blind review · Grade one answer).
 * **Settings** (API keys · Budget · Models).
 
 **Show all tools** at the bottom of the sidebar reveals every page (New Model Day, Viewer Challenge, Publish, the
@@ -274,7 +274,7 @@ simply get the plain score view, as before. Add `?plain=1` to the address to see
 
 ## Grading: you, the AI, or both
 
-Open **Copy & paste tests → Grading Station** in the sidebar. It lists every answer in a run that a person can look at, with the ones
+Open **Copy & paste → Grading Station** in the sidebar. It lists every answer in a run that a person can look at, with the ones
 that still need a grade first. Pick a run at the top, then work through the list on the left.
 
 **What you see for each answer**

@@ -22,10 +22,8 @@
   align-items: center;
   gap: 8px;
   color: var(--area-business);
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
 }
 .biz-eyebrow.life {
   color: var(--area-life);
@@ -68,9 +66,7 @@
 .biz-demo b {
   color: var(--text-1);
   margin-right: 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
 }
 .biz-glyph {
   display: inline-grid;
@@ -105,7 +101,7 @@
   height: 22px;
   padding: 0 9px;
   border-radius: 999px;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 650;
   white-space: nowrap;
   color: var(--text-2);
@@ -146,8 +142,7 @@
   border-radius: 6px;
   background: var(--area-soft);
   color: var(--area);
-  font-size: 0.78rem;
-  letter-spacing: 0.04em;
+  font-size: 0.8rem;
 }
 
 /* ───────── Hero (Business home) ───────── */
@@ -186,15 +181,13 @@
 .biz-hero h1 {
   margin: 0;
   font-size: clamp(2rem, 1.2rem + 2.6vw, 3.6rem);
+  font-family: var(--font-display);
   line-height: 1.04;
   letter-spacing: -0.025em;
   font-weight: 760;
 }
 .biz-hero h1 .hl {
-  background: var(--area-business-grad);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--area-business);
 }
 .biz-hero .lede {
   margin: 0;
@@ -228,15 +221,15 @@
   box-shadow: inset 0 0 0 1px var(--border);
 }
 .biz-hero-stats dt {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   color: var(--text-3);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   font-weight: 650;
 }
 .biz-hero-stats dd {
   margin: 4px 0 0;
   font-size: 2rem;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
   font-weight: 760;
   font-variant-numeric: tabular-nums;
 }
@@ -298,7 +291,9 @@
 }
 .biz-stairs .step-num {
   font-size: 2.1rem;
-  font-weight: 800;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1;
   color: var(--area-business);
   font-variant-numeric: tabular-nums;
@@ -439,7 +434,7 @@
 }
 .biz-mini .st {
   color: var(--text-3);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
 }
 .biz-mini .rung.built .st {
   color: var(--text-2);
@@ -532,9 +527,7 @@
   gap: 8px;
 }
 .biz-picker .lbl {
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  font-size: 0.8rem;
   color: var(--text-3);
   font-weight: 650;
   margin-right: 4px;
@@ -567,7 +560,7 @@
   background: color-mix(in srgb, var(--mc) 14%, var(--surface-1));
 }
 .biz-model .cov {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
@@ -655,7 +648,9 @@
 }
 .biz-height .big {
   font-size: 1.9rem;
-  font-weight: 800;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1;
   color: var(--text-1);
 }
@@ -715,7 +710,7 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   background: var(--surface-3);
   color: var(--text-2);
@@ -773,14 +768,14 @@
   height: 22px;
   padding: 0 8px;
   border-radius: 999px;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 700;
   background: color-mix(in srgb, var(--mc) 22%, var(--surface-2));
   box-shadow: inset 0 0 0 1px var(--mc);
 }
 .biz-flag::before {
   content: '▲';
-  font-size: 0.6rem;
+  font-size: 0.8rem;
   margin-right: 5px;
   color: var(--mc);
 }
@@ -842,7 +837,7 @@
   white-space: nowrap;
 }
 .biz-score .num {
-  font-weight: 800;
+  font-weight: 700;
   font-size: 1.05rem;
   min-width: 2ch;
   text-align: right;
@@ -883,7 +878,7 @@
   box-shadow: 0 0 0 2px var(--surface-1);
 }
 .biz-score .rng {
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   color: var(--text-3);
   white-space: nowrap;
 }
@@ -1048,9 +1043,7 @@
 }
 .biz-tcard h4 {
   margin: 0 0 4px;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  font-size: 0.8rem;
   color: var(--text-3);
 }
 .biz-tcard .tc-cols p {
@@ -1230,7 +1223,7 @@
 }
 .biz-ladder.slide .biz-rung .rung-soon {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
 }
 .biz-ladder.slide .rung-compare {
   gap: 1px;

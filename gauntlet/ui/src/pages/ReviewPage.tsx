@@ -168,11 +168,6 @@ export default function ReviewPage() {
   return (
     <div className="page review-page">
       <PageHead
-        eyebrow={
-          <span className="row" style={{ gap: 8 }}>
-            <Icon.EyeOff style={{ width: 14, height: 14 }} /> Blind review
-          </span>
-        }
         title="Blind Review"
         sub="Rate anonymised outputs side by side. Identities stay hidden until you submit — so the score reflects the work, not the brand."
         actions={

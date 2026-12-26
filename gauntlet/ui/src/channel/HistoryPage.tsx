@@ -120,11 +120,6 @@ export default function HistoryPage() {
   return (
     <div className="page ch-page">
       <PageHead
-        eyebrow={
-          <span className="row" style={{ gap: 8 }}>
-            <Icon.Chart style={{ width: 14, height: 14 }} /> Channel
-          </span>
-        }
         title="Model history"
         sub="Has AI really got better? Every model’s score against its release date, one line per family."
         actions={

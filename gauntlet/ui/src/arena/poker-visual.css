@@ -107,10 +107,8 @@ html[data-broadcast='on'] .ar-side.eng-turns .ar-moves {
   animation: pk-pop 420ms var(--ease-out) both;
 }
 .pk-sd-k {
-  font-size: 0.74rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 700;
   color: var(--gold);
 }
 .pk-sd-line {
@@ -128,9 +126,8 @@ html[data-broadcast='on'] .ar-side.eng-turns .ar-moves {
 .pk-sd-vs {
   grid-column: 2;
   grid-row: 1;
-  font-weight: 900;
+  font-weight: 700;
   font-size: 1rem;
-  letter-spacing: 0.08em;
   color: var(--gold);
   white-space: nowrap;
 }
@@ -156,7 +153,7 @@ html[data-broadcast='on'] .ar-side.eng-turns .ar-moves {
 }
 .pk-sd-name {
   font-size: 1.15rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 .pk-sd-cards {
   display: flex;
@@ -184,7 +181,7 @@ html[data-broadcast='on'] .ar-side.eng-turns .ar-moves {
   border-radius: 6px;
   background: var(--surface-3);
   color: var(--text-3);
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 650;
   text-align: center;
   line-height: 1.15;
@@ -229,10 +226,8 @@ html[data-broadcast='on'] .ar-side.eng-turns .ar-moves {
   justify-content: space-between;
   align-items: center;
   gap: 6px;
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 700;
   color: var(--text-2);
   min-height: 30px;
 }
@@ -275,7 +270,7 @@ html[data-broadcast='on'] .ar-side.eng-turns .ar-moves {
 }
 .pk-tl-a.allin span {
   color: var(--bad-text);
-  font-weight: 800;
+  font-weight: 700;
 }
 .pk-tl-a.fold span {
   color: var(--text-3);
@@ -289,7 +284,7 @@ html[data-broadcast='on'] .ar-side.eng-turns .ar-moves {
   grid-column: 1 / -1;
   padding: 6px 12px;
   border-radius: var(--r-md);
-  font-weight: 800;
+  font-weight: 700;
   background: color-mix(in srgb, var(--c) 18%, var(--surface-2));
   border-left: 4px solid var(--c);
 }

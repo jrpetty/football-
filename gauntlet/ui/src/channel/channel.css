@@ -81,7 +81,9 @@
 }
 .ch-jump .big {
   font-size: 1.9rem;
-  font-weight: 800;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   color: var(--good-text);
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
@@ -123,7 +125,7 @@
   min-width: 0;
 }
 .ch-folder .label {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--text-3);
   font-weight: 650;
   width: 48px;
@@ -198,7 +200,7 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-weight: 800;
+  font-weight: 700;
   background: var(--surface-3);
   color: var(--text-2);
 }
@@ -251,7 +253,9 @@
 }
 .ch-cost .v {
   font-size: 1.9rem;
-  font-weight: 800;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
@@ -291,21 +295,22 @@
 }
 .ch-rank {
   font-size: 4.2rem;
-  font-weight: 850;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1;
   letter-spacing: -0.03em;
-  background: var(--brand-grad);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--text-1);
   margin-top: 6px;
 }
 .ch-rank small {
   font-size: 1.4rem;
-  -webkit-text-fill-color: var(--text-3);
+  color: var(--text-3);
 }
 .ch-idx {
   font-size: 1.6rem;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
   font-weight: 750;
   font-variant-numeric: tabular-nums;
 }
@@ -480,14 +485,14 @@
 .cs-jump .k {
   grid-column: 1 / -1;
   font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--text-3);
 }
 .cs-jump .v {
   font-size: 52px;
-  font-weight: 850;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   color: var(--good-text);
   font-variant-numeric: tabular-nums;
 }
@@ -514,17 +519,16 @@
 }
 .cs-tag {
   font-size: 18px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-weight: 700;
   padding: 8px 16px;
   border-radius: 8px;
   color: var(--accent-ink);
-  background: var(--brand-grad);
+  background: var(--accent);
 }
 .cs-question {
   margin: 0;
   font-size: 56px;
+  font-family: var(--font-display);
   line-height: 1.22;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -560,14 +564,14 @@
 }
 .cs-answer .k {
   font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--good-text);
 }
 .cs-answer .v {
   font-size: 60px;
-  font-weight: 850;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1.05;
 }
 .cs-outcomes {

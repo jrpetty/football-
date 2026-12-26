@@ -61,11 +61,6 @@ function GalleryPicker() {
   return (
     <div className="page gallery-page">
       <PageHead
-        eyebrow={
-          <span className="row" style={{ gap: 8 }}>
-            <Icon.Image style={{ width: 14, height: 14 }} /> Art
-          </span>
-        }
         title="The Gallery"
         sub="Every model’s painting of the same museum commission, hung side by side with its placard, the judges’ checklist and their reasons."
       />

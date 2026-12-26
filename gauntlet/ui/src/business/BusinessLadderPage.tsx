@@ -53,11 +53,6 @@ export default function BusinessLadderPage() {
   return (
     <div className="page biz-page biz-ladder-page" data-area="business">
       <PageHead
-        eyebrow={
-          <span className="biz-eyebrow">
-            <AreaIcon.Business /> Business
-          </span>
-        }
         title={def.title}
         sub={def.tagline}
         actions={

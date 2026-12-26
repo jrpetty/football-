@@ -82,11 +82,6 @@ export default function GradePage() {
   return (
     <div className="page">
       <PageHead
-        eyebrow={
-          <span className="row" style={{ gap: 8 }}>
-            <Icon.Target style={{ width: 14, height: 14 }} /> Lab
-          </span>
-        }
         title="Grader"
         sub="Paste any model’s reply to a test case and see exactly how Gauntlet would score it — same extraction, same checks, same judge panel."
       />

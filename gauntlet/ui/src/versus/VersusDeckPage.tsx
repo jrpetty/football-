@@ -313,7 +313,6 @@ function DeckView(p: {
         <div className="deck-bg vxd-bg" aria-hidden="true">
           <div className="glow a" />
           <div className="glow b" />
-          <div className="grid" />
         </div>
         <header className="d-top">
           <span className="d-brand">

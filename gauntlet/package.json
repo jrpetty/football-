@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Gauntlet \u2014 a reproducible, multi-provider AI model benchmarking lab",
+  "description": "Gauntlet — a reproducible, multi-provider AI model benchmarking lab",
   "engines": {
     "node": ">=22.18.0"
   },
@@ -27,6 +27,8 @@
     "playwright-core": "^1.56.0"
   },
   "devDependencies": {
+    "@fontsource-variable/archivo": "^6.0.0",
+    "@fontsource-variable/inter": "^6.0.0",
     "@types/node": "^22.18.0",
     "@types/react": "^18.3.5",
     "@types/react-dom": "^18.3.0",

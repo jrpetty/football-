@@ -31,8 +31,6 @@
 .dl-eyebrow {
   font-size: var(--fs-micro);
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--area-accent, var(--accent));
 }
 .dl-titles h3 {
@@ -56,8 +54,6 @@
   flex: none;
   font-size: var(--fs-micro);
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--text-2);
   border: 1px solid var(--border-strong);
   border-radius: 999px;
@@ -92,7 +88,7 @@
   height: 22px;
   border-radius: 50%;
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 700;
   color: var(--accent-ink);
   background: var(--area-accent, var(--accent));
 }
@@ -114,6 +110,7 @@
 .dl-card .dl-lead .dl-note {
   flex: 1 1 320px;
   font-size: 1.3rem;
+  font-family: var(--font-display);
   line-height: 1.3;
   font-weight: 750;
   letter-spacing: -0.01em;
@@ -189,8 +186,6 @@
   padding: 10px 12px 7px;
   font-size: var(--fs-micro);
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--text-3);
   border-bottom: 1px solid var(--border);
   min-width: 0;
@@ -237,16 +232,16 @@
 }
 .cs-lv b {
   font-size: 1.45rem;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
   line-height: 1;
-  font-weight: 850;
+  font-weight: 700;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   color: var(--text-1);
 }
 .cs-lv.ground b {
   font-size: var(--fs-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-3);
   font-weight: 750;
 }
@@ -444,7 +439,7 @@
   line-height: 1.2;
 }
 .cs-wall-sign b {
-  font-weight: 800;
+  font-weight: 700;
   margin-right: 3px;
 }
 .cs-wall-sign span {
@@ -471,8 +466,6 @@
   gap: 2px;
   font-size: 10.5px;
   font-weight: 750;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--text-3);
   white-space: nowrap;
 }
@@ -550,7 +543,7 @@
   color: var(--ink, #fff);
   font: inherit;
   font-size: calc(var(--tok) * 0.3);
-  font-weight: 850;
+  font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1;
   box-shadow:
@@ -614,7 +607,7 @@ button.cs-ball:focus-visible {
   border-radius: 50%;
   font-style: normal;
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0;
   box-shadow: 0 0 0 2px var(--surface-1);
 }
@@ -650,7 +643,7 @@ button.cs-ball:focus-visible {
   color: var(--text-2);
 }
 .cs-tag-h {
-  font-weight: 800;
+  font-weight: 700;
   color: var(--text-1);
   white-space: nowrap;
 }
@@ -685,9 +678,7 @@ button.cs-ball:focus-visible {
   border-left-width: 1px;
   border-style: dashed;
   font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--text-2);
 }
 /* during the climb the name tags, the "once" ghosts and the wall wait; they appear as the tokens arrive */
@@ -843,7 +834,7 @@ button.cs-ball:focus-visible {
 }
 .cs-bl-mark.x {
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 700;
   color: var(--bad-text);
 }
 .cs-bl-mark.x.fell {
@@ -858,7 +849,7 @@ button.cs-ball:focus-visible {
 }
 .cs-bl-mark.q {
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--text-3);
 }
 .cs-bl-none {
@@ -872,8 +863,6 @@ button.cs-ball:focus-visible {
   transform: rotate(180deg);
   font-size: var(--fs-micro);
   font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 
@@ -919,7 +908,7 @@ button.cs-ball:focus-visible {
   border-radius: 50%;
   background: var(--surface-3);
   color: var(--text-2);
-  font-weight: 800;
+  font-weight: 700;
   font-size: 12px;
 }
 .dl-bt-ico svg {
@@ -977,7 +966,7 @@ button.cs-ball:focus-visible {
   height: 14px;
   border-radius: 50%;
   font-size: 9.5px;
-  font-weight: 900;
+  font-weight: 700;
 }
 .dl-tip {
   margin: 0;
@@ -1042,7 +1031,7 @@ button.cs-ball:focus-visible {
 }
 .dl-model-rungs b {
   font-size: var(--fs-small);
-  font-weight: 800;
+  font-weight: 700;
 }
 .dl-model-rungs small {
   font-size: 10px;
@@ -1095,7 +1084,7 @@ button.cs-ball:focus-visible {
 }
 .dl-lv b {
   font-size: var(--fs-small);
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--text-1);
   min-width: 2.2em;
@@ -1115,8 +1104,6 @@ button.cs-ball:focus-visible {
 .dl-axis-h {
   font-size: var(--fs-micro);
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-3);
   justify-content: flex-end;
   padding-bottom: var(--s-2);
@@ -1170,8 +1157,9 @@ button.cs-ball:focus-visible {
 }
 .dl-h b {
   font-size: 1.75rem;
+  font-family: var(--font-display);
   line-height: 1;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text-1);
 }
@@ -1268,7 +1256,7 @@ button.cs-ball:focus-visible {
   font-style: normal;
   font-size: 10px;
   line-height: 1;
-  font-weight: 900;
+  font-weight: 700;
 }
 .dl-chip.k-pass {
   background: var(--good);
@@ -1317,7 +1305,7 @@ button.cs-ball:focus-visible {
   display: grid;
   place-items: center;
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 700;
   color: #ffffff;
   background: var(--c);
   box-shadow: 0 0 0 2px var(--surface-1);
@@ -1337,9 +1325,7 @@ button.cs-ball:focus-visible {
   border: 1.5px dashed color-mix(in srgb, var(--c) 70%, transparent);
   background: var(--surface-1);
   font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: color-mix(in srgb, var(--c) 60%, var(--text-1));
 }
 .dl-legend {
@@ -1805,7 +1791,8 @@ html[data-broadcast='on'] .dl-chip {
 }
 .s-ladder .tr-k {
   font-size: 30px;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 700;
   color: var(--text-1);
 }
 .s-ladder-grows {
@@ -1851,7 +1838,7 @@ html[data-broadcast='on'] .dl-chip {
 .height-value {
   grid-row: 1 / span 2;
   font-size: 1.15rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 .height-sub {
@@ -1862,7 +1849,7 @@ html[data-broadcast='on'] .dl-chip {
 .height-warn {
   margin-left: 2px;
   color: var(--warn-text);
-  font-weight: 800;
+  font-weight: 700;
 }
 .lh-card .card-head .t {
   display: flex;
@@ -1890,8 +1877,6 @@ html[data-broadcast='on'] .dl-chip {
   margin-top: 2px;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 .lh-model {
@@ -1908,7 +1893,7 @@ html[data-broadcast='on'] .dl-chip {
 }
 .lh-cell .lh-h {
   display: block;
-  font-weight: 800;
+  font-weight: 700;
   font-size: var(--fs-body);
   line-height: 1.2;
 }
@@ -2001,8 +1986,6 @@ html[data-broadcast='on'] .dl-chip {
 .lh-tag {
   font-size: 10px;
   font-weight: 750;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   padding: 1px 7px;
   border-radius: 999px;
   border: 1px dashed var(--border-strong);
@@ -2042,8 +2025,6 @@ html[data-broadcast='on'] .dl-chip {
 .lh-mini-cal small {
   font-size: 9px;
   font-weight: 750;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 .cs-mini {
@@ -2084,13 +2065,13 @@ html[data-broadcast='on'] .dl-chip {
 .cs-mini .who-t {
   fill: var(--surface-1);
   font-size: 6.2px;
-  font-weight: 900;
+  font-weight: 700;
   text-anchor: middle;
 }
 .cs-mini .x {
   fill: var(--bad-text);
   font-size: 6px;
-  font-weight: 900;
+  font-weight: 700;
   text-anchor: middle;
 }
 .cs-mini .x.fell {

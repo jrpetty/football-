@@ -20,14 +20,11 @@
 .ca-h,
 .ca-muted,
 .ca-dir-name {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 750;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 .ca-muted {
-  letter-spacing: 0.06em;
   font-weight: 650;
 }
 
@@ -69,12 +66,12 @@
   white-space: nowrap;
 }
 .ca-flines {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   color: var(--text-3);
 }
 .ca-ftag {
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.8rem;
+  font-weight: 700;
   text-align: center;
 }
 .ca-file.st-modified,
@@ -91,7 +88,7 @@
   color: var(--text-3);
 }
 .ca-file.st-readonly .ca-ftag {
-  font-size: 0.6rem;
+  font-size: 0.8rem;
   opacity: 0.8;
 }
 .ca-file.touched {
@@ -105,7 +102,7 @@
   flex-wrap: wrap;
   gap: 4px 12px;
   margin-top: 4px;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   color: var(--text-3);
 }
 .ca-legend span {
@@ -144,10 +141,8 @@
   flex: none;
   padding: 3px 10px;
   border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 700;
   background: var(--surface-4);
   color: var(--text-2);
 }
@@ -266,7 +261,7 @@
 }
 .ca-x {
   color: var(--bad-text);
-  font-weight: 800;
+  font-weight: 700;
 }
 .ca-allgreen {
   padding: 18px;
@@ -274,7 +269,8 @@
   background: var(--good-soft);
   color: var(--good-text);
   font-size: 1.35rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 700;
   text-align: center;
 }
 .ca-note {
@@ -350,7 +346,9 @@
 }
 .ca-verdict-num {
   font-size: 3.6rem;
-  font-weight: 850;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1;
   letter-spacing: -0.03em;
 }
@@ -393,7 +391,9 @@
 }
 .ca-bar-num b {
   font-size: 1.9rem;
-  font-weight: 850;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1;
 }
 .ca-bar-num small {

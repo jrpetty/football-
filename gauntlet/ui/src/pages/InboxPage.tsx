@@ -413,11 +413,6 @@ export default function InboxPage() {
   return (
     <div className="page inbox-page">
       <PageHead
-        eyebrow={
-          <span className="row" style={{ gap: 8 }}>
-            <Icon.Inbox style={{ width: 14, height: 14 }} /> Manual models
-          </span>
-        }
         title={
           <span className="row" style={{ gap: 12 }}>
             Manual Inbox {list && <span className={cx('badge lg', filtered.length ? 'live' : 'good')}>{filtered.length ? `${filtered.length} waiting` : 'all caught up'}</span>}

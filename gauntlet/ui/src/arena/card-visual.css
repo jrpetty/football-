@@ -89,8 +89,6 @@
 .mc-pip-n {
   color: var(--text-3);
   font-size: 18px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   font-weight: 700;
 }
 @keyframes mc-pip {

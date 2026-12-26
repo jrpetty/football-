@@ -289,7 +289,7 @@
   font-size: 0.95rem;
 }
 .gal-sm .gal-empty span {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
 }
 .gal-sm .gal-empty svg {
   width: 30px;
@@ -307,7 +307,7 @@
   border-radius: 999px;
   background: rgba(20, 16, 10, 0.72);
   color: #f4e8cc;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   letter-spacing: 0.02em;
 }
 
@@ -388,9 +388,7 @@
   min-width: 0;
 }
 .gp-k {
-  font-size: 0.68rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
   color: var(--placard-ink-2);
 }
 .gp-fact b {
@@ -414,7 +412,7 @@
 }
 .gp-foot {
   margin-top: 6px;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--placard-ink-2);
 }
 .gp-foot b {
@@ -457,9 +455,7 @@
   margin-top: 8px;
 }
 .bc-group-label {
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
   color: var(--gal-ink-3);
   margin: 4px 0 4px;
 }
@@ -495,7 +491,7 @@
   gap: 1px;
 }
 .bc-reasons li {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   line-height: 1.35;
   color: var(--gal-ink-2);
 }
@@ -509,10 +505,8 @@
   margin-right: 6px;
   padding: 0 6px;
   border-radius: 4px;
-  font-size: 0.68rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   text-align: center;
   color: #fff;
 }
@@ -530,7 +524,7 @@
 }
 .bc-splitnote {
   margin-top: 2px;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   color: var(--gal-partly);
 }
 .is-compact .bc-item {
@@ -608,7 +602,7 @@
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px solid var(--gal-card-line);
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   color: var(--gal-ink-2);
 }
 .bc-legend span {
@@ -730,7 +724,7 @@
 .ar-scale {
   position: relative;
   height: 16px;
-  font-size: 0.66rem;
+  font-size: 0.8rem;
   color: var(--gal-ink-3);
 }
 .ar-scale span {
@@ -749,7 +743,7 @@
   color: var(--gal-ink-2);
 }
 .ar-scale-key {
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   color: var(--gal-ink-3);
 }
 .ar-judges {
@@ -792,7 +786,7 @@
 }
 .ar-note {
   margin: 8px 0 0;
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   color: var(--gal-ink-3);
   line-height: 1.45;
 }
@@ -874,9 +868,7 @@
 }
 .gal-headline .gh-eyebrow {
   font-family: var(--font-sans);
-  font-size: 0.72rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
   color: var(--gal-ink-3);
 }
 .gal-headline .gh-title {

@@ -64,7 +64,7 @@
   font-size: 0.86rem;
 }
 .uv-tab-name {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   color: var(--text-3);
   white-space: nowrap;
   overflow: hidden;
@@ -84,7 +84,7 @@
 .uv-glyph.k-html,
 .uv-glyph.k-video,
 .uv-glyph.k-replay {
-  background: rgba(167, 139, 250, 0.16);
+  background: var(--surface-3);
   color: var(--accent-2);
 }
 .uv-glyph.k-image,
@@ -115,7 +115,7 @@
   border-radius: 999px;
   background: var(--surface-3);
   font-weight: 650;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   white-space: nowrap;
 }
 .uv-name {
@@ -172,7 +172,7 @@
   gap: 8px;
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
 }
 .uv-code-tools .muted {
   margin-right: auto;
@@ -419,7 +419,7 @@
   border: 0;
   padding: 0;
   cursor: pointer;
-  background: radial-gradient(ellipse at 50% 40%, rgba(167, 139, 250, 0.28), rgba(5, 8, 13, 0.95) 70%);
+  background: rgba(12, 13, 15, 0.92);
   color: #fff;
 }
 .uv-cover-img {
@@ -454,8 +454,7 @@
   width: 84px;
   height: 84px;
   border-radius: 50%;
-  background: var(--brand-grad);
-  box-shadow: 0 10px 40px -8px rgba(34, 211, 238, 0.7);
+  background: var(--accent);
   transition: transform 0.15s ease;
 }
 .uv-cover:hover .uv-play-disc {
@@ -469,7 +468,8 @@
 }
 .uv-cover-t {
   font-size: 1.5rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 .uv-cover-s {
@@ -492,10 +492,8 @@
   overflow-x: auto;
 }
 .uv-shots-k {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   color: var(--text-3);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   white-space: nowrap;
 }
 .uv-shot {
@@ -590,7 +588,7 @@
   gap: 6px;
   margin-left: auto;
   color: var(--text-2);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
 }
 .uv-legend .lg {
   display: inline-block;
@@ -733,10 +731,8 @@ html[data-broadcast='on'] .uv-md {
 }
 .uv-pdf-text-k {
   margin-bottom: 8px;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 .uv-pdf-text p {

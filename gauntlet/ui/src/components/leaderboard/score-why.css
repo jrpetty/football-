@@ -70,15 +70,15 @@
 }
 .why-index-num .k,
 .why-index-num .s {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--text-3);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   font-weight: 650;
 }
 .why-index-num .v {
   font-size: 2.4rem;
-  font-weight: 800;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1.05;
 }
 .why-headline {
@@ -152,7 +152,7 @@
   font-weight: 650;
 }
 .why-cat-score {
-  font-weight: 800;
+  font-weight: 700;
   text-align: right;
 }
 .why-chev {
@@ -208,7 +208,7 @@
 }
 .why-test-score {
   margin-left: auto;
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
 }
 .why-test-facts {
@@ -256,10 +256,8 @@
   display: none;
 }
 .be-chip {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 750;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
   padding: 2px 8px;
   border-radius: 999px;
   border: 1px dashed var(--text-3);
@@ -355,7 +353,7 @@ html[data-broadcast='on'] .why-points {
   place-items: center;
   background: var(--accent-soft);
   color: var(--accent-strong, var(--accent));
-  font-size: 0.78rem;
+  font-size: 0.8rem;
 }
 .why-ladder strong {
   color: var(--text-1);
@@ -474,7 +472,7 @@ html[data-broadcast='on'] .why-points {
   place-items: center;
   background: var(--v-soft);
   color: var(--v-text);
-  font-weight: 800;
+  font-weight: 700;
 }
 .why-q-main {
   display: grid;
@@ -497,7 +495,7 @@ html[data-broadcast='on'] .why-points {
 }
 .why-q-score {
   margin-left: auto;
-  font-weight: 800;
+  font-weight: 700;
 }
 .why-q-tries {
   margin: 0;

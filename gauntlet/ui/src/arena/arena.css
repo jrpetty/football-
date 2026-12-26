@@ -252,8 +252,7 @@
   padding: 0.2cqi 1cqi;
   border-radius: 999px;
   font-size: max(10px, 2.1cqi);
-  font-weight: 900;
-  letter-spacing: 0.06em;
+  font-weight: 700;
   color: #111;
   background: #fff;
   animation: c4-threat 1.1s ease-in-out infinite alternate;
@@ -293,8 +292,8 @@
   justify-content: center;
 }
 .lg-win {
-  font-size: 0.66rem;
-  font-weight: 900;
+  font-size: 0.8rem;
+  font-weight: 700;
   padding: 1px 6px;
   border-radius: 999px;
   background: #fff;
@@ -466,9 +465,8 @@
 }
 .vs-flag {
   margin-left: auto;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
+  font-size: 0.8rem;
+  font-weight: 700;
   padding: 3px 8px;
   border-radius: 999px;
 }
@@ -528,8 +526,8 @@
 }
 .vs-vs {
   font-size: 1.4rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
+  font-family: var(--font-display);
+  font-weight: 700;
   color: var(--text-3);
 }
 .vs-mid {
@@ -540,9 +538,7 @@
   gap: 2px;
 }
 .vs-round {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  font-size: 0.8rem;
   color: var(--accent);
   font-weight: 750;
 }
@@ -551,11 +547,12 @@
 }
 .vs-series {
   font-size: 1.5rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 700;
 }
 .vs-result {
   font-size: 1.05rem;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--gold);
 }
 
@@ -743,13 +740,11 @@
 .mv-t {
   margin-left: auto;
   color: var(--text-3);
-  font-size: 0.76rem;
+  font-size: 0.8rem;
 }
 .mv-tag {
-  font-size: 0.66rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   padding: 1px 5px;
   border-radius: 4px;
   background: var(--surface-3);
@@ -780,7 +775,7 @@
 .mv-a-head {
   display: flex;
   justify-content: space-between;
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   padding: 6px 10px;
   color: var(--text-2);
   border-bottom: 1px solid var(--border);
@@ -983,9 +978,8 @@ a.bk-match:hover {
   top: -9px;
   right: 10px;
   z-index: 2;
-  font-size: 0.6rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  font-size: 0.8rem;
+  font-weight: 700;
   padding: 1px 7px;
   background: var(--live-fill);
   color: #fff;
@@ -1026,7 +1020,7 @@ a.bk-match:hover {
 .bk-seed {
   width: 1.4em;
   text-align: right;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   color: var(--text-3);
   flex: none;
 }
@@ -1095,7 +1089,7 @@ a.bk-match:hover {
   position: absolute;
   top: calc(100% + 3px);
   left: 10px;
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   color: var(--warn-text);
   white-space: nowrap;
 }
@@ -1214,7 +1208,7 @@ a.bk-match:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   padding: 2px 8px 2px 6px;
   border-radius: 999px;
   background: var(--surface-3);
@@ -1320,13 +1314,13 @@ a.bk-match:hover {
 }
 .ar-pv-seed {
   color: var(--text-3);
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   min-width: 1.2em;
   text-align: right;
 }
 .ar-pv-vs {
   color: var(--text-3);
-  font-size: 0.72rem;
+  font-size: 0.8rem;
 }
 .ar-games-table tr.is-live td {
   background: var(--live-soft);
@@ -1470,7 +1464,8 @@ html[data-broadcast='on'] .bracket {
 }
 .mc-round {
   font-size: 56px;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 700;
   letter-spacing: -0.03em;
 }
 .mc-game {
@@ -1521,8 +1516,6 @@ html[data-broadcast='on'] .bracket {
 .mc-seed {
   font-size: 18px;
   color: var(--text-3);
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
 }
 .mc-names strong {
   font-size: 44px;
@@ -1538,7 +1531,9 @@ html[data-broadcast='on'] .bracket {
 }
 .mc-score {
   font-size: 88px;
-  font-weight: 900;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1;
 }
 .mc-player.won .mc-score {
@@ -1549,8 +1544,7 @@ html[data-broadcast='on'] .bracket {
   top: -16px;
   left: 28px;
   font-size: 16px;
-  font-weight: 900;
-  letter-spacing: 0.14em;
+  font-weight: 700;
   padding: 4px 12px;
   border-radius: 999px;
   background: var(--gold);
@@ -1562,9 +1556,9 @@ html[data-broadcast='on'] .bracket {
 }
 .mc-vs {
   font-size: 40px;
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 700;
   color: var(--text-3);
-  letter-spacing: 0.1em;
 }
 .mc-games {
   display: grid;
@@ -1601,10 +1595,8 @@ html[data-broadcast='on'] .bracket {
 }
 .mc-g-n {
   font-size: 16px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
   color: var(--accent);
-  font-weight: 800;
+  font-weight: 700;
 }
 .mc-g-p,
 .mc-g-r {
@@ -1637,10 +1629,8 @@ html[data-broadcast='on'] .bracket {
 }
 .champ-k {
   font-size: 24px;
-  text-transform: uppercase;
-  letter-spacing: 0.2em;
   color: var(--gold);
-  font-weight: 800;
+  font-weight: 700;
 }
 .champ-name {
   font-size: 96px;
@@ -1670,8 +1660,6 @@ html[data-broadcast='on'] .bracket {
 }
 .champ-step .k {
   font-size: 16px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
   color: var(--text-3);
 }
 .champ-step b.tnum {

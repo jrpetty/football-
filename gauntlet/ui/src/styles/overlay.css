@@ -39,42 +39,42 @@ html.overlay-mode {
 
 /* ─────────── Themes ─────────── */
 .ov-theme-glass {
-  --ov-bg: rgba(8, 12, 20, 0.72);
-  --ov-bg-2: rgba(255, 255, 255, 0.06);
-  --ov-fg: #f3f6fb;
-  --ov-dim: #aab6c8;
-  --ov-line: rgba(255, 255, 255, 0.14);
-  --ov-accent: #22d3ee;
+  --ov-bg: rgba(16, 17, 19, 0.78);
+  --ov-bg-2: rgba(255, 255, 255, 0.07);
+  --ov-fg: #f7f7f5;
+  --ov-dim: #b9bbbe;
+  --ov-line: rgba(255, 255, 255, 0.12);
+  --ov-accent: #f7f7f5;
   --ov-blur: blur(14px);
   --ov-shadow: 0 18px 48px -14px rgba(0, 0, 0, 0.65);
 }
 .ov-theme-solid {
-  --ov-bg: #0b111b;
-  --ov-bg-2: #151e2c;
+  --ov-bg: #141517;
+  --ov-bg-2: #222428;
   --ov-fg: #ffffff;
-  --ov-dim: #9fb0c6;
-  --ov-line: #26344a;
-  --ov-accent: #22d3ee;
+  --ov-dim: #b9bbbe;
+  --ov-line: #303338;
+  --ov-accent: #ffffff;
   --ov-blur: none;
   --ov-shadow: 0 18px 48px -14px rgba(0, 0, 0, 0.7);
 }
 .ov-theme-light {
-  --ov-bg: rgba(255, 255, 255, 0.94);
-  --ov-bg-2: #eef2f7;
-  --ov-fg: #0b1220;
-  --ov-dim: #4a5568;
-  --ov-line: #d7dee8;
-  --ov-accent: #0891b2;
+  --ov-bg: rgba(255, 255, 255, 0.96);
+  --ov-bg-2: #eeeeeb;
+  --ov-fg: #141517;
+  --ov-dim: #4a4c50;
+  --ov-line: #dcdcd8;
+  --ov-accent: #141517;
   --ov-blur: blur(10px);
-  --ov-shadow: 0 18px 44px -18px rgba(15, 23, 42, 0.45);
+  --ov-shadow: 0 18px 44px -18px rgba(20, 20, 22, 0.4);
 }
 .ov-theme-minimal {
   --ov-bg: transparent;
   --ov-bg-2: rgba(0, 0, 0, 0.35);
   --ov-fg: #ffffff;
-  --ov-dim: #e2e8f0;
+  --ov-dim: #e2e2e0;
   --ov-line: transparent;
-  --ov-accent: #22d3ee;
+  --ov-accent: #ffffff;
   --ov-blur: none;
   --ov-shadow: none;
 }
@@ -147,9 +147,7 @@ html.overlay-mode {
   height: 30px;
 }
 .ov-word {
-  font-weight: 900;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  font-weight: 700;
   font-size: 20px;
 }
 .ov-live {
@@ -158,10 +156,8 @@ html.overlay-mode {
   gap: 6px;
   background: #ff3b4e;
   color: #fff;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 14px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   border-radius: 999px;
   padding: 3px 10px;
   text-shadow: none;
@@ -202,7 +198,7 @@ html.overlay-mode {
   background: var(--ov-bg-2);
   border-radius: 999px;
   padding: 8px 18px 8px 14px;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 26px;
   white-space: nowrap;
 }
@@ -266,7 +262,7 @@ html.overlay-mode {
   width: 26px;
   text-align: center;
   color: var(--ov-dim);
-  font-weight: 800;
+  font-weight: 700;
 }
 .ov-name {
   flex: 1;
@@ -292,7 +288,7 @@ html.overlay-mode {
 .ov-score {
   width: 76px;
   text-align: right;
-  font-weight: 900;
+  font-weight: 700;
   font-size: 28px;
 }
 .ov-foot {
@@ -331,10 +327,8 @@ html.overlay-mode {
   padding: 0 22px;
   background: var(--ov-bg-2);
   border-right: 1.5px solid var(--ov-line);
-  font-weight: 800;
+  font-weight: 700;
   font-size: 18px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 .ov-ticker-track {
@@ -367,7 +361,7 @@ html.overlay-mode {
   color: var(--ov-accent);
 }
 .ov-pts {
-  font-weight: 900;
+  font-weight: 700;
   background: var(--ov-bg-2);
   border-radius: 8px;
   padding: 2px 10px;
@@ -387,14 +381,13 @@ html.overlay-mode {
 }
 .ov-eyebrow {
   color: var(--ov-accent);
-  font-weight: 900;
+  font-weight: 700;
   font-size: 20px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
 }
 .ov-title {
   font-size: 56px;
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.01em;
   margin-top: 4px;
@@ -419,11 +412,9 @@ html.overlay-mode {
   gap: 10px;
 }
 .ov-vs-word {
-  font-weight: 900;
+  font-weight: 700;
   color: var(--ov-dim);
-  text-transform: uppercase;
   font-size: 18px;
-  letter-spacing: 0.1em;
 }
 
 .ov-error {

@@ -65,7 +65,7 @@
   background: var(--surface-3);
   color: var(--text-2);
   font-size: 0.8rem;
-  font-weight: 800;
+  font-weight: 700;
   flex: none;
 }
 .wt.leader .wt-rank {
@@ -84,7 +84,7 @@
   flex: none;
 }
 .wt-name {
-  font-weight: 800;
+  font-weight: 700;
   font-size: 1.08rem;
   flex: 0 1 auto;
   white-space: nowrap;
@@ -100,10 +100,8 @@
   border-radius: 999px;
   background: var(--gold);
   color: #1b1405;
-  font-size: 0.66rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 700;
   flex: none;
 }
 .wt-leader svg {
@@ -111,7 +109,7 @@
   height: 12px;
 }
 .wt-tag {
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   color: var(--text-3);
   border: 1px solid var(--border-strong);
   border-radius: 999px;
@@ -124,15 +122,14 @@
   align-items: baseline;
   gap: 4px;
   font-size: 1.35rem;
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 700;
   flex: none;
 }
 .wt-mean small {
-  font-size: 0.66rem;
+  font-size: 0.8rem;
   font-weight: 700;
   color: var(--text-3);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 
 .wt-case {
@@ -324,11 +321,15 @@
 }
 .wt-v-main b {
   font-size: 1.35rem;
-  font-weight: 900;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
 }
 .wt-v-score {
   font-size: 1.7rem;
-  font-weight: 900;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
 }
 .wt-v-score small {
   font-size: 0.8rem;
@@ -434,15 +435,14 @@
   animation: page-in 0.4s var(--ease-out);
 }
 .wh-now-k {
-  font-size: 0.74rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 700;
   color: var(--cc, var(--accent));
 }
 .wh-now-name {
   font-size: 1.7rem;
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1.15;
 }
 .wh-now-hook {
@@ -470,10 +470,8 @@
   border-radius: 12px;
 }
 .wh-stat .k {
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 700;
   color: var(--text-3);
 }
 .wh-stat .v {
@@ -481,7 +479,9 @@
   align-items: center;
   gap: 8px;
   font-size: 1.5rem;
-  font-weight: 900;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   min-width: 0;
 }
 .wh-stat .s {
@@ -608,10 +608,10 @@ html[data-broadcast='on'] .page.watch.cm-feed .watch-main {
 .cf-head h3 {
   margin: 0;
   font-size: 1rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 .cf-hint {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--text-3);
 }
 .cf-live {
@@ -697,7 +697,7 @@ html[data-broadcast='on'] .page.watch.cm-feed .watch-main {
   overflow-wrap: anywhere;
 }
 .cf-ago {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--text-3);
   white-space: nowrap;
   padding-top: 2px;
@@ -720,9 +720,7 @@ html[data-broadcast='on'] .page.watch.cm-feed .watch-main {
   padding: 0 1.1rem;
   background: var(--live-fill);
   color: #fff;
-  font-weight: 900;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-weight: 700;
   font-size: 0.9rem;
   flex: none;
 }
@@ -812,9 +810,7 @@ html[data-broadcast='on'] .page.watch.cm-feed .watch-main {
   align-items: center;
   gap: 6px;
   font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--ov-dim);
 }
 .ovl-k svg {
@@ -832,7 +828,8 @@ html[data-broadcast='on'] .page.watch.cm-feed .watch-main {
 }
 .ovl-name {
   font-size: 30px;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -840,7 +837,9 @@ html[data-broadcast='on'] .page.watch.cm-feed .watch-main {
 }
 .ovl-score {
   font-size: 34px;
-  font-weight: 900;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   margin-left: 6px;
 }
 .ovl-score small {
@@ -848,7 +847,6 @@ html[data-broadcast='on'] .page.watch.cm-feed .watch-main {
   font-weight: 700;
   color: var(--ov-dim);
   margin-left: 4px;
-  text-transform: uppercase;
 }
 .ovl-prog {
   display: flex;
@@ -878,7 +876,7 @@ html[data-broadcast='on'] .page.watch.cm-feed .watch-main {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #22d3ee, #a78bfa);
+  background: var(--ov-accent);
   transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .ovl-spend {
@@ -889,7 +887,8 @@ html[data-broadcast='on'] .page.watch.cm-feed .watch-main {
 }
 .ovl-spend b {
   font-size: 32px;
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 700;
 }
 .ovl .crawl {
   height: 58px;

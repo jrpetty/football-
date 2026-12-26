@@ -84,16 +84,15 @@
 }
 .lc-eyebrow {
   color: var(--text-3);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .lc-title h2 {
   margin: 0;
   font-size: 1.55rem;
+  font-family: var(--font-display);
   line-height: 1.15;
-  font-weight: 800;
+  font-weight: 700;
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
@@ -136,7 +135,7 @@
   gap: 0.35rem;
 }
 .lc-nav-cur {
-  font-weight: 800;
+  font-weight: 700;
   padding: 0 0.3rem;
   color: var(--text-2);
 }
@@ -171,11 +170,9 @@
   background: var(--surface-2);
 }
 .lc-models-t {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 700;
   color: var(--text-3);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 .lc-models-list {
   display: flex;
@@ -215,7 +212,7 @@
   white-space: nowrap;
 }
 .lc-token-mark {
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
 }
 .lc-token.t-pass .lc-token-mark {
@@ -308,7 +305,7 @@
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-ink);
-  font-weight: 800;
+  font-weight: 700;
   flex: none;
 }
 .lc-beat-t {
@@ -318,7 +315,7 @@
 .lc-beat-t h3 {
   margin: 0;
   font-size: 1.12rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 .lc-beat-sub {
   color: var(--text-2);
@@ -379,8 +376,9 @@
 }
 .lc-verdict-mark {
   font-size: 2.6rem;
+  font-family: var(--font-display);
   line-height: 1;
-  font-weight: 900;
+  font-weight: 700;
 }
 .v-pass .lc-verdict-mark,
 .v-pass .lc-verdict-t b {
@@ -400,8 +398,9 @@
 }
 .lc-verdict-t b {
   font-size: 1.7rem;
+  font-family: var(--font-display);
   line-height: 1.1;
-  font-weight: 850;
+  font-weight: 700;
 }
 .lc-verdict-t small {
   color: var(--text-2);
@@ -438,7 +437,7 @@
   gap: 0.5rem;
   padding: 0.35rem 0.5rem;
   border-bottom: 1px solid var(--border);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
 }
 .lc-raw pre {
   margin: 0;
@@ -448,7 +447,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   line-height: 1.5;
   color: var(--text-1);
 }
@@ -494,10 +493,8 @@
   gap: 0.35rem;
 }
 .lc-k {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 750;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 .lc-k-note {
@@ -530,7 +527,9 @@
 }
 .lc-big {
   font-size: 1.9rem;
-  font-weight: 850;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1;
 }
 .lc-res-k {
@@ -568,9 +567,11 @@
 }
 .lc-said-big b {
   font-size: 3.4rem;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
   line-height: 1;
   color: var(--text-1);
-  font-weight: 850;
+  font-weight: 700;
 }
 .lc-scroll-x {
   overflow-x: auto;
@@ -607,7 +608,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem 0.9rem;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--text-2);
 }
 .lc-tile-key span {
@@ -643,7 +644,7 @@
 }
 .lc-house b {
   position: relative;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   padding-bottom: 0.1rem;
 }
 .lc-house-row {
@@ -730,11 +731,9 @@
   font-size: 0.9rem;
 }
 .lc-htable thead th {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 750;
   color: var(--text-3);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   text-align: left;
   padding: 0 0.3rem;
 }
@@ -775,7 +774,7 @@
 .lc-fix {
   display: block;
   color: var(--lc-good);
-  font-weight: 800;
+  font-weight: 700;
   font-size: 0.92em;
 }
 .lc-fix::before {
@@ -842,7 +841,7 @@
   padding: 0.3rem 0.5rem;
   background: var(--surface-4);
   border-radius: 0.7rem;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   line-height: 1.3;
 }
 .lc-bubble:last-child::after {
@@ -862,7 +861,7 @@
   height: 1.15rem;
   border-radius: 50%;
   background: var(--surface-2);
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   margin-right: 0.3rem;
 }
 .lc-bubble.quiet {
@@ -908,7 +907,7 @@
 }
 .lc-fig-q {
   fill: var(--text-2);
-  font-weight: 800;
+  font-weight: 700;
   font-size: 15px;
 }
 .lc-fig-emb {
@@ -938,7 +937,7 @@
   padding: 0.05em 0.55em;
   border-radius: 999px;
   font-weight: 750;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   color: #fff;
   background: var(--text-3);
 }
@@ -979,8 +978,8 @@
   width: 1.9rem;
   height: 1.9rem;
   border-radius: 50%;
-  font-size: 0.68rem;
-  font-weight: 800;
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 .lc-dot.good {
   background: var(--lc-good-bg);
@@ -1091,7 +1090,7 @@
   flex-wrap: wrap;
 }
 .lc-replay-step {
-  font-weight: 800;
+  font-weight: 700;
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
   background: var(--surface-3);
@@ -1142,7 +1141,7 @@
 }
 .lc-sq-goal {
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 700;
   fill: var(--good-text);
 }
 .lc-sq.k-start rect {
@@ -1221,7 +1220,7 @@
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.15;
   max-width: 100%;
 }
@@ -1326,7 +1325,7 @@
   align-items: center;
 }
 .lc-op-lv {
-  font-weight: 800;
+  font-weight: 700;
   color: var(--text-3);
   font-size: 0.8rem;
 }
@@ -1351,10 +1350,8 @@
   font-size: 0.92rem;
 }
 .lc-op small {
-  font-size: 0.68rem;
+  font-size: 0.8rem;
   color: var(--text-3);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   font-weight: 700;
 }
 .lc-op.query {
@@ -1379,7 +1376,7 @@
   height: 2.3rem;
   min-width: 2.3rem;
   border-radius: 7px;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 0.85rem;
   background: var(--surface-4);
   color: var(--text-1);
@@ -1413,7 +1410,7 @@
   max-height: 24rem;
   overflow: auto;
   margin: 0;
-  font-size: 0.76rem;
+  font-size: 0.8rem;
 }
 .lc-codebox .btn {
   align-self: flex-start;
@@ -1463,7 +1460,7 @@
 .lc-testlist .lc-tile {
   height: 1.6rem;
   min-width: 1.6rem;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
 }
 
 /* ── Business ── */
@@ -1519,7 +1516,8 @@
 }
 .lc-pile-head b {
   font-size: 1.5rem;
-  font-weight: 850;
+  font-family: var(--font-display);
+  font-weight: 700;
 }
 .lc-stack {
   position: relative;
@@ -1563,7 +1561,7 @@
   animation-delay: calc(var(--i) * 45ms);
 }
 .lc-card-id {
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
   color: var(--area-business);
 }
@@ -1717,7 +1715,7 @@
   font-size: 0.9rem;
 }
 .lc-wrong-head .muted {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
 }
 .lc-wrong table {
   width: 100%;
@@ -1746,7 +1744,7 @@
 }
 .lc-was-key {
   color: var(--lc-good);
-  font-weight: 800;
+  font-weight: 700;
 }
 .lc-was-key::before {
   content: '→ ';
@@ -1798,11 +1796,9 @@
   font-weight: 600;
 }
 .lc-speech-who {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 750;
   color: var(--accent);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .lc-sqlwrong {
   margin: 0;
@@ -1828,7 +1824,7 @@
 }
 .lc-gridkey {
   font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-size: 0.8rem;
   line-height: 1.1;
   overflow: auto;
 }
@@ -2056,7 +2052,7 @@ html[data-broadcast='on'] .lc-sentence {
 .lc-card-sub {
   display: block;
   color: var(--text-3);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

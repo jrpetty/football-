@@ -127,22 +127,16 @@
   height: 36px;
   padding: 0 14px;
   border-radius: var(--r-md);
-  border: 1px solid var(--border-strong);
-  background: var(--surface-2);
+  border: 1px solid transparent;
+  background: var(--surface-3);
   color: var(--text-1);
-  font-weight: 600;
-  font-size: 0.92rem;
+  font-weight: 550;
+  font-size: 0.93rem;
   white-space: nowrap;
-  transition:
-    background var(--t-fast),
-    border-color var(--t-fast),
-    transform var(--t-fast),
-    opacity var(--t-fast);
   text-decoration: none !important;
 }
 .btn:hover {
-  background: var(--surface-3);
-  border-color: var(--border-strong);
+  background: var(--surface-4);
 }
 .btn:active {
   transform: translateY(1px);
@@ -162,7 +156,6 @@
   background: var(--accent);
   border-color: transparent;
   color: var(--accent-ink);
-  box-shadow: 0 6px 22px -10px var(--accent);
 }
 .btn.primary:hover {
   background: var(--accent-strong);
@@ -198,7 +191,7 @@
 .btn.xs {
   height: 24px;
   padding: 0 8px;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   border-radius: var(--r-sm);
   gap: 5px;
 }
@@ -233,13 +226,12 @@
   gap: 5px;
   height: 22px;
   padding: 0 8px;
-  border-radius: 999px;
-  font-size: 0.74rem;
-  font-weight: 650;
-  letter-spacing: 0.02em;
+  border-radius: var(--r-sm);
+  font-size: 0.8rem;
+  font-weight: 550;
   background: var(--surface-3);
   color: var(--text-2);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   white-space: nowrap;
   vertical-align: middle;
 }
@@ -256,32 +248,26 @@
 .badge.good {
   background: var(--good-soft);
   color: var(--good-text);
-  border-color: color-mix(in srgb, var(--good) 35%, transparent);
 }
 .badge.warn {
   background: var(--warn-soft);
   color: var(--warn-text);
-  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
 }
 .badge.bad {
   background: var(--bad-soft);
   color: var(--bad-text);
-  border-color: color-mix(in srgb, var(--bad) 40%, transparent);
 }
 .badge.info {
   background: var(--info-soft);
   color: var(--text-1);
-  border-color: color-mix(in srgb, #3987e5 40%, transparent);
 }
 .badge.accent {
   background: var(--accent-soft);
   color: var(--text-1);
-  border-color: var(--accent-line);
 }
 .badge.live {
   background: var(--live-soft);
   color: var(--text-1);
-  border-color: color-mix(in srgb, var(--live) 50%, transparent);
 }
 .badge.live .dot {
   background: var(--live);
@@ -289,6 +275,7 @@
 }
 .badge.outline {
   background: transparent;
+  border-color: var(--border-strong);
 }
 .badge.lg {
   height: 28px;
@@ -369,7 +356,7 @@
   white-space: nowrap;
 }
 .model-cell .vendor {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--text-3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -396,7 +383,7 @@ kbd {
   height: 20px;
   padding: 0 5px;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--text-2);
   background: var(--surface-3);
@@ -422,11 +409,11 @@ kbd {
   gap: 6px;
 }
 .field .hint {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--text-3);
 }
 .field .err {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--bad-text);
 }
 .input,
@@ -604,18 +591,17 @@ input[type='range'] {
   padding: 3px;
   gap: 2px;
   border-radius: var(--r-md);
-  background: var(--surface-inset);
-  border: 1px solid var(--border);
+  background: var(--surface-3);
 }
 .seg button {
   flex: none;
   height: 28px;
   padding: 0 12px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-2);
-  font-weight: 600;
+  font-weight: 550;
   font-size: 0.85rem;
   display: inline-flex;
   align-items: center;
@@ -627,16 +613,14 @@ input[type='range'] {
 }
 .seg button[aria-pressed='true'],
 .seg button[aria-selected='true'] {
-  background: var(--surface-3);
+  background: var(--seg-on, var(--surface-1));
   color: var(--text-1);
-  box-shadow:
-    0 1px 0 var(--hairline) inset,
-    0 1px 3px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
 }
 .seg.sm button {
   height: 24px;
   padding: 0 9px;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
 }
 
 /* Tabs */
@@ -677,7 +661,7 @@ input[type='range'] {
   background: var(--accent);
 }
 .tabs .count {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   padding: 0 6px;
   border-radius: 999px;
   background: var(--surface-3);
@@ -706,10 +690,8 @@ input[type='range'] {
   top: 0;
   z-index: 2;
   background: var(--surface-2);
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-3);
   white-space: nowrap;
   border-bottom: 1px solid var(--border-strong);
@@ -815,7 +797,7 @@ th.num .sort-btn {
   height: 22px;
   padding: 0 8px 0 6px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -828,21 +810,19 @@ th.num .sort-btn {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  font-size: 0.62rem;
+  font-size: 0.8rem;
   line-height: 1;
   color: #fff;
-  font-weight: 900;
+  font-weight: 700;
 }
 .score-pill.good {
   background: var(--good-soft);
-  border-color: color-mix(in srgb, var(--good) 45%, transparent);
 }
 .score-pill.good .ico {
   background: var(--good);
 }
 .score-pill.mid {
   background: var(--warn-soft);
-  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
 }
 .score-pill.mid .ico {
   background: var(--warn);
@@ -850,7 +830,6 @@ th.num .sort-btn {
 }
 .score-pill.bad {
   background: var(--bad-soft);
-  border-color: color-mix(in srgb, var(--bad) 45%, transparent);
 }
 .score-pill.bad .ico {
   background: var(--bad);
@@ -871,22 +850,19 @@ th.num .sort-btn {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  font-size: 0.66rem;
-  font-weight: 850;
+  font-size: 0.8rem;
+  font-weight: 700;
   color: #1b1403;
   flex: none;
-  box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.25) inset,
-    0 1px 0 rgba(255, 255, 255, 0.5) inset;
 }
 .medal.gold {
-  background: radial-gradient(circle at 35% 30%, #fff3c4 0%, var(--gold) 45%, var(--gold-deep) 100%);
+  background: var(--gold);
 }
 .medal.silver {
-  background: radial-gradient(circle at 35% 30%, #ffffff 0%, var(--silver) 45%, var(--silver-deep) 100%);
+  background: var(--silver);
 }
 .medal.bronze {
-  background: radial-gradient(circle at 35% 30%, #ffe0c4 0%, var(--bronze) 45%, var(--bronze-deep) 100%);
+  background: var(--bronze);
   color: #2a1204;
 }
 .medal.lg {
@@ -975,8 +951,7 @@ th.num .sort-btn {
   max-height: calc(100vh - 32px);
   overflow: auto;
   background: var(--surface-1);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-xl);
   box-shadow: var(--shadow-2);
   animation: pop-in var(--t-med) var(--ease-out);
 }
@@ -1040,8 +1015,8 @@ th.num .sort-btn {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 0.72rem;
-  font-weight: 900;
+  font-size: 0.8rem;
+  font-weight: 700;
   color: #fff;
 }
 .toast.error .ico {
@@ -1139,9 +1114,8 @@ th.num .sort-btn {
   display: grid;
   place-items: center;
   border-radius: 18px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  border: 1px solid var(--accent-line);
+  background: var(--surface-3);
+  color: var(--text-2);
   margin-bottom: 6px;
 }
 .empty .art svg {
@@ -1185,21 +1159,18 @@ th.num .sort-btn {
 }
 .callout.warn {
   background: var(--warn-soft);
-  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
 }
 .callout.warn svg {
   color: var(--warn);
 }
 .callout.bad {
   background: var(--bad-soft);
-  border-color: color-mix(in srgb, var(--bad) 35%, transparent);
 }
 .callout.bad svg {
   color: var(--bad-text);
 }
 .callout.info {
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
+  background: var(--surface-2);
 }
 .callout.info svg {
   color: var(--accent);
@@ -1221,22 +1192,23 @@ th.num .sort-btn {
   min-width: 0;
 }
 .stat .k {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 650;
   color: var(--text-3);
-  letter-spacing: 0.04em;
 }
 .stat .v {
-  font-size: 1.45rem;
+  font-family: var(--font-display);
+  font-stretch: var(--num-stretch);
+  font-size: 1.55rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   line-height: 1.15;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .stat .s {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--text-3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1332,10 +1304,8 @@ details.collapse > .inner {
   align-items: center;
   gap: 10px;
   color: var(--text-3);
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
 }
 .divider-label::after {
   content: '';
@@ -1356,10 +1326,8 @@ details.collapse > .inner {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--text-2);
 }
 .difficulty .pips {
@@ -1393,9 +1361,7 @@ details.collapse > .inner {
   flex: none;
   height: 16px;
   padding: 0 5px;
-  font-size: 0.6rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
 }
 .not-comparable {
   color: var(--text-3) !important;

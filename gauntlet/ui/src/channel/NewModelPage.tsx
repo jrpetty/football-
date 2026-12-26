@@ -170,11 +170,6 @@ export default function NewModelPage() {
   return (
     <div className="page ch-page">
       <PageHead
-        eyebrow={
-          <span className="row" style={{ gap: 8 }}>
-            <Icon.Sparkles style={{ width: 14, height: 14 }} /> Channel
-          </span>
-        }
         title="New Model Day"
         sub="A new model just dropped. Add it, check it works, see the price, run it and find out where it ranks: in five steps."
         actions={

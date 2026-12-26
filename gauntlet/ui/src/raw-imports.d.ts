@@ -3,3 +3,8 @@ declare module '*?raw' {
   const text: string;
   export default text;
 }
+
+// Build-time flags Vite fills in (VITE_DEMO: the hosted demo build).
+interface ImportMeta {
+  readonly env: Record<string, string | undefined>;
+}

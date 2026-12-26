@@ -135,7 +135,7 @@ function StudioPicker() {
   if (runs.loading || pick) return <LoadingPage />;
   return (
     <div className="page">
-      <PageHead eyebrow="Studio" title="Make the video" />
+      <PageHead title="Make the video" />
       <div className="card">
         <Empty
           icon={<Icon.Clapper />}

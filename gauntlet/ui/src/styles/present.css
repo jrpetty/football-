@@ -50,44 +50,6 @@
   pointer-events: none;
   overflow: hidden;
 }
-.deck-bg .glow {
-  position: absolute;
-  width: 1500px;
-  height: 1500px;
-  border-radius: 50%;
-  filter: blur(60px);
-}
-.deck-bg .glow.a {
-  top: -820px;
-  right: -420px;
-  background: radial-gradient(circle, var(--bg-glow-1) 0%, transparent 62%);
-  animation: deck-drift-a 40s ease-in-out infinite alternate;
-}
-.deck-bg .glow.b {
-  bottom: -900px;
-  left: -520px;
-  background: radial-gradient(circle, var(--bg-glow-2) 0%, transparent 62%);
-  animation: deck-drift-b 48s ease-in-out infinite alternate;
-}
-.deck-bg .grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(var(--hairline) 1px, transparent 1px),
-    linear-gradient(90deg, var(--hairline) 1px, transparent 1px);
-  background-size: 80px 80px;
-  mask-image: radial-gradient(ellipse at 50% 35%, #000 10%, transparent 70%);
-}
-@keyframes deck-drift-a {
-  to {
-    transform: translate(-220px, 180px) scale(1.08);
-  }
-}
-@keyframes deck-drift-b {
-  to {
-    transform: translate(260px, -140px) scale(1.12);
-  }
-}
 
 /* Top bar */
 .d-top {
@@ -110,8 +72,7 @@
   height: 40px;
 }
 .d-word {
-  font-weight: 800;
-  letter-spacing: 0.26em;
+  font-weight: 700;
   font-size: 20px;
   color: var(--text-1);
 }
@@ -135,15 +96,11 @@
   color: var(--warn-text);
   font-size: 15px;
   font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 .d-section {
   font-size: 17px;
   font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: var(--text-2);
   white-space: nowrap;
 }
@@ -167,14 +124,13 @@
 .d-prog i b {
   display: block;
   height: 100%;
-  background: var(--brand-grad);
+  background: var(--accent);
   transition: width 400ms var(--ease-out);
 }
 .d-prog em {
   font-style: normal;
   font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
+  font-weight: 700;
   color: var(--accent);
   border: 1px solid var(--accent-line);
   border-radius: 4px;
@@ -226,14 +182,12 @@
   bottom: 18px;
   width: 4px;
   border-radius: 0 4px 4px 0;
-  background: var(--brand-grad);
+  background: var(--accent);
 }
 .d-cap-k {
   flex: none;
   font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--accent);
   width: 150px;
   line-height: 1.35;
@@ -258,9 +212,7 @@
 /* Shared slide pieces */
 .p-eyebrow {
   font-size: 19px;
-  font-weight: 800;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--accent);
 }
 .p-head {
@@ -274,7 +226,8 @@
 }
 .p-title {
   font-size: 68px;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.04;
   margin: 8px 0 0;
@@ -315,7 +268,7 @@
   place-items: center;
   flex: none;
   border-radius: 50%;
-  font-weight: 800;
+  font-weight: 700;
   color: #1d1504;
   background:
     radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.55) 0, transparent 42%),
@@ -415,7 +368,8 @@
 .t-run {
   text-wrap: balance;
   font-size: 100px;
-  font-weight: 850;
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1.02;
   letter-spacing: -0.035em;
   margin: 0;
@@ -424,10 +378,7 @@
 .t-run-2 {
   display: block;
   width: fit-content;
-  background: var(--brand-grad);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--text-1);
   padding-bottom: 0.06em;
 }
 .t-meta {
@@ -475,6 +426,7 @@
 }
 .t-lbl {
   font-size: 32px;
+  font-family: var(--font-display);
   font-weight: 750;
   line-height: 1.15;
   white-space: nowrap;
@@ -599,7 +551,8 @@
   bottom: 28px;
   transform: translateX(-50%);
   font-size: 30px;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 700;
 }
 .scale-vis .sv-ticks {
   display: flex;
@@ -640,7 +593,7 @@
 }
 .index-vis .iv-index {
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 700;
   padding: 14px 16px;
   border-radius: 12px;
   color: var(--accent);
@@ -725,7 +678,8 @@
 }
 .x-name {
   font-size: 84px;
-  font-weight: 850;
+  font-family: var(--font-display);
+  font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.02;
   margin: 6px 0 0;
@@ -777,9 +731,7 @@
   align-items: center;
   gap: 10px;
   font-size: 17px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--accent);
   margin: 0 0 8px;
 }
@@ -805,7 +757,8 @@
 }
 .x-facts b {
   font-size: 40px;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1.1;
 }
 .x-facts span {
@@ -918,7 +871,8 @@
 }
 .r-name {
   font-size: 64px;
-  font-weight: 850;
+  font-family: var(--font-display);
+  font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.04;
   margin: 10px 0 0;
@@ -938,13 +892,13 @@
 }
 .r-winner .k {
   font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--text-3);
 }
 .r-winner .v {
   font-size: 30px;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
   font-weight: 750;
 }
 @keyframes deck-pop {
@@ -978,8 +932,6 @@
   font-size: 13px;
   font-style: normal;
   font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--text-3);
   white-space: nowrap;
 }
@@ -1006,6 +958,8 @@
 }
 .rr-n {
   font-size: 30px;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
   font-weight: 700;
   color: var(--text-3);
 }
@@ -1020,6 +974,7 @@
 }
 .rr-lbl {
   font-size: 30px;
+  font-family: var(--font-display);
   font-weight: 750;
   line-height: 1.15;
   white-space: nowrap;
@@ -1091,7 +1046,8 @@
   top: 50%;
   transform: translate(16px, -50%);
   font-size: 36px;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1;
 }
 .rr-none {
@@ -1178,7 +1134,7 @@
   height: 30px;
 }
 .rr.m-gold .rr-lbl {
-  font-weight: 800;
+  font-weight: 700;
 }
 
 /* ── Final standings ── */
@@ -1210,9 +1166,7 @@
 }
 .fs-headrow {
   font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--text-3);
   padding-bottom: 2px;
 }
@@ -1243,8 +1197,8 @@
 .fs-q {
   grid-column: 2 / -1;
   font-size: 30px;
-  font-weight: 800;
-  letter-spacing: 0.4em;
+  font-family: var(--font-display);
+  font-weight: 700;
   color: var(--text-3);
   opacity: 0.6;
 }
@@ -1293,7 +1247,9 @@
   flex: none;
   width: 132px;
   font-size: 42px;
-  font-weight: 850;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   text-align: right;
   line-height: 1;
 }
@@ -1453,9 +1409,7 @@
 }
 .md-headrow {
   font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--text-3);
 }
 .md-headrow .c {
@@ -1479,7 +1433,9 @@
 .md-n {
   text-align: center;
   font-size: 46px;
-  font-weight: 850;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1;
 }
 .md-n.zero {
@@ -1524,8 +1480,8 @@
 }
 .o-word {
   font-size: 40px;
-  font-weight: 850;
-  letter-spacing: 0.36em;
+  font-family: var(--font-display);
+  font-weight: 700;
   margin-right: -0.36em;
 }
 .o-winner {
@@ -1542,7 +1498,8 @@
 }
 .o-title {
   font-size: 64px;
-  font-weight: 850;
+  font-family: var(--font-display);
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 .o-fp {

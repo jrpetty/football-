@@ -704,7 +704,7 @@ export default function TestBuilderPage({ editId }: { editId?: string }) {
   if (readOnly)
     return (
       <div className="page">
-        <PageHead eyebrow="Test Builder" title="Read-only test" />
+        <PageHead title="Read-only test" />
         <Callout tone="warn">{readOnly}</Callout>
         <div className="row">
           {editId && (

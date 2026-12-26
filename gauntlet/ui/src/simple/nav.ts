@@ -247,7 +247,7 @@ export const SECTIONS: NavSection[] = [
   },
   {
     id: 'copy',
-    label: 'Copy & paste tests',
+    label: 'Copy & paste',
     icon: 'copy',
     to: '/inbox',
     blurb: 'Test a chatbot that has no API key: copy each question in, paste the reply back.',

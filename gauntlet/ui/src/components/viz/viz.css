@@ -46,14 +46,12 @@
   gap: 10px;
 }
 .bt-t {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 .bt-now {
-  font-weight: 800;
+  font-weight: 700;
   font-size: 0.95rem;
 }
 .bt-svg {
@@ -164,13 +162,13 @@
   height: 17px;
 }
 .st-l {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 700;
   color: var(--text-1);
   white-space: nowrap;
 }
 .st-sub {
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   color: var(--text-3);
   white-space: nowrap;
   max-width: 66px;
@@ -271,10 +269,8 @@
   flex-wrap: wrap;
 }
 .race-t {
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 700;
   color: var(--text-3);
 }
 .race-key {
@@ -383,8 +379,8 @@
   z-index: 1;
 }
 .race-runner b {
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.8rem;
+  font-weight: 700;
   color: #fff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
@@ -414,7 +410,7 @@
   justify-self: end;
   min-width: 3.4rem;
   text-align: center;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 1rem;
   padding: 2px 8px;
   border-radius: var(--r-sm);
@@ -503,13 +499,12 @@
 .vz-eyebrow {
   font-size: 0.86rem;
   font-weight: 750;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--text-2);
 }
 .vz-title {
   font-size: 1.5rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.015em;
   color: var(--text-1);
@@ -520,14 +515,15 @@
   display: grid;
   justify-items: end;
   font-size: 2.6rem;
-  font-weight: 850;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1;
   color: var(--text-1);
 }
 .vz-big small {
   font-size: 0.8rem;
   font-weight: 650;
-  letter-spacing: 0.04em;
   color: var(--text-2);
   margin-top: 0.25rem;
 }
@@ -670,9 +666,7 @@
 .vz-card-k,
 .vz-k {
   font-size: 0.8rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--text-3);
 }
 .vz-k {
@@ -731,6 +725,8 @@
 }
 .vz-v {
   font-size: 1.35rem;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
   font-weight: 750;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -934,7 +930,7 @@
 .vz-decoy text {
   fill: var(--warn-text);
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 /* Question, passages */
@@ -1004,7 +1000,7 @@
 .vz-rcol-t {
   fill: var(--text-1);
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 700;
 }
 .vz-rcol-s {
   fill: var(--text-3);
@@ -1082,8 +1078,8 @@
   border-bottom: 2px dashed var(--warn);
 }
 .vz-text mark sup {
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-size: 0.8rem;
+  font-weight: 700;
   margin-left: 0.3em;
   color: var(--good-text);
   white-space: nowrap;
@@ -1180,7 +1176,7 @@
 .vz-draw-cap {
   fill: var(--text-1);
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 700;
 }
 .vz-draw-frame {
   fill: none;
@@ -1235,7 +1231,7 @@
 .vz-pair.missing text {
   fill: var(--bad);
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 700;
   paint-order: stroke;
   stroke: #fff;
   stroke-width: 4;
@@ -1248,7 +1244,7 @@
 .vz-pair-badge text {
   fill: #fff;
   font-size: 18px;
-  font-weight: 850;
+  font-weight: 700;
 }
 .vz-pair.tone-warn .vz-pair-badge text {
   fill: #1b1300;
@@ -1261,7 +1257,7 @@
 .vz-num text {
   fill: #fff;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 700;
 }
 .vz-shape-hit rect {
   fill: transparent;
@@ -1334,8 +1330,8 @@
   color: var(--accent-ink);
 }
 .vz-link sup {
-  font-size: 0.7rem;
-  font-weight: 850;
+  font-size: 0.8rem;
+  font-weight: 700;
   margin-right: 0.2em;
 }
 .vz-desc del {
@@ -1397,7 +1393,7 @@
 .vz-guides text {
   fill: #0e7490;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 700;
   paint-order: stroke;
   stroke: #fff;
   stroke-width: 4px;
@@ -1470,9 +1466,7 @@
 }
 .vz-measure th {
   text-align: left;
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
   color: var(--text-3);
   padding: 0 0.4rem 0.35rem 0;
 }
@@ -1543,7 +1537,7 @@
 }
 .vz-cell text {
   font-size: 17px;
-  font-weight: 800;
+  font-weight: 700;
   fill: #0b1220;
   paint-order: stroke;
   stroke: #fff;
@@ -1567,7 +1561,7 @@
 .vz-target text {
   fill: #fff;
   font-size: 26px;
-  font-weight: 850;
+  font-weight: 700;
 }
 .vz-hl rect:not(.vz-hl-tag),
 .vz-hl > circle {
@@ -1582,7 +1576,7 @@
 .vz-hl text {
   fill: #fff;
 
-  font-weight: 800;
+  font-weight: 700;
 }
 .vz-line rect {
   fill: rgba(12, 163, 12, 0.1);
@@ -1596,7 +1590,7 @@
 }
 .vz-line text {
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 700;
   fill: #0a5c0a;
   paint-order: stroke;
   stroke: #fff;
@@ -1663,7 +1657,7 @@
   padding: 0.1rem 0.55rem;
   border-radius: 999px;
   font-size: 1.05rem;
-  font-weight: 800;
+  font-weight: 700;
   border: 2px solid var(--border-strong);
   background: var(--surface-3);
 }

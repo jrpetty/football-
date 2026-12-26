@@ -76,7 +76,7 @@ test('simple mode: about six task-named items, Home first, each with tabs that p
   assert.ok(SIMPLE_NAV.length >= 5 && SIMPLE_NAV.length <= 8, `simple menu has ${SIMPLE_NAV.length} items`);
   assert.deepEqual(
     SIMPLE_NAV.map((s) => s.label),
-    ['Home', 'Run a test', 'Results', 'Business', 'Everyday Life', 'Make a video', 'Copy & paste tests', 'Settings'],
+    ['Home', 'Run a test', 'Results', 'Business', 'Everyday Life', 'Make a video', 'Copy & paste', 'Settings'],
   );
   for (const s of SIMPLE_NAV) {
     assert.notEqual(pageKeyFor(s.to), 'unknown', s.label);

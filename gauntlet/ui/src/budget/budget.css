@@ -66,6 +66,8 @@
 }
 .bud-hero-num b {
   font-size: 2.6rem;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
   font-weight: 750;
   letter-spacing: -0.02em;
   color: var(--text-1);
@@ -102,7 +104,7 @@
   min-width: 0;
 }
 .bud-facts span {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   color: var(--text-3);
 }
 .bud-facts b {
@@ -167,7 +169,7 @@
   grid-auto-columns: minmax(0, 1fr);
   gap: 2px;
   margin-top: 6px;
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   color: var(--chart-label);
   text-align: center;
 }
@@ -219,10 +221,8 @@
 }
 .bud-kind {
   justify-self: start;
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   font-weight: 650;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
   padding: 2px 7px;
   border-radius: 6px;
   background: var(--surface-3);

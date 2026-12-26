@@ -44,7 +44,6 @@ export default function KeysPage() {
     return (
       <div className="page keys-page">
         <PageHead
-          eyebrow="Setup"
           title="Welcome to Gauntlet"
           sub="Three steps and you’re testing AI models: no typing, no files. You need one API key (a password that lets Gauntlet ask AI models questions on your account); it takes about five minutes."
         />
@@ -66,7 +65,6 @@ export default function KeysPage() {
   return (
     <div className="page keys-page">
       <PageHead
-        eyebrow="Setup"
         title="API Keys"
         sub="Paste a key: Gauntlet works out which company it’s from, checks it straight away (free) and keeps it only on this computer. No restart needed."
       />

@@ -58,7 +58,7 @@
   top: 13px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   font-weight: 700;
   color: var(--text-2);
   white-space: nowrap;
@@ -153,8 +153,8 @@ button.db-ex {
   height: 16px;
   padding: 0 4px;
   border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-size: 0.8rem;
+  font-weight: 700;
   line-height: 16px;
   text-align: center;
   color: #fff;
@@ -180,10 +180,8 @@ button.db-ex {
   text-align: center;
 }
 .db-ev-k {
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 700;
   color: var(--gold);
 }
 .db-ev-t {
@@ -206,10 +204,8 @@ button.db-ex {
   gap: 8px;
 }
 .db-tally-k {
-  font-size: 0.76rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 700;
   color: var(--text-3);
 }
 .db-tally-dots {
@@ -250,7 +246,7 @@ button.db-ex {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   font-weight: 700;
 }
 .db-card-names span {

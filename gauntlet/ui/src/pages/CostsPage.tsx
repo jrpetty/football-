@@ -63,11 +63,6 @@ export default function CostsPage() {
   return (
     <div className="page">
       <PageHead
-        eyebrow={
-          <span className="row" style={{ gap: 8 }}>
-            <Icon.Dollar style={{ width: 14, height: 14 }} /> Plan
-          </span>
-        }
         title="Cost Planner"
         sub="What a suite will cost, test by test and model by model — before you spend a cent."
         actions={

@@ -25,9 +25,7 @@
 .sb-scale-t {
   text-align: right;
   font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--text-3);
 }
 .sb-fit {
@@ -74,14 +72,12 @@
 }
 .sb-call .k {
   font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--text-3);
 }
 .sb-call .v {
   font-size: 28px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.15;
   white-space: nowrap;
   overflow: hidden;
@@ -101,7 +97,8 @@
 .sb-up {
   flex: none;
   font-size: 30px;
-  font-weight: 850;
+  font-family: var(--font-display);
+  font-weight: 700;
   color: var(--good-text);
 }
 .sb-board {
@@ -154,7 +151,9 @@
 .sb-rank {
   text-align: center;
   font-size: 34px;
-  font-weight: 800;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   color: var(--text-2);
 }
 .sb-row.lead .sb-rank {
@@ -212,7 +211,7 @@
   top: 50%;
   transform: translate(12px, -50%);
   font-size: 28px;
-  font-weight: 850;
+  font-weight: 700;
   white-space: nowrap;
   transition: left 1300ms var(--ease-out);
 }
@@ -224,7 +223,7 @@
 .sb-delta {
   text-align: right;
   font-size: 28px;
-  font-weight: 850;
+  font-weight: 700;
   opacity: 0;
   transition: opacity 400ms;
 }
@@ -302,9 +301,7 @@
 }
 .pd-place {
   font-size: 24px;
-  font-weight: 850;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--text-2);
 }
 .pd-spot.p1 .pd-place,
@@ -364,7 +361,8 @@
 }
 .pd-nt b {
   font-size: 58px;
-  font-weight: 850;
+  font-family: var(--font-display);
+  font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.05;
   overflow: hidden;
@@ -382,7 +380,9 @@
 }
 .pd-num {
   font-size: 120px;
-  font-weight: 900;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 0.95;
   letter-spacing: -0.03em;
 }
@@ -422,9 +422,7 @@
 }
 .pd-pick .k {
   font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-weight: 700;
 }
 .pd-pick .n {
   white-space: nowrap;
@@ -433,7 +431,8 @@
 }
 .pd-pick b {
   font-size: 30px;
-  font-weight: 850;
+  font-family: var(--font-display);
+  font-weight: 700;
 }
 .pd-pick.best {
   background: var(--good-soft);
@@ -465,16 +464,16 @@
 }
 .pd-intro-n {
   font-size: 200px;
-  font-weight: 900;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 0.9;
-  background: var(--brand-grad);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--text-1);
 }
 .pd-intro-t {
   font-size: 40px;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 700;
 }
 .pd-intro p {
   font-size: 26px;
@@ -513,7 +512,8 @@
 }
 .pd-drum-t {
   font-size: 64px;
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 700;
   letter-spacing: -0.02em;
   animation: pd-pulse 450ms ease-in-out infinite alternate;
 }
@@ -573,7 +573,7 @@
 }
 .pd-bwho b {
   font-size: 28px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.15;
   max-width: 100%;
   overflow: hidden;
@@ -584,7 +584,8 @@
 }
 .pd-bwho span {
   font-size: 30px;
-  font-weight: 850;
+  font-family: var(--font-display);
+  font-weight: 700;
   color: var(--text-2);
 }
 .pd-btrophy {
@@ -593,7 +594,8 @@
 }
 .pd-bq {
   font-size: 64px;
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 700;
   color: var(--text-3);
   opacity: 0.55;
 }
@@ -615,7 +617,8 @@
   place-items: center;
   border-radius: 14px 14px 4px 4px;
   font-size: 64px;
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 700;
   color: rgba(0, 0, 0, 0.55);
   background: linear-gradient(180deg, var(--m1), var(--m2));
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35);
@@ -686,7 +689,7 @@
 .pd-ladder .pl {
   flex: none;
   width: 56px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--text-3);
 }
 .pd-ladder .sw {
@@ -705,11 +708,10 @@
   text-overflow: ellipsis;
 }
 .pd-ladder .sc {
-  font-weight: 850;
+  font-weight: 700;
 }
 .pd-ladder .q {
-  font-weight: 800;
-  letter-spacing: 0.3em;
+  font-weight: 700;
   opacity: 0.6;
 }
 

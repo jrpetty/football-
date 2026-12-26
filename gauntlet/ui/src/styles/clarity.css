@@ -144,10 +144,8 @@ html[data-broadcast='on'] .score-hint {
   font-size: 0.86rem;
 }
 .score-scale .ss-k {
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--accent);
 }
 .score-scale .ss-t b {
@@ -181,7 +179,7 @@ html[data-broadcast='on'] .score-scale .ss-k {
   width: var(--mb-size);
   height: var(--mb-size);
   border-radius: 50%;
-  font-weight: 800;
+  font-weight: 700;
   font-size: max(12px, calc(var(--mb-size) * 0.42));
   letter-spacing: -0.02em;
   line-height: 1;
@@ -324,10 +322,7 @@ html[data-broadcast='on'] .guide-card h3 {
   inset: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  background:
-    radial-gradient(1200px 600px at 20% 0%, var(--bg-glow-1), transparent 60%),
-    radial-gradient(1000px 600px at 90% 100%, var(--bg-glow-2), transparent 60%),
-    var(--bg);
+  background: var(--bg);
   color: var(--text-1);
   font-size: clamp(15px, 1.02vw, 26px);
 }

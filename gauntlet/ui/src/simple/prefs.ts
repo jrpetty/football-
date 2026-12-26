@@ -1,5 +1,5 @@
 /**
- * Per-browser settings for simple mode, the first-visit page guides and the Home checklist.
+ * Per-browser settings for simple mode, which pages have had their help opened, and the Home checklist.
  * Everything lives in localStorage and every read/write is wrapped in try/catch: with storage blocked
  * (private window, locked-down browser) the app still works, it just forgets.
  */
@@ -63,12 +63,6 @@ export function markSeen(f: SeenFlag): void {
 
 export const isChecklistHidden = (): boolean => get(K.checklistHidden) === '1';
 export const setChecklistHidden = (hidden: boolean): void => set(K.checklistHidden, hidden ? '1' : null);
-
-/** "Show tips again": every page guide comes back, and so does the Home checklist. */
-export function resetTips(): void {
-  set(K.dismissed, null);
-  set(K.checklistHidden, null);
-}
 
 /** Re-render when any of these settings change (in this tab). */
 export function useSimplePrefs<T>(read: () => T): T {

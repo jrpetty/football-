@@ -16,8 +16,6 @@
   transform: translateX(-50%);
   font-size: 13px;
   font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-2);
   white-space: nowrap;
   line-height: 1.2;

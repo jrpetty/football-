@@ -41,8 +41,6 @@
   margin: 28px 0 10px;
   font-size: var(--fs-h3, 1.1rem);
   color: var(--text-2);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 /* Business ladders sit on Business pages, which set the gold area accent. */
 .rts-group[data-area='business'] {

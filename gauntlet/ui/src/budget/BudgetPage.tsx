@@ -27,7 +27,6 @@ export default function BudgetPage() {
   return (
     <div className="page budget-page">
       <PageHead
-        eyebrow="Lab"
         title="My budget"
         sub="Your own spending limits. Gauntlet adds up what every run, Arena tournament and paid judge call cost this month, and new runs start with your default limits."
         actions={<CurrencyRate />}

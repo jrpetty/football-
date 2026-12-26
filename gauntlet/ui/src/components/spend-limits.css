@@ -48,7 +48,7 @@
   color: var(--text-2);
 }
 .sl-rate.compact {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
 }
 .sl-link {
   border: 0;
@@ -70,7 +70,7 @@
 }
 .sl-rate-hint {
   flex-basis: 100%;
-  font-size: 0.76rem;
+  font-size: 0.8rem;
 }
 .sl-fair {
   display: flex;
@@ -96,7 +96,7 @@
 }
 /* The per-model output allowance line in the New Run estimate. */
 .est-allow {
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   color: var(--text-3);
 }
 .est-allow b {

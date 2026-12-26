@@ -12,8 +12,6 @@
 }
 .sg-eyebrow {
   font-size: 15px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
   color: var(--gal-ink-3);
 }
 .sg-title {
@@ -180,8 +178,6 @@
 }
 .sgw-nums small {
   font-size: 13px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--gal-ink-3);
 }
 .sgw-nums b {

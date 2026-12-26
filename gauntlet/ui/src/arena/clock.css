@@ -18,7 +18,7 @@
   white-space: nowrap;
 }
 .ar-clock b {
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
 }
@@ -58,9 +58,8 @@
   animation: ar-clock-pulse 0.8s ease-in-out infinite;
 }
 .ar-clock-badge {
-  font-size: 0.62rem;
-  font-weight: 850;
-  letter-spacing: 0.08em;
+  font-size: 0.8rem;
+  font-weight: 700;
   padding: 2px 6px;
   border-radius: 999px;
   background: var(--bad);
@@ -119,7 +118,7 @@
 }
 .ar-tc-chip {
   margin-top: 4px;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
 }
 .mv.flagged .mv-l {
   color: var(--bad-text);

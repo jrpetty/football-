@@ -16,11 +16,6 @@ function GuideGrid() {
   return (
     <div className="page">
       <PageHead
-        eyebrow={
-          <span className="row" style={{ gap: 8 }}>
-            <Icon.Info style={{ width: 14, height: 14 }} /> Viewer guide
-          </span>
-        }
         title="What the words mean"
         sub="Every term you’ll hear in a Gauntlet video, explained without jargon. Show it on screen, or open the full-screen version to walk through one term at a time."
         actions={

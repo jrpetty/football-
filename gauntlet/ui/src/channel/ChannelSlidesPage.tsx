@@ -36,11 +36,6 @@ function Stage({ section, title, idx, total, caption, fine, children }: { sectio
   return (
     <div className="deck">
       <div className="deck-stage" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
-        <div className="deck-bg" aria-hidden="true">
-          <div className="glow a" />
-          <div className="glow b" />
-          <div className="grid" />
-        </div>
         <header className="d-top">
           <span className="d-brand">
             <BrandMark className="d-mark" />

@@ -57,9 +57,8 @@
 }
 .fin-k {
   font-size: clamp(2.4rem, 7vw, 6.5rem);
-  font-weight: 900;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1;
   color: var(--text-1);
   text-shadow: 0 6px 30px rgba(0, 0, 0, 0.5);
@@ -73,7 +72,8 @@
 }
 .fin-name {
   font-size: clamp(2rem, 4.6vw, 4.4rem);
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1.05;
   color: var(--c);
   max-width: 90vw;
@@ -84,7 +84,9 @@
 }
 .fin-v {
   font-size: clamp(1.4rem, 2.6vw, 2.4rem);
-  font-weight: 800;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   color: var(--gold);
   animation: fin-pop 500ms var(--ease-out) 1200ms both;
 }
@@ -121,7 +123,7 @@
   background: var(--c);
 }
 .fin-rank {
-  font-weight: 900;
+  font-weight: 700;
   color: var(--text-3);
 }
 .fin-cap {

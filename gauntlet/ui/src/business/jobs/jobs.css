@@ -44,15 +44,13 @@
 .bj-hero h1 {
   margin: 0;
   font-size: clamp(1.9rem, 1.2rem + 2.4vw, 3.3rem);
+  font-family: var(--font-display);
   line-height: 1.05;
   letter-spacing: -0.025em;
   font-weight: 760;
 }
 .bj-hero h1 .hl {
-  background: var(--area-business-grad);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--area-business);
 }
 .bj-hero .lede {
   margin: 0;
@@ -141,7 +139,7 @@
   flex: none;
 }
 .bj-badge.s-sm {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   padding: 2px 8px 2px 5px;
 }
 .bj-badge.s-lg {
@@ -298,6 +296,8 @@
 }
 .bj-rank {
   font-size: 1.4rem;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
   font-weight: 760;
   color: var(--text-3);
   min-width: 1.4em;
@@ -327,10 +327,8 @@
   min-width: 0;
 }
 .bj-k {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   color: var(--text-3);
 }
 .bj-sub {
@@ -338,6 +336,8 @@
 }
 .bj-big {
   font-size: 1.5rem;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
   font-weight: 760;
   line-height: 1.1;
 }
@@ -412,6 +412,8 @@
 }
 .bj-bar-v b {
   font-size: 1.5rem;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
   font-weight: 760;
 }
 .bj-bar-v small {
@@ -660,10 +662,8 @@
   gap: 8px;
 }
 .bj-vs-card dt {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   color: var(--text-3);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   font-weight: 650;
 }
 .bj-vs-card dd {

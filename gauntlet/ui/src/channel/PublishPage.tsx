@@ -77,11 +77,6 @@ export default function PublishPage() {
   return (
     <div className="page ch-page">
       <PageHead
-        eyebrow={
-          <span className="row" style={{ gap: 8 }}>
-            <Icon.Upload style={{ width: 14, height: 14 }} /> Channel
-          </span>
-        }
         title="Publish the leaderboard"
         sub="Turn your results into a fast, mobile-friendly website you can put online for free: no server, no coding."
         actions={

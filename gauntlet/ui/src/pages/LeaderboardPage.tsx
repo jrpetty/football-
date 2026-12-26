@@ -63,11 +63,6 @@ export default function LeaderboardPage({ area: pinned }: { area?: AreaId } = {}
   return (
     <div className="page leaderboard-page" data-area={area}>
       <PageHead
-        eyebrow={
-          <span className="row" style={{ gap: 10 }}>
-            <Icon.Trophy style={{ width: 14, height: 14 }} /> {scope === 'run' ? 'Run leaderboard' : 'Leaderboard'}
-          </span>
-        }
         title={title}
         sub={sub}
         actions={

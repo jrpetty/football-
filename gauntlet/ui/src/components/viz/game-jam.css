@@ -57,8 +57,7 @@
 .jam-cab-marquee b {
   display: block;
   font-size: 1.15rem;
-  font-weight: 900;
-  letter-spacing: 0.22em;
+  font-weight: 700;
   line-height: 1.1;
   color: #fff;
   text-shadow: 0 0 10px rgba(255, 255, 255, 0.6), 0 2px 0 rgba(0, 0, 0, 0.35);
@@ -122,9 +121,8 @@
   border-radius: 6px;
   color: #ff8b95;
   background: rgba(20, 6, 10, 0.75);
-  font-weight: 900;
+  font-weight: 700;
   font-size: clamp(0.8rem, 1.4vw, 1.25rem);
-  letter-spacing: 0.12em;
   white-space: nowrap;
   box-shadow: 0 0 18px rgba(255, 93, 108, 0.35);
 }
@@ -142,7 +140,7 @@
   border-radius: 4px;
   background: rgba(0, 0, 0, 0.6);
   color: #fff;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
 }
 .jam-dots {
@@ -203,7 +201,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 1rem;
   text-align: left;
 }
@@ -214,7 +212,9 @@
   padding: 0.05em 0.35em;
   border-radius: 6px;
   font-size: 1.35rem;
-  font-weight: 900;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
+  font-weight: 700;
   line-height: 1.2;
   background: #0b0912;
   box-shadow: inset 0 0 0 1px #3a3152;
@@ -248,13 +248,13 @@
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
 }
 .jam-crown svg { display: block; width: 100%; fill: var(--gold, #f5c542); stroke: var(--gold-deep, #a8801c); stroke-width: 1; }
-.jam-cab-sm .jam-cab-marquee b { font-size: 0.8rem; letter-spacing: 0.16em; }
+.jam-cab-sm .jam-cab-marquee b { font-size: 0.8rem; }
 .jam-cab-sm .jam-cab-bezel { margin: 0 0.5rem; padding: 0.3rem; }
 .jam-cab-sm .jam-cab-deck { display: none; }
 .jam-cab-sm .jam-cab-plate { margin: 0.35rem 0.5rem 0; }
 .jam-cab-sm .jam-cab-score { font-size: 1.05rem; }
 .jam-cab-sm .jam-cab-name { font-size: 0.85rem; }
-.jam-cab-sm .jam-stamp { font-size: 0.72rem; border-width: 2px; }
+.jam-cab-sm .jam-stamp { font-size: 0.8rem; border-width: 2px; }
 .jam-cab-lg .jam-cab-marquee b { font-size: 1.7rem; }
 .jam-cab-lg .jam-cab-score { font-size: 2rem; }
 .jam-cab-lg .jam-cab-name { font-size: 1.25rem; }
@@ -321,7 +321,6 @@
   border-radius: 8px;
   color: #ff8b95;
   font-size: 1.4rem;
-  letter-spacing: 0.12em;
 }
 .jam-film-strip {
   display: grid;
@@ -344,7 +343,7 @@
 .jam-film-strip li.sel button { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .jam-film-strip li.blank button { border-color: var(--bad); }
 .jam-film-strip img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
-.jam-film-t { font-weight: 800; font-size: 0.9rem; color: var(--text-1); }
+.jam-film-t { font-weight: 700; font-size: 0.9rem; color: var(--text-1); }
 .jam-film-bars { display: grid; gap: 0.2rem; }
 .jam-film .jb {
   position: relative;
@@ -359,7 +358,7 @@
   position: relative;
   padding-left: 0.35rem;
   font-style: normal;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 700;
   line-height: 1.15rem;
   color: var(--text-1);
@@ -393,7 +392,7 @@
   font-size: 1rem;
 }
 .jam-sum-row em { font-style: normal; color: var(--text-3); text-align: right; white-space: nowrap; }
-.jam-sum-total { grid-template-columns: 1fr auto; padding-top: 0.45rem; border-top: 1px solid var(--border); font-weight: 800; }
+.jam-sum-total { grid-template-columns: 1fr auto; padding-top: 0.45rem; border-top: 1px solid var(--border); font-weight: 700; }
 .jam-sum-total b { font-size: 1.8rem; }
 .jam-sum-cap { font-size: 0.9rem; font-weight: 700; color: var(--bad-text); }
 .t-good { color: var(--good-text); }
@@ -416,8 +415,8 @@
   gap: 0.6rem;
 }
 .jam-crit-l { display: flex; flex-wrap: wrap; gap: 0 0.35rem; align-items: baseline; font-size: 0.95rem; font-weight: 600; line-height: 1.2; }
-.jam-crit-l em { font-style: normal; font-size: 0.75rem; color: var(--text-3); }
-.jam-crit-row.lead .jam-crit-l { font-weight: 800; color: var(--accent-strong, var(--accent)); }
+.jam-crit-l em { font-style: normal; font-size: 0.8rem; color: var(--text-3); }
+.jam-crit-row.lead .jam-crit-l { font-weight: 700; color: var(--accent-strong, var(--accent)); }
 .jam-crit-bar { position: relative; height: 12px; border-radius: 6px; background: var(--surface-3); }
 .jam-crit-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: var(--accent); opacity: 0.55; }
 .jam-crit-row.lead .jam-crit-bar i { opacity: 0.9; }
@@ -431,7 +430,7 @@
   transform: translateY(-50%);
   box-shadow: 0 0 0 2px var(--surface-2);
 }
-.jam-crit-v { font-weight: 800; text-align: right; }
+.jam-crit-v { font-weight: 700; text-align: right; }
 .jam-judges { display: grid; gap: 0.55rem; }
 .jam-quote { display: grid; grid-template-columns: 12px 1fr; gap: 0.2rem 0.5rem; margin: 0; }
 .jam-jdot { width: 12px; height: 12px; margin-top: 0.3rem; border-radius: 50%; }
@@ -460,7 +459,7 @@
 .jam-reqs li.partial { background: color-mix(in srgb, var(--warn) 11%, transparent); }
 .jam-reqs li.fail { background: color-mix(in srgb, var(--bad) 9%, transparent); }
 .jam-reqs li.split { border-left-color: var(--warn); }
-.jam-req-id { font-weight: 800; color: var(--text-3); font-size: 0.82rem; }
+.jam-req-id { font-weight: 700; color: var(--text-3); font-size: 0.82rem; }
 .jam-req-votes { display: inline-flex; gap: 2px; }
 .jam-rq {
   display: inline-grid;
@@ -507,8 +506,8 @@
   border: 1px solid color-mix(in srgb, var(--gold, #f5c542) 60%, transparent);
 }
 .jam-goty svg { grid-row: span 3; width: 3rem; height: 3rem; }
-.jam-goty .k { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); }
-.jam-goty .who { font-size: 1.25rem; font-weight: 900; }
+.jam-goty .k { font-size: 0.8rem; font-weight: 700; color: var(--text-3); }
+.jam-goty .who { font-size: 1.25rem; font-weight: 700; }
 .jam-goty .why { font-size: 0.92rem; color: var(--text-2); }
 .jam-shelf {
   display: grid;
@@ -530,7 +529,7 @@
   border-left: 5px solid var(--mc, var(--accent));
   min-width: 0;
 }
-.jam-shelf-model .tot { font-size: 1.9rem; font-weight: 900; line-height: 1; }
+.jam-shelf-model .tot { font-size: 1.9rem; font-family: var(--font-display); font-weight: 700; line-height: 1; }
 .jam-shelf-model .sub { font-size: 0.85rem; color: var(--text-2); line-height: 1.35; }
 .jam-drawer {
   position: fixed;
@@ -578,13 +577,13 @@ html[data-broadcast='on'] .jam-crit-l { font-size: 1.1rem; }
 .s-jam-quote { display: block; margin-top: 0.3rem; font-style: italic; color: #fff; }
 .s-jam-win { display: grid; grid-template-columns: 640px 1fr; gap: 64px; align-items: center; }
 .s-jam-win .jam-cab-foot { min-height: 0; }
-.s-jam-win .big { font-size: 64px; font-weight: 900; line-height: 1.05; }
-.s-jam-win .k { font-size: 22px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-3); }
+.s-jam-win .big { font-size: 64px; font-stretch: var(--num-stretch); font-family: var(--font-display); font-weight: 700; line-height: 1.05; }
+.s-jam-win .k { font-size: 22px; font-weight: 700; color: var(--text-3); }
 .s-jam-win .why { font-size: 28px; line-height: 1.4; color: var(--text-2); }
 .s-jam-win blockquote { margin: 0; font-size: 30px; line-height: 1.35; font-style: italic; }
 .s-jam-table { display: grid; gap: 12px; margin-top: 8px; }
 .s-jam-table .r { display: grid; grid-template-columns: 44px 1fr 110px 150px; align-items: center; gap: 16px; font-size: 26px; }
-.s-jam-table .r.first { font-weight: 900; }
+.s-jam-table .r.first { font-weight: 700; }
 .s-jam-table .r i { width: 22px; height: 22px; border-radius: 50%; }
 .s-jam-trophy { width: 120px; height: 120px; }
 

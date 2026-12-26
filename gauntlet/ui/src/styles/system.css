@@ -13,7 +13,7 @@ h1 {
   font-size: var(--fs-h1);
   line-height: var(--lh-tight);
   font-weight: 700;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 h2 {
@@ -31,7 +31,6 @@ h4 {
   line-height: var(--lh-snug);
 }
 .eyebrow {
-  font-size: var(--fs-micro);
   line-height: 1.4;
 }
 p {
@@ -50,10 +49,7 @@ small,
 .page {
   gap: var(--s-5);
 }
-.page-chrome {
-  margin-bottom: var(--s-5);
-  gap: var(--s-4);
-}
+
 /* A page still loading inside another page fills it (no narrow column in the middle). */
 .page .page {
   width: 100%;
@@ -72,7 +68,7 @@ small,
   flex: 1 1 520px;
 }
 .page-head .titles > .eyebrow {
-  color: var(--area-accent, var(--accent));
+  color: var(--text-3);
   display: flex;
   align-items: center;
   gap: var(--s-2);
@@ -94,7 +90,7 @@ small,
   background: var(--surface-3);
 }
 
-/* ───────── Area accents: Benchmark (cyan), Business (gold), Everyday Life (rose) ───────── */
+/* ───────── Area accents: Benchmark (ink), Business (gold), Everyday Life (rose) ───────── */
 .app {
   --area-accent: var(--area-benchmark);
   --area-accent-soft: var(--area-benchmark-soft);
@@ -113,16 +109,6 @@ small,
 .tabs button[aria-selected='true']::after {
   background: var(--area-accent, var(--accent));
 }
-.page-guide {
-  border-left-color: var(--area-accent, var(--accent));
-}
-.page-guide .pg-icon {
-  background: var(--area-accent-soft, var(--accent-soft));
-  color: var(--area-accent, var(--accent));
-}
-.page-guide .pg-text strong {
-  color: var(--area-accent, var(--accent));
-}
 /* "See in depth" / "Tests →" links on area cards use the area's colour, and sit at the bottom of the card. */
 .page[data-area='business'] .tc-go,
 .page[data-area='life'] .tc-go,
@@ -137,14 +123,16 @@ small,
   margin-top: auto;
 }
 
-/* The active sidebar item: a quiet tint and a solid bar in the area's colour (no glow). */
-.nav a[aria-current='page']::before {
-  box-shadow: none;
-}
-
 /* ───────── Cards & panels ───────── */
 .card {
   border-radius: var(--r-lg);
+}
+/* Scores and other big figures share the scoreboard face: condensed, heavy, aligned. */
+:is(.tnum-lg, .big-num, .score-num) {
+  font-family: var(--font-display);
+  font-stretch: var(--num-stretch);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
 .card.pad {
   padding: var(--s-5);
@@ -213,10 +201,10 @@ table {
   font-variant-numeric: tabular-nums;
 }
 .table thead th {
-  font-size: var(--fs-micro);
-  letter-spacing: 0.08em;
+  font-size: var(--fs-small);
+  font-weight: 550;
   color: var(--text-3);
-  background: var(--surface-2);
+  background: var(--surface-1);
 }
 .table-wrap {
   overscroll-behavior-x: contain;
@@ -360,13 +348,11 @@ table {
   gap: var(--s-1) var(--s-3);
   padding: var(--s-3) var(--s-4);
   border-radius: var(--r-md);
-  border: 1px dashed color-mix(in srgb, var(--warn) 55%, transparent);
   background: var(--warn-soft);
   color: var(--text-2);
   font-size: var(--fs-small);
 }
 .page .biz-demo {
-  border: 1px dashed color-mix(in srgb, var(--warn) 55%, transparent);
   background: var(--warn-soft);
   padding: var(--s-3) var(--s-4);
   font-size: var(--fs-small);
@@ -378,28 +364,17 @@ table {
 .demo-banner b {
   color: var(--warn-text);
   font-size: var(--fs-micro);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 .broadcast-slate .slate-demo {
   padding: 0.3rem 0.75rem;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent);
   background: var(--warn-soft);
   color: var(--warn-text);
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
-/* ───────── Home: calmer "at a glance" (a thin live edge instead of a red frame) ───────── */
-.glance.live {
-  border-color: var(--border);
-  box-shadow:
-    inset 3px 0 0 var(--live),
-    var(--shadow-1);
-}
+
 
 /* ───────── Narrow screens: headers stack, actions get the full width ───────── */
 @media (max-width: 640px) {
@@ -472,10 +447,6 @@ details > summary {
   transition: color var(--t-fast);
 }
 
-/* Broadcast: the backdrop stays still enough for camera (no sweeping scan line), counters don't pulse. */
-html[data-broadcast='on'] .broadcast-backdrop .scan {
-  display: none;
-}
 /* Slide-in reveals (Head to Head) never push the page sideways. */
 html[data-broadcast='on'] .main,
 .vx-page {
@@ -487,7 +458,6 @@ html[data-broadcast='on'] .main,
 
 @media (prefers-reduced-motion: reduce) {
   .page,
-  .page-guide,
   .drawer,
   .modal {
     animation: none !important;

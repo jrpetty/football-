@@ -7,22 +7,6 @@
 .nav-group[data-area='life'] a svg {
   color: var(--area-life);
 }
-.nav a[data-area='business'][aria-current='page'],
-.nav-group[data-area='business'] a[aria-current='page'] {
-  background: var(--area-business-soft);
-}
-.nav a[data-area='business'][aria-current='page']::before,
-.nav-group[data-area='business'] a[aria-current='page']::before {
-  background: var(--area-business);
-}
-.nav a[data-area='life'][aria-current='page'],
-.nav-group[data-area='life'] a[aria-current='page'] {
-  background: var(--area-life-soft);
-}
-.nav a[data-area='life'][aria-current='page']::before,
-.nav-group[data-area='life'] a[aria-current='page']::before {
-  background: var(--area-life);
-}
 .nav-simple a[data-area='business'] {
   margin-top: 10px;
 }

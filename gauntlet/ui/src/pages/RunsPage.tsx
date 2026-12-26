@@ -70,7 +70,6 @@ export default function RunsPage() {
   return (
     <div className="page">
       <PageHead
-        eyebrow="History"
         title="Runs"
         sub="Every run is stored with its manifest: exact test hashes, model configs, pricing snapshot and harness version."
         actions={

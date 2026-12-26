@@ -21,11 +21,6 @@ export default function ArenaPage() {
   return (
     <div className="page arena-page">
       <PageHead
-        eyebrow={
-          <span className="row" style={{ gap: 6 }}>
-            <ArenaIcon style={{ width: 14, height: 14 }} /> Head to head
-          </span>
-        }
         title="The Arena"
         sub="Models play Connect Four, chess and poker against each other, or argue debates and mock trials in front of blinded AI judges. Every move is a fresh prompt with the full rules; illegal moves get one retry, then a strike. Each pairing plays both sides. Speed 4+0 by default: each model has 4 minutes per game on its own chess clock."
         actions={

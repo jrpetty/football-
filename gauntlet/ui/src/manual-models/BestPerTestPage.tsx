@@ -240,11 +240,6 @@ export default function BestPerTestPage() {
   return (
     <div className="page mm-best-page">
       <PageHead
-        eyebrow={
-          <span className="row" style={{ gap: 8 }}>
-            <Icon.Trophy style={{ width: 14, height: 14 }} /> Compare
-          </span>
-        }
         title="Best on each test"
         sub="Every model that has taken each test, API and copy & paste together, with the leader highlighted."
         actions={

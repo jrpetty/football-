@@ -407,7 +407,6 @@ export default function ModelsPage() {
   return (
     <div className="page">
       <PageHead
-        eyebrow="Lab"
         title="Models"
         sub="Contestants are a model plus a fixed configuration. API keys live in environment variables on the server — they are never shown here."
         actions={

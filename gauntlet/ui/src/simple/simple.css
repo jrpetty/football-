@@ -5,9 +5,6 @@
  */
 
 /* ───────── Calmer chrome everywhere ───────── */
-.nav a[aria-current='page']::before {
-  box-shadow: none;
-}
 .nav-count {
   animation: none;
 }
@@ -18,10 +15,9 @@
   margin-top: 4px;
 }
 .nav-simple a {
-  padding: 11px 12px;
+  padding: 9px 10px;
   font-size: 1rem;
   gap: 12px;
-  color: var(--text-2);
 }
 .nav-simple svg {
   width: 20px;
@@ -47,25 +43,20 @@
 /* The "Show all tools" switch at the bottom of the sidebar. */
 .nav-mode {
   margin-top: 14px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
 }
 .nav-mode-btn {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
+  gap: 12px;
+  padding: 9px 10px;
   border-radius: var(--r-md);
-  border: 1px dashed var(--border-strong);
+  border: 0;
   background: transparent;
-  color: var(--text-2);
-  font-size: 0.9rem;
-  font-weight: 600;
+  color: var(--text-3);
+  font-size: 0.93rem;
+  font-weight: 500;
   text-align: left;
-  transition:
-    background var(--t-fast),
-    color var(--t-fast);
 }
 .nav-mode-btn:hover {
   background: var(--surface-3);
@@ -80,9 +71,9 @@
 .nav-about {
   display: grid;
   justify-items: start;
-  gap: 4px;
-  padding: 10px 12px 0;
-  font-size: 0.8rem;
+  gap: 6px;
+  padding: 6px 10px 0 42px;
+  font-size: var(--fs-small);
   color: var(--text-3);
 }
 .nav-about a {
@@ -92,21 +83,13 @@
   color: var(--text-1);
 }
 
-/* ───────── Above-the-page chrome: tabs + first-visit guide ───────── */
-.page-chrome {
-  max-width: 1720px;
-  margin: 0 auto 22px;
-  display: grid;
-  gap: 14px;
-}
-.page-chrome:empty {
-  display: none;
-}
-
+/* ───────── Section tabs (in the top bar) ───────── */
 .section-tabs {
+  align-self: stretch;
   display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--border);
+  gap: 2px;
+  min-width: 0;
+  margin-left: -12px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -116,17 +99,17 @@
 .section-tabs a {
   position: relative;
   flex: none;
-  padding: 10px 14px 12px;
-  color: var(--text-2);
-  font-weight: 600;
-  font-size: 0.98rem;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  color: var(--text-3);
+  font-weight: 550;
+  font-size: 0.95rem;
   white-space: nowrap;
-  border-radius: var(--r-sm) var(--r-sm) 0 0;
 }
 .section-tabs a:hover {
   text-decoration: none;
   color: var(--text-1);
-  background: var(--surface-2);
 }
 .section-tabs a[aria-current='page'] {
   color: var(--text-1);
@@ -134,98 +117,43 @@
 .section-tabs a[aria-current='page']::after {
   content: '';
   position: absolute;
-  left: 10px;
-  right: 10px;
+  left: 12px;
+  right: 12px;
   bottom: -1px;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
+  height: 2px;
   background: var(--accent);
 }
-
-.page-guide {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px 12px 16px;
-  border-radius: var(--r-lg);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
-  background: var(--surface-1);
-  animation: fade-in var(--t-med) ease-out;
-}
-.page-guide .pg-icon {
-  width: 38px;
-  height: 38px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.page-guide .pg-icon svg {
-  width: 20px;
-  height: 20px;
-}
-.page-guide .pg-text {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 2px;
-  font-size: 1rem;
-  color: var(--text-1);
-  line-height: 1.45;
-}
-.page-guide .pg-text strong {
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-.page-guide .pg-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
+@media (max-width: 960px) {
+  /* On a phone the tabs get a row of their own under the brand. */
+  .app:has(.section-tabs) {
+    --topbar-h: 104px;
+  }
+  .topbar:has(.section-tabs) {
+    flex-wrap: wrap;
+    row-gap: 0;
+    align-content: stretch;
+  }
+  .topbar .section-tabs {
+    order: 9;
+    flex: 1 0 100%;
+    width: 100%;
+    height: 44px;
+  }
 }
 
 /* ───────── Help button + panel ───────── */
-.help-fab {
-  position: fixed;
-  right: 22px;
-  bottom: 22px;
-  z-index: 70;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 18px 0 14px;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface-2);
-  color: var(--text-1);
-  font-weight: 650;
-  font-size: 0.95rem;
-  box-shadow: var(--shadow-2);
-  transition:
-    background var(--t-fast),
-    transform var(--t-fast);
+.help-btn {
+  position: relative;
 }
-.help-fab:hover {
-  background: var(--surface-3);
-  transform: translateY(-1px);
-}
-.help-fab svg {
-  width: 20px;
-  height: 20px;
-  color: var(--accent);
-}
-/* Keep toasts clear of the Help button. */
-body:has(.help-fab) .toasts {
-  bottom: 80px;
-}
-html[data-broadcast='on'] .help-fab {
-  display: none !important;
+.help-btn .help-dot {
+  position: absolute;
+  top: 5px;
+  left: 21px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
 .help-panel {
@@ -235,13 +163,13 @@ html[data-broadcast='on'] .help-fab {
   line-height: 1.55;
 }
 .help-panel h3 {
-  font-size: 0.78rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-3);
+  font-size: var(--fs-h3);
   margin-bottom: 10px;
 }
 .help-purpose {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
   font-size: 1.08rem;
   color: var(--text-1);
 }
@@ -484,8 +412,10 @@ html[data-broadcast='on'] .help-fab {
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-ink);
-  font-weight: 800;
+  font-weight: 700;
   font-size: 1.4rem;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
 }
 .homestart-next-text {
   flex: 1;
@@ -687,6 +617,8 @@ html[data-broadcast='on'] .help-fab {
 }
 .gl-value {
   font-size: 1.6rem;
+  font-stretch: var(--num-stretch);
+  font-family: var(--font-display);
   font-weight: 750;
   letter-spacing: -0.02em;
   line-height: 1.2;

@@ -12,7 +12,7 @@ import { VersusIcon } from './versus/VersusIcon.tsx';
 import { BudgetIcon } from './budget/BudgetParts.tsx';
 // Simple mode, Home, page guides and the Help panel (ui/src/simple/, ui/src/help/)
 import { SidebarNav } from './simple/SidebarNav.tsx';
-import { PageChrome } from './simple/PageChrome.tsx';
+import { TopbarPlace } from './simple/PageChrome.tsx';
 import { HelpButton } from './help/HelpPanel.tsx';
 import { AreaIcon, SimpleIcon } from './simple/icons.tsx';
 import { ExplainIcon } from './components/viz/ExplainIcon.tsx';
@@ -300,14 +300,6 @@ function Shell() {
 
   return (
     <div className={cx('app', navOpen && 'nav-open')}>
-      <div className="app-backdrop" aria-hidden="true" />
-      <div className="broadcast-backdrop" aria-hidden="true">
-        <div className="glow a" />
-        <div className="glow b" />
-        <div className="grid" />
-        <div className="scan" />
-      </div>
-
       <aside className="sidebar" aria-label="Main navigation">
         <Link to="/" className="brand" aria-label="Gauntlet home">
           <BrandMark className="brand-mark" />
@@ -317,21 +309,19 @@ function Shell() {
         <div className="sidebar-foot">
           {!simple && (
             <>
-          <div className="row">
-            <span>Harness</span>
-            <span className="mono">{meta?.harnessVersion ?? '—'}</span>
-          </div>
-          <div className="row">
-            <span>Protocol</span>
-            <span className="mono">{meta?.protocolVersion ?? '—'}</span>
-          </div>
+              <div className="row">
+                <span>Version</span>
+                <span className="tnum">{meta?.harnessVersion ?? '—'}</span>
+              </div>
+              <div className="row">
+                <span>Protocol</span>
+                <span className="tnum">{meta?.protocolVersion ?? '—'}</span>
+              </div>
             </>
           )}
-          <div className="row">
-            <span>Broadcast</span>
-            <span>
-              <kbd>B</kbd>
-            </span>
+          <div className="server-state" title={error ? 'Server unreachable' : 'Connected to the Gauntlet server'}>
+            <span className={cx('status-dot', meta ? 'ok' : error ? 'bad' : '')} />
+            {meta ? 'Ready' : error ? 'Server offline' : 'Connecting…'}
           </div>
         </div>
       </aside>
@@ -345,46 +335,29 @@ function Shell() {
           <BrandMark className="brand-mark" />
           <Wordmark tagline={false} />
         </Link>
-        <div className="topbar-title">
-          <span className="crumb">{crumb}</span>
-        </div>
+        <TopbarPlace pageKey={pageKey} crumb={crumb} />
         <div className="topbar-spacer" />
         {MOCK && (
-          <span className="badge warn demo-badge" title="Serving bundled fixtures (?mock=1) — not real results">
-            <Icon.Layers /> <span className="txt">Demo data</span>
+          <span className="badge warn demo-badge" title="These are made-up example results, not real ones">
+            Demo data
           </span>
         )}
-        <span className="badge outline hide-mobile" title={error ? 'Server unreachable' : 'Connected to the Gauntlet server'}>
-          <span className={cx('status-dot', meta ? 'ok' : error ? 'bad' : '')} />
-          {meta ? (
-            <>
-              v{meta.harnessVersion} · protocol {meta.protocolVersion}
-            </>
-          ) : error ? (
-            'offline'
-          ) : (
-            'connecting…'
-          )}
-        </span>
+        <HelpButton pageKey={pageKey} />
         <button className="btn ghost icon" aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title="Toggle theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
           {theme === 'dark' ? <Icon.Sun /> : <Icon.Moon />}
         </button>
-        <button className="btn sm" onClick={() => setBroadcast(true)} title="Broadcast mode (B)" aria-label="Enter broadcast mode">
+        <button className="btn sm broadcast-btn" onClick={() => setBroadcast(true)} title="Broadcast mode (B)" aria-label="Enter broadcast mode">
           <Icon.Broadcast />
           <span className="hide-mobile">Broadcast</span>
-          <kbd className="hide-mobile">B</kbd>
         </button>
       </header>
 
       <div className="broadcast-slate" aria-hidden={!broadcast}>
         <BrandMark className="brand-mark" />
-        <div className="brand-word">GAUNTLET</div>
-        <div className="slate-tag">AI Benchmark Lab</div>
+        <div className="brand-word">Gauntlet</div>
+        <div className="slate-tag">{crumb}</div>
         <div className="slate-right">
           {MOCK && <span className="slate-demo">Demo data — not real results</span>}
-          <span className="eyebrow" style={{ color: 'var(--text-2)' }}>
-            {crumb}
-          </span>
           <span className="tnum">{new Date(now).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
           {meta && (
             <span className="hash" data-dev>
@@ -412,10 +385,8 @@ function Shell() {
             </Callout>
           </div>
         )}
-        <PageChrome key={pageKey} pageKey={pageKey} />
         <Suspense fallback={<LoadingPage />}>{el}</Suspense>
       </main>
-      <HelpButton pageKey={pageKey} />
 
       {broadcast && (
         <div className={cx('broadcast-exit', exitVisible && 'visible')}>
