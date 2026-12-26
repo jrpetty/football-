@@ -3,7 +3,7 @@ import { api } from '../api.ts';
 import { useAsync } from '../hooks.ts';
 import { Link, navigate, pathOf } from '../router.tsx';
 import { useMeta, useToast, useViewerCaption } from '../context.tsx';
-import { CategoryChip, ConfirmDialog, CopyButton, DifficultyBadge, ErrorState, HashTag, LoadingPage, PageHead, Switch, cx } from '../components/ui.tsx';
+import { ConfirmDialog, CopyButton, ErrorState, HashTag, LoadingPage, PageHead, Switch, cx } from '../components/ui.tsx';
 import { Icon } from '../components/icons.tsx';
 import { SourceBadge } from './TestsPage.tsx';
 import { fmtInt, fmtTokens, prettyJson } from '../format.ts';
@@ -11,7 +11,7 @@ import type { ScorerSpec, TestDetail } from '../types.ts';
 import { Jargon } from '../components/clarity/Jargon.tsx';
 import { plainCaseName } from '../components/clarity/plain.ts';
 import { CaseImages, VisionBadge } from '../components/VisionImage.tsx';
-import { ExplainerCard } from '../components/ExplainerCard.tsx';
+import { AboutTest, TestHero } from '../components/ExplainerCard.tsx';
 import { LadderTestCard } from '../components/viz/LadderTestCard.tsx';
 import { LevelCloseUpLauncher } from '../components/viz/LevelCloseUpLauncher.tsx';
 import { isLadderTest } from '../ladders.ts';
@@ -113,22 +113,19 @@ export default function TestDetailPage({ testId }: { testId: string }) {
   };
 
   return (
-    <div className="page">
+    <div className="page td">
       <PageHead
         eyebrow={
-          <span className="row" style={{ gap: 8 }}>
-            <Link to="/tests">Tests</Link>
+          <span className="row" style={{ gap: 6 }}>
+            <Link to="/tests">Test library</Link>
             <Icon.ChevronRight style={{ width: 12, height: 12 }} />
-            <CategoryChip name={info.name} color={info.color} />
+            <Link to={`/tests?cat=${encodeURIComponent(def.category)}`}>{info.name}</Link>
           </span>
         }
         title={def.name}
-        sub={def.description}
+        sub={d.explainer?.hook ?? def.hook ?? def.description}
         actions={
           <>
-            <Link to={`/run/new?tests=${encodeURIComponent(testId)}`} className="btn primary">
-              <Icon.Rocket /> Run this test
-            </Link>
             {!isProgram && (
               <Link to={`/grade?test=${encodeURIComponent(testId)}`} className="btn">
                 <Icon.Target /> Grade a reply
@@ -149,11 +146,14 @@ export default function TestDetailPage({ testId }: { testId: string }) {
                 </button>
               </>
             )}
+            <Link to={`/run/new?tests=${encodeURIComponent(testId)}`} className="btn primary">
+              <Icon.Rocket /> Run this test
+            </Link>
           </>
         }
       />
 
-      <ExplainerCard testId={testId} explainer={d.explainer} />
+      <TestHero testId={testId} explainer={d.explainer} />
 
       {isLadderTest(testId) && <LadderTestCard testId={testId} detail={d} />}
       {isLadderTest(testId) && <LevelCloseUpLauncher testId={testId} />}
@@ -161,209 +161,186 @@ export default function TestDetailPage({ testId }: { testId: string }) {
         <section className="card lc-launch" aria-label="See one case up close">
           <div className="lc-launch-t">
             <b>See a case up close</b>
-            <span className="muted">The documents as the model got them, its decisions drawn on them, and what each mistake would have cost.</span>
+            <span className="muted">The documents, the model’s decisions drawn on them, and what each mistake would have cost.</span>
           </div>
           <CaseExampleButton testId={testId} cases={def.cases.length} />
           <CaseCloseUpHost />
         </section>
       )}
 
-      {def.hook && (
-        <blockquote className="hook-quote">
-          <span aria-hidden="true">“</span>
-          {def.hook}
-          <span aria-hidden="true">”</span>
-        </blockquote>
-      )}
+      <AboutTest testId={testId} explainer={d.explainer} description={def.description} />
 
-      <section className="card manifest">
-        <div className="manifest-grid">
-          <div className="mf" data-dev>
-            <span className="k">Id</span>
-            <span className="v mono">{def.id}</span>
-          </div>
-          <div className="mf" data-dev>
-            <span className="k">Version · hash</span>
-            <span className="v row" style={{ gap: 8 }}>
-              <span className="mono">v{def.version}</span>
-              <HashTag value={sum.hash} label="Test hash" n={10} />
-            </span>
-          </div>
-          <div className="mf">
-            <span className="k">Kind · difficulty</span>
-            <span className="v row wrap" style={{ gap: 8 }}>
-              <span className="badge outline">{isProgram ? 'simulation' : 'prompt'}</span>
-              <DifficultyBadge difficulty={def.difficulty} />
-            </span>
-          </div>
-          <div className="mf">
-            <span className="k">Source</span>
-            <span className="v row wrap" style={{ gap: 8 }}>
-              {sum.source === 'builtin' ? 'built-in' : <SourceBadge source={sum.source} />}
-              <span className="mono muted" style={{ fontSize: '0.76rem' }} data-dev>
-                {sum.file}
-              </span>
-            </span>
-          </div>
-          <div className="mf" data-dev>
-            <span className="k">Estimate per case</span>
-            <span className="v tnum">
-              {fmtTokens(sum.estimate?.inputTokens)} in · {fmtTokens(sum.estimate?.outputTokens)} out · {sum.estimate?.calls ?? 1} call{(sum.estimate?.calls ?? 1) === 1 ? '' : 's'}
-              {(sum.imageCases ?? 0) > 0 && <span className="muted"> · plus image tokens, priced per vendor</span>}
-            </span>
-          </div>
-          <div className="mf" data-dev>
-            <span className="k">Limits</span>
-            <span className="v tnum">
-              {def.maxOutputTokens === 'model-max' ? 'Each model’s maximum' : fmtInt(def.maxOutputTokens ?? 16000)} max output tokens · {def.timeLimitSec ?? 600} s per case
-              {def.kind === 'prompt' && def.answerWithinSec ? ` · ${def.answerWithinSec} s to answer (late = 0)` : ''}
-            </span>
-          </div>
-          {(def.tags?.length ?? 0) > 0 && (
-            <div className="mf" data-dev>
-              <span className="k">Tags</span>
-              <span className="v chip-list">
-                {def.tags!.map((t) => (
-                  <span key={t} className="badge">
-                    {t}
-                  </span>
-                ))}
-              </span>
-            </div>
-          )}
-          {def.author && (
-            <div className="mf">
-              <span className="k">Author</span>
-              <span className="v">{def.author}</span>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <div className="grid cols-2" style={{ alignItems: 'start' }}>
-        <section className="card">
-          <div className="card-head">
-            <div className="t">
-              <h2>{isProgram ? 'Program' : 'Scorer'}</h2>
-              <div className="desc">{isProgram ? d.program?.name ?? (def.kind === 'program' ? def.program : '') : describeScorer(def.kind === 'prompt' ? def.scorer : undefined)}</div>
-            </div>
-          </div>
-          <div className="card-body stack">
-            {isProgram && d.program && (
-              <>
-                <p className="dim">{d.program.description}</p>
-                <div className="callout plain">
-                  <Icon.Target />
-                  <div>
-                    <strong>Scoring:</strong> {d.program.scoring}
-                  </div>
-                </div>
-              </>
-            )}
-            <div className="code-wrap" data-dev>
-              <pre className="code">{prettyJson(def.kind === 'prompt' ? def.scorer : { program: def.program, config: def.config ?? {}, seeds: def.seeds })}</pre>
-              <div className="copy">
-                <CopyButton text={prettyJson(def.kind === 'prompt' ? def.scorer : { program: def.program, config: def.config, seeds: def.seeds })} iconOnly label="Copy config" />
-              </div>
-            </div>
-          </div>
-        </section>
-        <section className="card" data-dev>
-          <div className="card-head">
-            <div className="t">
-              <h2>Reproducibility</h2>
-              <div className="desc">What the hash pins down.</div>
-            </div>
-          </div>
-          <div className="card-body">
-            <ul className="bullets">
-              <li>Every prompt byte, the system prompt and preamble, each expected answer and the scorer config feed the test hash.</li>
-              <li>Results record the hash they were produced with. If this test changes, older results are marked stale and excluded from the leaderboard.</li>
-              <li>{isProgram ? 'Each seed generates an identical world for every model.' : 'Every model sees exactly these bytes — no per-model prompt tweaks.'}</li>
-              {(sum.imageCases ?? 0) > 0 && <li>The bytes of every image are hashed too: replacing or re-rendering a picture changes the hash. Models without image input are skipped on picture cases, not scored as 0.</li>}
-              {sum.source === 'private' && <li>This is a held-out test: it lives in the git-ignored tests/private/ folder and is never published, so it cannot leak into training data.</li>}
-            </ul>
-          </div>
-        </section>
-      </div>
-
-      <section className="card">
-        <div className="card-head">
-          <div className="t">
+      <section className="td-cases">
+        <header className="td-cases-h">
+          <div>
             <h2>
-              {isProgram ? 'Seeds' : 'Cases'} · {d.rendered.length}
+              {isProgram ? 'Game worlds' : 'Every question'} <span className="muted tnum">{d.rendered.length}</span>
             </h2>
-            <div className="desc">{isProgram ? 'Prompts are generated at run time from each seed.' : 'The exact rendered prompts every model receives.'}</div>
+            <p className="muted">{isProgram ? 'Each seed builds the same world for every model.' : 'The exact words every model receives.'}</p>
           </div>
-          <div className="tools">
+          <div className="row wrap">
             {!isProgram && <CopyButton text={allPrompts} label="Copy all prompts" small={false} />}
-            <label className={cx('key-toggle', showKey && 'on')}>
-              {showKey ? <Icon.Eye /> : <Icon.EyeOff />}
-              <span>Answer key</span>
-              <Switch checked={showKey} onChange={setShowKey} label="Show answer key" />
-            </label>
+            {!isProgram && (
+              <label className={cx('key-toggle', showKey && 'on')} title="Hidden by default, since this screen may appear on video">
+                {showKey ? <Icon.Eye /> : <Icon.EyeOff />}
+                <span>Answer key</span>
+                <Switch checked={showKey} onChange={setShowKey} label="Show answer key" />
+              </label>
+            )}
           </div>
-        </div>
-        <div className="card-body stack">
-          {!showKey && !isProgram && (
-            <div className="muted" style={{ fontSize: '0.8rem' }}>
-              <Icon.Lock style={{ width: 12, height: 12, display: 'inline', verticalAlign: '-1px' }} /> Expected answers and auditor notes are hidden by default, since this screen may appear on video.
-            </div>
-          )}
+        </header>
+        <div className="card td-case-list">
           {d.rendered.map((r) => (
-            <article key={r.caseId} className="case-block">
-              <header className="row">
-                <span className="mono case-id">
+            <details key={`${r.caseId}-${showKey}`} className="td-case" open={showKey || d.rendered.length === 1}>
+              <summary>
+                <Icon.ChevronRight />
+                <span className="td-case-n">
                   <Jargon dev={r.caseId} plain={plainCaseName(r.caseId)} />
                 </span>
-                <span className="spacer" />
-                {r.turns.length > 1 && <span className="badge outline">{r.turns.length} turns</span>}
+                <span className="td-case-p">{r.turns[0] ? r.turns[0].trim().split('\n')[0] : r.notes}</span>
+                {r.turns.length > 1 && <span className="badge">{r.turns.length} turns</span>}
                 {(r.images?.length ?? 0) > 0 && <VisionBadge label={r.images!.length > 1 ? `${r.images!.length} images` : 'Image'} />}
-              </header>
-              {r.system && (
-                <details className="collapse">
-                  <summary>System prompt · {r.system.length.toLocaleString()} chars</summary>
-                  <div className="inner code-wrap">
+              </summary>
+              <div className="td-case-b">
+                {r.system && (
+                  <div className="code-wrap">
+                    <div className="mini-title">System prompt</div>
                     <pre className="code">{r.system}</pre>
                     <div className="copy">
                       <CopyButton text={r.system} iconOnly label="Copy system prompt" />
                     </div>
                   </div>
-                </details>
-              )}
-              {r.turns.map((turn, i) => (
-                <div key={i} className="stack" style={{ gap: 10 }}>
-                  <CaseImages images={r.images} turn={i} caption="Sent to the model with this message, before the text. Click to enlarge." />
-                  <div className="code-wrap">
-                    {r.turns.length > 1 && <div className="mini-title">Turn {i + 1}</div>}
-                    <pre className="code">{turn}</pre>
-                    <div className="copy">
-                      <CopyButton text={turn} iconOnly label={`Copy ${r.turns.length > 1 ? `turn ${i + 1}` : 'prompt'}`} />
+                )}
+                {r.turns.map((turn, i) => (
+                  <div key={i} className="stack" style={{ gap: 10 }}>
+                    <CaseImages images={r.images} turn={i} caption="Sent with this message, before the text. Click to enlarge." />
+                    <div className="code-wrap">
+                      {(r.turns.length > 1 || r.system) && <div className="mini-title">{r.turns.length > 1 ? `Turn ${i + 1}` : 'Question'}</div>}
+                      <pre className="code">{turn}</pre>
+                      <div className="copy">
+                        <CopyButton text={turn} iconOnly label={`Copy ${r.turns.length > 1 ? `turn ${i + 1}` : 'prompt'}`} />
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
-              {r.turns.length === 0 && r.notes && <p className="dim">{r.notes}</p>}
-              {showKey && !isProgram && (
-                <div className="answer-key">
-                  <div className="mini-title">
-                    <Icon.Key style={{ width: 12, height: 12 }} /> Expected
+                ))}
+                {r.turns.length === 0 && r.notes && <p className="dim">{r.notes}</p>}
+                {showKey && !isProgram && (
+                  <div className="answer-key">
+                    <div className="mini-title">
+                      <Icon.Key style={{ width: 12, height: 12 }} /> Expected
+                    </div>
+                    <ExpectedView value={r.expected} />
+                    {r.notes && (
+                      <>
+                        <div className="mini-title" style={{ marginTop: 10 }}>
+                          Auditor notes
+                        </div>
+                        <p className="dim">{r.notes}</p>
+                      </>
+                    )}
                   </div>
-                  <ExpectedView value={r.expected} />
-                  {r.notes && (
-                    <>
-                      <div className="mini-title" style={{ marginTop: 10 }}>
-                        Auditor notes
-                      </div>
-                      <p className="dim">{r.notes}</p>
-                    </>
-                  )}
-                </div>
-              )}
-            </article>
+                )}
+              </div>
+            </details>
           ))}
         </div>
       </section>
+
+      <details className="td-more">
+        <summary>
+          <Icon.ChevronRight />
+          <b>Test details</b>
+          <span>
+            {def.difficulty}, version {def.version}, the scorer and what makes it repeatable
+          </span>
+        </summary>
+        <div className="td-more-b">
+          <dl className="td-facts">
+            <div data-dev>
+              <dt>Id</dt>
+              <dd className="mono">{def.id}</dd>
+            </div>
+            <div data-dev>
+              <dt>Version and hash</dt>
+              <dd>
+                <span className="mono">v{def.version}</span> <HashTag value={sum.hash} label="Test hash" n={10} />
+              </dd>
+            </div>
+            <div>
+              <dt>Kind and difficulty</dt>
+              <dd>
+                {isProgram ? 'simulation' : 'prompt'}, {def.difficulty}
+              </dd>
+            </div>
+            <div>
+              <dt>Source</dt>
+              <dd>
+                {sum.source === 'builtin' ? 'built-in' : <SourceBadge source={sum.source} />}{' '}
+                <span className="mono muted" data-dev>
+                  {sum.file}
+                </span>
+              </dd>
+            </div>
+            <div data-dev>
+              <dt>Estimate per question</dt>
+              <dd className="tnum">
+                {fmtTokens(sum.estimate?.inputTokens)} in · {fmtTokens(sum.estimate?.outputTokens)} out · {sum.estimate?.calls ?? 1} call{(sum.estimate?.calls ?? 1) === 1 ? '' : 's'}
+                {(sum.imageCases ?? 0) > 0 && <span className="muted"> · plus image tokens, priced per vendor</span>}
+              </dd>
+            </div>
+            <div data-dev>
+              <dt>Limits</dt>
+              <dd className="tnum">
+                {def.maxOutputTokens === 'model-max' ? 'Each model’s maximum' : fmtInt(def.maxOutputTokens ?? 16000)} output tokens · {def.timeLimitSec ?? 600} s per question
+                {def.kind === 'prompt' && def.answerWithinSec ? ` · ${def.answerWithinSec} s to answer (late = 0)` : ''}
+              </dd>
+            </div>
+            {def.author && (
+              <div>
+                <dt>Author</dt>
+                <dd>{def.author}</dd>
+              </div>
+            )}
+            {(def.tags?.length ?? 0) > 0 && (
+              <div data-dev>
+                <dt>Tags</dt>
+                <dd>{def.tags!.join(', ')}</dd>
+              </div>
+            )}
+          </dl>
+          <div className="td-two">
+            <div className="stack">
+              <h3>{isProgram ? `The simulation: ${d.program?.name ?? (def.kind === 'program' ? def.program : '')}` : 'The scorer'}</h3>
+              {isProgram && d.program ? (
+                <>
+                  <p className="dim">{d.program.description}</p>
+                  <p className="dim">
+                    <strong>Scoring:</strong> {d.program.scoring}
+                  </p>
+                </>
+              ) : (
+                <p className="dim">{describeScorer(def.kind === 'prompt' ? def.scorer : undefined)}</p>
+              )}
+              <div className="code-wrap" data-dev>
+                <pre className="code">{prettyJson(def.kind === 'prompt' ? def.scorer : { program: def.program, config: def.config ?? {}, seeds: def.seeds })}</pre>
+                <div className="copy">
+                  <CopyButton text={prettyJson(def.kind === 'prompt' ? def.scorer : { program: def.program, config: def.config, seeds: def.seeds })} iconOnly label="Copy config" />
+                </div>
+              </div>
+            </div>
+            <div className="stack" data-dev>
+              <h3>Why results can be repeated</h3>
+              <ul className="bullets">
+                <li>Every prompt byte, the system prompt and preamble, each expected answer and the scorer config feed the test hash.</li>
+                <li>Results record the hash they were produced with. If this test changes, older results are marked stale and excluded from the leaderboard.</li>
+                <li>{isProgram ? 'Each seed generates an identical world for every model.' : 'Every model sees exactly these bytes — no per-model prompt tweaks.'}</li>
+                {(sum.imageCases ?? 0) > 0 && <li>The bytes of every image are hashed too: replacing or re-rendering a picture changes the hash. Models without image input are skipped on picture cases, not scored as 0.</li>}
+                {sum.source === 'private' && <li>This is a held-out test: it lives in the git-ignored tests/private/ folder and is never published, so it cannot leak into training data.</li>}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </details>
 
       <ConfirmDialog
         open={confirm}

@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { api } from '../api.ts';
 import { useAsync, useDebounced } from '../hooks.ts';
 import { Link, navigate, pathOf, useRoute } from '../router.tsx';
 import { useMeta, useToast, useViewerCaption } from '../context.tsx';
-import { Callout, DifficultyBadge, Empty, ErrorState, Field, HashTag, LoadingPage, PageHead, Seg, Skeleton, cx } from '../components/ui.tsx';
+import { Callout, Empty, ErrorState, Field, HashTag, LoadingPage, PageHead, Seg, Skeleton, cx } from '../components/ui.tsx';
 import { Icon } from '../components/icons.tsx';
-import { fmtCost, fmtInt, fmtPricePerM } from '../format.ts';
+import { fmtCost, fmtInt } from '../format.ts';
 import type { ContestantView, RunEstimate, RunRequest, SuiteView, TestSummary } from '../types.ts';
 import { isBaseline } from '../components/leaderboard/util.ts';
-import { SpendLimitsSection, parseSameTokens, type OutputChoice } from '../components/SpendLimits.tsx';
+import { AnswerLimits, CurrencyRate, MoneyLimitPicker, parseSameTokens, type OutputChoice } from '../components/SpendLimits.tsx';
 import { useBudget } from '../budget/budgetApi.ts';
-import { BudgetRunLine, budgetBlocker } from '../budget/BudgetParts.tsx';
+import { ModelPicker, Options, StartBar, StartPanel, Step } from '../components/setup/SetupParts.tsx';
+import { BudgetRunLine, budgetBlocker, budgetClamp } from '../budget/BudgetParts.tsx';
 import { displayCurrency } from '../money.ts';
 import { CopyPasteRunPanel } from '../manual-models/CopyPasteRunPanel.tsx';
-import { copiedByHandText } from '../../../src/manual-models/identity.ts';
 import { SetupPrompt } from '../simple/SetupPrompt.tsx';
 
 const ALLOW_WORDS: Record<string, string> = {
@@ -57,203 +58,154 @@ function TriCheck({ checked, indeterminate, onChange, label }: { checked: boolea
   );
 }
 
-function EstimatePanel({
-  est,
-  loading,
-  error,
-  contestants,
-  cap,
-  canStart,
-  starting,
-  onStart,
-  blockers,
-  extra,
-}: {
-  est: RunEstimate | null;
-  loading: boolean;
-  error: Error | null;
-  contestants: ContestantView[];
-  cap: number | null;
-  canStart: boolean;
-  starting: boolean;
-  onStart: () => void;
-  blockers: string[];
-  /** The "My budget" line, shown just above the start button. */
-  extra?: import('react').ReactNode;
-}) {
+/** Step 3: what the run costs, where it stops, and everything behind the number (closed). */
+function PricePanel({ est, error, loading, contestants, cap, byBudget, blockers, limit, budget, start }: { est: RunEstimate | null; loading: boolean; error: Error | null; contestants: ContestantView[]; cap: number | null; /** The monthly budget stops the run first (its own note says so). */ byBudget: boolean; blockers: string[]; /** The spending-limit buttons. */ limit: ReactNode; /** The "My budget" line. */ budget: ReactNode; start: ReactNode }) {
   const byId = useMemo(() => new Map(contestants.map((c) => [c.id, c])), [contestants]);
   const maxHigh = Math.max(1e-9, ...(est?.perContestant ?? []).map((p) => p.estCostUsdHigh));
   const measured = est ? est.perTest.filter((t) => t.basis !== 'definition').length : 0;
   return (
-    <aside className="card estimate-panel" aria-live="polite" aria-busy={loading}>
-      <div className="card-head">
-        <div className="t">
-          <h2>Cost estimate</h2>
-          <div className="desc">Updates as you change the plan.</div>
+    <StartPanel title="Check the price" busy={loading} start={start}>
+      {error && !est ? (
+        <Callout tone="bad">{error.message}</Callout>
+      ) : est ? (
+        <div className={cx('su-price', loading && 'refetching')}>
+          <b>{fmtCost(est.estCostUsd)}</b>
+          <span title="The high estimate is a conservative upper bound">
+            Most likely. High estimate <strong className="tnum">{fmtCost(est.estCostUsdHigh)}</strong>, judges included.
+          </span>
         </div>
-        {loading && <span className="spinner" aria-label="Updating estimate" />}
+      ) : blockers.length ? null : (
+        <Skeleton h={62} />
+      )}
+      {blockers.map((b) => (
+        <div key={b} className="su-warn">
+          <Icon.Info /> <span>{b}</span>
+        </div>
+      ))}
+      <div className="su-limit">
+        <span className="label">Stop at</span>
+        {limit}
+        <span className="su-say">{cap === null ? 'No limit: the run finishes whatever it costs.' : `The run can never spend more than ${fmtCost(cap)}, judges included.`}</span>
       </div>
-      <div className="card-body stack">
-        {error && !est ? (
-          <Callout tone="bad">{error.message}</Callout>
-        ) : !est ? (
-          <div className="stack tight">
-            <Skeleton h={54} />
-            <Skeleton h={18} w="60%" />
-            <Skeleton h={120} />
-          </div>
-        ) : (
-          <div className={cx('stack', loading && 'refetching')}>
-            <div className="est-hero">
-              <span className="est-range tnum">
-                {fmtCost(est.estCostUsd)}
-                <span className="est-dash">–</span>
-                {fmtCost(est.estCostUsdHigh)}
-              </span>
-              <span className="muted" style={{ fontSize: '0.8rem' }}>
-                central estimate – conservative upper bound · incl. {fmtCost(est.judgeCostUsd)} judges
-              </span>
-              {est.estCostUsdMax !== undefined && (
-                <span className="muted" style={{ fontSize: '0.8rem' }}>
-                  Upper bound {fmtCost(est.estCostUsdMax)}: this run has a “no limit” test (The Game Jam), priced here as if every reply used its model’s whole output allowance, judges included.{' '}
-                  {cap !== null ? `Your spending limit of ${fmtCost(cap)} still holds: the run can never spend more.` : 'Set a spending limit below if that is more than you want to risk.'}
-                </span>
-              )}
-            </div>
-            <div className="est-kpis">
-              <div>
-                <b className="tnum">{fmtInt(est.jobs)}</b>
-                <span>jobs</span>
+      {est && !byBudget && cap !== null && cap < est.estCostUsd && (
+        <div className="su-warn">
+          <Icon.Alert />
+          <span>That is less than the likely cost, so the run will probably stop early. Finished results are kept, and you can resume with a higher limit.</span>
+        </div>
+      )}
+      {est?.estCostUsdMax !== undefined && cap === null && (
+        <div className="su-warn">
+          <Icon.Alert />
+          <span>
+            The Game Jam has no reply limit. If every model used its whole allowance, this run would cost {fmtCost(est.estCostUsdMax)}. Set a limit if that is more than you want to risk.
+          </span>
+        </div>
+      )}
+      {budget}
+      {est && (
+        <div className="su-lines">
+          {est.warnings.length > 0 && (
+            <details>
+              <summary className="warn-text">
+                <Icon.Alert /> {est.warnings.length} {est.warnings.length === 1 ? 'thing' : 'things'} to know about this price
+                <Icon.ChevronDown />
+              </summary>
+              <div className="in">
+                {est.warnings.map((w, i) => (
+                  <span key={i}>{w}</span>
+                ))}
               </div>
-              <div>
-                <b className="tnum">{fmtInt(est.calls)}</b>
-                <span>API calls</span>
-              </div>
-              <div>
-                <b className="tnum">{cap ? fmtCost(cap) : 'none'}</b>
-                <span>spending limit</span>
-              </div>
-            </div>
-            {cap !== null && cap < est.estCostUsd && (
-              <Callout tone="warn">
-                The limit is below the central estimate: the run will probably stop early (“stopped: spend limit”). Every finished result is kept, and you can resume later with a higher limit.
-              </Callout>
-            )}
-            <div className="est-rows">
+            </details>
+          )}
+          <details>
+            <summary>
+              Cost of each model
+              <Icon.ChevronDown />
+            </summary>
+            <div className="in">
               {est.perContestant.map((p) => {
                 const c = byId.get(p.contestantId);
                 return (
-                  <div key={p.contestantId} className="est-row">
-                    <div className="row" style={{ gap: 8, minWidth: 0 }}>
-                      <span className="sw" style={{ background: c?.color ?? 'var(--text-3)' }} />
-                      <span className="ellipsis" style={{ fontWeight: 600 }}>
-                        {c?.label ?? p.contestantId}
-                      </span>
-                      <span className="spacer" />
-                      <span className="tnum muted" style={{ fontSize: '0.78rem' }}>
-                        {fmtInt(p.jobs)} jobs
-                      </span>
-                    </div>
-                    {p.manual ? (
-                      <div className="est-manual">
-                        <Icon.Copy /> You paste the replies · no API cost
-                      </div>
-                    ) : (
-                      <div className="est-bar">
-                        <div className="rng">
-                          <span className="lo" style={{ width: `${(p.estCostUsd / maxHigh) * 100}%`, background: c?.color }} />
-                          <span className="hi" style={{ width: `${(p.estCostUsdHigh / maxHigh) * 100}%`, borderColor: c?.color }} />
-                        </div>
-                        <span className="tnum">
-                          {fmtCost(p.estCostUsd)} – {fmtCost(p.estCostUsdHigh)}
-                          {p.estCostUsdMax !== undefined && <span className="muted" title={`Every “no limit” reply at this model's full output (${p.maxOutputTokens?.toLocaleString('en-US') ?? '?'} tokens)`}> · up to {fmtCost(p.estCostUsdMax)}</span>}
-                        </span>
-                      </div>
+                  <div key={p.contestantId} className="su-cost">
+                    <b>{c?.label ?? p.contestantId}</b>
+                    <span className="tnum" title={`${fmtInt(p.jobs)} answers`}>
+                      {p.manual ? 'You paste the replies · no API cost' : `${fmtCost(p.estCostUsd)} – ${fmtCost(p.estCostUsdHigh)}`}
+                    </span>
+                    {!p.manual && (
+                      <i>
+                        <span className="hi" style={{ width: `${(p.estCostUsdHigh / maxHigh) * 100}%`, background: c?.color }} />
+                        <span style={{ width: `${(p.estCostUsd / maxHigh) * 100}%`, background: c?.color }} />
+                      </i>
                     )}
                     {!p.manual && p.maxOutputTokens !== undefined && (
-                      <div className={cx('est-allow', p.outputLimitBy === 'per-answer' && 'per-answer')}>
-                        Output limit per reply: <b className="tnum">{p.maxOutputTokens.toLocaleString('en-US')} tokens</b> ({ALLOW_WORDS[p.outputLimitBy ?? 'model-max']})
-                      </div>
+                      <small className={cx('tnum', p.outputLimitBy === 'per-answer' && 'warn-text')}>
+                        Up to {p.maxOutputTokens.toLocaleString('en-US')} tokens per reply ({ALLOW_WORDS[p.outputLimitBy ?? 'model-max']})
+                        {p.estCostUsdMax !== undefined && `: ${fmtCost(p.estCostUsdMax)} if it used them all`}
+                      </small>
                     )}
                   </div>
                 );
               })}
             </div>
-            {est.perTest.length > 0 && (
-              <details className="collapse">
-                <summary>
-                  Per-test breakdown · {est.perTest.length} tests · {measured} measured
-                </summary>
-                <div className="inner">
-                  <div className="table-wrap" style={{ maxHeight: 320 }}>
-                    <table className="table compact">
-                      <thead>
-                        <tr>
-                          <th>Test</th>
-                          <th className="num">Cases</th>
-                          <th className="num">Models</th>
-                          <th className="num">Judges</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {est.perTest.map((t) => {
-                          const total = Object.values(t.perContestant).reduce((s, v) => s + v, 0);
-                          return (
-                            <tr key={t.testId}>
-                              <td>
-                                <span className="ellipsis" style={{ display: 'block', maxWidth: 190 }} title={t.name}>
-                                  {t.name}
-                                </span>
-                                <span className={cx('basis', t.basis !== 'definition' && 'measured')} title={t.basis === 'measured' ? 'Measured from previous runs of this test version' : t.basis === 'measured-other-models' ? 'Measured on other models' : 'From the test definition (no runs yet)'}>
-                                  {t.basis === 'definition' ? 'from definition' : t.basis === 'measured' ? 'measured ✓' : 'measured (other models) ✓'}
-                                </span>
-                              </td>
-                              <td className="num">{t.cases}</td>
-                              <td className="num">{fmtCost(total)}</td>
-                              <td className="num">{t.judgeUsd ? fmtCost(t.judgeUsd) : '—'}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </details>
-            )}
-            <div className="row" style={{ gap: 8, fontSize: '0.8rem' }}>
-              <Icon.Fingerprint style={{ width: 14, height: 14, color: 'var(--text-3)' }} />
-              <span className="muted">Fingerprint</span>
-              <HashTag value={est.fingerprint} label="Fingerprint" n={12} />
+          </details>
+          {est.perTest.length > 0 && (
+            <details>
+              <summary>
+                Cost of each test
+                <span className="muted tnum">
+                  {measured} of {est.perTest.length} measured
+                </span>
+                <Icon.ChevronDown />
+              </summary>
+              <div className="in">
+                {est.perTest.map((t) => {
+                  const total = Object.values(t.perContestant).reduce((s, v) => s + v, 0);
+                  return (
+                    <div key={t.testId} className="su-cost">
+                      <b title={t.name}>{t.name}</b>
+                      <span className="tnum">{fmtCost(total)}</span>
+                      <small title={t.basis === 'measured' ? 'Measured from previous runs of this test version' : t.basis === 'measured-other-models' ? 'Measured on other models' : 'From the test definition (no runs yet)'}>
+                        {t.cases} {t.cases === 1 ? 'question' : 'questions'} · {t.basis === 'definition' ? 'from definition' : t.basis === 'measured' ? 'measured' : 'measured on other models'}
+                        {t.judgeUsd ? ` · judges ${fmtCost(t.judgeUsd)}` : ''}
+                      </small>
+                    </div>
+                  );
+                })}
+              </div>
+            </details>
+          )}
+          <details>
+            <summary>
+              How this is worked out
+              <Icon.ChevronDown />
+            </summary>
+            <div className="in">
+              <dl className="su-facts tnum">
+                <dt>Answers to collect</dt>
+                <dd>{fmtInt(est.jobs)}</dd>
+                <dt>API calls</dt>
+                <dd>{fmtInt(est.calls)}</dd>
+                <dt>Judges</dt>
+                <dd>{fmtCost(est.judgeCostUsd)}</dd>
+                <dt>Fingerprint</dt>
+                <dd>
+                  <HashTag value={est.fingerprint} label="Fingerprint" n={12} />
+                </dd>
+              </dl>
+              {est.estCostUsdMax !== undefined && (
+                <span className="su-say">
+                  Upper bound {fmtCost(est.estCostUsdMax)}: this run has a “no limit” test (The Game Jam), priced here as if every reply used its model’s whole output allowance, judges included.
+                  {cap !== null && ` Your spending limit of ${fmtCost(cap)} still holds.`}
+                </span>
+              )}
+              {cap !== null && <span className="su-say">Before every call Gauntlet sets aside that call’s worst case. If the money left cannot pay for a reply, the run stops cleanly (“stopped: spend limit”).</span>}
+              <CurrencyRate compact />
+              <Link to="/costs">Compare sets and models in the Cost planner</Link>
             </div>
-            {est.warnings.length > 0 && (
-              <ul className="warn-list">
-                {est.warnings.map((w, i) => (
-                  <li key={i}>
-                    <Icon.Alert /> {w}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-        {extra}
-        {blockers.length > 0 && (
-          <ul className="warn-list muted-list">
-            {blockers.map((b) => (
-              <li key={b}>
-                <Icon.Info /> {b}
-              </li>
-            ))}
-          </ul>
-        )}
-        <button className="btn primary lg block" disabled={!canStart || starting} onClick={onStart}>
-          <Icon.Rocket /> {starting ? 'Starting…' : 'Start run'}
-        </button>
-        <Link to="/costs" className="muted" style={{ fontSize: '0.8rem', textAlign: 'center' }}>
-          Compare suites and models in the Cost Planner →
-        </Link>
-      </div>
-    </aside>
+          </details>
+        </div>
+      )}
+    </StartPanel>
   );
 }
 
@@ -327,7 +279,6 @@ export default function NewRunPage() {
   }, [data.data, suite, meta, mode, repeatsTouched]);
 
   const cap = capUsd;
-  const capValid = true;
   const sameOutputTokens = outputChoice === 'same' ? parseSameTokens(sameTokens) : null;
   const sameValid = outputChoice !== 'same' || sameOutputTokens !== null;
 
@@ -343,7 +294,7 @@ export default function NewRunPage() {
       concurrency: concurrency ?? undefined,
       temperature: temperature ?? undefined,
       judgeIds: judges ?? undefined,
-      maxCostUsd: cap !== null && capValid ? cap : undefined,
+      maxCostUsd: cap !== null ? cap : undefined,
       ...(perAnswerUsd !== null || sameOutputTokens !== null
         ? { limits: { ...(perAnswerUsd !== null ? { perAnswerUsd } : {}), ...(sameOutputTokens !== null ? { sameOutputTokens } : {}), currency: { code: displayCurrency().code, usdPerUnit: displayCurrency().usdPerUnit } } }
         : cap !== null
@@ -352,7 +303,7 @@ export default function NewRunPage() {
       notes: notes.trim() || undefined,
       forceVision: forceVision || undefined,
     };
-  }, [selected, enabled, name, mode, suiteId, picked, repeats, concurrency, temperature, judges, cap, capValid, perAnswerUsd, sameOutputTokens, notes, forceVision]);
+  }, [selected, enabled, name, mode, suiteId, picked, repeats, concurrency, temperature, judges, cap, perAnswerUsd, sameOutputTokens, notes, forceVision]);
 
   // Estimate ignores name/notes/cap so typing there does not refetch.
   const estKey = request ? JSON.stringify({ ...request, name: undefined, notes: undefined, maxCostUsd: undefined, limits: request.limits ? { ...request.limits, currency: undefined } : undefined }) : '';
@@ -403,8 +354,8 @@ export default function NewRunPage() {
   const sel = selected ?? new Set<string>();
   const selectedCons = enabled.filter((c) => sel.has(c.id));
   const blockers: string[] = [];
-  if (!selectedCons.length) blockers.push('Pick at least one contestant.');
-  if (mode === 'pick' && picked.size === 0) blockers.push('Pick at least one test (or switch to a suite).');
+  if (!selectedCons.length) blockers.push('Pick at least one model.');
+  if (mode === 'pick' && picked.size === 0) blockers.push('Pick at least one test (or switch to a ready-made set).');
   if (!sameValid) blockers.push('The same-for-every-model output limit must be a whole number of tokens (256 to 1,000,000).');
   const budgetStop = budgetBlocker(budget);
   if (budgetStop) blockers.push(budgetStop);
@@ -444,9 +395,18 @@ export default function NewRunPage() {
       return n;
     });
 
+  const startBtn = (
+    <button className="btn primary lg block" disabled={!canStart || starting} onClick={start}>
+      <Icon.Rocket /> {starting ? 'Starting…' : 'Start run'}
+    </button>
+  );
+  const manualOn = selectedCons.some(isManual);
+  const firstRunId = ['quick-check', 'quick'].find((id) => suites.some((s) => s.id === id));
+  const stopsAt = budgetClamp(budget, cap) ?? cap;
+
   return (
     <div className="page">
-      <PageHead title="Run a test" sub="Pick a set of tests and the models to compare, check the price, then press Start. Every model gets exactly the same questions." />
+      <PageHead title="Run a test" sub="Every model gets exactly the same questions." />
 
       {enabled.length === 0 ? (
         <div className="card">
@@ -459,222 +419,165 @@ export default function NewRunPage() {
               </Link>
             }
           >
-            Add or enable at least one contestant on the Models page first.
+            Add or enable at least one model on the Models page first.
           </Empty>
         </div>
       ) : (
-        <div className="grid split-8-4 newrun">
-          <div className="stack loose">
+        <div className="su-layout">
+          <div className="su-steps">
             {noApiKey && (
               <SetupPrompt compact icon={<Icon.Key />} title="Add a key first" action={{ label: 'Add a key', to: '/keys' }}>
                 A key lets Gauntlet ask real AI models. Until then you can still try it for free with the Random Baseline, or test a chatbot by copy &amp; paste.
               </SetupPrompt>
             )}
 
-            {/* Tests */}
-            <section className="card">
-              <div className="card-head">
-                <div className="t">
-                  <h2>1 · Tests</h2>
-                  <div className="desc">Run a whole suite, or hand-pick tests.</div>
-                </div>
-                <div className="tools">
-                  <Seg
-                    label="Test selection"
-                    value={mode}
-                    onChange={setMode}
-                    options={[
-                      { value: 'suite', label: 'Suite' },
-                      { value: 'pick', label: `Hand-pick${picked.size ? ` (${picked.size})` : ''}` },
-                    ]}
-                  />
-                </div>
-              </div>
-              <div className="card-body">
-                {mode === 'suite' ? (
-                  <div className="suite-grid" role="radiogroup" aria-label="Suite">
+            <Step
+              n={1}
+              title="Pick the tests"
+              tools={
+                <Seg
+                  label="Test selection"
+                  value={mode}
+                  onChange={setMode}
+                  options={[
+                    { value: 'suite', label: 'Ready-made set' },
+                    { value: 'pick', label: `Hand-pick${picked.size ? ` (${picked.size})` : ''}` },
+                  ]}
+                />
+              }
+            >
+              {mode === 'suite' ? (
+                <>
+                  <div className="su-suites" role="radiogroup" aria-label="Test set">
                     {[...suites].sort((a, b) => suiteOrder(a.id) - suiteOrder(b.id)).map((s) => (
                       <button
                         key={s.id}
                         type="button"
                         role="radio"
                         aria-checked={s.id === suiteId}
-                        className={cx('suite-card', s.id === suiteId && 'on', s.testCount === 0 && 'soon')}
+                        className={cx('su-pick', s.id === suiteId && 'on')}
                         disabled={s.testCount === 0}
-                        title={s.testCount === 0 ? 'Every test in this suite is still being built' : undefined}
+                        title={s.testCount === 0 ? 'Every test in this set is still being built' : s.description}
                         onClick={() => setSuiteId(s.id)}
                       >
-                        <div className="row between">
+                        <span className="su-pick-t">
                           <strong>{s.name}</strong>
-                          <span className="badge outline">v{s.version}</span>
-                        </div>
-                        <p title={s.description}>{s.description}</p>
-                        <div className="row wrap" style={{ gap: 6 }}>
-                          <span className="badge">{s.testCount} tests</span>
-                          {s.plannedCount ? <span className="badge outline">{s.plannedCount} coming soon</span> : null}
-                          {s.repeats ? <span className="badge">{s.repeats}× repeats</span> : null}
-                          <span className="hash" data-dev>{s.fingerprint.slice(0, 8)}</span>
-                        </div>
+                          <span className="tnum">
+                            {s.testCount} {s.testCount === 1 ? 'test' : 'tests'}
+                            {(s.repeats ?? 1) > 1 ? `, ${s.repeats} times each` : ''}
+                            {s.plannedCount ? ` · ${s.plannedCount} coming soon` : ''}
+                          </span>
+                          {s.id === firstRunId && <span className="su-first">Good first run</span>}
+                        </span>
+                        <span className="su-tick" aria-hidden="true">
+                          <Icon.Check />
+                        </span>
                       </button>
                     ))}
-                    {suites.length === 0 && <div className="muted">No suites defined.</div>}
+                    {suites.length === 0 && <div className="muted">No test sets defined.</div>}
                   </div>
-                ) : (
-                  <div className="stack">
-                    <div className="row wrap">
-                      <div className="search" style={{ flex: 1, minWidth: 200 }}>
-                        <Icon.Search />
-                        <input className="input" placeholder="Search tests by name, id or tag…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search tests" />
-                      </div>
-                      <button type="button" className="btn sm ghost" onClick={() => setPicked(new Set())} disabled={!picked.size}>
-                        Clear
-                      </button>
+                  {suite && (
+                    <p className="su-about">
+                      <span>{suite.description}</span>
+                      <span className="hash" data-dev title="Version and fingerprint of this set">
+                        v{suite.version} · {suite.fingerprint.slice(0, 8)}
+                      </span>
+                    </p>
+                  )}
+                </>
+              ) : (
+                <div className="su-hand">
+                  <div className="row">
+                    <div className="search" style={{ flex: 1, minWidth: 0 }}>
+                      <Icon.Search />
+                      <input className="input" placeholder="Search tests" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search tests by name, id or tag" />
                     </div>
-                    <div className="picker">
-                      {groups.map(([catId, ts]) => {
-                        const info = cat(catId);
-                        const on = ts.filter((t) => picked.has(t.id)).length;
-                        return (
-                          <fieldset key={catId} className="pick-group">
-                            <legend>
-                              <label className="check">
-                                <TriCheck checked={on === ts.length} indeterminate={on > 0 && on < ts.length} onChange={(v) => setPick(ts.map((t) => t.id), v)} label={`Select all ${info.name}`} />
-                                <span className="cat-dot" style={{ background: info.color }} />
-                                <strong>{info.name}</strong>
-                                <span className="muted">
-                                  {on}/{ts.length}
-                                </span>
-                              </label>
-                            </legend>
-                            {ts.map((t) => (
-                              <label key={t.id} className={cx('pick-row', picked.has(t.id) && 'on')}>
-                                <input type="checkbox" checked={picked.has(t.id)} onChange={(e) => setPick([t.id], e.target.checked)} />
-                                <span className="pick-name">
-                                  <span>{t.name}</span>
-                                  <span className="mono muted">{t.id}</span>
-                                </span>
-                                {t.source === 'private' && <span className="badge accent">held-out</span>}
-                                <span className="badge outline">{t.kind === 'program' ? 'simulation' : t.scorerType}</span>
-                                <DifficultyBadge difficulty={t.difficulty} />
-                                <span className="muted tnum" style={{ fontSize: '0.8rem', minWidth: 58, textAlign: 'right' }}>
-                                  {t.caseCount} case{t.caseCount === 1 ? '' : 's'}
-                                </span>
-                              </label>
-                            ))}
-                          </fieldset>
-                        );
-                      })}
-                      {groups.length === 0 && <div className="muted">No tests match “{search}”.</div>}
-                    </div>
+                    <button type="button" className="btn ghost" onClick={() => setPicked(new Set())} disabled={!picked.size}>
+                      Clear
+                    </button>
                   </div>
-                )}
-              </div>
-            </section>
-
-            {/* Contestants */}
-            <section className="card">
-              <div className="card-head">
-                <div className="t">
-                  <h2>2 · Contestants</h2>
-                  <div className="desc">
-                    {sel.size} of {enabled.length} enabled models selected.
+                  <div className="picker">
+                    {groups.map(([catId, ts]) => {
+                      const info = cat(catId);
+                      const on = ts.filter((t) => picked.has(t.id)).length;
+                      return (
+                        <fieldset key={catId} className="pick-group">
+                          <legend>
+                            <label className="check">
+                              <TriCheck checked={on === ts.length} indeterminate={on > 0 && on < ts.length} onChange={(v) => setPick(ts.map((t) => t.id), v)} label={`Select all ${info.name}`} />
+                              <strong>{info.name}</strong>
+                              <span className="muted tnum">
+                                {on}/{ts.length}
+                              </span>
+                            </label>
+                          </legend>
+                          {ts.map((t) => (
+                            <label key={t.id} className={cx('pick-row', picked.has(t.id) && 'on')} title={`${t.id} · ${t.kind === 'program' ? 'simulation' : t.scorerType}`}>
+                              <input type="checkbox" checked={picked.has(t.id)} onChange={(e) => setPick([t.id], e.target.checked)} />
+                              <span className="pick-name">
+                                <span>{t.name}</span>
+                              </span>
+                              {t.source === 'private' && <span className="badge accent">held-out</span>}
+                              {t.kind === 'program' && <span className="badge">simulation</span>}
+                              <span className="muted tnum" style={{ fontSize: 'var(--fs-small)', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                {t.difficulty}, {t.caseCount} {t.caseCount === 1 ? 'question' : 'questions'}
+                              </span>
+                            </label>
+                          ))}
+                        </fieldset>
+                      );
+                    })}
+                    {groups.length === 0 && <div className="muted">No tests match “{search}”.</div>}
                   </div>
                 </div>
-                <div className="tools">
+              )}
+            </Step>
+
+            <Step
+              n={2}
+              title="Pick the models"
+              note={
+                <span className="tnum">
+                  {selectedCons.length} of {enabled.length}
+                </span>
+              }
+              tools={
+                <>
                   <button className="btn sm ghost" onClick={() => setSelected(new Set(enabled.map((c) => c.id)))}>
                     All
                   </button>
                   <button className="btn sm ghost" onClick={() => setSelected(new Set())}>
                     None
                   </button>
-                </div>
-              </div>
-              <div className="card-body">
-                {enabled.some((c) => !c.hasKey && !isManual(c) && c.providerType !== 'mock') && (
-                  <div style={{ marginBottom: 14 }}>
-                    <Callout tone="info" icon={<Icon.Key />}>
-                      {enabled.filter((c) => !c.hasKey && !isManual(c) && c.providerType !== 'mock').length} models can’t run yet because their company isn’t connected.{' '}
-                      <Link to="/keys">Add API keys</Link> (paste, save, done: no files to edit).
-                    </Callout>
-                  </div>
-                )}
-                <CopyPasteRunPanel
-                  defaultOpen={query.get('copy') === '1'}
-                  onAdded={(views) => {
-                    data.reload();
-                    setSelected((s) => new Set([...(s ?? []), ...views.map((v) => v.id)]));
-                  }}
-                />
-                <div className="con-grid">
-                  {enabled.map((c) => {
-                    const on = sel.has(c.id);
-                    const manual = isManual(c);
-                    return (
-                      <label key={c.id} className={cx('con-card', on && 'on')} style={{ ['--c' as string]: c.color }}>
-                        <input type="checkbox" checked={on} onChange={() => toggleCon(c.id)} />
-                        <div className="con-main">
-                          <div className="row" style={{ gap: 8 }}>
-                            <strong className="ellipsis">{c.label}</strong>
-                          </div>
-                          <div className="muted ellipsis" style={{ fontSize: '0.78rem' }}>
-                            {c.vendor}
-                            {c.providerLabel && c.providerLabel !== c.vendor ? ` · ${c.providerLabel}` : ''}
-                          </div>
-                          <div className="mono muted ellipsis" style={{ fontSize: '0.72rem' }}>
-                            {c.manualModel ? copiedByHandText(c.manualModel) : c.model}
-                          </div>
-                          <div className="row wrap" style={{ gap: 5, marginTop: 4 }}>
-                            {manual ? (
-                              <span className="badge info">
-                                <Icon.Copy /> manual · copy &amp; paste
-                              </span>
-                            ) : (
-                              <span className="badge outline tnum" title="USD per 1M input / output tokens">
-                                {fmtPricePerM(c.pricing?.inputPerM)} / {fmtPricePerM(c.pricing?.outputPerM)}
-                              </span>
-                            )}
-                            {c.via === 'openrouter' && (
-                              <span className="badge info" title={`No ${c.providerLabel} key: runs through OpenRouter as ${c.viaModel ?? ''}, at OpenRouter’s price`}>
-                                via OpenRouter
-                              </span>
-                            )}
-                            {!c.hasKey && !manual && (
-                              <span className="badge bad" title="The provider's API key environment variable is not set">
-                                <Icon.Key /> no API key
-                              </span>
-                            )}
-                            {!manual && !c.pricing?.verifiedAt && (
-                              <span className="badge warn" title="Pricing has not been verified by a human — cost figures may be wrong">
-                                <Icon.Alert /> unverified pricing
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-                {selectedCons.some(isManual) && (
-                  <div style={{ marginTop: 12 }}>
-                    <Callout tone="info" icon={<Icon.Inbox />}>
-                      Manual models wait for you: each prompt appears in the <Link to="/inbox">Manual Inbox</Link> to copy into the chat app, and you paste the reply back. They run in their own queue and never hold up API models.
-                    </Callout>
-                  </div>
-                )}
-              </div>
-            </section>
+                </>
+              }
+            >
+              <ModelPicker
+                models={enabled}
+                isOn={(id) => sel.has(id)}
+                onToggle={toggleCon}
+                copyPaste={
+                  <CopyPasteRunPanel
+                    defaultOpen={query.get('copy') === '1'}
+                    onAdded={(views) => {
+                      data.reload();
+                      setSelected((s) => new Set([...(s ?? []), ...views.map((v) => v.id)]));
+                    }}
+                  />
+                }
+              />
+              <p className="su-about">Prices are US dollars per million tokens, in / out.</p>
+              {manualOn && (
+                <Callout tone="info" icon={<Icon.Inbox />}>
+                  Copy &amp; paste models wait for you: each prompt appears in the <Link to="/inbox">Manual Inbox</Link> to copy into the chat app, and you paste the reply back. They never hold up the other models.
+                </Callout>
+              )}
+            </Step>
 
-            {/* Settings */}
-            <section className="card">
-              <div className="card-head">
-                <div className="t">
-                  <h2>3 · Settings</h2>
-                  <div className="desc">Repeats power the confidence intervals.</div>
-                </div>
-              </div>
-              <div className="card-body">
+            <div>
+              <Options title="Run settings" now={`${repeats ?? 1} ${(repeats ?? 1) === 1 ? 'repeat' : 'repeats'}, ${(judges ?? []).length} ${(judges ?? []).length === 1 ? 'judge' : 'judges'}, ${concurrency ?? '…'} at once${forceVision ? ', pictures forced' : ''}`}>
                 <div className="form-grid">
-                  <Field label={`Repeats · ${repeats ?? 1}×`} hint="Each case runs this many times. 3+ gives meaningful 95% CIs." htmlFor="nr-repeats">
+                  <Field label="Repeats" hint="How many times each question is asked. 3 or more gives a meaningful margin of error." htmlFor="nr-repeats">
                     <div className="row">
                       <input
                         id="nr-repeats"
@@ -687,7 +590,14 @@ export default function NewRunPage() {
                           setRepeats(Number(e.target.value));
                         }}
                       />
-                      <input className="input sm tnum" style={{ width: 64 }} type="number" min={1} max={10} value={repeats ?? 1} onChange={(e) => {
+                      <input
+                        className="input sm tnum"
+                        style={{ width: 64 }}
+                        type="number"
+                        min={1}
+                        max={10}
+                        value={repeats ?? 1}
+                        onChange={(e) => {
                           setRepeatsTouched(true);
                           setRepeats(Math.max(1, Math.min(10, Number(e.target.value) || 1)));
                         }}
@@ -695,23 +605,20 @@ export default function NewRunPage() {
                       />
                     </div>
                   </Field>
-                  <Field label="Concurrency" hint="Parallel jobs across the run (providers also cap their own)." htmlFor="nr-conc">
+                  <Field label="Questions at once" hint="Across the whole run. Each company also has its own cap." htmlFor="nr-conc">
                     <input id="nr-conc" className="input" type="number" min={1} max={64} value={concurrency ?? ''} onChange={(e) => setConcurrency(Math.max(1, Math.min(64, Number(e.target.value) || 1)))} />
                   </Field>
-                  <Field label="Temperature" hint="Sent only to models that accept it; others use the provider default." htmlFor="nr-temp">
+                  <Field label="Temperature" hint="Sent only to models that accept it." htmlFor="nr-temp">
                     <input id="nr-temp" className="input" type="number" min={0} max={2} step={0.1} value={temperature ?? 0} onChange={(e) => setTemperature(Number(e.target.value))} />
                   </Field>
                   {(forceVision || (est?.warnings ?? []).some((w) => /no image input/.test(w))) && (
-                    <Field label="Image cases" hint="Models not marked “Accepts images” are skipped on picture questions: not scored as 0, left out of their averages. Tick to send the pictures anyway." className="span-2">
+                    <Field label="Picture questions" hint="Models not marked “Accepts images” skip these: not scored as 0, left out of their averages. Tick to send the pictures anyway." className="span-2">
                       <label className="check">
-                        <input type="checkbox" checked={forceVision} onChange={(e) => setForceVision(e.target.checked)} /> Force image cases on text-only models
+                        <input type="checkbox" checked={forceVision} onChange={(e) => setForceVision(e.target.checked)} /> Send pictures to text-only models too
                       </label>
                     </Field>
                   )}
-                  <Field label="Run name" htmlFor="nr-name" className="span-2">
-                    <input id="nr-name" className="input" placeholder={`${suite?.name ?? 'Custom'} · ${new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`} value={name} onChange={(e) => setName(e.target.value)} />
-                  </Field>
-                  <Field label="Judges" hint={meta?.settings.judgeExcludeSameVendor ? 'A judge never grades a model from its own vendor.' : 'Fixed judge prompts; a panel averages their verdicts.'} className="span-2">
+                  <Field label="Judges" hint={meta?.settings.judgeExcludeSameVendor ? 'A judge never grades a model from its own company.' : 'Fixed judge prompts; a panel averages their verdicts.'} className="span-all">
                     <div className="chip-list">
                       {(judges ?? []).map((j) => {
                         const c = contestants.find((x) => x.id === j);
@@ -727,7 +634,7 @@ export default function NewRunPage() {
                       })}
                       <select
                         className="select sm"
-                        style={{ width: 170 }}
+                        style={{ width: 150 }}
                         value=""
                         aria-label="Add judge"
                         onChange={(e) => {
@@ -735,7 +642,7 @@ export default function NewRunPage() {
                           if (v) setJudges((js) => [...(js ?? []), v]);
                         }}
                       >
-                        <option value="">+ Add judge…</option>
+                        <option value="">Add a judge…</option>
                         {contestants
                           .filter((c) => !(judges ?? []).includes(c.id) && !isManual(c) && !isBaseline({ contestantId: c.id, vendor: c.vendor, label: c.label }))
                           .map((c) => (
@@ -746,26 +653,20 @@ export default function NewRunPage() {
                       </select>
                     </div>
                   </Field>
+                  <Field label="Name" htmlFor="nr-name" className="span-all">
+                    <input id="nr-name" className="input" placeholder={`${suite?.name ?? 'Custom'} · ${new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`} value={name} onChange={(e) => setName(e.target.value)} />
+                  </Field>
                   <Field label="Notes" htmlFor="nr-notes" className="span-all">
                     <textarea id="nr-notes" className="textarea" rows={2} placeholder="Why this run exists (e.g. “September leaderboard video”)" value={notes} onChange={(e) => setNotes(e.target.value)} />
                   </Field>
                 </div>
-              </div>
-            </section>
-
-            {/* Spending limits (in the display currency, pounds by default) */}
-            <section className="card">
-              <div className="card-head">
-                <div className="t">
-                  <h2>4 · Spending limits</h2>
-                  <div className="desc">Optional. By default nothing is capped: every model may use its full output.</div>
-                </div>
-              </div>
-              <div className="card-body">
-                <SpendLimitsSection
+              </Options>
+              <Options
+                title="Limit each answer"
+                now={`${perAnswerUsd === null ? 'no money limit' : `at most ${fmtCost(perAnswerUsd)} each`}, ${outputChoice === 'same' ? `${sameTokens} tokens for every model` : 'each model’s own maximum length'}`}
+              >
+                <AnswerLimits
                   key={budgetDefaults ? 'with-budget-defaults' : 'plain'}
-                  capUsd={capUsd}
-                  onCap={setCapUsd}
                   perAnswerUsd={perAnswerUsd}
                   onPerAnswer={setPerAnswerUsd}
                   outputChoice={outputChoice}
@@ -774,15 +675,27 @@ export default function NewRunPage() {
                   onSameTokens={setSameTokens}
                   hasModelMaxTest={est?.estCostUsdMax !== undefined}
                 />
-              </div>
-            </section>
+              </Options>
+            </div>
           </div>
 
-          <div className="sticky-col">
-            <EstimatePanel est={est} loading={estLoading} error={estErr} contestants={contestants} cap={cap !== null && capValid ? cap : null} canStart={canStart} starting={starting} onStart={start} blockers={blockers} extra={<BudgetRunLine status={budget} capUsd={cap} upperUsd={est ? (est.estCostUsdMax ?? est.estCostUsdHigh) : null} showBlocked={false} />} />
+          <div className="su-side">
+            <PricePanel
+              est={est}
+              loading={estLoading}
+              error={estErr}
+              contestants={contestants}
+              cap={cap}
+              byBudget={budgetClamp(budget, cap) !== null}
+              blockers={blockers}
+              limit={<MoneyLimitPicker key={budgetDefaults ? 'with-budget-defaults' : 'plain'} idBase="nr-cap" label="Spending limit for the whole run" valueUsd={capUsd} onChange={setCapUsd} presets={[5, 10, 30, 50]} />}
+              budget={<BudgetRunLine status={budget} capUsd={cap} upperUsd={est ? (est.estCostUsdMax ?? est.estCostUsdHigh) : null} showBlocked={false} />}
+              start={startBtn}
+            />
           </div>
         </div>
       )}
+      {enabled.length > 0 && <StartBar price={est ? `${fmtCost(est.estCostUsd)} likely` : blockers.length ? 'Not ready yet' : 'Working out the price…'} note={blockers[0] ?? (stopsAt === null ? 'No spending limit' : `Stops at ${fmtCost(stopsAt)}`)} start={<div className="su-bar-btn">{startBtn}</div>} />}
     </div>
   );
 }

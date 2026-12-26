@@ -23,30 +23,27 @@
   min-height: 0;
   background: var(--surface-1);
   border: 1.5px solid var(--border);
-  border-top: 4px solid var(--c);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   overflow: hidden;
-  transition: border-color 0.25s, box-shadow 0.25s;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 .wt.leader {
-  border-color: color-mix(in srgb, var(--gold) 70%, var(--border));
-  border-top-color: var(--c);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold) 45%, transparent), 0 10px 36px -20px var(--gold);
+  border-color: var(--gold);
 }
 .wt.baseline {
   opacity: 0.82;
 }
 .wt.v-good {
   border-color: var(--good);
-  box-shadow: 0 0 0 2px var(--good), 0 0 38px -8px var(--good);
+  box-shadow: 0 0 0 2px var(--good);
 }
 .wt.v-bad {
   border-color: var(--bad);
-  box-shadow: 0 0 0 2px var(--bad), 0 0 38px -8px var(--bad);
+  box-shadow: 0 0 0 2px var(--bad);
 }
 .wt.v-partial {
   border-color: var(--warn);
-  box-shadow: 0 0 0 2px var(--warn), 0 0 38px -8px var(--warn);
+  box-shadow: 0 0 0 2px var(--warn);
 }
 
 .wt-head {
@@ -177,8 +174,7 @@
   min-height: 0;
   margin: 0 10px;
   background: var(--surface-inset);
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   overflow: hidden;
 }
 .wt-stream {
@@ -316,7 +312,6 @@
   border-radius: 999px;
   background: var(--tone);
   color: var(--tone-ink);
-  box-shadow: 0 10px 34px -10px var(--tone);
   white-space: nowrap;
 }
 .wt-v-main b {
@@ -430,14 +425,12 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  border-left: 4px solid var(--cc, var(--accent));
-  padding-left: 12px;
   animation: page-in 0.4s var(--ease-out);
 }
 .wh-now-k {
   font-size: 0.8rem;
   font-weight: 700;
-  color: var(--cc, var(--accent));
+  color: var(--text-3);
 }
 .wh-now-name {
   font-size: 1.7rem;
@@ -465,9 +458,9 @@
   justify-content: center;
   min-width: 11rem;
   padding: 10px 16px;
-  background: var(--surface-1);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+}
+.wh-stat + .wh-stat {
+  border-left: 1px solid var(--border);
 }
 .wh-stat .k {
   font-size: 0.8rem;
@@ -495,7 +488,6 @@
   font-size: 1.5rem;
 }
 .wh-lead {
-  border-left: 4px solid var(--c);
   max-width: 20rem;
 }
 .wh-sw {
@@ -559,6 +551,66 @@ html[data-broadcast='on'] .page.watch.cm-feed .watch-main {
   height: 100%;
 }
 
+/* On a desktop screen four narrow columns cut the names: two or three wide ones read better. */
+@media (min-width: 961px) and (max-width: 1500px) {
+  html:not([data-broadcast='on']) .page.watch .watch-grid.cols-4 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: minmax(250px, 1fr);
+  }
+  html:not([data-broadcast='on']) .page.watch .watch-main {
+    height: auto;
+    min-height: calc(100vh - 19.5rem);
+  }
+}
+@media (max-width: 960px) {
+  html:not([data-broadcast='on']) .watch-head {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'title' 'stats' 'tools';
+    gap: var(--s-4);
+  }
+  html:not([data-broadcast='on']) .wh-now-hook {
+    white-space: normal;
+  }
+  html:not([data-broadcast='on']) .wh-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: var(--s-4);
+  }
+  html:not([data-broadcast='on']) .wh-stat {
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    justify-content: start;
+  }
+  html:not([data-broadcast='on']) .wh-prog {
+    grid-column: 1 / -1;
+  }
+  .wh-tools {
+    flex-wrap: wrap;
+  }
+  html:not([data-broadcast='on']) .page.watch .watch-main {
+    height: auto;
+  }
+  html:not([data-broadcast='on']) .page.watch .watch-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: 250px;
+    height: auto;
+  }
+  html:not([data-broadcast='on']) .watch-main > .cf {
+    contain: none;
+    height: 420px;
+  }
+}
+@media (max-width: 640px) {
+  html:not([data-broadcast='on']) .page.watch .watch-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 230px;
+  }
+}
+
 /* ─────────── Run page panel ─────────── */
 .lwp-now {
   font-weight: 600;
@@ -594,7 +646,7 @@ html[data-broadcast='on'] .page.watch.cm-feed .watch-main {
   min-width: 0;
   background: var(--surface-1);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   overflow: hidden;
 }
 .cf-head {
@@ -645,7 +697,6 @@ html[data-broadcast='on'] .page.watch.cm-feed .watch-main {
   padding: 7px 10px;
   border-radius: 9px;
   background: var(--surface-2);
-  border-left: 4px solid var(--c);
   font-size: 0.98rem;
   line-height: 1.35;
 }

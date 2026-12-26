@@ -1,0 +1,729 @@
+/*
+ * "Run a test" and "New tournament": numbered steps on the left, the price and the Start button on the right.
+ * The steps sit on the page itself; only the things you can pick (and the price panel) are tiles.
+ */
+.su-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24.8rem;
+  gap: var(--s-6);
+  align-items: start;
+}
+.su-steps {
+  display: grid;
+  gap: var(--s-7);
+  min-width: 0;
+}
+.su-step {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+.su-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+}
+.su-head h2 {
+  font-size: var(--fs-h2);
+}
+.su-n {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--text-1);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.su-note {
+  color: var(--text-3);
+  font-size: var(--fs-small);
+}
+.su-tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+/* ───────── Things to pick ───────── */
+.su-suites,
+.su-models {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14.1rem, 1fr));
+  gap: var(--s-2);
+}
+.su-pick,
+.su-model {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+  min-height: 62px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+  color: var(--text-1);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--t-fast),
+    background var(--t-fast);
+}
+.su-pick:hover,
+.su-model:hover {
+  border-color: var(--border-strong);
+}
+.su-pick.on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.su-model:not(.on) {
+  background: transparent;
+}
+.su-model:not(.on) strong {
+  color: var(--text-2);
+}
+.su-pick:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.su-pick-t,
+.su-model-t {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.su-pick-t strong,
+.su-model-t strong {
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.su-pick-t > span,
+.su-model-t > span {
+  font-size: var(--fs-small);
+  color: var(--text-3);
+  line-height: 1.35;
+}
+.su-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-2);
+}
+.su-nowrap {
+  white-space: nowrap;
+}
+.su-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-2);
+}
+.su-flags > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.su-flags svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.su-first {
+  color: var(--text-1) !important;
+}
+.su-tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  color: transparent;
+}
+.su-tick svg {
+  width: 13px;
+  height: 13px;
+}
+.on > .su-tick {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.su-order {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--text-2);
+}
+.su-model .su-check {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.su-model:has(.su-check:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+/* What the chosen set is, in one place instead of on every tile. */
+.su-about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-3);
+  max-width: 92ch;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+.su-about .hash {
+  font-size: 0.8rem;
+}
+
+.su-groups {
+  display: grid;
+  gap: var(--s-5);
+}
+.su-group {
+  display: grid;
+  gap: var(--s-2);
+}
+.su-group-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-3);
+  font-size: var(--fs-small);
+  color: var(--text-3);
+}
+.su-group-h a {
+  color: var(--text-1);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.su-group-h b {
+  color: var(--text-2);
+  font-weight: 650;
+}
+.su-step .mm-runbox {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-md);
+  background: transparent;
+}
+.su-step .mm-runbox.open {
+  border-style: solid;
+  background: var(--surface-1);
+  padding: var(--s-4);
+}
+.su-step .mm-runbox .muted {
+  font-size: var(--fs-small);
+}
+
+/* Hand-picking tests: one flat list. */
+.su-hand {
+  display: grid;
+  gap: var(--s-3);
+}
+.su-hand .picker {
+  max-height: 460px;
+  gap: var(--s-4);
+  padding: var(--s-4);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+}
+.su-hand .pick-row {
+  min-height: 40px;
+}
+.su-hand .pick-row.on {
+  border-color: transparent;
+}
+
+/* ───────── Optional settings ───────── */
+.su-opts {
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.su-opts + .su-opts {
+  border-top: 0;
+}
+.su-opts > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--s-3);
+  padding: 14px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.su-opts > summary::-webkit-details-marker {
+  display: none;
+}
+.su-opts > summary > svg {
+  align-self: center;
+  width: 15px;
+  height: 15px;
+  color: var(--text-3);
+  transition: transform var(--t-fast);
+}
+.su-opts[open] > summary > svg {
+  transform: rotate(90deg);
+}
+.su-opts > summary b {
+  font-weight: 650;
+}
+.su-opts > summary span {
+  color: var(--text-3);
+  font-size: var(--fs-small);
+}
+.su-opts > summary:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.su-opts-body {
+  padding: var(--s-2) 0 var(--s-5);
+}
+.su-opts .form-grid {
+  gap: var(--s-5) var(--s-4);
+}
+.su-opts .seg {
+  justify-self: start;
+  align-self: flex-start;
+}
+.su-opts .hint {
+  color: var(--text-3);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  max-width: var(--measure);
+}
+
+/* ───────── The price panel ───────── */
+.su-side {
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--s-5));
+  min-width: 0;
+}
+.su-panel {
+  display: flex;
+  flex-direction: column;
+  /* The page title sits above it, so Start is on screen before anyone scrolls. */
+  max-height: calc(100vh - var(--topbar-h) - 148px);
+}
+.su-panel > .su-head {
+  padding: var(--s-5) var(--s-5) 0;
+}
+.su-panel-body {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-4) var(--s-5) var(--s-4);
+  overflow-y: auto;
+  min-height: 0;
+}
+.su-panel-foot {
+  padding: var(--s-4) var(--s-5) var(--s-5);
+  border-top: 1px solid var(--border);
+}
+.su-price {
+  display: grid;
+  gap: var(--s-1);
+}
+.su-price b {
+  font-family: var(--font-display);
+  font-stretch: var(--num-stretch);
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  font-size: 2.7rem;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.su-price span,
+.su-say {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+.su-limit {
+  display: grid;
+  gap: var(--s-2);
+}
+.su-limit > .label {
+  font-size: var(--fs-small);
+}
+.su-limit .sl-picker {
+  display: grid;
+  gap: var(--s-2);
+}
+.su-limit .sl-picker .seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.su-limit .sl-picker .seg button {
+  min-height: 34px;
+}
+.su-warn {
+  display: flex;
+  gap: var(--s-2);
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--warn-soft);
+  color: var(--text-1);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+.su-warn svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--warn-text);
+}
+.su-panel .bud-line {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.su-panel .bud-note.info {
+  background: none;
+  padding: 0;
+  color: var(--text-2);
+}
+.su-panel .bud-note.info svg {
+  display: none;
+}
+.su-lines {
+  border-top: 1px solid var(--border);
+}
+.su-lines > details {
+  border-bottom: 1px solid var(--border);
+}
+.su-lines > details:last-child {
+  border-bottom: 0;
+}
+.su-lines summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 42px;
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--fs-small);
+  font-weight: 550;
+  color: var(--text-2);
+}
+.su-lines summary::-webkit-details-marker {
+  display: none;
+}
+.su-lines summary:hover {
+  color: var(--text-1);
+}
+.su-lines summary .muted {
+  font-weight: 400;
+}
+.su-lines summary > svg:last-child {
+  margin-left: auto;
+  width: 15px;
+  height: 15px;
+  color: var(--text-3);
+  transition: transform var(--t-fast);
+}
+.su-lines details[open] summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.su-lines .in {
+  display: grid;
+  gap: var(--s-3);
+  padding-bottom: var(--s-4);
+  font-size: var(--fs-small);
+}
+.su-lines summary.warn-text {
+  color: var(--warn-text);
+}
+.su-lines .warn-text svg {
+  width: 14px;
+  height: 14px;
+}
+.su-cost {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px var(--s-3);
+}
+.su-cost > b {
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.su-cost > small {
+  grid-column: 1 / -1;
+  color: var(--text-3);
+  font-size: 0.8rem;
+}
+.su-cost > i {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.su-cost > i > * {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+}
+.su-cost > i > .hi {
+  opacity: 0.35;
+}
+.su-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px var(--s-4);
+  margin: 0;
+}
+.su-facts dt {
+  color: var(--text-3);
+}
+.su-facts dd {
+  margin: 0;
+  text-align: right;
+  color: var(--text-1);
+}
+
+/* ───────── Narrow screens: one column, Start stays at the bottom of the screen ───────── */
+.su-bar {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .su-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-7);
+  }
+  .su-side {
+    position: static;
+  }
+  .su-panel {
+    max-height: none;
+  }
+  .su-panel-foot {
+    display: none;
+  }
+  .su-panel-body {
+    padding-bottom: var(--s-5);
+  }
+  .su-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-4);
+    margin: 0 calc(-1 * var(--page-pad, 16px));
+    padding: var(--s-3) var(--page-pad, 16px);
+    background: var(--surface-1);
+    border-top: 1px solid var(--border-strong);
+  }
+  .su-bar > div {
+    display: grid;
+    min-width: 0;
+  }
+  .su-bar b {
+    font-family: var(--font-display);
+    font-stretch: var(--num-stretch);
+    font-size: 1.25rem;
+    line-height: 1.2;
+  }
+  .su-bar span {
+    font-size: 0.8rem;
+    color: var(--text-2);
+  }
+  .su-lines summary {
+    min-height: 44px;
+  }
+}
+@media (max-width: 640px) {
+  .su-suites {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .su-suites .su-tick {
+    display: none;
+  }
+  .su-models {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .su-steps {
+    gap: var(--s-6);
+  }
+  .su-head .btn.sm {
+    padding: 0 6px;
+  }
+  .su-step .mm-runbox:not(.open) {
+    flex-wrap: wrap;
+  }
+  .su-step .mm-runbox:not(.open) > div {
+    flex: 1 1 200px;
+  }
+}
+
+/* ───────── Test builder ───────── */
+.tb-form {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--s-5) var(--s-4);
+}
+.tb-form > .field {
+  grid-column: span 3;
+}
+.tb-form > .wide {
+  grid-column: 1 / -1;
+}
+.tb-form > .third {
+  grid-column: span 2;
+}
+.tb-form .seg {
+  justify-self: start;
+  flex-wrap: wrap;
+}
+.tb-scorers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11.2rem, 1fr));
+  gap: var(--s-2);
+}
+.tb-config {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+}
+.tb-config .seg {
+  justify-self: start;
+}
+.tb-cases {
+  display: grid;
+  gap: var(--s-4);
+}
+.tb-case {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-5);
+  scroll-margin-top: calc(var(--topbar-h) + 16px);
+}
+.tb-case-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.tb-case-h h3 {
+  margin-right: var(--s-2);
+}
+.tb-case-h .btn.icon {
+  width: 32px;
+  height: 32px;
+}
+.tb-case .su-opts {
+  border: 0;
+}
+.tb-case .su-opts > summary {
+  padding: 4px 0;
+}
+.tb-err {
+  color: var(--bad-text);
+  font-size: var(--fs-small);
+}
+.tb-todo {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.tb-todo button {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  color: var(--text-1);
+  text-align: left;
+}
+.tb-todo button::before {
+  content: '';
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-3);
+}
+.tb-todo button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tb-todo.tried button {
+  color: var(--bad-text);
+}
+.tb-todo.tried button::before {
+  border-color: var(--bad-text);
+}
+.json-preview {
+  max-height: 420px;
+  font-size: 0.8rem;
+}
+@media (max-width: 960px) {
+  .tb-case-h .btn.icon {
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+  }
+  .tb-todo button {
+    min-height: 44px;
+    align-items: center;
+  }
+}
+@media (max-width: 640px) {
+  .tb-form > .field,
+  .tb-form > .third {
+    grid-column: 1 / -1;
+  }
+  .tb-scorers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tb-scorers .su-tick {
+    display: none;
+  }
+  .tb-case {
+    padding: var(--s-4);
+  }
+}
+
+/* Phone: text links and fold-outs get a finger-sized target without taking more room. */
+@media (max-width: 960px) {
+  .su-opts > summary {
+    min-height: 44px;
+    align-items: center;
+  }
+  .su-group-h a {
+    padding: 13px 0;
+    margin: -13px 0;
+  }
+  :is(.td, .tb, .arena-new, .arena-t, .arena-g, .arena-judge, .jam-wall-page) .page-head .eyebrow a {
+    display: inline-block;
+    padding: 13px 0;
+    margin: -13px 0;
+  }
+}

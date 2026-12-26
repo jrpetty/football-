@@ -8,7 +8,7 @@ import { api, subscribeRun } from '../api.ts';
 import { useAsync, useNow } from '../hooks.ts';
 import { Link, pathOf } from '../router.tsx';
 import { useMeta, useToast, useViewerCaption } from '../context.tsx';
-import { ConfirmDialog, ErrorState, HashTag, LoadingPage, ModelCell, Progress, RunStatusBadge, ScorePill, cx } from '../components/ui.tsx';
+import { ConfirmDialog, ErrorState, LoadingPage, ModelCell, Progress, RunStatusBadge, ScorePill, cx } from '../components/ui.tsx';
 import { Icon } from '../components/icons.tsx';
 import { Podium } from '../components/leaderboard/Panels.tsx';
 import { isBaseline } from '../components/leaderboard/util.ts';
@@ -310,15 +310,15 @@ function LaneCard({ lane, rank, testName, now, done, leader }: { lane: Lane; ran
         </div>
       )}
       <header className="lane-head">
-        <span className={cx('lane-rank', rank !== null && rank <= 3 && `r${rank}`)} title="Live rank by mean score">
+        <span className={cx('lane-rank', rank !== null && rank <= 3 && `r${rank}`)} title="Live rank by average score">
           {rank ?? '–'}
         </span>
         {leader && (
-          <span className="lane-leader" title="Highest mean score so far">
+          <span className="lane-leader" title="Leader: highest average score so far">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5Z" fill="currentColor" />
             </svg>
-            Leader
+            <span className="only-broadcast">Leader</span>
           </span>
         )}
         <ModelCell label={lane.label} vendor={lane.isManual ? `${lane.vendor} · manual` : lane.vendor} color={lane.color} />
@@ -329,7 +329,7 @@ function LaneCard({ lane, rank, testName, now, done, leader }: { lane: Lane; ran
               {delta.v > 0 ? '▲' : '▼'} {Math.abs(delta.v * 100).toFixed(1)}
             </small>
           ) : (
-            <small>mean score</small>
+            <small>average</small>
           )}
         </div>
       </header>
@@ -398,7 +398,7 @@ function LaneCard({ lane, rank, testName, now, done, leader }: { lane: Lane; ran
           </Link>
         </div>
       ) : (
-        <StreamWindow text={text} active={!!cur && !finished} />
+        (text || !(finished || done)) && <StreamWindow text={text} active={!!cur && !finished} />
       )}
       {frame || frameInfo?.label ? (
         <div className={cx('lane-frame', frame?.tone && `tone-${frame.tone}`)}>
@@ -434,14 +434,13 @@ function LaneCard({ lane, rank, testName, now, done, leader }: { lane: Lane; ran
   );
 }
 
-function FinishLine({ lb, runId, onReplay }: { lb: Leaderboard; runId: string; onReplay?: () => void }) {
+function FinishLine({ lb, onReplay }: { lb: Leaderboard; onReplay?: () => void }) {
   const rows = [...lb.rows].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
   return (
     <section className="finish">
       <div className="finish-banner">
         <span className="checker" aria-hidden="true" />
         <div>
-          <div className="eyebrow">Finish line</div>
           <h2>Final standings</h2>
         </div>
         <span className="checker" aria-hidden="true" />
@@ -459,19 +458,11 @@ function FinishLine({ lb, runId, onReplay }: { lb: Leaderboard; runId: string; o
           </li>
         ))}
       </ol>
-      <div className="row no-broadcast" style={{ justifyContent: 'center', gap: 8 }}>
-        <Link to={pathOf('runs', runId)} className="btn">
-          Open full results <Icon.ChevronRight />
-        </Link>
-        <Link to={pathOf('present', runId)} className="btn" title="Episode presenter: full-screen slides for recording">
-          <Icon.Present /> Present
-        </Link>
-        {onReplay && (
-          <button type="button" className="btn" onClick={onReplay} title="Play the finish-line moment again (for recording)">
-            <Icon.Flag /> Replay the finish
-          </button>
-        )}
-      </div>
+      {onReplay && (
+        <button type="button" className="btn no-broadcast" style={{ justifySelf: 'center' }} onClick={onReplay} title="Play the finish-line moment again (for recording)">
+          <Icon.Flag /> Replay the finish
+        </button>
+      )}
     </section>
   );
 }
@@ -659,9 +650,6 @@ export default function LiveArenaPage({ runId }: { runId: string }) {
                 <Icon.Wifi /> reconnecting…
               </span>
             )}
-            <span className="muted mono no-broadcast" style={{ fontSize: '0.78rem' }}>
-              {m.id}
-            </span>
             {nowCard && <span className="an-run only-broadcast">{m.name || m.id}</span>}
             {nowCard && (
               <span className="an-eyebrow only-broadcast flex" style={{ ['--cc' as string]: curCat?.color }}>
@@ -689,17 +677,17 @@ export default function LiveArenaPage({ runId }: { runId: string }) {
             </div>
           )}
           <div className={cx('row wrap', nowCard && 'no-broadcast')} style={{ gap: 8 }}>
-            <span className="muted" style={{ fontSize: '0.85rem' }}>
-              {m.tests.length} tests · {m.contestants.length} models · {m.settings?.repeats ?? 1}× repeats
+            <span className="muted" title={`${m.id} · fingerprint ${m.fingerprint}`}>
+              {m.tests.length} {m.tests.length === 1 ? 'test' : 'tests'}, {m.contestants.length} {m.contestants.length === 1 ? 'model' : 'models'}
+              {(m.settings?.repeats ?? 1) > 1 ? `, each question asked ${m.settings.repeats} times` : ''}
             </span>
-            <HashTag value={m.fingerprint} label="Fingerprint" />
           </div>
         </div>
         <div className="arena-progress">
           <div className="ap-top">
             <span className="ap-pct tnum">{Math.floor(frac * 100)}%</span>
             <span className="muted tnum">
-              {fmtInt(s.completed)} / {fmtInt(s.total)} jobs
+              {fmtInt(s.completed)} of {fmtInt(s.total)} answers in
             </span>
           </div>
           <Progress value={frac} striped={active} label="Overall progress" />
@@ -708,7 +696,7 @@ export default function LiveArenaPage({ runId }: { runId: string }) {
               compact
               finished={done}
               fmtCost={fmtCost}
-              title={`The race · ${Math.floor(frac * 100)}% of all jobs done`}
+              title="The race"
               lanes={lanes.map((l) => {
                 const r = ranking.indexOf(l.id);
                 const cur = l.focusKey ? l.inFlight.get(l.focusKey) : undefined;
@@ -731,7 +719,7 @@ export default function LiveArenaPage({ runId }: { runId: string }) {
         </div>
         <div className="arena-stats">
           <div className="astat">
-            <span className="k">Spend</span>
+            <span className="k">Spent</span>
             <span className="v tnum">{fmtCost(s.costUsd)}</span>
           </div>
           <div className="astat">
@@ -739,9 +727,11 @@ export default function LiveArenaPage({ runId }: { runId: string }) {
             <span className="v tnum">{fmtClock(elapsed)}</span>
           </div>
           <div className="astat no-broadcast-sm">
-            <span className="k">ETA</span>
+            <span className="k">Time left</span>
             <span className="v tnum">{eta === null ? '—' : fmtClock(eta)}</span>
           </div>
+        </div>
+        <div className="arena-acts no-broadcast">
           {active && (
             <Link to={pathOf('runs', runId, 'watch')} className="btn no-broadcast" title="Every model's answer typing in live, with commentary">
               <Icon.Eye /> Watch it think
@@ -757,14 +747,14 @@ export default function LiveArenaPage({ runId }: { runId: string }) {
               <Icon.Stop /> Cancel
             </button>
           ) : (
-            <Link to={pathOf('runs', runId)} className="btn no-broadcast">
-              Results
+            <Link to={pathOf('runs', runId)} className="btn primary no-broadcast">
+              See the results
             </Link>
           )}
         </div>
       </header>
 
-      {final && done && <FinishLine lb={final} runId={runId} onReplay={() => setMoment(true)} />}
+      {final && done && <FinishLine lb={final} onReplay={() => setMoment(true)} />}
       {moment && final && done && (
         <FinishMoment
           podium={[...final.rows]

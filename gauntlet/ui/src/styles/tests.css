@@ -1,0 +1,524 @@
+/* The test library (.tl-*) and a test's own page (.td). */
+
+/* ───────── Library ───────── */
+.tl-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.tl-filters .search {
+  flex: 1 1 170px;
+}
+.tl-filters .seg {
+  height: 36px;
+}
+.tl-filters .seg button {
+  height: 100%;
+  min-height: 0;
+}
+.tl-filters .select {
+  width: auto;
+  flex: 0 1 9.8rem;
+  background-color: var(--surface-1);
+  border-color: var(--border);
+}
+.tl-filters .input {
+  background-color: var(--surface-1);
+  border-color: var(--border);
+}
+.tl-groups,
+.tl-groups section,
+.td-cases,
+.td-about {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tl-groups {
+  display: grid;
+  gap: var(--s-7);
+}
+.tl-groups section {
+  display: grid;
+  gap: var(--s-3);
+}
+.tl-groups header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+.tl-groups header h2 {
+  white-space: nowrap;
+}
+.tl-groups header span {
+  color: var(--text-3);
+}
+.tl-groups header p {
+  flex: 1;
+  min-width: 0;
+  margin-left: var(--s-2);
+  color: var(--text-3);
+  font-size: var(--fs-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: var(--s-3);
+}
+.tl-card {
+  display: grid;
+  grid-template-columns: 5.9rem minmax(0, 1fr);
+  min-height: 7.2rem;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--text-1);
+  overflow: hidden;
+  transition: border-color var(--t-fast);
+}
+.tl-card:hover {
+  text-decoration: none;
+  border-color: var(--border-strong);
+}
+.tl-thumb {
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.tl-card:hover .tl-thumb {
+  color: var(--text-1);
+}
+.tl-thumb > svg:not(.rung-thumb) {
+  width: 2.6rem;
+  height: 2.6rem;
+  stroke-width: 1.4;
+}
+.tl-thumb.has-img {
+  background: #fff;
+  position: relative;
+}
+.tl-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tl-t {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 12px 16px;
+}
+.tl-t h3 {
+  font-size: 1.04rem;
+}
+.tl-t p {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tl-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--text-3);
+  font-size: 0.8rem;
+}
+.tl-honest {
+  max-width: var(--measure);
+  color: var(--text-3);
+  font-size: var(--fs-small);
+}
+
+/* ───────── One test: its question and its scores ───────── */
+.td-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s-4);
+}
+.td .td-question {
+  display: grid;
+  align-content: start;
+  gap: var(--s-5);
+}
+/* Nothing recorded yet: the question gets the room. */
+.td-hero:has(.td-none) {
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  align-items: start;
+}
+.td-rungs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-4);
+}
+.td-rungs figure {
+  margin: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+.td-rungs svg {
+  width: 100%;
+  max-width: 132px;
+  height: auto;
+}
+.td-rungs figcaption {
+  display: grid;
+  font-size: var(--fs-small);
+  line-height: 1.35;
+}
+.td-rungs figcaption span {
+  color: var(--text-3);
+}
+/* Tests without a picture of their own get their drawing, big. */
+.td-pic {
+  display: grid;
+  place-items: center;
+  height: 9.5rem;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text-1);
+}
+.td-pic svg {
+  width: 5.4rem;
+  height: 5.4rem;
+  stroke-width: 1.1;
+}
+.td-question .sq {
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+.td-question .sq-text {
+  max-height: 15em;
+}
+.td-question .sq-ctx {
+  background: var(--surface-2);
+}
+.td-scores {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.td-scores header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--s-3);
+}
+.td-scores h2 {
+  font-size: var(--fs-h3);
+}
+.td-scores header span {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+.td-scores ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.td-scores li {
+  display: grid;
+  grid-template-columns: minmax(0, 9.5em) minmax(0, 1fr) 2.2em;
+  align-items: center;
+  gap: var(--s-3);
+}
+.td-who {
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.td-bar {
+  height: 16px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.td-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--c);
+}
+.td-scores li b {
+  font-family: var(--font-display);
+  font-stretch: var(--num-stretch);
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-align: right;
+}
+.td-scores .is-base {
+  color: var(--text-3);
+}
+.td-good {
+  margin-top: auto;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+.td-none {
+  color: var(--text-2);
+}
+
+/* About: three short columns on the page itself. */
+.td-about {
+  display: grid;
+  justify-items: stretch;
+  gap: var(--s-2);
+  padding: var(--s-4) 0;
+}
+.td-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-6);
+  margin-bottom: var(--s-3);
+}
+.td-cols h3 {
+  margin-bottom: var(--s-2);
+}
+.td-cols p {
+  color: var(--text-2);
+  line-height: 1.55;
+}
+.td .td-cols .hs-steps {
+  gap: var(--s-2);
+}
+.td .td-cols .hs-steps li {
+  padding: 0;
+  background: none;
+  color: var(--text-2);
+  font-size: 1rem;
+  align-items: flex-start;
+}
+.td .td-cols .hs-ic {
+  width: 24px;
+  height: 24px;
+  background: none;
+  color: var(--text-3);
+}
+.td .td-cols .hs-ic svg {
+  width: 17px;
+  height: 17px;
+}
+.td-desc > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 650;
+}
+.td-desc > summary::-webkit-details-marker {
+  display: none;
+}
+.td-desc > summary svg {
+  width: 15px;
+  height: 15px;
+  color: var(--text-3);
+  transition: transform var(--t-fast);
+}
+.td-desc[open] > summary svg {
+  transform: rotate(180deg);
+}
+.td-desc p {
+  max-width: var(--measure);
+  color: var(--text-2);
+}
+.td-desc p + p {
+  margin-top: var(--s-2);
+  font-size: var(--fs-small);
+}
+
+/* Every question: closed rows, one line each. */
+.td-cases {
+  display: grid;
+  gap: var(--s-3);
+}
+.td-cases-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.td-cases-h h2 .muted {
+  font-weight: 500;
+}
+.td-cases-h p {
+  font-size: var(--fs-small);
+}
+.td-case + .td-case {
+  border-top: 1px solid var(--border);
+}
+.td-case > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 46px;
+  padding: 0 var(--s-4);
+  cursor: pointer;
+  list-style: none;
+}
+.td-case > summary::-webkit-details-marker {
+  display: none;
+}
+.td-case > summary:hover {
+  background: var(--surface-2);
+}
+.td-case > summary > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--text-3);
+  transition: transform var(--t-fast);
+}
+.td-case[open] > summary > svg {
+  transform: rotate(90deg);
+}
+.td-case-n {
+  flex: none;
+  min-width: 3em;
+  font-weight: 650;
+}
+.td-case-p {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-3);
+  font-size: var(--fs-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.td-case-b {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-2) var(--s-4) var(--s-5);
+}
+.td .answer-key {
+  border: 0;
+}
+
+/* Test details: ids, hash, scorer. */
+.td-more {
+  border-top: 1px solid var(--border);
+}
+.td-more > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--s-3);
+  padding: 14px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.td-more > summary::-webkit-details-marker {
+  display: none;
+}
+.td-more > summary > svg {
+  align-self: center;
+  width: 15px;
+  height: 15px;
+  color: var(--text-3);
+  transition: transform var(--t-fast);
+}
+.td-more[open] > summary > svg {
+  transform: rotate(90deg);
+}
+.td-more > summary span {
+  color: var(--text-3);
+  font-size: var(--fs-small);
+}
+.td-more-b {
+  display: grid;
+  gap: var(--s-6);
+  padding: var(--s-3) 0 var(--s-5);
+}
+.td-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--s-4) var(--s-5);
+}
+.td-facts dt {
+  color: var(--text-3);
+  font-size: var(--fs-small);
+}
+.td-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.td-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-6);
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .td-hero,
+  .td-hero:has(.td-none),
+  .td-cols,
+  .td-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .td-cols {
+    gap: var(--s-5);
+  }
+  .td-more > summary,
+  .td-desc > summary {
+    min-height: 44px;
+  }
+  .tl-filters .seg {
+    height: 44px;
+  }
+}
+@media (max-width: 640px) {
+  .tl-filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .tl-filters .seg,
+  .tl-filters .search {
+    grid-column: 1 / -1;
+  }
+  .tl-filters .seg button {
+    flex: 1 0 auto;
+  }
+  .tl-filters .select {
+    width: 100%;
+  }
+  .tl-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tl-groups header p {
+    display: none;
+  }
+  .td .page-head .btn.primary {
+    order: -1;
+  }
+  .td .card.pad {
+    padding: var(--s-4);
+  }
+  .td-rungs {
+    gap: var(--s-3);
+  }
+  .td-scores li {
+    grid-template-columns: minmax(0, 8.4em) minmax(0, 1fr) 2em;
+    gap: var(--s-2);
+  }
+}

@@ -3,12 +3,15 @@ import { api } from '../api.ts';
 import { useAsync } from '../hooks.ts';
 import { Link, pathOf, setQuery, useRoute } from '../router.tsx';
 import { useMeta, useViewerCaption } from '../context.tsx';
-import { DifficultyBadge, Empty, ErrorState, PageHead, Seg, SkeletonRows, cx } from '../components/ui.tsx';
+import { Empty, ErrorState, PageHead, Seg, SkeletonRows, cx } from '../components/ui.tsx';
 import { Icon } from '../components/icons.tsx';
 import { fmtInt, shortHash } from '../format.ts';
-import type { TestSummary } from '../types.ts';
-import { VisionBadge } from '../components/VisionImage.tsx';
-import { Jargon } from '../components/clarity/Jargon.tsx';
+import type { TestExplainer, TestSummary } from '../types.ts';
+import { testImageUrl } from '../vision.ts';
+import { RungThumb, hasRungThumb } from '../components/viz/rung-thumbs/index.tsx';
+import { ExplainIcon } from '../components/viz/ExplainIcon.tsx';
+import { CategoryGlyph } from '../components/viz/CategoryGlyph.tsx';
+import '../styles/tests.css';
 import { AREAS, areaOfCategory, areaOfTest, type AreaId } from '../../../src/core/areas.ts';
 
 export function SourceBadge({ source, compact }: { source: TestSummary['source'] | undefined; compact?: boolean }) {
@@ -22,35 +25,36 @@ export function SourceBadge({ source, compact }: { source: TestSummary['source']
   return null;
 }
 
-export function TestCard({ t }: { t: TestSummary }) {
-  const { cat } = useMeta();
-  const c = cat(t.category);
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** What a test looks like, at a glance: its real picture, a drawing of a level, or its icon. */
+function TestThumb({ t, icon }: { t: TestSummary; icon?: string }) {
+  const vision = (t.imageCases ?? 0) > 0;
+  const sample = useAsync(() => (vision ? api.testSample(t.id).catch(() => null) : Promise.resolve(null)), [t.id, vision]);
+  const img = sample.data?.images.find((i) => i.path);
   return (
-    <Link to={pathOf('tests', t.id)} className="test-card" style={{ ['--cat' as string]: c.color }}>
-      <div className="tc-top">
-        <DifficultyBadge difficulty={t.difficulty} />
-        <span className="spacer" />
-        <SourceBadge source={t.source} compact />
-        {(t.imageCases ?? 0) > 0 && <VisionBadge />}
-        <span className="badge outline">{t.kind === 'program' ? 'simulation' : 'prompt'}</span>
-      </div>
-      <h3>{t.name}</h3>
-      <div className="mono muted tc-id" data-dev>
-        {t.id}
-      </div>
-      {t.hook ? <p className="tc-hook">“{t.hook}”</p> : <p className="tc-desc">{t.description}</p>}
-      <div className="tc-meta">
-        <span title="Cases">
-          <b>{fmtInt(t.caseCount)}</b> <Jargon dev={t.kind === 'program' ? 'seeds' : 'cases'} plain={t.kind === 'program' ? (t.caseCount === 1 ? 'game world' : 'game worlds') : t.caseCount === 1 ? 'question' : 'questions'} />
+    <span className={cx('tl-thumb', img && 'has-img')} aria-hidden="true">
+      {img ? <img src={testImageUrl(img.path!)} alt="" loading="lazy" /> : hasRungThumb(t.id) ? <RungThumb testId={t.id} level={4} size={56} /> : icon ? <ExplainIcon name={icon} /> : <CategoryGlyph category={t.category} />}
+    </span>
+  );
+}
+
+function TestCard({ t, icon }: { t: TestSummary; icon?: string }) {
+  const program = t.kind === 'program';
+  const count = program ? (t.caseCount === 1 ? 'world' : 'worlds') : t.caseCount === 1 ? 'question' : 'questions';
+  return (
+    <Link to={pathOf('tests', t.id)} className="tl-card" title={`${t.id} · v${t.version} · ${t.scorerType.replace(/^program:/, '')} · ${shortHash(t.hash)}`}>
+      <TestThumb t={t} icon={icon} />
+      <span className="tl-t">
+        <h3>{t.name}</h3>
+        <p>{t.hook ?? t.description}</p>
+        <span className="tl-meta tnum">
+          {cap(t.difficulty)} · {fmtInt(t.caseCount)} {count}
+          {program && ' · simulation'}
+          {t.source === 'custom' && <SourceBadge source={t.source} compact />}
+          {t.source === 'private' && <SourceBadge source={t.source} compact />}
         </span>
-        <span title="Scorer" data-dev>{t.scorerType.replace(/^program:/, '')}</span>
-        <span title="Version" data-dev>
-          v{t.version}
-        </span>
-        <span className="hash" data-dev title={`Test hash ${t.hash}`}>
-          {shortHash(t.hash)}
-        </span>
-      </div>
+      </span>
     </Link>
   );
 }
@@ -60,6 +64,7 @@ export default function TestsPage() {
   const { query } = useRoute();
   const { cat, categories } = useMeta();
   const tests = useAsync<TestSummary[]>(() => api.tests(), []);
+  const icons = useAsync(() => api.explainers().then((r) => r.explainers).catch(() => ({}) as Record<string, TestExplainer>), []);
   const q = query.get('q') ?? '';
   const catF = query.get('cat') ?? '';
   const kind = (query.get('kind') ?? 'all') as 'all' | 'prompt' | 'program';
@@ -89,13 +94,14 @@ export default function TestsPage() {
   }, [filtered, categories]);
 
   const all = tests.data ?? [];
+  const held = all.filter((t) => t.source === 'private').length;
   const usedCats = [...new Set(all.map((t) => t.category))];
 
   return (
     <div className="page">
       <PageHead
-        title="Test Library"
-        sub="Every test is versioned and hashed. Change a prompt, answer or scorer and the hash changes — old results stop counting, by design."
+        title="Test library"
+        sub={all.length ? `${fmtInt(all.length)} tests, ${fmtInt(all.reduce((s, t) => s + t.caseCount, 0))} questions. Open one to see what it asks and how the models did.` : 'Open a test to see what it asks and how the models did.'}
         actions={
           <>
             <Link to="/grade" className="btn">
@@ -108,85 +114,52 @@ export default function TestsPage() {
         }
       />
 
-      {all.length > 0 && (
-        <div className="stats">
-          <div className="stat">
-            <span className="k">Tests</span>
-            <span className="v">{fmtInt(all.length)}</span>
-            <span className="s">{all.filter((t) => t.kind === 'program').length} simulations</span>
-          </div>
-          <div className="stat">
-            <span className="k">Cases</span>
-            <span className="v">{fmtInt(all.reduce((s, t) => s + t.caseCount, 0))}</span>
-            <span className="s">prompts &amp; seeds</span>
-          </div>
-          <div className="stat">
-            <span className="k">Categories</span>
-            <span className="v">{usedCats.length}</span>
-            <span className="s">{all.filter((t) => t.source === 'custom').length} custom tests</span>
-          </div>
-          <div className="stat">
-            <span className="k">Held-out</span>
-            <span className="v">{all.filter((t) => t.source === 'private').length}</span>
-            <span className="s">never published</span>
-          </div>
-        </div>
-      )}
-
-      <div className="filter-bar">
+      <div className="tl-filters">
         <Seg
           label="Area"
           value={area}
           onChange={(v) => setQuery({ area: v === 'benchmark' ? null : v, cat: null })}
-          options={[...AREAS.map((a) => ({ value: a.id as AreaId | 'all', label: a.name, title: a.blurb })), { value: 'all', label: 'All areas' }]}
+          options={[...AREAS.map((a) => ({ value: a.id as AreaId | 'all', label: a.name, title: a.blurb })), { value: 'all', label: 'All' }]}
         />
-        {area === 'business' && (
-          <Link to="/business/tests" className="btn sm">
-            Business tests by scenario and level
-          </Link>
-        )}
-        <div className="search" style={{ flex: '1 1 260px' }}>
+        <div className="search">
           <Icon.Search />
-          <input className="input" placeholder="Search name, id, tag, hook…" value={q} onChange={(e) => setQuery({ q: e.target.value })} aria-label="Search tests" />
+          <input className="input" placeholder="Search" value={q} onChange={(e) => setQuery({ q: e.target.value })} aria-label="Search tests by name, id or tag" />
         </div>
-        <Seg
-          label="Kind"
-          value={kind}
-          onChange={(v) => setQuery({ kind: v === 'all' ? null : v })}
-          options={[
-            { value: 'all', label: 'All' },
-            { value: 'prompt', label: 'Prompt' },
-            { value: 'program', label: 'Simulation' },
-          ]}
-        />
-        <select className="select" style={{ width: 150 }} value={diff} onChange={(e) => setQuery({ diff: e.target.value || null })} aria-label="Difficulty">
+        <select className="select" value={catF} onChange={(e) => setQuery({ cat: e.target.value || null })} aria-label="Category">
+          <option value="">Every category</option>
+          {categories
+            .filter((c) => usedCats.includes(c.id) && (area === 'all' || areaOfCategory(c.id) === area))
+            .map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+        </select>
+        <select className="select" value={diff} onChange={(e) => setQuery({ diff: e.target.value || null })} aria-label="Difficulty">
           <option value="">Any difficulty</option>
           {['easy', 'medium', 'hard', 'extreme'].map((d) => (
             <option key={d} value={d}>
-              {d}
+              {cap(d)}
             </option>
           ))}
         </select>
-        <select className="select" style={{ width: 150 }} value={src} onChange={(e) => setQuery({ src: e.target.value || null })} aria-label="Source">
+        <select className="select" value={kind === 'all' ? '' : kind} onChange={(e) => setQuery({ kind: e.target.value || null })} aria-label="Kind">
+          <option value="">Any kind</option>
+          <option value="prompt">Questions</option>
+          <option value="program">Simulations</option>
+        </select>
+        <select className="select" value={src} onChange={(e) => setQuery({ src: e.target.value || null })} aria-label="Source">
           <option value="">Any source</option>
           <option value="builtin">Built-in</option>
-          <option value="custom">Custom</option>
+          <option value="custom">Made by you</option>
           <option value="private">Held-out</option>
         </select>
       </div>
-      <div className="chip-list" role="group" aria-label="Category">
-        <button type="button" className={cx('toggle-chip', !catF && 'on')} aria-pressed={!catF} onClick={() => setQuery({ cat: null })}>
-          All categories
-        </button>
-        {categories
-          .filter((c) => usedCats.includes(c.id) && (area === 'all' || areaOfCategory(c.id) === area))
-          .map((c) => (
-            <button key={c.id} type="button" className={cx('toggle-chip', catF === c.id && 'on')} aria-pressed={catF === c.id} onClick={() => setQuery({ cat: catF === c.id ? null : c.id })}>
-              <span className="sw" style={{ background: c.color, opacity: 1 }} />
-              {c.name}
-            </button>
-          ))}
-      </div>
+      {area === 'business' && (
+        <Link to="/business/tests" className="btn" style={{ justifySelf: 'start' }}>
+          See the business tests by job and level <Icon.ChevronRight />
+        </Link>
+      )}
 
       {tests.loading && !tests.data ? (
         <div className="card pad">
@@ -209,29 +182,28 @@ export default function TestsPage() {
           </Empty>
         </div>
       ) : (
-        <div className="test-groups">
-        {groups.map(([catId, ts]) => {
-          const info = cat(catId);
-          return (
-            <section key={catId} className="test-group" style={{ ['--cat' as string]: info.color }}>
-              <header>
-                <h2>
-                  <span className="cat-bar" />
-                  {info.name}
-                  <span className="muted" style={{ fontWeight: 500, fontSize: '0.9rem' }}>
-                    {ts.length}
-                  </span>
-                </h2>
-                {info.description && <p>{info.description}</p>}
-              </header>
-              <div className="test-grid">
-                {ts.map((t) => (
-                  <TestCard key={t.id} t={t} />
-                ))}
-              </div>
-            </section>
-          );
-        })}
+        <div className="tl-groups">
+          {groups.map(([catId, ts]) => {
+            const info = cat(catId);
+            return (
+              <section key={catId}>
+                <header>
+                  <h2>{info.name}</h2>
+                  <span className="tnum">{ts.length}</span>
+                  {info.description && <p>{info.description}</p>}
+                </header>
+                <div className="tl-grid">
+                  {ts.map((t) => (
+                    <TestCard key={t.id} t={t} icon={icons.data?.[t.id]?.icon} />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+          <p className="tl-honest">
+            Every test has a version and a fingerprint. Change a question, an answer or the marking and the fingerprint changes, so old results stop counting.
+            {held > 0 && ` ${held} ${held === 1 ? 'test is' : 'tests are'} held out: never published, so no AI can have trained on ${held === 1 ? 'it' : 'them'}.`}
+          </p>
         </div>
       )}
     </div>

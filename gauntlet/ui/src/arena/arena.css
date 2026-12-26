@@ -46,7 +46,7 @@
   place-items: center;
 }
 .game-glyph.gg-chess {
-  background: linear-gradient(135deg, #e9dcc3, #a87c5a);
+  background: #dcc6a4;
   color: #1b1712;
   font-size: 34px;
   line-height: 1;
@@ -403,7 +403,7 @@
 .versus {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 14px;
+  gap: 16px;
   align-items: stretch;
   margin-bottom: 16px;
 }
@@ -420,12 +420,12 @@
   transition: box-shadow var(--t-med), border-color var(--t-med), opacity var(--t-med);
 }
 .vs-side.active {
-  border-color: color-mix(in srgb, var(--c) 70%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent), 0 0 32px -6px color-mix(in srgb, var(--c) 55%, transparent);
+  border-color: var(--c);
+  box-shadow: inset 0 0 0 1px var(--c);
 }
 .vs-side.won {
   border-color: var(--gold);
-  box-shadow: 0 0 0 1px var(--gold), 0 0 28px -8px var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
 }
 .vs-side.lost {
   opacity: 0.72;
@@ -539,8 +539,7 @@
 }
 .vs-round {
   font-size: 0.8rem;
-  color: var(--accent);
-  font-weight: 750;
+  color: var(--text-3);
 }
 .vs-game {
   font-weight: 650;
@@ -587,7 +586,6 @@
 
 .ar-tabs {
   gap: 12px;
-  margin-bottom: 16px;
   flex-wrap: wrap;
 }
 .ar-live-grid {
@@ -600,7 +598,7 @@
   position: relative;
   background: var(--surface-1);
   border: 1px solid var(--border);
-  border-radius: var(--r-xl);
+  border-radius: var(--r-lg);
   padding: 20px 24px 16px;
   display: flex;
   flex-direction: column;
@@ -628,9 +626,8 @@
 .thinking {
   background: var(--surface-1);
   border: 1px solid var(--border);
-  border-left: 4px solid var(--c);
   border-radius: var(--r-lg);
-  padding: 12px 14px;
+  padding: 14px 16px;
 }
 .thinking-head {
   display: flex;
@@ -706,8 +703,7 @@
   background: var(--surface-3);
 }
 .mv.on button {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent-line);
+  background: var(--surface-4);
 }
 .mv-n {
   color: var(--text-3);
@@ -764,7 +760,6 @@
   gap: 10px;
 }
 .mv-attempt {
-  border: 1px solid var(--border);
   border-radius: var(--r-md);
   background: var(--surface-inset);
   overflow: hidden;
@@ -821,8 +816,6 @@
   border-radius: var(--r-lg);
   background: color-mix(in srgb, var(--surface-1) 88%, transparent);
   border: 1px solid var(--gold);
-  box-shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(6px);
   text-align: center;
   animation: ar-pop 420ms var(--ease-out) both;
   pointer-events: none;
@@ -873,7 +866,7 @@
 }
 .bk-col {
   flex: 1 1 0;
-  min-width: 230px;
+  min-width: 214px;
   display: flex;
   flex-direction: column;
 }
@@ -881,8 +874,12 @@
   min-width: 200px;
   flex: 0.8 1 0;
 }
+.bracket.no-champ .bk-col.final .bk-cell::after {
+  display: none;
+}
 .bk-round {
-  text-align: center;
+  text-align: left;
+  font-size: var(--fs-small);
   margin-bottom: 10px;
   color: var(--text-3);
 }
@@ -954,24 +951,17 @@
 }
 a.bk-match:hover {
   border-color: var(--accent-line);
-  transform: translateY(-1px);
 }
 .bk-match.waiting {
   border-style: dashed;
   background: transparent;
 }
 .bk-match.bye {
-  opacity: 0.6;
+  background: transparent;
 }
 .bk-match.live {
   border-color: var(--live);
-  box-shadow: 0 0 0 1px var(--live), 0 0 24px -6px var(--live);
-  animation: bk-live 2s ease-in-out infinite;
-}
-@keyframes bk-live {
-  50% {
-    box-shadow: 0 0 0 1px var(--live), 0 0 34px -4px var(--live);
-  }
+  box-shadow: inset 0 0 0 1px var(--live);
 }
 .bk-live {
   position: absolute;
@@ -1008,14 +998,11 @@ a.bk-match:hover {
   font-style: italic;
   animation: none;
 }
-.bk-row.won {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--good) 16%, transparent), transparent 70%);
-}
 .bk-row.won .bk-name {
   font-weight: 750;
 }
 .bk-row.lost {
-  opacity: 0.5;
+  color: var(--text-3);
 }
 .bk-seed {
   width: 1.4em;
@@ -1087,10 +1074,10 @@ a.bk-match:hover {
 }
 .bk-note {
   position: absolute;
-  top: calc(100% + 3px);
+  top: calc(100% + 2px);
   left: 10px;
   font-size: 0.8rem;
-  color: var(--warn-text);
+  color: var(--text-3);
   white-space: nowrap;
 }
 .bk-champ {
@@ -1106,10 +1093,9 @@ a.bk-match:hover {
   color: var(--text-3);
 }
 .bk-champ.crowned {
-  border: 1px solid var(--gold);
+  border: 2px solid var(--gold);
   color: var(--text-1);
-  background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--gold) 22%, transparent), transparent 70%), var(--surface-2);
-  box-shadow: 0 0 40px -10px var(--gold);
+  background: var(--surface-2);
   animation: ar-crown 700ms var(--ease-out) both;
 }
 @keyframes ar-crown {
@@ -1159,7 +1145,7 @@ a.bk-match:hover {
   background: var(--surface-3);
 }
 .rr-x {
-  background: repeating-linear-gradient(45deg, var(--surface-3), var(--surface-3) 4px, transparent 4px, transparent 8px);
+  background: var(--surface-2);
 }
 .rr-top td {
   background: color-mix(in srgb, var(--gold) 10%, transparent);
@@ -1172,75 +1158,77 @@ a.bk-match:hover {
 
 .ar-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr));
+  gap: var(--s-4);
 }
 .ar-card {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 18px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-5);
   color: inherit;
   text-decoration: none;
-  transition: border-color var(--t-fast), transform var(--t-fast);
 }
-.ar-card:hover {
-  border-color: var(--accent-line);
-  transform: translateY(-2px);
+.ar-card-t {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
-.ar-card.is-live {
-  border-color: color-mix(in srgb, var(--live) 50%, transparent);
+.ar-card-t h2 {
+  font-size: var(--fs-h3);
 }
-.ar-card-top {
-  display: flex;
-  gap: 14px;
+.ar-card-t span {
+  color: var(--text-3);
+  font-size: var(--fs-small);
+}
+.ar-card-r {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  text-align: right;
+}
+.ar-card-r strong {
+  display: inline-flex;
   align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 1.13rem;
 }
-.ar-card-name {
-  font-size: 1.12rem;
-}
-.ar-entrants {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.ar-ent {
+.ar-won {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.8rem;
-  padding: 2px 8px 2px 6px;
-  border-radius: 999px;
-  background: var(--surface-3);
-}
-.ar-ent i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--c);
-}
-.ar-ent.champ {
-  background: color-mix(in srgb, var(--gold) 24%, var(--surface-3));
-  font-weight: 700;
+  color: var(--text-3);
+  font-size: var(--fs-small);
 }
 .ar-card-foot {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 0.84rem;
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
+  justify-content: space-between;
+  gap: var(--s-3);
+  color: var(--text-3);
+  font-size: var(--fs-small);
 }
-.ar-champ {
-  font-weight: 700;
+.ar-card-foot > :last-child {
+  white-space: nowrap;
+}
+.ar-faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .ar-prog {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  white-space: nowrap;
 }
 .ar-prog .bar {
-  width: 120px;
+  width: 72px;
   height: 6px;
   border-radius: 3px;
   background: var(--surface-3);
@@ -1251,36 +1239,37 @@ a.bk-match:hover {
   height: 100%;
   background: var(--accent);
 }
-.ar-games {
+.an-games {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: var(--s-2);
 }
-.ar-game {
-  display: flex;
-  gap: 14px;
+.an-games .su-pick {
+  flex-direction: column;
   align-items: flex-start;
-  padding: 16px;
-  border-radius: var(--r-lg);
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  text-align: left;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: 14px;
 }
-.ar-game.on {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent), 0 0 24px -10px var(--accent);
+.an-games .su-pick strong {
+  font-weight: 650;
 }
-.ar-game > .stack {
-  flex: 1;
-  min-width: 0;
+.an-about {
+  display: grid;
+  gap: var(--s-2);
 }
-.ar-game-desc {
-  font-size: 0.84rem;
+.an-about > p {
+  max-width: var(--measure);
   color: var(--text-2);
-  margin-top: 4px;
+}
+.an-about .su-about {
+  color: var(--text-3);
+}
+.an-about .su-opts {
+  border: 0;
+}
+.an-about .su-opts > summary {
+  padding: 6px 0;
 }
 .ar-rules {
   white-space: pre-wrap;
@@ -1411,8 +1400,12 @@ html[data-broadcast='on'] .bracket {
   font-size: 56px;
   letter-spacing: -0.03em;
 }
+.mc-bracket {
+  min-width: 0;
+}
 .mc-bracket .bracket {
-  --gap: 64px;
+  --gap: 56px;
+  min-width: 0;
   flex: 1;
   min-height: 0;
   font-size: 22px;
@@ -1448,6 +1441,22 @@ html[data-broadcast='on'] .bracket {
 }
 .mc-bracket .bk-champ.crowned .bk-trophy {
   font-size: 64px;
+}
+/* Eleven models and more: shorter rows, so all of the first round fits on the card. */
+.mc-bracket .bracket.dense .bk-row {
+  height: 36px;
+  font-size: 19px;
+  gap: 8px;
+}
+.mc-bracket .bracket.dense .bk-cell {
+  padding: 0 0 14px;
+}
+.mc-bracket .bracket.dense .bk-score {
+  font-size: 22px;
+}
+.mc-bracket .bracket.dense .bk-note {
+  font-size: 13px;
+  line-height: 1.1;
 }
 .mc-bracket .rr-table {
   font-size: 22px;
@@ -1676,15 +1685,90 @@ html[data-broadcast='on'] .bracket {
   color: var(--text-1);
 }
 
-.ar-est-bar {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--surface-3);
-  overflow: hidden;
-  margin-top: 5px;
+/* ───────────────────────────── Tournament page ───────────────────────────── */
+
+.ar-winner {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-5);
 }
-.ar-est-bar i {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
+.ar-winner h2 {
+  font-size: 2rem;
+  line-height: 1.1;
+}
+.ar-winner p {
+  color: var(--text-2);
+}
+.ar-cup {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.ar-cup.lg {
+  width: 52px;
+  height: 52px;
+}
+.ar-about {
+  display: grid;
+  gap: var(--s-3);
+}
+.ar-about .about-test {
+  margin: 0;
+}
+.ar-about .ar-format-note,
+.ar-prov {
+  color: var(--text-3);
+  font-size: var(--fs-small);
+}
+.arena-t .page-head .sub .badge {
+  align-self: center;
+}
+.ar-rule {
+  flex: 1 1 420px;
+  max-width: 90ch;
+}
+@media (max-width: 640px) {
+  .ar-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--s-3) var(--s-4);
+    padding: var(--s-4);
+  }
+  .ar-card-r {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+  }
+  .an-games {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .an-games .su-pick {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 10px;
+  }
+  .an-games .game-glyph {
+    zoom: 0.72;
+  }
+  .ar-winner {
+    padding: var(--s-4);
+    gap: var(--s-3);
+  }
+  .ar-winner h2 {
+    font-size: 1.45rem;
+  }
+  .ar-cup.lg {
+    width: 36px;
+    height: 36px;
+  }
+  .ar-stage {
+    padding: 14px 12px;
+  }
+  .ar-bracket-card {
+    padding: 16px;
+  }
 }

@@ -1,0 +1,224 @@
+/* Cost planner: choose on one line, read the answer, then the whole table. */
+.cp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-4) var(--s-5);
+  align-items: flex-start;
+}
+.cp-controls .field:first-child {
+  flex: 0 1 16rem;
+}
+.cp-controls .seg {
+  height: 36px;
+}
+.cp-controls .seg button {
+  height: 100%;
+  min-width: 36px;
+  justify-content: center;
+}
+.cp-models {
+  flex: 1 1 380px;
+  display: grid;
+  gap: 6px;
+}
+.cp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-3);
+  font-weight: 550;
+  font-size: 0.93rem;
+}
+.cp-chip:hover {
+  border-color: var(--border-strong);
+}
+.cp-chip .sw {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  opacity: 0.35;
+}
+.cp-chip.on {
+  background: var(--surface-3);
+  border-color: transparent;
+  color: var(--text-1);
+}
+.cp-chip.on .sw {
+  opacity: 1;
+}
+
+.cp-answer {
+  display: grid;
+  grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr);
+  gap: var(--s-7);
+  padding: var(--s-5) var(--s-6);
+}
+.cp-total {
+  display: grid;
+  align-content: start;
+  gap: var(--s-1);
+}
+.cp-total > span:first-child {
+  color: var(--text-2);
+}
+.cp-total > b {
+  font-family: var(--font-display);
+  font-stretch: var(--num-stretch);
+  font-variant-numeric: tabular-nums;
+  font-size: 4rem;
+  font-weight: 750;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+}
+.cp-total dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px var(--s-4);
+  margin: var(--s-4) 0;
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+.cp-total dt {
+  color: var(--text-3);
+}
+.cp-total dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.cp-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  align-content: center;
+  gap: var(--s-3);
+}
+.cp-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 9.5em) minmax(0, 1fr) 5.6em;
+  gap: var(--s-3);
+  align-items: center;
+}
+.cp-bars li > span {
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cp-bars i {
+  position: relative;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.cp-bars em {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+}
+.cp-bars .hi {
+  opacity: 0.32;
+}
+.cp-bars b {
+  text-align: right;
+  font-family: var(--font-display);
+  font-stretch: var(--num-stretch);
+  font-size: 1.15rem;
+}
+
+.cp-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-3);
+  margin-top: var(--s-4);
+}
+.cp-detail header p {
+  color: var(--text-3);
+  font-size: var(--fs-small);
+}
+.cp-detail header svg,
+.cp-measured svg {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}
+.cp-measured {
+  color: var(--text-3);
+  flex: none;
+}
+.cost-table .ct-test {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface-1);
+  min-width: 220px;
+  max-width: 300px;
+  font-weight: 550;
+}
+.cost-table thead .ct-test {
+  z-index: 3;
+}
+.cost-table th,
+.cost-table td {
+  white-space: nowrap;
+}
+.cost-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--surface-1);
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 0;
+}
+.cost-table tfoot .ct-test {
+  z-index: 3;
+}
+.cost-table tfoot small {
+  display: block;
+  color: var(--text-3);
+  font-weight: 400;
+}
+.cost-table .hl {
+  box-shadow: inset 0 0 0 999px var(--accent-soft);
+}
+.cost-table .cp-sum {
+  font-weight: 650;
+}
+@media (max-width: 960px) {
+  .cp-answer {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-5);
+    padding: var(--s-5) var(--s-4);
+  }
+  .cp-chip,
+  .cp-controls .seg {
+    min-height: 44px;
+  }
+  .cp-controls .seg button {
+    min-width: 44px;
+  }
+}
+@media (max-width: 640px) {
+  .cp-controls .field:first-child,
+  .cp-models {
+    flex-basis: 100%;
+  }
+  .cost-table .ct-test {
+    min-width: 0;
+    width: 142px;
+    max-width: 142px;
+  }
+  .cp-bars li {
+    grid-template-columns: minmax(0, 7.6em) minmax(0, 1fr) 5.2em;
+    gap: var(--s-2);
+  }
+}

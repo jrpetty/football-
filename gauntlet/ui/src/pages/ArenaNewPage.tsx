@@ -1,20 +1,20 @@
 /** New Arena tournament: game, models, format, spending cap — with a live cost estimate and bracket preview. */
 import { useEffect, useMemo, useState } from 'react';
-import type { CSSProperties } from 'react';
 import { api } from '../api.ts';
 import { useAsync, useDebounced } from '../hooks.ts';
 import { Link, navigate, pathOf } from '../router.tsx';
 import { useToast, useViewerCaption } from '../context.tsx';
-import { Callout, ErrorState, Field, LoadingPage, PageHead, Seg, Switch, cx } from '../components/ui.tsx';
+import { Callout, ErrorState, Field, LoadingPage, PageHead, Seg, Skeleton, Switch, cx } from '../components/ui.tsx';
 import { CurrencyRate, MoneyLimitPicker } from '../components/SpendLimits.tsx';
 import { Icon } from '../components/icons.tsx';
-import { fmtCost, fmtInt, fmtPricePerM } from '../format.ts';
+import { fmtCost, fmtInt } from '../format.ts';
 import { arenaApi } from '../arena/client.ts';
 import type { ArenaEstimate, ArenaFormat, ArenaRequest, ArenaSeeding } from '../arena/types.ts';
 import { TIME_CONTROL_PRESETS } from '../../../src/arena/clock.ts';
 import { GameGlyph } from '../arena/ArenaIcon.tsx';
 import { useBudget } from '../budget/budgetApi.ts';
-import { BudgetRunLine } from '../budget/BudgetParts.tsx';
+import { ModelPicker, Options, StartBar, StartPanel, Step } from '../components/setup/SetupParts.tsx';
+import { BudgetRunLine, budgetClamp } from '../budget/BudgetParts.tsx';
 import '../arena/arena.css';
 import '../arena/formats.css';
 
@@ -66,9 +66,8 @@ export default function ArenaNewPage() {
     if (!choices.includes(Number(gpm))) setGpm(String(choices[0]));
   };
   const cap = capUsd;
-  const capValid = true;
 
-  const req: ArenaRequest | null = picked.length >= 2 && capValid
+  const req: ArenaRequest | null = picked.length >= 2
     ? {
         game: gameId,
         contestantIds: picked,
@@ -132,139 +131,88 @@ export default function ArenaNewPage() {
   const seedOf = new Map((est?.entrants ?? []).map((e) => [e.id, e]));
   const maxGame = Math.max(0.0001, ...(est?.perContestant.map((p) => p.perGameUsd) ?? [0]));
 
+  const startBtn = (
+    <button className="btn primary lg block" disabled={!req || !est || starting || !!budget?.blocked} onClick={start}>
+      <Icon.Play /> {starting ? 'Starting…' : 'Start tournament'}
+    </button>
+  );
+  const stopsAt = budgetClamp(budget, cap) ?? cap;
+  const manualIn = picked.some((id) => enabled.find((c) => c.id === id)?.providerType === 'manual');
+  const facts = !game
+    ? []
+    : game.engine === 'turns'
+      ? ['hidden cards, duplicate deals', 'blinds 1/2, 200 chips']
+      : game.engine === 'debate'
+        ? ['3 rounds: 180, 150 and 120 words', 'blind judge panel']
+        : [`about ${game.estimate.pliesPerGame} moves per game`, `at most ${game.defaults.maxPlies}`];
+
   return (
     <div className="page arena-new">
-      <PageHead eyebrow={<Link to="/arena">The Arena</Link>} title="New tournament" sub="Two models per game, both sides played, every move checked by the harness." />
-      <div className="grid split-8-4 newrun">
-        <div className="stack loose">
-          <section className="card">
-            <div className="card-head">
-              <div className="t">
-                <h2>1 · Game</h2>
-                <div className="desc">Same rules, same prompt format and the same seed for every pairing.</div>
-              </div>
-            </div>
-            <div className="card-body">
-              <div className="ar-games" role="radiogroup" aria-label="Game">
-                {games.data.map((g) => (
-                  <button key={g.id} type="button" role="radio" aria-checked={g.id === gameId} className={cx('ar-game', g.id === gameId && 'on')} onClick={() => pickGame(g.id)}>
-                    <GameGlyph gameId={g.id} />
-                    <span className="stack tight" style={{ textAlign: 'left' }}>
-                      <strong>{g.name}</strong>
-                      <span className="muted">{g.tagline}</span>
-                      <span className="ar-game-desc">{g.description}</span>
-                      <span className="row wrap" style={{ gap: 6, marginTop: 4 }}>
-                        <span className="badge outline">v{g.version}</span>
-                        {g.engine === 'turns' ? (
-                          <>
-                            <span className="badge">hidden cards · duplicate deals</span>
-                            <span className="badge">blinds 1/2 · 200 chips</span>
-                          </>
-                        ) : g.engine === 'debate' ? (
-                          <>
-                            <span className="badge">3 rounds · 180/150/120 words</span>
-                            <span className="badge">blind judge panel</span>
-                          </>
-                        ) : (
-                          <>
-                            <span className="badge">~{g.estimate.pliesPerGame} moves per game</span>
-                            <span className="badge">cap {g.defaults.maxPlies} moves</span>
-                          </>
-                        )}
-                      </span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-              {game && (
-                <details className="collapse" style={{ marginTop: 12 }}>
-                  <summary>Rules sent to the models</summary>
-                  <div className="inner">
-                    <pre className="ar-rules">{game.rules}</pre>
-                    <p className="muted" style={{ fontSize: '0.84rem' }}>
-                      {engine === 'debate' ? `Each move is ${game.moveHelp}. ` : `Moves are written as ${game.moveHelp}. `}
-                      {game.capRule}
-                    </p>
-                  </div>
-                </details>
-              )}
-            </div>
-          </section>
-
-          <section className="card">
-            <div className="card-head">
-              <div className="t">
-                <h2>2 · Models</h2>
-                <div className="desc">{picked.length} selected · 4, 8 or 16 make a full bracket (other sizes give the top seeds a bye).</div>
-              </div>
-              <div className="tools">
-                <button className="btn sm ghost" onClick={() => setPicked([])} disabled={!picked.length}>
-                  Clear
+      <PageHead eyebrow={<Link to="/arena">Tournaments</Link>} title="New tournament" sub="Two models per game, and both play both sides." />
+      <div className="su-layout">
+        <div className="su-steps">
+          <Step n={1} title="Pick the game">
+            <div className="an-games" role="radiogroup" aria-label="Game">
+              {games.data.map((g) => (
+                <button key={g.id} type="button" role="radio" aria-checked={g.id === gameId} className={cx('su-pick', g.id === gameId && 'on')} onClick={() => pickGame(g.id)}>
+                  <GameGlyph gameId={g.id} />
+                  <strong>{g.name}</strong>
                 </button>
-              </div>
+              ))}
             </div>
-            <div className="card-body">
-              <div className="con-grid">
-                {enabled.map((c) => {
-                  const on = picked.includes(c.id);
-                  const manual = c.providerType === 'manual';
-                  return (
-                    <label key={c.id} className={cx('con-card', on && 'on')} style={{ ['--c' as string]: c.color } as CSSProperties}>
-                      <input type="checkbox" checked={on} onChange={() => toggle(c.id)} />
-                      <div className="con-main">
-                        <div className="row" style={{ gap: 8 }}>
-                          <strong className="ellipsis">{c.label}</strong>
-                          {on && seeding === 'manual' && <span className="badge info tnum">#{picked.indexOf(c.id) + 1}</span>}
-                        </div>
-                        <div className="muted ellipsis" style={{ fontSize: '0.78rem' }}>
-                          {c.vendor}
-                        </div>
-                        <div className="row wrap" style={{ gap: 5, marginTop: 4 }}>
-                          {manual ? (
-                            <span className="badge info">
-                              <Icon.Copy /> manual · copy &amp; paste
-                            </span>
-                          ) : (
-                            <span className="badge outline tnum" title="USD per 1M input / output tokens">
-                              {fmtPricePerM(c.pricing?.inputPerM)} / {fmtPricePerM(c.pricing?.outputPerM)}
-                            </span>
-                          )}
-                          {!c.hasKey && !manual && c.providerType !== 'mock' && (
-                            <span className="badge bad">
-                              <Icon.Key /> no API key
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </label>
-                  );
-                })}
+            {game && (
+              <div className="an-about">
+                <p>{game.description}</p>
+                <p className="su-about">
+                  {facts.map((f) => (
+                    <span key={f}>{f}</span>
+                  ))}
+                  <span data-dev>v{game.version}</span>
+                </p>
+                <Options title="Rules sent to the models">
+                  <pre className="ar-rules">{game.rules}</pre>
+                  <p className="su-say" style={{ marginTop: 8 }}>
+                    {engine === 'debate' ? `Each move is ${game.moveHelp}. ` : `Moves are written as ${game.moveHelp}. `}
+                    {game.capRule}
+                  </p>
+                </Options>
               </div>
-              {engine === 'turns' && picked.some((id) => enabled.find((c) => c.id === id)?.providerType === 'manual') && (
-                <div style={{ marginTop: 12 }}>
-                  <Callout tone="warn" icon={<Icon.Alert />}>
-                    <b>Use a brand-new chat for every decision. Remembering the other game’s cards breaks the duplicate format.</b> Both games of a pairing use the same deals with the seats swapped. Game 2 only starts after game 1 has finished, but a chat that remembers game 1 would still know the opponent’s cards.
-                  </Callout>
-                </div>
-              )}
-              {picked.some((id) => enabled.find((c) => c.id === id)?.providerType === 'manual') && (
-                <div style={{ marginTop: 12 }}>
-                  <Callout tone="info" icon={<Icon.Inbox />}>
-                    Manual models play by copy &amp; paste: every move appears in the <Link to="/inbox">Manual Inbox</Link>. Their games wait for you; other games keep going.
-                  </Callout>
-                </div>
-              )}
-            </div>
-          </section>
+            )}
+          </Step>
 
-          <section className="card">
-            <div className="card-head">
-              <div className="t">
-                <h2>3 · Format</h2>
-                <div className="desc">Every pairing is a mini-match with the sides swapped, so nobody gets an unfair first move.</div>
-              </div>
-            </div>
-            <div className="card-body">
+          <Step
+            n={2}
+            title="Pick the models"
+            note={
+              <span className="tnum" title="Other sizes give the top seeds a bye">
+                {picked.length} picked. 4, 8 or 16 make a full bracket.
+              </span>
+            }
+            tools={
+              <button className="btn sm ghost" onClick={() => setPicked([])} disabled={!picked.length}>
+                Clear
+              </button>
+            }
+          >
+            <ModelPicker models={enabled} isOn={(id) => picked.includes(id)} onToggle={toggle} orderOf={seeding === 'manual' ? (id) => picked.indexOf(id) + 1 : undefined} />
+            {engine === 'turns' && manualIn && (
+              <Callout tone="warn" icon={<Icon.Alert />}>
+                <b>Use a brand-new chat for every decision. Remembering the other game’s cards breaks the duplicate format.</b> Both games of a pairing use the same deals with the seats swapped. Game 2 only starts after game 1 has finished, but a chat that remembers game 1 would still know the opponent’s cards.
+              </Callout>
+            )}
+            {manualIn && tcPreset.timeControl && (
+              <Callout tone="warn" icon={<Icon.Alert />}>
+                <b>Speed games need API models; switch the clock to Classic to include copy &amp; paste models.</b> A pasted reply cannot be timed fairly.
+              </Callout>
+            )}
+            {manualIn && (
+              <Callout tone="info" icon={<Icon.Inbox />}>
+                Copy &amp; paste models play by hand: every move appears in the <Link to="/inbox">Manual Inbox</Link>. Their games wait for you; other games keep going.
+              </Callout>
+            )}
+          </Step>
+
+          <Options title="Match settings" now={`${format === 'knockout' ? 'Knockout' : 'Round-robin'}, ${tcPreset.label.split(' (')[0]}, ${gpmChoices.includes(Number(gpm)) ? gpm : gpmChoices[0]} games per pairing`}>
               <div className="form-grid">
                 <Field
                   label="Format"
@@ -283,6 +231,7 @@ export default function ArenaNewPage() {
                 <Field
                   label="Time control"
                   hint={`${tcPreset.hint} ${tcPreset.timeControl ? 'Each player has its own clock per game, running only while that model is answering. Each reply is sized to fit the clock.' : ''}`.trim()}
+                 
                   className="span-2"
                   htmlFor="ar-tc"
                 >
@@ -295,13 +244,6 @@ export default function ArenaNewPage() {
                     ))}
                   </select>
                 </Field>
-                {tcPreset.timeControl && picked.some((id) => enabled.find((c) => c.id === id)?.providerType === 'manual') && (
-                  <div className="span-2">
-                    <Callout tone="warn" icon={<Icon.Alert />}>
-                      <b>Speed games need API models; switch to Classic to include copy &amp; paste models.</b> A pasted reply cannot be timed fairly.
-                    </Callout>
-                  </div>
-                )}
                 {gpmChoices.length > 1 ? (
                   <Field label="Games per pairing" hint="Sides swap every game.">
                     <Seg label="Games per pairing" value={gpm} onChange={setGpm} options={gpmChoices.map((v) => ({ value: String(v), label: String(v) }))} />
@@ -343,17 +285,6 @@ export default function ArenaNewPage() {
                 <Field label="Seeding" hint={seeding === 'index' ? 'By current Gauntlet Index: the top two can only meet in the final.' : 'In the order you ticked the models (#1 = top seed).'}>
                   <Seg label="Seeding" value={seeding} onChange={setSeeding} options={[{ value: 'index', label: 'Gauntlet Index' }, { value: 'manual', label: 'My order' }]} />
                 </Field>
-                <Field
-                  className="span-2"
-                  label={
-                    <>
-                      <Icon.Dollar style={{ width: 13, height: 13 }} /> Spending limit <CurrencyRate compact />
-                    </>
-                  }
-                  hint={cap === null ? 'No limit: the tournament finishes whatever it costs.' : `Players and judges never spend more than ${fmtCost(cap)}: every move reserves its worst case first, and the tournament stops cleanly when the money left cannot pay for one.`}
-                >
-                  <MoneyLimitPicker key={budgetDefaults ? 'with-budget-defaults' : 'plain'} idBase="ar-cap" label="Spending limit" valueUsd={capUsd} onChange={setCapUsd} presets={[5, 10, 30, 50]} />
-                </Field>
                 <Field label="Games at once" hint="Parallel games. 1 is easiest to follow live on video." htmlFor="ar-conc">
                   <input id="ar-conc" className="input" type="number" min={1} max={16} value={concurrency} onChange={(e) => setConcurrency(Math.max(1, Math.min(16, Number(e.target.value) || 1)))} />
                 </Field>
@@ -371,103 +302,59 @@ export default function ArenaNewPage() {
                   <input id="ar-name" className="input" placeholder={`${game?.name ?? 'Arena'} ${format === 'knockout' ? 'knockout' : 'round-robin'} · ${new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`} value={name} onChange={(e) => setName(e.target.value)} />
                 </Field>
               </div>
-            </div>
-          </section>
+          </Options>
         </div>
 
-        <div className="sticky-col">
-          <aside className="card estimate-panel" aria-live="polite" aria-busy={estLoading}>
-            <div className="card-head">
-              <div className="t">
-                <h2>Cost estimate</h2>
-                <div className="desc">Before anything is spent.</div>
+        <div className="su-side">
+          <StartPanel title="Check the price" busy={estLoading} start={startBtn}>
+            {picked.length < 2 ? (
+              <p className="su-say">Pick at least two models to see the price and who plays who.</p>
+            ) : estErr ? (
+              <Callout tone="bad">{estErr}</Callout>
+            ) : est ? (
+              <div className={cx('su-price', estLoading && 'refetching')}>
+                <b>{fmtCost(est.estCostUsd)}</b>
+                <span title="The high estimate is a conservative upper bound: it includes every possible sudden-death game">
+                  Most likely, for {fmtInt(est.games)} games. High estimate <strong className="tnum">{fmtCost(est.estCostUsdHigh)}</strong>.
+                </span>
               </div>
-              {estLoading && <span className="spinner" aria-label="Updating estimate" />}
+            ) : (
+              <Skeleton h={62} />
+            )}
+            <div className="su-limit">
+              <span className="label">Stop at</span>
+              <MoneyLimitPicker key={budgetDefaults ? 'with-budget-defaults' : 'plain'} idBase="ar-cap" label="Spending limit" valueUsd={capUsd} onChange={setCapUsd} presets={[5, 10, 30, 50]} />
+              <span className="su-say" title={cap === null ? undefined : 'Every move sets aside its worst case first, and the tournament stops cleanly when the money left cannot pay for one.'}>
+                {cap === null ? 'No limit: the tournament finishes whatever it costs.' : `Players and judges can never spend more than ${fmtCost(cap)}.`}
+              </span>
             </div>
-            <div className="card-body stack">
-              {picked.length < 2 ? (
-                <div className="muted">Pick at least two models to see the bracket and the cost.</div>
-              ) : estErr ? (
-                <Callout tone="bad">{estErr}</Callout>
-              ) : est ? (
-                <div className={cx('stack', estLoading && 'refetching')}>
-                  <div className="est-hero">
-                    <span className="est-range tnum">
-                      {fmtCost(est.estCostUsd)}
-                      <span className="est-dash">–</span>
-                      {fmtCost(est.estCostUsdHigh)}
-                    </span>
-                    <span className="muted" style={{ fontSize: '0.8rem' }}>
-                      central estimate – conservative upper bound (includes every possible sudden-death game)
-                    </span>
-                  </div>
-                  <div className="est-kpis">
-                    <div>
-                      <b className="tnum">{fmtInt(est.games)}</b>
-                      <span>games</span>
+            <BudgetRunLine status={budget} capUsd={cap} upperUsd={est?.estCostUsdHigh ?? null} what="tournament" />
+            {est && picked.length >= 2 && (
+              <div className="su-lines">
+                {est.warnings.length > 0 && (
+                  <details>
+                    <summary className="warn-text">
+                      <Icon.Alert /> {est.warnings.length} {est.warnings.length === 1 ? 'thing' : 'things'} to know first
+                      <Icon.ChevronDown />
+                    </summary>
+                    <div className="in">
+                      {est.warnings.map((w) => (
+                        <span key={w}>{w}</span>
+                      ))}
                     </div>
-                    <div>
-                      <b className="tnum">~{fmtInt(est.moves)}</b>
-                      <span>{engine === 'turns' ? 'decisions' : engine === 'debate' ? 'speeches' : 'moves'}</span>
-                    </div>
-                    <div>
-                      <b className="tnum">{cap && capValid ? fmtCost(cap) : '—'}</b>
-                      <span>limit</span>
-                    </div>
-                  </div>
-                  <div className="est-rows">
-                    <div className="mini-title">Per game, per model</div>
-                    {est.perContestant.map((p) => (
-                      <div key={p.contestantId} className="est-row">
-                        <div className="row" style={{ gap: 8, minWidth: 0 }}>
-                          <span className="sw" style={{ background: colorOf(p.contestantId) }} />
-                          <span className="ellipsis" style={{ fontWeight: 600 }}>
-                            {labelOf(p.contestantId)}
-                          </span>
-                          <span className="spacer" />
-                          <span className="tnum muted" style={{ fontSize: '0.78rem' }}>
-                            {p.manual ? 'manual' : `${fmtCost(p.perGameUsd)} / game${p.basis === 'measured' ? ' · measured' : ''}`}
-                          </span>
-                        </div>
-                        {!p.manual && (
-                          <div className="ar-est-bar" title={p.basis === 'measured' ? 'Measured in earlier tournaments of this game' : 'From the game’s own token estimate (no games measured yet)'}>
-                            <i style={{ width: `${(p.perGameUsd / maxGame) * 100}%`, background: colorOf(p.contestantId) }} />
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                  {est.judgeCalls !== undefined && (
-                    <div className="est-rows">
-                      <div className="mini-title">Judges (cost included above)</div>
-                      {est.judges && est.judges.length ? (
-                        <>
-                          <div className="row wrap" style={{ gap: 6 }}>
-                            {est.judges.map((j) => (
-                              <span key={j.id} className="badge outline">
-                                {j.label} <span className="muted">· {j.vendor}</span>
-                              </span>
-                            ))}
-                          </div>
-                          <div className="muted tnum" style={{ fontSize: '0.8rem' }}>
-                            {fmtInt(est.judgeCalls)} judge calls · ~{fmtCost(est.judgeCostUsd ?? 0)}. A judge never judges a debater from its own vendor.
-                          </div>
-                        </>
-                      ) : (
-                        <div className="muted" style={{ fontSize: '0.82rem' }}>
-                          No judge models with API keys: every game will wait for human judging.
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {r1.length > 0 && (
-                    <div className="ar-preview">
-                      <div className="mini-title">{format === 'knockout' ? `${r1[0]!.roundName}` : 'Round 1'}</div>
+                  </details>
+                )}
+                {r1.length > 0 && (
+                  <details open>
+                    <summary>
+                      {format === 'knockout' ? r1[0]!.roundName : 'Round 1'}
+                      <Icon.ChevronDown />
+                    </summary>
+                    <div className="in ar-preview">
                       {r1.map((m) => {
                         const side = (s: (typeof m)['a']) =>
                           'entrant' in s ? (
-                            <span className="ar-pv-p">
-                              <span className="ar-pv-seed tnum">{seedOf.get(s.entrant)?.seed}</span>
+                            <span className="ar-pv-p" title={`Seed ${seedOf.get(s.entrant)?.seed ?? '?'}`}>
                               <span className="sw" style={{ background: colorOf(s.entrant) }} />
                               <span className="ellipsis">{labelOf(s.entrant)}</span>
                             </span>
@@ -483,35 +370,76 @@ export default function ArenaNewPage() {
                         );
                       })}
                     </div>
-                  )}
-                  <div className="row" style={{ gap: 8, fontSize: '0.8rem' }}>
-                    <Icon.Fingerprint style={{ width: 14, height: 14 }} />
-                    <span className="muted">Fingerprint</span>
-                    <span className="hash">{est.fingerprint}</span>
+                  </details>
+                )}
+                <details>
+                  <summary>
+                    Cost of each model, per game
+                    <Icon.ChevronDown />
+                  </summary>
+                  <div className="in">
+                    {est.perContestant.map((p) => (
+                      <div key={p.contestantId} className="su-cost" title={p.manual ? undefined : p.basis === 'measured' ? 'Measured in earlier tournaments of this game' : 'From the game’s own token estimate (no games measured yet)'}>
+                        <b>{labelOf(p.contestantId)}</b>
+                        <span className="tnum">
+                          {p.manual ? 'by hand' : fmtCost(p.perGameUsd)}
+                          {!p.manual && p.basis === 'measured' && <span className="muted"> measured</span>}
+                        </span>
+                        {!p.manual && (
+                          <i>
+                            <span style={{ width: `${(p.perGameUsd / maxGame) * 100}%`, background: colorOf(p.contestantId) }} />
+                          </i>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                  {est.warnings.length > 0 && (
-                    <ul className="warn-list">
-                      {est.warnings.map((w) => (
-                        <li key={w}>
-                          <Icon.Alert /> {w}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ) : (
-                <div className="muted">Calculating…</div>
-              )}
-            </div>
-            <div className="card-foot stack">
-              <BudgetRunLine status={budget} capUsd={cap} upperUsd={est?.estCostUsdHigh ?? null} what="tournament" />
-              <button className="btn primary lg block" disabled={!req || !est || starting || !!budget?.blocked} onClick={start}>
-                <Icon.Play /> {starting ? 'Starting…' : 'Start tournament'}
-              </button>
-            </div>
-          </aside>
+                </details>
+                {est.judgeCalls !== undefined && (
+                  <details open={!est.judges?.length}>
+                    <summary>
+                      Judges
+                      <Icon.ChevronDown />
+                    </summary>
+                    <div className="in">
+                      {est.judges && est.judges.length ? (
+                        <>
+                          <span>{est.judges.map((j) => `${j.label} (${j.vendor})`).join(', ')}</span>
+                          <span className="su-say tnum">
+                            {fmtInt(est.judgeCalls)} judge calls, about {fmtCost(est.judgeCostUsd ?? 0)}, included in the price. A judge never judges a debater from its own company.
+                          </span>
+                        </>
+                      ) : (
+                        <span>No judge models with API keys: every game will wait for human judging.</span>
+                      )}
+                    </div>
+                  </details>
+                )}
+                <details>
+                  <summary>
+                    How this is worked out
+                    <Icon.ChevronDown />
+                  </summary>
+                  <div className="in">
+                    <dl className="su-facts tnum">
+                      <dt>Games</dt>
+                      <dd>{fmtInt(est.games)}</dd>
+                      <dt>{engine === 'turns' ? 'Decisions' : engine === 'debate' ? 'Speeches' : 'Moves'}, about</dt>
+                      <dd>{fmtInt(est.moves)}</dd>
+                      <dt>Fingerprint</dt>
+                      <dd>
+                        <span className="hash">{est.fingerprint}</span>
+                      </dd>
+                    </dl>
+                    <span className="su-say">The high estimate includes every possible sudden-death game.</span>
+                    <CurrencyRate compact />
+                  </div>
+                </details>
+              </div>
+            )}
+          </StartPanel>
         </div>
       </div>
+      <StartBar price={picked.length < 2 ? 'Pick two models' : est ? `${fmtCost(est.estCostUsd)} likely` : 'Working out the price…'} note={budget?.blocked ? 'Monthly budget used up' : stopsAt === null ? 'No spending limit' : `Stops at ${fmtCost(stopsAt)}`} start={<div className="su-bar-btn">{startBtn}</div>} />
     </div>
   );
 }

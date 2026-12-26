@@ -80,12 +80,12 @@ export function MatchBox({ m, d, liveKeys, compact }: { m: MatchState; d: Tourna
   );
 }
 
-export function Bracket({ d, liveKeys }: { d: TournamentDetail; liveKeys: Set<string> }) {
+export function Bracket({ d, liveKeys, champion = true }: { d: TournamentDetail; liveKeys: Set<string>; /** Draw the champion's box after the final. */ champion?: boolean }) {
   const rounds = [...new Set(d.state.matches.map((m) => m.round))].sort((a, b) => a - b);
   const champ = d.state.champion ? entrantMap(d).get(d.state.champion) : undefined;
   const first = d.state.matches.filter((m) => m.round === 1).length;
   return (
-    <div className="bracket" style={{ ['--r1' as string]: first } as CSSProperties} role="group" aria-label="Knockout bracket">
+    <div className={cx('bracket', first >= 8 && 'dense', !champion && 'no-champ')} style={{ ['--r1' as string]: first } as CSSProperties} role="group" aria-label="Knockout bracket">
       {rounds.map((r) => {
         const ms = d.state.matches.filter((m) => m.round === r).sort((a, b) => a.slot - b.slot);
         return (
@@ -101,12 +101,11 @@ export function Bracket({ d, liveKeys }: { d: TournamentDetail; liveKeys: Set<st
           </div>
         );
       })}
-      <div className="bk-col champ-col" style={{ ['--rd' as string]: `${rounds.length * 450}ms` } as CSSProperties}>
+      {champion && <div className="bk-col champ-col" style={{ ['--rd' as string]: `${rounds.length * 450}ms` } as CSSProperties}>
         <div className="bk-round eyebrow">Champion</div>
         <div className="bk-cells" style={{ gridTemplateRows: '1fr' }}>
           <div className="bk-cell fed">
             <div className={cx('bk-champ', champ && 'crowned')} style={{ ['--c' as string]: champ?.color ?? 'var(--border-strong)' } as CSSProperties} key={champ?.id ?? 'none'}>
-              {champ && <span className="bk-rays" aria-hidden="true" />}
               <span className="bk-trophy" aria-hidden="true">
                 <TrophySvg />
               </span>
@@ -115,7 +114,7 @@ export function Bracket({ d, liveKeys }: { d: TournamentDetail; liveKeys: Set<st
             </div>
           </div>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

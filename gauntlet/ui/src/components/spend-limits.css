@@ -88,11 +88,9 @@
 }
 .sl-fair.warn {
   background: var(--warn-soft);
-  border: 1px solid var(--warn);
 }
 .sl-fair.good {
   background: var(--good-soft);
-  border: 1px solid var(--good);
 }
 /* The per-model output allowance line in the New Run estimate. */
 .est-allow {

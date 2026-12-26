@@ -5,6 +5,7 @@
  *
  * Keys: → / Space next · ← back · Home / End · F full screen · Esc back to the tournament.
  */
+import { MOCK } from '../api.ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useHotkeys } from '../hooks.ts';
@@ -278,6 +279,7 @@ export default function ArenaCardPage({ id }: { id: string }) {
             <span className="d-word">GAUNTLET</span>
           </span>
           <span className="d-run">The Arena · {d.manifest.name}</span>
+          {MOCK && <span className="d-demo">Demo data — not real results</span>}
           <span className="d-spacer" />
           <span className="d-section">
             {d.manifest.game.name} · {formatName(d.manifest.settings.format)}
