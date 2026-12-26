@@ -103,13 +103,13 @@
   font-weight: 900;
 }
 .pm-stamp small {
-  font-size: 0.62em;
+  font-size: 0.92em;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: none;
 }
 .pm-stamp.sm {
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   border-width: 0.16em;
 }
 .pm-stamp.t-good {
@@ -183,7 +183,7 @@
   border-radius: 999px;
   font-style: normal;
   font-weight: 800;
-  font-size: 0.72em;
+  font-size: 0.92em;
   line-height: 1;
   color: #fff;
   background: var(--ink-3);
@@ -304,14 +304,14 @@
 }
 .pm-k {
   color: var(--text-3);
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 750;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 .pm-demo {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--warn-text);
 }
 
@@ -323,7 +323,7 @@
 }
 .pm-pick {
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   padding: 0.22rem 0.5rem;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
@@ -385,7 +385,7 @@
 }
 .pm-problems .pm-tag {
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -441,7 +441,7 @@
 }
 .pm-ad-band small {
   display: block;
-  font-size: 0.72em;
+  font-size: 0.92em;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   opacity: 0.85;
@@ -454,7 +454,7 @@
   font-weight: 850;
 }
 .pm-ad-band span {
-  font-size: 0.85em;
+  font-size: 0.92em;
   opacity: 0.9;
 }
 .pm-ad-body {
@@ -464,7 +464,7 @@
   gap: 0.75em;
 }
 .pm-ad h5 {
-  font-size: 0.72em;
+  font-size: 0.92em;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -561,7 +561,7 @@
   margin-top: 0.75em;
 }
 .pm-cv-sec > h5 {
-  font-size: 0.74em;
+  font-size: 0.92em;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--cv-accent);
@@ -631,12 +631,12 @@
 }
 .pm-cv-hidden b {
   display: block;
-  font-size: 0.8em;
+  font-size: 0.92em;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 .pm-cv-ann {
-  font-size: 0.82em;
+  font-size: 0.92em;
   font-weight: 700;
   margin-left: 0.4em;
   white-space: nowrap;
@@ -686,7 +686,7 @@
 }
 .pm-form-head span {
   color: var(--ink-3);
-  font-size: 0.88em;
+  font-size: 0.92em;
 }
 .pm-form-rows {
   display: flex;
@@ -704,7 +704,7 @@
   border-bottom: 0;
 }
 .pm-form-row .lbl {
-  font-size: 0.78em;
+  font-size: 0.92em;
   color: var(--ink-3);
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -730,7 +730,7 @@
 .pm-form-row .box.empty {
   color: var(--ink-3);
   font-family: var(--font-sans);
-  font-size: 0.85em;
+  font-size: 0.92em;
   font-style: italic;
 }
 .pm-form-row .box s {
@@ -740,16 +740,16 @@
   font-family: var(--font-sans);
   color: var(--ink-good);
   font-weight: 800;
-  font-size: 0.86em;
+  font-size: 0.92em;
 }
 .pm-form-row .rule {
   grid-column: 2;
-  font-size: 0.78em;
+  font-size: 0.92em;
   color: var(--ink-3);
 }
 .pm-form-row .why {
   grid-column: 2;
-  font-size: 0.82em;
+  font-size: 0.92em;
   color: var(--ink-bad);
   font-weight: 650;
 }
@@ -817,7 +817,7 @@
   display: flex;
   justify-content: space-between;
   color: var(--text-3);
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
 .pm-tl-sum {
@@ -858,7 +858,7 @@
 .pm-cand {
   position: relative;
   padding: 0.65em 0.75em 0.6em;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   display: flex;
   flex-direction: column;
   gap: 0.35em;
@@ -896,11 +896,11 @@
 .pm-cand-id {
   font-weight: 800;
   color: var(--ink-3);
-  font-size: 0.85em;
+  font-size: 0.92em;
   font-variant-numeric: tabular-nums;
 }
 .pm-cand .pm-stamp {
-  font-size: 0.68rem;
+  font-size: 0.8rem;
   align-self: flex-start;
 }
 .pm-reqs {
@@ -915,7 +915,7 @@
   padding: 0.05em 0.4em;
   border-radius: 999px;
   border: 1px solid var(--rule);
-  font-size: 0.86em;
+  font-size: 0.92em;
   font-weight: 700;
   color: var(--ink-2);
   white-space: nowrap;
@@ -951,7 +951,7 @@
   color: var(--ink-bad);
 }
 .pm-cand-tag {
-  font-size: 0.82em;
+  font-size: 0.92em;
   font-weight: 800;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -961,7 +961,7 @@
   color: var(--ink-warn);
 }
 .pm-cand-note {
-  font-size: 0.88em;
+  font-size: 0.92em;
   color: var(--ink-2);
 }
 .pm-cand-btn {
@@ -1022,7 +1022,7 @@
   align-items: center;
 }
 .pm-legend .pm-stamp {
-  font-size: 0.6rem;
+  font-size: 0.8rem;
   transform: none;
 }
 
@@ -1044,7 +1044,7 @@ html[data-broadcast='on'] .pm-impact {
     font-size: 0.8rem;
   }
   .pm-cv {
-    font-size: 0.74rem;
+    font-size: 0.8rem;
     padding: 0.9em 0.9em 1em;
   }
   .pm-cands {

@@ -67,7 +67,7 @@ html[data-broadcast='on'] .cd-root {
   flex: 1;
 }
 .cd-k {
-  font-size: 0.72em;
+  font-size: 0.92em;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -116,13 +116,13 @@ html[data-broadcast='on'] .cd-root {
   font-size: 1.05em;
 }
 .cd-stamp small {
-  font-size: 0.7em;
+  font-size: 0.92em;
   font-weight: 800;
   letter-spacing: 0.03em;
   text-transform: none;
 }
 .cd-stamp.sm {
-  font-size: 0.8em;
+  font-size: 0.92em;
   border-width: 2px;
   border-style: solid;
 }
@@ -148,7 +148,7 @@ html[data-broadcast='on'] .cd-root {
   gap: 0.25rem;
   padding: 0.05rem 0.45rem;
   border-radius: 999px;
-  font-size: 0.8em;
+  font-size: 0.92em;
   font-weight: 700;
   border: 1px solid var(--border-strong);
   background: var(--surface-3);
@@ -220,13 +220,13 @@ html[data-broadcast='on'] .cd-root {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-size: 0.82em;
+  font-size: 0.92em;
   font-weight: 700;
   color: var(--cd-good);
   white-space: nowrap;
 }
 .cd-flag {
-  font-size: 0.72em;
+  font-size: 0.92em;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -248,7 +248,7 @@ html[data-broadcast='on'] .cd-root {
 }
 .cd-why {
   margin: 0.15rem 0 0;
-  font-size: 0.82em;
+  font-size: 0.92em;
   color: var(--text-2);
   font-style: italic;
 }
@@ -279,7 +279,7 @@ html[data-broadcast='on'] .cd-root {
   font-weight: 700;
 }
 .cd-tile span {
-  font-size: 0.8em;
+  font-size: 0.92em;
   color: var(--text-2);
 }
 .cd-tile.t-good b {
@@ -330,7 +330,7 @@ html[data-broadcast='on'] .cd-root {
   display: flex;
   flex-wrap: wrap;
   gap: 0.3rem 0.9rem;
-  font-size: 0.78em;
+  font-size: 0.92em;
   color: var(--text-2);
 }
 .cd-legend li {
@@ -357,7 +357,7 @@ html[data-broadcast='on'] .cd-root {
   background: var(--accent);
 }
 .cd-more {
-  font-size: 0.82em;
+  font-size: 0.92em;
   color: var(--text-3);
   font-weight: 650;
 }
@@ -370,7 +370,7 @@ html[data-broadcast='on'] .cd-root {
   min-width: 0;
 }
 .cd-wall-t {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 750;
   color: var(--text-2);
 }
@@ -381,7 +381,7 @@ html[data-broadcast='on'] .cd-root {
 }
 .cd-mini {
   font: inherit;
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   font-weight: 750;
   min-width: 2.6rem;
   padding: 0.18rem 0.3rem;
@@ -445,7 +445,7 @@ html[data-broadcast='on'] .cd-root {
   padding: 0.45rem 0.8rem;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--accent) 7%, transparent);
-  font-size: 0.85em;
+  font-size: 0.92em;
 }
 .cd-mail-dot {
   width: 0.55rem;
@@ -482,7 +482,7 @@ html[data-broadcast='on'] .cd-root {
   border-radius: 50%;
   display: inline-grid;
   place-items: center;
-  font-size: 0.75em;
+  font-size: 0.92em;
   font-weight: 800;
   background: hsl(var(--h) 55% 45%);
   color: #fff;
@@ -507,13 +507,13 @@ html[data-broadcast='on'] .cd-root {
   min-width: 0;
 }
 .cd-mrow-id {
-  font-size: 0.72em;
+  font-size: 0.92em;
   color: var(--text-3);
   font-weight: 700;
 }
 .cd-mrow-when {
   margin-left: auto;
-  font-size: 0.78em;
+  font-size: 0.92em;
   color: var(--text-3);
   white-space: nowrap;
 }
@@ -524,7 +524,7 @@ html[data-broadcast='on'] .cd-root {
   text-overflow: ellipsis;
 }
 .cd-mrow-prev {
-  font-size: 0.85em;
+  font-size: 0.92em;
   color: var(--text-3);
   white-space: nowrap;
   overflow: hidden;
@@ -538,7 +538,7 @@ html[data-broadcast='on'] .cd-root {
   margin-top: 0.3rem;
 }
 .cd-todo {
-  font-size: 0.8em;
+  font-size: 0.92em;
   font-weight: 650;
   color: var(--text-2);
   white-space: nowrap;
@@ -561,7 +561,7 @@ html[data-broadcast='on'] .cd-root {
   opacity: 0.92;
 }
 .cd-fwd-tag {
-  font-size: 0.72em;
+  font-size: 0.92em;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -575,7 +575,7 @@ html[data-broadcast='on'] .cd-root {
   display: flex;
   gap: 0.55rem;
   align-items: center;
-  font-size: 0.88em;
+  font-size: 0.92em;
 }
 .cd-mv-addr {
   color: var(--text-3);
@@ -585,7 +585,7 @@ html[data-broadcast='on'] .cd-root {
   text-decoration: underline wavy var(--bad);
 }
 .cd-mv-warn {
-  font-size: 0.82em;
+  font-size: 0.92em;
   font-weight: 650;
   color: var(--cd-bad);
   background: var(--cd-bad-bg);
@@ -641,7 +641,7 @@ html[data-broadcast='on'] .cd-root {
   -webkit-box-decoration-break: clone;
 }
 .cd-hl sup {
-  font-size: 0.65em;
+  font-size: 0.92em;
   font-weight: 900;
   color: hsl(var(--h) 80% 70%);
   margin-right: 0.15rem;
@@ -674,7 +674,7 @@ html[data-broadcast='on'] .cd-root {
 }
 .cd-job-id {
   flex: none;
-  font-size: 0.72em;
+  font-size: 0.92em;
   font-weight: 900;
   padding: 0.05rem 0.3rem;
   border-radius: 4px;
@@ -698,6 +698,6 @@ html[data-broadcast='on'] .cd-root {
   text-decoration: line-through;
 }
 .cd-job-v {
-  font-size: 0.85em;
+  font-size: 0.92em;
   color: var(--text-2);
 }

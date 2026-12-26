@@ -16,7 +16,7 @@
 }
 .pm-dn th.h small {
   display: block;
-  font-size: 0.68rem;
+  font-size: 0.8rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -46,7 +46,7 @@
 .pm-dn th.ans {
   background: var(--surface-3);
   color: var(--text-2);
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   text-align: center;

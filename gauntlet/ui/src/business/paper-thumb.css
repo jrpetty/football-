@@ -1,0 +1,114 @@
+/*
+ * A test's real paperwork, shrunk to a picture (PaperThumb.tsx). The close-up's own drawing is used, so only its
+ * frame is taken away here: the numbered heads, the controls and the answer card.
+ */
+.pt {
+  --pt-k: 0.55;
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-inset);
+  color: var(--text-1);
+  pointer-events: none;
+  user-select: none;
+}
+.pt-scale {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% / var(--pt-k));
+  padding: 26px 28px;
+  transform: scale(var(--pt-k));
+  transform-origin: 0 0;
+}
+.pt :is(.pm-beats, .cd-beats, .lc-beats) {
+  display: block;
+}
+.pt :is(.lc-beat-head, .lc-beat-foot, .b-key, .b-answer, .pm-picker, .pm-trap, .pm-facts, .pm-changes, .pm-suppliers, .pm-3w-checks, .cd-mapbox > .cd-k, .btn, .cd-queue-head) {
+  display: none !important;
+}
+.pt :is(.lc-beat, .lc-beat-body, .lc-pic) {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  max-height: none;
+  overflow: visible;
+}
+
+/* The document itself, not the blank form beside it. */
+.pt:is([data-test='invoice-read'], [data-test='cv-read']) .pm-form {
+  display: none;
+}
+.pt:is([data-test='invoice-read'], [data-test='cv-read']) .pm-cvq {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pt .cd-mapbox svg {
+  width: 100%;
+  max-width: none;
+  height: auto;
+}
+/* Every document is on paper here, so a page of tests reads as one stack of paperwork. */
+.pt .cd-root {
+  --surface-1: #efebe2;
+  --surface-2: #e8e3d7;
+  --surface-3: #ddd6c7;
+  --surface-4: #cfc8b8;
+  --text-1: #1d2128;
+  --text-2: #444b57;
+  --text-3: #646a75;
+  --border: rgba(29, 33, 40, 0.14);
+  --border-strong: rgba(29, 33, 40, 0.28);
+  --good-text: #13723a;
+  --bad-text: #b3261e;
+  --warn-text: #8a4a08;
+  --accent: #1d2128;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(29, 33, 40, 0.07);
+  --cd-paper: #efebe2;
+  color: var(--text-1);
+}
+:root[data-theme='light'] .pt .cd-root {
+  --surface-1: #fffdf8;
+  --surface-2: #f7f3ea;
+  --surface-3: #ece6d9;
+  --cd-paper: #fffdf8;
+}
+/* While it loads: a blank sheet. */
+.pt:empty::before {
+  content: '';
+  position: absolute;
+  inset: 14px 16px 0;
+  border-radius: 3px 3px 0 0;
+  background: #efebe2;
+  opacity: 0.08;
+}
+:root[data-theme='light'] .pt:empty::before {
+  background: #ffffff;
+  opacity: 0.8;
+}
+
+.pt-screen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pt-screen .win {
+  fill: var(--surface-1);
+  stroke: var(--border-strong);
+}
+.pt-screen .rule {
+  fill: none;
+  stroke: var(--border-strong);
+}
+.pt-screen .soft {
+  fill: var(--surface-4);
+}
+.pt-screen .mid {
+  fill: var(--surface-3);
+}
+.pt-screen .ink {
+  fill: color-mix(in srgb, var(--text-3) 60%, var(--surface-3));
+}

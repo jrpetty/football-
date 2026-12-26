@@ -40,18 +40,18 @@ export function SuitabilityBadge({ verdict, size = 'md', short }: { verdict: Sui
   );
 }
 
-/** Accuracy as a bar, with the 95% range drawn as a whisker. */
-export function ScoreBar({ score, ci, verdict }: { score: number | null; ci: [number, number] | null; verdict: Suitability }) {
+/** Accuracy as a big figure over a bar in the model's colour, with the 95% range shaded. */
+export function ScoreBar({ score, ci }: { score: number | null; ci: [number, number] | null }) {
   if (score === null) return <div className="bj-bar empty">Not tested yet</div>;
   return (
-    <div className={cx('bj-bar', `v-${verdict}`)} role="img" aria-label={`${pct(score)} right${ci ? `, 95% range ${pct(ci[0])} to ${pct(ci[1])}` : ''}`}>
+    <div className="bj-bar" role="img" aria-label={`${pct(score)} right${ci ? `, 95% range ${pct(ci[0])} to ${pct(ci[1])}` : ''}`}>
+      <span className="bj-bar-v tnum">
+        <b>{pct(score)}</b> right{ci && <small>likely {pct(ci[0])}–{pct(ci[1])}</small>}
+      </span>
       <div className="bj-bar-track">
         <i className="fill" style={{ width: `${score * 100}%` }} />
         {ci && <i className="ci" style={{ left: `${ci[0] * 100}%`, width: `${Math.max(0.4, (ci[1] - ci[0]) * 100)}%` }} />}
       </div>
-      <span className="bj-bar-v tnum">
-        <b>{pct(score)}</b> right{ci && <small> (likely {pct(ci[0])}–{pct(ci[1])})</small>}
-      </span>
     </div>
   );
 }
@@ -78,12 +78,7 @@ export function Caveat({ view, job }: { view: BusinessJobsView; job?: BusinessJo
   const range = n !== null ? String(n) : `${Math.min(...counts)}–${Math.max(...counts)}`;
   return (
     <p className="bj-caveat">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
-        <path d="M12 3l9.5 17h-19L12 3zM12 10v4.5M12 17.5v.1" />
-      </svg>
-      <span>
-        Based on {range} tasks {job ? 'for this job' : 'per job'} in Gauntlet’s tests; check on your own documents before relying on it.
-      </span>
+      Based on {range} tasks {job ? 'for this job' : 'per job'} in Gauntlet’s tests. Check on your own documents before relying on it.
     </p>
   );
 }
@@ -92,7 +87,7 @@ export function JobDemoNote({ view }: { view: BusinessJobsView | null | undefine
   if (!view?.demo) return null;
   return (
     <div className="biz-demo" role="note">
-      <b>Demo data — not real results</b> The models, scores, costs and answers here are invented to show the page. The jobs, tests and answer keys are the real ones.
+      <b>Demo data — not real results</b> The models, scores and costs are invented to show the page. The jobs, tests and answer keys are real.
     </div>
   );
 }

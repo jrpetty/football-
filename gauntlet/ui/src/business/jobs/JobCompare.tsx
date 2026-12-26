@@ -5,7 +5,6 @@
  */
 import { useMemo } from 'react';
 import { setQuery } from '../../router.tsx';
-import { cx } from '../../components/ui.tsx';
 import { ModelMonogram } from '../../components/viz/ModelBadge.tsx';
 import { pairedDifference, pairedWords } from '../../../../src/core/paired.ts';
 import { pickCompareCase, type BusinessJob, type BusinessJobsView, type JobAnswer } from '../../../../src/core/business-jobs.ts';
@@ -46,7 +45,7 @@ export function JobCompare({ view, job, pair }: { view: BusinessJobsView; job: B
         {([0, 1] as const).map((w) => (
           <label key={w} className="bj-picker">
             <span>{w === 0 ? 'Model A' : 'Model B'}</span>
-            <select value={(w === 0 ? a : b)?.modelId ?? ''} onChange={(e) => set(w, e.target.value)}>
+            <select className="select" value={(w === 0 ? a : b)?.modelId ?? ''} onChange={(e) => set(w, e.target.value)}>
               {!(w === 0 ? a : b) && <option value="">Choose a model</option>}
               {tested.map((r) => (
                 <option key={r.modelId} value={r.modelId} disabled={(w === 0 ? b : a)?.modelId === r.modelId}>
@@ -59,18 +58,18 @@ export function JobCompare({ view, job, pair }: { view: BusinessJobsView; job: B
       </div>
       {a && b && (
         <>
-          <div className="bj-vs">
+          <div className="card bj-vs">
             {[a, b].map((r) => {
               const m = modelOf(r.modelId);
               const cost = costWords(r.costPerTaskUsd);
               return (
-                <article key={r.modelId} className={cx('bj-vs-card', `v-${r.verdict}`)} style={modelStyle(m)}>
+                <article key={r.modelId} className="bj-vs-card" style={modelStyle(m)}>
                   <header>
                     <ModelMonogram label={m.label} color={m.color} size="lg" />
                     <b>{m.label}</b>
+                    <SuitabilityBadge verdict={r.verdict} />
                   </header>
-                  <SuitabilityBadge verdict={r.verdict} size="lg" />
-                  <ScoreBar score={r.score} ci={r.ci95} verdict={r.verdict} />
+                  <ScoreBar score={r.score} ci={r.ci95} />
                   <dl>
                     <div>
                       <dt>Per task</dt>
@@ -95,7 +94,7 @@ export function JobCompare({ view, job, pair }: { view: BusinessJobsView; job: B
             })}
           </div>
           {paired && (
-            <p className={cx('bj-paired', paired.verdict === 'tied' || paired.verdict === 'no-data' ? 'tied' : 'ahead')}>
+            <p className="bj-paired">
               <b>On the same tasks:</b> {pairedWords(paired, modelOf(a.modelId).label, modelOf(b.modelId).label)}
               {paired.cases ? <span className="muted"> ({paired.cases} tasks both did)</span> : null}
             </p>

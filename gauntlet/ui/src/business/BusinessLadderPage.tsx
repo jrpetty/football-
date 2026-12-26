@@ -1,16 +1,16 @@
 /**
- * The Business Ladder (#/business/ladder): for one model, or 2–4 side by side, each business scenario as a
- * ladder from Level 1 (bottom) to Level 5 (top), with the height reached, every level's score and 95% range,
- * "coming soon" levels, and (for two or more models) paired comparisons in plain words.
+ * The Business Ladder (#/business/ladder): for one model, or 2–4 side by side, the whole ladder in one picture
+ * (areas × levels), then each business area as its own ladder from Level 1 (bottom) to Level 5 (top) with every
+ * test's score and 95% range, "coming soon" levels, and (for two or more models) paired comparisons in plain words.
  */
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo } from 'react';
 import { useAsync } from '../hooks.ts';
 import { Link, setQuery, useRoute } from '../router.tsx';
 import { useViewerCaption } from '../context.tsx';
 import { Empty, ErrorState, LoadingPage, PageHead, cx } from '../components/ui.tsx';
 import { AreaIcon } from '../simple/icons.tsx';
 import { businessApi } from './businessApi.ts';
-import { DemoNote, LevelsStaircase, ObjectivityPanel, ScenarioLadder } from './LadderParts.tsx';
+import { DemoNote, LevelMatrix, LevelsExplained, ObjectivityPanel, ScenarioLadder, modelVar } from './LadderParts.tsx';
 import { runBusinessHref } from './BusinessHomePage.tsx';
 import './business.css';
 
@@ -56,24 +56,12 @@ export default function BusinessLadderPage() {
         title={def.title}
         sub={def.tagline}
         actions={
-          <div className="row no-broadcast" style={{ gap: 8 }}>
-            <Link to="/business/tests" className="btn ghost">
-              Business tests
-            </Link>
-            <Link to={runBusinessHref(view)} className="btn biz-cta">
-              Run the Business tests
-            </Link>
-          </div>
+          <Link to={runBusinessHref(view)} className="btn biz-cta no-broadcast">
+            Run the Business tests
+          </Link>
         }
       />
       <DemoNote view={view} />
-
-      <details className="biz-levels-box" open>
-        <summary>
-          <b>The five levels</b> <span>Each level hands the AI more of the job and leaves a person less to check.</span>
-        </summary>
-        <LevelsStaircase levels={def.levels} compact />
-      </details>
 
       {models.length === 0 ? (
         <Empty
@@ -89,44 +77,51 @@ export default function BusinessLadderPage() {
         </Empty>
       ) : (
         <>
-          <div className="biz-picker" role="group" aria-label="Models to show (pick up to four)">
-            <span className="lbl">{shown.length > 1 ? `Comparing ${shown.length} models` : 'Showing'}</span>
-            {ranked.map((m) => {
-              const on = shown.some((x) => x.id === m.id);
-              return (
-                <button key={m.id} type="button" className={cx('biz-model', on && 'on')} aria-pressed={on} onClick={() => toggle(m.id)} style={{ ['--mc' as string]: m.color ?? 'var(--accent)' } as CSSProperties}>
-                  <i />
-                  {m.label}
-                  <span className="cov" title="Business tests this model has results for">
-                    {m.coverage.run}/{m.coverage.built}
-                  </span>
-                </button>
-              );
-            })}
-            <span className="hint">Pick up to four to compare.</span>
-          </div>
+          <section className="card" aria-label="The whole ladder">
+            <div className="biz-picker" role="group" aria-label="Models to show (pick up to four)">
+              {ranked.map((m) => {
+                const on = shown.some((x) => x.id === m.id);
+                return (
+                  <button key={m.id} type="button" className={cx('biz-model', on && 'on')} aria-pressed={on} onClick={() => toggle(m.id)} style={modelVar(m.color)} title={`Results for ${m.coverage.run} of ${m.coverage.built} Business tests`}>
+                    <i />
+                    {m.label}
+                    {m.coverage.run < m.coverage.built && (
+                      <span className="cov tnum">
+                        {m.coverage.run}/{m.coverage.built} tests
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+              <span className="hint">Pick up to four to compare</span>
+            </div>
+            <LevelMatrix view={view} modelsFor={() => shown} showWho={shown.length > 1} />
+          </section>
 
-          {single && (
-            <p className="biz-summary">
-              <b style={{ color: single.color }}>{single.label}</b> reached at least Level 1 in <b>{reached}</b> of {def.scenarios.length} business areas
-              {single.coverage.run < single.coverage.built && ` · results for ${single.coverage.run} of ${single.coverage.built} built tests`}.
-            </p>
-          )}
-          {shown.length > 1 && view.comparisons.length > 0 && (
-            <p className="biz-summary">
-              Comparisons use only the questions both models answered (a paired test). <b>“Ahead”</b> means the whole 95% range of the gap is on one side of zero; otherwise it is <b>statistically tied</b>.
-            </p>
-          )}
-
-          <div className={cx('biz-grid', shown.length > 1 && 'wide')}>
-            {def.scenarios.map((s) => (
-              <ScenarioLadder key={s.id} view={view} scenario={s} models={shown} />
-            ))}
-          </div>
+          <section className="biz-section" aria-labelledby="bl-detail">
+            <div className="biz-section-head">
+              <h2 id="bl-detail">Test by test</h2>
+              {single ? (
+                <p>
+                  {single.label} reached at least Level 1 in {reached} of {def.scenarios.length} areas. The line on each bar is the pass mark, {def.passMark}; the shading is the 95% range.
+                </p>
+              ) : (
+                <p>Compared on the same questions. “Ahead” means the whole 95% range of the gap is on one side of zero; anything less is a tie.</p>
+              )}
+            </div>
+            <div className={cx('biz-grid', shown.length > 2 && 'wide')}>
+              {def.scenarios.map((s) => (
+                <ScenarioLadder key={s.id} view={view} scenario={s} models={shown} />
+              ))}
+            </div>
+          </section>
         </>
       )}
 
-      <ObjectivityPanel />
+      <div className="biz-notes">
+        <LevelsExplained view={view} />
+        <ObjectivityPanel />
+      </div>
     </div>
   );
 }

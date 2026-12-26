@@ -1,38 +1,20 @@
 /**
- * Building blocks of the Business area: the five-level staircase, a scenario's mini ladder, the full
- * scenario ladder for one model or 2–4 side by side, score-with-range bars, and the "How objective is this?"
- * panel. Every number comes from GET /api/business-ladder (src/core/business-ladder.ts); nothing is typed in.
+ * Building blocks of the Business area: the areas × levels matrix, the full ladder of one area for one model or
+ * 2–4 side by side, score-with-range bars, and the closed "What each level means" / "How objective is this?" notes.
+ * Every number comes from GET /api/business-ladder (src/core/business-ladder.ts); nothing is typed in.
  */
 import type { CSSProperties, ReactNode } from 'react';
 import { ExplainIcon } from '../components/viz/ExplainIcon.tsx';
 import { Link, pathOf } from '../router.tsx';
 import { cx } from '../components/ui.tsx';
+import { ModelMonogram } from '../components/viz/ModelBadge.tsx';
 import { pairedWords } from '../../../src/core/paired.ts';
 import type { BusinessLadderView, LadderLevel, LadderLevelResult, LadderModelView, LadderScenario, LadderScenarioResult, PairedResult } from './businessApi.ts';
 
 export const pts = (x: number | null | undefined): string => (x === null || x === undefined ? '—' : String(Math.round(x * 100)));
 
-export function scenarioStyle(s: LadderScenario): CSSProperties {
-  return { ['--sc' as string]: s.color } as CSSProperties;
-}
-
-export function ScenarioGlyph({ scenario, size = 'md' }: { scenario: LadderScenario; size?: 'sm' | 'md' | 'lg' }) {
-  return (
-    <span className={cx('biz-glyph', `biz-glyph-${size}`)} style={scenarioStyle(scenario)} aria-hidden="true">
-      <ExplainIcon name={scenario.icon} />
-    </span>
-  );
-}
-
-/** "Level 1 · Assist" */
-export function LevelTag({ level, name, muted }: { level: number; name?: string; muted?: boolean }) {
-  return (
-    <span className={cx('biz-level-tag', muted && 'muted')}>
-      <b>L{level}</b>
-      {name && <span>{name}</span>}
-    </span>
-  );
-}
+/** A model's colour as a CSS variable. */
+export const modelVar = (color: string | undefined): CSSProperties => ({ ['--mc' as string]: color ?? 'var(--accent)' }) as CSSProperties;
 
 /** A 0–100 track with the pass line at 70, the 95% range as a band and the score as a dot. */
 export function ScoreRange({ score, ci, color, pass = 70, label, compact }: { score: number | null; ci: [number, number] | null; color?: string; pass?: number; label?: ReactNode; compact?: boolean }) {
@@ -41,7 +23,7 @@ export function ScoreRange({ score, ci, color, pass = 70, label, compact }: { sc
   const hi = ci ? ci[1] * 100 : score * 100;
   const passed = score * 100 >= pass;
   return (
-    <span className={cx('biz-score', compact && 'compact', passed ? 'pass' : 'fail')} style={color ? ({ ['--mc' as string]: color } as CSSProperties) : undefined} title={`${pts(score)} out of 100 · 95% range ${Math.round(lo)}–${Math.round(hi)} · pass mark ${pass}`}>
+    <span className={cx('biz-score', compact && 'compact', passed ? 'pass' : 'fail')} style={color ? modelVar(color) : undefined} title={`${pts(score)} out of 100 · 95% range ${Math.round(lo)}–${Math.round(hi)} · pass mark ${pass}`}>
       {label && <span className="lbl">{label}</span>}
       <span className="num">{pts(score)}</span>
       <span className="track" aria-hidden="true">
@@ -56,44 +38,124 @@ export function ScoreRange({ score, ci, color, pass = 70, label, compact }: { sc
   );
 }
 
-/** The five levels as a rising staircase (level 1 lowest). */
-export function LevelsStaircase({ levels, compact }: { levels: LadderLevel[]; compact?: boolean }) {
+/**
+ * The picture of the whole area: business areas down the side, the five levels across, one cell per level a model
+ * was tested on. A filled cell is a level it reached, in the model's own colour; the figure is its score there.
+ * One model per row (each area's best, or the one picked), or two to four stacked in every cell.
+ */
+export function LevelMatrix({ view, modelsFor, showWho }: { view: BusinessLadderView; modelsFor: (scenarioId: string) => LadderModelView[]; showWho?: boolean }) {
+  const def = view.definition;
   return (
-    <ol className={cx('biz-stairs', compact && 'compact')} aria-label="The five levels">
-      {levels.map((l) => (
-        <li key={l.level} className="step" style={{ ['--i' as string]: l.level } as CSSProperties}>
-          <div className="step-card">
-            <div className="step-num">{l.level}</div>
-            <div className="step-name">{l.name}</div>
-            <p className="step-what">{l.what}</p>
-            <p className="step-check">
-              <ExplainIcon name="eye" />
-              {l.check}
-            </p>
-          </div>
-        </li>
-      ))}
-    </ol>
+    <div className="lm-wrap">
+      <table className="lm">
+        <caption className="sr-only">How far up the five levels each business area has been climbed, with the score at each level</caption>
+        <thead>
+          <tr>
+            <th scope="col" className="area">
+              Business area
+            </th>
+            {def.levels.map((l) => (
+              <th key={l.level} scope="col" className="lv" title={`${l.what} ${l.check}`}>
+                <b>{l.level}</b>
+                <span className="nm">{l.name}</span>
+                <span className="ck">{l.check}</span>
+              </th>
+            ))}
+            <th scope="col" className="top">
+              Reached
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {def.scenarios.map((s) => {
+            const rows = modelsFor(s.id).map((m) => ({ m, r: m.scenarios.find((x) => x.id === s.id)! }));
+            return (
+              <tr key={s.id}>
+                <th scope="row" className="area">
+                  <Link to={`/business/tests?scenario=${s.id}`}>
+                    <ExplainIcon name={s.icon} />
+                    <span>{s.name}</span>
+                  </Link>
+                </th>
+                {def.levels.map((l) => {
+                  const refs = s.tests.filter((t) => t.level === l.level);
+                  const built = refs.filter((t) => view.tests[t.id]?.exists).length;
+                  if (!built)
+                    return (
+                      <td key={l.level}>
+                        <span className="lm-cell none" title={refs.length ? 'Coming soon' : 'No test planned at this level yet'}>
+                          <span aria-hidden="true">–</span>
+                          <span className="sr-only">{refs.length ? 'Coming soon' : 'No test planned yet'}</span>
+                        </span>
+                      </td>
+                    );
+                  if (!rows.length)
+                    return (
+                      <td key={l.level}>
+                        <span className="lm-cell" title={`${built} test${built === 1 ? '' : 's'} built, no results yet`}>
+                          <span className="sr-only">No results yet</span>
+                        </span>
+                      </td>
+                    );
+                  return (
+                    <td key={l.level}>
+                      {rows.map(({ m, r }) => {
+                        const lv = r.levels.find((x) => x.level === l.level)!;
+                        const on = r.height >= l.level;
+                        const words = `${m.label}, Level ${l.level}: ${lv.score === null ? 'not run' : `${pts(lv.score)} out of 100`}${on ? ', reached' : ', not reached'}${lv.borderline ? ' (borderline)' : ''} · ${built} test${built === 1 ? '' : 's'}`;
+                        return (
+                          <span key={m.id} className={cx('lm-cell', on && 'on')} style={modelVar(m.color)} title={words}>
+                            <span aria-hidden="true">{pts(lv.score)}</span>
+                            <span className="sr-only">{words}</span>
+                          </span>
+                        );
+                      })}
+                    </td>
+                  );
+                })}
+                <td className="top">
+                  {rows.length === 0 && <span className="muted">No results yet</span>}
+                  {rows.map(({ m, r }) => (
+                    <span key={m.id} className="lm-top">
+                      {showWho && <ModelMonogram label={m.label} color={m.color} size="sm" title={m.label} />}
+                      <span className="t">
+                        <b>{r.height > 0 ? `Level ${r.height}` : 'None yet'}</b>
+                        {showWho && rows.length === 1 && <span>{m.label}</span>}
+                      </span>
+                    </span>
+                  ))}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
-/** Five rungs for a scenario: built ones solid (with how many tests), planned ones dashed "coming soon". */
-export function MiniLadder({ scenario, view, height }: { scenario: LadderScenario; view: BusinessLadderView; height?: number }) {
+/** What each level hands over, in full: behind a click, because the matrix heading already names them. */
+export function LevelsExplained({ view }: { view: BusinessLadderView }) {
+  const def = view.definition;
   return (
-    <div className="biz-mini" style={scenarioStyle(scenario)} aria-label={`${scenario.name}: levels built`}>
-      {[5, 4, 3, 2, 1].map((lv) => {
-        const refs = scenario.tests.filter((t) => t.level === lv);
-        const built = refs.filter((t) => view.tests[t.id]?.exists);
-        const name = view.definition.levels.find((l) => l.level === lv)?.name ?? `Level ${lv}`;
-        return (
-          <div key={lv} className={cx('rung', built.length ? 'built' : 'soon', height !== undefined && lv <= height && 'reached')}>
-            <span className="lv">L{lv}</span>
-            <span className="nm">{name}</span>
-            <span className="st">{built.length ? `${built.length} test${built.length === 1 ? '' : 's'}` : refs.length ? 'coming soon' : 'not planned yet'}</span>
-          </div>
-        );
-      })}
-    </div>
+    <details className="collapse">
+      <summary>What each level means</summary>
+      <div className="inner">
+        <dl className="biz-levels">
+          {def.levels.map((l) => (
+            <div key={l.level}>
+              <dt>
+                <b>{l.level}</b> {l.name}
+              </dt>
+              <dd>
+                {l.what} <span className="muted">{l.check}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <p className="muted">A model reaches a level when it scores at least {def.passMark} on every test at that level and on every level below it.</p>
+      </div>
+    </details>
   );
 }
 
@@ -136,40 +198,32 @@ export function ScenarioLadder({ view, scenario, models, slide }: { view: Busine
   const results = models.map((m) => ({ m, r: m.scenarios.find((s) => s.id === scenario.id)! }));
   const single = models.length === 1;
   const pair = models.length === 2 ? view.comparisons.find((c) => (c.a === models[0]!.id && c.b === models[1]!.id) || (c.a === models[1]!.id && c.b === models[0]!.id)) : undefined;
-  const flipped = pair && pair.a !== models[0]!.id;
   const builtLevels = new Set(scenario.tests.filter((t) => view.tests[t.id]?.exists).map((t) => t.level)).size;
   const label = (id: string) => models.find((m) => m.id === id)?.label ?? id;
-  const pairWords = (r: PairedResult | null) => {
-    if (!r || !pair) return null;
-    return pairedWords(r, label(pair.a), label(pair.b));
-  };
   return (
-    <section className={cx('biz-ladder', slide && 'slide', single ? 'one' : 'many')} style={scenarioStyle(scenario)} aria-label={`${scenario.name} ladder`}>
+    <section className={cx('biz-ladder', slide && 'slide', single ? 'one' : 'many')} style={single ? modelVar(models[0]!.color) : undefined} aria-label={`${scenario.name} ladder`}>
       <header className="biz-ladder-head">
-        <ScenarioGlyph scenario={scenario} />
-        <div className="t">
-          <h3>{scenario.name}</h3>
-          {scenario.summary && !slide && <p>{scenario.summary}</p>}
-        </div>
+        <ExplainIcon name={scenario.icon} />
+        <h3>{scenario.name}</h3>
       </header>
       <div className="biz-heights">
         {results.map(({ m, r }) => {
           const w = heightWords(r, view.definition.levels);
           return (
-            <div key={m.id} className={cx('biz-height', r.height > 0 ? 'up' : 'zero')} style={{ ['--mc' as string]: m.color ?? 'var(--accent)' } as CSSProperties}>
+            <div key={m.id} className="biz-height" style={modelVar(m.color)}>
               {!single && (
                 <span className="who">
-                  <i />
+                  <ModelMonogram label={m.label} color={m.color} size="sm" />
                   {m.label}
                 </span>
               )}
               <span className="h">
-                <span className="big">{r.height}</span>
-                <span className="of">/ 5</span>
+                <b>{r.height}</b>
+                <span>/ 5</span>
               </span>
               <span className="w">
-                <b>{w.title}</b>
-                {w.note && <em>{w.note}</em>}
+                {(single || slide || r.height === 0) && <b>{w.title}</b>}
+                {w.note && <span>{w.note}</span>}
               </span>
             </div>
           );
@@ -181,29 +235,21 @@ export function ScenarioLadder({ view, scenario, models, slide }: { view: Busine
           const per = results.map(({ m, r }) => ({ m, r, l: r.levels.find((x) => x.level === lv)! }));
           const soon = per[0]!.l.status === 'coming-soon';
           const reachedBy = per.filter(({ r }) => r.height >= lv && !soon);
-          const atTop = per.filter(({ r }) => r.height === lv);
           const planned = scenario.tests.filter((t) => t.level === lv && !view.tests[t.id]?.exists);
           const cmp = pair?.scenarios.find((s) => s.scenarioId === scenario.id)?.levels.find((x) => x.level === lv)?.result ?? null;
           return (
-            <li key={lv} className={cx('biz-rung', soon && 'soon', reachedBy.length > 0 && 'reached', single && atTop.length > 0 && 'top')}>
-              <div className="rung-lv" aria-label={`Level ${lv}`}>
+            <li key={lv} className={cx('biz-rung', soon && 'soon', reachedBy.length > 0 && 'reached')}>
+              <span className="rung-lv" aria-label={`Level ${lv}`}>
                 {lv}
-              </div>
+              </span>
               <div className="rung-body">
                 <div className="rung-title">
-                  <b>{level.name}</b>
-                  {single ? statusChip(per[0]!.l) : soon ? <span className="biz-chip soon">Coming soon</span> : null}
-                  {!single &&
-                    atTop.map(({ m }) => (
-                      <span key={m.id} className="biz-flag" style={{ ['--mc' as string]: m.color ?? 'var(--accent)' } as CSSProperties} title={`${m.label} reached this level`}>
-                        {m.label}
-                      </span>
-                    ))}
+                  <b title={level.what}>{level.name}</b>
+                  {single && !soon ? statusChip(per[0]!.l) : null}
+                  {soon && <span className="rung-soon">{planned.length ? `Coming soon: ${planned.map((t) => view.tests[t.id]?.name ?? t.id).join(', ')}` : 'No test planned yet'}</span>}
+                  {pair && cmp && <span className={cx('biz-verdict', verdictClass(cmp))}>{pairedWords(cmp, label(pair.a), label(pair.b))}</span>}
                 </div>
-                {!slide && !soon && <p className="rung-what">{level.what}</p>}
-                {soon ? (
-                  <p className="rung-soon">{planned.length ? `Being built: ${planned.map((t) => view.tests[t.id]?.name ?? t.id).join(', ')}` : 'No test planned for this level yet.'}</p>
-                ) : single ? (
+                {soon ? null : single ? (
                   <ul className="rung-tests">
                     {per[0]!.l.tests
                       .filter((t) => t.exists)
@@ -222,12 +268,6 @@ export function ScenarioLadder({ view, scenario, models, slide }: { view: Busine
                     {per.map(({ m, l }) => (
                       <ScoreRange key={m.id} score={l.score} ci={l.ci95} color={m.color} pass={view.definition.passMark} label={m.label} compact />
                     ))}
-                    {pair && cmp && (
-                      <div className={cx('biz-verdict', verdictClass(cmp), flipped && 'flip')}>
-                        <ExplainIcon name="scale" />
-                        {pairWords(cmp)}
-                      </div>
-                    )}
                   </div>
                 )}
               </div>
@@ -242,12 +282,9 @@ export function ScenarioLadder({ view, scenario, models, slide }: { view: Busine
             .map((c) => {
               const r = c.scenarios.find((s) => s.scenarioId === scenario.id)?.overall ?? null;
               return (
-                <div key={`${c.a}-${c.b}`} className={cx('biz-verdict', verdictClass(r))}>
-                  <span className="vs">
-                    {label(c.a)} v {label(c.b)}
-                  </span>
-                  {r ? pairedWords(r, label(c.a), label(c.b)) : 'No shared questions'}
-                </div>
+                <p key={`${c.a}-${c.b}`}>
+                  <span className="muted">{models.length > 2 ? `${label(c.a)} v ${label(c.b)}:` : 'Whole area:'}</span> <span className={cx('biz-verdict', verdictClass(r))}>{r ? pairedWords(r, label(c.a), label(c.b)) : 'No shared questions'}</span>
+                </p>
               );
             })}
         </footer>
@@ -256,32 +293,28 @@ export function ScenarioLadder({ view, scenario, models, slide }: { view: Busine
   );
 }
 
-/** "How objective is this?" — the same text on the Business home and the ladder page. */
-export function ObjectivityPanel({ compact }: { compact?: boolean }) {
-  const items: Array<[string, string, string]> = [
-    ['check', 'Machine-checked', 'Every Business test is marked by code against answers worked out by a solver. No AI judges, no opinions.'],
-    ['scale', 'Same for every model', 'Identical prompts, the same output limit and the same rules for every model. Speed is shown, never scored.'],
-    ['hidden', 'Hard to game', 'Fresh documents from fixed seeds, so nothing can be memorised; guessing, hedging and copying the question score nothing.'],
-    ['percent', 'Honest about noise', 'Every score has a 95% range. A gap inside the noise is called a tie, never a win.'],
+/** "How objective is this?": the same text on the Business home and the ladder page, behind a click. */
+export function ObjectivityPanel() {
+  const items: Array<[string, string]> = [
+    ['Marked by code', 'Every Business test is checked against answers worked out by a solver. No AI judges, no opinions.'],
+    ['Same for every model', 'Identical prompts, the same output limit and the same rules. Speed is shown, never scored.'],
+    ['Hard to game', 'Fresh documents from fixed seeds, so nothing can be memorised. Guessing, hedging and copying the question score nothing.'],
+    ['Honest about luck', 'Every score has a 95% range. A gap inside the noise is called a tie, never a win.'],
   ];
   return (
-    <section className={cx('biz-objective', compact && 'compact')} aria-label="How objective is this?">
-      <h2>
-        <ExplainIcon name="shield" />
-        How objective is this?
-      </h2>
-      <div className="grid">
-        {items.map(([icon, t, d]) => (
-          <div key={t} className="item">
-            <ExplainIcon name={icon} />
-            <div>
-              <b>{t}</b>
-              <p>{d}</p>
+    <details className="collapse">
+      <summary>How objective is this?</summary>
+      <div className="inner">
+        <dl className="biz-facts">
+          {items.map(([t, d]) => (
+            <div key={t}>
+              <dt>{t}</dt>
+              <dd>{d}</dd>
             </div>
-          </div>
-        ))}
+          ))}
+        </dl>
       </div>
-    </section>
+    </details>
   );
 }
 
@@ -289,7 +322,7 @@ export function DemoNote({ view }: { view: BusinessLadderView | null | undefined
   if (!view?.demo) return null;
   return (
     <div className="biz-demo" role="note">
-      <b>Demo data</b> These scores are made up to show the layout (demo mode). They are not real results; run the Business tests to see your own.
+      <b>Demo data — not real results</b> The models and scores are invented to show the page. Run the Business tests to see your own.
     </div>
   );
 }
